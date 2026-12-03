@@ -23,6 +23,7 @@ type NewUser struct {
 	Email        string
 	PasswordHash string
 	DisplayName  string
+	Language     string
 	IsAdmin      bool
 }
 
