@@ -125,6 +125,13 @@ Nächstes kommt, welche Entscheidungen gelten.
       (Create/Save/Publish/Unpublish/Restore/Delete, Optimistic Locking,
       Allowed-Classes), `VersionService` (Cleanup je Elementtyp mit
       Dry-Run); 9 Service-Tests; Commit 3f74bf6
+- [x] Phase 2 (3/4): Rechte in den Services (can_create/save/publish/
+      view/list/delete je Pfad, classes.manage global) + Admin-Seiten:
+      Klassen (Liste/Editor), Objektbaum (Anlegen Ordner/Objekt) und
+      Objekt-Detail (Formular, Publish/Unpublish, Versions-Historie mit
+      Restore); CSRF auf allen Formularen; 2 E2E-Seiten-Tests; Live-Check
+      im Compose-Container (Klasse+Ordner+Objekt über die UI angelegt);
+      Commits f039945, b7ba3c2
 
 ## Entscheidungen (M0, verbindlich)
 
