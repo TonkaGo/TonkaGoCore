@@ -1,6 +1,7 @@
 {{ define "content" }}
 <div class="page-hero">
-  <h1>{{ .Document.NavName }}{{ if not .Document.NavName }}{{ .Document.Path }}{{ end }}</h1>
+  {{ if index .Editables "headline" }}{{ index .Editables "headline" }}{{ else }}<h1>{{ .Document.NavName }}{{ if not .Document.NavName }}{{ .Document.Path }}{{ end }}</h1>{{ end }}
+  {{ if index .Editables "teasertext" }}{{ index .Editables "teasertext" }}{{ end }}
 </div>
 <div class="patina-area" data-area="hero">{{ .Areas.hero }}</div>
 <div class="two-col">

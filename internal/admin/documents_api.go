@@ -161,7 +161,45 @@ func apiBrickTypes(state *service.AppState) http.HandlerFunc {
 		if _, _, ok := apiUser(state, w, r); !ok {
 			return
 		}
-		writeJSON(w, http.StatusOK, service.BrickTypes())
+		writeJSON(w, http.StatusOK, state.Bricks.Types())
+	}
+}
+
+// apiEditableTypes lists the registered editable types (the core set
+// plus data/editables extensions).
+func apiEditableTypes(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		writeJSON(w, http.StatusOK, state.Editables.Types())
+	}
+}
+
+// apiReloadExtensions rescans the extension folders on disk (settings.
+// manage): new brick/editable folders are picked up without restart.
+func apiReloadExtensions(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.HasPermission(service.PermissionSettingsManage) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Erweiterungen neu zu laden.", nil)
+			return
+		}
+		if err := state.Bricks.Reload(state.Config.BricksDir()); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if err := state.Editables.Reload(state.Config.EditablesDir()); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"bricks":    len(state.Bricks.Types()),
+			"editables": len(state.Editables.Types()),
+		})
 	}
 }
 

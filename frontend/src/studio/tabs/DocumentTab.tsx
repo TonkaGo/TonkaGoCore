@@ -10,7 +10,7 @@ import {
   updateDocumentSettings,
   type Document,
 } from "../../api/documents";
-import { IframeLayoutEditor } from "./IframeLayoutEditor";
+import { IframeLayoutEditor, type BrickTypeView } from "./IframeLayoutEditor";
 import { useAuthStore } from "../auth/authStore";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
@@ -42,6 +42,16 @@ export function DocumentTab({ documentId }: Props) {
   });
   const [editableTexts, setEditableTexts] = useState<Record<string, string>>({});
   const [areas, setAreas] = useState<string[]>(["content"]);
+  const [brickTypes, setBrickTypes] = useState<BrickTypeView[]>([]);
+
+  // The brick registry lives on disk server-side; the studio reads it
+  // through the API (extension labels drive the toolbars).
+  useEffect(() => {
+    apiFetch("/bricks")
+      .then((response) => response.json())
+      .then((body: BrickTypeView[]) => setBrickTypes(body ?? []))
+      .catch(() => setBrickTypes([]));
+  }, []);
   const [areaData, setAreaData] = useState<Record<string, { bricks: { id: string; type: string; data: Record<string, unknown> }[] }>>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -222,6 +232,7 @@ export function DocumentTab({ documentId }: Props) {
                 onChange={setAreaData}
                 previewURL={previewURL}
                 reloadKey={reloadKey}
+                brickTypes={brickTypes}
               />
             )}
           </>

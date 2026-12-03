@@ -16,24 +16,32 @@ interface BrickInstance {
   data: Record<string, unknown>;
 }
 
+// BrickField mirrors the manifest field of a brick extension.
+export interface BrickField {
+  name: string;
+  label?: string;
+  type: string;
+}
+
+// BrickTypeView is one registered brick type as served by GET /bricks.
+export interface BrickTypeView {
+  key: string;
+  label: string;
+  description?: string;
+  fields: BrickField[];
+}
+
 interface Props {
   areas: string[];
   areaData: Record<string, { bricks: BrickInstance[] }>;
   onChange: (areaData: Record<string, { bricks: BrickInstance[] }>) => void;
   previewURL: string;
   reloadKey: number;
+  brickTypes: BrickTypeView[];
 }
 
-const BRICK_FIELDS: Record<string, string[]> = {
-  headline: ["text"],
-  richtext: ["text"],
-  image: ["asset_id", "caption"],
-  link: ["label", "target"],
-  gallery: ["asset_ids"],
-};
-
 // isImageDrag reports whether the drag carries an image asset (folders
-// and non-image files are not valid image bricks).
+// and non-image files are not valid image drops).
 const isImageDrag = (event: DragEvent): boolean => {
   const data = event.dataTransfer;
   if (!data || !data.types.includes("text/patina-asset")) {
@@ -43,7 +51,7 @@ const isImageDrag = (event: DragEvent): boolean => {
   return mime === "" || mime.startsWith("image/");
 };
 
-export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, reloadKey }: Props) {
+export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, reloadKey, brickTypes }: Props) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const areaDataRef = useRef(areaData);
   const clipboardRef = useRef<BrickInstance | null>(null);
@@ -51,6 +59,12 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
   const [clipboard, setClipboard] = useState<BrickInstance | null>(null);
 
   areaDataRef.current = areaData;
+
+  // Brick field metadata comes from the loaded extension registry; the
+  // first asset field of a brick is the drop target for asset drags.
+  const fieldsOf = (type: string): BrickField[] => brickTypes.find((brick) => brick.key === type)?.fields ?? [];
+  const assetFieldOf = (type: string): string | null =>
+    fieldsOf(type).find((field) => field.type === "asset")?.name ?? null;
 
   const bricksOf = (area: string): BrickInstance[] => areaDataRef.current[`areas:${area}`]?.bricks ?? [];
 
@@ -195,13 +209,15 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
   };
 
   // dropAssetOnBrick handles an asset dragged from the asset tree onto
-  // an image brick: set asset_id and show the image immediately.
-  const dropAssetOnBrick = (area: string, brickID: string, assetID: string) => {
+  // a brick with an asset field: set the field and show the image
+  // immediately.
+  const dropAssetOnBrick = (area: string, brickID: string, brickType: string, assetID: string) => {
     const id = String(Number(assetID));
-    if (!id || id === "NaN") {
+    const assetField = assetFieldOf(brickType);
+    if (!id || id === "NaN" || !assetField) {
       return;
     }
-    patchBrick(area, brickID, "asset_id", id);
+    patchBrick(area, brickID, assetField, id);
     const brickEl = brickElOf(area, brickID);
     if (!brickEl) {
       return;
@@ -218,7 +234,7 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
     } else {
       brickEl.prepend(img);
     }
-    const input = brickEl.querySelector<HTMLInputElement>('input[placeholder="asset_id"]');
+    const input = brickEl.querySelector<HTMLInputElement>(`input[data-field="${assetField}"]`);
     if (input) {
       input.value = id;
     }
@@ -238,9 +254,10 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
     brickEl.addEventListener("dragstart", (event) => {
       event.dataTransfer?.setData("text/patina-brick-id", brick.id);
     });
+    const acceptsAsset = assetFieldOf(brick.type) !== null;
     brickEl.addEventListener("dragover", (event) => {
       event.preventDefault();
-      if (brick.type === "image" && isImageDrag(event)) {
+      if (acceptsAsset && isImageDrag(event)) {
         brickEl.style.outline = "2px dashed #4a7c8f";
       }
     });
@@ -251,8 +268,8 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
       event.preventDefault();
       brickEl.style.outline = "";
       const assetID = event.dataTransfer?.getData("text/patina-asset");
-      if (assetID && brick.type === "image" && isImageDrag(event)) {
-        dropAssetOnBrick(area, brick.id, assetID);
+      if (assetID && acceptsAsset && isImageDrag(event)) {
+        dropAssetOnBrick(area, brick.id, brick.type, assetID);
         return;
       }
       const fromID = event.dataTransfer?.getData("text/patina-brick-id");
@@ -280,14 +297,29 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
     button("✎ Bearbeiten", () => setSelected({ area, brickID: brick.id }));
     brickEl.insertBefore(controls, brickEl.firstChild);
 
-    // Inline inputs for the brick fields.
-    for (const field of BRICK_FIELDS[brick.type] ?? []) {
-      const input = doc.createElement("input");
-      input.value = String(brick.data[field] ?? "");
-      input.placeholder = field;
-      input.style.cssText = "display:block;width:100%;margin-top:4px;font-size:12px;";
-      input.addEventListener("input", () => patchBrick(area, brick.id, field, input.value));
-      brickEl.appendChild(input);
+    // Inline inputs for the brick fields, driven by the extension
+    // manifest (textarea/wysiwyg get a textarea, everything else an
+    // input).
+    for (const field of fieldsOf(brick.type)) {
+      const isMultiline = field.type === "textarea" || field.type === "wysiwyg";
+      let widget: HTMLInputElement | HTMLTextAreaElement;
+      if (isMultiline) {
+        const textarea = doc.createElement("textarea");
+        textarea.value = String(brick.data[field.name] ?? "");
+        widget = textarea;
+      } else {
+        const input = doc.createElement("input");
+        input.value = String(brick.data[field.name] ?? "");
+        widget = input;
+      }
+      widget.placeholder = field.label || field.name;
+      widget.setAttribute("data-field", field.name);
+      widget.style.cssText = "display:block;width:100%;margin-top:4px;font-size:12px;";
+      if (isMultiline) {
+        (widget as HTMLTextAreaElement).rows = 3;
+      }
+      widget.addEventListener("input", () => patchBrick(area, brick.id, field.name, widget.value));
+      brickEl.appendChild(widget);
     }
   };
 
@@ -307,12 +339,13 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
         const toolbar = doc.createElement("div");
         toolbar.className = "patina-toolbar";
         toolbar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin:0 0 8px;";
-        for (const type of Object.keys(BRICK_FIELDS)) {
+        for (const brickType of brickTypes) {
           const button = doc.createElement("button");
-          button.textContent = `+ ${type}`;
+          button.textContent = `+ ${brickType.label || brickType.key}`;
+          button.title = brickType.description || brickType.key;
           button.type = "button";
           button.style.cssText = "font-size:11px;padding:2px 6px;cursor:pointer;";
-          button.addEventListener("click", () => addBrick(area, type));
+          button.addEventListener("click", () => addBrick(area, brickType.key));
           toolbar.appendChild(button);
         }
         if (clipboardRef.current) {

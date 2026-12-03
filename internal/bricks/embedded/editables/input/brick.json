@@ -1,0 +1,7 @@
+{
+  "key": "input",
+  "label": "Eingabefeld",
+  "fields": [
+    { "name": "text", "type": "input", "label": "Text" }
+  ]
+}
