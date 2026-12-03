@@ -25,9 +25,12 @@ const (
 	sessionCSRF   = "csrf_token"
 )
 
-// Router builds the admin routes wrapped in the session middleware.
+// Router builds the admin routes wrapped in the session middleware: the
+// JSON API under /admin/api/v1 and (until the React studio ships) the
+// legacy server-rendered pages.
 func Router(state *service.AppState, templates *render.TemplateEngine) http.Handler {
 	mux := chi.NewRouter()
+	mux.Mount("/admin/api/v1", apiRouter(state))
 	mux.Get("/admin/login", loginForm(state, templates))
 	mux.Post("/admin/login", login(state, templates))
 	mux.Post("/admin/logout", logout(state))

@@ -1,0 +1,492 @@
+openapi: "3.0.3"
+info:
+  title: Patina Studio API
+  version: "1.0.0"
+  description: |
+    JSON API of the Patina studio (ARCHITECTURE.md §14). Authentication uses
+    the scs session cookie; every mutating request must carry the CSRF token
+    in the X-CSRF-Token header (returned by login and auth/me). Errors use
+    the envelope { error: { code, message, fields } } with HTTP 400/401/403/
+    404/409/422.
+servers:
+  - url: /admin/api/v1
+
+paths:
+  /auth/login:
+    post:
+      summary: Log in with credentials
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Session established (Set-Cookie), session token renewed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "401":
+          description: Invalid credentials or inactive user (generic message)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /auth/logout:
+    post:
+      summary: Destroy the session
+      operationId: logout
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "204": { description: Session destroyed }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /auth/me:
+    get:
+      summary: Current user and fresh CSRF token
+      operationId: authMe
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "401": { description: No session }
+
+  /classes:
+    get:
+      summary: List classes
+      operationId: listClasses
+      responses:
+        "200":
+          description: Classes ordered by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Class"
+    post:
+      summary: Create a class
+      description: Requires the global permission classes.manage.
+      operationId: createClass
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClassInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Class"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /classes/{id}:
+    get:
+      summary: Get one class
+      operationId: getClass
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "200":
+          description: The class
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Class"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      summary: Replace the definition
+      operationId: updateClass
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClassInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Class"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      summary: Delete an unused class
+      operationId: deleteClass
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: The class still has objects
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /objects:
+    get:
+      summary: List root objects or children of one parent
+      operationId: listObjects
+      parameters:
+        - name: parent_id
+          in: query
+          schema: { type: string, pattern: "^[0-9]+$" }
+          description: Absent lists the roots.
+      responses:
+        "200":
+          description: Nodes ordered by sort index and key
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Object"
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create a folder or object
+      operationId: createObject
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObjectInput"
+      responses:
+        "201":
+          description: Created (object, folders carry no version history)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Object"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /objects/{id}:
+    get:
+      summary: One object with class definition and version history
+      operationId: getObject
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+      responses:
+        "200":
+          description: Object detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectDetail"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      summary: Save the working state
+      description: >
+        Writes a save version; for unpublished objects the live row is
+        updated as well. A save whose content hash equals the newest
+        version writes no version row (SkippedDuplicate) and reports the
+        latest version number instead.
+      operationId: saveObject
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveRequest"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResult"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Stale base_version (optimistic locking)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      summary: Delete an object without children
+      operationId: deleteObject
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /objects/{id}/publish:
+    post:
+      summary: Publish the newest version
+      operationId: publishObject
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BaseVersionRequest"
+      responses:
+        "200":
+          description: Published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResult"
+        "409": { $ref: "#/components/responses/Conflict" }
+  /objects/{id}/unpublish:
+    post:
+      summary: Take the object offline
+      operationId: unpublishObject
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BaseVersionRequest"
+      responses:
+        "200":
+          description: Unpublished
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResult"
+        "409": { $ref: "#/components/responses/Conflict" }
+  /objects/{id}/restore:
+    post:
+      summary: Load an old version into the working state
+      operationId: restoreObject
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                number: { type: integer, minimum: 1 }
+              required: [number]
+      responses:
+        "200":
+          description: Restored (new save version with restored_from)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResult"
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    CSRFToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema: { type: string }
+  responses:
+    BadRequest:
+      description: Malformed request or validation failure
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: Missing permission or CSRF mismatch
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: Element does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Conflict:
+      description: Conflict (duplicate key, children present, stale base version)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    LoginRequest:
+      type: object
+      properties:
+        username: { type: string }
+        password: { type: string }
+      required: [username, password]
+    SessionResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        csrf_token: { type: string }
+      required: [user, csrf_token]
+    User:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        username: { type: string }
+        email: { type: string }
+        display_name: { type: string }
+        language: { type: string }
+        is_admin: { type: boolean }
+        active: { type: boolean }
+    ClassInput:
+      type: object
+      properties:
+        name: { type: string, pattern: "^[A-Za-z][A-Za-z0-9_]*$" }
+        definition: { description: JSON class definition (fields), type: object }
+      required: [name, definition]
+    Class:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        definition: { type: object }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ObjectInput:
+      type: object
+      properties:
+        kind: { type: string, enum: [folder, object] }
+        key: { type: string, minLength: 1, maxLength: 255 }
+        parent_id: { type: integer, format: int64, nullable: true }
+        class: { type: string, description: Class name; required for objects }
+        data: { type: object, description: Field values; required for objects }
+        sort_index: { type: integer }
+    Object:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        parent_id: { type: integer, format: int64, nullable: true }
+        key: { type: string }
+        path: { type: string }
+        type: { type: string, enum: [folder, object] }
+        class_id: { type: integer, format: int64, nullable: true }
+        class_name: { type: string, nullable: true }
+        published: { type: boolean }
+        data: { type: object }
+        sort_index: { type: integer }
+        updated_at: { type: string, format: date-time }
+    ObjectDetail:
+      type: object
+      properties:
+        object: { $ref: "#/components/schemas/Object" }
+        class_name: { type: string, nullable: true }
+        class_definition: { type: object, nullable: true }
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Version"
+    Version:
+      type: object
+      properties:
+        number: { type: integer }
+        kind: { type: string, enum: [save, publish, unpublish] }
+        note: { type: string, nullable: true }
+        restored_from: { type: integer, nullable: true }
+        schema_version: { type: integer }
+        pinned: { type: boolean }
+        created_at: { type: string, format: date-time }
+        user_id: { type: integer, format: int64, nullable: true }
+    SaveRequest:
+      type: object
+      properties:
+        data: { type: object }
+        base_version: { type: integer, minimum: 0 }
+        note: { type: string, nullable: true }
+      required: [data, base_version]
+    BaseVersionRequest:
+      type: object
+      properties:
+        base_version: { type: integer, minimum: 0 }
+      required: [base_version]
+    VersionResult:
+      type: object
+      properties:
+        version: { type: integer, description: New (or, on skipped duplicates, latest) version number }
+        skipped_duplicate: { type: boolean }
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            fields:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
