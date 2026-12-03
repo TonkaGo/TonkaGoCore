@@ -117,6 +117,13 @@ Nächstes kommt, welche Entscheidungen gelten.
       Bricks add/sortieren/remove/ausschneiden/kopieren/einfügen +
       Drag&Drop-Reordering), Publish sendet Area-Zeilen; Commits 60b4e42,
       6d5a4c0, 818245e
+- [x] Test-Layout + Layout-Vorschau: templates/site (layout.html +
+      default.html [content/sidebar] + home.html [hero/content/sidebar],
+      Areas als umrandete Blöcke mit Area-/Brick-Markern),
+      RenderLayout im Render-Engine-Port, Preview-Endpoint
+      /documents/{id}/preview (Session+can_view, noindex, rendert
+      Live-Editables in das Seiten-Template), Vorschau-Link im
+      DocumentTab; Commit f16a7d0
 - [x] Assets in den Inhalts-Bereich integriert: Seiten/Assets/Objektbaum
       als Accordions in EINER Spalte; separates „Assets“-Header-Area
       entfernt (Header nur noch Inhalte/Verwaltung); Commit 7424928
