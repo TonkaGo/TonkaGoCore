@@ -109,7 +109,7 @@ func TestMissingUserIsNotFound(t *testing.T) {
 	if found != nil {
 		t.Fatal("unknown user must return nil")
 	}
-	if err := repo.UpdatePassword(db.Ctx, 999, "hash"); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("update password = %v, want store.ErrNotFound", err)
+	if err := repo.UpdatePassword(db.Ctx, 999, "hash"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("update password = %v, want core.ErrNotFound", err)
 	}
 }

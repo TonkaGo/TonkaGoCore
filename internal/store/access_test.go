@@ -110,7 +110,7 @@ func TestUnknownUserIsNotFound(t *testing.T) {
 	db := dbtest.New(t)
 
 	_, err := store.NewAccess(db.Queries()).Load(db.Ctx, 999)
-	if !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("load = %v, want store.ErrNotFound", err)
+	if !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("load = %v, want core.ErrNotFound", err)
 	}
 }
