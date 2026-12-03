@@ -807,13 +807,14 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
 | Voll-Seiten-Cache | Anwendung vs. Reverse Proxy | Phase 6 |
 | Suche | Postgres-Volltext vs. Meilisearch | Phase 6 |
 | Zwei-Faktor-Login | v1 oder später | Phase 1 (offen geblieben) |
-| Block-/Areablock-Konzept | Einfache Blocks vs. verschachtelte Areablocks | Phase 4 |
 | Plugin-Mechanismus | WASM (`wazero`) vs. Subprozess mit RPC | nach v1 |
 
 ### Entschieden
 
 | Thema | Entscheidung |
 |---|---|
+| Studio-UX | Alles per Klick/Input editierbar: Listen-Übersichten mit Sortierung, Formulare aus der Klassendefinition, interner Suche im Baum; Assets mit Ordnerorganisation, Bildbearbeitung und Thumbnail-Fokuspunkt |
+| Editable-Bricks | Bricks als **separate Erweiterungen** (Template + Daten + optionale Komponenten-CSS/JS), im Seitentemplate per Name eingebaut; wiederholbar/sortierbar; Studio-Assets vollständig von der Kundenseite getrennt |
 | Implementierungssprache | Go |
 | Studio-UI | **React + TypeScript + Vite** als eigenständige SPA in `frontend/`; `bun` als Paketmanager; `zustand` für Tabs/Dirty-State; der typisierte API-Client wird aus `openapi/admin-v1.yaml` generiert (`openapi-typescript`). Die server-seitigen Studio-Seiten (html/template) wurden entfernt; die Site rendert weiter server-seitig |
 | Studio-Auslieferung | `frontend/dist/` als Ordner im Image (`PATINA_ADMIN_DIST_DIR`), nicht per `embed` — Frontend-Updates erfordern ein neues Image, aber kein Go-Binary-Wachstum |
@@ -843,14 +844,36 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
       SPA-Gerüst (bun/Vite/SCSS/zustand) → Baum + Multi-Tab-Studio →
       server-seitige Studio-Seiten entfernen → Docker/CI mit `dist/`
 
-**Phase 3: Assets (ca. 2 Wochen)**
-- [ ] Upload, Ordnerbaum, Metadaten, Storage-Abstraktion
-- [ ] Thumbnails, Verwendungsnachweis
+**Phase 3: Assets**
+- [ ] Upload, Ordnerbaum, Listen-Übersichten, Storage-Abstraktion
+- [ ] Metadaten: Alt-Text/Titel pro Sprache, Copyright, SEO-Texte
+- [ ] Thumbnails mit **Fokuspunkt** pro Bild (Ausschnitt um den gesetzten Punkt)
+- [ ] Direkte Bildbearbeitung im Studio (Zuschneiden/Drehen, neue Version statt Datei-Überschreibung)
+- [ ] Verwendungsnachweis
+- [ ] Interne Suche über den Asset-Baum (Name, Metadaten)
 
-**Phase 4: Dokumente und Inline-Editing (4–6 Wochen)**
+**Phase 4: Dokumente und Inline-Editing**
 - [ ] Dokumentenbaum, Templates, Editables (input, wysiwyg, image, link, block)
-- [ ] Edit-Modus im Renderer, `editor.js`, Entwürfe, Veröffentlichen
+- [ ] **Bricks als eigene Erweiterungen:** Jeder Brick ist ein in sich
+      geschlossenes Stück (Template + Daten + ggf. CSS/JS im Studio-Bundle),
+      das im Seitentemplate per Name eingebaut wird; Blöcke sind
+      wiederholbar und sortierbar. Studio-CSS/JS bleibt komplett getrennt
+      von der Kundenseite
+- [ ] Edit-Modus im Renderer, Editoren im Patina-Studio, Entwürfe, Veröffentlichen
 - [ ] Frontend-Auslieferung mit Cache
+
+**Phase 4b: Klassen-Werkzeuge**
+- [ ] Klassen-Export/Import als JSON-Paket (Definition + Feldtypen), inkl.
+      Warnung bei Typkonflikten
+
+**Phase 5: Mehrsprachigkeit, SEO, Navigation**
+- [ ] Sprachen, Übersetzungsgruppen, Sprachumschalter, `hreflang`
+- [ ] SEO-Felder pro Dokument (Title, Description, Canonical, Robots, OG-Bild)
+- [ ] Navigation, Breadcrumbs, Statische Übersetzungstexte
+
+**Phase 6: Feinschliff (laufend)**
+- [ ] Interne Suche (Dokumente/Objekte), Voll-Seiten-Cache-Entscheidung,
+      Backups, Metriken, Performance, Sicherheits-Review, Dokumentation
 
 **Phase 5: Mehrsprachigkeit, SEO, Navigation (ca. 3 Wochen)**
 - [ ] Sprachen, Übersetzungsgruppen, Sprachumschalter, `hreflang`
