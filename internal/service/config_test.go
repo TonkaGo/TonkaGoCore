@@ -156,6 +156,36 @@ func TestVersionRetentionIsConfigurable(t *testing.T) {
 	}
 }
 
+func TestCORSAndStudioDistAreConfigurable(t *testing.T) {
+	clearPatinaEnv(t)
+	t.Setenv("PATINA_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("PATINA_SESSION_SECRET", strings.Repeat("s", 64))
+	t.Setenv("PATINA_CORS_ALLOWED_ORIGINS", " http://localhost:5173, https://studio.example.com ")
+	t.Setenv("PATINA_ADMIN_DIST_DIR", "/app/admin-dist")
+
+	config, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if len(config.AllowedOrigins) != 2 ||
+		config.AllowedOrigins[0] != "http://localhost:5173" ||
+		config.AllowedOrigins[1] != "https://studio.example.com" {
+		t.Fatalf("allowed origins = %v", config.AllowedOrigins)
+	}
+	if config.AdminDistDir != "/app/admin-dist" {
+		t.Fatalf("admin dist dir = %q", config.AdminDistDir)
+	}
+
+	t.Setenv("PATINA_CORS_ALLOWED_ORIGINS", "")
+	empty, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if empty.AllowedOrigins != nil {
+		t.Fatalf("empty origins = %v", empty.AllowedOrigins)
+	}
+}
+
 func TestEnsureDataDirsCreatesDirectories(t *testing.T) {
 	dataDir := t.TempDir()
 	config := Config{DataDir: dataDir}

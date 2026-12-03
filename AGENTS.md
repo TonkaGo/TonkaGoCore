@@ -79,14 +79,14 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Als Nächstes
 
 1. SPA-Gerüst `frontend/` (bun/Vite/TS/SCSS/zustand, API-Client aus der
-   OpenAPI-Spec, Auth-Flow)
-2. Patina-Studio: Baum links, Multi-Tab-Workspace rechts (Klassen-Tabs,
-   Objekt-Tabs mit Formular/Publish/Versions-Historie, dirty-Flags)
-3. Backend: CORS (`PATINA_CORS_ALLOWED_ORIGINS`) + SPA-Auslieferung
+   OpenAPI-Spec, Auth-Flow) — **erledigt**, Commit e1c0caa
+2. Backend: CORS (`PATINA_CORS_ALLOWED_ORIGINS`) + SPA-Auslieferung
    (`PATINA_ADMIN_DIST_DIR`), server-seitige Studio-Seiten entfernen
-4. Docker (bun-Build-Stage) + CI-Frontend-Job
-5. Danach fachliche Phasen: Assets → Dokumente/Inline-Editing →
-   Mehrsprachigkeit/SEO/Navigation gemäß `ARCHITECTURE.md` §18
+3. Docker (bun-Build-Stage) + CI-Frontend-Job
+4. Danach fachliche Phasen gemäß `ARCHITECTURE.md` §18 (Studio-UX:
+   Listen/Forms/Suche; Assets mit Bildbearbeitung + Thumbnail-Fokuspunkt;
+   Editable-Bricks als separate Erweiterungen; Klassen-Export/Import;
+   Mehrsprachigkeit/SEO/Navigation)
 
 ## Build/Test-Befehle
 
