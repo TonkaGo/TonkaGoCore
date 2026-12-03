@@ -1,5 +1,7 @@
 {{ define "content" }}
-<h1>{{ .Document.Path }}</h1>
+<div class="page-hero">
+  <h1>{{ .Document.NavName }}{{ if not .Document.NavName }}{{ .Document.Path }}{{ end }}</h1>
+</div>
 <div class="patina-area" data-area="hero">{{ .Areas.hero }}</div>
 <div class="two-col">
   <div class="patina-area" data-area="content">{{ .Areas.content }}</div>

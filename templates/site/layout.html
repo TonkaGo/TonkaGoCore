@@ -1,52 +1,70 @@
 <!doctype html>
-<html lang="de">
+<html lang="{{ .Document.Language }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ .Document.Path }} — Patina Vorschau</title>
+  <title>{{ if .Document.Title }}{{ .Document.Title }}{{ else }}{{ .Document.NavName }} — Patina{{ end }}</title>
+  <!-- Site-CSS: vollständig vom CMS getrennt (Patina-Studio bringt sein eigenes Bundle mit). -->
   <style>
-    :root { --line: #d8d4cc; --muted: #8a8578; --accent: #1a7f7f; }
+    :root {
+      --site-bg: #faf9f7;
+      --site-surface: #ffffff;
+      --site-ink: #23282d;
+      --site-muted: #6f6f6f;
+      --site-accent: #0e7c7b;
+      --site-accent-dark: #0a5c5b;
+      --site-line: #e4e0d8;
+      --site-radius: 10px;
+      --site-shadow: 0 2px 10px rgb(35 40 45 / 7%);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: #f6f5f2; color: #222; }
-    header.site { background: #fff; border-bottom: 2px solid var(--accent); padding: 1rem 2rem; }
-    header.site .brand { font-weight: 700; color: var(--accent); }
-    main { max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
-    .patina-area {
-      border: 2px dashed var(--muted);
-      border-radius: 8px;
-      padding: 1rem;
-      margin: 1rem 0;
-      min-height: 4rem;
-      background: #fff;
-    }
-    .patina-area[data-area]::before {
-      content: "Area: " attr(data-area);
-      display: block;
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      margin-bottom: 0.5rem;
-    }
-    .patina-brick { border: 1px solid var(--line); border-radius: 6px; padding: 0.75rem; margin: 0.5rem 0; background: #fbfaf8; }
-    .patina-brick[data-brick]::before {
-      content: "Brick: " attr(data-brick);
-      display: block;
-      font-size: 0.7rem;
-      color: var(--accent);
-      margin-bottom: 0.25rem;
-    }
-    .patina-empty { color: var(--muted); font-style: italic; }
-    .two-col { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
-    @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+    body { margin: 0; background: var(--site-bg); color: var(--site-ink); font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; }
+    a { color: var(--site-accent); }
+
+    .site-header { background: var(--site-surface); border-bottom: 1px solid var(--site-line); box-shadow: var(--site-shadow); }
+    .site-header-inner { max-width: 64rem; margin: 0 auto; padding: 0.9rem 1.5rem; display: flex; align-items: center; gap: 2rem; }
+    .site-brand { font-size: 1.3rem; font-weight: 800; color: var(--site-accent); letter-spacing: -0.02em; }
+    .site-nav { display: flex; gap: 1.25rem; margin-left: auto; }
+    .site-nav a { color: var(--site-ink); text-decoration: none; font-weight: 500; padding: 0.3rem 0.2rem; border-bottom: 2px solid transparent; }
+    .site-nav a:hover { color: var(--site-accent); border-bottom-color: var(--site-accent); }
+
+    .site-main { max-width: 64rem; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+    .page-hero { background: linear-gradient(135deg, var(--site-accent), var(--site-accent-dark)); color: #fff; border-radius: var(--site-radius); padding: 2.5rem 2rem; margin-bottom: 1.5rem; }
+    .page-hero h1 { margin: 0; font-size: 2rem; letter-spacing: -0.02em; }
+
+    .patina-area { border: 2px dashed var(--site-line); border-radius: var(--site-radius); padding: 1rem; margin: 1rem 0; min-height: 3rem; background: var(--site-surface); }
+    .patina-area[data-area]::before { content: "Bereich: " attr(data-area); display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--site-muted); margin-bottom: 0.6rem; }
+    .patina-brick { border: 1px solid var(--site-line); border-radius: 8px; padding: 0.9rem; margin: 0.6rem 0; background: #fbfaf8; }
+    .patina-brick[data-brick]::before { content: "Brick: " attr(data-brick); display: block; font-size: 0.7rem; color: var(--site-accent); margin-bottom: 0.3rem; }
+    .patina-empty { color: var(--site-muted); font-style: italic; }
+    .patina-brick h2 { margin: 0.2rem 0; letter-spacing: -0.01em; }
+
+    .two-col { display: grid; grid-template-columns: 2fr 1fr; gap: 1.25rem; align-items: start; }
+
+    .site-footer { background: #23282d; color: #cfcbc4; margin-top: 3rem; }
+    .site-footer-inner { max-width: 64rem; margin: 0 auto; padding: 2rem 1.5rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .site-footer a { color: #9fd0cf; }
   </style>
 </head>
 <body>
-  <header class="site">
-    <span class="brand">Patina</span>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <span class="site-brand">Patina</span>
+      <nav class="site-nav">
+        {{ range .Navigation }}
+        <a href="{{ .URL }}"{{ if .Active }} aria-current="page"{{ end }}>{{ .Label }}</a>
+        {{ end }}
+      </nav>
+    </div>
   </header>
-  <main>
+  <main class="site-main">
     {{ block "content" . }}{{ end }}
   </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>© {{ .Year }} {{ .SiteName }}</span>
+      <span>Betrieben mit Patina</span>
+    </div>
+  </footer>
 </body>
 </html>

@@ -54,6 +54,24 @@ func NewSettingsService(store SettingsStore) *SettingsService {
 	return &SettingsService{store: store}
 }
 
+// ValueOf reads one setting as string (empty when missing).
+func (s *SettingsService) ValueOf(ctx context.Context, key string) string {
+	rows, err := s.store.List(ctx)
+	if err != nil {
+		return ""
+	}
+	for _, row := range rows {
+		if row.Key != key {
+			continue
+		}
+		var value string
+		if err := json.Unmarshal(row.Value, &value); err == nil {
+			return value
+		}
+	}
+	return ""
+}
+
 // Catalog returns the editable settings with their current values.
 func (s *SettingsService) Catalog(ctx context.Context) ([]map[string]any, error) {
 	rows, err := s.store.List(ctx)

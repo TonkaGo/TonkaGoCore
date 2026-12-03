@@ -69,3 +69,10 @@ type NewDocument struct {
 	SortIndex int
 	CreatedBy *int64
 }
+
+// NavEntry is one navigation link rendered by the site layout.
+type NavEntry struct {
+	URL    string
+	Label  string
+	Active bool
+}
