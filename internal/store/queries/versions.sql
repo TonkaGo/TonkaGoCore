@@ -77,3 +77,7 @@ WHERE element_type = $1 AND element_id = $2;
 -- name: DeleteStaleDrafts :execrows
 DELETE FROM version_drafts
 WHERE updated_at < now() - make_interval(days => $1::int);
+
+-- name: ListVersionedElements :many
+SELECT DISTINCT element_type, element_id FROM versions
+ORDER BY element_type, element_id;

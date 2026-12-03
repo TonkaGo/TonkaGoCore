@@ -156,8 +156,11 @@ func (r *Objects) Create(ctx context.Context, object core.Object, firstVersion c
 	if firstVersion.Version == 0 {
 		firstVersion.Version = 1
 	}
-	if err := insertVersionCommand(ctx, queries, firstVersion); err != nil {
-		return core.Object{}, err
+	// Folders carry no version history and no relations (§5.7).
+	if firstVersion.Kind != "" {
+		if err := insertVersionCommand(ctx, queries, firstVersion); err != nil {
+			return core.Object{}, err
+		}
 	}
 	if err := mirrorRelations(ctx, queries, core.RelationTargetObject, row.ID, firstVersion.Relations); err != nil {
 		return core.Object{}, err
