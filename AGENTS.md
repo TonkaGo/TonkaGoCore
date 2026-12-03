@@ -81,12 +81,16 @@ Nächstes kommt, welche Entscheidungen gelten.
 1. SPA-Gerüst `frontend/` (bun/Vite/TS/SCSS/zustand, API-Client aus der
    OpenAPI-Spec, Auth-Flow) — **erledigt**, Commit e1c0caa
 2. Backend: CORS (`PATINA_CORS_ALLOWED_ORIGINS`) + SPA-Auslieferung
-   (`PATINA_ADMIN_DIST_DIR`), server-seitige Studio-Seiten entfernen
-3. Docker (bun-Build-Stage) + CI-Frontend-Job
-4. Danach fachliche Phasen gemäß `ARCHITECTURE.md` §18 (Studio-UX:
-   Listen/Forms/Suche; Assets mit Bildbearbeitung + Thumbnail-Fokuspunkt;
-   Editable-Bricks als separate Erweiterungen; Klassen-Export/Import;
-   Mehrsprachigkeit/SEO/Navigation)
+   (`PATINA_ADMIN_DIST_DIR`, NotFound-Fallback) — **erledigt**, Commit
+   b8ffb9e; server-seitige Studio-Seiten entfernen erst, wenn die
+   Studio-Tabs Klassen-/Objekt-Editing voll abdecken
+3. Docker (bun-Build-Stage) + CI-Frontend-Job — **erledigt**, Commit 5db6e75
+4. Patina-Studio-Inhalt: Klassen-Tab (Editor) und Objekt-Tab (Formular aus
+   der Klassendefinition, Save/Publish/Versions-Historie), Dashboard-Tab,
+   Listen-Übersichten und Suche im Baum
+5. Danach: server-seitige Studio-Seiten entfernen; fachliche Phasen gemäß
+   `ARCHITECTURE.md` §18 (Assets mit Bildbearbeitung + Fokuspunkt,
+   Editable-Bricks, Klassen-Export/Import, Suche, SEO)
 
 ## Build/Test-Befehle
 
