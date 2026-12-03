@@ -1,0 +1,684 @@
+package admin
+
+// JSON API of the studio (ARCHITECTURE.md §14): /admin/api/v1. Handlers
+// contain no business logic; they decode requests, call the services and
+// map domain errors onto the API error envelope.
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/core/fields"
+	"github.com/patina-cms/patina/internal/service"
+)
+
+// apiError is the envelope of every non-2xx response.
+type apiError struct {
+	Error struct {
+		Code    string              `json:"code"`
+		Message string              `json:"message"`
+		Fields  map[string][]string `json:"fields,omitempty"`
+	} `json:"error"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	encoder := json.NewEncoder(w)
+	_ = encoder.Encode(payload)
+}
+
+func writeAPIError(w http.ResponseWriter, status int, code, message string, fieldErrors map[string][]string) {
+	envelope := apiError{}
+	envelope.Error.Code = code
+	envelope.Error.Message = message
+	envelope.Error.Fields = fieldErrors
+	writeJSON(w, status, envelope)
+}
+
+// mapServiceError translates domain errors onto status, code and message.
+func mapServiceError(err error) (int, string, string, map[string][]string) {
+	switch {
+	case errors.Is(err, core.ErrForbidden):
+		return http.StatusForbidden, "forbidden", "Keine Berechtigung dafür.", nil
+	case errors.Is(err, core.ErrNotFound):
+		return http.StatusNotFound, "not_found", "Nicht gefunden.", nil
+	case errors.Is(err, core.ErrConflict):
+		return http.StatusConflict, "conflict", "Konflikt.", nil
+	case errors.Is(err, service.ErrInvalidCredentials), errors.Is(err, service.ErrInactiveUser):
+		// Intentionally generic (ARCHITECTURE.md §13).
+		return http.StatusUnauthorized, "invalid_credentials", "Ungültige Zugangsdaten.", nil
+	}
+	var validationErrors *fields.ValidationErrors
+	if errors.As(err, &validationErrors) {
+		return http.StatusBadRequest, "validation_failed", validationErrors.Error(), validationErrors.Fields()
+	}
+	var schemaErr *fields.SchemaError
+	if errors.As(err, &schemaErr) {
+		return http.StatusBadRequest, "validation_failed", schemaErr.Error(), nil
+	}
+	return http.StatusInternalServerError, "internal_error", "internal server error", nil
+}
+
+// respondError maps a domain error and writes the envelope; it logs
+// unexpected errors like the HTML handlers did.
+func respondError(w http.ResponseWriter, r *http.Request, err error) {
+	status, code, message, fieldErrors := mapServiceError(err)
+	if status == http.StatusInternalServerError {
+		internalError(w, r, err)
+		return
+	}
+	writeAPIError(w, status, code, message, fieldErrors)
+}
+
+// decodeJSON reads the request body with UseNumber so object data keeps
+// the project-wide JSON convention (integer/float distinction).
+func decodeJSON(r *http.Request, target any) error {
+	decoder := json.NewDecoder(r.Body)
+	decoder.UseNumber()
+	return decoder.Decode(target)
+}
+
+// Router builds the JSON API routes under /admin/api/v1. They share the
+// session middleware with the legacy HTML routes until the studio pages
+// are retired.
+func apiRouter(state *service.AppState) chi.Router {
+	api := chi.NewRouter()
+	api.Post("/auth/login", apiLogin(state))
+	api.Post("/auth/logout", apiLogout(state))
+	api.Get("/auth/me", apiMe(state))
+	api.Get("/classes", apiListClasses(state))
+	api.Post("/classes", apiWithCSRF(state, apiCreateClass(state)))
+	api.Get("/classes/{id}", apiGetClass(state))
+	api.Put("/classes/{id}", apiWithCSRF(state, apiUpdateClass(state)))
+	api.Delete("/classes/{id}", apiWithCSRF(state, apiDeleteClass(state)))
+	api.Get("/objects", apiListObjects(state))
+	api.Post("/objects", apiWithCSRF(state, apiCreateObject(state)))
+	api.Get("/objects/{id}", apiGetObject(state))
+	api.Put("/objects/{id}", apiWithCSRF(state, apiSaveObject(state)))
+	api.Post("/objects/{id}/publish", apiWithCSRF(state, apiPublishObject(state)))
+	api.Post("/objects/{id}/unpublish", apiWithCSRF(state, apiUnpublishObject(state)))
+	api.Post("/objects/{id}/restore", apiWithCSRF(state, apiRestoreObject(state)))
+	api.Delete("/objects/{id}", apiWithCSRF(state, apiDeleteObject(state)))
+	return api
+}
+
+// apiWithCSRF validates the X-CSRF-Token header for mutating requests.
+func apiWithCSRF(state *service.AppState, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		expected := state.Sessions.GetString(r.Context(), sessionCSRF)
+		provided := r.Header.Get("X-CSRF-Token")
+		if expected == "" || subtle.ConstantTimeCompare([]byte(expected), []byte(provided)) != 1 {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "CSRF-Token fehlt oder ist ungültig.", nil)
+			return
+		}
+		next(w, r)
+	}
+}
+
+// apiUser loads the session user; ok is false after writing the response.
+func apiUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (int64, core.UserAccess, bool) {
+	if !state.Sessions.Exists(r.Context(), sessionUserID) {
+		writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
+		return 0, core.UserAccess{}, false
+	}
+	userID := state.Sessions.GetInt64(r.Context(), sessionUserID)
+	access, err := state.Auth.Access(r.Context(), userID)
+	if err != nil {
+		respondError(w, r, err)
+		return 0, core.UserAccess{}, false
+	}
+	return userID, access, true
+}
+
+// --- auth ---
+
+// userJSON serializes the safe user fields (snake_case per API
+// conventions); the password hash never leaves the backend.
+func userJSON(user core.User) map[string]any {
+	return map[string]any{
+		"id":           user.ID,
+		"username":     user.Username,
+		"email":        user.Email,
+		"display_name": user.DisplayName,
+		"language":     user.Language,
+		"is_admin":     user.IsAdmin,
+		"active":       user.Active,
+	}
+}
+
+func apiLogin(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			Username string `json:"username"`
+			Password string `json:"password"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		user, err := state.Auth.Login(r.Context(), request.Username, request.Password)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if err := state.Sessions.RenewToken(r.Context()); err != nil {
+			internalError(w, r, err)
+			return
+		}
+		token, err := randomToken()
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+		state.Sessions.Put(r.Context(), sessionUserID, user.ID)
+		state.Sessions.Put(r.Context(), sessionCSRF, token)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"user":       userJSON(user),
+			"csrf_token": token,
+		})
+	}
+}
+
+func apiLogout(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := state.Sessions.Destroy(r.Context()); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func apiMe(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, _, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		user, err := state.Auth.FindUser(r.Context(), userID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if user == nil {
+			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"user":       userJSON(*user),
+			"csrf_token": state.Sessions.GetString(r.Context(), sessionCSRF),
+		})
+	}
+}
+
+// --- classes ---
+
+func classResponse(w http.ResponseWriter, r *http.Request, state *service.AppState, class core.ObjectClass, status int) {
+	definition, err := service.ParsedDefinition(class)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	writeJSON(w, status, map[string]any{
+		"id":         class.ID,
+		"name":       class.Name,
+		"definition": definition,
+		"created_at": class.CreatedAt,
+		"updated_at": class.UpdatedAt,
+	})
+}
+
+func apiListClasses(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		classes, err := state.Classes.List(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(classes))
+		for _, class := range classes {
+			definition, err := service.ParsedDefinition(class)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			rows = append(rows, map[string]any{
+				"id":         class.ID,
+				"name":       class.Name,
+				"definition": definition,
+				"created_at": class.CreatedAt,
+				"updated_at": class.UpdatedAt,
+			})
+		}
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+func apiCreateClass(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Name       string          `json:"name"`
+			Definition json.RawMessage `json:"definition"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		class, err := state.Classes.Create(r.Context(), access, request.Name, request.Definition)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{
+			"id":         class.ID,
+			"name":       class.Name,
+			"created_at": class.CreatedAt,
+			"user_id":    userID,
+		})
+	}
+}
+
+func apiGetClass(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		class, err := state.Classes.Get(r.Context(), id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if class == nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			return
+		}
+		classResponse(w, r, state, *class, http.StatusOK)
+	}
+}
+
+func apiUpdateClass(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Definition json.RawMessage `json:"definition"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		class, err := state.Classes.Update(r.Context(), access, id, request.Definition)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		classResponse(w, r, state, class, http.StatusOK)
+	}
+}
+
+func apiDeleteClass(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		if err := state.Classes.Delete(r.Context(), access, id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// --- objects ---
+
+func objectResponse(state *service.AppState, w http.ResponseWriter, r *http.Request, object core.Object, status int) {
+	className := any(nil)
+	if object.ClassID != nil {
+		class, err := state.Classes.Get(r.Context(), *object.ClassID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if class != nil {
+			className = class.Name
+		}
+	}
+	var data json.RawMessage
+	if len(object.Data) > 0 {
+		data = object.Data
+	} else {
+		data = json.RawMessage("{}")
+	}
+	writeJSON(w, status, map[string]any{
+		"id":         object.ID,
+		"parent_id":  object.ParentID,
+		"key":        object.Key,
+		"path":       object.Path,
+		"type":       object.Type,
+		"class_id":   object.ClassID,
+		"class_name": className,
+		"published":  object.Published,
+		"data":       data,
+		"sort_index": object.SortIndex,
+		"updated_at": object.UpdatedAt,
+	})
+}
+
+// apiID parses the {id} path parameter; garbage answers 404.
+func apiID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id < 1 {
+		writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+		return 0, false
+	}
+	return id, true
+}
+
+func apiListObjects(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var nodes []core.Object
+		if raw := r.URL.Query().Get("parent_id"); raw != "" {
+			parentID, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || parentID < 1 {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige parent_id.", nil)
+				return
+			}
+			nodes, err = state.Objects.ListChildren(r.Context(), access, parentID)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+		} else {
+			var err error
+			nodes, err = state.Objects.ListRoots(r.Context(), access)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
+		rows := make([]map[string]any, 0, len(nodes))
+		for _, node := range nodes {
+			className := any(nil)
+			if node.ClassID != nil {
+				class, err := state.Classes.Get(r.Context(), *node.ClassID)
+				if err != nil {
+					respondError(w, r, err)
+					return
+				}
+				if class != nil {
+					className = class.Name
+				}
+			}
+			rows = append(rows, map[string]any{
+				"id":         node.ID,
+				"parent_id":  node.ParentID,
+				"key":        node.Key,
+				"path":       node.Path,
+				"type":       node.Type,
+				"class_name": className,
+				"published":  node.Published,
+				"updated_at": node.UpdatedAt,
+			})
+		}
+		_ = userID
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+func apiCreateObject(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Kind      string         `json:"kind"`
+			Key       string         `json:"key"`
+			ParentID  *int64         `json:"parent_id"`
+			Class     string         `json:"class"`
+			Data      map[string]any `json:"data"`
+			SortIndex int            `json:"sort_index"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		var object core.Object
+		var err error
+		if request.Kind == core.ObjectTypeFolder {
+			object, err = state.Objects.CreateFolder(r.Context(), access, userID, request.ParentID, request.Key, request.SortIndex)
+		} else {
+			object, err = state.Objects.CreateObject(r.Context(), access, userID, request.ParentID, request.Key, request.Class, request.Data, request.SortIndex)
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		objectResponse(state, w, r, object, http.StatusCreated)
+	}
+}
+
+func apiGetObject(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		object, err := state.Objects.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if object == nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			return
+		}
+
+		detail := map[string]any{"object": object}
+		if object.Type == core.ObjectTypeObject && object.ClassID != nil {
+			class, err := state.Classes.Get(r.Context(), *object.ClassID)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if class != nil {
+				definition, err := service.ParsedDefinition(*class)
+				if err != nil {
+					respondError(w, r, err)
+					return
+				}
+				detail["class_name"] = class.Name
+				detail["class_definition"] = definition
+			}
+		}
+		history, err := state.Objects.History(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		versions := make([]map[string]any, 0, len(history))
+		for _, version := range history {
+			versions = append(versions, map[string]any{
+				"number":         version.Number,
+				"kind":           version.Kind,
+				"note":           version.Note,
+				"restored_from":  version.RestoredFrom,
+				"schema_version": version.SchemaVersion,
+				"pinned":         version.Pinned,
+				"created_at":     version.CreatedAt,
+				"user_id":        version.UserID,
+			})
+		}
+		detail["versions"] = versions
+		writeJSON(w, http.StatusOK, detail)
+	}
+}
+
+func apiSaveObject(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Data        map[string]any `json:"data"`
+			BaseVersion int            `json:"base_version"`
+			Note        *string        `json:"note"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		result, err := state.Objects.Save(r.Context(), access, userID, id, request.Data, request.BaseVersion, request.Note)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"version":           result.Version,
+			"skipped_duplicate": result.SkippedDuplicate,
+		})
+	}
+}
+
+func apiPublishObject(state *service.AppState) http.HandlerFunc {
+	return apiStatusAction(state, func(s *service.AppState, ctx requestContext) (core.ObjectVersionResult, error) {
+		return s.Objects.Publish(ctx.Ctx, ctx.Access, ctx.UserID, ctx.ID, ctx.BaseVersion)
+	})
+}
+
+func apiUnpublishObject(state *service.AppState) http.HandlerFunc {
+	return apiStatusAction(state, func(s *service.AppState, ctx requestContext) (core.ObjectVersionResult, error) {
+		return s.Objects.Unpublish(ctx.Ctx, ctx.Access, ctx.UserID, ctx.ID, ctx.BaseVersion)
+	})
+}
+
+type requestContext struct {
+	Ctx         context.Context
+	Access      core.UserAccess
+	UserID      int64
+	ID          int64
+	BaseVersion int
+}
+
+func apiStatusAction(state *service.AppState, action func(*service.AppState, requestContext) (core.ObjectVersionResult, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			BaseVersion int `json:"base_version"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		result, err := action(state, requestContext{
+			Ctx: r.Context(), Access: access, UserID: userID, ID: id, BaseVersion: request.BaseVersion,
+		})
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"version":           result.Version,
+			"skipped_duplicate": result.SkippedDuplicate,
+		})
+	}
+}
+
+func apiRestoreObject(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Number int `json:"number"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		result, err := state.Objects.Restore(r.Context(), access, userID, id, request.Number)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"version":           result.Version,
+			"skipped_duplicate": result.SkippedDuplicate,
+		})
+	}
+}
+
+func apiDeleteObject(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		if err := state.Objects.Delete(r.Context(), access, id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// --- helpers ---
