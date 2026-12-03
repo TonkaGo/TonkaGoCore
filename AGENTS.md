@@ -95,6 +95,15 @@ Nächstes kommt, welche Entscheidungen gelten.
       (BUILTIN_TEMPLATES_DIR entfällt), `docs/deployment.md` erweitert
       (sqlx→goose-Transfer, Sessions invalid, Hashes kompatibel);
       Compose-Smoke-Test grün; Commit 6d592d3
+- [x] Studio-Ablösung (1/6): REST-API — `openapi/admin-v1.yaml`
+      (Vertrag: Session-Cookie + `X-CSRF-Token`, snake_case, §14-Envelope)
+      + `internal/admin/api.go` (`/admin/api/v1`: auth login/logout/me,
+      classes CRUD, objects inkl. save/publish/unpublish/restore/delete)
+      über die bestehenden Services; PasswordHash verlässt das Backend
+      nie; 3 API-Tests (401/403/CSRF/409/400-Feldfehler, Lifecycle bis
+      Version 4); Commit 206bb03. `ARCHITECTURE.md` ist jetzt das einzige
+      Architektur-Dokument (Rust-Architektur + ARCHITECTURE_GO.md
+      verschmolzen, Commit fad3223)
 - [x] M7: CI — `test`-Job (gofmt/vet/golangci-lint 2.15.0/govulncheck/
       `sqlc diff`/`go test -race` mit Postgres-Service) plus parallele
       Jobs Docker-Build (Buildx + GHA-Cache) und `helm lint`+`template`;
