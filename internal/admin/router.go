@@ -26,11 +26,12 @@ const (
 )
 
 // Router builds the admin routes wrapped in the session middleware: the
-// JSON API under /admin/api/v1 and (until the React studio ships) the
-// legacy server-rendered pages.
+// JSON API under /admin/api/v1, (until the Patina-Studio covers all
+// features) the legacy server-rendered pages, and the built SPA for every
+// other /admin path.
 func Router(state *service.AppState, templates *render.TemplateEngine) http.Handler {
 	mux := chi.NewRouter()
-	mux.Mount("/admin/api/v1", apiRouter(state))
+	mux.Mount("/admin/api/v1", WithCORS(state)(apiRouter(state)))
 	mux.Get("/admin/login", loginForm(state, templates))
 	mux.Post("/admin/login", login(state, templates))
 	mux.Post("/admin/logout", logout(state))
@@ -48,6 +49,9 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Get("/admin/classes/{id}", classForm(state, templates))
 	mux.Post("/admin/classes/{id}", classUpdate(state))
 	mux.Post("/admin/classes/{id}/delete", classDelete(state))
+	// Every /admin path without a server-rendered route serves the built
+	// Patina-Studio (history fallback).
+	mux.NotFound(WithCORS(state)(SPAHandler(state.Config.AdminDistDir)).ServeHTTP)
 	return state.Sessions.LoadAndSave(mux)
 }
 
