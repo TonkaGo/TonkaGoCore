@@ -33,8 +33,7 @@ func (q *Queries) DeleteAsset(ctx context.Context, id int64) (int64, error) {
 }
 
 const getAssetByID = `-- name: GetAssetByID :one
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at
-FROM assets WHERE id = $1
+SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked FROM assets WHERE id = $1
 `
 
 func (q *Queries) GetAssetByID(ctx context.Context, id int64) (Asset, error) {
@@ -56,13 +55,13 @@ func (q *Queries) GetAssetByID(ctx context.Context, id int64) (Asset, error) {
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }
 
 const getAssetByPath = `-- name: GetAssetByPath :one
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at
-FROM assets WHERE path = $1
+SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked FROM assets WHERE path = $1
 `
 
 func (q *Queries) GetAssetByPath(ctx context.Context, path string) (Asset, error) {
@@ -84,6 +83,7 @@ func (q *Queries) GetAssetByPath(ctx context.Context, path string) (Asset, error
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }
@@ -91,7 +91,7 @@ func (q *Queries) GetAssetByPath(ctx context.Context, path string) (Asset, error
 const insertAsset = `-- name: InsertAsset :one
 INSERT INTO assets (parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at
+RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked
 `
 
 type InsertAssetParams struct {
@@ -141,6 +141,7 @@ func (q *Queries) InsertAsset(ctx context.Context, arg InsertAssetParams) (Asset
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }
@@ -180,8 +181,7 @@ func (q *Queries) InsertAssetVersion(ctx context.Context, arg InsertAssetVersion
 }
 
 const listAssetChildren = `-- name: ListAssetChildren :many
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at
-FROM assets WHERE parent_id = $1
+SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked FROM assets WHERE parent_id = $1
 ORDER BY type DESC, filename
 `
 
@@ -210,6 +210,7 @@ func (q *Queries) ListAssetChildren(ctx context.Context, parentID *int64) ([]Ass
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Locked,
 		); err != nil {
 			return nil, err
 		}
@@ -261,8 +262,7 @@ func (q *Queries) ListAssetVersions(ctx context.Context, assetID int64) ([]Asset
 }
 
 const listRootAssets = `-- name: ListRootAssets :many
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at
-FROM assets WHERE parent_id IS NULL
+SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked FROM assets WHERE parent_id IS NULL
 ORDER BY type DESC, filename
 `
 
@@ -291,6 +291,7 @@ func (q *Queries) ListRootAssets(ctx context.Context) ([]Asset, error) {
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Locked,
 		); err != nil {
 			return nil, err
 		}
@@ -302,9 +303,44 @@ func (q *Queries) ListRootAssets(ctx context.Context) ([]Asset, error) {
 	return items, nil
 }
 
+const renameAsset = `-- name: RenameAsset :one
+UPDATE assets SET filename = $2, path = $3, updated_at = now()
+WHERE id = $1
+RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked
+`
+
+type RenameAssetParams struct {
+	ID       int64
+	Filename string
+	Path     string
+}
+
+func (q *Queries) RenameAsset(ctx context.Context, arg RenameAssetParams) (Asset, error) {
+	row := q.db.QueryRow(ctx, renameAsset, arg.ID, arg.Filename, arg.Path)
+	var i Asset
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Filename,
+		&i.Path,
+		&i.Type,
+		&i.MimeType,
+		&i.SizeBytes,
+		&i.Checksum,
+		&i.StorageKey,
+		&i.Width,
+		&i.Height,
+		&i.Metadata,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Locked,
+	)
+	return i, err
+}
+
 const searchAssets = `-- name: SearchAssets :many
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at
-FROM assets
+SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked FROM assets
 WHERE filename ILIKE $1 OR path ILIKE $1
 ORDER BY path LIMIT 20
 `
@@ -334,6 +370,7 @@ func (q *Queries) SearchAssets(ctx context.Context, filename string) ([]Asset, e
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Locked,
 		); err != nil {
 			return nil, err
 		}
@@ -345,10 +382,45 @@ func (q *Queries) SearchAssets(ctx context.Context, filename string) ([]Asset, e
 	return items, nil
 }
 
+const setAssetLocked = `-- name: SetAssetLocked :one
+UPDATE assets SET locked = $2, updated_at = now()
+WHERE id = $1
+RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked
+`
+
+type SetAssetLockedParams struct {
+	ID     int64
+	Locked bool
+}
+
+func (q *Queries) SetAssetLocked(ctx context.Context, arg SetAssetLockedParams) (Asset, error) {
+	row := q.db.QueryRow(ctx, setAssetLocked, arg.ID, arg.Locked)
+	var i Asset
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Filename,
+		&i.Path,
+		&i.Type,
+		&i.MimeType,
+		&i.SizeBytes,
+		&i.Checksum,
+		&i.StorageKey,
+		&i.Width,
+		&i.Height,
+		&i.Metadata,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Locked,
+	)
+	return i, err
+}
+
 const updateAssetFile = `-- name: UpdateAssetFile :one
 UPDATE assets SET checksum = $2, storage_key = $3, size_bytes = $4, width = $5, height = $6, updated_at = now()
 WHERE id = $1
-RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at
+RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked
 `
 
 type UpdateAssetFileParams struct {
@@ -386,6 +458,7 @@ func (q *Queries) UpdateAssetFile(ctx context.Context, arg UpdateAssetFileParams
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }
@@ -393,7 +466,7 @@ func (q *Queries) UpdateAssetFile(ctx context.Context, arg UpdateAssetFileParams
 const updateAssetMetadata = `-- name: UpdateAssetMetadata :one
 UPDATE assets SET metadata = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at
+RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked
 `
 
 type UpdateAssetMetadataParams struct {
@@ -420,6 +493,7 @@ func (q *Queries) UpdateAssetMetadata(ctx context.Context, arg UpdateAssetMetada
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }

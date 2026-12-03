@@ -22,10 +22,12 @@ func NewObjectClasses(queries *sqlc.Queries) *ObjectClasses {
 	return &ObjectClasses{queries: queries}
 }
 
-// Create stores a new class; ConflictError on a duplicate name.
+// Create stores a new class; ConflictError on a duplicate name or key.
 func (r *ObjectClasses) Create(ctx context.Context, class core.NewObjectClass) (core.ObjectClass, error) {
 	row, err := r.queries.CreateObjectClass(ctx, sqlc.CreateObjectClassParams{
+		Key:        class.Key,
 		Name:       class.Name,
+		GroupName:  class.GroupName,
 		Definition: class.Definition,
 	})
 	if err != nil {
@@ -121,7 +123,9 @@ func (r *ObjectClasses) Delete(ctx context.Context, id int64) error {
 func mapObjectClass(row sqlc.ObjectClass) core.ObjectClass {
 	return core.ObjectClass{
 		ID:         row.ID,
+		Key:        row.Key,
 		Name:       row.Name,
+		GroupName:  row.GroupName,
 		Definition: row.Definition,
 		CreatedAt:  row.CreatedAt.Time,
 		UpdatedAt:  row.UpdatedAt.Time,
@@ -346,6 +350,51 @@ func (r *Objects) Delete(ctx context.Context, id int64) error {
 		return core.ErrNotFound
 	}
 	return nil
+}
+
+// Rename changes the key and path of an object; children keep their
+// paths (the service updates subtrees separately in a later step).
+func (r *Objects) Rename(ctx context.Context, id int64, key, path string) (core.Object, error) {
+	row, err := r.queries.RenameObject(ctx, sqlc.RenameObjectParams{
+		ID:   id,
+		Key:  key,
+		Path: path,
+	})
+	if err != nil {
+		return core.Object{}, mapError(err)
+	}
+	return mapObject(row), nil
+}
+
+// SetLocked toggles the write protection of an object.
+func (r *Objects) SetLocked(ctx context.Context, id int64, locked bool) (core.Object, error) {
+	row, err := r.queries.SetObjectLocked(ctx, sqlc.SetObjectLockedParams{
+		ID:     id,
+		Locked: locked,
+	})
+	if err != nil {
+		return core.Object{}, mapError(err)
+	}
+	return mapObject(row), nil
+}
+
+// UpdateClassIdentity changes the display name and group of a class; the
+// key stays immutable.
+func (r *ObjectClasses) UpdateIdentity(ctx context.Context, id int64, name, groupName string) (core.ObjectClass, error) {
+	row, err := r.queries.UpdateClassIdentity(ctx, sqlc.UpdateClassIdentityParams{
+		ID:        id,
+		Name:      name,
+		GroupName: groupName,
+	})
+	if err != nil {
+		return core.ObjectClass{}, mapError(err)
+	}
+	return mapObjectClass(row), nil
+}
+
+// SearchClassesByName finds classes by name (used by the service search).
+func (r *ObjectClasses) SearchByName(ctx context.Context, term string) ([]core.ObjectClass, error) {
+	return r.Search(ctx, term)
 }
 
 // Search returns objects whose key or path contains the term (case

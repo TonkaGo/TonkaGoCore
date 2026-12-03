@@ -20,6 +20,8 @@ type ObjectTreeStore interface {
 	Search(ctx context.Context, term string) ([]core.Object, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
 	SaveVersion(ctx context.Context, command core.ObjectVersionCommand) (core.ObjectVersionResult, error)
+	Rename(ctx context.Context, id int64, key, path string) (core.Object, error)
+	SetLocked(ctx context.Context, id int64, locked bool) (core.Object, error)
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -126,6 +128,9 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 	}
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightSave); err != nil {
 		return core.ObjectVersionResult{}, err
+	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
 	}
 	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
 		UserID:      userID,
@@ -363,6 +368,46 @@ func (s *ObjectService) History(ctx context.Context, access core.UserAccess, obj
 		return nil, err
 	}
 	return s.versions.List(ctx, core.ElementObject, objectID)
+}
+
+// Rename changes the key of an object and updates its path. Children
+// keep their paths until the subtree move lands; the rename is refused
+// for locked nodes.
+func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, objectID int64, newKey string) (core.Object, error) {
+	object, err := s.objects.Get(ctx, objectID)
+	if err != nil {
+		return core.Object{}, err
+	}
+	if object == nil {
+		return core.Object{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightRename); err != nil {
+		return core.Object{}, err
+	}
+	if object.Locked {
+		return core.Object{}, fmt.Errorf("%w: Objekt ist gesperrt", core.ErrConflict)
+	}
+	if err := validateKey(newKey); err != nil {
+		return core.Object{}, err
+	}
+	newPath := object.Path[:len(object.Path)-len(object.Key)] + newKey
+	return s.objects.Rename(ctx, objectID, newKey, newPath)
+}
+
+// SetLocked toggles the write protection of an object; locked objects
+// refuse saves and renames until unlocked.
+func (s *ObjectService) SetLocked(ctx context.Context, access core.UserAccess, objectID int64, locked bool) (core.Object, error) {
+	object, err := s.objects.Get(ctx, objectID)
+	if err != nil {
+		return core.Object{}, err
+	}
+	if object == nil {
+		return core.Object{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightSave); err != nil {
+		return core.Object{}, err
+	}
+	return s.objects.SetLocked(ctx, objectID, locked)
 }
 
 // Delete removes an object without children together with its versions

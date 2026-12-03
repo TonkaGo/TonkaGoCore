@@ -25,6 +25,7 @@ type Asset struct {
 	StorageKey string
 	Width      *int32
 	Height     *int32
+	Locked     bool
 	Metadata   json.RawMessage
 	CreatedBy  *int64
 	CreatedAt  string
