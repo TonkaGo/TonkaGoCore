@@ -13,7 +13,7 @@ import {
   type Asset,
 } from "../../api/assets";
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
-import { useTabsStore } from "../workspace/tabsStore";
+import { useOpenTab } from "../workspace/tabRoutes";
 
 interface AssetNodeProps {
   asset: Asset;
@@ -26,7 +26,7 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
   const [expanded, setExpanded] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const openTab = useTabsStore((state) => state.openTab);
+  const openTab = useOpenTab();
   const csrfToken = useAuthStore((state) => state.csrfToken);
 
   const toggle = () => {

@@ -1,7 +1,7 @@
 // The Patina-Studio workspace: navigation on the left (content tree or
 // the Verwaltungsbereich), multi-tab workspace on the right.
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { useAuthStore } from "./auth/authStore";
 import { AdminTree } from "./AdminTree";
@@ -10,20 +10,37 @@ import { DocumentTree } from "./tree/DocumentTree";
 import { ObjectTree } from "./tree/ObjectTree";
 import { UploadProgressModal } from "./UploadProgressModal";
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs";
-import { useTabsStore } from "./workspace/tabsStore";
+import { tabFromPath, useTabLocation } from "./workspace/tabRoutes";
+import { type TabKind } from "./workspace/tabsStore";
 
 export type StudioArea = "content" | "admin";
+
+// Kinds that live in the Verwaltungsbereich.
+const adminKinds: TabKind[] = [
+  "class",
+  "language",
+  "users",
+  "settings",
+  "translations",
+  "thumbnails",
+];
 
 export function StudioLayout() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const openTab = useTabsStore((state) => state.openTab);
   const navigate = useNavigate();
+  const location = useLocation();
   const [area, setArea] = useState<StudioArea>("content");
 
+  // Every tab has its own URL: navigating opens the tab, a reload
+  // restores it (and the matching area) from the path.
+  useTabLocation();
   useEffect(() => {
-    openTab({ kind: "dashboard", title: "Dashboard", ref: 0 });
-  }, [openTab]);
+    const target = tabFromPath(location.pathname);
+    if (target && adminKinds.includes(target.kind)) {
+      setArea("admin");
+    }
+  }, [location.pathname]);
 
   if (!user) {
     return null;

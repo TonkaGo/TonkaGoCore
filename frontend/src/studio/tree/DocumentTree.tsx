@@ -13,7 +13,7 @@ import {
   type Document,
 } from "../../api/documents";
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
-import { useTabsStore } from "../workspace/tabsStore";
+import { useOpenTab } from "../workspace/tabRoutes";
 
 interface DocNodeProps {
   document: Document;
@@ -25,7 +25,7 @@ function DocNode({ document, depth, onReload }: DocNodeProps) {
   const [children, setChildren] = useState<Document[] | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const openTab = useTabsStore((state) => state.openTab);
+  const openTab = useOpenTab();
   const csrfToken = useAuthStore((state) => state.csrfToken);
 
   const toggle = () => {

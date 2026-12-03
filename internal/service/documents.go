@@ -174,11 +174,8 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		return 0, fmt.Errorf("%w: nur Pages und Snippets haben Editables", core.ErrConflict)
 	}
 
-	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
-		return 0, err
-	}
-
-	snapshot := map[string]any{"editables": map[string]any{}}
+	// Normalize before storing (doubly-encoded strings → objects) and
+	// build the version snapshot from the clean shape.
 	editablesMap := map[string]any{}
 	for i := range editables {
 		editables[i].Data = normalizeEditableData(editables[i].Data)
@@ -188,7 +185,12 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		}
 		editablesMap[editables[i].Name] = decoded
 	}
-	snapshot["editables"] = editablesMap
+
+	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
+		return 0, err
+	}
+
+	snapshot := map[string]any{"editables": editablesMap}
 	hash, err := versioning.ContentHash(snapshot)
 	if err != nil {
 		return 0, err
@@ -242,7 +244,6 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	}
 
 	// Version snapshot: document fields + editables in one canonical map.
-	snapshot := map[string]any{"editables": map[string]any{}}
 	editablesMap := map[string]any{}
 	for i := range editables {
 		editables[i].Data = normalizeEditableData(editables[i].Data)
@@ -252,7 +253,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		}
 		editablesMap[editables[i].Name] = decoded
 	}
-	snapshot["editables"] = editablesMap
+	snapshot := map[string]any{"editables": editablesMap}
 	hash, err := versioning.ContentHash(snapshot)
 	if err != nil {
 		return 0, err
