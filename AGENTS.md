@@ -128,13 +128,13 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-- M6: Docker+Deployment — Go-Dockerfile (CGO_ENABLED=0, Multi-Stage,
-  debian:bookworm-slim, UID 10001, HEALTHCHECK), `docker-compose.yml`
-  auf Go-Build umstellen, Compose-Smoke-Test (`/healthz`, `/readyz`,
-  Login-Redirect, `user create`), `docs/deployment.md` (goose-Baseline)
-- Danach: M7 CI (golangci-lint, govulncheck, sqlc diff, Docker-Build),
-  M8 Doku (`docs/port-notes.md`, ARCHITECTURE.md-Ersetzung), Aufräumen
-  (legacy-rust nur nach Freigabe)
+- M7 CI: golangci-lint, govulncheck, `sqlc diff`, Docker-Build mit
+  Cache, helm lint in `.github/workflows/ci.yml`
+- M8 Doku/Abschluss: `docs/port-notes.md` (alle Abweichungen sammeln:
+  scs statt signiertem Cookie, constant-time CSRF, Dummy-Hash-Timing,
+  Session-Rotation, PATINA_LOG nur Global-Level, BUILTIN_TEMPLATES_DIR
+  entfällt), ARCHITECTURE.md auf Go-Stand ersetzen, Aufräumen
+  (legacy-rust nur nach ausdrücklicher Freigabe)
 
 ## Build/Test-Befehle
 
