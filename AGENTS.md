@@ -109,6 +109,14 @@ Nächstes kommt, welche Entscheidungen gelten.
       Editables + Publish rechts; Commit 932b107. Offen: Editor-iframe
       (/__patina/edit), Sprach-Verknüpfung pro Seite, Bricks,
       Frontend-Auslieferung mit SSR
+- [x] Bricks + Drag&Drop: Move-Services für Objekte/Assets (Subtree-Pfade
+      in einer Tx), API /move, Drag&Drop in Bäumen (Objekte + Assets +
+      Dateien auf Ordner), Bricks-Architektur (Registry in service/
+      bricks.go, Template-Areas, BrickInstance in document_editables als
+      areas:<area>), Layout-Editor im DocumentTab (Areas als Karten,
+      Bricks add/sortieren/remove/ausschneiden/kopieren/einfügen +
+      Drag&Drop-Reordering), Publish sendet Area-Zeilen; Commits 60b4e42,
+      6d5a4c0, 818245e
 - [x] Assets in den Inhalts-Bereich integriert: Seiten/Assets/Objektbaum
       als Accordions in EINER Spalte; separates „Assets“-Header-Area
       entfernt (Header nur noch Inhalte/Verwaltung); Commit 7424928
