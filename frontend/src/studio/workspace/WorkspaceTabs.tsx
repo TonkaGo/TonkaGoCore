@@ -4,6 +4,7 @@ import { ClassTab } from "../tabs/ClassTab";
 import { DashboardTab } from "../tabs/DashboardTab";
 import { LanguageTab } from "../tabs/LanguageTab";
 import { ObjectTab } from "../tabs/ObjectTab";
+import { UsersTab } from "../tabs/UsersTab";
 import { useTabsStore } from "./tabsStore";
 
 export function WorkspaceTabs() {
@@ -57,6 +58,7 @@ export function WorkspaceTabs() {
         {active?.kind === "class" && <ClassTab classId={Number(active.ref)} />}
         {active?.kind === "object" && <ObjectTab objectId={Number(active.ref)} />}
         {active?.kind === "language" && <LanguageTab code={String(active.ref)} />}
+        {active?.kind === "users" && <UsersTab />}
         {active?.dirty && active.kind !== "dashboard" && (
           <p className="dirty-hint">Ungespeicherte Änderungen – erst speichern.</p>
         )}

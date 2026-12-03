@@ -24,6 +24,7 @@ func (r *Users) Create(ctx context.Context, user core.NewUser) (core.User, error
 		Email:        user.Email,
 		PasswordHash: user.PasswordHash,
 		DisplayName:  user.DisplayName,
+		Language:     user.Language,
 		IsAdmin:      user.IsAdmin,
 	})
 	if err != nil {
@@ -98,6 +99,22 @@ func (r *Users) RecordLogin(ctx context.Context, id int64) error {
 		return core.ErrNotFound
 	}
 	return nil
+}
+
+// Update changes profile fields and the active flag; ErrNotFound when the
+// user is missing.
+func (r *Users) Update(ctx context.Context, id int64, email, displayName, language string, active bool) (core.User, error) {
+	row, err := r.queries.UpdateUserProfile(ctx, sqlc.UpdateUserProfileParams{
+		ID:          id,
+		Email:       email,
+		DisplayName: displayName,
+		Language:    language,
+		Active:      active,
+	})
+	if err != nil {
+		return core.User{}, mapError(err)
+	}
+	return mapUser(row), nil
 }
 
 func mapUser(row sqlc.User) core.User {
