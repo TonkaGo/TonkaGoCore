@@ -1,0 +1,360 @@
+// Package bricks loads brick and editable types as extensions
+// (ARCHITECTURE.md §6.2). Two registries share one loader:
+//
+//   - Bricks live ONLY on disk under data/bricks/<key>/ (brick.json +
+//     render.html). The binary ships seed folders that are copied there
+//     on first start — no brick logic inside the CMS core, so external
+//     bricks are just folders.
+//   - Editable types are the engine's base vocabulary (input, textarea,
+//     wysiwyg, image, link) and stay embedded in the core, protected
+//     from overrides; data/editables/<type>/ can add further types.
+//
+// A broken external extension is skipped with a logged reason; it never
+// takes the CMS down.
+package bricks
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/patina-cms/patina/internal/core"
+)
+
+// Manifest is the brick.json file of an extension folder.
+type Manifest struct {
+	Key         string            `json:"key"`
+	Label       string            `json:"label"`
+	Description string            `json:"description,omitempty"`
+	Fields      []core.BrickField `json:"fields"`
+}
+
+// Registry holds loaded types with their parsed view templates. It is
+// immutable after Load except for Reload, which replaces it atomically.
+type Registry struct {
+	mu        sync.RWMutex
+	types     map[string]core.BrickType
+	templates map[string]*template.Template
+	// protected keys cannot be overridden from the data directory.
+	protected map[string]bool
+}
+
+// embedded holds the shipped extension folders: bricks/<key>/... seed
+// the data directory, editables/<type>/... stay in the core.
+//
+//go:embed all:embedded
+var embedded embed.FS
+
+// keyPattern constrains keys to filesystem- and CSS-safe ids.
+var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+
+// SeedBricks copies the shipped brick folders into dir (only entries
+// that do not exist yet) so operators can edit, remove and add bricks
+// on disk. Run before Load.
+func SeedBricks(dir string) error {
+	entries, err := fs.ReadDir(embedded, "embedded/bricks")
+	if err != nil {
+		return fmt.Errorf("read embedded bricks: %w", err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		target := filepath.Join(dir, entry.Name())
+		if _, err := os.Stat(target); err == nil {
+			continue
+		}
+		if err := os.MkdirAll(target, 0o755); err != nil {
+			return fmt.Errorf("seed brick %s: %w", entry.Name(), err)
+		}
+		for _, name := range []string{"brick.json", "render.html"} {
+			data, err := fs.ReadFile(embedded, "embedded/bricks/"+entry.Name()+"/"+name)
+			if err != nil {
+				return fmt.Errorf("seed brick %s: %w", entry.Name(), err)
+			}
+			if err := os.WriteFile(filepath.Join(target, name), data, 0o644); err != nil {
+				return fmt.Errorf("seed brick %s: %w", entry.Name(), err)
+			}
+		}
+		slog.Info("brick seeded", "key", entry.Name())
+	}
+	return nil
+}
+
+// LoadBricks builds the brick registry from the brick directory only.
+func LoadBricks(dir string) (*Registry, error) {
+	r := newRegistry(nil)
+	if err := r.loadDir(dir); err != nil {
+		return r, err
+	}
+	return r, nil
+}
+
+// LoadEditables builds the editable registry: core types first
+// (protected), then additions from dir — folder types with a core key
+// are skipped with a warning.
+func LoadEditables(dir string) (*Registry, error) {
+	coreTypes, err := fs.ReadDir(embedded, "embedded/editables")
+	if err != nil {
+		return nil, fmt.Errorf("read embedded editables: %w", err)
+	}
+	protected := map[string]bool{}
+	for _, entry := range coreTypes {
+		if entry.IsDir() {
+			protected[entry.Name()] = true
+		}
+	}
+	r := newRegistry(protected)
+	r.loadFS(editablesRoot{embedded}, "embedded/editables", false)
+	if err := r.loadDir(dir); err != nil {
+		return r, err
+	}
+	return r, nil
+}
+
+// editablesRoot adapts the embedded FS path layout for loadFS.
+type editablesRoot struct{ inner fs.FS }
+
+func (r editablesRoot) Open(name string) (fs.File, error) { return r.inner.Open(name) }
+func (r editablesRoot) ReadDir(name string) ([]fs.DirEntry, error) {
+	return fs.ReadDir(r.inner, name)
+}
+func (r editablesRoot) ReadFile(name string) ([]byte, error) {
+	return fs.ReadFile(r.inner, name)
+}
+
+func newRegistry(protected map[string]bool) *Registry {
+	if protected == nil {
+		protected = map[string]bool{}
+	}
+	return &Registry{
+		types:     map[string]core.BrickType{},
+		templates: map[string]*template.Template{},
+		protected: protected,
+	}
+}
+
+// Reload rescans the data directory and replaces the registry (the
+// studio reload endpoint uses this). Core editables stay protected.
+func (r *Registry) Reload(dir string) error {
+	next := newRegistry(r.protected)
+	if r.protectsCore() {
+		next.loadFS(editablesRoot{embedded}, "embedded/editables", false)
+	}
+	if err := next.loadDir(dir); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.types = next.types
+	r.templates = next.templates
+	return nil
+}
+
+func (r *Registry) protectsCore() bool { return len(r.protected) > 0 }
+
+// Types returns all registered types sorted by key.
+func (r *Registry) Types() []core.BrickType {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	types := make([]core.BrickType, 0, len(r.types))
+	for _, brickType := range r.types {
+		types = append(types, brickType)
+	}
+	sort.Slice(types, func(i, j int) bool { return types[i].Key < types[j].Key })
+	return types
+}
+
+// Type returns one type.
+func (r *Registry) Type(key string) (core.BrickType, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	brickType, ok := r.types[key]
+	return brickType, ok
+}
+
+// assetURL builds the URL for one asset; the caller injects the
+// context (studio preview vs public thumbnail).
+type assetURL func(assetID string) string
+
+// Render renders one instance with the type's view template. data is
+// enriched with derived keys so templates stay simple: asset_url for
+// asset fields, asset_urls for asset lists. Unknown types render an
+// empty string.
+func (r *Registry) Render(key string, data map[string]any, assets assetURL) string {
+	r.mu.RLock()
+	view, ok := r.templates[key]
+	r.mu.RUnlock()
+	if !ok || view == nil {
+		return ""
+	}
+	enriched := enrich(data, assets)
+	var out bytes.Buffer
+	if err := view.Execute(&out, enriched); err != nil {
+		slog.Error("extension template failed", "type", key, "err", err)
+		return ""
+	}
+	return out.String()
+}
+
+// enrich copies the data map and derives URL keys from asset fields.
+func enrich(data map[string]any, assets assetURL) map[string]any {
+	enriched := map[string]any{}
+	for key, value := range data {
+		enriched[key] = value
+	}
+	if assets == nil {
+		return enriched
+	}
+	if id := strings.TrimSpace(stringOf(enriched["asset_id"])); id != "" {
+		enriched["asset_url"] = assets(id)
+	}
+	if ids := listOf(enriched["asset_ids"]); len(ids) > 0 {
+		urls := make([]string, 0, len(ids))
+		for _, id := range ids {
+			if id = strings.TrimSpace(id); id != "" {
+				urls = append(urls, assets(id))
+			}
+		}
+		enriched["asset_urls"] = urls
+	}
+	return enriched
+}
+
+func stringOf(value any) string {
+	switch typed := value.(type) {
+	case string:
+		return typed
+	case float64:
+		return fmt.Sprintf("%d", int64(typed))
+	case json.Number:
+		return typed.String()
+	default:
+		return ""
+	}
+}
+
+func listOf(value any) []string {
+	switch typed := value.(type) {
+	case []any:
+		ids := make([]string, 0, len(typed))
+		for _, item := range typed {
+			ids = append(ids, stringOf(item))
+		}
+		return ids
+	case string:
+		return strings.Split(typed, ",")
+	default:
+		return nil
+	}
+}
+
+// loadFS loads type folders from any FS (<root>/<key>/...). Embedded
+// sources bypass the protected check (they ARE the core).
+func (r *Registry) loadFS(source fs.FS, root string, checkProtected bool) {
+	entries, err := fs.ReadDir(source, root)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		manifestData, err := fs.ReadFile(source, root+"/"+entry.Name()+"/brick.json")
+		if err != nil {
+			slog.Warn("extension without manifest skipped", "type", entry.Name(), "err", err)
+			continue
+		}
+		viewData, err := fs.ReadFile(source, root+"/"+entry.Name()+"/render.html")
+		if err != nil {
+			slog.Warn("extension without view template skipped", "type", entry.Name(), "err", err)
+			continue
+		}
+		r.register(entry.Name(), manifestData, viewData, checkProtected)
+	}
+}
+
+// loadDir loads type folders from a directory on disk.
+func (r *Registry) loadDir(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("read extension directory: %w", err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		manifestData, err := os.ReadFile(filepath.Join(dir, entry.Name(), "brick.json"))
+		if err != nil {
+			slog.Warn("extension without manifest skipped", "type", entry.Name(), "err", err)
+			continue
+		}
+		viewData, err := os.ReadFile(filepath.Join(dir, entry.Name(), "render.html"))
+		if err != nil {
+			slog.Warn("extension without view template skipped", "type", entry.Name(), "err", err)
+			continue
+		}
+		r.register(entry.Name(), manifestData, viewData, true)
+	}
+	return nil
+}
+
+// register validates and adds one type; invalid or protected entries
+// are skipped with a log line.
+func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkProtected bool) {
+	var manifest Manifest
+	if err := json.Unmarshal(manifestData, &manifest); err != nil {
+		slog.Warn("extension manifest invalid, skipped", "type", dirKey, "err", err)
+		return
+	}
+	key := manifest.Key
+	if key == "" {
+		key = dirKey
+	}
+	if !keyPattern.MatchString(key) {
+		slog.Warn("extension key invalid, skipped", "type", dirKey, "key", key)
+		return
+	}
+	if len(manifest.Fields) == 0 {
+		slog.Warn("extension without fields, skipped", "type", key)
+		return
+	}
+	view, err := template.New(key).Funcs(template.FuncMap{
+		// html marks a value as safe HTML (richtext/wysiwyg); everything
+		// else auto-escapes.
+		"html": func(value any) template.HTML {
+			text, _ := value.(string)
+			return template.HTML(text)
+		},
+	}).Parse(string(viewData))
+	if err != nil {
+		slog.Warn("extension view template invalid, skipped", "type", key, "err", err)
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if checkProtected && r.protected[key] {
+		slog.Warn("extension key is protected by the core, skipped", "type", key)
+		return
+	}
+	r.types[key] = core.BrickType{
+		Key:         key,
+		Label:       manifest.Label,
+		Description: manifest.Description,
+		Fields:      manifest.Fields,
+	}
+	r.templates[key] = view
+}

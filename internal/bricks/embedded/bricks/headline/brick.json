@@ -1,0 +1,8 @@
+{
+  "key": "headline",
+  "label": "Überschrift",
+  "description": "Einfache Überschrift als h2.",
+  "fields": [
+    { "name": "text", "type": "input", "label": "Text" }
+  ]
+}

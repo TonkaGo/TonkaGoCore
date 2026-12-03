@@ -1,0 +1,8 @@
+{
+  "key": "richtext",
+  "label": "Text (Rich)",
+  "description": "Absatz mit formatiertem Text.",
+  "fields": [
+    { "name": "text", "type": "wysiwyg", "label": "Text" }
+  ]
+}

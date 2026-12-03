@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
-	"strings"
 
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/render"
@@ -61,7 +60,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		areas := service.TemplateAreas(templateName)
 		areaHTML := make(map[string]any, len(areas))
 		for _, area := range areas {
-			areaHTML[area] = template.HTML(renderArea(area, editables))
+			areaHTML[area] = template.HTML(renderArea(state, area, editables, true))
 		}
 
 		data := map[string]any{
@@ -73,6 +72,9 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 				"Published": document.Published,
 			},
 			"Areas": areaHTML,
+			// Flat editables placed by the template:
+			// {{ index .Editables "headline" }}.
+			"Editables": editableView(state, editables, true),
 		}
 
 		html, err := templates.RenderLayout(layoutName, templateName, data)
@@ -89,7 +91,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 
 // renderArea renders one editable area's brick list to HTML with visible
 // markers per brick.
-func renderArea(area string, editables []core.DocumentEditable) string {
+func renderArea(state *service.AppState, area string, editables []core.DocumentEditable, editmode bool) string {
 	var bricks []map[string]any
 	for _, editable := range editables {
 		if editable.Name != "areas:"+area {
@@ -105,7 +107,7 @@ func renderArea(area string, editables []core.DocumentEditable) string {
 		break
 	}
 
-	var out strings.Builder
+	var out bytes.Buffer
 	if len(bricks) == 0 {
 		out.WriteString(`<p class="patina-empty">Leer — im Studio Bricks hinzufügen.</p>`)
 		return out.String()
@@ -113,11 +115,48 @@ func renderArea(area string, editables []core.DocumentEditable) string {
 	for _, brick := range bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
-		fmt.Fprintf(&out, `<div class="patina-brick" data-brick="%s">`, template.HTMLEscapeString(brickType))
-		out.WriteString(renderBrick(brickType, data))
+		if editmode {
+			fmt.Fprintf(&out, `<div class="patina-brick" data-brick="%s" data-brick-type="%s">`,
+				template.HTMLEscapeString(brickType), template.HTMLEscapeString(brickType))
+		} else {
+			fmt.Fprintf(&out, `<div class="patina-brick" data-brick="%s">`, template.HTMLEscapeString(brickType))
+		}
+		out.WriteString(state.Bricks.Render(brickType, data, previewAssetURL))
 		out.WriteString(`</div>`)
 	}
 	return out.String()
+}
+
+// previewAssetURL serves the full-quality asset behind the session.
+func previewAssetURL(assetID string) string {
+	return "/admin/api/v1/assets/" + template.URLQueryEscaper(assetID) + "/content"
+}
+
+// editableView renders the flat (non-area) editables for template
+// placement: {{ index .Editables "headline" }}. In editmode each value
+// carries a marker so the studio can attach inputs.
+func editableView(state *service.AppState, editables []core.DocumentEditable, editmode bool) map[string]template.HTML {
+	view := map[string]template.HTML{}
+	for _, editable := range editables {
+		if editable.Name == "" || isAreaEditable(editable.Name) {
+			continue
+		}
+		var data map[string]any
+		if err := json.Unmarshal(normalizeEditableJSON(editable.Data), &data); err != nil {
+			continue
+		}
+		rendered := state.Editables.Render(editable.Type, data, previewAssetURL)
+		if editmode {
+			rendered = fmt.Sprintf(`<span data-patina-editable="%s" data-patina-type="%s">%s</span>`,
+				template.JSEscapeString(editable.Name), template.HTMLEscapeString(editable.Type), rendered)
+		}
+		view[editable.Name] = template.HTML(rendered)
+	}
+	return view
+}
+
+func isAreaEditable(name string) bool {
+	return len(name) > 6 && name[:6] == "areas:"
 }
 
 // normalizeEditableJSON unwraps a doubly-encoded JSON string (rows
@@ -131,31 +170,4 @@ func normalizeEditableJSON(data json.RawMessage) json.RawMessage {
 		}
 	}
 	return data
-}
-
-// renderBrick renders one brick instance's data as simple HTML.
-func renderBrick(brickType string, data map[string]any) string {
-	text := func(key string) string {
-		value, _ := data[key].(string)
-		return template.HTMLEscapeString(value)
-	}
-	switch brickType {
-	case "headline":
-		return "<h2>" + text("text") + "</h2>"
-	case "richtext":
-		return "<div>" + text("text") + "</div>"
-	case "image":
-		assetID := strings.TrimSpace(text("asset_id"))
-		if assetID == "" {
-			return `<p class="patina-empty">Kein Bild gewählt.</p>`
-		}
-		return fmt.Sprintf(`<img src="/admin/api/v1/assets/%s/content" alt="%s" style="max-width:100%%">`,
-			template.URLQueryEscaper(assetID), text("caption"))
-	case "link":
-		return fmt.Sprintf(`<p><a href="%s">%s</a></p>`, text("target"), text("label"))
-	case "gallery":
-		return `<p class="patina-empty">Galerie (Asset-IDs: ` + text("asset_ids") + `)</p>`
-	default:
-		return `<p class="patina-empty">Unbekannter Brick-Typ: ` + template.HTMLEscapeString(brickType) + `</p>`
-	}
 }
