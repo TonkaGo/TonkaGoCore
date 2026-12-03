@@ -24,6 +24,7 @@ type Asset struct {
 	CreatedBy  *int64
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
+	Locked     bool
 }
 
 type AssetVersion struct {
@@ -62,6 +63,7 @@ type Object struct {
 	CreatedBy *int64
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
+	Locked    bool
 }
 
 type ObjectClass struct {
@@ -70,6 +72,8 @@ type ObjectClass struct {
 	Definition []byte
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
+	Key        string
+	GroupName  string
 }
 
 type Relation struct {

@@ -18,10 +18,14 @@ const (
 	RelationTargetDocument = "document"
 )
 
-// ObjectClass is a parsed-or-stored class definition row.
+// ObjectClass is a parsed-or-stored class definition row. Key is the
+// unique immutable identifier; the name is a display label and can be
+// changed freely.
 type ObjectClass struct {
 	ID         int64
+	Key        string
 	Name       string
+	GroupName  string
 	Definition json.RawMessage
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -29,7 +33,9 @@ type ObjectClass struct {
 
 // NewObjectClass holds the fields to create a class.
 type NewObjectClass struct {
+	Key        string
 	Name       string
+	GroupName  string
 	Definition json.RawMessage
 }
 
@@ -42,6 +48,7 @@ type Object struct {
 	Type      string
 	ClassID   *int64
 	Published bool
+	Locked    bool
 	Data      json.RawMessage
 	SortIndex int
 	CreatedBy *int64

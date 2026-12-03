@@ -158,6 +158,31 @@ func (r *Assets) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+// Rename changes the filename and path of an asset.
+func (r *Assets) Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error) {
+	row, err := r.queries.RenameAsset(ctx, sqlc.RenameAssetParams{
+		ID:       id,
+		Filename: filename,
+		Path:     path,
+	})
+	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	return mapAsset(row), nil
+}
+
+// SetLocked toggles the write protection of an asset.
+func (r *Assets) SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error) {
+	row, err := r.queries.SetAssetLocked(ctx, sqlc.SetAssetLockedParams{
+		ID:     id,
+		Locked: locked,
+	})
+	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	return mapAsset(row), nil
+}
+
 // Search returns assets whose filename or path contains the term.
 func (r *Assets) Search(ctx context.Context, term string) ([]core.Asset, error) {
 	rows, err := r.queries.SearchAssets(ctx, "%"+term+"%")
@@ -223,6 +248,7 @@ func mapAsset(row sqlc.Asset) core.Asset {
 		StorageKey: derefString(row.StorageKey),
 		Width:      row.Width,
 		Height:     row.Height,
+		Locked:     row.Locked,
 		Metadata:   row.Metadata,
 		CreatedBy:  row.CreatedBy,
 		CreatedAt:  row.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),

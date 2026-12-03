@@ -32,18 +32,25 @@ func (q *Queries) CountObjectsOfClass(ctx context.Context, classID *int64) (int6
 }
 
 const createObjectClass = `-- name: CreateObjectClass :one
-INSERT INTO object_classes (name, definition)
-VALUES ($1, $2)
-RETURNING id, name, definition, created_at, updated_at
+INSERT INTO object_classes (key, name, group_name, definition)
+VALUES ($1, $2, $3, $4)
+RETURNING id, name, definition, created_at, updated_at, key, group_name
 `
 
 type CreateObjectClassParams struct {
+	Key        string
 	Name       string
+	GroupName  string
 	Definition []byte
 }
 
 func (q *Queries) CreateObjectClass(ctx context.Context, arg CreateObjectClassParams) (ObjectClass, error) {
-	row := q.db.QueryRow(ctx, createObjectClass, arg.Name, arg.Definition)
+	row := q.db.QueryRow(ctx, createObjectClass,
+		arg.Key,
+		arg.Name,
+		arg.GroupName,
+		arg.Definition,
+	)
 	var i ObjectClass
 	err := row.Scan(
 		&i.ID,
@@ -51,6 +58,8 @@ func (q *Queries) CreateObjectClass(ctx context.Context, arg CreateObjectClassPa
 		&i.Definition,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Key,
+		&i.GroupName,
 	)
 	return i, err
 }
@@ -80,9 +89,7 @@ func (q *Queries) DeleteObjectClass(ctx context.Context, id int64) (int64, error
 }
 
 const getObjectByID = `-- name: GetObjectByID :one
-SELECT id, parent_id, key, path, type, class_id, published, data,
-       sort_index, created_by, created_at, updated_at
-FROM objects WHERE id = $1
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE id = $1
 `
 
 func (q *Queries) GetObjectByID(ctx context.Context, id int64) (Object, error) {
@@ -101,14 +108,13 @@ func (q *Queries) GetObjectByID(ctx context.Context, id int64) (Object, error) {
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }
 
 const getObjectByPath = `-- name: GetObjectByPath :one
-SELECT id, parent_id, key, path, type, class_id, published, data,
-       sort_index, created_by, created_at, updated_at
-FROM objects WHERE path = $1
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE path = $1
 `
 
 func (q *Queries) GetObjectByPath(ctx context.Context, path string) (Object, error) {
@@ -127,13 +133,13 @@ func (q *Queries) GetObjectByPath(ctx context.Context, path string) (Object, err
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }
 
 const getObjectClass = `-- name: GetObjectClass :one
-SELECT id, name, definition, created_at, updated_at
-FROM object_classes WHERE id = $1
+SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes WHERE id = $1
 `
 
 func (q *Queries) GetObjectClass(ctx context.Context, id int64) (ObjectClass, error) {
@@ -145,13 +151,14 @@ func (q *Queries) GetObjectClass(ctx context.Context, id int64) (ObjectClass, er
 		&i.Definition,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Key,
+		&i.GroupName,
 	)
 	return i, err
 }
 
 const getObjectClassByName = `-- name: GetObjectClassByName :one
-SELECT id, name, definition, created_at, updated_at
-FROM object_classes WHERE name = $1
+SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes WHERE name = $1
 `
 
 func (q *Queries) GetObjectClassByName(ctx context.Context, name string) (ObjectClass, error) {
@@ -163,6 +170,8 @@ func (q *Queries) GetObjectClassByName(ctx context.Context, name string) (Object
 		&i.Definition,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Key,
+		&i.GroupName,
 	)
 	return i, err
 }
@@ -170,8 +179,7 @@ func (q *Queries) GetObjectClassByName(ctx context.Context, name string) (Object
 const insertObject = `-- name: InsertObject :one
 INSERT INTO objects (parent_id, key, path, type, class_id, published, data, sort_index, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, parent_id, key, path, type, class_id, published, data,
-          sort_index, created_by, created_at, updated_at
+RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked
 `
 
 type InsertObjectParams struct {
@@ -212,14 +220,13 @@ func (q *Queries) InsertObject(ctx context.Context, arg InsertObjectParams) (Obj
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }
 
 const listObjectChildren = `-- name: ListObjectChildren :many
-SELECT id, parent_id, key, path, type, class_id, published, data,
-       sort_index, created_by, created_at, updated_at
-FROM objects WHERE parent_id = $1
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE parent_id = $1
 ORDER BY sort_index, key
 `
 
@@ -245,6 +252,7 @@ func (q *Queries) ListObjectChildren(ctx context.Context, parentID *int64) ([]Ob
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Locked,
 		); err != nil {
 			return nil, err
 		}
@@ -257,8 +265,7 @@ func (q *Queries) ListObjectChildren(ctx context.Context, parentID *int64) ([]Ob
 }
 
 const listObjectClasses = `-- name: ListObjectClasses :many
-SELECT id, name, definition, created_at, updated_at
-FROM object_classes ORDER BY name
+SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes ORDER BY group_name, name
 `
 
 func (q *Queries) ListObjectClasses(ctx context.Context) ([]ObjectClass, error) {
@@ -276,6 +283,8 @@ func (q *Queries) ListObjectClasses(ctx context.Context) ([]ObjectClass, error) 
 			&i.Definition,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Key,
+			&i.GroupName,
 		); err != nil {
 			return nil, err
 		}
@@ -288,9 +297,7 @@ func (q *Queries) ListObjectClasses(ctx context.Context) ([]ObjectClass, error) 
 }
 
 const listRootObjects = `-- name: ListRootObjects :many
-SELECT id, parent_id, key, path, type, class_id, published, data,
-       sort_index, created_by, created_at, updated_at
-FROM objects WHERE parent_id IS NULL
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE parent_id IS NULL
 ORDER BY sort_index, key
 `
 
@@ -316,6 +323,7 @@ func (q *Queries) ListRootObjects(ctx context.Context) ([]Object, error) {
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Locked,
 		); err != nil {
 			return nil, err
 		}
@@ -328,9 +336,7 @@ func (q *Queries) ListRootObjects(ctx context.Context) ([]Object, error) {
 }
 
 const lockObjectForUpdate = `-- name: LockObjectForUpdate :one
-SELECT id, parent_id, key, path, type, class_id, published, data,
-       sort_index, created_by, created_at, updated_at
-FROM objects WHERE id = $1
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE id = $1
 FOR UPDATE
 `
 
@@ -350,6 +356,7 @@ func (q *Queries) LockObjectForUpdate(ctx context.Context, id int64) (Object, er
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }
@@ -415,8 +422,7 @@ func (q *Queries) MigrateWrapObjectField(ctx context.Context, arg MigrateWrapObj
 }
 
 const searchObjectClasses = `-- name: SearchObjectClasses :many
-SELECT id, name, definition, created_at, updated_at
-FROM object_classes
+SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes
 WHERE name ILIKE $1
 ORDER BY name LIMIT 20
 `
@@ -436,6 +442,8 @@ func (q *Queries) SearchObjectClasses(ctx context.Context, name string) ([]Objec
 			&i.Definition,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Key,
+			&i.GroupName,
 		); err != nil {
 			return nil, err
 		}
@@ -448,9 +456,7 @@ func (q *Queries) SearchObjectClasses(ctx context.Context, name string) ([]Objec
 }
 
 const searchObjects = `-- name: SearchObjects :many
-SELECT id, parent_id, key, path, type, class_id, published, data,
-       sort_index, created_by, created_at, updated_at
-FROM objects
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects
 WHERE key ILIKE $1 OR path ILIKE $1
 ORDER BY path LIMIT 20
 `
@@ -477,6 +483,7 @@ func (q *Queries) SearchObjects(ctx context.Context, key string) ([]Object, erro
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Locked,
 		); err != nil {
 			return nil, err
 		}
@@ -491,7 +498,7 @@ func (q *Queries) SearchObjects(ctx context.Context, key string) ([]Object, erro
 const updateObjectClass = `-- name: UpdateObjectClass :one
 UPDATE object_classes SET definition = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, name, definition, created_at, updated_at
+RETURNING id, name, definition, created_at, updated_at, key, group_name
 `
 
 type UpdateObjectClassParams struct {
@@ -508,6 +515,8 @@ func (q *Queries) UpdateObjectClass(ctx context.Context, arg UpdateObjectClassPa
 		&i.Definition,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Key,
+		&i.GroupName,
 	)
 	return i, err
 }
@@ -515,8 +524,7 @@ func (q *Queries) UpdateObjectClass(ctx context.Context, arg UpdateObjectClassPa
 const updateObjectContent = `-- name: UpdateObjectContent :one
 UPDATE objects SET data = $2, published = $3, updated_at = now()
 WHERE id = $1
-RETURNING id, parent_id, key, path, type, class_id, published, data,
-          sort_index, created_by, created_at, updated_at
+RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked
 `
 
 type UpdateObjectContentParams struct {
@@ -541,6 +549,7 @@ func (q *Queries) UpdateObjectContent(ctx context.Context, arg UpdateObjectConte
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Locked,
 	)
 	return i, err
 }

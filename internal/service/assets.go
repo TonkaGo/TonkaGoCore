@@ -35,6 +35,8 @@ type AssetTreeStore interface {
 	CountChildren(ctx context.Context, id int64) (int, error)
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
+	Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error)
+	SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error)
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -134,9 +136,16 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 
 // Upload stores a file and creates the asset with its first version. The
 // MIME type is detected from the content, not from the filename.
+// Executable and script files are refused to prevent code injection.
 func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userID int64, parentID *int64, filename string, content io.Reader) (core.Asset, error) {
 	if !access.HasPermission(PermissionAssetsUpload) {
 		return core.Asset{}, core.ErrForbidden
+	}
+	if err := validateFilename(filename); err != nil {
+		return core.Asset{}, err
+	}
+	if err := validateUploadExtension(filename); err != nil {
+		return core.Asset{}, err
 	}
 	if err := validateFilename(filename); err != nil {
 		return core.Asset{}, err
@@ -243,6 +252,50 @@ func (s *AssetService) History(ctx context.Context, access core.UserAccess, id i
 	return s.versions.ListAssetVersions(ctx, id)
 }
 
+// Rename changes the filename and path of an asset; locked assets
+// refuse renames.
+func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id int64, newFilename string) (core.Asset, error) {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if asset == nil {
+		return core.Asset{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightRename); err != nil {
+		return core.Asset{}, err
+	}
+	if asset.Locked {
+		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+	}
+	if err := validateFilename(newFilename); err != nil {
+		return core.Asset{}, err
+	}
+	newPath := asset.Path[:len(asset.Path)-len(asset.Filename)] + newFilename
+	if existing, err := s.assets.GetByPath(ctx, newPath); err != nil {
+		return core.Asset{}, err
+	} else if existing != nil && existing.ID != id {
+		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
+	}
+	return s.assets.Rename(ctx, id, newFilename, newPath)
+}
+
+// SetLocked toggles the write protection of an asset; locked assets
+// refuse metadata updates and renames.
+func (s *AssetService) SetLocked(ctx context.Context, access core.UserAccess, id int64, locked bool) (core.Asset, error) {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if asset == nil {
+		return core.Asset{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
+		return core.Asset{}, err
+	}
+	return s.assets.SetLocked(ctx, id, locked)
+}
+
 // Delete removes an asset without children; the content stays in the
 // storage until the garbage collection finds no references.
 func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id int64) error {
@@ -329,6 +382,34 @@ func validateFilename(filename string) error {
 	}
 	if strings.ContainsAny(filename, "/\\") || strings.Contains(filename, "..") {
 		return &ValidationError{Message: "Dateiname darf keine Pfadtrenner enthalten.", Fields: map[string][]string{"filename": {"invalid"}}}
+	}
+	return nil
+}
+
+// blockedUploadExtensions lists filename extensions that can carry code
+// executed on the server or in the browser (ARCHITECTURE.md §13: SVG
+// needs sanitization, scripts and executables are out).
+var blockedUploadExtensions = map[string]bool{
+	"php": true, "phtml": true, "php5": true, "php7": true,
+	"js": true, "mjs": true,
+	"html": true, "htm": true, "xhtml": true, "svg": true,
+	"sh": true, "bash": true, "zsh": true, "bat": true, "cmd": true, "ps1": true,
+	"exe": true, "dll": true, "so": true, "bin": true,
+	"py": true, "pl": true, "rb": true, "cgi": true,
+	"jsp": true, "asp": true, "aspx": true, "cshtml": true,
+}
+
+// validateUploadExtension refuses uploads that could carry code.
+func validateUploadExtension(filename string) error {
+	ext := strings.ToLower(strings.TrimPrefix(filenameExtension(filename), "."))
+	if ext == "" {
+		return nil
+	}
+	if blockedUploadExtensions[ext] {
+		return &ValidationError{
+			Message: "Dateien mit ausführbarem Inhalt (.php, .js, .html, .svg, …) dürfen nicht hochgeladen werden.",
+			Fields:  map[string][]string{"file": {"blocked_extension"}},
+		}
 	}
 	return nil
 }
