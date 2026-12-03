@@ -77,3 +77,20 @@ jobs:
         run: helm lint deploy/helm/patina
       - name: Render chart
         run: helm template deploy/helm/patina > /dev/null
+
+  frontend:
+    name: Patina-Studio (bun)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: cd frontend && bun install --frozen-lockfile
+      - name: Generate API types
+        run: cd frontend && bun run codegen
+      - name: Typecheck
+        run: cd frontend && bun run typecheck
+      - name: Build
+        run: cd frontend && bun run build
