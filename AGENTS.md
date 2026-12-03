@@ -109,6 +109,18 @@ Nächstes kommt, welche Entscheidungen gelten.
       Editables + Publish rechts; Commit 932b107. Offen: Editor-iframe
       (/__patina/edit), Sprach-Verknüpfung pro Seite, Bricks,
       Frontend-Auslieferung mit SSR
+- [x] Öffentliche Auslieferung (SSR): Web-Router Catch-All löst
+      veröffentlichte Dokumente per Pfad auf und rendert sie in das
+      Seiten-Template (Brick-Renderer geteilt mit der Vorschau,
+      published-only, 404 sonst); öffentliche Thumbnails unter
+      /thumb/{config}/{asset_id} (volle Qualität bleibt hinter der
+      Session); Publish setzt documents.published (Bug gefixt);
+      Layout-Redesign (Header/Brand/Navigation aus veröffentlichten
+      Roots/Footer mit SiteName aus den Einstellungen, eigene
+      Farbpalette — Site-CSS vollständig vom Studio getrennt);
+      doppelt-kodierte Legacy-Rows werden beim Rendern entpackt;
+      SSR-E2E verifiziert (Seite öffentlich mit Brick-Inhalt);
+      Commits 8e7faaa, 0e04456, 06bcefc, ce056dd
 - [x] Bricks + Drag&Drop: Move-Services für Objekte/Assets (Subtree-Pfade
       in einer Tx), API /move, Drag&Drop in Bäumen (Objekte + Assets +
       Dateien auf Ordner), Bricks-Architektur (Registry in service/
