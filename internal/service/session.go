@@ -12,7 +12,7 @@ import (
 // NewSessionManager builds the server-side session manager (scs + pgxstore).
 // The cookie carries only the session ID (HttpOnly, Secure per config,
 // SameSite Lax); the 8-hour inactivity timeout mirrors the Rust layer, and
-// the 24-hour absolute lifetime matches the scs default (ARCHITECTURE_GO.md
+// the 24-hour absolute lifetime matches the scs default (ARCHITECTURE.md
 // §13 lists idle and absolute timeouts).
 func NewSessionManager(pool *pgxpool.Pool, cookieSecure bool) *scs.SessionManager {
 	return NewSessionManagerWithStore(pgxstore.New(pool), cookieSecure)

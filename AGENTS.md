@@ -10,11 +10,12 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** Port abgeschlossen (M0–M8) — `legacy-rust/` wurde
-  nach ausdrücklicher Freigabe gelöscht (Git-History behält alles);
-  `docs/port-notes.md` dokumentiert alle Abweichungen. Offen bleibt nur
-  die Ersetzung von `ARCHITECTURE.md` durch den Go-Stand ( wartet weiter
-  auf Freigabe); verbindliches Arbeitsdokument ist `ARCHITECTURE_GO.md`.
+- **Aktuelle Phase:** Port abgeschlossen (M0–M8) und Doku konsolidiert:
+  `ARCHITECTURE.md` ist jetzt das **einzige** verbindliche Architektur-
+  dokument (Go-Backend + React-Studio-Zielbild inkl. JSON-API `/admin/api/v1`,
+  SPA-Auslieferung via `PATINA_ADMIN_DIST_DIR`, bun/Vite/zustand);
+  `ARCHITECTURE_GO.md` wurde mit dem Inhalt verschmolzen und gelöscht.
+  Nächste Arbeit: Studio-Ablösung React gemäß §18.
 - **Ziel:** Port von Rust nach **Go** mit funktionaler Parität (gleiches
   Verhalten, dieselben Endpunkte/CLI-Befehle/Env-Vars/Datenbank-Schema) —
   erreicht und verifiziert; der Rust-Stand wurde nach Freigabe entfernt.
@@ -158,11 +159,14 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-- Offen (Freigabe ausstehend): `ARCHITECTURE.md` durch den Go-Stand
-  ersetzen (Inhalt aus `ARCHITECTURE_GO.md`)
-- Danach fachliche Phasen (Phase 2: Datenobjekte inkl. Versionierung §5.7,
-  Phase 3: Assets, Phase 4: Dokumente/Inline-Editing) gemäß
-  `ARCHITECTURE_GO.md` §18.
+- Studio-Ablösung React (§18): `openapi/admin-v1.yaml` → REST-API
+  `/admin/api/v1` (JSON-Handler über die bestehenden Services) →
+  SPA-Gerüst in `frontend/` (bun/Vite/SCSS/zustand) → Baum +
+  Multi-Tab-Studio → server-seitige Studio-Seiten entfernen →
+  Docker/CI mit `PATINA_ADMIN_DIST_DIR`
+- Danach fachliche Phasen (Phase 3: Assets, Phase 4: Dokumente/
+  Inline-Editing, Phase 5: Mehrsprachigkeit/SEO/Navigation) gemäß
+  `ARCHITECTURE.md` §18.
 
 ## Build/Test-Befehle
 

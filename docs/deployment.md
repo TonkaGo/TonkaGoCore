@@ -25,7 +25,7 @@ under `PATINA_DATA_DIR` (`/data` in the image).
 The `KEEP_STEPS` window is absolute: the newest `KEEP_STEPS` versions of an
 element are never deleted, regardless of their age, so a backup history
 always remains. The `KEEP_DAYS` age rule applies only to versions outside
-that window. Additionally protected (see ARCHITECTURE_GO.md §5.7, rule 9)
+that window. Additionally protected (see ARCHITECTURE.md §5.7, rule 9)
 are pinned versions and the newest published version of an element.
 
 Built-in templates are embedded in the binary; `PATINA_BUILTIN_TEMPLATES_DIR` is
