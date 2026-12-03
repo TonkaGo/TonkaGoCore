@@ -3,10 +3,12 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/core/fields"
 	"github.com/patina-cms/patina/internal/core/versioning"
 	"github.com/patina-cms/patina/internal/store/sqlc"
 )
@@ -354,6 +356,51 @@ func (r *Objects) Search(ctx context.Context, term string) ([]core.Object, error
 		return nil, mapError(err)
 	}
 	return mapObjects(rows), nil
+}
+
+// MigrateClassData applies field migrations to the object data of one
+// class in a single transaction (ARCHITECTURE.md §7): renames move the
+// values, incompatible changes drop them.
+func (r *Objects) MigrateClassData(ctx context.Context, classID int64, operations []fields.MigrationOperation) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+
+	for _, operation := range operations {
+		var err error
+		switch operation.Kind {
+		case "rename":
+			_, err = queries.MigrateRenameObjectField(ctx, sqlc.MigrateRenameObjectFieldParams{
+				ClassID: &classID,
+				OldName: operation.From,
+				NewName: []string{operation.To},
+			})
+		case "wrap":
+			_, err = queries.MigrateWrapObjectField(ctx, sqlc.MigrateWrapObjectFieldParams{
+				ClassID: &classID,
+				OldName: operation.From,
+				NewName: []string{operation.To},
+			})
+		case "drop":
+			_, err = queries.MigrateDropObjectField(ctx, sqlc.MigrateDropObjectFieldParams{
+				ClassID: &classID,
+				OldName: operation.From,
+			})
+		default:
+			err = fmt.Errorf("unknown migration operation: %s", operation.Kind)
+		}
+		if err != nil {
+			return mapError(err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return mapError(err)
+	}
+	return nil
 }
 
 func latestVersionNumber(ctx context.Context, queries *sqlc.Queries, objectID int64) (int, error) {

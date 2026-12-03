@@ -47,7 +47,7 @@ func newFixtures(t *testing.T) fixtures {
 	}
 	return fixtures{
 		db:       db,
-		classes:  service.NewClassService(classes),
+		classes:  service.NewClassServiceWithMigration(classes, objects),
 		objects:  service.NewObjectService(objects, versions, classes),
 		versions: versions,
 		cleanup: service.NewVersionService(versions, service.VersionRetention{
@@ -164,10 +164,10 @@ func TestClassLifecycle(t *testing.T) {
 	}
 
 	// Updating keeps validation; deleting an unused class works.
-	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "input"}]}`)); err != nil {
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "input"}]}`), true); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "nosuchtype"}]}`)); err == nil {
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "nosuchtype"}]}`), false); err == nil {
 		t.Fatal("invalid update must be rejected")
 	}
 	if err := f.classes.Delete(ctx, adminAccess(), class.ID); err != nil {
@@ -401,7 +401,7 @@ func TestRestoreWithSchemaChange(t *testing.T) {
 			{ "name": "active", "type": "checkbox" }
 		]
 	}`
-	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(newDefinition)); err != nil {
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(newDefinition), true); err != nil {
 		t.Fatalf("update class: %v", err)
 	}
 

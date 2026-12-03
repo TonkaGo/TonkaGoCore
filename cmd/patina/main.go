@@ -162,7 +162,7 @@ func serve(ctx context.Context) error {
 	queries := sqlc.New(pool)
 	auth := service.NewAuthService(store.NewUsers(queries), store.NewAccess(queries))
 	sessions := service.NewSessionManager(pool, config.CookieSecure)
-	classes := service.NewClassService(store.NewObjectClasses(queries))
+	classes := service.NewClassServiceWithMigration(store.NewObjectClasses(queries), store.NewObjects(pool, queries))
 	objects := service.NewObjectService(store.NewObjects(pool, queries), store.NewVersions(queries), store.NewObjectClasses(queries))
 	languages := service.NewLanguageService(store.NewLanguages(queries))
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(queries)))

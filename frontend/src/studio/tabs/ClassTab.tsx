@@ -1,6 +1,7 @@
 // Class tab of the Patina-Studio: a form-based field editor. Fields can
 // be added, removed, reordered and edited (name, type from the registry,
 // required, localized, options, allowed classes) without touching JSON.
+// Changes that would drop object data ask for confirmation first.
 import { useEffect, useState } from "react";
 
 import * as api from "../../api/endpoints";
@@ -23,6 +24,12 @@ interface EditableField {
   allowed_classes: string;
 }
 
+interface DataLossChange {
+  kind: string;
+  old_name: string;
+  reason: string;
+}
+
 export function ClassTab({ classId }: Props) {
   const csrfToken = useAuthStore((state) => state.csrfToken);
   const openTab = useTabsStore((state) => state.openTab);
@@ -37,6 +44,7 @@ export function ClassTab({ classId }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dataLoss, setDataLoss] = useState<DataLossChange[] | null>(null);
 
   useEffect(() => {
     void api
@@ -109,10 +117,11 @@ export function ClassTab({ classId }: Props) {
     }),
   });
 
-  const save = async () => {
+  const save = async (confirmDataLoss = false) => {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setDataLoss(null);
     try {
       const definition = buildDefinition();
       if (classId === 0) {
@@ -120,11 +129,15 @@ export function ClassTab({ classId }: Props) {
         setNotice(`Klasse „${name}“ angelegt.`);
         setDirty(activeKey, false);
         openTab({ kind: "class", title: name, ref: created.id });
-      } else {
-        await api.updateClass(csrfToken ?? "", classId, definition);
-        setNotice("Klasse gespeichert.");
-        setDirty(activeKey, false);
+        return;
       }
+      const result = await api.updateClassWithConfirmation(csrfToken ?? "", classId, definition, confirmDataLoss);
+      if (Array.isArray(result)) {
+        setDataLoss(result);
+        return;
+      }
+      setNotice("Klasse gespeichert.");
+      setDirty(activeKey, false);
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -222,6 +235,27 @@ export function ClassTab({ classId }: Props) {
           + Feld
         </button>
       </div>
+      {dataLoss && (
+        <div className="data-loss" role="alert">
+          <p>Diese Änderung löscht gespeicherte Objektdaten:</p>
+          <ul>
+            {dataLoss.map((change, index) => (
+              <li key={index}>
+                <strong>{change.old_name}</strong> ({change.kind === "removed" ? "entfernt" : "Typ geändert"}):{" "}
+                {change.reason}
+              </li>
+            ))}
+          </ul>
+          <div className="actions">
+            <button type="button" disabled={busy} onClick={() => void save(true)}>
+              Trotzdem speichern (Daten löschen)
+            </button>
+            <button type="button" disabled={busy} onClick={() => setDataLoss(null)}>
+              Abbrechen
+            </button>
+          </div>
+        </div>
+      )}
       <div className="actions">
         <button type="button" disabled={busy} onClick={() => void save()}>
           Speichern
