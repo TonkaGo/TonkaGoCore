@@ -1,5 +1,5 @@
 {{ define "content" }}
-<h1>{{ .Document.Path }}</h1>
+<h1>{{ .Document.NavName }}{{ if not .Document.NavName }}{{ .Document.Path }}{{ end }}</h1>
 <div class="two-col">
   <div class="patina-area" data-area="content">{{ .Areas.content }}</div>
   <div>
