@@ -141,6 +141,13 @@ Nächstes kommt, welche Entscheidungen gelten.
       (settings.manage), Bildbearbeitung als neue Version (Original
       bleibt in Historie); Commit 03e4787. Offen: Fokus-Picker-UI im
       Asset-Tab (Metadaten), Verwaltungstab für Thumbnail-Konfigurationen
+- [x] Asset-Tab-Unternavigation + Thumbnail-Verwaltung: AssetTab mit
+      linker Sub-Navigation (Vorschau/Metadaten/Bild bearbeiten/
+      Versionen), Fokus-Picker direkt auf dem Bild (speichert in
+      Metadaten), Crop-Formular (Zielgröße/Fokus) → neue Version;
+      Thumbnails-Tab im Verwaltungsbereich (inline Size/Mode/Format/
+      Quality + create/delete); iframe-Editor füllt volle
+      Arbeitsflächen-Höhe/-Breite; Commit 7880201
 - [x] Assets in den Inhalts-Bereich integriert: Seiten/Assets/Objektbaum
       als Accordions in EINER Spalte; separates „Assets“-Header-Area
       entfernt (Header nur noch Inhalte/Verwaltung); Commit 7424928
