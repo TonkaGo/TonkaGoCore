@@ -10,14 +10,15 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** M1 (Gerüst) — Go-Modul, Verzeichnisse, Tooling, CI
-  angelegt; Rust-Implementierung eingefroren unter `legacy-rust/`.
+- **Aktuelle Phase:** M2 abgeschlossen — `internal/core` vollständig portiert
+  (38 Tests grün); Rust-Implementierung unverändert unter `legacy-rust/`.
+  Neu: `ARCHITECTURE_GO.md` (Go-Architektur inkl. §5.7 Versionierung).
 - **Ziel:** Port von Rust nach **Go** mit funktionaler Parität (gleiches
   Verhalten, dieselben Endpunkte/CLI-Befehle/Env-Vars/Datenbank-Schema).
   Der Rust-Code bleibt unter `legacy-rust/` liegen, bis der Port vollständig
   verifiziert ist und die User explizit dem Löschen zustimmt.
-- **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core`
-  (Berechtigungen) → M3 Store (sqlc+goose, DB-Parität) → M4 Render+Web →
+- **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core` (✓) →
+  M3 Store (sqlc+goose, DB-Parität) → M4 Render+Web →
   M5 Admin+CLI → M6 Docker+Deployment → M7 CI vollständig → M8
   Doku/ARCHITECTURE-Update, `docs/port-notes.md`, Aufräumen.
   DoD je Milestone: `gofmt -l .` leer, `go vet ./...`, `golangci-lint run`,
@@ -54,6 +55,11 @@ Nächstes kommt, welche Entscheidungen gelten.
       (gofmt/vet/test, race-fallback), Go-CI-Skeleton
       (fmt/vet/test; DB-Service kommt mit M3)
 - [x] M1: README auf Port umgestellt
+- [x] M2: `internal/core` komplett — `permission.go` (14 Tests: 11 Rust-Parität
+      + Randfälle leerer Pfad, doppelte Slashes als dokumentierte Rust-Parität,
+      Groß/Kleinschreibung), `schema.go` (16 Tests, `UseNumber`-Konvention für
+      serde_json-Parität, Rust-Quirks bewahrt), `query.go` (8 Tests, FilterOp,
+      FilterValue, Builder). Commits 3b0feb4, ff3930c, 6c5f889
 
 ## Entscheidungen (M0, verbindlich)
 
@@ -80,11 +86,12 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-- M2: `internal/core` — Berechtigungsmodell (§5.1) + die 11 Rust-Tests +
-  Randfälle (leerer Pfad, `/`, doppelte Slashes, Groß/Kleinschreibung);
-  danach Phase-2-Port (schema/query)
-- M3: Store (Repositories via sqlc, goose-Migrationen inkl. sqlx-Transfer,
-  `scripts/test-db.sh`, Postgres-Service in der CI)
+- M3: Store — root `migrations/` aus `legacy-rust/migrations/` (inhaltlich
+  identisch + Goose-Annotationen), Repositories via sqlc
+  (`internal/store/queries`), sqlx→goose-Transfer, `scripts/test-db.sh`
+  (feste Test-Postgres), Postgres-Service in der CI
+- Danach: `ARCHITECTURE_GO.md` ist für die Go-Arbeit verbindlich
+  (Versionierung §5.7 als Grundlage für Phase 2, zuerst Objekte)
 
 ## Build/Test-Befehle
 
