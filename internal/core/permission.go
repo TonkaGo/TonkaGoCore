@@ -134,8 +134,8 @@ func (u UserAccess) Allows(elementType ElementType, path string, right PathRight
 }
 
 // normalizePath returns a path that starts with "/" and has no trailing
-// slash (except "/"). Interior double slashes are kept unchanged — parity
-// with the Rust implementation.
+// slash (except "/"). Interior double slashes are kept unchanged; the
+// matching stays segment-based.
 func normalizePath(path string) string {
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path

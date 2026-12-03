@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Connect creates a PostgreSQL connection pool. The connect timeout matches
-// the Rust implementation (5 seconds).
+// Connect creates a PostgreSQL connection pool with a five second connect
+// timeout.
 func Connect(ctx context.Context, databaseURL string, maxConnections int32) (*pgxpool.Pool, error) {
 	config, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {

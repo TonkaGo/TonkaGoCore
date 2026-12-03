@@ -227,7 +227,7 @@ func (v FilterValue) Equal(other FilterValue) bool {
 	}
 }
 
-// String mirrors the Rust Display implementation.
+// String returns a debug representation of the value.
 func (v FilterValue) String() string {
 	switch v.kind {
 	case valueStr:
