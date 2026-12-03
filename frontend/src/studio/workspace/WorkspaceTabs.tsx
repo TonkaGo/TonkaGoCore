@@ -1,5 +1,8 @@
-// The multi-tab workspace header: one tab strip with dirty markers and
-// close buttons.
+// The multi-tab workspace: tab strip on top, the active tab's content
+// below. Close attempts on dirty tabs are confirmed.
+import { ClassTab } from "../tabs/ClassTab";
+import { DashboardTab } from "../tabs/DashboardTab";
+import { ObjectTab } from "../tabs/ObjectTab";
 import { useTabsStore } from "./tabsStore";
 
 export function WorkspaceTabs() {
@@ -8,31 +11,54 @@ export function WorkspaceTabs() {
   const setActive = useTabsStore((state) => state.setActive);
   const closeTab = useTabsStore((state) => state.closeTab);
 
+  const active = tabs.find((tab) => tab.key === activeKey);
+
   return (
-    <div className="tabstrip" role="tablist">
-      {tabs.map((tab) => (
-        <div
-          key={tab.key}
-          role="tab"
-          aria-selected={tab.key === activeKey}
-          className={`tab ${tab.key === activeKey ? "tab-active" : ""}`}
-          onClick={() => setActive(tab.key)}
-        >
-          <span className="tab-title">{tab.title}</span>
-          {tab.dirty && <span className="tab-dirty" title="Ungespeicherte Änderungen">●</span>}
-          <button
-            type="button"
-            className="tab-close"
-            aria-label={`${tab.title} schließen`}
-            onClick={(event) => {
-              event.stopPropagation();
-              closeTab(tab.key);
-            }}
+    <div className="workspace">
+      <div className="tabstrip" role="tablist">
+        {tabs.map((tab) => (
+          <div
+            key={tab.key}
+            role="tab"
+            aria-selected={tab.key === activeKey}
+            className={`tab ${tab.key === activeKey ? "tab-active" : ""}`}
+            onClick={() => setActive(tab.key)}
           >
-            ×
-          </button>
-        </div>
-      ))}
+            <span className="tab-title">{tab.title}</span>
+            {tab.dirty && (
+              <span className="tab-dirty" title="Ungespeicherte Änderungen">
+                ●
+              </span>
+            )}
+            <button
+              type="button"
+              className="tab-close"
+              aria-label={`${tab.title} schließen`}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (!closeTab(tab.key)) {
+                  const confirmed = window.confirm(
+                    `„${tab.title}“ hat ungespeicherte Änderungen. Trotzdem schließen?`,
+                  );
+                  if (confirmed) {
+                    useTabsStore.getState().forceClose(tab.key);
+                  }
+                }
+              }}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="tab-content">
+        {active?.kind === "dashboard" && <DashboardTab />}
+        {active?.kind === "class" && <ClassTab classId={active.ref} />}
+        {active?.kind === "object" && <ObjectTab objectId={active.ref} />}
+        {active?.dirty && active.kind !== "dashboard" && (
+          <p className="dirty-hint">Ungespeicherte Änderungen – erst speichern.</p>
+        )}
+      </div>
     </div>
   );
 }
