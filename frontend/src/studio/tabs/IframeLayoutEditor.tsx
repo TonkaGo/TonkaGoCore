@@ -56,7 +56,6 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
   const frameRef = useRef<HTMLIFrameElement>(null);
   const areaDataRef = useRef(areaData);
   const clipboardRef = useRef<BrickInstance | null>(null);
-  const [selected, setSelected] = useState<{ area: string; brickID: string } | null>(null);
   const [clipboard, setClipboard] = useState<BrickInstance | null>(null);
 
   areaDataRef.current = areaData;
@@ -128,9 +127,6 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
       bricksOf(area).filter((brick) => brick.id !== brickID),
     );
     brickElOf(area, brickID)?.remove();
-    if (selected?.brickID === brickID) {
-      setSelected(null);
-    }
   };
 
   const moveBrick = (area: string, brickID: string, direction: -1 | 1) => {
@@ -295,7 +291,6 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
     button("✂ Ausschneiden", () => cutBrick(area, brick.id));
     button("📋 Kopieren", () => copyBrick(area, brick.id));
     button("🗑 Entfernen", () => removeBrick(area, brick.id));
-    button("✎ Bearbeiten", () => setSelected({ area, brickID: brick.id }));
     brickEl.insertBefore(controls, brickEl.firstChild);
 
     // Inline inputs for the brick fields, driven by the extension
@@ -366,9 +361,12 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
     }
 
     if (kind === "select") {
-      // The marker already renders a native select; changes patch the
-      // stored value directly.
-      const select = marker.querySelector("select");
+      // The marker itself renders as a native select (or wraps one);
+      // changes patch the stored value directly.
+      const select =
+        marker.tagName === "SELECT"
+          ? (marker as HTMLSelectElement)
+          : marker.querySelector<HTMLSelectElement>("select");
       select?.addEventListener("change", () => {
         marker.setAttribute("data-patina-value", select.value);
         onEditableChange(name, "select", { text: select.value });
@@ -529,11 +527,6 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
         title="Layout-Bearbeitung"
         className="layout-frame"
       />
-      {selected && (
-        <div className="selected-hint">
-          Brick „{selected.brickID}“ in Area „{selected.area}“ ausgewählt — Felder direkt im Layout bearbeiten.
-        </div>
-      )}
     </div>
   );
 }
