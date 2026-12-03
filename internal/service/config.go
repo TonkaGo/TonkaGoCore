@@ -33,6 +33,13 @@ type Config struct {
 	VersionsKeepDaysAssets     int
 	VersionsKeepStepsObjects   int
 	VersionsKeepDaysObjects    int
+
+	// AllowedOrigins holds the CORS origins allowed to call the studio
+	// API (PATINA_CORS_ALLOWED_ORIGINS, comma separated; empty = CORS off).
+	AllowedOrigins []string
+	// AdminDistDir serves the built Patina-Studio (frontend/dist) under
+	// /admin when set (PATINA_ADMIN_DIST_DIR).
+	AdminDistDir string
 }
 
 // DatabaseConfig holds database connection settings.
@@ -121,7 +128,30 @@ func LoadConfig() (Config, error) {
 	if config.VersionsKeepDaysObjects, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_DAYS_OBJECTS", 30); err != nil {
 		return Config{}, err
 	}
+	allowedOrigins, err := optionalEnv("PATINA_CORS_ALLOWED_ORIGINS", "")
+	if err != nil {
+		return Config{}, err
+	}
+	config.AllowedOrigins = splitOrigins(allowedOrigins)
+	if config.AdminDistDir, err = optionalEnv("PATINA_ADMIN_DIST_DIR", ""); err != nil {
+		return Config{}, err
+	}
 	return config, nil
+}
+
+// splitOrigins trims a comma separated origin list.
+func splitOrigins(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	origins := make([]string, 0)
+	for _, origin := range strings.Split(raw, ",") {
+		origin = strings.TrimSpace(origin)
+		if origin != "" {
+			origins = append(origins, origin)
+		}
+	}
+	return origins
 }
 
 // TemplatesDir is the directory for user-overridable templates (persistent
