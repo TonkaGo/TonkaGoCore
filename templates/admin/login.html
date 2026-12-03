@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Patina – Anmelden</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f6f5f2; color: #222; }
+    main { max-width: 22rem; margin: 4rem auto; padding: 2rem; background: #fff;
+           border: 1px solid #ddd; border-radius: 8px; }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    label { display: block; margin-bottom: 1rem; }
+    input { display: block; width: 100%; padding: .5rem; margin-top: .25rem;
+            box-sizing: border-box; }
+    button { padding: .6rem 1rem; }
+    [role="alert"] { color: #b00020; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Patina</h1>
+    {{ if .Error }}<p role="alert">{{ .Error }}</p>{{ end }}
+    <form method="post" action="/admin/login">
+      <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
+      <label>Benutzername
+        <input name="username" value="{{ .Username }}" autocomplete="username" required>
+      </label>
+      <label>Passwort
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit">Anmelden</button>
+    </form>
+  </main>
+</body>
+</html>
