@@ -145,6 +145,15 @@ Nächstes kommt, welche Entscheidungen gelten.
       Editables als Arbeitsentwurf (document_editables_draft) + Save-
       Version, Vorschau bevorzugt den Entwurf, Publish übernimmt und
       verwirft ihn; Commit 0ac825d
+- [x] Tab-URLs + Brick-Fixes: Jeder Studio-Tab hat eine eigene
+      /admin-URL (/admin/objects/{id}, /admin/classes/{id|new},
+      /admin/documents/{id}, /admin/assets/{id},
+      /admin/languages/{code|new}, /admin/users|settings|
+      translations|thumbnails); Reload öffnet Tab + Bereich wieder;
+      Document-Save normalisiert Brick-Editables VOR dem Draft-Schreib
+      en, Studio entpackt legacy doppelt-kodierte Area-Rows beim
+      Laden — Brick-Inhalt überlebt Speichern und erscheint in der
+      Vorschau; Commit 05effac
 - [x] Phase 3 (3/3): Thumbnails + Bildbearbeitung — `internal/imaging`
       (reines Go: PNG/JPEG/GIF-Decode, Crop, Fokus-Crop um
       focus_x/focus_y aus den Metadaten, CatmullRom-Scaling, Encode),
