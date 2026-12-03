@@ -124,6 +124,15 @@ Nächstes kommt, welche Entscheidungen gelten.
       /documents/{id}/preview (Session+can_view, noindex, rendert
       Live-Editables in das Seiten-Template), Vorschau-Link im
       DocumentTab; Commit f16a7d0
+- [x] Iframe-Layout-Editor + Speichern: DocumentTab rendert die echte
+      Vorschau (Site-HTML/CSS) in einem same-origin iframe und legt
+      Area-Toolbars (Brick-Add/Paste) + Brick-Controls (Drag&Drop,
+      ↑↓, Ausschneiden/Kopieren/Entfernen, Inline-Inputs) direkt aufs
+      gerenderte Layout; Strukturänderungen mutieren Studio-State und
+      iframe-DOM direkt; POST /documents/{id}/save schreibt die
+      Editables als Arbeitsentwurf (document_editables_draft) + Save-
+      Version, Vorschau bevorzugt den Entwurf, Publish übernimmt und
+      verwirft ihn; Commit 0ac825d
 - [x] Assets in den Inhalts-Bereich integriert: Seiten/Assets/Objektbaum
       als Accordions in EINER Spalte; separates „Assets“-Header-Area
       entfernt (Header nur noch Inhalte/Verwaltung); Commit 7424928
