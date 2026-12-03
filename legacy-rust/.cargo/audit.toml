@@ -1,8 +1,0 @@
-[advisories]
-# `libsqlite3-sys` is only a locked optional dependency of `sqlx-sqlite`.
-# Patina builds with the Postgres driver only; `cargo tree -i libsqlite3-sys`
-# prints nothing. Revisit when SQLx drops the optional SQLite dependency or
-# ships a lockfile without it.
-ignore = [
-    "RUSTSEC-2026-0459",
-]

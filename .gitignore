@@ -1,5 +1,3 @@
-legacy-rust/target/
-**/*.rs.bk
 .env
 .env.*
 !.env.example
