@@ -9,7 +9,7 @@ import (
 )
 
 // Versions provides the unified version history and autosave drafts
-// (ARCHITECTURE_GO.md §5.7).
+// (ARCHITECTURE.md §5.7).
 type Versions struct {
 	queries *sqlc.Queries
 }

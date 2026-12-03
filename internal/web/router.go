@@ -1,5 +1,5 @@
 // Package web holds the public frontend routing: health checks now, the
-// document delivery later (ARCHITECTURE_GO.md §12).
+// document delivery later (ARCHITECTURE.md §12).
 package web
 
 import (

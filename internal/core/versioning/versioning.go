@@ -1,5 +1,5 @@
 // Package versioning implements the pure building blocks of the version
-// system (ARCHITECTURE_GO.md §5.7): canonical JSON with a content hash,
+// system (ARCHITECTURE.md §5.7): canonical JSON with a content hash,
 // field-wise diffs and the cleanup rule. It performs no I/O.
 package versioning
 
@@ -194,7 +194,7 @@ func Equal(left, right any) bool {
 	return leftHash == rightHash
 }
 
-// Diff compares two object snapshots field by field (ARCHITECTURE_GO.md
+// Diff compares two object snapshots field by field (ARCHITECTURE.md
 // §5.7, rule 7). Values are compared canonically; nested structures count
 // as one changed field. The result is sorted by field name.
 func Diff(old, new map[string]any) []DiffEntry {
@@ -231,7 +231,7 @@ type VersionMeta struct {
 }
 
 // SelectCleanupCandidates returns the version numbers that the cleanup job
-// may delete (ARCHITECTURE_GO.md §5.7, rule 9): a version is deletable only
+// may delete (ARCHITECTURE.md §5.7, rule 9): a version is deletable only
 // if it is not among the newest keepSteps versions, not younger than
 // keepDays, not pinned, and not the newest publish version. keepSteps is
 // clamped to at least 1 so the newest version is never deleted.

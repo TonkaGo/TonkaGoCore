@@ -17,7 +17,7 @@ type ElementVersionsStore interface {
 }
 
 // VersionRetention carries the configured cleanup bounds per element type
-// (ARCHITECTURE_GO.md §5.7, rule 9). Values come from the config.
+// (ARCHITECTURE.md §5.7, rule 9). Values come from the config.
 type VersionRetention struct {
 	KeepStepsDocuments int
 	KeepDaysDocuments  int

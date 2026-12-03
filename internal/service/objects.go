@@ -34,7 +34,7 @@ type ObjectVersionStore interface {
 // ObjectService implements the object use cases: folder and object
 // creation, validated saves with version history, publish and unpublish,
 // restore and deletion. All content changes run through it, so nothing
-// bypasses the versioning (ARCHITECTURE_GO.md §5.7, §7).
+// bypasses the versioning (ARCHITECTURE.md §5.7, §7).
 type ObjectService struct {
 	objects  ObjectTreeStore
 	versions ObjectVersionStore
@@ -393,7 +393,7 @@ func (s *ObjectService) prepareCommand(ctx context.Context, class fields.ClassDe
 	return command, nil
 }
 
-// checkRelations enforces allowed_classes (ARCHITECTURE_GO.md §7) and
+// checkRelations enforces allowed_classes (ARCHITECTURE.md §7) and
 // returns the relations to mirror.
 func (s *ObjectService) checkRelations(ctx context.Context, class fields.ClassDefinition, data map[string]any) ([]core.Relation, error) {
 	var relations []core.Relation
@@ -512,7 +512,7 @@ func (s *ObjectService) buildPath(ctx context.Context, parentID *int64, key stri
 	return parent.Path + "/" + key, parent, nil
 }
 
-// requireRight enforces a workspace right (ARCHITECTURE_GO.md §5.1); the
+// requireRight enforces a workspace right (ARCHITECTURE.md §5.1); the
 // default-deny resolution lives in core.
 func requireRight(access core.UserAccess, elementType core.ElementType, path string, right core.PathRight) error {
 	if !access.Allows(elementType, path, right) {
