@@ -35,6 +35,7 @@ interface Props {
   areas: string[];
   areaData: Record<string, { bricks: BrickInstance[] }>;
   onChange: (areaData: Record<string, { bricks: BrickInstance[] }>) => void;
+  onEditableChange: (name: string, type: string, patch: Record<string, unknown>) => void;
   previewURL: string;
   reloadKey: number;
   brickTypes: BrickTypeView[];
@@ -51,7 +52,7 @@ const isImageDrag = (event: DragEvent): boolean => {
   return mime === "" || mime.startsWith("image/");
 };
 
-export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, reloadKey, brickTypes }: Props) {
+export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange, previewURL, reloadKey, brickTypes }: Props) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const areaDataRef = useRef(areaData);
   const clipboardRef = useRef<BrickInstance | null>(null);
@@ -323,8 +324,84 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
     }
   };
 
-  // inject decorates the rendered areas: one toolbar per area, controls
-  // on every brick element that has none yet. Safe to call repeatedly.
+  // injectEditable attaches an input (or drop target) to one template
+  // placed editable marker.
+  const injectEditable = (doc: Document, marker: HTMLElement) => {
+    const name = marker.getAttribute("data-patina-editable") ?? "";
+    const kind = marker.getAttribute("data-patina-type") ?? "input";
+    const value = marker.getAttribute("data-patina-value") ?? "";
+    const placeholder = marker.getAttribute("data-patina-placeholder") ?? name;
+
+    if (kind === "image") {
+      // Drop target: an asset dragged from the tree sets asset_id and
+      // shows the picture inside the marker.
+      marker.style.display = "inline-block";
+      marker.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        if (isImageDrag(event)) {
+          marker.style.outline = "2px dashed #4a7c8f";
+        }
+      });
+      marker.addEventListener("dragleave", () => {
+        marker.style.outline = "";
+      });
+      marker.addEventListener("drop", (event) => {
+        event.preventDefault();
+        marker.style.outline = "";
+        const assetID = event.dataTransfer?.getData("text/patina-asset");
+        const id = assetID ? String(Number(assetID)) : "";
+        if (!id || id === "NaN" || !isImageDrag(event)) {
+          return;
+        }
+        onEditableChange(name, "image", { asset_id: id });
+        marker.setAttribute("data-patina-value", id);
+        marker.querySelectorAll("img, .patina-empty").forEach((el) => el.remove());
+        const img = doc.createElement("img");
+        img.src = `/admin/api/v1/assets/${encodeURIComponent(id)}/content`;
+        img.alt = "";
+        img.style.cssText = "max-width:100%;display:block;";
+        marker.appendChild(img);
+      });
+      return;
+    }
+
+    if (kind === "select") {
+      // The marker already renders a native select; changes patch the
+      // stored value directly.
+      const select = marker.querySelector("select");
+      select?.addEventListener("change", () => {
+        marker.setAttribute("data-patina-value", select.value);
+        onEditableChange(name, "select", { text: select.value });
+      });
+      return;
+    }
+
+    // Text widgets: input for one-line, textarea for multiline.
+    const isMultiline = kind === "textarea" || kind === "wysiwyg";
+    let widget: HTMLInputElement | HTMLTextAreaElement;
+    if (isMultiline) {
+      const textarea = doc.createElement("textarea");
+      textarea.value = value;
+      textarea.rows = 3;
+      widget = textarea;
+    } else {
+      const input = doc.createElement("input");
+      input.value = value;
+      widget = input;
+    }
+    widget.placeholder = placeholder;
+    widget.setAttribute("data-patina-field", name);
+    widget.style.cssText = "display:block;width:100%;margin-top:4px;font-size:13px;";
+    widget.addEventListener("input", () => {
+      marker.setAttribute("data-patina-value", widget.value);
+      onEditableChange(name, kind, { text: widget.value });
+    });
+    marker.parentNode?.insertBefore(widget, marker.nextSibling);
+  };
+
+  // inject decorates the rendered areas: one "+" toolbar with a brick
+  // popup menu per area, controls on every brick element, and inputs
+  // on every template placed editable marker. Safe to call repeatedly.
   const inject = () => {
     const doc = frameRef.current?.contentDocument;
     if (!doc) {
@@ -339,15 +416,55 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
         const toolbar = doc.createElement("div");
         toolbar.className = "patina-toolbar";
         toolbar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin:0 0 8px;";
-        for (const brickType of brickTypes) {
-          const button = doc.createElement("button");
-          button.textContent = `+ ${brickType.label || brickType.key}`;
-          button.title = brickType.description || brickType.key;
-          button.type = "button";
-          button.style.cssText = "font-size:11px;padding:2px 6px;cursor:pointer;";
-          button.addEventListener("click", () => addBrick(area, brickType.key));
-          toolbar.appendChild(button);
-        }
+        // One "+" button with a popup menu of the registered bricks.
+        const plus = doc.createElement("button");
+        plus.textContent = "+ Brick";
+        plus.type = "button";
+        plus.style.cssText = "font-size:11px;padding:2px 8px;cursor:pointer;";
+        plus.addEventListener("click", () => {
+          const existing = areaEl.querySelector(".patina-brick-menu");
+          if (existing) {
+            existing.remove();
+            return;
+          }
+          const menu = doc.createElement("div");
+          menu.className = "patina-brick-menu";
+          menu.style.cssText =
+            "position:absolute;z-index:50;background:#fff;border:1px solid #cbd5d5;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.18);padding:4px;min-width:220px;max-height:280px;overflow:auto;";
+          const host = areaEl.closest<HTMLElement>("[data-area]") ?? areaEl;
+          host.style.position = "relative";
+          const rect = plus.getBoundingClientRect();
+          const hostRect = host.getBoundingClientRect();
+          menu.style.left = `${rect.left - hostRect.left}px`;
+          menu.style.top = `${rect.bottom - hostRect.top + 4}px`;
+          for (const brickType of brickTypes) {
+            const item = doc.createElement("button");
+            item.type = "button";
+            item.style.cssText =
+              "display:block;width:100%;text-align:left;padding:6px 10px;border:0;background:none;cursor:pointer;font-size:12px;border-radius:4px;";
+            item.innerHTML = `<strong>${brickType.label || brickType.key}</strong>${brickType.description ? `<br><span style="color:#6b7a7a">${brickType.description}</span>` : ""}`;
+            item.addEventListener("mouseenter", () => {
+              item.style.background = "#eef4f4";
+            });
+            item.addEventListener("mouseleave", () => {
+              item.style.background = "none";
+            });
+            item.addEventListener("click", () => {
+              menu.remove();
+              addBrick(area, brickType.key);
+            });
+            menu.appendChild(item);
+          }
+          host.appendChild(menu);
+          const dismiss = (event: Event) => {
+            if (!menu.contains(event.target as Node) && event.target !== plus) {
+              menu.remove();
+              doc.removeEventListener("click", dismiss, true);
+            }
+          };
+          setTimeout(() => doc.addEventListener("click", dismiss, true), 0);
+        });
+        toolbar.appendChild(plus);
         if (clipboardRef.current) {
           const paste = doc.createElement("button");
           paste.textContent = "Einfügen";
@@ -376,6 +493,15 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
         brickEl.dataset.patinaInjected = "1";
         injectBrick(areaEl, brick);
       });
+    });
+
+    // Template placed editables: attach widgets to every marker.
+    doc.querySelectorAll<HTMLElement>("[data-patina-editable]").forEach((marker) => {
+      if (marker.dataset.patinaInjected === "1") {
+        return;
+      }
+      marker.dataset.patinaInjected = "1";
+      injectEditable(doc, marker);
     });
   };
 

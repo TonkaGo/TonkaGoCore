@@ -37,6 +37,25 @@ type TemplateEngine struct {
 	sources   map[string]string
 }
 
+// templateFuncs are available to every template in the engine: dict
+// and slice build option maps for the document view ({{ .Doc.Input
+// "headline" (dict "placeholder" "…") }}).
+func templateFuncs() template.FuncMap {
+	return template.FuncMap{
+		"dict": func(values ...any) map[string]any {
+			options := make(map[string]any, len(values)/2)
+			for i := 0; i+1 < len(values); i += 2 {
+				key, _ := values[i].(string)
+				options[key] = values[i+1]
+			}
+			return options
+		},
+		"slice": func(items ...any) []any {
+			return items
+		},
+	}
+}
+
 // LoadTemplateEngine loads built-in templates from builtinFS (for example
 // the embedded filesystem) and applies user overrides: files under
 // overrideDir with the same relative name win. Both may be empty.
@@ -51,7 +70,7 @@ func LoadTemplateEngine(builtinFS fs.FS, overrideDir string) (*TemplateEngine, e
 
 	templates := make(map[string]*template.Template, len(sources))
 	for _, name := range sortedKeys(sources) {
-		parsed, err := template.New(name).Parse(sources[name])
+		parsed, err := template.New(name).Funcs(templateFuncs()).Parse(sources[name])
 		if err != nil {
 			return nil, &Error{Message: "template error", Err: fmt.Errorf("%s: %w", name, err)}
 		}
@@ -86,11 +105,11 @@ func (e *TemplateEngine) RenderLayout(layoutName, pageName string, data any) (st
 	if !ok {
 		return "", &Error{Message: fmt.Sprintf("template error: unknown page %q", pageName)}
 	}
-	set, err := template.New("layout").Parse(layoutSource)
+	set, err := template.New("layout").Funcs(templateFuncs()).Parse(layoutSource)
 	if err != nil {
 		return "", &Error{Message: "template error", Err: fmt.Errorf("%s: %w", layoutName, err)}
 	}
-	if _, err := set.New("page").Parse(pageSource); err != nil {
+	if _, err := set.New("page").Funcs(templateFuncs()).Parse(pageSource); err != nil {
 		return "", &Error{Message: "template error", Err: fmt.Errorf("%s: %w", pageName, err)}
 	}
 	var output bytes.Buffer
