@@ -41,6 +41,15 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 			respondError(w, r, err)
 			return
 		}
+		// Editors see the working draft on top of the live state.
+		draft, err := state.Documents.ListEditablesDraft(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if len(draft) > 0 {
+			editables = draft
+		}
 
 		templateName := document.Template
 		if templateName == "" {

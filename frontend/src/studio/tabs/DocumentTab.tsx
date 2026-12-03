@@ -3,13 +3,14 @@
 // Versions-Historie.
 import { useEffect, useState } from "react";
 
+import { apiFetch } from "../../api/client";
 import {
   getDocument,
   publishDocument,
   updateDocumentSettings,
   type Document,
 } from "../../api/documents";
-import { LayoutEditor } from "./LayoutEditor";
+import { IframeLayoutEditor } from "./IframeLayoutEditor";
 import { useAuthStore } from "../auth/authStore";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
@@ -45,6 +46,21 @@ export function DocumentTab({ documentId }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // buildEditablesPayload serializes the brick areas plus legacy flat
+  // editables for save and publish.
+  const buildEditablesPayload = () => {
+    const editables = Object.entries(areaData).map(([name, content]) => ({
+      name,
+      type: "block",
+      data: JSON.stringify(content),
+    }));
+    for (const [name, text] of Object.entries(editableTexts)) {
+      editables.push({ name, type: name === "headline" ? "input" : "wysiwyg", data: JSON.stringify({ text }) });
+    }
+    return editables;
+  };
 
   useEffect(() => {
     void getDocument(documentId)
@@ -117,32 +133,6 @@ export function DocumentTab({ documentId }: Props) {
     }
   };
 
-  const publish = async () => {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      // Brick areas are the primary editables; flat legacy texts are
-      // appended if present.
-      const editables = Object.entries(areaData).map(([name, content]) => ({
-        name,
-        type: "block",
-        data: JSON.stringify(content),
-      }));
-      for (const [name, text] of Object.entries(editableTexts)) {
-        editables.push({ name, type: name === "headline" ? "input" : "wysiwyg", data: JSON.stringify({ text }) });
-      }
-      const result = await publishDocument(csrfToken ?? "", documentId, editables);
-      setNotice(`Veröffentlicht (Version ${result.version}).`);
-      setDirty(activeKey, false);
-      window.dispatchEvent(new CustomEvent("patina:tree-changed"));
-    } catch (err) {
-      setError(messageOf(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const isPage = document.type === "page" || document.type === "snippet";
 
   return (
@@ -151,14 +141,77 @@ export function DocumentTab({ documentId }: Props) {
       {error && <p role="alert">{error}</p>}
       {notice && <p className="ok">{notice}</p>}
       {document.published && <p className="ok">veröffentlicht</p>}
-      <a
-        className="preview-link"
-        href={`${import.meta.env.VITE_API_BASE_URL ?? ""}/admin/api/v1/documents/${documentId}/preview`}
-        target="_blank"
-        rel="noreferrer"
-      >
-        🖥 Vorschau im Layout öffnen
-      </a>
+      {(() => {
+        const base = import.meta.env.VITE_API_BASE_URL as string | undefined;
+        const previewURL = `${base ?? ""}/admin/api/v1/documents/${documentId}/preview`;
+        return (
+          <>
+            <div className="actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const editables = buildEditablesPayload();
+                  setBusy(true);
+                  setError(null);
+                  apiFetch(`/documents/${documentId}/save`, {
+                    method: "POST",
+                    body: JSON.stringify({ editables }),
+                  }, csrfToken ?? "")
+                    .then((response) => response.json() as Promise<{ version: number }>)
+                    .then((result) => {
+                      setNotice(`Layout gespeichert (Version ${result.version}).`);
+                      setDirty(activeKey, false);
+                      setReloadKey((current) => current + 1);
+                    })
+                    .catch((err) => setError(messageOf(err)))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                💾 Layout speichern
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const editables = buildEditablesPayload();
+                  setBusy(true);
+                  setError(null);
+                  setNotice(null);
+                  publishDocument(csrfToken ?? "", documentId, editables)
+                    .then((result) => {
+                      setNotice(`Veröffentlicht (Version ${result.version}).`);
+                      setDirty(activeKey, false);
+                      setReloadKey((current) => current + 1);
+                      window.dispatchEvent(new CustomEvent("patina:tree-changed"));
+                    })
+                    .catch((err) => setError(messageOf(err)))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                Veröffentlichen
+              </button>
+              <a
+                className="preview-link"
+                href={previewURL}
+                target="_blank"
+                rel="noreferrer"
+              >
+                🖥 Vorschau in neuem Tab
+              </a>
+            </div>
+            {isPage && (
+              <IframeLayoutEditor
+                areas={areas}
+                areaData={areaData}
+                onChange={setAreaData}
+                previewURL={previewURL}
+                reloadKey={reloadKey}
+              />
+            )}
+          </>
+        );
+      })()}
 
       {isPage && (
         <button type="button" className="settings-toggle" onClick={() => setShowSettings(!showSettings)}>
@@ -229,15 +282,6 @@ export function DocumentTab({ documentId }: Props) {
               </div>
             </div>
           )}
-          <div className="document-editables">
-            <h3>Layout & Bricks</h3>
-            <LayoutEditor areas={areas} areaData={areaData} onChange={setAreaData} />
-            <div className="actions">
-              <button type="button" disabled={busy} onClick={() => void publish()}>
-                Veröffentlichen
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
