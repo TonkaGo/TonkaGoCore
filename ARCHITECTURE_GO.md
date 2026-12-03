@@ -121,8 +121,7 @@ patina/
 ├── deploy/helm/patina/
 ├── docs/
 ├── .github/workflows/
-├── tests/                    # Integrationstests über mehrere Pakete
-└── legacy-rust/              # temporär: Rust-Stand als Referenz, wird nach Freigabe gelöscht
+└── tests/                    # Integrationstests über mehrere Pakete
 ```
 
 **Hinweis zu `embed.go`:** `go:embed` kann nicht in übergeordnete Verzeichnisse greifen. Deshalb liegt
@@ -765,8 +764,8 @@ folgende Punkte brauchen aber bewusste Behandlung:
   mit echten Daten, ist ein Neuaufsetzen die einfachere Variante.
 - **Passwort-Hashes:** Argon2id im PHC-Format bleibt kompatibel, bestehende Benutzer können sich weiter anmelden.
 - **Templates:** Die Admin-Templates werden von Tera- auf Go-Syntax übertragen.
-- **Referenz:** Der Rust-Code bleibt bis zur ausdrücklichen Freigabe unter `legacy-rust/`, die Rust-Tests dienen
-  als Spezifikation für die Go-Tests (mindestens gleiche Szenarien, Rust-Stand bei Einfrieren: 57 Tests).
+- **Referenz:** Während der Portierung diente der unveränderte Rust-Stand (57 Tests) als Spezifikation; er wurde
+  nach Abschluss aus dem Arbeitsverzeichnis entfernt und ist über die Git-History abrufbar.
 - **Abweichungen** vom Rust-Verhalten werden in `docs/port-notes.md` festgehalten.
 
 ---
@@ -830,16 +829,16 @@ muss abgeschlossen sein, bevor Phase 2 beginnt.
 - [x] Dockerfile, Compose, Helm-Chart, CI mit Schwachstellenprüfung
 - [ ] Audit-Log-Grundlage
 
-**Phase P: Portierung Rust → Go**
-- [ ] M0: Plan, Zuordnung Crate → Paket, Entscheidungen (Config, CLI)
-- [ ] M1: Gerüst (`go.mod`, Struktur, Tooling, `legacy-rust/`)
-- [ ] M2: `internal/core` inkl. portierter Tests (Berechtigungen)
-- [ ] M3: `internal/store` (goose, sqlc, Repositories, DB-Tests)
-- [ ] M4: `service`, `render`, `web`, `admin` (Auth, Sessions, CSRF, Templates, Health)
-- [ ] M5: `cmd/patina` (alle CLI-Befehle)
-- [ ] M6: Dockerfile, Compose, Helm, `docs/deployment.md`
-- [ ] M7: CI (Go-Werkzeuge)
-- [ ] M8: `AGENTS.md`, `docs/port-notes.md`, Abnahme, Freigabe zum Löschen von `legacy-rust/`
+**Phase P: Portierung Rust → Go** (abgeschlossen)
+- [x] M0: Plan, Zuordnung Crate → Paket, Entscheidungen (Config, CLI)
+- [x] M1: Gerüst (`go.mod`, Struktur, Tooling)
+- [x] M2: `internal/core` inkl. portierter Tests (Berechtigungen, Schema, Query)
+- [x] M3: `internal/store` (goose, sqlc, Repositories, DB-Tests)
+- [x] M4: `service`, `render`, `web`, `admin` (Auth, Sessions, CSRF, Templates, Health)
+- [x] M5: `cmd/patina` (alle CLI-Befehle)
+- [x] M6: Dockerfile, Compose, Helm, `docs/deployment.md`
+- [x] M7: CI (Go-Werkzeuge)
+- [x] M8: `docs/port-notes.md`, Aufräumen (`legacy-rust/` nach Freigabe gelöscht)
 
 **Phase 2: Datenobjekte (3–4 Wochen)**
 - [ ] Klassendefinitionen (Editor in der Admin-UI)
@@ -882,7 +881,7 @@ Diese Regeln gelten für jeden Prompt/jede Session:
 11. **Namen:** Code, Bezeichner und Commit-Nachrichten auf Englisch, Dokumentation und Benutzeroberfläche zweisprachig (Deutsch/Englisch).
 12. **Keine Geheimnisse** (Passwörter, Schlüssel, Tokens) in Code, Tests, Logs oder Beispielen.
 13. **Go-Konventionen:** `context.Context` als erster Parameter bei I/O, Interfaces dort definieren wo sie benutzt werden, Abhängigkeiten per Konstruktor, keine globalen veränderbaren Zustände, keine `init()`-Magie, Goroutinen immer mit klarem Ende (Kontext/`errgroup`).
-14. **Rust-Referenz respektieren:** Während der Portierung bleibt `legacy-rust/` unverändert. Verhalten wird anhand der Rust-Tests und des Rust-Codes nachvollzogen, Abweichungen kommen nach `docs/port-notes.md`.
+14. **Port-Referenz:** Der Port ist abgeschlossen; Verhaltensfragen lassen sich über die Git-History der ursprünglichen Rust-Implementierung klären. Abweichungen sind in `docs/port-notes.md` dokumentiert.
 
 ---
 

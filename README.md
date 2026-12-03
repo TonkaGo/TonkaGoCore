@@ -3,7 +3,8 @@
 </p>
 
 Patina is a self-hosted, Pimcore-inspired CMS written in **Go**. It grew out of
-a Rust prototype (`legacy-rust/`) that was ported to Go with functional parity —
-same endpoints, CLI commands, environment variables and database schema. See
-`AGENTS.md` for the current status, `ARCHITECTURE_GO.md` for the binding
+a Rust prototype that was ported to Go with functional parity — same endpoints,
+CLI commands, environment variables and database schema (the Rust reference
+lives in the git history; deviations are documented in `docs/port-notes.md`).
+See `AGENTS.md` for the current status, `ARCHITECTURE_GO.md` for the binding
 architecture of the Go codebase, and `docs/deployment.md` for running it.

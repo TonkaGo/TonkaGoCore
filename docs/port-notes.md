@@ -1,10 +1,10 @@
 # Port notes — Rust to Go
 
-The Go port aims for functional parity with the frozen Rust implementation in
-`legacy-rust/`: same endpoints, CLI commands, environment variables and
-database schema. This file lists every deliberate deviation, in both
-directions — behaviour that is stricter, looser or simply implemented
-differently than the Rust code.
+The Go port aims for functional parity with the original Rust implementation
+(deleted after the completed port; its history lives in the git repository):
+same endpoints, CLI commands, environment variables and database schema. This
+file lists every deliberate deviation, in both directions — behaviour that is
+stricter, looser or simply implemented differently than the Rust code.
 
 ## Sessions
 
@@ -106,10 +106,10 @@ Consequences:
 
 ## Archive and CI
 
-- The complete Rust workspace, CI workflow and `ci-docker.sh` moved unchanged
-  into `legacy-rust/` and stay green (`docker`-based run, 57 tests).
-- The Rust CI is archived under `legacy-rust/.github/workflows/ci.yml`
-  (GitHub only reads workflows from the repository root).
+- The complete Rust workspace lived under `legacy-rust/` during the port and
+  was deleted after its completion (with explicit approval); every file is
+  recoverable from the git history, and the 57 Rust tests stayed green up to
+  the last verification.
 - `scripts/test.sh` runs `gofmt`, `go vet` and tests; it falls back to running
   without `-race` when no C compiler is present (the development container has
   none). CI always runs with `-race`.
