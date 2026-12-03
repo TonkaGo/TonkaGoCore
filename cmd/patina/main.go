@@ -22,6 +22,7 @@ import (
 	"github.com/patina-cms/patina/internal/admin"
 	"github.com/patina-cms/patina/internal/render"
 	"github.com/patina-cms/patina/internal/service"
+	"github.com/patina-cms/patina/internal/storage"
 	"github.com/patina-cms/patina/internal/store"
 	"github.com/patina-cms/patina/internal/store/sqlc"
 	"github.com/patina-cms/patina/internal/web"
@@ -165,7 +166,15 @@ func serve(ctx context.Context) error {
 	classes := service.NewClassServiceWithMigration(store.NewObjectClasses(queries), store.NewObjects(pool, queries))
 	objects := service.NewObjectService(store.NewObjects(pool, queries), store.NewVersions(queries), store.NewObjectClasses(queries))
 	languages := service.NewLanguageService(store.NewLanguages(queries))
-	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(queries)), service.NewSettingsService(store.NewSettings(queries)))
+	users := service.NewUserService(store.NewUsers(queries))
+	settings := service.NewSettingsService(store.NewSettings(queries))
+	binaryStore, err := storage.NewLocal(config.StorageDir())
+	if err != nil {
+		return fmt.Errorf("storage: %w", err)
+	}
+	assetVersions := store.NewAssets(queries)
+	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
+	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets)
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state)
