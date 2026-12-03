@@ -10,15 +10,18 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** M2 abgeschlossen — `internal/core` vollständig portiert
-  (38 Tests grün); Rust-Implementierung unverändert unter `legacy-rust/`.
-  Neu: `ARCHITECTURE_GO.md` (Go-Architektur inkl. §5.7 Versionierung).
+- **Aktuelle Phase:** M3 abgeschlossen — Store-Layer (goose-Migrationen,
+  sqlc, Repositories, DB-Tests) portiert; `internal/core` vollständig
+  (48 Tests grün); Rust unverändert unter `legacy-rust/`.
+  `ARCHITECTURE_GO.md` ist das verbindliche Arbeitsdokument für den Port
+  (inkl. §5.7 Versionierung); `ARCHITECTURE.md` (Rust) bleibt unangetastet
+  und wird erst bei der Abnahme ersetzt.
 - **Ziel:** Port von Rust nach **Go** mit funktionaler Parität (gleiches
   Verhalten, dieselben Endpunkte/CLI-Befehle/Env-Vars/Datenbank-Schema).
   Der Rust-Code bleibt unter `legacy-rust/` liegen, bis der Port vollständig
   verifiziert ist und die User explizit dem Löschen zustimmt.
 - **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core` (✓) →
-  M3 Store (sqlc+goose, DB-Parität) → M4 Render+Web →
+  M3 Store (✓) → M4 Render+Web →
   M5 Admin+CLI → M6 Docker+Deployment → M7 CI vollständig → M8
   Doku/ARCHITECTURE-Update, `docs/port-notes.md`, Aufräumen.
   DoD je Milestone: `gofmt -l .` leer, `go vet ./...`, `golangci-lint run`,
@@ -60,6 +63,17 @@ Nächstes kommt, welche Entscheidungen gelten.
       Groß/Kleinschreibung), `schema.go` (16 Tests, `UseNumber`-Konvention für
       serde_json-Parität, Rust-Quirks bewahrt), `query.go` (8 Tests, FilterOp,
       FilterValue, Builder). Commits 3b0feb4, ff3930c, 6c5f889
+- [x] M3: Store — root `migrations/` (0001-0003, SQL identisch, Up-only
+      Goose-Annotationen, 0002 als „superseded by 0004" markiert), Commit
+      ffe3b4a; `internal/store` mit goose-Migrator inkl. sqlx→goose-Transfer
+      (`_sqlx_migrations` → `goose_db_version`, exakte goose-v3-DDL +
+      Zero-Version-Baseline, advisory-locked Tx, Drop der Alt-Tabelle),
+      sqlc-Queries (`users`, `access`, pgx/v5, generierter Code committet),
+      Repositories `Users`/`Access` (Conflict/NotFound-Mapping wie
+      `map_sqlx_error`), Commit 6b1b623; 10 DB-Tests (frische DB je Test via
+      `newTestDB`/`TEST_DATABASE_URL`, PATINA_KEEP_TEST_DB zum Debuggen),
+      `scripts/test-db.sh` (Throwaway-Postgres 16), Postgres-Service in der
+      CI, Commit 6e0994a
 
 ## Entscheidungen (M0, verbindlich)
 
@@ -86,12 +100,12 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-- M3: Store — root `migrations/` aus `legacy-rust/migrations/` (inhaltlich
-  identisch + Goose-Annotationen), Repositories via sqlc
-  (`internal/store/queries`), sqlx→goose-Transfer, `scripts/test-db.sh`
-  (feste Test-Postgres), Postgres-Service in der CI
-- Danach: `ARCHITECTURE_GO.md` ist für die Go-Arbeit verbindlich
-  (Versionierung §5.7 als Grundlage für Phase 2, zuerst Objekte)
+- M4: `service` + `render` + `web` + `admin` — Argon2id-Port (PHC),
+  Config via koanf (alle `PATINA_*`-Vars), Sessions mit scs+pgxstore
+  (inkl. Migration `0004`), Login/CSRF (constant-time), Templates Tera→Go,
+  `/healthz`+`/readyz`; zuerst vertikale Scheibe Config+Password+Users-Service
+- Danach: M5 CLI (`serve`, `migrate [status]`, `version`, `user ...`,
+  `cache clear`)
 
 ## Build/Test-Befehle
 
@@ -103,7 +117,8 @@ gofmt -l .                 # muss leer sein
 go vet ./...
 ./scripts/test.sh          # gofmt + vet + tests (race, wenn Compiler da)
 golangci-lint run
-sqlc generate              # erst ab M3 (braucht root migrations/)
+sqlc generate              # nach Query-/Schema-Änderungen
+./scripts/test-db.sh       # wie test.sh + Throwaway-Postgres für DB-Tests
 
 # Legacy-Rust (nur Referenz/Verifikation, Docker):
 wsl -e bash /var/www/patina/legacy-rust/scripts/ci-docker.sh
