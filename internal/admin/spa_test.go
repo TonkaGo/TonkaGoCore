@@ -1,0 +1,134 @@
+package admin_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/alexedwards/scs/pgxstore"
+
+	"github.com/patina-cms/patina/internal/admin"
+	"github.com/patina-cms/patina/internal/service"
+	"github.com/patina-cms/patina/internal/store"
+	"github.com/patina-cms/patina/internal/store/dbtest"
+)
+
+// spaState builds an app state with CORS origins and a dist directory.
+func spaState(t *testing.T, db *dbtest.DB, distDir string) *service.AppState {
+	t.Helper()
+	config := service.Config{
+		DatabaseURL:         db.URL,
+		BindAddr:            "127.0.0.1:0",
+		MaxConnections:      1,
+		SessionSecret:       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		CookieSecure:        false,
+		DataDir:             "./data",
+		BuiltinTemplatesDir: "../../templates",
+		AllowedOrigins:      []string{"http://localhost:5173"},
+		AdminDistDir:        distDir,
+	}
+	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
+	classes := service.NewClassService(store.NewObjectClasses(db.Queries()))
+	objects := service.NewObjectService(store.NewObjects(db.Pool, db.Queries()), store.NewVersions(db.Queries()), store.NewObjectClasses(db.Queries()))
+	sessionStore := pgxstore.NewWithCleanupInterval(db.Pool, 0)
+	t.Cleanup(sessionStore.StopCleanup)
+	sessions := service.NewSessionManagerWithStore(sessionStore, false)
+	return service.NewAppState(config, db.Pool, auth, sessions, classes, objects)
+}
+
+func TestCORSAllowsConfiguredOrigins(t *testing.T) {
+	db := dbtest.New(t)
+	handler := admin.Router(spaState(t, db, ""), nil)
+
+	// Allowed origin gets the headers and passes through.
+	request := httptest.NewRequest(http.MethodGet, "/admin/api/v1/classes", nil)
+	request.Header.Set("Origin", "http://localhost:5173")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
+		t.Fatalf("cors header = %v", recorder.Header())
+	}
+	if recorder.Header().Get("Access-Control-Allow-Credentials") != "true" {
+		t.Fatal("credentials must be allowed")
+	}
+
+	// Unknown origin is rejected.
+	request = httptest.NewRequest(http.MethodGet, "/admin/api/v1/classes", nil)
+	request.Header.Set("Origin", "https://evil.example.com")
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("unknown origin = %d, want 403", recorder.Code)
+	}
+
+	// Preflight answers 204 with the method and header allowance.
+	request = httptest.NewRequest(http.MethodOptions, "/admin/api/v1/classes", nil)
+	request.Header.Set("Origin", "http://localhost:5173")
+	request.Header.Set("Access-Control-Request-Method", "POST")
+	request.Header.Set("Access-Control-Request-Headers", "X-CSRF-Token")
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusNoContent {
+		t.Fatalf("preflight = %d, want 204", recorder.Code)
+	}
+	if recorder.Header().Get("Access-Control-Allow-Headers") != "Content-Type, X-CSRF-Token" {
+		t.Fatalf("allow headers = %v", recorder.Header())
+	}
+
+	// Same-origin requests carry no Origin header and pass untouched.
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/admin/api/v1/classes", nil))
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("same origin = %d, want 401 without session", recorder.Code)
+	}
+}
+
+func TestSPAServesDistWithHistoryFallback(t *testing.T) {
+	db := dbtest.New(t)
+	dist := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte("<html>studio</html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dist, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dist, "assets", "app.js"), []byte("console.log(1)"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	handler := admin.Router(spaState(t, db, dist), nil)
+
+	// Unknown /admin path serves index.html (client routing).
+	request := httptest.NewRequest(http.MethodGet, "/admin/some/client/route", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK || recorder.Body.String() != "<html>studio</html>" {
+		t.Fatalf("fallback = %d, %s", recorder.Code, recorder.Body.String())
+	}
+
+	// Existing asset is served.
+	request = httptest.NewRequest(http.MethodGet, "/admin/assets/app.js", nil)
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK || recorder.Body.String() != "console.log(1)" {
+		t.Fatalf("asset = %d, %s", recorder.Code, recorder.Body.String())
+	}
+
+	// Path traversal is refused.
+	request = httptest.NewRequest(http.MethodGet, "/admin/../go.mod", nil)
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("traversal = %d, want 404", recorder.Code)
+	}
+
+	// Without a dist directory the handler explains itself.
+	handler = admin.Router(spaState(t, db, ""), nil)
+	request = httptest.NewRequest(http.MethodGet, "/admin/missing", nil)
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusNotImplemented {
+		t.Fatalf("missing dist = %d, want 501", recorder.Code)
+	}
+}
