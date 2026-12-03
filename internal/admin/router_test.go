@@ -48,7 +48,8 @@ func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) 
 	}
 	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
 	documents := service.NewDocumentService(store.NewDocuments(db.Queries()), store.NewVersions(db.Queries()))
-	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets, documents)
+	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(db.Queries()))
+	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets, documents, thumbnails)
 	return admin.Router(state, templates), auth, db
 }
 
