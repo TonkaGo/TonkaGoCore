@@ -58,6 +58,13 @@ Nächstes kommt, welche Entscheidungen gelten.
       gehashtem Initialpasswort, Profil/Deaktivierung, Passwort-Reset);
       Objekt-Sprachumschalter (lokalisierte Felder pro Sprache, Merge
       beim Speichern); Commits 68b28d2, b80f829
+- [x] Klassen-Migration: Definition-Diff (unchanged/added/removed/renamed/
+      type_changed) mit Kompatibilitätsmatrix; Rename migriert Daten
+      (JSONB-Rename), typkompatible Wechsel bleiben erhalten (select→
+      multiselect wrapt), entfernt/nicht-migrierbar → 422 data_loss mit
+      Änderungsanalyse + Gründen; nach Bestätigung (confirm_data_loss)
+      Migration in einer Transaktion vor dem Speichern; Bestätigungs-
+      dialog im Field-Editor; Commit 7c968b0
 - [x] Docker (Multi-Stage, CGO_ENABLED=0, UID 10001, HEALTHCHECK), Compose,
       Helm-Chart, CI (fmt/vet/lint/govulncheck/sqlc diff/tests mit
       Postgres-Service, Docker-Build, Helm)
