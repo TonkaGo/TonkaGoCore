@@ -15,17 +15,18 @@ under `PATINA_DATA_DIR` (`/data` in the image).
 | `PATINA_COOKIE_SECURE` | no | `true` | `Secure` session cookie; set `false` only for plain-HTTP local tests |
 | `PATINA_DATA_DIR` | no | `./data` | Mutable data root (`/data` in the image) |
 | `PATINA_LOG` | no | `info,patina=debug` | `slog` level; only the leading global level is applied, per-module directives are ignored |
-| `PATINA_VERSIONS_KEEP_STEPS_DOCUMENTS` | no | `10` | Newest document versions the cleanup job keeps |
-| `PATINA_VERSIONS_KEEP_DAYS_DOCUMENTS` | no | `30` | Age in days below which document versions are kept |
-| `PATINA_VERSIONS_KEEP_STEPS_ASSETS` | no | `10` | Newest asset versions the cleanup job keeps |
-| `PATINA_VERSIONS_KEEP_DAYS_ASSETS` | no | `30` | Age in days below which asset versions are kept |
-| `PATINA_VERSIONS_KEEP_STEPS_OBJECTS` | no | `10` | Newest object versions the cleanup job keeps |
-| `PATINA_VERSIONS_KEEP_DAYS_OBJECTS` | no | `30` | Age in days below which object versions are kept |
+| `PATINA_VERSIONS_KEEP_STEPS_DOCUMENTS` | no | `10` | Newest document versions the cleanup job always keeps |
+| `PATINA_VERSIONS_KEEP_DAYS_DOCUMENTS` | no | `30` | Age in days for document versions outside the steps window |
+| `PATINA_VERSIONS_KEEP_STEPS_ASSETS` | no | `10` | Newest asset versions the cleanup job always keeps |
+| `PATINA_VERSIONS_KEEP_DAYS_ASSETS` | no | `30` | Age in days for asset versions outside the steps window |
+| `PATINA_VERSIONS_KEEP_STEPS_OBJECTS` | no | `10` | Newest object versions the cleanup job always keeps |
+| `PATINA_VERSIONS_KEEP_DAYS_OBJECTS` | no | `30` | Age in days for object versions outside the steps window |
 
-A version survives the cleanup job unless it is outside all four protections
-(see ARCHITECTURE_GO.md §5.7, rule 9): not among the newest `KEEP_STEPS`
-versions of its element, older than `KEEP_DAYS`, unpinned, and not the newest
-published version of its element.
+The `KEEP_STEPS` window is absolute: the newest `KEEP_STEPS` versions of an
+element are never deleted, regardless of their age, so a backup history
+always remains. The `KEEP_DAYS` age rule applies only to versions outside
+that window. Additionally protected (see ARCHITECTURE_GO.md §5.7, rule 9)
+are pinned versions and the newest published version of an element.
 
 Built-in templates are embedded in the binary; `PATINA_BUILTIN_TEMPLATES_DIR` is
 no longer used. Overriding them works through `data/templates` alone.
