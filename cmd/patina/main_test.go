@@ -111,7 +111,7 @@ func TestMigrateAndStatus(t *testing.T) {
 	if err := run([]string{"migrate", "status"}, &stdout); err != nil {
 		t.Fatalf("migrate status: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "applied: 11, pending: 0") {
+	if !strings.Contains(stdout.String(), "applied: 12, pending: 0") {
 		t.Fatalf("status output = %q", stdout.String())
 	}
 }
