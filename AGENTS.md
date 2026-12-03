@@ -73,6 +73,16 @@ Nächstes kommt, welche Entscheidungen gelten.
       /settings/{key}, /translations(+/{key}); Studio-Tabs
       Systemeinstellungen + Übersetzungen im Verwaltungsbereich;
       Commit 866b38d
+- [x] Phase 3 (1/3): Asset-Fundament — Migration 0009 (assets-Baum +
+      asset_versions), `internal/storage` (content-addressed
+      SHA-256-Keys, Dedup, lokal unter PATINA_DATA_DIR/storage,
+      Storage-Interface für S3 später), AssetService (Ordner, Upload
+      mit Inhalts-MIME-Erkennung, reine Go-PNG/JPEG/GIF-Dimensionen,
+      Metadaten + Datei als neue Versionen, Suche, Delete mit
+      Child-Check), API /assets (Liste/Suche, Folder, Multipart-Upload
+      64 MiB, Content mit ETag+nosniff, Versions, Metadata, Delete);
+      Commits 4b62dc0. Offen: Thumbnails mit Fokuspunkt,
+      Bildbearbeitung, Studio-UI (AssetTree + AssetTab), Verwendungsnachweis
 - [x] Docker (Multi-Stage, CGO_ENABLED=0, UID 10001, HEALTHCHECK), Compose,
       Helm-Chart, CI (fmt/vet/lint/govulncheck/sqlc diff/tests mit
       Postgres-Service, Docker-Build, Helm)
