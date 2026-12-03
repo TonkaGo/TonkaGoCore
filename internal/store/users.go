@@ -36,7 +36,7 @@ func (r *Users) Create(ctx context.Context, user core.NewUser) (core.User, error
 func (r *Users) FindByID(ctx context.Context, id int64) (*core.User, error) {
 	row, err := r.queries.FindUserByID(ctx, id)
 	if err != nil {
-		if mapError(err) == ErrNotFound {
+		if mapError(err) == core.ErrNotFound {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -49,7 +49,7 @@ func (r *Users) FindByID(ctx context.Context, id int64) (*core.User, error) {
 func (r *Users) FindByUsername(ctx context.Context, username string) (*core.User, error) {
 	row, err := r.queries.FindUserByUsername(ctx, username)
 	if err != nil {
-		if mapError(err) == ErrNotFound {
+		if mapError(err) == core.ErrNotFound {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -71,7 +71,7 @@ func (r *Users) List(ctx context.Context) ([]core.User, error) {
 	return users, nil
 }
 
-// UpdatePassword replaces a user's password hash; ErrNotFound when the user
+// UpdatePassword replaces a user's password hash; core.ErrNotFound when the user
 // is missing.
 func (r *Users) UpdatePassword(ctx context.Context, id int64, passwordHash string) error {
 	affected, err := r.queries.UpdateUserPassword(ctx, sqlc.UpdateUserPasswordParams{
@@ -82,12 +82,12 @@ func (r *Users) UpdatePassword(ctx context.Context, id int64, passwordHash strin
 		return mapError(err)
 	}
 	if affected == 0 {
-		return ErrNotFound
+		return core.ErrNotFound
 	}
 	return nil
 }
 
-// RecordLogin stores the time of a successful login; ErrNotFound when the
+// RecordLogin stores the time of a successful login; core.ErrNotFound when the
 // user is missing.
 func (r *Users) RecordLogin(ctx context.Context, id int64) error {
 	affected, err := r.queries.RecordUserLogin(ctx, id)
@@ -95,7 +95,7 @@ func (r *Users) RecordLogin(ctx context.Context, id int64) error {
 		return mapError(err)
 	}
 	if affected == 0 {
-		return ErrNotFound
+		return core.ErrNotFound
 	}
 	return nil
 }
