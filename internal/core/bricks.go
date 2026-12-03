@@ -1,0 +1,43 @@
+package core
+
+// Bricks (ARCHITECTURE.md §6.2, Phase 4): templates define editable areas
+// ("areas"); each area holds an ordered list of brick instances. A brick
+// type is a separate extension registered by the template bundle; the
+// studio renders add/sort/remove/cut/copy/paste per area.
+
+// Area names are defined by the page template (e.g. "content", "sidebar").
+// The editable row (document_editables) stores one area per row:
+// name = "areas:<area>", type = "block", data = {"bricks": [...]}.
+
+// BrickInstance is one brick inside an area.
+type BrickInstance struct {
+	ID   string                 `json:"id"`   // stable within the document (uuid or counter)
+	Type string                 `json:"type"` // brick type key
+	Data map[string]interface{} `json:"data"`
+}
+
+// AreaContent is the stored shape of one editable area.
+type AreaContent struct {
+	Bricks []BrickInstance `json:"bricks"`
+}
+
+// BrickType describes one registered brick type for the studio.
+type BrickType struct {
+	Key   string `json:"key"`   // 'headline', 'richtext', 'gallery', ...
+	Label string `json:"label"` // display label (translatable via translations)
+	// Fields describes the editable fields of the brick; the studio
+	// renders inputs per field (input, textarea, wysiwyg, asset, ...).
+	Fields []BrickField `json:"fields"`
+}
+
+// BrickField is one editable field inside a brick instance.
+type BrickField struct {
+	Name string `json:"name"`
+	Type string `json:"type"` // input | textarea | wysiwyg | asset | link
+}
+
+// DocumentAreas is the list of editable areas a template defines.
+type DocumentAreas struct {
+	Template string   `json:"template"`
+	Areas    []string `json:"areas"`
+}
