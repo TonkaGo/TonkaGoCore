@@ -1,0 +1,26 @@
+-- name: CreateUser :one
+INSERT INTO users (username, email, password_hash, display_name, is_admin)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, username, email, password_hash, display_name, language,
+          is_admin, active, last_login_at, created_at, updated_at;
+
+-- name: FindUserByID :one
+SELECT id, username, email, password_hash, display_name, language,
+       is_admin, active, last_login_at, created_at, updated_at
+FROM users WHERE id = $1;
+
+-- name: FindUserByUsername :one
+SELECT id, username, email, password_hash, display_name, language,
+       is_admin, active, last_login_at, created_at, updated_at
+FROM users WHERE username = $1;
+
+-- name: ListUsers :many
+SELECT id, username, email, password_hash, display_name, language,
+       is_admin, active, last_login_at, created_at, updated_at
+FROM users ORDER BY username;
+
+-- name: UpdateUserPassword :execrows
+UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1;
+
+-- name: RecordUserLogin :execrows
+UPDATE users SET last_login_at = now(), updated_at = now() WHERE id = $1;
