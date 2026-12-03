@@ -1,0 +1,149 @@
+// Package storage abstracts binary file persistence (ARCHITECTURE.md §8):
+// assets live under content-addressed keys, the logical asset path is
+// purely a database concern. The local implementation writes into
+// PATINA_DATA_DIR/storage; an S3 implementation can slot in behind the
+// interface later.
+package storage
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// ErrNotFound reports a missing file.
+var ErrNotFound = errors.New("file not found")
+
+// Storage persists binary content by key.
+type Storage interface {
+	// Save reads from r until EOF, stores the content under the key for
+	// the checksum + extension and returns the SHA-256 checksum and size.
+	Save(ctx context.Context, r io.Reader, ext string) (checksum string, size int64, err error)
+	// Open returns a reader for the stored content.
+	Open(ctx context.Context, key string) (io.ReadCloser, error)
+	// Size returns the stored size of one key.
+	Size(ctx context.Context, key string) (int64, error)
+	// Delete removes the content (garbage collection uses it with a
+	// grace period).
+	Delete(ctx context.Context, key string) error
+	// Exists reports whether the key is stored.
+	Exists(ctx context.Context, key string) (bool, error)
+}
+
+// Key derives the storage key from the checksum and extension
+// (ab/cd/<sha256>.<ext>, ARCHITECTURE.md §8). Services use it to agree
+// with the implementation on the same key.
+func Key(checksum, ext string) string {
+	ext = strings.TrimPrefix(strings.ToLower(ext), ".")
+	if ext != "" {
+		ext = "." + ext
+	}
+	return fmt.Sprintf("%s/%s/%s%s", checksum[0:2], checksum[2:4], checksum, ext)
+}
+
+// Local stores files in a directory tree on disk.
+type Local struct {
+	root string
+}
+
+// NewLocal creates the root directory if needed.
+func NewLocal(root string) (*Local, error) {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return nil, fmt.Errorf("create storage root: %w", err)
+	}
+	return &Local{root: root}, nil
+}
+
+// Save stores the content under its checksum key.
+func (s *Local) Save(_ context.Context, r io.Reader, ext string) (string, int64, error) {
+	hash := sha256.New()
+	temp, err := os.CreateTemp(s.root, "upload-*")
+	if err != nil {
+		return "", 0, fmt.Errorf("create temp file: %w", err)
+	}
+	tempPath := temp.Name()
+	defer func() { _ = os.Remove(tempPath) }()
+
+	size, err := io.Copy(io.MultiWriter(temp, hash), r)
+	if closeErr := temp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return "", 0, fmt.Errorf("write content: %w", err)
+	}
+	checksum := hex.EncodeToString(hash.Sum(nil))
+	key := Key(checksum, ext)
+	fullPath := filepath.Join(s.root, key)
+	if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
+		return "", 0, fmt.Errorf("create storage dir: %w", err)
+	}
+	if _, err := os.Stat(fullPath); err == nil {
+		return checksum, size, nil
+	}
+	if err := os.Rename(tempPath, fullPath); err != nil {
+		return "", 0, fmt.Errorf("store content: %w", err)
+	}
+	return checksum, size, nil
+}
+
+// Open returns the stored content.
+func (s *Local) Open(_ context.Context, key string) (io.ReadCloser, error) {
+	if strings.Contains(key, "..") {
+		return nil, ErrNotFound
+	}
+	file, err := os.Open(filepath.Join(s.root, filepath.FromSlash(key)))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return file, nil
+}
+
+// Size returns the stored size of one key.
+func (s *Local) Size(_ context.Context, key string) (int64, error) {
+	if strings.Contains(key, "..") {
+		return 0, ErrNotFound
+	}
+	info, err := os.Stat(filepath.Join(s.root, filepath.FromSlash(key)))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return 0, ErrNotFound
+		}
+		return 0, err
+	}
+	return info.Size(), nil
+}
+
+// Delete removes the content.
+func (s *Local) Delete(_ context.Context, key string) error {
+	if strings.Contains(key, "..") {
+		return ErrNotFound
+	}
+	if err := os.Remove(filepath.Join(s.root, filepath.FromSlash(key))); err != nil {
+		if os.IsNotExist(err) {
+			return ErrNotFound
+		}
+		return err
+	}
+	return nil
+}
+
+// Exists reports whether the key is stored.
+func (s *Local) Exists(ctx context.Context, key string) (bool, error) {
+	_, err := s.Size(ctx, key)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return false, err
+}
