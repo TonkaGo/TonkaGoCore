@@ -67,18 +67,33 @@ im Core eingebettet und sind vor Überschreibungen geschützt;
 {{ end }}
 ```
 
-## Editables im Layout platzieren
+## Editables im Layout platzieren (ReferenceCMS-artig)
 
-Seitentemplates rendern benannte Editables über den Kontext
-(`internal/web` öffentlich, `/documents/{id}/preview` im Studio):
+Seitentemplates platzieren Editables und Areas frei über die `Doc`-View
+(`internal/render`); der öffentliche Render und die Studio-Vorschau
+teilen denselben Code-Pfad:
 
 ```html
-{{ if index .Editables "headline" }}{{ index .Editables "headline" }}{{ else }}<h1>Fallback</h1>{{ end }}
+{{ define "content" }}
+<h1>{{ .Doc.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}</h1>
+<div class="content">{{ .Doc.Wysiwyg "text" (dict "placeholder" "Fließtext...") }}</div>
+{{ .Doc.Image "teaser_image" (dict "thumbnail" "content" "title" "Bild hierher ziehen") }}
+{{ .Doc.Link "cta_link" (dict "class" "btn btn-primary") }}
+{{ if .Doc.Editmode }}
+  <div>Hintergrund: {{ .Doc.Select "bg_color" (dict "store" (slice (slice "white" "Weiß") (slice "gray" "Grau")) "defaultValue" "white") }}</div>
+{{ end }}
+<p>Wert: {{ .Doc.Value "bg_color" }}</p>
+{{ .Doc.Area "content" }}
+{{ end }}
 ```
 
-Im Studio-Preview umschließt ein Marker die Ausgabe, an dem der
-Layout-Editor die Eingabefelder ansetzt; gespeichert werden die Werte
-als flache Editable-Zeilen (Name, Typ, JSON-Daten).
+- Im **Frontend** rendert nur der gespeicherte Inhalt; nicht gesetzte
+  Editables geben nichts aus — die Seite bleibt ein einziges
+  HTML-Dokument (kein Nachladen pro Brick/Area).
+- Im **Editmode** (Studio-Preview) umschließt ein Marker jede
+  Platzierung, an dem der Layout-Editor Eingabefelder und Drop-Ziele
+  ansetzt; `Select` rendert eine echte Auswahl, der Wert liegt auf
+  `{{ .Doc.Value "name" }}`.
 
 ## Laden und Neuladen
 

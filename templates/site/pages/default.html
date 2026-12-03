@@ -1,9 +1,15 @@
 {{ define "content" }}
-{{ if index .Editables "headline" }}{{ index .Editables "headline" }}{{ else }}<h1>{{ .Document.NavName }}{{ if not .Document.NavName }}{{ .Document.Path }}{{ end }}</h1>{{ end }}
+<h1 class="page-headline">
+  {{ .Doc.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}
+</h1>
+{{ if .Doc.Editmode }}
+<div class="admin-settings">Hintergrund: {{ .Doc.Select "bg_color" (dict "store" (slice (slice "white" "Weißer Hintergrund") (slice "gray" "Grauer Hintergrund")) "defaultValue" "white") }}</div>
+{{ end }}
 <div class="two-col">
-  <div class="patina-area" data-area="content">{{ .Areas.content }}</div>
+  <div>{{ .Doc.Area "content" }}</div>
   <div>
-    <div class="patina-area" data-area="sidebar">{{ .Areas.sidebar }}</div>
+    {{ .Doc.Wysiwyg "sidebar_text" (dict "placeholder" "Hier steht der Fließtext...") }}
+    {{ .Doc.Area "sidebar" }}
   </div>
 </div>
 {{ end }}
