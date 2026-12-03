@@ -181,6 +181,44 @@ func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+func apiSaveDocument(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Editables []struct {
+				Name string          `json:"name"`
+				Type string          `json:"type"`
+				Data json.RawMessage `json:"data"`
+			} `json:"editables"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		editables := make([]core.DocumentEditable, 0, len(request.Editables))
+		for _, editable := range request.Editables {
+			editables = append(editables, core.DocumentEditable{
+				Name: editable.Name,
+				Type: editable.Type,
+				Data: editable.Data,
+			})
+		}
+		version, err := state.Documents.SaveEditables(r.Context(), access, userID, id, editables)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"version": version})
+	}
+}
+
 func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
