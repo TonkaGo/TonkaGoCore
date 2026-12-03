@@ -10,9 +10,9 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** M4 abgeschlossen — Config, Argon2id, AuthService,
-  Sessions (scs+pgxstore), Render-Engine, health-Routen und Admin-UI
-  portiert; App-Läufe lokal per Test-Postgres verifiziert. Rust unverändert
+- **Aktuelle Phase:** M5 abgeschlossen — der Go-Port ist funktional
+  lauffähig: `patina serve|migrate|user|version|cache` (stdlib flag,
+  Rust-Parität), graceful shutdown, Serve-Smoke-Test. Rust unverändert
   unter `legacy-rust/`.
   `ARCHITECTURE_GO.md` ist das verbindliche Arbeitsdokument für den Port
   (inkl. §5.7 Versionierung); `ARCHITECTURE.md` (Rust) bleibt unangetastet
@@ -22,7 +22,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Der Rust-Code bleibt unter `legacy-rust/` liegen, bis der Port vollständig
   verifiziert ist und die User explizit dem Löschen zustimmt.
 - **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core` (✓) →
-  M3 Store (✓) → M4 Render+Web+Admin (✓) →
+  M3 Store (✓) → M4 Render+Web+Admin (✓) → M5 CLI (✓) →
   M5 Admin+CLI → M6 Docker+Deployment → M7 CI vollständig → M8
   Doku/ARCHITECTURE-Update, `docs/port-notes.md`, Aufräumen.
   DoD je Milestone: `gofmt -l .` leer, `go vet ./...`, `golangci-lint run`,
@@ -84,6 +84,14 @@ Nächstes kommt, welche Entscheidungen gelten.
       Admin-Templates Tera→Go, `/healthz`+`/readyz` (chi), Admin-UI
       Login/Logout/Dashboard mit constant-time CSRF; Commits b131471,
       b7fa3e7, b2dab2f, 606af53
+- [x] M5: CLI — `cmd/patina` mit stdlib `flag`-Stil Subcommand-Switch
+      (`serve`, `migrate [status]`, `version`, `user
+      create|reset-password|list`, `cache clear`), root `embed.go`
+      (MigrationsFS/TemplatesFS), ServeMux-Verdrahtung (admin auf `/admin`,
+      web sonst), slog aus `PATINA_LOG` (nur Global-Level, Abweichung),
+      Graceful Shutdown (SIGINT/SIGTERM, 10s Drain, Pool-Close); 6 Tests
+      inkl. Migrate/Status/User-Lifecycle und Serve-Smoke-Test (free port,
+      healthz/readyz/admin-redirect, Shutdown); Commit 2882dac
 
 ## Entscheidungen (M0, verbindlich)
 
@@ -110,11 +118,13 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-- M5: CLI (`serve`, `migrate [status]`, `version`, `user
-  create|reset-password|list`, `cache clear`) — stdlib `flag` +
-  Subcommand-Switch, Parität mit `legacy-rust/crates/patina-cli/src/main.rs`
-- Danach: M6 Docker+Deployment (debian:bookworm-slim, UID 10001,
-  HEALTHCHECK), Compose-Smoke-Test
+- M6: Docker+Deployment — Go-Dockerfile (CGO_ENABLED=0, Multi-Stage,
+  debian:bookworm-slim, UID 10001, HEALTHCHECK), `docker-compose.yml`
+  auf Go-Build umstellen, Compose-Smoke-Test (`/healthz`, `/readyz`,
+  Login-Redirect, `user create`), `docs/deployment.md` (goose-Baseline)
+- Danach: M7 CI (golangci-lint, govulncheck, sqlc diff, Docker-Build),
+  M8 Doku (`docs/port-notes.md`, ARCHITECTURE.md-Ersetzung), Aufräumen
+  (legacy-rust nur nach Freigabe)
 
 ## Build/Test-Befehle
 
