@@ -20,6 +20,7 @@ type DocumentTreeStore interface {
 	UpdateSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error)
 	Rename(ctx context.Context, id int64, key, path string) (core.Document, error)
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Document, error)
+	SetPublished(ctx context.Context, id int64, published bool) (core.Document, error)
 	Delete(ctx context.Context, id int64) error
 	ReplaceEditablesLive(ctx context.Context, documentID int64, editables []core.DocumentEditable) error
 	ListEditablesLive(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
@@ -232,6 +233,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	}
 
 	if err := s.documents.ReplaceEditablesLive(ctx, id, editables); err != nil {
+		return 0, err
+	}
+	if _, err := s.documents.SetPublished(ctx, id, true); err != nil {
 		return 0, err
 	}
 

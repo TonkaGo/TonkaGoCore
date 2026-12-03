@@ -492,6 +492,49 @@ func (q *Queries) SetDocumentLocked(ctx context.Context, arg SetDocumentLockedPa
 	return i, err
 }
 
+const setDocumentPublished = `-- name: SetDocumentPublished :one
+UPDATE documents SET published = $2, updated_at = now() WHERE id = $1
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at
+`
+
+type SetDocumentPublishedParams struct {
+	ID        int64
+	Published bool
+}
+
+func (q *Queries) SetDocumentPublished(ctx context.Context, arg SetDocumentPublishedParams) (Document, error) {
+	row := q.db.QueryRow(ctx, setDocumentPublished, arg.ID, arg.Published)
+	var i Document
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.ParentID,
+		&i.Key,
+		&i.Path,
+		&i.Type,
+		&i.Template,
+		&i.Language,
+		&i.TranslationGroupID,
+		&i.Published,
+		&i.Locked,
+		&i.SortIndex,
+		&i.SeoTitle,
+		&i.SeoDescription,
+		&i.SeoCanonical,
+		&i.SeoRobots,
+		&i.OgImageAssetID,
+		&i.NavName,
+		&i.NavTitle,
+		&i.NavHidden,
+		&i.NavTarget,
+		&i.LinkTarget,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const updateDocumentSettings = `-- name: UpdateDocumentSettings :one
 UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_description = $5,
        seo_canonical = $6, seo_robots = $7, nav_name = $8, nav_title = $9, nav_hidden = $10,
