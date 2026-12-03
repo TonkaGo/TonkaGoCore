@@ -36,14 +36,15 @@ type TemplateEngine struct {
 	templates map[string]*template.Template
 }
 
-// LoadTemplateEngine loads built-in templates first, then applies user
-// overrides by name. Both directories may be missing.
-func LoadTemplateEngine(builtinDir, userDir string) (*TemplateEngine, error) {
+// LoadTemplateEngine loads built-in templates from builtinFS (for example
+// the embedded filesystem) and applies user overrides: files under
+// overrideDir with the same relative name win. Both may be empty.
+func LoadTemplateEngine(builtinFS fs.FS, overrideDir string) (*TemplateEngine, error) {
 	sources := make(map[string]string)
-	if err := collectTemplates(builtinDir, sources); err != nil {
+	if err := collectTemplatesFS(builtinFS, sources); err != nil {
 		return nil, err
 	}
-	if err := collectTemplates(userDir, sources); err != nil {
+	if err := collectTemplatesDir(overrideDir, sources); err != nil {
 		return nil, err
 	}
 
@@ -71,7 +72,33 @@ func (e *TemplateEngine) Render(name string, data any) (string, error) {
 	return output.String(), nil
 }
 
-func collectTemplates(root string, out map[string]string) error {
+func collectTemplatesFS(builtinFS fs.FS, out map[string]string) error {
+	if builtinFS == nil {
+		return nil
+	}
+	return fs.WalkDir(builtinFS, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return &Error{Message: "template directory error", Err: err}
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		if filepath.Ext(entry.Name()) != ".html" {
+			return nil
+		}
+		source, err := fs.ReadFile(builtinFS, path)
+		if err != nil {
+			return &Error{Message: "template directory error", Err: err}
+		}
+		out[filepath.ToSlash(path)] = string(source)
+		return nil
+	})
+}
+
+func collectTemplatesDir(root string, out map[string]string) error {
+	if root == "" {
+		return nil
+	}
 	info, err := os.Stat(root)
 	if err != nil {
 		if os.IsNotExist(err) {

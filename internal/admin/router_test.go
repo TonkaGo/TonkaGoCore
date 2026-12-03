@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -35,7 +36,7 @@ func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) 
 		BuiltinTemplatesDir: "../../templates",
 		LogFilter:           "info",
 	}
-	templates, err := render.LoadTemplateEngine("../../templates", "./does-not-exist")
+	templates, err := render.LoadTemplateEngine(os.DirFS("../../templates"), "./does-not-exist")
 	if err != nil {
 		t.Fatalf("load templates: %v", err)
 	}

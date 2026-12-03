@@ -49,8 +49,6 @@ spec:
               value: {{ .Values.patina.log | quote }}
             - name: PATINA_DATA_DIR
               value: /data
-            - name: PATINA_BUILTIN_TEMPLATES_DIR
-              value: /app/templates
             - name: PATINA_DATABASE_URL
               valueFrom:
                 secretKeyRef:
