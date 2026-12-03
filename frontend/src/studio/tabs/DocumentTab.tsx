@@ -151,6 +151,14 @@ export function DocumentTab({ documentId }: Props) {
       {error && <p role="alert">{error}</p>}
       {notice && <p className="ok">{notice}</p>}
       {document.published && <p className="ok">veröffentlicht</p>}
+      <a
+        className="preview-link"
+        href={`${import.meta.env.VITE_API_BASE_URL ?? ""}/admin/api/v1/documents/${documentId}/preview`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        🖥 Vorschau im Layout öffnen
+      </a>
 
       {isPage && (
         <button type="button" className="settings-toggle" onClick={() => setShowSettings(!showSettings)}>
