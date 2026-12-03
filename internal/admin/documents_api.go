@@ -156,6 +156,31 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+func apiBrickTypes(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		writeJSON(w, http.StatusOK, service.BrickTypes())
+	}
+}
+
+func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		template := r.URL.Query().Get("template")
+		if template == "" {
+			template = "site/pages/default.html"
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"template": template,
+			"areas":    service.TemplateAreas(template),
+		})
+	}
+}
+
 func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
