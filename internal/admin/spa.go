@@ -74,9 +74,15 @@ func SPAHandler(distDir string) http.Handler {
 			return
 		}
 		if _, err := os.Stat(filepath.Join(distDir, path)); err != nil {
+			// index.html references hashed assets; always revalidate it
+			// so a deploy reaches every browser on the next reload.
+			w.Header().Set("Cache-Control", "no-cache")
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			http.ServeFile(w, r, filepath.Join(distDir, "index.html"))
 			return
+		}
+		if path == "" || path == "/" || strings.HasSuffix(path, ".html") {
+			w.Header().Set("Cache-Control", "no-cache")
 		}
 		fileServer.ServeHTTP(w, r)
 	})
