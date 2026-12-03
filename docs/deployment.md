@@ -14,8 +14,10 @@ under `PATINA_DATA_DIR` (`/data` in the image).
 | `PATINA_DB_MAX_CONNECTIONS` | no | `10` | Pool size |
 | `PATINA_COOKIE_SECURE` | no | `true` | `Secure` session cookie; set `false` only for plain-HTTP local tests |
 | `PATINA_DATA_DIR` | no | `./data` | Mutable data root (`/data` in the image) |
-| `PATINA_BUILTIN_TEMPLATES_DIR` | no | `templates` | Built-in templates in the image (`/app/templates`) |
-| `PATINA_LOG` | no | `info,patina=debug` | `tracing` filter |
+| `PATINA_LOG` | no | `info,patina=debug` | `slog` level; only the leading global level is applied, per-module directives are ignored |
+
+Built-in templates are embedded in the binary; `PATINA_BUILTIN_TEMPLATES_DIR` is
+no longer used. Overriding them works through `data/templates` alone.
 
 Generate a session secret with `openssl rand -hex 48` (96 characters).
 
@@ -75,6 +77,32 @@ PATINA_IMAGE_TAG=0.1.0 docker compose up -d patina
 
 Migrations are not reversed automatically. Keep the previous database backup
 until the new version is verified.
+
+## Migrating from the Rust version (sqlx to goose)
+
+Databases provisioned by the Rust implementation carry their migration history
+in `_sqlx_migrations`. The first `patina migrate` (or `patina serve` start) with
+the Go binary performs a one-time transfer:
+
+1. Successful rows of `_sqlx_migrations` are copied into the goose registry
+   `goose_db_version` (original timestamps preserved, advisory-locked).
+2. The legacy table `_sqlx_migrations` is dropped.
+3. Remaining migrations are applied as usual.
+
+`patina migrate status` afterwards lists the imported versions as `ok`.
+Failed legacy rows are not imported; if any exist, inspect them before
+migrating.
+
+Side effects of the switch:
+
+- **Sessions**: the `tower_sessions` table (migration 0002) is superseded by
+  the `scs` sessions table (migration 0004). Existing sessions become invalid
+  and every user logs in once more.
+- **Password hashes** stay valid: Argon2id PHC hashes are read back with the
+  parameters stored in the hash.
+- **Templates**: built-in templates are embedded in the Go binary;
+  `data/templates` overrides keep working unchanged.
+- The `PATINA_BUILTIN_TEMPLATES_DIR` variable is ignored.
 
 ## Kubernetes (Helm)
 

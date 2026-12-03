@@ -18,9 +18,8 @@ services:
 
   patina:
     build:
-      context: ./legacy-rust
-      args:
-        RUST_VERSION: ${RUST_VERSION:-1}
+      context: .
+      dockerfile: Dockerfile
     image: patina:${PATINA_IMAGE_TAG:-dev}
     depends_on:
       postgres:
