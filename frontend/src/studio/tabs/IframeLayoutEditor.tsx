@@ -3,21 +3,17 @@
 // bricks (same-origin). Structural changes mutate the React state; the
 // iframe DOM is updated directly so no reload is needed. Speichern posts
 // the draft; the iframe reload shows the persisted state.
+//
+// Bricks are identified by data-brick-id on the DOM element, so the
+// injected controls never hold stale positional closures: every handler
+// resolves the brick by id at event time, and inject() only processes
+// elements that have not been decorated yet.
 import { useEffect, useRef, useState } from "react";
-
 
 interface BrickInstance {
   id: string;
   type: string;
   data: Record<string, unknown>;
-}
-
-interface Props {
-  areas: string[];
-  areaData: Record<string, { bricks: BrickInstance[] }>;
-  onChange: (areaData: Record<string, { bricks: BrickInstance[] }>) => void;
-  previewURL: string;
-  reloadKey: number;
 }
 
 interface Props {
@@ -39,100 +35,11 @@ const BRICK_FIELDS: Record<string, string[]> = {
 export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, reloadKey }: Props) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const areaDataRef = useRef(areaData);
+  const clipboardRef = useRef<BrickInstance | null>(null);
   const [selected, setSelected] = useState<{ area: string; brickID: string } | null>(null);
-  const [, setClipboard] = useState<BrickInstance | null>(null);
-  const [error] = useState<string | null>(null);
+  const [clipboard, setClipboard] = useState<BrickInstance | null>(null);
 
   areaDataRef.current = areaData;
-
-  // Inject the editing controls into the iframe after each load.
-  const inject = () => {
-    const frame = frameRef.current;
-    if (!frame || !frame.contentDocument) {
-      return;
-    }
-    const doc = frame.contentDocument;
-    doc.querySelectorAll<HTMLElement>(".patina-area").forEach((areaEl) => {
-      const area = areaEl.getAttribute("data-area") ?? "";
-      if (!areas.includes(area)) {
-        return;
-      }
-      if (areaEl.querySelector(".patina-toolbar")) {
-        return;
-      }
-      const toolbar = doc.createElement("div");
-      toolbar.className = "patina-toolbar";
-      toolbar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin:0 0 8px;";
-      for (const type of Object.keys(BRICK_FIELDS)) {
-        const button = doc.createElement("button");
-        button.textContent = `+ ${type}`;
-        button.type = "button";
-        button.style.cssText = "font-size:11px;padding:2px 6px;cursor:pointer;";
-        button.addEventListener("click", () => addBrick(area, type));
-        toolbar.appendChild(button);
-      }
-      if (clipboardRef.current) {
-        const paste = doc.createElement("button");
-        paste.textContent = "Einfügen";
-        paste.style.cssText = "font-size:11px;padding:2px 6px;cursor:pointer;";
-        paste.addEventListener("click", () => pasteBrick(area));
-        toolbar.appendChild(paste);
-      }
-      areaEl.insertBefore(toolbar, areaEl.firstChild);
-
-      const bricks = bricksOf(area);
-      const brickEls = Array.from(areaEl.querySelectorAll<HTMLElement>(":scope > .patina-brick"));
-      brickEls.forEach((brickEl, index) => {
-        const brick = bricks[index];
-        if (!brick) {
-          return;
-        }
-        brickEl.draggable = true;
-        brickEl.addEventListener("dragstart", (event) => {
-          event.dataTransfer?.setData("text/patina-brick-index", String(index));
-        });
-        brickEl.addEventListener("dragover", (event) => event.preventDefault());
-        brickEl.addEventListener("drop", (event) => {
-          event.preventDefault();
-          const from = Number(event.dataTransfer?.getData("text/patina-brick-index"));
-          if (!Number.isNaN(from) && from !== index) {
-            reorder(area, from, index);
-          }
-        });
-
-        const controls = doc.createElement("div");
-        controls.className = "patina-brick-controls";
-        controls.style.cssText = "display:flex;gap:4px;margin-bottom:4px;";
-        const button = (label: string, handler: () => void) => {
-          const element = doc.createElement("button");
-          element.textContent = label;
-          element.type = "button";
-          element.style.cssText = "font-size:10px;padding:1px 5px;cursor:pointer;";
-          element.addEventListener("click", handler);
-          controls.appendChild(element);
-        };
-        button("↑", () => moveBrick(area, index, -1));
-        button("↓", () => moveBrick(area, index, 1));
-        button("✂ Ausschneiden", () => cutBrick(area, brick.id));
-        button("📋 Kopieren", () => copyBrick(area, brick.id));
-        button("🗑 Entfernen", () => removeBrick(area, brick.id));
-        button("✎ Bearbeiten", () => {
-          setSelected({ area, brickID: brick.id });
-        });
-        brickEl.insertBefore(controls, brickEl.firstChild);
-
-        // Inline inputs for the brick fields.
-        for (const field of BRICK_FIELDS[brick.type] ?? []) {
-          const input = doc.createElement("input");
-          input.value = String(brick.data[field] ?? "");
-          input.placeholder = field;
-          input.style.cssText = "display:block;width:100%;margin-top:4px;font-size:12px;";
-          input.addEventListener("input", () => patchBrick(area, brick.id, field, input.value));
-          brickEl.appendChild(input);
-        }
-      });
-    });
-  };
 
   const bricksOf = (area: string): BrickInstance[] => areaDataRef.current[`areas:${area}`]?.bricks ?? [];
 
@@ -142,89 +49,30 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
     onChange(next);
   };
 
+  const newBrickID = () => `b${Date.now()}${Math.floor(Math.random() * 1000)}`;
+
+  const brickElOf = (area: string, brickID: string): HTMLElement | null =>
+    frameRef.current?.contentDocument?.querySelector<HTMLElement>(
+      `.patina-area[data-area="${area}"] > .patina-brick[data-brick-id="${brickID}"]`,
+    ) ?? null;
+
+  const areaElOf = (area: string): HTMLElement | null =>
+    frameRef.current?.contentDocument?.querySelector<HTMLElement>(`.patina-area[data-area="${area}"]`) ?? null;
+
+  // --- structural operations (state + iframe DOM, brick-id based) ---
+
   const addBrick = (area: string, type: string) => {
-    const instance: BrickInstance = { id: `b${Date.now()}${Math.floor(Math.random() * 1000)}`, type, data: {} };
+    const instance: BrickInstance = { id: newBrickID(), type, data: {} };
     write(area, [...bricksOf(area), instance]);
-    // Append the brick element directly into the iframe area.
-    const areaEl = frameRef.current?.contentDocument?.querySelector<HTMLElement>(`.patina-area[data-area="${area}"]`);
+    const areaEl = areaElOf(area);
     if (areaEl) {
       const brickEl = areaEl.ownerDocument.createElement("div");
       brickEl.className = "patina-brick";
       brickEl.setAttribute("data-brick", type);
-      brickEl.innerHTML = `<p class="patina-empty">Neuer Brick „${type}“ — Bearbeiten öffnet die Felder.</p>`;
+      brickEl.setAttribute("data-brick-id", instance.id);
+      brickEl.innerHTML = `<p class="patina-empty">Neuer Brick „${type}“ — Felder unten ausfüllen.</p>`;
       areaEl.appendChild(brickEl);
-      inject();
-    }
-  };
-
-  const removeBrick = (area: string, brickID: string) => {
-    const index = bricksOf(area).findIndex((brick) => brick.id === brickID);
-    write(area, bricksOf(area).filter((brick) => brick.id !== brickID));
-    frameRef.current?.contentDocument
-      ?.querySelectorAll<HTMLElement>(`.patina-area[data-area="${area}"] > .patina-brick`)[index]
-      ?.remove();
-    frameRef.current?.contentDocument?.querySelectorAll(".patina-toolbar").forEach((el) => el.remove());
-    inject();
-  };
-
-  const moveBrick = (area: string, index: number, direction: -1 | 1) => {
-    const bricks = [...bricksOf(area)];
-    const target = index + direction;
-    if (target < 0 || target >= bricks.length) {
-      return;
-    }
-    [bricks[index], bricks[target]] = [bricks[target], bricks[index]];
-    write(area, bricks);
-    const areaEl = frameRef.current?.contentDocument?.querySelector<HTMLElement>(`.patina-area[data-area="${area}"]`);
-    if (areaEl) {
-      const brickEls = Array.from(areaEl.querySelectorAll<HTMLElement>(":scope > .patina-brick"));
-      const reference = brickEls[target + (direction === -1 ? -1 : 1)];
-      const moving = brickEls[index];
-      if (reference) {
-        areaEl.insertBefore(moving, direction === -1 ? reference : reference.nextSibling);
-      }
-    }
-    frameRef.current?.contentDocument?.querySelectorAll(".patina-toolbar").forEach((el) => el.remove());
-    inject();
-  };
-
-  const reorder = (area: string, from: number, to: number) => {
-    const bricks = [...bricksOf(area)];
-    if (to < 0 || to >= bricks.length) {
-      return;
-    }
-    const [moved] = bricks.splice(from, 1);
-    bricks.splice(to, 0, moved);
-    write(area, bricks);
-    const areaEl = frameRef.current?.contentDocument?.querySelector<HTMLElement>(`.patina-area[data-area="${area}"]`);
-    if (areaEl) {
-      const brickEls = Array.from(areaEl.querySelectorAll<HTMLElement>(":scope > .patina-brick"));
-      const moving = brickEls[from];
-      const reference = brickEls[to];
-      if (from < to) {
-        areaEl.insertBefore(moving, reference.nextSibling);
-      } else {
-        areaEl.insertBefore(moving, reference);
-      }
-    }
-    frameRef.current?.contentDocument?.querySelectorAll(".patina-toolbar").forEach((el) => el.remove());
-    inject();
-  };
-
-  const cutBrick = (area: string, brickID: string) => {
-    const brick = bricksOf(area).find((candidate) => candidate.id === brickID);
-    if (brick) {
-      clipboardRef.current = { ...brick, id: `b${Date.now()}${Math.floor(Math.random() * 1000)}` };
-      setClipboard(clipboardRef.current);
-      removeBrick(area, brickID);
-    }
-  };
-
-  const copyBrick = (area: string, brickID: string) => {
-    const brick = bricksOf(area).find((candidate) => candidate.id === brickID);
-    if (brick) {
-      clipboardRef.current = { ...brick, id: `b${Date.now()}${Math.floor(Math.random() * 1000)}` };
-      setClipboard(clipboardRef.current);
+      injectBrick(areaEl, instance);
     }
   };
 
@@ -233,10 +81,94 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
     if (!brick) {
       return;
     }
-    write(area, [...bricksOf(area), brick]);
+    const instance: BrickInstance = { ...brick, id: newBrickID() };
+    write(area, [...bricksOf(area), instance]);
     clipboardRef.current = null;
     setClipboard(null);
-    reloadFrame();
+    const areaEl = areaElOf(area);
+    if (areaEl) {
+      const brickEl = areaEl.ownerDocument.createElement("div");
+      brickEl.className = "patina-brick";
+      brickEl.setAttribute("data-brick", instance.type);
+      brickEl.setAttribute("data-brick-id", instance.id);
+      areaEl.appendChild(brickEl);
+      injectBrick(areaEl, instance);
+    }
+  };
+
+  const removeBrick = (area: string, brickID: string) => {
+    write(
+      area,
+      bricksOf(area).filter((brick) => brick.id !== brickID),
+    );
+    brickElOf(area, brickID)?.remove();
+    if (selected?.brickID === brickID) {
+      setSelected(null);
+    }
+  };
+
+  const moveBrick = (area: string, brickID: string, direction: -1 | 1) => {
+    const bricks = [...bricksOf(area)];
+    const index = bricks.findIndex((brick) => brick.id === brickID);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= bricks.length) {
+      return;
+    }
+    const otherID = bricks[target].id;
+    [bricks[index], bricks[target]] = [bricks[target], bricks[index]];
+    write(area, bricks);
+    const moving = brickElOf(area, brickID);
+    const other = brickElOf(area, otherID);
+    if (moving && other) {
+      if (direction === -1) {
+        other.parentNode?.insertBefore(moving, other);
+      } else {
+        other.parentNode?.insertBefore(moving, other.nextSibling);
+      }
+    }
+  };
+
+  const reorder = (area: string, fromID: string, toID: string) => {
+    if (fromID === toID) {
+      return;
+    }
+    const bricks = [...bricksOf(area)];
+    const from = bricks.findIndex((brick) => brick.id === fromID);
+    const to = bricks.findIndex((brick) => brick.id === toID);
+    if (from < 0 || to < 0) {
+      return;
+    }
+    const [moved] = bricks.splice(from, 1);
+    bricks.splice(to, 0, moved);
+    write(area, bricks);
+    const moving = brickElOf(area, fromID);
+    const reference = brickElOf(area, toID);
+    if (moving && reference) {
+      if (from < to) {
+        reference.parentNode?.insertBefore(moving, reference.nextSibling);
+      } else {
+        reference.parentNode?.insertBefore(moving, reference);
+      }
+    }
+  };
+
+  const cutBrick = (area: string, brickID: string) => {
+    const brick = bricksOf(area).find((candidate) => candidate.id === brickID);
+    if (brick) {
+      const copy: BrickInstance = { ...brick, id: newBrickID() };
+      clipboardRef.current = copy;
+      setClipboard(copy);
+      removeBrick(area, brickID);
+    }
+  };
+
+  const copyBrick = (area: string, brickID: string) => {
+    const brick = bricksOf(area).find((candidate) => candidate.id === brickID);
+    if (brick) {
+      const copy: BrickInstance = { ...brick, id: newBrickID() };
+      clipboardRef.current = copy;
+      setClipboard(copy);
+    }
   };
 
   const patchBrick = (area: string, brickID: string, field: string, value: string) => {
@@ -246,15 +178,118 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
         brick.id === brickID ? { ...brick, data: { ...brick.data, [field]: value } } : brick,
       ),
     );
+    // Drop the "Neuer Brick" placeholder as soon as content is typed.
+    const brickEl = brickElOf(area, brickID);
+    brickEl?.querySelectorAll(".patina-empty").forEach((el) => el.remove());
   };
 
-  const clipboardRef = useRef<BrickInstance | null>(null);
+  // --- injection ---
 
-  const reloadFrame = () => {
-    const frame = frameRef.current;
-    if (frame) {
-      frame.src = `${previewURL}${previewURL.includes("?") ? "&" : "?"}r=${Date.now()}`;
+  // injectBrick attaches controls and field inputs to one brick element.
+  const injectBrick = (areaEl: HTMLElement, brick: BrickInstance) => {
+    const doc = areaEl.ownerDocument;
+    const area = areaEl.getAttribute("data-area") ?? "";
+    const brickEl = areaEl.querySelector<HTMLElement>(`:scope > .patina-brick[data-brick-id="${brick.id}"]`);
+    if (!brickEl) {
+      return;
     }
+
+    brickEl.draggable = true;
+    brickEl.addEventListener("dragstart", (event) => {
+      event.dataTransfer?.setData("text/patina-brick-id", brick.id);
+    });
+    brickEl.addEventListener("dragover", (event) => event.preventDefault());
+    brickEl.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const fromID = event.dataTransfer?.getData("text/patina-brick-id");
+      if (fromID) {
+        reorder(area, fromID, brick.id);
+      }
+    });
+
+    const controls = doc.createElement("div");
+    controls.className = "patina-brick-controls";
+    controls.style.cssText = "display:flex;gap:4px;margin-bottom:4px;flex-wrap:wrap;";
+    const button = (label: string, handler: () => void) => {
+      const element = doc.createElement("button");
+      element.textContent = label;
+      element.type = "button";
+      element.style.cssText = "font-size:10px;padding:1px 5px;cursor:pointer;";
+      element.addEventListener("click", handler);
+      controls.appendChild(element);
+    };
+    button("↑", () => moveBrick(area, brick.id, -1));
+    button("↓", () => moveBrick(area, brick.id, 1));
+    button("✂ Ausschneiden", () => cutBrick(area, brick.id));
+    button("📋 Kopieren", () => copyBrick(area, brick.id));
+    button("🗑 Entfernen", () => removeBrick(area, brick.id));
+    button("✎ Bearbeiten", () => setSelected({ area, brickID: brick.id }));
+    brickEl.insertBefore(controls, brickEl.firstChild);
+
+    // Inline inputs for the brick fields.
+    for (const field of BRICK_FIELDS[brick.type] ?? []) {
+      const input = doc.createElement("input");
+      input.value = String(brick.data[field] ?? "");
+      input.placeholder = field;
+      input.style.cssText = "display:block;width:100%;margin-top:4px;font-size:12px;";
+      input.addEventListener("input", () => patchBrick(area, brick.id, field, input.value));
+      brickEl.appendChild(input);
+    }
+  };
+
+  // inject decorates the rendered areas: one toolbar per area, controls
+  // on every brick element that has none yet. Safe to call repeatedly.
+  const inject = () => {
+    const doc = frameRef.current?.contentDocument;
+    if (!doc) {
+      return;
+    }
+    doc.querySelectorAll<HTMLElement>(".patina-area").forEach((areaEl) => {
+      const area = areaEl.getAttribute("data-area") ?? "";
+      if (!areas.includes(area)) {
+        return;
+      }
+      if (!areaEl.querySelector(":scope > .patina-toolbar")) {
+        const toolbar = doc.createElement("div");
+        toolbar.className = "patina-toolbar";
+        toolbar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin:0 0 8px;";
+        for (const type of Object.keys(BRICK_FIELDS)) {
+          const button = doc.createElement("button");
+          button.textContent = `+ ${type}`;
+          button.type = "button";
+          button.style.cssText = "font-size:11px;padding:2px 6px;cursor:pointer;";
+          button.addEventListener("click", () => addBrick(area, type));
+          toolbar.appendChild(button);
+        }
+        if (clipboardRef.current) {
+          const paste = doc.createElement("button");
+          paste.textContent = "Einfügen";
+          paste.style.cssText = "font-size:11px;padding:2px 6px;cursor:pointer;";
+          paste.addEventListener("click", () => pasteBrick(area));
+          toolbar.appendChild(paste);
+        }
+        areaEl.insertBefore(toolbar, areaEl.firstChild);
+      }
+      // Decorate brick elements that have no id yet (server-rendered
+      // ones), matching them to the state by position.
+      const bricks = bricksOf(area);
+      const brickEls = Array.from(areaEl.querySelectorAll<HTMLElement>(":scope > .patina-brick"));
+      brickEls.forEach((brickEl, index) => {
+        let brick = bricks.find((candidate) => candidate.id === brickEl.dataset.brickId);
+        if (!brick) {
+          brick = bricks[index];
+          if (!brick) {
+            return;
+          }
+          brickEl.setAttribute("data-brick-id", brick.id);
+        }
+        if (brickEl.dataset.patinaInjected === "1") {
+          return;
+        }
+        brickEl.dataset.patinaInjected = "1";
+        injectBrick(areaEl, brick);
+      });
+    });
   };
 
   useEffect(() => {
@@ -270,7 +305,11 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
 
   return (
     <div className="iframe-editor">
-      {error && <p role="alert">{error}</p>}
+      {clipboard && (
+        <div className="clipboard-hint">
+          Brick „{clipboard.type}“ in der Zwischenablage — Einfügen in der Ziel-Area.
+        </div>
+      )}
       <iframe
         ref={frameRef}
         src={`${previewURL}${previewURL.includes("?") ? "&" : "?"}r=${reloadKey}`}
