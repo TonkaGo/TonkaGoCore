@@ -1,14 +1,16 @@
-package store
+package store_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/store"
+	"github.com/patina-cms/patina/internal/store/dbtest"
 )
 
-func createAccessTestUser(db *testDB) (int64, error) {
-	created, err := NewUsers(newQueries(db.Pool)).Create(db.Ctx, NewUser{
+func createAccessTestUser(db *dbtest.DB) (int64, error) {
+	created, err := store.NewUsers(db.Queries()).Create(db.Ctx, core.NewUser{
 		Username:     "editor",
 		Email:        "editor@example.com",
 		PasswordHash: "hash",
@@ -22,7 +24,7 @@ func createAccessTestUser(db *testDB) (int64, error) {
 }
 
 func TestCombinesPermissionsAndWorkspaces(t *testing.T) {
-	db := newTestDB(t)
+	db := dbtest.New(t)
 
 	userID, err := createAccessTestUser(db)
 	if err != nil {
@@ -51,7 +53,7 @@ func TestCombinesPermissionsAndWorkspaces(t *testing.T) {
 		t.Fatalf("add workspace: %v", err)
 	}
 
-	access, err := NewAccess(newQueries(db.Pool)).Load(db.Ctx, userID)
+	access, err := store.NewAccess(db.Queries()).Load(db.Ctx, userID)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -79,9 +81,9 @@ func TestCombinesPermissionsAndWorkspaces(t *testing.T) {
 }
 
 func TestAdminFlagIsLoaded(t *testing.T) {
-	db := newTestDB(t)
+	db := dbtest.New(t)
 
-	created, err := NewUsers(newQueries(db.Pool)).Create(db.Ctx, NewUser{
+	created, err := store.NewUsers(db.Queries()).Create(db.Ctx, core.NewUser{
 		Username:     "root",
 		Email:        "root@example.com",
 		PasswordHash: "hash",
@@ -92,7 +94,7 @@ func TestAdminFlagIsLoaded(t *testing.T) {
 		t.Fatalf("create admin: %v", err)
 	}
 
-	access, err := NewAccess(newQueries(db.Pool)).Load(db.Ctx, created.ID)
+	access, err := store.NewAccess(db.Queries()).Load(db.Ctx, created.ID)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -105,10 +107,10 @@ func TestAdminFlagIsLoaded(t *testing.T) {
 }
 
 func TestUnknownUserIsNotFound(t *testing.T) {
-	db := newTestDB(t)
+	db := dbtest.New(t)
 
-	_, err := NewAccess(newQueries(db.Pool)).Load(db.Ctx, 999)
-	if !errors.Is(err, ErrNotFound) {
-		t.Fatalf("load = %v, want ErrNotFound", err)
+	_, err := store.NewAccess(db.Queries()).Load(db.Ctx, 999)
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("load = %v, want store.ErrNotFound", err)
 	}
 }
