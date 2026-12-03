@@ -59,9 +59,54 @@ func newFixtures(t *testing.T) fixtures {
 	}
 }
 
+// adminAccess is the access of an administrator; every right is allowed.
+func adminAccess() core.UserAccess {
+	return core.UserAccess{IsAdmin: true}
+}
+
+// noAccess denies everything (default deny).
+func noAccess() core.UserAccess {
+	return core.UserAccess{}
+}
+
+func TestObjectRightsAreEnforced(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	mustClass(t, f, "NewsArticle", newsClassDefinition)
+	object := mustCreateObject(t, f, "hallo", "NewsArticle", `{"title": {"de": "Hallo"}, "date": "2026-12-03"}`)
+
+	denied := noAccess()
+	if _, err := f.objects.Get(ctx, denied, object.ID); err != core.ErrForbidden {
+		t.Fatalf("get denied = %v, want ErrForbidden", err)
+	}
+	if _, err := f.objects.Save(ctx, denied, f.userID, object.ID,
+		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 1, nil); err != core.ErrForbidden {
+		t.Fatalf("save denied = %v, want ErrForbidden", err)
+	}
+	if _, err := f.objects.Publish(ctx, denied, f.userID, object.ID, 1); err != core.ErrForbidden {
+		t.Fatalf("publish denied = %v, want ErrForbidden", err)
+	}
+	if err := f.objects.Delete(ctx, denied, object.ID); err != core.ErrForbidden {
+		t.Fatalf("delete denied = %v, want ErrForbidden", err)
+	}
+	if _, err := f.objects.ListRoots(ctx, denied); err != core.ErrForbidden {
+		t.Fatalf("list denied = %v, want ErrForbidden", err)
+	}
+	// A scoped grant allows only the granted path.
+	scoped := core.UserAccess{Workspaces: []core.WorkspaceGrant{{
+		RoleID:      1,
+		ElementType: core.ElementObject,
+		PathPrefix:  "/other",
+		Rights:      core.RightsAll,
+	}}}
+	if _, err := f.objects.Get(ctx, scoped, object.ID); err != core.ErrForbidden {
+		t.Fatalf("scoped get = %v, want ErrForbidden", err)
+	}
+}
+
 func mustClass(t *testing.T, f fixtures, name, definition string) core.ObjectClass {
 	t.Helper()
-	class, err := f.classes.Create(t.Context(), name, json.RawMessage(definition))
+	class, err := f.classes.Create(t.Context(), adminAccess(), name, json.RawMessage(definition))
 	if err != nil {
 		t.Fatalf("create class %s: %v", name, err)
 	}
@@ -70,7 +115,7 @@ func mustClass(t *testing.T, f fixtures, name, definition string) core.ObjectCla
 
 func mustCreateObject(t *testing.T, f fixtures, key, className string, data string) core.Object {
 	t.Helper()
-	object, err := f.objects.CreateObject(t.Context(), f.userID, nil, key, className, jsonMap(t, data), 0)
+	object, err := f.objects.CreateObject(t.Context(), adminAccess(), f.userID, nil, key, className, jsonMap(t, data), 0)
 	if err != nil {
 		t.Fatalf("create object %s: %v", key, err)
 	}
@@ -107,24 +152,28 @@ func TestClassLifecycle(t *testing.T) {
 	}
 
 	// Invalid definitions are rejected before reaching the database.
-	if _, err := f.classes.Create(ctx, "Broken", json.RawMessage(`{"fields": [{"name": "title", "type": "nosuchtype"}]}`)); err == nil {
+	if _, err := f.classes.Create(ctx, adminAccess(), "Broken", json.RawMessage(`{"fields": [{"name": "title", "type": "nosuchtype"}]}`)); err == nil {
 		t.Fatal("unknown field type must be rejected")
 	}
-	if _, err := f.classes.Create(ctx, "bad name", json.RawMessage(`{}`)); err == nil {
+	if _, err := f.classes.Create(ctx, adminAccess(), "bad name", json.RawMessage(`{}`)); err == nil {
 		t.Fatal("invalid class name must be rejected")
+	}
+	// Without the classes.manage permission nothing happens.
+	if _, err := f.classes.Create(ctx, noAccess(), "Denied", json.RawMessage(`{}`)); err != core.ErrForbidden {
+		t.Fatalf("denied create = %v, want ErrForbidden", err)
 	}
 
 	// Updating keeps validation; deleting an unused class works.
-	if _, err := f.classes.Update(ctx, class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "input"}]}`)); err != nil {
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "input"}]}`)); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if _, err := f.classes.Update(ctx, class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "nosuchtype"}]}`)); err == nil {
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "nosuchtype"}]}`)); err == nil {
 		t.Fatal("invalid update must be rejected")
 	}
-	if err := f.classes.Delete(ctx, class.ID); err != nil {
+	if err := f.classes.Delete(ctx, adminAccess(), class.ID); err != nil {
 		t.Fatalf("delete unused class: %v", err)
 	}
-	if err := f.classes.Delete(ctx, class.ID); err == nil {
+	if err := f.classes.Delete(ctx, adminAccess(), class.ID); err == nil {
 		t.Fatal("deleting twice must be not found")
 	}
 }
@@ -134,7 +183,7 @@ func TestClassWithObjectsCannotBeDeleted(t *testing.T) {
 	mustClass(t, f, "NewsArticle", newsClassDefinition)
 	object := mustCreateObject(t, f, "first", "NewsArticle", `{"title": {"de": "Hallo"}, "date": "2026-12-03"}`)
 
-	if err := f.classes.Delete(t.Context(), *object.ClassID); err == nil {
+	if err := f.classes.Delete(t.Context(), adminAccess(), *object.ClassID); err == nil {
 		t.Fatal("deleting a class in use must conflict")
 	}
 }
@@ -150,7 +199,7 @@ func TestCreateObjectWritesFirstVersion(t *testing.T) {
 		t.Fatalf("object = %+v", object)
 	}
 
-	history, err := f.objects.History(ctx, object.ID)
+	history, err := f.objects.History(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("history: %v", err)
 	}
@@ -166,10 +215,10 @@ func TestCreateObjectWritesFirstVersion(t *testing.T) {
 	}
 
 	// Unknown class is refused; validation errors carry field codes.
-	if _, err := f.objects.CreateObject(ctx, f.userID, nil, "x", "Missing", jsonMap(t, `{}`), 0); err == nil {
+	if _, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, nil, "x", "Missing", jsonMap(t, `{}`), 0); err == nil {
 		t.Fatal("unknown class must be refused")
 	}
-	if _, err := f.objects.CreateObject(ctx, f.userID, nil, "bad", "NewsArticle", jsonMap(t, `{"title": {"de": "Hallo"}, "date": "not-a-date"}`), 0); err == nil {
+	if _, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, nil, "bad", "NewsArticle", jsonMap(t, `{"title": {"de": "Hallo"}, "date": "not-a-date"}`), 0); err == nil {
 		t.Fatal("invalid data must be refused")
 	}
 }
@@ -178,14 +227,14 @@ func TestFoldersCarryNoVersions(t *testing.T) {
 	f := newFixtures(t)
 	ctx := t.Context()
 
-	folder, err := f.objects.CreateFolder(ctx, f.userID, nil, "news", 0)
+	folder, err := f.objects.CreateFolder(ctx, adminAccess(), f.userID, nil, "news", 0)
 	if err != nil {
 		t.Fatalf("create folder: %v", err)
 	}
 	if folder.Type != core.ObjectTypeFolder || folder.Path != "/news" {
 		t.Fatalf("folder = %+v", folder)
 	}
-	history, err := f.objects.History(ctx, folder.ID)
+	history, err := f.objects.History(ctx, adminAccess(), folder.ID)
 	if err != nil {
 		t.Fatalf("history: %v", err)
 	}
@@ -195,7 +244,7 @@ func TestFoldersCarryNoVersions(t *testing.T) {
 
 	// An object below the folder gets the combined path.
 	mustClass(t, f, "NewsArticle", newsClassDefinition)
-	child, err := f.objects.CreateObject(ctx, f.userID, &folder.ID, "hallo", "NewsArticle",
+	child, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, &folder.ID, "hallo", "NewsArticle",
 		jsonMap(t, `{"title": {"de": "Hallo"}, "date": "2026-12-03"}`), 0)
 	if err != nil {
 		t.Fatalf("create child: %v", err)
@@ -214,7 +263,7 @@ func TestSaveAndPublishFlow(t *testing.T) {
 
 	// Save on an unpublished object updates the live row and writes a
 	// version.
-	result, err := f.objects.Save(ctx, f.userID, object.ID,
+	result, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID,
 		jsonMap(t, `{"title": {"de": "Hallo v2"}, "date": "2026-12-03"}`), 1, nil)
 	if err != nil {
 		t.Fatalf("save: %v", err)
@@ -222,7 +271,7 @@ func TestSaveAndPublishFlow(t *testing.T) {
 	if result.Version != 2 || result.SkippedDuplicate {
 		t.Fatalf("save result = %+v", result)
 	}
-	updated, err := f.objects.Get(ctx, object.ID)
+	updated, err := f.objects.Get(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
@@ -235,7 +284,7 @@ func TestSaveAndPublishFlow(t *testing.T) {
 	}
 
 	// A duplicate save writes no new version.
-	duplicate, err := f.objects.Save(ctx, f.userID, object.ID,
+	duplicate, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID,
 		jsonMap(t, `{"title": {"de": "Hallo v2"}, "date": "2026-12-03"}`), 2, nil)
 	if err != nil {
 		t.Fatalf("duplicate save: %v", err)
@@ -246,14 +295,14 @@ func TestSaveAndPublishFlow(t *testing.T) {
 
 	// Publish takes the newest version live and always writes a publish
 	// version.
-	published, err := f.objects.Publish(ctx, f.userID, object.ID, 2)
+	published, err := f.objects.Publish(ctx, adminAccess(), f.userID, object.ID, 2)
 	if err != nil {
 		t.Fatalf("publish: %v", err)
 	}
 	if published.Version != 3 {
 		t.Fatalf("publish version = %d, want 3", published.Version)
 	}
-	live, err := f.objects.Get(ctx, object.ID)
+	live, err := f.objects.Get(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
@@ -262,11 +311,11 @@ func TestSaveAndPublishFlow(t *testing.T) {
 	}
 
 	// A save on the published object leaves the live state untouched.
-	if _, err := f.objects.Save(ctx, f.userID, object.ID,
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID,
 		jsonMap(t, `{"title": {"de": "Entwurf"}, "date": "2026-12-03"}`), 3, nil); err != nil {
 		t.Fatalf("save after publish: %v", err)
 	}
-	live, err = f.objects.Get(ctx, object.ID)
+	live, err = f.objects.Get(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
@@ -278,27 +327,27 @@ func TestSaveAndPublishFlow(t *testing.T) {
 	}
 
 	// Optimistic concurrency: a stale base version conflicts.
-	if _, err := f.objects.Save(ctx, f.userID, object.ID,
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID,
 		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 2, nil); err != core.ErrConflict {
 		t.Fatalf("stale base = %v, want conflict", err)
 	}
 
 	// Unpublish snapshots the live state and takes the element offline.
-	unpublished, err := f.objects.Unpublish(ctx, f.userID, object.ID, 4)
+	unpublished, err := f.objects.Unpublish(ctx, adminAccess(), f.userID, object.ID, 4)
 	if err != nil {
 		t.Fatalf("unpublish: %v", err)
 	}
 	if unpublished.Version != 5 {
 		t.Fatalf("unpublish version = %d, want 5", unpublished.Version)
 	}
-	live, err = f.objects.Get(ctx, object.ID)
+	live, err = f.objects.Get(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
 	if live.Published {
 		t.Fatal("object must be unpublished")
 	}
-	history, err := f.objects.History(ctx, object.ID)
+	history, err := f.objects.History(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("history: %v", err)
 	}
@@ -325,7 +374,7 @@ func TestRelationsMirror(t *testing.T) {
 		`{"title": {"de": "Zwei"}, "date": "2026-12-03", "related": [`+
 			jsonNumber(first.ID)+`]}`)
 
-	if _, err := f.objects.Save(ctx, f.userID, second.ID,
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, second.ID,
 		jsonMap(t, `{"title": {"de": "Zwei"}, "date": "2026-12-03"}`), 1, nil); err != nil {
 		t.Fatalf("save without relations: %v", err)
 	}
@@ -352,17 +401,17 @@ func TestRestoreWithSchemaChange(t *testing.T) {
 			{ "name": "active", "type": "checkbox" }
 		]
 	}`
-	if _, err := f.classes.Update(ctx, class.ID, json.RawMessage(newDefinition)); err != nil {
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(newDefinition)); err != nil {
 		t.Fatalf("update class: %v", err)
 	}
 
 	// Restoring version 1 drops the removed field, keeps known ones and
 	// records restored_from.
-	result, err := f.objects.Restore(ctx, f.userID, object.ID, 1)
+	result, err := f.objects.Restore(ctx, adminAccess(), f.userID, object.ID, 1)
 	if err != nil {
 		t.Fatalf("restore: %v", err)
 	}
-	history, err := f.objects.History(ctx, object.ID)
+	history, err := f.objects.History(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("history: %v", err)
 	}
@@ -381,7 +430,7 @@ func TestRestoreWithSchemaChange(t *testing.T) {
 	}
 
 	// Unknown versions are not found.
-	if _, err := f.objects.Restore(ctx, f.userID, object.ID, 99); err == nil {
+	if _, err := f.objects.Restore(ctx, adminAccess(), f.userID, object.ID, 99); err == nil {
 		t.Fatal("unknown version must be refused")
 	}
 }
@@ -392,36 +441,34 @@ func TestDeleteObjectRemovesVersions(t *testing.T) {
 	mustClass(t, f, "NewsArticle", newsClassDefinition)
 	object := mustCreateObject(t, f, "hallo", "NewsArticle", `{"title": {"de": "Hallo"}, "date": "2026-12-03"}`)
 
-	if _, err := f.objects.Save(ctx, f.userID, object.ID,
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID,
 		jsonMap(t, `{"title": {"de": "v2"}, "date": "2026-12-03"}`), 1, nil); err != nil {
 		t.Fatalf("save: %v", err)
 	}
 
 	// A folder blocks the deletion of its child.
-	folder, err := f.objects.CreateFolder(ctx, f.userID, nil, "root", 0)
+	folder, err := f.objects.CreateFolder(ctx, adminAccess(), f.userID, nil, "root", 0)
 	if err != nil {
 		t.Fatalf("create folder: %v", err)
 	}
-	if _, err := f.objects.CreateObject(ctx, f.userID, &folder.ID, "child", "NewsArticle",
+	if _, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, &folder.ID, "child", "NewsArticle",
 		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 0); err != nil {
 		t.Fatalf("create child: %v", err)
 	}
-	if err := f.objects.Delete(ctx, folder.ID); err == nil {
+	if err := f.objects.Delete(ctx, adminAccess(), folder.ID); err == nil {
 		t.Fatal("deleting a folder with children must conflict")
 	}
 
-	if err := f.objects.Delete(ctx, object.ID); err != nil {
+	if err := f.objects.Delete(ctx, adminAccess(), object.ID); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
-	if found, err := f.objects.Get(ctx, object.ID); err != nil || found != nil {
+	if found, err := f.objects.Get(ctx, adminAccess(), object.ID); err != nil || found != nil {
 		t.Fatalf("object after delete = %v, %v", found, err)
 	}
-	history, err := f.objects.History(ctx, object.ID)
-	if err != nil {
-		t.Fatalf("history: %v", err)
-	}
-	if len(history) != 0 {
-		t.Fatalf("versions must be gone: %+v", history)
+	// History requires the object; after deletion it reports not found
+	// (the versions were deleted with it).
+	if _, err := f.objects.History(ctx, adminAccess(), object.ID); err != core.ErrNotFound {
+		t.Fatalf("history after delete = %v, want ErrNotFound", err)
 	}
 }
 
@@ -434,7 +481,7 @@ func TestCleanupHonoursRetention(t *testing.T) {
 	// Three distinct saves: versions 1 and 2 plus the third; the newest
 	// publish protection and keep steps keep recent ones.
 	for _, title := range []string{"v2", "v3", "v4"} {
-		if _, err := f.objects.Save(ctx, f.userID, object.ID,
+		if _, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID,
 			jsonMap(t, `{"title": {"de": "`+title+`"}, "date": "2026-12-03"}`), -1, nil); err != nil {
 			t.Fatalf("save %s: %v", title, err)
 		}
@@ -461,7 +508,7 @@ func TestCleanupHonoursRetention(t *testing.T) {
 	if strictReport.DryRun != true || len(strictReport.Deleted) != 2 {
 		t.Fatalf("dry run report = %+v", strictReport)
 	}
-	kept, err := f.objects.History(ctx, object.ID)
+	kept, err := f.objects.History(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("history: %v", err)
 	}
@@ -477,7 +524,7 @@ func TestCleanupHonoursRetention(t *testing.T) {
 	if strictReport.VersionsDeleted != 2 {
 		t.Fatalf("deleted = %d, want 2", strictReport.VersionsDeleted)
 	}
-	kept, err = f.objects.History(ctx, object.ID)
+	kept, err = f.objects.History(ctx, adminAccess(), object.ID)
 	if err != nil {
 		t.Fatalf("history: %v", err)
 	}

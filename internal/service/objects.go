@@ -45,13 +45,18 @@ func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, clas
 	return &ObjectService{objects: objects, versions: versions, classes: classes}
 }
 
-// CreateFolder adds a folder node; folders carry no version history.
-func (s *ObjectService) CreateFolder(ctx context.Context, userID int64, parentID *int64, key string, sortIndex int) (core.Object, error) {
+// CreateFolder adds a folder node; folders carry no version history. It
+// requires can_create on the parent path (or the root for top-level
+// folders).
+func (s *ObjectService) CreateFolder(ctx context.Context, access core.UserAccess, userID int64, parentID *int64, key string, sortIndex int) (core.Object, error) {
 	if err := validateKey(key); err != nil {
 		return core.Object{}, err
 	}
-	path, _, err := s.buildPath(ctx, parentID, key)
+	path, parent, err := s.buildPath(ctx, parentID, key)
 	if err != nil {
+		return core.Object{}, err
+	}
+	if err := requireRight(access, core.ElementObject, parentPathOf(parent), core.RightCreate); err != nil {
 		return core.Object{}, err
 	}
 	return s.objects.Create(ctx, core.Object{
@@ -66,8 +71,9 @@ func (s *ObjectService) CreateFolder(ctx context.Context, userID int64, parentID
 }
 
 // CreateObject validates the data against the class definition and stores
-// the object with its first version (number 1, kind save).
-func (s *ObjectService) CreateObject(ctx context.Context, userID int64, parentID *int64, key, className string, data map[string]any, sortIndex int) (core.Object, error) {
+// the object with its first version (number 1, kind save). It requires
+// can_create on the parent path (or the root for top-level objects).
+func (s *ObjectService) CreateObject(ctx context.Context, access core.UserAccess, userID int64, parentID *int64, key, className string, data map[string]any, sortIndex int) (core.Object, error) {
 	if err := validateKey(key); err != nil {
 		return core.Object{}, err
 	}
@@ -79,8 +85,11 @@ func (s *ObjectService) CreateObject(ctx context.Context, userID int64, parentID
 	if err != nil {
 		return core.Object{}, err
 	}
-	path, _, err := s.buildPath(ctx, parentID, key)
+	path, parent, err := s.buildPath(ctx, parentID, key)
 	if err != nil {
+		return core.Object{}, err
+	}
+	if err := requireRight(access, core.ElementObject, parentPathOf(parent), core.RightCreate); err != nil {
 		return core.Object{}, err
 	}
 
@@ -109,9 +118,12 @@ func (s *ObjectService) CreateObject(ctx context.Context, userID int64, parentID
 // Save records a working-state change. A published object keeps its live
 // content untouched (only a version is written); an unpublished object
 // updates the live row as well because nothing public is overwritten.
-func (s *ObjectService) Save(ctx context.Context, userID int64, objectID int64, data map[string]any, baseVersion int, note *string) (core.ObjectVersionResult, error) {
+func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID int64, objectID int64, data map[string]any, baseVersion int, note *string) (core.ObjectVersionResult, error) {
 	object, class, err := s.mustObjectWithClass(ctx, objectID)
 	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightSave); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
 	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
@@ -138,9 +150,12 @@ func (s *ObjectService) Save(ctx context.Context, userID int64, objectID int64, 
 // Publish writes the newest version's snapshot to the live columns and
 // documents the status change with a publish version (always written,
 // rule 4).
-func (s *ObjectService) Publish(ctx context.Context, userID int64, objectID int64, baseVersion int) (core.ObjectVersionResult, error) {
+func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, userID int64, objectID int64, baseVersion int) (core.ObjectVersionResult, error) {
 	object, class, err := s.mustObjectWithClass(ctx, objectID)
 	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightPublish); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
 	snapshot, err := s.workingState(ctx, object)
@@ -177,9 +192,12 @@ func (s *ObjectService) Publish(ctx context.Context, userID int64, objectID int6
 
 // Unpublish takes the element offline and snapshots the live state at the
 // moment of unpublishing (rule 1).
-func (s *ObjectService) Unpublish(ctx context.Context, userID int64, objectID int64, baseVersion int) (core.ObjectVersionResult, error) {
+func (s *ObjectService) Unpublish(ctx context.Context, access core.UserAccess, userID int64, objectID int64, baseVersion int) (core.ObjectVersionResult, error) {
 	object, _, err := s.mustObjectWithClass(ctx, objectID)
 	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightPublish); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
 	if !object.Published {
@@ -205,9 +223,12 @@ func (s *ObjectService) Unpublish(ctx context.Context, userID int64, objectID in
 // snapshot is validated against the current class, unknown fields are
 // dropped, and saving afterwards records a version with restored_from.
 // Nothing goes live until the next publish.
-func (s *ObjectService) Restore(ctx context.Context, userID int64, objectID int64, number int) (core.ObjectVersionResult, error) {
+func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, userID int64, objectID int64, number int) (core.ObjectVersionResult, error) {
 	object, class, err := s.mustObjectWithClass(ctx, objectID)
 	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightSave); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
 	version, err := s.versions.Get(ctx, core.ElementObject, object.ID, number)
@@ -243,34 +264,87 @@ func (s *ObjectService) Restore(ctx context.Context, userID int64, objectID int6
 	return s.objects.SaveVersion(ctx, command)
 }
 
-// Get returns an object by id.
-func (s *ObjectService) Get(ctx context.Context, id int64) (*core.Object, error) {
-	return s.objects.Get(ctx, id)
+// Get returns an object by id; it requires can_view on its path.
+func (s *ObjectService) Get(ctx context.Context, access core.UserAccess, id int64) (*core.Object, error) {
+	object, err := s.objects.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if object != nil {
+		if err := requireRight(access, core.ElementObject, object.Path, core.RightView); err != nil {
+			return nil, err
+		}
+	}
+	return object, nil
 }
 
-// GetByPath returns an object by its full path.
-func (s *ObjectService) GetByPath(ctx context.Context, path string) (*core.Object, error) {
-	return s.objects.GetByPath(ctx, path)
+// GetByPath returns an object by its full path; it requires can_view.
+func (s *ObjectService) GetByPath(ctx context.Context, access core.UserAccess, path string) (*core.Object, error) {
+	object, err := s.objects.GetByPath(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if object != nil {
+		if err := requireRight(access, core.ElementObject, object.Path, core.RightView); err != nil {
+			return nil, err
+		}
+	}
+	return object, nil
 }
 
-// ListChildren returns the children of a node.
-func (s *ObjectService) ListChildren(ctx context.Context, parentID int64) ([]core.Object, error) {
+// ListChildren returns the children of a node; it requires can_list on
+// the parent path.
+func (s *ObjectService) ListChildren(ctx context.Context, access core.UserAccess, parentID int64) ([]core.Object, error) {
+	parent, err := s.objects.Get(ctx, parentID)
+	if err != nil {
+		return nil, err
+	}
+	if parent == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementObject, parent.Path, core.RightList); err != nil {
+		return nil, err
+	}
 	return s.objects.ListChildren(ctx, parentID)
 }
 
-// ListRoots returns the root nodes.
-func (s *ObjectService) ListRoots(ctx context.Context) ([]core.Object, error) {
+// ListRoots returns the root nodes; it requires can_list on the root.
+func (s *ObjectService) ListRoots(ctx context.Context, access core.UserAccess) ([]core.Object, error) {
+	if err := requireRight(access, core.ElementObject, "/", core.RightList); err != nil {
+		return nil, err
+	}
 	return s.objects.ListRoots(ctx)
 }
 
-// History returns the version list of an object, newest first.
-func (s *ObjectService) History(ctx context.Context, objectID int64) ([]versioning.Version, error) {
+// History returns the version list of an object, newest first; it
+// requires can_view on the object path.
+func (s *ObjectService) History(ctx context.Context, access core.UserAccess, objectID int64) ([]versioning.Version, error) {
+	object, err := s.objects.Get(ctx, objectID)
+	if err != nil {
+		return nil, err
+	}
+	if object == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightView); err != nil {
+		return nil, err
+	}
 	return s.versions.List(ctx, core.ElementObject, objectID)
 }
 
 // Delete removes an object without children together with its versions
-// and drafts (rule 11).
-func (s *ObjectService) Delete(ctx context.Context, objectID int64) error {
+// and drafts (rule 11); it requires can_delete on the object path.
+func (s *ObjectService) Delete(ctx context.Context, access core.UserAccess, objectID int64) error {
+	object, err := s.objects.Get(ctx, objectID)
+	if err != nil {
+		return err
+	}
+	if object == nil {
+		return core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightDelete); err != nil {
+		return err
+	}
 	children, err := s.objects.CountChildren(ctx, objectID)
 	if err != nil {
 		return err
@@ -436,6 +510,24 @@ func (s *ObjectService) buildPath(ctx context.Context, parentID *int64, key stri
 		return "", nil, core.ErrNotFound
 	}
 	return parent.Path + "/" + key, parent, nil
+}
+
+// requireRight enforces a workspace right (ARCHITECTURE_GO.md §5.1); the
+// default-deny resolution lives in core.
+func requireRight(access core.UserAccess, elementType core.ElementType, path string, right core.PathRight) error {
+	if !access.Allows(elementType, path, right) {
+		return core.ErrForbidden
+	}
+	return nil
+}
+
+// parentPathOf maps the parent object of a create call to the path the
+// can_create right is checked against; the root is "/".
+func parentPathOf(parent *core.Object) string {
+	if parent == nil {
+		return "/"
+	}
+	return parent.Path
 }
 
 func validateKey(key string) error {
