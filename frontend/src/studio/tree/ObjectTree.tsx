@@ -1,21 +1,27 @@
-// Object tree in the studio sidebar: search box, classes section and the
-// object tree roots; children load lazily on expand. A search query
-// replaces the tree with the matches returned by the API.
-import { useEffect, useState } from "react";
+// Object tree in the content sidebar: search box, folders and objects
+// with lazy children, a right-click context menu (rename, lock, delete,
+// create child) and refresh on tree changes. Classes live in the
+// Verwaltungsbereich.
+import { useCallback, useEffect, useState } from "react";
 
 import * as api from "../../api/endpoints";
-import type { Class, ObjectNode } from "../../api/types";
+import type { ObjectNode } from "../../api/types";
+import { useAuthStore } from "../auth/authStore";
+import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
 import { useTabsStore } from "../workspace/tabsStore";
 
 interface TreeNodeProps {
   node: ObjectNode;
   depth: number;
+  onReload: () => void;
 }
 
-function TreeNode({ node, depth }: TreeNodeProps) {
+function TreeNode({ node, depth, onReload }: TreeNodeProps) {
   const [children, setChildren] = useState<ObjectNode[] | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const openTab = useTabsStore((state) => state.openTab);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
 
   const toggle = () => {
     if (!expanded && children === null) {
@@ -23,6 +29,84 @@ function TreeNode({ node, depth }: TreeNodeProps) {
     }
     setExpanded(!expanded);
   };
+
+  const reload = useCallback(() => {
+    if (expanded) {
+      void api.listChildren(node.id).then(setChildren);
+    }
+    onReload();
+  }, [expanded, node.id, onReload]);
+
+  useEffect(reload, [reload]);
+
+  const rename = async () => {
+    const newKey = window.prompt("Neuer Schlüssel", node.key);
+    if (!newKey || newKey === node.key) {
+      return;
+    }
+    try {
+      await fetch(`/admin/api/v1/objects/${node.id}/rename`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken ?? "" },
+        credentials: "include",
+        body: JSON.stringify({ key: newKey }),
+      }).then(async (response) => {
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.error?.message ?? "Umbenennen fehlgeschlagen");
+        }
+      });
+      notifyTreeChanged();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Umbenennen fehlgeschlagen");
+    }
+  };
+
+  const toggleLock = async () => {
+    await fetch(`/admin/api/v1/objects/${node.id}/lock`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken ?? "" },
+      credentials: "include",
+      body: JSON.stringify({ locked: !node.locked }),
+    });
+    notifyTreeChanged();
+  };
+
+  const remove = async () => {
+    if (!window.confirm(`„${node.path}“ löschen?`)) {
+      return;
+    }
+    await fetch(`/admin/api/v1/objects/${node.id}`, {
+      method: "DELETE",
+      headers: { "X-CSRF-Token": csrfToken ?? "" },
+      credentials: "include",
+    }).then(async (response) => {
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        window.alert(body.error?.message ?? "Löschen fehlgeschlagen");
+        return;
+      }
+      notifyTreeChanged();
+    });
+  };
+
+  const createChild = () => {
+    openTab({
+      kind: "object",
+      title: node.type === "folder" ? `Neu in ${node.path}` : node.path,
+      ref: 0,
+    });
+  };
+
+  const items: MenuItem[] = [];
+  if (node.type === "folder") {
+    items.push({ label: "Neues Element hier anlegen", action: createChild });
+  }
+  items.push(
+    { label: "Umbenennen", action: () => void rename() },
+    { label: node.locked ? "Sperre aufheben" : "Sperren (Schreibschutz)", action: () => void toggleLock() },
+    { label: "Löschen", action: () => void remove(), danger: true },
+  );
 
   return (
     <li style={{ marginLeft: depth * 12 }}>
@@ -34,35 +118,43 @@ function TreeNode({ node, depth }: TreeNodeProps) {
         )}
         <button
           type="button"
-          className="tree-label"
+          className={`tree-label ${node.locked ? "tree-locked" : ""}`}
           onClick={() => openTab({ kind: "object", title: node.path, ref: node.id })}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu({ x: event.clientX, y: event.clientY });
+          }}
         >
           {node.type === "folder" ? "📁" : "📄"} {node.key}
           {node.published && <span className="tree-published">●</span>}
+          {node.locked && <span className="tree-lock-icon" title="Gesperrt">🔒</span>}
         </button>
       </div>
       {expanded && children !== null && (
         <ul>
           {children.map((child) => (
-            <TreeNode key={child.id} node={child} depth={depth + 1} />
+            <TreeNode key={child.id} node={child} depth={depth + 1} onReload={onReload} />
           ))}
         </ul>
       )}
+      {menu && <TreeContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
     </li>
   );
 }
 
 export function ObjectTree() {
-  const [classes, setClasses] = useState<Class[]>([]);
   const [roots, setRoots] = useState<ObjectNode[]>([]);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<api.SearchResult | null>(null);
   const openTab = useTabsStore((state) => state.openTab);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
 
-  useEffect(() => {
-    void api.listClasses().then(setClasses);
+  const load = useCallback(() => {
     void api.listRoots().then(setRoots);
   }, []);
+
+  useEffect(load, [load]);
+  useTreeRefresh(load);
 
   useEffect(() => {
     if (query.trim() === "") {
@@ -78,10 +170,25 @@ export function ObjectTree() {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const openClass = (id: number, name: string) => openTab({ kind: "class", title: name, ref: id });
-  const openObject = (id: number, path: string) => openTab({ kind: "object", title: path, ref: id });
-
-  const sortedClasses = [...classes].sort((a, b) => a.name.localeCompare(b.name));
+  const addRootFolder = async () => {
+    const key = window.prompt("Schlüssel des Ordners");
+    if (!key) {
+      return;
+    }
+    await fetch("/admin/api/v1/objects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken ?? "" },
+      credentials: "include",
+      body: JSON.stringify({ kind: "folder", key }),
+    }).then(async (response) => {
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        window.alert(body.error?.message ?? "Anlegen fehlgeschlagen");
+        return;
+      }
+      notifyTreeChanged();
+    });
+  };
 
   return (
     <div className="tree">
@@ -94,22 +201,15 @@ export function ObjectTree() {
       />
       {results ? (
         <>
-          <h2>Klassen</h2>
-          <ul>
-            {results.classes.map((cls) => (
-              <li key={cls.id}>
-                <button type="button" className="tree-label" onClick={() => openClass(cls.id, cls.name)}>
-                  🗂 {cls.name}
-                </button>
-              </li>
-            ))}
-            {results.classes.length === 0 && <li className="tree-empty">Keine Treffer</li>}
-          </ul>
           <h2>Objekte</h2>
           <ul>
             {results.objects.map((object) => (
               <li key={object.id}>
-                <button type="button" className="tree-label" onClick={() => openObject(object.id, object.path)}>
+                <button
+                  type="button"
+                  className="tree-label"
+                  onClick={() => openTab({ kind: "object", title: object.path, ref: object.id })}
+                >
                   {object.type === "folder" ? "📁" : "📄"} {object.path}
                   {object.published && <span className="tree-published">●</span>}
                 </button>
@@ -119,26 +219,21 @@ export function ObjectTree() {
           </ul>
         </>
       ) : (
-        <>
-          <h2>Klassen</h2>
-          <ul>
-            {sortedClasses.map((cls) => (
-              <li key={cls.id}>
-                <button type="button" className="tree-label" onClick={() => openClass(cls.id, cls.name)}>
-                  🗂 {cls.name}
-                </button>
-              </li>
-            ))}
-            {sortedClasses.length === 0 && <li className="tree-empty">Keine Klassen</li>}
-          </ul>
-          <h2>Objektbaum</h2>
+        <SidebarSection
+          title="Objektbaum"
+          actions={
+            <button type="button" className="sidebar-action-inline" onClick={() => void addRootFolder()}>
+              +
+            </button>
+          }
+        >
           <ul>
             {roots.map((node) => (
-              <TreeNode key={node.id} node={node} depth={0} />
+              <TreeNode key={node.id} node={node} depth={0} onReload={load} />
             ))}
             {roots.length === 0 && <li className="tree-empty">Baum ist leer</li>}
           </ul>
-        </>
+        </SidebarSection>
       )}
     </div>
   );

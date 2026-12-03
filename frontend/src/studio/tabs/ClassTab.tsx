@@ -37,6 +37,7 @@ export function ClassTab({ classId }: Props) {
   const setDirty = useTabsStore((state) => state.setDirty);
 
   const [name, setName] = useState("");
+  const [group, setGroup] = useState("");
   const [fields, setFields] = useState<EditableField[]>([
     { name: "title", type: "input", required: true, localized: true, options: "", allowed_classes: "" },
   ]);
@@ -125,7 +126,7 @@ export function ClassTab({ classId }: Props) {
     try {
       const definition = buildDefinition();
       if (classId === 0) {
-        const created = await api.createClass(csrfToken ?? "", name, definition);
+        const created = await api.createClass(csrfToken ?? "", name, group, definition);
         setNotice(`Klasse „${name}“ angelegt.`);
         setDirty(activeKey, false);
         openTab({ kind: "class", title: name, ref: created.id });
@@ -168,10 +169,16 @@ export function ClassTab({ classId }: Props) {
       {error && <p role="alert">{error}</p>}
       {notice && <p className="ok">{notice}</p>}
       {classId === 0 && (
-        <label>
-          Name
-          <input value={name} onChange={(event) => setName(event.target.value)} required />
-        </label>
+        <>
+          <label>
+            Name
+            <input value={name} onChange={(event) => setName(event.target.value)} required />
+          </label>
+          <label>
+            Gruppe (optional, zum Gruppieren im Verwaltungsbereich)
+            <input value={group} onChange={(event) => setGroup(event.target.value)} />
+          </label>
+        </>
       )}
       <div className="field-editor">
         <div className="field-editor-head">

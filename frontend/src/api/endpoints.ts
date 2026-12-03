@@ -58,11 +58,12 @@ export async function listClasses(): Promise<Class[]> {
 export async function createClass(
   csrfToken: string,
   name: string,
+  group: string,
   definition: ClassDefinition,
-): Promise<{ id: number }> {
-  return apiJson<{ id: number }>("/classes", {
+): Promise<{ id: number; key: string; name: string }> {
+  return apiJson<{ id: number; key: string; name: string }>("/classes", {
     method: "POST",
-    body: JSON.stringify({ name, definition }),
+    body: JSON.stringify({ name, group_name: group, definition }),
   }, csrfToken);
 }
 

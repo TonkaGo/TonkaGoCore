@@ -11,6 +11,30 @@ interface Props {
   code: string; // empty string creates a new language
 }
 
+// Predefined language presets (Pimcore-style locale codes); the codes
+// are fixed, the display name is free.
+const LANGUAGE_PRESETS = [
+  { code: "de", label: "Deutsch (de)" },
+  { code: "de_DE", label: "Deutsch Deutschland (de_DE)" },
+  { code: "de_CH", label: "Deutsch Schweiz (de_CH)" },
+  { code: "de_AT", label: "Deutsch Österreich (de_AT)" },
+  { code: "fr", label: "Français (fr)" },
+  { code: "fr_FR", label: "Français Frankreich (fr_FR)" },
+  { code: "fr_CH", label: "Français Schweiz (fr_CH)" },
+  { code: "en", label: "English (en)" },
+  { code: "en_GB", label: "English United Kingdom (en_GB)" },
+  { code: "en_US", label: "English United States (en_US)" },
+  { code: "en_CH", label: "English Schweiz (en_CH)" },
+  { code: "it", label: "Italiano (it)" },
+  { code: "es", label: "Español (es)" },
+  { code: "nl", label: "Nederlands (nl)" },
+  { code: "pt", label: "Português (pt)" },
+  { code: "pl", label: "Polski (pl)" },
+  { code: "ru", label: "Русский (ru)" },
+  { code: "zh", label: "中文 (zh)" },
+  { code: "ja", label: "日本語 (ja)" },
+];
+
 export function LanguageTab({ code }: Props) {
   const csrfToken = useAuthStore((state) => state.csrfToken);
   const activeKey = useTabsStore((state) => state.activeKey) ?? "";
@@ -92,8 +116,15 @@ export function LanguageTab({ code }: Props) {
       {notice && <p className="ok">{notice}</p>}
       {isNew && (
         <label>
-          Code (z. B. en)
-          <input value={target} onChange={(event) => setTarget(event.target.value)} required />
+          Sprache wählen
+          <select value={target} onChange={(event) => setTarget(event.target.value)}>
+            <option value="">– bitte wählen –</option>
+            {LANGUAGE_PRESETS.map((preset) => (
+              <option key={preset.code} value={preset.code}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
         </label>
       )}
       <label>

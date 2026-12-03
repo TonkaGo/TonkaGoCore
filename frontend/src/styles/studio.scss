@@ -431,3 +431,133 @@
     margin: 0 !important;
   }
 }
+
+// --- sidebar sections, context menu, locked markers ---
+
+.sidebar-section {
+  margin-bottom: var(--patina-space-2);
+}
+
+.sidebar-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  .sidebar-accordion {
+    border: none;
+    background: none;
+    text-align: left;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--patina-color-text-muted);
+    padding: var(--patina-space-1) 0;
+    width: 100%;
+  }
+
+  .sidebar-action-inline {
+    border: none;
+    background: none;
+    font-size: 1rem;
+    color: var(--patina-color-primary);
+  }
+}
+
+.tree-context-menu {
+  position: fixed;
+  z-index: 1000;
+  background: var(--patina-color-surface);
+  border: 1px solid var(--patina-color-border);
+  border-radius: var(--patina-radius-sm);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+  min-width: 12rem;
+  padding: var(--patina-space-1) 0;
+  display: flex;
+  flex-direction: column;
+
+  button {
+    border: none;
+    background: none;
+    text-align: left;
+    padding: 0.35rem 0.8rem;
+
+    &:hover {
+      background: var(--patina-color-surface-muted);
+    }
+
+    &.context-danger {
+      color: var(--patina-color-danger);
+    }
+  }
+}
+
+.tree-locked .tree-label,
+.tree-locked {
+  opacity: 0.75;
+}
+
+.tree-lock-icon {
+  margin-left: var(--patina-space-1);
+  font-size: 0.75rem;
+}
+
+// --- drag and drop, upload modal ---
+
+.tree-drag-over {
+  background: rgb(26 127 127 / 10%);
+  border-radius: var(--patina-radius-sm);
+}
+
+.tree-dropzone {
+  border: 2px dashed var(--patina-color-border);
+  border-radius: var(--patina-radius-md);
+  padding: var(--patina-space-3);
+  text-align: center;
+  margin-bottom: var(--patina-space-2);
+
+  .hint {
+    color: var(--patina-color-text-muted);
+    margin: 0;
+  }
+}
+
+.upload-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 40%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.upload-modal {
+  @include card;
+  width: 26rem;
+  max-height: 70vh;
+  overflow: auto;
+
+  h3 {
+    margin-top: 0;
+  }
+
+  ul {
+    @include reset-list;
+  }
+
+  li {
+    padding: var(--patina-space-1) 0;
+  }
+}
+
+.upload-done {
+  color: var(--patina-color-success);
+}
+
+.upload-error {
+  color: var(--patina-color-danger);
+}
+
+.upload-pending {
+  color: var(--patina-color-text-muted);
+}
