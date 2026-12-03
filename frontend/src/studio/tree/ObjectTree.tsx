@@ -20,6 +20,7 @@ function TreeNode({ node, depth, onReload }: TreeNodeProps) {
   const [children, setChildren] = useState<ObjectNode[] | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const openTab = useTabsStore((state) => state.openTab);
   const csrfToken = useAuthStore((state) => state.csrfToken);
 
@@ -108,9 +109,51 @@ function TreeNode({ node, depth, onReload }: TreeNodeProps) {
     { label: "Löschen", action: () => void remove(), danger: true },
   );
 
+  const drop = async (sourceId: number) => {
+    if (sourceId === node.id) {
+      return;
+    }
+    try {
+      await fetch(`/admin/api/v1/objects/${sourceId}/move`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken ?? "" },
+        credentials: "include",
+        body: JSON.stringify({ parent_id: node.id }),
+      }).then(async (response) => {
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          window.alert(body.error?.message ?? "Verschieben fehlgeschlagen");
+          return;
+        }
+        notifyTreeChanged();
+      });
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+    }
+  };
+
   return (
-    <li style={{ marginLeft: depth * 12 }}>
-      <div className="tree-row">
+    <li
+      style={{ marginLeft: depth * 12 }}
+      onDragOver={(event) => {
+        if (node.type === "folder") {
+          event.preventDefault();
+          setDragOver(true);
+        }
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(event) => {
+        if (node.type === "folder") {
+          event.preventDefault();
+          setDragOver(false);
+          const sourceId = Number(event.dataTransfer.getData("text/patina-object"));
+          if (sourceId) {
+            void drop(sourceId);
+          }
+        }
+      }}
+    >
+      <div className={`tree-row ${dragOver ? "tree-drag-over" : ""}`}>
         {node.type === "folder" && (
           <button type="button" className="tree-toggle" onClick={toggle} aria-expanded={expanded}>
             {expanded ? "▾" : "▸"}
@@ -118,6 +161,11 @@ function TreeNode({ node, depth, onReload }: TreeNodeProps) {
         )}
         <button
           type="button"
+          draggable={!node.locked}
+          onDragStart={(event) => {
+            event.dataTransfer.setData("text/patina-object", String(node.id));
+            event.dataTransfer.effectAllowed = "move";
+          }}
           className={`tree-label ${node.locked ? "tree-locked" : ""}`}
           onClick={() => openTab({ kind: "object", title: node.path, ref: node.id })}
           onContextMenu={(event) => {

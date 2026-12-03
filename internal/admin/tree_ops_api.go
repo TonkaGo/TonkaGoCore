@@ -67,6 +67,35 @@ func apiLockObject(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+func apiMoveObject(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			ParentID *int64 `json:"parent_id"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		object, err := state.Objects.Move(r.Context(), access, id, request.ParentID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"id":   object.ID,
+			"path": object.Path,
+		})
+	}
+}
+
 func apiRenameAsset(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
@@ -122,6 +151,35 @@ func apiLockAsset(state *service.AppState) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id":     asset.ID,
 			"locked": asset.Locked,
+		})
+	}
+}
+
+func apiMoveAsset(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			ParentID *int64 `json:"parent_id"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		asset, err := state.Assets.Move(r.Context(), access, id, request.ParentID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"id":   asset.ID,
+			"path": asset.Path,
 		})
 	}
 }
