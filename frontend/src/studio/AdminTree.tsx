@@ -84,6 +84,13 @@ export function AdminTree() {
       >
         Übersetzungen
       </button>
+      <button
+        type="button"
+        className="sidebar-action"
+        onClick={() => openTab({ kind: "thumbnails", title: "Thumbnails", ref: 0 })}
+      >
+        Thumbnails
+      </button>
     </div>
   );
 }
