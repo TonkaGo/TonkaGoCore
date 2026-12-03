@@ -141,6 +141,59 @@ func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (VersionDraf
 	return i, err
 }
 
+const getLatestVersion = `-- name: GetLatestVersion :one
+SELECT v.id, v.element_type, v.element_id, v.version_number, v.kind,
+       v.user_id, v.note, v.restored_from, v.schema_version, v.content_hash,
+       v.snapshot, v.pinned, v.created_at
+FROM versions v
+WHERE v.element_type = $1 AND v.element_id = $2
+  AND v.version_number = (SELECT MAX(m.version_number) FROM versions m
+                          WHERE m.element_type = $1 AND m.element_id = $2)
+`
+
+type GetLatestVersionParams struct {
+	ElementType string
+	ElementID   int64
+}
+
+func (q *Queries) GetLatestVersion(ctx context.Context, arg GetLatestVersionParams) (Version, error) {
+	row := q.db.QueryRow(ctx, getLatestVersion, arg.ElementType, arg.ElementID)
+	var i Version
+	err := row.Scan(
+		&i.ID,
+		&i.ElementType,
+		&i.ElementID,
+		&i.VersionNumber,
+		&i.Kind,
+		&i.UserID,
+		&i.Note,
+		&i.RestoredFrom,
+		&i.SchemaVersion,
+		&i.ContentHash,
+		&i.Snapshot,
+		&i.Pinned,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getLatestVersionNumber = `-- name: GetLatestVersionNumber :one
+SELECT COALESCE(MAX(version_number), 0)::bigint FROM versions
+WHERE element_type = $1 AND element_id = $2
+`
+
+type GetLatestVersionNumberParams struct {
+	ElementType string
+	ElementID   int64
+}
+
+func (q *Queries) GetLatestVersionNumber(ctx context.Context, arg GetLatestVersionNumberParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getLatestVersionNumber, arg.ElementType, arg.ElementID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getVersion = `-- name: GetVersion :one
 SELECT id, element_type, element_id, version_number, kind,
        user_id, note, restored_from, schema_version, content_hash,
@@ -179,8 +232,8 @@ func (q *Queries) GetVersion(ctx context.Context, arg GetVersionParams) (Version
 const insertVersion = `-- name: InsertVersion :one
 INSERT INTO versions (element_type, element_id, version_number, kind,
                       user_id, note, restored_from, schema_version,
-                      content_hash, snapshot, pinned, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                      content_hash, snapshot, pinned)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING id, element_type, element_id, version_number, kind,
           user_id, note, restored_from, schema_version, content_hash,
           snapshot, pinned, created_at
@@ -198,7 +251,6 @@ type InsertVersionParams struct {
 	ContentHash   string
 	Snapshot      []byte
 	Pinned        bool
-	CreatedAt     pgtype.Timestamptz
 }
 
 func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (Version, error) {
@@ -214,7 +266,6 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (V
 		arg.ContentHash,
 		arg.Snapshot,
 		arg.Pinned,
-		arg.CreatedAt,
 	)
 	var i Version
 	err := row.Scan(
