@@ -1,0 +1,399 @@
+package admin_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/service"
+	"github.com/patina-cms/patina/internal/store"
+)
+
+// apiError is the parsed error envelope.
+type apiError struct {
+	Error struct {
+		Code    string              `json:"code"`
+		Message string              `json:"message"`
+		Fields  map[string][]string `json:"fields"`
+	} `json:"error"`
+}
+
+// apiRequest performs a JSON request against the handler and returns the
+// decoded body as any (object, array or nil for empty responses).
+func apiRequest(t *testing.T, handler http.Handler, cookie, method, target, csrfToken string, body any) (int, any) {
+	t.Helper()
+	var payload io.Reader
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("marshal body: %v", err)
+		}
+		payload = bytes.NewReader(encoded)
+	}
+	request := httptest.NewRequest(method, target, payload)
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if cookie != "" {
+		request.Header.Set("Cookie", cookie)
+	}
+	if csrfToken != "" {
+		request.Header.Set("X-CSRF-Token", csrfToken)
+	}
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Body.Len() == 0 {
+		return recorder.Code, nil
+	}
+	var parsed any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &parsed); err != nil {
+		t.Fatalf("response %s: %v", recorder.Body.String(), err)
+	}
+	return recorder.Code, parsed
+}
+
+// apiMap type-asserts a body into an object.
+func apiMap(t *testing.T, body any) map[string]any {
+	t.Helper()
+	mapped, ok := body.(map[string]any)
+	if !ok {
+		t.Fatalf("expected object, got %v", body)
+	}
+	return mapped
+}
+
+// loggedInAPISession logs in against the seeded admin and captures both
+// the session cookie and CSRF token from the response headers.
+func loggedInAPISession(t *testing.T, handler http.Handler) (string, string) {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPost, "/admin/api/v1/auth/login", strings.NewReader(
+		`{"username":"admin","password":"s3cret-password"}`))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("login = %d, %s", recorder.Code, recorder.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("login body: %v", err)
+	}
+	user, _ := body["user"].(map[string]any)
+	if user == nil || user["is_admin"] != true {
+		t.Fatalf("login user = %v", body)
+	}
+	token, _ := body["csrf_token"].(string)
+	if token == "" {
+		t.Fatal("csrf token missing")
+	}
+	cookies := responseCookies(t, recorder.Result())
+	return cookies, token
+}
+
+func responseCookies(t *testing.T, response *http.Response) string {
+	t.Helper()
+	var pairs []string
+	for _, cookie := range response.Cookies() {
+		pairs = append(pairs, cookie.Name+"="+cookie.Value)
+	}
+	return strings.Join(pairs, "; ")
+}
+
+func TestAPILoginAndSession(t *testing.T) {
+	handler, auth, db := testHandler(t)
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+
+	// Wrong password → 401 with the generic envelope.
+	code, body := apiRequest(t, handler, "", http.MethodPost, "/admin/api/v1/auth/login", "", map[string]any{
+		"username": "admin",
+		"password": "wrong",
+	})
+	if code != http.StatusUnauthorized {
+		t.Fatalf("bad login = %d", code)
+	}
+	envelope := parseError(t, apiMap(t, body))
+	if envelope.Error.Code != "invalid_credentials" {
+		t.Fatalf("code = %q", envelope.Error.Code)
+	}
+
+	cookies, token := loggedInAPISession(t, handler)
+
+	// auth/me returns the user and token.
+	meCode, meBody := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/auth/me", "", nil)
+	if meCode != http.StatusOK {
+		t.Fatalf("me = %d", meCode)
+	}
+	user, _ := apiMap(t, meBody)["user"].(map[string]any)
+	if user == nil || user["username"] != "admin" {
+		t.Fatalf("me = %v", meBody)
+	}
+
+	// Mutations without CSRF fail.
+	code, body = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/classes", "", map[string]any{
+		"name": "NewsArticle", "definition": map[string]any{},
+	})
+	if code != http.StatusForbidden {
+		t.Fatalf("mutation without csrf = %d", code)
+	}
+	if parseError(t, apiMap(t, body)).Error.Code != "forbidden" {
+		t.Fatalf("body = %v", body)
+	}
+
+	// Logout destroys the session.
+	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/auth/logout", token, nil)
+	if code != http.StatusNoContent {
+		t.Fatalf("logout = %d", code)
+	}
+	meCode, _ = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/auth/me", "", nil)
+	if meCode != http.StatusUnauthorized {
+		t.Fatalf("me after logout = %d, want 401", meCode)
+	}
+}
+
+func parseError(t *testing.T, body map[string]any) apiError {
+	t.Helper()
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("re-encode: %v", err)
+	}
+	var envelope apiError
+	if err := json.Unmarshal(encoded, &envelope); err != nil {
+		t.Fatalf("parse envelope: %v", err)
+	}
+	return envelope
+}
+
+func TestAPIClassesLifecycle(t *testing.T) {
+	handler, auth, db := testHandler(t)
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	cookies, token := loggedInAPISession(t, handler)
+
+	definition := map[string]any{
+		"fields": []any{
+			map[string]any{"name": "title", "type": "input", "required": true, "localized": true},
+			map[string]any{"name": "date", "type": "date", "required": true},
+		},
+	}
+
+	// Create.
+	code, body := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/classes", token, map[string]any{
+		"name": "NewsArticle", "definition": definition,
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create = %d, %v", code, body)
+	}
+
+	// List contains it.
+	code, list := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/classes", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list = %d", code)
+	}
+	items, _ := list.([]any)
+	if len(items) != 1 {
+		t.Fatalf("list = %v", list)
+	}
+
+	// Invalid definition → 400 validation_failed.
+	code, body = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/classes", token, map[string]any{
+		"name": "Broken", "definition": map[string]any{
+			"fields": []any{map[string]any{"name": "x", "type": "nosuchtype"}},
+		},
+	})
+	if code != http.StatusBadRequest || parseError(t, apiMap(t, body)).Error.Code != "validation_failed" {
+		t.Fatalf("invalid create = %d, %v", code, body)
+	}
+
+	// Update.
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/1", token, map[string]any{
+		"definition": map[string]any{
+			"fields": []any{map[string]any{"name": "title", "type": "input"}},
+		},
+	})
+	if code != http.StatusOK {
+		t.Fatalf("update = %d, %v", code, body)
+	}
+
+	// Delete an unused class.
+	code, _ = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/classes/1", token, nil)
+	if code != http.StatusNoContent {
+		t.Fatalf("delete = %d", code)
+	}
+	code, _ = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/classes/1", "", nil)
+	if code != http.StatusNotFound {
+		t.Fatalf("get after delete = %d, want 404", code)
+	}
+
+	// Non-admin without the permission → 403.
+	nonAdmin, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "editor-password", "Editor", false)
+	if err != nil {
+		t.Fatalf("create editor: %v", err)
+	}
+	editorCookies, editorToken := loginAs(t, handler, "editor", "editor-password")
+	code, body = apiRequest(t, handler, editorCookies, http.MethodPost, "/admin/api/v1/classes", editorToken, map[string]any{
+		"name": "Denied", "definition": map[string]any{},
+	})
+	if code != http.StatusForbidden || parseError(t, apiMap(t, body)).Error.Code != "forbidden" {
+		t.Fatalf("denied create = %d, %v", code, body)
+	}
+	_ = nonAdmin
+}
+
+func loginAs(t *testing.T, handler http.Handler, username, password string) (string, string) {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPost, "/admin/api/v1/auth/login", strings.NewReader(
+		`{"username":"`+username+`","password":"`+password+`"}`))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("login as %s = %d, %s", username, recorder.Code, recorder.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body: %v", err)
+	}
+	token, _ := body["csrf_token"].(string)
+	return responseCookies(t, recorder.Result()), token
+}
+
+func TestAPIObjectsLifecycle(t *testing.T) {
+	handler, auth, db := testHandler(t)
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	cookies, token := loggedInAPISession(t, handler)
+	ctx := db.Ctx
+	access := core.UserAccess{IsAdmin: true}
+
+	// Seed the class through the service.
+	classes := service.NewClassService(store.NewObjectClasses(db.Queries()))
+	if _, err := classes.Create(ctx, access, "NewsArticle", []byte(`{
+		"fields": [
+			{"name": "title", "type": "input", "required": true, "localized": true},
+			{"name": "date", "type": "date", "required": true}
+		]
+	}`)); err != nil {
+		t.Fatalf("seed class: %v", err)
+	}
+
+	// Create a folder.
+	code, folder := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/objects", token, map[string]any{
+		"kind": "folder", "key": "news",
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create folder = %d, %v", code, folder)
+	}
+
+	// Create an object below it.
+	code, objectBody := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/objects", token, map[string]any{
+		"kind": "object", "key": "hallo", "parent_id": 1, "class": "NewsArticle",
+		"data": map[string]any{"title": map[string]any{"de": "Hallo"}, "date": "2026-12-03"},
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create object = %d, %v", code, objectBody)
+	}
+	object := apiMap(t, objectBody)
+	if object["path"] != "/news/hallo" || object["published"] != false {
+		t.Fatalf("object = %v", object)
+	}
+
+	// Children listing.
+	code, children := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/objects?parent_id=1", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("children = %d", code)
+	}
+	nodes, _ := children.([]any)
+	if len(nodes) != 1 {
+		t.Fatalf("children = %v", children)
+	}
+
+	// Detail includes class and versions.
+	code, detailBody := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/objects/2", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("detail = %d", code)
+	}
+	detail := apiMap(t, detailBody)
+	if detail["class_name"] != "NewsArticle" {
+		t.Fatalf("detail = %v", detail)
+	}
+	versions, _ := detail["versions"].([]any)
+	if len(versions) != 1 {
+		t.Fatalf("versions = %v", detail["versions"])
+	}
+
+	// Save (v2), then publish (v3).
+	code, savedBody := apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/objects/2", token, map[string]any{
+		"data":         map[string]any{"title": map[string]any{"de": "Hallo v2"}, "date": "2026-12-03"},
+		"base_version": 1,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("save = %d, %v", code, savedBody)
+	}
+	saved := apiMap(t, savedBody)
+	if saved["version"] != float64(2) || saved["skipped_duplicate"] != false {
+		t.Fatalf("save result = %v", saved)
+	}
+	code, publishedBody := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/objects/2/publish", token, map[string]any{
+		"base_version": 2,
+	})
+	if code != http.StatusOK || apiMap(t, publishedBody)["version"] != float64(3) {
+		t.Fatalf("publish = %d, %v", code, publishedBody)
+	}
+
+	// Stale base version → 409.
+	code, body := apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/objects/2", token, map[string]any{
+		"data":         map[string]any{"title": map[string]any{"de": "x"}, "date": "2026-12-03"},
+		"base_version": 1,
+	})
+	if code != http.StatusConflict || parseError(t, apiMap(t, body)).Error.Code != "conflict" {
+		t.Fatalf("stale save = %d, %v", code, body)
+	}
+
+	// Restore version 1 → new version 4.
+	code, restoredBody := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/objects/2/restore", token, map[string]any{
+		"number": 1,
+	})
+	if code != http.StatusOK || apiMap(t, restoredBody)["version"] != float64(4) {
+		t.Fatalf("restore = %d, %v", code, restoredBody)
+	}
+
+	// Invalid data → 400 with field errors.
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/objects/2", token, map[string]any{
+		"data":         map[string]any{"date": "not-a-date"},
+		"base_version": 4,
+	})
+	if code != http.StatusBadRequest {
+		t.Fatalf("invalid save = %d, %v", code, body)
+	}
+	fields := parseError(t, apiMap(t, body)).Error.Fields
+	if fields == nil {
+		t.Fatalf("field errors missing: %v", body)
+	}
+
+	// Delete.
+	code, _ = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/objects/2", token, nil)
+	if code != http.StatusNoContent {
+		t.Fatalf("delete = %d", code)
+	}
+	code, _ = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/objects/2", "", nil)
+	if code != http.StatusNotFound {
+		t.Fatalf("detail after delete = %d, want 404", code)
+	}
+
+	// Objects need an existing class.
+	code, body = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/objects", token, map[string]any{
+		"kind": "object", "key": "x", "class": "Missing", "data": map[string]any{},
+	})
+	if code != http.StatusNotFound {
+		t.Fatalf("unknown class = %d, %v", code, body)
+	}
+}
