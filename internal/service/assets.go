@@ -36,6 +36,7 @@ type AssetTreeStore interface {
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
 	Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error)
+	MoveAsset(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error)
 	Delete(ctx context.Context, id int64) error
 }
@@ -278,6 +279,69 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
 	}
 	return s.assets.Rename(ctx, id, newFilename, newPath)
+}
+
+// Move moves an asset below a new parent folder; locked assets refuse
+// the move, cycles are refused and the subtree paths update in one
+// transaction.
+func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int64, parentID *int64) (core.Asset, error) {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if asset == nil {
+		return core.Asset{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightRename); err != nil {
+		return core.Asset{}, err
+	}
+	if asset.Locked {
+		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+	}
+
+	var parent *core.Asset
+	if parentID != nil {
+		parent, err = s.assets.Get(ctx, *parentID)
+		if err != nil {
+			return core.Asset{}, err
+		}
+		if parent == nil {
+			return core.Asset{}, core.ErrNotFound
+		}
+		if parent.Type != core.AssetTypeFolder {
+			return core.Asset{}, fmt.Errorf("%w: Ziel ist kein Ordner", core.ErrConflict)
+		}
+		if strings.HasPrefix(parent.Path+"/", asset.Path+"/") {
+			return core.Asset{}, fmt.Errorf("%w: Ziel liegt unterhalb der Quelle", core.ErrConflict)
+		}
+	}
+	var newPath string
+	if parent != nil {
+		newPath = parent.Path + "/" + asset.Filename
+	} else if asset.ParentID != nil {
+		newPath = "/" + asset.Filename
+	} else {
+		return *asset, nil
+	}
+	if newPath == asset.Path {
+		return *asset, nil
+	}
+	if existing, err := s.assets.GetByPath(ctx, newPath); err != nil {
+		return core.Asset{}, err
+	} else if existing != nil && existing.ID != id {
+		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
+	}
+	if err := s.assets.MoveAsset(ctx, id, parentID, newPath, asset.Path); err != nil {
+		return core.Asset{}, err
+	}
+	moved, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if moved == nil {
+		return core.Asset{}, core.ErrNotFound
+	}
+	return *moved, nil
 }
 
 // SetLocked toggles the write protection of an asset; locked assets

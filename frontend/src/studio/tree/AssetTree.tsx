@@ -137,22 +137,36 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
     { label: "Löschen", action: () => void remove(), danger: true },
   );
 
+  const dropMove = async (sourceId: number) => {
+    if (sourceId === asset.id) {
+      return;
+    }
+    try {
+      const { moveAsset } = await import("../../api/assets");
+      await moveAsset(csrfToken ?? "", sourceId, asset.type === "folder" ? asset.id : null);
+      notifyTreeChanged();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+    }
+  };
+
   return (
     <li
       style={{ marginLeft: depth * 12 }}
       onDragOver={(event) => {
-        if (asset.type === "folder") {
-          event.preventDefault();
-          setDragOver(true);
-        }
+        event.preventDefault();
+        setDragOver(true);
       }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(event) => {
-        if (asset.type === "folder") {
-          event.preventDefault();
-          setDragOver(false);
-          void uploadFiles(event.dataTransfer.files);
+        event.preventDefault();
+        setDragOver(false);
+        const objectSource = Number(event.dataTransfer.getData("text/patina-asset"));
+        if (objectSource) {
+          void dropMove(objectSource);
+          return;
         }
+        void uploadFiles(event.dataTransfer.files);
       }}
     >
       <div className={`tree-row ${dragOver ? "tree-drag-over" : ""}`}>
@@ -163,6 +177,11 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
         )}
         <button
           type="button"
+          draggable={!asset.locked}
+          onDragStart={(event) => {
+            event.dataTransfer.setData("text/patina-asset", String(asset.id));
+            event.dataTransfer.effectAllowed = "move";
+          }}
           className={`tree-label ${asset.locked ? "tree-locked" : ""}`}
           onClick={() => openTab({ kind: "asset", title: asset.path, ref: asset.id })}
           onContextMenu={(event) => {

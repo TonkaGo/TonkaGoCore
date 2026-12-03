@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/core/fields"
@@ -21,6 +22,7 @@ type ObjectTreeStore interface {
 	CountChildren(ctx context.Context, id int64) (int, error)
 	SaveVersion(ctx context.Context, command core.ObjectVersionCommand) (core.ObjectVersionResult, error)
 	Rename(ctx context.Context, id int64, key, path string) (core.Object, error)
+	MoveObject(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Object, error)
 	Delete(ctx context.Context, id int64) error
 }
@@ -408,6 +410,71 @@ func (s *ObjectService) SetLocked(ctx context.Context, access core.UserAccess, o
 		return core.Object{}, err
 	}
 	return s.objects.SetLocked(ctx, objectID, locked)
+}
+
+// Move moves an object below a new parent folder; locked objects refuse
+// the move and cycles are refused. The subtree paths update in one
+// transaction (ARCHITECTURE.md §5).
+func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, objectID int64, parentID *int64) (core.Object, error) {
+	object, err := s.objects.Get(ctx, objectID)
+	if err != nil {
+		return core.Object{}, err
+	}
+	if object == nil {
+		return core.Object{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightRename); err != nil {
+		return core.Object{}, err
+	}
+	if object.Locked {
+		return core.Object{}, fmt.Errorf("%w: Objekt ist gesperrt", core.ErrConflict)
+	}
+
+	var parent *core.Object
+	if parentID != nil {
+		parent, err = s.objects.Get(ctx, *parentID)
+		if err != nil {
+			return core.Object{}, err
+		}
+		if parent == nil {
+			return core.Object{}, core.ErrNotFound
+		}
+		if parent.Type != core.ObjectTypeFolder {
+			return core.Object{}, fmt.Errorf("%w: Ziel ist kein Ordner", core.ErrConflict)
+		}
+		// Cycle: the target must not sit below the source.
+		if strings.HasPrefix(parent.Path+"/", object.Path+"/") {
+			return core.Object{}, fmt.Errorf("%w: Ziel liegt unterhalb der Quelle", core.ErrConflict)
+		}
+	}
+	var newPath string
+	if parent != nil {
+		newPath = parent.Path + "/" + object.Key
+	} else if object.ParentID != nil {
+		newPath = "/" + object.Key
+	} else {
+		// Already a root node with no target: nothing to do.
+		return *object, nil
+	}
+	if newPath == object.Path {
+		return *object, nil
+	}
+	if existing, err := s.objects.GetByPath(ctx, newPath); err != nil {
+		return core.Object{}, err
+	} else if existing != nil && existing.ID != objectID {
+		return core.Object{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
+	}
+	if err := s.objects.MoveObject(ctx, objectID, parentID, newPath, object.Path); err != nil {
+		return core.Object{}, err
+	}
+	moved, err := s.objects.Get(ctx, objectID)
+	if err != nil {
+		return core.Object{}, err
+	}
+	if moved == nil {
+		return core.Object{}, core.ErrNotFound
+	}
+	return *moved, nil
 }
 
 // Delete removes an object without children together with its versions
