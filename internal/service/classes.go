@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/core/fields"
@@ -48,21 +49,40 @@ func NewClassServiceWithMigration(classes ObjectClassStore, migrator ClassDataMi
 	return &ClassService{classes: classes, dataMigrator: migrator}
 }
 
-// Create validates the definition JSON and stores the class. The
-// definition is stored as provided so overrides and round trips keep the
-// original shape; the row name column is authoritative for the name. It
-// requires the global classes.manage permission (default deny).
-func (s *ClassService) Create(ctx context.Context, access core.UserAccess, name string, definition json.RawMessage) (core.ObjectClass, error) {
+// Create validates the definition JSON and stores the class with a
+// unique lowercase key. The key is immutable; the name is a display
+// label. It requires the global classes.manage permission (default
+// deny).
+func (s *ClassService) Create(ctx context.Context, access core.UserAccess, key, name string, definition json.RawMessage) (core.ObjectClass, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return core.ObjectClass{}, core.ErrForbidden
 	}
 	if !fields.IsClassName(name) {
 		return core.ObjectClass{}, &fields.SchemaError{Kind: fields.KindInvalidClassName, Value: name}
 	}
+	classKey := strings.ToLower(strings.TrimSpace(key))
+	if classKey == "" {
+		classKey = strings.ToLower(name)
+	}
+	if !fields.IsIdentifier(classKey) {
+		return core.ObjectClass{}, &ValidationError{
+			Message: "Der Klassen-Key muss ein Identifier sein.",
+			Fields:  map[string][]string{"key": {"invalid"}},
+		}
+	}
+	if existing, err := s.classes.GetByName(ctx, name); err != nil {
+		return core.ObjectClass{}, err
+	} else if existing != nil {
+		return core.ObjectClass{}, fmt.Errorf("%w: Klasse „%s“ existiert bereits", core.ErrConflict, name)
+	}
 	if _, err := fields.ParseClassDefinition(decodeWithNumbers(definition)); err != nil {
 		return core.ObjectClass{}, err
 	}
-	return s.classes.Create(ctx, core.NewObjectClass{Name: name, Definition: definition})
+	return s.classes.Create(ctx, core.NewObjectClass{
+		Key:        classKey,
+		Name:       name,
+		Definition: definition,
+	})
 }
 
 // Get returns nil when the class does not exist.

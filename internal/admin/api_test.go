@@ -292,7 +292,7 @@ func TestAPIObjectsLifecycle(t *testing.T) {
 
 	// Seed the class through the service.
 	classes := service.NewClassService(store.NewObjectClasses(db.Queries()))
-	if _, err := classes.Create(ctx, access, "NewsArticle", []byte(`{
+	if _, err := classes.Create(ctx, access, "newsarticle", "NewsArticle", []byte(`{
 		"fields": [
 			{"name": "title", "type": "input", "required": true, "localized": true},
 			{"name": "date", "type": "date", "required": true}
