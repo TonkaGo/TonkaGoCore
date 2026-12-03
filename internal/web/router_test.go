@@ -27,7 +27,7 @@ func testState(t *testing.T, databaseURL string) *service.AppState {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	return service.NewAppState(config, pool, nil, nil, nil, nil, nil, nil)
+	return service.NewAppState(config, pool, nil, nil, nil, nil, nil, nil, nil)
 }
 
 func TestHealthzReturnsOK(t *testing.T) {

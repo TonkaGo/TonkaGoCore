@@ -79,10 +79,22 @@ type Session struct {
 	Expiry pgtype.Timestamptz
 }
 
+type Setting struct {
+	Key       string
+	Value     []byte
+	UpdatedAt pgtype.Timestamptz
+}
+
 type TowerSessionsSession struct {
 	ID         string
 	Data       []byte
 	ExpiryDate pgtype.Timestamptz
+}
+
+type Translation struct {
+	Key      string
+	Language string
+	Text     string
 }
 
 type User struct {
