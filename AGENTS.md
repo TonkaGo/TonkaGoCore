@@ -116,6 +116,15 @@ Nächstes kommt, welche Entscheidungen gelten.
       Elementtyp konfigurierbar (`PATINA_VERSIONS_KEEP_STEPS_/DAYS_…`).
       `.env` ist jetzt eine echte Datei (umbenannt von `env.local`,
       Symlink `.env → .env.local` für Compose)
+- [x] Phase 2 (2/4): Field-Registry in neuem Paket `internal/core/fields`
+      (ein File pro Typ, `RegisterFieldType` für Custom-Types,
+      `RequiresOptions`, Schema-Welt mit übersiedelt); Commits 129fc7d,
+      86777d6 (keep_steps absolut). Store: `ObjectClasses`/`Objects`
+      (transaktionales SaveVersion mit Lock, No-Duplicate, Live-Regeln,
+      Relations-Mirror); Service: `ClassService`, `ObjectService`
+      (Create/Save/Publish/Unpublish/Restore/Delete, Optimistic Locking,
+      Allowed-Classes), `VersionService` (Cleanup je Elementtyp mit
+      Dry-Run); 9 Service-Tests; Commit 3f74bf6
 
 ## Entscheidungen (M0, verbindlich)
 
