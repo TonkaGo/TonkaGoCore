@@ -133,6 +133,14 @@ Nächstes kommt, welche Entscheidungen gelten.
       Editables als Arbeitsentwurf (document_editables_draft) + Save-
       Version, Vorschau bevorzugt den Entwurf, Publish übernimmt und
       verwirft ihn; Commit 0ac825d
+- [x] Phase 3 (3/3): Thumbnails + Bildbearbeitung — `internal/imaging`
+      (reines Go: PNG/JPEG/GIF-Decode, Crop, Fokus-Crop um
+      focus_x/focus_y aus den Metadaten, CatmullRom-Scaling, Encode),
+      Migration 0012 (thumbnail_configs mit Seeds thumb/teaser),
+      Thumbnail-Endpoint mit Storage-Cache + Konfigurations-CRUD
+      (settings.manage), Bildbearbeitung als neue Version (Original
+      bleibt in Historie); Commit 03e4787. Offen: Fokus-Picker-UI im
+      Asset-Tab (Metadaten), Verwaltungstab für Thumbnail-Konfigurationen
 - [x] Assets in den Inhalts-Bereich integriert: Seiten/Assets/Objektbaum
       als Accordions in EINER Spalte; separates „Assets“-Header-Area
       entfernt (Header nur noch Inhalte/Verwaltung); Commit 7424928
