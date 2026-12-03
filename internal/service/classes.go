@@ -20,6 +20,9 @@ type ObjectClassStore interface {
 	Delete(ctx context.Context, id int64) error
 }
 
+// Permission guarding class management (ARCHITECTURE_GO.md §5.1).
+const PermissionClassesManage = "classes.manage"
+
 // ClassService manages object classes: definitions are validated against
 // the schema before they are stored.
 type ClassService struct {
@@ -32,8 +35,12 @@ func NewClassService(classes ObjectClassStore) *ClassService {
 
 // Create validates the definition JSON and stores the class. The
 // definition is stored as provided so overrides and round trips keep the
-// original shape; the row name column is authoritative for the name.
-func (s *ClassService) Create(ctx context.Context, name string, definition json.RawMessage) (core.ObjectClass, error) {
+// original shape; the row name column is authoritative for the name. It
+// requires the global classes.manage permission (default deny).
+func (s *ClassService) Create(ctx context.Context, access core.UserAccess, name string, definition json.RawMessage) (core.ObjectClass, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return core.ObjectClass{}, core.ErrForbidden
+	}
 	if !fields.IsClassName(name) {
 		return core.ObjectClass{}, &fields.SchemaError{Kind: fields.KindInvalidClassName, Value: name}
 	}
@@ -59,7 +66,11 @@ func (s *ClassService) List(ctx context.Context) ([]core.ObjectClass, error) {
 }
 
 // Update replaces the definition after validating it against the schema.
-func (s *ClassService) Update(ctx context.Context, id int64, definition json.RawMessage) (core.ObjectClass, error) {
+// It requires the global classes.manage permission.
+func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id int64, definition json.RawMessage) (core.ObjectClass, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return core.ObjectClass{}, core.ErrForbidden
+	}
 	existing, err := s.classes.Get(ctx, id)
 	if err != nil {
 		return core.ObjectClass{}, err
@@ -73,8 +84,12 @@ func (s *ClassService) Update(ctx context.Context, id int64, definition json.Raw
 	return s.classes.Update(ctx, id, definition)
 }
 
-// Delete removes a class that has no objects.
-func (s *ClassService) Delete(ctx context.Context, id int64) error {
+// Delete removes a class that has no objects. It requires the global
+// classes.manage permission.
+func (s *ClassService) Delete(ctx context.Context, access core.UserAccess, id int64) error {
+	if !access.HasPermission(PermissionClassesManage) {
+		return core.ErrForbidden
+	}
 	return s.classes.Delete(ctx, id)
 }
 
