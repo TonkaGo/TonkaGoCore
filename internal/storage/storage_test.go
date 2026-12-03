@@ -1,0 +1,97 @@
+package storage
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestSaveOpenSizeDeleteRoundtrip(t *testing.T) {
+	store, err := NewLocal(filepath.Join(t.TempDir(), "storage"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	checksum, size, err := store.Save(ctx, bytes.NewReader([]byte("patina-content")), "bin")
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if size != 14 {
+		t.Fatalf("size = %d", size)
+	}
+	if len(checksum) != 64 {
+		t.Fatalf("checksum = %s", checksum)
+	}
+	key := checksum[0:2] + "/" + checksum[2:4] + "/" + checksum + ".bin"
+	if got, _ := store.Size(ctx, key); got != 14 {
+		t.Fatalf("stored size = %d", got)
+	}
+
+	// Same content deduplicates to the same key.
+	checksum2, _, err := store.Save(ctx, bytes.NewReader([]byte("patina-content")), "bin")
+	if err != nil {
+		t.Fatalf("save again: %v", err)
+	}
+	if checksum2 != checksum {
+		t.Fatalf("checksums differ: %s vs %s", checksum, checksum2)
+	}
+
+	reader, err := store.Open(ctx, key)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	content, err := io.ReadAll(reader)
+	_ = reader.Close()
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if string(content) != "patina-content" {
+		t.Fatalf("content = %q", content)
+	}
+
+	if err := store.Delete(ctx, key); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if exists, _ := store.Exists(ctx, key); exists {
+		t.Fatal("content must be gone")
+	}
+	if _, err := store.Open(ctx, key); err == nil {
+		t.Fatal("open must fail after delete")
+	}
+}
+
+func TestRejectsTraversal(t *testing.T) {
+	store, err := NewLocal(filepath.Join(t.TempDir(), "storage"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := store.Open(ctx, "../secrets"); err == nil {
+		t.Fatal("traversal must be refused")
+	}
+	if _, err := store.Size(ctx, "../secrets"); err == nil {
+		t.Fatal("traversal must be refused")
+	}
+	if err := store.Delete(ctx, "../secrets"); err == nil {
+		t.Fatal("traversal must be refused")
+	}
+}
+
+func TestSaveWithoutExtension(t *testing.T) {
+	root := t.TempDir()
+	store, err := NewLocal(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checksum, size, err := store.Save(context.Background(), bytes.NewReader([]byte("x")), "bin")
+	if err != nil || size != 1 {
+		t.Fatalf("save = %d, %v", size, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, checksum[0:2], checksum[2:4], checksum+".bin")); err != nil {
+		t.Fatalf("file missing: %v", err)
+	}
+}

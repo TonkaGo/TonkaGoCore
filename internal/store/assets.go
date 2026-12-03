@@ -1,0 +1,253 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/store/sqlc"
+)
+
+// Assets provides asset tree persistence.
+type Assets struct {
+	queries *sqlc.Queries
+}
+
+func NewAssets(queries *sqlc.Queries) *Assets {
+	return &Assets{queries: queries}
+}
+
+// Create inserts an asset row.
+func (r *Assets) Create(ctx context.Context, asset core.NewAsset) (core.Asset, error) {
+	row, err := r.queries.InsertAsset(ctx, sqlc.InsertAssetParams{
+		ParentID:   asset.ParentID,
+		Filename:   asset.Filename,
+		Path:       asset.Path,
+		Type:       asset.Type,
+		MimeType:   &asset.MimeType,
+		SizeBytes:  &asset.SizeBytes,
+		Checksum:   &asset.Checksum,
+		StorageKey: &asset.StorageKey,
+		Width:      asset.Width,
+		Height:     asset.Height,
+		Metadata:   asset.Metadata,
+		CreatedBy:  asset.CreatedBy,
+	})
+	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	return mapAsset(row), nil
+}
+
+// CreateFolder inserts a folder node without file data.
+func (r *Assets) CreateFolder(ctx context.Context, asset core.NewAsset) (core.Asset, error) {
+	mimeType := ""
+	sizeBytes := int64(0)
+	checksum := ""
+	storageKey := ""
+	row, err := r.queries.InsertAsset(ctx, sqlc.InsertAssetParams{
+		ParentID:   asset.ParentID,
+		Filename:   asset.Filename,
+		Path:       asset.Path,
+		Type:       asset.Type,
+		MimeType:   &mimeType,
+		SizeBytes:  &sizeBytes,
+		Checksum:   &checksum,
+		StorageKey: &storageKey,
+		Width:      nil,
+		Height:     nil,
+		Metadata:   []byte("{}"),
+		CreatedBy:  asset.CreatedBy,
+	})
+	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	return mapAsset(row), nil
+}
+
+// Get returns nil when the asset does not exist.
+func (r *Assets) Get(ctx context.Context, id int64) (*core.Asset, error) {
+	row, err := r.queries.GetAssetByID(ctx, id)
+	if err != nil {
+		if mapError(err) == core.ErrNotFound {
+			return nil, nil
+		}
+		return nil, mapError(err)
+	}
+	mapped := mapAsset(row)
+	return &mapped, nil
+}
+
+// GetByPath returns nil when no asset sits at that path.
+func (r *Assets) GetByPath(ctx context.Context, path string) (*core.Asset, error) {
+	row, err := r.queries.GetAssetByPath(ctx, path)
+	if err != nil {
+		if mapError(err) == core.ErrNotFound {
+			return nil, nil
+		}
+		return nil, mapError(err)
+	}
+	mapped := mapAsset(row)
+	return &mapped, nil
+}
+
+// ListChildren returns the children of a node (folders first).
+func (r *Assets) ListChildren(ctx context.Context, parentID int64) ([]core.Asset, error) {
+	rows, err := r.queries.ListAssetChildren(ctx, &parentID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return mapAssets(rows), nil
+}
+
+// ListRoots returns the root nodes.
+func (r *Assets) ListRoots(ctx context.Context) ([]core.Asset, error) {
+	rows, err := r.queries.ListRootAssets(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return mapAssets(rows), nil
+}
+
+// CountChildren reports how many children an asset has.
+func (r *Assets) CountChildren(ctx context.Context, id int64) (int, error) {
+	count, err := r.queries.CountAssetChildren(ctx, &id)
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return int(count), nil
+}
+
+// UpdateMetadata replaces the metadata JSONB.
+func (r *Assets) UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error) {
+	row, err := r.queries.UpdateAssetMetadata(ctx, sqlc.UpdateAssetMetadataParams{
+		ID:       id,
+		Metadata: metadata,
+	})
+	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	return mapAsset(row), nil
+}
+
+// UpdateFile replaces the file data of an asset (new version).
+func (r *Assets) UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error) {
+	row, err := r.queries.UpdateAssetFile(ctx, sqlc.UpdateAssetFileParams{
+		ID:         id,
+		Checksum:   &checksum,
+		StorageKey: &storageKey,
+		SizeBytes:  &sizeBytes,
+		Width:      width,
+		Height:     height,
+	})
+	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	return mapAsset(row), nil
+}
+
+// Delete removes an asset row; ErrNotFound when it does not exist.
+func (r *Assets) Delete(ctx context.Context, id int64) error {
+	affected, err := r.queries.DeleteAsset(ctx, id)
+	if err != nil {
+		return mapError(err)
+	}
+	if affected == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
+// Search returns assets whose filename or path contains the term.
+func (r *Assets) Search(ctx context.Context, term string) ([]core.Asset, error) {
+	rows, err := r.queries.SearchAssets(ctx, "%"+term+"%")
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return mapAssets(rows), nil
+}
+
+// InsertAssetVersion stores one asset version.
+func (r *Assets) InsertAssetVersion(ctx context.Context, assetID int64, version int, kind, checksum, storageKey string, sizeBytes int64, width, height *int32, userID *int64, metadata json.RawMessage) error {
+	err := r.queries.InsertAssetVersion(ctx, sqlc.InsertAssetVersionParams{
+		AssetID:    assetID,
+		Version:    int32(version),
+		Kind:       kind,
+		UserID:     userID,
+		StorageKey: storageKey,
+		Checksum:   checksum,
+		SizeBytes:  &sizeBytes,
+		Width:      width,
+		Height:     height,
+		Metadata:   metadata,
+	})
+	return mapError(err)
+}
+
+// ListAssetVersions returns the version history, newest first.
+func (r *Assets) ListAssetVersions(ctx context.Context, assetID int64) ([]core.AssetVersion, error) {
+	rows, err := r.queries.ListAssetVersions(ctx, assetID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	versions := make([]core.AssetVersion, 0, len(rows))
+	for _, row := range rows {
+		versions = append(versions, core.AssetVersion{
+			ID:         row.ID,
+			AssetID:    row.AssetID,
+			Version:    int(row.Version),
+			Kind:       row.Kind,
+			UserID:     row.UserID,
+			StorageKey: row.StorageKey,
+			Checksum:   row.Checksum,
+			SizeBytes:  derefInt64(row.SizeBytes),
+			Width:      row.Width,
+			Height:     row.Height,
+			Metadata:   row.Metadata,
+			CreatedAt:  row.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),
+		})
+	}
+	return versions, nil
+}
+
+func mapAsset(row sqlc.Asset) core.Asset {
+	return core.Asset{
+		ID:         row.ID,
+		ParentID:   row.ParentID,
+		Filename:   row.Filename,
+		Path:       row.Path,
+		Type:       row.Type,
+		MimeType:   derefString(row.MimeType),
+		SizeBytes:  derefInt64(row.SizeBytes),
+		Checksum:   derefString(row.Checksum),
+		StorageKey: derefString(row.StorageKey),
+		Width:      row.Width,
+		Height:     row.Height,
+		Metadata:   row.Metadata,
+		CreatedBy:  row.CreatedBy,
+		CreatedAt:  row.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),
+		UpdatedAt:  row.UpdatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),
+	}
+}
+
+func mapAssets(rows []sqlc.Asset) []core.Asset {
+	assets := make([]core.Asset, 0, len(rows))
+	for _, row := range rows {
+		assets = append(assets, mapAsset(row))
+	}
+	return assets
+}
+
+func derefString(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func derefInt64(value *int64) int64 {
+	if value == nil {
+		return 0
+	}
+	return *value
+}

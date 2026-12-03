@@ -1,0 +1,293 @@
+package admin
+
+// JSON API of the assets (ARCHITECTURE.md §8, Phase 3).
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+
+	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/service"
+)
+
+// assetMap serializes an asset with snake_case API fields.
+func assetMap(asset core.Asset) map[string]any {
+	metadata := any(nil)
+	if len(asset.Metadata) > 0 {
+		metadata = json.RawMessage(asset.Metadata)
+	}
+	return map[string]any{
+		"id":         asset.ID,
+		"parent_id":  asset.ParentID,
+		"filename":   asset.Filename,
+		"path":       asset.Path,
+		"type":       asset.Type,
+		"mime_type":  asset.MimeType,
+		"size_bytes": asset.SizeBytes,
+		"checksum":   asset.Checksum,
+		"width":      asset.Width,
+		"height":     asset.Height,
+		"metadata":   metadata,
+		"updated_at": asset.UpdatedAt,
+	}
+}
+
+func apiListAssets(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if query := r.URL.Query().Get("q"); query != "" {
+			matched, err := state.Assets.Search(r.Context(), access, query)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			rows := make([]map[string]any, 0, len(matched))
+			for _, asset := range matched {
+				rows = append(rows, assetMap(asset))
+			}
+			writeJSON(w, http.StatusOK, rows)
+			return
+		}
+		if raw := r.URL.Query().Get("parent_id"); raw != "" {
+			parentID, err := parseIDString(raw)
+			if err != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige parent_id.", nil)
+				return
+			}
+			nodes, err := state.Assets.ListChildren(r.Context(), access, parentID)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			rows := make([]map[string]any, 0, len(nodes))
+			for _, asset := range nodes {
+				rows = append(rows, assetMap(asset))
+			}
+			writeJSON(w, http.StatusOK, rows)
+			return
+		}
+		nodes, err := state.Assets.ListRoots(r.Context(), access)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(nodes))
+		for _, asset := range nodes {
+			rows = append(rows, assetMap(asset))
+		}
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+// parseIDString parses a decimal query id.
+func parseIDString(raw string) (int64, error) {
+	var value int64
+	var digit int
+	for _, c := range []byte(raw) {
+		if c < '0' || c > '9' {
+			return 0, errors.New("invalid id")
+		}
+		digit = int(c - '0')
+		value = value*10 + int64(digit)
+	}
+	if value < 1 {
+		return 0, errors.New("invalid id")
+	}
+	return value, nil
+}
+
+func apiCreateAsset(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Kind     string `json:"kind"`
+			Filename string `json:"filename"`
+			ParentID *int64 `json:"parent_id"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		asset, err := state.Assets.CreateFolder(r.Context(), access, userID, request.ParentID, request.Filename)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, assetMap(asset))
+	}
+}
+
+func apiUploadAsset(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		// Upload limits: 64 MiB per file.
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
+		if err := r.ParseMultipartForm(8 << 20); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
+			return
+		}
+		file, header, err := r.FormFile("file")
+		if err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld „file“ fehlt.", nil)
+			return
+		}
+		defer func() { _ = file.Close() }()
+		filename := header.Filename
+
+		var parentID *int64
+		if raw := r.FormValue("parent_id"); raw != "" {
+			parsed, err := parseIDString(raw)
+			if err != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige parent_id.", nil)
+				return
+			}
+			parentID = &parsed
+		}
+
+		asset, err := state.Assets.Upload(r.Context(), access, userID, parentID, filename, file)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, assetMap(asset))
+	}
+}
+
+func apiGetAsset(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		asset, err := state.Assets.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if asset == nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			return
+		}
+		writeJSON(w, http.StatusOK, assetMap(*asset))
+	}
+}
+
+func apiAssetContent(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		asset, reader, err := state.Assets.OpenContent(r.Context(), access, id)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+				return
+			}
+			respondError(w, r, err)
+			return
+		}
+		defer func() { _ = reader.Close() }()
+		if asset.MimeType != "" {
+			w.Header().Set("Content-Type", asset.MimeType)
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("ETag", `"`+asset.Checksum+`"`)
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.Copy(w, reader)
+	}
+}
+
+func apiAssetVersions(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		versions, err := state.Assets.History(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(versions))
+		for _, version := range versions {
+			rows = append(rows, map[string]any{
+				"version":    version.Version,
+				"kind":       version.Kind,
+				"checksum":   version.Checksum,
+				"size_bytes": version.SizeBytes,
+				"created_at": version.CreatedAt,
+				"user_id":    version.UserID,
+			})
+		}
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+func apiUpdateAssetMetadata(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Metadata json.RawMessage `json:"metadata"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		asset, err := state.Assets.UpdateMetadata(r.Context(), access, userID, id, request.Metadata)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, assetMap(asset))
+	}
+}
+
+func apiDeleteAsset(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		if err := state.Assets.Delete(r.Context(), access, id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}

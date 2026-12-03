@@ -1,0 +1,371 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/storage"
+)
+
+// Permission guarding asset uploads and deletion (ARCHITECTURE.md §5.1);
+// viewing assets follows the workspace rights.
+const PermissionAssetsUpload = "assets.upload"
+
+// AssetBinaryStore is the storage the asset service needs (content by
+// checksum key).
+type AssetBinaryStore interface {
+	Save(ctx context.Context, r io.Reader, ext string) (checksum string, size int64, err error)
+	Open(ctx context.Context, key string) (io.ReadCloser, error)
+}
+
+// AssetTreeStore is the asset persistence the service needs.
+type AssetTreeStore interface {
+	Create(ctx context.Context, asset core.NewAsset) (core.Asset, error)
+	CreateFolder(ctx context.Context, asset core.NewAsset) (core.Asset, error)
+	Get(ctx context.Context, id int64) (*core.Asset, error)
+	GetByPath(ctx context.Context, path string) (*core.Asset, error)
+	ListChildren(ctx context.Context, parentID int64) ([]core.Asset, error)
+	ListRoots(ctx context.Context) ([]core.Asset, error)
+	Search(ctx context.Context, term string) ([]core.Asset, error)
+	CountChildren(ctx context.Context, id int64) (int, error)
+	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
+	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
+	Delete(ctx context.Context, id int64) error
+}
+
+// AssetVersionsStore persists asset versions (§5.7).
+type AssetVersionsStore interface {
+	InsertAssetVersion(ctx context.Context, assetID int64, version int, kind, checksum, storageKey string, sizeBytes int64, width, height *int32, userID *int64, metadata json.RawMessage) error
+	ListAssetVersions(ctx context.Context, assetID int64) ([]core.AssetVersion, error)
+}
+
+// AssetService implements the asset use cases: folders, uploads with
+// content-based type detection, metadata editing, file replacement as
+// new versions and deletion with usage check.
+type AssetService struct {
+	assets   AssetTreeStore
+	versions AssetVersionsStore
+	binary   AssetBinaryStore
+}
+
+func NewAssetService(assets AssetTreeStore, versions AssetVersionsStore, binary AssetBinaryStore) *AssetService {
+	return &AssetService{assets: assets, versions: versions, binary: binary}
+}
+
+// ListRoots returns the root nodes; it requires can_list on the root.
+func (s *AssetService) ListRoots(ctx context.Context, access core.UserAccess) ([]core.Asset, error) {
+	if err := requireRight(access, core.ElementAsset, "/", core.RightList); err != nil {
+		return nil, err
+	}
+	return s.assets.ListRoots(ctx)
+}
+
+// ListChildren returns the children of a node; it requires can_list.
+func (s *AssetService) ListChildren(ctx context.Context, access core.UserAccess, parentID int64) ([]core.Asset, error) {
+	parent, err := s.assets.Get(ctx, parentID)
+	if err != nil {
+		return nil, err
+	}
+	if parent == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, parent.Path, core.RightList); err != nil {
+		return nil, err
+	}
+	return s.assets.ListChildren(ctx, parentID)
+}
+
+// Get returns an asset; it requires can_view.
+func (s *AssetService) Get(ctx context.Context, access core.UserAccess, id int64) (*core.Asset, error) {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if asset != nil {
+		if err := requireRight(access, core.ElementAsset, asset.Path, core.RightView); err != nil {
+			return nil, err
+		}
+	}
+	return asset, nil
+}
+
+// OpenContent returns the binary content of an asset; it requires
+// can_view. The caller is responsible for closing the reader.
+func (s *AssetService) OpenContent(ctx context.Context, access core.UserAccess, id int64) (core.Asset, io.ReadCloser, error) {
+	asset, err := s.Get(ctx, access, id)
+	if err != nil {
+		return core.Asset{}, nil, err
+	}
+	if asset == nil || asset.StorageKey == "" {
+		return core.Asset{}, nil, core.ErrNotFound
+	}
+	reader, err := s.binary.Open(ctx, asset.StorageKey)
+	if err != nil {
+		return core.Asset{}, nil, err
+	}
+	return *asset, reader, nil
+}
+
+// CreateFolder adds a folder node.
+func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess, userID int64, parentID *int64, filename string) (core.Asset, error) {
+	if err := validateFilename(filename); err != nil {
+		return core.Asset{}, err
+	}
+	path, _, err := s.buildPath(ctx, parentID, filename)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if err := requireRight(access, core.ElementAsset, parentPathOfAsset(parentID, path), core.RightCreate); err != nil {
+		return core.Asset{}, err
+	}
+	return s.assets.CreateFolder(ctx, core.NewAsset{
+		ParentID:  parentID,
+		Filename:  filename,
+		Path:      path,
+		Type:      core.AssetTypeFolder,
+		CreatedBy: &userID,
+	})
+}
+
+// Upload stores a file and creates the asset with its first version. The
+// MIME type is detected from the content, not from the filename.
+func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userID int64, parentID *int64, filename string, content io.Reader) (core.Asset, error) {
+	if !access.HasPermission(PermissionAssetsUpload) {
+		return core.Asset{}, core.ErrForbidden
+	}
+	if err := validateFilename(filename); err != nil {
+		return core.Asset{}, err
+	}
+	path, _, err := s.buildPath(ctx, parentID, filename)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if err := requireRight(access, core.ElementAsset, parentPathOfAsset(parentID, path), core.RightCreate); err != nil {
+		return core.Asset{}, err
+	}
+
+	// Reject an existing filename before storing the content.
+	if existing, err := s.assets.GetByPath(ctx, path); err != nil {
+		return core.Asset{}, err
+	} else if existing != nil {
+		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, path)
+	}
+
+	// Buffer the content to detect the type before writing; uploads are
+	// limited by the handler (multipart memory + max bytes).
+	buffered, err := io.ReadAll(content)
+	if err != nil {
+		return core.Asset{}, fmt.Errorf("read upload: %w", err)
+	}
+	mimeType := http.DetectContentType(buffered)
+	if len(buffered) == 0 {
+		return core.Asset{}, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
+	}
+
+	ext := filenameExtension(filename)
+	checksum, size, err := s.binary.Save(ctx, strings.NewReader(string(buffered)), ext)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	assetType := classifyAsset(mimeType, filename)
+	var width, height *int32
+	if assetType == core.AssetTypeImage {
+		width, height = imageSize(buffered)
+	}
+	storageKey := storageKeyFor(checksum, ext)
+
+	asset, err := s.assets.Create(ctx, core.NewAsset{
+		ParentID:   parentID,
+		Filename:   filename,
+		Path:       path,
+		Type:       assetType,
+		MimeType:   mimeType,
+		SizeBytes:  size,
+		Checksum:   checksum,
+		StorageKey: storageKey,
+		Width:      width,
+		Height:     height,
+		Metadata:   json.RawMessage("{}"),
+		CreatedBy:  &userID,
+	})
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if err := s.versions.InsertAssetVersion(ctx, asset.ID, 1, "upload", checksum, storageKey, size, width, height, &userID, asset.Metadata); err != nil {
+		return core.Asset{}, err
+	}
+	return asset, nil
+}
+
+// UpdateMetadata replaces the metadata of an asset and records a
+// metadata version.
+func (s *AssetService) UpdateMetadata(ctx context.Context, access core.UserAccess, userID int64, id int64, metadata json.RawMessage) (core.Asset, error) {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if asset == nil {
+		return core.Asset{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
+		return core.Asset{}, err
+	}
+	if !json.Valid(metadata) {
+		return core.Asset{}, &ValidationError{Message: "Metadaten sind kein gültiges JSON.", Fields: map[string][]string{"metadata": {"invalid"}}}
+	}
+	updated, err := s.assets.UpdateMetadata(ctx, id, metadata)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "metadata", asset.Checksum, asset.StorageKey, asset.SizeBytes, asset.Width, asset.Height, &userID, metadata); err != nil {
+		return core.Asset{}, err
+	}
+	return updated, nil
+}
+
+// History returns the version list of an asset, newest first.
+func (s *AssetService) History(ctx context.Context, access core.UserAccess, id int64) ([]core.AssetVersion, error) {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if asset == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return s.versions.ListAssetVersions(ctx, id)
+}
+
+// Delete removes an asset without children; the content stays in the
+// storage until the garbage collection finds no references.
+func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id int64) error {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if asset == nil {
+		return core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightDelete); err != nil {
+		return err
+	}
+	children, err := s.assets.CountChildren(ctx, id)
+	if err != nil {
+		return err
+	}
+	if children > 0 {
+		return core.ErrConflict
+	}
+	return s.assets.Delete(ctx, id)
+}
+
+// Search finds assets by filename or path (view-filtered).
+func (s *AssetService) Search(ctx context.Context, access core.UserAccess, term string) ([]core.Asset, error) {
+	if term == "" {
+		return nil, nil
+	}
+	matched, err := s.assets.Search(ctx, term)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]core.Asset, 0, len(matched))
+	for _, asset := range matched {
+		if !access.Allows(core.ElementAsset, asset.Path, core.RightView) {
+			continue
+		}
+		result = append(result, asset)
+	}
+	return result, nil
+}
+
+func (s *AssetService) nextVersion(ctx context.Context, id int64) int {
+	history, err := s.versions.ListAssetVersions(ctx, id)
+	if err != nil || len(history) == 0 {
+		return 1
+	}
+	return history[0].Version + 1
+}
+
+func (s *AssetService) buildPath(ctx context.Context, parentID *int64, filename string) (string, *core.Asset, error) {
+	if parentID == nil {
+		return "/" + filename, nil, nil
+	}
+	parent, err := s.assets.Get(ctx, *parentID)
+	if err != nil {
+		return "", nil, err
+	}
+	if parent == nil {
+		return "", nil, core.ErrNotFound
+	}
+	if parent.Type != core.AssetTypeFolder {
+		return "", nil, fmt.Errorf("%w: Dateien können nur in Ordnern liegen", core.ErrConflict)
+	}
+	return parent.Path + "/" + filename, parent, nil
+}
+
+// parentPathOfAsset maps the parent selection to the checked path.
+func parentPathOfAsset(parentID *int64, path string) string {
+	if parentID == nil {
+		return "/"
+	}
+	// The path already contains the parent prefix plus the new segment.
+	if index := strings.LastIndex(path, "/"); index > 0 {
+		return path[:index]
+	}
+	return "/"
+}
+
+// validateFilename requires a non-empty filename without path separators.
+func validateFilename(filename string) error {
+	if filename == "" || len(filename) > 255 {
+		return &ValidationError{Message: "Dateiname muss 1 bis 255 Zeichen haben.", Fields: map[string][]string{"filename": {"invalid"}}}
+	}
+	if strings.ContainsAny(filename, "/\\") || strings.Contains(filename, "..") {
+		return &ValidationError{Message: "Dateiname darf keine Pfadtrenner enthalten.", Fields: map[string][]string{"filename": {"invalid"}}}
+	}
+	return nil
+}
+
+// classifyAsset maps the MIME type to the asset type.
+func classifyAsset(mimeType, filename string) string {
+	switch {
+	case strings.HasPrefix(mimeType, "image/"):
+		return core.AssetTypeImage
+	case strings.HasPrefix(mimeType, "video/"):
+		return core.AssetTypeVideo
+	case strings.HasPrefix(mimeType, "audio/"):
+		return core.AssetTypeAudio
+	case mimeType == "application/pdf":
+		return core.AssetTypeDocument
+	default:
+		ext := strings.ToLower(strings.TrimPrefix(filenameExtension(filename), "."))
+		switch ext {
+		case "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv":
+			return core.AssetTypeDocument
+		default:
+			return core.AssetTypeOther
+		}
+	}
+}
+
+// filenameExtension returns the lowercase extension without dot.
+func filenameExtension(filename string) string {
+	index := strings.LastIndex(filename, ".")
+	if index < 0 || index == len(filename)-1 {
+		return ""
+	}
+	return filename[index+1:]
+}
+
+// storageKeyFor derives the storage key via the storage package so the
+// service and the implementation agree on the same key.
+func storageKeyFor(checksum, ext string) string {
+	return storage.Key(checksum, ext)
+}
