@@ -65,6 +65,14 @@ Nächstes kommt, welche Entscheidungen gelten.
       Änderungsanalyse + Gründen; nach Bestätigung (confirm_data_loss)
       Migration in einer Transaktion vor dem Speichern; Bestätigungs-
       dialog im Field-Editor; Commit 7c968b0
+- [x] System-Settings + Translations: Migration 0008 (settings-KV mit
+      date_format/site_name-Seed, translations-Table mit FK auf
+      languages), SettingsService mit Whitelist-Katalog (unbekannte
+      Keys → 404, leeres Format → 400), Translations-CRUD mit
+      dotted-key-Validierung, settings.manage-Recht; API /settings,
+      /settings/{key}, /translations(+/{key}); Studio-Tabs
+      Systemeinstellungen + Übersetzungen im Verwaltungsbereich;
+      Commit 866b38d
 - [x] Docker (Multi-Stage, CGO_ENABLED=0, UID 10001, HEALTHCHECK), Compose,
       Helm-Chart, CI (fmt/vet/lint/govulncheck/sqlc diff/tests mit
       Postgres-Service, Docker-Build, Helm)
