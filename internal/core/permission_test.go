@@ -163,8 +163,9 @@ func TestEmptyPathIsTreatedAsRoot(t *testing.T) {
 }
 
 // Interior double slashes are not collapsed; matching stays segment-based.
-// This mirrors the Rust behaviour exactly (parity, see docs/port-notes.md).
-func TestInteriorDoubleSlashesKeepRustParity(t *testing.T) {
+// The documented behaviour: /news//secret does not match the narrower
+// /news/secret revoke prefix.
+func TestInteriorDoubleSlashesKeepSegmentMatching(t *testing.T) {
 	workspaces := []WorkspaceGrant{
 		testGrant(1, ElementDocument, "/news", RightsAll),
 	}
@@ -176,7 +177,7 @@ func TestInteriorDoubleSlashesKeepRustParity(t *testing.T) {
 		testGrant(1, ElementDocument, "/news/secret", RightsNone),
 	}
 	if got := ResolvePathRights(escape, ElementDocument, "/news//secret"); got != RightsAll {
-		t.Fatalf("parity: /news//secret does not match the /news/secret revoke prefix: %+v", got)
+		t.Fatalf("/news//secret does not match the /news/secret revoke prefix: %+v", got)
 	}
 }
 

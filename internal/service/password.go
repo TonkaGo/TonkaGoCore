@@ -11,8 +11,8 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Password hashing parameters, mirroring Rust's Argon2::default():
-// Argon2id, m=19456 KiB, t=2, p=1, PHC string format.
+// Password hashing parameters: Argon2id with m=19456 KiB, t=2, p=1, PHC
+// string format (compatible with existing Patina password hashes).
 const (
 	phcAlgorithm   = "argon2id"
 	phcVersion     = 0x13
@@ -69,10 +69,9 @@ type phcParams struct {
 	parallelism uint32
 }
 
-// parsePHC parses a PHC-formatted Argon2 hash. Deviations from the Rust
-// verifier, forced by golang.org/x/crypto/argon2 (which implements only
-// Argon2id v=19): a missing or different version, or a non-argon2id
-// algorithm, is a malformed-hash error instead of a re-computation.
+// parsePHC parses a PHC-formatted Argon2 hash. A missing or different
+// version, or a non-argon2id algorithm, is a malformed-hash error (the
+// verifier recomputes only Argon2id v=19).
 func parsePHC(encoded string) (phcParams, error) {
 	var params phcParams
 	parts := strings.Split(encoded, "$")
