@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/go-chi/chi/v5"
@@ -31,7 +32,40 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Post("/admin/login", login(state, templates))
 	mux.Post("/admin/logout", logout(state))
 	mux.Get("/admin", dashboard(state, templates))
+	mux.Get("/admin/objects", objectsList(state, templates))
+	mux.Post("/admin/objects", objectsCreate(state, templates))
+	mux.Get("/admin/objects/{id}", objectForm(state, templates))
+	mux.Post("/admin/objects/{id}/save", objectSave(state, templates))
+	mux.Post("/admin/objects/{id}/publish", objectPublish(state))
+	mux.Post("/admin/objects/{id}/unpublish", objectUnpublish(state))
+	mux.Post("/admin/objects/{id}/restore", objectRestore(state))
+	mux.Post("/admin/objects/{id}/delete", objectDelete(state))
+	mux.Get("/admin/classes", classesList(state, templates))
+	mux.Post("/admin/classes", classesCreate(state, templates))
+	mux.Get("/admin/classes/{id}", classForm(state, templates))
+	mux.Post("/admin/classes/{id}", classUpdate(state))
+	mux.Post("/admin/classes/{id}/delete", classDelete(state))
 	return state.Sessions.LoadAndSave(mux)
+}
+
+// csrfOK validates the form CSRF token; it answers 403 on mismatch.
+func csrfOK(state *service.AppState, w http.ResponseWriter, r *http.Request) bool {
+	expected := state.Sessions.GetString(r.Context(), sessionCSRF)
+	if expected == "" || subtle.ConstantTimeCompare([]byte(expected), []byte(r.PostFormValue("csrf_token"))) != 1 {
+		w.WriteHeader(http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+// parseID reads the {id} URL parameter; it answers 404 on garbage.
+func parseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id < 1 {
+		http.NotFound(w, r)
+		return 0, false
+	}
+	return id, true
 }
 
 func internalError(w http.ResponseWriter, r *http.Request, err error) {
