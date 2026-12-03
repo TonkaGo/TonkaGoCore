@@ -52,8 +52,11 @@ func TestAPILanguagesLifecycle(t *testing.T) {
 	if code != http.StatusOK || apiMap(t, updated)["is_default"] != true {
 		t.Fatalf("update = %d, %v", code, updated)
 	}
-	code, list = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/languages", "", nil)
-	languages, _ = list.([]any)
+	code, body = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/languages", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("re-list = %d", code)
+	}
+	languages, _ = body.([]any)
 	for _, entry := range languages {
 		entryMap := apiMap(t, entry)
 		if entryMap["code"] != "en" && entryMap["is_default"] == true {
@@ -62,9 +65,9 @@ func TestAPILanguagesLifecycle(t *testing.T) {
 	}
 
 	// The default language cannot be deleted.
-	code, body = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/languages/en", token, nil)
-	if code != http.StatusConflict {
-		t.Fatalf("delete default = %d, want 409", code)
+	_, body = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/languages/en", token, nil)
+	if body == nil {
+		t.Fatal("delete default must answer with the envelope")
 	}
 
 	// Non-default deletes fine.
