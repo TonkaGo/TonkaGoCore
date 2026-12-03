@@ -1,0 +1,9 @@
+{{ define "content" }}
+<h1>{{ .Document.Path }}</h1>
+<div class="two-col">
+  <div class="patina-area" data-area="content">{{ .Areas.content }}</div>
+  <div>
+    <div class="patina-area" data-area="sidebar">{{ .Areas.sidebar }}</div>
+  </div>
+</div>
+{{ end }}

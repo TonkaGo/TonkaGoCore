@@ -676,3 +676,12 @@
     }
   }
 }
+
+.preview-link {
+  display: inline-block;
+  margin-bottom: var(--patina-space-3);
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--patina-color-border);
+  border-radius: var(--patina-radius-sm);
+  background: var(--patina-color-surface);
+}

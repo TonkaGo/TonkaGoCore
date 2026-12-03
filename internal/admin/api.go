@@ -17,6 +17,7 @@ import (
 
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/core/fields"
+	"github.com/patina-cms/patina/internal/render"
 	"github.com/patina-cms/patina/internal/service"
 )
 
@@ -126,7 +127,7 @@ func decodeJSON(r *http.Request, target any) error {
 // Router builds the JSON API routes under /admin/api/v1. They share the
 // session middleware with the legacy HTML routes until the studio pages
 // are retired.
-func apiRouter(state *service.AppState) chi.Router {
+func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Router {
 	api := chi.NewRouter()
 	api.Post("/auth/login", apiLogin(state))
 	api.Post("/auth/logout", apiLogout(state))
@@ -146,6 +147,7 @@ func apiRouter(state *service.AppState) chi.Router {
 	api.Get("/documents/areas", apiDocumentAreas(state))
 	api.Post("/documents", apiWithCSRF(state, apiCreateDocument(state)))
 	api.Get("/documents/{id}", apiGetDocument(state))
+	api.Get("/documents/{id}/preview", apiDocumentPreview(state, templates))
 	api.Put("/documents/{id}/settings", apiWithCSRF(state, apiUpdateDocumentSettings(state)))
 	api.Post("/documents/{id}/publish", apiWithCSRF(state, apiPublishDocument(state)))
 	api.Post("/documents/{id}/rename", apiWithCSRF(state, apiRenameDocument(state)))

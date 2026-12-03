@@ -24,9 +24,9 @@ const (
 
 // Router builds the admin routes wrapped in the session middleware: the
 // JSON API and the built SPA for every /admin path.
-func Router(state *service.AppState, _ *render.TemplateEngine) http.Handler {
+func Router(state *service.AppState, templates *render.TemplateEngine) http.Handler {
 	mux := chi.NewRouter()
-	mux.Mount("/admin/api/v1", WithCORS(state)(apiRouter(state)))
+	mux.Mount("/admin/api/v1", WithCORS(state)(apiRouter(state, templates)))
 	spa := WithCORS(state)(SPAHandler(state.Config.AdminDistDir)).ServeHTTP
 	// Every /admin path serves the built Patina-Studio (history fallback).
 	mux.Get("/admin", spa)
