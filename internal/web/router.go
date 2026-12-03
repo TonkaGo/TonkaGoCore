@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -86,6 +87,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 
 	page := templateName
 	layout := "site/layout.html"
+	siteName := s.State.Settings.ValueOf(r.Context(), "site_name")
 	data := map[string]any{
 		"Document": map[string]any{
 			"ID":        live.ID,
@@ -95,7 +97,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			"Language":  live.Language,
 			"Published": true,
 		},
-		"Areas": areaHTML,
+		"Areas":      areaHTML,
+		"SiteName":   siteName,
+		"Navigation": s.State.Documents.Navigation(r.Context(), live.Document),
+		"Year":       time.Now().Format("2006"),
 	}
 	html, err := s.Templates.RenderLayout(layout, page, data)
 	if err != nil {
@@ -111,6 +116,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 
 // publishedDocument is the loaded document with its live editables.
 type publishedDocument struct {
+	Document  *core.Document
 	ID        int64
 	Path      string
 	Template  string
@@ -136,6 +142,7 @@ func (s *SiteRenderer) loadPublished(r *http.Request, path string) (bool, *publi
 		return false, nil, err
 	}
 	return true, &publishedDocument{
+		Document:  document,
 		ID:        document.ID,
 		Path:      document.Path,
 		Template:  document.Template,
