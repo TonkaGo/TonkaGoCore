@@ -561,3 +561,42 @@
 .upload-pending {
   color: var(--patina-color-text-muted);
 }
+
+// --- documents ---
+
+.settings-toggle {
+  margin-bottom: var(--patina-space-3);
+}
+
+.document-layout {
+  display: flex;
+  gap: var(--patina-space-4);
+  flex-wrap: wrap;
+
+  .document-settings {
+    @include card;
+    width: 16rem;
+    flex: 0 0 auto;
+
+    h3 {
+      margin-top: 0;
+    }
+  }
+
+  .document-editables {
+    flex: 1;
+    min-width: 18rem;
+
+    label {
+      display: block;
+      margin-bottom: var(--patina-space-3);
+
+      input,
+      textarea {
+        display: block;
+        width: 100%;
+        margin-top: var(--patina-space-1);
+      }
+    }
+  }
+}
