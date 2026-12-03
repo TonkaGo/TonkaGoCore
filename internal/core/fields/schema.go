@@ -1,9 +1,8 @@
-package core
+package fields
 
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -55,56 +54,6 @@ func (e *SchemaError) Error() string {
 		return "reserved field name: " + e.Value
 	default:
 		return "schema error: " + e.Kind
-	}
-}
-
-// FieldType is a field type supported in v1 (ARCHITECTURE.md §7).
-type FieldType string
-
-const (
-	FieldInput       FieldType = "input"
-	FieldTextarea    FieldType = "textarea"
-	FieldWysiwyg     FieldType = "wysiwyg"
-	FieldNumber      FieldType = "number"
-	FieldCheckbox    FieldType = "checkbox"
-	FieldDate        FieldType = "date"
-	FieldSelect      FieldType = "select"
-	FieldMultiselect FieldType = "multiselect"
-	FieldAsset       FieldType = "asset"
-	FieldAssets      FieldType = "assets"
-	FieldRelation    FieldType = "relation"
-	FieldRelations   FieldType = "relations"
-)
-
-// ParseFieldType parses a field type from its JSON name.
-func ParseFieldType(raw string) (FieldType, error) {
-	switch raw {
-	case "input":
-		return FieldInput, nil
-	case "textarea":
-		return FieldTextarea, nil
-	case "wysiwyg":
-		return FieldWysiwyg, nil
-	case "number":
-		return FieldNumber, nil
-	case "checkbox":
-		return FieldCheckbox, nil
-	case "date":
-		return FieldDate, nil
-	case "select":
-		return FieldSelect, nil
-	case "multiselect":
-		return FieldMultiselect, nil
-	case "asset":
-		return FieldAsset, nil
-	case "assets":
-		return FieldAssets, nil
-	case "relation":
-		return FieldRelation, nil
-	case "relations":
-		return FieldRelations, nil
-	default:
-		return "", &SchemaError{Kind: KindUnknownFieldType, Value: raw}
 	}
 }
 
@@ -377,7 +326,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		}
 	}
 
-	if (fieldType == FieldSelect || fieldType == FieldMultiselect) && len(options) == 0 {
+	if definition, ok := lookupFieldType(fieldType); ok && definition.RequiresOptions && len(options) == 0 {
 		return FieldDefinition{}, &SchemaError{Kind: KindMissingOptions, Value: string(fieldType)}
 	}
 
@@ -486,109 +435,14 @@ func validateID(value any) (any, string) {
 	return nil, "type"
 }
 
+// validateScalar dispatches to the validator registered for the field
+// type (built-ins in field_*.go, custom types via RegisterFieldType).
 func validateScalar(field *FieldDefinition, value any) (any, string) {
-	switch field.FieldType {
-	case FieldInput, FieldTextarea, FieldWysiwyg:
-		text, ok := value.(string)
-		if !ok {
-			return nil, "type"
-		}
-		return text, ""
-
-	case FieldNumber:
-		switch v := value.(type) {
-		case json.Number:
-			return v, ""
-		case string:
-			trimmed := strings.TrimSpace(v)
-			if parsed, err := strconv.ParseInt(trimmed, 10, 64); err == nil {
-				return parsed, ""
-			}
-			parsed, err := strconv.ParseFloat(trimmed, 64)
-			if err != nil || math.IsInf(parsed, 0) || math.IsNaN(parsed) {
-				return nil, "type"
-			}
-			return parsed, ""
-		default:
-			return nil, "type"
-		}
-
-	case FieldCheckbox:
-		switch v := value.(type) {
-		case bool:
-			return v, ""
-		case string:
-			switch strings.ToLower(strings.TrimSpace(v)) {
-			case "true", "on", "1":
-				return true, ""
-			case "false", "0", "":
-				return false, ""
-			default:
-				return nil, "type"
-			}
-		default:
-			return nil, "type"
-		}
-
-	case FieldDate:
-		text, ok := value.(string)
-		if !ok || !isISODate(text) {
-			return nil, "type"
-		}
-		return text, ""
-
-	case FieldSelect:
-		text, ok := value.(string)
-		if !ok {
-			return nil, "type"
-		}
-		if slices.Contains(field.Options, text) {
-			return text, ""
-		}
-		return nil, "option"
-
-	case FieldMultiselect:
-		var items []any
-		switch v := value.(type) {
-		case string:
-			items = []any{v}
-		case []any:
-			items = v
-		default:
-			return nil, "type"
-		}
-		normalized := make([]any, 0, len(items))
-		for _, item := range items {
-			text, ok := item.(string)
-			if !ok {
-				return nil, "type"
-			}
-			if !slices.Contains(field.Options, text) {
-				return nil, "option"
-			}
-			normalized = append(normalized, text)
-		}
-		return normalized, ""
-
-	case FieldAsset, FieldRelation:
-		return validateID(value)
-
-	case FieldAssets, FieldRelations:
-		items, ok := value.([]any)
-		if !ok {
-			return nil, "type"
-		}
-		normalized := make([]any, 0, len(items))
-		for _, item := range items {
-			id, code := validateID(item)
-			if code != "" {
-				return nil, code
-			}
-			normalized = append(normalized, id)
-		}
-		return normalized, ""
+	definition, ok := lookupFieldType(field.FieldType)
+	if !ok {
+		return nil, "type"
 	}
-	return nil, "type"
+	return definition.Validate(field, value)
 }
 
 // ValidateObjectData validates object data against a class definition and

@@ -1,0 +1,89 @@
+package core
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// Object types of the object tree (objects.type).
+const (
+	ObjectTypeFolder = "folder"
+	ObjectTypeObject = "object"
+)
+
+// Relation target types (relations.target_type).
+const (
+	RelationTargetObject   = "object"
+	RelationTargetAsset    = "asset"
+	RelationTargetDocument = "document"
+)
+
+// ObjectClass is a parsed-or-stored class definition row.
+type ObjectClass struct {
+	ID         int64
+	Name       string
+	Definition json.RawMessage
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+// NewObjectClass holds the fields to create a class.
+type NewObjectClass struct {
+	Name       string
+	Definition json.RawMessage
+}
+
+// Object is one node of the object tree.
+type Object struct {
+	ID        int64
+	ParentID  *int64
+	Key       string
+	Path      string
+	Type      string
+	ClassID   *int64
+	Published bool
+	Data      json.RawMessage
+	SortIndex int
+	CreatedBy *int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Relation is one mirrored relation of the relations table.
+type Relation struct {
+	FieldName  string
+	TargetType string
+	TargetID   int64
+	Position   int
+}
+
+// ObjectVersionCommand carries everything a transactional save needs. The
+// store allocates the version number under lock and applies the no-duplicate
+// rule for save versions (ARCHITECTURE_GO.md §5.7, rules 1 and 4).
+type ObjectVersionCommand struct {
+	UserID       int64
+	ObjectID     int64
+	Kind         string // save | publish | unpublish
+	Data         json.RawMessage
+	Published    *bool // publish: true, unpublish: false, save: live untouched
+	Note         *string
+	RestoredFrom *int
+	ContentHash  string
+	Relations    []Relation
+	// BaseVersion is the version the caller based the change on; -1 skips
+	// the optimistic concurrency check (used by create).
+	BaseVersion int
+	// Version is filled by the store when a new version row is written;
+	// for the first version of a new object the caller sets 1.
+	Version int
+}
+
+// ObjectVersionResult reports what a transactional save did.
+type ObjectVersionResult struct {
+	// Version is the number of the version this call produced; a skipped
+	// duplicate save reports the latest existing number instead.
+	Version int
+	// SkippedDuplicate is true when the content hash matched the latest
+	// save version and no new version row was written (rule 4).
+	SkippedDuplicate bool
+}

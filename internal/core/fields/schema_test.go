@@ -1,4 +1,4 @@
-package core
+package fields
 
 import (
 	"encoding/json"
@@ -91,9 +91,9 @@ func TestNameIsOptionalInJSON(t *testing.T) {
 
 func TestRejectsUnknownFieldType(t *testing.T) {
 	_, err := ParseClassDefinition(jsonValue(t, `{
-		"fields": [ { "name": "title", "type": "markdown" } ]
+		"fields": [ { "name": "title", "type": "nosuchtype" } ]
 	}`))
-	want := SchemaError{Kind: KindUnknownFieldType, Value: "markdown"}
+	want := SchemaError{Kind: KindUnknownFieldType, Value: "nosuchtype"}
 	if got := schemaErr(t, err); got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
