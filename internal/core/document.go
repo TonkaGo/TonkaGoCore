@@ -1,0 +1,71 @@
+package core
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// Document types (documents.type).
+const (
+	DocumentTypePage    = "page"
+	DocumentTypeSnippet = "snippet"
+	DocumentTypeLink    = "link"
+	DocumentTypeFolder  = "folder"
+)
+
+// Document is one node of the document tree of a site.
+type Document struct {
+	ID                 int64
+	SiteID             int64
+	ParentID           *int64
+	Key                string
+	Path               string
+	Type               string
+	Template           string
+	Language           string
+	TranslationGroupID *int64
+	Published          bool
+	Locked             bool
+	SortIndex          int
+	SeoTitle           string
+	SeoDescription     string
+	SeoCanonical       string
+	SeoRobots          string
+	OgImageAssetID     *int64
+	NavName            string
+	NavTitle           string
+	NavHidden          bool
+	NavTarget          string
+	LinkTarget         string
+	CreatedBy          *int64
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+// DocumentEditable is one editable of a document (live state).
+type DocumentEditable struct {
+	Name string
+	Type string
+	Data json.RawMessage
+}
+
+// Site is one configured site (multi-site support).
+type Site struct {
+	ID              int64
+	Key             string
+	Name            string
+	DefaultLanguage string
+}
+
+// NewDocument holds the fields to create a document.
+type NewDocument struct {
+	SiteID    int64
+	ParentID  *int64
+	Key       string
+	Path      string
+	Type      string
+	Template  string
+	Language  string
+	SortIndex int
+	CreatedBy *int64
+}

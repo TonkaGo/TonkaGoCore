@@ -42,6 +42,49 @@ type AssetVersion struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type Document struct {
+	ID                 int64
+	SiteID             int64
+	ParentID           *int64
+	Key                string
+	Path               string
+	Type               string
+	Template           *string
+	Language           *string
+	TranslationGroupID *int64
+	Published          bool
+	Locked             bool
+	SortIndex          int32
+	SeoTitle           *string
+	SeoDescription     *string
+	SeoCanonical       *string
+	SeoRobots          *string
+	OgImageAssetID     *int64
+	NavName            *string
+	NavTitle           *string
+	NavHidden          bool
+	NavTarget          *string
+	LinkTarget         *string
+	CreatedBy          *int64
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type DocumentEditable struct {
+	DocumentID int64
+	Name       string
+	Type       string
+	Data       []byte
+}
+
+type DocumentEditablesDraft struct {
+	DocumentID int64
+	Name       string
+	Type       string
+	Data       []byte
+	UpdatedAt  pgtype.Timestamptz
+}
+
 type Language struct {
 	Code      string
 	Name      string
@@ -120,6 +163,13 @@ type Setting struct {
 	Key       string
 	Value     []byte
 	UpdatedAt pgtype.Timestamptz
+}
+
+type Site struct {
+	ID              int64
+	Key             string
+	Name            string
+	DefaultLanguage *string
 }
 
 type TowerSessionsSession struct {
