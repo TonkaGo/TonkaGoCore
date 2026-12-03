@@ -5,11 +5,12 @@ import { useNavigate } from "react-router-dom";
 
 import { useAuthStore } from "./auth/authStore";
 import { AdminTree } from "./AdminTree";
+import { AssetTree } from "./tree/AssetTree";
 import { ObjectTree } from "./tree/ObjectTree";
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs";
 import { useTabsStore } from "./workspace/tabsStore";
 
-export type StudioArea = "content" | "admin";
+export type StudioArea = "content" | "assets" | "admin";
 
 export function StudioLayout() {
   const user = useAuthStore((state) => state.user);
@@ -40,6 +41,13 @@ export function StudioLayout() {
           </button>
           <button
             type="button"
+            className={area === "assets" ? "area-active" : ""}
+            onClick={() => setArea("assets")}
+          >
+            Assets
+          </button>
+          <button
+            type="button"
             className={area === "admin" ? "area-active" : ""}
             onClick={() => setArea("admin")}
           >
@@ -59,7 +67,11 @@ export function StudioLayout() {
         </button>
       </header>
       <div className="studio-body">
-        <aside className="studio-tree">{area === "content" ? <ObjectTree /> : <AdminTree />}</aside>
+        <aside className="studio-tree">
+          {area === "content" && <ObjectTree />}
+          {area === "assets" && <AssetTree />}
+          {area === "admin" && <AdminTree />}
+        </aside>
         <section className="studio-workspace">
           <WorkspaceTabs />
         </section>
