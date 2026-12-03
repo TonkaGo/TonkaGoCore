@@ -109,6 +109,9 @@ Nächstes kommt, welche Entscheidungen gelten.
       Editables + Publish rechts; Commit 932b107. Offen: Editor-iframe
       (/__patina/edit), Sprach-Verknüpfung pro Seite, Bricks,
       Frontend-Auslieferung mit SSR
+- [x] Assets in den Inhalts-Bereich integriert: Seiten/Assets/Objektbaum
+      als Accordions in EINER Spalte; separates „Assets“-Header-Area
+      entfernt (Header nur noch Inhalte/Verwaltung); Commit 7424928
 - [x] Docker (Multi-Stage, CGO_ENABLED=0, UID 10001, HEALTHCHECK), Compose,
       Helm-Chart, CI (fmt/vet/lint/govulncheck/sqlc diff/tests mit
       Postgres-Service, Docker-Build, Helm)
