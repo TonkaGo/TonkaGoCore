@@ -12,7 +12,7 @@ import { UploadProgressModal } from "./UploadProgressModal";
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs";
 import { useTabsStore } from "./workspace/tabsStore";
 
-export type StudioArea = "content" | "assets" | "admin";
+export type StudioArea = "content" | "admin";
 
 export function StudioLayout() {
   const user = useAuthStore((state) => state.user);
@@ -43,13 +43,6 @@ export function StudioLayout() {
           </button>
           <button
             type="button"
-            className={area === "assets" ? "area-active" : ""}
-            onClick={() => setArea("assets")}
-          >
-            Assets
-          </button>
-          <button
-            type="button"
             className={area === "admin" ? "area-active" : ""}
             onClick={() => setArea("admin")}
           >
@@ -73,10 +66,10 @@ export function StudioLayout() {
           {area === "content" && (
             <>
               <DocumentTree />
+              <AssetTree />
               <ObjectTree />
             </>
           )}
-          {area === "assets" && <AssetTree />}
           {area === "admin" && <AdminTree />}
         </aside>
         <section className="studio-workspace">
