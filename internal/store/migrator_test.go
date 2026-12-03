@@ -1,11 +1,14 @@
-package store
+package store_test
 
 import (
 	"testing"
+
+	"github.com/patina-cms/patina/internal/store"
+	"github.com/patina-cms/patina/internal/store/dbtest"
 )
 
 func TestMigrationsAreApplied(t *testing.T) {
-	db := newTestDB(t)
+	db := dbtest.New(t)
 
 	var applied int
 	if err := db.Pool.QueryRow(db.Ctx,
@@ -33,7 +36,7 @@ func TestMigrationsAreApplied(t *testing.T) {
 }
 
 func TestRunningMigrationsAgainIsIdempotent(t *testing.T) {
-	db := newTestDB(t)
+	db := dbtest.New(t)
 
 	var before, after int
 	if err := db.Pool.QueryRow(db.Ctx,
@@ -41,7 +44,7 @@ func TestRunningMigrationsAgainIsIdempotent(t *testing.T) {
 	).Scan(&before); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if err := Migrate(db.Ctx, db.URL, migrationsFS()); err != nil {
+	if err := store.Migrate(db.Ctx, db.URL, dbtest.MigrationsFS()); err != nil {
 		t.Fatalf("migrate again: %v", err)
 	}
 	if err := db.Pool.QueryRow(db.Ctx,
@@ -55,7 +58,7 @@ func TestRunningMigrationsAgainIsIdempotent(t *testing.T) {
 }
 
 func TestSQLxHistoryIsImported(t *testing.T) {
-	db := newTestDB(t)
+	db := dbtest.New(t)
 
 	// Rebuild the real legacy scenario: a database with only the sqlx
 	// history table, no goose registry yet.
@@ -84,7 +87,7 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 		}
 	}
 
-	if err := Migrate(db.Ctx, db.URL, migrationsFS()); err != nil {
+	if err := store.Migrate(db.Ctx, db.URL, dbtest.MigrationsFS()); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 

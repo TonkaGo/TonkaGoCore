@@ -1,12 +1,16 @@
-package store
+package store_test
 
 import (
 	"errors"
 	"testing"
+
+	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/store"
+	"github.com/patina-cms/patina/internal/store/dbtest"
 )
 
-func testUser(username string) NewUser {
-	return NewUser{
+func testUser(username string) core.NewUser {
+	return core.NewUser{
 		Username:     username,
 		Email:        username + "@example.com",
 		PasswordHash: "argon2-placeholder",
@@ -16,8 +20,8 @@ func testUser(username string) NewUser {
 }
 
 func TestCreatesAndFindsAUser(t *testing.T) {
-	db := newTestDB(t)
-	repo := NewUsers(newQueries(db.Pool))
+	db := dbtest.New(t)
+	repo := store.NewUsers(db.Queries())
 
 	created, err := repo.Create(db.Ctx, testUser("alice"))
 	if err != nil {
@@ -48,8 +52,8 @@ func TestCreatesAndFindsAUser(t *testing.T) {
 }
 
 func TestDuplicateUsernameIsAConflict(t *testing.T) {
-	db := newTestDB(t)
-	repo := NewUsers(newQueries(db.Pool))
+	db := dbtest.New(t)
+	repo := store.NewUsers(db.Queries())
 
 	if _, err := repo.Create(db.Ctx, testUser("alice")); err != nil {
 		t.Fatalf("create: %v", err)
@@ -58,15 +62,15 @@ func TestDuplicateUsernameIsAConflict(t *testing.T) {
 	duplicate := testUser("alice")
 	duplicate.Email = "other@example.com"
 	_, err := repo.Create(db.Ctx, duplicate)
-	var conflict *ConflictError
+	var conflict *store.ConflictError
 	if !errors.As(err, &conflict) {
 		t.Fatalf("duplicate must be a conflict, got %v", err)
 	}
 }
 
 func TestUpdatesPasswordAndRecordsLogin(t *testing.T) {
-	db := newTestDB(t)
-	repo := NewUsers(newQueries(db.Pool))
+	db := dbtest.New(t)
+	repo := store.NewUsers(db.Queries())
 
 	created, err := repo.Create(db.Ctx, testUser("alice"))
 	if err != nil {
@@ -95,8 +99,8 @@ func TestUpdatesPasswordAndRecordsLogin(t *testing.T) {
 }
 
 func TestMissingUserIsNotFound(t *testing.T) {
-	db := newTestDB(t)
-	repo := NewUsers(newQueries(db.Pool))
+	db := dbtest.New(t)
+	repo := store.NewUsers(db.Queries())
 
 	found, err := repo.FindByID(db.Ctx, 999)
 	if err != nil {
@@ -105,7 +109,7 @@ func TestMissingUserIsNotFound(t *testing.T) {
 	if found != nil {
 		t.Fatal("unknown user must return nil")
 	}
-	if err := repo.UpdatePassword(db.Ctx, 999, "hash"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("update password = %v, want ErrNotFound", err)
+	if err := repo.UpdatePassword(db.Ctx, 999, "hash"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("update password = %v, want store.ErrNotFound", err)
 	}
 }
