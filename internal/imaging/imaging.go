@@ -1,0 +1,159 @@
+// Package imaging implements the pure-Go image pipeline for thumbnails
+// and image edits (ARCHITECTURE.md §8): decode PNG/JPEG/GIF, crop around
+// a focus point, scale and re-encode. libvips (cgo) stays out so the
+// binary keeps CGO_ENABLED=0.
+package imaging
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"io"
+
+	xdraw "golang.org/x/image/draw"
+)
+
+// Operation describes one image edit.
+type Operation struct {
+	// Crop rectangle in source pixels; empty keeps the full image.
+	CropX, CropY, CropW, CropH int
+	// Target size after the crop (0 keeps the cropped size).
+	Width, Height int
+	// Focus point in percent (0..100) for focus crops.
+	FocusX, FocusY float64
+	Format         string // jpeg | png
+	Quality        int
+}
+
+// Process reads an image, applies the operation and returns the encoded
+// result.
+func Process(data []byte, op Operation) ([]byte, error) {
+	source, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("decode image: %w", err)
+	}
+	bounds := source.Bounds()
+	cropX, cropY := bounds.Min.X, bounds.Min.Y
+	cropW, cropH := bounds.Dx(), bounds.Dy()
+
+	if op.CropW > 0 && op.CropH > 0 {
+		cropX = bounds.Min.X + clamp(op.CropX, 0, bounds.Dx()-1)
+		cropY = bounds.Min.Y + clamp(op.CropY, 0, bounds.Dy()-1)
+		cropW = clamp(op.CropW, 1, bounds.Dx()-clamp(op.CropX, 0, bounds.Dx()-1))
+		cropH = clamp(op.CropH, 1, bounds.Dy()-clamp(op.CropY, 0, bounds.Dy()-1))
+	} else if op.FocusX > 0 || op.FocusY > 0 {
+		if op.Width > 0 && op.Height > 0 {
+			cropW, cropH = focusCropSize(bounds.Dx(), bounds.Dy(), op.Width, op.Height)
+			cropX = bounds.Min.X + focusOffset(bounds.Dx(), cropW, op.FocusX)
+			cropY = bounds.Min.Y + focusOffset(bounds.Dy(), cropH, op.FocusY)
+		}
+	}
+	cropped := cropImage(source, cropX, cropY, cropW, cropH)
+
+	target := cropped
+	if op.Width > 0 && op.Height > 0 && (op.CropW == 0 || op.CropX != 0 || op.FocusX > 0) {
+		if cropped.Bounds().Dx() != op.Width || cropped.Bounds().Dy() != op.Height {
+			target = scaleImage(cropped, op.Width, op.Height)
+		}
+	}
+
+	var out bytes.Buffer
+	switch op.Format {
+	case "png":
+		encoder := png.Encoder{CompressionLevel: png.DefaultCompression}
+		if err := encoder.Encode(&out, target); err != nil {
+			return nil, fmt.Errorf("encode png: %w", err)
+		}
+	default:
+		quality := op.Quality
+		if quality <= 0 || quality > 100 {
+			quality = 82
+		}
+		if err := jpeg.Encode(&out, target, &jpeg.Options{Quality: quality}); err != nil {
+			return nil, fmt.Errorf("encode jpeg: %w", err)
+		}
+	}
+	return out.Bytes(), nil
+}
+
+// DecodeDimensions reads the pixel size of an image buffer.
+func DecodeDimensions(data []byte) (int, int, error) {
+	source, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return 0, 0, fmt.Errorf("decode dimensions: %w", err)
+	}
+	return source.Width, source.Height, nil
+}
+
+// Supported reports whether the buffer decodes with this package
+// (PNG, JPEG, GIF).
+func Supported(data []byte) bool {
+	_, _, err := image.Decode(bytes.NewReader(data))
+	return err == nil
+}
+
+// ReadGIF re-decodes a GIF explicitly (the generic decoder handles it,
+// this exists for clarity in tests).
+func ReadGIF(data []byte) (*gif.GIF, error) {
+	return gif.DecodeAll(bytes.NewReader(data))
+}
+
+func clamp(value, min, max int) int {
+	if value < min {
+		return min
+	}
+	if value > max {
+		return max
+	}
+	return value
+}
+
+// focusCropSize computes the largest crop rectangle with the target
+// aspect ratio that fits into the source.
+func focusCropSize(srcW, srcH, targetW, targetH int) (int, int) {
+	srcRatio := float64(srcW) / float64(srcH)
+	targetRatio := float64(targetW) / float64(targetH)
+	if srcRatio > targetRatio {
+		return int(float64(srcH) * targetRatio), srcH
+	}
+	return srcW, int(float64(srcW) / targetRatio)
+}
+
+// focusOffset places the crop rectangle so the focus point sits at the
+// same relative position inside the crop.
+func focusOffset(sourceSize, cropSize int, focusPercent float64) int {
+	if cropSize >= sourceSize {
+		return 0
+	}
+	focus := focusPercent / 100 * float64(sourceSize)
+	offset := int(focus - float64(cropSize)/2)
+	return clamp(offset, 0, sourceSize-cropSize)
+}
+
+func cropImage(source image.Image, x, y, w, h int) image.Image {
+	if x == source.Bounds().Min.X && y == source.Bounds().Min.Y &&
+		w == source.Bounds().Dx() && h == source.Bounds().Dy() {
+		return source
+	}
+	type subImager interface {
+		SubImage(rect image.Rectangle) image.Image
+	}
+	if sub, ok := source.(subImager); ok {
+		return sub.SubImage(image.Rect(x, y, x+w, y+h))
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	xdraw.Draw(dst, dst.Bounds(), source, image.Pt(x, y), xdraw.Src)
+	return dst
+}
+
+func scaleImage(source image.Image, width, height int) image.Image {
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	xdraw.CatmullRom.Scale(dst, dst.Bounds(), source, source.Bounds(), xdraw.Src, nil)
+	return dst
+}
+
+// ensure the io import stays used if callers only use Process.
+var _ io.Reader = (io.Reader)(nil)
