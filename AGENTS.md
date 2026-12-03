@@ -1,0 +1,129 @@
+# AGENTS.md — Arbeitsstand Patina (Go-Port)
+
+Dieses File ist die **laufende Statusdatei**. Es wird nach jeder
+Arbeitseinheit aktualisiert: aktueller Stand, was erstellt wurde, was als
+Nächstes kommt, welche Entscheidungen gelten.
+
+> Verbindliche Architektur: `ARCHITECTURE.md` (bei Konflikt gilt das Dokument,
+> nicht der Code). Lizenz: MIT (Open Source).
+
+## Projektstatus
+
+- **Stand:** 2026-12-03
+- **Aktuelle Phase:** M1 (Gerüst) — Go-Modul, Verzeichnisse, Tooling, CI
+  angelegt; Rust-Implementierung eingefroren unter `legacy-rust/`.
+- **Ziel:** Port von Rust nach **Go** mit funktionaler Parität (gleiches
+  Verhalten, dieselben Endpunkte/CLI-Befehle/Env-Vars/Datenbank-Schema).
+  Der Rust-Code bleibt unter `legacy-rust/` liegen, bis der Port vollständig
+  verifiziert ist und die User explizit dem Löschen zustimmt.
+- **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core`
+  (Berechtigungen) → M3 Store (sqlc+goose, DB-Parität) → M4 Render+Web →
+  M5 Admin+CLI → M6 Docker+Deployment → M7 CI vollständig → M8
+  Doku/ARCHITECTURE-Update, `docs/port-notes.md`, Aufräumen.
+  DoD je Milestone: `gofmt -l .` leer, `go vet ./...`, `golangci-lint run`,
+  `./scripts/test.sh` grün, Tests laufen, Abweichungen notiert.
+
+## Dev-Umgebung (WSL, kein sudo)
+
+- Go **1.27.4** unter `/home/manuel/.local/go` (PATH-Zeile in `.bashrc`
+  gescheitert → Skripte und Commands nutzen absolute Pfade):
+  `/home/manuel/.local/go/bin/go`
+- Tools in `/home/manuel/go/bin`: `golangci-lint` (2.15.0), `sqlc` (1.31.1),
+  `govulncheck` (1.10.0)
+- **Kein C-Compiler** → `go test -race` lokal nicht möglich;
+  `scripts/test.sh` fällt ohne `-race` zurück (CI auf ubuntu-latest läuft
+  mit `-race`).
+- Legacy-Rust nur im Docker: `wsl -e bash /var/www/patina/legacy-rust/scripts/ci-docker.sh`
+  (57 Tests grün, Stand M1).
+
+## Bereits erstellt
+
+- [x] M0: Portplan + Rust→Go-Zuordnungstabelle, Stack-Festlegungen (unten)
+- [x] M1: Go-Modul `github.com/patina-cms/patina` (`go.mod`, Go 1.27.4),
+      Verzeichnisstruktur `cmd/patina`, `internal/{core,store/queries,service,
+      render,web,admin}`
+- [x] M1: Rust-Bestand unverändert nach `legacy-rust/` verschoben
+      (Cargo.*, crates/, migrations/, templates/, Dockerfile, .dockerignore,
+      .cargo/, rust-toolchain.toml, rustfmt.toml, AGENTS.md-Altstand,
+      CI-Workflow, ci-docker.sh); `docker-compose.yml` baut aus
+      `context: ./legacy-rust` (verified: `docker compose config`,
+      57 Rust-Tests grün)
+- [x] M1: Tooling — `.golangci.yml` (v2, standard), `sqlc.yaml`
+      (schema `migrations/`, queries `internal/store/queries`, out
+      `internal/store/sqlc`, pgx/v5), `scripts/test.sh`
+      (gofmt/vet/test, race-fallback), Go-CI-Skeleton
+      (fmt/vet/test; DB-Service kommt mit M3)
+- [x] M1: README auf Port umgestellt
+
+## Entscheidungen (M0, verbindlich)
+
+| Thema | Entscheidung |
+|---|---|
+| Module-Pfad | `github.com/patina-cms/patina` |
+| HTTP | `go-chi/chi/v5` |
+| DB-Treiber | `jackc/pgx/v5` (+pgxpool) |
+| SQL | **nur sqlc** (Queries in `internal/store/queries/`, generierter Code committet, `sql_package: pgx/v5`) |
+| Migrationen | `pressly/goose/v3` mit `embed`; erste `patina migrate` importiert erfolgreiche `_sqlx_migrations`-Zeilen → `goose_db_version`, droppt alte Tabelle, dokumentiert in `docs/deployment.md` |
+| sqlx→goose | Alt-Migrationen wandern nach `legacy-rust/migrations/`; root `migrations/` entsteht in M3 **inhaltlich identisch** + Goose-Annotationen |
+| `0002_sessions.sql` | bleibt unverändert, wird „superseded by 0004" markiert; `0004` = scs/pgxstore-Schema |
+| Sessions | `alexedwards/scs/v2` + pgxstore; Cookie enthält Session-ID statt signiertem Cookie (Abweichung, ≥64-Zeichen-Regel bleibt) — in `docs/port-notes.md` festhalten |
+| CSRF | eigene Implementierung, **`subtle.ConstantTimeCompare`** (bewusste Verbesserung vs. Rust `==`) |
+| Passwörter | Argon2id via `golang.org/x/crypto/argon2`, PHC-Format, Parameter **aus dem Hash parsen** (Argon2::default(): id, m=19456, t=2, p=1) — alte Hashes bleiben gültig |
+| Templates | `html/template` + `embed.FS`, Override `data/templates` (Tera → Go, M4) |
+| Config | `knadh/koanf` (env `PATINA_` + optional `patina.toml`) |
+| CLI | stdlib `flag` + Subcommand-Switch (M5) |
+| Logging | `log/slog` |
+| Phase-2-WIP | wird mitportiert (schema/query ~57 Tests als Ziel statt 34) |
+| Toolchain | Go-Tarball nach `~/.local` (kein sudo); Tools in `~/go/bin` |
+| DB-Tests | feste Test-Postgres (Skript/CI-Service) + frische DB je Test mit Goose (kein testcontainers) |
+| Runtime-Image M6 | debian:bookworm-slim + curl, UID 10001 (Parität mit Rust-HEALTHCHECK) |
+
+## Als Nächstes
+
+- M2: `internal/core` — Berechtigungsmodell (§5.1) + die 11 Rust-Tests +
+  Randfälle (leerer Pfad, `/`, doppelte Slashes, Groß/Kleinschreibung);
+  danach Phase-2-Port (schema/query)
+- M3: Store (Repositories via sqlc, goose-Migrationen inkl. sqlx-Transfer,
+  `scripts/test-db.sh`, Postgres-Service in der CI)
+
+## Build/Test-Befehle
+
+```bash
+# Go (IMMER diese Pfade, kein gcc auf dem Host):
+export PATH=/home/manuel/.local/go/bin:/home/manuel/go/bin:$PATH
+cd /var/www/patina
+gofmt -l .                 # muss leer sein
+go vet ./...
+./scripts/test.sh          # gofmt + vet + tests (race, wenn Compiler da)
+golangci-lint run
+sqlc generate              # erst ab M3 (braucht root migrations/)
+
+# Legacy-Rust (nur Referenz/Verifikation, Docker):
+wsl -e bash /var/www/patina/legacy-rust/scripts/ci-docker.sh
+```
+
+## Arbeitsregeln (Go, aus ARCHITECTURE §3/§19)
+
+1. Erst lesen, dann schreiben. Kleine vertikale Scheiben, kleine Commits.
+2. Schichten: `core` importiert nichts aus dem Projekt und macht kein I/O;
+   SQL nur über sqlc in `internal/store`; keine Logik in Handlern.
+3. `context.Context` als erster Parameter bei I/O; Fehler mit
+   `fmt.Errorf("…: %w", err)`; kein `panic` in Produktionscode; keine
+   veränderbaren Globals; Interfaces direkt bei Verwendung definieren.
+4. Parameter: Ausdrücke in sqlc/Query-Parametern, keine Rohwerte.
+5. Keine neuen externen Dependencies ohne Rückfrage.
+6. Sicherheitsrelevantes (Cookies, CSRF, Argon2, Headers, generische
+   Login-Fehler, Dummy-Hash-Timing, Session-Rotation) 1:1 aus dem
+   Rust-Verhalten portieren und erwähnen.
+7. Jeder Endpunkt/Service bekommt Tests (inkl. 401/403); DoD je Milestone.
+8. Unklarheiten benennen, nicht raten. Abweichungen → `docs/port-notes.md`.
+9. Code/Bezeichner/Commits Englisch; Doku/UI Deutsch/Englisch.
+10. Keine Geheimnisse in Code, Tests, Logs oder Beispielen.
+
+## Referenz-Dateien (Rust, unverändert)
+
+- `legacy-rust/crates/patina-app/src/config.rs` — alle `PATINA_*`-Env-Vars
+- `legacy-rust/crates/patina-app/src/password.rs` — Argon2id-PHC
+- `legacy-rust/crates/patina-admin/src/lib.rs` — Login/CSRF/Session-Layer
+- `legacy-rust/crates/patina-core/src/{permission,schema,query}.rs` — M2-Port
+- `legacy-rust/crates/patina-cli/src/main.rs` — CLI-Parität M5
