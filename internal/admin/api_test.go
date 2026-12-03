@@ -212,14 +212,30 @@ func TestAPIClassesLifecycle(t *testing.T) {
 		t.Fatalf("invalid create = %d, %v", code, body)
 	}
 
-	// Update.
+	// Update without confirmation: dropping the date field is data loss
+	// → 422 with the analysis.
 	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/1", token, map[string]any{
 		"definition": map[string]any{
 			"fields": []any{map[string]any{"name": "title", "type": "input"}},
 		},
 	})
+	if code != http.StatusUnprocessableEntity {
+		t.Fatalf("data loss update = %d, %v", code, body)
+	}
+	envelope := parseError(t, apiMap(t, body))
+	if envelope.Error.Code != "data_loss" {
+		t.Fatalf("code = %q", envelope.Error.Code)
+	}
+
+	// Update with confirmation migrates and succeeds.
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/1", token, map[string]any{
+		"definition": map[string]any{
+			"fields": []any{map[string]any{"name": "title", "type": "input"}},
+		},
+		"confirm_data_loss": true,
+	})
 	if code != http.StatusOK {
-		t.Fatalf("update = %d, %v", code, body)
+		t.Fatalf("confirmed update = %d, %v", code, body)
 	}
 
 	// Delete an unused class.

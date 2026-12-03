@@ -84,3 +84,19 @@ SELECT id, parent_id, key, path, type, class_id, published, data,
 FROM objects
 WHERE key ILIKE $1 OR path ILIKE $1
 ORDER BY path LIMIT 20;
+
+-- name: MigrateRenameObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(data - sqlc.arg('old_name')::text, ARRAY[sqlc.arg('new_name')]::text[], data -> sqlc.arg('old_name')::text)
+WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text;
+
+-- name: MigrateWrapObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(data, ARRAY[sqlc.arg('new_name')]::text[], jsonb_build_array(data -> sqlc.arg('old_name')::text))
+WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text
+  AND jsonb_typeof(data -> sqlc.arg('old_name')::text) <> 'array';
+
+-- name: MigrateDropObjectField :execrows
+UPDATE objects
+SET data = data - sqlc.arg('old_name')::text
+WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text;

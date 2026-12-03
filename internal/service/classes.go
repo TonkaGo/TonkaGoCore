@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/core/fields"
@@ -21,17 +22,30 @@ type ObjectClassStore interface {
 	Delete(ctx context.Context, id int64) error
 }
 
+// ClassDataMigrator applies field migrations to the stored object data of
+// a class; internal/store implements it.
+type ClassDataMigrator interface {
+	MigrateClassData(ctx context.Context, classID int64, operations []fields.MigrationOperation) error
+}
+
 // Permission guarding class management (ARCHITECTURE.md §5.1).
 const PermissionClassesManage = "classes.manage"
 
 // ClassService manages object classes: definitions are validated against
 // the schema before they are stored.
 type ClassService struct {
-	classes ObjectClassStore
+	classes      ObjectClassStore
+	dataMigrator ClassDataMigrator
 }
 
 func NewClassService(classes ObjectClassStore) *ClassService {
 	return &ClassService{classes: classes}
+}
+
+// NewClassServiceWithMigration wires the class service with the data
+// migrator so field changes can migrate stored object data.
+func NewClassServiceWithMigration(classes ObjectClassStore, migrator ClassDataMigrator) *ClassService {
+	return &ClassService{classes: classes, dataMigrator: migrator}
 }
 
 // Create validates the definition JSON and stores the class. The
@@ -71,9 +85,25 @@ func (s *ClassService) Search(ctx context.Context, term string) ([]core.ObjectCl
 	return s.classes.Search(ctx, term)
 }
 
+// DataLossWarning is the response when a class update would drop stored
+// object data; the client confirms and retries with ConfirmDataLoss.
+type DataLossWarning struct {
+	Message string               `json:"message"`
+	Changes []fields.FieldChange `json:"changes"`
+	Reasons []string             `json:"reasons"`
+}
+
+// Error implements the error interface so handlers can map it.
+func (e *DataLossWarning) Error() string {
+	return e.Message
+}
+
 // Update replaces the definition after validating it against the schema.
-// It requires the global classes.manage permission.
-func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id int64, definition json.RawMessage) (core.ObjectClass, error) {
+// It requires the global classes.manage permission. When the change would
+// drop object data and ConfirmDataLoss is false, the update answers with
+// the analysis instead of applying it; with confirmation the migratable
+// changes are applied to the stored data first.
+func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id int64, definition json.RawMessage, confirmDataLoss bool) (core.ObjectClass, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return core.ObjectClass{}, core.ErrForbidden
 	}
@@ -84,10 +114,37 @@ func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id in
 	if existing == nil {
 		return core.ObjectClass{}, core.ErrNotFound
 	}
-	if _, err := fields.ParseClassDefinition(decodeWithNumbers(definition)); err != nil {
+	parsed, err := fields.ParseClassDefinition(decodeWithNumbers(definition))
+	if err != nil {
 		return core.ObjectClass{}, err
 	}
-	return s.classes.Update(ctx, id, definition)
+	previous, err := fields.ParseClassDefinition(decodeWithNumbers(existing.Definition))
+	if err != nil {
+		return core.ObjectClass{}, err
+	}
+
+	changes := fields.DiffClassDefinition(previous, parsed)
+	if fields.DataLoss(changes) && !confirmDataLoss {
+		warning := &DataLossWarning{Changes: changes, Reasons: []string{}}
+		warning.Message = "Die Änderung löscht gespeicherte Objektdaten. Bestätigen, um fortzufahren."
+		for _, change := range changes {
+			if change.Reason != "" && (change.Kind == fields.ChangeRemoved || change.Kind == fields.ChangeTypeChanged) && !change.Migratable {
+				warning.Reasons = append(warning.Reasons, fmt.Sprintf("%s: %s", change.OldName, change.Reason))
+			}
+		}
+		return core.ObjectClass{}, warning
+	}
+
+	updated, err := s.classes.Update(ctx, id, definition)
+	if err != nil {
+		return core.ObjectClass{}, err
+	}
+	if operations := fields.BuildMigrationOperations(changes); len(operations) > 0 {
+		if err := s.dataMigrator.MigrateClassData(ctx, id, operations); err != nil {
+			return core.ObjectClass{}, err
+		}
+	}
+	return updated, nil
 }
 
 // Delete removes a class that has no objects. It requires the global

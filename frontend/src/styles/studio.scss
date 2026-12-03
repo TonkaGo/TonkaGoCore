@@ -354,3 +354,20 @@
 .row-active {
   background: var(--patina-color-surface-muted);
 }
+
+// --- data loss confirmation ---
+
+.data-loss {
+  @include card;
+  margin-bottom: var(--patina-space-3);
+  border-color: var(--patina-color-danger);
+
+  ul {
+    @include reset-list;
+    margin: var(--patina-space-2) 0;
+  }
+
+  li {
+    padding: var(--patina-space-1) 0;
+  }
+}
