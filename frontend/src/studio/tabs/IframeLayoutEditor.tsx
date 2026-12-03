@@ -32,6 +32,17 @@ const BRICK_FIELDS: Record<string, string[]> = {
   gallery: ["asset_ids"],
 };
 
+// isImageDrag reports whether the drag carries an image asset (folders
+// and non-image files are not valid image bricks).
+const isImageDrag = (event: DragEvent): boolean => {
+  const data = event.dataTransfer;
+  if (!data || !data.types.includes("text/patina-asset")) {
+    return false;
+  }
+  const mime = data.getData("text/patina-asset-mime");
+  return mime === "" || mime.startsWith("image/");
+};
+
 export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, reloadKey }: Props) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const areaDataRef = useRef(areaData);
@@ -183,8 +194,37 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
     brickEl?.querySelectorAll(".patina-empty").forEach((el) => el.remove());
   };
 
-  // --- injection ---
+  // dropAssetOnBrick handles an asset dragged from the asset tree onto
+  // an image brick: set asset_id and show the image immediately.
+  const dropAssetOnBrick = (area: string, brickID: string, assetID: string) => {
+    const id = String(Number(assetID));
+    if (!id || id === "NaN") {
+      return;
+    }
+    patchBrick(area, brickID, "asset_id", id);
+    const brickEl = brickElOf(area, brickID);
+    if (!brickEl) {
+      return;
+    }
+    // Replace any rendered image or empty hint with the dropped asset.
+    brickEl.querySelectorAll("img, .patina-empty").forEach((el) => el.remove());
+    const img = brickEl.ownerDocument.createElement("img");
+    img.src = `/admin/api/v1/assets/${encodeURIComponent(id)}/content`;
+    img.alt = "";
+    img.style.cssText = "max-width:100%;display:block;";
+    const controls = brickEl.querySelector(".patina-brick-controls");
+    if (controls && controls.nextSibling) {
+      brickEl.insertBefore(img, controls.nextSibling);
+    } else {
+      brickEl.prepend(img);
+    }
+    const input = brickEl.querySelector<HTMLInputElement>('input[placeholder="asset_id"]');
+    if (input) {
+      input.value = id;
+    }
+  };
 
+  // --- injection ---
   // injectBrick attaches controls and field inputs to one brick element.
   const injectBrick = (areaEl: HTMLElement, brick: BrickInstance) => {
     const doc = areaEl.ownerDocument;
@@ -198,9 +238,23 @@ export function IframeLayoutEditor({ areas, areaData, onChange, previewURL, relo
     brickEl.addEventListener("dragstart", (event) => {
       event.dataTransfer?.setData("text/patina-brick-id", brick.id);
     });
-    brickEl.addEventListener("dragover", (event) => event.preventDefault());
+    brickEl.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      if (brick.type === "image" && isImageDrag(event)) {
+        brickEl.style.outline = "2px dashed #4a7c8f";
+      }
+    });
+    brickEl.addEventListener("dragleave", () => {
+      brickEl.style.outline = "";
+    });
     brickEl.addEventListener("drop", (event) => {
       event.preventDefault();
+      brickEl.style.outline = "";
+      const assetID = event.dataTransfer?.getData("text/patina-asset");
+      if (assetID && brick.type === "image" && isImageDrag(event)) {
+        dropAssetOnBrick(area, brick.id, assetID);
+        return;
+      }
       const fromID = event.dataTransfer?.getData("text/patina-brick-id");
       if (fromID) {
         reorder(area, fromID, brick.id);
