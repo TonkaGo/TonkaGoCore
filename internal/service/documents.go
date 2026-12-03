@@ -23,6 +23,9 @@ type DocumentTreeStore interface {
 	Delete(ctx context.Context, id int64) error
 	ReplaceEditablesLive(ctx context.Context, documentID int64, editables []core.DocumentEditable) error
 	ListEditablesLive(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
+	SaveEditablesDraft(ctx context.Context, documentID int64, editables []core.DocumentEditable) error
+	ListEditablesDraft(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
+	ClearEditablesDraft(ctx context.Context, documentID int64) error
 	ListSites(ctx context.Context) ([]core.Site, error)
 }
 
@@ -148,6 +151,68 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 
 // Publish writes the given editables to the live state and records a
 // publish version (rule 6, §6.4).
+// SaveEditables stores the working draft (rule 3) and records a save
+// version. The live state of a published document stays untouched; the
+// preview shows the draft for editors.
+func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAccess, userID int64, id int64, editables []core.DocumentEditable) (int, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if document == nil {
+		return 0, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
+		return 0, err
+	}
+	if document.Locked {
+		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
+		return 0, fmt.Errorf("%w: nur Pages und Snippets haben Editables", core.ErrConflict)
+	}
+
+	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
+		return 0, err
+	}
+
+	snapshot := map[string]any{"editables": map[string]any{}}
+	editablesMap := map[string]any{}
+	for _, editable := range editables {
+		var decoded any
+		if err := json.Unmarshal(editable.Data, &decoded); err != nil {
+			return 0, fmt.Errorf("decode editable %s: %w", editable.Name, err)
+		}
+		editablesMap[editable.Name] = decoded
+	}
+	snapshot["editables"] = editablesMap
+	hash, err := versioning.ContentHash(snapshot)
+	if err != nil {
+		return 0, err
+	}
+	data, err := json.Marshal(snapshot)
+	if err != nil {
+		return 0, err
+	}
+	latest := s.latestVersion(ctx, id)
+	result, err := s.versions.Insert(ctx, versioning.Version{
+		ElementType:   core.ElementDocument,
+		ElementID:     id,
+		Number:        latest + 1,
+		Kind:          versioning.KindSave,
+		UserID:        &userID,
+		SchemaVersion: versioning.SchemaVersion,
+		ContentHash:   hash,
+		Snapshot:      data,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return result.Number, nil
+}
+
+// Publish writes the given editables to the live state and records a
+// publish version (rule 6, §6.4).
 func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, userID int64, id int64, editables []core.DocumentEditable) (int, error) {
 	document, err := s.documents.Get(ctx, id)
 	if err != nil {
@@ -191,7 +256,6 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	if err != nil {
 		return 0, err
 	}
-	published := true
 	result, err := s.versions.Insert(ctx, versioning.Version{
 		ElementType:   core.ElementDocument,
 		ElementID:     id,
@@ -205,7 +269,10 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	if err != nil {
 		return 0, err
 	}
-	_ = published
+	// Publish discards the working draft (rule 5).
+	if err := s.documents.ClearEditablesDraft(ctx, id); err != nil {
+		return 0, err
+	}
 	return result.Number, nil
 }
 
@@ -222,6 +289,22 @@ func (s *DocumentService) History(ctx context.Context, access core.UserAccess, i
 		return nil, err
 	}
 	return s.versions.List(ctx, core.ElementDocument, id)
+}
+
+// ListEditablesDraft exposes the working draft for the preview
+// (edit-mode rendering).
+func (s *DocumentService) ListEditablesDraft(ctx context.Context, access core.UserAccess, id int64) ([]core.DocumentEditable, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return s.documents.ListEditablesDraft(ctx, id)
 }
 
 // Rename changes the key and path of a document.

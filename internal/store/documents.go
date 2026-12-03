@@ -177,6 +177,48 @@ func (r *Documents) ListEditablesLive(ctx context.Context, documentID int64) ([]
 	return editables, nil
 }
 
+// SaveEditablesDraft replaces the working draft of a document in one
+// clear + batch of upserts (rule 3, §5.7: exactly one draft per user
+// dimension is per document in v1).
+func (r *Documents) SaveEditablesDraft(ctx context.Context, documentID int64, editables []core.DocumentEditable) error {
+	if err := r.queries.ReplaceDocumentEditablesDraft(ctx, documentID); err != nil {
+		return mapError(err)
+	}
+	for _, editable := range editables {
+		if err := r.queries.UpsertDocumentEditableDraft(ctx, sqlc.UpsertDocumentEditableDraftParams{
+			DocumentID: documentID,
+			Name:       editable.Name,
+			Type:       editable.Type,
+			Data:       editable.Data,
+		}); err != nil {
+			return mapError(err)
+		}
+	}
+	return nil
+}
+
+// ListEditablesDraft returns the working draft; empty when none exists.
+func (r *Documents) ListEditablesDraft(ctx context.Context, documentID int64) ([]core.DocumentEditable, error) {
+	rows, err := r.queries.ListDocumentEditablesDraft(ctx, documentID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	editables := make([]core.DocumentEditable, 0, len(rows))
+	for _, row := range rows {
+		editables = append(editables, core.DocumentEditable{
+			Name: row.Name,
+			Type: row.Type,
+			Data: row.Data,
+		})
+	}
+	return editables, nil
+}
+
+// ClearEditablesDraft discards the working draft (after publish).
+func (r *Documents) ClearEditablesDraft(ctx context.Context, documentID int64) error {
+	return mapError(r.queries.ClearDocumentEditablesDraft(ctx, documentID))
+}
+
 // ListSites returns the configured sites.
 func (r *Documents) ListSites(ctx context.Context) ([]core.Site, error) {
 	rows, err := r.queries.ListSites(ctx)

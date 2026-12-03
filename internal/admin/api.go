@@ -150,6 +150,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	api.Get("/documents/{id}/preview", apiDocumentPreview(state, templates))
 	api.Put("/documents/{id}/settings", apiWithCSRF(state, apiUpdateDocumentSettings(state)))
 	api.Post("/documents/{id}/publish", apiWithCSRF(state, apiPublishDocument(state)))
+	api.Post("/documents/{id}/save", apiWithCSRF(state, apiSaveDocument(state)))
 	api.Post("/documents/{id}/rename", apiWithCSRF(state, apiRenameDocument(state)))
 	api.Post("/documents/{id}/lock", apiWithCSRF(state, apiLockDocument(state)))
 	api.Delete("/documents/{id}", apiWithCSRF(state, apiDeleteDocument(state)))
