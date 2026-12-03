@@ -16,7 +16,7 @@ export function LoginView() {
   const [busy, setBusy] = useState(false);
 
   if (user) {
-    return <Navigate to="/admin" replace />;
+    return <Navigate to="/" replace />;
   }
 
   const submit = async (event: FormEvent) => {
@@ -25,7 +25,7 @@ export function LoginView() {
     setError(null);
     try {
       await login(username, password);
-      navigate("/admin", { replace: true });
+      navigate("/", { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Anmeldung fehlgeschlagen.");
     } finally {

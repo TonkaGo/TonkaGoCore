@@ -14,7 +14,7 @@ export default function App() {
   }, [refresh]);
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/admin">
       <Routes>
         <Route path="/login" element={<LoginView />} />
         <Route
@@ -25,7 +25,7 @@ export default function App() {
             </AuthGuard>
           }
         />
-        <Route path="/" element={<Navigate to="/admin" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
