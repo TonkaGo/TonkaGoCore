@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "./auth/authStore";
 import { AdminTree } from "./AdminTree";
 import { AssetTree } from "./tree/AssetTree";
+import { DocumentTree } from "./tree/DocumentTree";
 import { ObjectTree } from "./tree/ObjectTree";
 import { UploadProgressModal } from "./UploadProgressModal";
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs";
@@ -69,7 +70,12 @@ export function StudioLayout() {
       </header>
       <div className="studio-body">
         <aside className="studio-tree">
-          {area === "content" && <ObjectTree />}
+          {area === "content" && (
+            <>
+              <DocumentTree />
+              <ObjectTree />
+            </>
+          )}
           {area === "assets" && <AssetTree />}
           {area === "admin" && <AdminTree />}
         </aside>
