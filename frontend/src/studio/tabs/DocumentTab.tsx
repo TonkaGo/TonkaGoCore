@@ -9,6 +9,7 @@ import {
   updateDocumentSettings,
   type Document,
 } from "../../api/documents";
+import { LayoutEditor } from "./LayoutEditor";
 import { useAuthStore } from "../auth/authStore";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
@@ -39,6 +40,8 @@ export function DocumentTab({ documentId }: Props) {
     link_target: "",
   });
   const [editableTexts, setEditableTexts] = useState<Record<string, string>>({});
+  const [areas, setAreas] = useState<string[]>(["content"]);
+  const [areaData, setAreaData] = useState<Record<string, { bricks: { id: string; type: string; data: Record<string, unknown> }[] }>>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,6 +71,20 @@ export function DocumentTab({ documentId }: Props) {
           }
         }
         setEditableTexts(texts);
+        // Load the areas of the template and any stored brick areas.
+        void fetch(`/admin/api/v1/documents/areas?template=${encodeURIComponent(loaded.template || "")}`, {
+          credentials: "include",
+        })
+          .then((response) => response.json())
+          .then((body) => setAreas(body.areas ?? ["content"]))
+          .catch(() => setAreas(["content"]));
+        const stored: Record<string, { bricks: { id: string; type: string; data: Record<string, unknown> }[] }> = {};
+        for (const editable of loaded.editables) {
+          if (editable.name.startsWith("areas:")) {
+            stored[editable.name] = (editable.data as { bricks: { id: string; type: string; data: Record<string, unknown> }[] }) ?? { bricks: [] };
+          }
+        }
+        setAreaData(stored);
         if (loaded.editables.length > 0) {
           setShowSettings(false);
         }
@@ -81,20 +98,6 @@ export function DocumentTab({ documentId }: Props) {
 
   const patchSettings = (patch: Partial<typeof settings>) => {
     setSettings((current) => ({ ...current, ...patch }));
-    setDirty(activeKey, true);
-  };
-
-  const patchEditable = (name: string, value: string) => {
-    setEditableTexts((current) => ({ ...current, [name]: value }));
-    setDirty(activeKey, true);
-  };
-
-  const addEditable = () => {
-    const name = window.prompt("Name des Editables (z. B. headline)");
-    if (!name) {
-      return;
-    }
-    setEditableTexts((current) => ({ ...current, [name]: "" }));
     setDirty(activeKey, true);
   };
 
@@ -119,11 +122,16 @@ export function DocumentTab({ documentId }: Props) {
     setError(null);
     setNotice(null);
     try {
-      const editables = Object.entries(editableTexts).map(([name, text]) => ({
+      // Brick areas are the primary editables; flat legacy texts are
+      // appended if present.
+      const editables = Object.entries(areaData).map(([name, content]) => ({
         name,
-        type: name === "headline" ? "input" : "wysiwyg",
-        data: JSON.stringify({ text }),
+        type: "block",
+        data: JSON.stringify(content),
       }));
+      for (const [name, text] of Object.entries(editableTexts)) {
+        editables.push({ name, type: name === "headline" ? "input" : "wysiwyg", data: JSON.stringify({ text }) });
+      }
       const result = await publishDocument(csrfToken ?? "", documentId, editables);
       setNotice(`Veröffentlicht (Version ${result.version}).`);
       setDirty(activeKey, false);
@@ -214,23 +222,8 @@ export function DocumentTab({ documentId }: Props) {
             </div>
           )}
           <div className="document-editables">
-            <h3>Editables</h3>
-            {Object.entries(editableTexts).map(([name, text]) => (
-              <label key={name}>
-                {name}
-                {name === "headline" ? (
-                  <input value={text} onChange={(event) => patchEditable(name, event.target.value)} />
-                ) : (
-                  <textarea rows={4} value={text} onChange={(event) => patchEditable(name, event.target.value)} />
-                )}
-              </label>
-            ))}
-            {Object.keys(editableTexts).length === 0 && (
-              <p className="hint">Noch keine Editables — beim ersten Veröffentlichen werden sie angelegt.</p>
-            )}
-            <button type="button" onClick={addEditable}>
-              + Editable
-            </button>
+            <h3>Layout & Bricks</h3>
+            <LayoutEditor areas={areas} areaData={areaData} onChange={setAreaData} />
             <div className="actions">
               <button type="button" disabled={busy} onClick={() => void publish()}>
                 Veröffentlichen

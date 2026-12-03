@@ -142,6 +142,8 @@ func apiRouter(state *service.AppState) chi.Router {
 	api.Get("/search", apiSearch(state))
 	api.Get("/documents", apiListDocuments(state))
 	api.Get("/documents/sites", apiListDocumentSites(state))
+	api.Get("/documents/bricks", apiBrickTypes(state))
+	api.Get("/documents/areas", apiDocumentAreas(state))
 	api.Post("/documents", apiWithCSRF(state, apiCreateDocument(state)))
 	api.Get("/documents/{id}", apiGetDocument(state))
 	api.Put("/documents/{id}/settings", apiWithCSRF(state, apiUpdateDocumentSettings(state)))

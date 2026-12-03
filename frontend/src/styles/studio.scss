@@ -600,3 +600,79 @@
     }
   }
 }
+
+// --- layout editor (bricks) ---
+
+.brick-types {
+  display: flex;
+  gap: var(--patina-space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--patina-space-3);
+
+  .hint {
+    color: var(--patina-color-text-muted);
+  }
+}
+
+.brick-area {
+  @include card;
+  margin-bottom: var(--patina-space-3);
+
+  .brick-area-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--patina-space-2);
+
+    h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+  }
+
+  .brick-area-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--patina-space-2);
+    min-height: 3rem;
+  }
+}
+
+.brick {
+  border: 1px solid var(--patina-color-border);
+  border-radius: var(--patina-radius-sm);
+  padding: var(--patina-space-2);
+  background: var(--patina-color-surface);
+
+  &.brick-selected {
+    border-color: var(--patina-color-primary);
+  }
+
+  .brick-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brick-actions {
+    display: flex;
+    gap: var(--patina-space-1);
+
+    button {
+      padding: 0.15rem 0.4rem;
+      font-size: 0.8rem;
+    }
+  }
+
+  label {
+    display: block;
+    margin-top: var(--patina-space-2);
+
+    input {
+      display: block;
+      width: 100%;
+      margin-top: var(--patina-space-1);
+    }
+  }
+}
