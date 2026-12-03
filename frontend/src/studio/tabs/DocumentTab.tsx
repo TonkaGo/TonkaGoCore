@@ -40,7 +40,9 @@ export function DocumentTab({ documentId }: Props) {
     nav_hidden: false,
     link_target: "",
   });
-  const [editableTexts, setEditableTexts] = useState<Record<string, string>>({});
+  // Flat editables placed by the page template ({{ .Doc.Input ... }}):
+  // name → row with type and data; the iframe editor patches them.
+  const [flatEditables, setFlatEditables] = useState<Record<string, { name: string; type: string; data: Record<string, unknown> }>>({});
   const [areas, setAreas] = useState<string[]>(["content"]);
   const [brickTypes, setBrickTypes] = useState<BrickTypeView[]>([]);
 
@@ -58,18 +60,27 @@ export function DocumentTab({ documentId }: Props) {
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // buildEditablesPayload serializes the brick areas plus legacy flat
-  // editables for save and publish.
+  // buildEditablesPayload serializes the brick areas plus the template
+  // placed flat editables for save and publish.
   const buildEditablesPayload = () => {
     const editables = Object.entries(areaData).map(([name, content]) => ({
       name,
       type: "block",
       data: JSON.stringify(content),
     }));
-    for (const [name, text] of Object.entries(editableTexts)) {
-      editables.push({ name, type: name === "headline" ? "input" : "wysiwyg", data: JSON.stringify({ text }) });
+    for (const flat of Object.values(flatEditables)) {
+      editables.push({ name: flat.name, type: flat.type, data: JSON.stringify(flat.data) });
     }
     return editables;
+  };
+
+  // patchFlatEditable merges one field change from the iframe editor.
+  const patchFlatEditable = (name: string, type: string, patch: Record<string, unknown>) => {
+    setFlatEditables((current) => {
+      const existing = current[name];
+      const row = existing ?? { name, type, data: {} };
+      return { ...current, [name]: { ...row, type, data: { ...row.data, ...patch } } };
+    });
   };
 
   useEffect(() => {
@@ -88,15 +99,27 @@ export function DocumentTab({ documentId }: Props) {
           nav_hidden: false,
           link_target: loaded.link_target || "",
         });
-        const texts: Record<string, string> = {};
+        const flats: Record<string, { name: string; type: string; data: Record<string, unknown> }> = {};
         for (const editable of loaded.editables) {
-          if (typeof editable.data === "string") {
-            texts[editable.name] = editable.data;
-          } else if (editable.data !== null && typeof editable.data === "object") {
-            texts[editable.name] = String((editable.data as Record<string, unknown>).text ?? "");
+          if (editable.name.startsWith("areas:")) {
+            continue;
           }
+          // Unwrap doubly-encoded rows from older builds.
+          let data = editable.data as unknown;
+          if (typeof data === "string") {
+            try {
+              data = JSON.parse(data);
+            } catch {
+              data = null;
+            }
+          }
+          flats[editable.name] = {
+            name: editable.name,
+            type: editable.type,
+            data: data && typeof data === "object" ? (data as Record<string, unknown>) : {},
+          };
         }
-        setEditableTexts(texts);
+        setFlatEditables(flats);
         // Load the areas of the template and any stored brick areas.
         void fetch(`/admin/api/v1/documents/areas?template=${encodeURIComponent(loaded.template || "")}`, {
           credentials: "include",
@@ -230,6 +253,7 @@ export function DocumentTab({ documentId }: Props) {
                 areas={areas}
                 areaData={areaData}
                 onChange={setAreaData}
+                onEditableChange={patchFlatEditable}
                 previewURL={previewURL}
                 reloadKey={reloadKey}
                 brickTypes={brickTypes}

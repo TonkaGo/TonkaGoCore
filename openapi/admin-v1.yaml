@@ -461,6 +461,12 @@ components:
       required: true
       schema: { type: string }
   responses:
+    Unauthorized:
+      description: Not logged in (missing or invalid session)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
     BadRequest:
       description: Malformed request or validation failure
       content:

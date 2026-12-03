@@ -3,8 +3,6 @@
 package web
 
 import (
-	"encoding/json"
-	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -78,11 +76,6 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if templateName == "" {
 		templateName = "site/pages/default.html"
 	}
-	areas := service.TemplateAreas(templateName)
-	areaHTML := make(map[string]any, len(areas))
-	for _, area := range areas {
-		areaHTML[area] = template.HTML(renderAreaPublic(s.State, area, live.Editables))
-	}
 
 	page := templateName
 	layout := "site/layout.html"
@@ -96,8 +89,9 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			"Language":  live.Language,
 			"Published": true,
 		},
-		"Areas":      areaHTML,
-		"Editables":  editableViewPublic(s.State, live.Editables),
+		// One-pass SSR: every area, brick and editable placement is
+		// baked into this single HTML response.
+		"Doc":        render.NewDocumentView(live.Editables, s.State.Bricks, s.State.Editables, publicAssetURL, false),
 		"SiteName":   siteName,
 		"Navigation": s.State.Documents.Navigation(r.Context(), live.Document),
 		"Year":       time.Now().Format("2006"),
@@ -181,49 +175,11 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.Copy(w, reader)
 }
 
-// renderAreaPublic renders one editable area's brick list to public HTML.
-func renderAreaPublic(state *service.AppState, area string, editables []core.DocumentEditable) string {
-	var bricks []map[string]any
-	for _, editable := range editables {
-		if editable.Name != "areas:"+area {
-			continue
-		}
-		var content struct {
-			Bricks []map[string]any `json:"bricks"`
-		}
-		if err := json.Unmarshal(editable.Data, &content); err != nil {
-			continue
-		}
-		bricks = content.Bricks
-		break
+// publicAssetURL serves the cached thumbnail for the public site; the
+// named thumbnail config is respected when the template asks for one.
+func publicAssetURL(assetID, thumbnail string) string {
+	if thumbnail == "" {
+		thumbnail = "thumb"
 	}
-	var out strings.Builder
-	for _, brick := range bricks {
-		brickType, _ := brick["type"].(string)
-		data, _ := brick["data"].(map[string]any)
-		out.WriteString(state.Bricks.Render(brickType, data, publicAssetURL))
-	}
-	return out.String()
-}
-
-// editableViewPublic renders the flat editables for template placement
-// (no markers, no draft).
-func editableViewPublic(state *service.AppState, editables []core.DocumentEditable) map[string]template.HTML {
-	view := map[string]template.HTML{}
-	for _, editable := range editables {
-		if editable.Name == "" || len(editable.Name) > 6 && editable.Name[:6] == "areas:" {
-			continue
-		}
-		var data map[string]any
-		if err := json.Unmarshal(editable.Data, &data); err != nil {
-			continue
-		}
-		view[editable.Name] = template.HTML(state.Editables.Render(editable.Type, data, publicAssetURL))
-	}
-	return view
-}
-
-// publicAssetURL serves the cached thumbnail for the public site.
-func publicAssetURL(assetID string) string {
-	return "/thumb/thumb/" + template.URLQueryEscaper(assetID)
+	return "/thumb/" + thumbnail + "/" + assetID
 }

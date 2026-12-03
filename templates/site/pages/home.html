@@ -1,13 +1,21 @@
 {{ define "content" }}
-<div class="page-hero">
-  {{ if index .Editables "headline" }}{{ index .Editables "headline" }}{{ else }}<h1>{{ .Document.NavName }}{{ if not .Document.NavName }}{{ .Document.Path }}{{ end }}</h1>{{ end }}
-  {{ if index .Editables "teasertext" }}{{ index .Editables "teasertext" }}{{ end }}
-</div>
-<div class="patina-area" data-area="hero">{{ .Areas.hero }}</div>
+<section class="page-hero">
+  {{ .Doc.Image "hero_image" (dict "thumbnail" "teaser" "title" "Bild hierher ziehen") }}
+  <h1 class="page-headline">
+    {{ .Doc.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}
+  </h1>
+  <div class="content">
+    {{ .Doc.Wysiwyg "teasertext" (dict "placeholder" "Hier steht der Fließtext...") }}
+  </div>
+  <div class="cta">
+    {{ .Doc.Link "cta_link" (dict "class" "btn btn-primary") }}
+  </div>
+</section>
+<div>{{ .Doc.Area "hero" }}</div>
 <div class="two-col">
-  <div class="patina-area" data-area="content">{{ .Areas.content }}</div>
+  <div>{{ .Doc.Area "content" }}</div>
   <div>
-    <div class="patina-area" data-area="sidebar">{{ .Areas.sidebar }}</div>
+    {{ .Doc.Area "sidebar" }}
   </div>
 </div>
 {{ end }}
