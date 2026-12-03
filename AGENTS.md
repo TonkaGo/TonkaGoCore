@@ -103,13 +103,13 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-1. Studio-Verfeinerung: interne Suche im Baum + Klassen-Formular-Editor
-   (Feld-Editor statt JSON) — **erledigt**, Commit fd9d92f
-2. Phase 3 Assets: Migration (assets-Tabelle), Storage-Abstraktion,
+1. Phase 3 Assets: Migration (assets-Tabelle), Storage-Abstraktion,
    Upload, Ordnerbaum, Metadaten (Alt-Text/Titel/SEO), Thumbnails mit
    Fokuspunkt, Bildbearbeitung als neue Version, Verwendungsnachweis
-3. Danach: Phase 4 (Dokumente, Editables, Bricks), Klassen-Export/Import,
+2. Danach: Phase 4 (Dokumente, Editables, Bricks), Klassen-Export/Import,
    Mehrsprachigkeit/SEO/Navigation gemäß `ARCHITECTURE.md` §18
+3. Nach funktionierenden Seiten/Assets: OpenID Connect (OIDC) +
+   Passkeys als Login, Passwort-Login abschalten
 
 ## Build/Test-Befehle
 
