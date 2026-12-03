@@ -1,0 +1,66 @@
+-- name: CountAppliedVersions :one
+SELECT count(*) FROM versions
+WHERE element_type = $1 AND element_id = $2 AND version_number > 0;
+
+-- name: InsertVersion :one
+INSERT INTO versions (element_type, element_id, version_number, kind,
+                      user_id, note, restored_from, schema_version,
+                      content_hash, snapshot, pinned, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING id, element_type, element_id, version_number, kind,
+          user_id, note, restored_from, schema_version, content_hash,
+          snapshot, pinned, created_at;
+
+-- name: GetVersion :one
+SELECT id, element_type, element_id, version_number, kind,
+       user_id, note, restored_from, schema_version, content_hash,
+       snapshot, pinned, created_at
+FROM versions
+WHERE element_type = $1 AND element_id = $2 AND version_number = $3;
+
+-- name: ListVersions :many
+SELECT id, element_type, element_id, version_number, kind,
+       user_id, note, restored_from, schema_version, content_hash,
+       snapshot, pinned, created_at
+FROM versions
+WHERE element_type = $1 AND element_id = $2
+ORDER BY version_number DESC;
+
+-- name: ListVersionsForCleanup :many
+SELECT version_number, kind, pinned, created_at, content_hash
+FROM versions
+WHERE element_type = $1 AND element_id = $2
+ORDER BY version_number DESC;
+
+-- name: DeleteVersions :execrows
+DELETE FROM versions
+WHERE element_type = $1 AND element_id = $2 AND version_number = ANY($3::int[]);
+
+-- name: DeleteAllVersions :execrows
+DELETE FROM versions
+WHERE element_type = $1 AND element_id = $2;
+
+-- name: UpsertDraft :exec
+INSERT INTO version_drafts (element_type, element_id, user_id, base_version, snapshot, updated_at)
+VALUES ($1, $2, $3, $4, $5, now())
+ON CONFLICT (element_type, element_id, user_id)
+DO UPDATE SET base_version = EXCLUDED.base_version,
+              snapshot = EXCLUDED.snapshot,
+              updated_at = now();
+
+-- name: GetDraft :one
+SELECT element_type, element_id, user_id, base_version, snapshot, updated_at
+FROM version_drafts
+WHERE element_type = $1 AND element_id = $2 AND user_id = $3;
+
+-- name: DeleteDraft :execrows
+DELETE FROM version_drafts
+WHERE element_type = $1 AND element_id = $2 AND user_id = $3;
+
+-- name: DeleteDraftsForElement :execrows
+DELETE FROM version_drafts
+WHERE element_type = $1 AND element_id = $2;
+
+-- name: DeleteStaleDrafts :execrows
+DELETE FROM version_drafts
+WHERE updated_at < now() - make_interval(days => $1::int);

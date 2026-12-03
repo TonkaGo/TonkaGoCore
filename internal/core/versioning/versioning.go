@@ -13,7 +13,37 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/patina-cms/patina/internal/core"
 )
+
+// Version is one row of the versions history as used by services.
+type Version struct {
+	ID            int64
+	ElementType   core.ElementType
+	ElementID     int64
+	Number        int
+	Kind          string
+	UserID        *int64
+	Note          *string
+	RestoredFrom  *int
+	SchemaVersion int
+	ContentHash   string
+	Snapshot      json.RawMessage
+	Pinned        bool
+	CreatedAt     time.Time
+}
+
+// Draft is an autosave draft; exactly one exists per element and user and
+// it is not part of the version history.
+type Draft struct {
+	ElementType core.ElementType
+	ElementID   int64
+	UserID      int64
+	BaseVersion *int
+	Snapshot    json.RawMessage
+	UpdatedAt   time.Time
+}
 
 // Snapshot format of the first versioning release; bump when the snapshot
 // shape changes and add a read path for older versions.
