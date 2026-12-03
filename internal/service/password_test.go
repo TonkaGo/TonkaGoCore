@@ -46,7 +46,7 @@ func TestMalformedHashIsAnError(t *testing.T) {
 	}
 }
 
-func TestHashUsesRustDefaultParameters(t *testing.T) {
+func TestHashUsesDefaultParameters(t *testing.T) {
 	hash, err := HashPassword("params")
 	if err != nil {
 		t.Fatalf("hashing works: %v", err)

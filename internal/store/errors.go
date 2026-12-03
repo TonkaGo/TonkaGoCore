@@ -35,8 +35,8 @@ func (e *InvalidDataError) Error() string {
 	return "invalid data: " + e.Message
 }
 
-// mapError translates driver errors into domain errors, mirroring Rust's
-// map_sqlx_error.
+// mapError translates driver errors into domain errors: unique violations
+// become conflicts, missing rows become ErrNotFound.
 func mapError(err error) error {
 	if err == nil {
 		return nil

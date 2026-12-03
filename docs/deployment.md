@@ -90,31 +90,26 @@ PATINA_IMAGE_TAG=0.1.0 docker compose up -d patina
 Migrations are not reversed automatically. Keep the previous database backup
 until the new version is verified.
 
-## Migrating from the Rust version (sqlx to goose)
+## Migrating from older Patina versions
 
-Databases provisioned by the Rust implementation carry their migration history
-in `_sqlx_migrations`. The first `patina migrate` (or `patina serve` start) with
-the Go binary performs a one-time transfer:
+Databases provisioned by an older Patina release may carry their migration
+history in a legacy table. The first `patina migrate` (or `patina serve`
+start) performs a one-time transfer:
 
-1. Successful rows of `_sqlx_migrations` are copied into the goose registry
-   `goose_db_version` (original timestamps preserved, advisory-locked).
-2. The legacy table `_sqlx_migrations` is dropped.
+1. Successful entries of the legacy history are copied into the goose
+   registry `goose_db_version` (original timestamps preserved,
+   advisory-locked).
+2. The legacy table is dropped.
 3. Remaining migrations are applied as usual.
 
-`patina migrate status` afterwards lists the imported versions as `ok`.
-Failed legacy rows are not imported; if any exist, inspect them before
-migrating.
+`patina migrate status` lists the imported versions as `ok`. Failed legacy
+entries are not imported; if any exist, inspect them before migrating.
+Password hashes stay valid: Argon2id PHC hashes are read back with the
+parameters stored in the hash. If a session-store schema changed between
+releases, existing sessions become invalid and users log in once more.
 
-Side effects of the switch:
-
-- **Sessions**: the `tower_sessions` table (migration 0002) is superseded by
-  the `scs` sessions table (migration 0004). Existing sessions become invalid
-  and every user logs in once more.
-- **Password hashes** stay valid: Argon2id PHC hashes are read back with the
-  parameters stored in the hash.
-- **Templates**: built-in templates are embedded in the Go binary;
-  `data/templates` overrides keep working unchanged.
-- The `PATINA_BUILTIN_TEMPLATES_DIR` variable is ignored.
+The variable `PATINA_BUILTIN_TEMPLATES_DIR` is ignored (built-in templates
+are embedded); `data/templates` overrides keep working.
 
 ## Kubernetes (Helm)
 

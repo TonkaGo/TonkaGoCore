@@ -19,7 +19,7 @@ import (
 	"github.com/patina-cms/patina/internal/service"
 )
 
-// Session keys, mirroring the Rust implementation.
+// Session keys used by the handlers.
 const (
 	sessionUserID = "user_id"
 	sessionCSRF   = "csrf_token"

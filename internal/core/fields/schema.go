@@ -123,7 +123,8 @@ func isClassName(raw string) bool {
 	return isIdentifier(raw)
 }
 
-// parseU32 mirrors Rust's u32::from_str, which accepts a leading '+'.
+// parseU32 parses an unsigned decimal with an optional leading '+' (the
+// historical behavior of date validation).
 func parseU32(s string) (uint32, bool) {
 	s = strings.TrimPrefix(s, "+")
 	n, err := strconv.ParseUint(s, 10, 32)
