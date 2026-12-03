@@ -154,6 +154,12 @@ Nächstes kommt, welche Entscheidungen gelten.
       en, Studio entpackt legacy doppelt-kodierte Area-Rows beim
       Laden — Brick-Inhalt überlebt Speichern und erscheint in der
       Vorschau; Commit 05effac
+- [x] Brick-Editor-Injektion gefixt: inject() dekoriert jetzt pro Brick-
+      Element (statt Areas mit Toolbar zu überspringen) — neue Bricks
+      bekommen sofort Controls + Feld-Inputs; alle Operationen lösen
+      Bricks über data-brick-id auf (keine veralteten Positions-
+      Closures beim Drag&Drop), Einfügen hängt den Brick direkt an
+      statt die Vorschau neu zu laden; Commit 9b6358f
 - [x] Phase 3 (3/3): Thumbnails + Bildbearbeitung — `internal/imaging`
       (reines Go: PNG/JPEG/GIF-Decode, Crop, Fokus-Crop um
       focus_x/focus_y aus den Metadaten, CatmullRom-Scaling, Encode),
