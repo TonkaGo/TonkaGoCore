@@ -89,6 +89,15 @@ Nächstes kommt, welche Entscheidungen gelten.
       Metadaten-Formular inkl. Alt-Text pro Sprache, Versionen,
       Löschen); Commit 8564b2d. Offen: Thumbnails mit Fokuspunkt,
       Bildbearbeitung, Verwendungsnachweis
+- [x] Studio-UX-Runde: Migration 0010 (locked-Flags für objects/assets,
+      unique class key + group_name), Rename/Lock-Endpoints + Services
+      (gesperrte Nodes verweigern Save/Rename), Accordion-Sidebar mit
+      Kontextmenüs (Umbenennen/Sperren/Löschen/Anlegen), Klassen aus dem
+      Inhalts-Baum entfernt (nur Verwaltung), Drag&Drop-Upload mit
+      Fortschritts-Modal, tree-changed-Event (Navigation refreshed nach
+      Speichern/Erstellen), Klassen-Editor mit Gruppe, Sprach-Presets
+      (de/de_DE/de_CH/en_US/…); Klassen-Anlegen-Bug gefixt (Key wird
+      mitgesendet, Duplikatnamen abgelehnt); Commits 6d9497d, 610f670
 - [x] Docker (Multi-Stage, CGO_ENABLED=0, UID 10001, HEALTHCHECK), Compose,
       Helm-Chart, CI (fmt/vet/lint/govulncheck/sqlc diff/tests mit
       Postgres-Service, Docker-Build, Helm)
