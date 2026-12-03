@@ -96,8 +96,23 @@ export function DocumentTab({ documentId }: Props) {
           .catch(() => setAreas(["content"]));
         const stored: Record<string, { bricks: { id: string; type: string; data: Record<string, unknown> }[] }> = {};
         for (const editable of loaded.editables) {
-          if (editable.name.startsWith("areas:")) {
-            stored[editable.name] = (editable.data as { bricks: { id: string; type: string; data: Record<string, unknown> }[] }) ?? { bricks: [] };
+          if (!editable.name.startsWith("areas:")) {
+            continue;
+          }
+          // Rows stored by older builds carry the brick list as a
+          // doubly-encoded JSON string; unwrap it before use.
+          let content = editable.data as unknown;
+          if (typeof content === "string") {
+            try {
+              content = JSON.parse(content);
+            } catch {
+              content = null;
+            }
+          }
+          if (content && typeof content === "object" && Array.isArray((content as { bricks?: unknown }).bricks)) {
+            stored[editable.name] = content as { bricks: { id: string; type: string; data: Record<string, unknown> }[] };
+          } else {
+            stored[editable.name] = { bricks: [] };
           }
         }
         setAreaData(stored);

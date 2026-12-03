@@ -10,6 +10,7 @@ import type { FieldType } from "../../api/endpoints";
 import { useAuthStore } from "../auth/authStore";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
+import { useOpenTab } from "../workspace/tabRoutes";
 
 interface Props {
   classId: number; // 0 creates a new class
@@ -32,7 +33,7 @@ interface DataLossChange {
 
 export function ClassTab({ classId }: Props) {
   const csrfToken = useAuthStore((state) => state.csrfToken);
-  const openTab = useTabsStore((state) => state.openTab);
+  const openTab = useOpenTab();
   const activeKey = useTabsStore((state) => state.activeKey) ?? "";
   const setDirty = useTabsStore((state) => state.setDirty);
 

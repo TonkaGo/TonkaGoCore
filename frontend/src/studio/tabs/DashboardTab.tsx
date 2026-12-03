@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 
 import * as api from "../../api/endpoints";
 import type { Class, ObjectNode } from "../../api/types";
-import { useTabsStore } from "../workspace/tabsStore";
+import { useOpenTab } from "../workspace/tabRoutes";
 
 export function DashboardTab() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [roots, setRoots] = useState<ObjectNode[]>([]);
-  const openTab = useTabsStore((state) => state.openTab);
+  const openTab = useOpenTab();
 
   useEffect(() => {
     void api.listClasses().then(setClasses);

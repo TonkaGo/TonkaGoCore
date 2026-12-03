@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { listLanguages, type Language } from "../api/languages";
 import * as api from "../api/endpoints";
 import type { Class } from "../api/types";
-import { useTabsStore } from "./workspace/tabsStore";
+import { useOpenTab } from "./workspace/tabRoutes";
 
 export function AdminTree() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [languages, setLanguages] = useState<Language[]>([]);
-  const openTab = useTabsStore((state) => state.openTab);
+  const openTab = useOpenTab();
 
   useEffect(() => {
     void api.listClasses().then(setClasses);
