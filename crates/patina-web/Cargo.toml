@@ -1,0 +1,22 @@
+[package]
+name = "patina-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+patina-app = { path = "../patina-app" }
+axum.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+patina-db = { path = "../patina-db" }
+
+[lints]
+workspace = true

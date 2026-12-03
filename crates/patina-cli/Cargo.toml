@@ -1,0 +1,29 @@
+[package]
+name = "patina-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "patina"
+path = "src/main.rs"
+
+[dependencies]
+patina-db = { path = "../patina-db" }
+patina-app = { path = "../patina-app" }
+patina-render = { path = "../patina-render" }
+patina-web = { path = "../patina-web" }
+patina-admin = { path = "../patina-admin" }
+anyhow.workspace = true
+axum.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

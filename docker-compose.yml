@@ -1,0 +1,55 @@
+name: patina
+
+services:
+  postgres:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: patina
+      POSTGRES_USER: patina
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-patina}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U patina -d patina"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  patina:
+    build:
+      context: .
+      args:
+        RUST_VERSION: ${RUST_VERSION:-1}
+    image: patina:${PATINA_IMAGE_TAG:-dev}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PATINA_DATABASE_URL: ${PATINA_DATABASE_URL:-postgres://patina:patina@postgres:5432/patina}
+      PATINA_SESSION_SECRET: ${PATINA_SESSION_SECRET:?set PATINA_SESSION_SECRET in .env (at least 64 characters)}
+      PATINA_COOKIE_SECURE: ${PATINA_COOKIE_SECURE:-false}
+      PATINA_BIND_ADDR: 0.0.0.0:8080
+      PATINA_DATA_DIR: /data
+      PATINA_BUILTIN_TEMPLATES_DIR: /app/templates
+      PATINA_LOG: ${PATINA_LOG:-info,patina=debug}
+    ports:
+      - "${PATINA_PORT:-8080}:8080"
+    volumes:
+      - patina-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  patina-data:
