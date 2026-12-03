@@ -1,0 +1,28 @@
+[package]
+name = "patina-admin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+patina-app = { path = "../patina-app" }
+patina-render = { path = "../patina-render" }
+argon2.workspace = true
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tower-sessions.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+tokio.workspace = true
+sqlx.workspace = true
+
+[lints]
+workspace = true

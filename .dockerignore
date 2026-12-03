@@ -1,0 +1,15 @@
+.git
+.gitignore
+.github
+target
+data
+deploy
+docs
+tests
+*.md
+.env
+.env.*
+!.env.example
+docker-compose.yml
+Dockerfile
+.helmignore
