@@ -1,0 +1,307 @@
+// DocumentView is the template-facing API of a document render
+// (ARCHITECTURE.md §6.2): page templates place editables and areas
+// freely, Pimcore-style — {{ .Doc.Input "headline" }}, {{ .Doc.Area
+// "content" }} — with options (placeholder, class, thumbnail, store).
+// In editmode (studio preview) every placement renders a marker the
+// studio can attach inputs and drop targets to; the public render is
+// one pass of plain HTML.
+package render
+
+import (
+	"encoding/json"
+	"html/template"
+	"strings"
+
+	"github.com/patina-cms/patina/internal/bricks"
+	"github.com/patina-cms/patina/internal/core"
+)
+
+// AssetURL builds the URL for one asset, optionally through a named
+// thumbnail config ("" = full size for the context).
+type AssetURL func(assetID, thumbnail string) string
+
+// DocumentView carries the document's editables plus the extension
+// registries into the template.
+type DocumentView struct {
+	editables map[string]core.DocumentEditable
+	bricks    *bricks.Registry
+	types     *bricks.Registry
+	assetFor  AssetURL
+	editmode  bool
+}
+
+// NewDocumentView builds the view; editmode markers are only rendered
+// when editmode is true.
+func NewDocumentView(editables []core.DocumentEditable, bricksReg, typesReg *bricks.Registry, assetFor AssetURL, editmode bool) *DocumentView {
+	byName := make(map[string]core.DocumentEditable, len(editables))
+	for _, editable := range editables {
+		byName[editable.Name] = editable
+	}
+	return &DocumentView{
+		editables: byName,
+		bricks:    bricksReg,
+		types:     typesReg,
+		assetFor:  assetFor,
+		editmode:  editmode,
+	}
+}
+
+// Options is the options dict passed by templates (dict "...").
+type Options map[string]any
+
+func (v *DocumentView) option(options []Options, key string) any {
+	for _, set := range options {
+		if value, ok := set[key]; ok {
+			return value
+		}
+	}
+	return nil
+}
+
+func (v *DocumentView) optionString(options []Options, key string) string {
+	value, _ := v.option(options, key).(string)
+	return value
+}
+
+// Editmode reports whether the render is a studio preview.
+func (v *DocumentView) Editmode() bool { return v.editmode }
+
+// stored returns the data map of one editable row (empty when unset).
+// Rows stored by older builds carry doubly-encoded JSON strings; they
+// are unwrapped here so renders stay stable.
+func (v *DocumentView) stored(name string) map[string]any {
+	editable, ok := v.editables[name]
+	if !ok || len(editable.Data) == 0 {
+		return map[string]any{}
+	}
+	data := decodeEditableJSON(editable.Data)
+	if data == nil {
+		return map[string]any{}
+	}
+	return data
+}
+
+func decodeEditableJSON(raw []byte) map[string]any {
+	trimmed := strings.TrimSpace(string(raw))
+	if strings.HasPrefix(trimmed, `"`) {
+		var inner string
+		if err := json.Unmarshal([]byte(trimmed), &inner); err == nil && json.Valid([]byte(inner)) {
+			trimmed = inner
+		}
+	}
+	var data map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &data); err != nil {
+		return nil
+	}
+	return data
+}
+
+// renderTyped renders one placement through the editable type registry
+// and wraps it in the editmode marker when needed. Unset editables
+// render nothing in the frontend; in editmode they render an empty
+// marker so the studio can attach an input.
+func (v *DocumentView) renderTyped(kind, name string, options []Options, extra ...string) template.HTML {
+	data := v.stored(name)
+	_, stored := v.editables[name]
+	if !stored && !v.editmode {
+		return ""
+	}
+	attrs := `data-patina-editable="` + template.HTMLEscapeString(name) + `" data-patina-type="` + strings.ToLower(kind) + `"`
+	for _, attribute := range extra {
+		attrs += " " + attribute
+	}
+	if value, ok := data["text"]; ok {
+		text, _ := value.(string)
+		attrs += ` data-patina-value="` + template.HTMLEscapeString(text) + `"`
+	}
+	if placeholder := v.optionString(options, "placeholder"); placeholder != "" {
+		attrs += ` data-patina-placeholder="` + template.HTMLEscapeString(placeholder) + `"`
+	}
+	rendered := v.types.Render(typeOf(kind), data, func(assetID string) string {
+		return v.assetFor(assetID, "")
+	})
+	if !v.editmode {
+		return template.HTML(rendered)
+	}
+	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
+}
+
+// typeOf maps the template call to the registry type key.
+func typeOf(kind string) string {
+	switch kind {
+	case "Input":
+		return "input"
+	case "Textarea":
+		return "textarea"
+	case "Wysiwyg":
+		return "wysiwyg"
+	case "Image":
+		return "image"
+	case "Link":
+		return "link"
+	default:
+		return kind
+	}
+}
+
+// Input places a one-line text editable.
+func (v *DocumentView) Input(name string, options ...Options) template.HTML {
+	return v.renderTyped("Input", name, options)
+}
+
+// Textarea places a multi-line text editable.
+func (v *DocumentView) Textarea(name string, options ...Options) template.HTML {
+	return v.renderTyped("Textarea", name, options)
+}
+
+// Wysiwyg places a formatted-text editable (HTML allowed).
+func (v *DocumentView) Wysiwyg(name string, options ...Options) template.HTML {
+	return v.renderTyped("Wysiwyg", name, options)
+}
+
+// Link places a link editable: frontend renders the anchor with the
+// option's class.
+func (v *DocumentView) Link(name string, options ...Options) template.HTML {
+	data := v.stored(name)
+	attributes := ` data-patina-class="` + template.HTMLEscapeString(v.optionString(options, "class")) + `"`
+	rendered := v.types.Render("link", data, func(assetID string) string {
+		return v.assetFor(assetID, "")
+	})
+	// Apply the class option to the first anchor.
+	if class := v.optionString(options, "class"); class != "" && strings.Contains(rendered, "<a ") {
+		rendered = strings.Replace(rendered, "<a ", `<a class="`+template.HTMLEscapeString(class)+`" `, 1)
+	}
+	if !v.editmode {
+		return template.HTML(rendered)
+	}
+	name0 := template.HTMLEscapeString(name)
+	value := template.HTMLEscapeString(stringOf(data["label"]))
+	return template.HTML(`<span data-patina-editable="` + name0 + `" data-patina-type="link" data-patina-value="` + value + `"` + attributes + `>` + rendered + `</span>`)
+}
+
+// Image places an image editable; the "thumbnail" option picks a
+// thumbnail config for the public render, "title" is the drop hint.
+func (v *DocumentView) Image(name string, options ...Options) template.HTML {
+	thumbnail := v.optionString(options, "thumbnail")
+	data := v.stored(name)
+	hints := `data-patina-thumbnail="` + template.HTMLEscapeString(thumbnail) + `"`
+	if title := v.optionString(options, "title"); title != "" {
+		hints += ` data-patina-hint="` + template.HTMLEscapeString(title) + `"`
+	}
+	rendered := v.types.Render("image", data, func(assetID string) string {
+		return v.assetFor(assetID, thumbnail)
+	})
+	if !v.editmode {
+		return template.HTML(rendered)
+	}
+	attrs := `data-patina-editable="` + template.HTMLEscapeString(name) + `" data-patina-type="image" ` + hints
+	if assetID := stringOf(data["asset_id"]); assetID != "" {
+		attrs += ` data-patina-value="` + template.HTMLEscapeString(assetID) + `"`
+	}
+	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
+}
+
+// Select places a choice editable: in editmode a native select built
+// from the "store" option (list of [value, label] pairs, "defaultValue"
+// preselected); in the frontend nothing is rendered — read the value
+// with {{ .Doc.Value "name" }}.
+func (v *DocumentView) Select(name string, options ...Options) template.HTML {
+	if !v.editmode {
+		return ""
+	}
+	data := v.stored(name)
+	current := stringOf(data["text"])
+	if current == "" {
+		current = v.optionString(options, "defaultValue")
+	}
+	var builder strings.Builder
+	builder.WriteString(`<select data-patina-editable="` + template.HTMLEscapeString(name) + `" data-patina-type="select" data-patina-value="` + template.HTMLEscapeString(current) + `">`)
+	if store, ok := v.option(options, "store").([]any); ok {
+		for _, pair := range store {
+			items, ok := pair.([]any)
+			if !ok || len(items) == 0 {
+				continue
+			}
+			value := stringOf(items[0])
+			label := value
+			if len(items) > 1 {
+				label = stringOf(items[1])
+			}
+			selected := ""
+			if value == current {
+				selected = " selected"
+			}
+			builder.WriteString(`<option value="` + template.HTMLEscapeString(value) + `"` + selected + `>` + template.HTMLEscapeString(label) + `</option>`)
+		}
+	}
+	builder.WriteString(`</select>`)
+	return template.HTML(builder.String())
+}
+
+// Value returns the raw stored value of one editable (for select and
+// layout options).
+func (v *DocumentView) Value(name string) any {
+	return v.stored(name)["text"]
+}
+
+// Area renders one brick area (areablock): editmode wraps it in the
+// patina-area marker with per-brick markers, public renders plain HTML.
+func (v *DocumentView) Area(name string) template.HTML {
+	editable, ok := v.editables["areas:"+name]
+	if !ok {
+		editable = core.DocumentEditable{Name: "areas:" + name, Type: "block"}
+	}
+	var content struct {
+		Bricks []map[string]any `json:"bricks"`
+	}
+	if data := decodeEditableJSON(editable.Data); data != nil {
+		if bricks_, ok := data["bricks"].([]any); ok {
+			content.Bricks = make([]map[string]any, 0, len(bricks_))
+			for _, item := range bricks_ {
+				if brick, ok := item.(map[string]any); ok {
+					content.Bricks = append(content.Bricks, brick)
+				}
+			}
+		}
+	}
+	var builder strings.Builder
+	if v.editmode {
+		builder.WriteString(`<div class="patina-area" data-area="` + template.HTMLEscapeString(name) + `">`)
+	} else {
+		builder.WriteString(`<div class="patina-area-plain">`)
+	}
+	if len(content.Bricks) == 0 && v.editmode {
+		builder.WriteString(`<p class="patina-empty">Leer — im Studio Bricks hinzufügen.</p>`)
+	}
+	for _, brick := range content.Bricks {
+		brickType, _ := brick["type"].(string)
+		data, _ := brick["data"].(map[string]any)
+		if v.editmode {
+			builder.WriteString(`<div class="patina-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
+		} else {
+			builder.WriteString(`<div class="patina-brick-plain">`)
+		}
+		builder.WriteString(v.bricks.Render(brickType, data, func(assetID string) string {
+			return v.assetFor(assetID, "")
+		}))
+		builder.WriteString(`</div>`)
+	}
+	builder.WriteString(`</div>`)
+	return template.HTML(builder.String())
+}
+
+func stringOf(value any) string {
+	switch typed := value.(type) {
+	case string:
+		return typed
+	case float64:
+		return strings.TrimSuffix(strings.TrimSuffix(jsonFloat(typed), "0"), ".")
+	default:
+		return ""
+	}
+}
+
+func jsonFloat(value float64) string {
+	encoded, _ := json.Marshal(value)
+	return string(encoded)
+}
