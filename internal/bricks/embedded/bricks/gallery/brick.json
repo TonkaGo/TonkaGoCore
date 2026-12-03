@@ -1,0 +1,7 @@
+{
+  "key": "gallery",
+  "label": "Bildergalerie",
+  "fields": [
+    { "name": "asset_ids", "type": "assetlist", "label": "Bilder" }
+  ]
+}

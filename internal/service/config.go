@@ -160,6 +160,18 @@ func (c Config) TemplatesDir() string {
 	return filepath.Join(c.DataDir, "templates")
 }
 
+// BricksDir is the directory for brick extensions (persistent volume).
+// Each brick is a folder: brick.json manifest + render.html view.
+func (c Config) BricksDir() string {
+	return filepath.Join(c.DataDir, "bricks")
+}
+
+// EditablesDir is the directory for additional editable types
+// (persistent volume); the core types cannot be overridden.
+func (c Config) EditablesDir() string {
+	return filepath.Join(c.DataDir, "editables")
+}
+
 // StaticDir is the directory for user static assets (persistent volume).
 func (c Config) StaticDir() string {
 	return filepath.Join(c.DataDir, "static")

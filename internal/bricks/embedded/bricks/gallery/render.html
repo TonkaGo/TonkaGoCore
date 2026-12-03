@@ -1,0 +1,9 @@
+{{ if .asset_urls }}
+<div class="patina-gallery" style="display:flex;flex-wrap:wrap;gap:8px">
+  {{ range .asset_urls }}
+  <img src="{{ . }}" alt="" style="max-width:180px;max-height:120px">
+  {{ end }}
+</div>
+{{ else }}
+<p class="patina-empty">Keine Bilder gewählt.</p>
+{{ end }}

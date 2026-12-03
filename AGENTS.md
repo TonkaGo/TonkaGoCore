@@ -160,6 +160,19 @@ Nächstes kommt, welche Entscheidungen gelten.
       Bricks über data-brick-id auf (keine veralteten Positions-
       Closures beim Drag&Drop), Einfügen hängt den Brick direkt an
       statt die Vorschau neu zu laden; Commit 9b6358f
+- [x] Bricks- und Editables-Erweiterungen aus Ordnern (Pimcore-artig):
+      `internal/bricks` lädt Bricks AUSSCHLIESSLICH von `data/bricks/<key>/`
+      (brick.json + render.html; mitgelieferte Bricks werden beim ersten
+      Start als Seeds dorthin geschrieben, nie überschrieben) — keine
+      Brick-Logik mehr im Core; Grund-Editables (input/textarea/wysiwyg/
+      image/link) bleiben embedded und geschützt, `data/editables/`
+      ergänzt weitere Typen; Renderer (Preview + öffentlich) führen die
+      View-Templates aus ({{ .asset_url }}-Anreicherung, `html`-Funktion
+      für wysiwyg); flache Editables im Layout platzierbar
+      (`{{ index .Editables "headline" }}` mit Studio-Marker);
+      GET /bricks + /editables, POST /extensions/reload ohne Neustart
+      (settings.manage); Studio: Toolbars/Felder/Drop-Ziele aus der
+      Registry; docs/bricks.md
 - [x] Phase 3 (3/3): Thumbnails + Bildbearbeitung — `internal/imaging`
       (reines Go: PNG/JPEG/GIF-Decode, Crop, Fokus-Crop um
       focus_x/focus_y aus den Metadaten, CatmullRom-Scaling, Encode),

@@ -20,6 +20,7 @@ import (
 
 	"github.com/patina-cms/patina"
 	"github.com/patina-cms/patina/internal/admin"
+	"github.com/patina-cms/patina/internal/bricks"
 	"github.com/patina-cms/patina/internal/render"
 	"github.com/patina-cms/patina/internal/service"
 	"github.com/patina-cms/patina/internal/storage"
@@ -160,6 +161,21 @@ func serve(ctx context.Context) error {
 		return fmt.Errorf("loading templates: %w", err)
 	}
 
+	// Brick extensions live on disk (data/bricks): seed the shipped set
+	// once, then load everything found there. Editable types keep their
+	// core set (embedded, protected) and accept additions from disk.
+	if err := bricks.SeedBricks(config.BricksDir()); err != nil {
+		return fmt.Errorf("seeding bricks: %w", err)
+	}
+	bricksRegistry, err := bricks.LoadBricks(config.BricksDir())
+	if err != nil {
+		return fmt.Errorf("loading bricks: %w", err)
+	}
+	editablesRegistry, err := bricks.LoadEditables(config.EditablesDir())
+	if err != nil {
+		return fmt.Errorf("loading editables: %w", err)
+	}
+
 	queries := sqlc.New(pool)
 	auth := service.NewAuthService(store.NewUsers(queries), store.NewAccess(queries))
 	sessions := service.NewSessionManager(pool, config.CookieSecure)
@@ -176,6 +192,8 @@ func serve(ctx context.Context) error {
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
 	documents := service.NewDocumentService(store.NewDocuments(queries), store.NewVersions(queries))
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries)))
+	state.Bricks = bricksRegistry
+	state.Editables = editablesRegistry
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)
