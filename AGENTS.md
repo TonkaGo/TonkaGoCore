@@ -173,6 +173,16 @@ Nächstes kommt, welche Entscheidungen gelten.
       GET /bricks + /editables, POST /extensions/reload ohne Neustart
       (settings.manage); Studio: Toolbars/Felder/Drop-Ziele aus der
       Registry; docs/bricks.md
+- [x] ReferenceCMS-artige Platzierung im Template: DocumentView
+      (internal/render) als gemeinsamer Code-Pfad für Preview und
+      öffentliche Seite — .Doc.Input/.Textarea/.Wysiwyg/.Image/.Link/
+      .Select mit Optionen (placeholder, class, thumbnail, store,
+      defaultValue) und .Doc.Area; dict/slice-Template-Funktionen;
+      Frontend rendert nicht-Gesetztes leer (einmaliges HTML, kein
+      Nachladen), Editmode setzt Marker für Eingabefelder/Drop-Ziele,
+      Select editierbar, Werte über .Doc.Value; Toolbar im Editor jetzt
+      ein „+ Brick“-Button mit Popup-Menü der Registry; Commits
+      a88ef32, dbf6891
 - [x] Phase 3 (3/3): Thumbnails + Bildbearbeitung — `internal/imaging`
       (reines Go: PNG/JPEG/GIF-Decode, Crop, Fokus-Crop um
       focus_x/focus_y aus den Metadaten, CatmullRom-Scaling, Encode),
