@@ -61,6 +61,60 @@ paths:
                 $ref: "#/components/schemas/SessionResponse"
         "401": { description: No session }
 
+  /search:
+    get:
+      summary: Search classes and objects
+      operationId: search
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Grouped matches (objects filtered by view rights)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  classes:
+                    type: array
+                    items: { $ref: "#/components/schemas/Class" }
+                  objects:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer, format: int64 }
+                        path: { type: string }
+                        type: { type: string }
+                        class_name: { type: string, nullable: true }
+                        published: { type: boolean }
+                        updated_at: { type: string, format: date-time }
+        "401": { description: No session }
+  /fieldtypes:
+    get:
+      summary: Registered field types of the schema
+      operationId: listFieldTypes
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Field types with their option requirement
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    requires_options: { type: boolean }
+        "401": { description: No session }
+
   /classes:
     get:
       summary: List classes

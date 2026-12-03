@@ -396,4 +396,48 @@ func TestAPIObjectsLifecycle(t *testing.T) {
 	if code != http.StatusNotFound {
 		t.Fatalf("unknown class = %d, %v", code, body)
 	}
+
+	// Search finds the folder and the object by term.
+	code, result := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/search?q=news", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("search = %d", code)
+	}
+	resultMap := apiMap(t, result)
+	objects, _ := resultMap["objects"].([]any)
+	// The lifecycle deleted /news/hallo above; the folder survives.
+	if len(objects) != 1 {
+		t.Fatalf("search objects = %v", resultMap["objects"])
+	}
+	matched := apiMap(t, objects[0])
+	if matched["path"] != "/news" {
+		t.Fatalf("search result = %v", matched)
+	}
+	matchedClasses, _ := resultMap["classes"].([]any)
+	if len(matchedClasses) != 1 {
+		t.Fatalf("search classes = %v", resultMap["classes"])
+	}
+	classMatch := apiMap(t, matchedClasses[0])
+	if classMatch["name"] != "NewsArticle" {
+		t.Fatalf("search class = %v", classMatch)
+	}
+
+	// Field types list the registry.
+	code, types := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/fieldtypes", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("fieldtypes = %d", code)
+	}
+	list, _ := types.([]any)
+	if len(list) < 12 {
+		t.Fatalf("field types = %d", len(list))
+	}
+
+	// Both endpoints require a session.
+	code, _ = apiRequest(t, handler, "", http.MethodGet, "/admin/api/v1/search?q=x", "", nil)
+	if code != http.StatusUnauthorized {
+		t.Fatalf("anonymous search = %d, want 401", code)
+	}
+	code, _ = apiRequest(t, handler, "", http.MethodGet, "/admin/api/v1/fieldtypes", "", nil)
+	if code != http.StatusUnauthorized {
+		t.Fatalf("anonymous fieldtypes = %d, want 401", code)
+	}
 }

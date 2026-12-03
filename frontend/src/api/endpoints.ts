@@ -29,6 +29,26 @@ export async function me(): Promise<SessionResponse> {
   return apiJson<SessionResponse>("/auth/me");
 }
 
+// --- search and field types ---
+
+export interface SearchResult {
+  classes: { id: number; name: string; definition: ClassDefinition }[];
+  objects: { id: number; path: string; type: string; class_name: string | null; published: boolean }[];
+}
+
+export async function search(query: string): Promise<SearchResult> {
+  return apiJson<SearchResult>(`/search?q=${encodeURIComponent(query)}`);
+}
+
+export interface FieldType {
+  name: string;
+  requires_options: boolean;
+}
+
+export async function listFieldTypes(): Promise<FieldType[]> {
+  return apiJson<FieldType[]>("/fieldtypes");
+}
+
 // --- classes ---
 
 export async function listClasses(): Promise<Class[]> {

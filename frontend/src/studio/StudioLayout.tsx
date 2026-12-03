@@ -25,7 +25,7 @@ export function StudioLayout() {
   return (
     <div className="studio">
       <header className="studio-header">
-        <span className="studio-brand">Patina</span>
+        <span className="studio-brand">Patina Studio</span>
         <span className="studio-user">
           {user.display_name} ({user.username})
         </span>

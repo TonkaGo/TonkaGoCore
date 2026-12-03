@@ -261,3 +261,46 @@
     }
   }
 }
+
+// --- class field editor ---
+
+.field-editor {
+  margin: var(--patina-space-3) 0;
+}
+
+.field-editor-head,
+.field-editor-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.5fr 0.5fr 1.4fr auto;
+  gap: var(--patina-space-2);
+  align-items: center;
+}
+
+.field-editor-head {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--patina-color-text-muted);
+}
+
+.field-editor-row {
+  margin-bottom: var(--patina-space-2);
+}
+
+.field-editor-actions {
+  display: flex;
+  gap: var(--patina-space-1);
+
+  button {
+    padding: 0.2rem 0.4rem;
+  }
+}
+
+.field-editor-add {
+  margin-top: var(--patina-space-2);
+}
+
+.tree-search {
+  width: 100%;
+  margin-bottom: var(--patina-space-2);
+}

@@ -1,5 +1,6 @@
-// Object tree in the studio sidebar: classes section plus the object tree
-// roots; children load lazily on expand.
+// Object tree in the studio sidebar: search box, classes section and the
+// object tree roots; children load lazily on expand. A search query
+// replaces the tree with the matches returned by the API.
 import { useEffect, useState } from "react";
 
 import * as api from "../../api/endpoints";
@@ -54,6 +55,8 @@ function TreeNode({ node, depth }: TreeNodeProps) {
 export function ObjectTree() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [roots, setRoots] = useState<ObjectNode[]>([]);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<api.SearchResult | null>(null);
   const openTab = useTabsStore((state) => state.openTab);
 
   useEffect(() => {
@@ -61,30 +64,82 @@ export function ObjectTree() {
     void api.listRoots().then(setRoots);
   }, []);
 
+  useEffect(() => {
+    if (query.trim() === "") {
+      setResults(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void api
+        .search(query.trim())
+        .then(setResults)
+        .catch(() => setResults(null));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const openClass = (id: number, name: string) => openTab({ kind: "class", title: name, ref: id });
+  const openObject = (id: number, path: string) => openTab({ kind: "object", title: path, ref: id });
+
+  const sortedClasses = [...classes].sort((a, b) => a.name.localeCompare(b.name));
+
   return (
     <div className="tree">
-      <h2>Klassen</h2>
-      <ul>
-        {classes.map((cls) => (
-          <li key={cls.id}>
-            <button
-              type="button"
-              className="tree-label"
-              onClick={() => openTab({ kind: "class", title: cls.name, ref: cls.id })}
-            >
-              🗂 {cls.name}
-            </button>
-          </li>
-        ))}
-        {classes.length === 0 && <li className="tree-empty">Keine Klassen</li>}
-      </ul>
-      <h2>Objektbaum</h2>
-      <ul>
-        {roots.map((node) => (
-          <TreeNode key={node.id} node={node} depth={0} />
-        ))}
-        {roots.length === 0 && <li className="tree-empty">Baum ist leer</li>}
-      </ul>
+      <input
+        type="search"
+        className="tree-search"
+        placeholder="Suchen …"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {results ? (
+        <>
+          <h2>Klassen</h2>
+          <ul>
+            {results.classes.map((cls) => (
+              <li key={cls.id}>
+                <button type="button" className="tree-label" onClick={() => openClass(cls.id, cls.name)}>
+                  🗂 {cls.name}
+                </button>
+              </li>
+            ))}
+            {results.classes.length === 0 && <li className="tree-empty">Keine Treffer</li>}
+          </ul>
+          <h2>Objekte</h2>
+          <ul>
+            {results.objects.map((object) => (
+              <li key={object.id}>
+                <button type="button" className="tree-label" onClick={() => openObject(object.id, object.path)}>
+                  {object.type === "folder" ? "📁" : "📄"} {object.path}
+                  {object.published && <span className="tree-published">●</span>}
+                </button>
+              </li>
+            ))}
+            {results.objects.length === 0 && <li className="tree-empty">Keine Treffer</li>}
+          </ul>
+        </>
+      ) : (
+        <>
+          <h2>Klassen</h2>
+          <ul>
+            {sortedClasses.map((cls) => (
+              <li key={cls.id}>
+                <button type="button" className="tree-label" onClick={() => openClass(cls.id, cls.name)}>
+                  🗂 {cls.name}
+                </button>
+              </li>
+            ))}
+            {sortedClasses.length === 0 && <li className="tree-empty">Keine Klassen</li>}
+          </ul>
+          <h2>Objektbaum</h2>
+          <ul>
+            {roots.map((node) => (
+              <TreeNode key={node.id} node={node} depth={0} />
+            ))}
+            {roots.length === 0 && <li className="tree-empty">Baum ist leer</li>}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

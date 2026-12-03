@@ -71,3 +71,16 @@ SELECT id, parent_id, key, path, type, class_id, published, data,
        sort_index, created_by, created_at, updated_at
 FROM objects WHERE id = $1
 FOR UPDATE;
+
+-- name: SearchObjectClasses :many
+SELECT id, name, definition, created_at, updated_at
+FROM object_classes
+WHERE name ILIKE $1
+ORDER BY name LIMIT 20;
+
+-- name: SearchObjects :many
+SELECT id, parent_id, key, path, type, class_id, published, data,
+       sort_index, created_by, created_at, updated_at
+FROM objects
+WHERE key ILIKE $1 OR path ILIKE $1
+ORDER BY path LIMIT 20;
