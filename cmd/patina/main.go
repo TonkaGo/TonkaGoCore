@@ -175,7 +175,7 @@ func serve(ctx context.Context) error {
 	assetVersions := store.NewAssets(queries)
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
 	documents := service.NewDocumentService(store.NewDocuments(queries), store.NewVersions(queries))
-	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents)
+	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries)))
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state)

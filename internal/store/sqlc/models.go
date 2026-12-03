@@ -172,6 +172,18 @@ type Site struct {
 	DefaultLanguage *string
 }
 
+type ThumbnailConfig struct {
+	ID        int64
+	Name      string
+	Width     int32
+	Height    int32
+	Mode      string
+	Format    string
+	Quality   int32
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type TowerSessionsSession struct {
 	ID         string
 	Data       []byte
