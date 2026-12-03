@@ -4,34 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
+	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/store/sqlc"
 )
-
-// User is a user row mapped into the domain.
-type User struct {
-	ID           int64
-	Username     string
-	Email        string
-	PasswordHash string
-	DisplayName  string
-	Language     string
-	IsAdmin      bool
-	Active       bool
-	LastLoginAt  *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
-
-// NewUser holds the fields required to create a user.
-type NewUser struct {
-	Username     string
-	Email        string
-	PasswordHash string
-	DisplayName  string
-	IsAdmin      bool
-}
 
 // Users provides user persistence.
 type Users struct {
@@ -43,7 +18,7 @@ func NewUsers(queries *sqlc.Queries) *Users {
 }
 
 // Create inserts a user and returns the stored row.
-func (r *Users) Create(ctx context.Context, user NewUser) (User, error) {
+func (r *Users) Create(ctx context.Context, user core.NewUser) (core.User, error) {
 	row, err := r.queries.CreateUser(ctx, sqlc.CreateUserParams{
 		Username:     user.Username,
 		Email:        user.Email,
@@ -52,13 +27,13 @@ func (r *Users) Create(ctx context.Context, user NewUser) (User, error) {
 		IsAdmin:      user.IsAdmin,
 	})
 	if err != nil {
-		return User{}, mapError(err)
+		return core.User{}, mapError(err)
 	}
 	return mapUser(row), nil
 }
 
 // FindByID returns nil when no user has that primary key.
-func (r *Users) FindByID(ctx context.Context, id int64) (*User, error) {
+func (r *Users) FindByID(ctx context.Context, id int64) (*core.User, error) {
 	row, err := r.queries.FindUserByID(ctx, id)
 	if err != nil {
 		if mapError(err) == ErrNotFound {
@@ -71,7 +46,7 @@ func (r *Users) FindByID(ctx context.Context, id int64) (*User, error) {
 }
 
 // FindByUsername returns nil when no user has that username.
-func (r *Users) FindByUsername(ctx context.Context, username string) (*User, error) {
+func (r *Users) FindByUsername(ctx context.Context, username string) (*core.User, error) {
 	row, err := r.queries.FindUserByUsername(ctx, username)
 	if err != nil {
 		if mapError(err) == ErrNotFound {
@@ -84,12 +59,12 @@ func (r *Users) FindByUsername(ctx context.Context, username string) (*User, err
 }
 
 // List returns all users ordered by username.
-func (r *Users) List(ctx context.Context) ([]User, error) {
+func (r *Users) List(ctx context.Context) ([]core.User, error) {
 	rows, err := r.queries.ListUsers(ctx)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	users := make([]User, 0, len(rows))
+	users := make([]core.User, 0, len(rows))
 	for _, row := range rows {
 		users = append(users, mapUser(row))
 	}
@@ -125,17 +100,13 @@ func (r *Users) RecordLogin(ctx context.Context, id int64) error {
 	return nil
 }
 
-func mapTimestamp(value pgtype.Timestamptz) time.Time {
-	return value.Time
-}
-
-func mapUser(row sqlc.User) User {
+func mapUser(row sqlc.User) core.User {
 	var lastLogin *time.Time
 	if row.LastLoginAt.Valid {
 		timeValue := row.LastLoginAt.Time
 		lastLogin = &timeValue
 	}
-	return User{
+	return core.User{
 		ID:           row.ID,
 		Username:     row.Username,
 		Email:        row.Email,
@@ -145,7 +116,7 @@ func mapUser(row sqlc.User) User {
 		IsAdmin:      row.IsAdmin,
 		Active:       row.Active,
 		LastLoginAt:  lastLogin,
-		CreatedAt:    mapTimestamp(row.CreatedAt),
-		UpdatedAt:    mapTimestamp(row.UpdatedAt),
+		CreatedAt:    row.CreatedAt.Time,
+		UpdatedAt:    row.UpdatedAt.Time,
 	}
 }

@@ -1,4 +1,7 @@
-package store
+// Package dbtest provides throwaway migrated databases for repository and
+// service tests. Tests skip when TEST_DATABASE_URL is not set; use
+// scripts/test-db.sh or the CI postgres service.
+package dbtest
 
 import (
 	"context"
@@ -11,28 +14,35 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/patina-cms/patina/internal/store"
 	"github.com/patina-cms/patina/internal/store/sqlc"
 )
 
 // testCounter makes database names unique across tests in one run.
 var testCounter int
 
-type testDB struct {
+// DB is a fresh, migrated test database.
+type DB struct {
 	Pool *pgxpool.Pool
 	Ctx  context.Context
 	URL  string
 }
 
-// migrationsFS points at the repository migrations directory relative to
-// the package directory.
-func migrationsFS() fs.FS {
+// Queries returns the sqlc query set bound to the test pool.
+func (d *DB) Queries() *sqlc.Queries {
+	return sqlc.New(d.Pool)
+}
+
+// MigrationsFS points at the repository migrations directory relative to
+// the calling package directory (two levels up from internal/*).
+func MigrationsFS() fs.FS {
 	return os.DirFS("../../migrations")
 }
 
-// newTestDB creates a fresh database from TEST_DATABASE_URL, migrates it
-// with the embedded migrations and returns a pool to it. Tests skip when
-// TEST_DATABASE_URL is not set (scripts/test-db.sh or the CI service).
-func newTestDB(t *testing.T) *testDB {
+// New creates a fresh database from TEST_DATABASE_URL, migrates it and
+// drops it after the test. Set PATINA_KEEP_TEST_DB to keep the database
+// for debugging.
+func New(t *testing.T) *DB {
 	t.Helper()
 	baseURL := os.Getenv("TEST_DATABASE_URL")
 	if baseURL == "" {
@@ -62,7 +72,7 @@ func newTestDB(t *testing.T) *testDB {
 		t.Fatalf("build test database url: %v", err)
 	}
 
-	pool, err := Connect(ctx, databaseURL, 4)
+	pool, err := store.Connect(ctx, databaseURL, 4)
 	if err != nil {
 		t.Fatalf("connect test database: %v", err)
 	}
@@ -82,15 +92,11 @@ func newTestDB(t *testing.T) *testDB {
 			"DROP DATABASE "+databaseName+" WITH (FORCE)")
 	})
 
-	if err := Migrate(ctx, databaseURL, migrationsFS()); err != nil {
+	if err := store.Migrate(ctx, databaseURL, MigrationsFS()); err != nil {
 		pool.Close()
 		t.Fatalf("migrate test database: %v", err)
 	}
-	return &testDB{Pool: pool, Ctx: ctx, URL: databaseURL}
-}
-
-func newQueries(pool *pgxpool.Pool) *sqlc.Queries {
-	return sqlc.New(pool)
+	return &DB{Pool: pool, Ctx: ctx, URL: databaseURL}
 }
 
 func swapDatabaseName(databaseURL, databaseName string) (string, error) {
