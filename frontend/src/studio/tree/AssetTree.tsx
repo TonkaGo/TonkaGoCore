@@ -180,6 +180,7 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
           draggable={!asset.locked}
           onDragStart={(event) => {
             event.dataTransfer.setData("text/patina-asset", String(asset.id));
+            event.dataTransfer.setData("text/patina-asset-mime", asset.mime_type ?? "");
             event.dataTransfer.effectAllowed = "move";
           }}
           className={`tree-label ${asset.locked ? "tree-locked" : ""}`}
