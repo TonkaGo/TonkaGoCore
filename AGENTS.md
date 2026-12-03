@@ -104,6 +104,9 @@ Nächstes kommt, welche Entscheidungen gelten.
 - [x] M8 (Teil 1): `docs/port-notes.md` — alle Abweichungen dokumentiert
       (Sessions, Hashing, CSRF, Templates, Config/Logging, Migrationen,
       Web, Archiv); Commit 41fd22c
+- [x] M8 (Teil 2): `legacy-rust/` nach Freigabe gelöscht (Git-History
+      behält alles; README, port-notes, ARCHITECTURE_GO und AGENTS
+      aktualisiert); Commit ddc51fd
 
 ## Entscheidungen (M0, verbindlich)
 
