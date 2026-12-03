@@ -31,7 +31,7 @@ func testState(t *testing.T, databaseURL string) *service.AppState {
 }
 
 func TestHealthzReturnsOK(t *testing.T) {
-	handler := web.Router(testState(t, "postgres://unused"))
+	handler := web.Router(testState(t, "postgres://unused"), nil)
 
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/healthz", nil))
@@ -47,7 +47,7 @@ func TestReadyzReportsDatabaseHealth(t *testing.T) {
 	db := dbtest.New(t)
 
 	// Reachable database.
-	handler := web.Router(testState(t, db.URL))
+	handler := web.Router(testState(t, db.URL), nil)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if recorder.Code != http.StatusOK {
@@ -58,7 +58,7 @@ func TestReadyzReportsDatabaseHealth(t *testing.T) {
 	}
 
 	// Unreachable database (nothing listens on port 1).
-	handler = web.Router(testState(t, "postgres://patina:patina@127.0.0.1:1/none"))
+	handler = web.Router(testState(t, "postgres://patina:patina@127.0.0.1:1/none"), nil)
 	recorder = httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if recorder.Code != http.StatusServiceUnavailable {
