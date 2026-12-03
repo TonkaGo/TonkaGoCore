@@ -502,6 +502,8 @@ Zwei Konventionen dazu:
    `PATINA_VERSIONS_KEEP_DAYS_{DOCUMENTS,ASSETS,OBJECTS}`.
    Eine Version wird nur gelöscht, wenn sie **weder** zu den neuesten `keep_steps` gehört, **noch** jünger als
    `keep_days` ist, **noch** angeheftet (`pinned`) ist, **noch** die zuletzt veröffentlichte Version ist.
+   Das `keep_steps`-Fenster ist absolut: Diese Versionen bleiben unabhängig vom Alter erhalten, `keep_days`
+   greift nur außerhalb des Fensters.
    Der Job läuft periodisch im Prozess und per CLI (`patina versions cleanup --dry-run`). Bei mehreren
    Instanzen sorgt ein Postgres-Advisory-Lock dafür, dass nur eine aufräumt.
    Derselbe Job entfernt auch veraltete Entwürfe aus `version_drafts` (Standard: älter als 30 Tage).
