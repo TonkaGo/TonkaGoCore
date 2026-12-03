@@ -82,7 +82,13 @@ Nächstes kommt, welche Entscheidungen gelten.
       Child-Check), API /assets (Liste/Suche, Folder, Multipart-Upload
       64 MiB, Content mit ETag+nosniff, Versions, Metadata, Delete);
       Commits 4b62dc0. Offen: Thumbnails mit Fokuspunkt,
-      Bildbearbeitung, Studio-UI (AssetTree + AssetTab), Verwendungsnachweis
+      Bildbearbeitung, Verwendungsnachweis
+- [x] Phase 3 (2/3): Studio-Asset-UI — Header-Bereich „Assets“ mit
+      eigener Sidebar (Ordner/Dateien, lazy Children, Upload pro Ordner,
+      Schnell-Ordner), AssetTab (Bildvorschau mit Dimensionen,
+      Metadaten-Formular inkl. Alt-Text pro Sprache, Versionen,
+      Löschen); Commit 8564b2d. Offen: Thumbnails mit Fokuspunkt,
+      Bildbearbeitung, Verwendungsnachweis
 - [x] Docker (Multi-Stage, CGO_ENABLED=0, UID 10001, HEALTHCHECK), Compose,
       Helm-Chart, CI (fmt/vet/lint/govulncheck/sqlc diff/tests mit
       Postgres-Service, Docker-Build, Helm)
