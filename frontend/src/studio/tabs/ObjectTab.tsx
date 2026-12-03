@@ -7,6 +7,7 @@ import * as api from "../../api/endpoints";
 import { listLanguages } from "../../api/languages";
 import type { ClassDefinition, ClassField, ObjectDetail, ObjectNode, Version } from "../../api/types";
 import { useAuthStore } from "../auth/authStore";
+import { useOpenTab } from "../workspace/tabRoutes";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
 
@@ -27,6 +28,7 @@ type LocalizedData = Record<string, Record<string, string>>;
 
 export function ObjectTab({ objectId }: Props) {
   const csrfToken = useAuthStore((state) => state.csrfToken);
+  const openTab = useOpenTab();
   const activeKey = useTabsStore((state) => state.activeKey) ?? "";
   const setDirty = useTabsStore((state) => state.setDirty);
   const forceClose = useTabsStore((state) => state.forceClose);
@@ -258,7 +260,7 @@ export function ObjectTab({ objectId }: Props) {
   };
 
   const openObjectTab = (id: number, path: string) => {
-    useTabsStore.getState().openTab({ kind: "object", title: path, ref: id });
+    openTab({ kind: "object", title: path, ref: id });
   };
 
   const isCreate = objectId === 0;

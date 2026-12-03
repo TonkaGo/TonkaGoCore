@@ -8,7 +8,7 @@ import * as api from "../../api/endpoints";
 import type { ObjectNode } from "../../api/types";
 import { useAuthStore } from "../auth/authStore";
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
-import { useTabsStore } from "../workspace/tabsStore";
+import { useOpenTab } from "../workspace/tabRoutes";
 
 interface TreeNodeProps {
   node: ObjectNode;
@@ -21,7 +21,7 @@ function TreeNode({ node, depth, onReload }: TreeNodeProps) {
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const openTab = useTabsStore((state) => state.openTab);
+  const openTab = useOpenTab();
   const csrfToken = useAuthStore((state) => state.csrfToken);
 
   const toggle = () => {
@@ -194,7 +194,7 @@ export function ObjectTree() {
   const [roots, setRoots] = useState<ObjectNode[]>([]);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<api.SearchResult | null>(null);
-  const openTab = useTabsStore((state) => state.openTab);
+  const openTab = useOpenTab();
   const csrfToken = useAuthStore((state) => state.csrfToken);
 
   const load = useCallback(() => {
