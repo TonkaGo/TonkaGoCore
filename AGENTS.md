@@ -98,6 +98,17 @@ Nächstes kommt, welche Entscheidungen gelten.
       Speichern/Erstellen), Klassen-Editor mit Gruppe, Sprach-Presets
       (de/de_DE/de_CH/en_US/…); Klassen-Anlegen-Bug gefixt (Key wird
       mitgesendet, Duplikatnamen abgelehnt); Commits 6d9497d, 610f670
+- [x] Phase 4 (1/3): Dokumente-Fundament — Migration 0011 (sites für
+      Multi-Site mit default-Site + Default-Sprache, documents-Baum mit
+      SEO-/Nav-Feldern, translation_group, locked; document_editables
+      Live- + Draft-Tabellen), DocumentService (Tree-CRUD mit Rechten,
+      Settings, Rename/Lock, Publish mit Editables + Versions-Snapshot),
+      API /documents (+sites, publish, rename, lock); Studio:
+      Dokumenten-Baum im Inhalts-Bereich, DocumentTab mit einblendbarer
+      Einstellungs-Leiste links (Template/Sprache/SEO/Navigation) und
+      Editables + Publish rechts; Commit 932b107. Offen: Editor-iframe
+      (/__patina/edit), Sprach-Verknüpfung pro Seite, Bricks,
+      Frontend-Auslieferung mit SSR
 - [x] Docker (Multi-Stage, CGO_ENABLED=0, UID 10001, HEALTHCHECK), Compose,
       Helm-Chart, CI (fmt/vet/lint/govulncheck/sqlc diff/tests mit
       Postgres-Service, Docker-Build, Helm)
