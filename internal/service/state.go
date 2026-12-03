@@ -12,8 +12,10 @@ type AppState struct {
 	Pool     *pgxpool.Pool
 	Auth     *AuthService
 	Sessions *scs.SessionManager
+	Classes  *ClassService
+	Objects  *ObjectService
 }
 
-func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions *scs.SessionManager) *AppState {
-	return &AppState{Config: config, Pool: pool, Auth: auth, Sessions: sessions}
+func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions *scs.SessionManager, classes *ClassService, objects *ObjectService) *AppState {
+	return &AppState{Config: config, Pool: pool, Auth: auth, Sessions: sessions, Classes: classes, Objects: objects}
 }
