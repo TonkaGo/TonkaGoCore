@@ -183,6 +183,14 @@ Nächstes kommt, welche Entscheidungen gelten.
       Select editierbar, Werte über .Doc.Value; Toolbar im Editor jetzt
       ein „+ Brick“-Button mit Popup-Menü der Registry; Commits
       a88ef32, dbf6891
+- [x] Editmode-Feinschliff: Area-/Brick-Deko (Rahmen, Flächen,
+      Bereichs-/Brick-Titel) aus dem Site-Template entfernt — Vorschau
+      zeigt die echte Seite nur mit + Toolbar und Controls; Bearbeiten-
+      Button weg (Inline-Widgets genügen); Select-Editables speichern
+      jetzt (Marker ist das Select selbst, Listener direkt darauf,
+      Änderungen laufen über patchFlatEditable in den Save-Payload),
+      Demo-Template nutzt .Doc.Value für if/else-Klassen; Commits
+      1ec6260, e745fe9
 - [x] Phase 3 (3/3): Thumbnails + Bildbearbeitung — `internal/imaging`
       (reines Go: PNG/JPEG/GIF-Decode, Crop, Fokus-Crop um
       focus_x/focus_y aus den Metadaten, CatmullRom-Scaling, Encode),
