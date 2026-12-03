@@ -10,9 +10,11 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** Studio-Ablösung — das Patina-Studio (React-SPA)
-  konsumiert die JSON-API `/admin/api/v1`; danach werden die server-seitigen
-  Studio-Seiten entfernt und Docker/CI bauen das Frontend mit.
+- **Aktuelle Phase:** Studio-Ablösung abgeschlossen — das Patina-Studio
+  (React-SPA) ist die einzige Admin-Oberfläche; die server-seitigen
+  Studio-Seiten sind entfernt. `/admin` serviert die SPA, die JSON-API
+  `/admin/api/v1` ist der einzige Zugriff. E2E über die laufende API
+  verifiziert (Login → Klasse → Objekt → Versionen → Publish).
 - **Ziel:** Selbst gehostetes CMS mit Go-Backend und React-Studio, betreibbar
   per Docker **und** Kubernetes, update-fähig (eingebettete Migrationen,
   expand/contract, Rollback über Image-Tags).
@@ -78,19 +80,11 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-1. SPA-Gerüst `frontend/` (bun/Vite/TS/SCSS/zustand, API-Client aus der
-   OpenAPI-Spec, Auth-Flow) — **erledigt**, Commit e1c0caa
-2. Backend: CORS (`PATINA_CORS_ALLOWED_ORIGINS`) + SPA-Auslieferung
-   (`PATINA_ADMIN_DIST_DIR`, NotFound-Fallback) — **erledigt**, Commit
-   b8ffb9e; server-seitige Studio-Seiten entfernen erst, wenn die
-   Studio-Tabs Klassen-/Objekt-Editing voll abdecken
-3. Docker (bun-Build-Stage) + CI-Frontend-Job — **erledigt**, Commit 5db6e75
-4. Patina-Studio-Inhalt: Klassen-Tab (Editor) und Objekt-Tab (Formular aus
-   der Klassendefinition, Save/Publish/Versions-Historie), Dashboard-Tab,
-   Listen-Übersichten und Suche im Baum
-5. Danach: server-seitige Studio-Seiten entfernen; fachliche Phasen gemäß
-   `ARCHITECTURE.md` §18 (Assets mit Bildbearbeitung + Fokuspunkt,
-   Editable-Bricks, Klassen-Export/Import, Suche, SEO)
+1. Studio-Verfeinerung gemäß §18: Listen-Übersichten mit Sortierung,
+   interne Suche im Baum, Klassen-Formular-Editor statt JSON-Textarea
+2. Danach fachliche Phasen gemäß `ARCHITECTURE.md` §18 (Assets mit
+   Bildbearbeitung + Thumbnail-Fokuspunkt, Editable-Bricks,
+   Klassen-Export/Import, Mehrsprachigkeit/SEO/Navigation)
 
 ## Build/Test-Befehle
 
