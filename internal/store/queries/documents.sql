@@ -70,3 +70,7 @@ WHERE document_id = $1 ORDER BY name;
 
 -- name: ClearDocumentEditablesDraft :exec
 DELETE FROM document_editables_draft WHERE document_id = $1;
+
+-- name: SetDocumentPublished :one
+UPDATE documents SET published = $2, updated_at = now() WHERE id = $1
+RETURNING *;

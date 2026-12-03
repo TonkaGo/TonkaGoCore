@@ -129,6 +129,18 @@ func (r *Documents) SetLocked(ctx context.Context, id int64, locked bool) (core.
 	return mapDocument(row), nil
 }
 
+// SetPublished flips the published flag of a document.
+func (r *Documents) SetPublished(ctx context.Context, id int64, published bool) (core.Document, error) {
+	row, err := r.queries.SetDocumentPublished(ctx, sqlc.SetDocumentPublishedParams{
+		ID:        id,
+		Published: published,
+	})
+	if err != nil {
+		return core.Document{}, mapError(err)
+	}
+	return mapDocument(row), nil
+}
+
 // Delete removes a document row.
 func (r *Documents) Delete(ctx context.Context, id int64) error {
 	affected, err := r.queries.DeleteDocument(ctx, id)
