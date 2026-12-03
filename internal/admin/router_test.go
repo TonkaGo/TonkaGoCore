@@ -40,7 +40,7 @@ func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) 
 	classes := service.NewClassService(store.NewObjectClasses(db.Queries()))
 	objects := service.NewObjectService(store.NewObjects(db.Pool, db.Queries()), store.NewVersions(db.Queries()), store.NewObjectClasses(db.Queries()))
 	languages := service.NewLanguageService(store.NewLanguages(db.Queries()))
-	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages)
+	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())))
 	return admin.Router(state, templates), auth, db
 }
 

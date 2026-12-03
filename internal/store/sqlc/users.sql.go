@@ -10,8 +10,8 @@ import (
 )
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (username, email, password_hash, display_name, is_admin)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO users (username, email, password_hash, display_name, language, is_admin)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at
 `
@@ -21,6 +21,7 @@ type CreateUserParams struct {
 	Email        string
 	PasswordHash string
 	DisplayName  string
+	Language     string
 	IsAdmin      bool
 }
 
@@ -30,6 +31,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.Email,
 		arg.PasswordHash,
 		arg.DisplayName,
+		arg.Language,
 		arg.IsAdmin,
 	)
 	var i User
@@ -164,4 +166,44 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateUserProfile = `-- name: UpdateUserProfile :one
+UPDATE users SET email = $2, display_name = $3, language = $4, active = $5, updated_at = now()
+WHERE id = $1
+RETURNING id, username, email, password_hash, display_name, language,
+          is_admin, active, last_login_at, created_at, updated_at
+`
+
+type UpdateUserProfileParams struct {
+	ID          int64
+	Email       string
+	DisplayName string
+	Language    string
+	Active      bool
+}
+
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserProfile,
+		arg.ID,
+		arg.Email,
+		arg.DisplayName,
+		arg.Language,
+		arg.Active,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.DisplayName,
+		&i.Language,
+		&i.IsAdmin,
+		&i.Active,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

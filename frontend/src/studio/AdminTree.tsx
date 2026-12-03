@@ -61,6 +61,14 @@ export function AdminTree() {
           </li>
         ))}
       </ul>
+      <h2>Benutzer</h2>
+      <button
+        type="button"
+        className="sidebar-action"
+        onClick={() => openTab({ kind: "users", title: "Benutzer", ref: 0 })}
+      >
+        Benutzerverwaltung öffnen
+      </button>
     </div>
   );
 }

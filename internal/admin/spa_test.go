@@ -35,7 +35,7 @@ func spaState(t *testing.T, db *dbtest.DB, distDir string) *service.AppState {
 	sessionStore := pgxstore.NewWithCleanupInterval(db.Pool, 0)
 	t.Cleanup(sessionStore.StopCleanup)
 	sessions := service.NewSessionManagerWithStore(sessionStore, false)
-	return service.NewAppState(config, db.Pool, auth, sessions, classes, objects, nil)
+	return service.NewAppState(config, db.Pool, auth, sessions, classes, objects, nil, nil)
 }
 
 func TestCORSAllowsConfiguredOrigins(t *testing.T) {
