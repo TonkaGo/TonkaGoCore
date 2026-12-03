@@ -10,9 +10,10 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** M3 abgeschlossen — Store-Layer (goose-Migrationen,
-  sqlc, Repositories, DB-Tests) portiert; `internal/core` vollständig
-  (48 Tests grün); Rust unverändert unter `legacy-rust/`.
+- **Aktuelle Phase:** M4 abgeschlossen — Config, Argon2id, AuthService,
+  Sessions (scs+pgxstore), Render-Engine, health-Routen und Admin-UI
+  portiert; App-Läufe lokal per Test-Postgres verifiziert. Rust unverändert
+  unter `legacy-rust/`.
   `ARCHITECTURE_GO.md` ist das verbindliche Arbeitsdokument für den Port
   (inkl. §5.7 Versionierung); `ARCHITECTURE.md` (Rust) bleibt unangetastet
   und wird erst bei der Abnahme ersetzt.
@@ -21,7 +22,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Der Rust-Code bleibt unter `legacy-rust/` liegen, bis der Port vollständig
   verifiziert ist und die User explizit dem Löschen zustimmt.
 - **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core` (✓) →
-  M3 Store (✓) → M4 Render+Web →
+  M3 Store (✓) → M4 Render+Web+Admin (✓) →
   M5 Admin+CLI → M6 Docker+Deployment → M7 CI vollständig → M8
   Doku/ARCHITECTURE-Update, `docs/port-notes.md`, Aufräumen.
   DoD je Milestone: `gofmt -l .` leer, `go vet ./...`, `golangci-lint run`,
@@ -74,6 +75,15 @@ Nächstes kommt, welche Entscheidungen gelten.
       `newTestDB`/`TEST_DATABASE_URL`, PATINA_KEEP_TEST_DB zum Debuggen),
       `scripts/test-db.sh` (Throwaway-Postgres 16), Postgres-Service in der
       CI, Commit 6e0994a
+- [x] M4: `service`+`render`+`web`+`admin` — Config (alle `PATINA_*`-Vars,
+      Rust-parity), Argon2id PHC (Parameter aus dem Hash, constant-time,
+      Dummy-Hash-Timing bei unbekanntem User, Cross-Language-Test gegen
+      argon2-cffi), AuthService über Interfaces, Sessions scs+pgxstore
+      (Migration `0004`, Idle 8h + absolut 24h, Session-Rotation beim
+      Login), Render-Engine html/template mit `data/templates`-Override,
+      Admin-Templates Tera→Go, `/healthz`+`/readyz` (chi), Admin-UI
+      Login/Logout/Dashboard mit constant-time CSRF; Commits b131471,
+      b7fa3e7, b2dab2f, 606af53
 
 ## Entscheidungen (M0, verbindlich)
 
@@ -100,12 +110,11 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-- M4: `service` + `render` + `web` + `admin` — Argon2id-Port (PHC),
-  Config via koanf (alle `PATINA_*`-Vars), Sessions mit scs+pgxstore
-  (inkl. Migration `0004`), Login/CSRF (constant-time), Templates Tera→Go,
-  `/healthz`+`/readyz`; zuerst vertikale Scheibe Config+Password+Users-Service
-- Danach: M5 CLI (`serve`, `migrate [status]`, `version`, `user ...`,
-  `cache clear`)
+- M5: CLI (`serve`, `migrate [status]`, `version`, `user
+  create|reset-password|list`, `cache clear`) — stdlib `flag` +
+  Subcommand-Switch, Parität mit `legacy-rust/crates/patina-cli/src/main.rs`
+- Danach: M6 Docker+Deployment (debian:bookworm-slim, UID 10001,
+  HEALTHCHECK), Compose-Smoke-Test
 
 ## Build/Test-Befehle
 
