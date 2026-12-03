@@ -4,13 +4,8 @@
 import { useEffect, useMemo, useState } from "react";
 
 import * as api from "../../api/endpoints";
-import type {
-  ClassDefinition,
-  ClassField,
-  ObjectDetail,
-  ObjectNode,
-  Version,
-} from "../../api/types";
+import { listLanguages } from "../../api/languages";
+import type { ClassDefinition, ClassField, ObjectDetail, ObjectNode, Version } from "../../api/types";
 import { useAuthStore } from "../auth/authStore";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
@@ -24,8 +19,11 @@ interface FormState {
   kind: "folder" | "object";
   className: string;
   parent: string;
-  data: Record<string, string>; // field name -> raw input
+  data: Record<string, string>; // field name -> raw input (non-localized)
 }
+
+// Localized fields hold one raw input per language code.
+type LocalizedData = Record<string, Record<string, string>>;
 
 export function ObjectTab({ objectId }: Props) {
   const csrfToken = useAuthStore((state) => state.csrfToken);
@@ -43,6 +41,9 @@ export function ObjectTab({ objectId }: Props) {
   const [detail, setDetail] = useState<ObjectDetail | null>(null);
   const [folders, setFolders] = useState<{ id: number; path: string }[]>([]);
   const [classNames, setClassNames] = useState<string[]>([]);
+  const [languages, setLanguages] = useState<{ code: string; name: string; is_default: boolean }[]>([]);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("");
+  const [localizedData, setLocalizedData] = useState<LocalizedData>({});
   const [baseVersion, setBaseVersion] = useState(0);
   const [published, setPublished] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +74,19 @@ export function ObjectTab({ objectId }: Props) {
     void collectFolders().catch(() => {
       // The tree still works; the selector just stays empty.
     });
+    void listLanguages()
+      .then((loaded) => {
+        const active = loaded.filter((language) => language.active);
+        setLanguages(active);
+        const preferred = active.find((language) => language.is_default) ?? active[0];
+        if (preferred) {
+          setSelectedLanguage((current) => current || preferred.code);
+        }
+      })
+      .catch(() => {
+        // Without configured languages localized fields fall back to "de".
+        setSelectedLanguage((current) => current || "de");
+      });
   }, []);
 
   useEffect(() => {
@@ -94,6 +108,7 @@ export function ObjectTab({ objectId }: Props) {
           parent: object.parent_id ? String(object.parent_id) : "",
           data: flattenData(loaded.class_definition, object.data),
         });
+        setLocalizedData(flattenLocalized(loaded.class_definition, object.data));
       })
       .catch((err) => setError(messageOf(err)));
   }, [objectId]);
@@ -119,10 +134,26 @@ export function ObjectTab({ objectId }: Props) {
       return result;
     }
     for (const field of definition.fields) {
+      if (field.localized) {
+        // Merge: other languages keep their values, the selected one is
+        // replaced by the current input.
+        const existing = localizedData[field.name] ?? {};
+        result[field.name] = { ...existing, [selectedLanguage]: state.data[field.name] ?? "" };
+        continue;
+      }
       const raw = state.data[field.name] ?? "";
       result[field.name] = parseFieldValue(field, raw);
     }
     return result;
+  };
+
+  // setLocalizedField updates one language of one localized field.
+  const setLocalizedField = (field: ClassField, language: string, value: string) => {
+    setLocalizedData((current) => ({
+      ...current,
+      [field.name]: { ...(current[field.name] ?? {}), [language]: value },
+    }));
+    setDirty(activeKey, true);
   };
 
   const save = async () => {
@@ -235,6 +266,21 @@ export function ObjectTab({ objectId }: Props) {
       {notice && <p className="ok">{notice}</p>}
       {detail && published && <p className="ok">veröffentlicht</p>}
 
+      {languages.length > 0 && (
+        <div className="language-switcher">
+          {languages.map((language) => (
+            <button
+              key={language.code}
+              type="button"
+              className={`language-chip ${language.code === selectedLanguage ? "chip-active" : ""}`}
+              onClick={() => setSelectedLanguage(language.code)}
+            >
+              {language.code.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
+
       {isCreate && (
         <>
           <label>
@@ -282,7 +328,22 @@ export function ObjectTab({ objectId }: Props) {
 
       {definition &&
         definition.fields.map((field) => (
-          <FieldInput key={field.name} field={field} value={state.data[field.name] ?? ""} onChange={setField} />
+          <FieldInput
+            key={field.name}
+            field={field}
+            value={
+              field.localized
+                ? localizedData[field.name]?.[selectedLanguage] ?? ""
+                : state.data[field.name] ?? ""
+            }
+            onChange={(changedField, value) => {
+              if (changedField.localized) {
+                setLocalizedField(changedField, selectedLanguage, value);
+              } else {
+                setField(changedField, value);
+              }
+            }}
+          />
         ))}
 
       <div className="actions">
@@ -341,8 +402,8 @@ export function ObjectTab({ objectId }: Props) {
 
 // --- field rendering helpers ---
 
-// flattenData turns stored object data (with localized maps and arrays)
-// into raw input values for the form.
+// flattenData turns stored object data into raw inputs for the
+// non-localized fields (localized fields live in localizedData).
 function flattenData(definition: ClassDefinition | null, data: unknown): Record<string, string> {
   const result: Record<string, string> = {};
   if (!definition || typeof data !== "object" || data === null) {
@@ -350,15 +411,12 @@ function flattenData(definition: ClassDefinition | null, data: unknown): Record<
   }
   const stored = data as Record<string, unknown>;
   for (const field of definition.fields) {
+    if (field.localized) {
+      continue;
+    }
     const value = stored[field.name];
     if (value === undefined || value === null) {
       result[field.name] = "";
-      continue;
-    }
-    if (field.localized && typeof value === "object" && value !== null) {
-      // v1: one input per localized field, defaulting to "de".
-      const languages = value as Record<string, unknown>;
-      result[field.name] = String(languages["de"] ?? "");
       continue;
     }
     if (Array.isArray(value)) {
@@ -370,11 +428,31 @@ function flattenData(definition: ClassDefinition | null, data: unknown): Record<
   return result;
 }
 
+// flattenLocalized extracts the per-language raw inputs of localized
+// fields (missing languages stay empty strings on access).
+function flattenLocalized(definition: ClassDefinition | null, data: unknown): LocalizedData {
+  const result: LocalizedData = {};
+  if (!definition || typeof data !== "object" || data === null) {
+    return result;
+  }
+  const stored = data as Record<string, unknown>;
+  for (const field of definition.fields) {
+    if (!field.localized) {
+      continue;
+    }
+    const value = stored[field.name];
+    if (value !== undefined && value !== null && typeof value === "object" && !Array.isArray(value)) {
+      const languages = value as Record<string, unknown>;
+      result[field.name] = Object.fromEntries(
+        Object.entries(languages).map(([code, content]) => [code, String(content ?? "")]),
+      );
+    }
+  }
+  return result;
+}
+
 // parseFieldValue turns the raw input into the stored JSON shape.
 function parseFieldValue(field: ClassField, raw: string): unknown {
-  if (field.localized) {
-    return { de: raw };
-  }
   switch (field.type) {
     case "asset":
     case "relation":

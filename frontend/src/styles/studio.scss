@@ -304,3 +304,53 @@
   width: 100%;
   margin-bottom: var(--patina-space-2);
 }
+
+// --- language switcher and admin area ---
+
+.language-switcher {
+  display: flex;
+  gap: var(--patina-space-2);
+  margin-bottom: var(--patina-space-3);
+}
+
+.language-chip {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+
+  &.chip-active {
+    background: var(--patina-color-primary);
+    color: #fff;
+    border-color: var(--patina-color-primary);
+  }
+}
+
+.studio-areas {
+  display: flex;
+  gap: var(--patina-space-1);
+
+  button {
+    border: none;
+    background: none;
+    padding: 0.4rem 0.8rem;
+    border-radius: var(--patina-radius-sm);
+
+    &:hover {
+      background: var(--patina-color-surface-muted);
+    }
+
+    &.area-active {
+      background: var(--patina-color-primary);
+      color: #fff;
+    }
+  }
+}
+
+.sidebar-action {
+  width: 100%;
+  margin-bottom: var(--patina-space-2);
+  text-align: left;
+}
+
+.row-active {
+  background: var(--patina-color-surface-muted);
+}

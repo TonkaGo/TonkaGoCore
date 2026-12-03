@@ -11,6 +11,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -64,6 +65,10 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 	if errors.As(err, &schemaErr) {
 		return http.StatusBadRequest, "validation_failed", schemaErr.Error(), nil
 	}
+	var validationErr *service.ValidationError
+	if errors.As(err, &validationErr) {
+		return http.StatusBadRequest, "validation_failed", validationErr.Message, validationErr.Fields
+	}
 	return http.StatusInternalServerError, "internal_error", "internal server error", nil
 }
 
@@ -104,6 +109,10 @@ func apiRouter(state *service.AppState) chi.Router {
 	api.Get("/objects/{id}", apiGetObject(state))
 	api.Get("/search", apiSearch(state))
 	api.Get("/fieldtypes", apiFieldTypes(state))
+	api.Get("/languages", apiListLanguages(state))
+	api.Post("/languages", apiWithCSRF(state, apiCreateLanguage(state)))
+	api.Put("/languages/{code}", apiWithCSRF(state, apiUpdateLanguage(state)))
+	api.Delete("/languages/{code}", apiWithCSRF(state, apiDeleteLanguage(state)))
 	api.Put("/objects/{id}", apiWithCSRF(state, apiSaveObject(state)))
 	api.Post("/objects/{id}/publish", apiWithCSRF(state, apiPublishObject(state)))
 	api.Post("/objects/{id}/unpublish", apiWithCSRF(state, apiUnpublishObject(state)))
@@ -434,6 +443,109 @@ func apiFieldTypes(state *service.AppState) http.HandlerFunc {
 			})
 		}
 		writeJSON(w, http.StatusOK, types)
+	}
+}
+
+// --- languages ---
+
+func languageMap(language core.Language) map[string]any {
+	return map[string]any{
+		"code":       language.Code,
+		"name":       language.Name,
+		"is_default": language.IsDefault,
+		"active":     language.Active,
+		"fallback":   language.Fallback,
+	}
+}
+
+func apiListLanguages(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		languages, err := state.Languages.List(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(languages))
+		for _, language := range languages {
+			rows = append(rows, languageMap(language))
+		}
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+func apiCreateLanguage(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Code      string `json:"code"`
+			Name      string `json:"name"`
+			IsDefault bool   `json:"is_default"`
+			Active    bool   `json:"active"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		created, err := state.Languages.Create(r.Context(), access, core.Language{
+			Code:      strings.ToLower(strings.TrimSpace(request.Code)),
+			Name:      request.Name,
+			IsDefault: request.IsDefault,
+			Active:    request.Active,
+		})
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, languageMap(created))
+	}
+}
+
+func apiUpdateLanguage(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		code := chi.URLParam(r, "code")
+		var request struct {
+			Name      string `json:"name"`
+			IsDefault bool   `json:"is_default"`
+			Active    bool   `json:"active"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		updated, err := state.Languages.Update(r.Context(), access, code, core.Language{
+			Name:      request.Name,
+			IsDefault: request.IsDefault,
+			Active:    request.Active,
+		})
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, languageMap(updated))
+	}
+}
+
+func apiDeleteLanguage(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if err := state.Languages.Delete(r.Context(), access, chi.URLParam(r, "code")); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

@@ -8,14 +8,15 @@ import (
 // AppState bundles everything handlers need. Dependencies are wired in
 // cmd/patina; there is no mutable global state.
 type AppState struct {
-	Config   Config
-	Pool     *pgxpool.Pool
-	Auth     *AuthService
-	Sessions *scs.SessionManager
-	Classes  *ClassService
-	Objects  *ObjectService
+	Config    Config
+	Pool      *pgxpool.Pool
+	Auth      *AuthService
+	Sessions  *scs.SessionManager
+	Classes   *ClassService
+	Objects   *ObjectService
+	Languages *LanguageService
 }
 
-func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions *scs.SessionManager, classes *ClassService, objects *ObjectService) *AppState {
-	return &AppState{Config: config, Pool: pool, Auth: auth, Sessions: sessions, Classes: classes, Objects: objects}
+func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions *scs.SessionManager, classes *ClassService, objects *ObjectService, languages *LanguageService) *AppState {
+	return &AppState{Config: config, Pool: pool, Auth: auth, Sessions: sessions, Classes: classes, Objects: objects, Languages: languages}
 }

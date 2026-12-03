@@ -25,3 +25,12 @@ type NewUser struct {
 	DisplayName  string
 	IsAdmin      bool
 }
+
+// Language is a configured CMS language (languages table, §5.2).
+type Language struct {
+	Code      string
+	Name      string
+	IsDefault bool
+	Active    bool
+	Fallback  *string
+}
