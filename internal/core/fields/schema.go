@@ -59,19 +59,19 @@ func (e *SchemaError) Error() string {
 
 // FieldDefinition is one field of a class definition.
 type FieldDefinition struct {
-	Name           string
-	FieldType      FieldType
-	Required       bool
-	Localized      bool
-	Options        []string
-	AllowedClasses []string
-	Allowed        []string
+	Name           string    `json:"name"`
+	FieldType      FieldType `json:"type"`
+	Required       bool      `json:"required,omitempty"`
+	Localized      bool      `json:"localized,omitempty"`
+	Options        []string  `json:"options,omitempty"`
+	AllowedClasses []string  `json:"allowed_classes,omitempty"`
+	Allowed        []string  `json:"allowed,omitempty"`
 }
 
 // ClassDefinition is a parsed class definition (ARCHITECTURE.md §7).
 type ClassDefinition struct {
-	Name   string
-	Fields []FieldDefinition
+	Name   string            `json:"name,omitempty"`
+	Fields []FieldDefinition `json:"fields"`
 }
 
 // reservedFieldNames collide with columns of the objects table.

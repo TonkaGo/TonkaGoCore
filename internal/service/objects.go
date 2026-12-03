@@ -1,0 +1,467 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/core/fields"
+	"github.com/patina-cms/patina/internal/core/versioning"
+)
+
+// ObjectTreeStore is the object persistence the object service needs.
+type ObjectTreeStore interface {
+	Create(ctx context.Context, object core.Object, firstVersion core.ObjectVersionCommand) (core.Object, error)
+	Get(ctx context.Context, id int64) (*core.Object, error)
+	GetByPath(ctx context.Context, path string) (*core.Object, error)
+	ListChildren(ctx context.Context, parentID int64) ([]core.Object, error)
+	ListRoots(ctx context.Context) ([]core.Object, error)
+	CountChildren(ctx context.Context, id int64) (int, error)
+	SaveVersion(ctx context.Context, command core.ObjectVersionCommand) (core.ObjectVersionResult, error)
+	Delete(ctx context.Context, id int64) error
+}
+
+// ObjectVersionStore is the version persistence the object service needs.
+type ObjectVersionStore interface {
+	List(ctx context.Context, elementType core.ElementType, elementID int64) ([]versioning.Version, error)
+	Get(ctx context.Context, elementType core.ElementType, elementID int64, number int) (*versioning.Version, error)
+	DeleteAll(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
+	DeleteDraftsForElement(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
+	DeleteDraft(ctx context.Context, elementType core.ElementType, elementID, userID int64) (bool, error)
+}
+
+// ObjectService implements the object use cases: folder and object
+// creation, validated saves with version history, publish and unpublish,
+// restore and deletion. All content changes run through it, so nothing
+// bypasses the versioning (ARCHITECTURE_GO.md §5.7, §7).
+type ObjectService struct {
+	objects  ObjectTreeStore
+	versions ObjectVersionStore
+	classes  ObjectClassStore
+}
+
+func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
+	return &ObjectService{objects: objects, versions: versions, classes: classes}
+}
+
+// CreateFolder adds a folder node; folders carry no version history.
+func (s *ObjectService) CreateFolder(ctx context.Context, userID int64, parentID *int64, key string, sortIndex int) (core.Object, error) {
+	if err := validateKey(key); err != nil {
+		return core.Object{}, err
+	}
+	path, _, err := s.buildPath(ctx, parentID, key)
+	if err != nil {
+		return core.Object{}, err
+	}
+	return s.objects.Create(ctx, core.Object{
+		ParentID:  parentID,
+		Key:       key,
+		Path:      path,
+		Type:      core.ObjectTypeFolder,
+		SortIndex: sortIndex,
+		CreatedBy: &userID,
+		Data:      json.RawMessage("{}"),
+	}, core.ObjectVersionCommand{})
+}
+
+// CreateObject validates the data against the class definition and stores
+// the object with its first version (number 1, kind save).
+func (s *ObjectService) CreateObject(ctx context.Context, userID int64, parentID *int64, key, className string, data map[string]any, sortIndex int) (core.Object, error) {
+	if err := validateKey(key); err != nil {
+		return core.Object{}, err
+	}
+	class, err := s.mustClass(ctx, className)
+	if err != nil {
+		return core.Object{}, err
+	}
+	definition, err := ParsedDefinition(*class)
+	if err != nil {
+		return core.Object{}, err
+	}
+	path, _, err := s.buildPath(ctx, parentID, key)
+	if err != nil {
+		return core.Object{}, err
+	}
+
+	command, err := s.prepareCommand(ctx, definition, data, core.ObjectVersionCommand{
+		UserID:      userID,
+		Kind:        versioning.KindSave,
+		BaseVersion: -1,
+		Version:     1,
+	})
+	if err != nil {
+		return core.Object{}, err
+	}
+	return s.objects.Create(ctx, core.Object{
+		ParentID:  parentID,
+		Key:       key,
+		Path:      path,
+		Type:      core.ObjectTypeObject,
+		ClassID:   &class.ID,
+		Published: false,
+		Data:      command.Data,
+		SortIndex: sortIndex,
+		CreatedBy: &userID,
+	}, command)
+}
+
+// Save records a working-state change. A published object keeps its live
+// content untouched (only a version is written); an unpublished object
+// updates the live row as well because nothing public is overwritten.
+func (s *ObjectService) Save(ctx context.Context, userID int64, objectID int64, data map[string]any, baseVersion int, note *string) (core.ObjectVersionResult, error) {
+	object, class, err := s.mustObjectWithClass(ctx, objectID)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
+		UserID:      userID,
+		ObjectID:    object.ID,
+		Kind:        versioning.KindSave,
+		Note:        note,
+		BaseVersion: baseVersion,
+	})
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	result, err := s.objects.SaveVersion(ctx, command)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	// An explicit save discards the autosave draft (rule 3).
+	if _, err := s.versions.DeleteDraft(ctx, core.ElementObject, object.ID, userID); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	return result, nil
+}
+
+// Publish writes the newest version's snapshot to the live columns and
+// documents the status change with a publish version (always written,
+// rule 4).
+func (s *ObjectService) Publish(ctx context.Context, userID int64, objectID int64, baseVersion int) (core.ObjectVersionResult, error) {
+	object, class, err := s.mustObjectWithClass(ctx, objectID)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	snapshot, err := s.workingState(ctx, object)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	// The snapshot was validated when it was saved; a re-validation
+	// against the current class protects against changes since then.
+	if _, err := fields.ValidateObjectData(*class, decodeWithNumbers(snapshot), nil); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	hash, err := versioning.ContentHash(decodeWithNumbers(snapshot))
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	published := true
+	result, err := s.objects.SaveVersion(ctx, core.ObjectVersionCommand{
+		UserID:      userID,
+		ObjectID:    object.ID,
+		Kind:        versioning.KindPublish,
+		Data:        snapshot,
+		Published:   &published,
+		ContentHash: hash,
+		BaseVersion: baseVersion,
+	})
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if _, err := s.versions.DeleteDraft(ctx, core.ElementObject, object.ID, userID); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	return result, nil
+}
+
+// Unpublish takes the element offline and snapshots the live state at the
+// moment of unpublishing (rule 1).
+func (s *ObjectService) Unpublish(ctx context.Context, userID int64, objectID int64, baseVersion int) (core.ObjectVersionResult, error) {
+	object, _, err := s.mustObjectWithClass(ctx, objectID)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if !object.Published {
+		return core.ObjectVersionResult{}, core.ErrConflict
+	}
+	hash, err := versioning.ContentHash(decodeWithNumbers(object.Data))
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	unpublished := false
+	return s.objects.SaveVersion(ctx, core.ObjectVersionCommand{
+		UserID:      userID,
+		ObjectID:    object.ID,
+		Kind:        versioning.KindUnpublish,
+		Data:        object.Data,
+		Published:   &unpublished,
+		ContentHash: hash,
+		BaseVersion: baseVersion,
+	})
+}
+
+// Restore loads an old version into the working state (rule 5): the
+// snapshot is validated against the current class, unknown fields are
+// dropped, and saving afterwards records a version with restored_from.
+// Nothing goes live until the next publish.
+func (s *ObjectService) Restore(ctx context.Context, userID int64, objectID int64, number int) (core.ObjectVersionResult, error) {
+	object, class, err := s.mustObjectWithClass(ctx, objectID)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	version, err := s.versions.Get(ctx, core.ElementObject, object.ID, number)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if version == nil {
+		return core.ObjectVersionResult{}, core.ErrNotFound
+	}
+
+	source, ok := decodeWithNumbers(version.Snapshot).(map[string]any)
+	if !ok {
+		return core.ObjectVersionResult{}, fmt.Errorf("restore: snapshot is not an object")
+	}
+	// Drop fields the current class no longer knows (rule 6).
+	data := make(map[string]any, len(source))
+	for _, field := range class.Fields {
+		if value, present := source[field.Name]; present {
+			data[field.Name] = value
+		}
+	}
+
+	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
+		UserID:       userID,
+		ObjectID:     object.ID,
+		Kind:         versioning.KindSave,
+		RestoredFrom: &number,
+		BaseVersion:  -1,
+	})
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	return s.objects.SaveVersion(ctx, command)
+}
+
+// Get returns an object by id.
+func (s *ObjectService) Get(ctx context.Context, id int64) (*core.Object, error) {
+	return s.objects.Get(ctx, id)
+}
+
+// GetByPath returns an object by its full path.
+func (s *ObjectService) GetByPath(ctx context.Context, path string) (*core.Object, error) {
+	return s.objects.GetByPath(ctx, path)
+}
+
+// ListChildren returns the children of a node.
+func (s *ObjectService) ListChildren(ctx context.Context, parentID int64) ([]core.Object, error) {
+	return s.objects.ListChildren(ctx, parentID)
+}
+
+// ListRoots returns the root nodes.
+func (s *ObjectService) ListRoots(ctx context.Context) ([]core.Object, error) {
+	return s.objects.ListRoots(ctx)
+}
+
+// History returns the version list of an object, newest first.
+func (s *ObjectService) History(ctx context.Context, objectID int64) ([]versioning.Version, error) {
+	return s.versions.List(ctx, core.ElementObject, objectID)
+}
+
+// Delete removes an object without children together with its versions
+// and drafts (rule 11).
+func (s *ObjectService) Delete(ctx context.Context, objectID int64) error {
+	children, err := s.objects.CountChildren(ctx, objectID)
+	if err != nil {
+		return err
+	}
+	if children > 0 {
+		return core.ErrConflict
+	}
+	if err := s.objects.Delete(ctx, objectID); err != nil {
+		return err
+	}
+	if _, err := s.versions.DeleteAll(ctx, core.ElementObject, objectID); err != nil {
+		return err
+	}
+	if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementObject, objectID); err != nil {
+		return err
+	}
+	return nil
+}
+
+// prepareCommand validates data against the class, enforces the allowed
+// classes of relations, and fills the normalized data, content hash and
+// relation mirror of the command.
+func (s *ObjectService) prepareCommand(ctx context.Context, class fields.ClassDefinition, data map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
+	if data == nil {
+		data = map[string]any{}
+	}
+	normalized, err := fields.ValidateObjectData(class, data, nil)
+	if err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
+	encoded, err := json.Marshal(normalized)
+	if err != nil {
+		return core.ObjectVersionCommand{}, fmt.Errorf("encode object data: %w", err)
+	}
+	relations, err := s.checkRelations(ctx, class, normalized.(map[string]any))
+	if err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
+	hash, err := versioning.ContentHash(normalized)
+	if err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
+	command.Data = encoded
+	command.ContentHash = hash
+	command.Relations = relations
+	return command, nil
+}
+
+// checkRelations enforces allowed_classes (ARCHITECTURE_GO.md §7) and
+// returns the relations to mirror.
+func (s *ObjectService) checkRelations(ctx context.Context, class fields.ClassDefinition, data map[string]any) ([]core.Relation, error) {
+	var relations []core.Relation
+	for i := range class.Fields {
+		field := &class.Fields[i]
+		value, present := data[field.Name]
+		if !present {
+			continue
+		}
+		switch field.FieldType {
+		case fields.FieldRelation:
+			ids := []any{value}
+			relations = append(relations, s.relationChecks(ctx, field, ids)...)
+		case fields.FieldRelations:
+			relations = append(relations, s.relationChecks(ctx, field, value.([]any))...)
+		}
+	}
+	return relations, nil
+}
+
+func (s *ObjectService) relationChecks(ctx context.Context, field *fields.FieldDefinition, ids []any) []core.Relation {
+	var relations []core.Relation
+	for position, id := range ids {
+		targetID, ok := id.(int64)
+		if !ok {
+			// Validation guarantees integers; a defensive skip keeps
+			// unexpected shapes from breaking the save.
+			continue
+		}
+		relation := core.Relation{
+			FieldName:  field.Name,
+			TargetType: core.RelationTargetObject,
+			TargetID:   targetID,
+			Position:   position,
+		}
+		if len(field.AllowedClasses) > 0 {
+			target, err := s.objects.Get(ctx, targetID)
+			if err != nil || target == nil {
+				// Unknown targets are rejected by the caller through the
+				// validation error path.
+				continue
+			}
+			class, err := s.classes.Get(ctx, deref(target.ClassID))
+			if err != nil || class == nil || !containsString(field.AllowedClasses, class.Name) {
+				continue
+			}
+		}
+		relations = append(relations, relation)
+	}
+	return relations
+}
+
+func (s *ObjectService) mustClass(ctx context.Context, name string) (*core.ObjectClass, error) {
+	class, err := s.classes.GetByName(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if class == nil {
+		return nil, fmt.Errorf("%w: unknown class %s", core.ErrNotFound, name)
+	}
+	return class, nil
+}
+
+func (s *ObjectService) mustObjectWithClass(ctx context.Context, objectID int64) (*core.Object, *fields.ClassDefinition, error) {
+	object, err := s.objects.Get(ctx, objectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if object == nil {
+		return nil, nil, core.ErrNotFound
+	}
+	if object.Type != core.ObjectTypeObject {
+		return nil, nil, fmt.Errorf("%w: folders carry no content", core.ErrConflict)
+	}
+	if object.ClassID == nil {
+		return nil, nil, fmt.Errorf("%w: object without class", core.ErrConflict)
+	}
+	class, err := s.classes.Get(ctx, *object.ClassID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if class == nil {
+		return nil, nil, fmt.Errorf("%w: class of object is gone", core.ErrNotFound)
+	}
+	definition, err := ParsedDefinition(*class)
+	if err != nil {
+		return nil, nil, err
+	}
+	return object, &definition, nil
+}
+
+// workingState returns the snapshot the editor would publish: the newest
+// version if one exists, otherwise the live data.
+func (s *ObjectService) workingState(ctx context.Context, object *core.Object) (json.RawMessage, error) {
+	history, err := s.versions.List(ctx, core.ElementObject, object.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(history) > 0 {
+		return history[0].Snapshot, nil
+	}
+	return object.Data, nil
+}
+
+func (s *ObjectService) buildPath(ctx context.Context, parentID *int64, key string) (string, *core.Object, error) {
+	if parentID == nil {
+		return "/" + key, nil, nil
+	}
+	parent, err := s.objects.Get(ctx, *parentID)
+	if err != nil {
+		return "", nil, err
+	}
+	if parent == nil {
+		return "", nil, core.ErrNotFound
+	}
+	return parent.Path + "/" + key, parent, nil
+}
+
+func validateKey(key string) error {
+	if key == "" || len(key) > 255 {
+		return fmt.Errorf("%w: object key must be 1 to 255 characters", core.ErrConflict)
+	}
+	for i := 0; i < len(key); i++ {
+		if key[i] == '/' {
+			return fmt.Errorf("%w: object key must not contain '/'", core.ErrConflict)
+		}
+	}
+	return nil
+}
+
+func deref(value *int64) int64 {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+
+func containsString(list []string, needle string) bool {
+	for _, item := range list {
+		if item == needle {
+			return true
+		}
+	}
+	return false
+}

@@ -286,6 +286,36 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (V
 	return i, err
 }
 
+const listVersionedElements = `-- name: ListVersionedElements :many
+SELECT DISTINCT element_type, element_id FROM versions
+ORDER BY element_type, element_id
+`
+
+type ListVersionedElementsRow struct {
+	ElementType string
+	ElementID   int64
+}
+
+func (q *Queries) ListVersionedElements(ctx context.Context) ([]ListVersionedElementsRow, error) {
+	rows, err := q.db.Query(ctx, listVersionedElements)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVersionedElementsRow{}
+	for rows.Next() {
+		var i ListVersionedElementsRow
+		if err := rows.Scan(&i.ElementType, &i.ElementID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVersions = `-- name: ListVersions :many
 SELECT id, element_type, element_id, version_number, kind,
        user_id, note, restored_from, schema_version, content_hash,

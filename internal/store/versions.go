@@ -205,6 +205,23 @@ func (r *Versions) DeleteStaleDrafts(ctx context.Context, days int) (int64, erro
 	return affected, nil
 }
 
+// ListVersionedElements returns every element that has versions, for the
+// cleanup job.
+func (r *Versions) ListVersionedElements(ctx context.Context) ([]versioning.VersionedElement, error) {
+	rows, err := r.queries.ListVersionedElements(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	elements := make([]versioning.VersionedElement, 0, len(rows))
+	for _, row := range rows {
+		elements = append(elements, versioning.VersionedElement{
+			ElementType: core.ElementType(row.ElementType),
+			ElementID:   row.ElementID,
+		})
+	}
+	return elements, nil
+}
+
 func mapVersion(row sqlc.Version) versioning.Version {
 	return versioning.Version{
 		ID:            row.ID,
