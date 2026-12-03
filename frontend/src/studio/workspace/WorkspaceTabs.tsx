@@ -2,6 +2,7 @@
 // below. Close attempts on dirty tabs are confirmed.
 import { ClassTab } from "../tabs/ClassTab";
 import { DashboardTab } from "../tabs/DashboardTab";
+import { LanguageTab } from "../tabs/LanguageTab";
 import { ObjectTab } from "../tabs/ObjectTab";
 import { useTabsStore } from "./tabsStore";
 
@@ -53,8 +54,9 @@ export function WorkspaceTabs() {
       </div>
       <div className="tab-content">
         {active?.kind === "dashboard" && <DashboardTab />}
-        {active?.kind === "class" && <ClassTab classId={active.ref} />}
-        {active?.kind === "object" && <ObjectTab objectId={active.ref} />}
+        {active?.kind === "class" && <ClassTab classId={Number(active.ref)} />}
+        {active?.kind === "object" && <ObjectTab objectId={Number(active.ref)} />}
+        {active?.kind === "language" && <LanguageTab code={String(active.ref)} />}
         {active?.dirty && active.kind !== "dashboard" && (
           <p className="dirty-hint">Ungespeicherte Änderungen – erst speichern.</p>
         )}

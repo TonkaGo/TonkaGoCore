@@ -8,6 +8,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Language struct {
+	Code      string
+	Name      string
+	IsDefault bool
+	Active    bool
+	Fallback  *string
+}
+
 type Object struct {
 	ID        int64
 	ParentID  *int64
