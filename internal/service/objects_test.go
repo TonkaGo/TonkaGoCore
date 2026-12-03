@@ -106,7 +106,7 @@ func TestObjectRightsAreEnforced(t *testing.T) {
 
 func mustClass(t *testing.T, f fixtures, name, definition string) core.ObjectClass {
 	t.Helper()
-	class, err := f.classes.Create(t.Context(), adminAccess(), name, json.RawMessage(definition))
+	class, err := f.classes.Create(t.Context(), adminAccess(), name, name, json.RawMessage(definition))
 	if err != nil {
 		t.Fatalf("create class %s: %v", name, err)
 	}
@@ -152,14 +152,14 @@ func TestClassLifecycle(t *testing.T) {
 	}
 
 	// Invalid definitions are rejected before reaching the database.
-	if _, err := f.classes.Create(ctx, adminAccess(), "Broken", json.RawMessage(`{"fields": [{"name": "title", "type": "nosuchtype"}]}`)); err == nil {
+	if _, err := f.classes.Create(ctx, adminAccess(), "broken", "Broken", json.RawMessage(`{"fields": [{"name": "title", "type": "nosuchtype"}]}`)); err == nil {
 		t.Fatal("unknown field type must be rejected")
 	}
-	if _, err := f.classes.Create(ctx, adminAccess(), "bad name", json.RawMessage(`{}`)); err == nil {
+	if _, err := f.classes.Create(ctx, adminAccess(), "badname", "bad name", json.RawMessage(`{}`)); err == nil {
 		t.Fatal("invalid class name must be rejected")
 	}
 	// Without the classes.manage permission nothing happens.
-	if _, err := f.classes.Create(ctx, noAccess(), "Denied", json.RawMessage(`{}`)); err != core.ErrForbidden {
+	if _, err := f.classes.Create(ctx, noAccess(), "denied", "Denied", json.RawMessage(`{}`)); err != core.ErrForbidden {
 		t.Fatalf("denied create = %v, want ErrForbidden", err)
 	}
 

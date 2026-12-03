@@ -148,6 +148,8 @@ func apiRouter(state *service.AppState) chi.Router {
 	api.Get("/assets/{id}/versions", apiAssetVersions(state))
 	api.Put("/assets/{id}/metadata", apiWithCSRF(state, apiUpdateAssetMetadata(state)))
 	api.Delete("/assets/{id}", apiWithCSRF(state, apiDeleteAsset(state)))
+	api.Post("/assets/{id}/rename", apiWithCSRF(state, apiRenameAsset(state)))
+	api.Post("/assets/{id}/lock", apiWithCSRF(state, apiLockAsset(state)))
 	api.Get("/fieldtypes", apiFieldTypes(state))
 	api.Get("/languages", apiListLanguages(state))
 	api.Get("/settings", apiSettingsCatalog(state))
@@ -167,6 +169,8 @@ func apiRouter(state *service.AppState) chi.Router {
 	api.Post("/objects/{id}/unpublish", apiWithCSRF(state, apiUnpublishObject(state)))
 	api.Post("/objects/{id}/restore", apiWithCSRF(state, apiRestoreObject(state)))
 	api.Delete("/objects/{id}", apiWithCSRF(state, apiDeleteObject(state)))
+	api.Post("/objects/{id}/rename", apiWithCSRF(state, apiRenameObject(state)))
+	api.Post("/objects/{id}/lock", apiWithCSRF(state, apiLockObject(state)))
 	return api
 }
 
@@ -327,28 +331,29 @@ func apiListClasses(state *service.AppState) http.HandlerFunc {
 
 func apiCreateClass(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		userID, access, ok := apiUser(state, w, r)
+		_, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
 		var request struct {
 			Name       string          `json:"name"`
+			Key        string          `json:"key"`
 			Definition json.RawMessage `json:"definition"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
-		class, err := state.Classes.Create(r.Context(), access, request.Name, request.Definition)
+		class, err := state.Classes.Create(r.Context(), access, request.Key, request.Name, request.Definition)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusCreated, map[string]any{
 			"id":         class.ID,
+			"key":        class.Key,
 			"name":       class.Name,
 			"created_at": class.CreatedAt,
-			"user_id":    userID,
 		})
 	}
 }
