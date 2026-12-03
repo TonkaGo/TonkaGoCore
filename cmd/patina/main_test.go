@@ -162,6 +162,7 @@ func TestServeSmoke(t *testing.T) {
 	t.Setenv("PATINA_COOKIE_SECURE", "false")
 	t.Setenv("PATINA_DATA_DIR", filepath.Join(t.TempDir(), "data"))
 	t.Setenv("PATINA_BUILTIN_TEMPLATES_DIR", "../../templates")
+	t.Setenv("PATINA_ADMIN_DIST_DIR", "../../frontend/dist")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -219,11 +220,12 @@ func TestServeSmoke(t *testing.T) {
 	}
 	adminBody, _ := io.ReadAll(response.Body)
 	_ = response.Body.Close()
-	if response.StatusCode != http.StatusSeeOther {
-		t.Fatalf("admin status = %d, want 303, body %q", response.StatusCode, adminBody)
+	// /admin serves the built Patina-Studio.
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("admin status = %d, want 200, body %q", response.StatusCode, adminBody)
 	}
-	if location := response.Header.Get("Location"); location != "/admin/login" {
-		t.Fatalf("location = %q", location)
+	if !strings.Contains(string(adminBody), "Patina-Studio") {
+		t.Fatalf("admin body = %q", adminBody)
 	}
 
 	cancel()
