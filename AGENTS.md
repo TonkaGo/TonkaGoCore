@@ -107,6 +107,15 @@ Nächstes kommt, welche Entscheidungen gelten.
 - [x] M8 (Teil 2): `legacy-rust/` nach Freigabe gelöscht (Git-History
       behält alles; README, port-notes, ARCHITECTURE_GO und AGENTS
       aktualisiert); Commit ddc51fd
+- [x] Phase 2 (1/4): `internal/core/versioning` — kanonisches JSON +
+      SHA-256-Content-Hash, Diff feldweise, Aufräumregel (keep_steps/
+      keep_days/pinned/neueste publish-Version); 9 Tests; Commit 251e495.
+      Migrationen `0005_versions` + `0006_version_drafts`, sqlc-Queries,
+      `Versions`-Repository (Insert/Get/List/Cleanup/Delete, Drafts
+      inkl. Stale-Cleanup), 5 DB-Tests; Commit f3a9176. Retention je
+      Elementtyp konfigurierbar (`PATINA_VERSIONS_KEEP_STEPS_/DAYS_…`).
+      `.env` ist jetzt eine echte Datei (umbenannt von `env.local`,
+      Symlink `.env → .env.local` für Compose)
 
 ## Entscheidungen (M0, verbindlich)
 
