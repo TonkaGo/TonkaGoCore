@@ -176,3 +176,88 @@
 .tab-dirty {
   color: var(--patina-color-primary);
 }
+
+// --- tab content ---
+
+.dashboard-cards {
+  display: flex;
+  gap: var(--patina-space-3);
+  flex-wrap: wrap;
+}
+
+.dashboard-card {
+  @include card;
+  min-width: 14rem;
+
+  h3 {
+    margin: 0 0 var(--patina-space-2);
+  }
+}
+
+.dashboard-hint,
+.dirty-hint {
+  color: var(--patina-color-text-muted);
+}
+
+.tab-content {
+  padding: var(--patina-space-3) 0;
+  max-width: 60rem;
+
+  label {
+    display: block;
+    margin-bottom: var(--patina-space-3);
+
+    input,
+    select,
+    textarea {
+      display: block;
+      width: 100%;
+      margin-top: var(--patina-space-1);
+    }
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--patina-space-2);
+  }
+
+  .required {
+    color: var(--patina-color-danger);
+  }
+
+  .hint {
+    color: var(--patina-color-text-muted);
+  }
+
+  .multiselect {
+    display: flex;
+    gap: var(--patina-space-3);
+    flex-wrap: wrap;
+    margin-top: var(--patina-space-1);
+  }
+
+  .multiselect-option {
+    display: flex;
+    align-items: center;
+    gap: var(--patina-space-1);
+    margin: 0;
+
+    input {
+      width: auto;
+      margin: 0;
+    }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: var(--patina-space-2);
+
+    th,
+    td {
+      text-align: left;
+      padding: var(--patina-space-2);
+      border-bottom: 1px solid var(--patina-color-border);
+    }
+  }
+}
