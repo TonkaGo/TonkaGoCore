@@ -18,7 +18,7 @@ services:
 
   patina:
     build:
-      context: .
+      context: ./legacy-rust
       args:
         RUST_VERSION: ${RUST_VERSION:-1}
     image: patina:${PATINA_IMAGE_TAG:-dev}

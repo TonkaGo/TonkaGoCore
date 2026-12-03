@@ -1,4 +1,4 @@
-/target
+legacy-rust/target/
 **/*.rs.bk
 .env
 .env.*
@@ -8,3 +8,5 @@ env.local
 .DS_Store
 /data
 *.swp
+/patina
+coverage.out
