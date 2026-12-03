@@ -10,23 +10,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** M6 abgeschlossen — der Port läuft im Docker:
-  Go-Dockerfile (CGO_ENABLED=0, Multi-Stage, bookworm-slim, UID 10001,
-  HEALTHCHECK), Compose baut aus dem Root-Kontext, Templates embedded
-  (Render-Engine liest fs.FS, Override über `data/templates`),
-  `docs/deployment.md` mit sqlx→goose-Transfer. Compose-Smoke-Test grün
-  (healthz/readyz/Login-Flow/user list als Container-User patina).
-  Rust unverändert unter `legacy-rust/`.
-  `ARCHITECTURE_GO.md` ist das verbindliche Arbeitsdokument für den Port
-  (inkl. §5.7 Versionierung); `ARCHITECTURE.md` (Rust) bleibt unangetastet
-  und wird erst bei der Abnahme ersetzt.
+- **Aktuelle Phase:** M8 in Arbeit — Port M0–M7 abgeschlossen und im Docker
+  verifiziert; `docs/port-notes.md` dokumentiert alle Abweichungen.
+  Offen: Ersetzung von `ARCHITECTURE.md` durch den Go-Stand und das
+  Aufräumen von `legacy-rust/` (beide warten auf die Freigabe des Users).
+  Bis dahin gilt: `ARCHITECTURE_GO.md` ist das verbindliche
+  Arbeitsdokument; `ARCHITECTURE.md` (Rust) und `legacy-rust/` bleiben
+  unangetastet.
 - **Ziel:** Port von Rust nach **Go** mit funktionaler Parität (gleiches
   Verhalten, dieselben Endpunkte/CLI-Befehle/Env-Vars/Datenbank-Schema).
   Der Rust-Code bleibt unter `legacy-rust/` liegen, bis der Port vollständig
   verifiziert ist und die User explizit dem Löschen zustimmt.
 - **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core` (✓) →
   M3 Store (✓) → M4 Render+Web+Admin (✓) → M5 CLI (✓) →
-  M6 Docker+Deployment (✓) → M7 CI vollständig → M8
+  M6 Docker+Deployment (✓) → M7 CI (✓) → M8 Doku/Abnahme →
   Doku/ARCHITECTURE-Update, `docs/port-notes.md`, Aufräumen.
   DoD je Milestone: `gofmt -l .` leer, `go vet ./...`, `golangci-lint run`,
   `./scripts/test.sh` grün, Tests laufen, Abweichungen notiert.
@@ -102,6 +99,16 @@ Nächstes kommt, welche Entscheidungen gelten.
       (BUILTIN_TEMPLATES_DIR entfällt), `docs/deployment.md` erweitert
       (sqlx→goose-Transfer, Sessions invalid, Hashes kompatibel);
       Compose-Smoke-Test grün; Commit 6d592d3
+- [x] M7: CI — `test`-Job (gofmt/vet/golangci-lint 2.15.0/govulncheck/
+      `sqlc diff`/`go test -race` mit Postgres-Service) plus parallele
+      Jobs Docker-Build (Buildx + GHA-Cache) und `helm lint`+`template`;
+      Commit f310fa1
+- [x] Branding: Favicon-/Logo-Set unter `static/site/` (Manifest-Pfade
+      angepasst; Auslieferung von statischen Dateien ist noch nicht
+      Teil des Ports); Commit b2a53dd; Logo in der README (d1ee979)
+- [x] M8 (Teil 1): `docs/port-notes.md` — alle Abweichungen dokumentiert
+      (Sessions, Hashing, CSRF, Templates, Config/Logging, Migrationen,
+      Web, Archiv); Commit 41fd22c
 
 ## Entscheidungen (M0, verbindlich)
 
@@ -128,13 +135,12 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-- M7 CI: golangci-lint, govulncheck, `sqlc diff`, Docker-Build mit
-  Cache, helm lint in `.github/workflows/ci.yml`
-- M8 Doku/Abschluss: `docs/port-notes.md` (alle Abweichungen sammeln:
-  scs statt signiertem Cookie, constant-time CSRF, Dummy-Hash-Timing,
-  Session-Rotation, PATINA_LOG nur Global-Level, BUILTIN_TEMPLATES_DIR
-  entfällt), ARCHITECTURE.md auf Go-Stand ersetzen, Aufräumen
-  (legacy-rust nur nach ausdrücklicher Freigabe)
+- Freigabe-Fragen an den User: (1) `ARCHITECTURE.md` durch den
+  Go-Stand ersetzen (Inhalt aus `ARCHITECTURE_GO.md`), (2) `legacy-rust/`
+  löschen. Beides nur nach ausdrücklicher Zustimmung.
+- Danach fachliche Phasen (Phase 2: Datenobjekte inkl. Versionierung §5.7,
+  Phase 3: Assets, Phase 4: Dokumente/Inline-Editing) gemäß
+  `ARCHITECTURE_GO.md` §18.
 
 ## Build/Test-Befehle
 
