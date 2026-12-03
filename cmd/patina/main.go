@@ -178,7 +178,7 @@ func serve(ctx context.Context) error {
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries)))
 
 	root := http.NewServeMux()
-	webRouter := web.Router(state)
+	webRouter := web.Router(state, templates)
 	adminRouter := admin.Router(state, templates)
 	root.Handle("/admin", adminRouter)
 	root.Handle("/admin/", adminRouter)

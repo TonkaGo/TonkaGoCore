@@ -307,6 +307,25 @@ func (s *DocumentService) ListEditablesDraft(ctx context.Context, access core.Us
 	return s.documents.ListEditablesDraft(ctx, id)
 }
 
+// GetPublishedByPath loads a published document by path for the public
+// delivery (no rights check — the published state is public).
+func (s *DocumentService) GetPublishedByPath(ctx context.Context, path string) (*core.Document, error) {
+	document, err := s.documents.GetByPath(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil || !document.Published {
+		return nil, nil
+	}
+	return document, nil
+}
+
+// ListEditablesPublished returns the live editables for the public
+// delivery.
+func (s *DocumentService) ListEditablesPublished(ctx context.Context, id int64) ([]core.DocumentEditable, error) {
+	return s.documents.ListEditablesLive(ctx, id)
+}
+
 // Rename changes the key and path of a document.
 func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id int64, newKey string) (core.Document, error) {
 	document, err := s.documents.Get(ctx, id)
