@@ -159,6 +159,7 @@ func apiRouter(state *service.AppState) chi.Router {
 	api.Delete("/assets/{id}", apiWithCSRF(state, apiDeleteAsset(state)))
 	api.Post("/assets/{id}/rename", apiWithCSRF(state, apiRenameAsset(state)))
 	api.Post("/assets/{id}/lock", apiWithCSRF(state, apiLockAsset(state)))
+	api.Post("/assets/{id}/move", apiWithCSRF(state, apiMoveAsset(state)))
 	api.Get("/fieldtypes", apiFieldTypes(state))
 	api.Get("/languages", apiListLanguages(state))
 	api.Get("/settings", apiSettingsCatalog(state))
@@ -180,6 +181,7 @@ func apiRouter(state *service.AppState) chi.Router {
 	api.Delete("/objects/{id}", apiWithCSRF(state, apiDeleteObject(state)))
 	api.Post("/objects/{id}/rename", apiWithCSRF(state, apiRenameObject(state)))
 	api.Post("/objects/{id}/lock", apiWithCSRF(state, apiLockObject(state)))
+	api.Post("/objects/{id}/move", apiWithCSRF(state, apiMoveObject(state)))
 	return api
 }
 

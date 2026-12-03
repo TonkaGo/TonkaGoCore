@@ -187,3 +187,12 @@ export async function restoreObject(csrfToken: string, id: number, number_: numb
 export async function deleteObject(csrfToken: string, id: number): Promise<void> {
   await apiFetch(`/objects/${id}`, { method: "DELETE" }, csrfToken);
 }
+
+// --- tree move ---
+
+export async function moveObject(csrfToken: string, id: number, parentId: number | null): Promise<void> {
+  await apiFetch(`/objects/${id}/move`, {
+    method: "POST",
+    body: JSON.stringify({ parent_id: parentId }),
+  }, csrfToken);
+}
