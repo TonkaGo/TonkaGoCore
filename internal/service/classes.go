@@ -16,6 +16,7 @@ type ObjectClassStore interface {
 	Get(ctx context.Context, id int64) (*core.ObjectClass, error)
 	GetByName(ctx context.Context, name string) (*core.ObjectClass, error)
 	List(ctx context.Context) ([]core.ObjectClass, error)
+	Search(ctx context.Context, term string) ([]core.ObjectClass, error)
 	Update(ctx context.Context, id int64, definition json.RawMessage) (core.ObjectClass, error)
 	Delete(ctx context.Context, id int64) error
 }
@@ -63,6 +64,11 @@ func (s *ClassService) GetByName(ctx context.Context, name string) (*core.Object
 // List returns all classes ordered by name.
 func (s *ClassService) List(ctx context.Context) ([]core.ObjectClass, error) {
 	return s.classes.List(ctx)
+}
+
+// Search returns classes whose name contains the term.
+func (s *ClassService) Search(ctx context.Context, term string) ([]core.ObjectClass, error) {
+	return s.classes.Search(ctx, term)
 }
 
 // Update replaces the definition after validating it against the schema.

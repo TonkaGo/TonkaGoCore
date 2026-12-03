@@ -71,6 +71,19 @@ func (r *ObjectClasses) List(ctx context.Context) ([]core.ObjectClass, error) {
 	return classes, nil
 }
 
+// Search returns classes whose name contains the term (case insensitive).
+func (r *ObjectClasses) Search(ctx context.Context, term string) ([]core.ObjectClass, error) {
+	rows, err := r.queries.SearchObjectClasses(ctx, "%"+term+"%")
+	if err != nil {
+		return nil, mapError(err)
+	}
+	classes := make([]core.ObjectClass, 0, len(rows))
+	for _, row := range rows {
+		classes = append(classes, mapObjectClass(row))
+	}
+	return classes, nil
+}
+
 // Update replaces the definition of a class.
 func (r *ObjectClasses) Update(ctx context.Context, id int64, definition json.RawMessage) (core.ObjectClass, error) {
 	row, err := r.queries.UpdateObjectClass(ctx, sqlc.UpdateObjectClassParams{
@@ -331,6 +344,16 @@ func (r *Objects) Delete(ctx context.Context, id int64) error {
 		return core.ErrNotFound
 	}
 	return nil
+}
+
+// Search returns objects whose key or path contains the term (case
+// insensitive), ordered by path.
+func (r *Objects) Search(ctx context.Context, term string) ([]core.Object, error) {
+	rows, err := r.queries.SearchObjects(ctx, "%"+term+"%")
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return mapObjects(rows), nil
 }
 
 func latestVersionNumber(ctx context.Context, queries *sqlc.Queries, objectID int64) (int, error) {
