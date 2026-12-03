@@ -1,0 +1,70 @@
+// Base styles and element defaults for the Patina-Studio.
+@use 'variables' as *;
+@use 'mixins' as *;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--patina-font-body);
+  background: var(--patina-color-bg);
+  color: var(--patina-color-text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--patina-color-primary);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+:focus-visible {
+  @include focus-ring;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--patina-color-surface);
+  border: 1px solid var(--patina-color-border);
+  border-radius: var(--patina-radius-sm);
+  padding: 0.4rem 0.5rem;
+}
+
+textarea {
+  font-family: var(--patina-font-mono);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--patina-color-border);
+  background: var(--patina-color-surface);
+  border-radius: var(--patina-radius-sm);
+  padding: 0.45rem 0.9rem;
+
+  &:hover {
+    background: var(--patina-color-surface-muted);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
