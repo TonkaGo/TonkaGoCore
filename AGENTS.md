@@ -10,10 +10,13 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** M5 abgeschlossen — der Go-Port ist funktional
-  lauffähig: `patina serve|migrate|user|version|cache` (stdlib flag,
-  Rust-Parität), graceful shutdown, Serve-Smoke-Test. Rust unverändert
-  unter `legacy-rust/`.
+- **Aktuelle Phase:** M6 abgeschlossen — der Port läuft im Docker:
+  Go-Dockerfile (CGO_ENABLED=0, Multi-Stage, bookworm-slim, UID 10001,
+  HEALTHCHECK), Compose baut aus dem Root-Kontext, Templates embedded
+  (Render-Engine liest fs.FS, Override über `data/templates`),
+  `docs/deployment.md` mit sqlx→goose-Transfer. Compose-Smoke-Test grün
+  (healthz/readyz/Login-Flow/user list als Container-User patina).
+  Rust unverändert unter `legacy-rust/`.
   `ARCHITECTURE_GO.md` ist das verbindliche Arbeitsdokument für den Port
   (inkl. §5.7 Versionierung); `ARCHITECTURE.md` (Rust) bleibt unangetastet
   und wird erst bei der Abnahme ersetzt.
@@ -23,7 +26,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   verifiziert ist und die User explizit dem Löschen zustimmt.
 - **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core` (✓) →
   M3 Store (✓) → M4 Render+Web+Admin (✓) → M5 CLI (✓) →
-  M5 Admin+CLI → M6 Docker+Deployment → M7 CI vollständig → M8
+  M6 Docker+Deployment (✓) → M7 CI vollständig → M8
   Doku/ARCHITECTURE-Update, `docs/port-notes.md`, Aufräumen.
   DoD je Milestone: `gofmt -l .` leer, `go vet ./...`, `golangci-lint run`,
   `./scripts/test.sh` grün, Tests laufen, Abweichungen notiert.
@@ -92,6 +95,13 @@ Nächstes kommt, welche Entscheidungen gelten.
       Graceful Shutdown (SIGINT/SIGTERM, 10s Drain, Pool-Close); 6 Tests
       inkl. Migrate/Status/User-Lifecycle und Serve-Smoke-Test (free port,
       healthz/readyz/admin-redirect, Shutdown); Commit 2882dac
+- [x] M6: Docker — Multi-Stage Dockerfile (Go-Builder mit Cache-Mounts,
+      CGO_ENABLED=0, bookworm-slim, curl, UID/GID 10001, HEALTHCHECK),
+      Render-Engine auf `fs.FS` (Templates embedded, Override
+      `data/templates`), Compose aus Root-Kontext, Helm-Chart bereinigt
+      (BUILTIN_TEMPLATES_DIR entfällt), `docs/deployment.md` erweitert
+      (sqlx→goose-Transfer, Sessions invalid, Hashes kompatibel);
+      Compose-Smoke-Test grün; Commit 6d592d3
 
 ## Entscheidungen (M0, verbindlich)
 
