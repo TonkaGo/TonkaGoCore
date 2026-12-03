@@ -9,6 +9,15 @@ import (
 	"context"
 )
 
+const clearDocumentEditablesDraft = `-- name: ClearDocumentEditablesDraft :exec
+DELETE FROM document_editables_draft WHERE document_id = $1
+`
+
+func (q *Queries) ClearDocumentEditablesDraft(ctx context.Context, documentID int64) error {
+	_, err := q.db.Exec(ctx, clearDocumentEditablesDraft, documentID)
+	return err
+}
+
 const countDocumentChildren = `-- name: CountDocumentChildren :one
 SELECT count(*) FROM documents WHERE parent_id = $1
 `
@@ -236,6 +245,37 @@ func (q *Queries) ListDocumentChildren(ctx context.Context, parentID *int64) ([]
 	return items, nil
 }
 
+const listDocumentEditablesDraft = `-- name: ListDocumentEditablesDraft :many
+SELECT document_id, name, type, data, updated_at FROM document_editables_draft
+WHERE document_id = $1 ORDER BY name
+`
+
+func (q *Queries) ListDocumentEditablesDraft(ctx context.Context, documentID int64) ([]DocumentEditablesDraft, error) {
+	rows, err := q.db.Query(ctx, listDocumentEditablesDraft, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DocumentEditablesDraft{}
+	for rows.Next() {
+		var i DocumentEditablesDraft
+		if err := rows.Scan(
+			&i.DocumentID,
+			&i.Name,
+			&i.Type,
+			&i.Data,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDocumentEditablesLive = `-- name: ListDocumentEditablesLive :many
 SELECT document_id, name, type, data FROM document_editables WHERE document_id = $1 ORDER BY name
 `
@@ -390,6 +430,15 @@ func (q *Queries) RenameDocument(ctx context.Context, arg RenameDocumentParams) 
 	return i, err
 }
 
+const replaceDocumentEditablesDraft = `-- name: ReplaceDocumentEditablesDraft :exec
+DELETE FROM document_editables_draft WHERE document_id = $1
+`
+
+func (q *Queries) ReplaceDocumentEditablesDraft(ctx context.Context, documentID int64) error {
+	_, err := q.db.Exec(ctx, replaceDocumentEditablesDraft, documentID)
+	return err
+}
+
 const replaceDocumentEditablesLive = `-- name: ReplaceDocumentEditablesLive :exec
 DELETE FROM document_editables WHERE document_id = $1
 `
@@ -510,6 +559,29 @@ func (q *Queries) UpdateDocumentSettings(ctx context.Context, arg UpdateDocument
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const upsertDocumentEditableDraft = `-- name: UpsertDocumentEditableDraft :exec
+INSERT INTO document_editables_draft (document_id, name, type, data, updated_at)
+VALUES ($1, $2, $3, $4, now())
+ON CONFLICT (document_id, name) DO UPDATE SET type = EXCLUDED.type, data = EXCLUDED.data, updated_at = now()
+`
+
+type UpsertDocumentEditableDraftParams struct {
+	DocumentID int64
+	Name       string
+	Type       string
+	Data       []byte
+}
+
+func (q *Queries) UpsertDocumentEditableDraft(ctx context.Context, arg UpsertDocumentEditableDraftParams) error {
+	_, err := q.db.Exec(ctx, upsertDocumentEditableDraft,
+		arg.DocumentID,
+		arg.Name,
+		arg.Type,
+		arg.Data,
+	)
+	return err
 }
 
 const upsertDocumentEditableLive = `-- name: UpsertDocumentEditableLive :exec

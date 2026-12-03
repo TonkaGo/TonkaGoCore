@@ -55,3 +55,18 @@ SELECT * FROM sites ORDER BY id;
 
 -- name: GetSiteByID :one
 SELECT * FROM sites WHERE id = $1;
+
+-- name: ReplaceDocumentEditablesDraft :exec
+DELETE FROM document_editables_draft WHERE document_id = $1;
+
+-- name: UpsertDocumentEditableDraft :exec
+INSERT INTO document_editables_draft (document_id, name, type, data, updated_at)
+VALUES ($1, $2, $3, $4, now())
+ON CONFLICT (document_id, name) DO UPDATE SET type = EXCLUDED.type, data = EXCLUDED.data, updated_at = now();
+
+-- name: ListDocumentEditablesDraft :many
+SELECT document_id, name, type, data, updated_at FROM document_editables_draft
+WHERE document_id = $1 ORDER BY name;
+
+-- name: ClearDocumentEditablesDraft :exec
+DELETE FROM document_editables_draft WHERE document_id = $1;
