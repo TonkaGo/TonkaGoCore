@@ -6,6 +6,7 @@ package admin
 // can_view).
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -97,7 +98,7 @@ func renderArea(area string, editables []core.DocumentEditable) string {
 		var content struct {
 			Bricks []map[string]any `json:"bricks"`
 		}
-		if err := json.Unmarshal(editable.Data, &content); err != nil {
+		if err := json.Unmarshal(normalizeEditableJSON(editable.Data), &content); err != nil {
 			continue
 		}
 		bricks = content.Bricks
@@ -117,6 +118,19 @@ func renderArea(area string, editables []core.DocumentEditable) string {
 		out.WriteString(`</div>`)
 	}
 	return out.String()
+}
+
+// normalizeEditableJSON unwraps a doubly-encoded JSON string (rows
+// stored by older versions) before decoding.
+func normalizeEditableJSON(data json.RawMessage) json.RawMessage {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) > 1 && trimmed[0] == '"' {
+		var inner string
+		if err := json.Unmarshal(trimmed, &inner); err == nil && json.Valid([]byte(inner)) {
+			return json.RawMessage(inner)
+		}
+	}
+	return data
 }
 
 // renderBrick renders one brick instance's data as simple HTML.
