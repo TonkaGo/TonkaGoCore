@@ -154,7 +154,7 @@ func serve(ctx context.Context) error {
 		return fmt.Errorf("applying migrations: %w", err)
 	}
 
-	templates, err := render.LoadTemplateEngine(config.BuiltinTemplatesDir, config.TemplatesDir())
+	templates, err := render.LoadTemplateEngine(patina.TemplatesFS, config.TemplatesDir())
 	if err != nil {
 		return fmt.Errorf("loading templates: %w", err)
 	}

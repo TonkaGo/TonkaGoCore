@@ -29,7 +29,7 @@ func TestUserTemplatesOverrideBuiltin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	engine, err := LoadTemplateEngine(builtin, user)
+	engine, err := LoadTemplateEngine(os.DirFS(builtin), user)
 	if err != nil {
 		t.Fatalf("load templates: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestMissingUserDirectoryIsAllowed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	engine, err := LoadTemplateEngine(builtin, filepath.Join(root, "does-not-exist"))
+	engine, err := LoadTemplateEngine(os.DirFS(builtin), filepath.Join(root, "does-not-exist"))
 	if err != nil {
 		t.Fatalf("load templates: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestValuesAreEscaped(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(builtin, "x.html"), []byte("{{ .Name }}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := LoadTemplateEngine(builtin, "")
+	engine, err := LoadTemplateEngine(os.DirFS(builtin), "")
 	if err != nil {
 		t.Fatalf("load templates: %v", err)
 	}
