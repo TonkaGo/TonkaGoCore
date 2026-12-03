@@ -1,0 +1,306 @@
+// Command patina is the single binary: serve, migrate, user management
+// (ARCHITECTURE_GO.md §15).
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/pressly/goose/v3"
+
+	"github.com/patina-cms/patina"
+	"github.com/patina-cms/patina/internal/admin"
+	"github.com/patina-cms/patina/internal/render"
+	"github.com/patina-cms/patina/internal/service"
+	"github.com/patina-cms/patina/internal/store"
+	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/patina-cms/patina/internal/web"
+)
+
+// version is overridable at build time with -ldflags.
+var version = "0.1.0"
+
+const helpText = `patina - self-hosted Go CMS
+
+Usage:
+  patina serve
+  patina migrate [status]
+  patina version
+  patina user create <username> <email> <display-name> [--admin]
+  patina user reset-password <username>
+  patina user list
+  patina cache clear
+
+Passwords are read from PATINA_USER_PASSWORD, never from arguments.`
+
+func main() {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "Error:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string, stdout io.Writer) error {
+	command := "help"
+	if len(args) > 0 {
+		command = args[0]
+	}
+	switch command {
+	case "version", "--version", "-V":
+		_, _ = fmt.Fprintf(stdout, "patina %s\n", version)
+		return nil
+	case "help", "--help", "-h":
+		_, _ = fmt.Fprintln(stdout, helpText)
+		return nil
+	case "serve":
+		return serve(context.Background())
+	case "migrate":
+		if len(args) > 1 && args[1] == "status" {
+			return migrateStatus(context.Background(), stdout)
+		}
+		return migrate(context.Background(), stdout)
+	case "user":
+		return userCommand(context.Background(), args[1:], stdout)
+	case "cache":
+		if len(args) > 1 && args[1] == "clear" {
+			_, _ = fmt.Fprintln(stdout, "cache: nothing to clear yet")
+			return nil
+		}
+		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
+	default:
+		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
+	}
+}
+
+func migrate(ctx context.Context, stdout io.Writer) error {
+	config, err := service.LoadDatabaseConfig()
+	if err != nil {
+		return err
+	}
+	pool, err := store.Connect(ctx, config.URL, int32(config.MaxConnections))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := store.Migrate(ctx, config.URL, patina.MigrationsFS); err != nil {
+		return fmt.Errorf("applying migrations: %w", err)
+	}
+	_, _ = fmt.Fprintln(stdout, "migrations applied")
+	return nil
+}
+
+func migrateStatus(ctx context.Context, stdout io.Writer) error {
+	config, err := service.LoadDatabaseConfig()
+	if err != nil {
+		return err
+	}
+	pool, err := store.Connect(ctx, config.URL, int32(config.MaxConnections))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	status, err := store.MigrationStatus(ctx, config.URL, patina.MigrationsFS)
+	if err != nil {
+		return err
+	}
+	applied := 0
+	pending := 0
+	for _, entry := range status {
+		if entry.State == goose.StateApplied {
+			applied++
+			_, _ = fmt.Fprintf(stdout, "%4d  %-6s  %s  %s\n",
+				entry.Source.Version,
+				"ok",
+				entry.AppliedAt.UTC().Format("2006-01-02 15:04:05.999999999 UTC"),
+				entry.Source.Path,
+			)
+			continue
+		}
+		pending++
+	}
+	_, _ = fmt.Fprintf(stdout, "applied: %d, pending: %d\n", applied, pending)
+	return nil
+}
+
+func serve(ctx context.Context) error {
+	config, err := service.LoadConfig()
+	if err != nil {
+		return err
+	}
+	if err := initLogging(config.LogFilter); err != nil {
+		return err
+	}
+	if err := config.EnsureDataDirs(); err != nil {
+		return fmt.Errorf("creating data directories: %w", err)
+	}
+
+	pool, err := store.Connect(ctx, config.DatabaseURL, int32(config.MaxConnections))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := store.Migrate(ctx, config.DatabaseURL, patina.MigrationsFS); err != nil {
+		return fmt.Errorf("applying migrations: %w", err)
+	}
+
+	templates, err := render.LoadTemplateEngine(config.BuiltinTemplatesDir, config.TemplatesDir())
+	if err != nil {
+		return fmt.Errorf("loading templates: %w", err)
+	}
+
+	queries := sqlc.New(pool)
+	auth := service.NewAuthService(store.NewUsers(queries), store.NewAccess(queries))
+	sessions := service.NewSessionManager(pool, config.CookieSecure)
+	state := service.NewAppState(config, pool, auth, sessions)
+
+	root := http.NewServeMux()
+	webRouter := web.Router(state)
+	adminRouter := admin.Router(state, templates)
+	root.Handle("/admin", adminRouter)
+	root.Handle("/admin/", adminRouter)
+	root.Handle("/", webRouter)
+
+	server := &http.Server{Addr: config.BindAddr, Handler: root}
+	listener, err := net.Listen("tcp", config.BindAddr)
+	if err != nil {
+		return fmt.Errorf("binding %s: %w", config.BindAddr, err)
+	}
+	slog.Info("patina listening", "addr", config.BindAddr)
+
+	shutdownCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-shutdownCtx.Done()
+		timeout, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(timeout); err != nil {
+			slog.Warn("graceful shutdown failed", "error", err)
+		}
+	}()
+
+	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("serving: %w", err)
+	}
+	return nil
+}
+
+func userCommand(ctx context.Context, args []string, stdout io.Writer) error {
+	if len(args) == 0 {
+		//nolint:staticcheck // parity with the Rust CLI message
+		return fmt.Errorf("usage: patina user create|reset-password|list ...")
+	}
+	config, err := service.LoadDatabaseConfig()
+	if err != nil {
+		return err
+	}
+	pool, err := store.Connect(ctx, config.URL, int32(config.MaxConnections))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	queries := sqlc.New(pool)
+	auth := service.NewAuthService(store.NewUsers(queries), store.NewAccess(queries))
+	users := store.NewUsers(queries)
+
+	switch args[0] {
+	case "create":
+		if len(args) < 2 {
+			return fmt.Errorf("username is required")
+		}
+		if len(args) < 3 {
+			return fmt.Errorf("email is required")
+		}
+		if len(args) < 4 {
+			return fmt.Errorf("display name is required")
+		}
+		username, email, displayName := args[1], args[2], args[3]
+		isAdmin := false
+		for _, arg := range args {
+			if arg == "--admin" {
+				isAdmin = true
+			}
+		}
+		password, err := userPassword()
+		if err != nil {
+			return err
+		}
+		user, err := auth.CreateUser(ctx, username, email, password, displayName, isAdmin)
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(stdout, "created user %s (id %d)\n", user.Username, user.ID)
+	case "reset-password":
+		if len(args) < 2 {
+			return fmt.Errorf("username is required")
+		}
+		password, err := userPassword()
+		if err != nil {
+			return err
+		}
+		if err := auth.ResetPassword(ctx, args[1], password); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(stdout, "password updated for %s\n", args[1])
+	case "list":
+		list, err := users.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, user := range list {
+			_, _ = fmt.Fprintf(stdout, "%d\t%s\t%s\n", user.ID, user.Username, user.Email)
+		}
+	default:
+		return fmt.Errorf("unknown user subcommand: %s", args[0])
+	}
+	return nil
+}
+
+func userPassword() (string, error) {
+	password, ok := os.LookupEnv("PATINA_USER_PASSWORD")
+	if !ok {
+		return "", fmt.Errorf("set PATINA_USER_PASSWORD (never pass passwords on the command line)")
+	}
+	if len(password) < 8 {
+		return "", fmt.Errorf("PATINA_USER_PASSWORD must be at least 8 characters")
+	}
+	return password, nil
+}
+
+// initLogging applies PATINA_LOG. Only the leading global level is portable
+// (tracing's per-module directives have no slog equivalent); that deviation
+// is documented in docs/port-notes.md.
+func initLogging(filter string) error {
+	global := filter
+	if index := strings.Index(filter, ","); index >= 0 {
+		global = filter[:index]
+	}
+	var level slog.Level
+	switch strings.ToLower(strings.TrimSpace(global)) {
+	case "trace", "debug":
+		level = slog.LevelDebug
+	case "info":
+		level = slog.LevelInfo
+	case "warn", "warning":
+		level = slog.LevelWarn
+	case "error":
+		level = slog.LevelError
+	case "off":
+		level = slog.LevelError + 8
+	default:
+		return fmt.Errorf("invalid PATINA_LOG filter")
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
+	return nil
+}
