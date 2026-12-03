@@ -1,0 +1,248 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/patina-cms/patina/internal/store/dbtest"
+)
+
+func clearPatinaEnv(t *testing.T) {
+	t.Helper()
+	for _, env := range os.Environ() {
+		if strings.HasPrefix(env, "PATINA_") {
+			key, _, _ := strings.Cut(env, "=")
+			_ = os.Unsetenv(key)
+		}
+	}
+}
+
+func TestDispatchesVersionAndHelp(t *testing.T) {
+	clearPatinaEnv(t)
+
+	var stdout bytes.Buffer
+	if err := run([]string{"version"}, &stdout); err != nil {
+		t.Fatalf("version: %v", err)
+	}
+	if got := stdout.String(); got != fmt.Sprintf("patina %s\n", version) {
+		t.Fatalf("version output = %q", got)
+	}
+
+	stdout.Reset()
+	if err := run([]string{"--version"}, &stdout); err != nil {
+		t.Fatalf("--version: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "patina") {
+		t.Fatalf("--version output = %q", stdout.String())
+	}
+
+	stdout.Reset()
+	if err := run([]string{"help"}, &stdout); err != nil {
+		t.Fatalf("help: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "patina serve") {
+		t.Fatalf("help output = %q", stdout.String())
+	}
+
+	stdout.Reset()
+	if err := run([]string{"cache", "clear"}, &stdout); err != nil {
+		t.Fatalf("cache clear: %v", err)
+	}
+	if got := stdout.String(); got != "cache: nothing to clear yet\n" {
+		t.Fatalf("cache clear output = %q", got)
+	}
+}
+
+func TestUnknownCommandPrintsHelp(t *testing.T) {
+	err := run([]string{"nonsense"}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "unknown command: nonsense") || !strings.Contains(err.Error(), "patina serve") {
+		t.Fatalf("err = %v", err)
+	}
+
+	if err := run([]string{"cache"}, &bytes.Buffer{}); err == nil ||
+		!strings.Contains(err.Error(), "unknown command: cache") {
+		t.Fatalf("cache without clear = %v", err)
+	}
+}
+
+func TestUserPasswordComesFromEnv(t *testing.T) {
+	clearPatinaEnv(t)
+	_, err := userPassword()
+	if err == nil || !strings.Contains(err.Error(), "set PATINA_USER_PASSWORD") {
+		t.Fatalf("missing password = %v", err)
+	}
+
+	t.Setenv("PATINA_USER_PASSWORD", "short")
+	_, err = userPassword()
+	if err == nil || !strings.Contains(err.Error(), "PATINA_USER_PASSWORD must be at least 8 characters") {
+		t.Fatalf("short password = %v", err)
+	}
+
+	t.Setenv("PATINA_USER_PASSWORD", "long-enough-password")
+	password, err := userPassword()
+	if err != nil || password != "long-enough-password" {
+		t.Fatalf("valid password = %q, err %v", password, err)
+	}
+}
+
+func TestMigrateAndStatus(t *testing.T) {
+	db := dbtest.New(t)
+	t.Setenv("PATINA_DATABASE_URL", db.URL)
+
+	var stdout bytes.Buffer
+	if err := run([]string{"migrate"}, &stdout); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := stdout.String(); got != "migrations applied\n" {
+		t.Fatalf("migrate output = %q", got)
+	}
+
+	stdout.Reset()
+	if err := run([]string{"migrate", "status"}, &stdout); err != nil {
+		t.Fatalf("migrate status: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "applied: 4, pending: 0") {
+		t.Fatalf("status output = %q", stdout.String())
+	}
+}
+
+func TestUserLifecycle(t *testing.T) {
+	db := dbtest.New(t)
+	t.Setenv("PATINA_DATABASE_URL", db.URL)
+	t.Setenv("PATINA_USER_PASSWORD", "s3cret-password")
+
+	var stdout bytes.Buffer
+	if err := run([]string{"user", "create", "alice", "alice@example.com", "Alice", "--admin"}, &stdout); err != nil {
+		t.Fatalf("user create: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "created user alice (id 1)") {
+		t.Fatalf("create output = %q", stdout.String())
+	}
+
+	stdout.Reset()
+	if err := run([]string{"user", "list"}, &stdout); err != nil {
+		t.Fatalf("user list: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "1\talice\talice@example.com") {
+		t.Fatalf("list output = %q", stdout.String())
+	}
+
+	stdout.Reset()
+	if err := run([]string{"user", "reset-password", "alice"}, &stdout); err != nil {
+		t.Fatalf("reset-password: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "password updated for alice") {
+		t.Fatalf("reset output = %q", stdout.String())
+	}
+
+	if err := run([]string{"user", "bogus"}, &stdout); err == nil ||
+		!strings.Contains(err.Error(), "unknown user subcommand: bogus") {
+		t.Fatalf("bogus subcommand = %v", err)
+	}
+}
+
+func TestServeSmoke(t *testing.T) {
+	db := dbtest.New(t)
+
+	clearPatinaEnv(t)
+	t.Setenv("PATINA_DATABASE_URL", db.URL)
+	t.Setenv("PATINA_SESSION_SECRET", strings.Repeat("s", 64))
+	bindAddr := freePort(t)
+	t.Setenv("PATINA_BIND_ADDR", bindAddr)
+	t.Setenv("PATINA_COOKIE_SECURE", "false")
+	t.Setenv("PATINA_DATA_DIR", filepath.Join(t.TempDir(), "data"))
+	t.Setenv("PATINA_BUILTIN_TEMPLATES_DIR", "../../templates")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx) }()
+
+	client := &http.Client{Timeout: 2 * time.Second}
+	baseURL := "http://" + bindAddr
+
+	deadline := time.Now().Add(15 * time.Second)
+	healthy := false
+	for time.Now().Before(deadline) {
+		response, err := client.Get(baseURL + "/healthz")
+		if err == nil {
+			_, _ = io.Copy(io.Discard, response.Body)
+			_ = response.Body.Close()
+			if response.StatusCode == http.StatusOK {
+				healthy = true
+				break
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if !healthy {
+		cancel()
+		err := <-done
+		if err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, context.Canceled) {
+			t.Fatalf("serve returned: %v", err)
+		}
+		t.Fatal("server did not become healthy")
+	}
+
+	response, err := client.Get(baseURL + "/readyz")
+	if err != nil {
+		t.Fatalf("readyz: %v", err)
+	}
+	_, _ = io.Copy(io.Discard, response.Body)
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("readyz status = %d", response.StatusCode)
+	}
+
+	request, err := http.NewRequest(http.MethodGet, baseURL+"/admin", nil)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	// Do not follow the redirect; the test asserts on it directly.
+	client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	response, err = client.Do(request)
+	if err != nil {
+		t.Fatalf("admin: %v", err)
+	}
+	adminBody, _ := io.ReadAll(response.Body)
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther {
+		t.Fatalf("admin status = %d, want 303, body %q", response.StatusCode, adminBody)
+	}
+	if location := response.Header.Get("Location"); location != "/admin/login" {
+		t.Fatalf("location = %q", location)
+	}
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, context.Canceled) {
+			t.Fatalf("serve returned: %v", err)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("serve did not shut down")
+	}
+}
+
+func freePort(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("find port: %v", err)
+	}
+	defer func() { _ = listener.Close() }()
+	return listener.Addr().String()
+}
