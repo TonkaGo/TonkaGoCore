@@ -1,0 +1,100 @@
+package service_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/patina-cms/patina/internal/core"
+	"github.com/patina-cms/patina/internal/service"
+	"github.com/patina-cms/patina/internal/store"
+	"github.com/patina-cms/patina/internal/store/dbtest"
+)
+
+func newAuthService(t *testing.T) (service.AuthService, *dbtest.DB) {
+	t.Helper()
+	db := dbtest.New(t)
+	return *service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries())), db
+}
+
+func TestLoginSucceedsAndRecordsLogin(t *testing.T) {
+	auth, db := newAuthService(t)
+
+	user, err := auth.CreateUser(db.Ctx, "alice", "alice@example.com", "s3cret-password", "Alice", false)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+
+	loggedIn, err := auth.Login(db.Ctx, "alice", "s3cret-password")
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	if loggedIn.ID != user.ID {
+		t.Fatalf("logged in id = %d, want %d", loggedIn.ID, user.ID)
+	}
+
+	refreshed, err := auth.FindUser(db.Ctx, user.ID)
+	if err != nil {
+		t.Fatalf("find user: %v", err)
+	}
+	if refreshed == nil || refreshed.LastLoginAt == nil {
+		t.Fatal("last_login_at must be recorded")
+	}
+}
+
+func TestWrongPasswordIsRejected(t *testing.T) {
+	auth, db := newAuthService(t)
+
+	if _, err := auth.CreateUser(db.Ctx, "bob", "bob@example.com", "right-password", "Bob", false); err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+
+	if _, err := auth.Login(db.Ctx, "bob", "wrong-password"); !errors.Is(err, service.ErrInvalidCredentials) {
+		t.Fatalf("wrong password = %v, want ErrInvalidCredentials", err)
+	}
+	if _, err := auth.Login(db.Ctx, "nobody", "whatever"); !errors.Is(err, service.ErrInvalidCredentials) {
+		t.Fatalf("unknown user = %v, want ErrInvalidCredentials", err)
+	}
+}
+
+func TestInactiveUserCannotLogIn(t *testing.T) {
+	auth, db := newAuthService(t)
+
+	user, err := auth.CreateUser(db.Ctx, "carol", "carol@example.com", "password", "Carol", false)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	if _, err := db.Pool.Exec(db.Ctx,
+		"UPDATE users SET active = FALSE WHERE id = $1", user.ID); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+
+	if _, err := auth.Login(db.Ctx, "carol", "password"); !errors.Is(err, service.ErrInactiveUser) {
+		t.Fatalf("inactive login = %v, want ErrInactiveUser", err)
+	}
+}
+
+func TestResetPasswordChangesCredentials(t *testing.T) {
+	auth, db := newAuthService(t)
+
+	if _, err := auth.CreateUser(db.Ctx, "dave", "dave@example.com", "old-password", "Dave", false); err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	if err := auth.ResetPassword(db.Ctx, "dave", "new-password"); err != nil {
+		t.Fatalf("reset password: %v", err)
+	}
+
+	if _, err := auth.Login(db.Ctx, "dave", "new-password"); err != nil {
+		t.Fatalf("login with new password: %v", err)
+	}
+	if _, err := auth.Login(db.Ctx, "dave", "old-password"); !errors.Is(err, service.ErrInvalidCredentials) {
+		t.Fatalf("old password = %v, want ErrInvalidCredentials", err)
+	}
+}
+
+func TestResetPasswordOfUnknownUserIsNotFound(t *testing.T) {
+	auth, db := newAuthService(t)
+
+	if err := auth.ResetPassword(db.Ctx, "nobody", "new-password"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("reset unknown = %v, want core.ErrNotFound", err)
+	}
+}
