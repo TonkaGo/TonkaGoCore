@@ -1,7 +1,7 @@
 // Typed endpoint functions for the studio API (thin wrappers over the
 // central client).
 
-import { apiFetch, apiJson } from "./client";
+import { ApiError, apiFetch, apiJson } from "./client";
 import type {
   Class,
   ClassDefinition,
@@ -72,6 +72,49 @@ export async function updateClass(
   definition: ClassDefinition,
 ): Promise<void> {
   await apiFetch(`/classes/${id}`, { method: "PUT", body: JSON.stringify({ definition }) }, csrfToken);
+}
+
+// updateClassWithConfirmation performs the class update. When the server
+// answers 422 (data loss) it returns the analysis instead of throwing.
+export async function updateClassWithConfirmation(
+  csrfToken: string,
+  id: number,
+  definition: ClassDefinition,
+  confirmDataLoss: boolean,
+): Promise<"saved" | DataLossChange[]> {
+  const { status, body } = await apiRaw(`/classes/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ definition, confirm_data_loss: confirmDataLoss }),
+  }, csrfToken);
+  if (status >= 200 && status < 300) {
+    return "saved";
+  }
+  if (status === 422 && (body as { error?: { code?: string } })?.error?.code === "data_loss") {
+    return (body.changes as DataLossChange[]) ?? [];
+  }
+  // Map the remaining statuses to the typed error for the callers.
+  throw new ApiError(
+    status,
+    (body as { error?: { code?: string; message?: string; fields?: Record<string, string[]> } })?.error?.code ?? "internal_error",
+    (body as { error?: { message?: string } })?.error?.message ?? "Request failed",
+    (body as { error?: { fields?: Record<string, string[]> } })?.error?.fields ?? {},
+  );
+}
+
+export interface DataLossChange {
+  kind: string;
+  old_name: string;
+  new_name?: string;
+  migratable: boolean;
+  reason: string;
+}
+
+// apiRaw decodes a response with top-level extras; the body is returned
+// as raw any so callers can read both envelope and extras.
+export async function apiRaw(path: string, init: RequestInit, csrfToken?: string): Promise<{ status: number; body: any }> {
+  const response = await apiFetch(path, init, csrfToken);
+  const body = response.status === 204 ? null : await response.json();
+  return { status: response.status, body };
 }
 
 export async function deleteClass(csrfToken: string, id: number): Promise<void> {
