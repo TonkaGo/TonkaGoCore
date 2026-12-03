@@ -29,7 +29,7 @@ export function StudioLayout() {
   return (
     <div className="studio">
       <header className="studio-header">
-        <span className="studio-brand">Patina</span>
+        <span className="studio-brand">Patina Studio</span>
         <nav className="studio-areas">
           <button
             type="button"

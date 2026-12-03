@@ -3,7 +3,7 @@
 // dirty flag blocks closing until the user confirms.
 import { create } from "zustand";
 
-export type TabKind = "dashboard" | "class" | "object" | "language" | "users";
+export type TabKind = "dashboard" | "class" | "object" | "language" | "users" | "settings" | "translations";
 
 export interface StudioTab {
   key: string;
