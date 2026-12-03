@@ -1,0 +1,207 @@
+package core
+
+import (
+	"fmt"
+	"strings"
+)
+
+// ElementType is the kind of tree element a workspace grant applies to.
+type ElementType string
+
+const (
+	ElementDocument ElementType = "document"
+	ElementAsset    ElementType = "asset"
+	ElementObject   ElementType = "object"
+)
+
+// ParseElementType parses the database/API representation.
+func ParseElementType(value string) (ElementType, error) {
+	switch value {
+	case string(ElementDocument), string(ElementAsset), string(ElementObject):
+		return ElementType(value), nil
+	default:
+		return "", fmt.Errorf("invalid element type: %s", value)
+	}
+}
+
+// PathRight is a single right within a workspace grant.
+type PathRight uint8
+
+const (
+	RightList PathRight = iota
+	RightView
+	RightCreate
+	RightSave
+	RightPublish
+	RightRename
+	RightDelete
+)
+
+// PathRights is the set of rights granted on a path.
+type PathRights struct {
+	List    bool
+	View    bool
+	Create  bool
+	Save    bool
+	Publish bool
+	Rename  bool
+	Delete  bool
+}
+
+// RightsNone grants nothing (default deny); RightsAll grants everything.
+var (
+	RightsNone = PathRights{}
+	RightsAll  = PathRights{
+		List:    true,
+		View:    true,
+		Create:  true,
+		Save:    true,
+		Publish: true,
+		Rename:  true,
+		Delete:  true,
+	}
+)
+
+// Allows reports whether the given right is granted.
+func (r PathRights) Allows(right PathRight) bool {
+	switch right {
+	case RightList:
+		return r.List
+	case RightView:
+		return r.View
+	case RightCreate:
+		return r.Create
+	case RightSave:
+		return r.Save
+	case RightPublish:
+		return r.Publish
+	case RightRename:
+		return r.Rename
+	case RightDelete:
+		return r.Delete
+	default:
+		return false
+	}
+}
+
+// Union returns the rights granted by either side.
+func (r PathRights) Union(other PathRights) PathRights {
+	return PathRights{
+		List:    r.List || other.List,
+		View:    r.View || other.View,
+		Create:  r.Create || other.Create,
+		Save:    r.Save || other.Save,
+		Publish: r.Publish || other.Publish,
+		Rename:  r.Rename || other.Rename,
+		Delete:  r.Delete || other.Delete,
+	}
+}
+
+// WorkspaceGrant is one row of role_workspaces projected into the domain.
+type WorkspaceGrant struct {
+	RoleID      int64
+	ElementType ElementType
+	PathPrefix  string
+	Rights      PathRights
+}
+
+// UserAccess holds everything needed to answer authorization questions for
+// one user.
+type UserAccess struct {
+	IsAdmin           bool
+	GlobalPermissions map[string]bool
+	Workspaces        []WorkspaceGrant
+}
+
+// HasPermission reports whether a global permission (e.g. "users.manage")
+// is granted.
+func (u UserAccess) HasPermission(permission string) bool {
+	return u.IsAdmin || u.GlobalPermissions[permission]
+}
+
+// RightsFor returns the resolved rights for an element type and path.
+func (u UserAccess) RightsFor(elementType ElementType, path string) PathRights {
+	if u.IsAdmin {
+		return RightsAll
+	}
+	return ResolvePathRights(u.Workspaces, elementType, path)
+}
+
+// Allows reports whether a specific right is granted for an element type
+// and path.
+func (u UserAccess) Allows(elementType ElementType, path string, right PathRight) bool {
+	return u.RightsFor(elementType, path).Allows(right)
+}
+
+// normalizePath returns a path that starts with "/" and has no trailing
+// slash (except "/"). Interior double slashes are kept unchanged — parity
+// with the Rust implementation.
+func normalizePath(path string) string {
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	for len(path) > 1 && strings.HasSuffix(path, "/") {
+		path = path[:len(path)-1]
+	}
+	return path
+}
+
+// pathMatchesPrefix reports whether prefix is a path-segment prefix of
+// path: "/news" matches "/news" and "/news/2026", but not "/newsletter".
+func pathMatchesPrefix(path, prefix string) bool {
+	prefix = normalizePath(prefix)
+	if prefix == "/" {
+		return strings.HasPrefix(path, "/")
+	}
+	if path == prefix {
+		return true
+	}
+	rest, found := strings.CutPrefix(path, prefix)
+	return found && strings.HasPrefix(rest, "/")
+}
+
+// ResolvePathRights resolves workspace rights for a path (ARCHITECTURE.md
+// §5.1): the longest matching prefix wins per role; rights from different
+// roles are unioned. No matching grant means RightsNone.
+func ResolvePathRights(workspaces []WorkspaceGrant, elementType ElementType, path string) PathRights {
+	path = normalizePath(path)
+
+	type bestGrant struct {
+		roleID int64
+		length int
+		rights PathRights
+	}
+	var perRole []bestGrant
+
+	for _, grant := range workspaces {
+		if grant.ElementType != elementType {
+			continue
+		}
+		if !pathMatchesPrefix(path, grant.PathPrefix) {
+			continue
+		}
+		prefixLen := len(normalizePath(grant.PathPrefix))
+
+		found := false
+		for i := range perRole {
+			if perRole[i].roleID != grant.RoleID {
+				continue
+			}
+			found = true
+			if prefixLen > perRole[i].length {
+				perRole[i].length = prefixLen
+				perRole[i].rights = grant.Rights
+			}
+			break
+		}
+		if !found {
+			perRole = append(perRole, bestGrant{grant.RoleID, prefixLen, grant.Rights})
+		}
+	}
+
+	resolved := RightsNone
+	for _, best := range perRole {
+		resolved = resolved.Union(best.rights)
+	}
+	return resolved
+}
