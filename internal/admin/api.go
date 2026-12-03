@@ -361,13 +361,13 @@ func apiDeleteClass(state *service.AppState) http.HandlerFunc {
 
 // --- objects ---
 
-func objectResponse(state *service.AppState, w http.ResponseWriter, r *http.Request, object core.Object, status int) {
+// objectMap serializes an object with snake_case API fields.
+func objectMap(state *service.AppState, r *http.Request, object core.Object) (map[string]any, error) {
 	className := any(nil)
 	if object.ClassID != nil {
 		class, err := state.Classes.Get(r.Context(), *object.ClassID)
 		if err != nil {
-			respondError(w, r, err)
-			return
+			return nil, err
 		}
 		if class != nil {
 			className = class.Name
@@ -379,7 +379,7 @@ func objectResponse(state *service.AppState, w http.ResponseWriter, r *http.Requ
 	} else {
 		data = json.RawMessage("{}")
 	}
-	writeJSON(w, status, map[string]any{
+	return map[string]any{
 		"id":         object.ID,
 		"parent_id":  object.ParentID,
 		"key":        object.Key,
@@ -391,7 +391,16 @@ func objectResponse(state *service.AppState, w http.ResponseWriter, r *http.Requ
 		"data":       data,
 		"sort_index": object.SortIndex,
 		"updated_at": object.UpdatedAt,
-	})
+	}, nil
+}
+
+func objectResponse(state *service.AppState, w http.ResponseWriter, r *http.Request, object core.Object, status int) {
+	mapped, err := objectMap(state, r, object)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	writeJSON(w, status, mapped)
 }
 
 // apiID parses the {id} path parameter; garbage answers 404.
@@ -512,7 +521,12 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 			return
 		}
 
-		detail := map[string]any{"object": object}
+		objectDTO, err := objectMap(state, r, *object)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		detail := map[string]any{"object": objectDTO}
 		if object.Type == core.ObjectTypeObject && object.ClassID != nil {
 			class, err := state.Classes.Get(r.Context(), *object.ClassID)
 			if err != nil {
