@@ -164,7 +164,8 @@ func serve(ctx context.Context) error {
 	sessions := service.NewSessionManager(pool, config.CookieSecure)
 	classes := service.NewClassService(store.NewObjectClasses(queries))
 	objects := service.NewObjectService(store.NewObjects(pool, queries), store.NewVersions(queries), store.NewObjectClasses(queries))
-	state := service.NewAppState(config, pool, auth, sessions, classes, objects)
+	languages := service.NewLanguageService(store.NewLanguages(queries))
+	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages)
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state)

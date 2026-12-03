@@ -27,6 +27,17 @@ func (e ConfigError) Error() string {
 	return "invalid configuration: " + e.Message
 }
 
+// ValidationError reports input validation failures with field codes;
+// handlers map it onto 400 with the fields in the error envelope.
+type ValidationError struct {
+	Message string
+	Fields  map[string][]string
+}
+
+func (e *ValidationError) Error() string {
+	return e.Message
+}
+
 // SessionError reports session handling failure.
 type SessionError struct {
 	Message string

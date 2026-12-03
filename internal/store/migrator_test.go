@@ -16,8 +16,8 @@ func TestMigrationsAreApplied(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 6 {
-		t.Fatalf("applied migrations = %d, want 6", applied)
+	if applied != 7 {
+		t.Fatalf("applied migrations = %d, want 7", applied)
 	}
 	for _, table := range []string{
 		"users", "roles", "user_roles", "role_permissions", "role_workspaces",
@@ -77,9 +77,9 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 		)`); err != nil {
 		t.Fatalf("create legacy table: %v", err)
 	}
-	// All six migrations were successful under sqlx; after the transfer
+	// All seven migrations were successful under sqlx; after the transfer
 	// the goose registry must reflect the same history and apply nothing.
-	for _, version := range []int64{1, 2, 3, 4, 5, 6} {
+	for _, version := range []int64{1, 2, 3, 4, 5, 6, 7} {
 		if _, err := db.Pool.Exec(db.Ctx,
 			"INSERT INTO _sqlx_migrations (version, description, success, execution_time) VALUES ($1, $2, true, 0)",
 			version, "legacy",
@@ -98,8 +98,8 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 6 {
-		t.Fatalf("applied migrations = %d, want 6 (imported from legacy table)", applied)
+	if applied != 7 {
+		t.Fatalf("applied migrations = %d, want 7 (imported from legacy table)", applied)
 	}
 
 	var legacyExists bool
