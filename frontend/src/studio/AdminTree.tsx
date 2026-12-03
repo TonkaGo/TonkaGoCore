@@ -69,6 +69,21 @@ export function AdminTree() {
       >
         Benutzerverwaltung öffnen
       </button>
+      <h2>System</h2>
+      <button
+        type="button"
+        className="sidebar-action"
+        onClick={() => openTab({ kind: "settings", title: "Systemeinstellungen", ref: 0 })}
+      >
+        Systemeinstellungen
+      </button>
+      <button
+        type="button"
+        className="sidebar-action"
+        onClick={() => openTab({ kind: "translations", title: "Übersetzungen", ref: 0 })}
+      >
+        Übersetzungen
+      </button>
     </div>
   );
 }
