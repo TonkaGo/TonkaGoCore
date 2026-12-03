@@ -354,6 +354,66 @@ func (q *Queries) LockObjectForUpdate(ctx context.Context, id int64) (Object, er
 	return i, err
 }
 
+const migrateDropObjectField = `-- name: MigrateDropObjectField :execrows
+UPDATE objects
+SET data = data - $1::text
+WHERE class_id = $2 AND data ? $1::text
+`
+
+type MigrateDropObjectFieldParams struct {
+	OldName string
+	ClassID *int64
+}
+
+func (q *Queries) MigrateDropObjectField(ctx context.Context, arg MigrateDropObjectFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateDropObjectField, arg.OldName, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const migrateRenameObjectField = `-- name: MigrateRenameObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(data - $1::text, ARRAY[$2]::text[], data -> $1::text)
+WHERE class_id = $3 AND data ? $1::text
+`
+
+type MigrateRenameObjectFieldParams struct {
+	OldName string
+	NewName []string
+	ClassID *int64
+}
+
+func (q *Queries) MigrateRenameObjectField(ctx context.Context, arg MigrateRenameObjectFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateRenameObjectField, arg.OldName, arg.NewName, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const migrateWrapObjectField = `-- name: MigrateWrapObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(data, ARRAY[$1]::text[], jsonb_build_array(data -> $2::text))
+WHERE class_id = $3 AND data ? $2::text
+  AND jsonb_typeof(data -> $2::text) <> 'array'
+`
+
+type MigrateWrapObjectFieldParams struct {
+	NewName []string
+	OldName string
+	ClassID *int64
+}
+
+func (q *Queries) MigrateWrapObjectField(ctx context.Context, arg MigrateWrapObjectFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateWrapObjectField, arg.NewName, arg.OldName, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const searchObjectClasses = `-- name: SearchObjectClasses :many
 SELECT id, name, definition, created_at, updated_at
 FROM object_classes

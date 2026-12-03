@@ -36,6 +36,19 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	_ = encoder.Encode(payload)
 }
 
+// writeExtraJSON sends a payload with additional top-level keys (e.g. the
+// data-loss analysis riding along with the error envelope).
+func writeExtraJSON(w http.ResponseWriter, status int, payload map[string]any, extra map[string]any) {
+	full := make(map[string]any, len(payload)+len(extra))
+	for key, value := range payload {
+		full[key] = value
+	}
+	for key, value := range extra {
+		full[key] = value
+	}
+	writeJSON(w, status, full)
+}
+
 func writeAPIError(w http.ResponseWriter, status int, code, message string, fieldErrors map[string][]string) {
 	envelope := apiError{}
 	envelope.Error.Code = code
@@ -75,12 +88,31 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 // respondError maps a domain error and writes the envelope; it logs
 // unexpected errors like the HTML handlers did.
 func respondError(w http.ResponseWriter, r *http.Request, err error) {
+	var dataLossWarning *service.DataLossWarning
+	if errors.As(err, &dataLossWarning) {
+		respondDataLoss(w, r, dataLossWarning)
+		return
+	}
 	status, code, message, fieldErrors := mapServiceError(err)
 	if status == http.StatusInternalServerError {
 		internalError(w, r, err)
 		return
 	}
 	writeAPIError(w, status, code, message, fieldErrors)
+}
+
+// respondDataLoss answers 422 with the error envelope and the field
+// change analysis as extra keys so the UI can present the warnings.
+func respondDataLoss(w http.ResponseWriter, r *http.Request, warning *service.DataLossWarning) {
+	envelope := apiError{}
+	envelope.Error.Code = "data_loss"
+	envelope.Error.Message = warning.Message
+	writeExtraJSON(w, http.StatusUnprocessableEntity, map[string]any{
+		"error": envelope.Error,
+	}, map[string]any{
+		"changes": warning.Changes,
+		"reasons": warning.Reasons,
+	})
 }
 
 // decodeJSON reads the request body with UseNumber so object data keeps
@@ -341,13 +373,14 @@ func apiUpdateClass(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Definition json.RawMessage `json:"definition"`
+			Definition      json.RawMessage `json:"definition"`
+			ConfirmDataLoss bool            `json:"confirm_data_loss"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
-		class, err := state.Classes.Update(r.Context(), access, id, request.Definition)
+		class, err := state.Classes.Update(r.Context(), access, id, request.Definition, request.ConfirmDataLoss)
 		if err != nil {
 			respondError(w, r, err)
 			return
