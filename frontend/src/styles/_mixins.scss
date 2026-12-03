@@ -1,0 +1,26 @@
+// Shared mixins for the Patina-Studio.
+
+@mixin focus-ring {
+  outline: 2px solid var(--patina-color-focus);
+  outline-offset: 2px;
+}
+
+@mixin card {
+  background: var(--patina-color-surface);
+  border: 1px solid var(--patina-color-border);
+  border-radius: var(--patina-radius-md);
+  padding: var(--patina-space-4);
+}
+
+@mixin reset-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+// Breakpoint helpers.
+@mixin narrow {
+  @media (max-width: 900px) {
+    @content;
+  }
+}
