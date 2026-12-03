@@ -172,6 +172,8 @@ export function ObjectTab({ objectId }: Props) {
         setDirty(activeKey, false);
         forceClose(activeKey);
         openObjectTab(created.id, created.path);
+        // Tell the trees to reload so the new node appears.
+        window.dispatchEvent(new CustomEvent("patina:tree-changed"));
         return;
       }
       const result = await api.saveObject(csrfToken ?? "", objectId, buildData(), baseVersion);
@@ -210,6 +212,8 @@ export function ObjectTab({ objectId }: Props) {
       setDetail(refreshed);
       setBaseVersion(refreshed.versions[0]?.number ?? 0);
       setPublished(refreshed.object.published);
+      // Publish state changes matter for the tree markers.
+      window.dispatchEvent(new CustomEvent("patina:tree-changed"));
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -246,6 +250,7 @@ export function ObjectTab({ objectId }: Props) {
       await api.deleteObject(csrfToken ?? "", objectId);
       setDirty(activeKey, false);
       forceClose(activeKey);
+      window.dispatchEvent(new CustomEvent("patina:tree-changed"));
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
