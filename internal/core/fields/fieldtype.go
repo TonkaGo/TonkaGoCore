@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-// FieldType is a field type of a class definition (ARCHITECTURE_GO.md §7).
+// FieldType is a field type of a class definition (ARCHITECTURE.md §7).
 // The built-in set lives in one file per type (field_*.go); the registry
 // below is the single place that knows them all. Additional custom types
 // can register themselves with RegisterFieldType during startup wiring.
@@ -13,7 +13,7 @@ type FieldType string
 
 // FieldValidator normalizes one value of a field. It returns the value to
 // store and an API error code ("type", "option") on rejection, mirroring
-// ARCHITECTURE_GO.md §14.
+// ARCHITECTURE.md §14.
 type FieldValidator func(field *FieldDefinition, value any) (any, string)
 
 // FieldTypeDefinition describes one field type for the registry.

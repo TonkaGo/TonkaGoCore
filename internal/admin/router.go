@@ -1,5 +1,5 @@
 // Package admin holds the admin UI: login, logout and dashboard
-// (ARCHITECTURE_GO.md §14). Handlers contain no business logic; rights
+// (ARCHITECTURE.md §14). Handlers contain no business logic; rights
 // checks live in the services.
 package admin
 

@@ -24,7 +24,7 @@ type Config struct {
 	BuiltinTemplatesDir string
 	LogFilter           string
 
-	// Version retention per element type (ARCHITECTURE_GO.md §5.7, rule 9):
+	// Version retention per element type (ARCHITECTURE.md §5.7, rule 9):
 	// how many of the newest versions to keep and how old a version may be
 	// before the cleanup job deletes it.
 	VersionsKeepStepsDocuments int

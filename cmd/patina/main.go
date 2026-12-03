@@ -1,5 +1,5 @@
 // Command patina is the single binary: serve, migrate, user management
-// (ARCHITECTURE_GO.md §15).
+// (ARCHITECTURE.md §15).
 package main
 
 import (
