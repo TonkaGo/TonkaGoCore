@@ -142,6 +142,11 @@ func apiRouter(state *service.AppState) chi.Router {
 	api.Get("/search", apiSearch(state))
 	api.Get("/fieldtypes", apiFieldTypes(state))
 	api.Get("/languages", apiListLanguages(state))
+	api.Get("/settings", apiSettingsCatalog(state))
+	api.Put("/settings/{key}", apiWithCSRF(state, apiUpdateSetting(state)))
+	api.Get("/translations", apiListTranslations(state))
+	api.Post("/translations", apiWithCSRF(state, apiUpsertTranslation(state)))
+	api.Delete("/translations/{key}", apiWithCSRF(state, apiDeleteTranslation(state)))
 	api.Get("/users", apiListUsers(state))
 	api.Post("/users", apiWithCSRF(state, apiCreateUser(state)))
 	api.Put("/users/{id}", apiWithCSRF(state, apiUpdateUser(state)))
@@ -579,6 +584,124 @@ func apiDeleteLanguage(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if err := state.Languages.Delete(r.Context(), access, chi.URLParam(r, "code")); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// --- settings and translations ---
+
+func apiSettingsCatalog(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		catalog, err := state.Settings.Catalog(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, catalog)
+	}
+}
+
+func apiUpdateSetting(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		key := chi.URLParam(r, "key")
+		var request struct {
+			Value any `json:"value"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Settings.UpdateSetting(r.Context(), access, key, request.Value); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func apiListTranslations(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		if language := r.URL.Query().Get("language"); language != "" {
+			translations, err := state.Settings.TranslationsByLanguage(r.Context(), language)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			rows := make([]map[string]any, 0, len(translations))
+			for _, translation := range translations {
+				rows = append(rows, map[string]any{
+					"key":      translation.Key,
+					"language": translation.Language,
+					"text":     translation.Text,
+				})
+			}
+			writeJSON(w, http.StatusOK, rows)
+			return
+		}
+		translations, err := state.Settings.Translations(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(translations))
+		for _, translation := range translations {
+			rows = append(rows, map[string]any{
+				"key":      translation.Key,
+				"language": translation.Language,
+				"text":     translation.Text,
+			})
+		}
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+func apiUpsertTranslation(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Key      string `json:"key"`
+			Language string `json:"language"`
+			Text     string `json:"text"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Settings.UpsertTranslation(r.Context(), access, core.Translation{
+			Key:      request.Key,
+			Language: request.Language,
+			Text:     request.Text,
+		}); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func apiDeleteTranslation(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if err := state.Settings.DeleteTranslation(r.Context(), access, chi.URLParam(r, "key")); err != nil {
 			respondError(w, r, err)
 			return
 		}

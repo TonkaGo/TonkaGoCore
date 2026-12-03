@@ -165,7 +165,7 @@ func serve(ctx context.Context) error {
 	classes := service.NewClassServiceWithMigration(store.NewObjectClasses(queries), store.NewObjects(pool, queries))
 	objects := service.NewObjectService(store.NewObjects(pool, queries), store.NewVersions(queries), store.NewObjectClasses(queries))
 	languages := service.NewLanguageService(store.NewLanguages(queries))
-	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(queries)))
+	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(queries)), service.NewSettingsService(store.NewSettings(queries)))
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state)
