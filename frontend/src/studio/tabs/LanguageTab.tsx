@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { deleteLanguage, updateLanguage, createLanguage, listLanguages, type Language } from "../../api/languages";
 import { useAuthStore } from "../auth/authStore";
+import { useOpenTab } from "../workspace/tabRoutes";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
 
@@ -37,6 +38,7 @@ const LANGUAGE_PRESETS = [
 
 export function LanguageTab({ code }: Props) {
   const csrfToken = useAuthStore((state) => state.csrfToken);
+  const openTab = useOpenTab();
   const activeKey = useTabsStore((state) => state.activeKey) ?? "";
   const setDirty = useTabsStore((state) => state.setDirty);
   const forceClose = useTabsStore((state) => state.forceClose);
@@ -82,7 +84,7 @@ export function LanguageTab({ code }: Props) {
         });
         setNotice(`Sprache „${created.name}“ angelegt.`);
         setDirty(activeKey, false);
-        useTabsStore.getState().openTab({ kind: "language", title: created.name, ref: created.code });
+        openTab({ kind: "language", title: created.name, ref: created.code });
         forceClose(activeKey);
       } else {
         await updateLanguage(csrfToken ?? "", target, { name, is_default: isDefault, active });
@@ -157,6 +159,7 @@ export function LanguageTab({ code }: Props) {
 
 function LanguageListOverview({ current }: { current: string }) {
   const [languages, setLanguages] = useState<Language[]>([]);
+  const openTab = useOpenTab();
 
   useEffect(() => {
     void listLanguages().then(setLanguages);
@@ -181,7 +184,7 @@ function LanguageListOverview({ current }: { current: string }) {
                 <button
                   type="button"
                   className="tree-label"
-                  onClick={() => useTabsStore.getState().openTab({ kind: "language", title: language.name, ref: language.code })}
+                  onClick={() => openTab({ kind: "language", title: language.name, ref: language.code })}
                 >
                   {language.code}
                 </button>
