@@ -1,0 +1,57 @@
+-- name: InsertDocument :one
+INSERT INTO documents (site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING *;
+
+-- name: GetDocumentByID :one
+SELECT * FROM documents WHERE id = $1;
+
+-- name: GetDocumentByPath :one
+SELECT * FROM documents WHERE path = $1;
+
+-- name: ListDocumentChildren :many
+SELECT * FROM documents WHERE parent_id = $1
+ORDER BY sort_index, key;
+
+-- name: ListRootDocuments :many
+SELECT * FROM documents WHERE parent_id IS NULL
+ORDER BY sort_index, key;
+
+-- name: CountDocumentChildren :one
+SELECT count(*) FROM documents WHERE parent_id = $1;
+
+-- name: UpdateDocumentSettings :one
+UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_description = $5,
+       seo_canonical = $6, seo_robots = $7, nav_name = $8, nav_title = $9, nav_hidden = $10,
+       link_target = $11, translation_group_id = $12, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: RenameDocument :one
+UPDATE documents SET key = $2, path = $3, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: SetDocumentLocked :one
+UPDATE documents SET locked = $2, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteDocument :execrows
+DELETE FROM documents WHERE id = $1;
+
+-- name: UpsertDocumentEditableLive :exec
+INSERT INTO document_editables (document_id, name, type, data) VALUES ($1, $2, $3, $4)
+ON CONFLICT (document_id, name) DO UPDATE SET type = EXCLUDED.type, data = EXCLUDED.data;
+
+-- name: ReplaceDocumentEditablesLive :exec
+DELETE FROM document_editables WHERE document_id = $1;
+
+-- name: ListDocumentEditablesLive :many
+SELECT document_id, name, type, data FROM document_editables WHERE document_id = $1 ORDER BY name;
+
+-- name: ListSites :many
+SELECT * FROM sites ORDER BY id;
+
+-- name: GetSiteByID :one
+SELECT * FROM sites WHERE id = $1;

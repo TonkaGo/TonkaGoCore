@@ -2,6 +2,7 @@
 // below. Close attempts on dirty tabs are confirmed.
 import { AssetTab } from "../tabs/AssetTab";
 import { ClassTab } from "../tabs/ClassTab";
+import { DocumentTab } from "../tabs/DocumentTab";
 import { DashboardTab } from "../tabs/DashboardTab";
 import { LanguageTab } from "../tabs/LanguageTab";
 import { ObjectTab } from "../tabs/ObjectTab";
@@ -65,6 +66,7 @@ export function WorkspaceTabs() {
         {active?.kind === "settings" && <SettingsTab />}
         {active?.kind === "translations" && <TranslationsTab />}
         {active?.kind === "asset" && <AssetTab assetId={Number(active.ref)} />}
+        {active?.kind === "document" && <DocumentTab documentId={Number(active.ref)} />}
         {active?.dirty && active.kind !== "dashboard" && (
           <p className="dirty-hint">Ungespeicherte Änderungen – erst speichern.</p>
         )}
