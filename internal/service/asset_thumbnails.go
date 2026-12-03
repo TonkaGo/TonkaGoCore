@@ -151,6 +151,24 @@ func (s *AssetService) EditImage(ctx context.Context, access core.UserAccess, us
 	return updated, nil
 }
 
+// ThumbnailPublic renders a thumbnail for the public delivery. Assets
+// have no publish workflow (v1) — thumbnails are public, the full
+// content stays behind the session.
+func (s *AssetService) ThumbnailPublic(ctx context.Context, id int64, config core.ThumbnailConfig) (string, io.ReadCloser, error) {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return "", nil, err
+	}
+	if asset == nil || asset.Type != core.AssetTypeImage {
+		return "", nil, core.ErrNotFound
+	}
+	_, mimeType, reader, err := s.Thumbnail(ctx, core.UserAccess{IsAdmin: true}, id, config)
+	if err != nil {
+		return "", nil, err
+	}
+	return mimeType, reader, nil
+}
+
 // focusFromMetadata reads the focus point (percent) from the metadata.
 func focusFromMetadata(metadata json.RawMessage) (float64, float64) {
 	if len(metadata) == 0 {
