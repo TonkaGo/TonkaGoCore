@@ -81,6 +81,12 @@ func lookupFieldType(fieldType FieldType) (FieldTypeDefinition, bool) {
 	return definition, ok
 }
 
+// LookupFieldType exposes the registry lookup for services that need the
+// definition of a field type (e.g. the studio field type list).
+func LookupFieldType(fieldType FieldType) (FieldTypeDefinition, bool) {
+	return lookupFieldType(fieldType)
+}
+
 // ParseFieldType parses a field type from its JSON name.
 func ParseFieldType(raw string) (FieldType, error) {
 	if _, ok := lookupFieldType(FieldType(raw)); !ok {

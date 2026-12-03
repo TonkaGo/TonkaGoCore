@@ -17,6 +17,7 @@ type ObjectTreeStore interface {
 	GetByPath(ctx context.Context, path string) (*core.Object, error)
 	ListChildren(ctx context.Context, parentID int64) ([]core.Object, error)
 	ListRoots(ctx context.Context) ([]core.Object, error)
+	Search(ctx context.Context, term string) ([]core.Object, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
 	SaveVersion(ctx context.Context, command core.ObjectVersionCommand) (core.ObjectVersionResult, error)
 	Delete(ctx context.Context, id int64) error
@@ -314,6 +315,38 @@ func (s *ObjectService) ListRoots(ctx context.Context, access core.UserAccess) (
 		return nil, err
 	}
 	return s.objects.ListRoots(ctx)
+}
+
+// SearchResult groups the matches of a search over classes and objects.
+type SearchResult struct {
+	Classes []core.ObjectClass
+	Objects []core.Object
+}
+
+// Search finds classes by name and objects by key or path. Objects the
+// caller may not view are filtered out (default deny).
+func (s *ObjectService) Search(ctx context.Context, access core.UserAccess, term string) (SearchResult, error) {
+	result := SearchResult{}
+	if term == "" {
+		return result, nil
+	}
+	matchedClasses, err := s.classes.Search(ctx, term)
+	if err != nil {
+		return result, err
+	}
+	result.Classes = matchedClasses
+	matchedObjects, err := s.objects.Search(ctx, term)
+	if err != nil {
+		return result, err
+	}
+	result.Objects = make([]core.Object, 0, len(matchedObjects))
+	for _, object := range matchedObjects {
+		if !access.Allows(core.ElementObject, object.Path, core.RightView) {
+			continue
+		}
+		result.Objects = append(result.Objects, object)
+	}
+	return result, nil
 }
 
 // History returns the version list of an object, newest first; it

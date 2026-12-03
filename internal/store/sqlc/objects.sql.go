@@ -354,6 +354,80 @@ func (q *Queries) LockObjectForUpdate(ctx context.Context, id int64) (Object, er
 	return i, err
 }
 
+const searchObjectClasses = `-- name: SearchObjectClasses :many
+SELECT id, name, definition, created_at, updated_at
+FROM object_classes
+WHERE name ILIKE $1
+ORDER BY name LIMIT 20
+`
+
+func (q *Queries) SearchObjectClasses(ctx context.Context, name string) ([]ObjectClass, error) {
+	rows, err := q.db.Query(ctx, searchObjectClasses, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ObjectClass{}
+	for rows.Next() {
+		var i ObjectClass
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Definition,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchObjects = `-- name: SearchObjects :many
+SELECT id, parent_id, key, path, type, class_id, published, data,
+       sort_index, created_by, created_at, updated_at
+FROM objects
+WHERE key ILIKE $1 OR path ILIKE $1
+ORDER BY path LIMIT 20
+`
+
+func (q *Queries) SearchObjects(ctx context.Context, key string) ([]Object, error) {
+	rows, err := q.db.Query(ctx, searchObjects, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Object{}
+	for rows.Next() {
+		var i Object
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Key,
+			&i.Path,
+			&i.Type,
+			&i.ClassID,
+			&i.Published,
+			&i.Data,
+			&i.SortIndex,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateObjectClass = `-- name: UpdateObjectClass :one
 UPDATE object_classes SET definition = $2, updated_at = now()
 WHERE id = $1
