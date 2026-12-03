@@ -41,7 +41,9 @@ func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) 
 		t.Fatalf("load templates: %v", err)
 	}
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	state := service.NewAppState(config, db.Pool, auth, sessions)
+	classes := service.NewClassService(store.NewObjectClasses(db.Queries()))
+	objects := service.NewObjectService(store.NewObjects(db.Pool, db.Queries()), store.NewVersions(db.Queries()), store.NewObjectClasses(db.Queries()))
+	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects)
 	return admin.Router(state, templates), auth, db
 }
 
