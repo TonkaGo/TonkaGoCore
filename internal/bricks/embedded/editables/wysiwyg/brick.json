@@ -1,0 +1,7 @@
+{
+  "key": "wysiwyg",
+  "label": "Formatierter Text",
+  "fields": [
+    { "name": "text", "type": "wysiwyg", "label": "Text" }
+  ]
+}

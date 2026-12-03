@@ -1,0 +1,8 @@
+{
+  "key": "image",
+  "label": "Bild",
+  "fields": [
+    { "name": "asset_id", "type": "asset", "label": "Bild" },
+    { "name": "caption", "type": "input", "label": "Bildunterschrift" }
+  ]
+}

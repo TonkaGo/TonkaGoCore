@@ -390,6 +390,59 @@ paths:
                 $ref: "#/components/schemas/VersionResult"
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /bricks:
+    get:
+      summary: Registered brick types (disk extensions)
+      operationId: listBricks
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Registry content
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ExtensionType" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /editables:
+    get:
+      summary: Registered editable types (core set plus disk extensions)
+      operationId: listEditables
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Registry content
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ExtensionType" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /extensions/reload:
+    post:
+      summary: Rescan the brick and editable folders on disk
+      description: Requires settings.manage.
+      operationId: reloadExtensions
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "200":
+          description: Registry sizes after the reload
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bricks: { type: integer }
+                  editables: { type: integer }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -531,6 +584,21 @@ components:
       properties:
         version: { type: integer, description: New (or, on skipped duplicates, latest) version number }
         skipped_duplicate: { type: boolean }
+    ExtensionType:
+      type: object
+      description: One brick or editable type loaded from the extension folders.
+      properties:
+        key: { type: string }
+        label: { type: string }
+        description: { type: string, nullable: true }
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              label: { type: string, nullable: true }
+              type: { type: string, description: input | textarea | wysiwyg | asset | assetlist | link }
     ErrorEnvelope:
       type: object
       properties:

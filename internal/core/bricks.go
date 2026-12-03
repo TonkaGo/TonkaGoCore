@@ -23,8 +23,9 @@ type AreaContent struct {
 
 // BrickType describes one registered brick type for the studio.
 type BrickType struct {
-	Key   string `json:"key"`   // 'headline', 'richtext', 'gallery', ...
-	Label string `json:"label"` // display label (translatable via translations)
+	Key         string `json:"key"`   // 'headline', 'richtext', 'gallery', ...
+	Label       string `json:"label"` // display label (translatable via translations)
+	Description string `json:"description,omitempty"`
 	// Fields describes the editable fields of the brick; the studio
 	// renders inputs per field (input, textarea, wysiwyg, asset, ...).
 	Fields []BrickField `json:"fields"`
@@ -32,8 +33,9 @@ type BrickType struct {
 
 // BrickField is one editable field inside a brick instance.
 type BrickField struct {
-	Name string `json:"name"`
-	Type string `json:"type"` // input | textarea | wysiwyg | asset | link
+	Name  string `json:"name"`
+	Label string `json:"label,omitempty"`
+	Type  string `json:"type"` // input | textarea | wysiwyg | asset | assetlist | link
 }
 
 // DocumentAreas is the list of editable areas a template defines.

@@ -1,0 +1,7 @@
+{
+  "key": "textarea",
+  "label": "Mehrzeiliger Text",
+  "fields": [
+    { "name": "text", "type": "textarea", "label": "Text" }
+  ]
+}

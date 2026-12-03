@@ -1,0 +1,8 @@
+{
+  "key": "link",
+  "label": "Link",
+  "fields": [
+    { "name": "target", "type": "input", "label": "Ziel-URL" },
+    { "name": "label", "type": "input", "label": "Beschriftung" }
+  ]
+}
