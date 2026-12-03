@@ -45,6 +45,13 @@ type Draft struct {
 	UpdatedAt   time.Time
 }
 
+// VersionedElement names one element that has versions; the cleanup job
+// iterates them.
+type VersionedElement struct {
+	ElementType core.ElementType
+	ElementID   int64
+}
+
 // Snapshot format of the first versioning release; bump when the snapshot
 // shape changes and add a read path for older versions.
 const SchemaVersion = 1
@@ -96,6 +103,12 @@ func appendCanonical(out *strings.Builder, value any) error {
 			return fmt.Errorf("normalize number %s: %w", typed, err)
 		}
 		out.WriteString(normalized)
+	case int64:
+		// Normalized ids and integers produced by the field validators.
+		out.WriteString(strconv.FormatInt(typed, 10))
+	case float64:
+		// Normalized decimal numbers produced by the field validators.
+		out.WriteString(canonicalFloat(typed))
 	case []any:
 		out.WriteByte('[')
 		for index, item := range typed {
@@ -141,10 +154,16 @@ func normalizeNumber(raw string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return canonicalFloat(parsed), nil
+}
+
+// canonicalFloat encodes a float canonically: integral values without a
+// decimal point, otherwise the shortest representation.
+func canonicalFloat(parsed float64) string {
 	if parsed == float64(int64(parsed)) && parsed > -1e15 && parsed < 1e15 {
-		return strconv.FormatInt(int64(parsed), 10), nil
+		return strconv.FormatInt(int64(parsed), 10)
 	}
-	return strconv.FormatFloat(parsed, 'g', -1, 64), nil
+	return strconv.FormatFloat(parsed, 'g', -1, 64)
 }
 
 // DiffKind describes how a field changed between two snapshots.

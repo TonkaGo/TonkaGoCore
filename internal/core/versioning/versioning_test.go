@@ -53,9 +53,23 @@ func TestContentHashIsStableAcrossKeyOrderAndNumberForm(t *testing.T) {
 	}
 }
 
-func TestCanonicalJSONRejectsUnsupportedValues(t *testing.T) {
-	if _, err := CanonicalJSON(1.5); err == nil {
-		t.Fatal("plain float64 without UseNumber must be rejected")
+func TestCanonicalJSONAcceptsNormalizedValuesAndRejectsTheRest(t *testing.T) {
+	// The field validators normalize ids to int64 and decimal numbers to
+	// float64; both must hash canonically.
+	hash, err := ContentHash([]any{int64(12), 1.5, 2.0})
+	if err != nil {
+		t.Fatalf("normalized values: %v", err)
+	}
+	expected, err := ContentHash(decode(t, `[12, 1.5, 2]`))
+	if err != nil {
+		t.Fatalf("expected: %v", err)
+	}
+	if hash != expected {
+		t.Fatalf("hash %s != %s", hash, expected)
+	}
+
+	if _, err := CanonicalJSON(struct{}{}); err == nil {
+		t.Fatal("unsupported value must be rejected")
 	}
 }
 
