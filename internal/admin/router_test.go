@@ -10,6 +10,7 @@ import (
 	"github.com/patina-cms/patina/internal/admin"
 	"github.com/patina-cms/patina/internal/render"
 	"github.com/patina-cms/patina/internal/service"
+	"github.com/patina-cms/patina/internal/storage"
 	"github.com/patina-cms/patina/internal/store"
 	"github.com/patina-cms/patina/internal/store/dbtest"
 )
@@ -41,7 +42,12 @@ func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) 
 	objects := service.NewObjectService(store.NewObjects(db.Pool, db.Queries()), store.NewVersions(db.Queries()), store.NewObjectClasses(db.Queries()))
 	languages := service.NewLanguageService(store.NewLanguages(db.Queries()))
 	settings := service.NewSettingsService(store.NewSettings(db.Queries()))
-	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings)
+	binaryStore, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatalf("storage: %v", err)
+	}
+	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
+	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets)
 	return admin.Router(state, templates), auth, db
 }
 

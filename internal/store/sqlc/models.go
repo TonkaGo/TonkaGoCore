@@ -8,6 +8,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Asset struct {
+	ID         int64
+	ParentID   *int64
+	Filename   string
+	Path       string
+	Type       string
+	MimeType   *string
+	SizeBytes  *int64
+	Checksum   *string
+	StorageKey *string
+	Width      *int32
+	Height     *int32
+	Metadata   []byte
+	CreatedBy  *int64
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type AssetVersion struct {
+	ID         int64
+	AssetID    int64
+	Version    int32
+	Kind       string
+	UserID     *int64
+	StorageKey string
+	Checksum   string
+	SizeBytes  *int64
+	Width      *int32
+	Height     *int32
+	Metadata   []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
 type Language struct {
 	Code      string
 	Name      string
