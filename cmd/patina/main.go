@@ -199,7 +199,7 @@ func serve(ctx context.Context) error {
 
 func userCommand(ctx context.Context, args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		//nolint:staticcheck // parity with the Rust CLI message
+		//nolint:staticcheck // the trailing dots belong to the usage text
 		return fmt.Errorf("usage: patina user create|reset-password|list ...")
 	}
 	config, err := service.LoadDatabaseConfig()
@@ -280,9 +280,8 @@ func userPassword() (string, error) {
 	return password, nil
 }
 
-// initLogging applies PATINA_LOG. Only the leading global level is portable
-// (tracing's per-module directives have no slog equivalent); that deviation
-// is documented in docs/port-notes.md.
+// initLogging applies PATINA_LOG. Only the leading global level is applied
+// (per-module directives are not supported).
 func initLogging(filter string) error {
 	global := filter
 	if index := strings.Index(filter, ","); index >= 0 {

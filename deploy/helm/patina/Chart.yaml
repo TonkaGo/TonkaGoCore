@@ -1,6 +1,6 @@
 apiVersion: v2
 name: patina
-description: Self-hosted Rust CMS
+description: Self-hosted Go CMS
 type: application
 version: 0.1.0
 appVersion: "0.1.0"

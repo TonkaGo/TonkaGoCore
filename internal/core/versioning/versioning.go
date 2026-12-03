@@ -144,8 +144,7 @@ func appendCanonical(out *strings.Builder, value any) error {
 }
 
 // normalizeNumber turns "1.0" into "1" and keeps the shortest form of
-// every other number, mirroring the canonical number handling of the
-// Rust serialization.
+// every other number (the canonical number handling).
 func normalizeNumber(raw string) (string, error) {
 	if parsed, err := strconv.ParseInt(raw, 10, 64); err == nil {
 		return strconv.FormatInt(parsed, 10), nil

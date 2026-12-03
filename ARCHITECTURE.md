@@ -1,8 +1,6 @@
 # Patina – Architektur
 
-> Status: v1.0 — Go-Backend (abgeschlossen, M0–M8) mit React-Studio als
-> eigenständigem Frontend. Die ursprüngliche Rust-Implementierung lebt nur
-> noch in der Git-History; Port-Abweichungen stehen in `docs/port-notes.md`.
+> Status: v1.0 — Go-Backend mit Patina-Studio als eigenständigem Frontend.
 > Zweck: Dieses Dokument ist die verbindliche Leitplanke für Entwicklung und KI-Unterstützung.
 > Bei Konflikten zwischen Code und diesem Dokument wird zuerst das Dokument bewusst geändert, dann der Code.
 
@@ -10,7 +8,7 @@
 
 ## 1. Vision und Scope
 
-Patina ist ein selbst gehostetes, in Go geschriebenes CMS, das sich am Aufbau von ReferenceCMS orientiert:
+Patina ist ein selbst gehostetes, in Go geschriebenes CMS mit Patina-Studio:
 
 - **Dokumente (Pages)** in einem Baum, mit Inline-Bearbeitung direkt in der gerenderten Seite
 - **Assets** (Dateien, Bilder) mit Ordnerstruktur, Metadaten und Thumbnails
@@ -19,7 +17,7 @@ Patina ist ein selbst gehostetes, in Go geschriebenes CMS, das sich am Aufbau vo
 - **Mehrsprachigkeit** (Übersetzung von Dokumenten und Objekten, Texte)
 - **SEO** (Meta, Open Graph, Sitemap, Redirects)
 - **Navigation** (aus dem Dokumentenbaum generiert)
-- **Versionierung** für Dokumente, Assets und Datenobjekte wie bei ReferenceCMS (Versionsliste, Vergleich, Wiederherstellen, Entwürfe, Aufräumen), siehe 5.7
+- **Versionierung** für Dokumente, Assets und Datenobjekte (Versionsliste, Vergleich, Wiederherstellen, Entwürfe, Aufräumen), siehe 5.7
 
 ### Nicht-Ziele (vorerst)
 
@@ -52,7 +50,7 @@ möglich werden, gelten schon jetzt diese Leitlinien:
 1. **Einfach vor flexibel.** Lieber ein Feature weniger, dafür sauber.
 2. **Typsicherheit, wo es das Datenmodell stabil hält**, Flexibilität (JSONB), wo Inhalte variabel sind.
 3. **Ein Binary, eine Datenbank.** Betrieb per Docker Compose, keine Pflicht-Zusatzdienste.
-4. **Server-Side-Rendering für die Site, React-Studio für das Backend.** Öffentliche Dokumente rendert die Go-Anwendung server-seitig; das Studio (Admin) ist eine eigenständige React-SPA, die ausschließlich über die JSON-API kommuniziert.
+4. **Server-Side-Rendering für die Site, Patina-Studio für das Backend.** Öffentliche Dokumente rendert die Go-Anwendung server-seitig; das Studio (Admin) ist eine eigenständige React-SPA, die ausschließlich über die JSON-API kommuniziert.
 5. **Sicherheit ist Standard**, nicht Zusatz (siehe Abschnitt 13).
 6. **Statisches Binary.** Build mit `CGO_ENABLED=0`; Abhängigkeiten, die cgo erzwingen, brauchen eine bewusste Entscheidung (§17).
 
@@ -73,7 +71,7 @@ möglich werden, gelten schon jetzt diese Leitlinien:
 | Admin-UI | React + TypeScript + Vite | SPA in `frontend/`; `bun` als Paketmanager, `zustand` für Tabs/State; Kommunikation ausschließlich über `/admin/api/v1` (§14) |
 | API-Typen | `openapi/admin-v1.yaml` + `openapi-typescript` | Der typisierte Client wird aus der Spezifikation generiert |
 | Rich-Text-Editor | TipTap (JS) | Läuft im Studio (Browser), nicht selbst gebaut |
-| Passwörter | `golang.org/x/crypto/argon2` (Argon2id) | PHC-Hash-Format, kompatibel zum Rust-Stand |
+| Passwörter | `golang.org/x/crypto/argon2` (Argon2id) | PHC-Hash-Format; die Parameter stehen im Hash und bleiben so erhalten |
 | Sessions | `scs` mit `pgxstore` | Cookie: HttpOnly, Secure, SameSite=Lax |
 | CSRF | Eigene kleine Implementierung | Token pro Session, Header + Formularfeld |
 | HTML-Bereinigung | `bluemonday` | Für gespeicherten Rich-Text |
@@ -111,7 +109,7 @@ patina/
 │   └── site/                 # Site-Templates (SSR; das Studio rendert client-seitig)
 ├── static/
 │   └── site/                 # Logos, Favicons, Fonts (Auslieferung folgt)
-├── frontend/                 # React-Studio (Vite + TypeScript, bun)
+├── frontend/                 # Patina-Studio (Vite + TypeScript, bun)
 │   ├── src/
 │   │   ├── styles/           # _variables.scss, _mixins.scss, _base.scss, main.scss
 │   │   ├── api/              # generierte Typen + fetch-Client (VITE_API_BASE_URL)
@@ -227,7 +225,7 @@ CREATE TABLE role_permissions (
   PRIMARY KEY (role_id, permission)
 );
 
--- Rechte pro Elementtyp und Pfad (analog zu ReferenceCMS-Workspaces)
+-- Rechte pro Elementtyp und Pfad (Workspaces)
 CREATE TABLE role_workspaces (
   id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   role_id      BIGINT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
@@ -410,7 +408,7 @@ CREATE TABLE audit_log (
 
 ### 5.7 Versionierung
 
-Dokumente, Assets und Datenobjekte werden **einheitlich** versioniert, nach dem Vorbild von ReferenceCMS:
+Dokumente, Assets und Datenobjekte werden **einheitlich** versioniert:
 Jede Speicherung hinterlässt eine Version, Redakteure sehen die Historie, vergleichen Stände,
 stellen alte Stände wieder her, und ein Aufräumjob hält die Datenmenge klein. Die Infrastruktur
 ist für alle drei Elementtypen dieselbe und wird einmal gebaut (Phase 2, zuerst für Objekte).
@@ -476,7 +474,7 @@ Zwei Konventionen dazu:
    Die neueste und die zuletzt veröffentlichte Version werden nie gelöscht, daher werden Nummern nie wiederverwendet.
    Ein `unpublish`-Stand sichert den Live-Stand **im Moment des Zurückziehens** (den Stand, der damit
    offline geht).
-2. **Live-Stand und Arbeitsstand** (wie bei ReferenceCMS): Die Frontend-Auslieferung zeigt immer den **Live-Stand**
+2. **Live-Stand und Arbeitsstand:** Die Auslieferung zeigt immer den **Live-Stand**
    (Dokument-/Objekt-/Asset-Tabellen). *Speichern* eines veröffentlichten Elements legt nur eine Version an und
    lässt den Live-Stand unberührt. *Veröffentlichen* schreibt den Snapshot in den Live-Stand und legt eine
    `publish`-Version an. Bei einem **nie veröffentlichten** Element (`published = false`) schreibt auch
@@ -509,7 +507,7 @@ Zwei Konventionen dazu:
 8. **Vorschau:** Dokumentversionen lassen sich über `/__patina/preview/documents/{id}/versions/{n}` im Renderer
    anzeigen (schreibgeschützt, `noindex`, nur mit `can_view`). Das Renderer-Setup entspricht dem Edit-Modus,
    nur ohne Editoren. Objekt- und Asset-Versionen zeigen zunächst die Datenansicht.
-9. **Aufräumen** (wie die Einstellungen in ReferenceCMS): Pro Elementtyp konfigurierbar sind `keep_steps` (Anzahl
+9. **Aufräumen:** Pro Elementtyp konfigurierbar sind `keep_steps` (Anzahl
    neuester Versionen) und `keep_days` (Alter in Tagen), Vorschlag für Standardwerte: 10 Versionen, 30 Tage.
    In der Konfiguration heißen sie `PATINA_VERSIONS_KEEP_STEPS_{DOCUMENTS,ASSETS,OBJECTS}` und
    `PATINA_VERSIONS_KEEP_DAYS_{DOCUMENTS,ASSETS,OBJECTS}`.
@@ -551,7 +549,7 @@ Zwei Konventionen dazu:
 
 ### 6.1 Prinzip
 
-Wie bei ReferenceCMS **deklariert das Template**, welche Stellen editierbar sind. Der Entwickler legt Templates an, Redakteure füllen die Editables.
+**Das Template deklariert**, welche Stellen editierbar sind. Der Entwickler legt Templates an, Redakteure füllen die Editables.
 
 Go-Templates kennen keine Vererbung per `extends`. Stattdessen wird pro Seitentemplate ein eigenes
 Template-Set aus `layout.html` und der Seitendatei geparst. Das Layout definiert Platzhalter mit
@@ -772,21 +770,14 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
 - **Updates:** neues Image ausrollen → `patina migrate` (eingebettet) →
   Nutzerdaten und Templates bleiben unangetastet; Rollback über Image-Tag.
 
-### 15.2 Übergang von der Rust-Version (abgeschlossen)
+### 15.2 Kompatibilität bestehender Installationen
 
-Der Rust-Stand (Phase 0–1) wurde nach Go portiert; Schema und Verhalten blieben kompatibel.
-Die behandelteten Punkte sind erledigt, bleiben hier als Dokumentation:
-
-- **Sessions-Tabelle:** Das Schema von `tower_sessions` (0002) wurde durch `scs`/`pgxstore` (0004)
-  ersetzt; bestehende Sessions wurden dadurch ungültig.
-- **Migrationsstand:** Die `_sqlx_migrations`-Zeilen wurden beim ersten `patina migrate` in die
-  `goose`-Versionstabelle überführt (Transfer, siehe `docs/deployment.md`).
-- **Passwort-Hashes:** Argon2id im PHC-Format bleibt kompatibel, bestehende Benutzer konnten sich weiter anmelden.
-- **Templates:** Die Admin-Templates wurden von Tera- auf Go-Syntax übertragen und mit der
-  Studio-Ablösung (React) wieder entfernt — die Site rendert weiter server-seitig.
-- **Referenz:** Während der Portierung diente der unveränderte Rust-Stand (57 Tests) als Spezifikation; er wurde
-  nach Abschluss aus dem Arbeitsverzeichnis entfernt und ist über die Git-History abrufbar.
-- **Abweichungen** vom Rust-Verhalten stehen in `docs/port-notes.md`.
+- **Migrationen:** Datenbanken älterer Patina-Versionen migrieren automatisch — der erste
+  `patina migrate` überführt eine vorhandene Migrationshistorie in die goose-Versionstabelle
+  und setzt danach regulär fort (siehe `docs/deployment.md`).
+- **Passwort-Hashes:** Argon2id im PHC-Format; die Parameter stehen im Hash, alte Hashes bleiben gültig.
+- **Sessions:** Session-Daten liegen serverseitig; ein Wechsel der Session-Implementierung
+  macht alte Sessions ungültig, Benutzer melden sich erneut an.
 
 ---
 
@@ -823,12 +814,12 @@ Die behandelteten Punkte sind erledigt, bleiben hier als Dokumentation:
 
 | Thema | Entscheidung |
 |---|---|
-| Implementierungssprache | Go (Portierung des Rust-Stands) |
+| Implementierungssprache | Go |
 | Studio-UI | **React + TypeScript + Vite** als eigenständige SPA in `frontend/`; `bun` als Paketmanager; `zustand` für Tabs/Dirty-State; der typisierte API-Client wird aus `openapi/admin-v1.yaml` generiert (`openapi-typescript`). Die server-seitigen Studio-Seiten (html/template) wurden entfernt; die Site rendert weiter server-seitig |
 | Studio-Auslieferung | `frontend/dist/` als Ordner im Image (`PATINA_ADMIN_DIST_DIR`), nicht per `embed` — Frontend-Updates erfordern ein neues Image, aber kein Go-Binary-Wachstum |
 | Template-Helfer | Methoden des Render-Kontexts statt globaler `FuncMap` (§6.3) |
 | Datenzugriff | `pgx` + `sqlc`, Migrationen mit `goose` |
-| Sessions | `scs` mit `pgxstore`; Cookie enthält nur die Session-ID (serverseitiger Store — bewusste Abweichung vom signierten Cookie des Rust-Stands), eigene CSRF-Prüfung in konstanter Zeit |
+| Sessions | `scs` mit `pgxstore`; Cookie enthält nur die Session-ID (serverseitiger Store), eigene CSRF-Prüfung in konstanter Zeit |
 | Config | `koanf`: Env mit Präfix `PATINA_`, optional `patina.toml` (M0) |
 | CLI | Standardbibliothek `flag` mit Subcommand-Switch (M0) |
 | Plugin-Technik | Go-Paket `plugin` ausgeschlossen (§1) |
@@ -837,32 +828,14 @@ Die behandelteten Punkte sind erledigt, bleiben hier als Dokumentation:
 
 ## 18. Roadmap
 
-Phase 0 und 1 sind fachlich im Rust-Stand umgesetzt. Die Portierung nach Go läuft als eigene Phase und
-muss abgeschlossen sein, bevor Phase 2 beginnt.
-
-**Phase 0: Entscheidungen und Gerüst** (Rust-Stand erledigt)
-- [x] Workspace, CI, Docker Compose, Konfiguration, Logging
-- [ ] Namen und Verfügbarkeit klären (GitHub, Domain, Marke)
-
-**Phase 1: Fundament** (Rust-Stand erledigt)
-- [x] Migrationen, Datenbankanbindung, `AppState`
+**Phase 1: Fundament** (abgeschlossen)
+- [x] Migrationen, Datenbankanbindung, Konfiguration, Logging
 - [x] Benutzer, Rollen, Berechtigungslogik, Login/Logout, Session, CSRF
 - [x] CLI `user create|reset-password|list`, `migrate`, `cache clear`
 - [x] Dockerfile, Compose, Helm-Chart, CI mit Schwachstellenprüfung
 - [ ] Audit-Log-Grundlage
 
-**Phase P: Portierung Rust → Go** (abgeschlossen)
-- [x] M0: Plan, Zuordnung Crate → Paket, Entscheidungen (Config, CLI)
-- [x] M1: Gerüst (`go.mod`, Struktur, Tooling)
-- [x] M2: `internal/core` inkl. portierter Tests (Berechtigungen, Schema, Query)
-- [x] M3: `internal/store` (goose, sqlc, Repositories, DB-Tests)
-- [x] M4: `service`, `render`, `web`, `admin` (Auth, Sessions, CSRF, Templates, Health)
-- [x] M5: `cmd/patina` (alle CLI-Befehle)
-- [x] M6: Dockerfile, Compose, Helm, `docs/deployment.md`
-- [x] M7: CI (Go-Werkzeuge)
-- [x] M8: `docs/port-notes.md`, Aufräumen (`legacy-rust/` nach Freigabe gelöscht)
-
-**Phase 2: Datenobjekte (3–4 Wochen)**
+**Phase 2: Datenobjekte**
 - [x] Klassendefinitionen (Validierung, Editor)
 - [x] Objektbaum, Validierung über das fields-Schema
 - [x] Beziehungen, Versionen (Speichern/Publish/Restore/Aufräumen)
@@ -906,7 +879,7 @@ Diese Regeln gelten für jeden Prompt/jede Session:
 11. **Namen:** Code, Bezeichner und Commit-Nachrichten auf Englisch, Dokumentation und Benutzeroberfläche zweisprachig (Deutsch/Englisch).
 12. **Keine Geheimnisse** (Passwörter, Schlüssel, Tokens) in Code, Tests, Logs oder Beispielen.
 13. **Go-Konventionen:** `context.Context` als erster Parameter bei I/O, Interfaces dort definieren wo sie benutzt werden, Abhängigkeiten per Konstruktor, keine globalen veränderbaren Zustände, keine `init()`-Magie, Goroutinen immer mit klarem Ende (Kontext/`errgroup`).
-14. **Port-Referenz:** Der Port ist abgeschlossen; Verhaltensfragen lassen sich über die Git-History der ursprünglichen Rust-Implementierung klären. Abweichungen sind in `docs/port-notes.md` dokumentiert.
+14. **Verhalten dokumentieren:** Verhaltensänderungen und bewusste Abweichungen werden zuerst in diesem Dokument festgehalten, dann im Code umgesetzt.
 
 ---
 
@@ -914,7 +887,7 @@ Diese Regeln gelten für jeden Prompt/jede Session:
 
 | Begriff | Bedeutung |
 |---|---|
-| Studio | React-SPA unter `/admin` (Baum links, Multi-Tab-Workspace rechts); kommuniziert ausschließlich mit `/admin/api/v1` |
+| Patina-Studio | React-SPA unter `/admin` (Baum links, Multi-Tab-Workspace rechts); kommuniziert ausschließlich mit `/admin/api/v1` |
 | Tab | Im Studio geöffnete Bearbeitungseinheit; ungespeicherte Änderungen blockieren das Schließen (dirty-Flag) |
 | Dokument | Seite im Dokumentenbaum, hat Template, Editables, SEO- und Navigationsdaten |
 | Editable | Im Template deklarierte, vom Redakteur bearbeitbare Stelle |
