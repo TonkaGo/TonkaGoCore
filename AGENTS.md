@@ -10,17 +10,14 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-03
-- **Aktuelle Phase:** M8 in Arbeit — Port M0–M7 abgeschlossen und im Docker
-  verifiziert; `docs/port-notes.md` dokumentiert alle Abweichungen.
-  Offen: Ersetzung von `ARCHITECTURE.md` durch den Go-Stand und das
-  Aufräumen von `legacy-rust/` (beide warten auf die Freigabe des Users).
-  Bis dahin gilt: `ARCHITECTURE_GO.md` ist das verbindliche
-  Arbeitsdokument; `ARCHITECTURE.md` (Rust) und `legacy-rust/` bleiben
-  unangetastet.
+- **Aktuelle Phase:** Port abgeschlossen (M0–M8) — `legacy-rust/` wurde
+  nach ausdrücklicher Freigabe gelöscht (Git-History behält alles);
+  `docs/port-notes.md` dokumentiert alle Abweichungen. Offen bleibt nur
+  die Ersetzung von `ARCHITECTURE.md` durch den Go-Stand ( wartet weiter
+  auf Freigabe); verbindliches Arbeitsdokument ist `ARCHITECTURE_GO.md`.
 - **Ziel:** Port von Rust nach **Go** mit funktionaler Parität (gleiches
-  Verhalten, dieselben Endpunkte/CLI-Befehle/Env-Vars/Datenbank-Schema).
-  Der Rust-Code bleibt unter `legacy-rust/` liegen, bis der Port vollständig
-  verifiziert ist und die User explizit dem Löschen zustimmt.
+  Verhalten, dieselben Endpunkte/CLI-Befehle/Env-Vars/Datenbank-Schema) —
+  erreicht und verifiziert; der Rust-Stand wurde nach Freigabe entfernt.
 - **Milestones:** M0 Plan (✓) → M1 Gerüst (✓) → M2 `internal/core` (✓) →
   M3 Store (✓) → M4 Render+Web+Admin (✓) → M5 CLI (✓) →
   M6 Docker+Deployment (✓) → M7 CI (✓) → M8 Doku/Abnahme →
@@ -38,8 +35,6 @@ Nächstes kommt, welche Entscheidungen gelten.
 - **Kein C-Compiler** → `go test -race` lokal nicht möglich;
   `scripts/test.sh` fällt ohne `-race` zurück (CI auf ubuntu-latest läuft
   mit `-race`).
-- Legacy-Rust nur im Docker: `wsl -e bash /var/www/patina/legacy-rust/scripts/ci-docker.sh`
-  (57 Tests grün, Stand M1).
 
 ## Bereits erstellt
 
@@ -135,9 +130,8 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-- Freigabe-Fragen an den User: (1) `ARCHITECTURE.md` durch den
-  Go-Stand ersetzen (Inhalt aus `ARCHITECTURE_GO.md`), (2) `legacy-rust/`
-  löschen. Beides nur nach ausdrücklicher Zustimmung.
+- Offen (Freigabe ausstehend): `ARCHITECTURE.md` durch den Go-Stand
+  ersetzen (Inhalt aus `ARCHITECTURE_GO.md`)
 - Danach fachliche Phasen (Phase 2: Datenobjekte inkl. Versionierung §5.7,
   Phase 3: Assets, Phase 4: Dokumente/Inline-Editing) gemäß
   `ARCHITECTURE_GO.md` §18.
@@ -155,8 +149,7 @@ golangci-lint run
 sqlc generate              # nach Query-/Schema-Änderungen
 ./scripts/test-db.sh       # wie test.sh + Throwaway-Postgres für DB-Tests
 
-# Legacy-Rust (nur Referenz/Verifikation, Docker):
-wsl -e bash /var/www/patina/legacy-rust/scripts/ci-docker.sh
+# Legacy-Rust: nur über die Git-History abrufbar (Port abgeschlossen).
 ```
 
 ## Arbeitsregeln (Go, aus ARCHITECTURE §3/§19)
@@ -177,10 +170,12 @@ wsl -e bash /var/www/patina/legacy-rust/scripts/ci-docker.sh
 9. Code/Bezeichner/Commits Englisch; Doku/UI Deutsch/Englisch.
 10. Keine Geheimnisse in Code, Tests, Logs oder Beispielen.
 
-## Referenz-Dateien (Rust, unverändert)
+## Referenz-Dateien (Rust, nur über Git-History)
 
-- `legacy-rust/crates/patina-app/src/config.rs` — alle `PATINA_*`-Env-Vars
-- `legacy-rust/crates/patina-app/src/password.rs` — Argon2id-PHC
-- `legacy-rust/crates/patina-admin/src/lib.rs` — Login/CSRF/Session-Layer
-- `legacy-rust/crates/patina-core/src/{permission,schema,query}.rs` — M2-Port
-- `legacy-rust/crates/patina-cli/src/main.rs` — CLI-Parität M5
+- `crates/patina-app/src/config.rs` — alle `PATINA_*`-Env-Vars
+- `crates/patina-app/src/password.rs` — Argon2id-PHC
+- `crates/patina-admin/src/lib.rs` — Login/CSRF/Session-Layer
+- `crates/patina-core/src/{permission,schema,query}.rs` — M2-Port
+- `crates/patina-cli/src/main.rs` — CLI-Parität M5
+
+(Ursprüngliche Pfade im Commit-Bereich vor dem Lösch-Commit.)
