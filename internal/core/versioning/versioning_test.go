@@ -141,6 +141,36 @@ func TestSelectCleanupCandidates(t *testing.T) {
 	}
 }
 
+func TestKeepStepsVersionsAreNeverDeletedEvenWhenOld(t *testing.T) {
+	// The default retention (10 steps, 30 days): ten versions older than
+	// 30 days must survive the KEEP_DAYS rule because the KEEP_STEPS
+	// window always wins. Only versions outside the window age out.
+	now := time.Now().UTC()
+	var versions []VersionMeta
+	for number := 1; number <= 15; number++ {
+		versions = append(versions, VersionMeta{
+			Number:    number,
+			Kind:      KindSave,
+			CreatedAt: now.AddDate(0, 0, -100),
+		})
+	}
+
+	candidates := SelectCleanupCandidates(versions, 10, 30, now)
+	if len(candidates) != 5 {
+		t.Fatalf("candidates = %v, want the five oldest outside the steps window", candidates)
+	}
+	for _, number := range candidates {
+		if number > 5 {
+			t.Fatalf("candidate %d is inside the newest 10 steps", number)
+		}
+	}
+
+	// Raising the steps above the history length deletes nothing.
+	if candidates := SelectCleanupCandidates(versions, 15, 30, now); len(candidates) != 0 {
+		t.Fatalf("candidates = %v, want none", candidates)
+	}
+}
+
 func TestNewestPublishVersionIsNeverDeleted(t *testing.T) {
 	now := time.Now().UTC()
 	versions := []VersionMeta{
