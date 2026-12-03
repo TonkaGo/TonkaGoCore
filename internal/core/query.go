@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -291,6 +292,29 @@ func newObjectQuery() ObjectQuery {
 	}
 }
 
+// isIdentifier reports whether raw is [A-Za-z_][A-Za-z0-9_]*, the shape
+// of one path segment of a dotted field path.
+func isIdentifier(raw string) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		asciiLetter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+		asciiDigit := c >= '0' && c <= '9'
+		if i == 0 {
+			if !asciiLetter && c != '_' {
+				return false
+			}
+			continue
+		}
+		if !asciiLetter && !asciiDigit && c != '_' {
+			return false
+		}
+	}
+	return true
+}
+
 // ValidateFieldPath validates a dotted field path ("title", "title.de",
 // "created_at").
 func ValidateFieldPath(raw string) error {
@@ -521,4 +545,13 @@ func (b ObjectQueryBuilder) IncludeFolders(flag bool) ObjectQueryBuilder {
 // Build finishes building.
 func (b ObjectQueryBuilder) Build() ObjectQuery {
 	return b.query
+}
+
+func sortedStringKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return keys
 }

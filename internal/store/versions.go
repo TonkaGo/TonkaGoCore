@@ -3,8 +3,6 @@ package store
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/core/versioning"
 	"github.com/patina-cms/patina/internal/store/sqlc"
@@ -35,7 +33,6 @@ func (r *Versions) Insert(ctx context.Context, version versioning.Version) (vers
 		ContentHash:   version.ContentHash,
 		Snapshot:      version.Snapshot,
 		Pinned:        version.Pinned,
-		CreatedAt:     pgtype.Timestamptz{Time: version.CreatedAt, Valid: !version.CreatedAt.IsZero()},
 	})
 	if err != nil {
 		return versioning.Version{}, mapError(err)

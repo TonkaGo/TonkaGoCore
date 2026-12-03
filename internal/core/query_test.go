@@ -8,6 +8,17 @@ import (
 	"testing"
 )
 
+func jsonValue(t *testing.T, raw string) any {
+	t.Helper()
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		t.Fatalf("invalid test JSON: %v", err)
+	}
+	return value
+}
+
 func queryErr(t *testing.T, err error) QueryError {
 	t.Helper()
 	var qe *QueryError

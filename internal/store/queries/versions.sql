@@ -5,11 +5,24 @@ WHERE element_type = $1 AND element_id = $2 AND version_number > 0;
 -- name: InsertVersion :one
 INSERT INTO versions (element_type, element_id, version_number, kind,
                       user_id, note, restored_from, schema_version,
-                      content_hash, snapshot, pinned, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                      content_hash, snapshot, pinned)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING id, element_type, element_id, version_number, kind,
           user_id, note, restored_from, schema_version, content_hash,
           snapshot, pinned, created_at;
+
+-- name: GetLatestVersionNumber :one
+SELECT COALESCE(MAX(version_number), 0)::bigint FROM versions
+WHERE element_type = $1 AND element_id = $2;
+
+-- name: GetLatestVersion :one
+SELECT v.id, v.element_type, v.element_id, v.version_number, v.kind,
+       v.user_id, v.note, v.restored_from, v.schema_version, v.content_hash,
+       v.snapshot, v.pinned, v.created_at
+FROM versions v
+WHERE v.element_type = $1 AND v.element_id = $2
+  AND v.version_number = (SELECT MAX(m.version_number) FROM versions m
+                          WHERE m.element_type = $1 AND m.element_id = $2);
 
 -- name: GetVersion :one
 SELECT id, element_type, element_id, version_number, kind,
