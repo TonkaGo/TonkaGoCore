@@ -378,6 +378,33 @@ func (r *Objects) SetLocked(ctx context.Context, id int64, locked bool) (core.Ob
 	return mapObject(row), nil
 }
 
+// MoveObject moves an object below a new parent and updates the subtree
+// paths in the same transaction (ARCHITECTURE.md §5).
+func (r *Objects) MoveObject(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+
+	if _, err := queries.MoveObject(ctx, sqlc.MoveObjectParams{
+		ID:       id,
+		ParentID: parentID,
+		NewPath:  newPath,
+	}); err != nil {
+		return mapError(err)
+	}
+	if _, err := queries.MoveObjectSubtree(ctx, sqlc.MoveObjectSubtreeParams{
+		ID:      id,
+		OldPath: oldPath,
+		NewPath: newPath,
+	}); err != nil {
+		return mapError(err)
+	}
+	return tx.Commit(ctx)
+}
+
 // UpdateClassIdentity changes the display name and group of a class; the
 // key stays immutable.
 func (r *ObjectClasses) UpdateIdentity(ctx context.Context, id int64, name, groupName string) (core.ObjectClass, error) {

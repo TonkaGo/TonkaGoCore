@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/store/sqlc"
 )
@@ -11,6 +13,7 @@ import (
 // Assets provides asset tree persistence.
 type Assets struct {
 	queries *sqlc.Queries
+	pool    *pgxpool.Pool
 }
 
 func NewAssets(queries *sqlc.Queries) *Assets {
@@ -181,6 +184,33 @@ func (r *Assets) SetLocked(ctx context.Context, id int64, locked bool) (core.Ass
 		return core.Asset{}, mapError(err)
 	}
 	return mapAsset(row), nil
+}
+
+// MoveAsset moves an asset below a new parent and updates the subtree
+// paths in the same transaction.
+func (r *Assets) MoveAsset(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+
+	if _, err := queries.MoveAsset(ctx, sqlc.MoveAssetParams{
+		ID:       id,
+		ParentID: parentID,
+		NewPath:  newPath,
+	}); err != nil {
+		return mapError(err)
+	}
+	if _, err := queries.MoveAssetSubtree(ctx, sqlc.MoveAssetSubtreeParams{
+		ID:      id,
+		OldPath: oldPath,
+		NewPath: newPath,
+	}); err != nil {
+		return mapError(err)
+	}
+	return tx.Commit(ctx)
 }
 
 // Search returns assets whose filename or path contains the term.

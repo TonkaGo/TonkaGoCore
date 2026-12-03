@@ -109,3 +109,10 @@ export async function updateAssetMetadata(csrfToken: string, id: number, metadat
 export async function deleteAsset(csrfToken: string, id: number): Promise<void> {
   await apiFetch(`/assets/${id}`, { method: "DELETE" }, csrfToken);
 }
+
+export async function moveAsset(csrfToken: string, id: number, parentId: number | null): Promise<void> {
+  await apiFetch(`/assets/${id}/move`, {
+    method: "POST",
+    body: JSON.stringify({ parent_id: parentId }),
+  }, csrfToken);
+}
