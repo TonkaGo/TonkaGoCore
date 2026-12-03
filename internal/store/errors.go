@@ -6,19 +6,23 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/patina-cms/patina/internal/core"
 )
 
-// ErrNotFound reports that the requested row does not exist.
-var ErrNotFound = errors.New("not found")
-
 // ConflictError reports a unique constraint violation (SQLSTATE 23505), for
-// example a duplicate username.
+// example a duplicate username. It matches core.ErrConflict.
 type ConflictError struct {
 	Message string
 }
 
 func (e *ConflictError) Error() string {
 	return "conflict: " + e.Message
+}
+
+// Is reports a match with the domain sentinel.
+func (e *ConflictError) Is(target error) bool {
+	return target == core.ErrConflict
 }
 
 // InvalidDataError reports that stored data could not be mapped to a domain
@@ -31,14 +35,14 @@ func (e *InvalidDataError) Error() string {
 	return "invalid data: " + e.Message
 }
 
-// mapError translates driver errors into the store error type, mirroring
-// Rust's map_sqlx_error.
+// mapError translates driver errors into domain errors, mirroring Rust's
+// map_sqlx_error.
 func mapError(err error) error {
 	if err == nil {
 		return nil
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
+		return core.ErrNotFound
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {

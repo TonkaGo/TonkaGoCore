@@ -17,12 +17,12 @@ func NewAccess(queries *sqlc.Queries) *Access {
 }
 
 // Load reads global permissions and workspace grants for a user;
-// ErrNotFound when the user is missing.
+// core.ErrNotFound when the user is missing.
 func (r *Access) Load(ctx context.Context, userID int64) (core.UserAccess, error) {
 	isAdmin, err := r.queries.GetUserIsAdmin(ctx, userID)
 	if err != nil {
-		if mapError(err) == ErrNotFound {
-			return core.UserAccess{}, ErrNotFound
+		if mapError(err) == core.ErrNotFound {
+			return core.UserAccess{}, core.ErrNotFound
 		}
 		return core.UserAccess{}, mapError(err)
 	}
