@@ -1,18 +1,22 @@
-// The Patina-Studio workspace: navigation and object tree on the left,
-// multi-tab workspace on the right.
-import { useEffect } from "react";
+// The Patina-Studio workspace: navigation on the left (content tree or
+// the Verwaltungsbereich), multi-tab workspace on the right.
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuthStore } from "./auth/authStore";
+import { AdminTree } from "./AdminTree";
 import { ObjectTree } from "./tree/ObjectTree";
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs";
 import { useTabsStore } from "./workspace/tabsStore";
+
+export type StudioArea = "content" | "admin";
 
 export function StudioLayout() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const openTab = useTabsStore((state) => state.openTab);
   const navigate = useNavigate();
+  const [area, setArea] = useState<StudioArea>("content");
 
   useEffect(() => {
     openTab({ kind: "dashboard", title: "Dashboard", ref: 0 });
@@ -25,7 +29,23 @@ export function StudioLayout() {
   return (
     <div className="studio">
       <header className="studio-header">
-        <span className="studio-brand">Patina Studio</span>
+        <span className="studio-brand">Patina</span>
+        <nav className="studio-areas">
+          <button
+            type="button"
+            className={area === "content" ? "area-active" : ""}
+            onClick={() => setArea("content")}
+          >
+            Inhalte
+          </button>
+          <button
+            type="button"
+            className={area === "admin" ? "area-active" : ""}
+            onClick={() => setArea("admin")}
+          >
+            Verwaltung
+          </button>
+        </nav>
         <span className="studio-user">
           {user.display_name} ({user.username})
         </span>
@@ -39,9 +59,7 @@ export function StudioLayout() {
         </button>
       </header>
       <div className="studio-body">
-        <aside className="studio-tree">
-          <ObjectTree />
-        </aside>
+        <aside className="studio-tree">{area === "content" ? <ObjectTree /> : <AdminTree />}</aside>
         <section className="studio-workspace">
           <WorkspaceTabs />
         </section>
