@@ -20,7 +20,7 @@ type ObjectClassStore interface {
 	Delete(ctx context.Context, id int64) error
 }
 
-// Permission guarding class management (ARCHITECTURE_GO.md §5.1).
+// Permission guarding class management (ARCHITECTURE.md §5.1).
 const PermissionClassesManage = "classes.manage"
 
 // ClassService manages object classes: definitions are validated against

@@ -59,7 +59,7 @@ type Relation struct {
 
 // ObjectVersionCommand carries everything a transactional save needs. The
 // store allocates the version number under lock and applies the no-duplicate
-// rule for save versions (ARCHITECTURE_GO.md §5.7, rules 1 and 4).
+// rule for save versions (ARCHITECTURE.md §5.7, rules 1 and 4).
 type ObjectVersionCommand struct {
 	UserID       int64
 	ObjectID     int64
