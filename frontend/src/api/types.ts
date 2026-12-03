@@ -50,6 +50,7 @@ export interface ObjectNode {
   class_id: number | null;
   class_name: string | null;
   published: boolean;
+  locked: boolean;
   data?: unknown;
   sort_index?: number;
   updated_at: string;

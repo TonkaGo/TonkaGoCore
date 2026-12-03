@@ -1,6 +1,7 @@
-// Asset tree in the content sidebar: folders and files, upload button
-// and lazy children like the object tree.
-import { useEffect, useRef, useState } from "react";
+// Asset tree in the assets sidebar: folders and files with lazy
+// children, drag & drop upload with a progress modal, right-click
+// context menu (rename, lock, delete) and refresh on tree changes.
+import { useCallback, useEffect, useState } from "react";
 
 import { useAuthStore } from "../auth/authStore";
 import {
@@ -8,21 +9,24 @@ import {
   listRootAssets,
   listAssetChildren,
   uploadAsset,
+  deleteAsset,
   type Asset,
 } from "../../api/assets";
+import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
 import { useTabsStore } from "../workspace/tabsStore";
 
 interface AssetNodeProps {
   asset: Asset;
   depth: number;
-  onUploaded: () => void;
+  onReload: () => void;
 }
 
-function AssetNode({ asset, depth, onUploaded }: AssetNodeProps) {
+function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
   const [children, setChildren] = useState<Asset[] | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const openTab = useTabsStore((state) => state.openTab);
-  const fileInput = useRef<HTMLInputElement>(null);
   const csrfToken = useAuthStore((state) => state.csrfToken);
 
   const toggle = () => {
@@ -32,15 +36,83 @@ function AssetNode({ asset, depth, onUploaded }: AssetNodeProps) {
     setExpanded(!expanded);
   };
 
-  const upload = async (files: FileList | null) => {
-    if (!files || files.length === 0) {
+  const reload = useCallback(() => {
+    if (expanded) {
+      void listAssetChildren(asset.id).then(setChildren);
+    }
+    onReload();
+  }, [expanded, asset.id, onReload]);
+
+  useEffect(reload, [reload]);
+
+  const uploadFiles = async (files: FileList | File[] | null) => {
+    if (!files) {
       return;
     }
-    for (const file of Array.from(files)) {
-      await uploadAsset(csrfToken ?? "", asset.id, file);
+    const list = Array.from(files);
+    window.dispatchEvent(
+      new CustomEvent("patina:upload-start", { detail: { files: list.map((file) => file.name) } }),
+    );
+    for (let index = 0; index < list.length; index++) {
+      const file = list[index];
+      try {
+        await uploadAsset(csrfToken ?? "", asset.id, file);
+        window.dispatchEvent(
+          new CustomEvent("patina:upload-progress", {
+            detail: { file: file.name, index, total: list.length, status: "done" },
+          }),
+        );
+      } catch (err) {
+        window.dispatchEvent(
+          new CustomEvent("patina:upload-progress", {
+            detail: { file: file.name, index, total: list.length, status: "error", message: String(err) },
+          }),
+        );
+      }
     }
-    onUploaded();
-    setChildren(await listAssetChildren(asset.id));
+    window.dispatchEvent(new CustomEvent("patina:upload-finished"));
+    reload();
+  };
+
+  const rename = async () => {
+    const newFilename = window.prompt("Neuer Name", asset.filename);
+    if (!newFilename || newFilename === asset.filename) {
+      return;
+    }
+    const response = await fetch(`/admin/api/v1/assets/${asset.id}/rename`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken ?? "" },
+      credentials: "include",
+      body: JSON.stringify({ filename: newFilename }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      window.alert(body.error?.message ?? "Umbenennen fehlgeschlagen");
+      return;
+    }
+    notifyTreeChanged();
+  };
+
+  const toggleLock = async () => {
+    await fetch(`/admin/api/v1/assets/${asset.id}/lock`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken ?? "" },
+      credentials: "include",
+      body: JSON.stringify({ locked: !asset.locked }),
+    });
+    notifyTreeChanged();
+  };
+
+  const remove = async () => {
+    if (!window.confirm(`„${asset.path}“ löschen?`)) {
+      return;
+    }
+    try {
+      await deleteAsset(csrfToken ?? "", asset.id);
+      notifyTreeChanged();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Löschen fehlgeschlagen");
+    }
   };
 
   const addFolder = async () => {
@@ -49,31 +121,62 @@ function AssetNode({ asset, depth, onUploaded }: AssetNodeProps) {
       return;
     }
     await createAssetFolder(csrfToken ?? "", filename, asset.id);
-    onUploaded();
-    setChildren(await listAssetChildren(asset.id));
+    notifyTreeChanged();
   };
 
+  const items: MenuItem[] = [];
+  if (asset.type === "folder") {
+    items.push(
+      { label: "Neuer Ordner", action: () => void addFolder() },
+      { label: "Dateien hochladen", action: () => window.dispatchEvent(new CustomEvent("patina:upload-start", { detail: { files: [] } })) },
+    );
+  }
+  items.push(
+    { label: "Umbenennen", action: () => void rename() },
+    { label: asset.locked ? "Sperre aufheben" : "Sperren (Schreibschutz)", action: () => void toggleLock() },
+    { label: "Löschen", action: () => void remove(), danger: true },
+  );
+
   return (
-    <li style={{ marginLeft: depth * 12 }}>
-      <div className="tree-row">
-        <button type="button" className="tree-toggle" onClick={toggle} aria-expanded={expanded}>
-          {expanded ? "▾" : "▸"}
-        </button>
+    <li
+      style={{ marginLeft: depth * 12 }}
+      onDragOver={(event) => {
+        if (asset.type === "folder") {
+          event.preventDefault();
+          setDragOver(true);
+        }
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(event) => {
+        if (asset.type === "folder") {
+          event.preventDefault();
+          setDragOver(false);
+          void uploadFiles(event.dataTransfer.files);
+        }
+      }}
+    >
+      <div className={`tree-row ${dragOver ? "tree-drag-over" : ""}`}>
+        {asset.type === "folder" && (
+          <button type="button" className="tree-toggle" onClick={toggle} aria-expanded={expanded}>
+            {expanded ? "▾" : "▸"}
+          </button>
+        )}
         <button
           type="button"
-          className="tree-label"
+          className={`tree-label ${asset.locked ? "tree-locked" : ""}`}
           onClick={() => openTab({ kind: "asset", title: asset.path, ref: asset.id })}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu({ x: event.clientX, y: event.clientY });
+          }}
         >
           {asset.type === "folder" ? "📁" : "🖼"} {asset.filename}
+          {asset.locked && <span className="tree-lock-icon" title="Gesperrt">🔒</span>}
         </button>
       </div>
       {expanded && (
         <>
           <div className="tree-actions">
-            <button type="button" onClick={() => fileInput.current?.click()}>
-              + Datei
-            </button>
-            <input ref={fileInput} type="file" multiple hidden onChange={(event) => void upload(event.target.files)} />
             <button type="button" onClick={() => void addFolder()}>
               + Ordner
             </button>
@@ -81,34 +184,55 @@ function AssetNode({ asset, depth, onUploaded }: AssetNodeProps) {
           {children !== null && (
             <ul>
               {children.map((child) => (
-                <AssetNode key={child.id} asset={child} depth={depth + 1} onUploaded={onUploaded} />
+                <AssetNode key={child.id} asset={child} depth={depth + 1} onReload={onReload} />
               ))}
             </ul>
           )}
         </>
       )}
+      {menu && <TreeContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
     </li>
   );
 }
 
 export function AssetTree() {
   const [roots, setRoots] = useState<Asset[]>([]);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [dragOver, setDragOver] = useState(false);
   const csrfToken = useAuthStore((state) => state.csrfToken);
 
-  const load = () => {
+  const load = useCallback(() => {
     void listRootAssets().then(setRoots);
-  };
+  }, []);
 
-  useEffect(load, []);
+  useEffect(load, [load]);
+  useTreeRefresh(load);
 
-  const upload = async (files: FileList | null) => {
+  const uploadFiles = async (files: FileList | File[] | null) => {
     if (!files) {
       return;
     }
-    for (const file of Array.from(files)) {
-      await uploadAsset(csrfToken ?? "", null, file);
+    const list = Array.from(files);
+    window.dispatchEvent(
+      new CustomEvent("patina:upload-start", { detail: { files: list.map((file) => file.name) } }),
+    );
+    for (let index = 0; index < list.length; index++) {
+      const file = list[index];
+      try {
+        await uploadAsset(csrfToken ?? "", null, file);
+        window.dispatchEvent(
+          new CustomEvent("patina:upload-progress", {
+            detail: { file: file.name, index, total: list.length, status: "done" },
+          }),
+        );
+      } catch (err) {
+        window.dispatchEvent(
+          new CustomEvent("patina:upload-progress", {
+            detail: { file: file.name, index, total: list.length, status: "error", message: String(err) },
+          }),
+        );
+      }
     }
+    window.dispatchEvent(new CustomEvent("patina:upload-finished"));
     load();
   };
 
@@ -118,27 +242,43 @@ export function AssetTree() {
       return;
     }
     await createAssetFolder(csrfToken ?? "", filename, null);
-    load();
+    notifyTreeChanged();
   };
 
   return (
-    <div className="tree">
-      <h2>Assets</h2>
-      <div className="tree-actions">
-        <button type="button" onClick={() => fileInput.current?.click()}>
-          + Hochladen
-        </button>
-        <input ref={fileInput} type="file" multiple hidden onChange={(event) => void upload(event.target.files)} />
-        <button type="button" onClick={() => void addFolder()}>
-          + Ordner
-        </button>
-      </div>
-      <ul>
-        {roots.map((asset) => (
-          <AssetNode key={asset.id} asset={asset} depth={0} onUploaded={load} />
-        ))}
-        {roots.length === 0 && <li className="tree-empty">Keine Assets</li>}
-      </ul>
+    <div
+      className="tree"
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragOver(false);
+        void uploadFiles(event.dataTransfer.files);
+      }}
+    >
+      <SidebarSection
+        title="Assets"
+        actions={
+          <span className="sidebar-action-inline">
+            <button type="button" className="sidebar-action-inline" onClick={() => void addFolder()}>
+              +
+            </button>
+          </span>
+        }
+      >
+        <div className={`tree-dropzone ${dragOver ? "tree-drag-over" : ""}`}>
+          <p className="hint">Dateien hierher ziehen</p>
+        </div>
+        <ul>
+          {roots.map((asset) => (
+            <AssetNode key={asset.id} asset={asset} depth={0} onReload={load} />
+          ))}
+          {roots.length === 0 && <li className="tree-empty">Keine Assets</li>}
+        </ul>
+      </SidebarSection>
     </div>
   );
 }
