@@ -736,3 +736,87 @@
   flex: 1;
   min-height: 0;
 }
+
+// --- asset tab with sub navigation ---
+
+.asset-shell {
+  display: flex;
+  gap: var(--patina-space-4);
+  align-items: flex-start;
+}
+
+.asset-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--patina-space-1);
+  min-width: 10rem;
+
+  button {
+    text-align: left;
+  }
+
+  .subnav-active {
+    background: var(--patina-color-primary);
+    color: #fff;
+    border-color: var(--patina-color-primary);
+  }
+}
+
+.asset-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.focus-picker-stage {
+  position: relative;
+  display: inline-block;
+  cursor: crosshair;
+  max-width: 26rem;
+
+  img {
+    max-width: 26rem;
+    max-height: 20rem;
+    display: block;
+    border: 1px solid var(--patina-color-border);
+    border-radius: var(--patina-radius-md);
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .focus-crosshair {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    border: 2px solid var(--patina-color-primary);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #fff;
+  }
+}
+
+.image-editor {
+  display: flex;
+  gap: var(--patina-space-4);
+  flex-wrap: wrap;
+
+  .crop-form,
+  .focus-picker {
+    min-width: 14rem;
+  }
+
+  .crop-form label {
+    display: block;
+    margin-bottom: var(--patina-space-2);
+
+    input {
+      display: block;
+      margin-top: var(--patina-space-1);
+    }
+  }
+}
+
+.user-form {
+  @include card;
+  margin: var(--patina-space-3) 0;
+  max-width: 30rem;
+}

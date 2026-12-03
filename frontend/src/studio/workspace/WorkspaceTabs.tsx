@@ -7,6 +7,7 @@ import { DashboardTab } from "../tabs/DashboardTab";
 import { LanguageTab } from "../tabs/LanguageTab";
 import { ObjectTab } from "../tabs/ObjectTab";
 import { SettingsTab } from "../tabs/SettingsTab";
+import { ThumbnailsTab } from "../tabs/ThumbnailsTab";
 import { TranslationsTab } from "../tabs/TranslationsTab";
 import { UsersTab } from "../tabs/UsersTab";
 import { useTabsStore } from "./tabsStore";
@@ -65,6 +66,7 @@ export function WorkspaceTabs() {
         {active?.kind === "users" && <UsersTab />}
         {active?.kind === "settings" && <SettingsTab />}
         {active?.kind === "translations" && <TranslationsTab />}
+        {active?.kind === "thumbnails" && <ThumbnailsTab />}
         {active?.kind === "asset" && <AssetTab assetId={Number(active.ref)} />}
         {active?.kind === "document" && <DocumentTab documentId={Number(active.ref)} />}
         {active?.dirty && active.kind !== "dashboard" && (

@@ -12,7 +12,8 @@ export type TabKind =
   | "settings"
   | "translations"
   | "asset"
-  | "document";
+  | "document"
+  | "thumbnails";
 
 export interface StudioTab {
   key: string;
