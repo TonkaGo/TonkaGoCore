@@ -34,6 +34,7 @@ func (e *Error) Unwrap() error {
 // TemplateEngine is a loaded set of templates.
 type TemplateEngine struct {
 	templates map[string]*template.Template
+	sources   map[string]string
 }
 
 // LoadTemplateEngine loads built-in templates from builtinFS (for example
@@ -56,7 +57,7 @@ func LoadTemplateEngine(builtinFS fs.FS, overrideDir string) (*TemplateEngine, e
 		}
 		templates[name] = parsed
 	}
-	return &TemplateEngine{templates: templates}, nil
+	return &TemplateEngine{templates: templates, sources: sources}, nil
 }
 
 // Render executes a template with the given data.
@@ -70,6 +71,39 @@ func (e *TemplateEngine) Render(name string, data any) (string, error) {
 		return "", &Error{Message: "template error", Err: err}
 	}
 	return output.String(), nil
+}
+
+// RenderLayout renders a page template inside a layout: both files are
+// parsed into one template set so the page fills the layout's blocks
+// (ARCHITECTURE.md §6.1). Sources come from the engine's stored set
+// (built-in or override); unknown files answer with an error.
+func (e *TemplateEngine) RenderLayout(layoutName, pageName string, data any) (string, error) {
+	layoutSource, ok := e.source(layoutName)
+	if !ok {
+		return "", &Error{Message: fmt.Sprintf("template error: unknown layout %q", layoutName)}
+	}
+	pageSource, ok := e.source(pageName)
+	if !ok {
+		return "", &Error{Message: fmt.Sprintf("template error: unknown page %q", pageName)}
+	}
+	set, err := template.New("layout").Parse(layoutSource)
+	if err != nil {
+		return "", &Error{Message: "template error", Err: fmt.Errorf("%s: %w", layoutName, err)}
+	}
+	if _, err := set.New("page").Parse(pageSource); err != nil {
+		return "", &Error{Message: "template error", Err: fmt.Errorf("%s: %w", pageName, err)}
+	}
+	var output bytes.Buffer
+	if err := set.Execute(&output, data); err != nil {
+		return "", &Error{Message: "template error", Err: err}
+	}
+	return output.String(), nil
+}
+
+// source returns the stored template source by name.
+func (e *TemplateEngine) source(name string) (string, bool) {
+	source, ok := e.sources[name]
+	return source, ok
 }
 
 func collectTemplatesFS(builtinFS fs.FS, out map[string]string) error {
