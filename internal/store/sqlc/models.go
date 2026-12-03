@@ -65,6 +65,12 @@ type RoleWorkspace struct {
 	CanDelete   bool
 }
 
+type Session struct {
+	Token  string
+	Data   []byte
+	Expiry pgtype.Timestamptz
+}
+
 type TowerSessionsSession struct {
 	ID         string
 	Data       []byte
@@ -88,4 +94,29 @@ type User struct {
 type UserRole struct {
 	UserID int64
 	RoleID int64
+}
+
+type Version struct {
+	ID            int64
+	ElementType   string
+	ElementID     int64
+	VersionNumber int32
+	Kind          string
+	UserID        *int64
+	Note          *string
+	RestoredFrom  *int32
+	SchemaVersion int32
+	ContentHash   string
+	Snapshot      []byte
+	Pinned        bool
+	CreatedAt     pgtype.Timestamptz
+}
+
+type VersionDraft struct {
+	ElementType string
+	ElementID   int64
+	UserID      int64
+	BaseVersion *int32
+	Snapshot    []byte
+	UpdatedAt   pgtype.Timestamptz
 }

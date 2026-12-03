@@ -498,6 +498,8 @@ Zwei Konventionen dazu:
    nur ohne Editoren. Objekt- und Asset-Versionen zeigen zunächst die Datenansicht.
 9. **Aufräumen** (wie die Einstellungen in ReferenceCMS): Pro Elementtyp konfigurierbar sind `keep_steps` (Anzahl
    neuester Versionen) und `keep_days` (Alter in Tagen), Vorschlag für Standardwerte: 10 Versionen, 30 Tage.
+   In der Konfiguration heißen sie `PATINA_VERSIONS_KEEP_STEPS_{DOCUMENTS,ASSETS,OBJECTS}` und
+   `PATINA_VERSIONS_KEEP_DAYS_{DOCUMENTS,ASSETS,OBJECTS}`.
    Eine Version wird nur gelöscht, wenn sie **weder** zu den neuesten `keep_steps` gehört, **noch** jünger als
    `keep_days` ist, **noch** angeheftet (`pinned`) ist, **noch** die zuletzt veröffentlichte Version ist.
    Der Job läuft periodisch im Prozess und per CLI (`patina versions cleanup --dry-run`). Bei mehreren

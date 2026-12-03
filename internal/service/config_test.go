@@ -78,6 +78,11 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if config.LogFilter != "info,patina=debug" {
 		t.Fatalf("log filter = %q", config.LogFilter)
 	}
+	if config.VersionsKeepStepsDocuments != 10 || config.VersionsKeepDaysDocuments != 30 ||
+		config.VersionsKeepStepsAssets != 10 || config.VersionsKeepDaysAssets != 30 ||
+		config.VersionsKeepStepsObjects != 10 || config.VersionsKeepDaysObjects != 30 {
+		t.Fatalf("version retention defaults: %+v", config)
+	}
 	if config.TemplatesDir() != filepath.Join("./data", "templates") {
 		t.Fatalf("templates dir = %q", config.TemplatesDir())
 	}
@@ -118,6 +123,35 @@ func TestCookieSecureIsParsed(t *testing.T) {
 	_, err = LoadConfig()
 	var configErr ConfigError
 	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "PATINA_COOKIE_SECURE must be a boolean") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestVersionRetentionIsConfigurable(t *testing.T) {
+	clearPatinaEnv(t)
+	t.Setenv("PATINA_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("PATINA_SESSION_SECRET", strings.Repeat("s", 64))
+	t.Setenv("PATINA_VERSIONS_KEEP_STEPS_DOCUMENTS", "5")
+	t.Setenv("PATINA_VERSIONS_KEEP_DAYS_DOCUMENTS", "14")
+	t.Setenv("PATINA_VERSIONS_KEEP_STEPS_ASSETS", "20")
+	t.Setenv("PATINA_VERSIONS_KEEP_DAYS_ASSETS", "90")
+	t.Setenv("PATINA_VERSIONS_KEEP_STEPS_OBJECTS", "3")
+	t.Setenv("PATINA_VERSIONS_KEEP_DAYS_OBJECTS", "7")
+
+	config, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if config.VersionsKeepStepsDocuments != 5 || config.VersionsKeepDaysDocuments != 14 ||
+		config.VersionsKeepStepsAssets != 20 || config.VersionsKeepDaysAssets != 90 ||
+		config.VersionsKeepStepsObjects != 3 || config.VersionsKeepDaysObjects != 7 {
+		t.Fatalf("version retention: %+v", config)
+	}
+
+	t.Setenv("PATINA_VERSIONS_KEEP_STEPS_OBJECTS", "0")
+	_, err = LoadConfig()
+	var configErr ConfigError
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "PATINA_VERSIONS_KEEP_STEPS_OBJECTS must be a positive integer") {
 		t.Fatalf("err = %v", err)
 	}
 }

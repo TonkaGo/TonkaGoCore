@@ -23,6 +23,16 @@ type Config struct {
 	DataDir             string
 	BuiltinTemplatesDir string
 	LogFilter           string
+
+	// Version retention per element type (ARCHITECTURE_GO.md §5.7, rule 9):
+	// how many of the newest versions to keep and how old a version may be
+	// before the cleanup job deletes it.
+	VersionsKeepStepsDocuments int
+	VersionsKeepDaysDocuments  int
+	VersionsKeepStepsAssets    int
+	VersionsKeepDaysAssets     int
+	VersionsKeepStepsObjects   int
+	VersionsKeepDaysObjects    int
 }
 
 // DatabaseConfig holds database connection settings.
@@ -83,7 +93,7 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 
-	return Config{
+	config := Config{
 		DatabaseURL:         database.URL,
 		BindAddr:            bindAddr,
 		MaxConnections:      database.MaxConnections,
@@ -92,7 +102,26 @@ func LoadConfig() (Config, error) {
 		DataDir:             dataDir,
 		BuiltinTemplatesDir: builtinTemplatesDir,
 		LogFilter:           logFilter,
-	}, nil
+	}
+	if config.VersionsKeepStepsDocuments, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_STEPS_DOCUMENTS", 10); err != nil {
+		return Config{}, err
+	}
+	if config.VersionsKeepDaysDocuments, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_DAYS_DOCUMENTS", 30); err != nil {
+		return Config{}, err
+	}
+	if config.VersionsKeepStepsAssets, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_STEPS_ASSETS", 10); err != nil {
+		return Config{}, err
+	}
+	if config.VersionsKeepDaysAssets, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_DAYS_ASSETS", 30); err != nil {
+		return Config{}, err
+	}
+	if config.VersionsKeepStepsObjects, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_STEPS_OBJECTS", 10); err != nil {
+		return Config{}, err
+	}
+	if config.VersionsKeepDaysObjects, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_DAYS_OBJECTS", 30); err != nil {
+		return Config{}, err
+	}
+	return config, nil
 }
 
 // TemplatesDir is the directory for user-overridable templates (persistent
@@ -158,6 +187,18 @@ func parseUint32Env(key string, fallback uint32) (uint32, error) {
 		return 0, ConfigError{Message: key + " must be a positive integer"}
 	}
 	return uint32(parsed), nil
+}
+
+func parsePositiveIntEnv(key string, fallback int) (int, error) {
+	value, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback, nil
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < 1 {
+		return 0, ConfigError{Message: key + " must be a positive integer"}
+	}
+	return parsed, nil
 }
 
 func parseBoolEnv(key string, fallback bool) (bool, error) {
