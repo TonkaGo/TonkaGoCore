@@ -47,9 +47,17 @@ Nächstes kommt, welche Entscheidungen gelten.
       Relations-Mirror), Rechteprüfung je Pfad in den Services, Versionen
       mit Keep-Steps-Backup-Garantie, Retention je Elementtyp per
       `PATINA_VERSIONS_KEEP_STEPS_/DAYS_…`
-- [x] Admin-JSON-API `/admin/api/v1` (auth/classes/objects) über die
-      Services; `openapi/admin-v1.yaml` als Vertrag; PasswordHash verlässt
-      das Backend nie; CORS-Konfiguration folgt mit der SPA
+- [x] Admin-JSON-API `/admin/api/v1` (auth/classes/objects/languages/
+      users/search/fieldtypes) über die Services; `openapi/admin-v1.yaml`
+      als Vertrag; PasswordHash verlässt das Backend nie; CORS folgt mit
+      der SPA
+- [x] Verwaltungsbereich: Bereichs-Umschaltung (Inhalte/Verwaltung) im
+      Studio-Header; Sprachen-Verwaltung (Migration 0007 mit
+      'de'-Default, CRUD + languages.manage, Default-Clearing, Delete-
+      Schutz); Benutzer-Verwaltung (users.manage: Liste, Anlegen mit
+      gehashtem Initialpasswort, Profil/Deaktivierung, Passwort-Reset);
+      Objekt-Sprachumschalter (lokalisierte Felder pro Sprache, Merge
+      beim Speichern); Commits 68b28d2, b80f829
 - [x] Docker (Multi-Stage, CGO_ENABLED=0, UID 10001, HEALTHCHECK), Compose,
       Helm-Chart, CI (fmt/vet/lint/govulncheck/sqlc diff/tests mit
       Postgres-Service, Docker-Build, Helm)
