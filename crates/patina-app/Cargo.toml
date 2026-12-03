@@ -1,0 +1,20 @@
+[package]
+name = "patina-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+patina-core = { path = "../patina-core" }
+patina-db = { path = "../patina-db" }
+thiserror.workspace = true
+sqlx.workspace = true
+argon2.workspace = true
+tower-sessions-sqlx-store.workspace = true
+
+[lints]
+workspace = true
