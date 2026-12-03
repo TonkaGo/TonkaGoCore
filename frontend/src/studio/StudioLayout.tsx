@@ -7,6 +7,7 @@ import { useAuthStore } from "./auth/authStore";
 import { AdminTree } from "./AdminTree";
 import { AssetTree } from "./tree/AssetTree";
 import { ObjectTree } from "./tree/ObjectTree";
+import { UploadProgressModal } from "./UploadProgressModal";
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs";
 import { useTabsStore } from "./workspace/tabsStore";
 
@@ -76,6 +77,7 @@ export function StudioLayout() {
           <WorkspaceTabs />
         </section>
       </div>
+      <UploadProgressModal />
     </div>
   );
 }

@@ -13,6 +13,7 @@ export interface Asset {
   checksum: string;
   width: number | null;
   height: number | null;
+  locked: boolean;
   metadata: Record<string, unknown> | null;
   updated_at: string;
 }
