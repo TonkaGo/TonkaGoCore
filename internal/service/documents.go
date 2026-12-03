@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -179,12 +180,13 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 
 	snapshot := map[string]any{"editables": map[string]any{}}
 	editablesMap := map[string]any{}
-	for _, editable := range editables {
+	for i := range editables {
+		editables[i].Data = normalizeEditableData(editables[i].Data)
 		var decoded any
-		if err := json.Unmarshal(editable.Data, &decoded); err != nil {
-			return 0, fmt.Errorf("decode editable %s: %w", editable.Name, err)
+		if err := json.Unmarshal(editables[i].Data, &decoded); err != nil {
+			return 0, fmt.Errorf("decode editable %s: %w", editables[i].Name, err)
 		}
-		editablesMap[editable.Name] = decoded
+		editablesMap[editables[i].Name] = decoded
 	}
 	snapshot["editables"] = editablesMap
 	hash, err := versioning.ContentHash(snapshot)
@@ -242,12 +244,13 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	// Version snapshot: document fields + editables in one canonical map.
 	snapshot := map[string]any{"editables": map[string]any{}}
 	editablesMap := map[string]any{}
-	for _, editable := range editables {
+	for i := range editables {
+		editables[i].Data = normalizeEditableData(editables[i].Data)
 		var decoded any
-		if err := json.Unmarshal(editable.Data, &decoded); err != nil {
-			return 0, fmt.Errorf("decode editable %s: %w", editable.Name, err)
+		if err := json.Unmarshal(editables[i].Data, &decoded); err != nil {
+			return 0, fmt.Errorf("decode editable %s: %w", editables[i].Name, err)
 		}
-		editablesMap[editable.Name] = decoded
+		editablesMap[editables[i].Name] = decoded
 	}
 	snapshot["editables"] = editablesMap
 	hash, err := versioning.ContentHash(snapshot)
@@ -420,10 +423,50 @@ func (s *DocumentService) buildPath(ctx context.Context, parentID *int64, key st
 	return parent.Path + "/" + key, parent, nil
 }
 
+// Navigation returns the navigation entries of the site a document
+// belongs to: published, non-hidden roots of the same site. The active
+// entry matches by path.
+func (s *DocumentService) Navigation(ctx context.Context, document *core.Document) []core.NavEntry {
+	entries := []core.NavEntry{}
+	roots, err := s.documents.ListRoots(ctx)
+	if err != nil {
+		return entries
+	}
+	for _, root := range roots {
+		if root.SiteID != document.SiteID || !root.Published || root.NavHidden {
+			continue
+		}
+		if root.Type == core.DocumentTypeLink {
+			entries = append(entries, core.NavEntry{URL: root.LinkTarget, Label: root.NavName, Active: false})
+			continue
+		}
+		entries = append(entries, core.NavEntry{
+			URL:    root.Path,
+			Label:  root.NavName,
+			Active: root.Path == document.Path,
+		})
+	}
+	return entries
+}
+
 // documentParentPath maps the parent selection to the checked path.
 func documentParentPath(parent *core.Document) string {
 	if parent == nil {
 		return "/"
 	}
 	return parent.Path
+}
+
+// normalizeEditableData unwraps a doubly-encoded JSON string: clients
+// sometimes send data as {"data": "{\"bricks\":...}"} (string instead of
+// object); both shapes store identically afterwards.
+func normalizeEditableData(data json.RawMessage) json.RawMessage {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) > 1 && trimmed[0] == '"' {
+		var inner string
+		if err := json.Unmarshal(trimmed, &inner); err == nil && json.Valid([]byte(inner)) {
+			return json.RawMessage(inner)
+		}
+	}
+	return data
 }
