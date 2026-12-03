@@ -1,0 +1,125 @@
+// Typed endpoint functions for the studio API (thin wrappers over the
+// central client).
+
+import { apiFetch, apiJson } from "./client";
+import type {
+  Class,
+  ClassDefinition,
+  ObjectDetail,
+  ObjectKind,
+  ObjectNode,
+  SessionResponse,
+  VersionResult,
+} from "./types";
+
+// --- auth ---
+
+export async function login(username: string, password: string): Promise<SessionResponse> {
+  return apiJson<SessionResponse>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export async function logout(csrfToken: string): Promise<void> {
+  await apiFetch("/auth/logout", { method: "POST" }, csrfToken);
+}
+
+export async function me(): Promise<SessionResponse> {
+  return apiJson<SessionResponse>("/auth/me");
+}
+
+// --- classes ---
+
+export async function listClasses(): Promise<Class[]> {
+  return apiJson<Class[]>("/classes");
+}
+
+export async function createClass(
+  csrfToken: string,
+  name: string,
+  definition: ClassDefinition,
+): Promise<{ id: number }> {
+  return apiJson<{ id: number }>("/classes", {
+    method: "POST",
+    body: JSON.stringify({ name, definition }),
+  }, csrfToken);
+}
+
+export async function updateClass(
+  csrfToken: string,
+  id: number,
+  definition: ClassDefinition,
+): Promise<void> {
+  await apiFetch(`/classes/${id}`, { method: "PUT", body: JSON.stringify({ definition }) }, csrfToken);
+}
+
+export async function deleteClass(csrfToken: string, id: number): Promise<void> {
+  await apiFetch(`/classes/${id}`, { method: "DELETE" }, csrfToken);
+}
+
+// --- objects ---
+
+export async function listRoots(): Promise<ObjectNode[]> {
+  return apiJson<ObjectNode[]>("/objects");
+}
+
+export async function listChildren(parentId: number): Promise<ObjectNode[]> {
+  return apiJson<ObjectNode[]>(`/objects?parent_id=${parentId}`);
+}
+
+export async function createObject(
+  csrfToken: string,
+  input: {
+    kind: ObjectKind;
+    key: string;
+    parent_id?: number | null;
+    class?: string;
+    data?: unknown;
+    sort_index?: number;
+  },
+): Promise<ObjectNode> {
+  return apiJson<ObjectNode>("/objects", { method: "POST", body: JSON.stringify(input) }, csrfToken);
+}
+
+export async function getObject(id: number): Promise<ObjectDetail> {
+  return apiJson<ObjectDetail>(`/objects/${id}`);
+}
+
+export async function saveObject(
+  csrfToken: string,
+  id: number,
+  data: unknown,
+  baseVersion: number,
+  note?: string,
+): Promise<VersionResult> {
+  return apiJson<VersionResult>(`/objects/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ data, base_version: baseVersion, note }),
+  }, csrfToken);
+}
+
+export async function publishObject(csrfToken: string, id: number, baseVersion: number): Promise<VersionResult> {
+  return apiJson<VersionResult>(`/objects/${id}/publish`, {
+    method: "POST",
+    body: JSON.stringify({ base_version: baseVersion }),
+  }, csrfToken);
+}
+
+export async function unpublishObject(csrfToken: string, id: number, baseVersion: number): Promise<VersionResult> {
+  return apiJson<VersionResult>(`/objects/${id}/unpublish`, {
+    method: "POST",
+    body: JSON.stringify({ base_version: baseVersion }),
+  }, csrfToken);
+}
+
+export async function restoreObject(csrfToken: string, id: number, number_: number): Promise<VersionResult> {
+  return apiJson<VersionResult>(`/objects/${id}/restore`, {
+    method: "POST",
+    body: JSON.stringify({ number: number_ }),
+  }, csrfToken);
+}
+
+export async function deleteObject(csrfToken: string, id: number): Promise<void> {
+  await apiFetch(`/objects/${id}`, { method: "DELETE" }, csrfToken);
+}
