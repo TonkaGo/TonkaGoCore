@@ -108,6 +108,15 @@ export function DocumentTab({ documentId }: Props) {
       const row = existing ?? { name, type, data: {} };
       return { ...current, [name]: { ...row, type, data: { ...row.data, ...patch } } };
     });
+    setDirty(activeKey, true);
+  };
+
+  // changeAreaData receives the next brick areas from the layout editor
+  // (structural operations and inline field inputs) and marks the tab
+  // dirty.
+  const changeAreaData = (next: Record<string, { bricks: { id: string; type: string; data: Record<string, unknown> }[] }>) => {
+    setAreaData(next);
+    setDirty(activeKey, true);
   };
 
   useEffect(() => {
@@ -286,7 +295,7 @@ export function DocumentTab({ documentId }: Props) {
               <IframeLayoutEditor
                 areas={areas}
                 areaData={areaData}
-                onChange={setAreaData}
+                onChange={changeAreaData}
                 onEditableChange={patchFlatEditable}
                 previewURL={previewURL}
                 reloadKey={reloadKey}
