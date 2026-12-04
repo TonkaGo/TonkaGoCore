@@ -12,7 +12,7 @@ import {
   deleteAsset,
   type Asset,
 } from "../../api/assets";
-import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
+import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, useSectionDirty, type MenuItem } from "./SidebarSection";
 import { useOpenTab } from "../workspace/tabRoutes";
 
 interface AssetNodeProps {
@@ -216,6 +216,7 @@ export function AssetTree() {
   const [roots, setRoots] = useState<Asset[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const csrfToken = useAuthStore((state) => state.csrfToken);
+  const assetsDirty = useSectionDirty(["asset"]);
 
   const load = useCallback(() => {
     void listRootAssets().then(setRoots);
@@ -273,7 +274,7 @@ export function AssetTree() {
         }
       }}
     >
-      <SidebarSection title="Assets">
+      <SidebarSection title="Assets" dirty={assetsDirty}>
         <div className={`tree-dropzone ${dragOver ? "tree-drag-over" : ""}`}>
           <p className="hint">Dateien hierher ziehen</p>
         </div>

@@ -32,6 +32,9 @@ interface TabsState {
   setActive: (key: string) => void;
   setDirty: (key: string, dirty: boolean) => void;
   closeTab: (key: string) => boolean; // false when blocked by unsaved changes
+  // Closes every given clean tab and keeps dirty ones open; returns the
+  // keys that stay open because they have unsaved changes.
+  closeTabs: (keys: string[]) => string[];
   forceClose: (key: string) => void;
 }
 
@@ -71,6 +74,25 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     }
     get().forceClose(key);
     return true;
+  },
+
+  closeTabs: (keys) => {
+    const wanted = new Set(keys);
+    const state = get();
+    const openTabs = state.tabs.filter((tab) => tab.dirty && wanted.has(tab.key)).map((tab) => tab.key);
+    const closing = state.tabs.filter((tab) => !tab.dirty && wanted.has(tab.key));
+    if (closing.length > 0) {
+      set((current) => {
+        const closingKeys = new Set(closing.map((tab) => tab.key));
+        const tabs = current.tabs.filter((tab) => !closingKeys.has(tab.key));
+        let activeKey = current.activeKey;
+        if (activeKey && closingKeys.has(activeKey)) {
+          activeKey = tabs.length > 0 ? tabs[tabs.length - 1].key : null;
+        }
+        return { tabs, activeKey };
+      });
+    }
+    return openTabs;
   },
 
   forceClose: (key) =>
