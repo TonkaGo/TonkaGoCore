@@ -192,11 +192,11 @@ func apiReloadExtensions(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Erweiterungen neu zu laden.", nil)
 			return
 		}
-		if err := state.Bricks.Reload(state.Config.BricksDir()); err != nil {
+		if err := state.Bricks.Reload(state.Config.BricksDir); err != nil {
 			respondError(w, r, err)
 			return
 		}
-		if err := state.Editables.Reload(state.Config.EditablesDir()); err != nil {
+		if err := state.Editables.Reload(state.Config.EditablesDir); err != nil {
 			respondError(w, r, err)
 			return
 		}

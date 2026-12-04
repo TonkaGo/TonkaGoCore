@@ -9,6 +9,7 @@ import { AssetTree } from "./tree/AssetTree";
 import { DocumentTree } from "./tree/DocumentTree";
 import { ObjectTree } from "./tree/ObjectTree";
 import { useSidebarSearch } from "./tree/sidebarSearch";
+import { useStudioEvents } from "./useStudioEvents";
 import { UploadProgressModal } from "./UploadProgressModal";
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs";
 import { tabFromPath, useTabLocation } from "./workspace/tabRoutes";
@@ -34,6 +35,8 @@ export function StudioLayout() {
   const [area, setArea] = useState<StudioArea>("content");
   const query = useSidebarSearch((state) => state.query);
   const setQuery = useSidebarSearch((state) => state.setQuery);
+  // Live updates: element events from the server refresh the trees.
+  useStudioEvents(user !== null);
 
   // Every tab has its own URL: navigating opens the tab, a reload
   // restores it (and the matching area) from the path.

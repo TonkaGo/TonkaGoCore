@@ -11,9 +11,11 @@ import (
 // variables (ARCHITECTURE.md §15).
 //
 // Code and mutable data are kept apart: the application ships read-only
-// code and built-in templates, while everything a deployment may change
-// lives under DataDir (default ./data): storage/, templates/, static/ and
-// extensions/.
+// code (including the protected base editables), while everything a
+// deployment may change lives under DataDir (default ./var, Pimcore
+// style): storage/, cache/, static/ and extensions/. Site templates
+// (themes) and bricks are project assets — they live outside the data
+// directory, by default under ./templates.
 type Config struct {
 	DatabaseURL         string
 	BindAddr            string
@@ -37,9 +39,28 @@ type Config struct {
 	// AllowedOrigins holds the CORS origins allowed to call the studio
 	// API (TONKAGO_CORS_ALLOWED_ORIGINS, comma separated; empty = CORS off).
 	AllowedOrigins []string
-	// AdminDistDir serves the built TonkaGo-Studio (frontend/dist) under
+	// AdminDistDir serves the built TonkaGo-Studio (studio/dist) under
 	// /admin when set (TONKAGO_ADMIN_DIST_DIR).
 	AdminDistDir string
+
+	// ThemesDir holds the active site templates (the customer theme;
+	// TONKAGO_THEMES_DIR, default <data>/templates). The core only ships
+	// a minimal built-in fallback and never writes here.
+	ThemesDir string
+	// BricksDir holds the brick extensions (TONKAGO_BRICKS_DIR, default
+	// <data>/bricks). Missing brick folders are seeded from the shipped
+	// set on first start; existing files are never overwritten.
+	BricksDir string
+	// EditablesDir holds additional editable types (TONKAGO_EDITABLES_DIR,
+	// default <data>/editables); the base types are fixed in the core.
+	EditablesDir string
+	// CacheURL points at a Redis instance for the shared cache
+	// (TONKAGO_CACHE_URL, e.g. redis://host:6379; empty = in-process
+	// memory cache).
+	CacheURL string
+	// SSRCacheTTL is the TTL of the public page output cache in seconds
+	// (TONKAGO_SSR_CACHE_TTL, default 300; 0 disables the cache).
+	SSRCacheTTL int
 }
 
 // DatabaseConfig holds database connection settings.
@@ -87,7 +108,7 @@ func LoadConfig() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	dataDir, err := optionalEnv("TONKAGO_DATA_DIR", "./data")
+	dataDir, err := optionalEnv("TONKAGO_DATA_DIR", "./var")
 	if err != nil {
 		return Config{}, err
 	}
@@ -109,6 +130,21 @@ func LoadConfig() (Config, error) {
 		DataDir:             dataDir,
 		BuiltinTemplatesDir: builtinTemplatesDir,
 		LogFilter:           logFilter,
+	}
+	if config.ThemesDir, err = optionalEnv("TONKAGO_THEMES_DIR", filepath.Join(dataDir, "templates")); err != nil {
+		return Config{}, err
+	}
+	if config.BricksDir, err = optionalEnv("TONKAGO_BRICKS_DIR", filepath.Join(dataDir, "bricks")); err != nil {
+		return Config{}, err
+	}
+	if config.EditablesDir, err = optionalEnv("TONKAGO_EDITABLES_DIR", filepath.Join(dataDir, "editables")); err != nil {
+		return Config{}, err
+	}
+	if config.CacheURL, err = optionalEnv("TONKAGO_CACHE_URL", ""); err != nil {
+		return Config{}, err
+	}
+	if config.SSRCacheTTL, err = parseNonNegativeIntEnv("TONKAGO_SSR_CACHE_TTL", 300); err != nil {
+		return Config{}, err
 	}
 	if config.VersionsKeepStepsDocuments, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS", 10); err != nil {
 		return Config{}, err
@@ -154,22 +190,10 @@ func splitOrigins(raw string) []string {
 	return origins
 }
 
-// TemplatesDir is the directory for user-overridable templates (persistent
-// volume).
+// TemplatesDir is the active theme directory inside the data dir (the
+// default for TONKAGO_THEMES_DIR).
 func (c Config) TemplatesDir() string {
 	return filepath.Join(c.DataDir, "templates")
-}
-
-// BricksDir is the directory for brick extensions (persistent volume).
-// Each brick is a folder: brick.json manifest + render.html view.
-func (c Config) BricksDir() string {
-	return filepath.Join(c.DataDir, "bricks")
-}
-
-// EditablesDir is the directory for additional editable types
-// (persistent volume); the core types cannot be overridden.
-func (c Config) EditablesDir() string {
-	return filepath.Join(c.DataDir, "editables")
 }
 
 // StaticDir is the directory for user static assets (persistent volume).
@@ -180,6 +204,11 @@ func (c Config) StaticDir() string {
 // StorageDir is the directory for uploaded files (persistent volume).
 func (c Config) StorageDir() string {
 	return filepath.Join(c.DataDir, "storage")
+}
+
+// CacheDir is the directory for the local (in-process) file cache.
+func (c Config) CacheDir() string {
+	return filepath.Join(c.DataDir, "cache")
 }
 
 // ExtensionsDir is the directory for extensions/plugins (persistent
@@ -195,6 +224,7 @@ func (c Config) EnsureDataDirs() error {
 		c.TemplatesDir(),
 		c.StaticDir(),
 		c.StorageDir(),
+		c.CacheDir(),
 		c.ExtensionsDir(),
 	} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -229,6 +259,18 @@ func parseUint32Env(key string, fallback uint32) (uint32, error) {
 		return 0, ConfigError{Message: key + " must be a positive integer"}
 	}
 	return uint32(parsed), nil
+}
+
+func parseNonNegativeIntEnv(key string, fallback int) (int, error) {
+	value, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback, nil
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < 0 {
+		return 0, ConfigError{Message: key + " must be a non-negative integer"}
+	}
+	return parsed, nil
 }
 
 func parsePositiveIntEnv(key string, fallback int) (int, error) {
