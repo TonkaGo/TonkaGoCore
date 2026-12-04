@@ -1,4 +1,6 @@
-// Upload progress modal for the asset drag & drop uploads.
+// Upload progress modal for the asset drag & drop uploads. When every
+// upload succeeded the modal closes itself shortly after the last file
+// (errors stay visible until the user closes the modal).
 import { useEffect, useState } from "react";
 
 interface UploadEntry {
@@ -10,10 +12,12 @@ interface UploadEntry {
 export function UploadProgressModal() {
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<UploadEntry[]>([]);
+  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
     const onStart = (event: Event) => {
       const detail = (event as CustomEvent<{ files: string[] }>).detail;
+      setFinished(false);
       setEntries(detail.files.map((file) => ({ file, status: "pending" as const })));
       setOpen(true);
     };
@@ -28,7 +32,7 @@ export function UploadProgressModal() {
       );
     };
     const onFinished = () => {
-      // Keep the modal open so the user sees the final state.
+      setFinished(true);
     };
     window.addEventListener("tonkago:upload-start", onStart);
     window.addEventListener("tonkago:upload-progress", onProgress);
@@ -39,6 +43,24 @@ export function UploadProgressModal() {
       window.removeEventListener("tonkago:upload-finished", onFinished);
     };
   }, []);
+
+  // Auto-close once every upload is done and no errors need attention.
+  useEffect(() => {
+    if (!finished || entries.length === 0) {
+      return;
+    }
+    const allDone = entries.every((entry) => entry.status !== "pending");
+    const hasError = entries.some((entry) => entry.status === "error");
+    if (!allDone || hasError) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setOpen(false);
+      setEntries([]);
+      setFinished(false);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [entries, finished]);
 
   if (!open) {
     return null;

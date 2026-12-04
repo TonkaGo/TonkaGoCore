@@ -217,7 +217,6 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
 
 export function AssetTree() {
   const [roots, setRoots] = useState<Asset[]>([]);
-  const [dragOver, setDragOver] = useState(false);
   const csrfToken = useAuthStore((state) => state.csrfToken);
   const assetsDirty = useSectionDirty(["asset"]);
 
@@ -263,14 +262,9 @@ export function AssetTree() {
   return (
     <div
       className="tree"
-      onDragOver={(event) => {
-        event.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={() => setDragOver(false)}
+      onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         event.preventDefault();
-        setDragOver(false);
         const files = event.dataTransfer.files;
         if (files && files.length > 0) {
           void uploadFiles(files);
@@ -278,9 +272,6 @@ export function AssetTree() {
       }}
     >
       <SidebarSection title="Assets" dirty={assetsDirty}>
-        <div className={`tree-dropzone ${dragOver ? "tree-drag-over" : ""}`}>
-          <p className="hint">Dateien hierher ziehen</p>
-        </div>
         <ul>
           <AssetMainNode onReload={load} onUpload={uploadFiles} />
           {roots.map((asset) => (
