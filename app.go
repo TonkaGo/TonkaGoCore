@@ -179,16 +179,18 @@ func serve(ctx context.Context) error {
 		return fmt.Errorf("loading templates: %w", err)
 	}
 
-	// Brick extensions live on disk (TONKAGO_BRICKS_DIR): seed the
-	// shipped set once, then load everything found there. Editable types
+	// Brick extensions live ONLY on disk (TONKAGO_BRICKS_DIR) and come
+	// from the separate TonkaGoBricks repository (Pimcore-style area
+	// bricks, customer-owned). The core ships no bricks. Editable types
 	// keep their core set (embedded, protected) and accept additions
 	// from disk.
-	if err := bricks.SeedBricks(config.BricksDir); err != nil {
-		return fmt.Errorf("seeding bricks: %w", err)
-	}
 	bricksRegistry, err := bricks.LoadBricks(config.BricksDir)
 	if err != nil {
 		return fmt.Errorf("loading bricks: %w", err)
+	}
+	if len(bricksRegistry.Types()) == 0 {
+		slog.Warn("no bricks found — clone github.com/TonkaGo/TonkaGoBricks into TONKAGO_BRICKS_DIR (skeleton: templates/areas)",
+			"dir", config.BricksDir)
 	}
 	editablesRegistry, err := bricks.LoadEditables(config.EditablesDir)
 	if err != nil {

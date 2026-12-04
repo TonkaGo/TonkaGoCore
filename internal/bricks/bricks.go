@@ -1,13 +1,16 @@
 // Package bricks loads brick and editable types as extensions
 // (ARCHITECTURE.md §6.2). Two registries share one loader:
 //
-//   - Bricks live ONLY on disk under data/bricks/<key>/ (brick.json +
-//     render.html). The binary ships seed folders that are copied there
-//     on first start — no brick logic inside the CMS core, so external
-//     bricks are just folders.
+//   - Bricks are project extensions (Pimcore-style area bricks): they
+//     live ONLY on disk under TONKAGO_BRICKS_DIR/<key>/ (brick.json +
+//     render.html) and come from the separate TonkaGoBricks repository
+//     (submodule in the skeleton, mounted into the container). The core
+//     ships no bricks at all — operators edit, remove and add them
+//     freely.
 //   - Editable types are the engine's base vocabulary (input, textarea,
 //     wysiwyg, image, link) and stay embedded in the core, protected
-//     from overrides; data/editables/<type>/ can add further types.
+//     from overrides; TONKAGO_EDITABLES_DIR/<type>/ can add further
+//     types.
 //
 // A broken external extension is skipped with a logged reason; it never
 // takes the CMS down.
@@ -49,47 +52,15 @@ type Registry struct {
 	protected map[string]bool
 }
 
-// embedded holds the shipped extension folders: bricks/<key>/... seed
-// the data directory, editables/<type>/... stay in the core.
+// embedded holds only the core-protected editable types
+// (editables/<type>/...); bricks are pure folder extensions on disk
+// (TonkaGoBricks repository) and ship with the core.
 //
 //go:embed all:embedded
 var embedded embed.FS
 
 // keyPattern constrains keys to filesystem- and CSS-safe ids.
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
-
-// SeedBricks copies the shipped brick folders into dir (only entries
-// that do not exist yet) so operators can edit, remove and add bricks
-// on disk. Run before Load.
-func SeedBricks(dir string) error {
-	entries, err := fs.ReadDir(embedded, "embedded/bricks")
-	if err != nil {
-		return fmt.Errorf("read embedded bricks: %w", err)
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		target := filepath.Join(dir, entry.Name())
-		if _, err := os.Stat(target); err == nil {
-			continue
-		}
-		if err := os.MkdirAll(target, 0o755); err != nil {
-			return fmt.Errorf("seed brick %s: %w", entry.Name(), err)
-		}
-		for _, name := range []string{"brick.json", "render.html"} {
-			data, err := fs.ReadFile(embedded, "embedded/bricks/"+entry.Name()+"/"+name)
-			if err != nil {
-				return fmt.Errorf("seed brick %s: %w", entry.Name(), err)
-			}
-			if err := os.WriteFile(filepath.Join(target, name), data, 0o644); err != nil {
-				return fmt.Errorf("seed brick %s: %w", entry.Name(), err)
-			}
-		}
-		slog.Info("brick seeded", "key", entry.Name())
-	}
-	return nil
-}
 
 // LoadBricks builds the brick registry from the brick directory only.
 func LoadBricks(dir string) (*Registry, error) {

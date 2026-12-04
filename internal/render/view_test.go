@@ -3,6 +3,8 @@ package render
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -24,8 +26,19 @@ func row(name, typ string, data any) core.DocumentEditable {
 
 func testView(t *testing.T, editables []core.DocumentEditable, editmode bool) *DocumentView {
 	t.Helper()
+	// Bricks are folder extensions (TonkaGoBricks): the tests write a
+	// minimal headline brick into the brick dir instead of seeding.
 	dir := t.TempDir()
-	if err := bricks.SeedBricks(dir); err != nil {
+	folder := filepath.Join(dir, "headline")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "brick.json"),
+		[]byte(`{"key":"headline","label":"Headline","fields":[{"name":"text","type":"input"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "render.html"),
+		[]byte(`<h2>{{ .text }}</h2>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	bricksReg, err := bricks.LoadBricks(dir)
