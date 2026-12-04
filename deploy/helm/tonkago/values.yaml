@@ -58,6 +58,10 @@ tonkago:
   cookieSecure: true
   log: info,tonkago=debug
   extraEnv: []
+  # Optional shared Redis cache (empty = in-process memory cache).
+  cacheUrl: ""
+  # Optional: TTL of the public SSR output cache in seconds (0 = off).
+  ssrCacheTTL: 300
 
 secrets:
   # Name of an existing Secret with keys `database-url` and `session-secret`.

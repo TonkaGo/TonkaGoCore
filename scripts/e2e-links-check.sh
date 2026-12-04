@@ -20,8 +20,9 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
   docker exec tonkago-e2e-pg pg_isready -U tonkago -d tonkago >/dev/null 2>&1 && break
   sleep 1
 done
+go build -o /tmp/tonkago-e2e ./cmd/tonkago
 /tmp/tonkago-e2e migrate >/dev/null
-TONKAGO_USER_PASSWORD=s3cret-password /tmp/tonkago-e2e user create admin --name "Admin" --admin >/dev/null
+TONKAGO_USER_PASSWORD=s3cret-password /tmp/tonkago-e2e user create admin admin@example.tld Admin --admin >/dev/null
 
 /tmp/tonkago-e2e serve &
 SERVER_PID=$!
