@@ -81,6 +81,55 @@ func TestRejectsTraversal(t *testing.T) {
 	}
 }
 
+func TestSaveKeyStoresContentUnderLogicalKey(t *testing.T) {
+	store, err := NewLocal(filepath.Join(t.TempDir(), "storage"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	key := "thumbs/2/thumb/abc.jpeg"
+
+	if err := store.SaveKey(ctx, key, bytes.NewReader([]byte("thumb-content"))); err != nil {
+		t.Fatalf("save key: %v", err)
+	}
+	reader, err := store.Open(ctx, key)
+	if err != nil {
+		t.Fatalf("open cached thumb: %v", err)
+	}
+	content, err := io.ReadAll(reader)
+	_ = reader.Close()
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if string(content) != "thumb-content" {
+		t.Fatalf("content = %q", content)
+	}
+
+	// Overwriting the same logical key replaces the content.
+	if err := store.SaveKey(ctx, key, bytes.NewReader([]byte("thumb-v2"))); err != nil {
+		t.Fatalf("save key again: %v", err)
+	}
+	reader, err = store.Open(ctx, key)
+	if err != nil {
+		t.Fatalf("open overwritten thumb: %v", err)
+	}
+	content, err = io.ReadAll(reader)
+	_ = reader.Close()
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if string(content) != "thumb-v2" {
+		t.Fatalf("content = %q", content)
+	}
+
+	if err := store.SaveKey(ctx, "../escape", bytes.NewReader(nil)); err == nil {
+		t.Fatal("traversal key must be refused")
+	}
+	if err := store.SaveKey(ctx, "", bytes.NewReader(nil)); err == nil {
+		t.Fatal("empty key must be refused")
+	}
+}
+
 func TestSaveWithoutExtension(t *testing.T) {
 	root := t.TempDir()
 	store, err := NewLocal(root)

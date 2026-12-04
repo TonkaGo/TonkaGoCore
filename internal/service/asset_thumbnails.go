@@ -63,7 +63,7 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 	if err != nil {
 		return "", "", nil, err
 	}
-	if _, _, err := s.binary.Save(ctx, bytes.NewReader(out), config.Format); err != nil {
+	if err := s.binary.SaveKey(ctx, cacheKey, bytes.NewReader(out)); err != nil {
 		return "", "", nil, err
 	}
 	outReader, err := s.binary.Open(ctx, cacheKey)
