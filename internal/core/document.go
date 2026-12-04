@@ -55,6 +55,13 @@ type Site struct {
 	Key             string
 	Name            string
 	DefaultLanguage string
+	// RootDocumentID is the "Startseite" of the site; the navigation
+	// renders from here and the host matching starts below it.
+	RootDocumentID *int64
+	// Domains are host names assigned to this site (multi-site).
+	Domains []string
+	// ErrorDocumentID links the 404 page of the site.
+	ErrorDocumentID *int64
 }
 
 // NewDocument holds the fields to create a document.

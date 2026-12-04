@@ -41,6 +41,25 @@ func (q *Queries) DeleteDocument(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const findSiteByDomain = `-- name: FindSiteByDomain :one
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id FROM sites WHERE $1::text = ANY(domains) LIMIT 1
+`
+
+func (q *Queries) FindSiteByDomain(ctx context.Context, host string) (Site, error) {
+	row := q.db.QueryRow(ctx, findSiteByDomain, host)
+	var i Site
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.DefaultLanguage,
+		&i.RootDocumentID,
+		&i.Domains,
+		&i.ErrorDocumentID,
+	)
+	return i, err
+}
+
 const getDocumentByID = `-- name: GetDocumentByID :one
 SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at FROM documents WHERE id = $1
 `
@@ -116,7 +135,7 @@ func (q *Queries) GetDocumentByPath(ctx context.Context, path string) (Document,
 }
 
 const getSiteByID = `-- name: GetSiteByID :one
-SELECT id, key, name, default_language FROM sites WHERE id = $1
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id FROM sites WHERE id = $1
 `
 
 func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
@@ -127,6 +146,9 @@ func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
 		&i.Key,
 		&i.Name,
 		&i.DefaultLanguage,
+		&i.RootDocumentID,
+		&i.Domains,
+		&i.ErrorDocumentID,
 	)
 	return i, err
 }
@@ -357,7 +379,7 @@ func (q *Queries) ListRootDocuments(ctx context.Context) ([]Document, error) {
 }
 
 const listSites = `-- name: ListSites :many
-SELECT id, key, name, default_language FROM sites ORDER BY id
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id FROM sites ORDER BY id
 `
 
 func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
@@ -374,6 +396,9 @@ func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
 			&i.Key,
 			&i.Name,
 			&i.DefaultLanguage,
+			&i.RootDocumentID,
+			&i.Domains,
+			&i.ErrorDocumentID,
 		); err != nil {
 			return nil, err
 		}
@@ -600,6 +625,48 @@ func (q *Queries) UpdateDocumentSettings(ctx context.Context, arg UpdateDocument
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateSite = `-- name: UpdateSite :one
+UPDATE sites SET
+  root_document_id = $1,
+  domains = $2,
+  error_document_id = $3,
+  name = COALESCE($4, name),
+  default_language = COALESCE($5, default_language)
+WHERE id = $6
+RETURNING id, key, name, default_language, root_document_id, domains, error_document_id
+`
+
+type UpdateSiteParams struct {
+	RootDocumentID  *int64
+	Domains         []string
+	ErrorDocumentID *int64
+	Name            string
+	DefaultLanguage *string
+	ID              int64
+}
+
+func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, error) {
+	row := q.db.QueryRow(ctx, updateSite,
+		arg.RootDocumentID,
+		arg.Domains,
+		arg.ErrorDocumentID,
+		arg.Name,
+		arg.DefaultLanguage,
+		arg.ID,
+	)
+	var i Site
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.DefaultLanguage,
+		&i.RootDocumentID,
+		&i.Domains,
+		&i.ErrorDocumentID,
 	)
 	return i, err
 }

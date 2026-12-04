@@ -65,6 +65,71 @@ func (q *Queries) MoveAssetSubtree(ctx context.Context, arg MoveAssetSubtreePara
 	return result.RowsAffected(), nil
 }
 
+const moveDocument = `-- name: MoveDocument :one
+UPDATE documents SET parent_id = $1, path = $2, updated_at = now()
+WHERE id = $3
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at
+`
+
+type MoveDocumentParams struct {
+	ParentID *int64
+	NewPath  string
+	ID       int64
+}
+
+func (q *Queries) MoveDocument(ctx context.Context, arg MoveDocumentParams) (Document, error) {
+	row := q.db.QueryRow(ctx, moveDocument, arg.ParentID, arg.NewPath, arg.ID)
+	var i Document
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.ParentID,
+		&i.Key,
+		&i.Path,
+		&i.Type,
+		&i.Template,
+		&i.Language,
+		&i.TranslationGroupID,
+		&i.Published,
+		&i.Locked,
+		&i.SortIndex,
+		&i.SeoTitle,
+		&i.SeoDescription,
+		&i.SeoCanonical,
+		&i.SeoRobots,
+		&i.OgImageAssetID,
+		&i.NavName,
+		&i.NavTitle,
+		&i.NavHidden,
+		&i.NavTarget,
+		&i.LinkTarget,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const moveDocumentSubtree = `-- name: MoveDocumentSubtree :execrows
+UPDATE documents
+SET path = $1 || substr(path, length($2::text) + 1)
+WHERE path LIKE $2::text || '/%' AND id <> $3
+`
+
+type MoveDocumentSubtreeParams struct {
+	NewPath string
+	OldPath string
+	ID      int64
+}
+
+func (q *Queries) MoveDocumentSubtree(ctx context.Context, arg MoveDocumentSubtreeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveDocumentSubtree, arg.NewPath, arg.OldPath, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const moveObject = `-- name: MoveObject :one
 UPDATE objects SET parent_id = $1, path = $2, updated_at = now()
 WHERE id = $3

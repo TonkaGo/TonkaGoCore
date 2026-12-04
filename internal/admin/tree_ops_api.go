@@ -96,6 +96,66 @@ func apiMoveObject(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiMoveDocument moves a document below a new parent (drag & drop).
+func apiMoveDocument(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			ParentID *int64 `json:"parent_id"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		document, err := state.Documents.MoveDocument(r.Context(), access, id, request.ParentID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"id":   document.ID,
+			"path": document.Path,
+		})
+	}
+}
+
+// apiUpdateSiteRoot stores the site definition (root document, domains,
+// error page) — the "Zur Startseite umwandeln" modal.
+func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			RootDocumentID  *int64   `json:"root_document_id"`
+			Domains         []string `json:"domains"`
+			ErrorDocumentID *int64   `json:"error_document_id"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		site, err := state.Documents.UpdateSiteRoot(r.Context(), access, id, request.RootDocumentID, request.Domains, request.ErrorDocumentID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, site)
+	}
+}
+
 func apiRenameAsset(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/core/versioning"
@@ -20,6 +21,7 @@ type DocumentTreeStore interface {
 	CountChildren(ctx context.Context, id int64) (int, error)
 	UpdateSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error)
 	Rename(ctx context.Context, id int64, key, path string) (core.Document, error)
+	MoveDocument(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Document, error)
 	SetPublished(ctx context.Context, id int64, published bool) (core.Document, error)
 	Delete(ctx context.Context, id int64) error
@@ -29,6 +31,9 @@ type DocumentTreeStore interface {
 	ListEditablesDraft(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
 	ClearEditablesDraft(ctx context.Context, documentID int64) error
 	ListSites(ctx context.Context) ([]core.Site, error)
+	GetSite(ctx context.Context, id int64) (*core.Site, error)
+	FindSiteByDomain(ctx context.Context, host string) (*core.Site, error)
+	UpdateSite(ctx context.Context, site core.Site) (core.Site, error)
 }
 
 // DocumentVersionStore persists document versions (§5.7).
@@ -429,6 +434,38 @@ func (s *DocumentService) buildPath(ctx context.Context, parentID *int64, key st
 // entry matches by path.
 func (s *DocumentService) Navigation(ctx context.Context, document *core.Document) []core.NavEntry {
 	entries := []core.NavEntry{}
+
+	// Pimcore-style multi-site: the navigation starts below the site's
+	// root document (Startseite) when one is configured.
+	site, err := s.documents.GetSite(ctx, document.SiteID)
+	if err == nil && site != nil && site.RootDocumentID != nil {
+		root, rootErr := s.documents.Get(ctx, *site.RootDocumentID)
+		if rootErr == nil && root != nil {
+			children, childErr := s.documents.ListChildren(ctx, root.ID)
+			if childErr == nil {
+				for _, child := range children {
+					if !child.Published || child.NavHidden {
+						continue
+					}
+					if child.Type == core.DocumentTypeLink {
+						entries = append(entries, core.NavEntry{URL: child.LinkTarget, Label: child.NavName, Active: false})
+						continue
+					}
+					entries = append(entries, core.NavEntry{
+						URL:    child.Path,
+						Label:  child.NavName,
+						Active: child.Path == document.Path,
+					})
+				}
+			}
+		}
+		if len(entries) > 0 || root != nil && root.Published && !root.NavHidden {
+			return entries
+		}
+		// Root not published or none configured → fall through to the
+		// legacy roots listing.
+	}
+
 	roots, err := s.documents.ListRoots(ctx)
 	if err != nil {
 		return entries
@@ -448,6 +485,115 @@ func (s *DocumentService) Navigation(ctx context.Context, document *core.Documen
 		})
 	}
 	return entries
+}
+
+// SiteRoot stores the Pimcore-style site definition: root document
+// (Startseite), domains and the 404 page. Requires settings.manage.
+func (s *DocumentService) UpdateSiteRoot(ctx context.Context, access core.UserAccess, siteID int64, rootDocumentID *int64, domains []string, errorDocumentID *int64) (core.Site, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return core.Site{}, fmt.Errorf("%w: settings.manage fehlt", core.ErrForbidden)
+	}
+	site, err := s.documents.GetSite(ctx, siteID)
+	if err != nil {
+		return core.Site{}, err
+	}
+	if site == nil {
+		return core.Site{}, core.ErrNotFound
+	}
+	site.RootDocumentID = rootDocumentID
+	site.Domains = domains
+	site.ErrorDocumentID = errorDocumentID
+	return s.documents.UpdateSite(ctx, *site)
+}
+
+// FindSiteByHost resolves a request host against the site domains.
+func (s *DocumentService) FindSiteByHost(ctx context.Context, host string) (*core.Site, error) {
+	return s.documents.FindSiteByDomain(ctx, host)
+}
+
+// DocumentPath returns the path of one document for the public root
+// resolution (no rights check, no content).
+func (s *DocumentService) DocumentPath(ctx context.Context, id int64) (string, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if document == nil {
+		return "", core.ErrNotFound
+	}
+	return document.Path, nil
+}
+
+// PublishedDocumentWithEditables loads one published document with its
+// live editables for the public error page (no rights check, no draft).
+func (s *DocumentService) PublishedDocumentWithEditables(ctx context.Context, id int64) (*core.Document, []core.DocumentEditable, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if document == nil || !document.Published {
+		return nil, nil, core.ErrNotFound
+	}
+	editables, err := s.documents.ListEditablesLive(ctx, document.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return document, editables, nil
+}
+
+// MoveDocument moves a document below a new parent (drag & drop):
+// rights on the target, locked sources refuse, subtree paths follow in
+// one transaction (store).
+func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAccess, id int64, parentID *int64) (core.Document, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return core.Document{}, err
+	}
+	if document == nil {
+		return core.Document{}, core.ErrNotFound
+	}
+	if document.Locked {
+		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	var parent *core.Document
+	if parentID != nil {
+		parent, err = s.documents.Get(ctx, *parentID)
+		if err != nil {
+			return core.Document{}, err
+		}
+		if parent == nil {
+			return core.Document{}, core.ErrNotFound
+		}
+		if parent.Type == core.DocumentTypeLink {
+			return core.Document{}, fmt.Errorf("%w: unter Links ist nichts ablegbar", core.ErrConflict)
+		}
+	}
+	newParentPath := documentParentPath(parent)
+	if err := requireRight(access, core.ElementDocument, newParentPath, core.RightCreate); err != nil {
+		return core.Document{}, err
+	}
+	// A document cannot move into its own subtree.
+	if parent != nil && (parent.ID == document.ID || strings.HasPrefix(parent.Path, document.Path+"/")) {
+		return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+	}
+	newPath := newParentPath + "/" + document.Key
+	if newParentPath == "/" {
+		newPath = "/" + document.Key
+	}
+	if document.Path == newPath {
+		return *document, nil
+	}
+	if err := s.documents.MoveDocument(ctx, id, parentID, newPath, document.Path); err != nil {
+		return core.Document{}, err
+	}
+	moved, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return core.Document{}, err
+	}
+	if moved == nil {
+		return core.Document{}, core.ErrNotFound
+	}
+	return *moved, nil
 }
 
 // documentParentPath maps the parent selection to the checked path.
