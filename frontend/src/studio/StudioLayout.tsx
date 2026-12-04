@@ -52,7 +52,11 @@ export function StudioLayout() {
   return (
     <div className="studio">
       <header className="studio-header">
-        <span className="studio-brand">TonkaGo Studio</span>
+        <img
+          className="studio-brand"
+          src={`${import.meta.env.BASE_URL}favicon-96x96.png`}
+          alt="TonkaGo Studio"
+        />
         <nav className="studio-areas">
           <button
             type="button"
