@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{ .Document.Language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if .Document.Title }}{{ .Document.Title }}{{ else }}{{ .Document.NavName }} — TonkaGo{{ end }}</title>
+  <!-- Site-CSS: vollständig vom CMS getrennt (TonkaGo-Studio bringt sein eigenes Bundle mit). -->
+  <style>
+    :root {
+      --site-bg: #faf9f7;
+      --site-surface: #ffffff;
+      --site-ink: #23282d;
+      --site-muted: #6f6f6f;
+      --site-accent: #0e7c7b;
+      --site-accent-dark: #0a5c5b;
+      --site-line: #e4e0d8;
+      --site-radius: 10px;
+      --site-shadow: 0 2px 10px rgb(35 40 45 / 7%);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--site-bg); color: var(--site-ink); font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; }
+    a { color: var(--site-accent); }
+
+    .site-header { background: var(--site-surface); border-bottom: 1px solid var(--site-line); box-shadow: var(--site-shadow); }
+    .site-header-inner { max-width: 64rem; margin: 0 auto; padding: 0.9rem 1.5rem; display: flex; align-items: center; gap: 2rem; }
+    .site-brand { font-size: 1.3rem; font-weight: 800; color: var(--site-accent); letter-spacing: -0.02em; }
+    .site-nav { display: flex; gap: 1.25rem; margin-left: auto; }
+    .site-nav a { color: var(--site-ink); text-decoration: none; font-weight: 500; padding: 0.3rem 0.2rem; border-bottom: 2px solid transparent; }
+    .site-nav a:hover { color: var(--site-accent); border-bottom-color: var(--site-accent); }
+    .site-nav a.active { color: var(--site-accent); border-bottom-color: var(--site-accent); }
+    .site-nav ul, .site-nav li { list-style: none; margin: 0; padding: 0; }
+    .site-nav .site-nav-sub { display: none; position: absolute; background: var(--site-surface); border: 1px solid var(--site-line); border-radius: var(--site-radius); box-shadow: var(--site-shadow); min-width: 12rem; z-index: 20; }
+    .site-nav li.site-nav-item { position: relative; }
+    .site-nav li.site-nav-item:hover > .site-nav-sub, .site-nav li.site-nav-item:focus-within > .site-nav-sub { display: block; }
+    .site-nav .site-nav-sub a { display: block; padding: 0.4rem 0.9rem; border-bottom: none; font-size: 0.95rem; }
+    .site-nav .site-nav-group > span { cursor: default; font-weight: 600; padding: 0.3rem 0.2rem; display: inline-block; }
+
+    .site-main { max-width: 64rem; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+    .page-hero { background: linear-gradient(135deg, var(--site-accent), var(--site-accent-dark)); color: #fff; border-radius: var(--site-radius); padding: 2.5rem 2rem; margin-bottom: 1.5rem; }
+    .page-hero h1 { margin: 0; font-size: 2rem; letter-spacing: -0.02em; }
+
+    .tonkago-area { margin: 0; }
+    .tonkago-brick { margin: 0; }
+    .tonkago-empty { color: var(--site-muted); font-style: italic; }
+    .tonkago-brick h2 { margin: 0.2rem 0; letter-spacing: -0.01em; }
+
+    .two-col { display: grid; grid-template-columns: 2fr 1fr; gap: 1.25rem; align-items: start; }
+    .two-col--gray { background: var(--site-surface); border-radius: var(--site-radius); padding: 1rem; }
+
+    .site-footer { background: #23282d; color: #cfcbc4; margin-top: 3rem; }
+    .site-footer-inner { max-width: 64rem; margin: 0 auto; padding: 2rem 1.5rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .site-footer a { color: #9fd0cf; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <span class="site-brand">TonkaGo</span>
+      <nav class="site-nav">
+        <ul>
+          {{ template "nav-items" .Navigation }}
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main class="site-main">
+    {{ block "content" . }}{{ end }}
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>© {{ .Year }} {{ .SiteName }}</span>
+      <span>Betrieben mit TonkaGo</span>
+    </div>
+  </footer>
+</body>
+</html>
+{{ define "nav-items" }}
+{{ range . }}
+<li class="site-nav-item">
+  {{ if .URL }}
+  <a href="{{ .URL }}"{{ if .Active }} class="active" aria-current="page"{{ end }}>{{ .Label }}</a>
+  {{ else }}
+  <span>{{ .Label }}</span>
+  {{ end }}
+  {{ if .Children }}
+  <ul class="site-nav-sub">
+    {{ template "nav-items" .Children }}
+  </ul>
+  {{ end }}
+</li>
+{{ end }}
+{{ end }}

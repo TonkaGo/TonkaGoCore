@@ -54,13 +54,15 @@ type AssetVersionsStore interface {
 
 // AssetService implements the asset use cases: folders, uploads with
 // content-based type detection, metadata editing, file replacement as
-// new versions and deletion with usage check.
+// new versions, restore from the recycle bin and deletion with usage
+// check.
 type AssetService struct {
 	assets   AssetTreeStore
 	versions AssetVersionsStore
 	binary   AssetBinaryStore
 	emit     func(events.Event)
 	extras   extrasCleaner
+	recycle  recycleBinWriter
 }
 
 func NewAssetService(assets AssetTreeStore, versions AssetVersionsStore, binary AssetBinaryStore) *AssetService {
@@ -70,6 +72,30 @@ func NewAssetService(assets AssetTreeStore, versions AssetVersionsStore, binary 
 // SetExtrasCleanup wires the extras cleanup (optional).
 func (s *AssetService) SetExtrasCleanup(clean extrasCleaner) {
 	s.extras = clean
+}
+
+// SetRecycleBin wires the recycle bin snapshot writer (optional).
+func (s *AssetService) SetRecycleBin(write recycleBinWriter) {
+	s.recycle = write
+}
+
+func (s *AssetService) recycleSnapshot(ctx context.Context, asset *core.Asset, userID int64) {
+	if s.recycle == nil {
+		return
+	}
+	payload, err := json.Marshal(asset)
+	if err != nil {
+		return
+	}
+	s.recycle(ctx, core.NewRecycleBinEntry{
+		ElementKind: core.ElementKindAsset,
+		ElementID:   asset.ID,
+		Path:        asset.Path,
+		KeyName:     asset.Filename,
+		ElementType: asset.Type,
+		Payload:     payload,
+		DeletedBy:   userID,
+	})
 }
 
 func (s *AssetService) cleanupExtras(ctx context.Context, id int64) {
@@ -485,6 +511,7 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	if children > 0 {
 		return core.ErrConflict
 	}
+	s.recycleSnapshot(ctx, asset, access.UserID)
 	if err := s.assets.Delete(ctx, id); err != nil {
 		return err
 	}
@@ -623,4 +650,57 @@ func filenameExtension(filename string) string {
 // service and the implementation agree on the same key.
 func storageKeyFor(checksum, ext string) string {
 	return storage.Key(checksum, ext)
+}
+
+// RestoreFile recreates a file asset from a recycle bin snapshot: the
+// storage keeps the content content-addressed (no GC yet), so the row
+// references the same storage key and the first version carries the
+// kind "restore".
+func (s *AssetService) RestoreFile(ctx context.Context, access core.UserAccess, parentID *int64, snapshot core.Asset) (core.Asset, error) {
+	if !access.HasPermission(PermissionAssetsUpload) {
+		return core.Asset{}, core.ErrForbidden
+	}
+	if snapshot.Type != core.AssetTypeImage && snapshot.Type != "document" && snapshot.Type != "video" && snapshot.Type != "audio" && snapshot.Type != "other" {
+		return core.Asset{}, fmt.Errorf("%w: Typ kann nicht wiederhergestellt werden", core.ErrConflict)
+	}
+	path, _, err := s.buildPath(ctx, parentID, snapshot.Filename)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if existing, err := s.assets.GetByPath(ctx, path); err != nil {
+		return core.Asset{}, err
+	} else if existing != nil {
+		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, path)
+	}
+	// Content must still exist in the storage.
+	if exists, err := s.binary.Open(ctx, snapshot.StorageKey); err != nil {
+		return core.Asset{}, fmt.Errorf("storage content missing for %s: %w", snapshot.StorageKey, err)
+	} else {
+		_ = exists.Close()
+	}
+	var createdBy *int64
+	if access.UserID > 0 {
+		createdBy = &access.UserID
+	}
+	asset, err := s.assets.Create(ctx, core.NewAsset{
+		ParentID:   parentID,
+		Filename:   snapshot.Filename,
+		Path:       path,
+		Type:       snapshot.Type,
+		MimeType:   snapshot.MimeType,
+		SizeBytes:  snapshot.SizeBytes,
+		Checksum:   snapshot.Checksum,
+		StorageKey: snapshot.StorageKey,
+		Width:      snapshot.Width,
+		Height:     snapshot.Height,
+		Metadata:   snapshot.Metadata,
+		CreatedBy:  createdBy,
+	})
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if err := s.versions.InsertAssetVersion(ctx, asset.ID, 1, "restore", snapshot.Checksum, snapshot.StorageKey, snapshot.SizeBytes, snapshot.Width, snapshot.Height, createdBy, snapshot.Metadata); err != nil {
+		return core.Asset{}, err
+	}
+	return asset, nil
 }

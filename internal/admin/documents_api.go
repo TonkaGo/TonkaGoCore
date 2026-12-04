@@ -418,6 +418,14 @@ func apiDeleteDocument(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		document, err := state.Documents.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if document != nil && !guardDependencies(state, w, r, core.ElementKindDocument, id, document.Path) {
+			return
+		}
 		if err := state.Documents.Delete(r.Context(), access, id); err != nil {
 			respondError(w, r, err)
 			return

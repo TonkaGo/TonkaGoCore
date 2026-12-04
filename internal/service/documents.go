@@ -55,6 +55,35 @@ type DocumentService struct {
 	versions  DocumentVersionStore
 	emit      func(events.Event)
 	extras    extrasCleaner
+	recycle   recycleBinWriter
+}
+
+// recycleBinWriter stores a snapshot before the tree row is removed
+// (wired after construction; nil-safe everywhere).
+type recycleBinWriter func(ctx context.Context, entry core.NewRecycleBinEntry)
+
+// SetRecycleBin wires the recycle bin snapshot writer (optional).
+func (s *DocumentService) SetRecycleBin(write recycleBinWriter) {
+	s.recycle = write
+}
+
+func (s *DocumentService) recycleSnapshot(ctx context.Context, document *core.Document, userID int64) {
+	if s.recycle == nil {
+		return
+	}
+	payload, err := json.Marshal(document)
+	if err != nil {
+		return
+	}
+	s.recycle(ctx, core.NewRecycleBinEntry{
+		ElementKind: core.ElementKindDocument,
+		ElementID:   document.ID,
+		Path:        document.Path,
+		KeyName:     document.Key,
+		ElementType: document.Type,
+		Payload:     payload,
+		DeletedBy:   userID,
+	})
 }
 
 // extrasCleaner removes the element extras of deleted elements (wired
@@ -562,6 +591,7 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 	if children > 0 {
 		return core.ErrConflict
 	}
+	s.recycleSnapshot(ctx, document, access.UserID)
 	if err := s.documents.Delete(ctx, id); err != nil {
 		return err
 	}

@@ -52,10 +52,35 @@ type ObjectService struct {
 	classes  ObjectClassStore
 	emit     func(events.Event)
 	extras   extrasCleaner
+	recycle  recycleBinWriter
 }
 
 func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
 	return &ObjectService{objects: objects, versions: versions, classes: classes}
+}
+
+// SetRecycleBin wires the recycle bin snapshot writer (optional).
+func (s *ObjectService) SetRecycleBin(write recycleBinWriter) {
+	s.recycle = write
+}
+
+func (s *ObjectService) recycleSnapshot(ctx context.Context, object *core.Object, userID int64) {
+	if s.recycle == nil {
+		return
+	}
+	payload, err := json.Marshal(object)
+	if err != nil {
+		return
+	}
+	s.recycle(ctx, core.NewRecycleBinEntry{
+		ElementKind: core.ElementKindObject,
+		ElementID:   object.ID,
+		Path:        object.Path,
+		KeyName:     object.Key,
+		ElementType: object.Type,
+		Payload:     payload,
+		DeletedBy:   userID,
+	})
 }
 
 // SetExtrasCleanup wires the extras cleanup (optional).
@@ -583,6 +608,7 @@ func (s *ObjectService) Delete(ctx context.Context, access core.UserAccess, obje
 	if children > 0 {
 		return core.ErrConflict
 	}
+	s.recycleSnapshot(ctx, object, access.UserID)
 	if err := s.objects.Delete(ctx, objectID); err != nil {
 		return err
 	}

@@ -108,6 +108,8 @@ type WorkspaceGrant struct {
 // UserAccess holds everything needed to answer authorization questions for
 // one user.
 type UserAccess struct {
+	// UserID identifies the user (audit fields like deleted_by).
+	UserID            int64
 	IsAdmin           bool
 	GlobalPermissions map[string]bool
 	Workspaces        []WorkspaceGrant

@@ -160,6 +160,18 @@ type PredefinedProperty struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type RecycleBin struct {
+	ID          int64
+	ElementKind string
+	ElementID   int64
+	Path        string
+	KeyName     string
+	ElementType string
+	Payload     []byte
+	DeletedBy   *int64
+	DeletedAt   pgtype.Timestamptz
+}
+
 type Relation struct {
 	SourceType string
 	SourceID   int64

@@ -21,6 +21,7 @@ const (
 // Property value types (Pimcore style).
 const (
 	PropertyTypeText     = "text"
+	PropertyTypeInt      = "int"
 	PropertyTypeBool     = "bool"
 	PropertyTypeSelect   = "select"
 	PropertyTypeDocument = "document"
@@ -30,7 +31,7 @@ const (
 
 // PropertyTypes is the closed set of valid property types.
 var PropertyTypes = []string{
-	PropertyTypeText, PropertyTypeBool, PropertyTypeSelect,
+	PropertyTypeText, PropertyTypeInt, PropertyTypeBool, PropertyTypeSelect,
 	PropertyTypeDocument, PropertyTypeAsset, PropertyTypeObject,
 }
 
@@ -137,14 +138,24 @@ func ValidPropertyType(t string) bool {
 }
 
 // ValidatePropertyData checks the stored data against the type: bool
-// must be true/false, relation types must carry an id, select must be a
-// single value.
+// must be true/false, int must be numeric, relation types must carry
+// an id (links stay ID-based so path changes keep them working),
+// select must be a single value.
 func ValidatePropertyData(propertyType, data string) error {
 	switch propertyType {
 	case PropertyTypeBool:
 		lower := strings.ToLower(data)
 		if lower != "true" && lower != "false" && data != "" {
 			return fmt.Errorf("%w: bool-Property erwartet true/false", ErrInvalid)
+		}
+		return nil
+	case PropertyTypeInt:
+		if data == "" {
+			return nil
+		}
+		var number int64
+		if _, err := fmt.Sscanf(data, "%d", &number); err != nil {
+			return fmt.Errorf("%w: int-Property erwartet eine Zahl", ErrInvalid)
 		}
 		return nil
 	case PropertyTypeSelect:

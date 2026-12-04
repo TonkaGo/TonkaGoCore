@@ -149,6 +149,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	registerSearchRoutes(api, state)
 	registerElementExtrasRoutes(api, state)
 	registerTemplateRoutes(api, state, templates)
+	registerRecycleRoutes(api, state)
 	api.Get("/jobs", apiListJobs(state))
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))
 	api.Get("/classes", apiListClasses(state))
@@ -1220,6 +1221,14 @@ func apiDeleteObject(state *service.AppState) http.HandlerFunc {
 		}
 		id, ok := apiID(w, r)
 		if !ok {
+			return
+		}
+		object, err := state.Objects.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if object != nil && !guardDependencies(state, w, r, core.ElementKindObject, id, object.Path) {
 			return
 		}
 		if err := state.Objects.Delete(r.Context(), access, id); err != nil {

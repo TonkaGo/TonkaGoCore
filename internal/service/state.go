@@ -43,6 +43,11 @@ type AppState struct {
 	// ElementExtras serves the shared element extras (properties, tags,
 	// notes); nil in tests without wiring.
 	ElementExtras *ElementExtrasService
+	// RecycleBin restores/purges deleted elements; nil in tests.
+	RecycleBin *RecycleBinService
+	// Dependencies computes requires/required-by edges; nil disables
+	// the endpoint and the delete guard.
+	Dependencies *DependenciesService
 }
 
 // NewAppState wires the state; bricks and editables default to empty

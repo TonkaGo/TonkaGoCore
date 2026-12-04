@@ -1,0 +1,42 @@
+{{ define "content" }}
+<section class="page-hero">
+  {{ .Doc.Image "hero_image" (dict "thumbnail" "teaser" "title" "Bild hierher ziehen") }}
+  <h1 class="page-headline">
+    {{ .Doc.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}
+  </h1>
+  <div class="content">
+    {{ .Doc.Wysiwyg "teasertext" (dict "placeholder" "Hier steht der Fließtext...") }}
+  </div>
+  <div class="cta">
+    {{ .Doc.Link "cta_link" (dict "class" "btn btn-primary") }}
+  </div>
+</section>
+<div>{{ .Doc.Area "hero" }}</div>
+
+{{ $list := .Doc.Objects "artikel" (dict "per_page" 5 "order" "title asc") }}
+{{ if $list.Items }}
+<section class="object-list">
+  <h2>Aktuelle Objekte</h2>
+  <ul>
+    {{ range $list.Items }}
+    <li><a href="{{ .Path }}">{{ if .Data.title }}{{ .Data.title }}{{ else }}{{ .Key }}{{ end }}</a></li>
+    {{ end }}
+  </ul>
+  <p>Seite {{ $list.Page }} von {{ $list.Pages }} — {{ $list.Total }} Objekte</p>
+</section>
+{{ end }}
+
+{{ $single := .Doc.ObjectByPath "/artikel-1" }}
+{{ if $single }}
+<section class="object-detail">
+  <h2>{{ $single.Data.title }}</h2>
+</section>
+{{ end }}
+
+<div class="two-col{{ if eq (.Doc.Value "bg_color") "gray" }} two-col--gray{{ end }}">
+  <div>{{ .Doc.Area "content" }}</div>
+  <div>
+    {{ .Doc.Area "sidebar" }}
+  </div>
+</div>
+{{ end }}
