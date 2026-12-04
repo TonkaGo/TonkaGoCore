@@ -25,6 +25,10 @@ type Storage interface {
 	// Save reads from r until EOF, stores the content under the key for
 	// the checksum + extension and returns the SHA-256 checksum and size.
 	Save(ctx context.Context, r io.Reader, ext string) (checksum string, size int64, err error)
+	// SaveKey stores the content under exactly the given logical key
+	// (e.g. thumbnail caches under thumbs/<asset>/<config>); unlike Save
+	// it does not deduplicate by checksum.
+	SaveKey(ctx context.Context, key string, r io.Reader) error
 	// Open returns a reader for the stored content.
 	Open(ctx context.Context, key string) (io.ReadCloser, error)
 	// Size returns the stored size of one key.
@@ -90,6 +94,35 @@ func (s *Local) Save(_ context.Context, r io.Reader, ext string) (string, int64,
 		return "", 0, fmt.Errorf("store content: %w", err)
 	}
 	return checksum, size, nil
+}
+
+// SaveKey stores the content under exactly the given logical key.
+func (s *Local) SaveKey(_ context.Context, key string, r io.Reader) error {
+	if strings.Contains(key, "..") || key == "" {
+		return fmt.Errorf("invalid key %q", key)
+	}
+	temp, err := os.CreateTemp(s.root, "upload-*")
+	if err != nil {
+		return fmt.Errorf("create temp file: %w", err)
+	}
+	tempPath := temp.Name()
+	defer func() { _ = os.Remove(tempPath) }()
+
+	if _, err := io.Copy(temp, r); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("write content: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		return fmt.Errorf("write content: %w", err)
+	}
+	fullPath := filepath.Join(s.root, filepath.FromSlash(key))
+	if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
+		return fmt.Errorf("create storage dir: %w", err)
+	}
+	if err := os.Rename(tempPath, fullPath); err != nil {
+		return fmt.Errorf("store content: %w", err)
+	}
+	return nil
 }
 
 // Open returns the stored content.
