@@ -8,6 +8,7 @@ import { AdminTree } from "./AdminTree";
 import { AssetTree } from "./tree/AssetTree";
 import { DocumentTree } from "./tree/DocumentTree";
 import { ObjectTree } from "./tree/ObjectTree";
+import { useSidebarSearch } from "./tree/sidebarSearch";
 import { UploadProgressModal } from "./UploadProgressModal";
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs";
 import { tabFromPath, useTabLocation } from "./workspace/tabRoutes";
@@ -31,6 +32,8 @@ export function StudioLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [area, setArea] = useState<StudioArea>("content");
+  const query = useSidebarSearch((state) => state.query);
+  const setQuery = useSidebarSearch((state) => state.setQuery);
 
   // Every tab has its own URL: navigating opens the tab, a reload
   // restores it (and the matching area) from the path.
@@ -82,6 +85,13 @@ export function StudioLayout() {
         <aside className="studio-tree">
           {area === "content" && (
             <>
+              <input
+                type="search"
+                className="tree-search"
+                placeholder="Suchen …"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
               <DocumentTree />
               <AssetTree />
               <ObjectTree />
