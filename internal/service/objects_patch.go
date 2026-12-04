@@ -54,6 +54,12 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 		data[field] = value
 	}
 
+	// Pimcore patcher default: a patch without explicit base_version
+	// targets the newest version (no optimistic conflict); the studio
+	// sends base_version when it wants the check.
+	if baseVersion <= 0 {
+		baseVersion = -1
+	}
 	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
 		UserID:      userID,
 		ObjectID:    object.ID,
