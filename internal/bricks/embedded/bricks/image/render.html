@@ -1,8 +1,0 @@
-{{ if .asset_url }}
-<figure class="tonkago-image">
-  <img src="{{ .asset_url }}" alt="{{ .caption }}" style="max-width:100%">
-  {{ if .caption }}<figcaption>{{ .caption }}</figcaption>{{ end }}
-</figure>
-{{ else }}
-<p class="tonkago-empty">Kein Bild gewählt.</p>
-{{ end }}

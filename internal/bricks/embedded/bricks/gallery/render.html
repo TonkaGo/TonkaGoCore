@@ -1,9 +1,0 @@
-{{ if .asset_urls }}
-<div class="tonkago-gallery" style="display:flex;flex-wrap:wrap;gap:8px">
-  {{ range .asset_urls }}
-  <img src="{{ . }}" alt="" style="max-width:180px;max-height:120px">
-  {{ end }}
-</div>
-{{ else }}
-<p class="tonkago-empty">Keine Bilder gewählt.</p>
-{{ end }}

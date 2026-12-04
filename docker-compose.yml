@@ -66,6 +66,7 @@ services:
       TONKAGO_BIND_ADDR: 0.0.0.0:8080
       TONKAGO_DATA_DIR: /data
       TONKAGO_BUILTIN_TEMPLATES_DIR: /app/templates
+      TONKAGO_BRICKS_DIR: /app/bricks
       TONKAGO_LOG: ${TONKAGO_LOG:-info,tonkago=debug}
       TONKAGO_ADMIN_DIST_DIR: /app/admin-dist
       TONKAGO_CACHE_URL: ${TONKAGO_CACHE_URL:-redis://redis:6379}
@@ -74,6 +75,10 @@ services:
       - "${TONKAGO_PORT:-8080}:8080"
     volumes:
       - tonkago-data:/data
+      # Bricks sind kundeneigen (TonkaGoBricks-Repo): live editierbar
+      # am Host, kein Rebuild nötig (scripts/bootstrap-bricks.sh klont
+      # sie einmalig nach ./bricks).
+      - ./bricks:/app/bricks
     read_only: true
     tmpfs:
       - /tmp

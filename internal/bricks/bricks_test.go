@@ -116,39 +116,6 @@ func TestRenderAssetEnrichment(t *testing.T) {
 	}
 }
 
-func TestSeedBricks(t *testing.T) {
-	dir := t.TempDir()
-	if err := SeedBricks(dir); err != nil {
-		t.Fatal(err)
-	}
-	registry, err := LoadBricks(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(registry.Types()) < 5 {
-		t.Fatalf("seeded bricks = %d, want >= 5", len(registry.Types()))
-	}
-	if _, ok := registry.Type("headline"); !ok {
-		t.Fatal("headline not seeded")
-	}
-	// Seeding again must not overwrite operator changes.
-	if err := os.WriteFile(filepath.Join(dir, "headline", "brick.json"),
-		[]byte(`{"key":"headline","label":"Geändert","fields":[{"name":"text","type":"input"}]}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := SeedBricks(dir); err != nil {
-		t.Fatal(err)
-	}
-	registry, err = LoadBricks(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	headline, _ := registry.Type("headline")
-	if headline.Label != "Geändert" {
-		t.Fatalf("seed overwrote operator edit: %+v", headline)
-	}
-}
-
 func TestReload(t *testing.T) {
 	dir := t.TempDir()
 	registry, err := LoadBricks(dir)
