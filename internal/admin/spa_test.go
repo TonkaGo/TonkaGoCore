@@ -1,6 +1,7 @@
 package admin_test
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,45 @@ import (
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
 )
+
+func TestPluginRouteRequiresSession(t *testing.T) {
+	db := dbtest.New(t)
+	handler := admin.Router(spaState(t, db, ""), nil,
+		admin.PluginRegistration{
+			Key:     "shop",
+			Name:    "Shop",
+			Version: "1.0.0",
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, "shop")
+			}),
+		},
+	)
+
+	request := httptest.NewRequest(http.MethodGet, "/admin/plugins/shop/products", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusTemporaryRedirect {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusTemporaryRedirect)
+	}
+}
+
+func TestPluginsAPIRequiresSession(t *testing.T) {
+	db := dbtest.New(t)
+	handler := admin.Router(spaState(t, db, ""), nil,
+		admin.PluginRegistration{
+			Key:     "shop",
+			Name:    "Shop",
+			Version: "1.0.0",
+		},
+	)
+
+	request := httptest.NewRequest(http.MethodGet, "/admin/api/v1/plugins", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
+	}
+}
 
 // spaState builds an app state with CORS origins and a dist directory.
 func spaState(t *testing.T, db *dbtest.DB, distDir string) *service.AppState {
