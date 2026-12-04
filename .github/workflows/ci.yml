@@ -78,7 +78,7 @@ jobs:
       - name: Render chart
         run: helm template deploy/helm/tonkago > /dev/null
 
-  frontend:
+  studio:
     name: TonkaGo-Studio (bun)
     runs-on: ubuntu-latest
     steps:
@@ -87,10 +87,10 @@ jobs:
         with:
           bun-version: latest
       - name: Install dependencies
-        run: cd frontend && bun install --frozen-lockfile
+        run: cd studio && bun install --frozen-lockfile
       - name: Generate API types
-        run: cd frontend && bun run codegen
+        run: cd studio && bun run codegen
       - name: Typecheck
-        run: cd frontend && bun run typecheck
+        run: cd studio && bun run typecheck
       - name: Build
-        run: cd frontend && bun run build
+        run: cd studio && bun run build

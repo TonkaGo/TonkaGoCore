@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1.7
 
-FROM oven/bun:1 AS frontend
-WORKDIR /app/frontend
-COPY frontend/package.json frontend/bun.lock ./
+FROM oven/bun:1 AS studio-build
+WORKDIR /app/studio
+COPY studio/package.json studio/bun.lock ./
 COPY openapi /app/openapi
 RUN bun install --frozen-lockfile
-COPY frontend/ ./
+COPY studio/ ./
 RUN bun run codegen && bun run build
 
 FROM golang:1.27-bookworm AS builder
@@ -31,7 +31,7 @@ RUN apt-get update \
         /data /data/storage /data/templates /data/static /data/extensions /app
 
 COPY --from=builder /out/tonkago /app/tonkago
-COPY --from=frontend /app/frontend/dist /app/admin-dist
+COPY --from=studio-build /app/studio/dist /app/admin-dist
 
 # Built-in templates are embedded in the binary; /data/templates holds the
 # user overrides (ARCHITECTURE_GO.md §15.1).
