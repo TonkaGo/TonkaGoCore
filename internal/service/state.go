@@ -5,6 +5,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/tonkago/tonkago/internal/bricks"
+	"github.com/tonkago/tonkago/internal/cache"
+	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/jobs"
 )
 
 // AppState bundles everything handlers need. Dependencies are wired in
@@ -24,6 +27,15 @@ type AppState struct {
 	Thumbnails *ThumbnailConfigService
 	Bricks     *bricks.Registry
 	Editables  *bricks.Registry
+	// Events fans element and job events out to the studio (SSE); nil
+	// in tests without a hub.
+	Events *events.Hub
+	// Cache holds the shared cache (memory or Redis); nil disables the
+	// SSR output cache.
+	Cache cache.Cache
+	// Jobs runs asynchronous background jobs; nil in tests without a
+	// manager.
+	Jobs *jobs.Manager
 }
 
 // NewAppState wires the state; bricks and editables default to empty
@@ -37,4 +49,12 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	state.Bricks, _ = bricks.LoadBricks("")
 	state.Editables, _ = bricks.LoadEditables("")
 	return state
+}
+
+// Emit publishes an event when the state carries a hub (nil-safe); the
+// timestamp is stamped by the hub.
+func (s *AppState) Emit(event events.Event) {
+	if s.Events != nil {
+		s.Events.Publish(event)
+	}
 }

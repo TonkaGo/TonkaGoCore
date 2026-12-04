@@ -69,8 +69,20 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if !config.CookieSecure {
 		t.Fatal("cookie secure must default to true")
 	}
-	if config.DataDir != "./data" {
+	if config.DataDir != "./var" {
 		t.Fatalf("data dir = %q", config.DataDir)
+	}
+	if config.ThemesDir != filepath.Join("./var", "templates") {
+		t.Fatalf("themes dir = %q", config.ThemesDir)
+	}
+	if config.BricksDir != filepath.Join("./var", "bricks") {
+		t.Fatalf("bricks dir = %q", config.BricksDir)
+	}
+	if config.EditablesDir != filepath.Join("./var", "editables") {
+		t.Fatalf("editables dir = %q", config.EditablesDir)
+	}
+	if config.CacheURL != "" {
+		t.Fatalf("cache url = %q", config.CacheURL)
 	}
 	if config.BuiltinTemplatesDir != "templates" {
 		t.Fatalf("builtin templates dir = %q", config.BuiltinTemplatesDir)
@@ -83,8 +95,11 @@ func TestLoadConfigDefaults(t *testing.T) {
 		config.VersionsKeepStepsObjects != 10 || config.VersionsKeepDaysObjects != 30 {
 		t.Fatalf("version retention defaults: %+v", config)
 	}
-	if config.TemplatesDir() != filepath.Join("./data", "templates") {
+	if config.TemplatesDir() != filepath.Join("./var", "templates") {
 		t.Fatalf("templates dir = %q", config.TemplatesDir())
+	}
+	if config.StorageDir() != filepath.Join("./var", "storage") {
+		t.Fatalf("storage dir = %q", config.StorageDir())
 	}
 }
 

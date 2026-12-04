@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/storage"
 )
 
@@ -58,10 +59,23 @@ type AssetService struct {
 	assets   AssetTreeStore
 	versions AssetVersionsStore
 	binary   AssetBinaryStore
+	emit     func(events.Event)
 }
 
 func NewAssetService(assets AssetTreeStore, versions AssetVersionsStore, binary AssetBinaryStore) *AssetService {
 	return &AssetService{assets: assets, versions: versions, binary: binary}
+}
+
+// SetEmitter wires the studio event hub (optional).
+func (s *AssetService) SetEmitter(emit func(events.Event)) {
+	s.emit = emit
+}
+
+// emitEvent publishes an event when an emitter is wired (nil-safe).
+func (s *AssetService) emitEvent(event events.Event) {
+	if s.emit != nil {
+		s.emit(event)
+	}
 }
 
 // ListRoots returns the root nodes; it requires can_list on the root.
@@ -282,6 +296,7 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 	if err := s.versions.InsertAssetVersion(ctx, asset.ID, 1, "upload", checksum, storageKey, size, width, height, &userID, asset.Metadata); err != nil {
 		return core.Asset{}, err
 	}
+	s.emitEvent(events.Event{Type: events.TypeAssetUploaded, Kind: events.KindAsset, ID: asset.ID})
 	return asset, nil
 }
 
@@ -351,7 +366,11 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 	} else if existing != nil && existing.ID != id {
 		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
 	}
-	return s.assets.Rename(ctx, id, newFilename, newPath)
+	renamed, err := s.assets.Rename(ctx, id, newFilename, newPath)
+	if err == nil {
+		s.emitEvent(events.Event{Type: events.TypeAssetRenamed, Kind: events.KindAsset, ID: id})
+	}
+	return renamed, err
 }
 
 // Move moves an asset below a new parent folder; locked assets refuse
@@ -414,6 +433,7 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 	if moved == nil {
 		return core.Asset{}, core.ErrNotFound
 	}
+	s.emitEvent(events.Event{Type: events.TypeAssetMoved, Kind: events.KindAsset, ID: id})
 	return *moved, nil
 }
 
@@ -453,7 +473,11 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	if children > 0 {
 		return core.ErrConflict
 	}
-	return s.assets.Delete(ctx, id)
+	if err := s.assets.Delete(ctx, id); err != nil {
+		return err
+	}
+	s.emitEvent(events.Event{Type: events.TypeAssetDeleted, Kind: events.KindAsset, ID: id})
+	return nil
 }
 
 // Search finds assets by filename or path (view-filtered).
