@@ -10,7 +10,24 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-04
-- **Aktuelle Phase:** Bundle-Struktur — Core-Package, Skeleton, TonkaGoBricks.
+- **Aktuelle Phase:** ReferenceCMS-Feature-Runden abgeschlossen — Roles
+  (CRUD, Permissions, Workspace-Grants, User-Zuweisung), Login-Rate-
+  Limiter (5 Fehlversuche → 5 Min Sperre, Sperre hält bei weiteren
+  Versuchen, Clear bei Erfolg; Migration 0018), Notifications-Inbox
+  (per-user + Broadcast, Ownership in SQL, Bell im Studio-Header,
+  Job-Abschlüsse benachrichtigen; 0019), Workflows (JSON-Definitionen
+  in `config/workflows.json`, `TONKAGO_WORKFLOWS_FILE`, Element-
+  States, Transitions im Objekt-Tab, Cleanup in allen Delete-Flows),
+  Redirects (site-scoped/global, öffentliche Auswertung vor der
+  Dokument-Auflösung, Admin-CRUD; 0020), sitemap.xml (Startseite +
+  veröffentlichte Seiten, ohne Ordner/404-Seite/Emails), Media-
+  Range-Streaming, PDF-/Video-Preview im Asset-Tab, E-Mail-Dokumente
+  (Mail-Envelope in Settings, Body als Editables, Publish persistiert
+  sie, nie öffentlich/Navigation; 0021), Perspectives (users.
+  perspective als Default-Bereich, Self-Service-Endpoint; 0022).
+  Roadmap danach: Grid 2.0/CSV/Batch, DAM-Ausbau weiter, dann
+  OIDC/Passkeys.
+- **Bisherige Phase:** Bundle-Struktur — Core-Package, Skeleton, TonkaGoBricks.
   `TonkaGo/tonkago` (dieses Repo) ist das **Core-Package** (Go-Modul
   `github.com/tonkago/tonkago`, Tag **v0.1.0** + Release); das Studio
   liegt hier unter `studio/` (ex-frontend) und wird in das Image gebaut.
@@ -38,7 +55,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Studio-Seiten sind entfernt. `/admin` serviert die SPA, die JSON-API
   `/admin/api/v1` ist der einzige Zugriff. E2E über die laufende API
   verifiziert (Login → Klasse → Objekt → Versionen → Publish). Repo in
-  der Org TonkaGo (`github.com/TonkaGo/tonkago`), Arbeit auf `main`.
+  der Org TonkaGo (Core heute `github.com/TonkaGo/TonkaGoCore`), Arbeit auf `main`.
   Asset-Runde: Thumbnail-Cache-Bug gefixt (`storage.SaveKey` — der
   generierte Thumb lag unter dem Hash-Key, wurde aber unter dem
   logischen `thumbs/`-Key gelesen → 404; Regressionstest
@@ -312,6 +329,14 @@ Nächstes kommt, welche Entscheidungen gelten.
 - [x] Branding: Favicon-/Logo-Set unter `static/site/`, Logo in der README
 - [x] Doku: `ARCHITECTURE.md` als einziges verbindliches Architektur-
       dokument (inkl. TonkaGo-Studio-Zielbild), `docs/deployment.md`
+- [x] ReferenceCMS-Feature-Runden (alle live verifiziert + DB-Tests):
+      Element-Extras (vererbbare Properties/Tags/Notizen), Papierkorb
+      + Dependencies (Snapshot/Restore/Purge, Delete-Guard mit force),
+      OpenSearch (event-getriebener Index, Reindex-Job, öffentliche
+      Suche), Translations-Export/Import (CSV + XLIFF 1.2), PATCH
+      /objects, Asset-Replace/Chunked-Upload/Zip-Download-Job, Roles
+      + Login-Rate-Limiter, Notifications + Workflows, Redirects +
+      sitemap.xml + Range-Streaming, E-Mail-Dokumente, Perspectives
 
 ## Entscheidungen (verbindlich)
 
@@ -336,13 +361,10 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-1. Phase 3 Assets: Migration (assets-Tabelle), Storage-Abstraktion,
-   Upload, Ordnerbaum, Metadaten (Alt-Text/Titel/SEO), Thumbnails mit
-   Fokuspunkt, Bildbearbeitung als neue Version, Verwendungsnachweis
-2. Danach: Phase 4 (Dokumente, Editables, Bricks), Klassen-Export/Import,
-   Mehrsprachigkeit/SEO/Navigation gemäß `ARCHITECTURE.md` §18
-3. Nach funktionierenden Seiten/Assets: OpenID Connect (OIDC) +
-   Passkeys als Login, Passwort-Login abschalten
+1. Grid 2.0/CSV/Batch-Operationen für Objekte und Assets
+2. DAM-Ausbau (Verwendungsnachweis, Bildbearbeitung-Feinschliff)
+3. OpenID Connect (OIDC) + Passkeys als Login, Passwort-Login abschalten
+4. TonkaGoShop (Idee, noch nicht geplant)
 
 ## Build/Test-Befehle
 
@@ -358,7 +380,7 @@ sqlc generate              # nach Query-/Schema-Änderungen
 ./scripts/test-db.sh       # wie test.sh + Throwaway-Postgres für DB-Tests
 
 # TonkaGo-Studio:
-cd frontend && bun install && bun run dev   # http://localhost:5173
+cd studio && bun install && bun run dev   # http://localhost:5173
 bun run typecheck && bun run build
 ```
 
