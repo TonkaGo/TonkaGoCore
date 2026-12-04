@@ -16,6 +16,17 @@ services:
       retries: 10
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   tonkago:
     build:
       context: .
@@ -23,6 +34,8 @@ services:
     image: tonkago:${TONKAGO_IMAGE_TAG:-dev}
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       TONKAGO_DATABASE_URL: ${TONKAGO_DATABASE_URL:-postgres://tonkago:tonkago@postgres:5432/tonkago}
@@ -33,6 +46,7 @@ services:
       TONKAGO_BUILTIN_TEMPLATES_DIR: /app/templates
       TONKAGO_LOG: ${TONKAGO_LOG:-info,tonkago=debug}
       TONKAGO_ADMIN_DIST_DIR: /app/admin-dist
+      TONKAGO_CACHE_URL: ${TONKAGO_CACHE_URL:-redis://redis:6379}
     ports:
       - "${TONKAGO_PORT:-8080}:8080"
     volumes:
@@ -53,3 +67,4 @@ services:
 volumes:
   postgres-data:
   tonkago-data:
+  redis-data:

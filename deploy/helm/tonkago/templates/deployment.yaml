@@ -59,6 +59,12 @@ spec:
                 secretKeyRef:
                   name: {{ include "tonkago.secretName" . }}
                   key: session-secret
+            {{- if .Values.tonkago.cacheUrl }}
+            - name: TONKAGO_CACHE_URL
+              value: {{ .Values.tonkago.cacheUrl | quote }}
+            {{- end }}
+            - name: TONKAGO_SSR_CACHE_TTL
+              value: {{ .Values.tonkago.ssrCacheTTL | quote }}
             {{- with .Values.tonkago.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
