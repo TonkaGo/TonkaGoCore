@@ -22,8 +22,9 @@ type RecycleBinStore interface {
 }
 
 // ElementRestorer recreates one element from a bin payload (wired in
-// app.go; each closure returns the new element's kind+path).
-type ElementRestorer func(ctx context.Context, kind, elementType, payload string) (newPath string, err error)
+// app.go; each closure returns the new element's path; userID is the
+// restoring user for created_by audit fields).
+type ElementRestorer func(ctx context.Context, kind, elementType, payload string, userID int64) (newPath string, err error)
 
 // RecycleBinService implements list/restore/purge.
 type RecycleBinService struct {
@@ -77,7 +78,7 @@ func (s *RecycleBinService) Restore(ctx context.Context, access core.UserAccess,
 			return core.RecycleBinEntry{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, entry.Path)
 		}
 	}
-	newPath, err := restorer(ctx, entry.ElementKind, entry.ElementType, string(entry.Payload))
+	newPath, err := restorer(ctx, entry.ElementKind, entry.ElementType, string(entry.Payload), access.UserID)
 	if err != nil {
 		return core.RecycleBinEntry{}, err
 	}
