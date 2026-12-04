@@ -8,6 +8,7 @@ import type { Class } from "../../api/types";
 import { useAuthStore } from "../auth/authStore";
 import { notifyTreeChanged } from "./SidebarSection";
 import { useOpenTab } from "../workspace/tabRoutes";
+import { Icon } from "../ui/Icon";
 
 interface Props {
   parentID: number | null;
@@ -97,7 +98,7 @@ export function CreateObjectModal({ parentID, onClose }: Props) {
               className={`class-option ${folderMode ? "class-option-selected" : ""}`}
               onClick={() => setFolderMode(true)}
             >
-              📁 Ordner
+              <Icon name="folder" /> Ordner
             </button>
             {[...groups.entries()].map(([group, rows]) => (
               <div key={group} className="class-group">

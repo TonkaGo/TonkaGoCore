@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { assetGrid, type Asset } from "../../api/assets";
 import { useOpenTab } from "../workspace/tabRoutes";
 import { messageOf } from "./messages";
+import { Icon } from "../ui/Icon";
 
 const TYPE_FILTERS: { value: string; label: string }[] = [
   { value: "", label: "Alle" },
@@ -146,7 +147,7 @@ export function AssetGridTab() {
           {items.map((asset) => (
             <tr key={asset.id} onClick={() => openTab({ kind: "asset", title: asset.path || asset.filename, ref: asset.id })}>
               <td className="grid-thumb">
-                {thumbnailURL(asset) ? <img src={thumbnailURL(asset) ?? ""} alt="" loading="lazy" /> : <span className="grid-icon">{asset.type === "folder" ? "📁" : "🖼"}</span>}
+                {thumbnailURL(asset) ? <img src={thumbnailURL(asset) ?? ""} alt="" loading="lazy" /> : <span className="grid-icon"><Icon name={asset.type === "folder" ? "folder" : "image"} /></span>}
               </td>
               <td>{asset.filename}</td>
               <td>{asset.type}</td>

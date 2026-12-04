@@ -6,6 +6,7 @@ import { listLanguages, type Language } from "../api/languages";
 import * as api from "../api/endpoints";
 import type { Class } from "../api/types";
 import { useOpenTab } from "./workspace/tabRoutes";
+import { Icon } from "./ui/Icon";
 
 export function AdminTree() {
   const [classes, setClasses] = useState<Class[]>([]);
@@ -33,7 +34,7 @@ export function AdminTree() {
         {sortedClasses.map((cls) => (
           <li key={cls.id}>
             <button type="button" className="tree-label" onClick={() => openTab({ kind: "class", title: cls.name, ref: cls.id })}>
-              🗂 {cls.name}
+              <Icon name="category" /> {cls.name}
             </button>
           </li>
         ))}
@@ -55,7 +56,7 @@ export function AdminTree() {
               className="tree-label"
               onClick={() => openTab({ kind: "language", title: language.name, ref: language.code })}
             >
-              🌐 {language.name} ({language.code})
+              <Icon name="public" /> {language.name} ({language.code})
               {language.is_default && <span className="tree-published">●</span>}
             </button>
           </li>
