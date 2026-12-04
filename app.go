@@ -52,7 +52,11 @@ Usage:
 
 Passwords are read from TONKAGO_USER_PASSWORD, never from arguments.`
 
-func Run(args []string, stdout io.Writer) error {
+func Run(args []string, stdout io.Writer, options ...RunOption) error {
+	runConfig := &runOptions{}
+	for _, option := range options {
+		option(runConfig)
+	}
 	command := "help"
 	if len(args) > 0 {
 		command = args[0]
@@ -65,7 +69,7 @@ func Run(args []string, stdout io.Writer) error {
 		_, _ = fmt.Fprintln(stdout, helpText)
 		return nil
 	case "serve":
-		return serve(context.Background())
+		return serve(context.Background(), runConfig.bundles...)
 	case "migrate":
 		if len(args) > 1 && args[1] == "status" {
 			return migrateStatus(context.Background(), stdout)
@@ -155,7 +159,7 @@ func migrateStatus(ctx context.Context, stdout io.Writer) error {
 	return nil
 }
 
-func serve(ctx context.Context) error {
+func serve(ctx context.Context, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -331,7 +335,28 @@ func serve(ctx context.Context) error {
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)
-	adminRouter := admin.Router(state, templates)
+	pluginRegistrations := make([]admin.PluginRegistration, 0, len(bundles))
+	for _, bundle := range bundles {
+		manifest := bundle.Manifest()
+		navigation := make([]admin.PluginNavigationItem, 0, len(manifest.Navigation))
+		for _, item := range manifest.Navigation {
+			navigation = append(navigation, admin.PluginNavigationItem{
+				Key: item.Key, Label: item.Label, Icon: item.Icon,
+				Parent: item.Parent, Route: item.Route,
+			})
+		}
+		routes := make([]admin.PluginRoute, 0, len(manifest.Routes))
+		for _, route := range manifest.Routes {
+			routes = append(routes, admin.PluginRoute{Method: route.Method, Path: route.Path})
+		}
+		pluginRegistrations = append(pluginRegistrations, admin.PluginRegistration{
+			Key: manifest.Key, Name: manifest.Name, Version: manifest.Version,
+			Description: manifest.Description, Navigation: navigation, Routes: routes,
+			ClassKeys: manifest.ClassKeys, BrickKeys: manifest.BrickKeys,
+			Handler: bundle.AdminHandler(),
+		})
+	}
+	adminRouter := admin.Router(state, templates, pluginRegistrations...)
 	root.Handle("/admin", adminRouter)
 	root.Handle("/admin/", adminRouter)
 	root.Handle("/", webRouter)

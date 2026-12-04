@@ -140,8 +140,20 @@ func decodeJSON(r *http.Request, target any) error {
 // Router builds the JSON API routes under /admin/api/v1. They share the
 // session middleware with the legacy HTML routes until the studio pages
 // are retired.
-func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Router {
+func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugins ...PluginRegistration) chi.Router {
 	api := chi.NewRouter()
+	api.Get("/plugins", func(w http.ResponseWriter, r *http.Request) {
+		if state.Sessions.GetString(r.Context(), sessionUserID) == "" {
+			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Authentication required.", nil)
+			return
+		}
+		payload := make([]PluginRegistration, 0, len(plugins))
+		for _, plugin := range plugins {
+			plugin.Handler = nil
+			payload = append(payload, plugin)
+		}
+		writeJSON(w, http.StatusOK, payload)
+	})
 	api.Post("/auth/login", apiLogin(state))
 	api.Post("/auth/logout", apiLogout(state))
 	api.Get("/auth/me", apiMe(state))
@@ -150,6 +162,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	registerElementExtrasRoutes(api, state)
 	registerTemplateRoutes(api, state, templates)
 	registerRecycleRoutes(api, state)
+	registerZipRoutes(api, state)
 	api.Get("/jobs", apiListJobs(state))
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))
 	api.Get("/classes", apiListClasses(state))
@@ -185,6 +198,8 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	api.Get("/assets/grid", apiAssetGrid(state))
 	api.Post("/assets", apiWithCSRF(state, apiCreateAsset(state)))
 	api.Post("/assets/upload", apiWithCSRF(state, apiUploadAsset(state)))
+	api.Post("/assets/chunks", apiWithCSRF(state, apiAssetChunkUpload(state)))
+	api.Post("/assets/{id}/replace", apiWithCSRF(state, apiReplaceAsset(state)))
 	api.Get("/assets/{id}", apiGetAsset(state))
 	api.Get("/assets/{id}/content", apiAssetContent(state))
 	api.Get("/assets/{id}/versions", apiAssetVersions(state))
@@ -216,6 +231,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	api.Put("/languages/{code}", apiWithCSRF(state, apiUpdateLanguage(state)))
 	api.Delete("/languages/{code}", apiWithCSRF(state, apiDeleteLanguage(state)))
 	api.Put("/objects/{id}", apiWithCSRF(state, apiSaveObject(state)))
+	api.Patch("/objects/{id}", apiWithCSRF(state, apiPatchObject(state)))
 	api.Post("/objects/{id}/publish", apiWithCSRF(state, apiPublishObject(state)))
 	api.Post("/objects/{id}/unpublish", apiWithCSRF(state, apiUnpublishObject(state)))
 	api.Post("/objects/{id}/restore", apiWithCSRF(state, apiRestoreObject(state)))
