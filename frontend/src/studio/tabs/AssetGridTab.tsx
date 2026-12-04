@@ -19,14 +19,14 @@ const TYPE_FILTERS: { value: string; label: string }[] = [
 
 // thumbnailURL serves the small thumbnail of an image asset (public
 // endpoint, cached).
-function thumbnailURL(asset: Asset): string | null {
+export function thumbnailURL(asset: Asset): string | null {
   if (asset.type !== "image") {
     return null;
   }
   return `/thumb/thumb/${asset.id}`;
 }
 
-function formatSize(bytes: number): string {
+export function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
