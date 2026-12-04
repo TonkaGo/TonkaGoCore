@@ -1156,3 +1156,31 @@
   background: var(--tonkago-color-danger);
   border-color: var(--tonkago-color-danger);
 }
+
+// --- Material Symbols (self-hosted subset, wght 200 GRAD 0 opsz 24) ---
+
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 200;
+  font-display: block;
+  src: url("../studio/ui/material-symbols-subset.woff2") format("woff2");
+}
+
+.material-symbol {
+  font-family: "Material Symbols Outlined";
+  font-weight: 200;
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  display: inline-block;
+  vertical-align: middle;
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 200, "GRAD" 0, "opsz" 24;
+  -webkit-font-smoothing: antialiased;
+}

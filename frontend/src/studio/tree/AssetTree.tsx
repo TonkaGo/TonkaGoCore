@@ -15,6 +15,7 @@ import {
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, useSectionDirty, type MenuItem } from "./SidebarSection";
 import { useOpenTab } from "../workspace/tabRoutes";
 import { uiAlert, uiConfirm, uiPrompt } from "../ui/dialogs";
+import { Icon } from "../ui/Icon";
 
 interface AssetNodeProps {
   asset: Asset;
@@ -193,8 +194,8 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
             setMenu({ x: event.clientX, y: event.clientY });
           }}
         >
-          {asset.type === "folder" ? "📁" : "🖼"} {asset.filename}
-          {asset.locked && <span className="tree-lock-icon" title="Gesperrt">🔒</span>}
+          <Icon name={asset.type === "folder" ? "folder" : "image"} /> {asset.filename}
+          {asset.locked && <span className="tree-lock-icon" title="Gesperrt"><Icon name="lock" /></span>}
         </button>
       </div>
       {expanded && (
@@ -344,7 +345,7 @@ function AssetMainNode({ onReload, onUpload }: { onReload: () => void; onUpload:
     >
       <div className={`tree-row ${dragOver ? "tree-drag-over" : ""}`}>
         <span className="tree-toggle" aria-hidden>
-          📦
+          <Icon name="inventory_2" />
         </span>
         <button
           type="button"

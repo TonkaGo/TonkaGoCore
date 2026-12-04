@@ -11,6 +11,7 @@ import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, use
 import { CreateObjectModal } from "./CreateObjectModal";
 import { useSidebarSearch } from "./sidebarSearch";
 import { uiAlert, uiConfirm, uiPrompt } from "../ui/dialogs";
+import { Icon } from "../ui/Icon";
 import { useOpenTab } from "../workspace/tabRoutes";
 
 interface TreeNodeProps {
@@ -196,9 +197,9 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
             setMenu({ x: event.clientX, y: event.clientY });
           }}
         >
-          {node.type === "folder" ? "📁" : "📄"} {node.key}
+          <Icon name={node.type === "folder" ? "folder" : "description"} /> {node.key}
           {node.published && <span className="tree-published">●</span>}
-          {node.locked && <span className="tree-lock-icon" title="Gesperrt">🔒</span>}
+          {node.locked && <span className="tree-lock-icon" title="Gesperrt"><Icon name="lock" /></span>}
         </button>
       </div>
       {expanded && children !== null && (
@@ -264,7 +265,7 @@ export function ObjectTree() {
                   className="tree-label"
                   onClick={() => openTab({ kind: "object", title: object.path, ref: object.id })}
                 >
-                  {object.type === "folder" ? "📁" : "📄"} {object.path}
+                  <Icon name={object.type === "folder" ? "folder" : "description"} /> {object.path}
                   {object.published && <span className="tree-published">●</span>}
                 </button>
               </li>
@@ -364,7 +365,7 @@ function ObjectMainNode({ classes, onReload }: { classes: Class[]; onReload: () 
     >
       <div className={`tree-row ${dragOver ? "tree-drag-over" : ""}`}>
         <span className="tree-toggle" aria-hidden>
-          🗂
+          <Icon name="category" />
         </span>
         <button
           type="button"
