@@ -27,6 +27,10 @@ func documentMap(document core.Document) map[string]any {
 		"link_target":      document.LinkTarget,
 		"link_document_id": document.LinkDocumentID,
 		"link_asset_id":    document.LinkAssetID,
+		"email_subject":    document.EmailSubject,
+		"email_from":       document.EmailFrom,
+		"email_to":         document.EmailTo,
+		"email_reply_to":   document.EmailReplyTo,
 		"child_count":      document.ChildCount,
 		"updated_at":       document.UpdatedAt,
 	}
@@ -284,6 +288,10 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			LinkTarget     string `json:"link_target"`
 			LinkDocumentID *int64 `json:"link_document_id"`
 			LinkAssetID    *int64 `json:"link_asset_id"`
+			EmailSubject   string `json:"email_subject"`
+			EmailFrom      string `json:"email_from"`
+			EmailTo        string `json:"email_to"`
+			EmailReplyTo   string `json:"email_reply_to"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -302,6 +310,10 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			LinkTarget:     request.LinkTarget,
 			LinkDocumentID: request.LinkDocumentID,
 			LinkAssetID:    request.LinkAssetID,
+			EmailSubject:   request.EmailSubject,
+			EmailFrom:      request.EmailFrom,
+			EmailTo:        request.EmailTo,
+			EmailReplyTo:   request.EmailReplyTo,
 		})
 		if err != nil {
 			respondError(w, r, err)

@@ -9,6 +9,7 @@ import (
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/search"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // AppState bundles everything handlers need. Dependencies are wired in
@@ -48,6 +49,15 @@ type AppState struct {
 	// Dependencies computes requires/required-by edges; nil disables
 	// the endpoint and the delete guard.
 	Dependencies *DependenciesService
+	// Roles administers role definitions; nil in tests.
+	Roles *store.Roles
+	// Notifications manages the per-user inbox; nil in tests.
+	Notifications *NotificationsService
+	// Workflows evaluates the configured place/transition definitions;
+	// nil when the project defines none.
+	Workflows *WorkflowService
+	// Redirects resolves the public route aliases; nil in tests.
+	Redirects *store.Redirects
 }
 
 // NewAppState wires the state; bricks and editables default to empty

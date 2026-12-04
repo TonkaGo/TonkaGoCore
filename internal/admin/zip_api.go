@@ -52,7 +52,8 @@ type zipRequest struct {
 // job_id (progress) and zip_id (download once done).
 func apiZipAssets(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		userID, _, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		if state.Jobs == nil {
@@ -74,7 +75,17 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		jobID, err := state.Jobs.Start("Zip-Download erstellen", func(ctx context.Context, report jobs.Reporter) error {
-			return buildAssetsZip(ctx, state, body.FolderID, body.IDs, zipID, report)
+			zipErr := buildAssetsZip(ctx, state, body.FolderID, body.IDs, zipID, report)
+			if state.Notifications != nil {
+				title := "Zip-Download fertig"
+				message := "Download steht 30 Minuten bereit."
+				if zipErr != nil {
+					title = "Zip-Download fehlgeschlagen"
+					message = zipErr.Error()
+				}
+				_, _ = state.Notifications.Notify(context.Background(), userID, title, message, "job")
+			}
+			return zipErr
 		})
 		if err != nil {
 			respondError(w, r, err)

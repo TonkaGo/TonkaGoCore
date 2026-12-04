@@ -47,12 +47,13 @@ type ObjectVersionStore interface {
 // restore and deletion. All content changes run through it, so nothing
 // bypasses the versioning (ARCHITECTURE.md §5.7, §7).
 type ObjectService struct {
-	objects  ObjectTreeStore
-	versions ObjectVersionStore
-	classes  ObjectClassStore
-	emit     func(events.Event)
-	extras   extrasCleaner
-	recycle  recycleBinWriter
+	objects   ObjectTreeStore
+	versions  ObjectVersionStore
+	classes   ObjectClassStore
+	emit      func(events.Event)
+	extras    extrasCleaner
+	workflows extrasCleaner
+	recycle   recycleBinWriter
 }
 
 func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
@@ -88,9 +89,17 @@ func (s *ObjectService) SetExtrasCleanup(clean extrasCleaner) {
 	s.extras = clean
 }
 
+// SetWorkflowCleanup wires the workflow-state cleanup (optional).
+func (s *ObjectService) SetWorkflowCleanup(clean extrasCleaner) {
+	s.workflows = clean
+}
+
 func (s *ObjectService) cleanupExtras(ctx context.Context, id int64) {
 	if s.extras != nil {
 		_ = s.extras(ctx, core.ElementKindObject, id)
+	}
+	if s.workflows != nil {
+		_ = s.workflows(ctx, core.ElementKindObject, id)
 	}
 }
 

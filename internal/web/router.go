@@ -34,6 +34,7 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Get("/healthz", healthz)
 	mux.Get("/readyz", readiness(state))
 	mux.Get("/search", renderer.publicSearch)
+	mux.Get("/sitemap.xml", renderer.sitemap)
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
 	mux.Get("/*", renderer.document)
@@ -94,6 +95,22 @@ func readiness(state *service.AppState) http.HandlerFunc {
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
 	site := s.resolveSite(r)
+	// Redirects (ReferenceCMS style): exact source match before the document
+	// resolution, site-scoped entries win over global ones.
+	if s.State.Redirects != nil {
+		var siteID *int64
+		if site != nil {
+			siteID = &site.ID
+		}
+		if redirect, err := s.State.Redirects.Find(r.Context(), siteID, requestPath); err == nil && redirect != nil {
+			status := int(redirect.StatusCode)
+			if status != 301 && status != 302 {
+				status = 301
+			}
+			http.Redirect(w, r, redirect.Target, status)
+			return
+		}
+	}
 	// Multi-site: on a site domain the path resolves below the site
 	// root (Startseite); the direct path lookup stays the fallback.
 	path := requestPath
@@ -152,6 +169,11 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, target, http.StatusFound)
 			return
 		}
+		http.NotFound(w, r)
+		return
+	}
+	// Email documents are studio-managed mails, not public pages.
+	if live.Document.Type == core.DocumentTypeEmail {
 		http.NotFound(w, r)
 		return
 	}
@@ -217,8 +239,31 @@ func (s *SiteRenderer) assetDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("ETag", `"`+asset.Checksum+`"`)
 	w.Header().Set("Cache-Control", "public, max-age=3600")
+
+	// Media streams (video/audio) answer Range requests so players can
+	// seek; everything else streams in one piece.
+	if seeker, ok := reader.(io.ReadSeeker); ok && isMediaMime(asset.MimeType) && r.Header.Get("Range") != "" {
+		http.ServeContent(w, r, filepathBaseName(asset.Path), time.Time{}, seeker)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, reader)
+}
+
+// isMediaMime reports media types that benefit from Range streaming.
+func isMediaMime(mimeType string) bool {
+	family := strings.SplitN(mimeType, "/", 2)[0]
+	return family == "video" || family == "audio"
+}
+
+// filepathBaseName is the last path segment.
+func filepathBaseName(path string) string {
+	for index := len(path) - 1; index >= 0; index-- {
+		if path[index] == '/' {
+			return path[index+1:]
+		}
+	}
+	return path
 }
 
 // resolveSite matches the request host against the site domains.

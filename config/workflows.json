@@ -1,0 +1,20 @@
+{
+  "workflows": {
+    "publishing": {
+      "label": "Veröffentlichung",
+      "initial_place": "draft",
+      "places": {
+        "draft": "Entwurf",
+        "review": "Review",
+        "published": "Veröffentlicht"
+      },
+      "transitions": [
+        { "from": "draft", "to": "review", "label": "Zum Review vorlegen" },
+        { "from": "review", "to": "draft", "label": "Zurück zum Entwurf" },
+        { "from": "review", "to": "published", "label": "Freigeben" },
+        { "from": "published", "to": "draft", "label": "Zurückziehen" }
+      ],
+      "element_kinds": ["object"]
+    }
+  }
+}

@@ -34,7 +34,9 @@ SELECT count(*) FROM documents WHERE parent_id = $1;
 UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_description = $5,
        seo_canonical = $6, seo_robots = $7, nav_name = $8, nav_title = $9, nav_hidden = $10,
        link_target = $11, link_document_id = $12, link_asset_id = $13,
-       translation_group_id = $14, updated_at = now()
+       translation_group_id = $14,
+       email_subject = $15, email_from = $16, email_to = $17, email_reply_to = $18,
+       updated_at = now()
 WHERE id = $1
 RETURNING *;
 

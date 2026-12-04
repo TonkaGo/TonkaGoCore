@@ -143,6 +143,10 @@ func (r *Documents) UpdateSettings(ctx context.Context, id int64, settings core.
 		LinkTarget:     optionalPtr(settings.LinkTarget),
 		LinkDocumentID: settings.LinkDocumentID,
 		LinkAssetID:    settings.LinkAssetID,
+		EmailSubject:   settings.EmailSubject,
+		EmailFrom:      settings.EmailFrom,
+		EmailTo:        settings.EmailTo,
+		EmailReplyTo:   settings.EmailReplyTo,
 	})
 	if err != nil {
 		return core.Document{}, mapError(err)
@@ -422,6 +426,10 @@ func mapDocument(row sqlc.Document) core.Document {
 		LinkTarget:         derefString(row.LinkTarget),
 		LinkDocumentID:     row.LinkDocumentID,
 		LinkAssetID:        row.LinkAssetID,
+		EmailSubject:       row.EmailSubject,
+		EmailFrom:          row.EmailFrom,
+		EmailTo:            row.EmailTo,
+		EmailReplyTo:       row.EmailReplyTo,
 		CreatedBy:          row.CreatedBy,
 		CreatedAt:          row.CreatedAt.Time,
 		UpdatedAt:          row.UpdatedAt.Time,

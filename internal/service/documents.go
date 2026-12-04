@@ -55,6 +55,7 @@ type DocumentService struct {
 	versions  DocumentVersionStore
 	emit      func(events.Event)
 	extras    extrasCleaner
+	workflows extrasCleaner
 	recycle   recycleBinWriter
 }
 
@@ -95,9 +96,17 @@ func (s *DocumentService) SetExtrasCleanup(clean extrasCleaner) {
 	s.extras = clean
 }
 
+// SetWorkflowCleanup wires the workflow-state cleanup (optional).
+func (s *DocumentService) SetWorkflowCleanup(clean extrasCleaner) {
+	s.workflows = clean
+}
+
 func (s *DocumentService) cleanupExtras(ctx context.Context, id int64) {
 	if s.extras != nil {
 		_ = s.extras(ctx, core.ElementKindDocument, id)
+	}
+	if s.workflows != nil {
+		_ = s.workflows(ctx, core.ElementKindDocument, id)
 	}
 }
 
@@ -379,10 +388,11 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
 
-	// Link and folder documents have no editables; publishing just sets
-	// the flag and snapshots the link/settings state.
+	// Link, folder and email documents have no editables snapshot in
+	// the page sense; publishing just sets the flag and snapshots the
+	// settings state.
 	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
-		if document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeFolder {
+		if document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeFolder && document.Type != core.DocumentTypeEmail {
 			return 0, fmt.Errorf("%w: Typ kann nicht veröffentlicht werden", core.ErrConflict)
 		}
 		if document.Type == core.DocumentTypeLink {
@@ -403,6 +413,12 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		}
 		if document.LinkAssetID != nil {
 			snapshot["link_asset_id"] = *document.LinkAssetID
+		}
+		if document.Type == core.DocumentTypeEmail {
+			snapshot["email_subject"] = document.EmailSubject
+			snapshot["email_from"] = document.EmailFrom
+			snapshot["email_to"] = document.EmailTo
+			snapshot["email_reply_to"] = document.EmailReplyTo
 		}
 		hash, err := versioning.ContentHash(snapshot)
 		if err != nil {
@@ -689,6 +705,10 @@ func (s *DocumentService) navChildren(ctx context.Context, parent *core.Document
 // hidden is skipped.
 func (s *DocumentService) navEntry(ctx context.Context, document *core.Document, activePath string) (core.NavEntry, bool) {
 	if !document.Published || document.NavHidden {
+		return core.NavEntry{}, false
+	}
+	// Email documents are no public pages: never in the navigation.
+	if document.Type == core.DocumentTypeEmail {
 		return core.NavEntry{}, false
 	}
 	label := document.NavName

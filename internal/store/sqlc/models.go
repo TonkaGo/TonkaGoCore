@@ -70,6 +70,10 @@ type Document struct {
 	UpdatedAt          pgtype.Timestamptz
 	LinkDocumentID     *int64
 	LinkAssetID        *int64
+	EmailSubject       string
+	EmailFrom          string
+	EmailTo            string
+	EmailReplyTo       string
 }
 
 type DocumentEditable struct {
@@ -113,12 +117,38 @@ type ElementTag struct {
 	TagID       int64
 }
 
+type ElementWorkflowState struct {
+	ElementKind string
+	ElementID   int64
+	Workflow    string
+	Place       string
+	UpdatedBy   *int64
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type Language struct {
 	Code      string
 	Name      string
 	IsDefault bool
 	Active    bool
 	Fallback  *string
+}
+
+type LoginAttempt struct {
+	Key         string
+	Failures    int32
+	LastFailure pgtype.Timestamptz
+	LockedUntil pgtype.Timestamptz
+}
+
+type Notification struct {
+	ID        int64
+	UserID    *int64
+	Title     string
+	Body      string
+	Kind      string
+	ReadAt    pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
 }
 
 type Object struct {
@@ -170,6 +200,16 @@ type RecycleBin struct {
 	Payload     []byte
 	DeletedBy   *int64
 	DeletedAt   pgtype.Timestamptz
+}
+
+type Redirect struct {
+	ID         int64
+	SiteID     *int64
+	Source     string
+	Target     string
+	StatusCode int16
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
 }
 
 type Relation struct {

@@ -57,12 +57,13 @@ type AssetVersionsStore interface {
 // new versions, restore from the recycle bin and deletion with usage
 // check.
 type AssetService struct {
-	assets   AssetTreeStore
-	versions AssetVersionsStore
-	binary   AssetBinaryStore
-	emit     func(events.Event)
-	extras   extrasCleaner
-	recycle  recycleBinWriter
+	assets    AssetTreeStore
+	versions  AssetVersionsStore
+	binary    AssetBinaryStore
+	emit      func(events.Event)
+	extras    extrasCleaner
+	workflows extrasCleaner
+	recycle   recycleBinWriter
 }
 
 func NewAssetService(assets AssetTreeStore, versions AssetVersionsStore, binary AssetBinaryStore) *AssetService {
@@ -72,6 +73,11 @@ func NewAssetService(assets AssetTreeStore, versions AssetVersionsStore, binary 
 // SetExtrasCleanup wires the extras cleanup (optional).
 func (s *AssetService) SetExtrasCleanup(clean extrasCleaner) {
 	s.extras = clean
+}
+
+// SetWorkflowCleanup wires the workflow-state cleanup (optional).
+func (s *AssetService) SetWorkflowCleanup(clean extrasCleaner) {
+	s.workflows = clean
 }
 
 // SetRecycleBin wires the recycle bin snapshot writer (optional).
@@ -101,6 +107,9 @@ func (s *AssetService) recycleSnapshot(ctx context.Context, asset *core.Asset, u
 func (s *AssetService) cleanupExtras(ctx context.Context, id int64) {
 	if s.extras != nil {
 		_ = s.extras(ctx, core.ElementKindAsset, id)
+	}
+	if s.workflows != nil {
+		_ = s.workflows(ctx, core.ElementKindAsset, id)
 	}
 }
 

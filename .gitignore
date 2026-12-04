@@ -8,3 +8,4 @@ env.local
 *.swp
 /tonkago
 coverage.out
+/templates/
