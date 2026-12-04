@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="static/site/logo.png" alt="TonkaGo CMS – flexibel, performant, in Go" width="480">
+  <img src="docs/git_header.jpg" alt="TonkaGo CMS – flexibel, performant, in Go" width="480">
 </p>
 
 **TonkaGo** ist ein selbst gehostetes CMS in **Go** mit einem React-basierten
