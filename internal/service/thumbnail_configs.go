@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 // ThumbnailConfigStore is the persistence the thumbnail config service

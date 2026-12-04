@@ -45,10 +45,10 @@ interface Props {
 // and non-image files are not valid image drops).
 const isImageDrag = (event: DragEvent): boolean => {
   const data = event.dataTransfer;
-  if (!data || !data.types.includes("text/patina-asset")) {
+  if (!data || !data.types.includes("text/tonkago-asset")) {
     return false;
   }
-  const mime = data.getData("text/patina-asset-mime");
+  const mime = data.getData("text/tonkago-asset-mime");
   return mime === "" || mime.startsWith("image/");
 };
 
@@ -78,11 +78,11 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
 
   const brickElOf = (area: string, brickID: string): HTMLElement | null =>
     frameRef.current?.contentDocument?.querySelector<HTMLElement>(
-      `.patina-area[data-area="${area}"] > .patina-brick[data-brick-id="${brickID}"]`,
+      `.tonkago-area[data-area="${area}"] > .tonkago-brick[data-brick-id="${brickID}"]`,
     ) ?? null;
 
   const areaElOf = (area: string): HTMLElement | null =>
-    frameRef.current?.contentDocument?.querySelector<HTMLElement>(`.patina-area[data-area="${area}"]`) ?? null;
+    frameRef.current?.contentDocument?.querySelector<HTMLElement>(`.tonkago-area[data-area="${area}"]`) ?? null;
 
   // --- structural operations (state + iframe DOM, brick-id based) ---
 
@@ -92,10 +92,10 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
     const areaEl = areaElOf(area);
     if (areaEl) {
       const brickEl = areaEl.ownerDocument.createElement("div");
-      brickEl.className = "patina-brick";
+      brickEl.className = "tonkago-brick";
       brickEl.setAttribute("data-brick", type);
       brickEl.setAttribute("data-brick-id", instance.id);
-      brickEl.innerHTML = `<p class="patina-empty">Neuer Brick „${type}“ — Felder unten ausfüllen.</p>`;
+      brickEl.innerHTML = `<p class="tonkago-empty">Neuer Brick „${type}“ — Felder unten ausfüllen.</p>`;
       areaEl.appendChild(brickEl);
       injectBrick(areaEl, instance);
     }
@@ -113,7 +113,7 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
     const areaEl = areaElOf(area);
     if (areaEl) {
       const brickEl = areaEl.ownerDocument.createElement("div");
-      brickEl.className = "patina-brick";
+      brickEl.className = "tonkago-brick";
       brickEl.setAttribute("data-brick", instance.type);
       brickEl.setAttribute("data-brick-id", instance.id);
       areaEl.appendChild(brickEl);
@@ -202,7 +202,7 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
     );
     // Drop the "Neuer Brick" placeholder as soon as content is typed.
     const brickEl = brickElOf(area, brickID);
-    brickEl?.querySelectorAll(".patina-empty").forEach((el) => el.remove());
+    brickEl?.querySelectorAll(".tonkago-empty").forEach((el) => el.remove());
   };
 
   // dropAssetOnBrick handles an asset dragged from the asset tree onto
@@ -220,12 +220,12 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
       return;
     }
     // Replace any rendered image or empty hint with the dropped asset.
-    brickEl.querySelectorAll("img, .patina-empty").forEach((el) => el.remove());
+    brickEl.querySelectorAll("img, .tonkago-empty").forEach((el) => el.remove());
     const img = brickEl.ownerDocument.createElement("img");
     img.src = `/admin/api/v1/assets/${encodeURIComponent(id)}/content`;
     img.alt = "";
     img.style.cssText = "max-width:100%;display:block;";
-    const controls = brickEl.querySelector(".patina-brick-controls");
+    const controls = brickEl.querySelector(".tonkago-brick-controls");
     if (controls && controls.nextSibling) {
       brickEl.insertBefore(img, controls.nextSibling);
     } else {
@@ -242,14 +242,14 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
   const injectBrick = (areaEl: HTMLElement, brick: BrickInstance) => {
     const doc = areaEl.ownerDocument;
     const area = areaEl.getAttribute("data-area") ?? "";
-    const brickEl = areaEl.querySelector<HTMLElement>(`:scope > .patina-brick[data-brick-id="${brick.id}"]`);
+    const brickEl = areaEl.querySelector<HTMLElement>(`:scope > .tonkago-brick[data-brick-id="${brick.id}"]`);
     if (!brickEl) {
       return;
     }
 
     brickEl.draggable = true;
     brickEl.addEventListener("dragstart", (event) => {
-      event.dataTransfer?.setData("text/patina-brick-id", brick.id);
+      event.dataTransfer?.setData("text/tonkago-brick-id", brick.id);
     });
     const acceptsAsset = assetFieldOf(brick.type) !== null;
     brickEl.addEventListener("dragover", (event) => {
@@ -264,19 +264,19 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
     brickEl.addEventListener("drop", (event) => {
       event.preventDefault();
       brickEl.style.outline = "";
-      const assetID = event.dataTransfer?.getData("text/patina-asset");
+      const assetID = event.dataTransfer?.getData("text/tonkago-asset");
       if (assetID && acceptsAsset && isImageDrag(event)) {
         dropAssetOnBrick(area, brick.id, brick.type, assetID);
         return;
       }
-      const fromID = event.dataTransfer?.getData("text/patina-brick-id");
+      const fromID = event.dataTransfer?.getData("text/tonkago-brick-id");
       if (fromID) {
         reorder(area, fromID, brick.id);
       }
     });
 
     const controls = doc.createElement("div");
-    controls.className = "patina-brick-controls";
+    controls.className = "tonkago-brick-controls";
     controls.style.cssText = "display:flex;gap:4px;margin-bottom:4px;flex-wrap:wrap;";
     const button = (label: string, handler: () => void) => {
       const element = doc.createElement("button");
@@ -322,10 +322,10 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
   // injectEditable attaches an input (or drop target) to one template
   // placed editable marker.
   const injectEditable = (doc: Document, marker: HTMLElement) => {
-    const name = marker.getAttribute("data-patina-editable") ?? "";
-    const kind = marker.getAttribute("data-patina-type") ?? "input";
-    const value = marker.getAttribute("data-patina-value") ?? "";
-    const placeholder = marker.getAttribute("data-patina-placeholder") ?? name;
+    const name = marker.getAttribute("data-tonkago-editable") ?? "";
+    const kind = marker.getAttribute("data-tonkago-type") ?? "input";
+    const value = marker.getAttribute("data-tonkago-value") ?? "";
+    const placeholder = marker.getAttribute("data-tonkago-placeholder") ?? name;
 
     if (kind === "image") {
       // Drop target: an asset dragged from the tree sets asset_id and
@@ -343,14 +343,14 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
       marker.addEventListener("drop", (event) => {
         event.preventDefault();
         marker.style.outline = "";
-        const assetID = event.dataTransfer?.getData("text/patina-asset");
+        const assetID = event.dataTransfer?.getData("text/tonkago-asset");
         const id = assetID ? String(Number(assetID)) : "";
         if (!id || id === "NaN" || !isImageDrag(event)) {
           return;
         }
         onEditableChange(name, "image", { asset_id: id });
-        marker.setAttribute("data-patina-value", id);
-        marker.querySelectorAll("img, .patina-empty").forEach((el) => el.remove());
+        marker.setAttribute("data-tonkago-value", id);
+        marker.querySelectorAll("img, .tonkago-empty").forEach((el) => el.remove());
         const img = doc.createElement("img");
         img.src = `/admin/api/v1/assets/${encodeURIComponent(id)}/content`;
         img.alt = "";
@@ -368,7 +368,7 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
           ? (marker as HTMLSelectElement)
           : marker.querySelector<HTMLSelectElement>("select");
       select?.addEventListener("change", () => {
-        marker.setAttribute("data-patina-value", select.value);
+        marker.setAttribute("data-tonkago-value", select.value);
         onEditableChange(name, "select", { text: select.value });
       });
       return;
@@ -388,10 +388,10 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
       widget = input;
     }
     widget.placeholder = placeholder;
-    widget.setAttribute("data-patina-field", name);
+    widget.setAttribute("data-tonkago-field", name);
     widget.style.cssText = "display:block;width:100%;margin-top:4px;font-size:13px;";
     widget.addEventListener("input", () => {
-      marker.setAttribute("data-patina-value", widget.value);
+      marker.setAttribute("data-tonkago-value", widget.value);
       onEditableChange(name, kind, { text: widget.value });
     });
     marker.parentNode?.insertBefore(widget, marker.nextSibling);
@@ -405,14 +405,14 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
     if (!doc) {
       return;
     }
-    doc.querySelectorAll<HTMLElement>(".patina-area").forEach((areaEl) => {
+    doc.querySelectorAll<HTMLElement>(".tonkago-area").forEach((areaEl) => {
       const area = areaEl.getAttribute("data-area") ?? "";
       if (!areas.includes(area)) {
         return;
       }
-      if (!areaEl.querySelector(":scope > .patina-toolbar")) {
+      if (!areaEl.querySelector(":scope > .tonkago-toolbar")) {
         const toolbar = doc.createElement("div");
-        toolbar.className = "patina-toolbar";
+        toolbar.className = "tonkago-toolbar";
         toolbar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin:0 0 8px;";
         // One "+" button with a popup menu of the registered bricks.
         const plus = doc.createElement("button");
@@ -420,13 +420,13 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
         plus.type = "button";
         plus.style.cssText = "font-size:11px;padding:2px 8px;cursor:pointer;";
         plus.addEventListener("click", () => {
-          const existing = areaEl.querySelector(".patina-brick-menu");
+          const existing = areaEl.querySelector(".tonkago-brick-menu");
           if (existing) {
             existing.remove();
             return;
           }
           const menu = doc.createElement("div");
-          menu.className = "patina-brick-menu";
+          menu.className = "tonkago-brick-menu";
           menu.style.cssText =
             "position:absolute;z-index:50;background:#fff;border:1px solid #cbd5d5;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.18);padding:4px;min-width:220px;max-height:280px;overflow:auto;";
           const host = areaEl.closest<HTMLElement>("[data-area]") ?? areaEl;
@@ -475,7 +475,7 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
       // Decorate brick elements that have no id yet (server-rendered
       // ones), matching them to the state by position.
       const bricks = bricksOf(area);
-      const brickEls = Array.from(areaEl.querySelectorAll<HTMLElement>(":scope > .patina-brick"));
+      const brickEls = Array.from(areaEl.querySelectorAll<HTMLElement>(":scope > .tonkago-brick"));
       brickEls.forEach((brickEl, index) => {
         let brick = bricks.find((candidate) => candidate.id === brickEl.dataset.brickId);
         if (!brick) {
@@ -485,20 +485,20 @@ export function IframeLayoutEditor({ areas, areaData, onChange, onEditableChange
           }
           brickEl.setAttribute("data-brick-id", brick.id);
         }
-        if (brickEl.dataset.patinaInjected === "1") {
+        if (brickEl.dataset.tonkagoInjected === "1") {
           return;
         }
-        brickEl.dataset.patinaInjected = "1";
+        brickEl.dataset.tonkagoInjected = "1";
         injectBrick(areaEl, brick);
       });
     });
 
     // Template placed editables: attach widgets to every marker.
-    doc.querySelectorAll<HTMLElement>("[data-patina-editable]").forEach((marker) => {
-      if (marker.dataset.patinaInjected === "1") {
+    doc.querySelectorAll<HTMLElement>("[data-tonkago-editable]").forEach((marker) => {
+      if (marker.dataset.tonkagoInjected === "1") {
         return;
       }
-      marker.dataset.patinaInjected = "1";
+      marker.dataset.tonkagoInjected = "1";
       injectEditable(doc, marker);
     });
   };

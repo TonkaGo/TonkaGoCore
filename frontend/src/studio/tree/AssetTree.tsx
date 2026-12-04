@@ -51,26 +51,26 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
     }
     const list = Array.from(files);
     window.dispatchEvent(
-      new CustomEvent("patina:upload-start", { detail: { files: list.map((file) => file.name) } }),
+      new CustomEvent("tonkago:upload-start", { detail: { files: list.map((file) => file.name) } }),
     );
     for (let index = 0; index < list.length; index++) {
       const file = list[index];
       try {
         await uploadAsset(csrfToken ?? "", asset.id, file);
         window.dispatchEvent(
-          new CustomEvent("patina:upload-progress", {
+          new CustomEvent("tonkago:upload-progress", {
             detail: { file: file.name, index, total: list.length, status: "done" },
           }),
         );
       } catch (err) {
         window.dispatchEvent(
-          new CustomEvent("patina:upload-progress", {
+          new CustomEvent("tonkago:upload-progress", {
             detail: { file: file.name, index, total: list.length, status: "error", message: String(err) },
           }),
         );
       }
     }
-    window.dispatchEvent(new CustomEvent("patina:upload-finished"));
+    window.dispatchEvent(new CustomEvent("tonkago:upload-finished"));
     reload();
   };
 
@@ -128,7 +128,7 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
   if (asset.type === "folder") {
     items.push(
       { label: "Neuer Ordner", action: () => void addFolder() },
-      { label: "Dateien hochladen", action: () => window.dispatchEvent(new CustomEvent("patina:upload-start", { detail: { files: [] } })) },
+      { label: "Dateien hochladen", action: () => window.dispatchEvent(new CustomEvent("tonkago:upload-start", { detail: { files: [] } })) },
     );
   }
   items.push(
@@ -163,7 +163,7 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
         event.preventDefault();
         event.stopPropagation();
         setDragOver(false);
-        const objectSource = Number(event.dataTransfer.getData("text/patina-asset"));
+        const objectSource = Number(event.dataTransfer.getData("text/tonkago-asset"));
         if (objectSource) {
           void dropMove(objectSource);
           return;
@@ -181,8 +181,8 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
           type="button"
           draggable={!asset.locked}
           onDragStart={(event) => {
-            event.dataTransfer.setData("text/patina-asset", String(asset.id));
-            event.dataTransfer.setData("text/patina-asset-mime", asset.mime_type ?? "");
+            event.dataTransfer.setData("text/tonkago-asset", String(asset.id));
+            event.dataTransfer.setData("text/tonkago-asset-mime", asset.mime_type ?? "");
             event.dataTransfer.effectAllowed = "move";
           }}
           className={`tree-label ${asset.locked ? "tree-locked" : ""}`}
@@ -238,36 +238,27 @@ export function AssetTree() {
       return;
     }
     window.dispatchEvent(
-      new CustomEvent("patina:upload-start", { detail: { files: list.map((file) => file.name) } }),
+      new CustomEvent("tonkago:upload-start", { detail: { files: list.map((file) => file.name) } }),
     );
     for (let index = 0; index < list.length; index++) {
       const file = list[index];
       try {
         await uploadAsset(csrfToken ?? "", null, file);
         window.dispatchEvent(
-          new CustomEvent("patina:upload-progress", {
+          new CustomEvent("tonkago:upload-progress", {
             detail: { file: file.name, index, total: list.length, status: "done" },
           }),
         );
       } catch (err) {
         window.dispatchEvent(
-          new CustomEvent("patina:upload-progress", {
+          new CustomEvent("tonkago:upload-progress", {
             detail: { file: file.name, index, total: list.length, status: "error", message: String(err) },
           }),
         );
       }
     }
-    window.dispatchEvent(new CustomEvent("patina:upload-finished"));
+    window.dispatchEvent(new CustomEvent("tonkago:upload-finished"));
     load();
-  };
-
-  const addFolder = async () => {
-    const filename = window.prompt("Ordnername");
-    if (!filename) {
-      return;
-    }
-    await createAssetFolder(csrfToken ?? "", filename, null);
-    notifyTreeChanged();
   };
 
   return (
@@ -287,20 +278,12 @@ export function AssetTree() {
         }
       }}
     >
-      <SidebarSection
-        title="Assets"
-        actions={
-          <span className="sidebar-action-inline">
-            <button type="button" className="sidebar-action-inline" onClick={() => void addFolder()}>
-              +
-            </button>
-          </span>
-        }
-      >
+      <SidebarSection title="Assets">
         <div className={`tree-dropzone ${dragOver ? "tree-drag-over" : ""}`}>
           <p className="hint">Dateien hierher ziehen</p>
         </div>
         <ul>
+          <AssetMainNode onReload={load} onUpload={uploadFiles} />
           {roots.map((asset) => (
             <AssetNode key={asset.id} asset={asset} depth={0} onReload={load} />
           ))}
@@ -308,5 +291,89 @@ export function AssetTree() {
         </ul>
       </SidebarSection>
     </div>
+  );
+}
+
+// AssetMainNode is the virtual top node (ID 0) of the asset tree: it is
+// not movable, accepts file uploads and folder drops (→ root level),
+// offers "Neuer Ordner"/upload via right-click and opens the asset
+// grid on click.
+function AssetMainNode({ onReload, onUpload }: { onReload: () => void; onUpload: (files: FileList | File[] | null) => Promise<void> }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
+  const openTab = useOpenTab();
+
+  const addRootFolder = async () => {
+    const filename = window.prompt("Ordnername");
+    if (!filename) {
+      return;
+    }
+    await createAssetFolder(csrfToken ?? "", filename, null);
+    notifyTreeChanged();
+  };
+
+  const moveToRoot = async (sourceID: number) => {
+    try {
+      const { moveAsset } = await import("../../api/assets");
+      await moveAsset(csrfToken ?? "", sourceID, null);
+      notifyTreeChanged();
+      onReload();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+    }
+  };
+
+  return (
+    <li
+      className="tree-main-node"
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setDragOver(false);
+        const sourceID = Number(event.dataTransfer.getData("text/tonkago-asset"));
+        if (sourceID) {
+          void moveToRoot(sourceID);
+          return;
+        }
+        void onUpload(event.dataTransfer.files);
+      }}
+    >
+      <div className={`tree-row ${dragOver ? "tree-drag-over" : ""}`}>
+        <span className="tree-toggle" aria-hidden>
+          📦
+        </span>
+        <button
+          type="button"
+          draggable={false}
+          className="tree-label tree-main-label"
+          onClick={() => openTab({ kind: "asset-grid", title: "Assets", ref: 0 })}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu({ x: event.clientX, y: event.clientY });
+          }}
+        >
+          Assets
+        </button>
+      </div>
+      {menu && (
+        <TreeContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={[
+            { label: "Neuer Ordner", action: () => void addRootFolder() },
+            { label: "Dateien hochladen", action: () => window.dispatchEvent(new CustomEvent("tonkago:upload-start", { detail: { files: [] } })) },
+            { label: "Asset-Übersicht öffnen", action: () => openTab({ kind: "asset-grid", title: "Assets", ref: 0 }) },
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </li>
   );
 }

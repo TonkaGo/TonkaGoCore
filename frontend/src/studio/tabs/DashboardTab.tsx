@@ -1,4 +1,4 @@
-// Dashboard tab of the Patina-Studio: overview and quick actions.
+// Dashboard tab of the TonkaGo-Studio: overview and quick actions.
 import { useEffect, useState } from "react";
 
 import * as api from "../../api/endpoints";
@@ -17,7 +17,7 @@ export function DashboardTab() {
 
   return (
     <div className="dashboard">
-      <h2>Patina-Studio</h2>
+      <h2>TonkaGo-Studio</h2>
       <div className="dashboard-cards">
         <div className="dashboard-card">
           <h3>Klassen</h3>

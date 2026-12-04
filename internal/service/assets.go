@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/storage"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/storage"
 )
 
 // Permission guarding asset uploads and deletion (ARCHITECTURE.md §5.1);
@@ -32,6 +32,9 @@ type AssetTreeStore interface {
 	ListChildren(ctx context.Context, parentID int64) ([]core.Asset, error)
 	ListRoots(ctx context.Context) ([]core.Asset, error)
 	Search(ctx context.Context, term string) ([]core.Asset, error)
+	// Studio grid over all assets (recursively), paginated and sorted.
+	SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32) ([]core.Asset, error)
+	CountGrid(ctx context.Context, term, typeFilter string) (int64, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
@@ -112,6 +115,75 @@ func (s *AssetService) OpenContent(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, nil, err
 	}
 	return *asset, reader, nil
+}
+
+// OpenContentPublic returns the binary content of an asset without a
+// rights check — for the public delivery of explicitly published asset
+// links (/asset/{id}). The caller is responsible for closing the reader.
+func (s *AssetService) OpenContentPublic(ctx context.Context, id int64) (core.Asset, io.ReadCloser, error) {
+	asset, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return core.Asset{}, nil, err
+	}
+	if asset == nil || asset.Type == core.AssetTypeFolder || asset.StorageKey == "" {
+		return core.Asset{}, nil, core.ErrNotFound
+	}
+	reader, err := s.binary.Open(ctx, asset.StorageKey)
+	if err != nil {
+		return core.Asset{}, nil, err
+	}
+	return *asset, reader, nil
+}
+
+// AssetGrid is one page of the studio asset grid with pagination
+// metadata.
+type AssetGrid struct {
+	Items   []core.Asset
+	Page    int
+	PerPage int
+	Total   int64
+	Pages   int
+}
+
+// Grid returns the studio asset grid: all assets (recursively), search
+// and type filter, sorted, paginated. Requires can_list at the root.
+func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, typeFilter, sortColumn, sortDirection string, page, perPage int) (AssetGrid, error) {
+	if err := requireRight(access, core.ElementAsset, "/", core.RightList); err != nil {
+		return AssetGrid{}, err
+	}
+	if perPage < 1 {
+		perPage = 25
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	if page < 1 {
+		page = 1
+	}
+	// Whitelist the sort inputs for the query's CASE ordering.
+	column := "path"
+	switch sortColumn {
+	case "filename", "size", "updated":
+		column = sortColumn
+	}
+	direction := "asc"
+	if sortDirection == "desc" {
+		direction = "desc"
+	}
+	offset := (page - 1) * perPage
+	items, err := s.assets.SearchGrid(ctx, term, typeFilter, column, direction, int32(perPage), int32(offset))
+	if err != nil {
+		return AssetGrid{}, err
+	}
+	total, err := s.assets.CountGrid(ctx, term, typeFilter)
+	if err != nil {
+		return AssetGrid{}, err
+	}
+	pages := int(total) / perPage
+	if int(total)%perPage > 0 {
+		pages++
+	}
+	return AssetGrid{Items: items, Page: page, PerPage: perPage, Total: total, Pages: pages}, nil
 }
 
 // CreateFolder adds a folder node.

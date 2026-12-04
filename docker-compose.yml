@@ -1,42 +1,42 @@
-name: patina
+name: tonkago
 
 services:
   postgres:
     image: postgres:16-bookworm
     environment:
-      POSTGRES_DB: patina
-      POSTGRES_USER: patina
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-patina}
+      POSTGRES_DB: tonkago
+      POSTGRES_USER: tonkago
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tonkago}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U patina -d patina"]
+      test: ["CMD-SHELL", "pg_isready -U tonkago -d tonkago"]
       interval: 5s
       timeout: 5s
       retries: 10
     restart: unless-stopped
 
-  patina:
+  tonkago:
     build:
       context: .
       dockerfile: Dockerfile
-    image: patina:${PATINA_IMAGE_TAG:-dev}
+    image: tonkago:${TONKAGO_IMAGE_TAG:-dev}
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      PATINA_DATABASE_URL: ${PATINA_DATABASE_URL:-postgres://patina:patina@postgres:5432/patina}
-      PATINA_SESSION_SECRET: ${PATINA_SESSION_SECRET:?set PATINA_SESSION_SECRET in .env (at least 64 characters)}
-      PATINA_COOKIE_SECURE: ${PATINA_COOKIE_SECURE:-false}
-      PATINA_BIND_ADDR: 0.0.0.0:8080
-      PATINA_DATA_DIR: /data
-      PATINA_BUILTIN_TEMPLATES_DIR: /app/templates
-      PATINA_LOG: ${PATINA_LOG:-info,patina=debug}
-      PATINA_ADMIN_DIST_DIR: /app/admin-dist
+      TONKAGO_DATABASE_URL: ${TONKAGO_DATABASE_URL:-postgres://tonkago:tonkago@postgres:5432/tonkago}
+      TONKAGO_SESSION_SECRET: ${TONKAGO_SESSION_SECRET:?set TONKAGO_SESSION_SECRET in .env (at least 64 characters)}
+      TONKAGO_COOKIE_SECURE: ${TONKAGO_COOKIE_SECURE:-false}
+      TONKAGO_BIND_ADDR: 0.0.0.0:8080
+      TONKAGO_DATA_DIR: /data
+      TONKAGO_BUILTIN_TEMPLATES_DIR: /app/templates
+      TONKAGO_LOG: ${TONKAGO_LOG:-info,tonkago=debug}
+      TONKAGO_ADMIN_DIST_DIR: /app/admin-dist
     ports:
-      - "${PATINA_PORT:-8080}:8080"
+      - "${TONKAGO_PORT:-8080}:8080"
     volumes:
-      - patina-data:/data
+      - tonkago-data:/data
     read_only: true
     tmpfs:
       - /tmp
@@ -52,4 +52,4 @@ services:
 
 volumes:
   postgres-data:
-  patina-data:
+  tonkago-data:

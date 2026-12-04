@@ -12,9 +12,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/render"
-	"github.com/patina-cms/patina/internal/service"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 // SiteRenderer bundles everything the public site needs.
@@ -30,6 +30,7 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Get("/healthz", healthz)
 	mux.Get("/readyz", readiness(state))
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
+	mux.Get("/asset/{asset_id}", renderer.assetDownload)
 	mux.Get("/*", renderer.document)
 	return mux
 }
@@ -90,9 +91,45 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// Link documents redirect to their resolved target (internal IDs
+	// resolve at request time, so moves and renames keep working).
+	if live.Document.Type == core.DocumentTypeLink {
+		target := s.State.Documents.LinkTargetOf(r.Context(), live.Document)
+		if target != "" && target != requestPath {
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
+		http.NotFound(w, r)
+		return
+	}
 	if s.renderDocument(w, r, live.Document, live.Editables, site) == 0 {
 		w.WriteHeader(http.StatusOK)
 	}
+}
+
+// assetDownload serves the content of an asset for public link
+// documents (Pimcore-style asset links); publishing a link to an asset
+// is the explicit act that makes it public.
+func (s *SiteRenderer) assetDownload(w http.ResponseWriter, r *http.Request) {
+	assetID, err := strconv.ParseInt(chi.URLParam(r, "asset_id"), 10, 64)
+	if err != nil || assetID < 1 {
+		http.NotFound(w, r)
+		return
+	}
+	asset, reader, err := s.State.Assets.OpenContentPublic(r.Context(), assetID)
+	if err != nil || reader == nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer func() { _ = reader.Close() }()
+	if asset.MimeType != "" {
+		w.Header().Set("Content-Type", asset.MimeType)
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("ETag", `"`+asset.Checksum+`"`)
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.Copy(w, reader)
 }
 
 // resolveSite matches the request host against the site domains.

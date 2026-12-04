@@ -63,7 +63,7 @@ im Core eingebettet und sind vor Überschreibungen geschützt;
 {{ if .asset_url }}
 <figure><img src="{{ .asset_url }}" alt="{{ .caption }}"></figure>
 {{ else }}
-<p class="patina-empty">Kein Bild gewählt.</p>
+<p class="tonkago-empty">Kein Bild gewählt.</p>
 {{ end }}
 ```
 

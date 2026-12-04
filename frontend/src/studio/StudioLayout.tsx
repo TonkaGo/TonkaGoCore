@@ -1,4 +1,4 @@
-// The Patina-Studio workspace: navigation on the left (content tree or
+// The TonkaGo-Studio workspace: navigation on the left (content tree or
 // the Verwaltungsbereich), multi-tab workspace on the right.
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -49,7 +49,7 @@ export function StudioLayout() {
   return (
     <div className="studio">
       <header className="studio-header">
-        <span className="studio-brand">Patina Studio</span>
+        <span className="studio-brand">TonkaGo Studio</span>
         <nav className="studio-areas">
           <button
             type="button"

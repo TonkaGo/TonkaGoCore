@@ -36,7 +36,7 @@ func TestAPIAssetsLifecycle(t *testing.T) {
 		{0x00, 0x00, 0x00, 0x00},
 	}, []byte{})
 	uploadBody := &strings.Builder{}
-	boundary := "patinaboundary"
+	boundary := "tonkagoboundary"
 	_ = json.NewEncoder(uploadBody)
 	mimeBody := "--" + boundary + "\r\n" +
 		"Content-Disposition: form-data; name=\"parent_id\"\r\n\r\n1\r\n" +

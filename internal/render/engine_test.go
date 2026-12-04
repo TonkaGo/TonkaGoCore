@@ -9,7 +9,7 @@ import (
 
 func tempRoot(t *testing.T, name string) string {
 	t.Helper()
-	return t.TempDir() + "/patina-render-" + name
+	return t.TempDir() + "/tonkago-render-" + name
 }
 
 func TestUserTemplatesOverrideBuiltin(t *testing.T) {

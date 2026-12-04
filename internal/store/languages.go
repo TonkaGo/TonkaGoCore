@@ -3,8 +3,8 @@ package store
 import (
 	"context"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // Language is a configured CMS language as used by services and the

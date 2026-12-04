@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 // UserStore is the persistence the auth service needs; internal/store

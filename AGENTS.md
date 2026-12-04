@@ -1,4 +1,4 @@
-# AGENTS.md — Arbeitsstand Patina
+# AGENTS.md — Arbeitsstand TonkaGo
 
 Dieses File ist die **laufende Statusdatei**. Es wird nach jeder
 Arbeitseinheit aktualisiert: aktueller Stand, was erstellt wurde, was als
@@ -9,8 +9,8 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **Stand:** 2026-12-03
-- **Aktuelle Phase:** Studio-Ablösung abgeschlossen — das Patina-Studio
+- **Stand:** 2026-12-04
+- **Aktuelle Phase:** Studio-Ablösung abgeschlossen — das TonkaGo-Studio
   (React-SPA) ist die einzige Admin-Oberfläche; die server-seitigen
   Studio-Seiten sind entfernt. `/admin` serviert die SPA, die JSON-API
   `/admin/api/v1` ist der einzige Zugriff. E2E über die laufende API
@@ -29,12 +29,56 @@ Nächstes kommt, welche Entscheidungen gelten.
 - **Kein C-Compiler** → `go test -race` lokal nicht möglich;
   `scripts/test.sh` fällt ohne `-race` zurück (CI auf ubuntu-latest läuft
   mit `-race`).
-- **bun** für das Patina-Studio (Paketmanager/Runner; Scripts `bun run …`).
+- **bun** für das TonkaGo-Studio (Paketmanager/Runner; Scripts `bun run …`).
 
 ## Bereits erstellt
 
+- [x] Main-Knoten (ID 0, Pimcore-artig) + Grid-Übersichten: Virtuelle
+      Oberknoten in allen drei Bäumen — „🏠 Startseite“ (Seiten),
+      „📦 Assets“, „🗂 Objekte“ — nicht verschiebbar (dragbar=false),
+      Drop darauf = an die Wurzelebene verschieben, Rechtsklick =
+      Anlegen (Seite/Snippet/Link/Ordner; Ordner/Upload; Klassen-
+      gruppen); `+`-Buttons an den Akkordeons entfernt; Startseiten-
+      Dokumente (site.root_document_id) tragen das Home-Icon;
+      Klick auf Startseite öffnet die Startseite der Default-Site
+      (Sites-API liefert jetzt root_document_id); Klick auf
+      Assets/Objekte öffnet die neuen Grid-Tabs: AssetGridTab
+      (Tabelle aller Assets rekursiv, Suche, Typ-Filter, Sortierung
+      Name/Größe/Geändert, Pagination, Thumbnails, Zeile öffnet
+      Asset-Tab) und ObjectGridTab (Klassenwahl, Suche über
+      Schlüssel/Pfad/Inhalt, dynamische Spalten aus der Klassendefi-
+      nition, sortierbare ID/Schlüssel/Erstellt/Geändert-Spalten,
+      Pagination, Zeile öffnet Objekt-Tab); Backend: GET
+      /objects/grid (ListForStudio: auch unveröffentlichte,
+      Whitespace-whitelist Order inkl. created_at/updated_at) und
+      GET /assets/grid (SearchAssetGrid/CountAssetGrid mit CASE-
+      Sortierung), Rechteprüfung RightList auf „/“; DB-Test
+      TestObjectGridListsUnpublishedWithSearchAndOrder; E2E um
+      Grid-Endpoints + root_document_id erweitert. Commits: noch offen
+- [x] Pimcore-artige Link-Dokumente + verschachtelte Navigation:
+      Migration 0014 (documents.link_document_id/link_asset_id),
+      Link-Validierung (exakt ein Ziel: http(s)-URL, mailto: oder
+      interne Referenz), LinkTargetOf löst interne Ziele bei jedem
+      Read über die ID auf (Verschieben/Umbenennen folgt automatisch),
+      Navigation rekursiv (Unterseiten als Children, Ordner als
+      Gruppen mit Kindern, Links mit aufgelöstem Ziel,
+      NavName-Fallback auf Key, maxNavDepth 5), öffentliche
+      Weiterleitung für Link-Dokumente (302 auf das aufgelöste Ziel),
+      öffentlicher Asset-Download /asset/{id} für Asset-Links,
+      Publish für link/folder (ohne Editables, Settings-Snapshot),
+      core.ErrInvalid → 400 im API-Envelope; Studio:
+      Aufklappen des Seiten-Baums für alle Typen (Unterseiten
+      sichtbar), Kontextmenü „Anlegen“ (Seite/Snippet/Link/Ordner mit
+      Name-Modal, Root mit Site-Auswahl), Link-Editor im DocumentTab
+      (URL/E-Mail/Seite/Asset, Drop-Zone: Seite/Asset hineinziehen —
+      Anzeige des Pfads, gespeichert wird die ID); Site-Layout rendert
+      verschachtelte Nav (Dropdown-Untermenüs); DB-Tests
+      (Validierung, Rename folgt, Navigation, Publish) + E2E
+      scripts/e2e-links-check.sh (Nesting, externe/mailto-Links,
+      Redirect extern + intern über ID inkl. Rename-Folge,
+      Asset-Download). Commits: noch offen
 - [x] Fundament: Migrationen (0001–0006), Store (sqlc/pgx, Repositories,
-      Versionierungs-Repository), Config (alle `PATINA_*`-Vars), Argon2id
+      Versionierungs-Repository), Config (alle `TONKAGO_*`-Vars), Argon2id
       (PHC, Parameter aus dem Hash), AuthService, Sessions scs+pgxstore
       (Idle 8h + absolut 24h, Rotation beim Login), Render-Engine
       (html/template, Override `data/templates`), `/healthz`+`/readyz`,
@@ -46,7 +90,7 @@ Nächstes kommt, welche Entscheidungen gelten.
       Services (Validierung, Speichern/Publish/Restore, Optimistic Locking,
       Relations-Mirror), Rechteprüfung je Pfad in den Services, Versionen
       mit Keep-Steps-Backup-Garantie, Retention je Elementtyp per
-      `PATINA_VERSIONS_KEEP_STEPS_/DAYS_…`
+      `TONKAGO_VERSIONS_KEEP_STEPS_/DAYS_…`
 - [x] Admin-JSON-API `/admin/api/v1` (auth/classes/objects/languages/
       users/search/fieldtypes) über die Services; `openapi/admin-v1.yaml`
       als Vertrag; PasswordHash verlässt das Backend nie; CORS folgt mit
@@ -75,7 +119,7 @@ Nächstes kommt, welche Entscheidungen gelten.
       Commit 866b38d
 - [x] Phase 3 (1/3): Asset-Fundament — Migration 0009 (assets-Baum +
       asset_versions), `internal/storage` (content-addressed
-      SHA-256-Keys, Dedup, lokal unter PATINA_DATA_DIR/storage,
+      SHA-256-Keys, Dedup, lokal unter TONKAGO_DATA_DIR/storage,
       Storage-Interface für S3 später), AssetService (Ordner, Upload
       mit Inhalts-MIME-Erkennung, reine Go-PNG/JPEG/GIF-Dimensionen,
       Metadaten + Datei als neue Versionen, Suche, Delete mit
@@ -107,7 +151,7 @@ Nächstes kommt, welche Entscheidungen gelten.
       Dokumenten-Baum im Inhalts-Bereich, DocumentTab mit einblendbarer
       Einstellungs-Leiste links (Template/Sprache/SEO/Navigation) und
       Editables + Publish rechts; Commit 932b107. Offen: Editor-iframe
-      (/__patina/edit), Sprach-Verknüpfung pro Seite, Bricks,
+      (/__tonkago/edit), Sprach-Verknüpfung pro Seite, Bricks,
       Frontend-Auslieferung mit SSR
 - [x] Öffentliche Auslieferung (SSR): Web-Router Catch-All löst
       veröffentlichte Dokumente per Pfad auf und rendert sie in das
@@ -236,26 +280,26 @@ Nächstes kommt, welche Entscheidungen gelten.
       Postgres-Service, Docker-Build, Helm)
 - [x] Branding: Favicon-/Logo-Set unter `static/site/`, Logo in der README
 - [x] Doku: `ARCHITECTURE.md` als einziges verbindliches Architektur-
-      dokument (inkl. Patina-Studio-Zielbild), `docs/deployment.md`
+      dokument (inkl. TonkaGo-Studio-Zielbild), `docs/deployment.md`
 
 ## Entscheidungen (verbindlich)
 
 | Thema | Entscheidung |
 |---|---|
-| Module-Pfad | `github.com/patina-cms/patina` |
+| Module-Pfad | `github.com/tonkago/tonkago` |
 | HTTP | `go-chi/chi/v5` |
 | DB-Treiber | `jackc/pgx/v5` (+pgxpool) |
 | SQL | **nur sqlc** (Queries in `internal/store/queries/`, generierter Code committet, `sql_package: pgx/v5`) |
 | Migrationen | `pressly/goose/v3` mit `embed`, nur vorwärts |
-| Patina-Studio | **React + TypeScript + Vite** SPA in `frontend/`; `bun` als Paketmanager; `zustand` für Tabs/Dirty-State; typisierter Client aus `openapi/admin-v1.yaml` (`openapi-typescript`) |
-| Studio-Auslieferung | `frontend/dist/` als Ordner im Image (`PATINA_ADMIN_DIST_DIR`), nicht per `embed` |
+| TonkaGo-Studio | **React + TypeScript + Vite** SPA in `frontend/`; `bun` als Paketmanager; `zustand` für Tabs/Dirty-State; typisierter Client aus `openapi/admin-v1.yaml` (`openapi-typescript`) |
+| Studio-Auslieferung | `frontend/dist/` als Ordner im Image (`TONKAGO_ADMIN_DIST_DIR`), nicht per `embed` |
 | Sessions | `alexedwards/scs/v2` + pgxstore; Cookie enthält Session-ID; Idle 8h + absolut 24h |
 | CSRF | eigene Implementierung, `subtle.ConstantTimeCompare` (Header `X-CSRF-Token` für die API) |
 | Passwörter | Argon2id via `golang.org/x/crypto/argon2`, PHC-Format, Parameter **aus dem Hash parsen** (m=19456, t=2, p=1) |
 | Templates | `html/template` + `embed.FS` für die **Site**, Override `data/templates` (Studio rendert client-seitig) |
-| Config | `PATINA_*`-Env-Vars; `koanf`/`patina.toml` erst bei Bedarf |
+| Config | `TONKAGO_*`-Env-Vars; `koanf`/`tonkago.toml` erst bei Bedarf |
 | CLI | stdlib `flag` + Subcommand-Switch |
-| Logging | `log/slog` (nur Global-Level aus `PATINA_LOG`) |
+| Logging | `log/slog` (nur Global-Level aus `TONKAGO_LOG`) |
 | Runtime-Image | debian:bookworm-slim + curl, UID/GID 10001 |
 | Lizenz | MIT, bleibt Open Source |
 
@@ -274,7 +318,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 ```bash
 # Go (IMMER diese Pfade, kein gcc auf dem Host):
 export PATH=/home/manuel/.local/go/bin:/home/manuel/go/bin:$PATH
-cd /var/www/patina
+cd /var/www/tonkago
 gofmt -l .                 # muss leer sein
 go vet ./...
 ./scripts/test.sh          # gofmt + vet + tests (race, wenn Compiler da)
@@ -282,7 +326,7 @@ golangci-lint run
 sqlc generate              # nach Query-/Schema-Änderungen
 ./scripts/test-db.sh       # wie test.sh + Throwaway-Postgres für DB-Tests
 
-# Patina-Studio:
+# TonkaGo-Studio:
 cd frontend && bun install && bun run dev   # http://localhost:5173
 bun run typecheck && bun run build
 ```

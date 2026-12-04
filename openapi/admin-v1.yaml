@@ -1,9 +1,9 @@
 openapi: "3.0.3"
 info:
-  title: Patina Studio API
+  title: TonkaGo Studio API
   version: "1.0.0"
   description: |
-    JSON API of the Patina studio (ARCHITECTURE.md §14). Authentication uses
+    JSON API of the TonkaGo studio (ARCHITECTURE.md §14). Authentication uses
     the scs session cookie; every mutating request must carry the CSRF token
     in the X-CSRF-Token header (returned by login and auth/me). Errors use
     the envelope { error: { code, message, fields } } with HTTP 400/401/403/

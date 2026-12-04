@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-func clearPatinaEnv(t *testing.T) {
+func clearTonkaGoEnv(t *testing.T) {
 	t.Helper()
 	for _, env := range os.Environ() {
-		if strings.HasPrefix(env, "PATINA_") {
+		if strings.HasPrefix(env, "TONKAGO_") {
 			key, _, _ := strings.Cut(env, "=")
 			_ = os.Unsetenv(key)
 		}
@@ -19,14 +19,14 @@ func clearPatinaEnv(t *testing.T) {
 }
 
 func TestDatabaseConfigRequiresURL(t *testing.T) {
-	clearPatinaEnv(t)
+	clearTonkaGoEnv(t)
 	_, err := LoadDatabaseConfig()
 	var configErr ConfigError
-	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "PATINA_DATABASE_URL is required") {
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_DATABASE_URL is required") {
 		t.Fatalf("err = %v", err)
 	}
 
-	t.Setenv("PATINA_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("TONKAGO_DATABASE_URL", "postgres://localhost/test")
 	config, err := LoadDatabaseConfig()
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -38,7 +38,7 @@ func TestDatabaseConfigRequiresURL(t *testing.T) {
 		t.Fatalf("max connections = %d, want default 10", config.MaxConnections)
 	}
 
-	t.Setenv("PATINA_DB_MAX_CONNECTIONS", "25")
+	t.Setenv("TONKAGO_DB_MAX_CONNECTIONS", "25")
 	config, err = LoadDatabaseConfig()
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -47,17 +47,17 @@ func TestDatabaseConfigRequiresURL(t *testing.T) {
 		t.Fatalf("max connections = %d, want 25", config.MaxConnections)
 	}
 
-	t.Setenv("PATINA_DB_MAX_CONNECTIONS", "many")
+	t.Setenv("TONKAGO_DB_MAX_CONNECTIONS", "many")
 	_, err = LoadDatabaseConfig()
-	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "PATINA_DB_MAX_CONNECTIONS must be a positive integer") {
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_DB_MAX_CONNECTIONS must be a positive integer") {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestLoadConfigDefaults(t *testing.T) {
-	clearPatinaEnv(t)
-	t.Setenv("PATINA_DATABASE_URL", "postgres://localhost/test")
-	t.Setenv("PATINA_SESSION_SECRET", strings.Repeat("s", 64))
+	clearTonkaGoEnv(t)
+	t.Setenv("TONKAGO_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("TONKAGO_SESSION_SECRET", strings.Repeat("s", 64))
 
 	config, err := LoadConfig()
 	if err != nil {
@@ -75,7 +75,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if config.BuiltinTemplatesDir != "templates" {
 		t.Fatalf("builtin templates dir = %q", config.BuiltinTemplatesDir)
 	}
-	if config.LogFilter != "info,patina=debug" {
+	if config.LogFilter != "info,tonkago=debug" {
 		t.Fatalf("log filter = %q", config.LogFilter)
 	}
 	if config.VersionsKeepStepsDocuments != 10 || config.VersionsKeepDaysDocuments != 30 ||
@@ -89,28 +89,28 @@ func TestLoadConfigDefaults(t *testing.T) {
 }
 
 func TestSessionSecretIsChecked(t *testing.T) {
-	clearPatinaEnv(t)
-	t.Setenv("PATINA_DATABASE_URL", "postgres://localhost/test")
+	clearTonkaGoEnv(t)
+	t.Setenv("TONKAGO_DATABASE_URL", "postgres://localhost/test")
 
 	_, err := LoadConfig()
 	var configErr ConfigError
-	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "PATINA_SESSION_SECRET is required") {
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_SESSION_SECRET is required") {
 		t.Fatalf("err = %v", err)
 	}
 
-	t.Setenv("PATINA_SESSION_SECRET", "too-short")
+	t.Setenv("TONKAGO_SESSION_SECRET", "too-short")
 	_, err = LoadConfig()
-	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "PATINA_SESSION_SECRET must be at least 64 characters") {
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_SESSION_SECRET must be at least 64 characters") {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestCookieSecureIsParsed(t *testing.T) {
-	clearPatinaEnv(t)
-	t.Setenv("PATINA_DATABASE_URL", "postgres://localhost/test")
-	t.Setenv("PATINA_SESSION_SECRET", strings.Repeat("s", 64))
+	clearTonkaGoEnv(t)
+	t.Setenv("TONKAGO_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("TONKAGO_SESSION_SECRET", strings.Repeat("s", 64))
 
-	t.Setenv("PATINA_COOKIE_SECURE", "no")
+	t.Setenv("TONKAGO_COOKIE_SECURE", "no")
 	config, err := LoadConfig()
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -119,24 +119,24 @@ func TestCookieSecureIsParsed(t *testing.T) {
 		t.Fatal("cookie secure must be false")
 	}
 
-	t.Setenv("PATINA_COOKIE_SECURE", "maybe")
+	t.Setenv("TONKAGO_COOKIE_SECURE", "maybe")
 	_, err = LoadConfig()
 	var configErr ConfigError
-	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "PATINA_COOKIE_SECURE must be a boolean") {
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_COOKIE_SECURE must be a boolean") {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestVersionRetentionIsConfigurable(t *testing.T) {
-	clearPatinaEnv(t)
-	t.Setenv("PATINA_DATABASE_URL", "postgres://localhost/test")
-	t.Setenv("PATINA_SESSION_SECRET", strings.Repeat("s", 64))
-	t.Setenv("PATINA_VERSIONS_KEEP_STEPS_DOCUMENTS", "5")
-	t.Setenv("PATINA_VERSIONS_KEEP_DAYS_DOCUMENTS", "14")
-	t.Setenv("PATINA_VERSIONS_KEEP_STEPS_ASSETS", "20")
-	t.Setenv("PATINA_VERSIONS_KEEP_DAYS_ASSETS", "90")
-	t.Setenv("PATINA_VERSIONS_KEEP_STEPS_OBJECTS", "3")
-	t.Setenv("PATINA_VERSIONS_KEEP_DAYS_OBJECTS", "7")
+	clearTonkaGoEnv(t)
+	t.Setenv("TONKAGO_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("TONKAGO_SESSION_SECRET", strings.Repeat("s", 64))
+	t.Setenv("TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS", "5")
+	t.Setenv("TONKAGO_VERSIONS_KEEP_DAYS_DOCUMENTS", "14")
+	t.Setenv("TONKAGO_VERSIONS_KEEP_STEPS_ASSETS", "20")
+	t.Setenv("TONKAGO_VERSIONS_KEEP_DAYS_ASSETS", "90")
+	t.Setenv("TONKAGO_VERSIONS_KEEP_STEPS_OBJECTS", "3")
+	t.Setenv("TONKAGO_VERSIONS_KEEP_DAYS_OBJECTS", "7")
 
 	config, err := LoadConfig()
 	if err != nil {
@@ -148,20 +148,20 @@ func TestVersionRetentionIsConfigurable(t *testing.T) {
 		t.Fatalf("version retention: %+v", config)
 	}
 
-	t.Setenv("PATINA_VERSIONS_KEEP_STEPS_OBJECTS", "0")
+	t.Setenv("TONKAGO_VERSIONS_KEEP_STEPS_OBJECTS", "0")
 	_, err = LoadConfig()
 	var configErr ConfigError
-	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "PATINA_VERSIONS_KEEP_STEPS_OBJECTS must be a positive integer") {
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_VERSIONS_KEEP_STEPS_OBJECTS must be a positive integer") {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestCORSAndStudioDistAreConfigurable(t *testing.T) {
-	clearPatinaEnv(t)
-	t.Setenv("PATINA_DATABASE_URL", "postgres://localhost/test")
-	t.Setenv("PATINA_SESSION_SECRET", strings.Repeat("s", 64))
-	t.Setenv("PATINA_CORS_ALLOWED_ORIGINS", " http://localhost:5173, https://studio.example.com ")
-	t.Setenv("PATINA_ADMIN_DIST_DIR", "/app/admin-dist")
+	clearTonkaGoEnv(t)
+	t.Setenv("TONKAGO_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("TONKAGO_SESSION_SECRET", strings.Repeat("s", 64))
+	t.Setenv("TONKAGO_CORS_ALLOWED_ORIGINS", " http://localhost:5173, https://studio.example.com ")
+	t.Setenv("TONKAGO_ADMIN_DIST_DIR", "/app/admin-dist")
 
 	config, err := LoadConfig()
 	if err != nil {
@@ -176,7 +176,7 @@ func TestCORSAndStudioDistAreConfigurable(t *testing.T) {
 		t.Fatalf("admin dist dir = %q", config.AdminDistDir)
 	}
 
-	t.Setenv("PATINA_CORS_ALLOWED_ORIGINS", "")
+	t.Setenv("TONKAGO_CORS_ALLOWED_ORIGINS", "")
 	empty, err := LoadConfig()
 	if err != nil {
 		t.Fatalf("load: %v", err)

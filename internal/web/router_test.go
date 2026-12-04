@@ -6,10 +6,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/patina-cms/patina/internal/service"
-	"github.com/patina-cms/patina/internal/store"
-	"github.com/patina-cms/patina/internal/store/dbtest"
-	"github.com/patina-cms/patina/internal/web"
+	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/web"
 )
 
 func testState(t *testing.T, databaseURL string) *service.AppState {
@@ -58,7 +58,7 @@ func TestReadyzReportsDatabaseHealth(t *testing.T) {
 	}
 
 	// Unreachable database (nothing listens on port 1).
-	handler = web.Router(testState(t, "postgres://patina:patina@127.0.0.1:1/none"), nil)
+	handler = web.Router(testState(t, "postgres://tonkago:tonkago@127.0.0.1:1/none"), nil)
 	recorder = httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if recorder.Code != http.StatusServiceUnavailable {

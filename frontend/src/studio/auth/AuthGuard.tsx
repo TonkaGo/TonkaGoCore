@@ -15,8 +15,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     const onUnauthorized = () => {
       void refresh();
     };
-    window.addEventListener("patina:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("patina:unauthorized", onUnauthorized);
+    window.addEventListener("tonkago:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("tonkago:unauthorized", onUnauthorized);
   }, [refresh]);
 
   if (!ready) {

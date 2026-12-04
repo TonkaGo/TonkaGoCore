@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // Assets provides asset tree persistence.
@@ -220,6 +220,45 @@ func (r *Assets) Search(ctx context.Context, term string) ([]core.Asset, error) 
 		return nil, mapError(err)
 	}
 	return mapAssets(rows), nil
+}
+
+// SearchGrid runs the studio asset grid: all assets (recursively) with
+// an optional search term and type filter, ordered by the whitelisted
+// column and paginated.
+func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32) ([]core.Asset, error) {
+	rows, err := r.queries.SearchAssetGrid(ctx, sqlc.SearchAssetGridParams{
+		Column1: termPattern(term),
+		Column2: typeFilter,
+		Column3: sortColumn,
+		Column4: sortDirection,
+		Limit:   limit,
+		Offset:  offset,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return mapAssets(rows), nil
+}
+
+// CountGrid counts the assets matching the grid filters.
+func (r *Assets) CountGrid(ctx context.Context, term, typeFilter string) (int64, error) {
+	count, err := r.queries.CountAssetGrid(ctx, sqlc.CountAssetGridParams{
+		Column1: termPattern(term),
+		Column2: typeFilter,
+	})
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return count, nil
+}
+
+// termPattern wraps a search term into the ILIKE pattern (empty stays
+// empty so the query skips the filter).
+func termPattern(term string) any {
+	if term == "" {
+		return ""
+	}
+	return "%" + term + "%"
 }
 
 // InsertAssetVersion stores one asset version.
