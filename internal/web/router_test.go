@@ -15,12 +15,11 @@ import (
 func testState(t *testing.T, databaseURL string) *service.AppState {
 	t.Helper()
 	config := service.Config{
-		DatabaseURL:         databaseURL,
-		BindAddr:            "127.0.0.1:0",
-		MaxConnections:      1,
-		SessionSecret:       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		DataDir:             "./data",
-		BuiltinTemplatesDir: "templates",
+		DatabaseURL:    databaseURL,
+		BindAddr:       "127.0.0.1:0",
+		MaxConnections: 1,
+		SessionSecret:  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		DataDir:        "./data",
 	}
 	// auth and sessions are nil here: the health routes do not use them.
 	pool, err := store.Connect(context.Background(), databaseURL, 1)

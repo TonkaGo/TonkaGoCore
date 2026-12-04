@@ -161,7 +161,6 @@ func TestServeSmoke(t *testing.T) {
 	t.Setenv("TONKAGO_BIND_ADDR", bindAddr)
 	t.Setenv("TONKAGO_COOKIE_SECURE", "false")
 	t.Setenv("TONKAGO_DATA_DIR", filepath.Join(t.TempDir(), "data"))
-	t.Setenv("TONKAGO_BUILTIN_TEMPLATES_DIR", "templates")
 	t.Setenv("TONKAGO_ADMIN_DIST_DIR", "studio/dist")
 
 	ctx, cancel := context.WithCancel(context.Background())

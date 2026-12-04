@@ -17,7 +17,6 @@ COPY app.go ./
 COPY cmd ./cmd
 COPY internal ./internal
 COPY migrations ./migrations
-COPY templates ./templates
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/tonkago ./cmd/tonkago
@@ -29,7 +28,7 @@ RUN apt-get update \
     && groupadd --system --gid 10001 tonkago \
     && useradd --system --uid 10001 --gid tonkago --home-dir /tmp --shell /usr/sbin/nologin tonkago \
     && install -d -o tonkago -g tonkago \
-        /data /data/storage /data/templates /data/static /data/extensions /app
+        /data /data/storage /data/static /data/extensions /app
 
 COPY --from=builder /out/tonkago /app/tonkago
 COPY --from=studio-build /app/studio/dist /app/admin-dist

@@ -1,7 +1,7 @@
-// Package render holds the template engine with a built-in / user-override
-// split (ARCHITECTURE.md §15.1): built-in templates ship inside the
-// image, a deployment overrides any of them by placing a file with the same
-// relative name under TONKAGO_DATA_DIR/templates.
+// Package render holds the template engine of the active theme
+// (TONKAGO_THEMES_DIR, customer-owned). The core ships no templates:
+// a missing template or layout answers with ErrTemplateMissing, which
+// the public router turns into a 404.
 package render
 
 import (
@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
 // Error reports template loading or rendering failure.
@@ -30,6 +31,10 @@ func (e *Error) Error() string {
 func (e *Error) Unwrap() error {
 	return e.Err
 }
+
+// ErrTemplateMissing reports a layout or page template that the
+// theme does not provide (the public router answers 404).
+var ErrTemplateMissing = fmt.Errorf("template missing")
 
 // TemplateEngine is a loaded set of templates.
 type TemplateEngine struct {
@@ -83,7 +88,7 @@ func LoadTemplateEngine(builtinFS fs.FS, overrideDir string) (*TemplateEngine, e
 func (e *TemplateEngine) Render(name string, data any) (string, error) {
 	parsed, found := e.templates[name]
 	if !found {
-		return "", &Error{Message: fmt.Sprintf("template error: unknown template %q", name)}
+		return "", &Error{Message: fmt.Sprintf("template error: unknown template %q", name), Err: ErrTemplateMissing}
 	}
 	var output bytes.Buffer
 	if err := parsed.Execute(&output, data); err != nil {
@@ -99,11 +104,11 @@ func (e *TemplateEngine) Render(name string, data any) (string, error) {
 func (e *TemplateEngine) RenderLayout(layoutName, pageName string, data any) (string, error) {
 	layoutSource, ok := e.source(layoutName)
 	if !ok {
-		return "", &Error{Message: fmt.Sprintf("template error: unknown layout %q", layoutName)}
+		return "", &Error{Message: fmt.Sprintf("template error: unknown layout %q", layoutName), Err: ErrTemplateMissing}
 	}
 	pageSource, ok := e.source(pageName)
 	if !ok {
-		return "", &Error{Message: fmt.Sprintf("template error: unknown page %q", pageName)}
+		return "", &Error{Message: fmt.Sprintf("template error: unknown page %q", pageName), Err: ErrTemplateMissing}
 	}
 	set, err := template.New("layout").Funcs(templateFuncs()).Parse(layoutSource)
 	if err != nil {
@@ -117,6 +122,31 @@ func (e *TemplateEngine) RenderLayout(layoutName, pageName string, data any) (st
 		return "", &Error{Message: "template error", Err: err}
 	}
 	return output.String(), nil
+}
+
+// PageTemplate describes one selectable page template of the theme.
+type PageTemplate struct {
+	// Name is the engine key (site/pages/<name>.html).
+	Name string `json:"name"`
+	// Label is the human readable name derived from the file name.
+	Label string `json:"label"`
+}
+
+// PageTemplates lists the theme-provided page templates
+// (site/pages/*.html, ReferenceCMS-style selection in the studio).
+func (e *TemplateEngine) PageTemplates() []PageTemplate {
+	result := []PageTemplate{}
+	for name := range e.sources {
+		if !strings.HasPrefix(name, "site/pages/") || !strings.HasSuffix(name, ".html") {
+			continue
+		}
+		base := strings.TrimSuffix(strings.TrimPrefix(name, "site/pages/"), ".html")
+		label := strings.ToUpper(base[:1]) + base[1:]
+		label = strings.NewReplacer("-", " ", "_", " ").Replace(label)
+		result = append(result, PageTemplate{Name: name, Label: label})
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
+	return result
 }
 
 // source returns the stored template source by name.
