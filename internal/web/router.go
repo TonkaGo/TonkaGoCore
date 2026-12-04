@@ -55,24 +55,63 @@ func readiness(state *service.AppState) http.HandlerFunc {
 // document resolves the path to a published document and renders its
 // template with the live editables (ARCHITECTURE.md §12).
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
-	path := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
-	if path == "/" {
+	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
+	site := s.resolveSite(r)
+	// Multi-site: on a site domain the path resolves below the site
+	// root (Startseite); the direct path lookup stays the fallback.
+	path := requestPath
+	if site != nil && site.RootDocumentID != nil {
+		rootPath, err := s.State.Documents.DocumentPath(r.Context(), *site.RootDocumentID)
+		if err == nil {
+			path = strings.TrimSuffix(rootPath, "/") + requestPath
+		}
+	}
+	if requestPath == "/" && (site == nil || site.RootDocumentID == nil) {
 		http.NotFound(w, r)
 		return
 	}
 	// Public delivery uses its own read path: published-only, no rights.
-	published, live, err := s.loadPublished(r, path)
+	found, live, err := s.loadPublished(r, path)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "document render failed", "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	if !published {
+	if !found {
+		// Site 404 page (ReferenceCMS-style error document).
+		if site != nil && site.ErrorDocumentID != nil {
+			errorDoc, errorEditables, err := s.State.Documents.PublishedDocumentWithEditables(r.Context(), *site.ErrorDocumentID)
+			if err == nil {
+				w.WriteHeader(http.StatusNotFound)
+				s.renderDocument(w, r, errorDoc, errorEditables, site)
+				return
+			}
+		}
 		http.NotFound(w, r)
 		return
 	}
+	if s.renderDocument(w, r, live.Document, live.Editables, site) == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+}
 
-	templateName := live.Template
+// resolveSite matches the request host against the site domains.
+func (s *SiteRenderer) resolveSite(r *http.Request) *core.Site {
+	host := strings.SplitN(r.Host, ":", 2)[0]
+	if host == "" || host == "localhost" || host == "127.0.0.1" {
+		return nil
+	}
+	site, err := s.State.Documents.FindSiteByHost(r.Context(), host)
+	if err != nil || site == nil {
+		return nil
+	}
+	return site
+}
+
+// renderDocument renders one published document; the return value is
+// the written status (0 when the caller must write it).
+func (s *SiteRenderer) renderDocument(w http.ResponseWriter, r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site) int {
+	templateName := document.Template
 	if templateName == "" {
 		templateName = "site/pages/default.html"
 	}
@@ -80,32 +119,35 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	page := templateName
 	layout := "site/layout.html"
 	siteName := s.State.Settings.ValueOf(r.Context(), "site_name")
+	if site != nil && site.Name != "" {
+		siteName = site.Name
+	}
 	data := map[string]any{
 		"Document": map[string]any{
-			"ID":        live.ID,
-			"Path":      live.Path,
-			"Title":     live.SeoTitle,
-			"NavName":   live.NavName,
-			"Language":  live.Language,
+			"ID":        document.ID,
+			"Path":      document.Path,
+			"Title":     document.SeoTitle,
+			"NavName":   document.NavName,
+			"Language":  document.Language,
 			"Published": true,
 		},
 		// One-pass SSR: every area, brick and editable placement is
 		// baked into this single HTML response.
-		"Doc":        render.NewDocumentView(r.Context(), live.Editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects),
+		"Doc":        render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects),
 		"SiteName":   siteName,
-		"Navigation": s.State.Documents.Navigation(r.Context(), live.Document),
+		"Navigation": s.State.Documents.Navigation(r.Context(), document),
 		"Year":       time.Now().Format("2006"),
 	}
 	html, err := s.Templates.RenderLayout(layout, page, data)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "document render failed", "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
+		return http.StatusInternalServerError
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=60")
-	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(html))
+	return 0
 }
 
 // publishedDocument is the loaded document with its live editables.

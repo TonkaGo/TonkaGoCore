@@ -5,21 +5,24 @@
 import { useCallback, useEffect, useState } from "react";
 
 import * as api from "../../api/endpoints";
-import type { ObjectNode } from "../../api/types";
+import type { Class, ObjectNode } from "../../api/types";
 import { useAuthStore } from "../auth/authStore";
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
+import { CreateObjectModal } from "./CreateObjectModal";
 import { useOpenTab } from "../workspace/tabRoutes";
 
 interface TreeNodeProps {
   node: ObjectNode;
   depth: number;
+  classes: Class[];
   onReload: () => void;
 }
 
-function TreeNode({ node, depth, onReload }: TreeNodeProps) {
+function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
   const [children, setChildren] = useState<ObjectNode[] | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [createAt, setCreateAt] = useState<number | null | "root">(null);
   const [dragOver, setDragOver] = useState(false);
   const openTab = useOpenTab();
   const csrfToken = useAuthStore((state) => state.csrfToken);
@@ -91,18 +94,36 @@ function TreeNode({ node, depth, onReload }: TreeNodeProps) {
     });
   };
 
-  const createChild = () => {
-    openTab({
-      kind: "object",
-      title: node.type === "folder" ? `Neu in ${node.path}` : node.path,
-      ref: 0,
-    });
+  // classMenuItems builds the hover submenu: classes grouped by
+  // group_name (titles above), sorted; picking one opens the create
+  // modal at the target spot (child of a folder, sibling of an object).
+  const classMenuItems = (): MenuItem[] => {
+    const groups = new Map<string, Class[]>();
+    for (const classRow of classes) {
+      const group = classRow.group_name || "Ohne Gruppe";
+      if (!groups.has(group)) {
+        groups.set(group, []);
+      }
+      groups.get(group)!.push(classRow);
+    }
+    const rows: MenuItem[] = [];
+    for (const [group, classRows] of [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      rows.push({ label: group, heading: true });
+      for (const classRow of classRows.sort((a, b) => a.name.localeCompare(b.name))) {
+        rows.push({
+          label: classRow.name,
+          action: () => setCreateAt(node.type === "folder" ? node.id : node.parent_id ?? null),
+        });
+      }
+    }
+    if (rows.length === 0) {
+      rows.push({ label: "Keine Klassen definiert", heading: true });
+    }
+    return rows;
   };
 
   const items: MenuItem[] = [];
-  if (node.type === "folder") {
-    items.push({ label: "Neues Element hier anlegen", action: createChild });
-  }
+  items.push({ label: "Objekt anlegen", children: classMenuItems() });
   items.push(
     { label: "Umbenennen", action: () => void rename() },
     { label: node.locked ? "Sperre aufheben" : "Sperren (Schreibschutz)", action: () => void toggleLock() },
@@ -181,11 +202,14 @@ function TreeNode({ node, depth, onReload }: TreeNodeProps) {
       {expanded && children !== null && (
         <ul>
           {children.map((child) => (
-            <TreeNode key={child.id} node={child} depth={depth + 1} onReload={onReload} />
+            <TreeNode key={child.id} node={child} depth={depth + 1} classes={classes} onReload={onReload} />
           ))}
         </ul>
       )}
       {menu && <TreeContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
+      {createAt !== null && (
+        <CreateObjectModal parentID={createAt === "root" ? null : createAt} onClose={() => setCreateAt(null)} />
+      )}
     </li>
   );
 }
@@ -194,8 +218,9 @@ export function ObjectTree() {
   const [roots, setRoots] = useState<ObjectNode[]>([]);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<api.SearchResult | null>(null);
+  const [classes, setClasses] = useState<Class[]>([]);
+  const [createAt, setCreateAt] = useState<number | null | "root">(null);
   const openTab = useOpenTab();
-  const csrfToken = useAuthStore((state) => state.csrfToken);
 
   const load = useCallback(() => {
     void api.listRoots().then(setRoots);
@@ -203,6 +228,11 @@ export function ObjectTree() {
 
   useEffect(load, [load]);
   useTreeRefresh(load);
+
+  // Classes for the "Objekt anlegen" submenu.
+  useEffect(() => {
+    void api.listClasses().then(setClasses).catch(() => setClasses([]));
+  }, []);
 
   useEffect(() => {
     if (query.trim() === "") {
@@ -217,26 +247,6 @@ export function ObjectTree() {
     }, 250);
     return () => window.clearTimeout(timer);
   }, [query]);
-
-  const addRootFolder = async () => {
-    const key = window.prompt("Schlüssel des Ordners");
-    if (!key) {
-      return;
-    }
-    await fetch("/admin/api/v1/objects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken ?? "" },
-      credentials: "include",
-      body: JSON.stringify({ kind: "folder", key }),
-    }).then(async (response) => {
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        window.alert(body.error?.message ?? "Anlegen fehlgeschlagen");
-        return;
-      }
-      notifyTreeChanged();
-    });
-  };
 
   return (
     <div className="tree">
@@ -270,18 +280,26 @@ export function ObjectTree() {
         <SidebarSection
           title="Objektbaum"
           actions={
-            <button type="button" className="sidebar-action-inline" onClick={() => void addRootFolder()}>
+            <button
+              type="button"
+              className="sidebar-action-inline"
+              title="Objekt anlegen"
+              onClick={() => setCreateAt("root")}
+            >
               +
             </button>
           }
         >
           <ul>
             {roots.map((node) => (
-              <TreeNode key={node.id} node={node} depth={0} onReload={load} />
+              <TreeNode key={node.id} node={node} depth={0} classes={classes} onReload={load} />
             ))}
             {roots.length === 0 && <li className="tree-empty">Baum ist leer</li>}
           </ul>
         </SidebarSection>
+      )}
+      {createAt !== null && (
+        <CreateObjectModal parentID={createAt === "root" ? null : createAt} onClose={() => setCreateAt(null)} />
       )}
     </div>
   );
