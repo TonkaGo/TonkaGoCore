@@ -19,15 +19,14 @@ import (
 func spaState(t *testing.T, db *dbtest.DB, distDir string) *service.AppState {
 	t.Helper()
 	config := service.Config{
-		DatabaseURL:         db.URL,
-		BindAddr:            "127.0.0.1:0",
-		MaxConnections:      1,
-		SessionSecret:       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		CookieSecure:        false,
-		DataDir:             "./data",
-		BuiltinTemplatesDir: "../../templates",
-		AllowedOrigins:      []string{"http://localhost:5173"},
-		AdminDistDir:        distDir,
+		DatabaseURL:    db.URL,
+		BindAddr:       "127.0.0.1:0",
+		MaxConnections: 1,
+		SessionSecret:  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		CookieSecure:   false,
+		DataDir:        "./data",
+		AllowedOrigins: []string{"http://localhost:5173"},
+		AdminDistDir:   distDir,
 	}
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
 	classes := service.NewClassService(store.NewObjectClasses(db.Queries()))

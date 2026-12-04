@@ -24,14 +24,13 @@ func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) 
 	sessions := service.NewSessionManagerWithStore(sessionStore, false)
 
 	config := service.Config{
-		DatabaseURL:         db.URL,
-		BindAddr:            "127.0.0.1:0",
-		MaxConnections:      1,
-		SessionSecret:       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		CookieSecure:        false,
-		DataDir:             "./data",
-		BuiltinTemplatesDir: "../../templates",
-		LogFilter:           "info",
+		DatabaseURL:    db.URL,
+		BindAddr:       "127.0.0.1:0",
+		MaxConnections: 1,
+		SessionSecret:  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		CookieSecure:   false,
+		DataDir:        "./data",
+		LogFilter:      "info",
 	}
 	templates, err := render.LoadTemplateEngine(nil, "./does-not-exist")
 	if err != nil {

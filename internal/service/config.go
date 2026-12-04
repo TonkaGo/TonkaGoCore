@@ -17,14 +17,13 @@ import (
 // (themes) and bricks are project assets — they live outside the data
 // directory, by default under ./templates.
 type Config struct {
-	DatabaseURL         string
-	BindAddr            string
-	MaxConnections      uint32
-	SessionSecret       string
-	CookieSecure        bool
-	DataDir             string
-	BuiltinTemplatesDir string
-	LogFilter           string
+	DatabaseURL    string
+	BindAddr       string
+	MaxConnections uint32
+	SessionSecret  string
+	CookieSecure   bool
+	DataDir        string
+	LogFilter      string
 
 	// Version retention per element type (ARCHITECTURE.md §5.7, rule 9):
 	// how many of the newest versions to keep and how old a version may be
@@ -116,24 +115,19 @@ func LoadConfig() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	builtinTemplatesDir, err := optionalEnv("TONKAGO_BUILTIN_TEMPLATES_DIR", "templates")
-	if err != nil {
-		return Config{}, err
-	}
 	logFilter, err := optionalEnv("TONKAGO_LOG", "info,tonkago=debug")
 	if err != nil {
 		return Config{}, err
 	}
 
 	config := Config{
-		DatabaseURL:         database.URL,
-		BindAddr:            bindAddr,
-		MaxConnections:      database.MaxConnections,
-		SessionSecret:       sessionSecret,
-		CookieSecure:        cookieSecure,
-		DataDir:             dataDir,
-		BuiltinTemplatesDir: builtinTemplatesDir,
-		LogFilter:           logFilter,
+		DatabaseURL:    database.URL,
+		BindAddr:       bindAddr,
+		MaxConnections: database.MaxConnections,
+		SessionSecret:  sessionSecret,
+		CookieSecure:   cookieSecure,
+		DataDir:        dataDir,
+		LogFilter:      logFilter,
 	}
 	if config.ThemesDir, err = optionalEnv("TONKAGO_THEMES_DIR", filepath.Join(dataDir, "templates")); err != nil {
 		return Config{}, err

@@ -4,6 +4,7 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -156,6 +157,12 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	}
 	html, renderErr := s.renderDocumentHTML(r, live.Document, live.Editables, site)
 	if renderErr != nil {
+		// Missing theme template (the core ships no templates): 404.
+		if errors.Is(renderErr, render.ErrTemplateMissing) {
+			slog.Warn("document template missing", "path", live.Document.Path, "template", live.Document.Template)
+			http.NotFound(w, r)
+			return
+		}
 		slog.ErrorContext(r.Context(), "document render failed", "error", renderErr)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return

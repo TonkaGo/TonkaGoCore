@@ -84,9 +84,6 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if config.CacheURL != "" {
 		t.Fatalf("cache url = %q", config.CacheURL)
 	}
-	if config.BuiltinTemplatesDir != "templates" {
-		t.Fatalf("builtin templates dir = %q", config.BuiltinTemplatesDir)
-	}
 	if config.LogFilter != "info,tonkago=debug" {
 		t.Fatalf("log filter = %q", config.LogFilter)
 	}

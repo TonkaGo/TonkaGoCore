@@ -175,7 +175,7 @@ func serve(ctx context.Context) error {
 		return fmt.Errorf("applying migrations: %w", err)
 	}
 
-	templates, err := render.LoadTemplateEngine(TemplatesFS, config.ThemesDir)
+	templates, err := render.LoadTemplateEngine(nil, config.ThemesDir)
 	if err != nil {
 		return fmt.Errorf("loading templates: %w", err)
 	}
