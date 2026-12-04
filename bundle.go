@@ -1,0 +1,54 @@
+package tonkago
+
+import "net/http"
+
+// BundleNavigationItem describes one Studio navigation entry supplied by a bundle.
+type BundleNavigationItem struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Icon   string `json:"icon,omitempty"`
+	Parent string `json:"parent,omitempty"`
+	Route  string `json:"route"`
+}
+
+// BundleRoute describes an HTTP route supplied by a bundle.
+type BundleRoute struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+}
+
+// BundleManifest describes a registered Go bundle.
+type BundleManifest struct {
+	Key         string                 `json:"key"`
+	Name        string                 `json:"name"`
+	Version     string                 `json:"version"`
+	Description string                 `json:"description,omitempty"`
+	Navigation  []BundleNavigationItem `json:"navigation,omitempty"`
+	Routes      []BundleRoute          `json:"routes,omitempty"`
+	ClassKeys   []string               `json:"class_keys,omitempty"`
+	BrickKeys   []string               `json:"brick_keys,omitempty"`
+}
+
+// Bundle is implemented by Go modules that extend TonkaGo from the host
+// application. A bundle is compiled into the binary; it does not get loaded
+// from mutable data directories or execute dynamically.
+type Bundle interface {
+	Manifest() BundleManifest
+	AdminHandler() http.Handler
+}
+
+type runOptions struct {
+	bundles []Bundle
+}
+
+// RunOption configures the public TonkaGo CLI host.
+type RunOption func(*runOptions)
+
+// WithBundle registers a compiled Go bundle.
+func WithBundle(bundle Bundle) RunOption {
+	return func(options *runOptions) {
+		if bundle != nil {
+			options.bundles = append(options.bundles, bundle)
+		}
+	}
+}
