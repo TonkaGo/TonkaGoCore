@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import * as api from "../../api/endpoints";
 import type { Class, ObjectNode } from "../../api/types";
 import { useAuthStore } from "../auth/authStore";
-import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
+import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, useSectionDirty, type MenuItem } from "./SidebarSection";
 import { CreateObjectModal } from "./CreateObjectModal";
 import { useSidebarSearch } from "./sidebarSearch";
 import { useOpenTab } from "../workspace/tabRoutes";
@@ -218,6 +218,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
 export function ObjectTree() {
   const [roots, setRoots] = useState<ObjectNode[]>([]);
   const query = useSidebarSearch((state) => state.query);
+  const objectsDirty = useSectionDirty(["object"]);
   const [results, setResults] = useState<api.SearchResult | null>(null);
   const [classes, setClasses] = useState<Class[]>([]);
   const [createAt, setCreateAt] = useState<number | null | "root">(null);
@@ -271,7 +272,7 @@ export function ObjectTree() {
           </ul>
         </>
       ) : (
-        <SidebarSection title="Objektbaum">
+        <SidebarSection title="Objektbaum" dirty={objectsDirty}>
           <ul>
             <ObjectMainNode classes={classes} onReload={load} />
             {roots.map((node) => (
