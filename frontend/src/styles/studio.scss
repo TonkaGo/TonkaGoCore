@@ -22,8 +22,9 @@
   border-bottom: 1px solid var(--tonkago-color-border);
 
   .studio-brand {
-    font-weight: 700;
-    color: var(--tonkago-color-primary);
+    height: 28px;
+    width: auto;
+    display: block;
   }
 
   .studio-user {
