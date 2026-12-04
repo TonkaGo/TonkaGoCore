@@ -1176,3 +1176,25 @@
   font-variation-settings: "FILL" 0, "wght" 200, "GRAD" 0, "opsz" 24;
   -webkit-font-smoothing: antialiased;
 }
+
+// --- translations export/import ---
+
+.translations-io {
+  margin: var(--tonkago-space-3) 0;
+  padding: var(--tonkago-space-3);
+  border: 1px solid var(--tonkago-color-border);
+  border-radius: var(--tonkago-radius-md);
+  max-width: 30rem;
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tonkago-space-2);
+    align-items: flex-start;
+    margin-top: var(--tonkago-space-2);
+  }
+
+  .translations-import input[type=file] {
+    font-size: 0.9rem;
+  }
+}
