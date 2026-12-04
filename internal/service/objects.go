@@ -25,6 +25,9 @@ type ObjectTreeStore interface {
 	MoveObject(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Object, error)
 	Delete(ctx context.Context, id int64) error
+	// Template listings (render-time reads, published-only).
+	ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error)
+	ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error)
 }
 
 // ObjectVersionStore is the version persistence the object service needs.
@@ -48,6 +51,36 @@ type ObjectService struct {
 
 func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
 	return &ObjectService{objects: objects, versions: versions, classes: classes}
+}
+
+// ListForTemplate backs the template object listing: published objects
+// of one class with conditions and pagination. Per page is clamped to
+// 1..100, the page starts at 1.
+func (s *ObjectService) ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error) {
+	if filter.PerPage < 1 {
+		filter.PerPage = 10
+	}
+	if filter.PerPage > 100 {
+		filter.PerPage = 100
+	}
+	if filter.Page < 1 {
+		filter.Page = 1
+	}
+	page, err := s.objects.ListForTemplate(ctx, filter)
+	if err != nil {
+		return core.ObjectListPage{}, fmt.Errorf("template listing: %w", err)
+	}
+	return page, nil
+}
+
+// ObjectForTemplate returns one published object by id or path for the
+// template; nil when missing or unpublished.
+func (s *ObjectService) ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error) {
+	summary, err := s.objects.ObjectForTemplate(ctx, id, path)
+	if err != nil {
+		return nil, fmt.Errorf("template object: %w", err)
+	}
+	return summary, nil
 }
 
 // CreateFolder adds a folder node; folders carry no version history. It
@@ -595,6 +628,14 @@ func (s *ObjectService) mustClass(ctx context.Context, name string) (*core.Objec
 	class, err := s.classes.GetByName(ctx, name)
 	if err != nil {
 		return nil, err
+	}
+	// Fall back to the class key (unique identifier) when no class has
+	// that name.
+	if class == nil {
+		class, err = s.classes.GetByKey(ctx, name)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if class == nil {
 		return nil, fmt.Errorf("%w: unknown class %s", core.ErrNotFound, name)

@@ -91,7 +91,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		},
 		// One-pass SSR: every area, brick and editable placement is
 		// baked into this single HTML response.
-		"Doc":        render.NewDocumentView(live.Editables, s.State.Bricks, s.State.Editables, publicAssetURL, false),
+		"Doc":        render.NewDocumentView(r.Context(), live.Editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects),
 		"SiteName":   siteName,
 		"Navigation": s.State.Documents.Navigation(r.Context(), live.Document),
 		"Year":       time.Now().Format("2006"),
