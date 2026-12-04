@@ -191,6 +191,15 @@ Nächstes kommt, welche Entscheidungen gelten.
       Änderungen laufen über patchFlatEditable in den Save-Payload),
       Demo-Template nutzt .Doc.Value für if/else-Klassen; Commits
       1ec6260, e745fe9
+- [x] Objekt-Auslesen im Template (Pimcore-artig): .Doc.Objects mit
+      Filtern (Felder eq + __like auf JSONB, id/parent_id/path),
+      order "<feld> asc|desc" und Pagination (page/per_page, Total/
+      Pages im Ergebnis); .Doc.ObjectByID / .Doc.ObjectByPath für
+      Einzelabruf; Store-Build der WHERE mit validierten Identifiern
+      + Parametern (published-only, PerPage ≤ 100, Fehler → leere
+      Liste); Klassen-Responses tragen key/group_name, Klassen-
+      Auflösung per Key als Fallback; DB-Tests für Liste/Filter/
+      Order/Pagination; Commit d3a6949
 - [x] Phase 3 (3/3): Thumbnails + Bildbearbeitung — `internal/imaging`
       (reines Go: PNG/JPEG/GIF-Decode, Crop, Fokus-Crop um
       focus_x/focus_y aus den Metadaten, CatmullRom-Scaling, Encode),
