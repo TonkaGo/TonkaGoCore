@@ -1,6 +1,7 @@
 package render
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -35,12 +36,12 @@ func testView(t *testing.T, editables []core.DocumentEditable, editmode bool) *D
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewDocumentView(editables, bricksReg, types, func(assetID, thumbnail string) string {
+	return NewDocumentView(context.Background(), editables, bricksReg, types, func(assetID, thumbnail string) string {
 		if thumbnail == "" {
 			return "/assets/" + assetID
 		}
 		return "/thumb/" + thumbnail + "/" + assetID
-	}, editmode)
+	}, editmode, nil)
 }
 
 func TestInputRendersStoredValue(t *testing.T) {

@@ -94,3 +94,46 @@ type ObjectVersionResult struct {
 	// save version and no new version row was written (rule 4).
 	SkippedDuplicate bool
 }
+
+// ObjectSummary is the render-facing shape of one object (template
+// listings carry no audit columns).
+type ObjectSummary struct {
+	ID        int64
+	Key       string
+	Path      string
+	ClassKey  string
+	Published bool
+	Data      json.RawMessage
+	UpdatedAt time.Time
+}
+
+// ListCondition is one condition of an object listing: a class field
+// (or id/key/path) compared with = or LIKE (case-insensitive).
+type ListCondition struct {
+	Field string
+	Like  bool
+	Value string
+}
+
+// ObjectListFilter describes a template object listing: class plus
+// optional conditions, order and pagination.
+type ObjectListFilter struct {
+	ClassKey string
+	ID       *int64
+	ParentID *int64
+	Path     string
+	Fields   []ListCondition
+	Order    string // "<field> asc|desc", validated in the store
+	Page     int    // 1-based
+	PerPage  int    // clamped 1..100 in the service
+}
+
+// ObjectListPage is one page of an object listing with pagination
+// metadata for the template.
+type ObjectListPage struct {
+	Items   []ObjectSummary
+	Page    int
+	PerPage int
+	Total   int64
+	Pages   int
+}

@@ -318,7 +318,9 @@ func classResponse(w http.ResponseWriter, r *http.Request, state *service.AppSta
 	}
 	writeJSON(w, status, map[string]any{
 		"id":         class.ID,
+		"key":        class.Key,
 		"name":       class.Name,
+		"group_name": class.GroupName,
 		"definition": definition,
 		"created_at": class.CreatedAt,
 		"updated_at": class.UpdatedAt,
@@ -344,7 +346,9 @@ func apiListClasses(state *service.AppState) http.HandlerFunc {
 			}
 			rows = append(rows, map[string]any{
 				"id":         class.ID,
+				"key":        class.Key,
 				"name":       class.Name,
+				"group_name": class.GroupName,
 				"definition": definition,
 				"created_at": class.CreatedAt,
 				"updated_at": class.UpdatedAt,

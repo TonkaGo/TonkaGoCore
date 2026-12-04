@@ -157,6 +157,25 @@ func (q *Queries) GetObjectClass(ctx context.Context, id int64) (ObjectClass, er
 	return i, err
 }
 
+const getObjectClassByKey = `-- name: GetObjectClassByKey :one
+SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes WHERE key = $1
+`
+
+func (q *Queries) GetObjectClassByKey(ctx context.Context, key string) (ObjectClass, error) {
+	row := q.db.QueryRow(ctx, getObjectClassByKey, key)
+	var i ObjectClass
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Definition,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Key,
+		&i.GroupName,
+	)
+	return i, err
+}
+
 const getObjectClassByName = `-- name: GetObjectClassByName :one
 SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes WHERE name = $1
 `
