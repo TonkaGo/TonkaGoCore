@@ -201,6 +201,8 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	api.Get("/settings", apiSettingsCatalog(state))
 	api.Put("/settings/{key}", apiWithCSRF(state, apiUpdateSetting(state)))
 	api.Get("/translations", apiListTranslations(state))
+	api.Get("/translations/export", apiExportTranslations(state))
+	api.Post("/translations/import", apiWithCSRF(state, apiImportTranslations(state)))
 	api.Post("/translations", apiWithCSRF(state, apiUpsertTranslation(state)))
 	api.Delete("/translations/{key}", apiWithCSRF(state, apiDeleteTranslation(state)))
 	api.Get("/users", apiListUsers(state))

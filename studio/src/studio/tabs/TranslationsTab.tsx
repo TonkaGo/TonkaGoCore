@@ -1,8 +1,8 @@
 // Translations tab of the Verwaltungsbereich: shared texts per key and
-// language.
-import { useEffect, useState } from "react";
+// language, with ReferenceCMS-style CSV/XLIFF export and import.
+import { useEffect, useRef, useState } from "react";
 
-import { apiFetch, apiJson } from "../../api/client";
+import { apiFetch, apiJson, apiUrl } from "../../api/client";
 import { listLanguages, type Language } from "../../api/languages";
 import { useAuthStore } from "../auth/authStore";
 import { messageOf } from "./messages";
@@ -27,6 +27,7 @@ export function TranslationsTab() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const load = () => {
     void apiJson<TranslationRow[]>("/translations")
@@ -69,6 +70,66 @@ export function TranslationsTab() {
     }
   };
 
+  // exportFile downloads the file via fetch (session cookie) and
+  // triggers the browser save dialog.
+  const exportFile = async (format: "csv" | "xliff") => {
+    setBusy(true);
+    setError(null);
+    try {
+      const language = draft.language || "de";
+      const response = await fetch(
+        apiUrl(`/translations/export?format=${format}${format === "xliff" ? `&language=${language}` : ""}`),
+        { credentials: "include" },
+      );
+      if (!response.ok) {
+        throw new Error(`Export fehlgeschlagen (${response.status})`);
+      }
+      const blob = await response.blob();
+      const disposition = response.headers.get("Content-Disposition") ?? "";
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = match?.[1] ?? `tonkago-translations.${format}`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      setNotice("Export heruntergeladen.");
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // importFile posts the selected file (multipart) and shows counts.
+  const importFile = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch(apiUrl("/translations/import"), {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrfToken ?? "" },
+        credentials: "include",
+        body: form,
+      });
+      const body = (await response.json()) as { imported?: number; skipped?: number; error?: { message?: string } };
+      if (!response.ok) {
+        throw new Error(body.error?.message ?? "Import fehlgeschlagen");
+      }
+      setNotice(`Import: ${body.imported ?? 0} übernommen, ${body.skipped ?? 0} übersprungen.`);
+      load();
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+      if (fileInput.current) {
+        fileInput.current.value = "";
+      }
+    }
+  };
+
   return (
     <div className="translations-tab">
       <h2>Übersetzungen</h2>
@@ -96,6 +157,32 @@ export function TranslationsTab() {
         <button type="button" disabled={busy} onClick={() => void upsert()}>
           Speichern
         </button>
+      </div>
+      <div className="translations-io">
+        <strong>Export / Import</strong>
+        <div className="actions">
+          <button type="button" disabled={busy} onClick={() => void exportFile("csv")}>
+            CSV exportieren (alle Sprachen)
+          </button>
+          <button type="button" disabled={busy} onClick={() => void exportFile("xliff")}>
+            XLIFF exportieren ({draft.language || "de"})
+          </button>
+          <label className="translations-import">
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".csv,.xlf,.xliff,text/csv,application/x-xliff+xml"
+              disabled={busy}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) {
+                  void importFile(file);
+                }
+              }}
+            />
+            Datei importieren (CSV / XLIFF)
+          </label>
+        </div>
       </div>
       <table>
         <thead>
