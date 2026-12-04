@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/tonkago/tonkago/internal/core"
 )
@@ -16,6 +17,7 @@ type UserAdminStore interface {
 	FindByID(ctx context.Context, id int64) (*core.User, error)
 	Update(ctx context.Context, id int64, email, displayName, language string, active bool) (core.User, error)
 	UpdatePassword(ctx context.Context, id int64, passwordHash string) error
+	SetPerspective(ctx context.Context, id int64, perspective string) error
 }
 
 // UserService implements the user administration for the
@@ -77,6 +79,18 @@ func (s *UserService) Update(ctx context.Context, access core.UserAccess, id int
 		return core.User{}, core.ErrForbidden
 	}
 	return s.users.Update(ctx, id, email, displayName, language, active)
+}
+
+// SetPerspective stores the user's default studio area
+// ('content' | 'admin'); users may set their own, admins any.
+func (s *UserService) SetPerspective(ctx context.Context, access core.UserAccess, id int64, perspective string) error {
+	if perspective != "content" && perspective != "admin" {
+		return fmt.Errorf("%w: unbekannte Perspektive %q", core.ErrInvalid, perspective)
+	}
+	if access.UserID != id && !access.HasPermission(PermissionUsersManage) {
+		return core.ErrForbidden
+	}
+	return s.users.SetPerspective(ctx, id, perspective)
 }
 
 // ResetPassword sets a new password for a user.

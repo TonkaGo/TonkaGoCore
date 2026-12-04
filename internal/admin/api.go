@@ -171,6 +171,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	registerRedirectRoutes(api, state)
 	api.Get("/jobs", apiListJobs(state))
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))
+	api.Put("/users/{id}/perspective", apiWithCSRF(state, apiSetUserPerspective(state)))
 	api.Get("/classes", apiListClasses(state))
 	api.Post("/classes", apiWithCSRF(state, apiCreateClass(state)))
 	api.Get("/classes/{id}", apiGetClass(state))
@@ -289,6 +290,34 @@ func userJSON(user core.User) map[string]any {
 		"language":     user.Language,
 		"is_admin":     user.IsAdmin,
 		"active":       user.Active,
+		"perspective":  user.Perspective,
+	}
+}
+
+// apiSetUserPerspective stores the user's default studio area
+// (self-service; admins for anyone).
+func apiSetUserPerspective(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Perspective string `json:"perspective"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Users.SetPerspective(r.Context(), access, id, request.Perspective); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"perspective": request.Perspective})
 	}
 }
 
