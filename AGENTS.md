@@ -200,6 +200,19 @@ Nächstes kommt, welche Entscheidungen gelten.
       Liste); Klassen-Responses tragen key/group_name, Klassen-
       Auflösung per Key als Fallback; DB-Tests für Liste/Filter/
       Order/Pagination; Commit d3a6949
+- [x] Multi-Site + Baum-UX: Migration 0013 (sites mit
+      root_document_id, domains[], error_document_id), Kontextmenü
+      „Zur Startseite umwandeln“ im Dokumenten-Baum (Modal: Site,
+      Domains mehrzeilig, 404-Seite), öffentliche Host-Auflösung
+      gegen die Site-Domains mit Pfaden unterhalb des Roots und
+      gerenderter Fehlerseite mit 404-Status, Navigation ab der
+      Startseite (Fallback: Roots); Dokumente per Drag&Drop
+      verschiebbar (Subtree-Pfade in einer Tx, API
+      /documents/{id}/move); Objekt-Baum: Kontextmenü „Objekt
+      anlegen“ mit gruppiertem Klassen-Submenü (Gruppentitel,
+      sortiert) + Name-Modal → anlegt und öffnet direkt; Asset-Drop
+      bubblt nicht mehr in die Upload-Zone; Commits 4517278, e745fe9,
+      1ec6260
 - [x] Phase 3 (3/3): Thumbnails + Bildbearbeitung — `internal/imaging`
       (reines Go: PNG/JPEG/GIF-Decode, Crop, Fokus-Crop um
       focus_x/focus_y aus den Metadaten, CatmullRom-Scaling, Encode),
