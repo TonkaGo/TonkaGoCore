@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 // Permission guarding system settings and translations (ARCHITECTURE.md

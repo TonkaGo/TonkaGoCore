@@ -1,4 +1,4 @@
-// Open tabs and unsaved-changes state of the Patina-Studio workspace.
+// Open tabs and unsaved-changes state of the TonkaGo-Studio workspace.
 // Tabs are keyed by `${kind}:${id}` so reopening focuses the same tab; a
 // dirty flag blocks closing until the user confirms.
 import { create } from "zustand";
@@ -13,6 +13,8 @@ export type TabKind =
   | "translations"
   | "asset"
   | "document"
+  | "asset-grid"
+  | "object-grid"
   | "thumbnails";
 
 export interface StudioTab {

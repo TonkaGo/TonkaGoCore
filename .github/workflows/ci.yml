@@ -17,18 +17,18 @@ jobs:
       postgres:
         image: postgres:16-bookworm
         env:
-          POSTGRES_USER: patina
-          POSTGRES_PASSWORD: patina
-          POSTGRES_DB: patina
+          POSTGRES_USER: tonkago
+          POSTGRES_PASSWORD: tonkago
+          POSTGRES_DB: tonkago
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U patina"
+          --health-cmd "pg_isready -U tonkago"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgres://patina:patina@localhost:5432/patina?sslmode=disable
+      TEST_DATABASE_URL: postgres://tonkago:tonkago@localhost:5432/tonkago?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -74,12 +74,12 @@ jobs:
         with:
           version: v3.14.4
       - name: Lint chart
-        run: helm lint deploy/helm/patina
+        run: helm lint deploy/helm/tonkago
       - name: Render chart
-        run: helm template deploy/helm/patina > /dev/null
+        run: helm template deploy/helm/tonkago > /dev/null
 
   frontend:
-    name: Patina-Studio (bun)
+    name: TonkaGo-Studio (bun)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

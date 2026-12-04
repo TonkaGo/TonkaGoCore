@@ -1,4 +1,4 @@
-// Auth state of the Patina-Studio: the current user, the CSRF token of
+// Auth state of the TonkaGo-Studio: the current user, the CSRF token of
 // the session and the actions around login/logout. The CSRF token must be
 // refreshed from auth/me after backend session changes.
 import { create } from "zustand";

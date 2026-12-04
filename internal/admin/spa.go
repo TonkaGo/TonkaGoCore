@@ -1,6 +1,6 @@
 package admin
 
-// CORS and SPA delivery for the studio API and the built Patina-Studio
+// CORS and SPA delivery for the studio API and the built TonkaGo-Studio
 // (ARCHITECTURE.md §14, §15.1).
 
 import (
@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/patina-cms/patina/internal/service"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 // WithCORS adds permissive CORS headers for the configured origins to
@@ -50,7 +50,7 @@ func WithCORS(state *service.AppState) func(http.Handler) http.Handler {
 	}
 }
 
-// SPAHandler serves the built Patina-Studio: static assets from distDir
+// SPAHandler serves the built TonkaGo-Studio: static assets from distDir
 // and index.html for everything else (history fallback). It answers with
 // a hint when the dist directory is not configured.
 func SPAHandler(distDir string) http.Handler {
@@ -58,7 +58,7 @@ func SPAHandler(distDir string) http.Handler {
 	fileServer := http.StripPrefix("/admin", http.FileServer(fs))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if distDir == "" {
-			http.Error(w, "studio not built: set PATINA_ADMIN_DIST_DIR", http.StatusNotImplemented)
+			http.Error(w, "studio not built: set TONKAGO_ADMIN_DIST_DIR", http.StatusNotImplemented)
 			return
 		}
 		info, err := os.Stat(filepath.Join(distDir, "index.html"))

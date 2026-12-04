@@ -15,6 +15,10 @@ export interface Document {
   seo_title: string;
   nav_name: string;
   link_target: string;
+  link_document_id: number | null;
+  link_asset_id: number | null;
+  // child_count comes with the tree list endpoints (0 for single Get).
+  child_count?: number;
   updated_at: string;
 }
 
@@ -29,6 +33,7 @@ export interface DocumentSite {
   key: string;
   name: string;
   default_language: string;
+  root_document_id: number | null;
 }
 
 export function listRootDocuments(): Promise<Document[]> {
@@ -68,6 +73,8 @@ export async function updateDocumentSettings(
     nav_title: string;
     nav_hidden: boolean;
     link_target: string;
+    link_document_id: number | null;
+    link_asset_id: number | null;
   },
 ): Promise<Document> {
   return apiJson<Document>(`/documents/${id}/settings`, {
@@ -103,4 +110,13 @@ export async function lockDocument(csrfToken: string, id: number, locked: boolea
 
 export async function deleteDocument(csrfToken: string, id: number): Promise<void> {
   await apiFetch(`/documents/${id}`, { method: "DELETE" }, csrfToken);
+}
+
+// reorderDocuments writes the sibling order of one parent's children:
+// the ids in their new order become sort_index 0..n.
+export async function reorderDocuments(csrfToken: string, parentId: number | null, ids: number[]): Promise<void> {
+  await apiFetch(`/documents/reorder`, {
+    method: "POST",
+    body: JSON.stringify({ parent_id: parentId, ids }),
+  }, csrfToken);
 }

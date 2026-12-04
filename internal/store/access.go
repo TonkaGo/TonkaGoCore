@@ -3,8 +3,8 @@ package store
 import (
 	"context"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // Access loads the authorization data a user needs (ARCHITECTURE.md §5.1).

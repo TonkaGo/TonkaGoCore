@@ -1,4 +1,4 @@
-module github.com/patina-cms/patina
+module github.com/tonkago/tonkago
 
 go 1.27.4
 

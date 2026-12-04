@@ -15,10 +15,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/core/fields"
-	"github.com/patina-cms/patina/internal/render"
-	"github.com/patina-cms/patina/internal/service"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 // apiError is the envelope of every non-2xx response.
@@ -67,6 +67,8 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 		return http.StatusNotFound, "not_found", "Nicht gefunden.", nil
 	case errors.Is(err, core.ErrConflict):
 		return http.StatusConflict, "conflict", "Konflikt.", nil
+	case errors.Is(err, core.ErrInvalid):
+		return http.StatusBadRequest, "bad_request", stripErrorPrefix(err), nil
 	case errors.Is(err, service.ErrInvalidCredentials), errors.Is(err, service.ErrInactiveUser):
 		// Intentionally generic (ARCHITECTURE.md §13).
 		return http.StatusUnauthorized, "invalid_credentials", "Ungültige Zugangsdaten.", nil
@@ -84,6 +86,17 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 		return http.StatusBadRequest, "validation_failed", validationErr.Message, validationErr.Fields
 	}
 	return http.StatusInternalServerError, "internal_error", "internal server error", nil
+}
+
+// stripErrorPrefix shows a wrapped domain error without the sentinel
+// prefix (e.g. "invalid: Link-Ziel fehlt" → "Link-Ziel fehlt").
+func stripErrorPrefix(err error) string {
+	message := err.Error()
+	for _, sentinel := range []string{core.ErrInvalid.Error(), core.ErrConflict.Error()} {
+		prefix := sentinel + ": "
+		message = strings.TrimPrefix(message, prefix)
+	}
+	return message
 }
 
 // respondError maps a domain error and writes the envelope; it logs
@@ -138,6 +151,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	api.Put("/classes/{id}", apiWithCSRF(state, apiUpdateClass(state)))
 	api.Delete("/classes/{id}", apiWithCSRF(state, apiDeleteClass(state)))
 	api.Get("/objects", apiListObjects(state))
+	api.Get("/objects/grid", apiObjectGrid(state))
 	api.Post("/objects", apiWithCSRF(state, apiCreateObject(state)))
 	api.Get("/objects/{id}", apiGetObject(state))
 	api.Get("/search", apiSearch(state))
@@ -157,9 +171,11 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	api.Post("/documents/{id}/rename", apiWithCSRF(state, apiRenameDocument(state)))
 	api.Post("/documents/{id}/lock", apiWithCSRF(state, apiLockDocument(state)))
 	api.Post("/documents/{id}/move", apiWithCSRF(state, apiMoveDocument(state)))
+	api.Post("/documents/reorder", apiWithCSRF(state, apiReorderDocuments(state)))
 	api.Put("/sites/{id}", apiWithCSRF(state, apiUpdateSiteRoot(state)))
 	api.Delete("/documents/{id}", apiWithCSRF(state, apiDeleteDocument(state)))
 	api.Get("/assets", apiListAssets(state))
+	api.Get("/assets/grid", apiAssetGrid(state))
 	api.Post("/assets", apiWithCSRF(state, apiCreateAsset(state)))
 	api.Post("/assets/upload", apiWithCSRF(state, apiUploadAsset(state)))
 	api.Get("/assets/{id}", apiGetAsset(state))

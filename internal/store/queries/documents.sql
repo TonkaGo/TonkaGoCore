@@ -17,13 +17,24 @@ ORDER BY sort_index, key;
 SELECT * FROM documents WHERE parent_id IS NULL
 ORDER BY sort_index, key;
 
+-- name: CountDocumentChildCounts :many
+SELECT d.parent_id, count(*) AS count FROM documents d
+WHERE d.parent_id IN (SELECT s.id FROM documents s WHERE s.parent_id = $1)
+GROUP BY d.parent_id;
+
+-- name: CountRootChildCounts :many
+SELECT d.parent_id, count(*) AS count FROM documents d
+WHERE d.parent_id IN (SELECT s.id FROM documents s WHERE s.parent_id IS NULL)
+GROUP BY d.parent_id;
+
 -- name: CountDocumentChildren :one
 SELECT count(*) FROM documents WHERE parent_id = $1;
 
 -- name: UpdateDocumentSettings :one
 UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_description = $5,
        seo_canonical = $6, seo_robots = $7, nav_name = $8, nav_title = $9, nav_hidden = $10,
-       link_target = $11, translation_group_id = $12, updated_at = now()
+       link_target = $11, link_document_id = $12, link_asset_id = $13,
+       translation_group_id = $14, updated_at = now()
 WHERE id = $1
 RETURNING *;
 
@@ -87,3 +98,7 @@ DELETE FROM document_editables_draft WHERE document_id = $1;
 -- name: SetDocumentPublished :one
 UPDATE documents SET published = $2, updated_at = now() WHERE id = $1
 RETURNING *;
+
+-- name: ReorderDocument :execrows
+UPDATE documents SET sort_index = $2, updated_at = now()
+WHERE id = $1 AND parent_id IS NOT DISTINCT FROM sqlc.narg('parent_id');

@@ -12,7 +12,7 @@ import (
 )
 
 // Password hashing parameters: Argon2id with m=19456 KiB, t=2, p=1, PHC
-// string format (compatible with existing Patina password hashes).
+// string format (compatible with existing TonkaGo password hashes).
 const (
 	phcAlgorithm   = "argon2id"
 	phcVersion     = 0x13
@@ -27,10 +27,10 @@ const (
 var phcBase64 = base64.RawStdEncoding
 
 // dummyPasswordHash is a real Argon2id hash of the string
-// "patina-timing-pad-v1"; it is verified when a username is unknown so the
+// "tonkago-timing-pad-v1"; it is verified when a username is unknown so the
 // response time matches a wrong password (ARCHITECTURE.md §13). It is not a
 // secret.
-const dummyPasswordHash = "$argon2id$v=19$m=19456,t=2,p=1$CKiVyELUMRb1B4MQlX2q3w$rolKfVZdAYI7vWTnJI6wiBs+zLop/YStoRioGQMvsdU"
+const dummyPasswordHash = "$argon2id$v=19$m=19456,t=2,p=1$t6/6pqFTFZH5Fv8CmBOaAQ$qG2rqs1tXCrSnT9C+ncNOoIRqUT6Vv9hFLWxu5VPI4I"
 
 // HashPassword hashes a password with Argon2id and a fresh random salt,
 // producing a PHC string like

@@ -1,7 +1,7 @@
-// Package patina exports the embedded filesystems so cmd/patina can hand
+// Package tonkago exports the embedded filesystems so cmd/tonkago can hand
 // them to the application packages (ARCHITECTURE.md §3). go:embed cannot
 // reach parent directories, hence this root package.
-package patina
+package tonkago
 
 import (
 	"embed"

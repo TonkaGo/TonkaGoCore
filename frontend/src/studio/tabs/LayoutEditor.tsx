@@ -148,11 +148,11 @@ export function LayoutEditor({ areas, areaData, onChange }: Props) {
                 key={brick.id}
                 className={`brick ${selectedBrick === brick.id ? "brick-selected" : ""}`}
                 draggable
-                onDragStart={(event) => event.dataTransfer.setData("text/patina-brick", String(index))}
+                onDragStart={(event) => event.dataTransfer.setData("text/tonkago-brick", String(index))}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
                   event.preventDefault();
-                  const from = Number(event.dataTransfer.getData("text/patina-brick"));
+                  const from = Number(event.dataTransfer.getData("text/tonkago-brick"));
                   if (!Number.isNaN(from)) {
                     reorder(area, from, index);
                   }

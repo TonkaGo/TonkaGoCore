@@ -1,4 +1,4 @@
-// Central API client of the Patina-Studio. Every request goes through
+// Central API client of the TonkaGo-Studio. Every request goes through
 // here: base URL, session cookie, CSRF header and error handling live in
 // one place (ARCHITECTURE.md §14).
 
@@ -36,7 +36,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, csrfToken?:
   const response = await fetch(apiUrl(path), { ...init, headers, credentials: "include" });
   if (response.status === 401) {
     // The session is gone: let the auth store react on the next guard run.
-    window.dispatchEvent(new CustomEvent("patina:unauthorized"));
+    window.dispatchEvent(new CustomEvent("tonkago:unauthorized"));
   }
   if (!response.ok) {
     throw await toApiError(response);

@@ -14,8 +14,8 @@ import (
 	"html/template"
 	"strings"
 
-	"github.com/patina-cms/patina/internal/bricks"
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/bricks"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 // AssetURL builds the URL for one asset, optionally through a named
@@ -119,16 +119,16 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	if !stored && !v.editmode {
 		return ""
 	}
-	attrs := `data-patina-editable="` + template.HTMLEscapeString(name) + `" data-patina-type="` + strings.ToLower(kind) + `"`
+	attrs := `data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="` + strings.ToLower(kind) + `"`
 	for _, attribute := range extra {
 		attrs += " " + attribute
 	}
 	if value, ok := data["text"]; ok {
 		text, _ := value.(string)
-		attrs += ` data-patina-value="` + template.HTMLEscapeString(text) + `"`
+		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(text) + `"`
 	}
 	if placeholder := v.optionString(options, "placeholder"); placeholder != "" {
-		attrs += ` data-patina-placeholder="` + template.HTMLEscapeString(placeholder) + `"`
+		attrs += ` data-tonkago-placeholder="` + template.HTMLEscapeString(placeholder) + `"`
 	}
 	rendered := v.types.Render(typeOf(kind), data, func(assetID string) string {
 		return v.assetFor(assetID, "")
@@ -176,7 +176,7 @@ func (v *DocumentView) Wysiwyg(name string, options ...Options) template.HTML {
 // option's class.
 func (v *DocumentView) Link(name string, options ...Options) template.HTML {
 	data := v.stored(name)
-	attributes := ` data-patina-class="` + template.HTMLEscapeString(v.optionString(options, "class")) + `"`
+	attributes := ` data-tonkago-class="` + template.HTMLEscapeString(v.optionString(options, "class")) + `"`
 	rendered := v.types.Render("link", data, func(assetID string) string {
 		return v.assetFor(assetID, "")
 	})
@@ -189,7 +189,7 @@ func (v *DocumentView) Link(name string, options ...Options) template.HTML {
 	}
 	name0 := template.HTMLEscapeString(name)
 	value := template.HTMLEscapeString(stringOf(data["label"]))
-	return template.HTML(`<span data-patina-editable="` + name0 + `" data-patina-type="link" data-patina-value="` + value + `"` + attributes + `>` + rendered + `</span>`)
+	return template.HTML(`<span data-tonkago-editable="` + name0 + `" data-tonkago-type="link" data-tonkago-value="` + value + `"` + attributes + `>` + rendered + `</span>`)
 }
 
 // Image places an image editable; the "thumbnail" option picks a
@@ -197,9 +197,9 @@ func (v *DocumentView) Link(name string, options ...Options) template.HTML {
 func (v *DocumentView) Image(name string, options ...Options) template.HTML {
 	thumbnail := v.optionString(options, "thumbnail")
 	data := v.stored(name)
-	hints := `data-patina-thumbnail="` + template.HTMLEscapeString(thumbnail) + `"`
+	hints := `data-tonkago-thumbnail="` + template.HTMLEscapeString(thumbnail) + `"`
 	if title := v.optionString(options, "title"); title != "" {
-		hints += ` data-patina-hint="` + template.HTMLEscapeString(title) + `"`
+		hints += ` data-tonkago-hint="` + template.HTMLEscapeString(title) + `"`
 	}
 	rendered := v.types.Render("image", data, func(assetID string) string {
 		return v.assetFor(assetID, thumbnail)
@@ -207,9 +207,9 @@ func (v *DocumentView) Image(name string, options ...Options) template.HTML {
 	if !v.editmode {
 		return template.HTML(rendered)
 	}
-	attrs := `data-patina-editable="` + template.HTMLEscapeString(name) + `" data-patina-type="image" ` + hints
+	attrs := `data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="image" ` + hints
 	if assetID := stringOf(data["asset_id"]); assetID != "" {
-		attrs += ` data-patina-value="` + template.HTMLEscapeString(assetID) + `"`
+		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(assetID) + `"`
 	}
 	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
 }
@@ -228,7 +228,7 @@ func (v *DocumentView) Select(name string, options ...Options) template.HTML {
 		current = v.optionString(options, "defaultValue")
 	}
 	var builder strings.Builder
-	builder.WriteString(`<select data-patina-editable="` + template.HTMLEscapeString(name) + `" data-patina-type="select" data-patina-value="` + template.HTMLEscapeString(current) + `">`)
+	builder.WriteString(`<select data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="select" data-tonkago-value="` + template.HTMLEscapeString(current) + `">`)
 	if store, ok := v.option(options, "store").([]any); ok {
 		for _, pair := range store {
 			items, ok := pair.([]any)
@@ -258,7 +258,7 @@ func (v *DocumentView) Value(name string) any {
 }
 
 // Area renders one brick area (areablock): editmode wraps it in the
-// patina-area marker with per-brick markers, public renders plain HTML.
+// tonkago-area marker with per-brick markers, public renders plain HTML.
 func (v *DocumentView) Area(name string) template.HTML {
 	editable, ok := v.editables["areas:"+name]
 	if !ok {
@@ -279,20 +279,20 @@ func (v *DocumentView) Area(name string) template.HTML {
 	}
 	var builder strings.Builder
 	if v.editmode {
-		builder.WriteString(`<div class="patina-area" data-area="` + template.HTMLEscapeString(name) + `">`)
+		builder.WriteString(`<div class="tonkago-area" data-area="` + template.HTMLEscapeString(name) + `">`)
 	} else {
-		builder.WriteString(`<div class="patina-area-plain">`)
+		builder.WriteString(`<div class="tonkago-area-plain">`)
 	}
 	if len(content.Bricks) == 0 && v.editmode {
-		builder.WriteString(`<p class="patina-empty">Leer — im Studio Bricks hinzufügen.</p>`)
+		builder.WriteString(`<p class="tonkago-empty">Leer — im Studio Bricks hinzufügen.</p>`)
 	}
 	for _, brick := range content.Bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
 		if v.editmode {
-			builder.WriteString(`<div class="patina-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
+			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
 		} else {
-			builder.WriteString(`<div class="patina-brick-plain">`)
+			builder.WriteString(`<div class="tonkago-brick-plain">`)
 		}
 		builder.WriteString(v.bricks.Render(brickType, data, func(assetID string) string {
 			return v.assetFor(assetID, "")

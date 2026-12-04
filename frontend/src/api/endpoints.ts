@@ -124,6 +124,45 @@ export async function deleteClass(csrfToken: string, id: number): Promise<void> 
 
 // --- objects ---
 
+// --- object grid (Pimcore-style table over all objects) ---
+
+export interface ObjectGridRow {
+  id: number;
+  key: string;
+  path: string;
+  class: string;
+  published: boolean;
+  data: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ObjectGridResult {
+  items: ObjectGridRow[];
+  page: number;
+  per_page: number;
+  total: number;
+  pages: number;
+}
+
+export async function objectGrid(params: {
+  class?: string;
+  q?: string;
+  published?: string;
+  order?: string;
+  page?: number;
+  per_page?: number;
+}): Promise<ObjectGridResult> {
+  const search = new URLSearchParams();
+  if (params.class) search.set("class", params.class);
+  if (params.q) search.set("q", params.q);
+  if (params.published) search.set("published", params.published);
+  if (params.order) search.set("order", params.order);
+  if (params.page) search.set("page", String(params.page));
+  if (params.per_page) search.set("per_page", String(params.per_page));
+  return apiJson<ObjectGridResult>(`/objects/grid?${search.toString()}`);
+}
+
 export async function listRoots(): Promise<ObjectNode[]> {
   return apiJson<ObjectNode[]>("/objects");
 }

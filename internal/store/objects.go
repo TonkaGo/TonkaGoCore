@@ -7,10 +7,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/core/fields"
-	"github.com/patina-cms/patina/internal/core/versioning"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/tonkago/tonkago/internal/core/versioning"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // ObjectClasses provides class definition persistence.

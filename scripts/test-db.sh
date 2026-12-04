@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PG=patina-test-pg
+PG=tonkago-test-pg
 PG_PORT=5433
 
 cleanup() {
@@ -14,19 +14,19 @@ trap cleanup EXIT
 
 docker rm -f "$PG" >/dev/null 2>&1 || true
 docker run -d --name "$PG" \
-  -e POSTGRES_USER=patina \
-  -e POSTGRES_PASSWORD=patina \
-  -e POSTGRES_DB=patina \
+  -e POSTGRES_USER=tonkago \
+  -e POSTGRES_PASSWORD=tonkago \
+  -e POSTGRES_DB=tonkago \
   -p "$PG_PORT:5432" \
   postgres:16-bookworm >/dev/null
 
 for _ in $(seq 1 60); do
-  if docker exec "$PG" pg_isready -U patina -d patina >/dev/null 2>&1; then
+  if docker exec "$PG" pg_isready -U tonkago -d tonkago >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
-docker exec "$PG" pg_isready -U patina -d patina >/dev/null
+docker exec "$PG" pg_isready -U tonkago -d tonkago >/dev/null
 
-export TEST_DATABASE_URL="postgres://patina:patina@localhost:$PG_PORT/patina?sslmode=disable"
+export TEST_DATABASE_URL="postgres://tonkago:tonkago@localhost:$PG_PORT/tonkago?sslmode=disable"
 ./scripts/test.sh

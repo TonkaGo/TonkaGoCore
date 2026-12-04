@@ -14,8 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/patina-cms/patina/internal/store"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // testCounter makes database names unique across tests in one run.
@@ -40,7 +40,7 @@ func MigrationsFS() fs.FS {
 }
 
 // New creates a fresh database from TEST_DATABASE_URL, migrates it and
-// drops it after the test. Set PATINA_KEEP_TEST_DB to keep the database
+// drops it after the test. Set TONKAGO_KEEP_TEST_DB to keep the database
 // for debugging.
 func New(t *testing.T) *DB {
 	t.Helper()
@@ -55,7 +55,7 @@ func New(t *testing.T) *DB {
 	if err != nil {
 		t.Fatalf("parse TEST_DATABASE_URL: %v", err)
 	}
-	databaseName := fmt.Sprintf("patina_test_%d_%d", time.Now().UnixNano(), testCounter)
+	databaseName := fmt.Sprintf("tonkago_test_%d_%d", time.Now().UnixNano(), testCounter)
 
 	adminPool, err := pgxpool.NewWithConfig(ctx, adminConfig)
 	if err != nil {
@@ -79,7 +79,7 @@ func New(t *testing.T) *DB {
 
 	t.Cleanup(func() {
 		pool.Close()
-		if os.Getenv("PATINA_KEEP_TEST_DB") != "" {
+		if os.Getenv("TONKAGO_KEEP_TEST_DB") != "" {
 			t.Logf("keeping test database %s", databaseName)
 			return
 		}

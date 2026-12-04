@@ -8,10 +8,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/store"
-	"github.com/patina-cms/patina/internal/store/dbtest"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 func TestListForTemplate(t *testing.T) {

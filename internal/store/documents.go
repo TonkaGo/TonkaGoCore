@@ -3,12 +3,13 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // Documents provides document tree and editable persistence.
@@ -68,22 +69,53 @@ func (r *Documents) GetByPath(ctx context.Context, path string) (*core.Document,
 	return &mapped, nil
 }
 
-// ListChildren returns the children of a node.
+// ListChildren returns the children of a node with their child counts.
 func (r *Documents) ListChildren(ctx context.Context, parentID int64) ([]core.Document, error) {
 	rows, err := r.queries.ListDocumentChildren(ctx, &parentID)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return mapDocuments(rows), nil
+	documents := mapDocuments(rows)
+	countRows, err := r.queries.CountDocumentChildCounts(ctx, &parentID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	counts := make(map[int64]int, len(countRows))
+	for _, row := range countRows {
+		if row.ParentID != nil {
+			counts[*row.ParentID] = int(row.Count)
+		}
+	}
+	applyChildCounts(documents, counts)
+	return documents, nil
 }
 
-// ListRoots returns the root nodes.
+// ListRoots returns the root nodes with their child counts.
 func (r *Documents) ListRoots(ctx context.Context) ([]core.Document, error) {
 	rows, err := r.queries.ListRootDocuments(ctx)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return mapDocuments(rows), nil
+	documents := mapDocuments(rows)
+	countRows, err := r.queries.CountRootChildCounts(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	counts := make(map[int64]int, len(countRows))
+	for _, row := range countRows {
+		if row.ParentID != nil {
+			counts[*row.ParentID] = int(row.Count)
+		}
+	}
+	applyChildCounts(documents, counts)
+	return documents, nil
+}
+
+// applyChildCounts fills the ChildCount of the listed documents.
+func applyChildCounts(documents []core.Document, counts map[int64]int) {
+	for i := range documents {
+		documents[i].ChildCount = counts[documents[i].ID]
+	}
 }
 
 // CountChildren reports how many children a document has.
@@ -109,6 +141,8 @@ func (r *Documents) UpdateSettings(ctx context.Context, id int64, settings core.
 		NavTitle:       optionalPtr(settings.NavTitle),
 		NavHidden:      settings.NavHidden,
 		LinkTarget:     optionalPtr(settings.LinkTarget),
+		LinkDocumentID: settings.LinkDocumentID,
+		LinkAssetID:    settings.LinkAssetID,
 	})
 	if err != nil {
 		return core.Document{}, mapError(err)
@@ -148,6 +182,32 @@ func (r *Documents) MoveDocument(ctx context.Context, id int64, parentID *int64,
 		NewPath: newPath,
 	}); err != nil {
 		return mapError(err)
+	}
+	return tx.Commit(ctx)
+}
+
+// Reorder writes the sibling order in one transaction: ids in their
+// new order become sort_index 0..n; every id must stay a child of
+// parentID (nil = root level).
+func (r *Documents) Reorder(ctx context.Context, parentID *int64, ids []int64) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	for index, id := range ids {
+		affected, err := queries.ReorderDocument(ctx, sqlc.ReorderDocumentParams{
+			ID:        id,
+			SortIndex: int32(index),
+			ParentID:  parentID,
+		})
+		if err != nil {
+			return mapError(err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("%w: Dokument %d gehört nicht unter diesen Elternteil", core.ErrConflict, id)
+		}
 	}
 	return tx.Commit(ctx)
 }
@@ -360,6 +420,8 @@ func mapDocument(row sqlc.Document) core.Document {
 		NavHidden:          row.NavHidden,
 		NavTarget:          derefString(row.NavTarget),
 		LinkTarget:         derefString(row.LinkTarget),
+		LinkDocumentID:     row.LinkDocumentID,
+		LinkAssetID:        row.LinkAssetID,
 		CreatedBy:          row.CreatedBy,
 		CreatedAt:          row.CreatedAt.Time,
 		UpdatedAt:          row.UpdatedAt.Time,
