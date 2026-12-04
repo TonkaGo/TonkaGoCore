@@ -61,6 +61,10 @@ type Config struct {
 	// SSRCacheTTL is the TTL of the public page output cache in seconds
 	// (TONKAGO_SSR_CACHE_TTL, default 300; 0 disables the cache).
 	SSRCacheTTL int
+	// SearchURL points at the OpenSearch backend
+	// (TONKAGO_SEARCH_URL, e.g. http://opensearch:9200; empty = search
+	// disabled, the admin search falls back to SQL).
+	SearchURL string
 }
 
 // DatabaseConfig holds database connection settings.
@@ -144,6 +148,9 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	if config.SSRCacheTTL, err = parseNonNegativeIntEnv("TONKAGO_SSR_CACHE_TTL", 300); err != nil {
+		return Config{}, err
+	}
+	if config.SearchURL, err = optionalEnv("TONKAGO_SEARCH_URL", ""); err != nil {
 		return Config{}, err
 	}
 	if config.VersionsKeepStepsDocuments, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS", 10); err != nil {

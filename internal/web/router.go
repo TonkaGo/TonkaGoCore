@@ -3,6 +3,7 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
@@ -30,6 +32,7 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux := chi.NewRouter()
 	mux.Get("/healthz", healthz)
 	mux.Get("/readyz", readiness(state))
+	mux.Get("/search", renderer.publicSearch)
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
 	mux.Get("/*", renderer.document)
@@ -39,6 +42,35 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 func healthz(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte("ok"))
+}
+
+// publicSearch serves the site search (published elements only, JSON);
+// it requires a configured search backend.
+func (s *SiteRenderer) publicSearch(w http.ResponseWriter, r *http.Request) {
+	if s.State.Search == nil || !s.State.Search.Enabled() {
+		http.Error(w, "search not configured", http.StatusServiceUnavailable)
+		return
+	}
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset := (page - 1) * limit
+	result, err := s.State.Search.Search(r.Context(), search.Query{
+		Term:          r.URL.Query().Get("q"),
+		Kinds:         search.KindsFromParam(r.URL.Query().Get("kinds")),
+		PublishedOnly: true,
+		Limit:         limit,
+		Offset:        offset,
+	})
+	if err != nil {
+		slog.ErrorContext(r.Context(), "public search failed", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=30")
+	w.WriteHeader(http.StatusOK)
+	encoder := json.NewEncoder(w)
+	_ = encoder.Encode(result)
 }
 
 func readiness(state *service.AppState) http.HandlerFunc {
