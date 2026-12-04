@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -33,9 +35,24 @@ func (d *DB) Queries() *sqlc.Queries {
 	return sqlc.New(d.Pool)
 }
 
-// MigrationsFS points at the repository migrations directory relative to
-// the calling package directory (two levels up from internal/*).
+// MigrationsFS points at the repository migrations directory; it is
+// located by walking up from this file so the depth of the calling test
+// package does not matter.
 func MigrationsFS() fs.FS {
+	if _, thisFile, _, ok := runtime.Caller(0); ok {
+		dir := filepath.Dir(thisFile)
+		for range 6 {
+			candidate := filepath.Join(dir, "migrations")
+			if entries, err := os.ReadDir(candidate); err == nil {
+				for _, entry := range entries {
+					if filepath.Ext(entry.Name()) == ".sql" {
+						return os.DirFS(candidate)
+					}
+				}
+			}
+			dir = filepath.Dir(dir)
+		}
+	}
 	return os.DirFS("../../migrations")
 }
 

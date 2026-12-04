@@ -9,6 +9,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/fields"
 	"github.com/tonkago/tonkago/internal/core/versioning"
+	"github.com/tonkago/tonkago/internal/events"
 )
 
 // ObjectTreeStore is the object persistence the object service needs.
@@ -49,10 +50,23 @@ type ObjectService struct {
 	objects  ObjectTreeStore
 	versions ObjectVersionStore
 	classes  ObjectClassStore
+	emit     func(events.Event)
 }
 
 func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
 	return &ObjectService{objects: objects, versions: versions, classes: classes}
+}
+
+// SetEmitter wires the studio event hub (optional).
+func (s *ObjectService) SetEmitter(emit func(events.Event)) {
+	s.emit = emit
+}
+
+// emitEvent publishes an event when an emitter is wired (nil-safe).
+func (s *ObjectService) emitEvent(event events.Event) {
+	if s.emit != nil {
+		s.emit(event)
+	}
 }
 
 // GridForStudio backs the studio object grid: objects of one class (or
@@ -205,6 +219,7 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 	if _, err := s.versions.DeleteDraft(ctx, core.ElementObject, object.ID, userID); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
 	return result, nil
 }
 
@@ -248,6 +263,7 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 	if _, err := s.versions.DeleteDraft(ctx, core.ElementObject, object.ID, userID); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
 	return result, nil
 }
 
@@ -446,7 +462,11 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 		return core.Object{}, err
 	}
 	newPath := object.Path[:len(object.Path)-len(object.Key)] + newKey
-	return s.objects.Rename(ctx, objectID, newKey, newPath)
+	renamed, err := s.objects.Rename(ctx, objectID, newKey, newPath)
+	if err == nil {
+		s.emitEvent(events.Event{Type: events.TypeObjectRenamed, Kind: events.KindObject, ID: objectID})
+	}
+	return renamed, err
 }
 
 // SetLocked toggles the write protection of an object; locked objects
@@ -527,6 +547,7 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 	if moved == nil {
 		return core.Object{}, core.ErrNotFound
 	}
+	s.emitEvent(events.Event{Type: events.TypeObjectMoved, Kind: events.KindObject, ID: objectID})
 	return *moved, nil
 }
 
@@ -559,6 +580,7 @@ func (s *ObjectService) Delete(ctx context.Context, access core.UserAccess, obje
 	if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementObject, objectID); err != nil {
 		return err
 	}
+	s.emitEvent(events.Event{Type: events.TypeObjectDeleted, Kind: events.KindObject, ID: objectID})
 	return nil
 }
 

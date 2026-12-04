@@ -10,6 +10,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/versioning"
+	"github.com/tonkago/tonkago/internal/events"
 )
 
 // DocumentTreeStore is the document persistence the service needs.
@@ -52,10 +53,24 @@ type DocumentVersionStore interface {
 type DocumentService struct {
 	documents DocumentTreeStore
 	versions  DocumentVersionStore
+	emit      func(events.Event)
 }
 
 func NewDocumentService(documents DocumentTreeStore, versions DocumentVersionStore) *DocumentService {
 	return &DocumentService{documents: documents, versions: versions}
+}
+
+// SetEmitter wires the studio event hub (optional); the service emits
+// element events after every tree-affecting mutation.
+func (s *DocumentService) SetEmitter(emit func(events.Event)) {
+	s.emit = emit
+}
+
+// emitEvent publishes an event when an emitter is wired (nil-safe).
+func (s *DocumentService) emitEvent(event events.Event) {
+	if s.emit != nil {
+		s.emit(event)
+	}
 }
 
 // ListSites returns the configured sites (multi-site).
@@ -413,6 +428,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	if err := s.documents.ClearEditablesDraft(ctx, id); err != nil {
 		return 0, err
 	}
+	s.emitEvent(events.Event{Type: events.TypeDocumentPublished, Kind: events.KindDocument, ID: id})
 	return result.Number, nil
 }
 
@@ -485,7 +501,11 @@ func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id
 		return core.Document{}, err
 	}
 	newPath := document.Path[:len(document.Path)-len(document.Key)] + newKey
-	return s.documents.Rename(ctx, id, newKey, newPath)
+	renamed, err := s.documents.Rename(ctx, id, newKey, newPath)
+	if err == nil {
+		s.emitEvent(events.Event{Type: events.TypeDocumentRenamed, Kind: events.KindDocument, ID: id})
+	}
+	return renamed, err
 }
 
 // SetLocked toggles the write protection of a document.
@@ -500,7 +520,11 @@ func (s *DocumentService) SetLocked(ctx context.Context, access core.UserAccess,
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
 		return core.Document{}, err
 	}
-	return s.documents.SetLocked(ctx, id, locked)
+	lockedDocument, err := s.documents.SetLocked(ctx, id, locked)
+	if err == nil {
+		s.emitEvent(events.Event{Type: events.TypeDocumentLocked, Kind: events.KindDocument, ID: id})
+	}
+	return lockedDocument, err
 }
 
 // Delete removes a document without children together with its versions.
@@ -531,6 +555,7 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 	if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementDocument, id); err != nil {
 		return err
 	}
+	s.emitEvent(events.Event{Type: events.TypeDocumentDeleted, Kind: events.KindDocument, ID: id})
 	return nil
 }
 
@@ -756,6 +781,7 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	if moved == nil {
 		return core.Document{}, core.ErrNotFound
 	}
+	s.emitEvent(events.Event{Type: events.TypeDocumentMoved, Kind: events.KindDocument, ID: id})
 	return *moved, nil
 }
 

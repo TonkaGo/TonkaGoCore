@@ -3,6 +3,7 @@
 package web
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -54,7 +55,9 @@ func readiness(state *service.AppState) http.HandlerFunc {
 }
 
 // document resolves the path to a published document and renders its
-// template with the live editables (ARCHITECTURE.md §12).
+// template with the live editables (ARCHITECTURE.md §12). Successful
+// page renders are cached in the shared cache (tag "ssr") and served
+// from there; every document event invalidates the tag.
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
 	site := s.resolveSite(r)
@@ -71,6 +74,18 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// Output cache (only for known sites or the local default host, and
+	// only for parameter-less GETs so attacker-controlled hosts cannot
+	// fill the cache and query variants do not collide).
+	cacheKey := s.ssrCacheKey(r, site, requestPath)
+	if cacheKey != "" {
+		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("X-Tonkago-Cache", "hit")
+			_, _ = w.Write([]byte(html))
+			return
+		}
+	}
 	// Public delivery uses its own read path: published-only, no rights.
 	found, live, err := s.loadPublished(r, path)
 	if err != nil {
@@ -83,9 +98,13 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		if site != nil && site.ErrorDocumentID != nil {
 			errorDoc, errorEditables, err := s.State.Documents.PublishedDocumentWithEditables(r.Context(), *site.ErrorDocumentID)
 			if err == nil {
-				w.WriteHeader(http.StatusNotFound)
-				s.renderDocument(w, r, errorDoc, errorEditables, site)
-				return
+				errorHTML, renderErr := s.renderDocumentHTML(r, errorDoc, errorEditables, site)
+				if renderErr == nil {
+					w.Header().Set("Content-Type", "text/html; charset=utf-8")
+					w.WriteHeader(http.StatusNotFound)
+					_, _ = w.Write([]byte(errorHTML))
+					return
+				}
 			}
 		}
 		http.NotFound(w, r)
@@ -102,9 +121,38 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if s.renderDocument(w, r, live.Document, live.Editables, site) == 0 {
-		w.WriteHeader(http.StatusOK)
+	html, renderErr := s.renderDocumentHTML(r, live.Document, live.Editables, site)
+	if renderErr != nil {
+		slog.ErrorContext(r.Context(), "document render failed", "error", renderErr)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
 	}
+	if cacheKey != "" {
+		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(html))
+}
+
+// ssrCacheKey builds the output cache key; empty when caching does not
+// apply (no cache configured, query parameters, unknown host).
+func (s *SiteRenderer) ssrCacheKey(r *http.Request, site *core.Site, requestPath string) string {
+	if s.State.Cache == nil || s.ssrTTL() <= 0 || r.URL.RawQuery != "" || r.Method != http.MethodGet {
+		return ""
+	}
+	host := strings.ToLower(strings.SplitN(r.Host, ":", 2)[0])
+	// Only cache known sites and the local default host: arbitrary Host
+	// headers must not be able to fill the cache.
+	if site == nil && host != "localhost" && host != "127.0.0.1" {
+		return ""
+	}
+	return "ssr:" + host + ":" + requestPath
+}
+
+// ssrTTL returns the configured output cache TTL in seconds.
+func (s *SiteRenderer) ssrTTL() int {
+	return s.State.Config.SSRCacheTTL
 }
 
 // assetDownload serves the content of an asset for public link
@@ -145,9 +193,9 @@ func (s *SiteRenderer) resolveSite(r *http.Request) *core.Site {
 	return site
 }
 
-// renderDocument renders one published document; the return value is
-// the written status (0 when the caller must write it).
-func (s *SiteRenderer) renderDocument(w http.ResponseWriter, r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site) int {
+// renderDocumentHTML renders one published document into HTML (the
+// caller writes it and may cache the result).
+func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site) (string, error) {
 	templateName := document.Template
 	if templateName == "" {
 		templateName = "site/pages/default.html"
@@ -177,14 +225,9 @@ func (s *SiteRenderer) renderDocument(w http.ResponseWriter, r *http.Request, do
 	}
 	html, err := s.Templates.RenderLayout(layout, page, data)
 	if err != nil {
-		slog.ErrorContext(r.Context(), "document render failed", "error", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return http.StatusInternalServerError
+		return "", fmt.Errorf("render layout %s: %w", page, err)
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=60")
-	_, _ = w.Write([]byte(html))
-	return 0
+	return html, nil
 }
 
 // publishedDocument is the loaded document with its live editables.
