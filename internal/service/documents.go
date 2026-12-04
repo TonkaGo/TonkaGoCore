@@ -388,9 +388,8 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
 
-	// Link, folder and email documents have no editables snapshot in
-	// the page sense; publishing just sets the flag and snapshots the
-	// settings state.
+	// Link, folder and email documents have no page snapshot; publish
+	// writes the given editables (email body) and the settings state.
 	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
 		if document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeFolder && document.Type != core.DocumentTypeEmail {
 			return 0, fmt.Errorf("%w: Typ kann nicht veröffentlicht werden", core.ErrConflict)
@@ -399,6 +398,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 			if err := validateLinkDocument(*document); err != nil {
 				return 0, err
 			}
+		}
+		if err := s.documents.ReplaceEditablesLive(ctx, id, editables); err != nil {
+			return 0, err
 		}
 		if _, err := s.documents.SetPublished(ctx, id, true); err != nil {
 			return 0, err
