@@ -146,6 +146,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine) chi.Ro
 	api.Post("/auth/logout", apiLogout(state))
 	api.Get("/auth/me", apiMe(state))
 	api.Get("/events", apiEvents(state))
+	registerSearchRoutes(api, state)
 	api.Get("/jobs", apiListJobs(state))
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))
 	api.Get("/classes", apiListClasses(state))

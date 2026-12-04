@@ -1,0 +1,105 @@
+package admin
+
+// Global element search and reindex endpoints (OpenSearch when
+// configured): GET /admin/api/v1/search/index (authed) and
+// POST /admin/api/v1/search/reindex (settings.manage, background job).
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/tonkago/tonkago/internal/jobs"
+	"github.com/tonkago/tonkago/internal/search"
+	"github.com/tonkago/tonkago/internal/service"
+)
+
+// apiGlobalSearch queries the element index (unpublished included).
+func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		if state.Search == nil || !state.Search.Enabled() {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Such-Backend nicht konfiguriert (TONKAGO_SEARCH_URL).", nil)
+			return
+		}
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
+		result, err := state.Search.Search(r.Context(), search.Query{
+			Term:   r.URL.Query().Get("q"),
+			Kinds:  search.KindsFromParam(r.URL.Query().Get("kinds")),
+			Limit:  perPage,
+			Offset: (page - 1) * perPage,
+		})
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	}
+}
+
+// apiReindexSearch starts a full reindex as a background job.
+func apiReindexSearch(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.HasPermission(service.PermissionSettingsManage) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, den Index neu aufzubauen.", nil)
+			return
+		}
+		if state.Search == nil || !state.Search.Enabled() {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Such-Backend nicht konfiguriert (TONKAGO_SEARCH_URL).", nil)
+			return
+		}
+		if state.Jobs == nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Job-Engine nicht aktiv.", nil)
+			return
+		}
+		jobID, err := state.Jobs.Start("Suchindex neu aufbauen", func(ctx context.Context, report jobs.Reporter) error {
+			report(10, "Index leeren")
+			indexed, err := state.Search.ReindexAll(ctx)
+			if err != nil {
+				return err
+			}
+			report(100, strconv.FormatInt(indexed, 10)+" Elemente indexiert")
+			return nil
+		})
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"job_id": jobID})
+	}
+}
+
+// apiSearchStatus pings the backend (for the studio settings view).
+func apiSearchStatus(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		status := map[string]any{"enabled": false}
+		if state.Search != nil && state.Search.Enabled() {
+			status["enabled"] = true
+			if err := state.Search.Ping(r.Context()); err != nil {
+				status["reachable"] = false
+			} else {
+				status["reachable"] = true
+			}
+		}
+		writeJSON(w, http.StatusOK, status)
+	}
+}
+
+// registerSearchRoutes adds the search endpoints to the API router.
+func registerSearchRoutes(api chi.Router, state *service.AppState) {
+	api.Get("/search/index", apiGlobalSearch(state))
+	api.Post("/search/reindex", apiWithCSRF(state, apiReindexSearch(state)))
+	api.Get("/search/status", apiSearchStatus(state))
+}

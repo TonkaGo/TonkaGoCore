@@ -8,6 +8,7 @@ import (
 	"github.com/tonkago/tonkago/internal/cache"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/jobs"
+	"github.com/tonkago/tonkago/internal/search"
 )
 
 // AppState bundles everything handlers need. Dependencies are wired in
@@ -36,6 +37,9 @@ type AppState struct {
 	// Jobs runs asynchronous background jobs; nil in tests without a
 	// manager.
 	Jobs *jobs.Manager
+	// Search drives the element index (OpenSearch when configured);
+	// nil disables the index and the global search falls back to SQL.
+	Search *search.Service
 }
 
 // NewAppState wires the state; bricks and editables default to empty

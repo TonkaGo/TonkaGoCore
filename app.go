@@ -22,9 +22,11 @@ import (
 	"github.com/tonkago/tonkago/internal/admin"
 	"github.com/tonkago/tonkago/internal/bricks"
 	"github.com/tonkago/tonkago/internal/cache"
+	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/storage"
 	"github.com/tonkago/tonkago/internal/store"
@@ -258,6 +260,14 @@ func serve(ctx context.Context) error {
 	state.Cache = appCache
 	state.Jobs = jobManager
 
+	// Element search (OpenSearch when configured): the event wiring
+	// keeps the index fresh, /search/reindex reloads everything as a
+	// background job.
+	if config.SearchURL != "" {
+		state.Search = wireSearch(ctx, state, hub)
+		slog.Info("opensearch search enabled", "url", config.SearchURL)
+	}
+
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)
 	adminRouter := admin.Router(state, templates)
@@ -396,4 +406,224 @@ func initLogging(filter string) error {
 	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
 	return nil
+}
+
+// wireSearch builds the search service (OpenSearch engine plus the
+// element loaders) and subscribes it to the event hub so the index
+// stays fresh without a full reindex.
+func wireSearch(ctx context.Context, state *service.AppState, hub *events.Hub) *search.Service {
+	engine := search.NewOpenSearch(state.Config.SearchURL)
+	if err := engine.Ping(ctx); err != nil {
+		slog.Warn("opensearch not reachable, search disabled", "error", err)
+		return nil
+	}
+	adminAccess := core.UserAccess{IsAdmin: true}
+
+	// documentLoader walks the document tree.
+	documentLoader := func(ctx context.Context) ([]search.Element, error) {
+		elements := []search.Element{}
+		var walk func(parentID int64) error
+		walk = func(parentID int64) error {
+			children, err := state.Documents.ListChildren(ctx, adminAccess, parentID)
+			if err != nil {
+				return err
+			}
+			for _, document := range children {
+				elements = append(elements, search.Element{
+					Kind: search.KindDocument, ID: document.ID, Path: document.Path,
+					Title: document.SeoTitle, Language: document.Language,
+					Published: document.Published, UpdatedAt: document.UpdatedAt,
+				})
+				// Links hold no children (backend refuses moves under
+				// them); every other type can nest.
+				if document.Type != "link" {
+					if err := walk(document.ID); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		}
+		roots, err := state.Documents.ListRoots(ctx, adminAccess)
+		if err != nil {
+			return nil, err
+		}
+		for _, document := range roots {
+			elements = append(elements, search.Element{
+				Kind: search.KindDocument, ID: document.ID, Path: document.Path,
+				Title: document.SeoTitle, Language: document.Language,
+				Published: document.Published, UpdatedAt: document.UpdatedAt,
+			})
+			if document.Type != "link" {
+				if err := walk(document.ID); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return elements, nil
+	}
+
+	// objectLoader walks the object tree.
+	objectLoader := func(ctx context.Context) ([]search.Element, error) {
+		elements := []search.Element{}
+		var walk func(parentID int64) error
+		walk = func(parentID int64) error {
+			children, err := state.Objects.ListChildren(ctx, adminAccess, parentID)
+			if err != nil {
+				return err
+			}
+			for _, object := range children {
+				elements = append(elements, search.Element{
+					Kind: search.KindObject, ID: object.ID, Path: object.Path,
+					Title: object.Key, Published: object.Published, UpdatedAt: object.UpdatedAt,
+				})
+				if object.Type == "folder" {
+					if err := walk(object.ID); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		}
+		roots, err := state.Objects.ListRoots(ctx, adminAccess)
+		if err != nil {
+			return nil, err
+		}
+		for _, object := range roots {
+			elements = append(elements, search.Element{
+				Kind: search.KindObject, ID: object.ID, Path: object.Path,
+				Title: object.Key, Published: object.Published, UpdatedAt: object.UpdatedAt,
+			})
+			if object.Type == "folder" {
+				if err := walk(object.ID); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return elements, nil
+	}
+
+	// assetLoader walks the asset tree.
+	assetLoader := func(ctx context.Context) ([]search.Element, error) {
+		elements := []search.Element{}
+		var walk func(parentID int64) error
+		walk = func(parentID int64) error {
+			children, err := state.Assets.ListChildren(ctx, adminAccess, parentID)
+			if err != nil {
+				return err
+			}
+			for _, asset := range children {
+				elements = append(elements, search.Element{
+					Kind: search.KindAsset, ID: asset.ID, Path: asset.Path,
+					Title: asset.Filename, Published: true, UpdatedAt: parseAssetTime(asset.UpdatedAt),
+				})
+				if asset.Type == "folder" {
+					if err := walk(asset.ID); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		}
+		roots, err := state.Assets.ListRoots(ctx, adminAccess)
+		if err != nil {
+			return nil, err
+		}
+		for _, asset := range roots {
+			elements = append(elements, search.Element{
+				Kind: search.KindAsset, ID: asset.ID, Path: asset.Path,
+				Title: asset.Filename, Published: true, UpdatedAt: parseAssetTime(asset.UpdatedAt),
+			})
+			if asset.Type == "folder" {
+				if err := walk(asset.ID); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return elements, nil
+	}
+
+	searchService := search.NewService(engine, documentLoader, objectLoader, assetLoader)
+
+	// Index on events: publishes/saves/moves update, deletes remove.
+	subscription, eventStream := hub.Subscribe()
+	go func() {
+		defer hub.Unsubscribe(subscription)
+		for event := range eventStream {
+			if event.ID < 1 {
+				continue
+			}
+			eventCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			switch {
+			case strings.HasSuffix(event.Type, ".deleted"):
+				if err := searchService.RemoveElement(eventCtx, event.Kind, event.ID); err != nil {
+					slog.Warn("search remove failed", "kind", event.Kind, "id", event.ID, "error", err)
+				}
+			case strings.HasPrefix(event.Type, "document."),
+				strings.HasPrefix(event.Type, "object."),
+				strings.HasPrefix(event.Type, "asset."):
+				if err := indexElement(eventCtx, searchService, state, event.Kind, event.ID); err != nil {
+					slog.Warn("search index failed", "kind", event.Kind, "id", event.ID, "error", err)
+				}
+			}
+			cancel()
+		}
+	}()
+	return searchService
+}
+
+// indexElement loads one element (admin view) and stores its
+// projection in the index.
+func indexElement(ctx context.Context, searchService *search.Service, state *service.AppState, kind string, id int64) error {
+	adminAccess := core.UserAccess{IsAdmin: true}
+	switch kind {
+	case search.KindDocument:
+		document, err := state.Documents.Get(ctx, adminAccess, id)
+		if err != nil {
+			return err
+		}
+		if document == nil {
+			return searchService.RemoveElement(ctx, kind, id)
+		}
+		return searchService.IndexElement(ctx, search.Element{
+			Kind: search.KindDocument, ID: document.ID, Path: document.Path,
+			Title: document.SeoTitle, Language: document.Language,
+			Published: document.Published, UpdatedAt: document.UpdatedAt,
+		})
+	case search.KindObject:
+		object, err := state.Objects.Get(ctx, adminAccess, id)
+		if err != nil {
+			return err
+		}
+		if object == nil {
+			return searchService.RemoveElement(ctx, kind, id)
+		}
+		return searchService.IndexElement(ctx, search.Element{
+			Kind: search.KindObject, ID: object.ID, Path: object.Path,
+			Title: object.Key, Published: object.Published, UpdatedAt: object.UpdatedAt,
+		})
+	case search.KindAsset:
+		asset, err := state.Assets.Get(ctx, adminAccess, id)
+		if err != nil {
+			return err
+		}
+		if asset == nil {
+			return searchService.RemoveElement(ctx, kind, id)
+		}
+		return searchService.IndexElement(ctx, search.Element{
+			Kind: search.KindAsset, ID: asset.ID, Path: asset.Path,
+			Title: asset.Filename, Published: true, UpdatedAt: parseAssetTime(asset.UpdatedAt),
+		})
+	}
+	return nil
+}
+
+// parseAssetTime parses the asset updated_at string (RFC3339; zero on
+// failure).
+func parseAssetTime(value string) time.Time {
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}
+	}
+	return parsed
 }
