@@ -50,11 +50,3 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	state.Editables, _ = bricks.LoadEditables("")
 	return state
 }
-
-// Emit publishes an event when the state carries a hub (nil-safe); the
-// timestamp is stamped by the hub.
-func (s *AppState) Emit(event events.Event) {
-	if s.Events != nil {
-		s.Events.Publish(event)
-	}
-}

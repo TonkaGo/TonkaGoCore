@@ -81,6 +81,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if cacheKey != "" {
 		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "public, max-age=60")
 			w.Header().Set("X-Tonkago-Cache", "hit")
 			_, _ = w.Write([]byte(html))
 			return
@@ -131,6 +132,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=60")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(html))
 }

@@ -74,20 +74,17 @@ func NewHub() *Hub {
 }
 
 // Publish delivers the event to every subscriber (non-blocking; the
-// timestamp is stamped here so all clients see the same value).
+// timestamp is stamped here so all clients see the same value). Sends
+// happen under the read lock so Unsubscribe cannot close a channel
+// while it is being sent to.
 func (h *Hub) Publish(event Event) {
 	event.Time = time.Now().UTC()
 	h.mu.RLock()
+	defer h.mu.RUnlock()
 	if h.closed {
-		h.mu.RUnlock()
 		return
 	}
-	targets := make([]*subscriber, 0, len(h.subscribers))
 	for _, sub := range h.subscribers {
-		targets = append(targets, sub)
-	}
-	h.mu.RUnlock()
-	for _, sub := range targets {
 		select {
 		case sub.ch <- event:
 		default:
