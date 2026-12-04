@@ -12,9 +12,12 @@ type User struct {
 	Language     string
 	IsAdmin      bool
 	Active       bool
-	LastLoginAt  *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// Perspective is the studio area the user lands in
+	// ('content' | 'admin'); admins may switch freely.
+	Perspective string
+	LastLoginAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // NewUser holds the fields required to create a user.

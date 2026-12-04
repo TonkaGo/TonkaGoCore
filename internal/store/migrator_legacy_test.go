@@ -146,8 +146,8 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 21 {
-		t.Fatalf("applied migrations = %d, want 21 (14 imported + 7 applied)", applied)
+	if applied != 22 {
+		t.Fatalf("applied migrations = %d, want 22 (14 imported + 8 applied)", applied)
 	}
 
 	var legacyExists bool

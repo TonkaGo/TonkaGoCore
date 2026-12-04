@@ -117,6 +117,22 @@ func (r *Users) Update(ctx context.Context, id int64, email, displayName, langua
 	return mapUser(row), nil
 }
 
+// SetPerspective stores the user's default studio area;
+// ErrNotFound when the user is missing.
+func (r *Users) SetPerspective(ctx context.Context, id int64, perspective string) error {
+	affected, err := r.queries.SetUserPerspective(ctx, sqlc.SetUserPerspectiveParams{
+		ID:          id,
+		Perspective: perspective,
+	})
+	if err != nil {
+		return mapError(err)
+	}
+	if affected == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
 func mapUser(row sqlc.User) core.User {
 	var lastLogin *time.Time
 	if row.LastLoginAt.Valid {
@@ -132,6 +148,7 @@ func mapUser(row sqlc.User) core.User {
 		Language:     row.Language,
 		IsAdmin:      row.IsAdmin,
 		Active:       row.Active,
+		Perspective:  row.Perspective,
 		LastLoginAt:  lastLogin,
 		CreatedAt:    row.CreatedAt.Time,
 		UpdatedAt:    row.UpdatedAt.Time,

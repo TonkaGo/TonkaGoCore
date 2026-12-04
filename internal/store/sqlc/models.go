@@ -311,6 +311,7 @@ type User struct {
 	LastLoginAt  pgtype.Timestamptz
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+	Perspective  string
 }
 
 type UserRole struct {

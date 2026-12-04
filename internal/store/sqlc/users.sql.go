@@ -13,7 +13,7 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash, display_name, language, is_admin)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, username, email, password_hash, display_name, language,
-          is_admin, active, last_login_at, created_at, updated_at
+          is_admin, active, last_login_at, created_at, updated_at, perspective
 `
 
 type CreateUserParams struct {
@@ -47,13 +47,14 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Perspective,
 	)
 	return i, err
 }
 
 const findUserByID = `-- name: FindUserByID :one
 SELECT id, username, email, password_hash, display_name, language,
-       is_admin, active, last_login_at, created_at, updated_at
+       is_admin, active, last_login_at, created_at, updated_at, perspective
 FROM users WHERE id = $1
 `
 
@@ -72,13 +73,14 @@ func (q *Queries) FindUserByID(ctx context.Context, id int64) (User, error) {
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Perspective,
 	)
 	return i, err
 }
 
 const findUserByUsername = `-- name: FindUserByUsername :one
 SELECT id, username, email, password_hash, display_name, language,
-       is_admin, active, last_login_at, created_at, updated_at
+       is_admin, active, last_login_at, created_at, updated_at, perspective
 FROM users WHERE username = $1
 `
 
@@ -97,13 +99,14 @@ func (q *Queries) FindUserByUsername(ctx context.Context, username string) (User
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Perspective,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
 SELECT id, username, email, password_hash, display_name, language,
-       is_admin, active, last_login_at, created_at, updated_at
+       is_admin, active, last_login_at, created_at, updated_at, perspective
 FROM users ORDER BY username
 `
 
@@ -128,6 +131,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.LastLoginAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Perspective,
 		); err != nil {
 			return nil, err
 		}
@@ -145,6 +149,23 @@ UPDATE users SET last_login_at = now(), updated_at = now() WHERE id = $1
 
 func (q *Queries) RecordUserLogin(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, recordUserLogin, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUserPerspective = `-- name: SetUserPerspective :execrows
+UPDATE users SET perspective = $2, updated_at = now() WHERE id = $1
+`
+
+type SetUserPerspectiveParams struct {
+	ID          int64
+	Perspective string
+}
+
+func (q *Queries) SetUserPerspective(ctx context.Context, arg SetUserPerspectiveParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserPerspective, arg.ID, arg.Perspective)
 	if err != nil {
 		return 0, err
 	}
@@ -172,7 +193,7 @@ const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users SET email = $2, display_name = $3, language = $4, active = $5, updated_at = now()
 WHERE id = $1
 RETURNING id, username, email, password_hash, display_name, language,
-          is_admin, active, last_login_at, created_at, updated_at
+          is_admin, active, last_login_at, created_at, updated_at, perspective
 `
 
 type UpdateUserProfileParams struct {
@@ -204,6 +225,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Perspective,
 	)
 	return i, err
 }
