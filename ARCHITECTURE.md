@@ -94,10 +94,20 @@ Konkrete Versionen werden beim Anlegen per `go get` bestimmt und in `go.mod`/`go
 
 ## 3. Projektstruktur
 
+TonkaGo ist Pimcore-artig in **Bundles** gedacht: das **Core-Package**
+(dieses Repo, Go-Modul `github.com/tonkago/tonkago` — Clients require es
+als Abhängigkeit), das **TonkaGo-Studio** (React-SPA, hier unter
+`studio/`, im Image als `admin-dist`) und **Erweiterungen** (Bricks
+`TonkaGo/TonkaGoBricks`, Editables, Themes — projektspezifisch). Das
+Kundenprojekt startet mit `TonkaGo/skeleton`: `cmd/tonkago/main.go`
+bootstrapt `tonkago.Run`, das Theme liegt unter `templates/`, der
+Data-Dir ist `var/` (`TONKAGO_DATA_DIR`, Pimcore-artig).
+
 ```
-tonkago/
+tonkago/                          # Core-Repo (= Go-Modul)
 ├── go.mod
-├── embed.go                  # Paket tonkago: exportiert eingebettete Dateisysteme (siehe unten)
+├── embed.go                      # Paket tonkago: exportiert eingebettete Dateisysteme (siehe unten)
+├── app.go                        # tonkago.Run: die öffentliche CLI-API (serve, migrate, user, cache)
 ├── ARCHITECTURE.md
 ├── AGENTS.md
 ├── docker-compose.yml
@@ -109,15 +119,15 @@ tonkago/
 │   └── site/                 # Site-Templates (SSR; das Studio rendert client-seitig)
 ├── static/
 │   └── site/                 # Logos, Favicons, Fonts (Auslieferung folgt)
-├── frontend/                 # TonkaGo-Studio (Vite + TypeScript, bun)
+├── studio/                   # TonkaGo-Studio (Vite + TypeScript, bun)
 │   ├── src/
 │   │   ├── styles/           # _variables.scss, _mixins.scss, _base.scss, main.scss
 │   │   ├── api/              # generierte Typen + fetch-Client (VITE_API_BASE_URL)
 │   │   ├── studio/           # StudioLayout, Baum, Multi-Tab-Workspace (zustand)
-│   │   └── shared/           # UI-Bausteine
+│   │   └── ui/               # Modal-Dialoge, Icons, Material-Symbols-Subset
 │   └── vite.config.ts
 ├── cmd/
-│   └── tonkago/               # main.go: serve, migrate, user, cache ...
+│   └── tonkago/               # dünner main.go → tonkago.Run
 ├── internal/
 │   ├── core/                 # Domänentypen, Fehler, Berechtigungslogik (kein I/O)
 │   ├── core/fields/          # Schema-Welt: Field-Registry, ein File pro Feldtyp
@@ -125,8 +135,14 @@ tonkago/
 │   ├── store/                # Repositories (sqlc/pgx), Pool, Migrator, alle SQL-Statements
 │   ├── service/              # Use-Cases, Config, AuthService, AppState; orchestriert Repos + Storage + Rechte
 │   ├── render/               # Template-Setup, Render-Kontext, Editables, Navigation, SEO-Helfer
-│   ├── web/                  # Site-Routing und Auslieferung
-│   └── admin/                # Admin-JSON-API (/admin/api/v1) + SPA-Auslieferung
+│   ├── web/                  # Site-Routing und Auslieferung (+ SSR-Output-Cache)
+│   ├── admin/                # Admin-JSON-API (/admin/api/v1) + SPA-Auslieferung + SSE/Jobs
+│   ├── cache/                # Cache-Interface: in-mem default, Redis (TONKAGO_CACHE_URL)
+│   ├── events/               # Studio-Event-Hub → SSE /admin/api/v1/events
+│   ├── jobs/                 # Hintergrund-Job-Engine (Progress, Cancel)
+│   ├── bricks/               # Loader/Seeds für Ordner-Erweiterungen
+│   ├── storage/              # Content-Addressed Storage (lokal, S3 später)
+│   └── imaging/              # Thumbnail-/Bildverarbeitung (reines Go)
 ├── deploy/helm/tonkago/
 ├── docs/
 ├── .github/workflows/
@@ -135,8 +151,8 @@ tonkago/
 
 **Hinweis zu `embed.go`:** `go:embed` kann nicht in übergeordnete Verzeichnisse greifen. Deshalb liegt
 `embed.go` im Repository-Root und exportiert `TemplatesFS`, `StaticFS` und `MigrationsFS`, die in
-`cmd/tonkago` an die Pakete übergeben werden. Die Pakete selbst importieren das Root-Paket nicht.
-Das gebaute Studio (`frontend/dist/`) wird **nicht** eingebettet, sondern als Ordner im Image
+`app.go` an die Pakete übergeben werden. Die Pakete selbst importieren das Root-Paket nicht.
+Das gebaute Studio (`studio/dist/`) wird **nicht** eingebettet, sondern als Ordner im Image
 ausgeliefert und über `TONKAGO_ADMIN_DIST_DIR` gefunden (§15.1).
 
 ### Abhängigkeitsregeln (strikt)

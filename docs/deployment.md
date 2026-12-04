@@ -36,15 +36,37 @@ Generate a session secret with `openssl rand -hex 48` (96 characters).
 `TONKAGO_DATA_DIR` contains:
 
 ```
-data/
-├── templates/   # overrides built-in templates by file name
+var/
+├── templates/   # default location of the active theme (TONKAGO_THEMES_DIR)
 ├── static/      # own static assets
 ├── storage/     # uploads/assets
+├── cache/       # local cache files
 └── extensions/  # extensions/plugins (post-v1)
 ```
 
-Templates from the image are loaded first, then `data/templates` overrides files
+Project-owned paths are configurable (Pimcore style — a project owns its
+theme, bricks and data while the CMS core is a Go dependency):
+
+| Variable | Default | Content |
+|---|---|---|
+| `TONKAGO_DATA_DIR` | `./var` | Mutable data (storage, cache, static, extensions) |
+| `TONKAGO_THEMES_DIR` | `<data>/templates` | Active site theme (customer-owned, core never writes here) |
+| `TONKAGO_BRICKS_DIR` | `<data>/bricks` | Brick extensions (seeded once, then operator-owned) |
+| `TONKAGO_EDITABLES_DIR` | `<data>/editables` | Additional editable types (base types are fixed in the core) |
+
+Templates from the image are loaded first, then the theme directory overrides files
 with the same name. An update never overwrites user templates.
+
+## Cache (Redis)
+
+The public SSR output is cached in a shared cache with tag based
+invalidation: every document, object or asset mutation invalidates it.
+Without configuration an in-process memory cache is used; set
+`TONKAGO_CACHE_URL=redis://host:6379` to share the cache across
+instances. `TONKAGO_SSR_CACHE_TTL` (seconds, default 300, 0 = off)
+limits the page lifetime. `tonkago cache clear` empties the Redis cache
+(prefixed keys only). For production set a Redis password
+(`redis://:password@host:6379`).
 
 ## Docker Compose
 
