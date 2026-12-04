@@ -374,17 +374,6 @@
 
 // --- assets ---
 
-.tree-actions {
-  display: flex;
-  gap: var(--tonkago-space-1);
-  margin-bottom: var(--tonkago-space-2);
-
-  button {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.85rem;
-  }
-}
-
 .asset-layout {
   display: flex;
   gap: var(--tonkago-space-4);
