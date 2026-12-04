@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/service"
-	"github.com/patina-cms/patina/internal/store"
-	"github.com/patina-cms/patina/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/dbtest"
 )
 
 func newAuthService(t *testing.T) (service.AuthService, *dbtest.DB) {

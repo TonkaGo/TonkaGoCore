@@ -68,6 +68,8 @@ type Document struct {
 	CreatedBy          *int64
 	CreatedAt          pgtype.Timestamptz
 	UpdatedAt          pgtype.Timestamptz
+	LinkDocumentID     *int64
+	LinkAssetID        *int64
 }
 
 type DocumentEditable struct {

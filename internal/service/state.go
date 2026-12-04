@@ -4,11 +4,11 @@ import (
 	"github.com/alexedwards/scs/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/patina-cms/patina/internal/bricks"
+	"github.com/tonkago/tonkago/internal/bricks"
 )
 
 // AppState bundles everything handlers need. Dependencies are wired in
-// cmd/patina; there is no mutable global state.
+// cmd/tonkago; there is no mutable global state.
 type AppState struct {
 	Config     Config
 	Pool       *pgxpool.Pool

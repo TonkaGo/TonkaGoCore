@@ -1,8 +1,8 @@
 {{ if .asset_url }}
-<figure class="patina-image">
+<figure class="tonkago-image">
   <img src="{{ .asset_url }}" alt="{{ .caption }}" style="max-width:100%">
   {{ if .caption }}<figcaption>{{ .caption }}</figcaption>{{ end }}
 </figure>
 {{ else }}
-<p class="patina-empty">Kein Bild gewählt.</p>
+<p class="tonkago-empty">Kein Bild gewählt.</p>
 {{ end }}

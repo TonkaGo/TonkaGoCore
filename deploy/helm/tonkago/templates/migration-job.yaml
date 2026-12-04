@@ -1,15 +1,15 @@
 {{- if .Values.migration.enabled }}
 {{- /*
   Runs before an upgrade, while the Secret from the previous release still
-  exists. A fresh install is migrated by `patina serve`, which runs the
+  exists. A fresh install is migrated by `tonkago serve`, which runs the
   embedded migrations at startup. Migrations are idempotent.
 */}}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "patina.fullname" . }}-migrate
+  name: {{ include "tonkago.fullname" . }}-migrate
   labels:
-    {{- include "patina.labels" . | nindent 4 }}
+    {{- include "tonkago.labels" . | nindent 4 }}
   annotations:
     "helm.sh/hook": pre-upgrade
     "helm.sh/hook-weight": "-5"
@@ -20,10 +20,10 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "patina.selectorLabels" . | nindent 8 }}
+        {{- include "tonkago.selectorLabels" . | nindent 8 }}
     spec:
       restartPolicy: Never
-      serviceAccountName: {{ include "patina.serviceAccountName" . }}
+      serviceAccountName: {{ include "tonkago.serviceAccountName" . }}
       automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
@@ -37,15 +37,15 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          command: ["/app/patina", "migrate"]
+          command: ["/app/tonkago", "migrate"]
           env:
-            - name: PATINA_DATABASE_URL
+            - name: TONKAGO_DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "patina.secretName" . }}
+                  name: {{ include "tonkago.secretName" . }}
                   key: database-url
-            - name: PATINA_LOG
-              value: {{ .Values.patina.log | quote }}
+            - name: TONKAGO_LOG
+              value: {{ .Values.tonkago.log | quote }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
 {{- end }}

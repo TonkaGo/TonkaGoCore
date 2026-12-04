@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/patina-cms/patina/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/store/dbtest"
 )
 
-func clearPatinaEnv(t *testing.T) {
+func clearTonkaGoEnv(t *testing.T) {
 	t.Helper()
 	for _, env := range os.Environ() {
-		if strings.HasPrefix(env, "PATINA_") {
+		if strings.HasPrefix(env, "TONKAGO_") {
 			key, _, _ := strings.Cut(env, "=")
 			_ = os.Unsetenv(key)
 		}
@@ -28,13 +28,13 @@ func clearPatinaEnv(t *testing.T) {
 }
 
 func TestDispatchesVersionAndHelp(t *testing.T) {
-	clearPatinaEnv(t)
+	clearTonkaGoEnv(t)
 
 	var stdout bytes.Buffer
 	if err := run([]string{"version"}, &stdout); err != nil {
 		t.Fatalf("version: %v", err)
 	}
-	if got := stdout.String(); got != fmt.Sprintf("patina %s\n", version) {
+	if got := stdout.String(); got != fmt.Sprintf("tonkago %s\n", version) {
 		t.Fatalf("version output = %q", got)
 	}
 
@@ -42,7 +42,7 @@ func TestDispatchesVersionAndHelp(t *testing.T) {
 	if err := run([]string{"--version"}, &stdout); err != nil {
 		t.Fatalf("--version: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "patina") {
+	if !strings.Contains(stdout.String(), "tonkago") {
 		t.Fatalf("--version output = %q", stdout.String())
 	}
 
@@ -50,7 +50,7 @@ func TestDispatchesVersionAndHelp(t *testing.T) {
 	if err := run([]string{"help"}, &stdout); err != nil {
 		t.Fatalf("help: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "patina serve") {
+	if !strings.Contains(stdout.String(), "tonkago serve") {
 		t.Fatalf("help output = %q", stdout.String())
 	}
 
@@ -65,7 +65,7 @@ func TestDispatchesVersionAndHelp(t *testing.T) {
 
 func TestUnknownCommandPrintsHelp(t *testing.T) {
 	err := run([]string{"nonsense"}, &bytes.Buffer{})
-	if err == nil || !strings.Contains(err.Error(), "unknown command: nonsense") || !strings.Contains(err.Error(), "patina serve") {
+	if err == nil || !strings.Contains(err.Error(), "unknown command: nonsense") || !strings.Contains(err.Error(), "tonkago serve") {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -76,19 +76,19 @@ func TestUnknownCommandPrintsHelp(t *testing.T) {
 }
 
 func TestUserPasswordComesFromEnv(t *testing.T) {
-	clearPatinaEnv(t)
+	clearTonkaGoEnv(t)
 	_, err := userPassword()
-	if err == nil || !strings.Contains(err.Error(), "set PATINA_USER_PASSWORD") {
+	if err == nil || !strings.Contains(err.Error(), "set TONKAGO_USER_PASSWORD") {
 		t.Fatalf("missing password = %v", err)
 	}
 
-	t.Setenv("PATINA_USER_PASSWORD", "short")
+	t.Setenv("TONKAGO_USER_PASSWORD", "short")
 	_, err = userPassword()
-	if err == nil || !strings.Contains(err.Error(), "PATINA_USER_PASSWORD must be at least 8 characters") {
+	if err == nil || !strings.Contains(err.Error(), "TONKAGO_USER_PASSWORD must be at least 8 characters") {
 		t.Fatalf("short password = %v", err)
 	}
 
-	t.Setenv("PATINA_USER_PASSWORD", "long-enough-password")
+	t.Setenv("TONKAGO_USER_PASSWORD", "long-enough-password")
 	password, err := userPassword()
 	if err != nil || password != "long-enough-password" {
 		t.Fatalf("valid password = %q, err %v", password, err)
@@ -97,7 +97,7 @@ func TestUserPasswordComesFromEnv(t *testing.T) {
 
 func TestMigrateAndStatus(t *testing.T) {
 	db := dbtest.New(t)
-	t.Setenv("PATINA_DATABASE_URL", db.URL)
+	t.Setenv("TONKAGO_DATABASE_URL", db.URL)
 
 	var stdout bytes.Buffer
 	if err := run([]string{"migrate"}, &stdout); err != nil {
@@ -111,15 +111,15 @@ func TestMigrateAndStatus(t *testing.T) {
 	if err := run([]string{"migrate", "status"}, &stdout); err != nil {
 		t.Fatalf("migrate status: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "applied: 13, pending: 0") {
+	if !strings.Contains(stdout.String(), "applied: 14, pending: 0") {
 		t.Fatalf("status output = %q", stdout.String())
 	}
 }
 
 func TestUserLifecycle(t *testing.T) {
 	db := dbtest.New(t)
-	t.Setenv("PATINA_DATABASE_URL", db.URL)
-	t.Setenv("PATINA_USER_PASSWORD", "s3cret-password")
+	t.Setenv("TONKAGO_DATABASE_URL", db.URL)
+	t.Setenv("TONKAGO_USER_PASSWORD", "s3cret-password")
 
 	var stdout bytes.Buffer
 	if err := run([]string{"user", "create", "alice", "alice@example.com", "Alice", "--admin"}, &stdout); err != nil {
@@ -154,15 +154,15 @@ func TestUserLifecycle(t *testing.T) {
 func TestServeSmoke(t *testing.T) {
 	db := dbtest.New(t)
 
-	clearPatinaEnv(t)
-	t.Setenv("PATINA_DATABASE_URL", db.URL)
-	t.Setenv("PATINA_SESSION_SECRET", strings.Repeat("s", 64))
+	clearTonkaGoEnv(t)
+	t.Setenv("TONKAGO_DATABASE_URL", db.URL)
+	t.Setenv("TONKAGO_SESSION_SECRET", strings.Repeat("s", 64))
 	bindAddr := freePort(t)
-	t.Setenv("PATINA_BIND_ADDR", bindAddr)
-	t.Setenv("PATINA_COOKIE_SECURE", "false")
-	t.Setenv("PATINA_DATA_DIR", filepath.Join(t.TempDir(), "data"))
-	t.Setenv("PATINA_BUILTIN_TEMPLATES_DIR", "../../templates")
-	t.Setenv("PATINA_ADMIN_DIST_DIR", "../../frontend/dist")
+	t.Setenv("TONKAGO_BIND_ADDR", bindAddr)
+	t.Setenv("TONKAGO_COOKIE_SECURE", "false")
+	t.Setenv("TONKAGO_DATA_DIR", filepath.Join(t.TempDir(), "data"))
+	t.Setenv("TONKAGO_BUILTIN_TEMPLATES_DIR", "../../templates")
+	t.Setenv("TONKAGO_ADMIN_DIST_DIR", "../../frontend/dist")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -220,11 +220,11 @@ func TestServeSmoke(t *testing.T) {
 	}
 	adminBody, _ := io.ReadAll(response.Body)
 	_ = response.Body.Close()
-	// /admin serves the built Patina-Studio.
+	// /admin serves the built TonkaGo-Studio.
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("admin status = %d, want 200, body %q", response.StatusCode, adminBody)
 	}
-	if !strings.Contains(string(adminBody), "Patina-Studio") {
+	if !strings.Contains(string(adminBody), "TonkaGo-Studio") {
 		t.Fatalf("admin body = %q", adminBody)
 	}
 

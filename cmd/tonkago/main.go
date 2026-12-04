@@ -1,4 +1,4 @@
-// Command patina is the single binary: serve, migrate, user management
+// Command tonkago is the single binary: serve, migrate, user management
 // (ARCHITECTURE.md §15).
 package main
 
@@ -18,32 +18,32 @@ import (
 
 	"github.com/pressly/goose/v3"
 
-	"github.com/patina-cms/patina"
-	"github.com/patina-cms/patina/internal/admin"
-	"github.com/patina-cms/patina/internal/bricks"
-	"github.com/patina-cms/patina/internal/render"
-	"github.com/patina-cms/patina/internal/service"
-	"github.com/patina-cms/patina/internal/storage"
-	"github.com/patina-cms/patina/internal/store"
-	"github.com/patina-cms/patina/internal/store/sqlc"
-	"github.com/patina-cms/patina/internal/web"
+	"github.com/tonkago/tonkago"
+	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/bricks"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/storage"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/web"
 )
 
 // version is overridable at build time with -ldflags.
 var version = "0.1.0"
 
-const helpText = `patina - self-hosted Go CMS
+const helpText = `tonkago - self-hosted Go CMS
 
 Usage:
-  patina serve
-  patina migrate [status]
-  patina version
-  patina user create <username> <email> <display-name> [--admin]
-  patina user reset-password <username>
-  patina user list
-  patina cache clear
+  tonkago serve
+  tonkago migrate [status]
+  tonkago version
+  tonkago user create <username> <email> <display-name> [--admin]
+  tonkago user reset-password <username>
+  tonkago user list
+  tonkago cache clear
 
-Passwords are read from PATINA_USER_PASSWORD, never from arguments.`
+Passwords are read from TONKAGO_USER_PASSWORD, never from arguments.`
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
@@ -59,7 +59,7 @@ func run(args []string, stdout io.Writer) error {
 	}
 	switch command {
 	case "version", "--version", "-V":
-		_, _ = fmt.Fprintf(stdout, "patina %s\n", version)
+		_, _ = fmt.Fprintf(stdout, "tonkago %s\n", version)
 		return nil
 	case "help", "--help", "-h":
 		_, _ = fmt.Fprintln(stdout, helpText)
@@ -94,7 +94,7 @@ func migrate(ctx context.Context, stdout io.Writer) error {
 		return err
 	}
 	defer pool.Close()
-	if err := store.Migrate(ctx, config.URL, patina.MigrationsFS); err != nil {
+	if err := store.Migrate(ctx, config.URL, tonkago.MigrationsFS); err != nil {
 		return fmt.Errorf("applying migrations: %w", err)
 	}
 	_, _ = fmt.Fprintln(stdout, "migrations applied")
@@ -112,7 +112,7 @@ func migrateStatus(ctx context.Context, stdout io.Writer) error {
 	}
 	defer pool.Close()
 
-	status, err := store.MigrationStatus(ctx, config.URL, patina.MigrationsFS)
+	status, err := store.MigrationStatus(ctx, config.URL, tonkago.MigrationsFS)
 	if err != nil {
 		return err
 	}
@@ -152,11 +152,11 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
-	if err := store.Migrate(ctx, config.DatabaseURL, patina.MigrationsFS); err != nil {
+	if err := store.Migrate(ctx, config.DatabaseURL, tonkago.MigrationsFS); err != nil {
 		return fmt.Errorf("applying migrations: %w", err)
 	}
 
-	templates, err := render.LoadTemplateEngine(patina.TemplatesFS, config.TemplatesDir())
+	templates, err := render.LoadTemplateEngine(tonkago.TemplatesFS, config.TemplatesDir())
 	if err != nil {
 		return fmt.Errorf("loading templates: %w", err)
 	}
@@ -207,7 +207,7 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("binding %s: %w", config.BindAddr, err)
 	}
-	slog.Info("patina listening", "addr", config.BindAddr)
+	slog.Info("tonkago listening", "addr", config.BindAddr)
 
 	shutdownCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -229,7 +229,7 @@ func serve(ctx context.Context) error {
 func userCommand(ctx context.Context, args []string, stdout io.Writer) error {
 	if len(args) == 0 {
 		//nolint:staticcheck // the trailing dots belong to the usage text
-		return fmt.Errorf("usage: patina user create|reset-password|list ...")
+		return fmt.Errorf("usage: tonkago user create|reset-password|list ...")
 	}
 	config, err := service.LoadDatabaseConfig()
 	if err != nil {
@@ -299,17 +299,17 @@ func userCommand(ctx context.Context, args []string, stdout io.Writer) error {
 }
 
 func userPassword() (string, error) {
-	password, ok := os.LookupEnv("PATINA_USER_PASSWORD")
+	password, ok := os.LookupEnv("TONKAGO_USER_PASSWORD")
 	if !ok {
-		return "", fmt.Errorf("set PATINA_USER_PASSWORD (never pass passwords on the command line)")
+		return "", fmt.Errorf("set TONKAGO_USER_PASSWORD (never pass passwords on the command line)")
 	}
 	if len(password) < 8 {
-		return "", fmt.Errorf("PATINA_USER_PASSWORD must be at least 8 characters")
+		return "", fmt.Errorf("TONKAGO_USER_PASSWORD must be at least 8 characters")
 	}
 	return password, nil
 }
 
-// initLogging applies PATINA_LOG. Only the leading global level is applied
+// initLogging applies TONKAGO_LOG. Only the leading global level is applied
 // (per-module directives are not supported).
 func initLogging(filter string) error {
 	global := filter
@@ -329,7 +329,7 @@ func initLogging(filter string) error {
 	case "off":
 		level = slog.LevelError + 8
 	default:
-		return fmt.Errorf("invalid PATINA_LOG filter")
+		return fmt.Errorf("invalid TONKAGO_LOG filter")
 	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
 	return nil

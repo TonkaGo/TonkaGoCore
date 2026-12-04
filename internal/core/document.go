@@ -37,9 +37,18 @@ type Document struct {
 	NavHidden          bool
 	NavTarget          string
 	LinkTarget         string
-	CreatedBy          *int64
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	// Link documents reference a document or asset by ID (ReferenceCMS-
+	// style): the URL is resolved at read time so moves and renames
+	// keep working. LinkTarget holds the external target (URL,
+	// mailto:).
+	LinkDocumentID *int64
+	LinkAssetID    *int64
+	// ChildCount is the number of direct children; list queries fill
+	// it so the studio can hide the expand arrow for childless nodes.
+	ChildCount int
+	CreatedBy  *int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // DocumentEditable is one editable of a document (live state).
@@ -82,4 +91,7 @@ type NavEntry struct {
 	URL    string
 	Label  string
 	Active bool
+	// Children are the nested subpages (folders render as groups,
+	// pages nest their subpages).
+	Children []NavEntry
 }

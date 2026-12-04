@@ -28,7 +28,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 // Manifest is the brick.json file of an extension folder.

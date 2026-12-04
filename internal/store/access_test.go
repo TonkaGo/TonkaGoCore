@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/store"
-	"github.com/patina-cms/patina/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/dbtest"
 )
 
 func createAccessTestUser(db *dbtest.DB) (int64, error) {

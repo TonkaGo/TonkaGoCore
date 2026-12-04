@@ -1,15 +1,15 @@
-// Shared mixins for the Patina-Studio.
+// Shared mixins for the TonkaGo-Studio.
 
 @mixin focus-ring {
-  outline: 2px solid var(--patina-color-focus);
+  outline: 2px solid var(--tonkago-color-focus);
   outline-offset: 2px;
 }
 
 @mixin card {
-  background: var(--patina-color-surface);
-  border: 1px solid var(--patina-color-border);
-  border-radius: var(--patina-radius-md);
-  padding: var(--patina-space-4);
+  background: var(--tonkago-color-surface);
+  border: 1px solid var(--tonkago-color-border);
+  border-radius: var(--tonkago-radius-md);
+  padding: var(--tonkago-space-4);
 }
 
 @mixin reset-list {

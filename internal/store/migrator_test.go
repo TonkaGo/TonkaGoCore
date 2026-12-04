@@ -3,8 +3,8 @@ package store_test
 import (
 	"testing"
 
-	"github.com/patina-cms/patina/internal/store"
-	"github.com/patina-cms/patina/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/dbtest"
 )
 
 func TestMigrationsAreApplied(t *testing.T) {
@@ -16,8 +16,8 @@ func TestMigrationsAreApplied(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 13 {
-		t.Fatalf("applied migrations = %d, want 12", applied)
+	if applied != 14 {
+		t.Fatalf("applied migrations = %d, want 14", applied)
 	}
 	for _, table := range []string{
 		"users", "roles", "user_roles", "role_permissions", "role_workspaces",
@@ -77,9 +77,9 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 		)`); err != nil {
 		t.Fatalf("create legacy table: %v", err)
 	}
-	// All twelve migrations were successful under sqlx; after the transfer
+	// All fourteen migrations were successful under sqlx; after the transfer
 	// the goose registry must reflect the same history and apply nothing.
-	for _, version := range []int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13} {
+	for _, version := range []int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14} {
 		if _, err := db.Pool.Exec(db.Ctx,
 			"INSERT INTO _sqlx_migrations (version, description, success, execution_time) VALUES ($1, $2, true, 0)",
 			version, "legacy",
@@ -98,8 +98,8 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 13 {
-		t.Fatalf("applied migrations = %d, want 13 (imported from legacy table)", applied)
+	if applied != 14 {
+		t.Fatalf("applied migrations = %d, want 14 (imported from legacy table)", applied)
 	}
 
 	var legacyExists bool

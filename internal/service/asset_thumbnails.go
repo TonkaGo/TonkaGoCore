@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/imaging"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/imaging"
 )
 
 // Thumbnail renders one thumbnail config for an asset (images only) and

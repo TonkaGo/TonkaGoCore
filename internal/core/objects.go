@@ -104,7 +104,20 @@ type ObjectSummary struct {
 	ClassKey  string
 	Published bool
 	Data      json.RawMessage
+	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// ObjectGridFilter describes a studio object grid listing: one class
+// (or all), search term, published filter, order and pagination —
+// unlike the template listing it also serves unpublished objects.
+type ObjectGridFilter struct {
+	ClassKey  string // empty = all classes
+	Query     string
+	Published *bool
+	Order     string // "<column> asc|desc", validated in the store
+	Page      int
+	PerPage   int
 }
 
 // ListCondition is one condition of an object listing: a class field

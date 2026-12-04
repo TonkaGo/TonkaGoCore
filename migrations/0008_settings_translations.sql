@@ -11,7 +11,7 @@ CREATE TABLE settings (
 
 INSERT INTO settings (key, value) VALUES
   ('date_format', '"d.m.Y"'),
-  ('site_name', '"Patina"');
+  ('site_name', '"TonkaGo"');
 
 CREATE TABLE translations (
   key      TEXT NOT NULL,

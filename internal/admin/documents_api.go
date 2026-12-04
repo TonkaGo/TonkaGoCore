@@ -6,26 +6,29 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/service"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 func documentMap(document core.Document) map[string]any {
 	return map[string]any{
-		"id":          document.ID,
-		"site_id":     document.SiteID,
-		"parent_id":   document.ParentID,
-		"key":         document.Key,
-		"path":        document.Path,
-		"type":        document.Type,
-		"template":    document.Template,
-		"language":    document.Language,
-		"published":   document.Published,
-		"locked":      document.Locked,
-		"seo_title":   document.SeoTitle,
-		"nav_name":    document.NavName,
-		"link_target": document.LinkTarget,
-		"updated_at":  document.UpdatedAt,
+		"id":               document.ID,
+		"site_id":          document.SiteID,
+		"parent_id":        document.ParentID,
+		"key":              document.Key,
+		"path":             document.Path,
+		"type":             document.Type,
+		"template":         document.Template,
+		"language":         document.Language,
+		"published":        document.Published,
+		"locked":           document.Locked,
+		"seo_title":        document.SeoTitle,
+		"nav_name":         document.NavName,
+		"link_target":      document.LinkTarget,
+		"link_document_id": document.LinkDocumentID,
+		"link_asset_id":    document.LinkAssetID,
+		"child_count":      document.ChildCount,
+		"updated_at":       document.UpdatedAt,
 	}
 }
 
@@ -76,6 +79,7 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 				"key":              site.Key,
 				"name":             site.Name,
 				"default_language": site.DefaultLanguage,
+				"root_document_id": site.RootDocumentID,
 			})
 		}
 		writeJSON(w, http.StatusOK, rows)
@@ -278,6 +282,8 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			NavTitle       string `json:"nav_title"`
 			NavHidden      bool   `json:"nav_hidden"`
 			LinkTarget     string `json:"link_target"`
+			LinkDocumentID *int64 `json:"link_document_id"`
+			LinkAssetID    *int64 `json:"link_asset_id"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -294,6 +300,8 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			NavTitle:       request.NavTitle,
 			NavHidden:      request.NavHidden,
 			LinkTarget:     request.LinkTarget,
+			LinkDocumentID: request.LinkDocumentID,
+			LinkAssetID:    request.LinkAssetID,
 		})
 		if err != nil {
 			respondError(w, r, err)

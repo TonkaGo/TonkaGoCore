@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/core/fields"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
 )
 
 // ObjectClassStore is the persistence the class service needs;

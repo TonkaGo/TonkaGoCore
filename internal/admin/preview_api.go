@@ -8,8 +8,8 @@ package admin
 import (
 	"net/http"
 
-	"github.com/patina-cms/patina/internal/render"
-	"github.com/patina-cms/patina/internal/service"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngine) http.HandlerFunc {
@@ -63,6 +63,9 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 			// ReferenceCMS-style placements: {{ .Doc.Input "headline" }},
 			// {{ .Doc.Area "content" }} with editmode markers.
 			"Doc": render.NewDocumentView(r.Context(), editables, state.Bricks, state.Editables, previewAssetURL, true, state.Objects),
+			// Nested navigation so the preview shows the real page
+			// chrome (Unter-Seiten included).
+			"Navigation": state.Documents.Navigation(r.Context(), document),
 		}
 
 		html, err := templates.RenderLayout(layoutName, templateName, data)

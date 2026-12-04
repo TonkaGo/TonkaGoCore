@@ -1,4 +1,4 @@
-// Object tab of the Patina-Studio: create (ref 0) or edit an object with
+// Object tab of the TonkaGo-Studio: create (ref 0) or edit an object with
 // a form generated from the class definition, versioned saving, publish
 // actions and the version history with restore.
 import { useEffect, useMemo, useState } from "react";
@@ -175,7 +175,7 @@ export function ObjectTab({ objectId }: Props) {
         forceClose(activeKey);
         openObjectTab(created.id, created.path);
         // Tell the trees to reload so the new node appears.
-        window.dispatchEvent(new CustomEvent("patina:tree-changed"));
+        window.dispatchEvent(new CustomEvent("tonkago:tree-changed"));
         return;
       }
       const result = await api.saveObject(csrfToken ?? "", objectId, buildData(), baseVersion);
@@ -215,7 +215,7 @@ export function ObjectTab({ objectId }: Props) {
       setBaseVersion(refreshed.versions[0]?.number ?? 0);
       setPublished(refreshed.object.published);
       // Publish state changes matter for the tree markers.
-      window.dispatchEvent(new CustomEvent("patina:tree-changed"));
+      window.dispatchEvent(new CustomEvent("tonkago:tree-changed"));
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -252,7 +252,7 @@ export function ObjectTab({ objectId }: Props) {
       await api.deleteObject(csrfToken ?? "", objectId);
       setDirty(activeKey, false);
       forceClose(activeKey);
-      window.dispatchEvent(new CustomEvent("patina:tree-changed"));
+      window.dispatchEvent(new CustomEvent("tonkago:tree-changed"));
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);

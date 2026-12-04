@@ -2,9 +2,9 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "patina.fullname" . }}-data
+  name: {{ include "tonkago.fullname" . }}-data
   labels:
-    {{- include "patina.labels" . | nindent 4 }}
+    {{- include "tonkago.labels" . | nindent 4 }}
 spec:
   accessModes:
     - {{ .Values.persistence.accessMode }}

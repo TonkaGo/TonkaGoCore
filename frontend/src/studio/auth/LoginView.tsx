@@ -1,4 +1,4 @@
-// Login view of the Patina-Studio: talks to POST /admin/api/v1/auth/login
+// Login view of the TonkaGo-Studio: talks to POST /admin/api/v1/auth/login
 // and forwards successful logins to the studio workspace.
 import { FormEvent, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -35,7 +35,7 @@ export function LoginView() {
 
   return (
     <main className="login">
-      <h1>Patina</h1>
+      <h1>TonkaGo</h1>
       {error && (
         <p role="alert" className="login-error">
           {error}

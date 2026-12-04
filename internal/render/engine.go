@@ -1,7 +1,7 @@
 // Package render holds the template engine with a built-in / user-override
 // split (ARCHITECTURE.md §15.1): built-in templates ship inside the
 // image, a deployment overrides any of them by placing a file with the same
-// relative name under PATINA_DATA_DIR/templates.
+// relative name under TONKAGO_DATA_DIR/templates.
 package render
 
 import (

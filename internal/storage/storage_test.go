@@ -16,23 +16,23 @@ func TestSaveOpenSizeDeleteRoundtrip(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	checksum, size, err := store.Save(ctx, bytes.NewReader([]byte("patina-content")), "bin")
+	checksum, size, err := store.Save(ctx, bytes.NewReader([]byte("tonkago-content")), "bin")
 	if err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	if size != 14 {
+	if size != 15 {
 		t.Fatalf("size = %d", size)
 	}
 	if len(checksum) != 64 {
 		t.Fatalf("checksum = %s", checksum)
 	}
 	key := checksum[0:2] + "/" + checksum[2:4] + "/" + checksum + ".bin"
-	if got, _ := store.Size(ctx, key); got != 14 {
+	if got, _ := store.Size(ctx, key); got != 15 {
 		t.Fatalf("stored size = %d", got)
 	}
 
 	// Same content deduplicates to the same key.
-	checksum2, _, err := store.Save(ctx, bytes.NewReader([]byte("patina-content")), "bin")
+	checksum2, _, err := store.Save(ctx, bytes.NewReader([]byte("tonkago-content")), "bin")
 	if err != nil {
 		t.Fatalf("save again: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestSaveOpenSizeDeleteRoundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	if string(content) != "patina-content" {
+	if string(content) != "tonkago-content" {
 		t.Fatalf("content = %q", content)
 	}
 

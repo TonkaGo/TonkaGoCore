@@ -1,0 +1,70 @@
+package admin
+
+// GET /objects/grid: the studio object grid (ReferenceCMS-style table of
+// objects with search, order and pagination — unpublished included).
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
+)
+
+func apiObjectGrid(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		query := r.URL.Query()
+		filter := core.ObjectGridFilter{
+			ClassKey: query.Get("class"),
+			Query:    query.Get("q"),
+			Order:    query.Get("order"),
+		}
+		if raw := query.Get("published"); raw != "" {
+			published, err := strconv.ParseBool(raw)
+			if err != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges published.", nil)
+				return
+			}
+			filter.Published = &published
+		}
+		if raw := query.Get("page"); raw != "" {
+			if page, err := strconv.Atoi(raw); err == nil && page > 0 {
+				filter.Page = page
+			}
+		}
+		if raw := query.Get("per_page"); raw != "" {
+			if perPage, err := strconv.Atoi(raw); err == nil && perPage > 0 {
+				filter.PerPage = perPage
+			}
+		}
+		page, err := state.Objects.GridForStudio(r.Context(), access, filter)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(page.Items))
+		for _, item := range page.Items {
+			rows = append(rows, map[string]any{
+				"id":         item.ID,
+				"key":        item.Key,
+				"path":       item.Path,
+				"class":      item.ClassKey,
+				"published":  item.Published,
+				"data":       item.Data,
+				"created_at": item.CreatedAt,
+				"updated_at": item.UpdatedAt,
+			})
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"items":    rows,
+			"page":     page.Page,
+			"per_page": page.PerPage,
+			"total":    page.Total,
+			"pages":    page.Pages,
+		})
+	}
+}

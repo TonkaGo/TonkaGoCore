@@ -1,14 +1,14 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "patina.fullname" . }}
+  name: {{ include "tonkago.fullname" . }}
   labels:
-    {{- include "patina.labels" . | nindent 4 }}
+    {{- include "tonkago.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      {{- include "patina.selectorLabels" . | nindent 6 }}
+      {{- include "tonkago.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -17,7 +17,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "patina.selectorLabels" . | nindent 8 }}
+        {{- include "tonkago.selectorLabels" . | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -26,12 +26,12 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "patina.serviceAccountName" . }}
+      serviceAccountName: {{ include "tonkago.serviceAccountName" . }}
       automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
-        - name: patina
+        - name: tonkago
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
@@ -41,25 +41,25 @@ spec:
               containerPort: 8080
               protocol: TCP
           env:
-            - name: PATINA_BIND_ADDR
-              value: {{ .Values.patina.bindAddr | quote }}
-            - name: PATINA_COOKIE_SECURE
-              value: {{ .Values.patina.cookieSecure | quote }}
-            - name: PATINA_LOG
-              value: {{ .Values.patina.log | quote }}
-            - name: PATINA_DATA_DIR
+            - name: TONKAGO_BIND_ADDR
+              value: {{ .Values.tonkago.bindAddr | quote }}
+            - name: TONKAGO_COOKIE_SECURE
+              value: {{ .Values.tonkago.cookieSecure | quote }}
+            - name: TONKAGO_LOG
+              value: {{ .Values.tonkago.log | quote }}
+            - name: TONKAGO_DATA_DIR
               value: /data
-            - name: PATINA_DATABASE_URL
+            - name: TONKAGO_DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "patina.secretName" . }}
+                  name: {{ include "tonkago.secretName" . }}
                   key: database-url
-            - name: PATINA_SESSION_SECRET
+            - name: TONKAGO_SESSION_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "patina.secretName" . }}
+                  name: {{ include "tonkago.secretName" . }}
                   key: session-secret
-            {{- with .Values.patina.extraEnv }}
+            {{- with .Values.tonkago.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           livenessProbe:
@@ -89,7 +89,7 @@ spec:
         - name: data
           {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:
-            claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "patina.fullname" .)) }}
+            claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "tonkago.fullname" .)) }}
           {{- else }}
           emptyDir: {}
           {{- end }}

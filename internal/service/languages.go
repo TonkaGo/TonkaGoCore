@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 // Permission guarding language management (ARCHITECTURE.md §5.2).

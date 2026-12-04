@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Config is the runtime configuration, read from PATINA_* environment
+// Config is the runtime configuration, read from TONKAGO_* environment
 // variables (ARCHITECTURE.md §15).
 //
 // Code and mutable data are kept apart: the application ships read-only
@@ -35,10 +35,10 @@ type Config struct {
 	VersionsKeepDaysObjects    int
 
 	// AllowedOrigins holds the CORS origins allowed to call the studio
-	// API (PATINA_CORS_ALLOWED_ORIGINS, comma separated; empty = CORS off).
+	// API (TONKAGO_CORS_ALLOWED_ORIGINS, comma separated; empty = CORS off).
 	AllowedOrigins []string
-	// AdminDistDir serves the built Patina-Studio (frontend/dist) under
-	// /admin when set (PATINA_ADMIN_DIST_DIR).
+	// AdminDistDir serves the built TonkaGo-Studio (frontend/dist) under
+	// /admin when set (TONKAGO_ADMIN_DIST_DIR).
 	AdminDistDir string
 }
 
@@ -51,51 +51,51 @@ type DatabaseConfig struct {
 	MaxConnections uint32
 }
 
-// LoadDatabaseConfig reads PATINA_DATABASE_URL and
-// PATINA_DB_MAX_CONNECTIONS.
+// LoadDatabaseConfig reads TONKAGO_DATABASE_URL and
+// TONKAGO_DB_MAX_CONNECTIONS.
 func LoadDatabaseConfig() (DatabaseConfig, error) {
-	url, err := requiredEnv("PATINA_DATABASE_URL")
+	url, err := requiredEnv("TONKAGO_DATABASE_URL")
 	if err != nil {
 		return DatabaseConfig{}, err
 	}
-	maxConnections, err := parseUint32Env("PATINA_DB_MAX_CONNECTIONS", 10)
+	maxConnections, err := parseUint32Env("TONKAGO_DB_MAX_CONNECTIONS", 10)
 	if err != nil {
 		return DatabaseConfig{}, err
 	}
 	return DatabaseConfig{URL: url, MaxConnections: maxConnections}, nil
 }
 
-// LoadConfig reads configuration from PATINA_* environment variables.
+// LoadConfig reads configuration from TONKAGO_* environment variables.
 func LoadConfig() (Config, error) {
 	database, err := LoadDatabaseConfig()
 	if err != nil {
 		return Config{}, err
 	}
-	sessionSecret, err := requiredEnv("PATINA_SESSION_SECRET")
+	sessionSecret, err := requiredEnv("TONKAGO_SESSION_SECRET")
 	if err != nil {
 		return Config{}, err
 	}
 	if len(sessionSecret) < 64 {
-		return Config{}, ConfigError{Message: "PATINA_SESSION_SECRET must be at least 64 characters"}
+		return Config{}, ConfigError{Message: "TONKAGO_SESSION_SECRET must be at least 64 characters"}
 	}
 
-	bindAddr, err := optionalEnv("PATINA_BIND_ADDR", "0.0.0.0:8080")
+	bindAddr, err := optionalEnv("TONKAGO_BIND_ADDR", "0.0.0.0:8080")
 	if err != nil {
 		return Config{}, err
 	}
-	cookieSecure, err := parseBoolEnv("PATINA_COOKIE_SECURE", true)
+	cookieSecure, err := parseBoolEnv("TONKAGO_COOKIE_SECURE", true)
 	if err != nil {
 		return Config{}, err
 	}
-	dataDir, err := optionalEnv("PATINA_DATA_DIR", "./data")
+	dataDir, err := optionalEnv("TONKAGO_DATA_DIR", "./data")
 	if err != nil {
 		return Config{}, err
 	}
-	builtinTemplatesDir, err := optionalEnv("PATINA_BUILTIN_TEMPLATES_DIR", "templates")
+	builtinTemplatesDir, err := optionalEnv("TONKAGO_BUILTIN_TEMPLATES_DIR", "templates")
 	if err != nil {
 		return Config{}, err
 	}
-	logFilter, err := optionalEnv("PATINA_LOG", "info,patina=debug")
+	logFilter, err := optionalEnv("TONKAGO_LOG", "info,tonkago=debug")
 	if err != nil {
 		return Config{}, err
 	}
@@ -110,30 +110,30 @@ func LoadConfig() (Config, error) {
 		BuiltinTemplatesDir: builtinTemplatesDir,
 		LogFilter:           logFilter,
 	}
-	if config.VersionsKeepStepsDocuments, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_STEPS_DOCUMENTS", 10); err != nil {
+	if config.VersionsKeepStepsDocuments, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS", 10); err != nil {
 		return Config{}, err
 	}
-	if config.VersionsKeepDaysDocuments, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_DAYS_DOCUMENTS", 30); err != nil {
+	if config.VersionsKeepDaysDocuments, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_DAYS_DOCUMENTS", 30); err != nil {
 		return Config{}, err
 	}
-	if config.VersionsKeepStepsAssets, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_STEPS_ASSETS", 10); err != nil {
+	if config.VersionsKeepStepsAssets, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_STEPS_ASSETS", 10); err != nil {
 		return Config{}, err
 	}
-	if config.VersionsKeepDaysAssets, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_DAYS_ASSETS", 30); err != nil {
+	if config.VersionsKeepDaysAssets, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_DAYS_ASSETS", 30); err != nil {
 		return Config{}, err
 	}
-	if config.VersionsKeepStepsObjects, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_STEPS_OBJECTS", 10); err != nil {
+	if config.VersionsKeepStepsObjects, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_STEPS_OBJECTS", 10); err != nil {
 		return Config{}, err
 	}
-	if config.VersionsKeepDaysObjects, err = parsePositiveIntEnv("PATINA_VERSIONS_KEEP_DAYS_OBJECTS", 30); err != nil {
+	if config.VersionsKeepDaysObjects, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_DAYS_OBJECTS", 30); err != nil {
 		return Config{}, err
 	}
-	allowedOrigins, err := optionalEnv("PATINA_CORS_ALLOWED_ORIGINS", "")
+	allowedOrigins, err := optionalEnv("TONKAGO_CORS_ALLOWED_ORIGINS", "")
 	if err != nil {
 		return Config{}, err
 	}
 	config.AllowedOrigins = splitOrigins(allowedOrigins)
-	if config.AdminDistDir, err = optionalEnv("PATINA_ADMIN_DIST_DIR", ""); err != nil {
+	if config.AdminDistDir, err = optionalEnv("TONKAGO_ADMIN_DIST_DIR", ""); err != nil {
 		return Config{}, err
 	}
 	return config, nil

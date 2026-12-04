@@ -1,4 +1,4 @@
-// Class tab of the Patina-Studio: a form-based field editor. Fields can
+// Class tab of the TonkaGo-Studio: a form-based field editor. Fields can
 // be added, removed, reordered and edited (name, type from the registry,
 // required, localized, options, allowed classes) without touching JSON.
 // Changes that would drop object data ask for confirmation first.

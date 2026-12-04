@@ -1,4 +1,4 @@
-// Package admin serves the Patina-Studio: the JSON API under
+// Package admin serves the TonkaGo-Studio: the JSON API under
 // /admin/api/v1 and the built React SPA under /admin (ARCHITECTURE.md
 // §14). Handlers contain no business logic; rights checks live in the
 // services.
@@ -12,8 +12,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/patina-cms/patina/internal/render"
-	"github.com/patina-cms/patina/internal/service"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 // Session keys used by the handlers.
@@ -28,7 +28,7 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux := chi.NewRouter()
 	mux.Mount("/admin/api/v1", WithCORS(state)(apiRouter(state, templates)))
 	spa := WithCORS(state)(SPAHandler(state.Config.AdminDistDir)).ServeHTTP
-	// Every /admin path serves the built Patina-Studio (history fallback).
+	// Every /admin path serves the built TonkaGo-Studio (history fallback).
 	mux.Get("/admin", spa)
 	mux.NotFound(spa)
 	return state.Sessions.LoadAndSave(mux)

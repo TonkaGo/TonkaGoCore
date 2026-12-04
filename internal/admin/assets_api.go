@@ -7,9 +7,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/service"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 // assetMap serializes an asset with snake_case API fields.
@@ -161,6 +162,37 @@ func apiUploadAsset(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusCreated, assetMap(asset))
+	}
+}
+
+// apiAssetGrid serves the studio asset grid: all assets recursively,
+// search/type filter, order and pagination.
+func apiAssetGrid(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		query := r.URL.Query()
+		page, _ := strconv.Atoi(query.Get("page"))
+		perPage, _ := strconv.Atoi(query.Get("per_page"))
+		grid, err := state.Assets.Grid(r.Context(), access,
+			query.Get("q"), query.Get("type"), query.Get("sort"), query.Get("dir"), page, perPage)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(grid.Items))
+		for _, asset := range grid.Items {
+			rows = append(rows, assetMap(asset))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"items":    rows,
+			"page":     grid.Page,
+			"per_page": grid.PerPage,
+			"total":    grid.Total,
+			"pages":    grid.Pages,
+		})
 	}
 }
 
