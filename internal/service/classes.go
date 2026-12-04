@@ -17,6 +17,7 @@ type ObjectClassStore interface {
 	Create(ctx context.Context, class core.NewObjectClass) (core.ObjectClass, error)
 	Get(ctx context.Context, id int64) (*core.ObjectClass, error)
 	GetByName(ctx context.Context, name string) (*core.ObjectClass, error)
+	GetByKey(ctx context.Context, key string) (*core.ObjectClass, error)
 	List(ctx context.Context) ([]core.ObjectClass, error)
 	Search(ctx context.Context, term string) ([]core.ObjectClass, error)
 	Update(ctx context.Context, id int64, definition json.RawMessage) (core.ObjectClass, error)
