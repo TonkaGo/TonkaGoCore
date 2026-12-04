@@ -308,14 +308,14 @@ func serve(ctx context.Context) error {
 	objects.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
 	assets.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
 	restorers := map[string]service.ElementRestorer{
-		core.ElementKindDocument: func(ctx context.Context, kind, elementType, payload string) (string, error) {
-			return restoreDocument(ctx, state, payload)
+		core.ElementKindDocument: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
+			return restoreDocument(ctx, state, payload, userID)
 		},
-		core.ElementKindAsset: func(ctx context.Context, kind, elementType, payload string) (string, error) {
-			return restoreAsset(ctx, state, payload)
+		core.ElementKindAsset: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
+			return restoreAsset(ctx, state, payload, userID)
 		},
-		core.ElementKindObject: func(ctx context.Context, kind, elementType, payload string) (string, error) {
-			return restoreObject(ctx, state, payload)
+		core.ElementKindObject: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
+			return restoreObject(ctx, state, payload, userID)
 		},
 	}
 	state.RecycleBin = service.NewRecycleBinService(recycleStore, restorers)
@@ -691,7 +691,7 @@ func parseAssetTime(value string) time.Time {
 
 // restoreDocument recreates a document from a recycle bin payload at
 // its original parent (root when the parent is gone).
-func restoreDocument(ctx context.Context, state *service.AppState, payload string) (string, error) {
+func restoreDocument(ctx context.Context, state *service.AppState, payload string, userID int64) (string, error) {
 	var document core.Document
 	if err := json.Unmarshal([]byte(payload), &document); err != nil {
 		return "", fmt.Errorf("document payload: %w", err)
@@ -703,7 +703,7 @@ func restoreDocument(ctx context.Context, state *service.AppState, payload strin
 			parentID = document.ParentID
 		}
 	}
-	created, err := state.Documents.Create(ctx, adminAccess, 0, core.NewDocument{
+	created, err := state.Documents.Create(ctx, adminAccess, userID, core.NewDocument{
 		SiteID:    document.SiteID,
 		ParentID:  parentID,
 		Key:       document.Key,
@@ -730,7 +730,7 @@ func restoreDocument(ctx context.Context, state *service.AppState, payload strin
 // restoreAsset recreates an asset (folder or file) from a bin payload;
 // file content stays content-addressed in the storage (no GC yet), so
 // the row simply points at the same key.
-func restoreAsset(ctx context.Context, state *service.AppState, payload string) (string, error) {
+func restoreAsset(ctx context.Context, state *service.AppState, payload string, userID int64) (string, error) {
 	var asset core.Asset
 	if err := json.Unmarshal([]byte(payload), &asset); err != nil {
 		return "", fmt.Errorf("asset payload: %w", err)
@@ -743,13 +743,13 @@ func restoreAsset(ctx context.Context, state *service.AppState, payload string) 
 		}
 	}
 	if asset.Type == core.AssetTypeFolder {
-		created, err := state.Assets.CreateFolder(ctx, adminAccess, 0, parentID, asset.Filename)
+		created, err := state.Assets.CreateFolder(ctx, adminAccess, userID, parentID, asset.Filename)
 		if err != nil {
 			return "", fmt.Errorf("restore asset folder: %w", err)
 		}
 		return created.Path, nil
 	}
-	created, err := state.Assets.RestoreFile(ctx, adminAccess, parentID, asset)
+	created, err := state.Assets.RestoreFile(ctx, adminAccess.WithUserID(userID), parentID, asset)
 	if err != nil {
 		return "", fmt.Errorf("restore asset file: %w", err)
 	}
@@ -758,7 +758,7 @@ func restoreAsset(ctx context.Context, state *service.AppState, payload string) 
 
 // restoreObject recreates an object (folder or class instance) from a
 // bin payload.
-func restoreObject(ctx context.Context, state *service.AppState, payload string) (string, error) {
+func restoreObject(ctx context.Context, state *service.AppState, payload string, userID int64) (string, error) {
 	var object core.Object
 	if err := json.Unmarshal([]byte(payload), &object); err != nil {
 		return "", fmt.Errorf("object payload: %w", err)
@@ -771,7 +771,7 @@ func restoreObject(ctx context.Context, state *service.AppState, payload string)
 		}
 	}
 	if object.Type == "folder" {
-		created, err := state.Objects.CreateFolder(ctx, adminAccess, 0, parentID, object.Key, object.SortIndex)
+		created, err := state.Objects.CreateFolder(ctx, adminAccess, userID, parentID, object.Key, object.SortIndex)
 		if err != nil {
 			return "", fmt.Errorf("restore object folder: %w", err)
 		}
@@ -795,7 +795,7 @@ func restoreObject(ctx context.Context, state *service.AppState, payload string)
 			return "", fmt.Errorf("object data: %w", err)
 		}
 	}
-	created, err := state.Objects.CreateObject(ctx, adminAccess, 0, parentID, object.Key, className, data, object.SortIndex)
+	created, err := state.Objects.CreateObject(ctx, adminAccess, userID, parentID, object.Key, className, data, object.SortIndex)
 	if err != nil {
 		return "", fmt.Errorf("restore object: %w", err)
 	}

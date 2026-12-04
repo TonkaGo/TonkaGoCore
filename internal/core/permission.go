@@ -115,6 +115,12 @@ type UserAccess struct {
 	Workspaces        []WorkspaceGrant
 }
 
+// WithUserID returns a copy with the given user id (audit fields).
+func (u UserAccess) WithUserID(userID int64) UserAccess {
+	u.UserID = userID
+	return u
+}
+
 // HasPermission reports whether a global permission (e.g. "users.manage")
 // is granted.
 func (u UserAccess) HasPermission(permission string) bool {

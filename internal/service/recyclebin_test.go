@@ -71,7 +71,7 @@ func newBinFixture(t *testing.T) *binFixture {
 	objects.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
 
 	restorers := map[string]service.ElementRestorer{
-		core.ElementKindDocument: func(ctx context.Context, kind, elementType, payload string) (string, error) {
+		core.ElementKindDocument: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
 			var document core.Document
 			if err := jsonUnmarshal(payload, &document); err != nil {
 				return "", err
@@ -91,7 +91,7 @@ func newBinFixture(t *testing.T) *binFixture {
 			}
 			return created.Path, nil
 		},
-		core.ElementKindAsset: func(ctx context.Context, kind, elementType, payload string) (string, error) {
+		core.ElementKindAsset: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
 			var asset core.Asset
 			if err := jsonUnmarshal(payload, &asset); err != nil {
 				return "", err
@@ -109,7 +109,7 @@ func newBinFixture(t *testing.T) *binFixture {
 			}
 			return created.Path, nil
 		},
-		core.ElementKindObject: func(ctx context.Context, kind, elementType, payload string) (string, error) {
+		core.ElementKindObject: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
 			created, err := objects.CreateFolder(ctx, admin, 0, nil, objectKeyOf(payload), 0)
 			if err != nil {
 				return "", err
