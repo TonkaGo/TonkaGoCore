@@ -8,26 +8,32 @@ Betrieb lahm.
 
 ## Ordnerlayout
 
+Bricks und Editables sind Projekterweiterungen — ReferenceCMS-artig liegt das
+Brick-Set im Kundenprojekt unter `templates/areas/` (Starter-Set:
+github.com/TonkaGo/TonkaGoBricks). Die Ordner sind konfigurierbar:
+
 ```
-data/
-├── bricks/                  # Bricks — ausschließlich hier (nicht im Core)
+templates/
+├── areas/                     # Bricks (TONKAGO_BRICKS_DIR)
 │   └── <key>/
-│       ├── brick.json       # Manifest: key, label, description, fields
-│       └── render.html      # View-Template (html/template)
-└── editables/               # Zusätzliche Editable-Typen
+│       ├── brick.json         # Manifest: key, label, description, fields
+│       └── render.html        # View-Template (html/template)
+└── ...                        # Site-Theme (TONKAGO_THEMES_DIR)
+var/
+└── editables/                 # Zusätzliche Editable-Typen (TONKAGO_EDITABLES_DIR)
     └── <type>/
         ├── brick.json
         └── render.html
 ```
 
 Beim ersten Start schreibt der Server die mitgelieferten Bricks
-(headline, richtext, image, link, gallery) als **Seeds** nach
-`data/bricks/` — bestehende Dateien werden nie überschrieben, Betreiber
-können sie frei ändern, löschen und ergänzen.
+(headline, richtext, image, link, gallery) als **Seeds** in
+`TONKAGO_BRICKS_DIR` — bestehende Dateien werden nie überschrieben,
+Betreiber können sie frei ändern, löschen und ergänzen.
 
 Die **Grund-Editables** (input, textarea, wysiwyg, image, link) bleiben
 im Core eingebettet und sind vor Überschreibungen geschützt;
-`data/editables/` kann sie nur ergänzen.
+`TONKAGO_EDITABLES_DIR` kann sie nur ergänzen.
 
 ## Manifest (`brick.json`)
 
@@ -97,7 +103,7 @@ teilen denselben Code-Pfad:
 
 ## Laden und Neuladen
 
-- **Start:** Seeds → `LoadBricks(data/bricks)`, `LoadEditables(data/editables)`
+- **Start:** Seeds → `LoadBricks($TONKAGO_BRICKS_DIR)`, `LoadEditables($TONKAGO_EDITABLES_DIR)`
 - **Ohne Neustart:** Studio → Verwaltung → Erweiterungen neu laden
   (`POST /admin/api/v1/extensions/reload`, Recht `settings.manage`)
 - **API:** `GET /admin/api/v1/bricks`, `GET /admin/api/v1/editables`

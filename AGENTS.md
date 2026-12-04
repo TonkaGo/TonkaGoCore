@@ -10,7 +10,30 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-04
-- **Aktuelle Phase:** Studio-Ablösung abgeschlossen — das TonkaGo-Studio
+- **Aktuelle Phase:** Bundle-Struktur — Core-Package, Skeleton, TonkaGoBricks.
+  `TonkaGo/tonkago` (dieses Repo) ist das **Core-Package** (Go-Modul
+  `github.com/tonkago/tonkago`, Tag **v0.1.0** + Release); das Studio
+  liegt hier unter `studio/` (ex-frontend) und wird in das Image gebaut.
+  Kundenprojekte bootstrappen mit **`TonkaGo/skeleton`** (dünner
+  `cmd/tonkago/main.go` → `tonkago.Run`, Starter-Theme unter
+  `templates/site/`, Bricks als Submodul `TonkaGo/TonkaGoBricks` unter
+  `templates/areas/`, `config/`, `public/`, `var/` als Data-Dir). Lokale
+  Entwicklung am Core: `replace github.com/tonkago/tonkago => ../tonkago`
+  im Skeleton. ReferenceCMS-artige Ordnungsregeln: `TONKAGO_DATA_DIR`
+  (default `./var`) hält nur Mutable-Data; Theme/Bricks/Editables sind
+  Projekterweiterungen (`TONKAGO_THEMES_DIR`, `TONKAGO_BRICKS_DIR`,
+  `TONKAGO_EDITABLES_DIR`), Grund-Editables fix im Core.
+  Infrastruktur: **internal/cache** (in-mem default, Redis via
+  `TONKAGO_CACHE_URL`; SSR-Output-Cache mit Tag-Invalidation bei jedem
+  document/object/asset-Event, `TONKAGO_SSR_CACHE_TTL`, CLI
+  `tonkago cache clear`), **internal/events** (Studio-Event-Hub, SSE
+  unter `/admin/api/v1/events`, Service-Emits bei Publish/Move/Rename/
+  Delete/Lock/Save, Studio hört per EventSource → tree-changed),
+  **internal/jobs** (Job-Engine mit Progress, `/jobs` + `/jobs/{id}/cancel`).
+  Redis in Compose. Roadmap danach: OpenSearch (Suche/Indexer + Filter-
+  API), Papierkorb + Dependencies, Grid 2.0/CSV/Batch, Workflows/Notes,
+  DAM-Ausbau (Chunked Upload/Replace/Zip), dann OIDC/Passkeys.
+- **Bisherige Phase:** Studio-Ablösung abgeschlossen — das TonkaGo-Studio
   (React-SPA) ist die einzige Admin-Oberfläche; die server-seitigen
   Studio-Seiten sind entfernt. `/admin` serviert die SPA, die JSON-API
   `/admin/api/v1` ist der einzige Zugriff. E2E über die laufende API
