@@ -19,6 +19,7 @@ import {
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, useSectionDirty, type MenuItem } from "./SidebarSection";
 import { useOpenTab } from "../workspace/tabRoutes";
 import { uiAlert, uiConfirm, uiPrompt } from "../ui/dialogs";
+import { Icon } from "../ui/Icon";
 
 interface DocNodeProps {
   document: Document;
@@ -32,21 +33,21 @@ interface DocNodeProps {
 // the source into the target (not for links — they hold no children).
 type DropPos = "before" | "after" | "into";
 
-// docIcon maps the document type to its tree icon; home pages (site
-// roots) carry the home icon so they are recognizable in the tree.
+// docIcon maps the document type to its Material icon name; home pages
+// (site roots) carry the home icon so they are recognizable in the tree.
 function docIcon(type: string, home: boolean): string {
   if (home) {
-    return "🏠";
+    return "home";
   }
   switch (type) {
     case "folder":
-      return "📁";
+      return "folder";
     case "snippet":
-      return "🧩";
+      return "extension";
     case "link":
-      return "🔗";
+      return "link";
     default:
-      return "📄";
+      return "description";
   }
 }
 
@@ -174,7 +175,7 @@ function DocNode({ document, depth, homeIDs, onReload }: DocNodeProps) {
     items.push({
       label: "Anlegen",
       children: (["page", "snippet", "link", "folder"] as const).map((kind) => ({
-        label: kind === "page" ? "📄 Seite" : kind === "snippet" ? "🧩 Snippet" : kind === "link" ? "🔗 Link" : "📁 Ordner",
+        label: kind === "page" ? "Seite" : kind === "snippet" ? "Snippet" : kind === "link" ? "Link" : "Ordner",
         action: () => setCreateKind(kind),
       })),
     });
@@ -257,9 +258,9 @@ function DocNode({ document, depth, homeIDs, onReload }: DocNodeProps) {
             setMenu({ x: event.clientX, y: event.clientY });
           }}
         >
-          {docIcon(document.type, homeIDs.has(document.id))} {document.key}
+          <Icon name={docIcon(document.type, homeIDs.has(document.id))} /> {document.key}
           {document.published && <span className="tree-published">●</span>}
-          {document.locked && <span className="tree-lock-icon" title="Gesperrt">🔒</span>}
+          {document.locked && <span className="tree-lock-icon" title="Gesperrt"><Icon name="lock" /></span>}
         </button>
       </div>
       {expanded && children !== null && (
@@ -468,7 +469,7 @@ function CreateDocumentModal({ parentID, siteID, initialKind, onClose }: { paren
                 className={`class-option ${kind === option ? "class-option-selected" : ""}`}
                 onClick={() => setKind(option)}
               >
-                {docIcon(option, false)} {labels[option]}
+                <Icon name={docIcon(option, false)} /> {labels[option]}
               </button>
             ))}
           </div>
@@ -574,7 +575,7 @@ function MainNode({ onReload }: { onReload: () => void }) {
     >
       <div className={`tree-row ${dragOver ? "tree-drag-over" : ""}`}>
         <span className="tree-toggle" aria-hidden>
-          🏠
+          <Icon name="home" />
         </span>
         <button
           type="button"
@@ -597,7 +598,7 @@ function MainNode({ onReload }: { onReload: () => void }) {
             {
               label: "Anlegen",
               children: (["page", "snippet", "link", "folder"] as const).map((kind) => ({
-                label: kind === "page" ? "📄 Seite" : kind === "snippet" ? "🧩 Snippet" : kind === "link" ? "🔗 Link" : "📁 Ordner",
+                label: kind === "page" ? "Seite" : kind === "snippet" ? "Snippet" : kind === "link" ? "Link" : "Ordner",
                 action: () => setCreateRoot(kind),
               })),
             },
