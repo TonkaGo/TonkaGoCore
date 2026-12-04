@@ -15,6 +15,7 @@ import { IframeLayoutEditor, type BrickTypeView } from "./IframeLayoutEditor";
 import { useAuthStore } from "../auth/authStore";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
+import { Icon } from "../ui/Icon";
 
 // Link target modes of a link document (Pimcore-style): external URL,
 // mailto: address or an internal reference to a document/asset by ID —
@@ -308,7 +309,7 @@ export function DocumentTab({ documentId }: Props) {
 
       {isPage && (
         <button type="button" className="settings-toggle" onClick={() => setShowSettings(!showSettings)}>
-          {showSettings ? "⚙ Einstellungen ausblenden" : "⚙ Einstellungen einblenden"}
+          <Icon name="settings" /> {showSettings ? "Einstellungen ausblenden" : "Einstellungen einblenden"}
         </button>
       )}
 
@@ -457,21 +458,21 @@ function LinkEditor({ document, settings, onPatch, onSaved }: {
 
   return (
     <div className="link-editor">
-      <h3>🔗 Link-Ziel</h3>
+      <h3><Icon name="link" /> Link-Ziel</h3>
       <div className="class-groups">
         {([
-          ["url", "🌐 URL"],
-          ["mailto", "✉ E-Mail"],
-          ["document", "📄 Seite"],
-          ["asset", "🖼 Asset"],
-        ] as const).map(([option, label]) => (
+          ["url", "public", "URL"],
+          ["mailto", "mail", "E-Mail"],
+          ["document", "description", "Seite"],
+          ["asset", "image", "Asset"],
+        ] as const).map(([option, icon, label]) => (
           <button
             key={option}
             type="button"
             className={`class-option ${mode === option ? "class-option-selected" : ""}`}
             onClick={() => switchMode(option)}
           >
-            {label}
+            <Icon name={icon} /> {label}
           </button>
         ))}
       </div>
@@ -493,7 +494,7 @@ function LinkEditor({ document, settings, onPatch, onSaved }: {
         >
           {targetPath ? (
             <span>
-              {mode === "document" ? "📄 " : "🖼 "}
+              <Icon name={mode === "document" ? "description" : "image"} />{" "}
               <code>{targetPath}</code>
               <small> — verknüpft über ID #{mode === "document" ? settings.link_document_id : settings.link_asset_id}</small>
             </span>

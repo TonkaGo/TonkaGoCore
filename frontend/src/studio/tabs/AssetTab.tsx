@@ -22,6 +22,7 @@ import { useTabsStore } from "../workspace/tabsStore";
 import { useOpenTab } from "../workspace/tabRoutes";
 import { messageOf } from "./messages";
 import { formatSize, thumbnailURL } from "./AssetGridTab";
+import { Icon } from "../ui/Icon";
 
 interface Props {
   assetId: number;
@@ -282,7 +283,7 @@ function FolderView({ asset }: { asset: Asset }) {
 
   return (
     <div className="grid-tab asset-tab">
-      <h2>📁 {asset.filename}</h2>
+      <h2><Icon name="folder" /> {asset.filename}</h2>
       <p className="hint">
         {asset.path} · {children.length} Objekte
       </p>
@@ -301,7 +302,7 @@ function FolderView({ asset }: { asset: Asset }) {
           {children.map((child) => (
             <tr key={child.id} onClick={() => openTab({ kind: "asset", title: child.path || child.filename, ref: child.id })}>
               <td className="grid-thumb">
-                {thumbnailURL(child) ? <img src={thumbnailURL(child) ?? ""} alt="" loading="lazy" /> : <span className="grid-icon">{child.type === "folder" ? "📁" : "🖼"}</span>}
+                {thumbnailURL(child) ? <img src={thumbnailURL(child) ?? ""} alt="" loading="lazy" /> : <span className="grid-icon"><Icon name={child.type === "folder" ? "folder" : "image"} /></span>}
               </td>
               <td>{child.filename}</td>
               <td>{child.type}</td>
