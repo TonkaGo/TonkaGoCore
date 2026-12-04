@@ -4,7 +4,7 @@
 env.local
 *.local.toml
 .DS_Store
-/data
+/var/
 *.swp
 /tonkago
 coverage.out
