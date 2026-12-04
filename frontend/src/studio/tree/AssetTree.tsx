@@ -198,11 +198,6 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
       </div>
       {expanded && (
         <>
-          <div className="tree-actions">
-            <button type="button" onClick={() => void addFolder()}>
-              + Ordner
-            </button>
-          </div>
           {children !== null && (
             <ul>
               {children.map((child) => (

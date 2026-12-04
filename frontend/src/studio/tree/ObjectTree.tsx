@@ -9,6 +9,7 @@ import type { Class, ObjectNode } from "../../api/types";
 import { useAuthStore } from "../auth/authStore";
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
 import { CreateObjectModal } from "./CreateObjectModal";
+import { useSidebarSearch } from "./sidebarSearch";
 import { useOpenTab } from "../workspace/tabRoutes";
 
 interface TreeNodeProps {
@@ -216,7 +217,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
 
 export function ObjectTree() {
   const [roots, setRoots] = useState<ObjectNode[]>([]);
-  const [query, setQuery] = useState("");
+  const query = useSidebarSearch((state) => state.query);
   const [results, setResults] = useState<api.SearchResult | null>(null);
   const [classes, setClasses] = useState<Class[]>([]);
   const [createAt, setCreateAt] = useState<number | null | "root">(null);
@@ -250,13 +251,6 @@ export function ObjectTree() {
 
   return (
     <div className="tree">
-      <input
-        type="search"
-        className="tree-search"
-        placeholder="Suchen …"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
       {results ? (
         <>
           <h2>Objekte</h2>
