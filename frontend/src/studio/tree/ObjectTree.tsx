@@ -191,6 +191,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
             event.dataTransfer.effectAllowed = "move";
           }}
           className={`tree-label ${node.locked ? "tree-locked" : ""}`}
+          title={node.path || node.key}
           onClick={() => openTab({ kind: "object", title: node.path, ref: node.id })}
           onContextMenu={(event) => {
             event.preventDefault();

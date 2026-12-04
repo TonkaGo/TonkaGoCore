@@ -188,6 +188,7 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
             event.dataTransfer.effectAllowed = "move";
           }}
           className={`tree-label ${asset.locked ? "tree-locked" : ""}`}
+          title={asset.path || asset.filename}
           onClick={() => openTab({ kind: "asset", title: asset.path, ref: asset.id })}
           onContextMenu={(event) => {
             event.preventDefault();
