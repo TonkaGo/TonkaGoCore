@@ -18,13 +18,15 @@ import { TranslationsTab } from "../tabs/TranslationsTab";
 import { UsersTab } from "../tabs/UsersTab";
 import { useTabsStore } from "./tabsStore";
 import { TreeContextMenu, type MenuItem } from "../tree/SidebarSection";
+import { uiAlert, uiConfirm } from "../ui/dialogs";
 
 // closeGuard blocks the close when the tab has unsaved changes: it
 // warns and leaves the tab open so nothing can get lost.
-function closeGuard(title: string, dirty: boolean, key: string): void {
+async function closeGuard(title: string, dirty: boolean, key: string): Promise<void> {
   if (dirty) {
-    window.alert(
+    await uiAlert(
       `„${title}“ hat ungespeicherte Änderungen – erst speichern. Über das Rechtsklick-Menü kann die Bearbeitung verworfen werden.`,
+      { title: "Ungespeicherte Änderungen" },
     );
     return;
   }
@@ -33,11 +35,13 @@ function closeGuard(title: string, dirty: boolean, key: string): void {
 
 // closeBulk closes the given clean tabs and reports the dirty ones that
 // stay open.
-function closeBulk(titles: Map<string, string>, keys: string[]): void {
+async function closeBulk(titles: Map<string, string>, keys: string[]): Promise<void> {
   const remaining = useTabsStore.getState().closeTabs(keys);
   if (remaining.length > 0) {
     const names = remaining.map((key) => `„${titles.get(key) ?? key}“`).join(", ");
-    window.alert(`Nicht geschlossen (ungespeicherte Änderungen): ${names}`);
+    await uiAlert(`Nicht geschlossen (ungespeicherte Änderungen): ${names}`, {
+      title: "Tabs nicht geschlossen",
+    });
   }
 }
 
@@ -54,22 +58,28 @@ export function WorkspaceTabs() {
     const titles = new Map(tabs.map((tab) => [tab.key, tab.title]));
     const dirty = tabs.find((tab) => tab.key === key)?.dirty ?? false;
     const items: MenuItem[] = [
-      { label: "Tab schließen", action: () => closeGuard(titles.get(key) ?? "", dirty, key) },
-      { label: "Andere Tabs schließen", action: () => closeBulk(titles, others) },
+      { label: "Tab schließen", action: () => void closeGuard(titles.get(key) ?? "", dirty, key) },
+      { label: "Andere Tabs schließen", action: () => void closeBulk(titles, others) },
       {
         label: "Unveränderte schließen",
-        action: () => closeBulk(titles, tabs.filter((tab) => !tab.dirty).map((tab) => tab.key)),
+        action: () => void closeBulk(titles, tabs.filter((tab) => !tab.dirty).map((tab) => tab.key)),
       },
-      { label: "Alle schließen", action: () => closeBulk(titles, tabs.map((tab) => tab.key)) },
+      { label: "Alle schließen", action: () => void closeBulk(titles, tabs.map((tab) => tab.key)) },
     ];
     if (dirty) {
       items.push({
         label: "Änderungen verwerfen und schließen",
         danger: true,
         action: () => {
-          if (window.confirm(`„${titles.get(key)}“ hat ungespeicherte Änderungen. Verwerfen und schließen?`)) {
-            useTabsStore.getState().forceClose(key);
-          }
+          void uiConfirm(`„${titles.get(key)}“ hat ungespeicherte Änderungen. Verwerfen und schließen?`, {
+            title: "Änderungen verwerfen",
+            confirmLabel: "Verwerfen",
+            danger: true,
+          }).then((confirmed) => {
+            if (confirmed) {
+              useTabsStore.getState().forceClose(key);
+            }
+          });
         },
       });
     }
@@ -103,7 +113,7 @@ export function WorkspaceTabs() {
               aria-label={`${tab.title} schließen`}
               onClick={(event) => {
                 event.stopPropagation();
-                closeGuard(tab.title, tab.dirty, tab.key);
+                void closeGuard(tab.title, tab.dirty, tab.key);
               }}
             >
               ×

@@ -14,6 +14,7 @@ import {
 } from "../../api/assets";
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, useSectionDirty, type MenuItem } from "./SidebarSection";
 import { useOpenTab } from "../workspace/tabRoutes";
+import { uiAlert, uiConfirm, uiPrompt } from "../ui/dialogs";
 
 interface AssetNodeProps {
   asset: Asset;
@@ -75,7 +76,7 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
   };
 
   const rename = async () => {
-    const newFilename = window.prompt("Neuer Name", asset.filename);
+    const newFilename = await uiPrompt("Neuer Name", asset.filename, { title: "Umbenennen" });
     if (!newFilename || newFilename === asset.filename) {
       return;
     }
@@ -87,7 +88,7 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
-      window.alert(body.error?.message ?? "Umbenennen fehlgeschlagen");
+      void uiAlert(body.error?.message ?? "Umbenennen fehlgeschlagen", { title: "Umbenennen fehlgeschlagen" });
       return;
     }
     notifyTreeChanged();
@@ -104,19 +105,19 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
   };
 
   const remove = async () => {
-    if (!window.confirm(`„${asset.path}“ löschen?`)) {
+    if (!(await uiConfirm(`„${asset.path}“ löschen?`, { title: "Löschen", confirmLabel: "Löschen", danger: true }))) {
       return;
     }
     try {
       await deleteAsset(csrfToken ?? "", asset.id);
       notifyTreeChanged();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Löschen fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Löschen fehlgeschlagen", { title: "Löschen fehlgeschlagen" });
     }
   };
 
   const addFolder = async () => {
-    const filename = window.prompt("Ordnername");
+    const filename = await uiPrompt("Ordnername", "", { title: "Neuer Ordner" });
     if (!filename) {
       return;
     }
@@ -146,7 +147,7 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
       await moveAsset(csrfToken ?? "", sourceId, asset.type === "folder" ? asset.id : null);
       notifyTreeChanged();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen", { title: "Verschieben fehlgeschlagen" });
     }
   };
 
@@ -301,7 +302,7 @@ function AssetMainNode({ onReload, onUpload }: { onReload: () => void; onUpload:
   const openTab = useOpenTab();
 
   const addRootFolder = async () => {
-    const filename = window.prompt("Ordnername");
+    const filename = await uiPrompt("Ordnername", "", { title: "Neuer Ordner" });
     if (!filename) {
       return;
     }
@@ -316,7 +317,7 @@ function AssetMainNode({ onReload, onUpload }: { onReload: () => void; onUpload:
       notifyTreeChanged();
       onReload();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen", { title: "Verschieben fehlgeschlagen" });
     }
   };
 

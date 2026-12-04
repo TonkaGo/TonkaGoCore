@@ -5,6 +5,7 @@ import { useAuthStore } from "./studio/auth/authStore";
 import { AuthGuard } from "./studio/auth/AuthGuard";
 import { LoginView } from "./studio/auth/LoginView";
 import { StudioLayout } from "./studio/StudioLayout";
+import { ModalHost } from "./studio/ui/ModalHost";
 
 export default function App() {
   const refresh = useAuthStore((state) => state.refresh);
@@ -27,6 +28,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <ModalHost />
     </BrowserRouter>
   );
 }
