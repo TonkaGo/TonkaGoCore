@@ -65,6 +65,7 @@ services:
       TONKAGO_COOKIE_SECURE: ${TONKAGO_COOKIE_SECURE:-false}
       TONKAGO_BIND_ADDR: 0.0.0.0:8080
       TONKAGO_DATA_DIR: /data
+      TONKAGO_THEMES_DIR: /app/templates
       TONKAGO_BRICKS_DIR: /app/bricks
       TONKAGO_LOG: ${TONKAGO_LOG:-info,tonkago=debug}
       TONKAGO_ADMIN_DIST_DIR: /app/admin-dist
@@ -74,9 +75,10 @@ services:
       - "${TONKAGO_PORT:-8080}:8080"
     volumes:
       - tonkago-data:/data
-      # Bricks sind kundeneigen (TonkaGoBricks-Repo): live editierbar
-      # am Host, kein Rebuild nötig (scripts/bootstrap-bricks.sh klont
-      # sie einmalig nach ./bricks).
+      # Theme (TonkaGo/skeleton als Startpunkt) und Bricks
+      # (TonkaGo/TonkaGoBricks-Submodul) sind kundeneigen: live
+      # editierbar am Host, kein Rebuild nötig.
+      - ./templates:/app/templates
       - ./bricks:/app/bricks
     read_only: true
     tmpfs:
