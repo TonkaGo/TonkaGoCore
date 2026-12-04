@@ -13,5 +13,5 @@ URL="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wgh
 
 curl -s -A "$UA" "$URL" -o /tmp/tonkago-materials-css.txt
 FONTURL=$(grep -o "https://fonts.gstatic.com[^)]*" /tmp/tonkago-materials-css.txt | head -1)
-curl -s -A "$UA" "$FONTURL" -o frontend/src/studio/ui/material-symbols-subset.woff2
-ls -la frontend/src/studio/ui/material-symbols-subset.woff2
+curl -s -A "$UA" "$FONTURL" -o studio/src/studio/ui/material-symbols-subset.woff2
+ls -la studio/src/studio/ui/material-symbols-subset.woff2
