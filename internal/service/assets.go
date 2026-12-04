@@ -60,10 +60,22 @@ type AssetService struct {
 	versions AssetVersionsStore
 	binary   AssetBinaryStore
 	emit     func(events.Event)
+	extras   extrasCleaner
 }
 
 func NewAssetService(assets AssetTreeStore, versions AssetVersionsStore, binary AssetBinaryStore) *AssetService {
 	return &AssetService{assets: assets, versions: versions, binary: binary}
+}
+
+// SetExtrasCleanup wires the extras cleanup (optional).
+func (s *AssetService) SetExtrasCleanup(clean extrasCleaner) {
+	s.extras = clean
+}
+
+func (s *AssetService) cleanupExtras(ctx context.Context, id int64) {
+	if s.extras != nil {
+		_ = s.extras(ctx, core.ElementKindAsset, id)
+	}
 }
 
 // SetEmitter wires the studio event hub (optional).
@@ -476,6 +488,7 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	if err := s.assets.Delete(ctx, id); err != nil {
 		return err
 	}
+	s.cleanupExtras(ctx, id)
 	s.emitEvent(events.Event{Type: events.TypeAssetDeleted, Kind: events.KindAsset, ID: id})
 	return nil
 }

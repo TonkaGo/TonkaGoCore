@@ -54,6 +54,22 @@ type DocumentService struct {
 	documents DocumentTreeStore
 	versions  DocumentVersionStore
 	emit      func(events.Event)
+	extras    extrasCleaner
+}
+
+// extrasCleaner removes the element extras of deleted elements (wired
+// after construction; nil-safe everywhere).
+type extrasCleaner func(ctx context.Context, kind string, id int64) error
+
+// SetExtrasCleanup wires the extras cleanup (optional).
+func (s *DocumentService) SetExtrasCleanup(clean extrasCleaner) {
+	s.extras = clean
+}
+
+func (s *DocumentService) cleanupExtras(ctx context.Context, id int64) {
+	if s.extras != nil {
+		_ = s.extras(ctx, core.ElementKindDocument, id)
+	}
 }
 
 func NewDocumentService(documents DocumentTreeStore, versions DocumentVersionStore) *DocumentService {
@@ -555,6 +571,7 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 	if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementDocument, id); err != nil {
 		return err
 	}
+	s.cleanupExtras(ctx, id)
 	s.emitEvent(events.Event{Type: events.TypeDocumentDeleted, Kind: events.KindDocument, ID: id})
 	return nil
 }

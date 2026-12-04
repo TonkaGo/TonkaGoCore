@@ -1,0 +1,419 @@
+package service
+
+// ElementExtrasService implements the shared element extras (ReferenceCMS
+// style): properties with predefined definitions and tree inheritance,
+// tags with a tag tree, and notes — one implementation for documents,
+// assets and objects. Per-element rights follow the element path, so
+// there is no separate permission model (ARCHITECTURE.md §5.8).
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/tonkago/tonkago/internal/core"
+)
+
+// ElementExtrasStore is the persistence the service needs.
+type ElementExtrasStore interface {
+	ListPredefined(ctx context.Context) ([]core.PredefinedProperty, error)
+	GetPredefined(ctx context.Context, id int64) (*core.PredefinedProperty, error)
+	InsertPredefined(ctx context.Context, definition core.PredefinedProperty) (core.PredefinedProperty, error)
+	UpdatePredefined(ctx context.Context, definition core.PredefinedProperty) (core.PredefinedProperty, error)
+	DeletePredefined(ctx context.Context, id int64) error
+	ListOwnProperties(ctx context.Context, kind string, id int64) ([]core.ElementProperty, error)
+	UpsertProperty(ctx context.Context, kind string, id int64, property core.ElementProperty) error
+	DeleteProperty(ctx context.Context, kind string, id int64, key string) error
+	Ancestors(ctx context.Context, kind string, id int64) ([]core.ElementAncestor, error)
+	ListTags(ctx context.Context) ([]core.Tag, error)
+	GetTag(ctx context.Context, id int64) (*core.Tag, error)
+	InsertTag(ctx context.Context, tag core.NewTag) (core.Tag, error)
+	UpdateTag(ctx context.Context, id int64, tag core.NewTag) (core.Tag, error)
+	DeleteTag(ctx context.Context, id int64) error
+	ListElementTags(ctx context.Context, kind string, id int64) ([]core.Tag, error)
+	AssignTag(ctx context.Context, kind string, id int64, tagID int64) error
+	UnassignTag(ctx context.Context, kind string, id int64, tagID int64) error
+	ListElementNotes(ctx context.Context, kind string, id int64) ([]core.ElementNote, error)
+	InsertNote(ctx context.Context, kind string, id int64, note core.NewElementNote, userID *int64) (core.ElementNote, error)
+	DeleteNote(ctx context.Context, noteID int64) error
+	CleanupElement(ctx context.Context, kind string, id int64) error
+}
+
+// propertyRelationValidator checks relation property targets (the id
+// exists in the right tree); empty data is always valid.
+type propertyRelationValidator func(ctx context.Context, propertyType, data string) error
+
+// ElementExtrasService provides the extras use cases.
+type ElementExtrasService struct {
+	store    ElementExtrasStore
+	validate propertyRelationValidator
+}
+
+// NewElementExtrasService wires the service. validate may be nil
+// (relation ids are then only syntax-checked).
+func NewElementExtrasService(store ElementExtrasStore, validate propertyRelationValidator) *ElementExtrasService {
+	return &ElementExtrasService{store: store, validate: validate}
+}
+
+// --- predefined properties (Verwaltung, settings.manage) ---
+
+// ListPredefined returns all predefined property definitions.
+func (s *ElementExtrasService) ListPredefined(ctx context.Context, access core.UserAccess) ([]core.PredefinedProperty, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return nil, core.ErrForbidden
+	}
+	return s.store.ListPredefined(ctx)
+}
+
+// CreatePredefined validates and stores a definition.
+func (s *ElementExtrasService) CreatePredefined(ctx context.Context, access core.UserAccess, definition core.NewPredefinedProperty) (core.PredefinedProperty, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return core.PredefinedProperty{}, core.ErrForbidden
+	}
+	normalized, err := s.validatePredefined(definition)
+	if err != nil {
+		return core.PredefinedProperty{}, err
+	}
+	created, err := s.store.InsertPredefined(ctx, normalized)
+	if err != nil {
+		return core.PredefinedProperty{}, fmt.Errorf("create predefined property: %w", err)
+	}
+	return created, nil
+}
+
+// UpdatePredefined replaces a definition.
+func (s *ElementExtrasService) UpdatePredefined(ctx context.Context, access core.UserAccess, id int64, definition core.NewPredefinedProperty) (core.PredefinedProperty, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return core.PredefinedProperty{}, core.ErrForbidden
+	}
+	existing, err := s.store.GetPredefined(ctx, id)
+	if err != nil {
+		return core.PredefinedProperty{}, err
+	}
+	if existing == nil {
+		return core.PredefinedProperty{}, core.ErrNotFound
+	}
+	normalized, err := s.validatePredefined(definition)
+	if err != nil {
+		return core.PredefinedProperty{}, err
+	}
+	normalized.ID = id
+	updated, err := s.store.UpdatePredefined(ctx, normalized)
+	if err != nil {
+		return core.PredefinedProperty{}, fmt.Errorf("update predefined property: %w", err)
+	}
+	return updated, nil
+}
+
+// DeletePredefined removes a definition; the per-element values stay
+// (they are standalone copies).
+func (s *ElementExtrasService) DeletePredefined(ctx context.Context, access core.UserAccess, id int64) error {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return core.ErrForbidden
+	}
+	return s.store.DeletePredefined(ctx, id)
+}
+
+func (s *ElementExtrasService) validatePredefined(definition core.NewPredefinedProperty) (core.PredefinedProperty, error) {
+	name := strings.TrimSpace(definition.Name)
+	key := strings.TrimSpace(definition.Key)
+	if name == "" {
+		return core.PredefinedProperty{}, &ValidationError{Message: "Name fehlt.", Fields: map[string][]string{"name": {"required"}}}
+	}
+	if err := validateKey(key); err != nil {
+		return core.PredefinedProperty{}, &ValidationError{Message: "Ungültiger Property-Key.", Fields: map[string][]string{"key": {key}}}
+	}
+	if !core.ValidPropertyType(definition.Type) {
+		return core.PredefinedProperty{}, &ValidationError{Message: "Unbekannter Property-Typ.", Fields: map[string][]string{"type": {definition.Type}}}
+	}
+	if err := core.ValidatePropertyData(definition.Type, definition.Data); err != nil {
+		return core.PredefinedProperty{}, &ValidationError{Message: stripSentinelPrefix(err), Fields: map[string][]string{"data": {definition.Data}}}
+	}
+	kinds := make([]string, 0, len(definition.ElementTypes))
+	for _, kind := range definition.ElementTypes {
+		if !core.ValidElementKind(kind) {
+			return core.PredefinedProperty{}, &ValidationError{Message: "Unbekannter Elementtyp.", Fields: map[string][]string{"element_types": {kind}}}
+		}
+		kinds = append(kinds, kind)
+	}
+	return core.PredefinedProperty{
+		Name:         name,
+		Key:          key,
+		Type:         definition.Type,
+		Data:         definition.Data,
+		Description:  definition.Description,
+		Inheritable:  definition.Inheritable,
+		ElementTypes: kinds,
+	}, nil
+}
+
+// --- element properties (path carries the rights of the element) ---
+
+// ListProperties returns the resolved properties: own properties plus
+// inheritable ones from ancestors (nearest ancestor wins). Inherited
+// entries carry the source path and are read-only.
+func (s *ElementExtrasService) ListProperties(ctx context.Context, access core.UserAccess, kind string, id int64, path string) ([]core.ElementProperty, error) {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightView); err != nil {
+		return nil, err
+	}
+	own, err := s.store.ListOwnProperties(ctx, kind, id)
+	if err != nil {
+		return nil, err
+	}
+	resolved := make([]core.ElementProperty, 0, len(own))
+	seen := map[string]struct{}{}
+	for _, property := range own {
+		resolved = append(resolved, property)
+		seen[property.Key] = struct{}{}
+	}
+	ancestors, err := s.store.Ancestors(ctx, kind, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, ancestor := range ancestors {
+		parentProps, err := s.store.ListOwnProperties(ctx, kind, ancestor.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, property := range parentProps {
+			if !property.Inheritable {
+				continue
+			}
+			if _, exists := seen[property.Key]; exists {
+				continue
+			}
+			property.Inherited = true
+			property.SourcePath = ancestor.Path
+			resolved = append(resolved, property)
+			seen[property.Key] = struct{}{}
+		}
+	}
+	return resolved, nil
+}
+
+// SetProperty stores or replaces one own property; relation targets
+// are validated against the stores.
+func (s *ElementExtrasService) SetProperty(ctx context.Context, access core.UserAccess, kind string, id int64, path string, property core.ElementProperty) error {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
+		return err
+	}
+	if strings.TrimSpace(property.Key) == "" {
+		return &ValidationError{Message: "Property-Key fehlt.", Fields: map[string][]string{"key": {"required"}}}
+	}
+	if !core.ValidPropertyType(property.Type) {
+		return &ValidationError{Message: "Unbekannter Property-Typ.", Fields: map[string][]string{"type": {property.Type}}}
+	}
+	if err := core.ValidatePropertyData(property.Type, property.Data); err != nil {
+		return &ValidationError{Message: stripSentinelPrefix(err), Fields: map[string][]string{"data": {property.Data}}}
+	}
+	if s.validate != nil && property.Data != "" {
+		if err := s.validate(ctx, property.Type, property.Data); err != nil {
+			return err
+		}
+	}
+	return s.store.UpsertProperty(ctx, kind, id, property)
+}
+
+// DeleteProperty removes one own property.
+func (s *ElementExtrasService) DeleteProperty(ctx context.Context, access core.UserAccess, kind string, id int64, path string, key string) error {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
+		return err
+	}
+	return s.store.DeleteProperty(ctx, kind, id, key)
+}
+
+// --- tags ---
+
+// ListTags returns the flat tag list (the studio builds the tree).
+func (s *ElementExtrasService) ListTags(ctx context.Context, access core.UserAccess) ([]core.Tag, error) {
+	if !access.IsAdmin {
+		return nil, core.ErrForbidden
+	}
+	return s.store.ListTags(ctx)
+}
+
+// CreateTag stores a tag; the parent must exist when given.
+func (s *ElementExtrasService) CreateTag(ctx context.Context, access core.UserAccess, tag core.NewTag) (core.Tag, error) {
+	if !access.IsAdmin {
+		return core.Tag{}, core.ErrForbidden
+	}
+	name := strings.TrimSpace(tag.Name)
+	if name == "" {
+		return core.Tag{}, &ValidationError{Message: "Tag-Name fehlt.", Fields: map[string][]string{"name": {"required"}}}
+	}
+	tag.Name = name
+	if tag.ParentID != nil {
+		parent, err := s.store.GetTag(ctx, *tag.ParentID)
+		if err != nil {
+			return core.Tag{}, err
+		}
+		if parent == nil {
+			return core.Tag{}, fmt.Errorf("%w: übergeordneter Tag nicht gefunden", core.ErrNotFound)
+		}
+	}
+	created, err := s.store.InsertTag(ctx, tag)
+	if err != nil {
+		return core.Tag{}, fmt.Errorf("create tag: %w", err)
+	}
+	return created, nil
+}
+
+// UpdateTag renames/moves a tag; cycles are refused.
+func (s *ElementExtrasService) UpdateTag(ctx context.Context, access core.UserAccess, id int64, tag core.NewTag) (core.Tag, error) {
+	if !access.IsAdmin {
+		return core.Tag{}, core.ErrForbidden
+	}
+	name := strings.TrimSpace(tag.Name)
+	if name == "" {
+		return core.Tag{}, &ValidationError{Message: "Tag-Name fehlt.", Fields: map[string][]string{"name": {"required"}}}
+	}
+	if tag.ParentID != nil {
+		if *tag.ParentID == id {
+			return core.Tag{}, fmt.Errorf("%w: ein Tag kann nicht unter sich selbst hängen", core.ErrConflict)
+		}
+		parent, err := s.store.GetTag(ctx, *tag.ParentID)
+		if err != nil {
+			return core.Tag{}, err
+		}
+		if parent == nil {
+			return core.Tag{}, fmt.Errorf("%w: übergeordneter Tag nicht gefunden", core.ErrNotFound)
+		}
+		// Cycle: walk up from the new parent; the tag must not appear.
+		ancestor := parent
+		for range 32 {
+			if ancestor.ID == id {
+				return core.Tag{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+			}
+			if ancestor.ParentID == nil {
+				break
+			}
+			next, err := s.store.GetTag(ctx, *ancestor.ParentID)
+			if err != nil {
+				return core.Tag{}, err
+			}
+			if next == nil {
+				break
+			}
+			ancestor = next
+		}
+	}
+	updated, err := s.store.UpdateTag(ctx, id, core.NewTag{Name: name, ParentID: tag.ParentID})
+	if err != nil {
+		return core.Tag{}, fmt.Errorf("update tag: %w", err)
+	}
+	return updated, nil
+}
+
+// DeleteTag removes a tag and its assignments (assignments cascade).
+func (s *ElementExtrasService) DeleteTag(ctx context.Context, access core.UserAccess, id int64) error {
+	if !access.IsAdmin {
+		return core.ErrForbidden
+	}
+	return s.store.DeleteTag(ctx, id)
+}
+
+// ListElementTags returns the tags of an element.
+func (s *ElementExtrasService) ListElementTags(ctx context.Context, access core.UserAccess, kind string, id int64, path string) ([]core.Tag, error) {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightView); err != nil {
+		return nil, err
+	}
+	return s.store.ListElementTags(ctx, kind, id)
+}
+
+// AssignTag links a tag; both must exist.
+func (s *ElementExtrasService) AssignTag(ctx context.Context, access core.UserAccess, kind string, id int64, path string, tagID int64) error {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
+		return err
+	}
+	tag, err := s.store.GetTag(ctx, tagID)
+	if err != nil {
+		return err
+	}
+	if tag == nil {
+		return fmt.Errorf("%w: Tag nicht gefunden", core.ErrNotFound)
+	}
+	if err := s.store.AssignTag(ctx, kind, id, tagID); err != nil {
+		return fmt.Errorf("assign tag: %w", err)
+	}
+	return nil
+}
+
+// UnassignTag removes the link.
+func (s *ElementExtrasService) UnassignTag(ctx context.Context, access core.UserAccess, kind string, id int64, path string, tagID int64) error {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
+		return err
+	}
+	return s.store.UnassignTag(ctx, kind, id, tagID)
+}
+
+// --- notes ---
+
+// ListElementNotes returns the notes of an element.
+func (s *ElementExtrasService) ListElementNotes(ctx context.Context, access core.UserAccess, kind string, id int64, path string) ([]core.ElementNote, error) {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightView); err != nil {
+		return nil, err
+	}
+	return s.store.ListElementNotes(ctx, kind, id)
+}
+
+// AddNote stores a note authored by the session user.
+func (s *ElementExtrasService) AddNote(ctx context.Context, access core.UserAccess, userID int64, kind string, id int64, path string, note core.NewElementNote) (core.ElementNote, error) {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightView); err != nil {
+		return core.ElementNote{}, err
+	}
+	noteType := strings.TrimSpace(note.Type)
+	if noteType == "" {
+		noteType = "note"
+	}
+	if noteType != "note" && noteType != "event" {
+		return core.ElementNote{}, &ValidationError{Message: "Notiz-Typ muss note oder event sein.", Fields: map[string][]string{"type": {noteType}}}
+	}
+	if strings.TrimSpace(note.Title) == "" && strings.TrimSpace(note.Description) == "" {
+		return core.ElementNote{}, &ValidationError{Message: "Titel oder Beschreibung fehlt.", Fields: map[string][]string{"title": {"required"}}}
+	}
+	note.Type = noteType
+	created, err := s.store.InsertNote(ctx, kind, id, note, &userID)
+	if err != nil {
+		return core.ElementNote{}, fmt.Errorf("add note: %w", err)
+	}
+	return created, nil
+}
+
+// DeleteNote removes a note; the element rights of the note's element
+// apply (resolved by the handler before the call).
+func (s *ElementExtrasService) DeleteNote(ctx context.Context, access core.UserAccess, kind string, id int64, path string, noteID int64) error {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
+		return err
+	}
+	return s.store.DeleteNote(ctx, noteID)
+}
+
+// CleanupElement removes all extras of a deleted element (wired into
+// the delete use cases of the three element services).
+func (s *ElementExtrasService) CleanupElement(ctx context.Context, kind string, id int64) error {
+	return s.store.CleanupElement(ctx, kind, id)
+}
+
+// --- helpers ---
+
+// elementCoreKind maps the API kind onto the core element type.
+func elementCoreKind(kind string) core.ElementType {
+	switch kind {
+	case core.ElementKindDocument:
+		return core.ElementDocument
+	case core.ElementKindAsset:
+		return core.ElementAsset
+	default:
+		return core.ElementObject
+	}
+}
+
+// stripSentinelPrefix shows a wrapped domain error without the
+// sentinel prefix (shared by the extra validations).
+func stripSentinelPrefix(err error) string {
+	message := err.Error()
+	for _, sentinel := range []string{core.ErrInvalid.Error(), core.ErrConflict.Error()} {
+		message = strings.TrimPrefix(message, sentinel+": ")
+	}
+	return message
+}

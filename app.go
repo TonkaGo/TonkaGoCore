@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -20,9 +21,9 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"github.com/tonkago/tonkago/internal/admin"
-	"github.com/tonkago/tonkago/internal/bricks"
 	"github.com/tonkago/tonkago/internal/cache"
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/editables"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/render"
@@ -184,7 +185,7 @@ func serve(ctx context.Context) error {
 	// bricks, customer-owned). The core ships no bricks. Editable types
 	// keep their core set (embedded, protected) and accept additions
 	// from disk.
-	bricksRegistry, err := bricks.LoadBricks(config.BricksDir)
+	bricksRegistry, err := editables.LoadAreaBricks(config.BricksDir)
 	if err != nil {
 		return fmt.Errorf("loading bricks: %w", err)
 	}
@@ -192,7 +193,7 @@ func serve(ctx context.Context) error {
 		slog.Warn("no bricks found — clone github.com/TonkaGo/TonkaGoBricks into TONKAGO_BRICKS_DIR (skeleton: templates/areas)",
 			"dir", config.BricksDir)
 	}
-	editablesRegistry, err := bricks.LoadEditables(config.EditablesDir)
+	editablesRegistry, err := editables.LoadEditables(config.EditablesDir)
 	if err != nil {
 		return fmt.Errorf("loading editables: %w", err)
 	}
@@ -212,6 +213,42 @@ func serve(ctx context.Context) error {
 	assetVersions := store.NewAssets(queries)
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
 	documents := service.NewDocumentService(store.NewDocuments(pool, queries), store.NewVersions(queries))
+
+	// Element extras (properties/tags/notes) shared by all element kinds;
+	// relation properties are validated against the three trees.
+	extrasStore := store.NewElementExtras(queries, store.NewDocuments(pool, queries), assetVersions, store.NewObjects(pool, queries))
+	extraValidator := func(ctx context.Context, propertyType, data string) error {
+		switch propertyType {
+		case core.ElementKindDocument, core.ElementKindAsset, core.ElementKindObject:
+		default:
+			return nil
+		}
+		id, parseErr := strconv.ParseInt(data, 10, 64)
+		if parseErr != nil || id < 1 {
+			return &service.ValidationError{Message: "Relation-Property erwartet eine Element-ID.", Fields: map[string][]string{"data": {data}}}
+		}
+		adminAccess := core.UserAccess{IsAdmin: true}
+		var exists bool
+		switch propertyType {
+		case core.ElementKindDocument:
+			document, err := documents.Get(ctx, adminAccess, id)
+			exists = err == nil && document != nil
+		case core.ElementKindAsset:
+			asset, err := assets.Get(ctx, adminAccess, id)
+			exists = err == nil && asset != nil
+		case core.ElementKindObject:
+			object, err := objects.Get(ctx, adminAccess, id)
+			exists = err == nil && object != nil
+		}
+		if !exists {
+			return &service.ValidationError{Message: "Ziel-Element existiert nicht.", Fields: map[string][]string{"data": {data}}}
+		}
+		return nil
+	}
+	elementExtras := service.NewElementExtrasService(extrasStore, extraValidator)
+	documents.SetExtrasCleanup(elementExtras.CleanupElement)
+	objects.SetExtrasCleanup(elementExtras.CleanupElement)
+	assets.SetExtrasCleanup(elementExtras.CleanupElement)
 
 	// Studio event hub: services emit element events, connected studio
 	// clients receive them as SSE (Mercure-style).
@@ -261,6 +298,7 @@ func serve(ctx context.Context) error {
 	state.Events = hub
 	state.Cache = appCache
 	state.Jobs = jobManager
+	state.ElementExtras = elementExtras
 
 	// Element search (OpenSearch when configured): the event wiring
 	// keeps the index fresh, /search/reindex reloads everything as a
