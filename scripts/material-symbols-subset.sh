@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Regenerate the self-hosted Material Symbols subset (wght 200, GRAD 0,
+# FILL 0, opsz 24) with the icon ligature names the studio uses. Add a
+# new icon name to NAMES, run this script and commit the new woff2.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+NAMES="folder,folder_open,image,description,extension,link,home,inventory_2,category,lock,lock_open,search,close,settings,delete,edit,add,upload_file,note_add,create_new_folder,content_copy,content_paste,cut,arrow_upward,arrow_downward,publish,save,visibility,history,more_vert,drag_indicator,warning,check_circle,error,chevron_right,expand_more,grid_view,view_list,rename,drive_file_move,unfold_more,open_in_new,format_list_bulleted,tab,public,mail"
+
+UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+TEXT=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$NAMES")
+URL="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,200,0,0&text=${TEXT}&display=block"
+
+curl -s -A "$UA" "$URL" -o /tmp/tonkago-materials-css.txt
+FONTURL=$(grep -o "https://fonts.gstatic.com[^)]*" /tmp/tonkago-materials-css.txt | head -1)
+curl -s -A "$UA" "$FONTURL" -o frontend/src/studio/ui/material-symbols-subset.woff2
+ls -la frontend/src/studio/ui/material-symbols-subset.woff2
