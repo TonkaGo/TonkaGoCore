@@ -11,6 +11,7 @@ const (
 	DocumentTypeSnippet = "snippet"
 	DocumentTypeLink    = "link"
 	DocumentTypeFolder  = "folder"
+	DocumentTypeEmail   = "email"
 )
 
 // Document is one node of the document tree of a site.
@@ -43,6 +44,12 @@ type Document struct {
 	// mailto:).
 	LinkDocumentID *int64
 	LinkAssetID    *int64
+	// Email documents (Pimcore-style) hold the mail envelope in their
+	// settings; the editables are the body.
+	EmailSubject string
+	EmailFrom    string
+	EmailTo      string
+	EmailReplyTo string
 	// ChildCount is the number of direct children; list queries fill
 	// it so the studio can hide the expand arrow for childless nodes.
 	ChildCount int

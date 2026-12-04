@@ -1,0 +1,103 @@
+package web
+
+// Site extras (Pimcore style): sitemap.xml for the public site search
+// engines (published documents of the resolved site) — the redirects
+// live in the project theme's error handling for now.
+
+import (
+	"encoding/xml"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/tonkago/tonkago/internal/core"
+)
+
+// sitemapURL is one <url> entry of the sitemap.
+type sitemapURL struct {
+	Loc     string `xml:"loc"`
+	LastMod string `xml:"lastmod,omitempty"`
+}
+
+// sitemapDocument is the sitemap.xml root.
+type sitemapDocument struct {
+	XMLName xml.Name     `xml:"urlset"`
+	Xmlns   string       `xml:"xmlns,attr"`
+	URLs    []sitemapURL `xml:"url"`
+}
+
+// sitemap renders the published document tree of the site as sitemap
+// XML (host-based site resolution like the page delivery).
+func (s *SiteRenderer) sitemap(w http.ResponseWriter, r *http.Request) {
+	site := s.resolveSite(r)
+	if site == nil {
+		// Local development (no host match): the default site.
+		sites, err := s.State.Documents.ListSites(r.Context())
+		if err != nil || len(sites) == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		site = &sites[0]
+	}
+	if site.RootDocumentID == nil {
+		http.NotFound(w, r)
+		return
+	}
+	rootPath, err := s.State.Documents.DocumentPath(r.Context(), *site.RootDocumentID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Walk the published tree from the site root; the start page
+	// itself leads the list (Loc "/").
+	urls := []sitemapURL{}
+	root, err := s.State.Documents.Get(r.Context(), core.UserAccess{IsAdmin: true}, *site.RootDocumentID)
+	if err == nil && root != nil && root.Published {
+		urls = append(urls, sitemapURL{
+			Loc:     "https://" + r.Host + "/",
+			LastMod: root.UpdatedAt.Format("2006-01-02"),
+		})
+	}
+	var walk func(parentID int64, basePath string) error
+	walk = func(parentID int64, basePath string) error {
+		children, err := s.State.Documents.ListChildren(r.Context(), core.UserAccess{IsAdmin: true}, parentID)
+		if err != nil {
+			return err
+		}
+		for _, document := range children {
+			if !document.Published || document.Type == "link" || document.Type == core.DocumentTypeEmail {
+				continue
+			}
+			// The site's error document does not belong in a sitemap.
+			if site.ErrorDocumentID != nil && document.ID == *site.ErrorDocumentID {
+				continue
+			}
+			// Folders are no pages: walk their children, no URL entry.
+			if document.Type != core.DocumentTypeFolder {
+				relative := strings.TrimPrefix(document.Path, strings.TrimSuffix(rootPath, "/"))
+				urls = append(urls, sitemapURL{
+					Loc:     "https://" + r.Host + relative,
+					LastMod: document.UpdatedAt.Format("2006-01-02"),
+				})
+			}
+			if err := walk(document.ID, document.Path); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := walk(*site.RootDocumentID, rootPath); err != nil {
+		slog.ErrorContext(r.Context(), "sitemap failed", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	document := sitemapDocument{Xmlns: "http://www.sitemaps.org/schemas/sitemap/0.9", URLs: urls}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.WriteHeader(http.StatusOK)
+	encoder := xml.NewEncoder(w)
+	encoder.Indent("", "  ")
+	_ = encoder.Encode(document)
+}

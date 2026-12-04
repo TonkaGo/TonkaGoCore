@@ -324,6 +324,19 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	}
 	state.RecycleBin = service.NewRecycleBinService(recycleStore, restorers)
 	state.Dependencies = service.NewDependenciesService(store.NewDependencies(queries, store.NewDocuments(pool, queries), assetVersions, store.NewObjects(pool, queries)))
+	state.Roles = store.NewRoles(queries)
+	auth.SetRateLimiter(service.NewLoginRateLimiter(queries))
+	state.Notifications = service.NewNotificationsService(store.NewNotifications(queries))
+	workflowDefinitions, err := service.LoadWorkflowDefinitions(config.WorkflowsFile)
+	if err != nil {
+		return fmt.Errorf("loading workflows: %w", err)
+	}
+	workflowStates := store.NewWorkflowStates(queries)
+	state.Workflows = service.NewWorkflowService(workflowStates, workflowDefinitions)
+	state.Redirects = store.NewRedirects(queries)
+	documents.SetWorkflowCleanup(state.Workflows.CleanupElement)
+	objects.SetWorkflowCleanup(state.Workflows.CleanupElement)
+	assets.SetWorkflowCleanup(state.Workflows.CleanupElement)
 
 	// Element search (OpenSearch when configured): the event wiring
 	// keeps the index fresh, /search/reindex reloads everything as a

@@ -53,6 +53,9 @@ type Config struct {
 	// EditablesDir holds additional editable types (TONKAGO_EDITABLES_DIR,
 	// default <data>/editables); the base types are fixed in the core.
 	EditablesDir string
+	// WorkflowsFile is the project workflow definition file
+	// (TONKAGO_WORKFLOWS_FILE, default <data>/config/workflows.json).
+	WorkflowsFile string
 	// CacheURL points at a Redis instance for the shared cache
 	// (TONKAGO_CACHE_URL, e.g. redis://host:6379; empty = in-process
 	// memory cache).
@@ -171,6 +174,9 @@ func LoadConfig() (Config, error) {
 	}
 	config.AllowedOrigins = splitOrigins(allowedOrigins)
 	if config.AdminDistDir, err = optionalEnv("TONKAGO_ADMIN_DIST_DIR", ""); err != nil {
+		return Config{}, err
+	}
+	if config.WorkflowsFile, err = optionalEnv("TONKAGO_WORKFLOWS_FILE", filepath.Join(dataDir, "config", "workflows.json")); err != nil {
 		return Config{}, err
 	}
 	return config, nil

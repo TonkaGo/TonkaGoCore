@@ -1,0 +1,247 @@
+package admin
+
+// Role administration endpoints (Pimcore style): roles bundle global
+// permissions and per-path workspace grants; users get roles assigned.
+// All endpoints require the admin flag (roles define permissions —
+// they are admin-only).
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
+)
+
+// roleState is the full role payload (view or save).
+type roleState struct {
+	Name        string                `json:"name"`
+	Description string                `json:"description"`
+	Permissions []string              `json:"permissions"`
+	Workspaces  []core.WorkspaceGrant `json:"workspaces"`
+	Users       []int64               `json:"users"`
+}
+
+// apiListRoles lists all roles with user counts.
+func apiListRoles(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			return
+		}
+		roles, err := state.Roles.List(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, roles)
+	}
+}
+
+// apiGetRole returns one role with permissions/workspaces.
+func apiGetRole(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			return
+		}
+		id, ok := resolveElementIDNamed(w, r, "id")
+		if !ok {
+			return
+		}
+		role, err := state.Roles.Get(r.Context(), id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if role == nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Rolle nicht gefunden.", nil)
+			return
+		}
+		permissions, err := state.Roles.Permissions(r.Context(), id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		workspaces, err := state.Roles.Workspaces(r.Context(), id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"id": role.ID, "name": role.Name, "description": role.Description,
+			"user_count": role.UserCount, "permissions": permissions, "workspaces": workspaces,
+		})
+	}
+}
+
+// apiSaveRole creates (no id) or updates (id set) a role.
+func apiSaveRole(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			return
+		}
+		var body roleState
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
+			return
+		}
+		if strings.TrimSpace(body.Name) == "" {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Name fehlt.", nil)
+			return
+		}
+		idParam := chi.URLParam(r, "id")
+		if idParam == "" {
+			created, err := state.Roles.Create(r.Context(), body.Name, body.Description)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if err := state.Roles.SetPermissions(r.Context(), created.ID, body.Permissions); err != nil {
+				respondError(w, r, err)
+				return
+			}
+			for _, grant := range body.Workspaces {
+				if err := state.Roles.AddWorkspace(r.Context(), created.ID, grant); err != nil {
+					respondError(w, r, err)
+					return
+				}
+			}
+			writeJSON(w, http.StatusCreated, created)
+			return
+		}
+		id, ok := resolveElementIDNamed(w, r, "id")
+		if !ok {
+			return
+		}
+		updated, err := state.Roles.Update(r.Context(), id, body.Name, body.Description)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if err := state.Roles.SetPermissions(r.Context(), id, body.Permissions); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if err := state.Roles.ClearWorkspaces(r.Context(), id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		for _, grant := range body.Workspaces {
+			if err := state.Roles.AddWorkspace(r.Context(), id, grant); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, updated)
+	}
+}
+
+// apiDeleteRole removes a role.
+func apiDeleteRole(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			return
+		}
+		id, ok := resolveElementIDNamed(w, r, "id")
+		if !ok {
+			return
+		}
+		if err := state.Roles.Delete(r.Context(), id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	}
+}
+
+// apiAssignUserRole assigns/unassignes a role to/from a user (POST /
+// DELETE).
+func apiAssignUserRole(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			return
+		}
+		userID, ok := resolveElementIDNamed(w, r, "userId")
+		if !ok {
+			return
+		}
+		roleID, ok := resolveElementIDNamed(w, r, "roleId")
+		if !ok {
+			return
+		}
+		var err error
+		if r.Method == http.MethodPost {
+			err = state.Roles.AssignUser(r.Context(), userID, roleID)
+		} else {
+			err = state.Roles.UnassignUser(r.Context(), userID, roleID)
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	}
+}
+
+// apiListUserRoles lists the roles of one user.
+func apiListUserRoles(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			return
+		}
+		userID, ok := resolveElementIDNamed(w, r, "userId")
+		if !ok {
+			return
+		}
+		roles, err := state.Roles.UserRoles(r.Context(), userID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, roles)
+	}
+}
+
+// registerRoleRoutes adds the role administration endpoints.
+func registerRoleRoutes(api chi.Router, state *service.AppState) {
+	api.Get("/roles", apiListRoles(state))
+	api.Get("/roles/{id}", apiGetRole(state))
+	api.Post("/roles", apiWithCSRF(state, apiSaveRole(state)))
+	api.Put("/roles/{id}", apiWithCSRF(state, apiSaveRole(state)))
+	api.Delete("/roles/{id}", apiWithCSRF(state, apiDeleteRole(state)))
+	api.Get("/users/{userId}/roles", apiListUserRoles(state))
+	api.Post("/users/{userId}/roles/{roleId}", apiWithCSRF(state, apiAssignUserRole(state)))
+	api.Delete("/users/{userId}/roles/{roleId}", apiWithCSRF(state, apiAssignUserRole(state)))
+}

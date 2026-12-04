@@ -1,6 +1,9 @@
 package service
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 // Errors raised by application services. InvalidCredentials is
 // intentionally not more specific (ARCHITECTURE.md §13).
@@ -8,6 +11,21 @@ var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrInactiveUser       = errors.New("user is inactive")
 )
+
+// RateLockedError reports a temporarily locked login key; the generic
+// message does not reveal whether the username exists.
+type RateLockedError struct {
+	Until time.Time
+}
+
+func (e *RateLockedError) Error() string {
+	return "too many failed attempts — temporarily locked"
+}
+
+// ErrRateLocked wraps the lock state for the login flow.
+func ErrRateLocked(until time.Time) error {
+	return &RateLockedError{Until: until}
+}
 
 // PasswordError reports password hashing or verification failure.
 type PasswordError struct {

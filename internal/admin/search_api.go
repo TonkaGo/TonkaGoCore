@@ -45,7 +45,7 @@ func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
 // apiReindexSearch starts a full reindex as a background job.
 func apiReindexSearch(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -63,9 +63,18 @@ func apiReindexSearch(state *service.AppState) http.HandlerFunc {
 		}
 		jobID, err := state.Jobs.Start("Suchindex neu aufbauen", func(ctx context.Context, report jobs.Reporter) error {
 			report(10, "Index leeren")
-			indexed, err := state.Search.ReindexAll(ctx)
-			if err != nil {
-				return err
+			indexed, indexErr := state.Search.ReindexAll(ctx)
+			if state.Notifications != nil {
+				title := "Suchindex neu aufgebaut"
+				message := strconv.FormatInt(indexed, 10) + " Elemente indexiert"
+				if indexErr != nil {
+					title = "Suchindex-Neuaufbau fehlgeschlagen"
+					message = indexErr.Error()
+				}
+				_, _ = state.Notifications.Notify(context.Background(), userID, title, message, "job")
+			}
+			if indexErr != nil {
+				return indexErr
 			}
 			report(100, strconv.FormatInt(indexed, 10)+" Elemente indexiert")
 			return nil

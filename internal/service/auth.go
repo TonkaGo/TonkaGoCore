@@ -28,15 +28,32 @@ type AuthService struct {
 	// dummyHash keeps the timing of an unknown-username attempt close to
 	// the timing of a real verification (ARCHITECTURE.md §13).
 	dummyHash string
+	// rateLimiter locks keys after repeated failures (optional, wired
+	// after construction).
+	rateLimiter *LoginRateLimiter
 }
 
 func NewAuthService(users UserStore, access AccessStore) *AuthService {
 	return &AuthService{users: users, access: access, dummyHash: dummyPasswordHash}
 }
 
+// SetRateLimiter wires the login rate limiter (optional).
+func (s *AuthService) SetRateLimiter(limiter *LoginRateLimiter) {
+	s.rateLimiter = limiter
+}
+
 // Login verifies credentials, rejects inactive users, and records the
-// login.
+// login. Repeated failures lock the key (rate limiter, optional).
 func (s *AuthService) Login(ctx context.Context, username, password string) (core.User, error) {
+	if s.rateLimiter != nil {
+		locked, until, err := s.rateLimiter.Locked(ctx, "user:"+username)
+		if err != nil {
+			return core.User{}, err
+		}
+		if locked {
+			return core.User{}, ErrRateLocked(until)
+		}
+	}
 	user, err := s.users.FindByUsername(ctx, username)
 	if err != nil {
 		return core.User{}, err
@@ -46,6 +63,11 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 		// time as wrong passwords.
 		if _, err := VerifyPassword(password, s.dummyHash); err != nil {
 			return core.User{}, err
+		}
+		if s.rateLimiter != nil {
+			if _, limiterErr := s.rateLimiter.RecordFailure(ctx, "user:"+username); limiterErr != nil {
+				return core.User{}, limiterErr
+			}
 		}
 		return core.User{}, ErrInvalidCredentials
 	}
@@ -57,7 +79,15 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 		return core.User{}, err
 	}
 	if !valid {
+		if s.rateLimiter != nil {
+			if _, limiterErr := s.rateLimiter.RecordFailure(ctx, "user:"+username); limiterErr != nil {
+				return core.User{}, limiterErr
+			}
+		}
 		return core.User{}, ErrInvalidCredentials
+	}
+	if s.rateLimiter != nil {
+		s.rateLimiter.Clear(ctx, "user:"+username)
 	}
 	if err := s.users.RecordLogin(ctx, user.ID); err != nil {
 		return core.User{}, err

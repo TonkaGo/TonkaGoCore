@@ -71,6 +71,7 @@ services:
       TONKAGO_ADMIN_DIST_DIR: /app/admin-dist
       TONKAGO_CACHE_URL: ${TONKAGO_CACHE_URL:-redis://redis:6379}
       TONKAGO_SEARCH_URL: ${TONKAGO_SEARCH_URL:-http://opensearch:9200}
+      TONKAGO_WORKFLOWS_FILE: /app/config/workflows.json
     ports:
       - "${TONKAGO_PORT:-8080}:8080"
     volumes:
@@ -80,6 +81,8 @@ services:
       # editierbar am Host, kein Rebuild nötig.
       - ./templates:/app/templates
       - ./bricks:/app/bricks
+      # Workflows (Plätze/Übergänge) sind projektkonfigurierbar.
+      - ./config:/app/config:ro
     read_only: true
     tmpfs:
       - /tmp

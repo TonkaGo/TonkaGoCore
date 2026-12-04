@@ -72,6 +72,9 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 	case errors.Is(err, service.ErrInvalidCredentials), errors.Is(err, service.ErrInactiveUser):
 		// Intentionally generic (ARCHITECTURE.md §13).
 		return http.StatusUnauthorized, "invalid_credentials", "Ungültige Zugangsdaten.", nil
+	case errors.As(err, new(*service.RateLockedError)):
+		// Same generic message: an attacker learns nothing about the lock.
+		return http.StatusUnauthorized, "invalid_credentials", "Ungültige Zugangsdaten.", nil
 	}
 	var validationErrors *fields.ValidationErrors
 	if errors.As(err, &validationErrors) {
@@ -163,6 +166,9 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	registerTemplateRoutes(api, state, templates)
 	registerRecycleRoutes(api, state)
 	registerZipRoutes(api, state)
+	registerRoleRoutes(api, state)
+	registerWorkflowRoutes(api, state)
+	registerRedirectRoutes(api, state)
 	api.Get("/jobs", apiListJobs(state))
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))
 	api.Get("/classes", apiListClasses(state))
