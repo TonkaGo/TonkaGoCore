@@ -14,8 +14,8 @@ import (
 	"html/template"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/bricks"
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/editables"
 )
 
 // AssetURL builds the URL for one asset, optionally through a named
@@ -33,8 +33,8 @@ type ObjectLister interface {
 // registries into the template.
 type DocumentView struct {
 	editables map[string]core.DocumentEditable
-	bricks    *bricks.Registry
-	types     *bricks.Registry
+	bricks    *editables.Registry
+	types     *editables.Registry
 	assetFor  AssetURL
 	editmode  bool
 	objects   ObjectLister
@@ -43,7 +43,7 @@ type DocumentView struct {
 
 // NewDocumentView builds the view; editmode markers are only rendered
 // when editmode is true.
-func NewDocumentView(ctx context.Context, editables []core.DocumentEditable, bricksReg, typesReg *bricks.Registry, assetFor AssetURL, editmode bool, objects ObjectLister) *DocumentView {
+func NewDocumentView(ctx context.Context, editables []core.DocumentEditable, bricksReg, typesReg *editables.Registry, assetFor AssetURL, editmode bool, objects ObjectLister) *DocumentView {
 	byName := make(map[string]core.DocumentEditable, len(editables))
 	for _, editable := range editables {
 		byName[editable.Name] = editable

@@ -87,6 +87,32 @@ type DocumentEditablesDraft struct {
 	UpdatedAt  pgtype.Timestamptz
 }
 
+type ElementNote struct {
+	ID          int64
+	ElementKind string
+	ElementID   int64
+	Type        string
+	Title       string
+	Description string
+	UserID      *int64
+	CreatedAt   pgtype.Timestamptz
+}
+
+type ElementProperty struct {
+	ElementKind string
+	ElementID   int64
+	Key         string
+	Type        string
+	Data        string
+	Inheritable bool
+}
+
+type ElementTag struct {
+	ElementKind string
+	ElementID   int64
+	TagID       int64
+}
+
 type Language struct {
 	Code      string
 	Name      string
@@ -119,6 +145,19 @@ type ObjectClass struct {
 	UpdatedAt  pgtype.Timestamptz
 	Key        string
 	GroupName  string
+}
+
+type PredefinedProperty struct {
+	ID           int64
+	Name         string
+	Key          string
+	Type         string
+	Data         string
+	Description  string
+	Inheritable  bool
+	ElementTypes []string
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
 }
 
 type Relation struct {
@@ -175,6 +214,13 @@ type Site struct {
 	RootDocumentID  *int64
 	Domains         []string
 	ErrorDocumentID *int64
+}
+
+type Tag struct {
+	ID        int64
+	Name      string
+	ParentID  *int64
+	CreatedAt pgtype.Timestamptz
 }
 
 type ThumbnailConfig struct {

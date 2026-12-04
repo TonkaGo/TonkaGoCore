@@ -14,7 +14,7 @@
 //
 // A broken external extension is skipped with a logged reason; it never
 // takes the CMS down.
-package bricks
+package editables
 
 import (
 	"bytes"
@@ -63,7 +63,9 @@ var embedded embed.FS
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 
 // LoadBricks builds the brick registry from the brick directory only.
-func LoadBricks(dir string) (*Registry, error) {
+// LoadAreaBricks builds the brick registry from the brick directory
+// only (the customer-owned TonkaGoBricks folders).
+func LoadAreaBricks(dir string) (*Registry, error) {
 	r := newRegistry(nil)
 	if err := r.loadDir(dir); err != nil {
 		return r, err

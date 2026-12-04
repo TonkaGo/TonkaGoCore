@@ -51,10 +51,22 @@ type ObjectService struct {
 	versions ObjectVersionStore
 	classes  ObjectClassStore
 	emit     func(events.Event)
+	extras   extrasCleaner
 }
 
 func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
 	return &ObjectService{objects: objects, versions: versions, classes: classes}
+}
+
+// SetExtrasCleanup wires the extras cleanup (optional).
+func (s *ObjectService) SetExtrasCleanup(clean extrasCleaner) {
+	s.extras = clean
+}
+
+func (s *ObjectService) cleanupExtras(ctx context.Context, id int64) {
+	if s.extras != nil {
+		_ = s.extras(ctx, core.ElementKindObject, id)
+	}
 }
 
 // SetEmitter wires the studio event hub (optional).
@@ -580,6 +592,7 @@ func (s *ObjectService) Delete(ctx context.Context, access core.UserAccess, obje
 	if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementObject, objectID); err != nil {
 		return err
 	}
+	s.cleanupExtras(ctx, objectID)
 	s.emitEvent(events.Event{Type: events.TypeObjectDeleted, Kind: events.KindObject, ID: objectID})
 	return nil
 }

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/bricks"
 	"github.com/tonkago/tonkago/internal/core"
+	editablesLoader "github.com/tonkago/tonkago/internal/editables"
 )
 
 func editableRows(rows ...core.DocumentEditable) []core.DocumentEditable {
@@ -41,11 +41,11 @@ func testView(t *testing.T, editables []core.DocumentEditable, editmode bool) *D
 		[]byte(`<h2>{{ .text }}</h2>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	bricksReg, err := bricks.LoadBricks(dir)
+	bricksReg, err := editablesLoader.LoadAreaBricks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	types, err := bricks.LoadEditables("")
+	types, err := editablesLoader.LoadEditables("")
 	if err != nil {
 		t.Fatal(err)
 	}

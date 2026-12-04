@@ -1,0 +1,3 @@
+[submodule "bricks"]
+	path = bricks
+	url = https://github.com/TonkaGo/TonkaGoBricks.git

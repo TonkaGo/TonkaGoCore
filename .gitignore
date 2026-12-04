@@ -5,7 +5,6 @@ env.local
 *.local.toml
 .DS_Store
 /var/
-/bricks/
 *.swp
 /tonkago
 coverage.out

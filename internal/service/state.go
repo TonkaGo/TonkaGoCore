@@ -4,8 +4,8 @@ import (
 	"github.com/alexedwards/scs/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/tonkago/tonkago/internal/bricks"
 	"github.com/tonkago/tonkago/internal/cache"
+	"github.com/tonkago/tonkago/internal/editables"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/search"
@@ -26,8 +26,8 @@ type AppState struct {
 	Assets     *AssetService
 	Documents  *DocumentService
 	Thumbnails *ThumbnailConfigService
-	Bricks     *bricks.Registry
-	Editables  *bricks.Registry
+	Bricks     *editables.Registry
+	Editables  *editables.Registry
 	// Events fans element and job events out to the studio (SSE); nil
 	// in tests without a hub.
 	Events *events.Hub
@@ -40,6 +40,9 @@ type AppState struct {
 	// Search drives the element index (OpenSearch when configured);
 	// nil disables the index and the global search falls back to SQL.
 	Search *search.Service
+	// ElementExtras serves the shared element extras (properties, tags,
+	// notes); nil in tests without wiring.
+	ElementExtras *ElementExtrasService
 }
 
 // NewAppState wires the state; bricks and editables default to empty
@@ -50,7 +53,7 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 		Classes: classes, Objects: objects, Languages: languages, Users: users,
 		Settings: settings, Assets: assets, Documents: documents, Thumbnails: thumbnails,
 	}
-	state.Bricks, _ = bricks.LoadBricks("")
-	state.Editables, _ = bricks.LoadEditables("")
+	state.Bricks, _ = editables.LoadAreaBricks("")
+	state.Editables, _ = editables.LoadEditables("")
 	return state
 }

@@ -1,4 +1,4 @@
-package bricks
+package editables
 
 import (
 	"os"
@@ -21,11 +21,11 @@ func writeBrick(t *testing.T, dir, key, manifest, view string) {
 	}
 }
 
-func TestLoadBricksFromDisk(t *testing.T) {
+func TestLoadAreaBricksFromDisk(t *testing.T) {
 	dir := t.TempDir()
 	writeBrick(t, dir, "teaser", `{"key":"teaser","label":"Teaser","fields":[{"name":"text","type":"input"}]}`, `<h3>{{ .text }}</h3>`)
 
-	registry, err := LoadBricks(dir)
+	registry, err := LoadAreaBricks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestLoadBricksFromDisk(t *testing.T) {
 	}
 }
 
-func TestLoadBricksSkipsBrokenFolders(t *testing.T) {
+func TestLoadAreaBricksSkipsBrokenFolders(t *testing.T) {
 	dir := t.TempDir()
 	writeBrick(t, dir, "good", `{"key":"good","label":"Ok","fields":[{"name":"text","type":"input"}]}`, `<p>{{ .text }}</p>`)
 	writeBrick(t, dir, "badjson", `{"key": `, `<p>x</p>`)
@@ -57,7 +57,7 @@ func TestLoadBricksSkipsBrokenFolders(t *testing.T) {
 	}
 	writeBrick(t, dir, "UPPER", `{"key":"UPPER","label":"x","fields":[{"name":"text","type":"input"}]}`, `<p>x</p>`)
 
-	registry, err := LoadBricks(dir)
+	registry, err := LoadAreaBricks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestEditablesCoreProtected(t *testing.T) {
 func TestRenderAssetEnrichment(t *testing.T) {
 	dir := t.TempDir()
 	writeBrick(t, dir, "image", `{"key":"image","label":"Bild","fields":[{"name":"asset_id","type":"asset"}]}`, `<img src="{{ .asset_url }}">`)
-	registry, err := LoadBricks(dir)
+	registry, err := LoadAreaBricks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestRenderAssetEnrichment(t *testing.T) {
 
 func TestReload(t *testing.T) {
 	dir := t.TempDir()
-	registry, err := LoadBricks(dir)
+	registry, err := LoadAreaBricks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
