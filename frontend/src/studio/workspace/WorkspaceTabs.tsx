@@ -1,5 +1,9 @@
 // The multi-tab workspace: tab strip on top, the active tab's content
-// below. Close attempts on dirty tabs are confirmed.
+// below. Dirty tabs never close silently — the close button warns and
+// keeps the tab open; a right-click menu closes tabs in bulk (clean
+// tabs only) and offers an explicit discard.
+import { useState } from "react";
+
 import { AssetGridTab } from "../tabs/AssetGridTab";
 import { AssetTab } from "../tabs/AssetTab";
 import { ClassTab } from "../tabs/ClassTab";
@@ -13,14 +17,64 @@ import { ThumbnailsTab } from "../tabs/ThumbnailsTab";
 import { TranslationsTab } from "../tabs/TranslationsTab";
 import { UsersTab } from "../tabs/UsersTab";
 import { useTabsStore } from "./tabsStore";
+import { TreeContextMenu, type MenuItem } from "../tree/SidebarSection";
+
+// closeGuard blocks the close when the tab has unsaved changes: it
+// warns and leaves the tab open so nothing can get lost.
+function closeGuard(title: string, dirty: boolean, key: string): void {
+  if (dirty) {
+    window.alert(
+      `„${title}“ hat ungespeicherte Änderungen – erst speichern. Über das Rechtsklick-Menü kann die Bearbeitung verworfen werden.`,
+    );
+    return;
+  }
+  useTabsStore.getState().forceClose(key);
+}
+
+// closeBulk closes the given clean tabs and reports the dirty ones that
+// stay open.
+function closeBulk(titles: Map<string, string>, keys: string[]): void {
+  const remaining = useTabsStore.getState().closeTabs(keys);
+  if (remaining.length > 0) {
+    const names = remaining.map((key) => `„${titles.get(key) ?? key}“`).join(", ");
+    window.alert(`Nicht geschlossen (ungespeicherte Änderungen): ${names}`);
+  }
+}
 
 export function WorkspaceTabs() {
   const tabs = useTabsStore((state) => state.tabs);
   const activeKey = useTabsStore((state) => state.activeKey);
   const setActive = useTabsStore((state) => state.setActive);
-  const closeTab = useTabsStore((state) => state.closeTab);
+  const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null);
 
   const active = tabs.find((tab) => tab.key === activeKey);
+
+  const menuItems = (key: string): MenuItem[] => {
+    const others = tabs.filter((tab) => tab.key !== key).map((tab) => tab.key);
+    const titles = new Map(tabs.map((tab) => [tab.key, tab.title]));
+    const dirty = tabs.find((tab) => tab.key === key)?.dirty ?? false;
+    const items: MenuItem[] = [
+      { label: "Tab schließen", action: () => closeGuard(titles.get(key) ?? "", dirty, key) },
+      { label: "Andere Tabs schließen", action: () => closeBulk(titles, others) },
+      {
+        label: "Unveränderte schließen",
+        action: () => closeBulk(titles, tabs.filter((tab) => !tab.dirty).map((tab) => tab.key)),
+      },
+      { label: "Alle schließen", action: () => closeBulk(titles, tabs.map((tab) => tab.key)) },
+    ];
+    if (dirty) {
+      items.push({
+        label: "Änderungen verwerfen und schließen",
+        danger: true,
+        action: () => {
+          if (window.confirm(`„${titles.get(key)}“ hat ungespeicherte Änderungen. Verwerfen und schließen?`)) {
+            useTabsStore.getState().forceClose(key);
+          }
+        },
+      });
+    }
+    return items;
+  };
 
   return (
     <div className="workspace">
@@ -32,6 +86,10 @@ export function WorkspaceTabs() {
             aria-selected={tab.key === activeKey}
             className={`tab ${tab.key === activeKey ? "tab-active" : ""}`}
             onClick={() => setActive(tab.key)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMenu({ x: event.clientX, y: event.clientY, key: tab.key });
+            }}
           >
             <span className="tab-title">{tab.title}</span>
             {tab.dirty && (
@@ -45,14 +103,7 @@ export function WorkspaceTabs() {
               aria-label={`${tab.title} schließen`}
               onClick={(event) => {
                 event.stopPropagation();
-                if (!closeTab(tab.key)) {
-                  const confirmed = window.confirm(
-                    `„${tab.title}“ hat ungespeicherte Änderungen. Trotzdem schließen?`,
-                  );
-                  if (confirmed) {
-                    useTabsStore.getState().forceClose(tab.key);
-                  }
-                }
+                closeGuard(tab.title, tab.dirty, tab.key);
               }}
             >
               ×
@@ -77,6 +128,14 @@ export function WorkspaceTabs() {
           <p className="dirty-hint">Ungespeicherte Änderungen – erst speichern.</p>
         )}
       </div>
+      {menu && (
+        <TreeContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems(menu.key)}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }
