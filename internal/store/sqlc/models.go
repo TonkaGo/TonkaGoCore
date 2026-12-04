@@ -170,6 +170,9 @@ type Site struct {
 	Key             string
 	Name            string
 	DefaultLanguage *string
+	RootDocumentID  *int64
+	Domains         []string
+	ErrorDocumentID *int64
 }
 
 type ThumbnailConfig struct {

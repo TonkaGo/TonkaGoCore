@@ -155,11 +155,13 @@ function AssetNode({ asset, depth, onReload }: AssetNodeProps) {
       style={{ marginLeft: depth * 12 }}
       onDragOver={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         setDragOver(true);
       }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         setDragOver(false);
         const objectSource = Number(event.dataTransfer.getData("text/patina-asset"));
         if (objectSource) {
@@ -232,6 +234,9 @@ export function AssetTree() {
       return;
     }
     const list = Array.from(files);
+    if (list.length === 0) {
+      return;
+    }
     window.dispatchEvent(
       new CustomEvent("patina:upload-start", { detail: { files: list.map((file) => file.name) } }),
     );
@@ -276,7 +281,10 @@ export function AssetTree() {
       onDrop={(event) => {
         event.preventDefault();
         setDragOver(false);
-        void uploadFiles(event.dataTransfer.files);
+        const files = event.dataTransfer.files;
+        if (files && files.length > 0) {
+          void uploadFiles(files);
+        }
       }}
     >
       <SidebarSection

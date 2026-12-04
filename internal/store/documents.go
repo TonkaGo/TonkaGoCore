@@ -2,6 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/patina-cms/patina/internal/core"
 	"github.com/patina-cms/patina/internal/store/sqlc"
@@ -9,11 +13,12 @@ import (
 
 // Documents provides document tree and editable persistence.
 type Documents struct {
+	pool    *pgxpool.Pool
 	queries *sqlc.Queries
 }
 
-func NewDocuments(queries *sqlc.Queries) *Documents {
-	return &Documents{queries: queries}
+func NewDocuments(pool *pgxpool.Pool, queries *sqlc.Queries) *Documents {
+	return &Documents{pool: pool, queries: queries}
 }
 
 // Create inserts a document row.
@@ -118,6 +123,33 @@ func (r *Documents) Rename(ctx context.Context, id int64, key, path string) (cor
 		return core.Document{}, mapError(err)
 	}
 	return mapDocument(row), nil
+}
+
+// MoveDocument moves a document below a new parent and updates the
+// subtree paths in the same transaction.
+func (r *Documents) MoveDocument(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+
+	if _, err := queries.MoveDocument(ctx, sqlc.MoveDocumentParams{
+		ID:       id,
+		ParentID: parentID,
+		NewPath:  newPath,
+	}); err != nil {
+		return mapError(err)
+	}
+	if _, err := queries.MoveDocumentSubtree(ctx, sqlc.MoveDocumentSubtreeParams{
+		ID:      id,
+		OldPath: oldPath,
+		NewPath: newPath,
+	}); err != nil {
+		return mapError(err)
+	}
+	return tx.Commit(ctx)
 }
 
 // SetLocked toggles the write protection of a document.
@@ -239,14 +271,69 @@ func (r *Documents) ListSites(ctx context.Context) ([]core.Site, error) {
 	}
 	sites := make([]core.Site, 0, len(rows))
 	for _, row := range rows {
-		sites = append(sites, core.Site{
-			ID:              row.ID,
-			Key:             row.Key,
-			Name:            row.Name,
-			DefaultLanguage: derefString(row.DefaultLanguage),
-		})
+		sites = append(sites, mapSite(row))
 	}
 	return sites, nil
+}
+
+// GetSite returns nil when the site does not exist.
+func (r *Documents) GetSite(ctx context.Context, id int64) (*core.Site, error) {
+	row, err := r.queries.GetSiteByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		if mapError(err) == core.ErrNotFound {
+			return nil, nil
+		}
+		return nil, mapError(err)
+	}
+	site := mapSite(row)
+	return &site, nil
+}
+
+// FindSiteByDomain resolves a host name against the configured site
+// domains; nil when no site claims that host.
+func (r *Documents) FindSiteByDomain(ctx context.Context, host string) (*core.Site, error) {
+	row, err := r.queries.FindSiteByDomain(ctx, host)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) || mapError(err) == core.ErrNotFound {
+			return nil, nil
+		}
+		return nil, mapError(err)
+	}
+	site := mapSite(row)
+	return &site, nil
+}
+
+// UpdateSite stores the site root configuration (Pimcore-style site
+// definition: root document, domains, error page).
+func (r *Documents) UpdateSite(ctx context.Context, site core.Site) (core.Site, error) {
+	language := optionalPtr(site.DefaultLanguage)
+	row, err := r.queries.UpdateSite(ctx, sqlc.UpdateSiteParams{
+		ID:              site.ID,
+		Name:            site.Name,
+		DefaultLanguage: language,
+		RootDocumentID:  site.RootDocumentID,
+		Domains:         site.Domains,
+		ErrorDocumentID: site.ErrorDocumentID,
+	})
+	if err != nil {
+		return core.Site{}, mapError(err)
+	}
+	return mapSite(row), nil
+}
+
+func mapSite(row sqlc.Site) core.Site {
+	return core.Site{
+		ID:              row.ID,
+		Key:             row.Key,
+		Name:            row.Name,
+		DefaultLanguage: derefString(row.DefaultLanguage),
+		RootDocumentID:  row.RootDocumentID,
+		Domains:         row.Domains,
+		ErrorDocumentID: row.ErrorDocumentID,
+	}
 }
 
 func mapDocument(row sqlc.Document) core.Document {

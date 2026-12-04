@@ -56,6 +56,19 @@ SELECT * FROM sites ORDER BY id;
 -- name: GetSiteByID :one
 SELECT * FROM sites WHERE id = $1;
 
+-- name: UpdateSite :one
+UPDATE sites SET
+  root_document_id = sqlc.arg('root_document_id'),
+  domains = sqlc.arg('domains'),
+  error_document_id = sqlc.arg('error_document_id'),
+  name = COALESCE(sqlc.arg('name'), name),
+  default_language = COALESCE(sqlc.arg('default_language'), default_language)
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: FindSiteByDomain :one
+SELECT * FROM sites WHERE sqlc.arg('host')::text = ANY(domains) LIMIT 1;
+
 -- name: ReplaceDocumentEditablesDraft :exec
 DELETE FROM document_editables_draft WHERE document_id = $1;
 
