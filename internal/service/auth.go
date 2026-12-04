@@ -103,5 +103,11 @@ func (s *AuthService) FindUser(ctx context.Context, id int64) (*core.User, error
 
 // Access loads global permissions and workspace grants for a user.
 func (s *AuthService) Access(ctx context.Context, userID int64) (core.UserAccess, error) {
-	return s.access.Load(ctx, userID)
+	access, err := s.access.Load(ctx, userID)
+	if err != nil {
+		return core.UserAccess{}, err
+	}
+	// UserID rides along so audit fields (deleted_by etc.) resolve.
+	access.UserID = userID
+	return access, nil
 }
