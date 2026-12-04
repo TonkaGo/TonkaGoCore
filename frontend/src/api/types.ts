@@ -33,7 +33,9 @@ export interface ClassField {
 
 export interface Class {
   id: number;
+  key?: string;
   name: string;
+  group_name?: string;
   definition: ClassDefinition;
   created_at: string;
   updated_at: string;

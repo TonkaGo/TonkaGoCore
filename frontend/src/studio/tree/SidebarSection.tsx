@@ -33,8 +33,13 @@ export function SidebarSection({
 // the caller depending on the node type.
 export interface MenuItem {
   label: string;
-  action: () => void;
+  action?: () => void;
   danger?: boolean;
+  // children render a hover submenu (e.g. class list for "Objekt
+  // anlegen"); the parent item itself is inert.
+  children?: MenuItem[];
+  // heading renders a non-interactive group title inside a submenu.
+  heading?: boolean;
 }
 
 export function TreeContextMenu({
@@ -72,19 +77,44 @@ export function TreeContextMenu({
   return (
     <div ref={ref} className="tree-context-menu" style={{ top: y, left: x }}>
       {items.map((item) => (
-        <button
-          key={item.label}
-          type="button"
-          className={item.danger ? "context-danger" : ""}
-          onClick={() => {
-            item.action();
-            onClose();
-          }}
-        >
-          {item.label}
-        </button>
+        <MenuRow key={item.label} item={item} onClose={onClose} />
       ))}
     </div>
+  );
+}
+
+// MenuRow renders one entry, with a hover submenu when it has children.
+function MenuRow({ item, onClose }: { item: MenuItem; onClose: () => void }) {
+  if (item.heading) {
+    return <div className="menu-heading">{item.label}</div>;
+  }
+  if (item.children && item.children.length > 0) {
+    return (
+      <div className="menu-submenu-host">
+        <button type="button" className="menu-submenu-trigger">
+          {item.label} <span aria-hidden>▸</span>
+        </button>
+        <div className="menu-submenu">
+          {item.children.map((child) => (
+            <MenuRow key={child.label} item={child} onClose={onClose} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={item.danger ? "context-danger" : ""}
+      onClick={() => {
+        if (item.action) {
+          item.action();
+        }
+        onClose();
+      }}
+    >
+      {item.label}
+    </button>
   );
 }
 
