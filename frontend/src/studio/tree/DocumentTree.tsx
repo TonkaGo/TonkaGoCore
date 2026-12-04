@@ -16,7 +16,7 @@ import {
   renameDocument,
   type Document,
 } from "../../api/documents";
-import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, type MenuItem } from "./SidebarSection";
+import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, useSectionDirty, type MenuItem } from "./SidebarSection";
 import { useOpenTab } from "../workspace/tabRoutes";
 
 interface DocNodeProps {
@@ -638,9 +638,11 @@ export function DocumentTree() {
       .catch(() => setHomeIDs(new Set()));
   }, []);
 
+  const pagesDirty = useSectionDirty(["document"]);
+
   return (
     <div className="tree">
-      <SidebarSection title="Seiten">
+      <SidebarSection title="Seiten" dirty={pagesDirty}>
         <ul>
           <MainNode onReload={load} />
           {roots.map((document) => (
