@@ -238,7 +238,9 @@ func serve(ctx context.Context) error {
 	defer hub.Unsubscribe(invalidateID)
 	go func() {
 		for event := range invalidateEvents {
-			if strings.HasPrefix(event.Type, "document.") || strings.HasPrefix(event.Type, "object.") {
+			if strings.HasPrefix(event.Type, "document.") ||
+				strings.HasPrefix(event.Type, "object.") ||
+				strings.HasPrefix(event.Type, "asset.") {
 				if err := appCache.InvalidateTags(ctx, "ssr"); err != nil {
 					slog.Warn("ssr cache invalidation failed", "error", err)
 				}
