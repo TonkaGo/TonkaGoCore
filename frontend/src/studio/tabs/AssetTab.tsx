@@ -10,6 +10,7 @@ import {
   assetContentURL,
   deleteAsset,
   getAsset,
+  listAssetChildren,
   listAssetVersions,
   updateAssetMetadata,
   type Asset,
@@ -18,7 +19,9 @@ import {
 } from "../../api/assets";
 import { useAuthStore } from "../auth/authStore";
 import { useTabsStore } from "../workspace/tabsStore";
+import { useOpenTab } from "../workspace/tabRoutes";
 import { messageOf } from "./messages";
+import { formatSize, thumbnailURL } from "./AssetGridTab";
 
 interface Props {
   assetId: number;
@@ -58,6 +61,12 @@ export function AssetTab({ assetId }: Props) {
 
   if (!asset) {
     return <div className="asset-tab">{error && <p role="alert">{error}</p>}</div>;
+  }
+
+  // Folders have no preview/metadata/versions — the tab lists the folder
+  // contents instead (ReferenceCMS-style folder view).
+  if (asset.type === "folder") {
+    return <FolderView asset={asset} />;
   }
 
   const patch = (entry: Partial<AssetMetadata>) => {
@@ -253,6 +262,62 @@ export function AssetTab({ assetId }: Props) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// FolderView lists the direct children of a folder; a row click opens
+// the asset or folder tab of that child.
+function FolderView({ asset }: { asset: Asset }) {
+  const openTab = useOpenTab();
+  const [children, setChildren] = useState<Asset[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setChildren([]);
+    void listAssetChildren(asset.id)
+      .then(setChildren)
+      .catch((err) => setError(messageOf(err)));
+  }, [asset.id]);
+
+  return (
+    <div className="grid-tab asset-tab">
+      <h2>📁 {asset.filename}</h2>
+      <p className="hint">
+        {asset.path} · {children.length} Objekte
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <table className="grid-table">
+        <thead>
+          <tr>
+            <th />
+            <th>Name</th>
+            <th>Typ</th>
+            <th>Größe</th>
+            <th>Geändert</th>
+          </tr>
+        </thead>
+        <tbody>
+          {children.map((child) => (
+            <tr key={child.id} onClick={() => openTab({ kind: "asset", title: child.path || child.filename, ref: child.id })}>
+              <td className="grid-thumb">
+                {thumbnailURL(child) ? <img src={thumbnailURL(child) ?? ""} alt="" loading="lazy" /> : <span className="grid-icon">{child.type === "folder" ? "📁" : "🖼"}</span>}
+              </td>
+              <td>{child.filename}</td>
+              <td>{child.type}</td>
+              <td>{child.type === "folder" ? "" : formatSize(child.size_bytes)}</td>
+              <td>{new Date(child.updated_at).toLocaleString()}</td>
+            </tr>
+          ))}
+          {children.length === 0 && !error && (
+            <tr>
+              <td colSpan={5} className="grid-empty">
+                Dieser Ordner ist leer. Dateien über den Baum hochladen oder hierher ziehen.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }
