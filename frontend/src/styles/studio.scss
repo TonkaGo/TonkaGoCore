@@ -1111,3 +1111,48 @@
   margin: var(--tonkago-space-3) 0;
   max-width: 30rem;
 }
+
+// --- modal dialogs ---
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgb(20 24 28 / 45%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-card {
+  @include card;
+  min-width: 22rem;
+  max-width: 26rem;
+  box-shadow: 0 12px 40px rgb(20 24 28 / 30%);
+
+  h3 {
+    margin: 0 0 var(--tonkago-space-2);
+  }
+
+  .modal-message {
+    margin: 0 0 var(--tonkago-space-3);
+    white-space: pre-wrap;
+  }
+
+  .modal-input {
+    width: 100%;
+    margin-bottom: var(--tonkago-space-3);
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--tonkago-space-2);
+  }
+}
+
+.modal-confirm-danger {
+  color: #fff;
+  background: var(--tonkago-color-danger);
+  border-color: var(--tonkago-color-danger);
+}
