@@ -118,6 +118,11 @@
   text-align: left;
   padding: 0.2rem 0.3rem;
   width: 100%;
+  // Long keys/filenames truncate with "..." and show the full name in
+  // the native tooltip (title attribute on the label button).
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
   &:hover {
     background: var(--tonkago-color-surface-muted);

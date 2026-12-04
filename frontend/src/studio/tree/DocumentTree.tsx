@@ -252,6 +252,7 @@ function DocNode({ document, depth, homeIDs, onReload }: DocNodeProps) {
             event.dataTransfer.effectAllowed = "move";
           }}
           className={`tree-label ${document.locked ? "tree-locked" : ""}`}
+          title={document.path || document.key}
           onClick={() => openTab({ kind: "document", title: document.path, ref: document.id })}
           onContextMenu={(event) => {
             event.preventDefault();
