@@ -14,7 +14,15 @@ Nächstes kommt, welche Entscheidungen gelten.
   (React-SPA) ist die einzige Admin-Oberfläche; die server-seitigen
   Studio-Seiten sind entfernt. `/admin` serviert die SPA, die JSON-API
   `/admin/api/v1` ist der einzige Zugriff. E2E über die laufende API
-  verifiziert (Login → Klasse → Objekt → Versionen → Publish).
+  verifiziert (Login → Klasse → Objekt → Versionen → Publish). Repo in
+  der Org TonkaGo (`github.com/TonkaGo/tonkago`), Arbeit auf `main`.
+  Asset-Runde: Thumbnail-Cache-Bug gefixt (`storage.SaveKey` — der
+  generierte Thumb lag unter dem Hash-Key, wurde aber unter dem
+  logischen `thumbs/`-Key gelesen → 404; Regressionstest
+  TestThumbnailCacheIsReadable); Asset-Tab zeigt für Ordner die
+  Kinder-Übersicht (Subnav Vorschau/Metadaten/Versionen nur noch für
+  Dateien); Favicons ersetzt, README-Header-Bild `docs/git_header.jpg`;
+  patina→tonkago-Stack-Migration (Volumes kopiert, DB-Rolle/DB umbenannt).
 - **Ziel:** Selbst gehostetes CMS mit Go-Backend und React-Studio, betreibbar
   per Docker **und** Kubernetes, update-fähig (eingebettete Migrationen,
   expand/contract, Rollback über Image-Tags).
