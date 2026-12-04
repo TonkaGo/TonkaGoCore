@@ -49,6 +49,19 @@ func (r *ObjectClasses) GetByName(ctx context.Context, name string) (*core.Objec
 	return &mapped, nil
 }
 
+// GetByKey returns nil when no class has that key.
+func (r *ObjectClasses) GetByKey(ctx context.Context, key string) (*core.ObjectClass, error) {
+	row, err := r.queries.GetObjectClassByKey(ctx, key)
+	if err != nil {
+		if mapError(err) == core.ErrNotFound {
+			return nil, nil
+		}
+		return nil, mapError(err)
+	}
+	mapped := mapObjectClass(row)
+	return &mapped, nil
+}
+
 // Get returns nil when no class has that id.
 func (r *ObjectClasses) Get(ctx context.Context, id int64) (*core.ObjectClass, error) {
 	row, err := r.queries.GetObjectClass(ctx, id)

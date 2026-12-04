@@ -8,7 +8,9 @@
 package render
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"strings"
 
@@ -20,6 +22,13 @@ import (
 // thumbnail config ("" = full size for the context).
 type AssetURL func(assetID, thumbnail string) string
 
+// ObjectLister is the read API the template object placements use
+// (implemented by the object service).
+type ObjectLister interface {
+	ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error)
+	ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error)
+}
+
 // DocumentView carries the document's editables plus the extension
 // registries into the template.
 type DocumentView struct {
@@ -28,11 +37,13 @@ type DocumentView struct {
 	types     *bricks.Registry
 	assetFor  AssetURL
 	editmode  bool
+	objects   ObjectLister
+	ctx       context.Context
 }
 
 // NewDocumentView builds the view; editmode markers are only rendered
 // when editmode is true.
-func NewDocumentView(editables []core.DocumentEditable, bricksReg, typesReg *bricks.Registry, assetFor AssetURL, editmode bool) *DocumentView {
+func NewDocumentView(ctx context.Context, editables []core.DocumentEditable, bricksReg, typesReg *bricks.Registry, assetFor AssetURL, editmode bool, objects ObjectLister) *DocumentView {
 	byName := make(map[string]core.DocumentEditable, len(editables))
 	for _, editable := range editables {
 		byName[editable.Name] = editable
@@ -43,6 +54,8 @@ func NewDocumentView(editables []core.DocumentEditable, bricksReg, typesReg *bri
 		types:     typesReg,
 		assetFor:  assetFor,
 		editmode:  editmode,
+		objects:   objects,
+		ctx:       ctx,
 	}
 }
 
@@ -299,6 +312,163 @@ func stringOf(value any) string {
 	default:
 		return ""
 	}
+}
+
+// --- object placements (ReferenceCMS-style listings in templates) ---
+
+// ObjectEntry is one object as the template sees it: identity plus the
+// field data as a map ({{ .Data.title }}).
+type ObjectEntry struct {
+	ID        int64
+	Key       string
+	Path      string
+	ClassKey  string
+	Published bool
+	Data      map[string]any
+}
+
+// ObjectList is one page of objects with pagination metadata.
+type ObjectList struct {
+	Items   []ObjectEntry
+	Page    int
+	PerPage int
+	Total   int64
+	Pages   int
+}
+
+// entryOf maps a summary into the template shape.
+func entryOf(summary core.ObjectSummary) ObjectEntry {
+	data := map[string]any{}
+	_ = json.Unmarshal(summary.Data, &data)
+	return ObjectEntry{
+		ID:        summary.ID,
+		Key:       summary.Key,
+		Path:      summary.Path,
+		ClassKey:  summary.ClassKey,
+		Published: summary.Published,
+		Data:      data,
+	}
+}
+
+func (v *DocumentView) numberOf(key string, options []Options) int64 {
+	value := v.option(options, key)
+	switch typed := value.(type) {
+	case int:
+		return int64(typed)
+	case int64:
+		return typed
+	case float64:
+		return int64(typed)
+	case string:
+		var parsed int64
+		_, _ = fmt.Sscanf(typed, "%d", &parsed)
+		return parsed
+	default:
+		return 0
+	}
+}
+
+// Objects lists published objects of one class for the template
+// (ReferenceCMS-style listing): conditions on class fields with
+// {{ .Objects "artikel" (dict "title" "Hans" "title__like" "han"
+// "page" 2 "per_page" 5 "order" "title asc") }} — plain keys compare
+// equal, a "__like" suffix compares case-insensitively; "id",
+// "parent_id" and "path" filter identity columns; "order" is
+// "<field> asc|desc". Returns an empty list on errors so a broken
+// placement never takes the page down.
+func (v *DocumentView) Objects(classKey string, options ...Options) *ObjectList {
+	if v.objects == nil {
+		return &ObjectList{Items: []ObjectEntry{}}
+	}
+	filter := core.ObjectListFilter{ClassKey: classKey}
+	fieldOptions := []Options{}
+	for _, set := range options {
+		for key, value := range set {
+			switch key {
+			case "id":
+				if id := v.numberOf(key, []Options{{key: value}}); id > 0 {
+					filter.ID = &id
+				}
+			case "parent_id":
+				if id := v.numberOf(key, []Options{{key: value}}); id > 0 {
+					filter.ParentID = &id
+				}
+			case "path":
+				filter.Path = stringOf(value)
+			case "order":
+				filter.Order = stringOf(value)
+			case "page":
+				if page := v.numberOf(key, []Options{{key: value}}); page > 0 {
+					filter.Page = int(page)
+				}
+			case "per_page":
+				if perPage := v.numberOf(key, []Options{{key: value}}); perPage > 0 {
+					filter.PerPage = int(perPage)
+				}
+			default:
+				fieldOptions = append(fieldOptions, Options{key: value})
+			}
+		}
+	}
+	for _, set := range fieldOptions {
+		for key, value := range set {
+			condition := core.ListCondition{Field: key, Value: stringOf(value)}
+			if strings.HasSuffix(key, "__like") {
+				condition.Field = strings.TrimSuffix(key, "__like")
+				condition.Like = true
+			}
+			if condition.Field != "" {
+				filter.Fields = append(filter.Fields, condition)
+			}
+		}
+	}
+	page, err := v.objects.ListForTemplate(v.ctx, filter)
+	if err != nil {
+		return &ObjectList{Items: []ObjectEntry{}}
+	}
+	list := &ObjectList{
+		Items:   make([]ObjectEntry, 0, len(page.Items)),
+		Page:    page.Page,
+		PerPage: page.PerPage,
+		Total:   page.Total,
+		Pages:   page.Pages,
+	}
+	for _, summary := range page.Items {
+		list.Items = append(list.Items, entryOf(summary))
+	}
+	return list
+}
+
+// ObjectByID returns one published object by id; nil when missing or
+// unpublished (templates check with {{ if . }}).
+func (v *DocumentView) ObjectByID(id any) *ObjectEntry {
+	if v.objects == nil {
+		return nil
+	}
+	objectID := v.numberOf("id", []Options{{"id": id}})
+	if objectID <= 0 {
+		return nil
+	}
+	summary, err := v.objects.ObjectForTemplate(v.ctx, &objectID, "")
+	if err != nil || summary == nil {
+		return nil
+	}
+	entry := entryOf(*summary)
+	return &entry
+}
+
+// ObjectByPath returns one published object by path; nil when missing
+// or unpublished.
+func (v *DocumentView) ObjectByPath(path string) *ObjectEntry {
+	if v.objects == nil {
+		return nil
+	}
+	summary, err := v.objects.ObjectForTemplate(v.ctx, nil, path)
+	if err != nil || summary == nil {
+		return nil
+	}
+	entry := entryOf(*summary)
+	return &entry
 }
 
 func jsonFloat(value float64) string {

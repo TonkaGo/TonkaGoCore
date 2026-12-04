@@ -6,6 +6,9 @@ RETURNING *;
 -- name: GetObjectClassByName :one
 SELECT * FROM object_classes WHERE name = $1;
 
+-- name: GetObjectClassByKey :one
+SELECT * FROM object_classes WHERE key = $1;
+
 -- name: GetObjectClass :one
 SELECT * FROM object_classes WHERE id = $1;
 

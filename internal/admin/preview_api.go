@@ -62,7 +62,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 			},
 			// ReferenceCMS-style placements: {{ .Doc.Input "headline" }},
 			// {{ .Doc.Area "content" }} with editmode markers.
-			"Doc": render.NewDocumentView(editables, state.Bricks, state.Editables, previewAssetURL, true),
+			"Doc": render.NewDocumentView(r.Context(), editables, state.Bricks, state.Editables, previewAssetURL, true, state.Objects),
 		}
 
 		html, err := templates.RenderLayout(layoutName, templateName, data)
