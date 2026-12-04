@@ -1,4 +1,4 @@
-package main
+package tonkago
 
 import (
 	"bytes"
@@ -31,7 +31,7 @@ func TestDispatchesVersionAndHelp(t *testing.T) {
 	clearTonkaGoEnv(t)
 
 	var stdout bytes.Buffer
-	if err := run([]string{"version"}, &stdout); err != nil {
+	if err := Run([]string{"version"}, &stdout); err != nil {
 		t.Fatalf("version: %v", err)
 	}
 	if got := stdout.String(); got != fmt.Sprintf("tonkago %s\n", version) {
@@ -39,7 +39,7 @@ func TestDispatchesVersionAndHelp(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if err := run([]string{"--version"}, &stdout); err != nil {
+	if err := Run([]string{"--version"}, &stdout); err != nil {
 		t.Fatalf("--version: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "tonkago") {
@@ -47,7 +47,7 @@ func TestDispatchesVersionAndHelp(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if err := run([]string{"help"}, &stdout); err != nil {
+	if err := Run([]string{"help"}, &stdout); err != nil {
 		t.Fatalf("help: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "tonkago serve") {
@@ -55,21 +55,21 @@ func TestDispatchesVersionAndHelp(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if err := run([]string{"cache", "clear"}, &stdout); err != nil {
+	if err := Run([]string{"cache", "clear"}, &stdout); err != nil {
 		t.Fatalf("cache clear: %v", err)
 	}
-	if got := stdout.String(); got != "cache: nothing to clear yet\n" {
+	if got := stdout.String(); !strings.Contains(got, "cache: no Redis configured") {
 		t.Fatalf("cache clear output = %q", got)
 	}
 }
 
 func TestUnknownCommandPrintsHelp(t *testing.T) {
-	err := run([]string{"nonsense"}, &bytes.Buffer{})
+	err := Run([]string{"nonsense"}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "unknown command: nonsense") || !strings.Contains(err.Error(), "tonkago serve") {
 		t.Fatalf("err = %v", err)
 	}
 
-	if err := run([]string{"cache"}, &bytes.Buffer{}); err == nil ||
+	if err := Run([]string{"cache"}, &bytes.Buffer{}); err == nil ||
 		!strings.Contains(err.Error(), "unknown command: cache") {
 		t.Fatalf("cache without clear = %v", err)
 	}
@@ -100,7 +100,7 @@ func TestMigrateAndStatus(t *testing.T) {
 	t.Setenv("TONKAGO_DATABASE_URL", db.URL)
 
 	var stdout bytes.Buffer
-	if err := run([]string{"migrate"}, &stdout); err != nil {
+	if err := Run([]string{"migrate"}, &stdout); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	if got := stdout.String(); got != "migrations applied\n" {
@@ -108,7 +108,7 @@ func TestMigrateAndStatus(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if err := run([]string{"migrate", "status"}, &stdout); err != nil {
+	if err := Run([]string{"migrate", "status"}, &stdout); err != nil {
 		t.Fatalf("migrate status: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "applied: 14, pending: 0") {
@@ -122,7 +122,7 @@ func TestUserLifecycle(t *testing.T) {
 	t.Setenv("TONKAGO_USER_PASSWORD", "s3cret-password")
 
 	var stdout bytes.Buffer
-	if err := run([]string{"user", "create", "alice", "alice@example.com", "Alice", "--admin"}, &stdout); err != nil {
+	if err := Run([]string{"user", "create", "alice", "alice@example.com", "Alice", "--admin"}, &stdout); err != nil {
 		t.Fatalf("user create: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "created user alice (id 1)") {
@@ -130,7 +130,7 @@ func TestUserLifecycle(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if err := run([]string{"user", "list"}, &stdout); err != nil {
+	if err := Run([]string{"user", "list"}, &stdout); err != nil {
 		t.Fatalf("user list: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "1\talice\talice@example.com") {
@@ -138,14 +138,14 @@ func TestUserLifecycle(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if err := run([]string{"user", "reset-password", "alice"}, &stdout); err != nil {
+	if err := Run([]string{"user", "reset-password", "alice"}, &stdout); err != nil {
 		t.Fatalf("reset-password: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "password updated for alice") {
 		t.Fatalf("reset output = %q", stdout.String())
 	}
 
-	if err := run([]string{"user", "bogus"}, &stdout); err == nil ||
+	if err := Run([]string{"user", "bogus"}, &stdout); err == nil ||
 		!strings.Contains(err.Error(), "unknown user subcommand: bogus") {
 		t.Fatalf("bogus subcommand = %v", err)
 	}
@@ -161,8 +161,8 @@ func TestServeSmoke(t *testing.T) {
 	t.Setenv("TONKAGO_BIND_ADDR", bindAddr)
 	t.Setenv("TONKAGO_COOKIE_SECURE", "false")
 	t.Setenv("TONKAGO_DATA_DIR", filepath.Join(t.TempDir(), "data"))
-	t.Setenv("TONKAGO_BUILTIN_TEMPLATES_DIR", "../../templates")
-	t.Setenv("TONKAGO_ADMIN_DIST_DIR", "../../frontend/dist")
+	t.Setenv("TONKAGO_BUILTIN_TEMPLATES_DIR", "templates")
+	t.Setenv("TONKAGO_ADMIN_DIST_DIR", "studio/dist")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
