@@ -10,6 +10,7 @@ import { useAuthStore } from "../auth/authStore";
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, useSectionDirty, type MenuItem } from "./SidebarSection";
 import { CreateObjectModal } from "./CreateObjectModal";
 import { useSidebarSearch } from "./sidebarSearch";
+import { uiAlert, uiConfirm, uiPrompt } from "../ui/dialogs";
 import { useOpenTab } from "../workspace/tabRoutes";
 
 interface TreeNodeProps {
@@ -45,7 +46,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
   useEffect(reload, [reload]);
 
   const rename = async () => {
-    const newKey = window.prompt("Neuer Schlüssel", node.key);
+    const newKey = await uiPrompt("Neuer Schlüssel", node.key, { title: "Umbenennen" });
     if (!newKey || newKey === node.key) {
       return;
     }
@@ -63,7 +64,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
       });
       notifyTreeChanged();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Umbenennen fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Umbenennen fehlgeschlagen", { title: "Umbenennen fehlgeschlagen" });
     }
   };
 
@@ -78,7 +79,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
   };
 
   const remove = async () => {
-    if (!window.confirm(`„${node.path}“ löschen?`)) {
+    if (!(await uiConfirm(`„${node.path}“ löschen?`, { title: "Löschen", confirmLabel: "Löschen", danger: true }))) {
       return;
     }
     await fetch(`/admin/api/v1/objects/${node.id}`, {
@@ -88,7 +89,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
     }).then(async (response) => {
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        window.alert(body.error?.message ?? "Löschen fehlgeschlagen");
+        void uiAlert(body.error?.message ?? "Löschen fehlgeschlagen", { title: "Löschen fehlgeschlagen" });
         return;
       }
       notifyTreeChanged();
@@ -144,13 +145,13 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
       }).then(async (response) => {
         if (!response.ok) {
           const body = await response.json().catch(() => ({}));
-          window.alert(body.error?.message ?? "Verschieben fehlgeschlagen");
+          void uiAlert(body.error?.message ?? "Verschieben fehlgeschlagen", { title: "Verschieben fehlgeschlagen" });
           return;
         }
         notifyTreeChanged();
       });
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen", { title: "Verschieben fehlgeschlagen" });
     }
   };
 
@@ -338,7 +339,7 @@ function ObjectMainNode({ classes, onReload }: { classes: Class[]; onReload: () 
       notifyTreeChanged();
       onReload();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen", { title: "Verschieben fehlgeschlagen" });
     }
   };
 

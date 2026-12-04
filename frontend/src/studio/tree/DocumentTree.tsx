@@ -18,6 +18,7 @@ import {
 } from "../../api/documents";
 import { SidebarSection, TreeContextMenu, notifyTreeChanged, useTreeRefresh, useSectionDirty, type MenuItem } from "./SidebarSection";
 import { useOpenTab } from "../workspace/tabRoutes";
+import { uiAlert, uiConfirm, uiPrompt } from "../ui/dialogs";
 
 interface DocNodeProps {
   document: Document;
@@ -84,7 +85,7 @@ function DocNode({ document, depth, homeIDs, onReload }: DocNodeProps) {
   });
 
   const rename = async () => {
-    const newKey = window.prompt("Neuer Schlüssel", document.key);
+    const newKey = await uiPrompt("Neuer Schlüssel", document.key, { title: "Umbenennen" });
     if (!newKey || newKey === document.key) {
       return;
     }
@@ -92,7 +93,7 @@ function DocNode({ document, depth, homeIDs, onReload }: DocNodeProps) {
       await renameDocument(csrfToken ?? "", document.id, newKey);
       notifyTreeChanged();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Umbenennen fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Umbenennen fehlgeschlagen", { title: "Umbenennen fehlgeschlagen" });
     }
   };
 
@@ -102,14 +103,14 @@ function DocNode({ document, depth, homeIDs, onReload }: DocNodeProps) {
   };
 
   const remove = async () => {
-    if (!window.confirm(`„${document.path}“ löschen?`)) {
+    if (!(await uiConfirm(`„${document.path}“ löschen?`, { title: "Löschen", confirmLabel: "Löschen", danger: true }))) {
       return;
     }
     try {
       await deleteDocument(csrfToken ?? "", document.id);
       notifyTreeChanged();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Löschen fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Löschen fehlgeschlagen", { title: "Löschen fehlgeschlagen" });
     }
   };
 
@@ -132,7 +133,7 @@ function DocNode({ document, depth, homeIDs, onReload }: DocNodeProps) {
       await moveTo(sourceID, document.id);
       notifyTreeChanged();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen", { title: "Verschieben fehlgeschlagen" });
     }
   };
 
@@ -163,7 +164,7 @@ function DocNode({ document, depth, homeIDs, onReload }: DocNodeProps) {
       await reorderDocuments(csrfToken ?? "", parentId, order);
       notifyTreeChanged();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Sortieren fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Sortieren fehlgeschlagen", { title: "Sortieren fehlgeschlagen" });
     }
   };
 
@@ -548,7 +549,7 @@ function MainNode({ onReload }: { onReload: () => void }) {
       notifyTreeChanged();
       onReload();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+      void uiAlert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen", { title: "Verschieben fehlgeschlagen" });
     }
   };
 
