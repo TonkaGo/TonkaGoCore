@@ -85,7 +85,7 @@ func TestVerifyRejectsUnsupportedAlgorithmsAndVersions(t *testing.T) {
 	if err != nil || valid {
 		t.Fatalf("dummy hash must verify without error and reject the password: %v", err)
 	}
-	valid, err = VerifyPassword("patina-timing-pad-v1", dummyPasswordHash)
+	valid, err = VerifyPassword("tonkago-timing-pad-v1", dummyPasswordHash)
 	if err != nil || !valid {
 		t.Fatalf("dummy hash must verify against its password: %v", err)
 	}

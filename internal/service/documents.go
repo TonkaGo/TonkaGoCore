@@ -5,10 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/core/versioning"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/versioning"
 )
 
 // DocumentTreeStore is the document persistence the service needs.
@@ -22,6 +23,7 @@ type DocumentTreeStore interface {
 	UpdateSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error)
 	Rename(ctx context.Context, id int64, key, path string) (core.Document, error)
 	MoveDocument(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
+	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Document, error)
 	SetPublished(ctx context.Context, id int64, published bool) (core.Document, error)
 	Delete(ctx context.Context, id int64) error
@@ -153,7 +155,86 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	if document.Locked {
 		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
+	if document.Type == core.DocumentTypeLink {
+		if err := validateLinkDocument(settings); err != nil {
+			return core.Document{}, err
+		}
+	}
 	return s.documents.UpdateSettings(ctx, id, settings)
+}
+
+// validateLinkDocument enforces the ReferenceCMS-style link rules: exactly
+// one target — an external URL (http/https), a mailto: address or an
+// internal reference to a document/asset by ID.
+func validateLinkDocument(document core.Document) error {
+	set := 0
+	for _, has := range []bool{
+		document.LinkTarget != "",
+		document.LinkDocumentID != nil,
+		document.LinkAssetID != nil,
+	} {
+		if has {
+			set++
+		}
+	}
+	if set == 0 {
+		return fmt.Errorf("%w: Link-Ziel fehlt", core.ErrInvalid)
+	}
+	if set > 1 {
+		return fmt.Errorf("%w: nur ein Link-Ziel (URL, E-Mail, Seite oder Asset)", core.ErrInvalid)
+	}
+	if document.LinkTarget != "" {
+		if err := validateLinkTarget(document.LinkTarget); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateLinkTarget accepts absolute http/https URLs and mailto:
+// addresses; everything else is rejected so broken links never publish.
+func validateLinkTarget(target string) error {
+	lower := strings.ToLower(target)
+	if strings.HasPrefix(lower, "mailto:") {
+		address := strings.TrimSpace(target[len("mailto:"):])
+		if address == "" || !strings.Contains(address, "@") || strings.ContainsAny(address, " \t\r\n") {
+			return fmt.Errorf("%w: mailto-Ziel braucht eine gültige E-Mail-Adresse", core.ErrInvalid)
+		}
+		return nil
+	}
+	parsed, err := url.Parse(target)
+	if err != nil {
+		return fmt.Errorf("%w: Link-Ziel ist keine gültige URL", core.ErrInvalid)
+	}
+	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("%w: Link-Ziel muss eine http(s)-URL oder ein mailto: sein", core.ErrInvalid)
+	}
+	return nil
+}
+
+// LinkTargetOf resolves the URL a link document points to at read time:
+// internal references resolve over the current path of the target
+// document (moves and renames keep working) or the public asset URL;
+// external targets pass through. Empty result when the internal target
+// is missing or unpublished.
+func (s *DocumentService) LinkTargetOf(ctx context.Context, document *core.Document) string {
+	if document == nil {
+		return ""
+	}
+	if document.LinkDocumentID != nil {
+		target, err := s.documents.Get(ctx, *document.LinkDocumentID)
+		if err != nil || target == nil || !target.Published {
+			return ""
+		}
+		if target.Type == core.DocumentTypeLink {
+			return s.LinkTargetOf(ctx, target)
+		}
+		return target.Path
+	}
+	if document.LinkAssetID != nil {
+		return fmt.Sprintf("/asset/%d", *document.LinkAssetID)
+	}
+	return document.LinkTarget
 }
 
 // Publish writes the given editables to the live state and records a
@@ -237,8 +318,54 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	if document.Locked {
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
+
+	// Link and folder documents have no editables; publishing just sets
+	// the flag and snapshots the link/settings state.
 	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
-		return 0, fmt.Errorf("%w: nur Pages und Snippets haben Editables", core.ErrConflict)
+		if document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeFolder {
+			return 0, fmt.Errorf("%w: Typ kann nicht veröffentlicht werden", core.ErrConflict)
+		}
+		if document.Type == core.DocumentTypeLink {
+			if err := validateLinkDocument(*document); err != nil {
+				return 0, err
+			}
+		}
+		if _, err := s.documents.SetPublished(ctx, id, true); err != nil {
+			return 0, err
+		}
+		latest := s.latestVersion(ctx, id)
+		snapshot := map[string]any{
+			"link_target": document.LinkTarget,
+			"nav_name":    document.NavName,
+		}
+		if document.LinkDocumentID != nil {
+			snapshot["link_document_id"] = *document.LinkDocumentID
+		}
+		if document.LinkAssetID != nil {
+			snapshot["link_asset_id"] = *document.LinkAssetID
+		}
+		hash, err := versioning.ContentHash(snapshot)
+		if err != nil {
+			return 0, err
+		}
+		data, err := json.Marshal(snapshot)
+		if err != nil {
+			return 0, err
+		}
+		result, err := s.versions.Insert(ctx, versioning.Version{
+			ElementType:   core.ElementDocument,
+			ElementID:     id,
+			Number:        latest + 1,
+			Kind:          versioning.KindPublish,
+			UserID:        &userID,
+			SchemaVersion: versioning.SchemaVersion,
+			ContentHash:   hash,
+			Snapshot:      data,
+		})
+		if err != nil {
+			return 0, err
+		}
+		return result.Number, nil
 	}
 
 	if err := s.documents.ReplaceEditablesLive(ctx, id, editables); err != nil {
@@ -430,8 +557,12 @@ func (s *DocumentService) buildPath(ctx context.Context, parentID *int64, key st
 }
 
 // Navigation returns the navigation entries of the site a document
-// belongs to: published, non-hidden roots of the same site. The active
-// entry matches by path.
+// belongs to: published, non-hidden pages of the site's root document
+// (Startseite), recursively and unbounded — subpages become nested
+// children, folders render as group entries with their children, link
+// documents resolve their target at read time. The active entry
+// matches the path and its ancestors. (The tree is acyclic via the
+// parent_id foreign key, so the recursion is finite.)
 func (s *DocumentService) Navigation(ctx context.Context, document *core.Document) []core.NavEntry {
 	entries := []core.NavEntry{}
 
@@ -441,23 +572,7 @@ func (s *DocumentService) Navigation(ctx context.Context, document *core.Documen
 	if err == nil && site != nil && site.RootDocumentID != nil {
 		root, rootErr := s.documents.Get(ctx, *site.RootDocumentID)
 		if rootErr == nil && root != nil {
-			children, childErr := s.documents.ListChildren(ctx, root.ID)
-			if childErr == nil {
-				for _, child := range children {
-					if !child.Published || child.NavHidden {
-						continue
-					}
-					if child.Type == core.DocumentTypeLink {
-						entries = append(entries, core.NavEntry{URL: child.LinkTarget, Label: child.NavName, Active: false})
-						continue
-					}
-					entries = append(entries, core.NavEntry{
-						URL:    child.Path,
-						Label:  child.NavName,
-						Active: child.Path == document.Path,
-					})
-				}
-			}
+			entries = s.navChildren(ctx, root, document.Path)
 		}
 		if len(entries) > 0 || root != nil && root.Published && !root.NavHidden {
 			return entries
@@ -474,17 +589,65 @@ func (s *DocumentService) Navigation(ctx context.Context, document *core.Documen
 		if root.SiteID != document.SiteID || !root.Published || root.NavHidden {
 			continue
 		}
-		if root.Type == core.DocumentTypeLink {
-			entries = append(entries, core.NavEntry{URL: root.LinkTarget, Label: root.NavName, Active: false})
-			continue
+		if entry, ok := s.navEntry(ctx, &root, document.Path); ok {
+			entries = append(entries, entry)
 		}
-		entries = append(entries, core.NavEntry{
-			URL:    root.Path,
-			Label:  root.NavName,
-			Active: root.Path == document.Path,
-		})
 	}
 	return entries
+}
+
+// navChildren builds the navigation entries of a node's children.
+func (s *DocumentService) navChildren(ctx context.Context, parent *core.Document, activePath string) []core.NavEntry {
+	children, err := s.documents.ListChildren(ctx, parent.ID)
+	if err != nil {
+		return nil
+	}
+	entries := make([]core.NavEntry, 0, len(children))
+	for _, child := range children {
+		if entry, ok := s.navEntry(ctx, &child, activePath); ok {
+			entries = append(entries, entry)
+		}
+	}
+	return entries
+}
+
+// navEntry builds one navigation entry: pages nest their subpages,
+// folders act as groups (label only, hidden without published
+// children), links resolve their target; anything unpublished or
+// hidden is skipped.
+func (s *DocumentService) navEntry(ctx context.Context, document *core.Document, activePath string) (core.NavEntry, bool) {
+	if !document.Published || document.NavHidden {
+		return core.NavEntry{}, false
+	}
+	label := document.NavName
+	if label == "" {
+		label = document.Key
+	}
+	entry := core.NavEntry{Label: label}
+	switch document.Type {
+	case core.DocumentTypeLink:
+		entry.URL = s.LinkTargetOf(ctx, document)
+		entry.Active = false
+		if entry.URL == "" {
+			return core.NavEntry{}, false
+		}
+	case core.DocumentTypeFolder:
+		entry.Children = s.navChildren(ctx, document, activePath)
+		if len(entry.Children) == 0 {
+			return core.NavEntry{}, false
+		}
+		// A folder itself is not clickable.
+		entry.URL = ""
+	default:
+		entry.URL = document.Path
+		entry.Active = document.Path == activePath
+		entry.Children = s.navChildren(ctx, document, activePath)
+		// Ancestors of the open page count as active.
+		if !entry.Active && strings.HasPrefix(activePath, document.Path+"/") {
+			entry.Active = true
+		}
+	}
+	return entry, true
 }
 
 // SiteRoot stores the ReferenceCMS-style site definition: root document
@@ -594,6 +757,45 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 		return core.Document{}, core.ErrNotFound
 	}
 	return *moved, nil
+}
+
+// Reorder writes the sibling order of one parent's children (drag &
+// drop sorting): ids in the new order get sort_index 0..n in one
+// transaction. Locked nodes refuse; every id must belong to the parent.
+func (s *DocumentService) Reorder(ctx context.Context, access core.UserAccess, parentID *int64, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	path := "/"
+	if parentID != nil {
+		parent, err := s.documents.Get(ctx, *parentID)
+		if err != nil {
+			return err
+		}
+		if parent == nil {
+			return core.ErrNotFound
+		}
+		if parent.Type == core.DocumentTypeLink {
+			return fmt.Errorf("%w: unter Links ist nichts ablegbar", core.ErrConflict)
+		}
+		path = parent.Path
+	}
+	if err := requireRight(access, core.ElementDocument, path, core.RightSave); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		document, err := s.documents.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if document == nil {
+			return core.ErrNotFound
+		}
+		if document.Locked {
+			return fmt.Errorf("%w: Dokument %s ist gesperrt", core.ErrConflict, document.Key)
+		}
+	}
+	return s.documents.Reorder(ctx, parentID, ids)
 }
 
 // documentParentPath maps the parent selection to the checked path.

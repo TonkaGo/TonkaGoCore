@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/service"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 // apiAssetThumb renders a thumbnail by config name; cached in the

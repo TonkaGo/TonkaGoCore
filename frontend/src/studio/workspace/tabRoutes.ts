@@ -22,6 +22,10 @@ export function pathForTab(tab: { kind: TabKind; ref: number | string }): string
       return `/admin/documents/${tab.ref}`;
     case "asset":
       return `/admin/assets/${tab.ref}`;
+    case "asset-grid":
+      return "/admin/assets-grid";
+    case "object-grid":
+      return "/admin/objects-grid";
     case "language":
       return String(tab.ref) ? `/admin/languages/${tab.ref}` : "/admin/languages/new";
     case "users":
@@ -62,8 +66,11 @@ export function tabFromPath(pathname: string): TabTarget | null {
       if (second) return { kind: "document", ref: Number(second), title: `Seite ${second}` };
       return { kind: "document", ref: 0, title: "Neue Seite" };
     case "assets":
+      if (second === "grid") return { kind: "asset-grid", ref: 0, title: "Assets" };
       if (second) return { kind: "asset", ref: Number(second), title: `Asset ${second}` };
       return null;
+    case "objects-grid":
+      return { kind: "object-grid", ref: 0, title: "Objekte" };
     case "languages":
       if (second === "new") return { kind: "language", ref: "", title: "Neue Sprache" };
       if (second) return { kind: "language", ref: second, title: `Sprache ${second}` };

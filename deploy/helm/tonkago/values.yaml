@@ -1,7 +1,7 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/patina-cms/patina
+  repository: ghcr.io/tonkago-cms/tonkago
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -41,7 +41,7 @@ ingress:
   className: ""
   annotations: {}
   hosts:
-    - host: patina.local
+    - host: tonkago.local
       paths:
         - path: /
           pathType: Prefix
@@ -53,10 +53,10 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
-patina:
+tonkago:
   bindAddr: 0.0.0.0:8080
   cookieSecure: true
-  log: info,patina=debug
+  log: info,tonkago=debug
   extraEnv: []
 
 secrets:

@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/core/fields"
-	"github.com/patina-cms/patina/internal/core/versioning"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/tonkago/tonkago/internal/core/versioning"
 )
 
 // ObjectTreeStore is the object persistence the object service needs.
@@ -28,6 +28,8 @@ type ObjectTreeStore interface {
 	// Template listings (render-time reads, published-only).
 	ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error)
 	ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error)
+	// Studio grid (also unpublished objects).
+	ListForStudio(ctx context.Context, filter core.ObjectGridFilter) (core.ObjectListPage, error)
 }
 
 // ObjectVersionStore is the version persistence the object service needs.
@@ -53,8 +55,26 @@ func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, clas
 	return &ObjectService{objects: objects, versions: versions, classes: classes}
 }
 
-// ListForTemplate backs the template object listing: published objects
-// of one class with conditions and pagination. Per page is clamped to
+// GridForStudio backs the studio object grid: objects of one class (or
+// all), search, published filter, order and pagination — including
+// unpublished objects. Requires can_list at the root.
+func (s *ObjectService) GridForStudio(ctx context.Context, access core.UserAccess, filter core.ObjectGridFilter) (core.ObjectListPage, error) {
+	if err := requireRight(access, core.ElementObject, "/", core.RightList); err != nil {
+		return core.ObjectListPage{}, err
+	}
+	if filter.PerPage < 1 {
+		filter.PerPage = 25
+	}
+	if filter.PerPage > 100 {
+		filter.PerPage = 100
+	}
+	if filter.Page < 1 {
+		filter.Page = 1
+	}
+	return s.objects.ListForStudio(ctx, filter)
+}
+
+// ListForTemplate backs the template object listing: published objects// of one class with conditions and pagination. Per page is clamped to
 // 1..100, the page starts at 1.
 func (s *ObjectService) ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error) {
 	if filter.PerPage < 1 {

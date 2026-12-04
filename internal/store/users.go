@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // Users provides user persistence.

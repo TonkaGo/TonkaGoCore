@@ -41,6 +41,34 @@ export async function listRootAssets(): Promise<Asset[]> {
   return apiJson<Asset[]>("/assets");
 }
 
+export interface AssetGridResult {
+  items: Asset[];
+  page: number;
+  per_page: number;
+  total: number;
+  pages: number;
+}
+
+// assetGrid lists all assets (recursively) with search, type filter,
+// order and pagination for the asset grid tab.
+export async function assetGrid(params: {
+  q?: string;
+  type?: string;
+  sort?: string;
+  dir?: string;
+  page?: number;
+  per_page?: number;
+}): Promise<AssetGridResult> {
+  const search = new URLSearchParams();
+  if (params.q) search.set("q", params.q);
+  if (params.type) search.set("type", params.type);
+  if (params.sort) search.set("sort", params.sort);
+  if (params.dir) search.set("dir", params.dir);
+  if (params.page) search.set("page", String(params.page));
+  if (params.per_page) search.set("per_page", String(params.per_page));
+  return apiJson<AssetGridResult>(`/assets/grid?${search.toString()}`);
+}
+
 export async function listAssetChildren(parentId: number): Promise<Asset[]> {
   return apiJson<Asset[]>(`/assets?parent_id=${parentId}`);
 }

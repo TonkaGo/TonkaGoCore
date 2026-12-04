@@ -1,10 +1,12 @@
 // The multi-tab workspace: tab strip on top, the active tab's content
 // below. Close attempts on dirty tabs are confirmed.
+import { AssetGridTab } from "../tabs/AssetGridTab";
 import { AssetTab } from "../tabs/AssetTab";
 import { ClassTab } from "../tabs/ClassTab";
 import { DocumentTab } from "../tabs/DocumentTab";
 import { DashboardTab } from "../tabs/DashboardTab";
 import { LanguageTab } from "../tabs/LanguageTab";
+import { ObjectGridTab } from "../tabs/ObjectGridTab";
 import { ObjectTab } from "../tabs/ObjectTab";
 import { SettingsTab } from "../tabs/SettingsTab";
 import { ThumbnailsTab } from "../tabs/ThumbnailsTab";
@@ -68,6 +70,8 @@ export function WorkspaceTabs() {
         {active?.kind === "translations" && <TranslationsTab />}
         {active?.kind === "thumbnails" && <ThumbnailsTab />}
         {active?.kind === "asset" && <AssetTab assetId={Number(active.ref)} />}
+        {active?.kind === "asset-grid" && <AssetGridTab />}
+        {active?.kind === "object-grid" && <ObjectGridTab />}
         {active?.kind === "document" && <DocumentTab documentId={Number(active.ref)} />}
         {active?.dirty && active.kind !== "dashboard" && (
           <p className="dirty-hint">Ungespeicherte Änderungen – erst speichern.</p>

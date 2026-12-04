@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 // Version is one row of the versions history as used by services.

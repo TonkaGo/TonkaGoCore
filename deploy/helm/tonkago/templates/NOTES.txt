@@ -1,30 +1,30 @@
-Patina has been installed.
+TonkaGo has been installed.
 
 {{- if .Values.ingress.enabled }}
 Open http://{{ (first .Values.ingress.hosts).host }}/
 {{- else }}
 The service is not exposed outside the cluster. Port-forward it with:
 
-  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "patina.fullname" . }} 8080:{{ .Values.service.port }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "tonkago.fullname" . }} 8080:{{ .Values.service.port }}
 
 then open http://127.0.0.1:8080/
 {{- end }}
 
 Migrations run automatically on startup. On upgrades the chart also runs
-`patina migrate` as a pre-upgrade hook.
+`tonkago migrate` as a pre-upgrade hook.
 
 {{- if not .Values.secrets.existingSecret }}
 
-The chart created Secret {{ include "patina.fullname" . }}. Replace the
+The chart created Secret {{ include "tonkago.fullname" . }}. Replace the
 placeholder values in values.yaml with:
 
   openssl rand -hex 48          # session secret (96 characters)
-  postgres://user:pass@host:5432/patina   # database URL
+  postgres://user:pass@host:5432/tonkago   # database URL
 
 or set secrets.existingSecret to a Secret with keys `database-url` and
 `session-secret`.
 {{- end }}
 
-Persistent data lives on the PVC {{ include "patina.fullname" . }}-data
+Persistent data lives on the PVC {{ include "tonkago.fullname" . }}-data
 (unless persistence.existingClaim is set). Back up both the PVC and the
 database.

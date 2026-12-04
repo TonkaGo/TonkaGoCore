@@ -20,6 +20,24 @@ func (q *Queries) CountAssetChildren(ctx context.Context, parentID *int64) (int6
 	return count, err
 }
 
+const countAssetGrid = `-- name: CountAssetGrid :one
+SELECT count(*) FROM assets
+WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
+  AND ($2 = '' OR type = $2)
+`
+
+type CountAssetGridParams struct {
+	Column1 interface{}
+	Column2 interface{}
+}
+
+func (q *Queries) CountAssetGrid(ctx context.Context, arg CountAssetGridParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAssetGrid, arg.Column1, arg.Column2)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteAsset = `-- name: DeleteAsset :execrows
 DELETE FROM assets WHERE id = $1
 `
@@ -337,6 +355,74 @@ func (q *Queries) RenameAsset(ctx context.Context, arg RenameAssetParams) (Asset
 		&i.Locked,
 	)
 	return i, err
+}
+
+const searchAssetGrid = `-- name: SearchAssetGrid :many
+SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked FROM assets
+WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
+  AND ($2 = '' OR type = $2)
+ORDER BY
+  CASE WHEN $3 = 'filename' AND $4 = 'desc' THEN filename END DESC NULLS LAST,
+  CASE WHEN $3 = 'filename' THEN filename END ASC NULLS LAST,
+  CASE WHEN $3 = 'size' AND $4 = 'desc' THEN size_bytes END DESC NULLS LAST,
+  CASE WHEN $3 = 'size' THEN size_bytes END ASC NULLS LAST,
+  CASE WHEN $3 = 'updated' AND $4 = 'desc' THEN updated_at END DESC NULLS LAST,
+  CASE WHEN $3 = 'updated' THEN updated_at END ASC NULLS LAST,
+  path ASC
+LIMIT $5 OFFSET $6
+`
+
+type SearchAssetGridParams struct {
+	Column1 interface{}
+	Column2 interface{}
+	Column3 interface{}
+	Column4 interface{}
+	Limit   int32
+	Offset  int32
+}
+
+func (q *Queries) SearchAssetGrid(ctx context.Context, arg SearchAssetGridParams) ([]Asset, error) {
+	rows, err := q.db.Query(ctx, searchAssetGrid,
+		arg.Column1,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Asset{}
+	for rows.Next() {
+		var i Asset
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Filename,
+			&i.Path,
+			&i.Type,
+			&i.MimeType,
+			&i.SizeBytes,
+			&i.Checksum,
+			&i.StorageKey,
+			&i.Width,
+			&i.Height,
+			&i.Metadata,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Locked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const searchAssets = `-- name: SearchAssets :many

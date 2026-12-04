@@ -30,13 +30,13 @@ export function UploadProgressModal() {
     const onFinished = () => {
       // Keep the modal open so the user sees the final state.
     };
-    window.addEventListener("patina:upload-start", onStart);
-    window.addEventListener("patina:upload-progress", onProgress);
-    window.addEventListener("patina:upload-finished", onFinished);
+    window.addEventListener("tonkago:upload-start", onStart);
+    window.addEventListener("tonkago:upload-progress", onProgress);
+    window.addEventListener("tonkago:upload-finished", onFinished);
     return () => {
-      window.removeEventListener("patina:upload-start", onStart);
-      window.removeEventListener("patina:upload-progress", onProgress);
-      window.removeEventListener("patina:upload-finished", onFinished);
+      window.removeEventListener("tonkago:upload-start", onStart);
+      window.removeEventListener("tonkago:upload-progress", onProgress);
+      window.removeEventListener("tonkago:upload-finished", onFinished);
     };
   }, []);
 

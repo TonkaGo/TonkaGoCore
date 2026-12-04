@@ -1,4 +1,4 @@
-// Base styles and element defaults for the Patina-Studio.
+// Base styles and element defaults for the TonkaGo-Studio.
 @use 'variables' as *;
 @use 'mixins' as *;
 
@@ -16,15 +16,15 @@ body,
 
 body {
   margin: 0;
-  font-family: var(--patina-font-body);
-  background: var(--patina-color-bg);
-  color: var(--patina-color-text);
+  font-family: var(--tonkago-font-body);
+  background: var(--tonkago-color-bg);
+  color: var(--tonkago-color-text);
   font-size: 15px;
   line-height: 1.5;
 }
 
 a {
-  color: var(--patina-color-primary);
+  color: var(--tonkago-color-primary);
   text-decoration: none;
 
   &:hover {
@@ -41,26 +41,26 @@ select,
 textarea {
   font: inherit;
   color: inherit;
-  background: var(--patina-color-surface);
-  border: 1px solid var(--patina-color-border);
-  border-radius: var(--patina-radius-sm);
+  background: var(--tonkago-color-surface);
+  border: 1px solid var(--tonkago-color-border);
+  border-radius: var(--tonkago-radius-sm);
   padding: 0.4rem 0.5rem;
 }
 
 textarea {
-  font-family: var(--patina-font-mono);
+  font-family: var(--tonkago-font-mono);
 }
 
 button {
   font: inherit;
   cursor: pointer;
-  border: 1px solid var(--patina-color-border);
-  background: var(--patina-color-surface);
-  border-radius: var(--patina-radius-sm);
+  border: 1px solid var(--tonkago-color-border);
+  background: var(--tonkago-color-surface);
+  border-radius: var(--tonkago-radius-sm);
   padding: 0.45rem 0.9rem;
 
   &:hover {
-    background: var(--patina-color-surface-muted);
+    background: var(--tonkago-color-surface-muted);
   }
 
   &:disabled {

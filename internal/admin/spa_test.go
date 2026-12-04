@@ -9,10 +9,10 @@ import (
 
 	"github.com/alexedwards/scs/pgxstore"
 
-	"github.com/patina-cms/patina/internal/admin"
-	"github.com/patina-cms/patina/internal/service"
-	"github.com/patina-cms/patina/internal/store"
-	"github.com/patina-cms/patina/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/dbtest"
 )
 
 // spaState builds an app state with CORS origins and a dist directory.

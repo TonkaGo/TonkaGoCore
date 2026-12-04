@@ -1,7 +1,7 @@
 // Package storage abstracts binary file persistence (ARCHITECTURE.md §8):
 // assets live under content-addressed keys, the logical asset path is
 // purely a database concern. The local implementation writes into
-// PATINA_DATA_DIR/storage; an S3 implementation can slot in behind the
+// TONKAGO_DATA_DIR/storage; an S3 implementation can slot in behind the
 // interface later.
 package storage
 

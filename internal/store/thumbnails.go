@@ -3,8 +3,8 @@ package store
 import (
 	"context"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/store/sqlc"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // ThumbnailConfig is one configured thumbnail size (ARCHITECTURE.md §8).

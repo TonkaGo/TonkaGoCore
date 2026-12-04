@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/patina-cms/patina/internal/bricks"
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/bricks"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 func editableRows(rows ...core.DocumentEditable) []core.DocumentEditable {
@@ -59,10 +59,10 @@ func TestInputEditmodeMarker(t *testing.T) {
 	view := testView(t, editableRows(row("headline", "input", map[string]any{"text": "Titel"})), true)
 	got := string(view.Input("headline", Options{"placeholder": "Überschrift eingeben..."}))
 	for _, want := range []string{
-		`data-patina-editable="headline"`,
-		`data-patina-type="input"`,
-		`data-patina-value="Titel"`,
-		`data-patina-placeholder="Überschrift eingeben..."`,
+		`data-tonkago-editable="headline"`,
+		`data-tonkago-type="input"`,
+		`data-tonkago-value="Titel"`,
+		`data-tonkago-placeholder="Überschrift eingeben..."`,
 	} {
 		if !contains(got, want) {
 			t.Fatalf("marker missing %q in %q", want, got)
@@ -82,7 +82,7 @@ func TestImageThumbnailOption(t *testing.T) {
 	// Editmode carries the drop hint and the asset id.
 	edit := testView(t, editableRows(row("teaser_image", "image", map[string]any{"asset_id": "7"})), true)
 	marked := string(edit.Image("teaser_image", Options{"title": "Bild hierher ziehen"}))
-	if !contains(marked, `data-patina-hint="Bild hierher ziehen"`) || !contains(marked, `data-patina-value="7"`) {
+	if !contains(marked, `data-tonkago-hint="Bild hierher ziehen"`) || !contains(marked, `data-tonkago-value="7"`) {
 		t.Fatalf("editmode image = %q", marked)
 	}
 }
@@ -103,7 +103,7 @@ func TestSelectStoreAndValue(t *testing.T) {
 		[]any{"gray", "Grauer Hintergrund"},
 	}
 	got := string(edit.Select("bg_color", Options{"store": store, "defaultValue": "white"}))
-	if !contains(got, `data-patina-type="select"`) || !contains(got, `<option value="gray" selected>`) {
+	if !contains(got, `data-tonkago-type="select"`) || !contains(got, `<option value="gray" selected>`) {
 		t.Fatalf("select editmode = %q", got)
 	}
 	// Frontend renders nothing; the value is read separately.
@@ -129,8 +129,8 @@ func TestAreaBricksAndMarkers(t *testing.T) {
 	), true)
 	got := string(view.Area("content"))
 	for _, want := range []string{
-		`class="patina-area" data-area="content"`,
-		`class="patina-brick" data-brick-type="headline"`,
+		`class="tonkago-area" data-area="content"`,
+		`class="tonkago-brick" data-brick-type="headline"`,
 		"<h2>Hallo</h2>",
 	} {
 		if !contains(got, want) {
@@ -140,7 +140,7 @@ func TestAreaBricksAndMarkers(t *testing.T) {
 	// Public: plain HTML, no markers.
 	public := testView(t, view.editablesAsRows(), false)
 	rendered := string(public.Area("content"))
-	if contains(rendered, "patina-area\"") || contains(rendered, "data-area=") {
+	if contains(rendered, "tonkago-area\"") || contains(rendered, "data-area=") {
 		t.Fatalf("public area leaked markers: %q", rendered)
 	}
 }

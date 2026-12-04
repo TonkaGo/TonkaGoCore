@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/core/versioning"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/versioning"
 )
 
 // ElementVersionsStore is the version persistence the cleanup job needs.

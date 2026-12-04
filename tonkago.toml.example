@@ -1,4 +1,4 @@
-# Non-secret Patina configuration. Secrets belong in environment variables.
+# Non-secret TonkaGo configuration. Secrets belong in environment variables.
 
 [server]
 bind_addr = "0.0.0.0:8080"
@@ -11,4 +11,4 @@ max_connections = 10
 dir = "./data"
 
 [logging]
-filter = "info,patina=debug"
+filter = "info,tonkago=debug"

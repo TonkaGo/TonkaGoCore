@@ -1,9 +1,10 @@
-// Document tab of the Patina-Studio: settings (SEO, Navigation, Template,
+// Document tab of the TonkaGo-Studio: settings (SEO, Navigation, Template,
 // Sprache) auf der linken Seite einblendbar, Publish der Editables,
 // Versions-Historie.
 import { useEffect, useState } from "react";
 
 import { apiFetch } from "../../api/client";
+import { getAsset, type Asset } from "../../api/assets";
 import {
   getDocument,
   publishDocument,
@@ -15,11 +16,48 @@ import { useAuthStore } from "../auth/authStore";
 import { useTabsStore } from "../workspace/tabsStore";
 import { messageOf } from "./messages";
 
+// Link target modes of a link document (ReferenceCMS-style): external URL,
+// mailto: address or an internal reference to a document/asset by ID —
+// internal targets resolve at read time so moves keep URLs alive.
+type LinkMode = "url" | "mailto" | "document" | "asset";
+
 interface Props {
   documentId: number;
 }
 
 const DEFAULT_TEMPLATE = "site/pages/default.html";
+
+// DocumentSettings is the settings form state of a document tab (SEO,
+// Navigation, Template and the link target of link documents).
+interface DocumentSettings {
+  template: string;
+  language: string;
+  seo_title: string;
+  seo_description: string;
+  seo_canonical: string;
+  seo_robots: string;
+  nav_name: string;
+  nav_title: string;
+  nav_hidden: boolean;
+  link_target: string;
+  link_document_id: number | null;
+  link_asset_id: number | null;
+}
+
+const emptySettings = (template = DEFAULT_TEMPLATE): DocumentSettings => ({
+  template,
+  language: "de",
+  seo_title: "",
+  seo_description: "",
+  seo_canonical: "",
+  seo_robots: "",
+  nav_name: "",
+  nav_title: "",
+  nav_hidden: false,
+  link_target: "",
+  link_document_id: null,
+  link_asset_id: null,
+});
 
 export function DocumentTab({ documentId }: Props) {
   const csrfToken = useAuthStore((state) => state.csrfToken);
@@ -28,18 +66,7 @@ export function DocumentTab({ documentId }: Props) {
 
   const [document, setDocument] = useState<Document | null>(null);
   const [showSettings, setShowSettings] = useState(true);
-  const [settings, setSettings] = useState({
-    template: DEFAULT_TEMPLATE,
-    language: "de",
-    seo_title: "",
-    seo_description: "",
-    seo_canonical: "",
-    seo_robots: "",
-    nav_name: "",
-    nav_title: "",
-    nav_hidden: false,
-    link_target: "",
-  });
+  const [settings, setSettings] = useState<DocumentSettings>(emptySettings());
   // Flat editables placed by the page template ({{ .Doc.Input ... }}):
   // name → row with type and data; the iframe editor patches them.
   const [flatEditables, setFlatEditables] = useState<Record<string, { name: string; type: string; data: Record<string, unknown> }>>({});
@@ -88,16 +115,13 @@ export function DocumentTab({ documentId }: Props) {
       .then((loaded) => {
         setDocument(loaded);
         setSettings({
-          template: loaded.template || DEFAULT_TEMPLATE,
+          ...emptySettings(loaded.template || DEFAULT_TEMPLATE),
           language: loaded.language || "de",
           seo_title: loaded.seo_title || "",
-          seo_description: "",
-          seo_canonical: "",
-          seo_robots: "",
           nav_name: loaded.nav_name || "",
-          nav_title: "",
-          nav_hidden: false,
           link_target: loaded.link_target || "",
+          link_document_id: loaded.link_document_id ?? null,
+          link_asset_id: loaded.link_asset_id ?? null,
         });
         const flats: Record<string, { name: string; type: string; data: Record<string, unknown> }> = {};
         for (const editable of loaded.editables) {
@@ -195,6 +219,7 @@ export function DocumentTab({ documentId }: Props) {
         return (
           <>
             <div className="actions">
+              {isPage && (
               <button
                 type="button"
                 disabled={busy}
@@ -218,6 +243,7 @@ export function DocumentTab({ documentId }: Props) {
               >
                 💾 Layout speichern
               </button>
+              )}
               <button
                 type="button"
                 disabled={busy}
@@ -231,7 +257,7 @@ export function DocumentTab({ documentId }: Props) {
                       setNotice(`Veröffentlicht (Version ${result.version}).`);
                       setDirty(activeKey, false);
                       setReloadKey((current) => current + 1);
-                      window.dispatchEvent(new CustomEvent("patina:tree-changed"));
+                      window.dispatchEvent(new CustomEvent("tonkago:tree-changed"));
                     })
                     .catch((err) => setError(messageOf(err)))
                     .finally(() => setBusy(false));
@@ -248,6 +274,14 @@ export function DocumentTab({ documentId }: Props) {
                 🖥 Vorschau in neuem Tab
               </a>
             </div>
+            {document.type === "link" && (
+              <LinkEditor
+                document={document}
+                settings={settings}
+                onPatch={patchSettings}
+                onSaved={() => setNotice("Link-Ziel gespeichert.")}
+              />
+            )}
             {isPage && (
               <IframeLayoutEditor
                 areas={areas}
@@ -269,7 +303,7 @@ export function DocumentTab({ documentId }: Props) {
         </button>
       )}
 
-      {isPage && (
+      {(isPage || document.type === "link") && (
         <div className="document-layout">
           {showSettings && (
             <div className="document-settings">
@@ -317,13 +351,7 @@ export function DocumentTab({ documentId }: Props) {
                 In Navigation verstecken
               </label>
               {document.type === "link" && (
-                <label>
-                  Link-Ziel
-                  <input
-                    value={settings.link_target}
-                    onChange={(event) => patchSettings({ link_target: event.target.value })}
-                  />
-                </label>
+                <p className="hint">Link-Ziel wird im Link-Editor oben gepflegt.</p>
               )}
               <div className="actions">
                 <button type="button" disabled={busy} onClick={() => void saveSettings()}>
@@ -335,9 +363,142 @@ export function DocumentTab({ documentId }: Props) {
         </div>
       )}
 
-      {document.type === "link" && (
-        <p className="hint">Link-Dokument: Ziel in den Einstellungen setzen.</p>
+      {document.type === "folder" && (
+        <p className="hint">Ordner: Gliedereinander-Seiten und Links sammeln; die Navigation zeigt ihn als Gruppe mit seinen Kindern.</p>
       )}
+      {document.type === "link" && (
+        <p className="hint">Link-Dokument: Die öffentliche URL leitet zum Ziel weiter; interne Ziele (Seite/Asset) folgen Verschiebungen über die gespeicherte ID.</p>
+      )}
+    </div>
+  );
+}
+
+// LinkEditor is the ReferenceCMS-style link editor: choose URL, E-Mail,
+// Seite or Asset as target. Internal targets are set by dragging a
+// document or asset in; only the ID is stored, the display shows the
+// current path so moves and renames keep the link working.
+function LinkEditor({ document, settings, onPatch, onSaved }: {
+  document: Document;
+  settings: DocumentSettings;
+  onPatch: (patch: Partial<DocumentSettings>) => void;
+  onSaved: () => void;
+}) {
+  const csrfToken = useAuthStore((state) => state.csrfToken);
+  const [mode, setMode] = useState<LinkMode>(() =>
+    settings.link_document_id !== null ? "document"
+      : settings.link_asset_id !== null ? "asset"
+      : settings.link_target.toLowerCase().startsWith("mailto:") ? "mailto"
+      : "url",
+  );
+  const [targetPath, setTargetPath] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Resolve the display name of the internal target (path of the
+  // document or filename of the asset).
+  useEffect(() => {
+    if (mode === "document" && settings.link_document_id !== null) {
+      void getDocument(settings.link_document_id)
+        .then((row) => setTargetPath(row.path))
+        .catch(() => setTargetPath(`Dokument #${settings.link_document_id}`));
+    } else if (mode === "asset" && settings.link_asset_id !== null) {
+      void getAsset(settings.link_asset_id)
+        .then((row: Asset) => setTargetPath(row.path || row.filename))
+        .catch(() => setTargetPath(`Asset #${settings.link_asset_id}`));
+    } else {
+      setTargetPath("");
+    }
+  }, [mode, settings.link_document_id, settings.link_asset_id]);
+
+  const switchMode = (next: LinkMode) => {
+    setMode(next);
+    onPatch({ link_document_id: null, link_asset_id: null, link_target: "" });
+  };
+
+  const url = mode === "mailto" ? settings.link_target.replace(/^mailto:/i, "") : settings.link_target;
+  const setURL = (value: string) => {
+    onPatch({ link_target: mode === "mailto" && value.trim() !== "" ? `mailto:${value.trim()}` : value });
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await updateDocumentSettings(csrfToken ?? "", document.id, settings);
+      onSaved();
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onDrop = (event: React.DragEvent) => {
+    event.preventDefault();
+    const documentID = Number(event.dataTransfer.getData("text/tonkago-document"));
+    const assetID = Number(event.dataTransfer.getData("text/tonkago-asset"));
+    if (documentID) {
+      setMode("document");
+      onPatch({ link_document_id: documentID, link_asset_id: null, link_target: "" });
+    } else if (assetID) {
+      setMode("asset");
+      onPatch({ link_asset_id: assetID, link_document_id: null, link_target: "" });
+    }
+  };
+
+  return (
+    <div className="link-editor">
+      <h3>🔗 Link-Ziel</h3>
+      <div className="class-groups">
+        {([
+          ["url", "🌐 URL"],
+          ["mailto", "✉ E-Mail"],
+          ["document", "📄 Seite"],
+          ["asset", "🖼 Asset"],
+        ] as const).map(([option, label]) => (
+          <button
+            key={option}
+            type="button"
+            className={`class-option ${mode === option ? "class-option-selected" : ""}`}
+            onClick={() => switchMode(option)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {(mode === "url" || mode === "mailto") && (
+        <label className="field">
+          <span>{mode === "url" ? "URL (http/https)" : "E-Mail-Adresse"}</span>
+          <input
+            value={url}
+            placeholder={mode === "url" ? "https://example.com" : "name@example.com"}
+            onChange={(event) => setURL(event.target.value)}
+          />
+        </label>
+      )}
+      {(mode === "document" || mode === "asset") && (
+        <div
+          className="link-dropzone"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={onDrop}
+        >
+          {targetPath ? (
+            <span>
+              {mode === "document" ? "📄 " : "🖼 "}
+              <code>{targetPath}</code>
+              <small> — verknüpft über ID #{mode === "document" ? settings.link_document_id : settings.link_asset_id}</small>
+            </span>
+          ) : (
+            <span className="hint">Seite/Asset hier hineinziehen — gespeichert wird die ID, angezeigt der Pfad.</span>
+          )}
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="actions">
+        <button type="button" className="primary" disabled={busy} onClick={() => void save()}>
+          Link speichern
+        </button>
+      </div>
     </div>
   );
 }

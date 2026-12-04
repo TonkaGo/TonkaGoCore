@@ -123,14 +123,14 @@ function MenuRow({ item, onClose }: { item: MenuItem; onClose: () => void }) {
 export function useTreeRefresh(callback: () => void) {
   useEffect(() => {
     const handler = () => callback();
-    window.addEventListener("patina:tree-changed", handler);
-    return () => window.removeEventListener("patina:tree-changed", handler);
+    window.addEventListener("tonkago:tree-changed", handler);
+    return () => window.removeEventListener("tonkago:tree-changed", handler);
   }, [callback]);
 }
 
 // notifyTreeChanged tells all trees to reload.
 export function notifyTreeChanged() {
-  window.dispatchEvent(new CustomEvent("patina:tree-changed"));
+  window.dispatchEvent(new CustomEvent("tonkago:tree-changed"));
 }
 
 // useTabsStore re-export for callers of the context menu actions.

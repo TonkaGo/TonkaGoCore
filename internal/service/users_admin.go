@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"github.com/patina-cms/patina/internal/core"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 // Permission guarding user management (ARCHITECTURE.md §5.1).

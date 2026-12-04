@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/patina-cms/patina/internal/core"
-	"github.com/patina-cms/patina/internal/service"
-	"github.com/patina-cms/patina/internal/store"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // apiError is the parsed error envelope.

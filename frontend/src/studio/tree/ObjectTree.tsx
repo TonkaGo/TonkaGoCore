@@ -167,7 +167,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
         if (node.type === "folder") {
           event.preventDefault();
           setDragOver(false);
-          const sourceId = Number(event.dataTransfer.getData("text/patina-object"));
+          const sourceId = Number(event.dataTransfer.getData("text/tonkago-object"));
           if (sourceId) {
             void drop(sourceId);
           }
@@ -184,7 +184,7 @@ function TreeNode({ node, depth, classes, onReload }: TreeNodeProps) {
           type="button"
           draggable={!node.locked}
           onDragStart={(event) => {
-            event.dataTransfer.setData("text/patina-object", String(node.id));
+            event.dataTransfer.setData("text/tonkago-object", String(node.id));
             event.dataTransfer.effectAllowed = "move";
           }}
           className={`tree-label ${node.locked ? "tree-locked" : ""}`}
@@ -277,20 +277,9 @@ export function ObjectTree() {
           </ul>
         </>
       ) : (
-        <SidebarSection
-          title="Objektbaum"
-          actions={
-            <button
-              type="button"
-              className="sidebar-action-inline"
-              title="Objekt anlegen"
-              onClick={() => setCreateAt("root")}
-            >
-              +
-            </button>
-          }
-        >
+        <SidebarSection title="Objektbaum">
           <ul>
+            <ObjectMainNode classes={classes} onReload={load} />
             {roots.map((node) => (
               <TreeNode key={node.id} node={node} depth={0} classes={classes} onReload={load} />
             ))}
@@ -302,5 +291,112 @@ export function ObjectTree() {
         <CreateObjectModal parentID={createAt === "root" ? null : createAt} onClose={() => setCreateAt(null)} />
       )}
     </div>
+  );
+}
+
+// ObjectMainNode is the virtual top node (ID 0) of the object tree: it
+// is not movable, accepts drops as "move to root level", offers the
+// grouped "Objekt anlegen" menu via right-click and opens the object
+// grid on click.
+function ObjectMainNode({ classes, onReload }: { classes: Class[]; onReload: () => void }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [createAt, setCreateAt] = useState<number | null | "root">(null);
+  const [dragOver, setDragOver] = useState(false);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
+  const openTab = useOpenTab();
+
+  // classMenuItems mirrors the grouped submenu of the tree nodes.
+  const classMenuItems = (): MenuItem[] => {
+    const groups = new Map<string, Class[]>();
+    for (const classRow of classes) {
+      const group = classRow.group_name || "Ohne Gruppe";
+      if (!groups.has(group)) {
+        groups.set(group, []);
+      }
+      groups.get(group)!.push(classRow);
+    }
+    const rows: MenuItem[] = [];
+    for (const [group, classRows] of [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      rows.push({ label: group, heading: true });
+      for (const classRow of classRows.sort((a, b) => a.name.localeCompare(b.name))) {
+        rows.push({ label: classRow.name, action: () => setCreateAt("root") });
+      }
+    }
+    if (rows.length === 0) {
+      rows.push({ label: "Keine Klassen definiert", heading: true });
+    }
+    return rows;
+  };
+
+  const moveToRoot = async (sourceID: number) => {
+    try {
+      const response = await fetch(`/admin/api/v1/objects/${sourceID}/move`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken ?? "" },
+        credentials: "include",
+        body: JSON.stringify({ parent_id: null }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body.error?.message ?? "Verschieben fehlgeschlagen");
+      }
+      notifyTreeChanged();
+      onReload();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Verschieben fehlgeschlagen");
+    }
+  };
+
+  return (
+    <li
+      className="tree-main-node"
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setDragOver(false);
+        const sourceID = Number(event.dataTransfer.getData("text/tonkago-object"));
+        if (sourceID) {
+          void moveToRoot(sourceID);
+        }
+      }}
+    >
+      <div className={`tree-row ${dragOver ? "tree-drag-over" : ""}`}>
+        <span className="tree-toggle" aria-hidden>
+          🗂
+        </span>
+        <button
+          type="button"
+          draggable={false}
+          className="tree-label tree-main-label"
+          onClick={() => openTab({ kind: "object-grid", title: "Objekte", ref: 0 })}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu({ x: event.clientX, y: event.clientY });
+          }}
+        >
+          Objekte
+        </button>
+      </div>
+      {menu && (
+        <TreeContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={[
+            { label: "Objekt anlegen", children: classMenuItems() },
+            { label: "Objekt-Übersicht öffnen", action: () => openTab({ kind: "object-grid", title: "Objekte", ref: 0 }) },
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {createAt !== null && (
+        <CreateObjectModal parentID={createAt === "root" ? null : createAt} onClose={() => setCreateAt(null)} />
+      )}
+    </li>
   );
 }

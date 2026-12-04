@@ -1,6 +1,6 @@
-# Patina – Architektur
+# TonkaGo – Architektur
 
-> Status: v1.0 — Go-Backend mit Patina-Studio als eigenständigem Frontend.
+> Status: v1.0 — Go-Backend mit TonkaGo-Studio als eigenständigem Frontend.
 > Zweck: Dieses Dokument ist die verbindliche Leitplanke für Entwicklung und KI-Unterstützung.
 > Bei Konflikten zwischen Code und diesem Dokument wird zuerst das Dokument bewusst geändert, dann der Code.
 
@@ -8,7 +8,7 @@
 
 ## 1. Vision und Scope
 
-Patina ist ein selbst gehostetes, in Go geschriebenes CMS mit Patina-Studio:
+TonkaGo ist ein selbst gehostetes, in Go geschriebenes CMS mit TonkaGo-Studio:
 
 - **Dokumente (Pages)** in einem Baum, mit Inline-Bearbeitung direkt in der gerenderten Seite
 - **Assets** (Dateien, Bilder) mit Ordnerstruktur, Metadaten und Thumbnails
@@ -50,7 +50,7 @@ möglich werden, gelten schon jetzt diese Leitlinien:
 1. **Einfach vor flexibel.** Lieber ein Feature weniger, dafür sauber.
 2. **Typsicherheit, wo es das Datenmodell stabil hält**, Flexibilität (JSONB), wo Inhalte variabel sind.
 3. **Ein Binary, eine Datenbank.** Betrieb per Docker Compose, keine Pflicht-Zusatzdienste.
-4. **Server-Side-Rendering für die Site, Patina-Studio für das Backend.** Öffentliche Dokumente rendert die Go-Anwendung server-seitig; das Studio (Admin) ist eine eigenständige React-SPA, die ausschließlich über die JSON-API kommuniziert.
+4. **Server-Side-Rendering für die Site, TonkaGo-Studio für das Backend.** Öffentliche Dokumente rendert die Go-Anwendung server-seitig; das Studio (Admin) ist eine eigenständige React-SPA, die ausschließlich über die JSON-API kommuniziert.
 5. **Sicherheit ist Standard**, nicht Zusatz (siehe Abschnitt 13).
 6. **Statisches Binary.** Build mit `CGO_ENABLED=0`; Abhängigkeiten, die cgo erzwingen, brauchen eine bewusste Entscheidung (§17).
 
@@ -84,7 +84,7 @@ möglich werden, gelten schon jetzt diese Leitlinien:
 | Logging | `log/slog` | Strukturiert, Request-ID pro Anfrage |
 | Cache | In-Memory (z. B. `otter` oder `ristretto`) | Dokumente, Navigation, Übersetzungstexte |
 | Rate-Limiting | `httprate` (chi) | Login pro IP und pro Benutzername |
-| Config | `knadh/koanf` | Env mit Präfix `PATINA_` + optionale `patina.toml` (M0 entschieden, §17), 12-Factor |
+| Config | `knadh/koanf` | Env mit Präfix `TONKAGO_` + optionale `tonkago.toml` (M0 entschieden, §17), 12-Factor |
 | CLI | Standardbibliothek (`flag`) | Subcommand-Switch, in M0 entschieden (§17) |
 | Tests | `testing`, tabellengetriebene Tests, feste Test-Postgres (Skript lokal, Service-Container in CI, kein testcontainers) | API-Tests je Endpunkt; Golden Files nur für Site-HTML |
 
@@ -95,9 +95,9 @@ Konkrete Versionen werden beim Anlegen per `go get` bestimmt und in `go.mod`/`go
 ## 3. Projektstruktur
 
 ```
-patina/
+tonkago/
 ├── go.mod
-├── embed.go                  # Paket patina: exportiert eingebettete Dateisysteme (siehe unten)
+├── embed.go                  # Paket tonkago: exportiert eingebettete Dateisysteme (siehe unten)
 ├── ARCHITECTURE.md
 ├── AGENTS.md
 ├── docker-compose.yml
@@ -109,7 +109,7 @@ patina/
 │   └── site/                 # Site-Templates (SSR; das Studio rendert client-seitig)
 ├── static/
 │   └── site/                 # Logos, Favicons, Fonts (Auslieferung folgt)
-├── frontend/                 # Patina-Studio (Vite + TypeScript, bun)
+├── frontend/                 # TonkaGo-Studio (Vite + TypeScript, bun)
 │   ├── src/
 │   │   ├── styles/           # _variables.scss, _mixins.scss, _base.scss, main.scss
 │   │   ├── api/              # generierte Typen + fetch-Client (VITE_API_BASE_URL)
@@ -117,7 +117,7 @@ patina/
 │   │   └── shared/           # UI-Bausteine
 │   └── vite.config.ts
 ├── cmd/
-│   └── patina/               # main.go: serve, migrate, user, cache ...
+│   └── tonkago/               # main.go: serve, migrate, user, cache ...
 ├── internal/
 │   ├── core/                 # Domänentypen, Fehler, Berechtigungslogik (kein I/O)
 │   ├── core/fields/          # Schema-Welt: Field-Registry, ein File pro Feldtyp
@@ -127,7 +127,7 @@ patina/
 │   ├── render/               # Template-Setup, Render-Kontext, Editables, Navigation, SEO-Helfer
 │   ├── web/                  # Site-Routing und Auslieferung
 │   └── admin/                # Admin-JSON-API (/admin/api/v1) + SPA-Auslieferung
-├── deploy/helm/patina/
+├── deploy/helm/tonkago/
 ├── docs/
 ├── .github/workflows/
 └── tests/                    # Integrationstests über mehrere Pakete
@@ -135,9 +135,9 @@ patina/
 
 **Hinweis zu `embed.go`:** `go:embed` kann nicht in übergeordnete Verzeichnisse greifen. Deshalb liegt
 `embed.go` im Repository-Root und exportiert `TemplatesFS`, `StaticFS` und `MigrationsFS`, die in
-`cmd/patina` an die Pakete übergeben werden. Die Pakete selbst importieren das Root-Paket nicht.
+`cmd/tonkago` an die Pakete übergeben werden. Die Pakete selbst importieren das Root-Paket nicht.
 Das gebaute Studio (`frontend/dist/`) wird **nicht** eingebettet, sondern als Ordner im Image
-ausgeliefert und über `PATINA_ADMIN_DIST_DIR` gefunden (§15.1).
+ausgeliefert und über `TONKAGO_ADMIN_DIST_DIR` gefunden (§15.1).
 
 ### Abhängigkeitsregeln (strikt)
 
@@ -146,7 +146,7 @@ core      ←  store
 core      ←  service  ←  render
 service   ←  web
 service   ←  admin
-cmd/patina →  alle (hier werden Konstruktoren und Implementierungen verdrahtet)
+cmd/tonkago →  alle (hier werden Konstruktoren und Implementierungen verdrahtet)
 ```
 
 - `internal/core` importiert **keine** anderen Projektpakete und weder `pgx`, `chi` noch `html/template`.
@@ -154,8 +154,8 @@ cmd/patina →  alle (hier werden Konstruktoren und Implementierungen verdrahtet
 - Handler in `web`/`admin` enthalten **keine Geschäftslogik**, sie rufen Services auf.
 - Rechteprüfung passiert **im Service**, nicht im Handler.
 - `service` definiert die Repository-/Storage-Interfaces, die es braucht; `store` implementiert sie.
-  `service` importiert `store` nicht direkt, die Verdrahtung passiert in `cmd/patina`.
-- Alles unter `internal/` ist für Fremdprojekte nicht importierbar (gewollt, Patina ist eine Anwendung).
+  `service` importiert `store` nicht direkt, die Verdrahtung passiert in `cmd/tonkago`.
+- Alles unter `internal/` ist für Fremdprojekte nicht importierbar (gewollt, TonkaGo ist eine Anwendung).
 
 ---
 
@@ -504,18 +504,18 @@ Zwei Konventionen dazu:
    (`internal/core/versioning`): hinzugefügt, entfernt, geändert, jeweils mit altem und neuem Wert.
    Rich-Text wird in der UI als Wortvergleich dargestellt. Bei Assets werden Metadaten verglichen und
    Dateiänderungen als altes/neues Vorschaubild gezeigt.
-8. **Vorschau:** Dokumentversionen lassen sich über `/__patina/preview/documents/{id}/versions/{n}` im Renderer
+8. **Vorschau:** Dokumentversionen lassen sich über `/__tonkago/preview/documents/{id}/versions/{n}` im Renderer
    anzeigen (schreibgeschützt, `noindex`, nur mit `can_view`). Das Renderer-Setup entspricht dem Edit-Modus,
    nur ohne Editoren. Objekt- und Asset-Versionen zeigen zunächst die Datenansicht.
 9. **Aufräumen:** Pro Elementtyp konfigurierbar sind `keep_steps` (Anzahl
    neuester Versionen) und `keep_days` (Alter in Tagen), Vorschlag für Standardwerte: 10 Versionen, 30 Tage.
-   In der Konfiguration heißen sie `PATINA_VERSIONS_KEEP_STEPS_{DOCUMENTS,ASSETS,OBJECTS}` und
-   `PATINA_VERSIONS_KEEP_DAYS_{DOCUMENTS,ASSETS,OBJECTS}`.
+   In der Konfiguration heißen sie `TONKAGO_VERSIONS_KEEP_STEPS_{DOCUMENTS,ASSETS,OBJECTS}` und
+   `TONKAGO_VERSIONS_KEEP_DAYS_{DOCUMENTS,ASSETS,OBJECTS}`.
    Eine Version wird nur gelöscht, wenn sie **weder** zu den neuesten `keep_steps` gehört, **noch** jünger als
    `keep_days` ist, **noch** angeheftet (`pinned`) ist, **noch** die zuletzt veröffentlichte Version ist.
    Das `keep_steps`-Fenster ist absolut: Diese Versionen bleiben unabhängig vom Alter erhalten, `keep_days`
    greift nur außerhalb des Fensters.
-   Der Job läuft periodisch im Prozess und per CLI (`patina versions cleanup --dry-run`). Bei mehreren
+   Der Job läuft periodisch im Prozess und per CLI (`tonkago versions cleanup --dry-run`). Bei mehreren
    Instanzen sorgt ein Postgres-Advisory-Lock dafür, dass nur eine aufräumt.
    Derselbe Job entfernt auch veraltete Entwürfe aus `version_drafts` (Standard: älter als 30 Tage).
 10. **Dateien von Assets:** Weil `storage_key` aus der Prüfsumme gebildet wird, verweisen Versionen einfach auf
@@ -579,7 +579,7 @@ Weitere (Areablock, Video, Tabelle) kommen später.
 - Der Render-Kontext kennt den **Modus**: `Live` oder `Edit`.
   - **Live:** gibt den gespeicherten Wert aus. Rich-Text ist beim Speichern bereinigt worden und wird als `template.HTML` ausgegeben, alle anderen Werte werden von `html/template` escaped.
   - **Edit:** gibt ein Wrapper-Element mit Datenattributen aus, z. B.
-    `<div data-patina-editable data-name="headline" data-type="input">…Wert…</div>`.
+    `<div data-tonkago-editable data-name="headline" data-type="input">…Wert…</div>`.
     Namen, Typen und Werte werden dabei explizit escaped, weil die Methode `template.HTML` zurückgibt.
 - Editables in `block`-Wiederholungen bekommen hierarchische Namen (`sections:0.title`).
 - Der Renderer sammelt während des Renderns, welche Editables das Template tatsächlich verwendet. Das ist die Grundlage für „unbenutzte Editables aufräumen".
@@ -587,9 +587,9 @@ Weitere (Areablock, Video, Tabelle) kommen später.
 
 ### 6.4 Inline-Bearbeitung (Ablauf)
 
-1. Admin klickt ein Dokument im Baum → Admin-UI lädt einen **iframe** mit `GET /__patina/edit/{document_id}`.
+1. Admin klickt ein Dokument im Baum → Admin-UI lädt einen **iframe** mit `GET /__tonkago/edit/{document_id}`.
 2. Dieser Endpunkt erfordert eine gültige Admin-Session und `can_view`; er rendert die Seite im **Edit-Modus** und bindet `editor.js` ein.
-3. `editor.js` initialisiert pro `data-patina-editable` den passenden Editor (contenteditable, TipTap, Bild-Auswahldialog, …).
+3. `editor.js` initialisiert pro `data-tonkago-editable` den passenden Editor (contenteditable, TipTap, Bild-Auswahldialog, …).
 4. Änderungen werden **im Browser gesammelt**. Autosave sendet periodisch einen **Entwurf** (`PUT /admin/api/v1/documents/{id}/draft`) → gespeichert in `version_drafts` (ein Entwurf pro Dokument und Benutzer, siehe 5.7).
 5. **Speichern** (`POST …/save`) legt eine neue Version an (`save`) und verwirft den Entwurf. Bei einem veröffentlichten Dokument bleibt der Live-Stand unberührt.
 6. **Veröffentlichen** (`POST …/publish`) legt eine `publish`-Version an, schreibt den Snapshot nach `document_editables` und in die Dokumentfelder, setzt `published` und invalidiert den Cache.
@@ -718,11 +718,11 @@ Request GET /de/ueber-uns
 ## 14. API- und Routen-Konventionen
 
 - **Site (SSR):** `/{pfad…}` (Catch-All, löst Dokumente auf), `/thumb/…`, `/sitemap.xml`, `/robots.txt`
-- **Studio (SPA):** `/admin/**` liefert das gebaute `frontend/dist/` (History-Fallback auf `index.html`), wenn `PATINA_ADMIN_DIST_DIR` gesetzt ist
+- **Studio (SPA):** `/admin/**` liefert das gebaute `frontend/dist/` (History-Fallback auf `index.html`), wenn `TONKAGO_ADMIN_DIST_DIR` gesetzt ist
 - **Admin-API (JSON):** `/admin/api/v1/…`, versioniert — die einzige Quelle der Wahrheit für das Studio
 - **Auth im Studio:** Session-Cookie (`scs`, unverändert) + `X-CSRF-Token`-Header für alle Mutationen; `POST /auth/login` ist CSRF-frei und rotiert nach Erfolg das Session-Token
-- **CORS:** `PATINA_CORS_ALLOWED_ORIGINS` (default leer = aus) erlaubt der Vite-Dev-Instanz den API-Zugriff
-- **Editor-Iframe:** `/__patina/edit/{id}` (rendert server-seitig im Edit-Modus; die Studio-Shell drumherum ist React)
+- **CORS:** `TONKAGO_CORS_ALLOWED_ORIGINS` (default leer = aus) erlaubt der Vite-Dev-Instanz den API-Zugriff
+- **Editor-Iframe:** `/__tonkago/edit/{id}` (rendert server-seitig im Edit-Modus; die Studio-Shell drumherum ist React)
 - Ressourcen im Plural, JSON im `snake_case`.
 - **Fehlerformat (JSON):**
   ```json
@@ -737,16 +737,16 @@ Request GET /de/ueber-uns
 
 ## 15. Konfiguration, Betrieb, Deployment
 
-- **Konfiguration:** Umgebungsvariablen mit Präfix `PATINA_` (z. B. `PATINA_DATABASE_URL`, `PATINA_DATA_DIR`, `PATINA_SESSION_SECRET`). Optionale Datei `patina.toml` für Nicht-Geheimes. Kommandos, die nur die Datenbank brauchen (`migrate`, `user`), verlangen kein `PATINA_SESSION_SECRET`, nur `serve` tut das.
-- **Docker:** Mehrstufiges Image (Build mit `CGO_ENABLED=0` → schlankes Runtime-Image), Container läuft als Nicht-Root-User (UID/GID 10001), Root-Dateisystem read-only, `/data` als Volume, `/tmp` als tmpfs. `docker-compose.yml` mit `patina` + `postgres`; Volumes für Datenbank und Assets (oder S3-Konfiguration).
+- **Konfiguration:** Umgebungsvariablen mit Präfix `TONKAGO_` (z. B. `TONKAGO_DATABASE_URL`, `TONKAGO_DATA_DIR`, `TONKAGO_SESSION_SECRET`). Optionale Datei `tonkago.toml` für Nicht-Geheimes. Kommandos, die nur die Datenbank brauchen (`migrate`, `user`), verlangen kein `TONKAGO_SESSION_SECRET`, nur `serve` tut das.
+- **Docker:** Mehrstufiges Image (Build mit `CGO_ENABLED=0` → schlankes Runtime-Image), Container läuft als Nicht-Root-User (UID/GID 10001), Root-Dateisystem read-only, `/data` als Volume, `/tmp` als tmpfs. `docker-compose.yml` mit `tonkago` + `postgres`; Volumes für Datenbank und Assets (oder S3-Konfiguration).
 - **Reverse Proxy:** TLS-Terminierung außerhalb der Anwendung. Anwendung vertraut `X-Forwarded-*` nur von konfigurierten Proxys.
-- **Migrationen:** Beim Start optional (`patina migrate` oder Flag). Nur vorwärts, nie bestehende Migrationen ändern. `goose` liest sie aus dem eingebetteten Dateisystem. Down-Migrationen sind optional und nie Teil eines Produktiv-Rollbacks (Rollback läuft über Image-Tag und Backup).
+- **Migrationen:** Beim Start optional (`tonkago migrate` oder Flag). Nur vorwärts, nie bestehende Migrationen ändern. `goose` liest sie aus dem eingebetteten Dateisystem. Down-Migrationen sind optional und nie Teil eines Produktiv-Rollbacks (Rollback läuft über Image-Tag und Backup).
 - **Health:** `/healthz` (Prozess), `/readyz` (Datenbank erreichbar).
 - **Backups:** Datenbank-Dump plus Asset-Storage. Ein dokumentiertes Wiederherstellungsverfahren gehört zu v1.
 - **Observability:** `slog` mit strukturierten Logs, Request-ID pro Anfrage, optional Metriken (Prometheus).
 - **Graceful Shutdown:** `serve` fängt SIGTERM/SIGINT ab, beendet laufende Requests mit Timeout und schließt den Pool.
 - **Speicherlimits im Container:** `GOMEMLIMIT` knapp unter dem Container-Limit setzen.
-- **CLI:** `patina serve`, `patina migrate`, `patina migrate status`, `patina version`, `patina user create|reset-password|list`, `patina cache clear`, später `patina reindex`. Passwörter werden nur über `PATINA_USER_PASSWORD` übergeben, nie als Argument.
+- **CLI:** `tonkago serve`, `tonkago migrate`, `tonkago migrate status`, `tonkago version`, `tonkago user create|reset-password|list`, `tonkago cache clear`, später `tonkago reindex`. Passwörter werden nur über `TONKAGO_USER_PASSWORD` übergeben, nie als Argument.
 
 ### 15.1 Trennung von Anwendung, Templates und Erweiterungen
 
@@ -757,7 +757,7 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
   Standard-Templates (per `embed` **im Binary**) und des gebauten Studios
   (`frontend/dist/`, als Ordner im Image).
   Das Image kann read-only laufen.
-- **Daten (`PATINA_DATA_DIR`, Standard `/data`):** persistente Volumes mit
+- **Daten (`TONKAGO_DATA_DIR`, Standard `/data`):** persistente Volumes mit
   `storage/` (Assets), `templates/` (überschreibbare **Site**-Templates),
   `static/` (eigene Assets) und `extensions/` (Erweiterungen/Plugins, nach v1).
 - **Template-Auflösung:** Zuerst Standard-Templates aus dem eingebetteten Dateisystem, dann
@@ -767,13 +767,13 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
 - **Erweiterungen:** liegen ausschließlich in `data/extensions`, nicht im
   Image. Der Plugin-Mechanismus wird nach v1 entschieden (§17), die
   Verzeichnis- und API-Trennung steht aber schon.
-- **Updates:** neues Image ausrollen → `patina migrate` (eingebettet) →
+- **Updates:** neues Image ausrollen → `tonkago migrate` (eingebettet) →
   Nutzerdaten und Templates bleiben unangetastet; Rollback über Image-Tag.
 
 ### 15.2 Kompatibilität bestehender Installationen
 
-- **Migrationen:** Datenbanken älterer Patina-Versionen migrieren automatisch — der erste
-  `patina migrate` überführt eine vorhandene Migrationshistorie in die goose-Versionstabelle
+- **Migrationen:** Datenbanken älterer TonkaGo-Versionen migrieren automatisch — der erste
+  `tonkago migrate` überführt eine vorhandene Migrationshistorie in die goose-Versionstabelle
   und setzt danach regulär fort (siehe `docs/deployment.md`).
 - **Passwort-Hashes:** Argon2id im PHC-Format; die Parameter stehen im Hash, alte Hashes bleiben gültig.
 - **Sessions:** Session-Daten liegen serverseitig; ein Wechsel der Session-Implementierung
@@ -817,11 +817,11 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
 | Editable-Bricks | Bricks als **separate Erweiterungen** (Template + Daten + optionale Komponenten-CSS/JS), im Seitentemplate per Name eingebaut; wiederholbar/sortierbar; Studio-Assets vollständig von der Kundenseite getrennt |
 | Implementierungssprache | Go |
 | Studio-UI | **React + TypeScript + Vite** als eigenständige SPA in `frontend/`; `bun` als Paketmanager; `zustand` für Tabs/Dirty-State; der typisierte API-Client wird aus `openapi/admin-v1.yaml` generiert (`openapi-typescript`). Die server-seitigen Studio-Seiten (html/template) wurden entfernt; die Site rendert weiter server-seitig |
-| Studio-Auslieferung | `frontend/dist/` als Ordner im Image (`PATINA_ADMIN_DIST_DIR`), nicht per `embed` — Frontend-Updates erfordern ein neues Image, aber kein Go-Binary-Wachstum |
+| Studio-Auslieferung | `frontend/dist/` als Ordner im Image (`TONKAGO_ADMIN_DIST_DIR`), nicht per `embed` — Frontend-Updates erfordern ein neues Image, aber kein Go-Binary-Wachstum |
 | Template-Helfer | Methoden des Render-Kontexts statt globaler `FuncMap` (§6.3) |
 | Datenzugriff | `pgx` + `sqlc`, Migrationen mit `goose` |
 | Sessions | `scs` mit `pgxstore`; Cookie enthält nur die Session-ID (serverseitiger Store), eigene CSRF-Prüfung in konstanter Zeit |
-| Config | `koanf`: Env mit Präfix `PATINA_`, optional `patina.toml` (M0) |
+| Config | `koanf`: Env mit Präfix `TONKAGO_`, optional `tonkago.toml` (M0) |
 | CLI | Standardbibliothek `flag` mit Subcommand-Switch (M0) |
 | Plugin-Technik | Go-Paket `plugin` ausgeschlossen (§1) |
 
@@ -859,7 +859,7 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
       das im Seitentemplate per Name eingebaut wird; Blöcke sind
       wiederholbar und sortierbar. Studio-CSS/JS bleibt komplett getrennt
       von der Kundenseite
-- [ ] Edit-Modus im Renderer, Editoren im Patina-Studio, Entwürfe, Veröffentlichen
+- [ ] Edit-Modus im Renderer, Editoren im TonkaGo-Studio, Entwürfe, Veröffentlichen
 - [ ] Frontend-Auslieferung mit Cache
 
 **Phase 4b: Klassen-Werkzeuge**
@@ -910,7 +910,7 @@ Diese Regeln gelten für jeden Prompt/jede Session:
 
 | Begriff | Bedeutung |
 |---|---|
-| Patina-Studio | React-SPA unter `/admin` (Baum links, Multi-Tab-Workspace rechts); kommuniziert ausschließlich mit `/admin/api/v1` |
+| TonkaGo-Studio | React-SPA unter `/admin` (Baum links, Multi-Tab-Workspace rechts); kommuniziert ausschließlich mit `/admin/api/v1` |
 | Tab | Im Studio geöffnete Bearbeitungseinheit; ungespeicherte Änderungen blockieren das Schließen (dirty-Flag) |
 | Dokument | Seite im Dokumentenbaum, hat Template, Editables, SEO- und Navigationsdaten |
 | Editable | Im Template deklarierte, vom Redakteur bearbeitbare Stelle |

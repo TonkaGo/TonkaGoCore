@@ -1,8 +1,8 @@
-{{- define "patina.name" -}}
+{{- define "tonkago.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
-{{- define "patina.fullname" -}}
+{{- define "tonkago.fullname" -}}
 {{- if .Values.fullnameOverride }}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
 {{- else }}
@@ -15,36 +15,36 @@
 {{- end }}
 {{- end }}
 
-{{- define "patina.chart" -}}
+{{- define "tonkago.chart" -}}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
-{{- define "patina.labels" -}}
-helm.sh/chart: {{ include "patina.chart" . }}
-{{ include "patina.selectorLabels" . }}
+{{- define "tonkago.labels" -}}
+helm.sh/chart: {{ include "tonkago.chart" . }}
+{{ include "tonkago.selectorLabels" . }}
 {{- if .Chart.AppVersion }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
-{{- define "patina.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "patina.name" . }}
+{{- define "tonkago.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "tonkago.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
-{{- define "patina.serviceAccountName" -}}
+{{- define "tonkago.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
-{{- default (include "patina.fullname" .) .Values.serviceAccount.name }}
+{{- default (include "tonkago.fullname" .) .Values.serviceAccount.name }}
 {{- else }}
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
 
-{{- define "patina.secretName" -}}
+{{- define "tonkago.secretName" -}}
 {{- if .Values.secrets.existingSecret }}
 {{- .Values.secrets.existingSecret }}
 {{- else }}
-{{- include "patina.fullname" . }}
+{{- include "tonkago.fullname" . }}
 {{- end }}
 {{- end }}
