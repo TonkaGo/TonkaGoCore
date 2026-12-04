@@ -774,19 +774,6 @@
   justify-content: center;
 }
 
-.tree-dropzone {
-  border: 2px dashed var(--tonkago-color-border);
-  border-radius: var(--tonkago-radius-md);
-  padding: var(--tonkago-space-3);
-  text-align: center;
-  margin-bottom: var(--tonkago-space-2);
-
-  .hint {
-    color: var(--tonkago-color-text-muted);
-    margin: 0;
-  }
-}
-
 .upload-modal-backdrop {
   position: fixed;
   inset: 0;
