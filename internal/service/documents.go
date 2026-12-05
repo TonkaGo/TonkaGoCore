@@ -27,7 +27,11 @@ type DocumentTreeStore interface {
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Document, error)
 	SetPublished(ctx context.Context, id int64, published bool) (core.Document, error)
+	UpdateType(ctx context.Context, id int64, newType string) (core.Document, error)
 	Delete(ctx context.Context, id int64) error
+	LinkTranslation(ctx context.Context, id int64, groupID *int64) error
+	ListByTranslationGroup(ctx context.Context, groupID int64) ([]core.Document, error)
+	NextTranslationGroup(ctx context.Context) (int64, error)
 	ReplaceEditablesLive(ctx context.Context, documentID int64, editables []core.DocumentEditable) error
 	ListEditablesLive(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
 	SaveEditablesDraft(ctx context.Context, documentID int64, editables []core.DocumentEditable) error
@@ -577,6 +581,175 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 	return result.Number, nil
 }
 
+// Convert changes the document type (Pimcore-style): page ↔ snippet ↔
+// email ↔ link. Refused for folders (children semantics), roots, locked
+// and published documents; converting to link clears the editables.
+func (s *DocumentService) Convert(ctx context.Context, access core.UserAccess, userID int64, id int64, targetType string) (core.Document, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return core.Document{}, err
+	}
+	if document == nil {
+		return core.Document{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
+		return core.Document{}, err
+	}
+	if !core.ValidDocumentType(targetType) {
+		return core.Document{}, fmt.Errorf("%w: unbekannter Dokumenttyp %q", core.ErrInvalid, targetType)
+	}
+	if targetType == core.DocumentTypeFolder || document.Type == core.DocumentTypeFolder {
+		return core.Document{}, fmt.Errorf("%w: Ordner können nicht umgebaut werden", core.ErrConflict)
+	}
+	if document.ParentID == nil {
+		return core.Document{}, fmt.Errorf("%w: Startseiten können nicht umgebaut werden", core.ErrConflict)
+	}
+	if document.Locked {
+		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	if document.Published {
+		return core.Document{}, fmt.Errorf("%w: Veröffentlichte Dokumente erst depublizieren", core.ErrConflict)
+	}
+	children, err := s.documents.CountChildren(ctx, id)
+	if err != nil {
+		return core.Document{}, err
+	}
+	if children > 0 {
+		return core.Document{}, fmt.Errorf("%w: Dokumente mit Unterseiten können nicht umgebaut werden", core.ErrConflict)
+	}
+	if document.Type == targetType {
+		return *document, nil
+	}
+	// Link documents have no editables; clear live and draft.
+	if targetType == core.DocumentTypeLink {
+		if err := s.documents.ReplaceEditablesLive(ctx, id, nil); err != nil {
+			return core.Document{}, err
+		}
+		if err := s.documents.ClearEditablesDraft(ctx, id); err != nil {
+			return core.Document{}, err
+		}
+	}
+	converted, err := s.documents.UpdateType(ctx, id, targetType)
+	if err != nil {
+		return core.Document{}, err
+	}
+	// The type is part of the version snapshot: document the convert.
+	snapshot := map[string]any{
+		"converted_from": document.Type,
+		"converted_to":   targetType,
+		"key":            document.Key,
+	}
+	hash, err := versioning.ContentHash(snapshot)
+	if err != nil {
+		return core.Document{}, err
+	}
+	data, err := json.Marshal(snapshot)
+	if err != nil {
+		return core.Document{}, err
+	}
+	latest := s.latestVersion(ctx, id)
+	if _, err := s.versions.Insert(ctx, versioning.Version{
+		ElementType:   core.ElementDocument,
+		ElementID:     id,
+		Number:        latest + 1,
+		Kind:          versioning.KindSave,
+		UserID:        &userID,
+		SchemaVersion: versioning.SchemaVersion,
+		ContentHash:   hash,
+		Snapshot:      data,
+	}); err != nil {
+		return core.Document{}, err
+	}
+	s.emitEvent(events.Event{Type: events.TypeDocumentConverted, Kind: events.KindDocument, ID: id})
+	return converted, nil
+}
+
+// Translations lists the members of the document's translation group
+// (view right; the document itself is included, no group → only it).
+func (s *DocumentService) Translations(ctx context.Context, access core.UserAccess, id int64) ([]core.Document, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	if document.TranslationGroupID == nil {
+		return []core.Document{*document}, nil
+	}
+	return s.documents.ListByTranslationGroup(ctx, *document.TranslationGroupID)
+}
+
+// LinkTranslation puts the target into the source's translation group
+// (save right on both). A source without group gets a fresh group;
+// both documents must be pages or snippets of the same type and
+// different languages.
+func (s *DocumentService) LinkTranslation(ctx context.Context, access core.UserAccess, sourceID, targetID int64) error {
+	if sourceID == targetID {
+		return fmt.Errorf("%w: Quelle und Ziel sind dasselbe Dokument", core.ErrInvalid)
+	}
+	source, err := s.documents.Get(ctx, sourceID)
+	if err != nil {
+		return err
+	}
+	if source == nil {
+		return core.ErrNotFound
+	}
+	target, err := s.documents.Get(ctx, targetID)
+	if err != nil {
+		return err
+	}
+	if target == nil {
+		return core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, source.Path, core.RightSave); err != nil {
+		return err
+	}
+	if err := requireRight(access, core.ElementDocument, target.Path, core.RightSave); err != nil {
+		return err
+	}
+	if source.Type != target.Type {
+		return fmt.Errorf("%w: nur Dokumente desselben Typs verknüpfen", core.ErrInvalid)
+	}
+	if source.Type != core.DocumentTypePage && source.Type != core.DocumentTypeSnippet {
+		return fmt.Errorf("%w: nur Seiten und Snippets verknüpfen", core.ErrInvalid)
+	}
+	if source.Language == target.Language {
+		return fmt.Errorf("%w: beide Dokumente haben die Sprache %q", core.ErrInvalid, source.Language)
+	}
+	groupID := source.TranslationGroupID
+	if groupID == nil {
+		next, err := s.documents.NextTranslationGroup(ctx)
+		if err != nil {
+			return err
+		}
+		groupID = &next
+		if err := s.documents.LinkTranslation(ctx, sourceID, groupID); err != nil {
+			return err
+		}
+	}
+	return s.documents.LinkTranslation(ctx, targetID, groupID)
+}
+
+// UnlinkTranslation removes the target from its translation group
+// (save right on the target).
+func (s *DocumentService) UnlinkTranslation(ctx context.Context, access core.UserAccess, targetID int64) error {
+	target, err := s.documents.Get(ctx, targetID)
+	if err != nil {
+		return err
+	}
+	if target == nil {
+		return core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, target.Path, core.RightSave); err != nil {
+		return err
+	}
+	return s.documents.LinkTranslation(ctx, targetID, nil)
+}
+
 // History returns the version list of a document, newest first.
 func (s *DocumentService) History(ctx context.Context, access core.UserAccess, id int64) ([]versioning.Version, error) {
 	document, err := s.documents.Get(ctx, id)
@@ -897,6 +1070,26 @@ func (s *DocumentService) navEntry(ctx context.Context, document *core.Document,
 // SiteRoot stores the Pimcore-style site definition: root document
 // (Startseite), domains and the 404 page. Requires settings.manage.
 func (s *DocumentService) UpdateSiteRoot(ctx context.Context, access core.UserAccess, siteID int64, rootDocumentID *int64, domains []string, errorDocumentID *int64) (core.Site, error) {
+	return s.UpdateSite(ctx, access, siteID, SiteUpdate{
+		RootDocumentID:  rootDocumentID,
+		Domains:         &domains,
+		ErrorDocumentID: errorDocumentID,
+	})
+}
+
+// SiteUpdate carries one site update (nil pointers keep the values).
+type SiteUpdate struct {
+	RootDocumentID       *int64
+	Domains              *[]string
+	ErrorDocumentID      *int64
+	RedirectToMainDomain *bool
+	ErrorDocuments       map[string]int64
+}
+
+// UpdateSite stores the site configuration (settings.manage); fields
+// not present in the update keep their value (ErrorDocuments replaces
+// the whole map when non-nil).
+func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess, siteID int64, update SiteUpdate) (core.Site, error) {
 	if !access.HasPermission(PermissionSettingsManage) {
 		return core.Site{}, fmt.Errorf("%w: settings.manage fehlt", core.ErrForbidden)
 	}
@@ -907,9 +1100,21 @@ func (s *DocumentService) UpdateSiteRoot(ctx context.Context, access core.UserAc
 	if site == nil {
 		return core.Site{}, core.ErrNotFound
 	}
-	site.RootDocumentID = rootDocumentID
-	site.Domains = domains
-	site.ErrorDocumentID = errorDocumentID
+	if update.RootDocumentID != nil {
+		site.RootDocumentID = update.RootDocumentID
+	}
+	if update.Domains != nil {
+		site.Domains = *update.Domains
+	}
+	if update.ErrorDocumentID != nil {
+		site.ErrorDocumentID = update.ErrorDocumentID
+	}
+	if update.RedirectToMainDomain != nil {
+		site.RedirectToMainDomain = *update.RedirectToMainDomain
+	}
+	if update.ErrorDocuments != nil {
+		site.ErrorDocuments = update.ErrorDocuments
+	}
 	return s.documents.UpdateSite(ctx, *site)
 }
 

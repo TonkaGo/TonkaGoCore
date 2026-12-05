@@ -146,6 +146,13 @@ type ElementWorkflowState struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type FieldCollection struct {
+	Key       string
+	Title     string
+	Fields    []byte
+	UpdatedAt pgtype.Timestamptz
+}
+
 type Language struct {
 	Code      string
 	Name      string
@@ -279,13 +286,15 @@ type Setting struct {
 }
 
 type Site struct {
-	ID              int64
-	Key             string
-	Name            string
-	DefaultLanguage *string
-	RootDocumentID  *int64
-	Domains         []string
-	ErrorDocumentID *int64
+	ID                   int64
+	Key                  string
+	Name                 string
+	DefaultLanguage      *string
+	RootDocumentID       *int64
+	Domains              []string
+	ErrorDocumentID      *int64
+	RedirectToMainDomain bool
+	ErrorDocuments       []byte
 }
 
 type Tag struct {

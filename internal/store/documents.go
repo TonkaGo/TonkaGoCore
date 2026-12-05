@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -237,6 +238,47 @@ func (r *Documents) SetPublished(ctx context.Context, id int64, published bool) 
 	return mapDocument(row), nil
 }
 
+// UpdateType changes the document type (convert flow).
+func (r *Documents) UpdateType(ctx context.Context, id int64, newType string) (core.Document, error) {
+	row, err := r.queries.UpdateDocumentType(ctx, sqlc.UpdateDocumentTypeParams{
+		ID: id, Type: newType,
+	})
+	if err != nil {
+		return core.Document{}, mapError(err)
+	}
+	return mapDocument(row), nil
+}
+
+// LinkTranslation assigns (or clears, group nil) the translation group
+// of a document.
+func (r *Documents) LinkTranslation(ctx context.Context, id int64, groupID *int64) error {
+	return mapError(r.queries.LinkDocumentTranslation(ctx, sqlc.LinkDocumentTranslationParams{
+		ID: id, TranslationGroupID: groupID,
+	}))
+}
+
+// ListByTranslationGroup returns the members of a translation group.
+func (r *Documents) ListByTranslationGroup(ctx context.Context, groupID int64) ([]core.Document, error) {
+	rows, err := r.queries.ListDocumentsByTranslationGroup(ctx, &groupID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	documents := make([]core.Document, 0, len(rows))
+	for _, row := range rows {
+		documents = append(documents, mapDocument(row))
+	}
+	return documents, nil
+}
+
+// NextTranslationGroup returns the next free translation group id.
+func (r *Documents) NextTranslationGroup(ctx context.Context) (int64, error) {
+	next, err := r.queries.NextTranslationGroup(ctx)
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return int64(next), nil
+}
+
 // Delete removes a document row.
 func (r *Documents) Delete(ctx context.Context, id int64) error {
 	affected, err := r.queries.DeleteDocument(ctx, id)
@@ -371,16 +413,23 @@ func (r *Documents) FindSiteByDomain(ctx context.Context, host string) (*core.Si
 }
 
 // UpdateSite stores the site root configuration (Pimcore-style site
-// definition: root document, domains, error page).
+// definition: root document, domains, error page, redirect + localized
+// error pages).
 func (r *Documents) UpdateSite(ctx context.Context, site core.Site) (core.Site, error) {
 	language := optionalPtr(site.DefaultLanguage)
+	errorDocuments, err := json.Marshal(site.ErrorDocuments)
+	if err != nil {
+		return core.Site{}, fmt.Errorf("encode error documents: %w", err)
+	}
 	row, err := r.queries.UpdateSite(ctx, sqlc.UpdateSiteParams{
-		ID:              site.ID,
-		Name:            site.Name,
-		DefaultLanguage: language,
-		RootDocumentID:  site.RootDocumentID,
-		Domains:         site.Domains,
-		ErrorDocumentID: site.ErrorDocumentID,
+		ID:                   site.ID,
+		Name:                 site.Name,
+		DefaultLanguage:      language,
+		RootDocumentID:       site.RootDocumentID,
+		Domains:              site.Domains,
+		ErrorDocumentID:      site.ErrorDocumentID,
+		RedirectToMainDomain: site.RedirectToMainDomain,
+		ErrorDocuments:       errorDocuments,
 	})
 	if err != nil {
 		return core.Site{}, mapError(err)
@@ -389,14 +438,20 @@ func (r *Documents) UpdateSite(ctx context.Context, site core.Site) (core.Site, 
 }
 
 func mapSite(row sqlc.Site) core.Site {
+	errorDocuments := map[string]int64{}
+	if len(row.ErrorDocuments) > 0 {
+		_ = json.Unmarshal(row.ErrorDocuments, &errorDocuments)
+	}
 	return core.Site{
-		ID:              row.ID,
-		Key:             row.Key,
-		Name:            row.Name,
-		DefaultLanguage: derefString(row.DefaultLanguage),
-		RootDocumentID:  row.RootDocumentID,
-		Domains:         row.Domains,
-		ErrorDocumentID: row.ErrorDocumentID,
+		ID:                   row.ID,
+		Key:                  row.Key,
+		Name:                 row.Name,
+		DefaultLanguage:      derefString(row.DefaultLanguage),
+		RootDocumentID:       row.RootDocumentID,
+		Domains:              row.Domains,
+		ErrorDocumentID:      row.ErrorDocumentID,
+		RedirectToMainDomain: row.RedirectToMainDomain,
+		ErrorDocuments:       errorDocuments,
 	}
 }
 

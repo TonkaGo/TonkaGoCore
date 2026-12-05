@@ -10,7 +10,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-05
-- **Aktuelle Phase:** Studio à la Pimcore — Runde 1 + 2 + 3 abgeschlossen.
+- **Aktuelle Phase:** Studio à la Pimcore — Runde 1–4 abgeschlossen.
   Grundlage: `docs/pimcore-studio-analyse.md` (volle Analyse des
   Pimcore Studio UI Bundles im Projekt landscapehunter.ch-2026-studio:
   ~45 Module, Architektur-Muster, Funktionsvergleich, Priorisierung).
@@ -25,7 +25,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Entwurf + Save-Version mit restored_from; Versions-Panel im
   DocumentTab). **Runde 2:** Globale Suche (`GET /search/quick` —
   OpenSearch-Index oder SQL-ILIKE-Fallback, List-Recht auf /
-  erforderlich, Wildcard-Escaping; Such-Modal im Header mit Ctrl+K,
+  erforderlich, Wildcard-Escaping; Such-Modal über Icon-Leiste + Ctrl+K,
   Treffer öffnen Tabs), Dokument-AutoSave (Debounce 1,2 s → Draft,
   Skip nach frischem Laden, Content-Hash dedupliziert), Grid 2.0 in
   Asset-/ObjectGridTab (Zeilauswahl mit Header-Checkbox, Batch-Löschen
@@ -39,7 +39,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   verifiziert. Veraltetes Test-MigrateStatus-Zähler-Assert gefixt
   (dynamisch statt fix 14). **Runde 3:** Workflows-Panels in Asset-
   und DocumentTab, Cache-Clear-Action (`POST /cache/clear`,
-  settings.manage, Button im AdminTree), Element-Selector-Modal
+  settings.manage, Aktion in der Verwaltungsnavigation), Element-Selector-Modal
   (lazy Trees für Seiten/Assets/Objekte + Quick-Search-Filter,
   integriert im Link-Editor als „Seite/Asset wählen"), Schedules
   (geplante Veröffentlichung: Migration 0023, Store + ScheduleService
@@ -54,7 +54,48 @@ Nächstes kommt, welche Entscheidungen gelten.
   (Dispatcher publishes/unpublishes, invalid action, executed
   unveränderlich, Assets nicht einplanbar), EditLock-DB-API
   (Acquire/Foreign-Conflict 409/Takeover/Release/403 Gast),
-  Migrationszähler 24. Danach: Pimcore-Feature-Runden — Roles
+  Migrationszähler 24. **Runde 4 (Vertiefung):** Klassen-Import/
+  Export (`GET /classes/{id}/export` → `{kind: tonkago.class,...}`,
+  `POST /classes/import` erstellt/updatet mit Data-Loss-Protokoll;
+  `ClassService.UpdateIdentity`/`ByKey`; Test mit 403-Checks),
+  Feldsammlungen (Migration 0025 `field_collections`, CRUD
+  `GET/POST/PUT/DELETE /fieldcollections` mit classes.manage, neuer
+  Feldtyp `fieldcollection` in der Registry mit Shape-Validierung,
+  tiefe Validierung + Relations-Spiegelung von Einträgen im
+  ObjectService via `SetCollectionStore`, Verwaltungs-Tab
+  FieldCollectionsTab, ClassTab mit Sammlungs-Keys-Datalist,
+  ObjectTab-CollectionEditor; DB-API-Test mit Deep-Validation-Fällen),
+  Document-Convert (`POST /documents/{id}/convert` — page↔snippet↔
+  email↔link, Guards: Ordner/Roots/locked/published/Kinder, Link
+  räumt Editables, Save-Version mit converted_from,
+  `document.converted`-Event, ConvertControl im DocumentTab),
+  Übersetzungs-Verlinkung (`GET/POST/DELETE
+  /documents/{id}/translations[/{targetId}]` auf translation_group_id,
+  nur page/snippet desselben Typs mit verschiedenen Sprachen,
+  TranslationsPanel im DocumentTab mit ElementSelector),
+  Site-Verfeinerung (Migration 0026: `sites.redirect_to_main_domain`
+  + `error_documents` JSONB; `PUT /sites/{id}` akzeptiert beides,
+  Web-Router leitet Sekundär-Domains 302 zur Hauptdomain und wählt
+  404-Seiten per Accept-Language mit Fallback, Site-Modal im
+  DocumentTree mit Redirect-Schalter + Sprach-ErrorDocs; DB-API-Test
+  mit Redirect- und Accept-Language-Fällen). Number-Input im
+  ObjectTab. Tests: Klassen-IO, Feldsammlungen, Convert,
+  Translations, Site — Migrationszähler 26. E2E erweitert
+  (Feldsammlungen, Convert, Translations) und läuft mit
+  Laufzeit-Unique-Keys gegen laufenden Server komplett grün.
+  Studio-Navigation: schmale Icon-Leiste mit
+  Suche, Systemeinstellungen, Plugins sowie Seiten-/Asset-/Objekt-
+  Umschaltung; die ausgewählten Trees nutzen vorhandene Komponenten.
+  Lokaler Suchfehler behoben: Compose-Backend aus dem aktuellen Stand
+  neu gebaut, sodass `/search/quick` nicht mehr auf die SPA zurückfällt;
+  `.dockerignore` schließt `studio/node_modules` und `studio/dist` aus.
+  Verwaltungsnavigation: gruppiertes freistehendes Menü für alle
+  Admin-Bereiche, Cache-Aktion und Plugins; der AdminTree ist entfernt.
+  Klassen, Sprachen, Feldsammlungen und Thumbnails haben kontextbezogene
+  linke Listen-Navigation mit Editor im Arbeitsbereich; neue und bestehende
+  Einträge bleiben über eigene Admin-URLs direkt aufrufbar. Aktueller
+  Studio-Build in Compose eingespielt; `/healthz` und `/readyz` erfolgreich.
+  Danach: Pimcore-Feature-Runden — Roles
   (CRUD, Permissions, Workspace-Grants, User-Zuweisung), Login-Rate-
   Limiter (5 Fehlversuche → 5 Min Sperre, Sperre hält bei weiteren
   Versuchen, Clear bei Erfolg; Migration 0018), Notifications-Inbox
@@ -405,14 +446,10 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-1. Studio à la Pimcore — Runde 4 (Vertiefung): Objekt-Feldtypen
-   (number/date/checkbox/boolean), Klassen-Import/Export (JSON),
-   Site-Verfeinerung (Redirect-to-Main-Domain, Sprach-ErrorDocs),
-   Übersetzungs-Verlinkung je Sprache, Document-Convert, Custom
-   Metadata bei Assets
-2. DAM-Ausbau (Verwendungsnachweis, Bildbearbeitung-Feinschliff)
-3. OpenID Connect (OIDC) + Passkeys als Login, Passwort-Login abschalten
-4. TonkaGoShop (Idee, noch nicht geplant)
+1. DAM-Ausbau (Verwendungsnachweis, Custom-Metadaten bei Assets,
+   Bildbearbeitung-Feinschliff)
+2. OpenID Connect (OIDC) + Passkeys als Login, Passwort-Login abschalten
+3. TonkaGoShop (Idee, noch nicht geplant)
 
 ## Build/Test-Befehle
 
@@ -430,6 +467,23 @@ sqlc generate              # nach Query-/Schema-Änderungen
 # TonkaGo-Studio:
 cd studio && bun install && bun run dev   # http://localhost:5173
 bun run typecheck && bun run build
+
+# Nach jeder Studio-Änderung für den lokalen Browser-Test:
+# das laufende Compose-Image neu bauen/ersetzen und /healthz + /readyz prüfen.
+# Dabei den vorhandenen Session-Secret des Containers beibehalten, nicht ersetzen.
+CONTAINER="$(docker compose ps -q tonkago)"
+while IFS= read -r entry; do
+  case "$entry" in TONKAGO_*|POSTGRES_PASSWORD=*) export "$entry";; esac
+done < <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER")
+test -n "$TONKAGO_SESSION_SECRET"
+docker compose build tonkago
+docker compose up -d --no-deps tonkago
+for attempt in {1..30}; do
+  if curl -fsS http://127.0.0.1:8080/readyz >/dev/null; then break; fi
+  sleep 2
+done
+curl -fsS http://127.0.0.1:8080/healthz
+curl -fsS http://127.0.0.1:8080/readyz
 
 # E2E gegen laufenden Server (http://127.0.0.1:8099):
 TONKAGO_BASE=http://127.0.0.1:8099 TONKAGO_USER=admin \

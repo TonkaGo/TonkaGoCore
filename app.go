@@ -337,6 +337,11 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	state.Workflows = service.NewWorkflowService(workflowStates, workflowDefinitions)
 	state.Redirects = store.NewRedirects(queries)
 	state.Schedules = service.NewScheduleService(store.NewSchedules(queries), documents, objects)
+	// Field collections: definitions plus the deep validation lookup of
+	// the object service.
+	fieldCollections := service.NewFieldCollectionService(store.NewFieldCollections(queries))
+	state.FieldCollections = fieldCollections
+	objects.SetCollectionStore(store.NewFieldCollections(queries))
 	documents.SetSchedulesCleanup(state.Schedules.CleanupElement)
 	objects.SetSchedulesCleanup(state.Schedules.CleanupElement)
 	// Edit locks: one advisory lock per element; the loader resolves

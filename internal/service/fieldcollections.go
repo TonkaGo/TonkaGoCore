@@ -1,0 +1,119 @@
+package service
+
+// FieldCollectionService (Pimcore-style Feldsammlungen): reusable named
+// field sets; a class field of type 'fieldcollection' holds multiple
+// entries of these sets. Administration requires classes.manage.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/tonkago/tonkago/internal/store"
+)
+
+// FieldCollectionStore is the persistence the service needs.
+type FieldCollectionStore interface {
+	List(ctx context.Context) ([]store.FieldCollection, error)
+	Get(ctx context.Context, key string) (*store.FieldCollection, error)
+	Create(ctx context.Context, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error)
+	Update(ctx context.Context, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error)
+	Delete(ctx context.Context, key string) error
+}
+
+// FieldCollectionService manages the definitions.
+type FieldCollectionService struct {
+	store FieldCollectionStore
+}
+
+// NewFieldCollectionService wires the service.
+func NewFieldCollectionService(store FieldCollectionStore) *FieldCollectionService {
+	return &FieldCollectionService{store: store}
+}
+
+// List returns all collections (login required; the studio uses them
+// for field definitions and editors).
+func (s *FieldCollectionService) List(ctx context.Context, access core.UserAccess) ([]store.FieldCollection, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return nil, core.ErrForbidden
+	}
+	return s.store.List(ctx)
+}
+
+// Get returns one collection (nil when missing).
+func (s *FieldCollectionService) Get(ctx context.Context, access core.UserAccess, key string) (*store.FieldCollection, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return nil, core.ErrForbidden
+	}
+	return s.store.Get(ctx, key)
+}
+
+// Create validates and stores a collection.
+func (s *FieldCollectionService) Create(ctx context.Context, access core.UserAccess, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return store.FieldCollection{}, core.ErrForbidden
+	}
+	normalized, err := normalizeFieldCollection(key, title, fieldsJSON)
+	if err != nil {
+		return store.FieldCollection{}, err
+	}
+	return s.store.Create(ctx, normalized.key, normalized.title, normalized.fields)
+}
+
+// Update replaces title and fields (the key is immutable).
+func (s *FieldCollectionService) Update(ctx context.Context, access core.UserAccess, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return store.FieldCollection{}, core.ErrForbidden
+	}
+	existing, err := s.store.Get(ctx, key)
+	if err != nil {
+		return store.FieldCollection{}, err
+	}
+	if existing == nil {
+		return store.FieldCollection{}, core.ErrNotFound
+	}
+	normalized, err := normalizeFieldCollection(key, title, fieldsJSON)
+	if err != nil {
+		return store.FieldCollection{}, err
+	}
+	return s.store.Update(ctx, normalized.key, normalized.title, normalized.fields)
+}
+
+// Delete removes a collection; classes may still reference the key —
+// the object validation then rejects entries with unknown types.
+func (s *FieldCollectionService) Delete(ctx context.Context, access core.UserAccess, key string) error {
+	if !access.HasPermission(PermissionClassesManage) {
+		return core.ErrForbidden
+	}
+	return s.store.Delete(ctx, key)
+}
+
+// normalizedCollection is the validated create/update payload.
+type normalizedCollection struct {
+	key    string
+	title  string
+	fields json.RawMessage
+}
+
+// normalizeFieldCollection validates the key and the embedded field
+// definitions with the same registry as class definitions.
+func normalizeFieldCollection(key, title string, fieldsJSON json.RawMessage) (normalizedCollection, error) {
+	key = strings.ToLower(strings.TrimSpace(key))
+	if !fields.IsIdentifier(key) {
+		return normalizedCollection{}, &ValidationError{
+			Message: "Der Sammlungs-Key muss ein Identifier sein.",
+			Fields:  map[string][]string{"key": {"invalid"}},
+		}
+	}
+	parsed, err := fields.ParseClassDefinition(decodeWithNumbers(fieldsJSON))
+	if err != nil {
+		return normalizedCollection{}, err
+	}
+	if len(parsed.Fields) == 0 {
+		return normalizedCollection{}, fmt.Errorf("%w: eine Feldsammlung braucht mindestens ein Feld", core.ErrInvalid)
+	}
+	return normalizedCollection{key: key, title: strings.TrimSpace(title), fields: fieldsJSON}, nil
+}

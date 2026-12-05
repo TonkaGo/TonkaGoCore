@@ -151,7 +151,8 @@ func apiMoveDocument(state *service.AppState) http.HandlerFunc {
 }
 
 // apiUpdateSiteRoot stores the site definition (root document, domains,
-// error page) — the "Zur Startseite umwandeln" modal.
+// error page, redirect + localized error pages) — the "Zur Startseite
+// umwandeln" modal.
 func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
@@ -163,20 +164,44 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			RootDocumentID  *int64   `json:"root_document_id"`
-			Domains         []string `json:"domains"`
-			ErrorDocumentID *int64   `json:"error_document_id"`
+			RootDocumentID       *int64            `json:"root_document_id"`
+			Domains              []string          `json:"domains"`
+			ErrorDocumentID      *int64            `json:"error_document_id"`
+			RedirectToMainDomain *bool             `json:"redirect_to_main_domain"`
+			ErrorDocuments       *map[string]int64 `json:"error_documents"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
-		site, err := state.Documents.UpdateSiteRoot(r.Context(), access, id, request.RootDocumentID, request.Domains, request.ErrorDocumentID)
+		update := service.SiteUpdate{
+			RootDocumentID:       request.RootDocumentID,
+			ErrorDocumentID:      request.ErrorDocumentID,
+			RedirectToMainDomain: request.RedirectToMainDomain,
+			ErrorDocuments:       nil,
+		}
+		if request.Domains != nil {
+			update.Domains = &request.Domains
+		}
+		if request.ErrorDocuments != nil {
+			update.ErrorDocuments = *request.ErrorDocuments
+		}
+		site, err := state.Documents.UpdateSite(r.Context(), access, id, update)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, site)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"id":                      site.ID,
+			"key":                     site.Key,
+			"name":                    site.Name,
+			"default_language":        site.DefaultLanguage,
+			"root_document_id":        site.RootDocumentID,
+			"domains":                 site.Domains,
+			"error_document_id":       site.ErrorDocumentID,
+			"redirect_to_main_domain": site.RedirectToMainDomain,
+			"error_documents":         site.ErrorDocuments,
+		})
 	}
 }
 

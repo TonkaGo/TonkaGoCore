@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -95,6 +96,20 @@ func readiness(state *service.AppState) http.HandlerFunc {
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
 	site := s.resolveSite(r)
+	// Redirect to the main domain (Pimcore-style site setting): every
+	// secondary domain sends the request to domains[0].
+	if site != nil && site.RedirectToMainDomain && len(site.Domains) > 0 {
+		mainHost := strings.SplitN(site.Domains[0], ":", 2)[0]
+		requestHost := strings.SplitN(r.Host, ":", 2)[0]
+		if mainHost != "" && !strings.EqualFold(requestHost, mainHost) {
+			target := "http://" + mainHost + requestPath
+			if r.TLS != nil {
+				target = "https://" + mainHost + requestPath
+			}
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
+	}
 	// Redirects (Pimcore style): exact source match before the document
 	// resolution, site-scoped entries win over global ones.
 	if s.State.Redirects != nil {
@@ -145,17 +160,25 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
-		// Site 404 page (Pimcore-style error document).
-		if site != nil && site.ErrorDocumentID != nil {
-			errorDoc, errorEditables, err := s.State.Documents.PublishedDocumentWithEditables(r.Context(), *site.ErrorDocumentID)
-			if err == nil {
-				errorHTML, renderErr := s.renderDocumentHTML(r, errorDoc, errorEditables, site)
-				if renderErr == nil {
-					w.Header().Set("Content-Type", "text/html; charset=utf-8")
-					w.WriteHeader(http.StatusNotFound)
-					_, _ = w.Write([]byte(errorHTML))
-					return
+		// Site 404 page (Pimcore-style error document): per-language
+		// error pages win (Accept-Language), the plain one is the
+		// fallback.
+		if site != nil {
+			for _, errorID := range s.errorDocumentIDs(r, site) {
+				errorDoc, errorEditables, err := s.State.Documents.PublishedDocumentWithEditables(r.Context(), errorID)
+				if err != nil || errorDoc == nil {
+					slog.Warn("error document unavailable", "id", errorID, "error", err)
+					continue
 				}
+				errorHTML, renderErr := s.renderDocumentHTML(r, errorDoc, errorEditables, site)
+				if renderErr != nil {
+					slog.Warn("error document render failed", "id", errorID, "error", renderErr)
+					continue
+				}
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(errorHTML))
+				return
 			}
 		}
 		http.NotFound(w, r)
@@ -264,6 +287,68 @@ func filepathBaseName(path string) string {
 		}
 	}
 	return path
+}
+
+// errorDocumentIDs orders the 404 candidates of a site: the error
+// documents matching the Accept-Language header first (best match
+// first), then the plain error document as fallback.
+func (s *SiteRenderer) errorDocumentIDs(r *http.Request, site *core.Site) []int64 {
+	var candidates []int64
+	if len(site.ErrorDocuments) > 0 {
+		for _, language := range parseAcceptLanguages(r.Header.Get("Accept-Language")) {
+			if id, ok := site.ErrorDocuments[language]; ok {
+				candidates = append(candidates, id)
+			}
+		}
+	}
+	if site.ErrorDocumentID != nil {
+		candidates = append(candidates, *site.ErrorDocumentID)
+	}
+	return candidates
+}
+
+// parseAcceptLanguages splits the header into language codes (most
+// preferred first), normalizing "de-DE" to both the base and full tag.
+func parseAcceptLanguages(header string) []string {
+	if strings.TrimSpace(header) == "" {
+		return nil
+	}
+	type weighted struct {
+		tag    string
+		weight float64
+	}
+	var entries []weighted
+	for _, part := range strings.Split(header, ",") {
+		tag := strings.TrimSpace(part)
+		weight := 1.0
+		if semicolon := strings.Index(tag, ";"); semicolon >= 0 {
+			parameter := strings.TrimSpace(tag[semicolon+1:])
+			tag = strings.TrimSpace(tag[:semicolon])
+			if strings.HasPrefix(parameter, "q=") {
+				if value, err := strconv.ParseFloat(strings.TrimPrefix(parameter, "q="), 64); err == nil {
+					weight = value
+				}
+			}
+		}
+		if tag == "" || tag == "*" {
+			continue
+		}
+		entries = append(entries, weighted{tag: strings.ToLower(tag), weight: weight})
+	}
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].weight > entries[j].weight })
+	var languages []string
+	seen := map[string]bool{}
+	for _, entry := range entries {
+		// Both the full tag (de-ch) and the base language (de) match a
+		// configured error document.
+		for _, candidate := range []string{entry.tag, strings.SplitN(entry.tag, "-", 2)[0]} {
+			if !seen[candidate] {
+				seen[candidate] = true
+				languages = append(languages, candidate)
+			}
+		}
+	}
+	return languages
 }
 
 // resolveSite matches the request host against the site domains.

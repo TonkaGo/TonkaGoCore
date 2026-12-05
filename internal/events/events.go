@@ -21,6 +21,7 @@ const (
 const (
 	TypeDocumentPublished   = "document.published"
 	TypeDocumentUnpublished = "document.unpublished"
+	TypeDocumentConverted   = "document.converted"
 	TypeDocumentMoved       = "document.moved"
 	TypeDocumentRenamed     = "document.renamed"
 	TypeDocumentDeleted     = "document.deleted"

@@ -14,6 +14,16 @@ const (
 	DocumentTypeEmail   = "email"
 )
 
+// ValidDocumentType reports whether the type is known.
+func ValidDocumentType(value string) bool {
+	switch value {
+	case DocumentTypePage, DocumentTypeSnippet, DocumentTypeLink, DocumentTypeFolder, DocumentTypeEmail:
+		return true
+	default:
+		return false
+	}
+}
+
 // Document is one node of the document tree of a site.
 type Document struct {
 	ID                 int64
@@ -74,10 +84,17 @@ type Site struct {
 	// RootDocumentID is the "Startseite" of the site; the navigation
 	// renders from here and the host matching starts below it.
 	RootDocumentID *int64
-	// Domains are host names assigned to this site (multi-site).
+	// Domains are host names assigned to this site (multi-site); the
+	// first entry is the main domain (see RedirectToMainDomain).
 	Domains []string
 	// ErrorDocumentID links the 404 page of the site.
 	ErrorDocumentID *int64
+	// RedirectToMainDomain sends every secondary domain (302) to the
+	// main domain (Pimcore-style).
+	RedirectToMainDomain bool
+	// ErrorDocuments maps a language code to a 404 document id; the
+	// selection uses the Accept-Language header.
+	ErrorDocuments map[string]int64
 }
 
 // NewDocument holds the fields to create a document.

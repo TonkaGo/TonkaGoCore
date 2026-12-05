@@ -21,6 +21,7 @@ type ObjectClassStore interface {
 	List(ctx context.Context) ([]core.ObjectClass, error)
 	Search(ctx context.Context, term string) ([]core.ObjectClass, error)
 	Update(ctx context.Context, id int64, definition json.RawMessage) (core.ObjectClass, error)
+	UpdateIdentity(ctx context.Context, id int64, name, group string) (core.ObjectClass, error)
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -106,6 +107,14 @@ func (s *ClassService) Search(ctx context.Context, term string) ([]core.ObjectCl
 	return s.classes.Search(ctx, term)
 }
 
+// ByKey resolves a class by its key (nil when missing or empty key).
+func (s *ClassService) ByKey(ctx context.Context, key string) (*core.ObjectClass, error) {
+	if strings.TrimSpace(key) == "" {
+		return nil, nil
+	}
+	return s.classes.GetByKey(ctx, strings.ToLower(strings.TrimSpace(key)))
+}
+
 // DataLossWarning is the response when a class update would drop stored
 // object data; the client confirms and retries with ConfirmDataLoss.
 type DataLossWarning struct {
@@ -166,6 +175,18 @@ func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id in
 		}
 	}
 	return updated, nil
+}
+
+// UpdateIdentity changes the display name and group of a class
+// (classes.manage); the key stays immutable.
+func (s *ClassService) UpdateIdentity(ctx context.Context, access core.UserAccess, id int64, name, group string) (core.ObjectClass, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return core.ObjectClass{}, core.ErrForbidden
+	}
+	if !fields.IsClassName(name) {
+		return core.ObjectClass{}, &fields.SchemaError{Kind: fields.KindInvalidClassName, Value: name}
+	}
+	return s.classes.UpdateIdentity(ctx, id, name, group)
 }
 
 // Delete removes a class that has no objects. It requires the global

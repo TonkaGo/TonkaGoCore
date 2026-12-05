@@ -5,6 +5,9 @@ package admin
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
@@ -79,11 +82,15 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 		rows := make([]map[string]any, 0, len(sites))
 		for _, site := range sites {
 			rows = append(rows, map[string]any{
-				"id":               site.ID,
-				"key":              site.Key,
-				"name":             site.Name,
-				"default_language": site.DefaultLanguage,
-				"root_document_id": site.RootDocumentID,
+				"id":                      site.ID,
+				"key":                     site.Key,
+				"name":                    site.Name,
+				"default_language":        site.DefaultLanguage,
+				"root_document_id":        site.RootDocumentID,
+				"domains":                 site.Domains,
+				"error_document_id":       site.ErrorDocumentID,
+				"redirect_to_main_domain": site.RedirectToMainDomain,
+				"error_documents":         site.ErrorDocuments,
 			})
 		}
 		writeJSON(w, http.StatusOK, rows)
@@ -262,6 +269,90 @@ func apiSaveDocument(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"version": version})
+	}
+}
+
+// apiConvertDocument changes the document type (can_save).
+func apiConvertDocument(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Type string `json:"type"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		document, err := state.Documents.Convert(r.Context(), access, userID, id, request.Type)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, documentMap(document))
+	}
+}
+
+// apiDocumentTranslations lists the translation group members.
+func apiDocumentTranslations(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		documents, err := state.Documents.Translations(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(documents))
+		for _, document := range documents {
+			rows = append(rows, documentMap(document))
+		}
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+// apiLinkDocumentTranslation links (POST) or unlinks (DELETE) a
+// translation.
+func apiLinkDocumentTranslation(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		targetID, err := strconv.ParseInt(chi.URLParam(r, "targetId"), 10, 64)
+		if err != nil || targetID < 1 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "targetId muss eine positive Zahl sein.", nil)
+			return
+		}
+		if r.Method == http.MethodPost {
+			if err := state.Documents.LinkTranslation(r.Context(), access, id, targetID); err != nil {
+				respondError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+			return
+		}
+		if err := state.Documents.UnlinkTranslation(r.Context(), access, targetID); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }
 

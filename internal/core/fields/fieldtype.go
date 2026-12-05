@@ -40,6 +40,7 @@ var (
 		FieldAssets:      {Type: FieldAssets, Validate: validateAssetsField},
 		FieldRelation:    {Type: FieldRelation, Validate: validateRelationField},
 		FieldRelations:   {Type: FieldRelations, Validate: validateRelationsField},
+		FieldCollection:  {Type: FieldCollection, Validate: validateCollectionField, RequiresOptions: true},
 	}
 )
 
