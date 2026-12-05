@@ -1,0 +1,68 @@
+package store
+
+// Quick search fallback (SQL LIKE) when no search backend is
+// configured; the generated queries live in queries/quicksearch.sql.
+
+import (
+	"context"
+
+	"github.com/tonkago/tonkago/internal/store/sqlc"
+)
+
+// QuickSearchHit is one element match (kind + location).
+type QuickSearchHit struct {
+	Kind      string `json:"kind"`
+	ID        int64  `json:"id"`
+	Path      string `json:"path"`
+	Title     string `json:"title,omitempty"`
+	Published bool   `json:"published"`
+}
+
+// QuickSearch runs the LIKE fallback across the three element trees.
+type QuickSearch struct {
+	queries *sqlc.Queries
+}
+
+func NewQuickSearch(queries *sqlc.Queries) *QuickSearch {
+	return &QuickSearch{queries: queries}
+}
+
+// Search returns up to limit hits per element kind (documents, assets,
+// objects); term is already escaped/percent-wrapped by the service.
+func (r *QuickSearch) Search(ctx context.Context, pattern string, limit int32) ([]QuickSearchHit, error) {
+	documents, err := r.queries.QuickSearchDocuments(ctx, sqlc.QuickSearchDocumentsParams{
+		Pattern: pattern, MaxRows: limit,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	assets, err := r.queries.QuickSearchAssets(ctx, sqlc.QuickSearchAssetsParams{
+		Pattern: pattern, MaxRows: limit,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	objects, err := r.queries.QuickSearchObjects(ctx, sqlc.QuickSearchObjectsParams{
+		Pattern: pattern, MaxRows: limit,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	hits := make([]QuickSearchHit, 0, len(documents)+len(assets)+len(objects))
+	for _, row := range documents {
+		hits = append(hits, QuickSearchHit{
+			Kind: "document", ID: row.ID, Path: row.Path, Title: derefString(row.SeoTitle), Published: row.Published,
+		})
+	}
+	for _, row := range assets {
+		hits = append(hits, QuickSearchHit{
+			Kind: "asset", ID: row.ID, Path: row.Path, Title: row.Filename,
+		})
+	}
+	for _, row := range objects {
+		hits = append(hits, QuickSearchHit{
+			Kind: "object", ID: row.ID, Path: row.Path, Title: row.Key, Published: row.Published,
+		})
+	}
+	return hits, nil
+}
