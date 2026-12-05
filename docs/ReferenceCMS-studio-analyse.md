@@ -1,6 +1,6 @@
 # ReferenceCMS-Studio-Analyse → TonkaGo-Umsetzungsplan
 
-**Stand:** 2026-12-05 · Basis: ReferenceCMS Studio UI Bundle (`vendor/ReferenceCMS/studio-ui-bundle/assets/js/src/core`, ReferenceCMS 2026.x, React 18 + Redux Toolkit Query + Ant Design + flexlayout-react + TanStack Table) im Projekt `landscapehunter.ch-2026-studio` · Vergleichsobjekt: TonkaGo (Go-Core + React-Studio in `studio/`).
+**Stand:** 2026-12-05 · **Status: Runde 1–4 vollständig umgesetzt** (Verwaltungs-Tabs, Element-Extras, Grid 2.0, Suche, AutoSave, Schedules, Edit-Lock, Feldsammlungen, Klassen-IO, Convert, Translations, Site-Verfeinerung — siehe AGENTS.md Projektstatus) · Basis: ReferenceCMS Studio UI Bundle (`vendor/ReferenceCMS/studio-ui-bundle/assets/js/src/core`, ReferenceCMS 2026.x, React 18 + Redux Toolkit Query + Ant Design + flexlayout-react + TanStack Table) im Projekt `landscapehunter.ch-2026-studio` · Vergleichsobjekt: TonkaGo (Go-Core + React-Studio in `studio/`).
 
 Zweck: genau durchgearbeitete Funktionsanalyse des ReferenceCMS Studio, Abgleich mit dem TonkaGo-Ist-Stand und ein verbindlicher Umsetzungsplan. Diese Datei ist die Arbeitsgrundlage für die Feature-Runden „Studio à la ReferenceCMS“.
 

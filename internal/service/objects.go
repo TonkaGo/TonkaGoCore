@@ -10,6 +10,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core/fields"
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // ObjectTreeStore is the object persistence the object service needs.
@@ -47,14 +48,27 @@ type ObjectVersionStore interface {
 // restore and deletion. All content changes run through it, so nothing
 // bypasses the versioning (ARCHITECTURE.md §5.7, §7).
 type ObjectService struct {
-	objects   ObjectTreeStore
-	versions  ObjectVersionStore
-	classes   ObjectClassStore
-	emit      func(events.Event)
-	extras    extrasCleaner
-	workflows extrasCleaner
-	schedules extrasCleaner
-	recycle   recycleBinWriter
+	objects     ObjectTreeStore
+	versions    ObjectVersionStore
+	classes     ObjectClassStore
+	collections CollectionDefinitionLookup
+	emit        func(events.Event)
+	extras      extrasCleaner
+	workflows   extrasCleaner
+	schedules   extrasCleaner
+	recycle     recycleBinWriter
+}
+
+// CollectionDefinitionLookup resolves field collection definitions for
+// the deep validation and relation mirroring of collection entries.
+type CollectionDefinitionLookup interface {
+	Get(ctx context.Context, key string) (*store.FieldCollection, error)
+}
+
+// SetCollectionStore wires the field collection lookup (optional; nil
+// disables the deep collection validation).
+func (s *ObjectService) SetCollectionStore(lookup CollectionDefinitionLookup) {
+	s.collections = lookup
 }
 
 func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
@@ -652,6 +666,9 @@ func (s *ObjectService) prepareCommand(ctx context.Context, class fields.ClassDe
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
+	if err := s.validateCollectionEntries(ctx, class, normalized.(map[string]any)); err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
 	encoded, err := json.Marshal(normalized)
 	if err != nil {
 		return core.ObjectVersionCommand{}, fmt.Errorf("encode object data: %w", err)
@@ -670,6 +687,50 @@ func (s *ObjectService) prepareCommand(ctx context.Context, class fields.ClassDe
 	return command, nil
 }
 
+// validateCollectionEntries validates the entry data of fieldcollection
+// fields against the referenced collection definitions (deep
+// validation; unknown fields inside entries are rejected).
+func (s *ObjectService) validateCollectionEntries(ctx context.Context, class fields.ClassDefinition, data map[string]any) error {
+	if s.collections == nil {
+		return nil
+	}
+	for i := range class.Fields {
+		field := &class.Fields[i]
+		if field.FieldType != fields.FieldCollection {
+			continue
+		}
+		entries, _ := data[field.Name].([]any)
+		for _, entryAny := range entries {
+			entry, ok := entryAny.(map[string]any)
+			if !ok {
+				continue // the shape validator reports this
+			}
+			entryType, _ := entry["type"].(string)
+			collection, err := s.collections.Get(ctx, entryType)
+			if err != nil {
+				return err
+			}
+			if collection == nil {
+				return fmt.Errorf("%w: Feldsammlung %q ist nicht definiert", core.ErrInvalid, entryType)
+			}
+			definition, err := fields.ParseClassDefinition(decodeWithNumbers(collection.Fields))
+			if err != nil {
+				return err
+			}
+			entryData, ok := entry["data"].(map[string]any)
+			if !ok {
+				entryData = map[string]any{}
+			}
+			normalizedEntry, err := fields.ValidateObjectData(definition, entryData, nil)
+			if err != nil {
+				return fmt.Errorf("%w: Feldsammlung %q: %v", core.ErrInvalid, entryType, err)
+			}
+			entry["data"] = normalizedEntry
+		}
+	}
+	return nil
+}
+
 // checkRelations enforces allowed_classes (ARCHITECTURE.md §7) and
 // returns the relations to mirror.
 func (s *ObjectService) checkRelations(ctx context.Context, class fields.ClassDefinition, data map[string]any) ([]core.Relation, error) {
@@ -686,9 +747,62 @@ func (s *ObjectService) checkRelations(ctx context.Context, class fields.ClassDe
 			relations = append(relations, s.relationChecks(ctx, field, ids)...)
 		case fields.FieldRelations:
 			relations = append(relations, s.relationChecks(ctx, field, value.([]any))...)
+		case fields.FieldCollection:
+			relations = append(relations, s.collectionRelations(ctx, field, value)...)
 		}
 	}
 	return relations, nil
+}
+
+// collectionRelations mirrors the relations inside field collection
+// entries; the field name carries the path
+// "<collectionField>.<entryField>".
+func (s *ObjectService) collectionRelations(ctx context.Context, field *fields.FieldDefinition, value any) []core.Relation {
+	if s.collections == nil {
+		return nil
+	}
+	entries, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	var relations []core.Relation
+	for _, entryAny := range entries {
+		entry, ok := entryAny.(map[string]any)
+		if !ok {
+			continue
+		}
+		entryType, _ := entry["type"].(string)
+		collection, err := s.collections.Get(ctx, entryType)
+		if err != nil || collection == nil {
+			continue
+		}
+		definition, err := fields.ParseClassDefinition(decodeWithNumbers(collection.Fields))
+		if err != nil {
+			continue
+		}
+		entryData, _ := entry["data"].(map[string]any)
+		for j := range definition.Fields {
+			entryField := &definition.Fields[j]
+			entryValue, present := entryData[entryField.Name]
+			if !present {
+				continue
+			}
+			nested := fields.FieldDefinition{
+				Name:           field.Name + "." + entryField.Name,
+				FieldType:      entryField.FieldType,
+				AllowedClasses: entryField.AllowedClasses,
+			}
+			switch entryField.FieldType {
+			case fields.FieldRelation:
+				relations = append(relations, s.relationChecks(ctx, &nested, []any{entryValue})...)
+			case fields.FieldRelations:
+				if list, ok := entryValue.([]any); ok {
+					relations = append(relations, s.relationChecks(ctx, &nested, list)...)
+				}
+			}
+		}
+	}
+	return relations
 }
 
 func (s *ObjectService) relationChecks(ctx context.Context, field *fields.FieldDefinition, ids []any) []core.Relation {

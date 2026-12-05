@@ -74,6 +74,8 @@ UPDATE sites SET
   root_document_id = sqlc.arg('root_document_id'),
   domains = sqlc.arg('domains'),
   error_document_id = sqlc.arg('error_document_id'),
+  redirect_to_main_domain = sqlc.arg('redirect_to_main_domain'),
+  error_documents = sqlc.arg('error_documents'),
   name = COALESCE(sqlc.arg('name'), name),
   default_language = COALESCE(sqlc.arg('default_language'), default_language)
 WHERE id = sqlc.arg('id')
@@ -99,6 +101,10 @@ DELETE FROM document_editables_draft WHERE document_id = $1;
 
 -- name: SetDocumentPublished :one
 UPDATE documents SET published = $2, updated_at = now() WHERE id = $1
+RETURNING *;
+
+-- name: UpdateDocumentType :one
+UPDATE documents SET type = $2, updated_at = now() WHERE id = $1
 RETURNING *;
 
 -- name: ReorderDocument :execrows

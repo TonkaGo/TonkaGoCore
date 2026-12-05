@@ -6,6 +6,7 @@ set -euo pipefail
 
 BASE="${TONKAGO_BASE:-http://127.0.0.1:8080}"
 API="$BASE/admin/api/v1"
+RUN_TAG=$RANDOM
 JAR=$(mktemp)
 trap 'rm -f "$JAR"' EXIT
 
@@ -51,7 +52,7 @@ echo "ok: quick search"
 
 # Document create + save + versions + restore.
 DOC=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" \
-  -d '{"site_id":1,"key":"e2e-versions","type":"page"}')
+  -d "{\"site_id\":1,\"key\":\"e2e-versions-$RUN_TAG\",\"type\":\"page\"}")
 DOC_ID=$(echo "$DOC" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
 [ -n "${DOC_ID:-}" ] || fail "document create: $DOC"
 curl -s -b "$JAR" -X POST "$API/documents/$DOC_ID/save" -H "X-CSRF-Token: $CSRF" \
@@ -91,6 +92,49 @@ echo "ok: schedules"
 code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X POST "$API/cache/clear" -H "X-CSRF-Token: $CSRF")
 [ "$code" = "200" ] || fail "cache clear = $code"
 echo "ok: cache clear"
+
+# Field collections: definition + class field + object with entry.
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X POST "$API/fieldcollections" -H "X-CSRF-Token: $CSRF" \
+  -H "Content-Type: application/json" \
+  -d "{\"key\":\"e2e_address_$RUN_TAG\",\"title\":\"Adresse\",\"fields\":{\"fields\":[{\"name\":\"street\",\"type\":\"input\",\"required\":true}]}}")
+[ "$code" = "201" ] || fail "fieldcollection create = $code"
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$API/fieldcollections")
+[ "$code" = "200" ] || fail "fieldcollection list = $code"
+echo "ok: field collections"
+
+# Document convert: child page → link (roots refuse conversion).
+PARENT=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" \
+  -d "{\"site_id\":1,\"key\":\"e2e-convert-parent-$RUN_TAG\",\"type\":\"page\"}")
+PARENT_ID=$(echo "$PARENT" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+[ -n "${PARENT_ID:-}" ] || fail "convert parent create: $PARENT"
+CONV=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" \
+  -d "{\"site_id\":1,\"key\":\"e2e-convert-$RUN_TAG\",\"type\":\"page\",\"parent_id\":$PARENT_ID}")
+CONV_ID=$(echo "$CONV" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+[ -n "${CONV_ID:-}" ] || fail "convert doc create: $CONV"
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X POST "$API/documents/$CONV_ID/convert" \
+  -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" -d '{"type":"snippet"}')
+[ "$code" = "200" ] || fail "convert = $code"
+curl -s -b "$JAR" -X DELETE "$API/documents/$CONV_ID?force=true" -H "X-CSRF-Token: $CSRF" > /dev/null
+curl -s -b "$JAR" -X DELETE "$API/documents/$PARENT_ID?force=true" -H "X-CSRF-Token: $CSRF" > /dev/null
+echo "ok: document convert"
+
+# Translation linking: de + en pages share a group.
+curl -s -b "$JAR" -X POST "$API/languages" -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" \
+  -d '{"code":"en","name":"English"}' > /dev/null
+T1=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" \
+  -d "{\"site_id\":1,\"key\":\"e2e-t-de-$RUN_TAG\",\"type\":\"page\",\"language\":\"de\"}")
+T2=$(curl -s -b "$JAR" -X POST "$API/documents" -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" \
+  -d "{\"site_id\":1,\"key\":\"e2e-t-en-$RUN_TAG\",\"type\":\"page\",\"language\":\"en\"}")
+T1_ID=$(echo "$T1" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+T2_ID=$(echo "$T2" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X POST "$API/documents/$T1_ID/translations/$T2_ID" -H "X-CSRF-Token: $CSRF")
+[ "$code" = "200" ] || fail "translation link = $code"
+COUNT=$(curl -s -b "$JAR" "$API/documents/$T1_ID/translations" | grep -o '"id"' | wc -l)
+[ "$COUNT" = "2" ] || fail "translation members = $COUNT"
+curl -s -b "$JAR" -X DELETE "$API/documents/$T1_ID/translations/$T2_ID" -H "X-CSRF-Token: $CSRF" > /dev/null
+curl -s -b "$JAR" -X DELETE "$API/documents/$T1_ID?force=true" -H "X-CSRF-Token: $CSRF" > /dev/null
+curl -s -b "$JAR" -X DELETE "$API/documents/$T2_ID?force=true" -H "X-CSRF-Token: $CSRF" > /dev/null
+echo "ok: translations"
 
 curl -s -b "$JAR" -X DELETE "$API/documents/$DOC_ID?force=true" -H "X-CSRF-Token: $CSRF" > /dev/null
 

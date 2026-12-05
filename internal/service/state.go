@@ -65,6 +65,9 @@ type AppState struct {
 	// EditLocks holds the advisory edit locks; nil in tests without
 	// wiring.
 	EditLocks *EditLockService
+	// FieldCollections administers the reusable field set definitions;
+	// nil in tests without wiring.
+	FieldCollections *FieldCollectionService
 	// Redirects resolves the public route aliases; nil in tests.
 	Redirects *store.Redirects
 }

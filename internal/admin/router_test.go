@@ -99,6 +99,8 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 		}
 		return user.Username, nil
 	}), loader)
+	state.FieldCollections = service.NewFieldCollectionService(store.NewFieldCollections(db.Queries()))
+	objects.SetCollectionStore(store.NewFieldCollections(db.Queries()))
 	return admin.Router(state, templates), auth, db, state
 }
 

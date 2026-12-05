@@ -6,6 +6,8 @@ docs
 tests
 data
 scripts
+studio/node_modules
+studio/dist
 *.md
 *.yaml
 *.yml

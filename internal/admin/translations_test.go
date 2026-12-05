@@ -1,0 +1,101 @@
+package admin_test
+
+// Translation linking (ReferenceCMS-style): same-type pages/snippets share
+// one translation_group_id; the group members are listed per document.
+
+import (
+	"net/http"
+	"testing"
+)
+
+func TestAPIDocumentTranslations(t *testing.T) {
+	handler, auth, db := testHandler(t)
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	cookies, token := loggedInAPISession(t, handler)
+
+	// Languages beyond the seeded German.
+	for _, language := range []map[string]any{
+		{"code": "en", "name": "English"},
+		{"code": "fr", "name": "Français"},
+	} {
+		code, body := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/languages", token, language)
+		if code != http.StatusCreated {
+			t.Fatalf("create language = %d, %v", code, body)
+		}
+	}
+
+	// Three pages: two German-language roots plus one English.
+	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+		"site_id": 1, "key": "home", "type": "page", "language": "de",
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create de = %d, %v", code, created)
+	}
+	deID := int(apiMap(t, created)["id"].(float64))
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+		"site_id": 1, "key": "home-en", "type": "page", "language": "en",
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create en = %d, %v", code, created)
+	}
+	enID := int(apiMap(t, created)["id"].(float64))
+
+	// Link en into de's group.
+	code, body := apiRequest(t, handler, cookies, http.MethodPost,
+		"/admin/api/v1/documents/"+itoa(deID)+"/translations/"+itoa(enID), token, nil)
+	if code != http.StatusOK {
+		t.Fatalf("link = %d, %v", code, body)
+	}
+
+	// Both list each other (group members).
+	code, body = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/documents/"+itoa(deID)+"/translations", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list = %d, %v", code, body)
+	}
+	members, _ := body.([]any)
+	if len(members) != 2 {
+		t.Fatalf("members = %v", body)
+	}
+
+	// Same language is refused.
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+		"site_id": 1, "key": "home-de2", "type": "page", "language": "de",
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create de2 = %d", code)
+	}
+	de2ID := int(apiMap(t, created)["id"].(float64))
+	code, body = apiRequest(t, handler, cookies, http.MethodPost,
+		"/admin/api/v1/documents/"+itoa(deID)+"/translations/"+itoa(de2ID), token, nil)
+	if code != http.StatusBadRequest {
+		t.Fatalf("same language link = %d, %v", code, body)
+	}
+
+	// Different types are refused.
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+		"site_id": 1, "key": "snippet-de", "type": "snippet", "language": "fr",
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create snippet = %d", code)
+	}
+	snippetID := int(apiMap(t, created)["id"].(float64))
+	code, body = apiRequest(t, handler, cookies, http.MethodPost,
+		"/admin/api/v1/documents/"+itoa(deID)+"/translations/"+itoa(snippetID), token, nil)
+	if code != http.StatusBadRequest {
+		t.Fatalf("type mismatch link = %d, %v", code, body)
+	}
+
+	// Unlink removes the group membership.
+	code, body = apiRequest(t, handler, cookies, http.MethodDelete,
+		"/admin/api/v1/documents/"+itoa(deID)+"/translations/"+itoa(enID), token, nil)
+	if code != http.StatusOK {
+		t.Fatalf("unlink = %d, %v", code, body)
+	}
+	code, body = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/documents/"+itoa(deID)+"/translations", "", nil)
+	members, _ = body.([]any)
+	if code != http.StatusOK || len(members) != 1 {
+		t.Fatalf("members after unlink = %d, %v", code, body)
+	}
+}
