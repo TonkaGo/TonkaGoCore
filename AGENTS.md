@@ -95,6 +95,26 @@ Nächstes kommt, welche Entscheidungen gelten.
   linke Listen-Navigation mit Editor im Arbeitsbereich; neue und bestehende
   Einträge bleiben über eigene Admin-URLs direkt aufrufbar. Aktueller
   Studio-Build in Compose eingespielt; `/healthz` und `/readyz` erfolgreich.
+  Dokumenteditor: obere Abschnittsnavigation für Bearbeiten, Vorschau,
+  Eigenschaften, Versionen, Zeitplan, Abhängigkeiten, Notizen, Tags und
+  Workflow. Die Kopfzeile ist entfernt; Pfad, Typ und Veröffentlichungs-
+  status stehen links in der unteren sticky Aktionsleiste, die Aktionen rechts;
+  die Leiste hat links und rechts zusätzlichen Innenabstand.
+  Der Dokument-Tab nutzt die verfügbare Breite und Höhe
+  ohne 60rem-Begrenzung. Vorschau im selben Tab; rechte, einklappbare
+  Einstellungen für Inhalt, Sprache/Übersetzungen, SEO und Navigation.
+  Editier- und Vorschau-iframe sind auf den verfügbaren Bereich begrenzt
+  und scrollen intern; die Aktionsleiste reicht bis zum unteren Fensterrand.
+  Direkt darüber erscheint im Vorschau-Modus eine Geräteleiste für Mobil quer
+  (844 × 390), Mobil hochformat (390 × 844), Tablet (768 × 1024) und Desktop
+  (verfügbare Breite). Build erfolgreich, Compose-Image aktualisiert; die
+  Authentifizierung im Browser ist für die Sichtprüfung erforderlich.
+  Nur der aktive Navigationspunkt zeigt Text; die
+  übrigen Punkte bleiben als beschriftete Icons kompakt. Restore lädt den
+  vollständigen Entwurfszustand neu.
+  Studio-Typcheck/Build erfolgreich und Compose aktualisiert; `/healthz`
+  und `/readyz` erfolgreich. Der Browser ist aktuell nicht angemeldet,
+  daher steht die authentifizierte Sichtprüfung noch aus.
   Danach: ReferenceCMS-Feature-Runden — Roles
   (CRUD, Permissions, Workspace-Grants, User-Zuweisung), Login-Rate-
   Limiter (5 Fehlversuche → 5 Min Sperre, Sperre hält bei weiteren
