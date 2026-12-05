@@ -53,6 +53,7 @@ type ObjectService struct {
 	emit      func(events.Event)
 	extras    extrasCleaner
 	workflows extrasCleaner
+	schedules extrasCleaner
 	recycle   recycleBinWriter
 }
 
@@ -94,12 +95,20 @@ func (s *ObjectService) SetWorkflowCleanup(clean extrasCleaner) {
 	s.workflows = clean
 }
 
+// SetSchedulesCleanup wires the schedule cleanup (optional).
+func (s *ObjectService) SetSchedulesCleanup(clean extrasCleaner) {
+	s.schedules = clean
+}
+
 func (s *ObjectService) cleanupExtras(ctx context.Context, id int64) {
 	if s.extras != nil {
 		_ = s.extras(ctx, core.ElementKindObject, id)
 	}
 	if s.workflows != nil {
 		_ = s.workflows(ctx, core.ElementKindObject, id)
+	}
+	if s.schedules != nil {
+		_ = s.schedules(ctx, core.ElementKindObject, id)
 	}
 }
 

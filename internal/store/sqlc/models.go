@@ -91,6 +91,14 @@ type DocumentEditablesDraft struct {
 	UpdatedAt  pgtype.Timestamptz
 }
 
+type ElementLock struct {
+	ElementKind string
+	ElementID   int64
+	UserID      int64
+	LockedAt    pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
+}
+
 type ElementNote struct {
 	ID          int64
 	ElementKind string
@@ -109,6 +117,18 @@ type ElementProperty struct {
 	Type        string
 	Data        string
 	Inheritable bool
+}
+
+type ElementSchedule struct {
+	ID          int64
+	ElementKind string
+	ElementID   int64
+	Action      string
+	ScheduledAt pgtype.Timestamptz
+	UserID      *int64
+	ExecutedAt  pgtype.Timestamptz
+	Error       *string
+	CreatedAt   pgtype.Timestamptz
 }
 
 type ElementTag struct {

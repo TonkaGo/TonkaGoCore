@@ -59,6 +59,12 @@ type AppState struct {
 	// Workflows evaluates the configured place/transition definitions;
 	// nil when the project defines none.
 	Workflows *WorkflowService
+	// Schedules plans and executes publish/unpublish actions
+	// (background dispatcher); nil in tests without wiring.
+	Schedules *ScheduleService
+	// EditLocks holds the advisory edit locks; nil in tests without
+	// wiring.
+	EditLocks *EditLockService
 	// Redirects resolves the public route aliases; nil in tests.
 	Redirects *store.Redirects
 }

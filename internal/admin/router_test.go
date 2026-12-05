@@ -1,6 +1,7 @@
 package admin_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/alexedwards/scs/pgxstore"
 
 	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/storage"
@@ -16,6 +18,13 @@ import (
 )
 
 func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) {
+	handler, auth, db, _ := testState(t)
+	return handler, auth, db
+}
+
+// testState exposes the full AppState for tests that drive background
+// services (e.g. the schedule dispatcher) directly.
+func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *service.AppState) {
 	t.Helper()
 	db := dbtest.New(t)
 
@@ -51,7 +60,46 @@ func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) 
 	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets, documents, thumbnails)
 	state.Roles = store.NewRoles(db.Queries())
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(db.Queries()), nil)
-	return admin.Router(state, templates), auth, db
+	state.Schedules = service.NewScheduleService(store.NewSchedules(db.Queries()), documents, objects)
+	loader := func(ctx context.Context, access core.UserAccess, kind string, id int64) (string, error) {
+		switch kind {
+		case core.ElementKindDocument:
+			document, err := documents.Get(ctx, access, id)
+			if err != nil {
+				return "", err
+			}
+			if document == nil {
+				return "", core.ErrNotFound
+			}
+			return document.Path, nil
+		case core.ElementKindAsset:
+			asset, err := assets.Get(ctx, access, id)
+			if err != nil {
+				return "", err
+			}
+			if asset == nil {
+				return "", core.ErrNotFound
+			}
+			return asset.Path, nil
+		default:
+			object, err := objects.Get(ctx, access, id)
+			if err != nil {
+				return "", err
+			}
+			if object == nil {
+				return "", core.ErrNotFound
+			}
+			return object.Path, nil
+		}
+	}
+	state.EditLocks = service.NewEditLockService(store.NewEditLocks(db.Queries()), service.UserNameLookupFunc(func(ctx context.Context, id int64) (string, error) {
+		user, err := service.NewUserService(store.NewUsers(db.Queries())).Get(ctx, core.UserAccess{IsAdmin: true}, id)
+		if err != nil || user == nil {
+			return "", err
+		}
+		return user.Username, nil
+	}), loader)
+	return admin.Router(state, templates), auth, db, state
 }
 
 // Without a dist directory every /admin page (including /admin and

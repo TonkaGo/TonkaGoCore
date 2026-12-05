@@ -56,6 +56,7 @@ type DocumentService struct {
 	emit      func(events.Event)
 	extras    extrasCleaner
 	workflows extrasCleaner
+	schedules extrasCleaner
 	recycle   recycleBinWriter
 }
 
@@ -101,12 +102,20 @@ func (s *DocumentService) SetWorkflowCleanup(clean extrasCleaner) {
 	s.workflows = clean
 }
 
+// SetSchedulesCleanup wires the schedule cleanup (optional).
+func (s *DocumentService) SetSchedulesCleanup(clean extrasCleaner) {
+	s.schedules = clean
+}
+
 func (s *DocumentService) cleanupExtras(ctx context.Context, id int64) {
 	if s.extras != nil {
 		_ = s.extras(ctx, core.ElementKindDocument, id)
 	}
 	if s.workflows != nil {
 		_ = s.workflows(ctx, core.ElementKindDocument, id)
+	}
+	if s.schedules != nil {
+		_ = s.schedules(ctx, core.ElementKindDocument, id)
 	}
 }
 
@@ -492,6 +501,79 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		return 0, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeDocumentPublished, Kind: events.KindDocument, ID: id})
+	return result.Number, nil
+}
+
+// Unpublish takes a published document offline: published=false plus an
+// unpublish version (the live editables stay, a re-publish keeps them).
+// Idempotent: an already unpublished document returns the latest number
+// without writing.
+func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess, userID int64, id int64) (int, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if document == nil {
+		return 0, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightPublish); err != nil {
+		return 0, err
+	}
+	if document.Locked {
+		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	if !document.Published {
+		return s.latestVersion(ctx, id), nil
+	}
+	if _, err := s.documents.SetPublished(ctx, id, false); err != nil {
+		return 0, err
+	}
+	// Snapshot the offline state (live editables for pages/snippets,
+	// link/nav fields for the other types).
+	snapshot := map[string]any{"published": false}
+	if document.Type == core.DocumentTypePage || document.Type == core.DocumentTypeSnippet {
+		editablesMap := map[string]any{}
+		editables, err := s.documents.ListEditablesLive(ctx, id)
+		if err != nil {
+			return 0, err
+		}
+		for _, editable := range editables {
+			var decoded any
+			if err := json.Unmarshal(editable.Data, &decoded); err != nil {
+				return 0, fmt.Errorf("decode editable %s: %w", editable.Name, err)
+			}
+			editablesMap[editable.Name] = decoded
+		}
+		snapshot["editables"] = editablesMap
+	} else {
+		snapshot["nav_name"] = document.NavName
+		if document.Type == core.DocumentTypeLink {
+			snapshot["link_target"] = document.LinkTarget
+		}
+	}
+	hash, err := versioning.ContentHash(snapshot)
+	if err != nil {
+		return 0, err
+	}
+	data, err := json.Marshal(snapshot)
+	if err != nil {
+		return 0, err
+	}
+	latest := s.latestVersion(ctx, id)
+	result, err := s.versions.Insert(ctx, versioning.Version{
+		ElementType:   core.ElementDocument,
+		ElementID:     id,
+		Number:        latest + 1,
+		Kind:          versioning.KindUnpublish,
+		UserID:        &userID,
+		SchemaVersion: versioning.SchemaVersion,
+		ContentHash:   hash,
+		Snapshot:      data,
+	})
+	if err != nil {
+		return 0, err
+	}
+	s.emitEvent(events.Event{Type: events.TypeDocumentUnpublished, Kind: events.KindDocument, ID: id})
 	return result.Number, nil
 }
 

@@ -1,0 +1,119 @@
+package store
+
+// Element locks (ReferenceCMS-style edit lock) persistence.
+
+import (
+	"context"
+	"time"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
+)
+
+// ElementLock is one held edit lock.
+type ElementLock struct {
+	ElementKind string    `json:"element_kind"`
+	ElementID   int64     `json:"element_id"`
+	UserID      int64     `json:"user_id"`
+	LockedAt    time.Time `json:"locked_at"`
+	ExpiresAt   time.Time `json:"expires_at"`
+}
+
+// EditLocks provides the lock persistence.
+type EditLocks struct {
+	queries *sqlc.Queries
+}
+
+func NewEditLocks(queries *sqlc.Queries) *EditLocks {
+	return &EditLocks{queries: queries}
+}
+
+// Get returns nil when no (unexpired) lock exists.
+func (r *EditLocks) Get(ctx context.Context, kind string, id int64) (*ElementLock, error) {
+	row, err := r.queries.GetElementLock(ctx, sqlc.GetElementLockParams{
+		ElementKind: kind, ElementID: id,
+	})
+	if err != nil {
+		if mapError(err) == core.ErrNotFound {
+			return nil, nil
+		}
+		return nil, mapError(err)
+	}
+	lock := mapLock(row)
+	// Expired locks read as free (the janitor deletes them lazily).
+	if lock.ExpiresAt.Before(time.Now()) {
+		return nil, nil
+	}
+	return &lock, nil
+}
+
+// Acquire takes or renews the lock for a user; core.ErrConflict when
+// another user holds it.
+func (r *EditLocks) Acquire(ctx context.Context, kind string, id int64, userID int64, ttlMinutes int) (*ElementLock, error) {
+	existing, err := r.Get(ctx, kind, id)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil && existing.UserID != userID {
+		return nil, &ConflictError{Message: "Element wird gerade von einem anderen Benutzer bearbeitet."}
+	}
+	row, err := r.queries.UpsertElementLock(ctx, sqlc.UpsertElementLockParams{
+		ElementKind: kind,
+		ElementID:   id,
+		UserID:      userID,
+		Column4:     int32(ttlMinutes),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	lock := mapLock(row)
+	return &lock, nil
+}
+
+// Release removes the lock when the user owns it; reports whether a
+// lock was removed.
+func (r *EditLocks) Release(ctx context.Context, kind string, id int64, userID int64) (bool, error) {
+	affected, err := r.queries.DeleteElementLock(ctx, sqlc.DeleteElementLockParams{
+		ElementKind: kind, ElementID: id, UserID: userID,
+	})
+	if err != nil {
+		return false, mapError(err)
+	}
+	return affected > 0, nil
+}
+
+// ForceRelease removes any lock (admin takeover after the confirm
+// modal).
+func (r *EditLocks) ForceRelease(ctx context.Context, kind string, id int64) error {
+	_, err := r.queries.DeleteElementLockForce(ctx, sqlc.DeleteElementLockForceParams{
+		ElementKind: kind, ElementID: id,
+	})
+	return mapError(err)
+}
+
+// DeleteForElement removes the lock of a deleted element.
+func (r *EditLocks) DeleteForElement(ctx context.Context, kind string, id int64) error {
+	_, err := r.queries.DeleteLocksForElement(ctx, sqlc.DeleteLocksForElementParams{
+		ElementKind: kind, ElementID: id,
+	})
+	return mapError(err)
+}
+
+// DeleteExpired removes expired locks (janitor call).
+func (r *EditLocks) DeleteExpired(ctx context.Context) (int64, error) {
+	affected, err := r.queries.DeleteExpiredLocks(ctx)
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return affected, nil
+}
+
+func mapLock(row sqlc.ElementLock) ElementLock {
+	return ElementLock{
+		ElementKind: row.ElementKind,
+		ElementID:   row.ElementID,
+		UserID:      row.UserID,
+		LockedAt:    row.LockedAt.Time,
+		ExpiresAt:   row.ExpiresAt.Time,
+	}
+}

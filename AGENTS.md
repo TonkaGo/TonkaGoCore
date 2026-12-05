@@ -10,7 +10,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-05
-- **Aktuelle Phase:** Studio à la ReferenceCMS — Runde 1 + 2 abgeschlossen.
+- **Aktuelle Phase:** Studio à la ReferenceCMS — Runde 1 + 2 + 3 abgeschlossen.
   Grundlage: `docs/ReferenceCMS-studio-analyse.md` (volle Analyse des
   ReferenceCMS Studio UI Bundles im Projekt landscapehunter.ch-2026-studio:
   ~45 Module, Architektur-Muster, Funktionsvergleich, Priorisierung).
@@ -37,7 +37,24 @@ Nächstes kommt, welche Entscheidungen gelten.
   E2E `scripts/e2e-studio-check.sh` (Login, Katalog, Rollen-Roundtrip,
   Workspace-Validierung, Suche, Versionen) gegen laufenden Server
   verifiziert. Veraltetes Test-MigrateStatus-Zähler-Assert gefixt
-  (dynamisch statt fix 14). Danach: ReferenceCMS-Feature-Runden — Roles
+  (dynamisch statt fix 14). **Runde 3:** Workflows-Panels in Asset-
+  und DocumentTab, Cache-Clear-Action (`POST /cache/clear`,
+  settings.manage, Button im AdminTree), Element-Selector-Modal
+  (lazy Trees für Seiten/Assets/Objekte + Quick-Search-Filter,
+  integriert im Link-Editor als „Seite/Asset wählen"), Schedules
+  (geplante Veröffentlichung: Migration 0023, Store + ScheduleService
+  mit Dispatcher-Goroutine alle 30 s, Endpoints
+  `GET/POST/DELETE /elements/{kind}/{id}/schedules`, Cleanup in
+  Delete-Flows, UI „Zeitplan" in ElementExtras; nur document/object),
+  Document-Unpublish (Service + `document.unpublished`-Event), Edit-
+  Lock (Migration 0024, GET/POST/DELETE/POST-takeover
+  `/elements/{kind}/{id}/editlock`, 10-Min-TTL + Janitor, Release beim
+  Tab-Schließen keepalive, Banner mit Übernahme im Asset-/Object-/
+  DocumentTab; Rechte via Element-Loader). Tests: Schedules-DB-API
+  (Dispatcher publishes/unpublishes, invalid action, executed
+  unveränderlich, Assets nicht einplanbar), EditLock-DB-API
+  (Acquire/Foreign-Conflict 409/Takeover/Release/403 Gast),
+  Migrationszähler 24. Danach: ReferenceCMS-Feature-Runden — Roles
   (CRUD, Permissions, Workspace-Grants, User-Zuweisung), Login-Rate-
   Limiter (5 Fehlversuche → 5 Min Sperre, Sperre hält bei weiteren
   Versuchen, Clear bei Erfolg; Migration 0018), Notifications-Inbox
@@ -388,20 +405,14 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-1. Studio à la ReferenceCMS — Runde 3: Schedules (geplante Veröffentlichung:
-   Backend-Tabelle + Dispatcher + API + Schedule-Tab), Edit-Lock
-   (automatische Element-Sperre beim ersten Edit mit Confirm-Modal),
-   Workflow-Panel in Asset-/DocumentTab, Cache-Clear-Action,
-   Element-Selector-Modal (Seiten/Assets/Objekte-Picker für
-   Relations-Felder)
-2. Studio à la ReferenceCMS — Runde 4 (Vertiefung): Objekt-Feldtypen
+1. Studio à la ReferenceCMS — Runde 4 (Vertiefung): Objekt-Feldtypen
    (number/date/checkbox/boolean), Klassen-Import/Export (JSON),
    Site-Verfeinerung (Redirect-to-Main-Domain, Sprach-ErrorDocs),
    Übersetzungs-Verlinkung je Sprache, Document-Convert, Custom
    Metadata bei Assets
-3. DAM-Ausbau (Verwendungsnachweis, Bildbearbeitung-Feinschliff)
-4. OpenID Connect (OIDC) + Passkeys als Login, Passwort-Login abschalten
-5. TonkaGoShop (Idee, noch nicht geplant)
+2. DAM-Ausbau (Verwendungsnachweis, Bildbearbeitung-Feinschliff)
+3. OpenID Connect (OIDC) + Passkeys als Login, Passwort-Login abschalten
+4. TonkaGoShop (Idee, noch nicht geplant)
 
 ## Build/Test-Befehle
 
