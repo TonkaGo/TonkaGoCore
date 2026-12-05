@@ -16,14 +16,15 @@ func TestMigrationsAreApplied(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 22 {
-		t.Fatalf("applied migrations = %d, want 22", applied)
+	if applied != 24 {
+		t.Fatalf("applied migrations = %d, want 24", applied)
 	}
 	for _, table := range []string{
 		"users", "roles", "user_roles", "role_permissions", "role_workspaces",
 		"tower_sessions.session", "object_classes", "objects", "relations",
 		"sessions", "versions", "version_drafts",
 		"notifications", "element_workflow_states", "redirects", "login_attempts",
+		"element_schedules", "element_locks",
 	} {
 		var exists bool
 		if err := db.Pool.QueryRow(db.Ctx,

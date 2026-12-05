@@ -251,6 +251,8 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 		return nil
 	}
 	elementExtras := service.NewElementExtrasService(extrasStore, extraValidator)
+	// Element deletion cleanup: extras plus edit locks (wired after the
+	// lock service below).
 	documents.SetExtrasCleanup(elementExtras.CleanupElement)
 	objects.SetExtrasCleanup(elementExtras.CleanupElement)
 	assets.SetExtrasCleanup(elementExtras.CleanupElement)
@@ -334,6 +336,77 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	workflowStates := store.NewWorkflowStates(queries)
 	state.Workflows = service.NewWorkflowService(workflowStates, workflowDefinitions)
 	state.Redirects = store.NewRedirects(queries)
+	state.Schedules = service.NewScheduleService(store.NewSchedules(queries), documents, objects)
+	documents.SetSchedulesCleanup(state.Schedules.CleanupElement)
+	objects.SetSchedulesCleanup(state.Schedules.CleanupElement)
+	// Edit locks: one advisory lock per element; the loader resolves
+	// rights through the element services.
+	elementPathLoader := func(ctx context.Context, access core.UserAccess, kind string, id int64) (string, error) {
+		switch kind {
+		case core.ElementKindDocument:
+			document, err := documents.Get(ctx, access, id)
+			if err != nil {
+				return "", err
+			}
+			if document == nil {
+				return "", core.ErrNotFound
+			}
+			return document.Path, nil
+		case core.ElementKindAsset:
+			asset, err := assets.Get(ctx, access, id)
+			if err != nil {
+				return "", err
+			}
+			if asset == nil {
+				return "", core.ErrNotFound
+			}
+			return asset.Path, nil
+		default:
+			object, err := objects.Get(ctx, access, id)
+			if err != nil {
+				return "", err
+			}
+			if object == nil {
+				return "", core.ErrNotFound
+			}
+			return object.Path, nil
+		}
+	}
+	state.EditLocks = service.NewEditLockService(store.NewEditLocks(queries), usernameLookup(state), elementPathLoader)
+	locksCleanup := state.EditLocks.CleanupElement
+	documents.SetExtrasCleanup(func(ctx context.Context, kind string, id int64) error {
+		if err := elementExtras.CleanupElement(ctx, kind, id); err != nil {
+			return err
+		}
+		return locksCleanup(ctx, kind, id)
+	})
+	objects.SetExtrasCleanup(func(ctx context.Context, kind string, id int64) error {
+		if err := elementExtras.CleanupElement(ctx, kind, id); err != nil {
+			return err
+		}
+		return locksCleanup(ctx, kind, id)
+	})
+	assets.SetExtrasCleanup(func(ctx context.Context, kind string, id int64) error {
+		if err := elementExtras.CleanupElement(ctx, kind, id); err != nil {
+			return err
+		}
+		return locksCleanup(ctx, kind, id)
+	})
+	// Lock janitor: expired locks vanish within a minute.
+	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if _, err := state.EditLocks.CleanupExpired(ctx); err != nil {
+					slog.Warn("edit lock janitor failed", "error", err)
+				}
+			}
+		}
+	}()
 	documents.SetWorkflowCleanup(state.Workflows.CleanupElement)
 	objects.SetWorkflowCleanup(state.Workflows.CleanupElement)
 	assets.SetWorkflowCleanup(state.Workflows.CleanupElement)
@@ -346,6 +419,12 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 		slog.Info("opensearch search enabled", "url", config.SearchURL)
 	}
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(queries), state.Search)
+
+	// Schedule dispatcher: execute due publish/unpublish actions every
+	// 30 seconds (planned publishing; the shutdown context stops it).
+	if state.Schedules != nil {
+		go runScheduleDispatcher(ctx, state)
+	}
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)
@@ -839,4 +918,38 @@ func restoreObject(ctx context.Context, state *service.AppState, payload string,
 		return "", fmt.Errorf("restore object: %w", err)
 	}
 	return created.Path, nil
+}
+
+// runScheduleDispatcher executes due publish/unpublish schedules in
+// regular intervals until the server shuts down.
+func runScheduleDispatcher(ctx context.Context, state *service.AppState) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			executed, err := state.Schedules.ExecuteDue(runCtx, 100)
+			if err != nil {
+				slog.Warn("schedule dispatcher failed", "error", err)
+			} else if executed > 0 {
+				slog.Info("schedules executed", "count", executed)
+			}
+			cancel()
+		}
+	}
+}
+
+// usernameLookup resolves lock holder names for the studio (admin
+// read; failures leave the name empty).
+func usernameLookup(state *service.AppState) service.UserNameLookup {
+	return service.UserNameLookupFunc(func(ctx context.Context, id int64) (string, error) {
+		user, err := state.Users.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+		if err != nil || user == nil {
+			return "", err
+		}
+		return user.Username, nil
+	})
 }

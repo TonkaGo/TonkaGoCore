@@ -19,11 +19,12 @@ const (
 
 // Event types published by the services (suffix mirrors the action).
 const (
-	TypeDocumentPublished = "document.published"
-	TypeDocumentMoved     = "document.moved"
-	TypeDocumentRenamed   = "document.renamed"
-	TypeDocumentDeleted   = "document.deleted"
-	TypeDocumentLocked    = "document.locked"
+	TypeDocumentPublished   = "document.published"
+	TypeDocumentUnpublished = "document.unpublished"
+	TypeDocumentMoved       = "document.moved"
+	TypeDocumentRenamed     = "document.renamed"
+	TypeDocumentDeleted     = "document.deleted"
+	TypeDocumentLocked      = "document.locked"
 
 	TypeObjectSaved   = "object.saved"
 	TypeObjectMoved   = "object.moved"

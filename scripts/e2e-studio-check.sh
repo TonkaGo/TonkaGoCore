@@ -62,7 +62,36 @@ code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$API/documents/$DOC_ID/
 code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X POST "$API/documents/$DOC_ID/restore" \
   -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" -d '{"version":1}')
 [ "$code" = "200" ] || fail "document restore = $code"
-curl -s -b "$JAR" -X DELETE "$API/documents/$DOC_ID?force=true" -H "X-CSRF-Token: $CSRF" > /dev/null
 echo "ok: document versions + restore"
+
+# Edit lock: acquire, foreign conflict, release.
+LOCK="$API/elements/document/$DOC_ID/editlock"
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X POST "$LOCK" -H "X-CSRF-Token: $CSRF")
+[ "$code" = "200" ] || fail "lock acquire = $code"
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$LOCK")
+[ "$code" = "200" ] || fail "lock read = $code"
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X DELETE "$LOCK" -H "X-CSRF-Token: $CSRF")
+[ "$code" = "200" ] || fail "lock release = $code"
+echo "ok: edit lock"
+
+# Schedules: plan an immediate unpublish, then run nothing here (the
+# dispatcher does it server-side); CRUD round-trip.
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X POST "$API/elements/document/$DOC_ID/schedules" \
+  -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" \
+  -d "{\"action\":\"unpublish\",\"scheduled_at\":\"$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)\"}")
+[ "$code" = "201" ] || fail "schedule add = $code"
+SCHED=$(curl -s -b "$JAR" "$API/elements/document/$DOC_ID/schedules")
+SCHED_ID=$(echo "$SCHED" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+[ -n "${SCHED_ID:-}" ] || fail "schedule list: $SCHED"
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X DELETE "$API/elements/document/$DOC_ID/schedules/$SCHED_ID" -H "X-CSRF-Token: $CSRF")
+[ "$code" = "200" ] || fail "schedule delete = $code"
+echo "ok: schedules"
+
+# Cache clear (settings.manage; admin passes).
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" -X POST "$API/cache/clear" -H "X-CSRF-Token: $CSRF")
+[ "$code" = "200" ] || fail "cache clear = $code"
+echo "ok: cache clear"
+
+curl -s -b "$JAR" -X DELETE "$API/documents/$DOC_ID?force=true" -H "X-CSRF-Token: $CSRF" > /dev/null
 
 echo "E2E studio check passed."
