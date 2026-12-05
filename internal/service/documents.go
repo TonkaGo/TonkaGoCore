@@ -510,6 +510,74 @@ func (s *DocumentService) History(ctx context.Context, access core.UserAccess, i
 	return s.versions.List(ctx, core.ElementDocument, id)
 }
 
+// RestoreVersion loads an old page/snippet version into the working
+// draft (§6.4 rule 5): the preview and the editor show it, publishing
+// makes it live. A new save version documents the restore.
+func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAccess, userID int64, id int64, number int) (int, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if document == nil {
+		return 0, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
+		return 0, err
+	}
+	if document.Locked {
+		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
+		return 0, fmt.Errorf("%w: nur Pages und Snippets haben Versionen mit Editables", core.ErrConflict)
+	}
+	version, err := s.versions.Get(ctx, core.ElementDocument, id, number)
+	if err != nil {
+		return 0, err
+	}
+	if version == nil {
+		return 0, core.ErrNotFound
+	}
+	var snapshot map[string]any
+	if err := json.Unmarshal(version.Snapshot, &snapshot); err != nil {
+		return 0, fmt.Errorf("decode snapshot: %w", err)
+	}
+	raw, ok := snapshot["editables"]
+	if !ok {
+		return 0, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
+	}
+	editablesMap, ok := raw.(map[string]any)
+	if !ok {
+		return 0, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
+	}
+	editables := make([]core.DocumentEditable, 0, len(editablesMap))
+	for name, data := range editablesMap {
+		encoded, err := json.Marshal(data)
+		if err != nil {
+			return 0, fmt.Errorf("encode editable %s: %w", name, err)
+		}
+		editables = append(editables, core.DocumentEditable{Name: name, Data: encoded})
+	}
+	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
+		return 0, err
+	}
+	latest := s.latestVersion(ctx, id)
+	result, err := s.versions.Insert(ctx, versioning.Version{
+		ElementType:   core.ElementDocument,
+		ElementID:     id,
+		Number:        latest + 1,
+		Kind:          versioning.KindSave,
+		UserID:        &userID,
+		RestoredFrom:  &number,
+		SchemaVersion: versioning.SchemaVersion,
+		ContentHash:   version.ContentHash,
+		Snapshot:      version.Snapshot,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return result.Number, nil
+}
+
 // ListEditablesDraft exposes the working draft for the preview
 // (edit-mode rendering).
 func (s *DocumentService) ListEditablesDraft(ctx context.Context, access core.UserAccess, id int64) ([]core.DocumentEditable, error) {
