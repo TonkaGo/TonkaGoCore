@@ -49,6 +49,7 @@ func testHandler(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB) 
 	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
 	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(db.Queries()))
 	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets, documents, thumbnails)
+	state.Roles = store.NewRoles(db.Queries())
 	return admin.Router(state, templates), auth, db
 }
 

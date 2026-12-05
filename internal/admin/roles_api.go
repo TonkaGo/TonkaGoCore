@@ -8,21 +8,19 @@ package admin
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
 // roleState is the full role payload (view or save).
 type roleState struct {
-	Name        string                `json:"name"`
-	Description string                `json:"description"`
-	Permissions []string              `json:"permissions"`
-	Workspaces  []core.WorkspaceGrant `json:"workspaces"`
-	Users       []int64               `json:"users"`
+	Name        string                       `json:"name"`
+	Description string                       `json:"description"`
+	Permissions []string                     `json:"permissions"`
+	Workspaces  []service.RoleWorkspaceInput `json:"workspaces"`
+	Users       []int64                      `json:"users"`
 }
 
 // apiListRoles lists all roles with user counts.
@@ -102,8 +100,18 @@ func apiSaveRole(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
 			return
 		}
-		if strings.TrimSpace(body.Name) == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Name fehlt.", nil)
+		permissions, err := service.NormalizeRolePermissions(body.Permissions)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		grants, err := service.NormalizeRoleWorkspaces(body.Workspaces)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if err := service.ValidateRoleName(body.Name); err != nil {
+			respondError(w, r, err)
 			return
 		}
 		idParam := chi.URLParam(r, "id")
@@ -113,11 +121,11 @@ func apiSaveRole(state *service.AppState) http.HandlerFunc {
 				respondError(w, r, err)
 				return
 			}
-			if err := state.Roles.SetPermissions(r.Context(), created.ID, body.Permissions); err != nil {
+			if err := state.Roles.SetPermissions(r.Context(), created.ID, permissions); err != nil {
 				respondError(w, r, err)
 				return
 			}
-			for _, grant := range body.Workspaces {
+			for _, grant := range grants {
 				if err := state.Roles.AddWorkspace(r.Context(), created.ID, grant); err != nil {
 					respondError(w, r, err)
 					return
@@ -135,7 +143,7 @@ func apiSaveRole(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		if err := state.Roles.SetPermissions(r.Context(), id, body.Permissions); err != nil {
+		if err := state.Roles.SetPermissions(r.Context(), id, permissions); err != nil {
 			respondError(w, r, err)
 			return
 		}
@@ -143,7 +151,7 @@ func apiSaveRole(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		for _, grant := range body.Workspaces {
+		for _, grant := range grants {
 			if err := state.Roles.AddWorkspace(r.Context(), id, grant); err != nil {
 				respondError(w, r, err)
 				return
@@ -234,6 +242,22 @@ func apiListUserRoles(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiListRolePermissions returns the permission catalog for the studio
+// (admin-only; the checkboxes of the roles editor).
+func apiListRolePermissions(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			return
+		}
+		writeJSON(w, http.StatusOK, service.RolePermissionCatalog())
+	}
+}
+
 // registerRoleRoutes adds the role administration endpoints.
 func registerRoleRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/roles", apiListRoles(state))
@@ -241,6 +265,7 @@ func registerRoleRoutes(api chi.Router, state *service.AppState) {
 	api.Post("/roles", apiWithCSRF(state, apiSaveRole(state)))
 	api.Put("/roles/{id}", apiWithCSRF(state, apiSaveRole(state)))
 	api.Delete("/roles/{id}", apiWithCSRF(state, apiDeleteRole(state)))
+	api.Get("/permissions", apiListRolePermissions(state))
 	api.Get("/users/{userId}/roles", apiListUserRoles(state))
 	api.Post("/users/{userId}/roles/{roleId}", apiWithCSRF(state, apiAssignUserRole(state)))
 	api.Delete("/users/{userId}/roles/{roleId}", apiWithCSRF(state, apiAssignUserRole(state)))

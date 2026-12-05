@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -111,8 +113,23 @@ func TestMigrateAndStatus(t *testing.T) {
 	if err := Run([]string{"migrate", "status"}, &stdout); err != nil {
 		t.Fatalf("migrate status: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "applied: 14, pending: 0") {
-		t.Fatalf("status output = %q", stdout.String())
+	// The applied count follows the migrations folder; the invariant is
+	// that every migration applied and none is pending.
+	status := stdout.String()
+	if !strings.Contains(status, "pending: 0") {
+		t.Fatalf("status output = %q", status)
+	}
+	matches := regexp.MustCompile(`applied: (\d+), pending: 0`).FindStringSubmatch(status)
+	if matches == nil {
+		t.Fatalf("status output = %q", status)
+	}
+	applied, err := strconv.Atoi(matches[1])
+	if err != nil || applied == 0 {
+		t.Fatalf("applied count = %q", status)
+	}
+	entries := strings.Count(status, "  ok  ")
+	if entries != applied {
+		t.Fatalf("status rows = %d, applied = %d", entries, applied)
 	}
 }
 

@@ -265,6 +265,69 @@ func apiSaveDocument(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiDocumentVersions lists the version history of a document (can_view).
+func apiDocumentVersions(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		versions, err := state.Documents.History(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(versions))
+		for _, version := range versions {
+			rows = append(rows, map[string]any{
+				"number":        version.Number,
+				"kind":          version.Kind,
+				"note":          version.Note,
+				"restored_from": version.RestoredFrom,
+				"content_hash":  version.ContentHash,
+				"created_at":    version.CreatedAt,
+			})
+		}
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+// apiRestoreDocumentVersion loads an old version into the working draft
+// (can_save): body {version: number}.
+func apiRestoreDocumentVersion(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Version int `json:"version"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if request.Version < 1 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "version muss eine positive Zahl sein.", nil)
+			return
+		}
+		version, err := state.Documents.RestoreVersion(r.Context(), access, userID, id, request.Version)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"version": version})
+	}
+}
+
 func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
