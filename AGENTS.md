@@ -9,8 +9,35 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **Stand:** 2026-12-04
-- **Aktuelle Phase:** ReferenceCMS-Feature-Runden abgeschlossen — Roles
+- **Stand:** 2026-12-05
+- **Aktuelle Phase:** Studio à la ReferenceCMS — Runde 1 + 2 abgeschlossen.
+  Grundlage: `docs/ReferenceCMS-studio-analyse.md` (volle Analyse des
+  ReferenceCMS Studio UI Bundles im Projekt landscapehunter.ch-2026-studio:
+  ~45 Module, Architektur-Muster, Funktionsvergleich, Priorisierung).
+  **Runde 1:** Rollen-Editor im Studio (RolesTab mit Permissions-
+  Katalog `GET /permissions` + Workspace-Grants-Grid je Elementtyp/
+  Pfad, Payload-Validierung im Service `service/roles_admin.go` —
+  Pfad-Prefix, Duplikate 409, unbekannte Rechte abgewiesen), Tags-Tab
+  (Baum-CRUD: anlegen/umbenennen/verschieben/löschen), Tab Vordefinierte
+  Properties, Abhängigkeiten-Panel in ElementExtras (requires/
+  required-by, Klick öffnet das Element), Dokument-Versionen
+  (`GET /documents/{id}/versions` + `POST /documents/{id}/restore` →
+  Entwurf + Save-Version mit restored_from; Versions-Panel im
+  DocumentTab). **Runde 2:** Globale Suche (`GET /search/quick` —
+  OpenSearch-Index oder SQL-ILIKE-Fallback, List-Recht auf /
+  erforderlich, Wildcard-Escaping; Such-Modal im Header mit Ctrl+K,
+  Treffer öffnen Tabs), Dokument-AutoSave (Debounce 1,2 s → Draft,
+  Skip nach frischem Laden, Content-Hash dedupliziert), Grid 2.0 in
+  Asset-/ObjectGridTab (Zeilauswahl mit Header-Checkbox, Batch-Löschen
+  sequenziell über die guarded Delete-Endpoints mit Fortschritt +
+  Fehlerliste, CSV-Export der Seite mit BOM, Spaltenwahl der Objekt-
+  Grids persistiert pro Klasse in localStorage). Tests: DB-API-Tests
+  für Rollen (Lifecycle inkl. Validierung/403), Quick-Search
+  (inkl. 403 Gast), Document-Versionen (Save/Publish/Restore);
+  E2E `scripts/e2e-studio-check.sh` (Login, Katalog, Rollen-Roundtrip,
+  Workspace-Validierung, Suche, Versionen) gegen laufenden Server
+  verifiziert. Veraltetes Test-MigrateStatus-Zähler-Assert gefixt
+  (dynamisch statt fix 14). Danach: ReferenceCMS-Feature-Runden — Roles
   (CRUD, Permissions, Workspace-Grants, User-Zuweisung), Login-Rate-
   Limiter (5 Fehlversuche → 5 Min Sperre, Sperre hält bei weiteren
   Versuchen, Clear bei Erfolg; Migration 0018), Notifications-Inbox
@@ -361,10 +388,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Als Nächstes
 
-1. Grid 2.0/CSV/Batch-Operationen für Objekte und Assets
-2. DAM-Ausbau (Verwendungsnachweis, Bildbearbeitung-Feinschliff)
-3. OpenID Connect (OIDC) + Passkeys als Login, Passwort-Login abschalten
-4. TonkaGoShop (Idee, noch nicht geplant)
+1. Studio à la ReferenceCMS — Runde 3: Schedules (geplante Veröffentlichung:
+   Backend-Tabelle + Dispatcher + API + Schedule-Tab), Edit-Lock
+   (automatische Element-Sperre beim ersten Edit mit Confirm-Modal),
+   Workflow-Panel in Asset-/DocumentTab, Cache-Clear-Action,
+   Element-Selector-Modal (Seiten/Assets/Objekte-Picker für
+   Relations-Felder)
+2. Studio à la ReferenceCMS — Runde 4 (Vertiefung): Objekt-Feldtypen
+   (number/date/checkbox/boolean), Klassen-Import/Export (JSON),
+   Site-Verfeinerung (Redirect-to-Main-Domain, Sprach-ErrorDocs),
+   Übersetzungs-Verlinkung je Sprache, Document-Convert, Custom
+   Metadata bei Assets
+3. DAM-Ausbau (Verwendungsnachweis, Bildbearbeitung-Feinschliff)
+4. OpenID Connect (OIDC) + Passkeys als Login, Passwort-Login abschalten
+5. TonkaGoShop (Idee, noch nicht geplant)
 
 ## Build/Test-Befehle
 
@@ -382,6 +419,10 @@ sqlc generate              # nach Query-/Schema-Änderungen
 # TonkaGo-Studio:
 cd studio && bun install && bun run dev   # http://localhost:5173
 bun run typecheck && bun run build
+
+# E2E gegen laufenden Server (http://127.0.0.1:8099):
+TONKAGO_BASE=http://127.0.0.1:8099 TONKAGO_USER=admin \
+  TONKAGO_PASSWORD=... bash scripts/e2e-studio-check.sh
 ```
 
 ## Arbeitsregeln (Go, aus ARCHITECTURE §3/§19)

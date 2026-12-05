@@ -106,9 +106,32 @@ func apiSearchStatus(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiQuickSearch answers the studio quick-search modal: index when
+// configured, SQL fallback otherwise (login required, list right on /).
+func apiQuickSearch(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.QuickSearch == nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Suche nicht aktiv.", nil)
+			return
+		}
+		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		hits, err := state.QuickSearch.Search(r.Context(), access, r.URL.Query().Get("q"), limit)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, hits)
+	}
+}
+
 // registerSearchRoutes adds the search endpoints to the API router.
 func registerSearchRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/search/index", apiGlobalSearch(state))
+	api.Get("/search/quick", apiQuickSearch(state))
 	api.Post("/search/reindex", apiWithCSRF(state, apiReindexSearch(state)))
 	api.Get("/search/status", apiSearchStatus(state))
 }

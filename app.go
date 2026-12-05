@@ -345,6 +345,7 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 		state.Search = wireSearch(ctx, state, hub)
 		slog.Info("opensearch search enabled", "url", config.SearchURL)
 	}
+	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(queries), state.Search)
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)

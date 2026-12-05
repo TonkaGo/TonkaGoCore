@@ -41,6 +41,9 @@ type AppState struct {
 	// Search drives the element index (OpenSearch when configured);
 	// nil disables the index and the global search falls back to SQL.
 	Search *search.Service
+	// QuickSearch serves the studio quick-search modal (index when
+	// configured, SQL fallback otherwise); nil in tests without wiring.
+	QuickSearch *QuickSearchService
 	// ElementExtras serves the shared element extras (properties, tags,
 	// notes); nil in tests without wiring.
 	ElementExtras *ElementExtrasService
