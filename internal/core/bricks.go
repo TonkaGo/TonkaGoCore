@@ -29,13 +29,21 @@ type BrickType struct {
 	// Fields describes the editable fields of the brick; the studio
 	// renders inputs per field (input, textarea, wysiwyg, asset, ...).
 	Fields []BrickField `json:"fields"`
+	// Settings are edited separately in the brick settings dialog.
+	Settings []BrickField `json:"settings,omitempty"`
 }
 
 // BrickField is one editable field inside a brick instance.
 type BrickField struct {
-	Name  string `json:"name"`
-	Label string `json:"label,omitempty"`
-	Type  string `json:"type"` // input | textarea | wysiwyg | asset | assetlist | link
+	Name    string        `json:"name"`
+	Label   string        `json:"label,omitempty"`
+	Type    string        `json:"type"` // input | textarea | wysiwyg | asset | assetlist | link
+	Options []BrickOption `json:"options,omitempty"`
+}
+
+type BrickOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
 }
 
 // DocumentAreas is the list of editable areas a template defines.

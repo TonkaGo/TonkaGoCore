@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"strconv"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -32,13 +33,19 @@ type ObjectLister interface {
 // DocumentView carries the document's editables plus the extension
 // registries into the template.
 type DocumentView struct {
-	editables map[string]core.DocumentEditable
-	bricks    *editables.Registry
-	types     *editables.Registry
-	assetFor  AssetURL
-	editmode  bool
-	objects   ObjectLister
-	ctx       context.Context
+	editables         map[string]core.DocumentEditable
+	bricks            *editables.Registry
+	types             *editables.Registry
+	assetFor          AssetURL
+	editmode          bool
+	objects           ObjectLister
+	ctx               context.Context
+	assetFolderImages func(context.Context, int64) ([]int64, error)
+}
+
+// SetAssetFolderImages supplies the context-specific, authorized asset lookup.
+func (v *DocumentView) SetAssetFolderImages(lookup func(context.Context, int64) ([]int64, error)) {
+	v.assetFolderImages = lookup
 }
 
 // NewDocumentView builds the view; editmode markers are only rendered
@@ -265,7 +272,7 @@ func (v *DocumentView) Value(name string) any {
 
 // Area renders one brick area (areablock): editmode wraps it in the
 // tonkago-area marker with per-brick markers, public renders plain HTML.
-func (v *DocumentView) Area(name string) template.HTML {
+func (v *DocumentView) Area(name string) (template.HTML, error) {
 	editable, ok := v.editables["areas:"+name]
 	if !ok {
 		editable = core.DocumentEditable{Name: "areas:" + name, Type: "block"}
@@ -295,6 +302,46 @@ func (v *DocumentView) Area(name string) template.HTML {
 	for _, brick := range content.Bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
+		if definition, ok := v.bricks.Type(brickType); ok {
+			copyData := make(map[string]any, len(data))
+			for key, value := range data {
+				copyData[key] = value
+			}
+			data = copyData
+			for _, setting := range definition.Settings {
+				if setting.Type != "asset_folder" {
+					continue
+				}
+				value, exists := data[setting.Name]
+				if !exists || value == nil {
+					continue
+				}
+				raw, ok := value.(string)
+				if !ok {
+					return "", fmt.Errorf("brick %s: invalid asset folder %s", brickType, setting.Name)
+				}
+				raw = strings.TrimSpace(raw)
+				if raw == "" {
+					continue
+				}
+				id, err := strconv.ParseInt(raw, 10, 64)
+				if err != nil || id < 1 {
+					return "", fmt.Errorf("brick %s: invalid asset folder %s", brickType, setting.Name)
+				}
+				if v.assetFolderImages == nil {
+					return "", fmt.Errorf("brick %s: asset folder lookup unavailable", brickType)
+				}
+				ids, err := v.assetFolderImages(v.ctx, id)
+				if err != nil {
+					return "", fmt.Errorf("brick %s asset folder %s: %w", brickType, setting.Name, err)
+				}
+				urls := make([]string, 0, len(ids))
+				for _, assetID := range ids {
+					urls = append(urls, v.assetFor(strconv.FormatInt(assetID, 10), ""))
+				}
+				data[setting.Name+"_urls"] = urls
+			}
+		}
 		if v.editmode {
 			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
 		} else {
@@ -306,7 +353,7 @@ func (v *DocumentView) Area(name string) template.HTML {
 		builder.WriteString(`</div>`)
 	}
 	builder.WriteString(`</div>`)
-	return template.HTML(builder.String())
+	return template.HTML(builder.String()), nil
 }
 
 func stringOf(value any) string {

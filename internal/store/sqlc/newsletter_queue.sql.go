@@ -294,6 +294,156 @@ func (q *Queries) FinishNewsletterDelivery(ctx context.Context, arg FinishNewsle
 	return i, err
 }
 
+const getNewsletterCampaign = `-- name: GetNewsletterCampaign :one
+SELECT id, site_id, document_id, created_by, status, pause_reason, created_at, updated_at FROM newsletter_campaigns WHERE id = $1
+`
+
+func (q *Queries) GetNewsletterCampaign(ctx context.Context, id int64) (NewsletterCampaign, error) {
+	row := q.db.QueryRow(ctx, getNewsletterCampaign, id)
+	var i NewsletterCampaign
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.DocumentID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.PauseReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listNewsletterCampaignAttempts = `-- name: ListNewsletterCampaignAttempts :many
+SELECT attempt.id, attempt.delivery_id, attempt.status, attempt.email_log_id,
+       attempt.error, attempt.started_at, attempt.completed_at
+FROM newsletter_delivery_attempts AS attempt
+JOIN newsletter_deliveries AS delivery ON delivery.id = attempt.delivery_id
+WHERE delivery.campaign_id = $1
+ORDER BY attempt.id
+`
+
+type ListNewsletterCampaignAttemptsRow struct {
+	ID          int64
+	DeliveryID  int64
+	Status      string
+	EmailLogID  *int64
+	Error       string
+	StartedAt   pgtype.Timestamptz
+	CompletedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListNewsletterCampaignAttempts(ctx context.Context, campaignID int64) ([]ListNewsletterCampaignAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listNewsletterCampaignAttempts, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListNewsletterCampaignAttemptsRow{}
+	for rows.Next() {
+		var i ListNewsletterCampaignAttemptsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DeliveryID,
+			&i.Status,
+			&i.EmailLogID,
+			&i.Error,
+			&i.StartedAt,
+			&i.CompletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNewsletterCampaignsForDocument = `-- name: ListNewsletterCampaignsForDocument :many
+SELECT id, site_id, document_id, created_by, status, pause_reason, created_at, updated_at FROM newsletter_campaigns
+WHERE document_id = $1
+ORDER BY id DESC
+`
+
+func (q *Queries) ListNewsletterCampaignsForDocument(ctx context.Context, documentID *int64) ([]NewsletterCampaign, error) {
+	rows, err := q.db.Query(ctx, listNewsletterCampaignsForDocument, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NewsletterCampaign{}
+	for rows.Next() {
+		var i NewsletterCampaign
+		if err := rows.Scan(
+			&i.ID,
+			&i.SiteID,
+			&i.DocumentID,
+			&i.CreatedBy,
+			&i.Status,
+			&i.PauseReason,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNewsletterDeliveryDetails = `-- name: ListNewsletterDeliveryDetails :many
+SELECT delivery.id, delivery.object_id, delivery.recipient, delivery.status,
+       object.path AS object_path, class.key AS class_key, class.name AS class_name
+FROM newsletter_deliveries AS delivery
+LEFT JOIN objects AS object ON object.id = delivery.object_id AND object.type = 'object'
+LEFT JOIN object_classes AS class ON class.id = object.class_id
+WHERE delivery.campaign_id = $1
+ORDER BY delivery.id
+`
+
+type ListNewsletterDeliveryDetailsRow struct {
+	ID         int64
+	ObjectID   *int64
+	Recipient  string
+	Status     string
+	ObjectPath *string
+	ClassKey   *string
+	ClassName  *string
+}
+
+func (q *Queries) ListNewsletterDeliveryDetails(ctx context.Context, campaignID int64) ([]ListNewsletterDeliveryDetailsRow, error) {
+	rows, err := q.db.Query(ctx, listNewsletterDeliveryDetails, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListNewsletterDeliveryDetailsRow{}
+	for rows.Next() {
+		var i ListNewsletterDeliveryDetailsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ObjectID,
+			&i.Recipient,
+			&i.Status,
+			&i.ObjectPath,
+			&i.ClassKey,
+			&i.ClassName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockNewsletterCampaign = `-- name: LockNewsletterCampaign :one
 SELECT id, site_id, document_id, created_by, status, pause_reason, created_at, updated_at FROM newsletter_campaigns WHERE id = $1 FOR UPDATE
 `

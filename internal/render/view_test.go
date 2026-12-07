@@ -3,6 +3,7 @@ package render
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -145,7 +146,12 @@ func TestAreaBricksAndMarkers(t *testing.T) {
 			map[string]any{"id": "b1", "type": "headline", "data": map[string]any{"text": "Hallo"}},
 		}}),
 	), true)
-	got := string(view.Area("content"))
+	area, err := view.Area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := string(area)
 	for _, want := range []string{
 		`class="tonkago-area" data-area="content"`,
 		`class="tonkago-brick" data-brick-type="headline"`,
@@ -157,9 +163,61 @@ func TestAreaBricksAndMarkers(t *testing.T) {
 	}
 	// Public: plain HTML, no markers.
 	public := testView(t, view.editablesAsRows(), false)
-	rendered := string(public.Area("content"))
+	area, err = public.Area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rendered := string(area)
 	if contains(rendered, "tonkago-area\"") || contains(rendered, "data-area=") {
 		t.Fatalf("public area leaked markers: %q", rendered)
+	}
+}
+
+func TestAreaResolvesBrickAssetFolder(t *testing.T) {
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "gallery")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "brick.json"), []byte(`{"key":"gallery","fields":[{"name":"asset_ids","type":"assetlist"}],"settings":[{"name":"folder_id","type":"asset_folder"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{if .folder_id}}{{range .folder_id_urls}}<img src="{{.}}">{{end}}{{else}}{{range .asset_urls}}<img src="{{.}}">{{end}}{{end}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := editablesLoader.LoadAreaBricks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := row("areas:content", "block", map[string]any{"bricks": []any{
+		map[string]any{"id": "a", "type": "gallery", "data": map[string]any{"folder_id": "10", "asset_ids": []any{"99"}}},
+	}})
+	view := NewDocumentView(context.Background(), []core.DocumentEditable{data}, registry, nil, func(id, _ string) string { return "/asset/" + id }, false, nil)
+	if _, err := view.Area("content"); err == nil {
+		t.Fatal("folder lookup must be configured")
+	}
+	view.SetAssetFolderImages(func(_ context.Context, id int64) ([]int64, error) {
+		if id != 10 {
+			t.Fatalf("folder ID = %d", id)
+		}
+		return []int64{12, 13}, nil
+	})
+	output, err := view.Area("content")
+	if err != nil || !strings.Contains(string(output), `/asset/12`) || !strings.Contains(string(output), `/asset/13`) || strings.Contains(string(output), `/asset/99`) {
+		t.Fatalf("folder render = %q, %v", output, err)
+	}
+	lookupErr := errors.New("folder unavailable")
+	view.SetAssetFolderImages(func(context.Context, int64) ([]int64, error) { return nil, lookupErr })
+	if _, err := view.Area("content"); !errors.Is(err, lookupErr) {
+		t.Fatalf("folder error = %v", err)
+	}
+	data = row("areas:content", "block", map[string]any{"bricks": []any{
+		map[string]any{"type": "gallery", "data": map[string]any{"asset_ids": []any{"99"}}},
+	}})
+	view.editables[data.Name] = data
+	output, err = view.Area("content")
+	if err != nil || !strings.Contains(string(output), `/asset/99`) {
+		t.Fatalf("legacy gallery = %q, %v", output, err)
 	}
 }
 

@@ -17,6 +17,8 @@ type newsletterRecipientSource interface {
 	Candidates(context.Context, int64, int64, *bool, json.RawMessage) ([]store.NewsletterCandidateObject, []store.NewsletterConfirmedConsent, error)
 }
 
+const PermissionNewslettersManage = "newsletters.manage"
+
 type newsletterClassLookup interface {
 	Get(context.Context, int64) (*core.ObjectClass, error)
 }
@@ -82,6 +84,9 @@ func (s *NewsletterRecipientSelector) Preview(ctx context.Context, access core.U
 	var result NewsletterRecipientPreview
 	if s.source == nil || s.classes == nil || s.documents == nil || filter.DocumentID < 1 || filter.ClassID < 1 {
 		return result, fmt.Errorf("%w: invalid newsletter selection", core.ErrInvalid)
+	}
+	if !access.HasPermission(PermissionNewslettersManage) {
+		return result, core.ErrForbidden
 	}
 	document, err := s.documents.Get(ctx, access, filter.DocumentID)
 	if err != nil {

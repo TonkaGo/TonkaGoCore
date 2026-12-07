@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 
@@ -18,6 +19,30 @@ type Dependencies struct {
 	documents *Documents
 	assets    *Assets
 	objects   *Objects
+	bricks    interface{ Types() []core.BrickType }
+}
+
+// SetBrickTypes configures manifest-defined folder references.
+func (r *Dependencies) SetBrickTypes(bricks interface{ Types() []core.BrickType }) {
+	r.bricks = bricks
+}
+
+func (r *Dependencies) brickFolderSettings() ([]byte, error) {
+	type folderSetting struct {
+		Type  string `json:"type"`
+		Field string `json:"field"`
+	}
+	settings := []folderSetting{}
+	if r.bricks != nil {
+		for _, brick := range r.bricks.Types() {
+			for _, setting := range brick.Settings {
+				if setting.Type == "asset_folder" {
+					settings = append(settings, folderSetting{Type: brick.Key, Field: setting.Name})
+				}
+			}
+		}
+	}
+	return json.Marshal(settings)
 }
 
 func NewDependencies(queries *sqlc.Queries, documents *Documents, assets *Assets, objects *Objects) *Dependencies {
@@ -75,6 +100,26 @@ func (r *Dependencies) Requires(ctx context.Context, kind string, id int64) ([]c
 				}
 			}
 		}
+		settings, err := r.brickFolderSettings()
+		if err != nil {
+			return nil, fmt.Errorf("encode brick folder settings: %w", err)
+		}
+		folders, err := r.queries.DependencyBrickFolderRequires(ctx, sqlc.DependencyBrickFolderRequiresParams{
+			Settings: settings, SourceDocumentID: id,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list brick folder dependencies: %w", mapError(err))
+		}
+		for _, folder := range folders {
+			raw := string(folder.AssetID)
+			assetID, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || assetID < 1 {
+				return nil, fmt.Errorf("invalid brick folder dependency %q", raw)
+			}
+			edges = append(edges, core.DependencyEdge{
+				Kind: "requires", TargetKind: core.ElementKindAsset, TargetID: assetID, FieldName: folder.Name,
+			})
+		}
 	}
 	return edges, nil
 }
@@ -119,6 +164,22 @@ func (r *Dependencies) RequiredBy(ctx context.Context, kind string, id int64) ([
 			return nil, mapError(err)
 		}
 		for _, row := range editableRows {
+			edges = append(edges, core.DependencyEdge{
+				Kind: "required_by", TargetKind: core.ElementKindDocument,
+				TargetID: row.ID, TargetPath: row.Path, FieldName: row.Name,
+			})
+		}
+		settings, err := r.brickFolderSettings()
+		if err != nil {
+			return nil, fmt.Errorf("encode brick folder settings: %w", err)
+		}
+		folders, err := r.queries.DependencyBrickFolderRequiredBy(ctx, sqlc.DependencyBrickFolderRequiredByParams{
+			Settings: settings, AssetID: strconv.FormatInt(id, 10),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list brick folder dependents: %w", mapError(err))
+		}
+		for _, row := range folders {
 			edges = append(edges, core.DependencyEdge{
 				Kind: "required_by", TargetKind: core.ElementKindDocument,
 				TargetID: row.ID, TargetPath: row.Path, FieldName: row.Name,

@@ -122,6 +122,7 @@ func TestReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(registry.Types()) != 0 {
 		t.Fatal("registry should start empty")
 	}
@@ -131,5 +132,24 @@ func TestReload(t *testing.T) {
 	}
 	if _, ok := registry.Type("teaser"); !ok {
 		t.Fatal("reload did not pick up the new brick")
+	}
+}
+
+func TestBrickSettingsManifest(t *testing.T) {
+	dir := t.TempDir()
+	writeBrick(t, dir, "gallery", `{"key":"gallery","fields":[{"name":"caption","type":"input"}],"settings":[{"name":"folder_id","type":"asset_folder"},{"name":"color","type":"select","options":[{"value":"dark","label":"Dunkel"}]}]}`, `{{ .caption }}`)
+	writeBrick(t, dir, "duplicate", `{"key":"duplicate","fields":[{"name":"color","type":"input"}],"settings":[{"name":"color","type":"select","options":[{"value":"dark","label":"Dunkel"}]}]}`, `x`)
+	writeBrick(t, dir, "badoption", `{"key":"badoption","settings":[{"name":"color","type":"select","options":[{"value":"x","label":"X"},{"value":"x","label":"X"}]}]}`, `x`)
+	writeBrick(t, dir, "badtype", `{"key":"badtype","settings":[{"name":"folder","type":"unknown"}]}`, `x`)
+	registry, err := LoadAreaBricks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery, ok := registry.Type("gallery")
+	if !ok || len(gallery.Settings) != 2 || gallery.Settings[1].Options[0].Value != "dark" {
+		t.Fatalf("settings = %+v", gallery.Settings)
+	}
+	if len(registry.Types()) != 1 {
+		t.Fatalf("invalid setting manifests loaded: %+v", registry.Types())
 	}
 }

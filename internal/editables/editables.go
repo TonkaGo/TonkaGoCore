@@ -40,6 +40,7 @@ type Manifest struct {
 	Label       string            `json:"label"`
 	Description string            `json:"description,omitempty"`
 	Fields      []core.BrickField `json:"fields"`
+	Settings    []core.BrickField `json:"settings,omitempty"`
 }
 
 // Registry holds loaded types with their parsed view templates. It is
@@ -301,9 +302,49 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		slog.Warn("extension key invalid, skipped", "type", dirKey, "key", key)
 		return
 	}
-	if len(manifest.Fields) == 0 {
+	if len(manifest.Fields) == 0 && len(manifest.Settings) == 0 {
 		slog.Warn("extension without fields, skipped", "type", key)
 		return
+	}
+	names := make(map[string]bool, len(manifest.Fields)+len(manifest.Settings))
+	for _, field := range manifest.Fields {
+		names[field.Name] = true
+	}
+	for _, setting := range manifest.Settings {
+		if !keyPattern.MatchString(setting.Name) || names[setting.Name] {
+			slog.Warn("extension setting name invalid or duplicated, skipped", "type", key, "field", setting.Name)
+			return
+		}
+		names[setting.Name] = true
+		switch setting.Type {
+		case "select":
+			values := make(map[string]bool, len(setting.Options))
+			if len(setting.Options) == 0 {
+				slog.Warn("extension select without options, skipped", "type", key, "field", setting.Name)
+				return
+			}
+			for _, option := range setting.Options {
+				if option.Value == "" || option.Label == "" || values[option.Value] {
+					slog.Warn("extension select option invalid or duplicated, skipped", "type", key, "field", setting.Name)
+					return
+				}
+				values[option.Value] = true
+			}
+		case "asset_folder":
+			if len(setting.Options) != 0 {
+				slog.Warn("extension folder setting has options, skipped", "type", key, "field", setting.Name)
+				return
+			}
+		default:
+			slog.Warn("extension setting type invalid, skipped", "type", key, "field", setting.Name)
+			return
+		}
+	}
+	for _, setting := range manifest.Settings {
+		if setting.Type == "asset_folder" && names[setting.Name+"_urls"] {
+			slog.Warn("extension folder URL key conflicts with a field, skipped", "type", key, "field", setting.Name)
+			return
+		}
 	}
 	view, err := template.New(key).Funcs(template.FuncMap{
 		// html marks a value as safe HTML (richtext/wysiwyg); everything
@@ -328,6 +369,7 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		Label:       manifest.Label,
 		Description: manifest.Description,
 		Fields:      manifest.Fields,
+		Settings:    manifest.Settings,
 	}
 	r.templates[key] = view
 }

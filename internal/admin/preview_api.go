@@ -6,6 +6,8 @@ package admin
 // view places markers the studio editor attaches inputs to.
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -55,6 +57,13 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		}
 		layoutName := "site/layout.html"
 
+		view := render.NewDocumentView(r.Context(), editables, state.Bricks, state.Editables, previewAssetURL, true, state.Objects)
+		view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
+			if state.Assets == nil {
+				return nil, fmt.Errorf("asset service unavailable")
+			}
+			return state.Assets.FolderImages(ctx, access, id)
+		})
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID":        document.ID,
@@ -65,7 +74,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 			},
 			// editor-style placements: {{ .Doc.Input "headline" }},
 			// {{ .Doc.Area "content" }} with editmode markers.
-			"Doc": render.NewDocumentView(r.Context(), editables, state.Bricks, state.Editables, previewAssetURL, true, state.Objects),
+			"Doc": view,
 			// Nested navigation so the preview shows the real page
 			// chrome (Unter-Seiten included).
 			"Navigation": state.Documents.Navigation(r.Context(), document),

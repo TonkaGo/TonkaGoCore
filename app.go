@@ -232,6 +232,7 @@ func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) e
 	objects.SetRelationTargets(assetVersions, store.NewDocuments(pool, queries))
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
 	documents := service.NewDocumentService(store.NewDocuments(pool, queries), store.NewVersions(queries))
+	documents.SetBrickAssets(assets)
 
 	// Element extras (properties/tags/notes) shared by all element kinds;
 	// relation properties are validated against the three trees.
@@ -341,7 +342,9 @@ func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) e
 		},
 	}
 	state.RecycleBin = service.NewRecycleBinService(recycleStore, restorers)
-	state.Dependencies = service.NewDependenciesService(store.NewDependencies(queries, store.NewDocuments(pool, queries), assetVersions, store.NewObjects(pool, queries)))
+	dependencies := store.NewDependencies(queries, store.NewDocuments(pool, queries), assetVersions, store.NewObjects(pool, queries))
+	dependencies.SetBrickTypes(bricksRegistry)
+	state.Dependencies = service.NewDependenciesService(dependencies)
 	state.Roles = store.NewRoles(queries)
 	auth.SetRateLimiter(service.NewLoginRateLimiter(queries))
 	state.Notifications = service.NewNotificationsService(store.NewNotifications(queries))
@@ -363,12 +366,16 @@ func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) e
 	state.Mails = service.NewMailService(config, mail.NewSender(), store.NewEmailLogs(queries),
 		func(ctx context.Context, document *core.Document, editables []core.DocumentEditable, bodyHTML string, data map[string]any) (string, error) {
 			if strings.HasPrefix(document.Template, "site/emails/") {
+				view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables,
+					func(id, _ string) string { return "/asset/" + id }, false, state.Objects)
+				view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
+					return state.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
+				})
 				return templates.Render(document.Template, map[string]any{
 					"Subject":  document.EmailSubject,
 					"Data":     data,
 					"SiteName": state.Settings.ValueOf(ctx, "site_name"),
-					"Doc": render.NewDocumentView(ctx, editables, state.Bricks, state.Editables,
-						func(id, _ string) string { return "/asset/" + id }, false, state.Objects),
+					"Doc":      view,
 				})
 			}
 			output, err := templates.Render("site/email.html", map[string]any{

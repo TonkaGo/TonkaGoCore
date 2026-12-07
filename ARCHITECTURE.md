@@ -147,9 +147,19 @@ Site zuordnen. Eine noch nicht angeschlossene Auswahlgrundlage liest
 Objekte und bestätigte Einwilligungen einer Site aus einem konsistenten
 Datenbank-Snapshot, prüft Klassen- und Pfadrechte und meldet Dubletten
 und Ausschlüsse. Sie unterstützt JSON-Filter, wählbaren Veröffentlichungs-
-status und nicht lokalisierte E-Mail-Felder. Snapshot-Erstellung und
-Dispatcher sind noch nicht angeschlossen. Jeder Versandversuch wird pro
-Empfänger protokolliert.
+status und nicht lokalisierte E-Mail-Felder. Ein noch nicht angeschlossener
+Kampagnenservice prüft einen Fingerabdruck der Empfängervorschau und rendert
+personalisierte Snapshots mit einem Abmeldelink der zugehörigen Site. Der
+Dispatcher ist noch nicht angeschlossen. Jeder Versandversuch wird pro
+Empfänger protokolliert. Die Newsletter-Verwaltung benötigt das globale
+Rollenrecht `newsletters.manage` sowie die jeweiligen Dokument-, Klassen-
+und Objektzugriffe; Administratoren umgehen diese Einschränkungen. Protokolle
+und Aktionen prüfen sämtliche Empfänger anhand ihrer aktuellen Klasse und
+ihres aktuellen Objektpfads. Fehlt das Dokument oder ein Empfänger, ist die
+Kampagne nur für Administratoren zugänglich. Eine manuelle Pause stoppt keine
+bereits laufende SMTP-Übergabe; ein Retry erfordert die Bestätigung des
+Duplikatrisikos. Die Admin-API ist vorbereitet, ihre Dienste aber noch nicht
+in der laufenden Anwendung verdrahtet.
 Snapshot-Daten enthalten personenbezogene
 Inhalte und müssen entsprechend geschützt und aufbewahrt werden.
 
@@ -648,6 +658,12 @@ Weitere (Areablock, Video, Tabelle) kommen später.
     `<div data-tonkago-editable data-name="headline" data-type="input">…Wert…</div>`.
     Namen, Typen und Werte werden dabei explizit escaped, weil die Methode `template.HTML` zurückgibt.
 - Editables in `block`-Wiederholungen bekommen hierarchische Namen (`sections:0.title`).
+- Area-Bricks können `settings` mit Select- und Asset-Ordnerfeldern
+  deklarieren; die Einstellungen liegen in den Brick-Daten und werden im
+  Studio separat bearbeitet. Ordnerfelder liefern dem Brick-Template die
+  URLs der direkt enthaltenen Bilder und prüfen beim Speichern die
+  Asset-Zugriffsrechte. Änderungen am Ordnerinhalt wirken auf die gerenderte
+  Seite; entfernte Ordner ergeben einen expliziten Renderfehler.
 - Der Renderer sammelt während des Renderns, welche Editables das Template tatsächlich verwendet. Das ist die Grundlage für „unbenutzte Editables aufräumen".
 - **Template-Auflösung:** Standard-Templates stammen aus dem eingebetteten Dateisystem, gleichnamige Dateien in `data/templates` überschreiben sie (siehe §15.1). Geparste Template-Sets werden gecacht und beim Ändern von Override-Dateien neu geladen.
 

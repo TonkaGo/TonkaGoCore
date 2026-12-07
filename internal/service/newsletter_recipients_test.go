@@ -54,7 +54,7 @@ func TestNewsletterRecipientPreview(t *testing.T) {
 	class := &core.ObjectClass{ID: 42, Key: "contact", Name: "Contact", Definition: json.RawMessage(`{"fields":[{"name":"email","type":"email"}]}`)}
 	document := &core.Document{ID: 7, SiteID: 2, Path: "/newsletter", Type: core.DocumentTypeEmail, Published: true}
 	selector := NewNewsletterRecipientSelector(source, testNewsletterClass{class}, testNewsletterDocument{document})
-	access := core.UserAccess{AllowedClasses: []string{"contact"}, Workspaces: []core.WorkspaceGrant{
+	access := core.UserAccess{AllowedClasses: []string{"contact"}, GlobalPermissions: map[string]bool{PermissionNewslettersManage: true}, Workspaces: []core.WorkspaceGrant{
 		{RoleID: 1, ElementType: core.ElementDocument, PathPrefix: "/", Rights: core.PathRights{View: true, Publish: true}},
 		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/", Rights: core.PathRights{List: true, View: true}},
 		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/private", Rights: core.PathRights{}},
@@ -77,6 +77,11 @@ func TestNewsletterRecipientPreview(t *testing.T) {
 		t.Fatalf("exclusion reasons: %+v", result.Excluded)
 	}
 
+	delete(access.GlobalPermissions, PermissionNewslettersManage)
+	if _, err := selector.Preview(context.Background(), access, filter); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("newsletter permission: %v", err)
+	}
+	access.GlobalPermissions[PermissionNewslettersManage] = true
 	access.AllowedClasses = []string{"other"}
 	if _, err := selector.Preview(context.Background(), access, filter); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("class restriction: %v", err)
@@ -99,7 +104,8 @@ func TestNewsletterRecipientPreviewRequiresDocumentRights(t *testing.T) {
 	document := &core.Document{ID: 1, SiteID: 1, Path: "/email", Type: core.DocumentTypeEmail, Published: true}
 	selector := NewNewsletterRecipientSelector(source, testNewsletterClass{class}, testNewsletterDocument{document})
 	filter := NewsletterRecipientFilter{DocumentID: 1, ClassID: 1, EmailField: "email", Data: json.RawMessage(`{}`)}
-	if _, err := selector.Preview(context.Background(), core.UserAccess{}, filter); !errors.Is(err, core.ErrForbidden) {
+	access := core.UserAccess{GlobalPermissions: map[string]bool{PermissionNewslettersManage: true}}
+	if _, err := selector.Preview(context.Background(), access, filter); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("document rights: %v", err)
 	}
 }

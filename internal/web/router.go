@@ -3,6 +3,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -503,6 +504,13 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	if err != nil {
 		return "", fmt.Errorf("site navigation: %w", err)
 	}
+	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+	view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
+		if s.State.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return s.State.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
+	})
 	data := map[string]any{
 		"Document": map[string]any{
 			"ID":        document.ID,
@@ -514,7 +522,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		},
 		// One-pass SSR: every area, brick and editable placement is
 		// baked into this single HTML response.
-		"Doc":        render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects),
+		"Doc":        view,
 		"SiteName":   siteName,
 		"Navigation": navigation,
 		"Form":       form,

@@ -17,24 +17,27 @@ import (
 // AppState bundles everything handlers need. Dependencies are wired in
 // cmd/tonkago; there is no mutable global state.
 type AppState struct {
-	PageControllers    *site.Registry
-	FormLimits         *store.FormRateLimits
-	NewsletterConsents *NewsletterConsentService
-	Config             Config
-	Pool               *pgxpool.Pool
-	Auth               *AuthService
-	Sessions           *scs.SessionManager
-	Classes            *ClassService
-	Objects            *ObjectService
-	Languages          *LanguageService
-	Users              *UserService
-	Settings           *SettingsService
-	Assets             *AssetService
-	Documents          *DocumentService
-	Thumbnails         *ThumbnailConfigService
-	WysiwygStyles      []WysiwygStyle
-	Bricks             *editables.Registry
-	Editables          *editables.Registry
+	PageControllers      *site.Registry
+	FormLimits           *store.FormRateLimits
+	NewsletterConsents   *NewsletterConsentService
+	NewsletterSelector   *NewsletterRecipientSelector
+	NewsletterCampaigns  *NewsletterCampaignService
+	NewsletterManagement *NewsletterManagement
+	Config               Config
+	Pool                 *pgxpool.Pool
+	Auth                 *AuthService
+	Sessions             *scs.SessionManager
+	Classes              *ClassService
+	Objects              *ObjectService
+	Languages            *LanguageService
+	Users                *UserService
+	Settings             *SettingsService
+	Assets               *AssetService
+	Documents            *DocumentService
+	Thumbnails           *ThumbnailConfigService
+	WysiwygStyles        []WysiwygStyle
+	Bricks               *editables.Registry
+	Editables            *editables.Registry
 	// Events fans element and job events out to the studio (SSE); nil
 	// in tests without a hub.
 	Events *events.Hub

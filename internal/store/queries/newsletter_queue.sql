@@ -149,3 +149,28 @@ WITH expired AS (
 )
 SELECT expired.id, expired.campaign_id FROM expired
 JOIN attempts ON attempts.delivery_id = expired.id;
+
+-- name: GetNewsletterCampaign :one
+SELECT * FROM newsletter_campaigns WHERE id = sqlc.arg(id);
+
+-- name: ListNewsletterCampaignsForDocument :many
+SELECT * FROM newsletter_campaigns
+WHERE document_id = sqlc.arg(document_id)
+ORDER BY id DESC;
+
+-- name: ListNewsletterDeliveryDetails :many
+SELECT delivery.id, delivery.object_id, delivery.recipient, delivery.status,
+       object.path AS object_path, class.key AS class_key, class.name AS class_name
+FROM newsletter_deliveries AS delivery
+LEFT JOIN objects AS object ON object.id = delivery.object_id AND object.type = 'object'
+LEFT JOIN object_classes AS class ON class.id = object.class_id
+WHERE delivery.campaign_id = sqlc.arg(campaign_id)
+ORDER BY delivery.id;
+
+-- name: ListNewsletterCampaignAttempts :many
+SELECT attempt.id, attempt.delivery_id, attempt.status, attempt.email_log_id,
+       attempt.error, attempt.started_at, attempt.completed_at
+FROM newsletter_delivery_attempts AS attempt
+JOIN newsletter_deliveries AS delivery ON delivery.id = attempt.delivery_id
+WHERE delivery.campaign_id = sqlc.arg(campaign_id)
+ORDER BY attempt.id;

@@ -26,10 +26,9 @@ var/
         └── render.html
 ```
 
-Beim ersten Start schreibt der Server die mitgelieferten Bricks
-(headline, richtext, image, link, gallery) als **Seeds** in
-`TONKAGO_BRICKS_DIR` — bestehende Dateien werden nie überschrieben,
-Betreiber können sie frei ändern, löschen und ergänzen.
+Das Brick-Starterset wird separat bereitgestellt; der Core schreibt keine
+Bricks in `TONKAGO_BRICKS_DIR`. Betreiber können die Erweiterungen frei
+ändern, löschen und ergänzen.
 
 Die **Grund-Editables** (input, textarea, wysiwyg, image, link) bleiben
 im Core eingebettet und sind vor Überschreibungen geschützt;
@@ -54,6 +53,48 @@ im Core eingebettet und sind vor Überschreibungen geschützt;
 - `fields[].type`: `input` (Studio-Input), `textarea` (Studio-Textarea),
   `wysiwyg` (Textarea, HTML wird beim Rendern zugelassen), `asset`
   (Drop-Ziel für Asset-Drag&Drop), `assetlist`, `link`
+
+### Brick-Einstellungen
+
+Optional deklariert `settings` Felder für den Einstellungsdialog des
+jeweiligen Blocks. Die Werte werden zusammen mit den anderen Brick-Daten
+gespeichert und sind im Template unter ihrem Namen verfügbar:
+
+```json
+{
+  "key": "gallery",
+  "label": "Galerie",
+  "fields": [{ "name": "asset_ids", "type": "assetlist" }],
+  "settings": [
+    { "name": "folder_id", "label": "Bilderordner", "type": "asset_folder" },
+    { "name": "color", "label": "Hintergrund", "type": "select", "options": [
+      { "value": "light", "label": "Hell" },
+      { "value": "dark", "label": "Dunkel" }
+    ] }
+  ]
+}
+```
+
+`select` speichert den gewählten Optionswert als String; `asset_folder`
+speichert die Asset-Ordner-ID als String. Bei einem gewählten Ordner stellt
+der Renderer unter `<name>_urls` die URLs der direkt enthaltenen Bilder
+bereit, ohne Unterordner. Ordner, seine Bildinhalte und die Auswahlwerte
+werden beim Speichern, Veröffentlichen und Wiederherstellen geprüft.
+Beim Speichern sind Listen- und Leserechte auf den Ordner sowie Leserechte
+auf seine direkten Bilder erforderlich. Veröffentlichte Galerien zeigen
+die aktuellen direkten Bilder; spätere Änderungen am Ordnerinhalt wirken
+sich somit auf die öffentliche Seite aus. Die Vorschau zeigt nur Bilder,
+die der angemeldete Benutzer lesen darf. Ein fehlender Ordner führt zu
+einem Renderfehler statt zu einer stillschweigend leeren Galerie.
+Ordnerreferenzen registrierter Brick-Typen erscheinen in der
+Abhängigkeitsanzeige; der Löschschutz berücksichtigt veröffentlichte
+Inhalte und Entwürfe. Erzwungenes Löschen kann trotzdem zu einem
+Renderfehler führen. Wird eine Brick-Erweiterung entfernt, können ihre
+Einstellungen nicht mehr als Ordnerreferenzen erkannt werden.
+Nicht mehr verfügbare Select-Werte müssen vor dem Speichern korrigiert
+werden. Ohne gewählten Ordner bleibt die bestehende manuelle Bilderliste
+der Beispielgalerie erhalten. Die Vorschau aktualisiert sich nach dem
+manuellen Speichern des Dokuments.
 
 ## View-Template (`render.html`)
 
@@ -124,7 +165,7 @@ Textausrichtung; andere Klassen und Inline-CSS werden entfernt.
 
 ## Laden und Neuladen
 
-- **Start:** Seeds → `LoadBricks($TONKAGO_BRICKS_DIR)`, `LoadEditables($TONKAGO_EDITABLES_DIR)`
+- **Start:** `LoadAreaBricks($TONKAGO_BRICKS_DIR)`, `LoadEditables($TONKAGO_EDITABLES_DIR)`
 - **Ohne Neustart:** Studio → Verwaltung → Erweiterungen neu laden
   (`POST /admin/api/v1/extensions/reload`, Recht `settings.manage`)
 - **API:** `GET /admin/api/v1/bricks`, `GET /admin/api/v1/editables`

@@ -148,6 +148,31 @@ func (s *AssetService) ListChildren(ctx context.Context, access core.UserAccess,
 	return s.assets.ListChildren(ctx, parentID)
 }
 
+// FolderImages returns visible image IDs directly inside an asset folder.
+func (s *AssetService) FolderImages(ctx context.Context, access core.UserAccess, folderID int64) ([]int64, error) {
+	folder, err := s.Get(ctx, access, folderID)
+	if err != nil {
+		return nil, fmt.Errorf("load asset folder: %w", err)
+	}
+	if folder == nil {
+		return nil, core.ErrNotFound
+	}
+	if folder.Type != core.AssetTypeFolder {
+		return nil, fmt.Errorf("%w: asset is not a folder", core.ErrInvalid)
+	}
+	children, err := s.ListChildren(ctx, access, folderID)
+	if err != nil {
+		return nil, fmt.Errorf("list asset folder: %w", err)
+	}
+	ids := make([]int64, 0, len(children))
+	for _, child := range children {
+		if child.Type == core.AssetTypeImage && access.Allows(core.ElementAsset, child.Path, core.RightView) {
+			ids = append(ids, child.ID)
+		}
+	}
+	return ids, nil
+}
+
 // Get returns an asset; it requires can_view.
 func (s *AssetService) Get(ctx context.Context, access core.UserAccess, id int64) (*core.Asset, error) {
 	asset, err := s.assets.Get(ctx, id)

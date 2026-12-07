@@ -41,6 +41,9 @@ func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserA
 	if s.selector == nil || s.mails == nil || s.mails.documents == nil || s.sites == nil || s.queue == nil {
 		return 0, preview, fmt.Errorf("newsletter campaigns unavailable")
 	}
+	if access.UserID < 1 {
+		return 0, preview, core.ErrForbidden
+	}
 	preview, err := s.selector.Preview(ctx, access, filter)
 	if err != nil {
 		return 0, preview, err
@@ -51,9 +54,6 @@ func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserA
 	}
 	if expectedFingerprint == "" || expectedFingerprint != fingerprint {
 		return 0, preview, fmt.Errorf("%w: newsletter audience changed; review it again", core.ErrConflict)
-	}
-	if access.UserID < 1 {
-		return 0, preview, core.ErrForbidden
 	}
 	if len(preview.Recipients) == 0 {
 		return 0, preview, fmt.Errorf("%w: no eligible newsletter recipients", core.ErrInvalid)
