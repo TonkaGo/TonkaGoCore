@@ -49,6 +49,7 @@ type NewsletterDuplicate struct {
 }
 
 type NewsletterRecipientPreview struct {
+	SiteID     int64
 	Recipients []NewsletterRecipient
 	Excluded   []NewsletterExcludedObject
 	Duplicates []NewsletterDuplicate
@@ -85,6 +86,7 @@ func (s *NewsletterRecipientSelector) Preview(ctx context.Context, access core.U
 	if document.Type != core.DocumentTypeEmail || !document.Published || document.SiteID < 1 {
 		return result, fmt.Errorf("%w: published site email required", core.ErrInvalid)
 	}
+	result.SiteID = document.SiteID
 	class, err := s.classes.Get(ctx, filter.ClassID)
 	if err != nil {
 		return result, fmt.Errorf("load newsletter class: %w", err)
