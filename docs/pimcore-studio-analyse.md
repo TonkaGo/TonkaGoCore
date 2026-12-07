@@ -1,6 +1,6 @@
 # Pimcore-Studio-Analyse → TonkaGo-Umsetzungsplan
 
-**Stand:** 2026-12-05 · **Status: Runde 1–4 vollständig umgesetzt** (Verwaltungs-Tabs, Element-Extras, Grid 2.0, Suche, AutoSave, Schedules, Edit-Lock, Feldsammlungen, Klassen-IO, Convert, Translations, Site-Verfeinerung — siehe AGENTS.md Projektstatus) · Basis: Pimcore Studio UI Bundle (`vendor/pimcore/studio-ui-bundle/assets/js/src/core`, Pimcore 2026.x, React 18 + Redux Toolkit Query + Ant Design + flexlayout-react + TanStack Table) im Projekt `landscapehunter.ch-2026-studio` · Vergleichsobjekt: TonkaGo (Go-Core + React-Studio in `studio/`).
+**Stand:** 2026-12-07 · **Status: Runde 1–4 + Editor/Thumbnails/Mail-Runde vollständig umgesetzt** (Verwaltungs-Tabs, Element-Extras, Grid 2.0, Suche, AutoSave, Schedules, Edit-Lock, Feldsammlungen, Klassen-IO, Convert, Translations, Site-Verfeinerung, WYSIWYG+htmlsan, webp-Thumbnails, SMTP-Mail mit Log, Klassen-Style-Elemente — siehe AGENTS.md Projektstatus) · Basis: Pimcore Studio UI Bundle (`vendor/pimcore/studio-ui-bundle/assets/js/src/core`, Pimcore 2026.x, React 18 + Redux Toolkit Query + Ant Design + flexlayout-react + TanStack Table) im Projekt `landscapehunter.ch-2026-studio` · Vergleichsobjekt: TonkaGo (Go-Core + React-Studio in `studio/`).
 
 Zweck: genau durchgearbeitete Funktionsanalyse des Pimcore Studio, Abgleich mit dem TonkaGo-Ist-Stand und ein verbindlicher Umsetzungsplan. Diese Datei ist die Arbeitsgrundlage für die Feature-Runden „Studio à la Pimcore“.
 
