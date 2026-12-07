@@ -233,11 +233,15 @@ func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, me
 // renderBody wraps the email body editables with the theme template
 // (site/email.html) when available.
 func (s *MailService) renderBody(ctx context.Context, document *core.Document, data map[string]any) (string, error) {
-	var builder strings.Builder
 	editables, err := s.documents.EmailBody(ctx, document)
 	if err != nil {
 		return "", fmt.Errorf("load email editables: %w", err)
 	}
+	return s.renderBodyWithEditables(ctx, document, editables, data)
+}
+
+func (s *MailService) renderBodyWithEditables(ctx context.Context, document *core.Document, editables []core.DocumentEditable, data map[string]any) (string, error) {
+	var builder strings.Builder
 	for _, editable := range editables {
 		var payload struct {
 			Text string `json:"text"`
