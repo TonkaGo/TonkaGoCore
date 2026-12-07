@@ -53,10 +53,11 @@ Workflows, neue Konventionen und entfernte Altlasten sofort nachziehen
   Tests + Doku-Update zusammen). Keine gemischten Commits („wip", „fixes").
 - Keine Geheimnisse (`.env.local`, Passwörter, Tokens) — `.gitignore`
   deckt `.env.local` ab; `.env` nur mit Platzhalterwerten committen.
-- Autoren-Identity: im WSL-Check-out ohne global git config **pro Command**
-  setzen:
+- **Neutrale Autoren-Identity:** Commits erscheinen öffentlich — niemals
+  privaten Namen/Adressen verwenden. Pro Repo setzen (einmalig):
   ```bash
-  git -c user.name="Manuel Kleinert" -c user.email="manuel@tonkago.dev" commit -m "..."
+  git config user.name "TonkaGo"
+  git config user.email "dev@tonkago.dev"
   ```
 
 ## 4. Arbeitseinheit: der Standard-Loop
@@ -93,7 +94,7 @@ Workflows, neue Konventionen und entfernte Altlasten sofort nachziehen
 
 ## 6. Skeleton (Kundenprojekt)
 
-- Liegt unter `/var/www/skeleton` (eigenes Repo, eigener Branch `main`).
+- Liegt unter `/var/www/skeleton` (eigenes Repo, Branch `master`).
 - Theme, Demo-Seiten und Demo-Setup-Skript leben **ausschließlich hier** —
   keine Theme-Dateien im Core.
 - Der Compose-Stack des Cores bindet das Skeleton-Theme optional ein:
@@ -109,7 +110,7 @@ Workflows, neue Konventionen und entfernte Altlasten sofort nachziehen
 
 ```bash
 # Core (ohne DB-Tests):
-export PATH=/home/manuel/.local/go/bin:/home/manuel/go/bin:$PATH
+export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"
 cd /var/www/tonkago
 gofmt -l .          # muss leer sein
 go vet ./...

@@ -13,6 +13,24 @@ und Aufräumen, Benutzer/Rollen mit Rechten pro Pfad.
 
 ---
 
+## Dokumentation
+
+| Dokument | Inhalt |
+|---|---|
+| [`README.md`](README.md) | Überblick, Schnellstart, Tests (diese Datei) |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Verbindliche Architektur (Schichten, Datenmodell, Sicherheit) |
+| [`AGENTS.md`](AGENTS.md) | Arbeitsstand, Entscheidungen, Arbeitsregeln (für Entwicklung/Agents) |
+| [`docs/deployment.md`](docs/deployment.md) | Betrieb: Konfiguration, Docker, Helm, Backups |
+| [`docs/bricks.md`](docs/bricks.md) | Bricks: Aufbau, Manifest, eigene Bricks schreiben |
+| [`docs/git.md`](docs/git.md) | Git-Workflow: Repos, Submodule, Commits, Releases |
+| [`docs/studio-analyse.md`](docs/studio-analyse.md) | Studio-Funktionsanalyse & Umsetzungsplan |
+| [`studio/README.md`](studio/README.md) | Studio: Struktur, Dev-Server, Build |
+| [`studio/docs/architecture.md`](studio/docs/architecture.md) | Studio-Architektur (Routing, Stores, API, Editier-Flows) |
+| [`studio/docs/styles.md`](studio/docs/styles.md) | Studio-Styling (SCSS-Partials, Design-Tokens) |
+| [`studio/docs/conventions.md`](studio/docs/conventions.md) | Studio-Konventionen |
+
+---
+
 ## Schnellstart (Docker)
 
 ```bash
@@ -35,7 +53,7 @@ TonkaGo-Studio öffnen: <http://localhost:8080/admin>
 ### Backend
 
 ```bash
-export PATH=/home/manuel/.local/go/bin:$PATH   # je nach Installation
+export PATH="$HOME/.local/go/bin:$PATH"        # je nach Go-Installation
 go build -o /tmp/tonkago ./cmd/tonkago
 
 # Datenbank starten

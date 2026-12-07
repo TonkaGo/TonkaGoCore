@@ -56,9 +56,9 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Dev-Umgebung (WSL, kein sudo)
 
-- Go **1.27.4** unter `/home/manuel/.local/go` (PATH-Zeile in
-  `.bashrc` gescheitert → Skripte und Commands nutzen absolute Pfade)
-- Tools in `/home/manuel/go/bin`: `golangci-lint`, `sqlc`,
+- Go unter `~/.local/go` (Pfad je nach Installation; Skripte und
+  Commands nutzen den absoluten Installationspfad)
+- Tools in `~/go/bin`: `golangci-lint`, `sqlc`,
   `govulncheck`
 - **Kein C-Compiler** → `go test -race` lokal nicht möglich;
   `scripts/test.sh` fällt ohne `-race` zurück (CI läuft mit `-race`)
@@ -96,8 +96,8 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Build/Test-Befehle
 
 ```bash
-# Go (IMMER diese Pfade, kein gcc auf dem Host):
-export PATH=/home/manuel/.local/go/bin:/home/manuel/go/bin:$PATH
+# Go (Pfad je nach Installation, kein gcc auf dem Host):
+export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"
 cd /var/www/tonkago
 gofmt -l .                 # muss leer sein
 go vet ./...
