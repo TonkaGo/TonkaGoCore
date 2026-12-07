@@ -21,7 +21,7 @@ type FieldTypeDefinition struct {
 	Type     FieldType
 	Validate FieldValidator
 	// RequiresOptions marks types whose definitions must carry at least
-	// one option (select and multiselect).
+	// one option (select, multiselect, and fieldcollection).
 	RequiresOptions bool
 }
 

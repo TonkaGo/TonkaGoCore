@@ -81,7 +81,47 @@ SET data = jsonb_set(data, ARRAY[sqlc.arg('new_name')]::text[], jsonb_build_arra
 WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text
   AND jsonb_typeof(data -> sqlc.arg('old_name')::text) <> 'array';
 
+-- name: MigrateWrapLocalizedObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(
+  data,
+  ARRAY[sqlc.arg('field_name')::text],
+  COALESCE(
+    (
+      SELECT jsonb_object_agg(
+        language,
+        CASE WHEN jsonb_typeof(value) = 'array' THEN value ELSE jsonb_build_array(value) END
+      )
+      FROM jsonb_each(data -> sqlc.arg('field_name')::text) AS localized_values(language, value)
+    ),
+    '{}'::jsonb
+  )
+)
+WHERE class_id = sqlc.arg('class_id')
+  AND jsonb_typeof(data -> sqlc.arg('field_name')::text) = 'object';
+
 -- name: MigrateDropObjectField :execrows
 UPDATE objects
 SET data = data - sqlc.arg('old_name')::text
 WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text;
+
+-- name: MigrateLocalizeObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(
+  data,
+  ARRAY[sqlc.arg('field_name')::text],
+  jsonb_build_object(sqlc.arg('language')::text, data -> sqlc.arg('field_name')::text)
+)
+WHERE class_id = sqlc.arg('class_id')
+  AND data ? sqlc.arg('field_name')::text
+  AND jsonb_typeof(data -> sqlc.arg('field_name')::text) IS DISTINCT FROM 'object';
+
+-- name: MigrateUnlocalizeObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(
+  data,
+  ARRAY[sqlc.arg('field_name')::text],
+  COALESCE(data -> sqlc.arg('field_name')::text -> sqlc.arg('language')::text, 'null'::jsonb)
+)
+WHERE class_id = sqlc.arg('class_id')
+  AND jsonb_typeof(data -> sqlc.arg('field_name')::text) = 'object';

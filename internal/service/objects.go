@@ -43,6 +43,12 @@ type ObjectVersionStore interface {
 	DeleteDraft(ctx context.Context, elementType core.ElementType, elementID, userID int64) (bool, error)
 }
 
+// DefaultLanguageProvider resolves the configured language used when an
+// older version crosses a localized/non-localized field boundary.
+type DefaultLanguageProvider interface {
+	DefaultLanguage(ctx context.Context) (string, error)
+}
+
 // ObjectService implements the object use cases: folder and object
 // creation, validated saves with version history, publish and unpublish,
 // restore and deletion. All content changes run through it, so nothing
@@ -51,6 +57,7 @@ type ObjectService struct {
 	objects     ObjectTreeStore
 	versions    ObjectVersionStore
 	classes     ObjectClassStore
+	languages   DefaultLanguageProvider
 	collections CollectionDefinitionLookup
 	emit        func(events.Event)
 	extras      extrasCleaner
@@ -73,6 +80,10 @@ func (s *ObjectService) SetCollectionStore(lookup CollectionDefinitionLookup) {
 
 func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
 	return &ObjectService{objects: objects, versions: versions, classes: classes}
+}
+
+func (s *ObjectService) SetDefaultLanguageProvider(provider DefaultLanguageProvider) {
+	s.languages = provider
 }
 
 // SetRecycleBin wires the recycle bin snapshot writer (optional).
@@ -233,6 +244,12 @@ func (s *ObjectService) CreateObject(ctx context.Context, access core.UserAccess
 	if err := requireRight(access, core.ElementObject, parentPathOf(parent), core.RightCreate); err != nil {
 		return core.Object{}, err
 	}
+	// Class whitelist (Pimcore users.classes parity): a non-empty
+	// AllowedClasses list from the user's roles restricts creation to
+	// those class keys (matched against the class key OR name).
+	if !access.IsAdmin && len(access.AllowedClasses) > 0 && !containsString(access.AllowedClasses, class.Key) && !containsString(access.AllowedClasses, class.Name) {
+		return core.Object{}, fmt.Errorf("%w: Klasse %q ist für diesen Benutzer nicht freigegeben", core.ErrForbidden, class.Name)
+	}
 
 	command, err := s.prepareCommand(ctx, definition, data, core.ObjectVersionCommand{
 		UserID:      userID,
@@ -391,10 +408,35 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	}
 	// Drop fields the current class no longer knows (rule 6).
 	data := make(map[string]any, len(source))
+	defaultLanguage := ""
 	for _, field := range class.Fields {
-		if value, present := source[field.Name]; present {
-			data[field.Name] = value
+		value, present := source[field.Name]
+		if !present {
+			continue
 		}
+		if field.Localized {
+			if _, localized := value.(map[string]any); !localized {
+				if defaultLanguage == "" {
+					defaultLanguage, err = s.defaultLanguageCode(ctx)
+					if err != nil {
+						return core.ObjectVersionResult{}, err
+					}
+				}
+				value = map[string]any{defaultLanguage: value}
+			}
+		} else if localizedValues, localized := value.(map[string]any); localized {
+			if defaultLanguage == "" {
+				defaultLanguage, err = s.defaultLanguageCode(ctx)
+				if err != nil {
+					return core.ObjectVersionResult{}, err
+				}
+			}
+			value, present = localizedValues[defaultLanguage]
+			if !present {
+				continue
+			}
+		}
+		data[field.Name] = value
 	}
 
 	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
@@ -407,7 +449,22 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+
 	return s.objects.SaveVersion(ctx, command)
+}
+
+func (s *ObjectService) defaultLanguageCode(ctx context.Context) (string, error) {
+	if s.languages == nil {
+		return "", fmt.Errorf("restore localized field data: default language provider is not configured")
+	}
+	code, err := s.languages.DefaultLanguage(ctx)
+	if err != nil {
+		return "", fmt.Errorf("restore localized field data: %w", err)
+	}
+	if strings.TrimSpace(code) == "" {
+		return "", fmt.Errorf("restore localized field data: configured default language is empty")
+	}
+	return code, nil
 }
 
 // Get returns an object by id; it requires can_view on its path.

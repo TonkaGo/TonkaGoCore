@@ -69,7 +69,9 @@ func isWysiwygClass(value string) bool {
 		return false
 	}
 	for _, char := range value[len(prefix):] {
-		if !(char >= 'a' && char <= 'z') && !(char >= '0' && char <= '9') && char != '-' && char != '_' {
+		asciiLetter := char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z'
+		asciiDigit := char >= '0' && char <= '9'
+		if !asciiLetter && !asciiDigit && char != '-' && char != '_' {
 			return false
 		}
 	}

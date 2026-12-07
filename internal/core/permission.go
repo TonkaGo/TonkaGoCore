@@ -39,13 +39,13 @@ const (
 
 // PathRights is the set of rights granted on a path.
 type PathRights struct {
-	List    bool
-	View    bool
-	Create  bool
-	Save    bool
-	Publish bool
-	Rename  bool
-	Delete  bool
+	List    bool `json:"list"`
+	View    bool `json:"view"`
+	Create  bool `json:"create"`
+	Save    bool `json:"save"`
+	Publish bool `json:"publish"`
+	Rename  bool `json:"rename"`
+	Delete  bool `json:"delete"`
 }
 
 // RightsNone grants nothing (default deny); RightsAll grants everything.
@@ -99,10 +99,10 @@ func (r PathRights) Union(other PathRights) PathRights {
 
 // WorkspaceGrant is one row of role_workspaces projected into the domain.
 type WorkspaceGrant struct {
-	RoleID      int64
-	ElementType ElementType
-	PathPrefix  string
-	Rights      PathRights
+	RoleID      int64       `json:"role_id"`
+	ElementType ElementType `json:"element_type"`
+	PathPrefix  string      `json:"path_prefix"`
+	Rights      PathRights  `json:"rights"`
 }
 
 // UserAccess holds everything needed to answer authorization questions for
@@ -113,6 +113,11 @@ type UserAccess struct {
 	IsAdmin           bool
 	GlobalPermissions map[string]bool
 	Workspaces        []WorkspaceGrant
+	// AllowedClasses is the class whitelist from the user's roles
+	// (Pimcore users.classes parity): an empty slice allows every
+	// class, a non-empty one restricts object creation to the listed
+	// class keys. Admins bypass it.
+	AllowedClasses []string
 }
 
 // WithUserID returns a copy with the given user id (audit fields).

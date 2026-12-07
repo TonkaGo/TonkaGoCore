@@ -3,6 +3,9 @@ SELECT code, name, is_default, active, fallback
 FROM languages
 ORDER BY is_default DESC, code;
 
+-- name: GetDefaultLanguage :one
+SELECT code FROM languages WHERE is_default = TRUE;
+
 -- name: GetLanguage :one
 SELECT code, name, is_default, active, fallback
 FROM languages WHERE code = $1;

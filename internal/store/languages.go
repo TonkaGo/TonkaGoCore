@@ -29,6 +29,14 @@ func (r *Languages) List(ctx context.Context) ([]Language, error) {
 	return mapLanguages(rows), nil
 }
 
+func (r *Languages) DefaultLanguage(ctx context.Context) (string, error) {
+	code, err := r.queries.GetDefaultLanguage(ctx)
+	if err != nil {
+		return "", mapError(err)
+	}
+	return code, nil
+}
+
 // ListActive returns only the active languages, default first.
 func (r *Languages) ListActive(ctx context.Context) ([]Language, error) {
 	all, err := r.List(ctx)

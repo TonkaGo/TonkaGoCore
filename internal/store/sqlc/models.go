@@ -260,9 +260,10 @@ type Relation struct {
 }
 
 type Role struct {
-	ID          int64
-	Name        string
-	Description *string
+	ID             int64
+	Name           string
+	Description    *string
+	AllowedClasses []string
 }
 
 type RolePermission struct {
@@ -282,12 +283,6 @@ type RoleWorkspace struct {
 	CanPublish  bool
 	CanRename   bool
 	CanDelete   bool
-}
-
-type Session struct {
-	Token  string
-	Data   []byte
-	Expiry pgtype.Timestamptz
 }
 
 type Setting struct {

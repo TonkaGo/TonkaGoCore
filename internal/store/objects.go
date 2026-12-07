@@ -448,8 +448,7 @@ func (r *Objects) Search(ctx context.Context, term string) ([]core.Object, error
 }
 
 // MigrateClassData applies field migrations to the object data of one
-// class in a single transaction (ARCHITECTURE.md §7): renames move the
-// values, incompatible changes drop them.
+// class in a single transaction (ARCHITECTURE.md §7).
 func (r *Objects) MigrateClassData(ctx context.Context, classID int64, operations []fields.MigrationOperation) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -457,6 +456,7 @@ func (r *Objects) MigrateClassData(ctx context.Context, classID int64, operation
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
+	defaultLanguage := ""
 
 	for _, operation := range operations {
 		var err error
@@ -473,11 +473,36 @@ func (r *Objects) MigrateClassData(ctx context.Context, classID int64, operation
 				OldName: operation.From,
 				NewName: []string{operation.To},
 			})
+		case "wrap_localized":
+			_, err = queries.MigrateWrapLocalizedObjectField(ctx, sqlc.MigrateWrapLocalizedObjectFieldParams{
+				ClassID:   &classID,
+				FieldName: operation.From,
+			})
 		case "drop":
 			_, err = queries.MigrateDropObjectField(ctx, sqlc.MigrateDropObjectFieldParams{
 				ClassID: &classID,
 				OldName: operation.From,
 			})
+		case "localize", "unlocalize":
+			if defaultLanguage == "" {
+				defaultLanguage, err = queries.GetDefaultLanguage(ctx)
+				if err != nil {
+					return fmt.Errorf("get configured default language: %w", mapError(err))
+				}
+			}
+			if operation.Kind == "localize" {
+				_, err = queries.MigrateLocalizeObjectField(ctx, sqlc.MigrateLocalizeObjectFieldParams{
+					ClassID:   &classID,
+					FieldName: operation.From,
+					Language:  defaultLanguage,
+				})
+			} else {
+				_, err = queries.MigrateUnlocalizeObjectField(ctx, sqlc.MigrateUnlocalizeObjectFieldParams{
+					ClassID:   &classID,
+					FieldName: operation.From,
+					Language:  defaultLanguage,
+				})
+			}
 		default:
 			err = fmt.Errorf("unknown migration operation: %s", operation.Kind)
 		}

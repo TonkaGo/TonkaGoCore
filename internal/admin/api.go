@@ -458,6 +458,7 @@ func apiCreateClass(state *service.AppState) http.HandlerFunc {
 		var request struct {
 			Name       string          `json:"name"`
 			Key        string          `json:"key"`
+			GroupName  string          `json:"group_name"`
 			Definition json.RawMessage `json:"definition"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
@@ -468,6 +469,13 @@ func apiCreateClass(state *service.AppState) http.HandlerFunc {
 		if err != nil {
 			respondError(w, r, err)
 			return
+		}
+		if request.GroupName != "" {
+			class, err = state.Classes.UpdateIdentity(r.Context(), access, class.ID, class.Name, request.GroupName)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
 		}
 		writeJSON(w, http.StatusCreated, map[string]any{
 			"id":         class.ID,
@@ -513,6 +521,8 @@ func apiUpdateClass(state *service.AppState) http.HandlerFunc {
 		var request struct {
 			Definition      json.RawMessage `json:"definition"`
 			ConfirmDataLoss bool            `json:"confirm_data_loss"`
+			Name            *string         `json:"name"`
+			GroupName       *string         `json:"group_name"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -522,6 +532,21 @@ func apiUpdateClass(state *service.AppState) http.HandlerFunc {
 		if err != nil {
 			respondError(w, r, err)
 			return
+		}
+		if request.Name != nil || request.GroupName != nil {
+			name := class.Name
+			groupName := class.GroupName
+			if request.Name != nil {
+				name = *request.Name
+			}
+			if request.GroupName != nil {
+				groupName = *request.GroupName
+			}
+			class, err = state.Classes.UpdateIdentity(r.Context(), access, id, name, groupName)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
 		}
 		classResponse(w, r, state, class, http.StatusOK)
 	}

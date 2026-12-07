@@ -300,6 +300,13 @@ func ParseClassDefinition(raw any) (ClassDefinition, error) {
 				return ClassDefinition{}, invalidProperty("layout", "field not present in layout: "+field.Name)
 			}
 		}
+		fieldIndexes := make(map[string]int, len(fields))
+		for i := range fields {
+			fieldIndexes[fields[i].Name] = i
+		}
+		for _, node := range layout {
+			applyLocalizedLayoutFields(node, false, fields, fieldIndexes)
+		}
 	}
 
 	return ClassDefinition{Name: name, Fields: fields, Layout: layout}, nil
@@ -469,7 +476,7 @@ func parseLayoutNode(
 		return LayoutNode{}, invalidProperty(context+".type", "must be a string")
 	}
 	switch nodeType {
-	case "field", "tabs", "tab", "panel", "group", "heading", "note", "separator":
+	case "field", "tabs", "tab", "panel", "group", "localizedfields", "heading", "note", "separator":
 	default:
 		return LayoutNode{}, invalidProperty(context+".type", "unknown layout node type: "+nodeType)
 	}
@@ -536,7 +543,7 @@ func parseLayoutNode(
 		if hasChildren {
 			return LayoutNode{}, invalidProperty(context+".children", "field nodes cannot have children")
 		}
-	case "tabs", "tab", "panel", "group":
+	case "tabs", "tab", "panel", "group", "localizedfields":
 		if nodeType == "tabs" && len(childEntries) == 0 {
 			return LayoutNode{}, invalidProperty(context+".children", "tabs must contain at least one tab")
 		}
@@ -560,6 +567,9 @@ func parseLayoutNode(
 			}
 			node.Children = append(node.Children, parsed)
 		}
+		if nodeType == "localizedfields" && node.Title == "" && node.TitleKey == "" {
+			node.Title = "Lokalisierte Felder"
+		}
 	case "heading", "note", "separator":
 		if node.Field != "" || hasChildren {
 			return LayoutNode{}, invalidProperty(context, "leaf layout nodes cannot have a field or children")
@@ -569,6 +579,18 @@ func parseLayoutNode(
 		}
 	}
 	return node, nil
+}
+
+func applyLocalizedLayoutFields(node LayoutNode, localized bool, fields []FieldDefinition, indexes map[string]int) {
+	localized = localized || node.Type == "localizedfields"
+	if localized && node.Type == "field" {
+		if index, found := indexes[node.Field]; found {
+			fields[index].Localized = true
+		}
+	}
+	for _, child := range node.Children {
+		applyLocalizedLayoutFields(child, localized, fields, indexes)
+	}
 }
 
 func parseTranslationKey(object map[string]any, property, context string) (string, error) {

@@ -129,6 +129,35 @@ func TestParsesClassLayoutAndTranslationKeys(t *testing.T) {
 	}
 }
 
+func TestLocalizedFieldsLayoutMarksNestedFieldsLocalized(t *testing.T) {
+	definition, err := ParseClassDefinition(jsonValue(t, `{
+		"fields": [
+			{ "name": "title", "type": "input" },
+			{ "name": "slug", "type": "input" }
+		],
+		"layout": [
+			{ "type": "localizedfields", "children": [
+				{ "type": "group", "title": "Content", "children": [
+					{ "type": "field", "field": "title" }
+				] }
+			] },
+			{ "type": "field", "field": "slug" }
+		]
+	}`))
+	if err != nil {
+		t.Fatalf("definition is valid: %v", err)
+	}
+	if title := definition.Field("title"); title == nil || !title.Localized {
+		t.Fatalf("title should inherit localization from its container: %+v", title)
+	}
+	if slug := definition.Field("slug"); slug == nil || slug.Localized {
+		t.Fatalf("slug should remain non-localized: %+v", slug)
+	}
+	if definition.Layout[0].Title != "Lokalisierte Felder" {
+		t.Fatalf("container title = %q", definition.Layout[0].Title)
+	}
+}
+
 func TestRejectsInvalidLayoutFieldReferences(t *testing.T) {
 	tests := []struct {
 		name   string

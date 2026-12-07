@@ -118,3 +118,43 @@ func TestSelectToMultiselectWrapsValues(t *testing.T) {
 		t.Fatalf("operations = %+v", operations)
 	}
 }
+
+func TestLocalizationChangeBuildsSafeMigrationAndWarnsOnFlatten(t *testing.T) {
+	old := decodeClass(t, `{"fields":[{"name":"title","type":"input"}]}`)
+	localized := decodeClass(t, `{"fields":[{"name":"title","type":"input"}],"layout":[{"type":"localizedfields","children":[{"type":"field","field":"title"}]}]}`)
+	changes := DiffClassDefinition(old, localized)
+	if len(changes) != 1 || changes[0].Kind != ChangeLocalizedChanged || !changes[0].Migratable {
+		t.Fatalf("localization changes = %+v", changes)
+	}
+
+	if DataLoss(changes) {
+		t.Fatal("localizing a scalar field should preserve its value")
+	}
+	operations := BuildMigrationOperations(changes)
+	if len(operations) != 1 || operations[0].Kind != "localize" || operations[0].From != "title" {
+		t.Fatalf("localization operations = %+v", operations)
+	}
+
+	flattened := decodeClass(t, `{"fields":[{"name":"title","type":"input"}],"layout":[{"type":"field","field":"title"}]}`)
+	changes = DiffClassDefinition(localized, flattened)
+	if len(changes) != 1 || changes[0].Kind != ChangeLocalizedChanged || changes[0].Migratable {
+		t.Fatalf("flatten changes = %+v", changes)
+	}
+	if !DataLoss(changes) || changes[0].Reason == "" {
+		t.Fatalf("flattening should warn about discarded translations: %+v", changes)
+	}
+	operations = BuildMigrationOperations(changes)
+	if len(operations) != 1 || operations[0].Kind != "unlocalize" {
+		t.Fatalf("flatten operations = %+v", operations)
+	}
+}
+
+func TestLocalizedSelectConversionWrapsEachLanguageValue(t *testing.T) {
+	old := decodeClass(t, `{"fields":[{"name":"category","type":"select","options":["A","B"],"localized":true}]}`)
+	new := decodeClass(t, `{"fields":[{"name":"category","type":"multiselect","options":["A","B"],"localized":true}]}`)
+	changes := DiffClassDefinition(old, new)
+	operations := BuildMigrationOperations(changes)
+	if len(operations) != 1 || operations[0].Kind != "wrap_localized" {
+		t.Fatalf("operations = %+v", operations)
+	}
+}

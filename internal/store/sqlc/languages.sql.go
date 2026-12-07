@@ -30,6 +30,17 @@ func (q *Queries) DeleteLanguage(ctx context.Context, code string) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const getDefaultLanguage = `-- name: GetDefaultLanguage :one
+SELECT code FROM languages WHERE is_default = TRUE
+`
+
+func (q *Queries) GetDefaultLanguage(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, getDefaultLanguage)
+	var code string
+	err := row.Scan(&code)
+	return code, err
+}
+
 const getLanguage = `-- name: GetLanguage :one
 SELECT code, name, is_default, active, fallback
 FROM languages WHERE code = $1
