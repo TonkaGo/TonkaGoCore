@@ -85,6 +85,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 | Logging | `log/slog` (nur Global-Level aus `TONKAGO_LOG`) |
 | Runtime-Image | debian:bookworm-slim + curl + webp, UID/GID 10001 |
 | Lizenz | MIT, bleibt Open Source |
+| Git-Identity | **Neutral:** pro Repo `user.name=TonkaGo` / `user.email=dev@tonkago.dev`; keine privaten Namen, Pfade oder Kundendaten in Commits/Docs |
 
 ## Als Nächstes
 
