@@ -101,6 +101,27 @@ teilen denselben Code-Pfad:
   ansetzt; `Select` rendert eine echte Auswahl, der Wert liegt auf
   `{{ .Doc.Value "name" }}`.
 
+## WYSIWYG-Formatvorlagen
+
+Das Studio bietet sichere Standardformate und lädt zusätzliche
+Projektvorlagen aus `templates/site/wysiwyg-styles.json`:
+
+```json
+{
+  "styles": [
+    { "label": "Einleitung", "tag": "p", "class": "tonkago-rte-lead" },
+    { "label": "Hinweis", "tag": "p", "class": "tonkago-rte-note" }
+  ]
+}
+```
+
+Die `class` muss mit `tonkago-rte-` beginnen. Definiere die zugehörigen
+CSS-Regeln im Site-Theme. Erlaubte Tags sind Absätze, Überschriften,
+Zitat und Code (`p`, `h1`–`h6`, `blockquote`, `pre`). Die Datei wird beim
+Serverstart validiert und geladen; nach Änderungen den Server neu starten.
+Der HTML-Sanitizer erhält nur diese sichere Klassenfamilie und
+Textausrichtung; andere Klassen und Inline-CSS werden entfernt.
+
 ## Laden und Neuladen
 
 - **Start:** Seeds → `LoadBricks($TONKAGO_BRICKS_DIR)`, `LoadEditables($TONKAGO_EDITABLES_DIR)`

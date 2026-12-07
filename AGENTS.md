@@ -11,6 +11,10 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 - **Stand:** 2026-12-07
 - **Aktuelle Phase:** Studio à la ReferenceCMS — Runde 1–4 + Editor/Thumbnails/Mail-Runde abgeschlossen.
+  Lokaler Docker-Dev-Workflow ergänzt: `scripts/dev.sh` lädt bevorzugt
+  `.env.local`, baut das Dev-Image und stellt Postgres lokal nur an
+  `127.0.0.1` bereit. Keine Registry-Veröffentlichung oder
+  Produktionsauslieferung.
   Grundlage: `docs/ReferenceCMS-studio-analyse.md` (volle Analyse des
   ReferenceCMS Studio UI Bundles im Projekt landscapehunter.ch-2026-studio:
   ~45 Module, Architektur-Muster, Funktionsvergleich, Priorisierung).
@@ -89,7 +93,13 @@ Nächstes kommt, welche Entscheidungen gelten.
   `DocumentService.SetBricks` und in Object-Feldern `wysiwyg`;
   Studio-Editor `wysiwyg.ts` mit Quill-artiger Toolbar (undo/redo, H2/
   H3, B/I, Ausrichtung, Listen, Einzug, Zitat, Link, Format entfernen)
-  im Iframe), Bild-Editable mit alt/title/link-Feldern
+  im Iframe; projektspezifische Formatvorlagen aus
+  `templates/site/wysiwyg-styles.json` werden über die authentifizierte
+  `GET /wysiwyg/styles`-API geladen und zusammen mit Theme-CSS sowie
+  selbst gehosteten Material-Symbol-Icons ins Iframe injiziert; der
+  Sanitizer erhält sichere `text-align`-Werte und `tonkago-rte-*`-
+  Klassen; Toolbar bietet Copy/Cut/Paste mit verständlichem Feedback),
+  Bild-Editable mit alt/title/link-Feldern
   (`data-tonkago-data` im Editmode), Thumbnails ReferenceCMS-artig erweitert
   (Migration 0027: Formate `webp`/`auto` + `high_resolution` 0,5x–3x;
   webp-Encoding über cwebp-Binary im Runtime-Image — Dockerfile
@@ -517,13 +527,13 @@ bun run typecheck && bun run build
 # Nach jeder Studio-Änderung für den lokalen Browser-Test:
 # das laufende Compose-Image neu bauen/ersetzen und /healthz + /readyz prüfen.
 # Dabei den vorhandenen Session-Secret des Containers beibehalten, nicht ersetzen.
-CONTAINER="$(docker compose ps -q tonkago)"
+CONTAINER="$(bash ./scripts/dev.sh ps -q tonkago)"
 while IFS= read -r entry; do
   case "$entry" in TONKAGO_*|POSTGRES_PASSWORD=*) export "$entry";; esac
 done < <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER")
 test -n "$TONKAGO_SESSION_SECRET"
-docker compose build tonkago
-docker compose up -d --no-deps tonkago
+bash ./scripts/dev.sh build tonkago
+bash ./scripts/dev.sh up -d --no-deps tonkago
 for attempt in {1..30}; do
   if curl -fsS http://127.0.0.1:8080/readyz >/dev/null; then break; fi
   sleep 2

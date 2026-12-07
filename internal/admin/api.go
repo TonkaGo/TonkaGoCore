@@ -194,6 +194,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/documents/areas", apiDocumentAreas(state))
 	api.Get("/bricks", apiBrickTypes(state))
 	api.Get("/editables", apiEditableTypes(state))
+	api.Get("/wysiwyg/styles", apiWysiwygStyles(state))
 	api.Post("/extensions/reload", apiWithCSRF(state, apiReloadExtensions(state)))
 	api.Post("/documents", apiWithCSRF(state, apiCreateDocument(state)))
 	api.Get("/documents/{id}", apiGetDocument(state))

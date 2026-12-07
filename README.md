@@ -16,14 +16,15 @@ und Aufräumen, Benutzer/Rollen mit Rechten pro Pfad.
 ## Schnellstart (Docker)
 
 ```bash
-cp .env.example .env          # TONKAGO_SESSION_SECRET setzen (>= 64 Zeichen)
-docker compose up -d --build  # baut Backend + TonkaGo-Studio
+test -f .env.local || cp .env.example .env.local  # nur einmal; Secret sicher ersetzen
+bash ./scripts/dev.sh            # baut und startet Backend + TonkaGo-Studio
+bash ./scripts/dev.sh ps
 ```
 
 Ersten Benutzer anlegen (Passwort kommt aus der Umgebung, nie als Argument):
 
 ```bash
-docker compose exec -e TONKAGO_USER_PASSWORD='change-me-please' tonkago \
+bash ./scripts/dev.sh exec -e TONKAGO_USER_PASSWORD='change-me-please' tonkago \
   /app/tonkago user create admin admin@example.com Administrator --admin
 ```
 
@@ -38,7 +39,7 @@ export PATH=/home/manuel/.local/go/bin:$PATH   # je nach Installation
 go build -o /tmp/tonkago ./cmd/tonkago
 
 # Datenbank starten
-docker compose up -d postgres
+bash ./scripts/dev.sh up -d postgres
 
 # konfigurieren (Auswahl)
 export TONKAGO_DATABASE_URL='postgres://tonkago:tonkago@localhost:5432/tonkago'
@@ -52,12 +53,12 @@ export TONKAGO_COOKIE_SECURE=false              # nur für lokales HTTP
 ### TonkaGo-Studio (React-Dev-Server)
 
 ```bash
-cd frontend
+cd studio
 bun install
 bun run dev                                    # http://localhost:5173
 ```
 
-`frontend/.env.local` (Beispiel steht in `frontend/.env.example`):
+`studio/.env.local` (Vorlage: `studio/.env.example`):
 
 ```
 VITE_API_BASE_URL=http://localhost:8080
@@ -79,7 +80,7 @@ sqlc generate              # nach Query-/Schema-Änderungen
 Frontend:
 
 ```bash
-cd frontend
+cd studio
 bun run typecheck          # tsc --noEmit
 bun run build              # Produktionsbuild nach dist/
 ```

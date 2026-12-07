@@ -71,17 +71,17 @@ limits the page lifetime. `tonkago cache clear` empties the Redis cache
 ## Docker Compose
 
 ```bash
-cp .env.example .env
-# edit .env: set TONKAGO_SESSION_SECRET (>=64 chars) and, if needed, the database URL
-docker compose up -d --build
-docker compose ps
+test -f .env.local || cp .env.example .env.local
+# TONKAGO_SESSION_SECRET sicher ersetzen; für Compose ist die DB-URL auf postgres gesetzt
+bash ./scripts/dev.sh
+bash ./scripts/dev.sh ps
 ```
 
 Create the first admin user (the password is read from the environment, never
 from the command line):
 
 ```bash
-docker compose exec -e TONKAGO_USER_PASSWORD='change-me-please' tonkago \
+bash ./scripts/dev.sh exec -e TONKAGO_USER_PASSWORD='change-me-please' tonkago \
   /app/tonkago user create admin admin@example.com Administrator --admin
 ```
 

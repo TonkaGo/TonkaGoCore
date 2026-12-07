@@ -186,6 +186,10 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	if err != nil {
 		return fmt.Errorf("loading templates: %w", err)
 	}
+	wysiwygStyles, err := service.LoadWysiwygStyles(config.ThemesDir)
+	if err != nil {
+		return fmt.Errorf("loading WYSIWYG styles: %w", err)
+	}
 
 	// Brick extensions live ONLY on disk (TONKAGO_BRICKS_DIR) and come
 	// from the separate TonkaGoBricks repository (ReferenceCMS-style area
@@ -302,6 +306,7 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	defer jobManager.Close()
 
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries)))
+	state.WysiwygStyles = wysiwygStyles
 	state.Bricks = bricksRegistry
 	state.Editables = editablesRegistry
 	state.Events = hub

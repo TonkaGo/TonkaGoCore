@@ -30,3 +30,11 @@ func TestSanitizeDropsStylesAndClasses(t *testing.T) {
 		t.Fatalf("sanitize = %q", out)
 	}
 }
+
+func TestSanitizeKeepsSafeAlignmentAndProjectStyles(t *testing.T) {
+	out := Sanitize(`<p style="text-align: center; color:red" class="tonkago-rte-lead evil">Text</p><h2 style="text-align:justify;background:url(javascript:evil)">Titel</h2>`)
+	want := `<p style="text-align: center" class="tonkago-rte-lead">Text</p><h2 style="text-align: justify">Titel</h2>`
+	if out != want {
+		t.Fatalf("sanitize = %q, want %q", out, want)
+	}
+}
