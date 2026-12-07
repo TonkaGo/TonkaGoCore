@@ -11,6 +11,30 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 - **Stand:** 2026-12-07
 - **Aktuelle Phase:** Studio à la ReferenceCMS — Runde 1–4 + Editor/Thumbnails/Mail-Runde abgeschlossen.
+  Klassenlayout-Editor neu aufgebaut: links eine verschachtelte
+  Klassenstruktur mit Rechtsklick-Menüs für Feld-/Layout-Erstellung,
+  Entfernen und Öffnen; Drag-and-drop verschiebt Elemente im Baum.
+  Rechts erscheinen je nach Auswahl Klassen-Grundeinstellungen,
+  Feldeigenschaften oder Layout-Eigenschaften. Name und Gruppe werden
+  mitgespeichert; die rekursiven Menüs verwenden die gemeinsame
+  TreeContextMenu-Komponente und verschachtelte Stufen werden nicht
+  mehr durch das Scrollen ihrer Eltern abgeschnitten. OpenAPI und
+  API-Tests aktualisiert. Studio-Tests,
+  Build und Admin-API-Tests grün; Compose aktualisiert, Health-Checks
+  erfolgreich.
+  Feldtypen im Kontextmenü sind nach Text, Zahlen, Datum, Auswahl,
+  Relationen, Medien und strukturierten Daten gruppiert. Der neue
+  verschachtelbare Layouttyp „Lokalisierte Felder“ macht Nachfahren
+  mehrsprachig; beim manuellen Verschieben werden bisherige Werte in
+  die konfigurierte Standardsprache migriert. Beim Rückverschieben
+  bleibt nur diese Sprache erhalten und es ist eine Datenverlust-
+  Bestätigung nötig. Alte Versions-Snapshots werden beim Restore gemäß
+  der aktuellen Lokalisierung transformiert. Studio-Build/Tests,
+  Go-Tests und Postgres-gestützte Service-/Admin-Tests grün; Compose
+  neu gebaut, `/healthz` und `/readyz` erfolgreich.
+  Objektformulare aus neuen Klassenlayouts umbrechen ihre Tab-Unter-
+  navigation jetzt in weitere Zeilen, statt sie horizontal abzuschneiden
+  oder mit einem Scrollbalken darzustellen.
   **Demo-Runde:** Skeleton-Theme „Tonka-Rösterei" (Farbwelt aus dem
   Logo: Espresso/Karamell/Amber) mit `site/pages/demo.html` — alle
   Basis-Editables (2× Input, 2× Textarea, Wysiwyg, Link, Image mit
@@ -26,6 +50,21 @@ Nächstes kommt, welche Entscheidungen gelten.
   Editables-Payload, Publish, Public-Verify) — läuft grün gegen
   127.0.0.1:8080, Demo-Seite dokument 28 unter `/demo`.
   Studio-Palette auf Logo-Farben umgestellt (`_variables.scss`).
+  **DB-Hardening-Runde (ReferenceCMS-Modellvergleich):** Migration 0029 —
+  tote `tower_sessions`-Tabelle (0002) gedroppt, `og_image_asset_id`
+  bekommt FK + Index wie die Link-Spalten, `roles.allowed_classes`
+  (ReferenceCMS `users.classes`-Parität: Rolle kann Objekt-Klassen
+  einschränken, Union über Rollen, leere Liste = alle; Check in
+  `ObjectService.CreateObject` via `UserAccess.AllowedClasses`).
+  **Dependencies decken jetzt Editables→Assets ab** (Delete-Guard- und
+  ReferenceCMS-Dependencies-Parität): `DependencyDocumentEditableAssetRefs`
+  + `DependencyRequiredByEditables` scannen Live- UND Draft-Editables
+  nach `asset_id`/`asset_ids` (flach + über `$.**`-JSON-Pfad für
+  Brick-Payloads); Requires-Bug im Document-Pfad gefixt (Self-Edge).
+  `core.WorkspaceGrant`/`PathRights` haben JSON-Tags (Rollen-API).
+  Tests: Dependencies-Editable-Coverage (Required-By, Delete-Guard,
+  Requires, Edge verschwindet nach Re-Publish) + Role-Allowed-Classes
+  (Whitelist blockt/liftet), Migrationszähler 29.
   Lokaler Docker-Dev-Workflow ergänzt: `scripts/dev.sh` lädt bevorzugt
   `.env.local`, baut das Dev-Image und stellt Postgres lokal nur an
   `127.0.0.1` bereit. Keine Registry-Veröffentlichung oder
@@ -134,7 +173,18 @@ Nächstes kommt, welche Entscheidungen gelten.
   ObjectTab rendert Label, Tooltip und Spaltenbreite), Klassenlayouts
   (separater Layoutbaum mit Gruppen, Panels, Tabs, Überschriften,
   Hinweisen und Trennern; Feldreferenzen werden serverseitig genau
-  einmal validiert; Übersetzungsschlüssel für Labels/Hinweise), per
+  einmal validiert; Designer mit linker Feldtypen-Palette über den
+  Layout-Elementen, Anlegen per Klick/Drag-and-drop und sichtbaren
+  Ablagezonen, nicht platzierte Bestandsfelder bleiben einfügbar,
+  Feldeinstellungen sind anfangs eingeklappt und lassen sich über den
+  Feldtitel direkt darunter öffnen/schließen; Optionen erscheinen nur
+  bei Typen mit Optionsbedarf, erlaubte Klassen nur bei Relationen,
+  Auf-/Ab-Sortierung;
+  Klassenaktionen
+  (Speichern/Verwerfen) als sticky Aktionsleiste am unteren Tab-Rand,
+  Verwerfen bestätigt und schließt den Tab ohne die gespeicherte Klasse
+  zu löschen;
+  Übersetzungsschlüssel für Labels/Hinweise), per
   Feld mehrsprachigen Objektwerten mit dauerhaftem Sprachumschalter und
   fixierter Aktionsleiste. Das Layout ändert weder Objekt-Daten noch
   Version-Snapshots; alte Klassen bleiben flach darstellbar. Zudem

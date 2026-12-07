@@ -12,22 +12,24 @@ import "fmt"
 type FieldChangeKind string
 
 const (
-	ChangeUnchanged   FieldChangeKind = "unchanged"
-	ChangeAdded       FieldChangeKind = "added"
-	ChangeRemoved     FieldChangeKind = "removed"
-	ChangeRenamed     FieldChangeKind = "renamed"
-	ChangeTypeChanged FieldChangeKind = "type_changed"
+	ChangeUnchanged        FieldChangeKind = "unchanged"
+	ChangeAdded            FieldChangeKind = "added"
+	ChangeRemoved          FieldChangeKind = "removed"
+	ChangeRenamed          FieldChangeKind = "renamed"
+	ChangeTypeChanged      FieldChangeKind = "type_changed"
+	ChangeLocalizedChanged FieldChangeKind = "localized_changed"
 )
 
 // FieldChange is the analysis of one field of a class update.
 type FieldChange struct {
-	Kind      FieldChangeKind
-	OldName   string
-	NewName   string
-	OldType   string
-	NewType   string
-	Localized bool
-	Required  bool
+	Kind         FieldChangeKind
+	OldName      string
+	NewName      string
+	OldType      string
+	NewType      string
+	Localized    bool
+	NewLocalized bool
+	Required     bool
 	// Migratable reports whether the stored values survive the change
 	// (renames move the values, compatible type changes keep them).
 	Migratable bool
@@ -38,7 +40,8 @@ type FieldChange struct {
 // DataLoss reports whether at least one change drops stored values.
 func DataLoss(changes []FieldChange) bool {
 	for _, change := range changes {
-		if (change.Kind == ChangeRemoved || change.Kind == ChangeTypeChanged) && !change.Migratable {
+		if (change.Kind == ChangeRemoved || change.Kind == ChangeTypeChanged ||
+			change.Kind == ChangeLocalizedChanged) && !change.Migratable {
 			return true
 		}
 	}
@@ -58,28 +61,36 @@ func DiffClassDefinition(old, new ClassDefinition) []FieldChange {
 			newField := new.Fields[newIndex]
 			usedNew[newIndex] = true
 			if oldField.FieldType == newField.FieldType {
-				changes = append(changes, FieldChange{
-					Kind: ChangeUnchanged, OldName: oldField.Name, NewName: newField.Name,
-					OldType: string(oldField.FieldType), NewType: string(newField.FieldType),
-					Localized: oldField.Localized, Required: oldField.Required, Migratable: true,
-				})
+				if oldField.Localized != newField.Localized {
+					changes = append(changes, localizationChange(oldField, newField))
+				} else {
+					changes = append(changes, FieldChange{
+						Kind: ChangeUnchanged, OldName: oldField.Name, NewName: newField.Name,
+						OldType: string(oldField.FieldType), NewType: string(newField.FieldType),
+						Localized: oldField.Localized, NewLocalized: newField.Localized,
+						Required: oldField.Required, Migratable: true,
+					})
+				}
 				continue
 			}
 			if migratable, reason := typeCompatibility(oldField.FieldType, newField.FieldType); migratable {
 				changes = append(changes, FieldChange{
 					Kind: ChangeTypeChanged, OldName: oldField.Name, NewName: newField.Name,
 					OldType: string(oldField.FieldType), NewType: string(newField.FieldType),
-					Localized: oldField.Localized, Required: oldField.Required,
+					Localized: oldField.Localized, NewLocalized: newField.Localized, Required: oldField.Required,
 					Migratable: true, Reason: reason,
 				})
-				continue
+			} else {
+				changes = append(changes, FieldChange{
+					Kind: ChangeTypeChanged, OldName: oldField.Name, NewName: newField.Name,
+					OldType: string(oldField.FieldType), NewType: string(newField.FieldType),
+					Localized: oldField.Localized, NewLocalized: newField.Localized, Required: oldField.Required, Migratable: false,
+					Reason: fmt.Sprintf("Typwechsel %s → %s kann die Werte nicht erhalten", oldField.FieldType, newField.FieldType),
+				})
 			}
-			changes = append(changes, FieldChange{
-				Kind: ChangeTypeChanged, OldName: oldField.Name, NewName: newField.Name,
-				OldType: string(oldField.FieldType), NewType: string(newField.FieldType),
-				Localized: oldField.Localized, Required: oldField.Required, Migratable: false,
-				Reason: fmt.Sprintf("Typwechsel %s → %s kann die Werte nicht erhalten", oldField.FieldType, newField.FieldType),
-			})
+			if oldField.Localized != newField.Localized {
+				changes = append(changes, localizationChange(oldField, newField))
+			}
 			continue
 		}
 		// Renamed? Same type and flags in the new definition.
@@ -111,9 +122,23 @@ func DiffClassDefinition(old, new ClassDefinition) []FieldChange {
 	return changes
 }
 
+func localizationChange(old, new FieldDefinition) FieldChange {
+	migratable := !old.Localized && new.Localized
+	reason := ""
+	if !migratable {
+		reason = "Übersetzungen außerhalb der Standardsprache werden verworfen"
+	}
+	return FieldChange{
+		Kind: ChangeLocalizedChanged, OldName: old.Name, NewName: new.Name,
+		OldType: string(old.FieldType), NewType: string(new.FieldType),
+		Localized: old.Localized, NewLocalized: new.Localized,
+		Required: old.Required, Migratable: migratable, Reason: reason,
+	}
+}
+
 // MigrationOperation is one data migration instruction for the store.
 type MigrationOperation struct {
-	Kind string // rename | wrap | drop
+	Kind string // rename | wrap | drop | localize | unlocalize
 	From string
 	To   string
 }
@@ -124,11 +149,21 @@ func BuildMigrationOperations(changes []FieldChange) []MigrationOperation {
 	var operations []MigrationOperation
 	for _, change := range changes {
 		switch change.Kind {
+		case ChangeLocalizedChanged:
+			kind := "localize"
+			if !change.Migratable {
+				kind = "unlocalize"
+			}
+			operations = append(operations, MigrationOperation{Kind: kind, From: change.OldName})
 		case ChangeRenamed:
 			operations = append(operations, MigrationOperation{Kind: "rename", From: change.OldName, To: change.NewName})
 		case ChangeTypeChanged:
 			if change.Migratable {
-				operations = append(operations, MigrationOperation{Kind: "wrap", From: change.OldName, To: change.NewName})
+				kind := "wrap"
+				if change.Localized {
+					kind = "wrap_localized"
+				}
+				operations = append(operations, MigrationOperation{Kind: kind, From: change.OldName, To: change.NewName})
 			} else {
 				operations = append(operations, MigrationOperation{Kind: "drop", From: change.NewName})
 			}

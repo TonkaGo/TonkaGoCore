@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -39,16 +40,19 @@ func newFixtures(t *testing.T) fixtures {
 	classes := store.NewObjectClasses(queries)
 	objects := store.NewObjects(db.Pool, queries)
 	versions := store.NewVersions(queries)
+	languages := store.NewLanguages(queries)
 	auth := service.NewAuthService(store.NewUsers(queries), store.NewAccess(queries))
 
 	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
+	objectService := service.NewObjectService(objects, versions, classes)
+	objectService.SetDefaultLanguageProvider(languages)
 	return fixtures{
 		db:       db,
 		classes:  service.NewClassServiceWithMigration(classes, objects),
-		objects:  service.NewObjectService(objects, versions, classes),
+		objects:  objectService,
 		versions: versions,
 		cleanup: service.NewVersionService(versions, service.VersionRetention{
 			KeepStepsDocuments: 10, KeepDaysDocuments: 30,
@@ -432,6 +436,116 @@ func TestRestoreWithSchemaChange(t *testing.T) {
 	// Unknown versions are not found.
 	if _, err := f.objects.Restore(ctx, adminAccess(), f.userID, object.ID, 99); err == nil {
 		t.Fatal("unknown version must be refused")
+	}
+}
+
+func TestLocalizedFieldsMigrationUsesConfiguredDefaultAndRestoresHistory(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	languages := store.NewLanguages(f.db.Queries())
+	fr, err := languages.Insert(ctx, store.Language{Code: "fr", Name: "Français", Active: true})
+	if err != nil {
+		t.Fatalf("insert language: %v", err)
+	}
+	if err := languages.ClearDefault(ctx, fr.Code); err != nil {
+		t.Fatalf("clear default language: %v", err)
+	}
+	fr.IsDefault = true
+	if _, err := languages.Update(ctx, fr); err != nil {
+		t.Fatalf("set default language: %v", err)
+	}
+
+	class := mustClass(t, f, "LocalizedExample", `{
+		"fields": [{"name": "title", "type": "input"}],
+		"layout": [{"type": "field", "field": "title"}]
+	}`)
+	object := mustCreateObject(t, f, "localized", "LocalizedExample", `{"title": "Bonjour"}`)
+	localizedDefinition := json.RawMessage(`{
+		"fields": [{"name": "title", "type": "input"}],
+		"layout": [{"type": "localizedfields", "children": [
+			{"type": "field", "field": "title"}
+		]}]
+	}`)
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, localizedDefinition, false); err != nil {
+		t.Fatalf("localize class field: %v", err)
+	}
+
+	assertTitleValue := func(want any) {
+		t.Helper()
+		current, err := f.objects.Get(ctx, adminAccess(), object.ID)
+		if err != nil {
+			t.Fatalf("get object: %v", err)
+		}
+		var data map[string]any
+		if err := json.Unmarshal(current.Data, &data); err != nil {
+			t.Fatalf("decode object data: %v", err)
+		}
+		if got := data["title"]; !reflect.DeepEqual(got, want) {
+			t.Fatalf("title data = %#v, want %#v", got, want)
+		}
+	}
+	assertTitleValue(map[string]any{"fr": "Bonjour"})
+
+	restored, err := f.objects.Restore(ctx, adminAccess(), f.userID, object.ID, 1)
+	if err != nil {
+		t.Fatalf("restore pre-localization version: %v", err)
+	}
+	assertTitleValue(map[string]any{"fr": "Bonjour"})
+
+	translated, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID,
+		jsonMap(t, `{"title": {"fr": "Bonjour", "en": "Hello"}}`), restored.Version, nil)
+	if err != nil {
+		t.Fatalf("save translations: %v", err)
+	}
+	flatDefinition := json.RawMessage(`{
+		"fields": [{"name": "title", "type": "input"}],
+		"layout": [{"type": "field", "field": "title"}]
+	}`)
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, flatDefinition, false); err == nil {
+		t.Fatal("flattening translations should require confirmation")
+	} else if _, ok := err.(*service.DataLossWarning); !ok {
+		t.Fatalf("flattening error = %T (%v), want DataLossWarning", err, err)
+	}
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, flatDefinition, true); err != nil {
+		t.Fatalf("flatten class field: %v", err)
+	}
+	assertTitleValue("Bonjour")
+
+	if _, err := f.objects.Restore(ctx, adminAccess(), f.userID, object.ID, translated.Version); err != nil {
+		t.Fatalf("restore localized version into flat field: %v", err)
+	}
+	assertTitleValue("Bonjour")
+}
+
+func TestLocalizedSelectToMultiselectMigrationPreservesEachLanguage(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "LocalizedOptions", `{
+		"fields": [{"name": "categories", "type": "select", "options": ["A", "B"], "localized": true}]
+	}`)
+	object := mustCreateObject(t, f, "options", "LocalizedOptions",
+		`{"categories": {"de": "A", "en": "B"}}`)
+	definition := json.RawMessage(`{
+		"fields": [{"name": "categories", "type": "multiselect", "options": ["A", "B"], "localized": true}]
+	}`)
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, definition, false); err != nil {
+		t.Fatalf("update class field type: %v", err)
+	}
+
+	current, err := f.objects.Get(ctx, adminAccess(), object.ID)
+	if err != nil {
+		t.Fatalf("get migrated object: %v", err)
+	}
+	var data map[string]any
+	if err := json.Unmarshal(current.Data, &data); err != nil {
+		t.Fatalf("decode object data: %v", err)
+	}
+	want := map[string]any{
+		"de": []any{"A"},
+		"en": []any{"B"},
+	}
+	if got := data["categories"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("localized categories = %#v, want %#v", got, want)
 	}
 }
 

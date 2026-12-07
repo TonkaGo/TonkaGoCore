@@ -16,11 +16,12 @@ import (
 
 // roleState is the full role payload (view or save).
 type roleState struct {
-	Name        string                       `json:"name"`
-	Description string                       `json:"description"`
-	Permissions []string                     `json:"permissions"`
-	Workspaces  []service.RoleWorkspaceInput `json:"workspaces"`
-	Users       []int64                      `json:"users"`
+	Name           string                       `json:"name"`
+	Description    string                       `json:"description"`
+	Permissions    []string                     `json:"permissions"`
+	Workspaces     []service.RoleWorkspaceInput `json:"workspaces"`
+	Users          []int64                      `json:"users"`
+	AllowedClasses []string                     `json:"allowed_classes"`
 }
 
 // apiListRoles lists all roles with user counts.
@@ -77,9 +78,14 @@ func apiGetRole(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		allowedClasses := []string{}
+		if full, err := state.Roles.Get(r.Context(), id); err == nil && full != nil {
+			allowedClasses = full.AllowedClasses
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id": role.ID, "name": role.Name, "description": role.Description,
 			"user_count": role.UserCount, "permissions": permissions, "workspaces": workspaces,
+			"allowed_classes": allowedClasses,
 		})
 	}
 }
@@ -116,7 +122,7 @@ func apiSaveRole(state *service.AppState) http.HandlerFunc {
 		}
 		idParam := chi.URLParam(r, "id")
 		if idParam == "" {
-			created, err := state.Roles.Create(r.Context(), body.Name, body.Description)
+			created, err := state.Roles.Create(r.Context(), body.Name, body.Description, body.AllowedClasses)
 			if err != nil {
 				respondError(w, r, err)
 				return
@@ -138,7 +144,7 @@ func apiSaveRole(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		updated, err := state.Roles.Update(r.Context(), id, body.Name, body.Description)
+		updated, err := state.Roles.Update(r.Context(), id, body.Name, body.Description, body.AllowedClasses)
 		if err != nil {
 			respondError(w, r, err)
 			return

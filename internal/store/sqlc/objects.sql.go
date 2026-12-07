@@ -399,6 +399,32 @@ func (q *Queries) MigrateDropObjectField(ctx context.Context, arg MigrateDropObj
 	return result.RowsAffected(), nil
 }
 
+const migrateLocalizeObjectField = `-- name: MigrateLocalizeObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(
+  data,
+  ARRAY[$1::text],
+  jsonb_build_object($2::text, data -> $1::text)
+)
+WHERE class_id = $3
+  AND data ? $1::text
+  AND jsonb_typeof(data -> $1::text) IS DISTINCT FROM 'object'
+`
+
+type MigrateLocalizeObjectFieldParams struct {
+	FieldName string
+	Language  string
+	ClassID   *int64
+}
+
+func (q *Queries) MigrateLocalizeObjectField(ctx context.Context, arg MigrateLocalizeObjectFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateLocalizeObjectField, arg.FieldName, arg.Language, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const migrateRenameObjectField = `-- name: MigrateRenameObjectField :execrows
 UPDATE objects
 SET data = jsonb_set(data - $1::text, ARRAY[$2]::text[], data -> $1::text)
@@ -413,6 +439,64 @@ type MigrateRenameObjectFieldParams struct {
 
 func (q *Queries) MigrateRenameObjectField(ctx context.Context, arg MigrateRenameObjectFieldParams) (int64, error) {
 	result, err := q.db.Exec(ctx, migrateRenameObjectField, arg.OldName, arg.NewName, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const migrateUnlocalizeObjectField = `-- name: MigrateUnlocalizeObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(
+  data,
+  ARRAY[$1::text],
+  COALESCE(data -> $1::text -> $2::text, 'null'::jsonb)
+)
+WHERE class_id = $3
+  AND jsonb_typeof(data -> $1::text) = 'object'
+`
+
+type MigrateUnlocalizeObjectFieldParams struct {
+	FieldName string
+	Language  string
+	ClassID   *int64
+}
+
+func (q *Queries) MigrateUnlocalizeObjectField(ctx context.Context, arg MigrateUnlocalizeObjectFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateUnlocalizeObjectField, arg.FieldName, arg.Language, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const migrateWrapLocalizedObjectField = `-- name: MigrateWrapLocalizedObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(
+  data,
+  ARRAY[$1::text],
+  COALESCE(
+    (
+      SELECT jsonb_object_agg(
+        language,
+        CASE WHEN jsonb_typeof(value) = 'array' THEN value ELSE jsonb_build_array(value) END
+      )
+      FROM jsonb_each(data -> $1::text) AS localized_values(language, value)
+    ),
+    '{}'::jsonb
+  )
+)
+WHERE class_id = $2
+  AND jsonb_typeof(data -> $1::text) = 'object'
+`
+
+type MigrateWrapLocalizedObjectFieldParams struct {
+	FieldName string
+	ClassID   *int64
+}
+
+func (q *Queries) MigrateWrapLocalizedObjectField(ctx context.Context, arg MigrateWrapLocalizedObjectFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateWrapLocalizedObjectField, arg.FieldName, arg.ClassID)
 	if err != nil {
 		return 0, err
 	}

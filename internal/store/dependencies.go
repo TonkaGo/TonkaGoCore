@@ -5,6 +5,8 @@ package store
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
@@ -46,16 +48,7 @@ func (r *Dependencies) Requires(ctx context.Context, kind string, id int64) ([]c
 		return edges, nil
 	}
 	if kind == core.ElementKindDocument {
-		rows, err := r.queries.DependencyDocumentLinks(ctx)
-		if err != nil {
-			return nil, mapError(err)
-		}
-		for _, row := range rows {
-			if row.LinkDocumentID != nil && *row.LinkDocumentID == id {
-				edges = append(edges, core.DependencyEdge{Kind: "requires", TargetKind: core.ElementKindDocument, TargetID: id})
-			}
-		}
-		// Links: the element itself points to its targets.
+		// Link targets: the element itself points to them.
 		document, err := r.documents.Get(ctx, id)
 		if err != nil {
 			return nil, mapError(err)
@@ -66,6 +59,20 @@ func (r *Dependencies) Requires(ctx context.Context, kind string, id int64) ([]c
 			}
 			if document.LinkAssetID != nil {
 				edges = append(edges, core.DependencyEdge{Kind: "requires", TargetKind: core.ElementKindAsset, TargetID: *document.LinkAssetID})
+			}
+		}
+		// Editables reference assets (image editable, gallery brick —
+		// flat rows and nested brick payloads alike).
+		refs, err := r.queries.DependencyDocumentEditableAssetRefs(ctx, id)
+		if err != nil {
+			return nil, mapError(err)
+		}
+		for _, ref := range refs {
+			if assetID, ok := ref.(string); ok && assetID != "" {
+				var parsed int64
+				if _, scanErr := fmt.Sscanf(assetID, "%d", &parsed); scanErr == nil && parsed > 0 {
+					edges = append(edges, core.DependencyEdge{Kind: "requires", TargetKind: core.ElementKindAsset, TargetID: parsed})
+				}
 			}
 		}
 	}
@@ -102,6 +109,20 @@ func (r *Dependencies) RequiredBy(ctx context.Context, kind string, id int64) ([
 		}
 		if kind == core.ElementKindAsset && row.LinkAssetID != nil && *row.LinkAssetID == id {
 			edges = append(edges, core.DependencyEdge{Kind: "required_by", TargetKind: core.ElementKindDocument, TargetID: row.ID, TargetPath: row.Path})
+		}
+	}
+	// Document editables referencing this asset (image editable and
+	// gallery brick payloads, live and working draft).
+	if kind == core.ElementKindAsset {
+		editableRows, err := r.queries.DependencyRequiredByEditables(ctx, strconv.FormatInt(id, 10))
+		if err != nil {
+			return nil, mapError(err)
+		}
+		for _, row := range editableRows {
+			edges = append(edges, core.DependencyEdge{
+				Kind: "required_by", TargetKind: core.ElementKindDocument,
+				TargetID: row.ID, TargetPath: row.Path, FieldName: row.Name,
+			})
 		}
 	}
 	return edges, nil

@@ -9,6 +9,49 @@ import (
 	"context"
 )
 
+const dependencyDocumentEditableAssetRefs = `-- name: DependencyDocumentEditableAssetRefs :many
+
+SELECT refs.ref FROM (
+  SELECT e.data ->> 'asset_id' AS ref
+  FROM document_editables e
+  WHERE e.document_id = $1 AND e.type = 'image'
+  UNION ALL
+  SELECT jsonb_array_elements_text(e.data -> 'asset_ids')
+  FROM document_editables e
+  WHERE e.document_id = $1 AND e.data ? 'asset_ids'
+  UNION ALL
+  SELECT e.data ->> 'asset_id'
+  FROM document_editables_draft e
+  WHERE e.document_id = $1 AND e.type = 'image'
+  UNION ALL
+  SELECT jsonb_array_elements_text(e.data -> 'asset_ids')
+  FROM document_editables_draft e
+  WHERE e.document_id = $1 AND e.data ? 'asset_ids'
+) refs WHERE refs.ref ~ '^[0-9]+$'
+`
+
+// Editable references: image editables and gallery brick payloads
+// (live rows and working drafts) that point at one asset.
+func (q *Queries) DependencyDocumentEditableAssetRefs(ctx context.Context, documentID int64) ([]interface{}, error) {
+	rows, err := q.db.Query(ctx, dependencyDocumentEditableAssetRefs, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []interface{}{}
+	for rows.Next() {
+		var ref interface{}
+		if err := rows.Scan(&ref); err != nil {
+			return nil, err
+		}
+		items = append(items, ref)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dependencyDocumentLinks = `-- name: DependencyDocumentLinks :many
 SELECT id, path, link_document_id, link_asset_id FROM documents
 WHERE link_document_id IS NOT NULL OR link_asset_id IS NOT NULL
@@ -36,6 +79,44 @@ func (q *Queries) DependencyDocumentLinks(ctx context.Context) ([]DependencyDocu
 			&i.LinkDocumentID,
 			&i.LinkAssetID,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dependencyRequiredByEditables = `-- name: DependencyRequiredByEditables :many
+SELECT DISTINCT d.id, d.path, e.name FROM documents d
+JOIN document_editables e ON e.document_id = d.id
+WHERE e.type = 'image' AND e.data ->> 'asset_id' = $1::text
+   OR (e.data ? 'asset_ids' AND e.data -> 'asset_ids' ? $1::text)
+UNION
+SELECT DISTINCT d.id, d.path, e.name FROM documents d
+JOIN document_editables_draft e ON e.document_id = d.id
+WHERE e.type = 'image' AND e.data ->> 'asset_id' = $1::text
+   OR (e.data ? 'asset_ids' AND e.data -> 'asset_ids' ? $1::text)
+`
+
+type DependencyRequiredByEditablesRow struct {
+	ID   int64
+	Path string
+	Name string
+}
+
+func (q *Queries) DependencyRequiredByEditables(ctx context.Context, dollar_1 string) ([]DependencyRequiredByEditablesRow, error) {
+	rows, err := q.db.Query(ctx, dependencyRequiredByEditables, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DependencyRequiredByEditablesRow{}
+	for rows.Next() {
+		var i DependencyRequiredByEditablesRow
+		if err := rows.Scan(&i.ID, &i.Path, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

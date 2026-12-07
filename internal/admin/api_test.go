@@ -186,7 +186,7 @@ func TestAPIClassesLifecycle(t *testing.T) {
 
 	// Create.
 	code, body := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/classes", token, map[string]any{
-		"name": "NewsArticle", "definition": definition,
+		"name": "NewsArticle", "group_name": "Content", "definition": definition,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d, %v", code, body)
@@ -200,6 +200,10 @@ func TestAPIClassesLifecycle(t *testing.T) {
 	items, _ := list.([]any)
 	if len(items) != 1 {
 		t.Fatalf("list = %v", list)
+	}
+	classRow, ok := items[0].(map[string]any)
+	if !ok || classRow["group_name"] != "Content" {
+		t.Fatalf("created class group = %v", items[0])
 	}
 
 	// Invalid definition → 400 validation_failed.
@@ -236,6 +240,23 @@ func TestAPIClassesLifecycle(t *testing.T) {
 	})
 	if code != http.StatusOK {
 		t.Fatalf("confirmed update = %d, %v", code, body)
+	}
+
+	// Class identity can be edited with the definition, including clearing
+	// the optional group name.
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/1", token, map[string]any{
+		"name":       "ArticleNews",
+		"group_name": "",
+		"definition": map[string]any{
+			"fields": []any{map[string]any{"name": "title", "type": "input"}},
+		},
+	})
+	if code != http.StatusOK {
+		t.Fatalf("identity update = %d, %v", code, body)
+	}
+	classBody, ok := body.(map[string]any)
+	if !ok || classBody["name"] != "ArticleNews" || classBody["group_name"] != "" {
+		t.Fatalf("updated class identity = %v", body)
 	}
 
 	// Delete an unused class.

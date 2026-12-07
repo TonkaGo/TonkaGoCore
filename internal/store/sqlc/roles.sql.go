@@ -10,7 +10,7 @@ import (
 )
 
 const assignUserRole = `-- name: AssignUserRole :exec
-INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)
 `
 
 type AssignUserRoleParams struct {
@@ -48,16 +48,19 @@ func (q *Queries) DeleteRoleWorkspaces(ctx context.Context, roleID int64) (int64
 }
 
 const getRole = `-- name: GetRole :one
-SELECT r.id, r.name, r.description,
-       (SELECT count(*) FROM user_roles ur WHERE ur.role_id = r.id) AS user_count
-FROM roles r WHERE r.id = $1
+SELECT r.id, r.name, r.description, r.allowed_classes, count(ur.user_id) AS user_count
+FROM roles r
+LEFT JOIN user_roles ur ON ur.role_id = r.id
+WHERE r.id = $1
+GROUP BY r.id, r.name, r.description, r.allowed_classes
 `
 
 type GetRoleRow struct {
-	ID          int64
-	Name        string
-	Description *string
-	UserCount   int64
+	ID             int64
+	Name           string
+	Description    *string
+	AllowedClasses []string
+	UserCount      int64
 }
 
 func (q *Queries) GetRole(ctx context.Context, id int64) (GetRoleRow, error) {
@@ -67,29 +70,38 @@ func (q *Queries) GetRole(ctx context.Context, id int64) (GetRoleRow, error) {
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.AllowedClasses,
 		&i.UserCount,
 	)
 	return i, err
 }
 
 const insertRole = `-- name: InsertRole :one
-INSERT INTO roles (name, description) VALUES ($1, $2) RETURNING id, name, description
+INSERT INTO roles (name, description, allowed_classes)
+VALUES ($1, $2, $3)
+RETURNING id, name, description, allowed_classes
 `
 
 type InsertRoleParams struct {
-	Name        string
-	Description *string
+	Name           string
+	Description    *string
+	AllowedClasses []string
 }
 
 func (q *Queries) InsertRole(ctx context.Context, arg InsertRoleParams) (Role, error) {
-	row := q.db.QueryRow(ctx, insertRole, arg.Name, arg.Description)
+	row := q.db.QueryRow(ctx, insertRole, arg.Name, arg.Description, arg.AllowedClasses)
 	var i Role
-	err := row.Scan(&i.ID, &i.Name, &i.Description)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.AllowedClasses,
+	)
 	return i, err
 }
 
 const insertRolePermission = `-- name: InsertRolePermission :exec
-INSERT INTO role_permissions (role_id, permission) VALUES ($1, $2) ON CONFLICT DO NOTHING
+INSERT INTO role_permissions (role_id, permission) VALUES ($1, $2)
 `
 
 type InsertRolePermissionParams struct {
@@ -103,9 +115,10 @@ func (q *Queries) InsertRolePermission(ctx context.Context, arg InsertRolePermis
 }
 
 const insertRoleWorkspace = `-- name: InsertRoleWorkspace :one
-INSERT INTO role_workspaces (role_id, element_type, path_prefix, can_list, can_view, can_create, can_save, can_publish, can_rename, can_delete)
+INSERT INTO role_workspaces
+  (role_id, element_type, path_prefix, can_list, can_view, can_create, can_save, can_publish, can_rename, can_delete)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id
+RETURNING id, role_id, element_type, path_prefix, can_list, can_view, can_create, can_save, can_publish, can_rename, can_delete
 `
 
 type InsertRoleWorkspaceParams struct {
@@ -121,7 +134,7 @@ type InsertRoleWorkspaceParams struct {
 	CanDelete   bool
 }
 
-func (q *Queries) InsertRoleWorkspace(ctx context.Context, arg InsertRoleWorkspaceParams) (int64, error) {
+func (q *Queries) InsertRoleWorkspace(ctx context.Context, arg InsertRoleWorkspaceParams) (RoleWorkspace, error) {
 	row := q.db.QueryRow(ctx, insertRoleWorkspace,
 		arg.RoleID,
 		arg.ElementType,
@@ -134,9 +147,21 @@ func (q *Queries) InsertRoleWorkspace(ctx context.Context, arg InsertRoleWorkspa
 		arg.CanRename,
 		arg.CanDelete,
 	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
+	var i RoleWorkspace
+	err := row.Scan(
+		&i.ID,
+		&i.RoleID,
+		&i.ElementType,
+		&i.PathPrefix,
+		&i.CanList,
+		&i.CanView,
+		&i.CanCreate,
+		&i.CanSave,
+		&i.CanPublish,
+		&i.CanRename,
+		&i.CanDelete,
+	)
+	return i, err
 }
 
 const listRolePermissions = `-- name: ListRolePermissions :many
@@ -164,34 +189,20 @@ func (q *Queries) ListRolePermissions(ctx context.Context, roleID int64) ([]stri
 }
 
 const listRoleWorkspaces = `-- name: ListRoleWorkspaces :many
-SELECT role_id, element_type, path_prefix,
-       can_list, can_view, can_create, can_save, can_publish, can_rename, can_delete
-FROM role_workspaces WHERE role_id = $1 ORDER BY path_prefix
+SELECT id, role_id, element_type, path_prefix, can_list, can_view, can_create, can_save, can_publish, can_rename, can_delete FROM role_workspaces WHERE role_id = $1 ORDER BY element_type, path_prefix
 `
 
-type ListRoleWorkspacesRow struct {
-	RoleID      int64
-	ElementType string
-	PathPrefix  string
-	CanList     bool
-	CanView     bool
-	CanCreate   bool
-	CanSave     bool
-	CanPublish  bool
-	CanRename   bool
-	CanDelete   bool
-}
-
-func (q *Queries) ListRoleWorkspaces(ctx context.Context, roleID int64) ([]ListRoleWorkspacesRow, error) {
+func (q *Queries) ListRoleWorkspaces(ctx context.Context, roleID int64) ([]RoleWorkspace, error) {
 	rows, err := q.db.Query(ctx, listRoleWorkspaces, roleID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListRoleWorkspacesRow{}
+	items := []RoleWorkspace{}
 	for rows.Next() {
-		var i ListRoleWorkspacesRow
+		var i RoleWorkspace
 		if err := rows.Scan(
+			&i.ID,
 			&i.RoleID,
 			&i.ElementType,
 			&i.PathPrefix,
@@ -214,16 +225,19 @@ func (q *Queries) ListRoleWorkspaces(ctx context.Context, roleID int64) ([]ListR
 }
 
 const listRoles = `-- name: ListRoles :many
-SELECT r.id, r.name, r.description,
-       (SELECT count(*) FROM user_roles ur WHERE ur.role_id = r.id) AS user_count
-FROM roles r ORDER BY r.name
+SELECT r.id, r.name, r.description, r.allowed_classes, count(ur.user_id) AS user_count
+FROM roles r
+LEFT JOIN user_roles ur ON ur.role_id = r.id
+GROUP BY r.id, r.name, r.description, r.allowed_classes
+ORDER BY r.name
 `
 
 type ListRolesRow struct {
-	ID          int64
-	Name        string
-	Description *string
-	UserCount   int64
+	ID             int64
+	Name           string
+	Description    *string
+	AllowedClasses []string
+	UserCount      int64
 }
 
 func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
@@ -239,6 +253,7 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 			&i.ID,
 			&i.Name,
 			&i.Description,
+			&i.AllowedClasses,
 			&i.UserCount,
 		); err != nil {
 			return nil, err
@@ -251,21 +266,61 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 	return items, nil
 }
 
-const listUserRoles = `-- name: ListUserRoles :many
-SELECT r.id, r.name, r.description
-FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-WHERE ur.user_id = $1 ORDER BY r.name
+const listUserAllowedClasses = `-- name: ListUserAllowedClasses :many
+SELECT DISTINCT c.class_name FROM (
+  SELECT unnest(allowed_classes) AS class_name FROM roles r
+  JOIN user_roles ur ON ur.role_id = r.id
+  WHERE ur.user_id = $1 AND array_length(allowed_classes, 1) > 0
+) c
+WHERE NOT EXISTS (
+  SELECT 1 FROM roles r2
+  JOIN user_roles ur2 ON ur2.role_id = r2.id
+  WHERE ur2.user_id = $1 AND array_length(r2.allowed_classes, 1) = 0
+)
 `
 
-func (q *Queries) ListUserRoles(ctx context.Context, userID int64) ([]Role, error) {
+func (q *Queries) ListUserAllowedClasses(ctx context.Context, userID int64) ([]interface{}, error) {
+	rows, err := q.db.Query(ctx, listUserAllowedClasses, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []interface{}{}
+	for rows.Next() {
+		var class_name interface{}
+		if err := rows.Scan(&class_name); err != nil {
+			return nil, err
+		}
+		items = append(items, class_name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserRoles = `-- name: ListUserRoles :many
+SELECT r.id, r.name, r.description FROM roles r
+JOIN user_roles ur ON ur.role_id = r.id
+WHERE ur.user_id = $1
+ORDER BY r.name
+`
+
+type ListUserRolesRow struct {
+	ID          int64
+	Name        string
+	Description *string
+}
+
+func (q *Queries) ListUserRoles(ctx context.Context, userID int64) ([]ListUserRolesRow, error) {
 	rows, err := q.db.Query(ctx, listUserRoles, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Role{}
+	items := []ListUserRolesRow{}
 	for rows.Next() {
-		var i Role
+		var i ListUserRolesRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.Description); err != nil {
 			return nil, err
 		}
@@ -304,18 +359,31 @@ func (q *Queries) UnassignUserRole(ctx context.Context, arg UnassignUserRolePara
 }
 
 const updateRole = `-- name: UpdateRole :one
-UPDATE roles SET name = $2, description = $3 WHERE id = $1 RETURNING id, name, description
+UPDATE roles SET name = $2, description = $3, allowed_classes = $4
+WHERE id = $1
+RETURNING id, name, description, allowed_classes
 `
 
 type UpdateRoleParams struct {
-	ID          int64
-	Name        string
-	Description *string
+	ID             int64
+	Name           string
+	Description    *string
+	AllowedClasses []string
 }
 
 func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error) {
-	row := q.db.QueryRow(ctx, updateRole, arg.ID, arg.Name, arg.Description)
+	row := q.db.QueryRow(ctx, updateRole,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.AllowedClasses,
+	)
 	var i Role
-	err := row.Scan(&i.ID, &i.Name, &i.Description)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.AllowedClasses,
+	)
 	return i, err
 }

@@ -12,10 +12,11 @@ import (
 
 // RoleView is the studio-facing role shape.
 type RoleView struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	UserCount   int64  `json:"user_count"`
+	ID             int64    `json:"id"`
+	Name           string   `json:"name"`
+	Description    string   `json:"description"`
+	UserCount      int64    `json:"user_count"`
+	AllowedClasses []string `json:"allowed_classes"`
 }
 
 // Roles provides the role administration persistence.
@@ -35,7 +36,10 @@ func (r *Roles) List(ctx context.Context) ([]RoleView, error) {
 	}
 	result := make([]RoleView, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, RoleView{ID: row.ID, Name: row.Name, Description: derefString(row.Description), UserCount: row.UserCount})
+		result = append(result, RoleView{
+			ID: row.ID, Name: row.Name, Description: derefString(row.Description),
+			UserCount: row.UserCount, AllowedClasses: row.AllowedClasses,
+		})
 	}
 	return result, nil
 }
@@ -49,25 +53,62 @@ func (r *Roles) Get(ctx context.Context, id int64) (*RoleView, error) {
 		}
 		return nil, mapError(err)
 	}
-	return &RoleView{ID: row.ID, Name: row.Name, Description: derefString(row.Description), UserCount: row.UserCount}, nil
+	return &RoleView{
+		ID: row.ID, Name: row.Name, Description: derefString(row.Description),
+		UserCount: row.UserCount, AllowedClasses: row.AllowedClasses,
+	}, nil
 }
 
 // Create stores a role; ConflictError on a duplicate name.
-func (r *Roles) Create(ctx context.Context, name, description string) (RoleView, error) {
-	row, err := r.queries.InsertRole(ctx, sqlc.InsertRoleParams{Name: name, Description: nullString(description)})
+func (r *Roles) Create(ctx context.Context, name, description string, allowedClasses []string) (RoleView, error) {
+	if allowedClasses == nil {
+		allowedClasses = []string{}
+	}
+	row, err := r.queries.InsertRole(ctx, sqlc.InsertRoleParams{
+		Name: name, Description: nullString(description), AllowedClasses: allowedClasses,
+	})
 	if err != nil {
 		return RoleView{}, mapError(err)
 	}
-	return RoleView{ID: row.ID, Name: row.Name, Description: derefString(row.Description)}, nil
+	return RoleView{
+		ID: row.ID, Name: row.Name, Description: derefString(row.Description),
+		AllowedClasses: row.AllowedClasses,
+	}, nil
 }
 
-// Update replaces name/description; ErrNotFound when missing.
-func (r *Roles) Update(ctx context.Context, id int64, name, description string) (RoleView, error) {
-	row, err := r.queries.UpdateRole(ctx, sqlc.UpdateRoleParams{ID: id, Name: name, Description: nullString(description)})
+// Update replaces name/description/allowed classes; ErrNotFound when
+// missing.
+func (r *Roles) Update(ctx context.Context, id int64, name, description string, allowedClasses []string) (RoleView, error) {
+	if allowedClasses == nil {
+		allowedClasses = []string{}
+	}
+	row, err := r.queries.UpdateRole(ctx, sqlc.UpdateRoleParams{
+		ID: id, Name: name, Description: nullString(description), AllowedClasses: allowedClasses,
+	})
 	if err != nil {
 		return RoleView{}, mapError(err)
 	}
-	return RoleView{ID: row.ID, Name: row.Name, Description: derefString(row.Description)}, nil
+	return RoleView{
+		ID: row.ID, Name: row.Name, Description: derefString(row.Description),
+		AllowedClasses: row.AllowedClasses,
+	}, nil
+}
+
+// AllowedClassesForUser resolves the class whitelist of a user (union
+// across the assigned roles; an empty slice means no restriction — any
+// role without a whitelist lifts it).
+func (r *Roles) AllowedClassesForUser(ctx context.Context, userID int64) ([]string, error) {
+	rows, err := r.queries.ListUserAllowedClasses(ctx, userID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	classes := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if value, ok := row.(string); ok {
+			classes = append(classes, value)
+		}
+	}
+	return classes, nil
 }
 
 // Delete removes a role; ErrNotFound when missing.

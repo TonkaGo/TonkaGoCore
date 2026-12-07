@@ -156,9 +156,11 @@ func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id in
 	changes := fields.DiffClassDefinition(previous, parsed)
 	if fields.DataLoss(changes) && !confirmDataLoss {
 		warning := &DataLossWarning{Changes: changes, Reasons: []string{}}
-		warning.Message = "Die Änderung löscht gespeicherte Objektdaten. Bestätigen, um fortzufahren."
+		warning.Message = "Die Änderung kann gespeicherte Objektdaten entfernen. Bestätigen, um fortzufahren."
 		for _, change := range changes {
-			if change.Reason != "" && (change.Kind == fields.ChangeRemoved || change.Kind == fields.ChangeTypeChanged) && !change.Migratable {
+			if change.Reason != "" &&
+				(change.Kind == fields.ChangeRemoved || change.Kind == fields.ChangeTypeChanged ||
+					change.Kind == fields.ChangeLocalizedChanged) && !change.Migratable {
 				warning.Reasons = append(warning.Reasons, fmt.Sprintf("%s: %s", change.OldName, change.Reason))
 			}
 		}
