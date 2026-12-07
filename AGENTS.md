@@ -11,6 +11,21 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 - **Stand:** 2026-12-07
 - **Aktuelle Phase:** Studio à la Pimcore — Runde 1–4 + Editor/Thumbnails/Mail-Runde abgeschlossen.
+  **Demo-Runde:** Skeleton-Theme „Tonka-Rösterei" (Farbwelt aus dem
+  Logo: Espresso/Karamell/Amber) mit `site/pages/demo.html` — alle
+  Basis-Editables (2× Input, 2× Textarea, Wysiwyg, Link, Image mit
+  alt/title, Select als Karten-Stil-Umschalter) plus alle fünf Bricks
+  in zwei Areas; E2E-Test im Skeleton (`demo_template_test.go`,
+  Server-Roundtrip: Login → Template-Liste → Anlegen → Save → Publish
+  → public `/demo` + Preview-Marker; PASS). Compose-Mounts sind jetzt
+  env-basiert (`TONKAGO_THEMES_HOST_DIR`/`TONKAGO_BRICKS_HOST_DIR`,
+  Default bleibt Core-Theme); `.env.local` schaltet auf
+  `../skeleton/templates` um. `skeleton/scripts/demo-setup.sh` legt die
+  Demo-Seite in einer LAUFENDEN Instanz an (Uploads inkl.
+  Konflikt-Reuse, Purge alter Demo-Seiten, Save mit vollem
+  Editables-Payload, Publish, Public-Verify) — läuft grün gegen
+  127.0.0.1:8080, Demo-Seite dokument 28 unter `/demo`.
+  Studio-Palette auf Logo-Farben umgestellt (`_variables.scss`).
   Lokaler Docker-Dev-Workflow ergänzt: `scripts/dev.sh` lädt bevorzugt
   `.env.local`, baut das Dev-Image und stellt Postgres lokal nur an
   `127.0.0.1` bereit. Keine Registry-Veröffentlichung oder
@@ -124,7 +139,11 @@ Nächstes kommt, welche Entscheidungen gelten.
   fixierter Aktionsleiste. Das Layout ändert weder Objekt-Daten noch
   Version-Snapshots; alte Klassen bleiben flach darstellbar. Zudem
   scrollen Objektformular und Dokument-Versionen unabhängig von ihrer
-  festen Aktionsleiste. Tests: htmlsan,
+  festen Aktionsleiste. `go test ./...`, `go vet ./...`, Studio-
+  Typcheck/Build und `bun test` erfolgreich; gezielter Go-Lint für
+  `internal/core/fields` grün. Der vollständige Go-Lint meldet noch
+  einen bestehenden QF1001 in `internal/core/htmlsan/sanitize.go`.
+  Tests: htmlsan,
   Mail-RFC822, Email-Send-DB-API, Migrationszähler 28; lint/vet/Tests
   grün; E2E grün.
   Studio-Navigation: schmale Icon-Leiste mit
