@@ -48,12 +48,13 @@ func (r *ThumbnailConfigs) GetByName(ctx context.Context, name string) (*Thumbna
 // Insert stores a new config; ConflictError on a duplicate name.
 func (r *ThumbnailConfigs) Insert(ctx context.Context, config ThumbnailConfig) (ThumbnailConfig, error) {
 	row, err := r.queries.InsertThumbnailConfig(ctx, sqlc.InsertThumbnailConfigParams{
-		Name:    config.Name,
-		Width:   int32(config.Width),
-		Height:  int32(config.Height),
-		Mode:    config.Mode,
-		Format:  config.Format,
-		Quality: int32(config.Quality),
+		Name:           config.Name,
+		Width:          int32(config.Width),
+		Height:         int32(config.Height),
+		Mode:           config.Mode,
+		Format:         config.Format,
+		Quality:        int32(config.Quality),
+		HighResolution: pgFloat(config.HighResolution),
 	})
 	if err != nil {
 		return ThumbnailConfig{}, mapError(err)
@@ -64,17 +65,26 @@ func (r *ThumbnailConfigs) Insert(ctx context.Context, config ThumbnailConfig) (
 // Update replaces a config; ErrNotFound when it does not exist.
 func (r *ThumbnailConfigs) Update(ctx context.Context, config ThumbnailConfig) (ThumbnailConfig, error) {
 	row, err := r.queries.UpdateThumbnailConfig(ctx, sqlc.UpdateThumbnailConfigParams{
-		ID:      config.ID,
-		Width:   int32(config.Width),
-		Height:  int32(config.Height),
-		Mode:    config.Mode,
-		Format:  config.Format,
-		Quality: int32(config.Quality),
+		ID:             config.ID,
+		Width:          int32(config.Width),
+		Height:         int32(config.Height),
+		Mode:           config.Mode,
+		Format:         config.Format,
+		Quality:        int32(config.Quality),
+		HighResolution: pgFloat(config.HighResolution),
 	})
 	if err != nil {
 		return ThumbnailConfig{}, mapError(err)
 	}
 	return mapThumbnailConfig(row), nil
+}
+
+// pgFloat maps 0 (unset) to the 1x default.
+func pgFloat(value float64) float32 {
+	if value == 0 {
+		value = 1
+	}
+	return float32(value)
 }
 
 // Delete removes a config; ErrNotFound when it does not exist.
@@ -90,13 +100,18 @@ func (r *ThumbnailConfigs) Delete(ctx context.Context, id int64) error {
 }
 
 func mapThumbnailConfig(row sqlc.ThumbnailConfig) ThumbnailConfig {
+	highRes := float64(row.HighResolution)
+	if row.HighResolution == 0 {
+		highRes = 1
+	}
 	return ThumbnailConfig{
-		ID:      row.ID,
-		Name:    row.Name,
-		Width:   int(row.Width),
-		Height:  int(row.Height),
-		Mode:    row.Mode,
-		Format:  row.Format,
-		Quality: int(row.Quality),
+		ID:             row.ID,
+		Name:           row.Name,
+		Width:          int(row.Width),
+		Height:         int(row.Height),
+		Mode:           row.Mode,
+		Format:         row.Format,
+		Quality:        int(row.Quality),
+		HighResolution: highRes,
 	}
 }

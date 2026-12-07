@@ -31,13 +31,19 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 		return "", "", nil, fmt.Errorf("%w: nur Bilder haben Thumbnails", core.ErrConflict)
 	}
 
-	cacheKey := "thumbs/" + fmt.Sprint(asset.ID) + "/" + config.Name + "/" + asset.Checksum + "." + config.Format
-	if reader, err := s.binary.Open(ctx, cacheKey); err == nil {
-		mimeType := "image/jpeg"
-		if config.Format == "png" {
-			mimeType = "image/png"
+	// ReferenceCMS-style auto format: webp when the encoder is available,
+	// jpeg otherwise; the cache key carries the resolved extension.
+	format := config.Format
+	if format == core.ThumbnailFormatAuto {
+		if imaging.WebpAvailable() {
+			format = core.ThumbnailFormatWebp
+		} else {
+			format = core.ThumbnailFormatJpeg
 		}
-		return cacheKey, mimeType, reader, nil
+	}
+	cacheKey := "thumbs/" + fmt.Sprint(asset.ID) + "/" + config.Name + "/" + asset.Checksum + "." + format
+	if reader, err := s.binary.Open(ctx, cacheKey); err == nil {
+		return cacheKey, thumbnailMime(format), reader, nil
 	}
 
 	reader, err := s.binary.Open(ctx, asset.StorageKey)
@@ -53,11 +59,12 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 
 	focusX, focusY := focusFromMetadata(asset.Metadata)
 	out, err := imaging.Process(source, imaging.Operation{
-		Width:   config.Width,
-		Height:  config.Height,
+		// High resolution multiplies the target size (retina 2x …).
+		Width:   int(float64(config.Width) * config.HighResolution),
+		Height:  int(float64(config.Height) * config.HighResolution),
 		FocusX:  focusX,
 		FocusY:  focusY,
-		Format:  config.Format,
+		Format:  format,
 		Quality: config.Quality,
 	})
 	if err != nil {
@@ -70,11 +77,19 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 	if err != nil {
 		return "", "", nil, err
 	}
-	mimeType := "image/jpeg"
-	if config.Format == "png" {
-		mimeType = "image/png"
+	return cacheKey, thumbnailMime(format), outReader, nil
+}
+
+// thumbnailMime maps the resolved format to its content type.
+func thumbnailMime(format string) string {
+	switch format {
+	case core.ThumbnailFormatPng:
+		return "image/png"
+	case core.ThumbnailFormatWebp:
+		return "image/webp"
+	default:
+		return "image/jpeg"
 	}
-	return cacheKey, mimeType, outReader, nil
 }
 
 // EditImage applies a crop/scale operation to an image and stores the

@@ -68,6 +68,9 @@ type AppState struct {
 	// FieldCollections administers the reusable field set definitions;
 	// nil in tests without wiring.
 	FieldCollections *FieldCollectionService
+	// Mails sends email documents over SMTP and keeps the log; nil in
+	// tests without wiring.
+	Mails *MailService
 	// Redirects resolves the public route aliases; nil in tests.
 	Redirects *store.Redirects
 }

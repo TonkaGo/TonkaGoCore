@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"log/slog"
 	"net"
@@ -27,6 +28,7 @@ import (
 	"github.com/tonkago/tonkago/internal/editables"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/jobs"
+	"github.com/tonkago/tonkago/internal/mail"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
@@ -342,7 +344,18 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	fieldCollections := service.NewFieldCollectionService(store.NewFieldCollections(queries))
 	state.FieldCollections = fieldCollections
 	objects.SetCollectionStore(store.NewFieldCollections(queries))
+	// Mail sending: SMTP config from the environment, the log in the
+	// database, the body rendered through the site email theme.
+	state.Mails = service.NewMailService(config, mail.NewSender(), store.NewEmailLogs(queries),
+		func(ctx context.Context, subject, bodyHTML string) (string, error) {
+			return templates.Render("site/email.html", map[string]any{
+				"Subject":  subject,
+				"Body":     template.HTML(bodyHTML),
+				"SiteName": state.Settings.ValueOf(ctx, "site_name"),
+			})
+		}, documents)
 	documents.SetSchedulesCleanup(state.Schedules.CleanupElement)
+	documents.SetBricks(bricksRegistry)
 	objects.SetSchedulesCleanup(state.Schedules.CleanupElement)
 	// Edit locks: one advisory lock per element; the loader resolves
 	// rights through the element services.

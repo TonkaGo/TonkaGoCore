@@ -66,6 +66,10 @@ type FieldDefinition struct {
 	Options        []string  `json:"options,omitempty"`
 	AllowedClasses []string  `json:"allowed_classes,omitempty"`
 	Allowed        []string  `json:"allowed,omitempty"`
+	// Style elements (ReferenceCMS-style layout hints for the editors).
+	Title   string `json:"title,omitempty"`   // display label, defaults to the name
+	Tooltip string `json:"tooltip,omitempty"` // hint text under the field
+	Width   string `json:"width,omitempty"`   // "" | "half" | "third" (form layout)
 }
 
 // ClassDefinition is a parsed class definition (ARCHITECTURE.md §7).
@@ -267,6 +271,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 	}
 	if err := ensureKnownKeys(object, []string{
 		"name", "type", "required", "localized", "options", "allowed_classes", "allowed",
+		"title", "tooltip", "width",
 	}, context); err != nil {
 		return FieldDefinition{}, err
 	}
@@ -331,6 +336,36 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		return FieldDefinition{}, &SchemaError{Kind: KindMissingOptions, Value: string(fieldType)}
 	}
 
+	// Style elements (ReferenceCMS-style layout hints): the title defaults
+	// to the field name, the width is a whitelist.
+	title := ""
+	if value, present := object["title"]; present {
+		text, ok := value.(string)
+		if !ok {
+			return FieldDefinition{}, invalidProperty(context+".title", "must be a string")
+		}
+		title = strings.TrimSpace(text)
+	}
+	tooltip := ""
+	if value, present := object["tooltip"]; present {
+		text, ok := value.(string)
+		if !ok {
+			return FieldDefinition{}, invalidProperty(context+".tooltip", "must be a string")
+		}
+		tooltip = strings.TrimSpace(text)
+	}
+	width := ""
+	if value, present := object["width"]; present {
+		text, ok := value.(string)
+		if !ok {
+			return FieldDefinition{}, invalidProperty(context+".width", "must be a string")
+		}
+		width = strings.TrimSpace(text)
+		if width != "" && width != "half" && width != "third" {
+			return FieldDefinition{}, invalidProperty(context+".width", "must be half or third")
+		}
+	}
+
 	return FieldDefinition{
 		Name:           name,
 		FieldType:      fieldType,
@@ -339,6 +374,9 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		Options:        options,
 		AllowedClasses: allowedClasses,
 		Allowed:        allowed,
+		Title:          title,
+		Tooltip:        tooltip,
+		Width:          width,
 	}, nil
 }
 

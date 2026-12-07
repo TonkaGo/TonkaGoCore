@@ -79,11 +79,19 @@ func validateThumbnailConfig(config core.ThumbnailConfig) error {
 	if config.Mode != core.ThumbnailModeFocus && config.Mode != core.ThumbnailModeFit && config.Mode != core.ThumbnailModeStretch {
 		fields["mode"] = []string{"invalid"}
 	}
-	if config.Format != "jpeg" && config.Format != "png" {
+	switch config.Format {
+	case core.ThumbnailFormatJpeg, core.ThumbnailFormatPng, core.ThumbnailFormatWebp, core.ThumbnailFormatAuto:
+	default:
 		fields["format"] = []string{"invalid"}
 	}
 	if config.Quality < 1 || config.Quality > 100 {
 		config.Quality = 82
+	}
+	switch config.HighResolution {
+	case 0, 1, 0.5, 1.5, 2, 3:
+		// 0 is the unset default from old rows; it means 1x.
+	default:
+		fields["high_resolution"] = []string{"invalid"}
 	}
 	if len(fields) > 0 {
 		return &ValidationError{Message: "Ungültige Thumbnail-Konfiguration.", Fields: fields}

@@ -9,8 +9,8 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **Stand:** 2026-12-05
-- **Aktuelle Phase:** Studio à la ReferenceCMS — Runde 1–4 abgeschlossen.
+- **Stand:** 2026-12-07
+- **Aktuelle Phase:** Studio à la ReferenceCMS — Runde 1–4 + Editor/Thumbnails/Mail-Runde abgeschlossen.
   Grundlage: `docs/ReferenceCMS-studio-analyse.md` (volle Analyse des
   ReferenceCMS Studio UI Bundles im Projekt landscapehunter.ch-2026-studio:
   ~45 Module, Architektur-Muster, Funktionsvergleich, Priorisierung).
@@ -83,6 +83,32 @@ Nächstes kommt, welche Entscheidungen gelten.
   Translations, Site — Migrationszähler 26. E2E erweitert
   (Feldsammlungen, Convert, Translations) und läuft mit
   Laufzeit-Unique-Keys gegen laufenden Server komplett grün.
+  **Editor/Thumbnails/Mail-Runde:** WYSIWYG (neuer Registry-Typ `htmlsan`
+  — Allowlist-Sanitizer mit golang.org/x/net/html, verdrahtet in den
+  Save/Publish-Pfad der Dokumente inkl. Brick-Felder via
+  `DocumentService.SetBricks` und in Object-Feldern `wysiwyg`;
+  Studio-Editor `wysiwyg.ts` mit Quill-artiger Toolbar (undo/redo, H2/
+  H3, B/I, Ausrichtung, Listen, Einzug, Zitat, Link, Format entfernen)
+  im Iframe), Bild-Editable mit alt/title/link-Feldern
+  (`data-tonkago-data` im Editmode), Thumbnails ReferenceCMS-artig erweitert
+  (Migration 0027: Formate `webp`/`auto` + `high_resolution` 0,5x–3x;
+  webp-Encoding über cwebp-Binary im Runtime-Image — Dockerfile
+  installiert Debian-Paket `webp` —, `imaging.WebpAvailable()` Fallback
+  auf jpeg; ThumbnailsTab mit Format- und Auflösungswahl), Mail-Versand
+  (Config `TONKAGO_SMTP_HOST/PORT/USERNAME/PASSWORD/FROM` +
+  `TONKAGO_MAIL_DEBUG_TO`, `internal/mail` Sender via net/smtp mit
+  STARTTLS/AUTH, Migration 0028 `email_log`, MailService rendert den
+  Body über das E-Mail-Theme `templates/site/email.html` (fallback
+  Wrapper) und loggt jeden Versuch, Endpoints
+  `POST /documents/{id}/email/send` (test_to) + `GET /emails`,
+  E-Mail-Log-Tab im Verwaltungsmenü, Senden-/Test-senden-Buttons im
+  Email-Dokument; DB-Test gegen Fake-SMTP-Server prüft Envelope,
+  Base64-Body, Log und Test-Redirect), Style-Elemente in Klassen
+  (FieldDefinition `title`/`tooltip`/`width` half|third mit
+  Whitelist-Validierung; ClassTab Zeilen für Label/Hinweis/Breite;
+  ObjectTab rendert Label, Tooltip und Spaltenbreite). Tests: htmlsan,
+  Mail-RFC822, Email-Send-DB-API, Migrationszähler 28; lint/vet/Tests
+  grün; E2E grün.
   Studio-Navigation: schmale Icon-Leiste mit
   Suche, Systemeinstellungen, Plugins sowie Seiten-/Asset-/Objekt-
   Umschaltung; die ausgewählten Trees nutzen vorhandene Komponenten.

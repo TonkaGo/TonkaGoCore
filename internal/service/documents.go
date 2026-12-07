@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/htmlsan"
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/events"
 )
@@ -62,6 +63,19 @@ type DocumentService struct {
 	workflows extrasCleaner
 	schedules extrasCleaner
 	recycle   recycleBinWriter
+	bricks    BrickTypeLookup
+}
+
+// BrickTypeLookup resolves brick definitions; wysiwyg sanitizing inside
+// area rows needs the field types.
+type BrickTypeLookup interface {
+	Type(key string) (core.BrickType, bool)
+}
+
+// SetBricks wires the brick registry (optional; without it only flat
+// wysiwyg editables are sanitized).
+func (s *DocumentService) SetBricks(bricks BrickTypeLookup) {
+	s.bricks = bricks
 }
 
 // recycleBinWriter stores a snapshot before the tree row is removed
@@ -344,6 +358,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 
 	// Normalize before storing (doubly-encoded strings → objects) and
 	// build the version snapshot from the clean shape.
+	s.sanitizeEditables(editables)
 	editablesMap := map[string]any{}
 	for i := range editables {
 		editables[i].Data = normalizeEditableData(editables[i].Data)
@@ -459,6 +474,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		return result.Number, nil
 	}
 
+	// Sanitize first: the live state, the draft and the version
+	// snapshot must all carry clean HTML.
+	s.sanitizeEditables(editables)
 	if err := s.documents.ReplaceEditablesLive(ctx, id, editables); err != nil {
 		return 0, err
 	}
@@ -748,6 +766,16 @@ func (s *DocumentService) UnlinkTranslation(ctx context.Context, access core.Use
 		return err
 	}
 	return s.documents.LinkTranslation(ctx, targetID, nil)
+}
+
+// EmailBody returns the body editables of an email document: the live
+// set for published documents, the working draft otherwise (the sender
+// reads the current state, ReferenceCMS-style).
+func (s *DocumentService) EmailBody(ctx context.Context, document *core.Document) ([]core.DocumentEditable, error) {
+	if document.Published {
+		return s.documents.ListEditablesLive(ctx, document.ID)
+	}
+	return s.documents.ListEditablesDraft(ctx, document.ID)
 }
 
 // History returns the version list of a document, newest first.
@@ -1268,4 +1296,87 @@ func normalizeEditableData(data json.RawMessage) json.RawMessage {
 		}
 	}
 	return data
+}
+
+// sanitizeEditables sanitizes wysiwyg content in place before storage:
+// flat wysiwyg editables and wysiwyg brick fields inside area rows go
+// through the shared HTML allowlist (script, handler and unsafe URL
+// content never reach the store).
+func (s *DocumentService) sanitizeEditables(editables []core.DocumentEditable) {
+	for i := range editables {
+		if editables[i].Type == "wysiwyg" {
+			editables[i].Data = sanitizeWysiwygText(editables[i].Data)
+			continue
+		}
+		if editables[i].Type != "block" || !strings.HasPrefix(editables[i].Name, "areas:") || s.bricks == nil {
+			continue
+		}
+		var parsed struct {
+			Bricks []struct {
+				ID   string         `json:"id"`
+				Type string         `json:"type"`
+				Data map[string]any `json:"data"`
+			} `json:"bricks"`
+		}
+		decoder := json.NewDecoder(bytes.NewReader(editables[i].Data))
+		decoder.UseNumber()
+		if err := decoder.Decode(&parsed); err != nil {
+			continue
+		}
+		changed := false
+		for j := range parsed.Bricks {
+			brickType, ok := s.bricks.Type(parsed.Bricks[j].Type)
+			if !ok {
+				continue
+			}
+			for _, field := range brickType.Fields {
+				if field.Type != "wysiwyg" {
+					continue
+				}
+				raw, present := parsed.Bricks[j].Data[field.Name]
+				if !present {
+					continue
+				}
+				var text string
+				if value, ok := raw.(string); ok {
+					text = value
+				} else if number, ok := raw.(json.Number); ok {
+					text = string(number)
+				} else {
+					continue
+				}
+				if clean := htmlsan.Sanitize(text); clean != text {
+					parsed.Bricks[j].Data[field.Name] = clean
+					changed = true
+				}
+			}
+		}
+		if changed {
+			if data, err := json.Marshal(parsed); err == nil {
+				editables[i].Data = data
+			}
+		}
+	}
+}
+
+// sanitizeWysiwygText sanitizes the {"text": "<html>"} payload of one
+// flat wysiwyg editable.
+func sanitizeWysiwygText(data json.RawMessage) json.RawMessage {
+	var payload struct {
+		Text string `json:"text"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	if err := decoder.Decode(&payload); err != nil || payload.Text == "" {
+		return data
+	}
+	clean := htmlsan.Sanitize(payload.Text)
+	if clean == payload.Text {
+		return data
+	}
+	encoded, err := json.Marshal(map[string]string{"text": clean})
+	if err != nil {
+		return data
+	}
+	return encoded
 }
