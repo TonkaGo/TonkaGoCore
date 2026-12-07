@@ -66,16 +66,31 @@ type FieldDefinition struct {
 	Options        []string  `json:"options,omitempty"`
 	AllowedClasses []string  `json:"allowed_classes,omitempty"`
 	Allowed        []string  `json:"allowed,omitempty"`
-	// Style elements (ReferenceCMS-style layout hints for the editors).
-	Title   string `json:"title,omitempty"`   // display label, defaults to the name
-	Tooltip string `json:"tooltip,omitempty"` // hint text under the field
-	Width   string `json:"width,omitempty"`   // "" | "half" | "third" (form layout)
+	// Presentation metadata for the class and object editors.
+	Title      string `json:"title,omitempty"`       // display label, defaults to the name
+	TitleKey   string `json:"title_key,omitempty"`   // optional translations-table key
+	Tooltip    string `json:"tooltip,omitempty"`     // hint text under the field
+	TooltipKey string `json:"tooltip_key,omitempty"` // optional translations-table key
+	Width      string `json:"width,omitempty"`       // "" | "half" | "third" (form layout)
+}
+
+// LayoutNode arranges class fields in the object editor without nesting
+// or changing the stored object-data shape.
+type LayoutNode struct {
+	Type       string       `json:"type"`
+	Field      string       `json:"field,omitempty"`
+	Title      string       `json:"title,omitempty"`
+	TitleKey   string       `json:"title_key,omitempty"`
+	Tooltip    string       `json:"tooltip,omitempty"`
+	TooltipKey string       `json:"tooltip_key,omitempty"`
+	Children   []LayoutNode `json:"children,omitempty"`
 }
 
 // ClassDefinition is a parsed class definition (ARCHITECTURE.md §7).
 type ClassDefinition struct {
 	Name   string            `json:"name,omitempty"`
 	Fields []FieldDefinition `json:"fields"`
+	Layout []LayoutNode      `json:"layout,omitempty"`
 }
 
 // reservedFieldNames collide with columns of the objects table.
@@ -221,7 +236,7 @@ func ParseClassDefinition(raw any) (ClassDefinition, error) {
 	if !ok {
 		return ClassDefinition{}, &SchemaError{Kind: KindNotAnObject}
 	}
-	if err := ensureKnownKeys(object, []string{"name", "fields"}, "class definition"); err != nil {
+	if err := ensureKnownKeys(object, []string{"name", "fields", "layout"}, "class definition"); err != nil {
 		return ClassDefinition{}, err
 	}
 
@@ -260,7 +275,34 @@ func ParseClassDefinition(raw any) (ClassDefinition, error) {
 		fields = append(fields, field)
 	}
 
-	return ClassDefinition{Name: name, Fields: fields}, nil
+	var layout []LayoutNode
+	if rawLayout, present := object["layout"]; present {
+		entries, ok := rawLayout.([]any)
+		if !ok {
+			return ClassDefinition{}, invalidProperty("layout", "must be an array")
+		}
+		fieldNames := make(map[string]bool, len(fields))
+		for _, field := range fields {
+			fieldNames[field.Name] = true
+		}
+		seenLayoutFields := make(map[string]bool, len(fields))
+		nodeCount := 0
+		layout = make([]LayoutNode, 0, len(entries))
+		for index, entry := range entries {
+			node, err := parseLayoutNode(entry, fmt.Sprintf("layout[%d]", index), 1, "", fieldNames, seenLayoutFields, &nodeCount)
+			if err != nil {
+				return ClassDefinition{}, err
+			}
+			layout = append(layout, node)
+		}
+		for _, field := range fields {
+			if !seenLayoutFields[field.Name] {
+				return ClassDefinition{}, invalidProperty("layout", "field not present in layout: "+field.Name)
+			}
+		}
+	}
+
+	return ClassDefinition{Name: name, Fields: fields, Layout: layout}, nil
 }
 
 func parseField(raw any, index int) (FieldDefinition, error) {
@@ -271,7 +313,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 	}
 	if err := ensureKnownKeys(object, []string{
 		"name", "type", "required", "localized", "options", "allowed_classes", "allowed",
-		"title", "tooltip", "width",
+		"title", "title_key", "tooltip", "tooltip_key", "width",
 	}, context); err != nil {
 		return FieldDefinition{}, err
 	}
@@ -336,8 +378,8 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		return FieldDefinition{}, &SchemaError{Kind: KindMissingOptions, Value: string(fieldType)}
 	}
 
-	// Style elements (ReferenceCMS-style layout hints): the title defaults
-	// to the field name, the width is a whitelist.
+	// Field presentation metadata has a field-name fallback and a
+	// deliberately narrow width whitelist.
 	title := ""
 	if value, present := object["title"]; present {
 		text, ok := value.(string)
@@ -353,6 +395,14 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 			return FieldDefinition{}, invalidProperty(context+".tooltip", "must be a string")
 		}
 		tooltip = strings.TrimSpace(text)
+	}
+	titleKey, err := parseTranslationKey(object, "title_key", context)
+	if err != nil {
+		return FieldDefinition{}, err
+	}
+	tooltipKey, err := parseTranslationKey(object, "tooltip_key", context)
+	if err != nil {
+		return FieldDefinition{}, err
 	}
 	width := ""
 	if value, present := object["width"]; present {
@@ -375,9 +425,182 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		AllowedClasses: allowedClasses,
 		Allowed:        allowed,
 		Title:          title,
+		TitleKey:       titleKey,
 		Tooltip:        tooltip,
+		TooltipKey:     tooltipKey,
 		Width:          width,
 	}, nil
+}
+
+const (
+	maxLayoutDepth = 8
+	maxLayoutNodes = 300
+)
+
+func parseLayoutNode(
+	raw any,
+	context string,
+	depth int,
+	parentType string,
+	fieldNames map[string]bool,
+	seenFields map[string]bool,
+	nodeCount *int,
+) (LayoutNode, error) {
+	if depth > maxLayoutDepth {
+		return LayoutNode{}, invalidProperty(context, "layout nesting exceeds the maximum depth")
+	}
+	*nodeCount++
+	if *nodeCount > maxLayoutNodes {
+		return LayoutNode{}, invalidProperty("layout", "contains too many nodes")
+	}
+	object, ok := raw.(map[string]any)
+	if !ok {
+		return LayoutNode{}, invalidProperty(context, "must be an object")
+	}
+	if err := ensureKnownKeys(object, []string{"type", "field", "title", "title_key", "tooltip", "tooltip_key", "children"}, context); err != nil {
+		return LayoutNode{}, err
+	}
+	typeValue, present := object["type"]
+	if !present {
+		return LayoutNode{}, &SchemaError{Kind: KindMissingProperty, Property: context + ".type"}
+	}
+	nodeType, ok := typeValue.(string)
+	if !ok {
+		return LayoutNode{}, invalidProperty(context+".type", "must be a string")
+	}
+	switch nodeType {
+	case "field", "tabs", "tab", "panel", "group", "heading", "note", "separator":
+	default:
+		return LayoutNode{}, invalidProperty(context+".type", "unknown layout node type: "+nodeType)
+	}
+	if parentType == "tabs" && nodeType != "tab" {
+		return LayoutNode{}, invalidProperty(context, "tabs may contain only tab nodes")
+	}
+	if nodeType == "tab" && parentType != "tabs" {
+		return LayoutNode{}, invalidProperty(context, "tab nodes must be direct children of tabs")
+	}
+
+	node := LayoutNode{Type: nodeType}
+	if value, present := object["field"]; present {
+		field, ok := value.(string)
+		if !ok {
+			return LayoutNode{}, invalidProperty(context+".field", "must be a string")
+		}
+		node.Field = strings.TrimSpace(field)
+	}
+	if value, present := object["title"]; present {
+		title, ok := value.(string)
+		if !ok {
+			return LayoutNode{}, invalidProperty(context+".title", "must be a string")
+		}
+		node.Title = strings.TrimSpace(title)
+	}
+	if value, present := object["tooltip"]; present {
+		tooltip, ok := value.(string)
+		if !ok {
+			return LayoutNode{}, invalidProperty(context+".tooltip", "must be a string")
+		}
+		node.Tooltip = strings.TrimSpace(tooltip)
+	}
+	var err error
+	node.TitleKey, err = parseTranslationKey(object, "title_key", context)
+	if err != nil {
+		return LayoutNode{}, err
+	}
+	node.TooltipKey, err = parseTranslationKey(object, "tooltip_key", context)
+	if err != nil {
+		return LayoutNode{}, err
+	}
+
+	childrenValue, hasChildren := object["children"]
+	var childEntries []any
+	if hasChildren {
+		var ok bool
+		childEntries, ok = childrenValue.([]any)
+		if !ok {
+			return LayoutNode{}, invalidProperty(context+".children", "must be an array")
+		}
+	}
+	switch nodeType {
+	case "field":
+		if node.Field == "" {
+			return LayoutNode{}, &SchemaError{Kind: KindMissingProperty, Property: context + ".field"}
+		}
+		if !fieldNames[node.Field] {
+			return LayoutNode{}, invalidProperty(context+".field", "unknown field: "+node.Field)
+		}
+		if seenFields[node.Field] {
+			return LayoutNode{}, &SchemaError{Kind: KindDuplicateField, Value: node.Field}
+		}
+		seenFields[node.Field] = true
+		if hasChildren {
+			return LayoutNode{}, invalidProperty(context+".children", "field nodes cannot have children")
+		}
+	case "tabs", "tab", "panel", "group":
+		if nodeType == "tabs" && len(childEntries) == 0 {
+			return LayoutNode{}, invalidProperty(context+".children", "tabs must contain at least one tab")
+		}
+		if (nodeType == "tab" || nodeType == "panel" || nodeType == "group") &&
+			node.Title == "" && node.TitleKey == "" {
+			return LayoutNode{}, invalidProperty(context+".title", "must include a title or translation key")
+		}
+		node.Children = make([]LayoutNode, 0, len(childEntries))
+		for index, child := range childEntries {
+			parsed, err := parseLayoutNode(
+				child,
+				fmt.Sprintf("%s.children[%d]", context, index),
+				depth+1,
+				nodeType,
+				fieldNames,
+				seenFields,
+				nodeCount,
+			)
+			if err != nil {
+				return LayoutNode{}, err
+			}
+			node.Children = append(node.Children, parsed)
+		}
+	case "heading", "note", "separator":
+		if node.Field != "" || hasChildren {
+			return LayoutNode{}, invalidProperty(context, "leaf layout nodes cannot have a field or children")
+		}
+		if nodeType != "separator" && node.Title == "" && node.TitleKey == "" {
+			return LayoutNode{}, invalidProperty(context+".title", "must include a title or translation key")
+		}
+	}
+	return node, nil
+}
+
+func parseTranslationKey(object map[string]any, property, context string) (string, error) {
+	value, present := object[property]
+	if !present {
+		return "", nil
+	}
+	key, ok := value.(string)
+	if !ok {
+		return "", invalidProperty(context+"."+property, "must be a string")
+	}
+	key = strings.TrimSpace(key)
+	if key != "" && !validTranslationKey(key) {
+		return "", invalidProperty(context+"."+property, "must be a dotted lowercase translation key")
+	}
+	return key, nil
+}
+
+func validTranslationKey(key string) bool {
+	for _, part := range strings.Split(key, ".") {
+		if part == "" {
+			return false
+		}
+		for i := 0; i < len(part); i++ {
+			c := part[i]
+			if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' {
+				continue
+			}
+			return false
+		}
+	}
+	return true
 }
 
 // Field looks up a field by name.

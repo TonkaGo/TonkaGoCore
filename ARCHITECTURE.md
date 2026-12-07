@@ -631,14 +631,29 @@ Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
     { "name": "image",   "type": "asset",    "allowed": ["image"] },
     { "name": "related", "type": "relations","allowed_classes": ["NewsArticle"] },
     { "name": "category","type": "select",   "options": ["Allgemein", "Technik"] }
+  ],
+  "layout": [
+    { "type": "tabs", "children": [
+      { "type": "tab", "title": "Inhalt", "children": [
+        { "type": "field", "field": "title" },
+        { "type": "field", "field": "teaser" },
+        { "type": "field", "field": "body" },
+        { "type": "field", "field": "date" },
+        { "type": "field", "field": "image" },
+        { "type": "field", "field": "related" },
+        { "type": "field", "field": "category" }
+      ] }
+    ] }
   ]
 }
 ```
 
 - **Feldtypen v1:** `input`, `textarea`, `wysiwyg`, `number`, `checkbox`, `date`, `select`, `multiselect`, `asset`, `assets`, `relation`, `relations`.
 - **Lokalisierte Felder** werden in `objects.data` verschachtelt gespeichert: `{"title": {"de": "…", "en": "…"}}`.
-- **Validierung** erfolgt serverseitig anhand der Klassendefinition (`internal/core/schema`), nie nur im Browser. Die Feldtypen werden in Go als geschlossene Menge modelliert (eigener Typ mit Konstanten und einer Validierungsfunktion pro Typ), unbekannte Typen werden abgelehnt.
-- **Klassenänderungen:** Neue Felder sind unkritisch. Entfernen/Typwechsel brauchen ein Migrationswerkzeug (CLI) und eine Warnung in der UI.
+- **Klassenlayout:** `layout` ordnet Felder über Referenzen in Gruppen, Panels und Tabs an; Überschriften, Hinweise und Trenner sind ebenfalls möglich. Jedes Feld muss genau einmal vorkommen. Klassen ohne `layout` bleiben als flache Formulare darstellbar. Layoutänderungen verändern weder `objects.data` noch die Snapshot-Form.
+- **Lokalisierung der Darstellung:** Felder können ein statisches Fallback (`title`/`tooltip`) und Schlüssel (`title_key`/`tooltip_key`) aus der Tabelle `translations` verwenden. Der Objekteditor zeigt sprachabhängige Feldwerte nur für Felder mit `localized: true`; andere Werte bleiben sprachübergreifend gleich.
+- **Validierung** erfolgt serverseitig anhand der Klassendefinition (`internal/core/fields`), nie nur im Browser. Die Feldtypen werden in Go als geschlossene Menge modelliert (eigener Typ mit Konstanten und einer Validierungsfunktion pro Typ), unbekannte Typen werden abgelehnt.
+- **Klassenänderungen:** Entfernen/Typwechsel zeigen eine Datenverlustanalyse und benötigen eine explizite Bestätigung. Layoutänderungen sind reine Darstellungsänderungen und benötigen keine Datenmigration.
 - **Versionierung:** Jede Speicherung eines Objekts erzeugt eine Version (siehe 5.7). Beim Wiederherstellen alter Versionen nach einer Klassenänderung wird der Snapshot gegen die aktuelle Klassendefinition geprüft (entfernte Felder verworfen, neue Felder mit Standardwerten, Typkonflikte führen zu einer Meldung).
 - **Beziehungen** werden zusätzlich in `relations` gespiegelt (beim Speichern synchron aktualisiert).
 - **Abfrage im Template/Code:** Ein `ObjectQuery`-Builder (Klasse, Pfad, Bedingungen auf JSONB, Sortierung, Limit), kein rohes SQL im Template.
