@@ -33,11 +33,16 @@ Nächstes kommt, welche Entscheidungen gelten.
     Edit-Lock, Workflow-Status, Notifications, Quick-Search (Ctrl+K),
     Element-Selector-Modal
   - Dokumente: Draft/AutoSave, Publish/Unpublish, Versionen mit
-    Restore, Convert (page↔snippet↔email↔link), Übersetzungs-
+    Restore, Convert-API (Control aus der Seiten-UI entfernt),
+    Übersetzungs-
     Verlinkung, Sites (Domains, Redirect-to-Main, Sprach-ErrorDocs),
     E-Mail-Dokumente mit SMTP-Versand + Log
   - Klassen: Formular-Editor + Layout-Designer, Import/Export (JSON),
-    Feldsammlungen, Style-Elemente (Label/Hinweis/Breite)
+    Feldsammlungen, Style-Elemente (Label/Hinweis/Breite), erste
+    zusätzliche CRM-/Datum-/E-Mail-Feldtypen
+  - Studio-Navigation: Dokumente, Assets und Objekt-Klassentabs nutzen
+    die gemeinsame Abschnittsnavigation; Objekt-Tabs spiegeln die
+    Klassenvorgaben und zeigen Kategorien beschriftet
   - Sicherheit: Argon2id, CSRF, Login-Rate-Limiter, WYSIWYG-
     Allowlist-Sanitizer (`internal/core/htmlsan`), Session-Rotation
 - **Dev-Runtime:** Docker-Compose (Postgres, Redis, OpenSearch),
