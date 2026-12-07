@@ -221,10 +221,15 @@ Nächstes kommt, welche Entscheidungen gelten.
   Vorschau mit nativen Textfeldern an der Layoutposition bearbeitet.
   Eingabe, mehrzeilige Enden und Einfügen von reinem Text wurden in einem
   isolierten Iframe-Browser-Harness geprüft. Der Zwischenstand ist nicht
-  ausgerollt; Ende-zu-Ende-Speichern und weitere Editable-Typen sind offen.
-  Der bestehende AutoSave kann eine Änderung auslassen, wenn der Debounce
-  während eines laufenden Speichervorgangs abläuft; dies muss vor Abschluss
-  der Editables mit einer verlässlichen Schreibreihenfolge behoben werden.
+  ausgerollt; Tests mit echter Instanz und weitere Editable-Typen sind offen.
+  AutoSave, Speichern, Veröffentlichen und Wiederherstellen sind pro
+  Dokument serialisiert; Tabwechsel erhalten den Editorzustand. Verzögerte
+  Schreibvorgänge, parallele Eingaben, Wiederherstellen und Tabwechsel wurden
+  mit synthetischen Browserdaten sowie Warteschlangen-Tests geprüft.
+  Der sichtbare Dokument-Tab füllt den verfügbaren Bereich wieder; die
+  Fußleiste wurde bei zwei Fenstergrößen und nach Tabwechsel im isolierten
+  Browser geprüft.
+  Die Änderungen nach dem Git-Snapshot sind noch nicht committet.
 - **Danach prüfen und umsetzen:** weitere seitenlayoutgetreue Editables
   sowie eine Demo-Seite mit allen
   unterstützten Editables im Demo-Layout. Die Sprachauswahl der Dokument-
