@@ -14,11 +14,15 @@ import (
 
 // allowedTags maps a tag name to the attributes that survive.
 var allowedTags = map[string]map[string]bool{
-	"p": {}, "br": {}, "hr": {}, "div": {}, "span": {},
+	"p": {"class": true, "style": true}, "br": {}, "hr": {},
+	"div": {"class": true, "style": true}, "span": {},
 	"b": {}, "strong": {}, "i": {}, "em": {}, "u": {}, "s": {},
 	"small": {}, "sub": {}, "sup": {},
-	"h1": {}, "h2": {}, "h3": {}, "h4": {}, "h5": {}, "h6": {},
-	"ul": {}, "ol": {}, "li": {}, "blockquote": {}, "pre": {}, "code": {},
+	"h1": {"class": true, "style": true}, "h2": {"class": true, "style": true},
+	"h3": {"class": true, "style": true}, "h4": {"class": true, "style": true},
+	"h5": {"class": true, "style": true}, "h6": {"class": true, "style": true},
+	"ul": {}, "ol": {}, "li": {"class": true, "style": true},
+	"blockquote": {"class": true, "style": true}, "pre": {"class": true, "style": true}, "code": {},
 	"table": {}, "thead": {}, "tbody": {}, "tfoot": {}, "tr": {},
 	"td": {"colspan": true, "rowspan": true}, "th": {"colspan": true, "rowspan": true},
 	"caption": {},
@@ -42,17 +46,49 @@ func allowedURL(raw string) bool {
 	return false
 }
 
-// allowedClasses whitelists the class attribute values that survive
-// (the studio uses tone classes for alignment on figures).
+// allowedClasses keeps safe presentation classes used by the editor and
+// project WYSIWYG styles.
 func allowedClass(value string) string {
 	var kept []string
 	for _, candidate := range strings.Fields(value) {
 		switch candidate {
-		case "text-left", "text-center", "text-right", "tonkago-figure":
+		case "text-left", "text-center", "text-right", "text-justify", "tonkago-figure":
 			kept = append(kept, candidate)
+		default:
+			if isWysiwygClass(candidate) {
+				kept = append(kept, candidate)
+			}
 		}
 	}
 	return strings.Join(kept, " ")
+}
+
+func isWysiwygClass(value string) bool {
+	const prefix = "tonkago-rte-"
+	if !strings.HasPrefix(value, prefix) || len(value) > 80 || len(value) == len(prefix) {
+		return false
+	}
+	for _, char := range value[len(prefix):] {
+		if !(char >= 'a' && char <= 'z') && !(char >= '0' && char <= '9') && char != '-' && char != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func allowedStyle(value string) string {
+	for _, declaration := range strings.Split(value, ";") {
+		property, rawValue, found := strings.Cut(declaration, ":")
+		if !found || !strings.EqualFold(strings.TrimSpace(property), "text-align") {
+			continue
+		}
+		alignment := strings.ToLower(strings.TrimSpace(rawValue))
+		switch alignment {
+		case "left", "center", "right", "justify":
+			return "text-align: " + alignment
+		}
+	}
+	return ""
 }
 
 // Sanitize parses raw HTML and returns the allowlisted rendering. The
@@ -107,6 +143,14 @@ func renderAllowed(out *bytes.Buffer, node *html.Node) {
 					continue
 				}
 				value = allowedClass(value)
+				if value == "" {
+					continue
+				}
+			case "style":
+				if !attrs[name] {
+					continue
+				}
+				value = allowedStyle(value)
 				if value == "" {
 					continue
 				}
