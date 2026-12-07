@@ -1,6 +1,6 @@
 package store
 
-// Email log persistence (Pimcore-style mail sending history).
+// Email log persistence (editor-style mail sending history).
 
 import (
 	"context"

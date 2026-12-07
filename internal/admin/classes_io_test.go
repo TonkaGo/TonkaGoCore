@@ -1,6 +1,6 @@
 package admin_test
 
-// Class definition import/export (Pimcore-style bulk export): JSON
+// Class definition import/export (editor-style bulk export): JSON
 // round-trip creates and updates classes.
 
 import (

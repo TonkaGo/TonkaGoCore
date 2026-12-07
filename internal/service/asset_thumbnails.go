@@ -31,7 +31,7 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 		return "", "", nil, fmt.Errorf("%w: nur Bilder haben Thumbnails", core.ErrConflict)
 	}
 
-	// Pimcore-style auto format: webp when the encoder is available,
+	// editor-style auto format: webp when the encoder is available,
 	// jpeg otherwise; the cache key carries the resolved extension.
 	format := config.Format
 	if format == core.ThumbnailFormatAuto {

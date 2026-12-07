@@ -1,6 +1,6 @@
 package admin
 
-// Theme template listing for the Pimcore-style template selection:
+// Theme template listing for the editor-style template selection:
 // GET /admin/api/v1/document-templates returns the page templates the
 // active theme provides (site/pages/*.html).
 

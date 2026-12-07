@@ -1,4 +1,4 @@
--- Sites become Pimcore-like: a site has a root document (the
+-- Sites become Referenz-CMS-like: a site has a root document (the
 -- "Startseite"), any number of domains (host matching for multi-site
 -- delivery) and an optional 404 error page.
 

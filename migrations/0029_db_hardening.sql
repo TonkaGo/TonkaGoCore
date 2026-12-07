@@ -1,9 +1,9 @@
--- Database hardening round (Pimcore-model comparison):
+-- Database hardening round (editor-model comparison):
 -- 1. Drop the dead `tower_sessions.session` table — superseded by the
 --    scs `sessions` table in 0004; nothing references it.
 -- 2. og_image_asset_id gets the same FK/index treatment as the link
 --    columns (0014): delete guard + force delete answer SET NULL.
--- 3. roles.allowed_classes (Pimcore users.classes parity): a role can
+-- 3. roles.allowed_classes (users.classes parity): a role can
 --    restrict which object classes its users may create (union across
 --    roles; empty = all classes).
 

@@ -1,4 +1,4 @@
--- Email documents (Pimcore-style): a fifth document type that holds
+-- Email documents (editor-style): a fifth document type that holds
 -- subject/from/to in its settings plus editables as the mail body.
 
 -- +goose Up

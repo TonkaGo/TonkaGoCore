@@ -1,6 +1,6 @@
 package service
 
-// Workflows + notifications (Pimcore style, minimal): workflows are
+// Workflows + notifications (editor style, minimal): workflows are
 // defined in the project (JSON file in the config dir), elements carry
 // a place per workflow; transitions validate place + rights. The
 // notifications inbox receives system events (per user or broadcast).

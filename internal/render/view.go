@@ -1,6 +1,6 @@
 // DocumentView is the template-facing API of a document render
 // (ARCHITECTURE.md §6.2): page templates place editables and areas
-// freely, Pimcore-style — {{ .Doc.Input "headline" }}, {{ .Doc.Area
+// freely, editor-style — {{ .Doc.Input "headline" }}, {{ .Doc.Area
 // "content" }} — with options (placeholder, class, thumbnail, store).
 // In editmode (studio preview) every placement renders a marker the
 // studio can attach inputs and drop targets to; the public render is
@@ -319,7 +319,7 @@ func stringOf(value any) string {
 	}
 }
 
-// --- object placements (Pimcore-style listings in templates) ---
+// --- object placements (editor-style listings in templates) ---
 
 // ObjectEntry is one object as the template sees it: identity plus the
 // field data as a map ({{ .Data.title }}).
@@ -374,7 +374,7 @@ func (v *DocumentView) numberOf(key string, options []Options) int64 {
 }
 
 // Objects lists published objects of one class for the template
-// (Pimcore-style listing): conditions on class fields with
+// (editor-style listing): conditions on class fields with
 // {{ .Objects "artikel" (dict "title" "Hans" "title__like" "han"
 // "page" 2 "per_page" 5 "order" "title asc") }} — plain keys compare
 // equal, a "__like" suffix compares case-insensitively; "id",

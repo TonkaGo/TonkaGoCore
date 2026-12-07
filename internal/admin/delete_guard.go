@@ -1,6 +1,6 @@
 package admin
 
-// Delete guard (Pimcore style): refuses deletion when other elements
+// Delete guard (editor-style): refuses deletion when other elements
 // reference the element (hard dependencies); ?force=true bypasses the
 // warning (the recycle bin keeps the element restorable).
 

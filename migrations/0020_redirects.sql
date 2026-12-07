@@ -1,5 +1,5 @@
 -- Redirects: host-scoped source → target redirects, evaluated by the
--- public router before the document resolution (Pimcore-style).
+-- public router before the document resolution (editor-style).
 
 -- +goose Up
 

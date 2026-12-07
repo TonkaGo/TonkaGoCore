@@ -60,7 +60,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 				"NavName":   document.NavName,
 				"Published": document.Published,
 			},
-			// Pimcore-style placements: {{ .Doc.Input "headline" }},
+			// editor-style placements: {{ .Doc.Input "headline" }},
 			// {{ .Doc.Area "content" }} with editmode markers.
 			"Doc": render.NewDocumentView(r.Context(), editables, state.Bricks, state.Editables, previewAssetURL, true, state.Objects),
 			// Nested navigation so the preview shows the real page

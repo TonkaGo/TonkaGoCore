@@ -1,6 +1,6 @@
 package service
 
-// FieldCollectionService (Pimcore-style Feldsammlungen): reusable named
+// FieldCollectionService (editor-style Feldsammlungen): reusable named
 // field sets; a class field of type 'fieldcollection' holds multiple
 // entries of these sets. Administration requires classes.manage.
 

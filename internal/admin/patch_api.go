@@ -1,6 +1,6 @@
 package admin
 
-// PATCH /objects/{id} (Pimcore patcher model): partial updates of
+// PATCH /objects/{id} (editor patcher model): partial updates of
 // single fields — the body carries {field: value, ...}, the service
 // merges into the working state and writes a version.
 

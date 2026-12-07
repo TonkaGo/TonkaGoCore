@@ -1,6 +1,6 @@
 package service
 
-// ElementExtrasService implements the shared element extras (Pimcore
+// ElementExtrasService implements the shared element extras (editor
 // style): properties with predefined definitions and tree inheritance,
 // tags with a tag tree, and notes — one implementation for documents,
 // assets and objects. Per-element rights follow the element path, so

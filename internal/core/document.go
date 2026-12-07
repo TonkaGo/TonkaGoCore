@@ -48,13 +48,13 @@ type Document struct {
 	NavHidden          bool
 	NavTarget          string
 	LinkTarget         string
-	// Link documents reference a document or asset by ID (Pimcore-
+	// Link documents reference a document or asset by ID (editor-
 	// style): the URL is resolved at read time so moves and renames
 	// keep working. LinkTarget holds the external target (URL,
 	// mailto:).
 	LinkDocumentID *int64
 	LinkAssetID    *int64
-	// Email documents (Pimcore-style) hold the mail envelope in their
+	// Email documents (editor-style) hold the mail envelope in their
 	// settings; the editables are the body.
 	EmailSubject string
 	EmailFrom    string
@@ -90,7 +90,7 @@ type Site struct {
 	// ErrorDocumentID links the 404 page of the site.
 	ErrorDocumentID *int64
 	// RedirectToMainDomain sends every secondary domain (302) to the
-	// main domain (Pimcore-style).
+	// main domain (editor-style).
 	RedirectToMainDomain bool
 	// ErrorDocuments maps a language code to a 404 document id; the
 	// selection uses the Accept-Language header.

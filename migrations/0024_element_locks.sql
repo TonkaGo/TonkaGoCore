@@ -1,4 +1,4 @@
--- Element locks (Pimcore-style edit lock): one advisory lock per
+-- Element locks (editor-style edit lock): one advisory lock per
 -- element, held by the user editing it. Locks expire (TTL), release on
 -- unmount and are removed with the element.
 

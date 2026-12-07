@@ -412,7 +412,7 @@ func (r *Documents) FindSiteByDomain(ctx context.Context, host string) (*core.Si
 	return &site, nil
 }
 
-// UpdateSite stores the site root configuration (Pimcore-style site
+// UpdateSite stores the site root configuration (editor-style site
 // definition: root document, domains, error page, redirect + localized
 // error pages).
 func (r *Documents) UpdateSite(ctx context.Context, site core.Site) (core.Site, error) {

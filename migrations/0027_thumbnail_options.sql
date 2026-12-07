@@ -1,4 +1,4 @@
--- Thumbnail options à la Pimcore: webp/auto formats (auto picks webp
+-- Thumbnail options à la Referenz-CMS: webp/auto formats (auto picks webp
 -- when the encoder is available, jpeg otherwise) and the
 -- high-resolution multiplier (1 = 1x, 2 = retina).
 

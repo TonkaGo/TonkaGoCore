@@ -192,7 +192,7 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	}
 
 	// Brick extensions live ONLY on disk (TONKAGO_BRICKS_DIR) and come
-	// from the separate TonkaGoBricks repository (Pimcore-style area
+	// from the separate TonkaGoBricks repository (editor-style area
 	// bricks, customer-owned). The core ships no bricks. Editable types
 	// keep their core set (embedded, protected) and accept additions
 	// from disk.

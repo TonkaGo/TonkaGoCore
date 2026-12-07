@@ -1,6 +1,6 @@
 package admin_test
 
-// Document convert (Pimcore-style): page ↔ snippet ↔ link with guards.
+// Document convert (editor-style): page ↔ snippet ↔ link with guards.
 
 import (
 	"net/http"

@@ -244,7 +244,7 @@ func (s *ObjectService) CreateObject(ctx context.Context, access core.UserAccess
 	if err := requireRight(access, core.ElementObject, parentPathOf(parent), core.RightCreate); err != nil {
 		return core.Object{}, err
 	}
-	// Class whitelist (Pimcore users.classes parity): a non-empty
+	// Class whitelist (users.classes parity): a non-empty
 	// AllowedClasses list from the user's roles restricts creation to
 	// those class keys (matched against the class key OR name).
 	if !access.IsAdmin && len(access.AllowedClasses) > 0 && !containsString(access.AllowedClasses, class.Key) && !containsString(access.AllowedClasses, class.Name) {

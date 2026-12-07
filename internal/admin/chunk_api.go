@@ -1,6 +1,6 @@
 package admin
 
-// Chunked upload (Pimcore style) for large files: the studio uploads
+// Chunked upload (editor-style) for large files: the studio uploads
 // chunks in order (POST with session id, index, file field) and
 // finalizes with ?complete=1 — the assembled file runs through the
 // normal upload path (content-based type detection, limits).

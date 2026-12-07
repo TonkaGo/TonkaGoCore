@@ -1,6 +1,6 @@
 package store
 
-// Redirects persistence (host-scoped source → target, Pimcore-style).
+// Redirects persistence (host-scoped source → target, editor-style).
 
 import (
 	"context"

@@ -1,6 +1,6 @@
 package admin
 
-// Email sending endpoints (Pimcore-style): POST /documents/{id}/email/
+// Email sending endpoints (editor-style): POST /documents/{id}/email/
 // send (publish right; body {test_to?} for a test send) and the log
 // GET /emails (settings.manage).
 

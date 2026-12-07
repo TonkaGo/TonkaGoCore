@@ -133,7 +133,7 @@ type PageTemplate struct {
 }
 
 // PageTemplates lists the theme-provided page templates
-// (site/pages/*.html, Pimcore-style selection in the studio).
+// (site/pages/*.html, editor-style selection in the studio).
 func (e *TemplateEngine) PageTemplates() []PageTemplate {
 	result := []PageTemplate{}
 	for name := range e.sources {

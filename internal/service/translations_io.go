@@ -1,6 +1,6 @@
 package service
 
-// Translation export/import (Pimcore style): CSV with all languages as
+// Translation export/import (editor-style): CSV with all languages as
 // columns (Studio dialect: delimiter ';', RFC 4180 quoting, UTF-8 with
 // BOM) and XLIFF 1.2 per language (the interchange format of the
 // classic translation tools). Both formats round-trip through the same

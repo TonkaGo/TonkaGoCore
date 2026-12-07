@@ -37,7 +37,7 @@ func (r *Access) Load(ctx context.Context, userID int64) (core.UserAccess, error
 		return core.UserAccess{}, mapError(err)
 	}
 
-	// Class whitelist (Pimcore users.classes parity): the union across
+	// Class whitelist (users.classes parity): the union across
 	// the user's roles; no whitelisted role → empty slice (no limit).
 	allowedClasses, err := r.queries.ListUserAllowedClasses(ctx, userID)
 	if err != nil {

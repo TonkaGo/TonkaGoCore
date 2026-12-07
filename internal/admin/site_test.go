@@ -1,6 +1,6 @@
 package admin_test
 
-// Site refinement (Pimcore-style): redirect_to_main_domain and
+// Site refinement (editor-style): redirect_to_main_domain and
 // per-language error documents (Accept-Language selection).
 
 import (

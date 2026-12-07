@@ -1,6 +1,6 @@
 package service_test
 
-// Link documents (Pimcore-style), the recursive navigation and the
+// Link documents (editor-style), the recursive navigation and the
 // publish flow of link/folder documents (ARCHITECTURE.md §5.3, §12).
 
 import (
@@ -126,7 +126,7 @@ func TestNavigationIncludesSubpagesFoldersAndLinks(t *testing.T) {
 
 	root := mustDocument(t, documents, siteID, userID, nil, "start", core.DocumentTypePage)
 	// Make the root the site's Startseite so the navigation starts
-	// below it (Pimcore-style multi-site).
+	// below it (editor-style multi-site).
 	if _, err := documents.UpdateSiteRoot(ctx, adminAccess(), siteID, &root.ID, []string{}, nil); err != nil {
 		t.Fatalf("set site root: %v", err)
 	}

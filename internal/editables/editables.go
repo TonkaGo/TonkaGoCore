@@ -1,7 +1,7 @@
 // Package bricks loads brick and editable types as extensions
 // (ARCHITECTURE.md §6.2). Two registries share one loader:
 //
-//   - Bricks are project extensions (Pimcore-style area bricks): they
+//   - Bricks are project extensions (editor-style area bricks): they
 //     live ONLY on disk under TONKAGO_BRICKS_DIR/<key>/ (brick.json +
 //     render.html) and come from the separate TonkaGoBricks repository
 //     (submodule in the skeleton, mounted into the container). The core

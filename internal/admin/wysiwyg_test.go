@@ -1,7 +1,7 @@
 package admin_test
 
 // WYSIWYG sanitizing: script, event handler and unsafe URL content
-// never reach the stored draft (save path, Pimcore-style rich text).
+// never reach the stored draft (save path, editor-style rich text).
 
 import (
 	"encoding/json"

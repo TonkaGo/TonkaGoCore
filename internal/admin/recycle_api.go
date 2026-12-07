@@ -1,6 +1,6 @@
 package admin
 
-// Dependencies + recycle bin endpoints (Pimcore style):
+// Dependencies + recycle bin endpoints (editor-style):
 // GET /dependencies/{kind}/{id} (requires + required-by),
 // GET /recyclebin, POST /recyclebin/{id}/restore,
 // DELETE /recyclebin/{id} (purge). The delete guard in the three

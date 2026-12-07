@@ -1,6 +1,6 @@
 package admin
 
-// Redirects API: CRUD under /redirects (Pimcore style route aliases).
+// Redirects API: CRUD under /redirects (editor style route aliases).
 // Reads need any authenticated user, writes settings.manage.
 
 import (

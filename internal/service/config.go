@@ -12,7 +12,7 @@ import (
 //
 // Code and mutable data are kept apart: the application ships read-only
 // code (including the protected base editables), while everything a
-// deployment may change lives under DataDir (default ./var, Pimcore
+// deployment may change lives under DataDir (default ./var, Referenz-CMS
 // style): storage/, cache/, static/ and extensions/. Site templates
 // (themes) and bricks are project assets — they live outside the data
 // directory, by default under ./templates.
@@ -57,7 +57,7 @@ type Config struct {
 	// (TONKAGO_WORKFLOWS_FILE, default <data>/config/workflows.json).
 	WorkflowsFile string
 
-	// SMTP settings for the mail sending (Pimcore-style email settings;
+	// SMTP settings for the mail sending (editor-style email settings;
 	// empty host disables the sending).
 	SMTPHost     string
 	SMTPPort     int
@@ -65,7 +65,7 @@ type Config struct {
 	SMTPPassword string
 	SMTPFrom     string
 	// MailDebugTo redirects every outgoing mail to these addresses
-	// (Pimcore debug email addresses; comma separated). Empty sends to
+	// (editor debug email addresses; comma separated). Empty sends to
 	// the envelope recipients.
 	MailDebugTo string
 	// CacheURL points at a Redis instance for the shared cache

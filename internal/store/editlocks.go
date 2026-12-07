@@ -1,6 +1,6 @@
 package store
 
-// Element locks (Pimcore-style edit lock) persistence.
+// Element locks (editor-style edit lock) persistence.
 
 import (
 	"context"

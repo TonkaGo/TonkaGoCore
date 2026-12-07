@@ -1,6 +1,6 @@
 package admin
 
-// Cache maintenance endpoint (Pimcore-style cache actions):
+// Cache maintenance endpoint (editor-style cache actions):
 // POST /admin/api/v1/cache/clear (settings.manage) flushes the shared
 // cache (SSR output and tagged entries) without a restart.
 

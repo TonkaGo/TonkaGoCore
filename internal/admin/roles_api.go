@@ -1,6 +1,6 @@
 package admin
 
-// Role administration endpoints (Pimcore style): roles bundle global
+// Role administration endpoints (editor-style): roles bundle global
 // permissions and per-path workspace grants; users get roles assigned.
 // All endpoints require the admin flag (roles define permissions —
 // they are admin-only).

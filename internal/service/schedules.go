@@ -1,6 +1,6 @@
 package service
 
-// ScheduleService (Pimcore-style planned publishing): schedules store
+// ScheduleService (editor-style planned publishing): schedules store
 // publish/unpublish actions for documents and objects; a background
 // dispatcher (wired in app.go) executes them when due. Assets carry no
 // published state and are not schedulable.

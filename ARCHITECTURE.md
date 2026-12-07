@@ -94,14 +94,14 @@ Konkrete Versionen werden beim Anlegen per `go get` bestimmt und in `go.mod`/`go
 
 ## 3. Projektstruktur
 
-TonkaGo ist Pimcore-artig in **Bundles** gedacht: das **Core-Package**
+TonkaGo ist editor-artig in **Bundles** gedacht: das **Core-Package**
 (dieses Repo, Go-Modul `github.com/tonkago/tonkago` — Clients require es
 als Abhängigkeit), das **TonkaGo-Studio** (React-SPA, hier unter
 `studio/`, im Image als `admin-dist`) und **Erweiterungen** (Bricks
 `TonkaGo/TonkaGoBricks`, Editables, Themes — projektspezifisch). Das
 Kundenprojekt startet mit `TonkaGo/skeleton`: `cmd/tonkago/main.go`
 bootstrapt `tonkago.Run`, das Theme liegt unter `templates/`, der
-Data-Dir ist `var/` (`TONKAGO_DATA_DIR`, Pimcore-artig).
+Data-Dir ist `var/` (`TONKAGO_DATA_DIR`, editor-artig).
 
 ```
 tonkago/                          # Core-Repo (= Go-Modul)
