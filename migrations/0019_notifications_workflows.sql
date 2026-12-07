@@ -1,4 +1,4 @@
--- Notifications (ReferenceCMS style): a per-user inbox for system events,
+-- Notifications (editor-style): a per-user inbox for system events,
 -- workflow assignments and finished jobs.
 
 -- +goose Up
@@ -15,7 +15,7 @@ CREATE TABLE notifications (
 
 CREATE INDEX notifications_user ON notifications (user_id, created_at DESC);
 
--- Workflows (minimal ReferenceCMS-style places/transitions): definitions
+-- Workflows (minimal editor-style places/transitions): definitions
 -- live in the project config (YAML is parsed to this table shape at
 -- load); elements get a workflow state row.
 CREATE TABLE element_workflow_states (

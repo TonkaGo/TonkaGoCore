@@ -1,6 +1,6 @@
 package service
 
-// Role administration use-cases (ReferenceCMS-style): validation of role
+// Role administration use-cases (editor-style): validation of role
 // payloads and the permission catalog for the studio. The store layer
 // owns persistence; this file owns the domain rules so the handlers stay
 // logic-free (ARCHITECTURE.md §3).

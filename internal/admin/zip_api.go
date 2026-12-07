@@ -1,6 +1,6 @@
 package admin
 
-// Zip download (ReferenceCMS style): POST /assets/zip starts a background
+// Zip download (editor-style): POST /assets/zip starts a background
 // job (Job-Engine) that zips a folder selection or explicit assets;
 // GET /assets/zip/{zipId} streams the finished zip from the cache.
 

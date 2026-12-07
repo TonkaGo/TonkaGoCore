@@ -2,7 +2,7 @@ package admin_test
 
 // DB hardening round: dependency coverage for document editables
 // (image editable / gallery brick → asset) and the role class
-// whitelist (ReferenceCMS users.classes parity).
+// whitelist (users.classes parity).
 
 import (
 	"bytes"

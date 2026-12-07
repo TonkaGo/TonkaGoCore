@@ -1,4 +1,4 @@
--- Recycle bin (ReferenceCMS style): deleted elements land here as JSON
+-- Recycle bin (editor-style): deleted elements land here as JSON
 -- snapshots (full row) so they can be restored to their original
 -- path; purge removes them for good.
 

@@ -1,4 +1,4 @@
--- Site refinement (ReferenceCMS-style): redirect secondary domains to the
+-- Site refinement (editor-style): redirect secondary domains to the
 -- main domain (first entry of domains) and per-language error pages
 -- (404 selection via Accept-Language).
 

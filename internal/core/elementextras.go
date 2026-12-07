@@ -1,7 +1,7 @@
 package core
 
 // Element extras shared by documents, assets and objects
-// (ReferenceCMS style): predefined properties, per-element properties (with
+// (editor-style): predefined properties, per-element properties (with
 // tree inheritance), tags and notes. One implementation serves all
 // element kinds — no duplicated feature code.
 
@@ -18,7 +18,7 @@ const (
 	ElementKindObject   = "object"
 )
 
-// Property value types (ReferenceCMS style).
+// Property value types (editor-style).
 const (
 	PropertyTypeText     = "text"
 	PropertyTypeInt      = "int"

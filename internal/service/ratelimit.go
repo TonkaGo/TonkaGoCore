@@ -1,6 +1,6 @@
 package service
 
-// Login rate limiter (ReferenceCMS-style security): failed attempts count
+// Login rate limiter (editor-style security): failed attempts count
 // per key (username and remote address); after MaxFailures the key is
 // locked for LockSeconds. Successful logins clear the counters. The
 // limiter never reveals whether a username exists (generic errors

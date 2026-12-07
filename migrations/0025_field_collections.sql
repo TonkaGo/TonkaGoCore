@@ -1,4 +1,4 @@
--- Field collections (ReferenceCMS-style): reusable named field sets that a
+-- Field collections (editor-style): reusable named field sets that a
 -- class field of type 'fieldcollection' can hold as multiple entries.
 -- The embedded fields are validated with the same field registry as
 -- class definitions.

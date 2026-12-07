@@ -44,7 +44,7 @@ var/
 └── extensions/  # extensions/plugins (post-v1)
 ```
 
-Project-owned paths are configurable (ReferenceCMS style — a project owns its
+Project-owned paths are configurable (editor style — a project owns its
 theme, bricks and data while the CMS core is a Go dependency):
 
 | Variable | Default | Content |

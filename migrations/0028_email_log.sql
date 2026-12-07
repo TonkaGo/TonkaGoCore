@@ -1,4 +1,4 @@
--- Email log (ReferenceCMS-style): every mail send (test and real) is logged
+-- Email log (editor-style): every mail send (test and real) is logged
 -- with the result so the studio can show the history.
 
 -- +goose Up

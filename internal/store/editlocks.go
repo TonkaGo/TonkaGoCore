@@ -1,6 +1,6 @@
 package store
 
-// Element locks (ReferenceCMS-style edit lock) persistence.
+// Element locks (editor-style edit lock) persistence.
 
 import (
 	"context"

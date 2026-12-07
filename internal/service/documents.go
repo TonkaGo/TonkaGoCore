@@ -259,7 +259,7 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	return s.documents.UpdateSettings(ctx, id, settings)
 }
 
-// validateLinkDocument enforces the ReferenceCMS-style link rules: exactly
+// validateLinkDocument enforces the editor-style link rules: exactly
 // one target — an external URL (http/https), a mailto: address or an
 // internal reference to a document/asset by ID.
 func validateLinkDocument(document core.Document) error {
@@ -599,7 +599,7 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 	return result.Number, nil
 }
 
-// Convert changes the document type (ReferenceCMS-style): page ↔ snippet ↔
+// Convert changes the document type (editor-style): page ↔ snippet ↔
 // email ↔ link. Refused for folders (children semantics), roots, locked
 // and published documents; converting to link clears the editables.
 func (s *DocumentService) Convert(ctx context.Context, access core.UserAccess, userID int64, id int64, targetType string) (core.Document, error) {
@@ -770,7 +770,7 @@ func (s *DocumentService) UnlinkTranslation(ctx context.Context, access core.Use
 
 // EmailBody returns the body editables of an email document: the live
 // set for published documents, the working draft otherwise (the sender
-// reads the current state, ReferenceCMS-style).
+// reads the current state, editor-style).
 func (s *DocumentService) EmailBody(ctx context.Context, document *core.Document) ([]core.DocumentEditable, error) {
 	if document.Published {
 		return s.documents.ListEditablesLive(ctx, document.ID)
@@ -1007,7 +1007,7 @@ func (s *DocumentService) buildPath(ctx context.Context, parentID *int64, key st
 func (s *DocumentService) Navigation(ctx context.Context, document *core.Document) []core.NavEntry {
 	entries := []core.NavEntry{}
 
-	// ReferenceCMS-style multi-site: the navigation starts below the site's
+	// editor-style multi-site: the navigation starts below the site's
 	// root document (Startseite) when one is configured.
 	site, err := s.documents.GetSite(ctx, document.SiteID)
 	if err == nil && site != nil && site.RootDocumentID != nil {
@@ -1095,7 +1095,7 @@ func (s *DocumentService) navEntry(ctx context.Context, document *core.Document,
 	return entry, true
 }
 
-// SiteRoot stores the ReferenceCMS-style site definition: root document
+// SiteRoot stores the editor-style site definition: root document
 // (Startseite), domains and the 404 page. Requires settings.manage.
 func (s *DocumentService) UpdateSiteRoot(ctx context.Context, access core.UserAccess, siteID int64, rootDocumentID *int64, domains []string, errorDocumentID *int64) (core.Site, error) {
 	return s.UpdateSite(ctx, access, siteID, SiteUpdate{

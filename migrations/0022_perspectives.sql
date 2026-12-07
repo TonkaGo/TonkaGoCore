@@ -1,4 +1,4 @@
--- Perspectives (ReferenceCMS essence): every user gets a default studio
+-- Perspectives (editor essence): every user gets a default studio
 -- area ('content' or 'admin'); admins can still switch freely.
 
 -- +goose Up

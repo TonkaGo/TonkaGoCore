@@ -1,6 +1,6 @@
 package service
 
-// EditLockService (ReferenceCMS-style): one advisory lock per element held
+// EditLockService (editor-style): one advisory lock per element held
 // by the user editing it. The studio acquires the lock on the first
 // edit, renews it periodically and releases it on unmount; a foreign
 // lock surfaces in the UI as a confirm dialog (Take over / Abort).

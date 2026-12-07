@@ -61,9 +61,10 @@ func TestRegisterCustomFieldType(t *testing.T) {
 
 func TestBuiltinFieldTypesAreRegistered(t *testing.T) {
 	want := []FieldType{
-		FieldInput, FieldTextarea, FieldWysiwyg, FieldNumber, FieldCheckbox,
-		FieldDate, FieldSelect, FieldMultiselect, FieldAsset, FieldAssets,
-		FieldRelation, FieldRelations,
+		FieldInput, FieldFirstname, FieldLastname, FieldEmail, FieldTextarea, FieldWysiwyg,
+		FieldNumber, FieldCheckbox, FieldNewsletterActive, FieldNewsletterConfirmed, FieldGender,
+		FieldDate, FieldDateTime, FieldTime, FieldSelect, FieldMultiselect,
+		FieldAsset, FieldAssets, FieldRelation, FieldRelations,
 	}
 	for _, fieldType := range want {
 		if _, err := ParseFieldType(string(fieldType)); err != nil {

@@ -1,6 +1,6 @@
 package service
 
-// DependenciesService exposes requires/required-by edges (ReferenceCMS
+// DependenciesService exposes requires/required-by edges (editor
 // style): the studio can show them before a delete; the delete guard
 // uses them to refuse accidental removals.
 

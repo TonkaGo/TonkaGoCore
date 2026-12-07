@@ -1,6 +1,6 @@
 package store
 
-// Field collections persistence (ReferenceCMS-style): reusable named field
+// Field collections persistence (editor-style): reusable named field
 // sets referenced by class fields of type 'fieldcollection'.
 
 import (

@@ -1,4 +1,4 @@
-// Package jobs runs asynchronous background jobs (ReferenceCMS-style
+// Package jobs runs asynchronous background jobs (editor-style
 // execution engine): batch operations, re-indexing and similar work
 // report their progress through the hub so the studio can show live
 // status, and every job can be cancelled.

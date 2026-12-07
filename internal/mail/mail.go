@@ -1,4 +1,4 @@
-// Package mail sends emails via plain SMTP (ReferenceCMS-style mail
+// Package mail sends emails via plain SMTP (editor-style mail
 // sending): envelope from/to/replyTo, HTML body, optional authentication
 // and STARTTLS, debug redirection to fixed addresses.
 package mail

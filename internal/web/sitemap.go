@@ -1,6 +1,6 @@
 package web
 
-// Site extras (ReferenceCMS style): sitemap.xml for the public site search
+// Site extras (editor-style): sitemap.xml for the public site search
 // engines (published documents of the resolved site) — the redirects
 // live in the project theme's error handling for now.
 

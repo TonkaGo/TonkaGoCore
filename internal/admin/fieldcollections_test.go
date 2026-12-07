@@ -1,6 +1,6 @@
 package admin_test
 
-// Field collections (ReferenceCMS-style Feldsammlungen): CRUD of the
+// Field collections (editor-style Feldsammlungen): CRUD of the
 // definitions plus object saves with deep entry validation.
 
 import (

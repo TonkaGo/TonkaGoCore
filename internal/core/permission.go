@@ -114,7 +114,7 @@ type UserAccess struct {
 	GlobalPermissions map[string]bool
 	Workspaces        []WorkspaceGrant
 	// AllowedClasses is the class whitelist from the user's roles
-	// (ReferenceCMS users.classes parity): an empty slice allows every
+	// (users.classes parity): an empty slice allows every
 	// class, a non-empty one restricts object creation to the listed
 	// class keys. Admins bypass it.
 	AllowedClasses []string

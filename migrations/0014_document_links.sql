@@ -1,4 +1,4 @@
--- Link documents (ReferenceCMS-style): an internal link references a
+-- Link documents (editor-style): an internal link references a
 -- document or asset by ID so the URL follows moves and renames; an
 -- external link stores its target (URL or mailto:) in link_target.
 

@@ -1,6 +1,6 @@
 package admin
 
-// Translation export/import (ReferenceCMS style): GET
+// Translation export/import (editor-style): GET
 // /admin/api/v1/translations/export?format=csv|xliff&language=de
 // (settings.manage) and POST /admin/api/v1/translations/import
 // (multipart file; the format is detected by content).

@@ -1,5 +1,5 @@
 // Package search indexes and searches the elements of the CMS
-// (ReferenceCMS Generic-Data-Index style): documents, assets and objects go
+// (editor Generic-Data-Index style): documents, assets and objects go
 // into one element index; the studio gets a global search and the
 // public site a search endpoint. OpenSearch is the first backend; the
 // interfaces are deliberately small so other engines slot in.

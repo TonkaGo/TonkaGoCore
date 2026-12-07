@@ -7,7 +7,7 @@ const (
 	ThumbnailModeStretch = "stretch" // stretch to the target size
 )
 
-// Thumbnail formats (ReferenceCMS-style): auto picks webp when the encoder
+// Thumbnail formats (editor-style): auto picks webp when the encoder
 // is available and falls back to jpeg.
 const (
 	ThumbnailFormatJpeg = "jpeg"

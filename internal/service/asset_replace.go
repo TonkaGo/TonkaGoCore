@@ -1,6 +1,6 @@
 package service
 
-// Asset replacement (ReferenceCMS style): a new file replaces the content
+// Asset replacement (editor-style): a new file replaces the content
 // of an existing asset — same ID, same path, relations keep working;
 // the old content stays available as a version (§5.7).
 

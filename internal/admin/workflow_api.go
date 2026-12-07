@@ -1,6 +1,6 @@
 package admin
 
-// Notifications inbox + workflow endpoints (ReferenceCMS style):
+// Notifications inbox + workflow endpoints (editor-style):
 // GET /notifications (+ unread count), POST /notifications/{id}/read,
 // DELETE /notifications/{id}; GET /workflows (definitions),
 // GET /elements/{kind}/{id}/workflows/{key} (state),

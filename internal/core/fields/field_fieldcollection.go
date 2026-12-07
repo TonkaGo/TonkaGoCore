@@ -2,7 +2,7 @@ package fields
 
 import "slices"
 
-// FieldCollection holds multiple entries of named field sets (ReferenceCMS
+// FieldCollection holds multiple entries of named field sets (editor
 // field collections): the field options list the allowed collection
 // keys, each value entry is {"type": <key>, "data": {<fields>}}. The
 // embedded data is validated against the collection definitions by the

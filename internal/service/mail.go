@@ -1,6 +1,6 @@
 package service
 
-// MailService (ReferenceCMS-style email sending): sends an email document
+// MailService (editor-style email sending): sends an email document
 // through SMTP with the envelope from the document, renders the body
 // through the site email theme (site/email.html), redirects every mail
 // to the debug addresses when configured and logs every attempt.

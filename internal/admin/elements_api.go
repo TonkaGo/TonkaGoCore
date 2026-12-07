@@ -1,6 +1,6 @@
 package admin
 
-// Element extras endpoints (ReferenceCMS style, one shared set for
+// Element extras endpoints (editor style, one shared set for
 // documents, assets and objects): /admin/api/v1/elements/{kind}/{id}/
 // properties|tags|notes plus the tag tree and the predefined property
 // definitions (Verwaltung).

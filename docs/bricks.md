@@ -8,7 +8,7 @@ Betrieb lahm.
 
 ## Ordnerlayout
 
-Bricks und Editables sind Projekterweiterungen — ReferenceCMS-artig liegt das
+Bricks und Editables sind Projekterweiterungen — editor-artig liegt das
 Brick-Set im Kundenprojekt unter `templates/areas/` (Starter-Set:
 github.com/TonkaGo/TonkaGoBricks). Die Ordner sind konfigurierbar:
 
@@ -73,7 +73,7 @@ im Core eingebettet und sind vor Überschreibungen geschützt;
 {{ end }}
 ```
 
-## Editables im Layout platzieren (ReferenceCMS-artig)
+## Editables im Layout platzieren (editor-artig)
 
 Seitentemplates platzieren Editables und Areas frei über die `Doc`-View
 (`internal/render`); der öffentliche Render und die Studio-Vorschau

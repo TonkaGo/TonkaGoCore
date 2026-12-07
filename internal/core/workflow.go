@@ -1,6 +1,6 @@
 package core
 
-// Notifications + workflows (ReferenceCMS style, minimal): a per-user
+// Notifications + workflows (editor style, minimal): a per-user
 // inbox and a places/transitions model for element states.
 
 import "time"

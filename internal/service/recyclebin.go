@@ -1,6 +1,6 @@
 package service
 
-// RecycleBinService restores and purges deleted elements (ReferenceCMS
+// RecycleBinService restores and purges deleted elements (editor
 // style): the element services write snapshots into the bin before the
 // tree row is removed; restore recreates the element at its original
 // parent (or root when the parent is gone).

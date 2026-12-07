@@ -1,6 +1,6 @@
 package admin
 
-// GET /objects/grid: the studio object grid (ReferenceCMS-style table of
+// GET /objects/grid: the studio object grid (editor-style table of
 // objects with search, order and pagination — unpublished included).
 
 import (

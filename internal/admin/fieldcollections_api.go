@@ -1,6 +1,6 @@
 package admin
 
-// Field collection endpoints (ReferenceCMS-style Feldsammlungen):
+// Field collection endpoints (editor-style Feldsammlungen):
 // GET/POST/PUT/DELETE /fieldcollections — administration with
 // classes.manage; the studio uses them for the class editor and the
 // object editor.

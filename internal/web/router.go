@@ -96,7 +96,7 @@ func readiness(state *service.AppState) http.HandlerFunc {
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
 	site := s.resolveSite(r)
-	// Redirect to the main domain (ReferenceCMS-style site setting): every
+	// Redirect to the main domain (editor-style site setting): every
 	// secondary domain sends the request to domains[0].
 	if site != nil && site.RedirectToMainDomain && len(site.Domains) > 0 {
 		mainHost := strings.SplitN(site.Domains[0], ":", 2)[0]
@@ -110,7 +110,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Redirects (ReferenceCMS style): exact source match before the document
+	// Redirects (editor-style): exact source match before the document
 	// resolution, site-scoped entries win over global ones.
 	if s.State.Redirects != nil {
 		var siteID *int64
@@ -160,7 +160,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
-		// Site 404 page (ReferenceCMS-style error document): per-language
+		// Site 404 page (editor-style error document): per-language
 		// error pages win (Accept-Language), the plain one is the
 		// fallback.
 		if site != nil {
@@ -242,7 +242,7 @@ func (s *SiteRenderer) ssrTTL() int {
 }
 
 // assetDownload serves the content of an asset for public link
-// documents (ReferenceCMS-style asset links); publishing a link to an asset
+// documents (editor-style asset links); publishing a link to an asset
 // is the explicit act that makes it public.
 func (s *SiteRenderer) assetDownload(w http.ResponseWriter, r *http.Request) {
 	assetID, err := strconv.ParseInt(chi.URLParam(r, "asset_id"), 10, 64)

@@ -1,6 +1,6 @@
 package admin_test
 
-// Translation linking (ReferenceCMS-style): same-type pages/snippets share
+// Translation linking (editor-style): same-type pages/snippets share
 // one translation_group_id; the group members are listed per document.
 
 import (

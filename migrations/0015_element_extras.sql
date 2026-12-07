@@ -1,4 +1,4 @@
--- Element extras (ReferenceCMS style): predefined properties, per-element
+-- Element extras (editor-style): predefined properties, per-element
 -- properties (with inheritance), tags and notes — shared across
 -- documents, assets and objects (element_kind discriminates).
 

@@ -1,6 +1,6 @@
 package core
 
-// Recycle bin + dependencies (ReferenceCMS style, §5.9): deleted elements
+// Recycle bin + dependencies (editor style, §5.9): deleted elements
 // land as JSON snapshots in the recycle bin and can be restored to
 // their original path; dependencies describe requires/required-by
 // edges between elements.

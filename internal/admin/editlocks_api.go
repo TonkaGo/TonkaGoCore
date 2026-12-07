@@ -1,6 +1,6 @@
 package admin
 
-// Edit lock endpoints (ReferenceCMS-style): GET/POST/DELETE
+// Edit lock endpoints (editor-style): GET/POST/DELETE
 // /elements/{kind}/{id}/editlock — the studio acquires on first edit,
 // renews periodically and releases on unmount.
 

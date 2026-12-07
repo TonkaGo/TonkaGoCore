@@ -1,6 +1,6 @@
 package service
 
-// Quick search across documents, assets and objects (ReferenceCMS-style
+// Quick search across documents, assets and objects (editor-style
 // global search): OpenSearch when configured, SQL LIKE fallback
 // otherwise. The result feeds the studio quick-search modal.
 

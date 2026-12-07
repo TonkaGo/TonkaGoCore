@@ -180,7 +180,7 @@ type DependencyRequiresFromRelationsRow struct {
 	FieldName  string
 }
 
-// Dependencies (ReferenceCMS style): requires/required-by computed from the
+// Dependencies (editor-style): requires/required-by computed from the
 // existing relations mirror and the document link targets.
 func (q *Queries) DependencyRequiresFromRelations(ctx context.Context, arg DependencyRequiresFromRelationsParams) ([]DependencyRequiresFromRelationsRow, error) {
 	rows, err := q.db.Query(ctx, dependencyRequiresFromRelations, arg.SourceType, arg.SourceID)

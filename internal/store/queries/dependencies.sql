@@ -1,4 +1,4 @@
--- Dependencies (ReferenceCMS style): requires/required-by computed from the
+-- Dependencies (editor-style): requires/required-by computed from the
 -- existing relations mirror and the document link targets.
 
 -- name: DependencyRequiresFromRelations :many

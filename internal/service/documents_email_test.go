@@ -1,6 +1,6 @@
 package service_test
 
-// Email documents (ReferenceCMS-style): publish stores the body editables,
+// Email documents (editor-style): publish stores the body editables,
 // the settings survive and the state is publishable.
 
 import (

@@ -1,6 +1,6 @@
 package admin
 
-// Class definition import/export (ReferenceCMS-style bulk export of one
+// Class definition import/export (editor-style bulk export of one
 // class as JSON): GET /classes/{id}/export downloads {key, name,
 // group_name, definition}; POST /classes/import creates or updates a
 // class from that shape (classes.manage).

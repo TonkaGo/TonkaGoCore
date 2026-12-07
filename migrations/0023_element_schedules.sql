@@ -1,4 +1,4 @@
--- Element schedules (ReferenceCMS-style planned publishing): publish and
+-- Element schedules (editor-style planned publishing): publish and
 -- unpublish actions executed by a background dispatcher. Assets carry
 -- no published state, so only documents and objects are schedulable.
 
