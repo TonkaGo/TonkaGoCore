@@ -45,3 +45,42 @@ SELECT DISTINCT d.id, d.path, e.name FROM documents d
 JOIN document_editables_draft e ON e.document_id = d.id
 WHERE e.type = 'image' AND e.data ->> 'asset_id' = $1::text
    OR (e.data ? 'asset_ids' AND e.data -> 'asset_ids' ? $1::text);
+
+-- name: DependencyBrickFolderRequires :many
+WITH editables AS (
+  SELECT e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
+)
+SELECT DISTINCT e.name, ltrim(ltrim(btrim(brick -> 'data' ->> definition.field), '+'), '0') AS asset_id
+FROM editables e
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array'
+    THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset(sqlc.arg(settings)::jsonb) AS definition(type text, field text)
+  ON brick ->> 'type' = definition.type
+WHERE btrim(brick -> 'data' ->> definition.field) ~ '^\+?[0-9]+$'
+  AND ltrim(ltrim(btrim(brick -> 'data' ->> definition.field), '+'), '0') <> '';
+
+-- name: DependencyBrickFolderRequiredBy :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
+)
+SELECT DISTINCT d.id, d.path, e.name
+FROM editables e
+JOIN documents d ON d.id = e.document_id
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array'
+    THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset(sqlc.arg(settings)::jsonb) AS definition(type text, field text)
+  ON brick ->> 'type' = definition.type
+WHERE btrim(brick -> 'data' ->> definition.field) ~ '^\+?[0-9]+$'
+  AND ltrim(ltrim(btrim(brick -> 'data' ->> definition.field), '+'), '0') = sqlc.arg(asset_id)::text;

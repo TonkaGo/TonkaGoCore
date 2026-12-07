@@ -60,14 +60,24 @@ type DocumentVersionStore interface {
 // DocumentService implements the document use cases: tree management,
 // settings (SEO/navigation), publish with editables and versioned saves.
 type DocumentService struct {
-	documents DocumentTreeStore
-	versions  DocumentVersionStore
-	emit      func(events.Event)
-	extras    extrasCleaner
-	workflows extrasCleaner
-	schedules extrasCleaner
-	recycle   recycleBinWriter
-	bricks    BrickTypeLookup
+	documents   DocumentTreeStore
+	versions    DocumentVersionStore
+	emit        func(events.Event)
+	extras      extrasCleaner
+	workflows   extrasCleaner
+	schedules   extrasCleaner
+	recycle     recycleBinWriter
+	bricks      BrickTypeLookup
+	brickAssets brickAssetLookup
+}
+
+type brickAssetLookup interface {
+	Get(context.Context, core.UserAccess, int64) (*core.Asset, error)
+	ListChildren(context.Context, core.UserAccess, int64) ([]core.Asset, error)
+}
+
+func (s *DocumentService) SetBrickAssets(assets brickAssetLookup) {
+	s.brickAssets = assets
 }
 
 // BrickTypeLookup resolves brick definitions; wysiwyg sanitizing inside
@@ -439,6 +449,9 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
 		return 0, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
 	}
+	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+		return 0, err
+	}
 
 	// Normalize before storing (doubly-encoded strings → objects) and
 	// build the version snapshot from the clean shape.
@@ -503,6 +516,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	}
 	if document.Locked {
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+		return 0, err
 	}
 
 	// Link, folder and email documents have no page snapshot; publish
@@ -950,6 +966,9 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 			return 0, fmt.Errorf("encode editable %s: %w", name, err)
 		}
 		editables = append(editables, core.DocumentEditable{Name: name, Data: encoded})
+	}
+	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+		return 0, err
 	}
 	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
 		return 0, err

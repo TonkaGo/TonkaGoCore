@@ -134,7 +134,8 @@ settings above. Project forms must validate explicit consent and pass the
 displayed text to the newsletter helper. For confirmation mail the site's
 main domain is required and `TONKAGO_COOKIE_SECURE` determines whether links
 use HTTPS; enable secure cookies and TLS outside local development.
-The newsletter queue and bulk delivery are not implemented yet.
+Queue and personalized snapshot components are present but are not yet
+connected to Studio or automatic bulk delivery.
 
 The command recreates TonkaGo with the test SMTP configuration. Do not use
 this override in production or with real recipients. To return to the

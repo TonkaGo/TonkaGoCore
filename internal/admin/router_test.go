@@ -137,3 +137,11 @@ func (s stubBrickTypes) Type(key string) (core.BrickType, bool) {
 	brick, ok := s[key]
 	return brick, ok
 }
+
+func (s stubBrickTypes) Types() []core.BrickType {
+	result := make([]core.BrickType, 0, len(s))
+	for _, brick := range s {
+		result = append(result, brick)
+	}
+	return result
+}

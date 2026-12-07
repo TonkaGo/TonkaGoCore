@@ -176,6 +176,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	registerScheduleRoutes(api, state)
 	registerEditLockRoutes(api, state)
 	registerEmailRoutes(api, state)
+	registerNewsletterRoutes(api, state)
 	api.Post("/cache/clear", apiWithCSRF(state, apiClearCache(state)))
 	api.Get("/jobs", apiListJobs(state))
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))

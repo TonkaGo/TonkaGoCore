@@ -69,7 +69,9 @@ Nächstes kommt, welche Entscheidungen gelten.
   0036 sind angewendet; vor dem Rollout wurde ein lokales Datenbank-Backup
   erstellt. Mailpit ist aktiv und fängt den SMTP-Verkehr lokal ab. Das Image
   wurde aus dem vorhandenen Runtime-Image sowie lokal gebauten Projekt- und
-  Studio-Artefakten erstellt, nicht über das Core-Dockerfile.
+  Studio-Artefakten erstellt, nicht über das Core-Dockerfile. Ein normaler
+  Aufruf von `scripts/dev.sh` baut weiterhin das Core-Binary und stellt das
+  Projekt-Image nicht automatisch wieder her.
 
 - **In Arbeit — Profil und Studio-Layout:** Profilmenü mit Abmelden und
   Self-Service für Name, E-Mail, Sprache und Passwort, kompaktere Tabs und
@@ -147,8 +149,8 @@ Nächstes kommt, welche Entscheidungen gelten.
   Abmeldetokens werden erst beim Versand erzeugt, die Queue speichert nur
   einen Platzhalter. Die Queue prüft einen tatsächlichen absoluten
   Abmeldelink und gleicht die eingefrorene Empfängeradresse mit der
-  bestätigten Einwilligung ab; die Zuordnung des Links zur richtigen Site
-  muss die spätere Snapshot-Erstellung zusätzlich prüfen. Der Worker-Versand
+  bestätigten Einwilligung ab; die Snapshot-Erstellung prüft die Zuordnung
+  des Links zur richtigen Site. Der Worker-Versand
   und der erzeugte Abmeldelink sind zusätzlich mit isoliertem PostgreSQL
   und Mailpit getestet.
   Für die spätere Empfängerauswahl soll der Veröffentlichungsstatus pro
@@ -159,9 +161,19 @@ Nächstes kommt, welche Entscheidungen gelten.
   bestätigte Site-Einwilligungen konsistent, berücksichtigt Klassen- und
   Pfadrechte, Veröffentlichungsstatus und JSON-Filter und meldet Dubletten
   sowie ausgeschlossene Objekte. Vorerst werden nicht lokalisierte
-  E-Mail-Felder unterstützt. Datenbank- und Servicetests sind grün.
-  Snapshot-Erstellung, Dispatcher,
-  Studio-Bedienung und der vollständige Massenversand fehlen weiterhin.
+  E-Mail-Felder unterstützt. Ein ebenfalls noch nicht angeschlossener
+  Kampagnenservice rendert personalisierte Snapshots mit einem
+  Site-Abmeldelink und verlangt den Fingerabdruck der bestätigten Vorschau;
+  bei Änderungen der Auswahl muss sie erneut geprüft werden. Der Ablauf
+  bis zur Queue und zum Versand eines eingefrorenen Snapshots ist mit
+  isoliertem PostgreSQL getestet. Die vorbereitete Admin-API und Kampagnen-
+  verwaltung prüfen das Rollenrecht `newsletters.manage` sowie Dokument-,
+  Klassen- und Objektzugriff. Protokolle enthalten Versandversuche; bei
+  gelöschten Dokumenten oder Empfängern ist nur Administratorzugriff erlaubt.
+  Pause, Fortsetzen und Retry sind abgesichert, Retry verlangt eine
+  Bestätigung des Duplikatrisikos. Die API ist noch nicht mit der Anwendung
+  verdrahtet; Dispatcher, Studio-Bedienung und vollständiger Massenversand
+  fehlen weiterhin. Dieser Zwischenstand ist nicht ausgerollt.
   Das Skeleton enthält ein Formular- und Bestätigungstemplate als Beispiel;
   die ID des veröffentlichten Bestätigungsdokuments wird projektseitig
   konfiguriert. Das Core-Dockerfile kopiert für den Build nun auch das
@@ -189,9 +201,32 @@ Nächstes kommt, welche Entscheidungen gelten.
   Compose-Konfiguration reicht SMTP-Einstellungen nun durch; bei gesetztem
   SMTP-Host kann nach einem Neustart real versendet werden. Das Mailpit-
   Override löscht auch eine eventuell gesetzte Debug-Umleitung.
-- **Danach prüfen und umsetzen:** Brick-Einstellungen in einem Modal
-  (u. a. Ordnerrelation und Select), seitenlayoutgetreue Inline-Editables
-  nach Prüfung der Pimcore-Editables sowie eine Demo-Seite mit allen
+- **In Arbeit — Brick-Einstellungen:** Manifest-gesteuertes Modal für Select
+  und Asset-Ordner ist im Arbeitsverzeichnis ergänzt; die Beispielgalerie
+  nutzt wahlweise direkt im Ordner liegende Bilder oder die bisherige manuelle
+  Liste. Rechte und Werte werden serverseitig geprüft; Speichern,
+  Veröffentlichen und Wiederherstellen wurden mit isoliertem PostgreSQL
+  inklusive verweigerter Bildrechte getestet. Vorschau aktualisiert sich
+  nach manuellem Speichern. Ordnerreferenzen registrierter Brick-Typen
+  erscheinen in der Abhängigkeitsanzeige; der Löschschutz berücksichtigt
+  Entwürfe und veröffentlichte Inhalte. Bei Fehlern der Abhängigkeitsprüfung
+  wird das Löschen verweigert. Erzwungenes Löschen und entfernte
+  Brick-Erweiterungen bleiben Sonderfälle. Dieser Zwischenstand ist nicht
+  ausgerollt.
+- **Lokale Git-Sicherung:** Der getestete Arbeitszwischenstand von Core,
+  Studio, Bricks und Skeleton wird auf den bestehenden `snapshot/`-Branches
+  lokal gesichert. Er ist nicht mit einem produktionsreifen Release oder
+  einem Remote-Push gleichzusetzen.
+- **In Arbeit — Inline-Editables:** Input und Textarea werden in der
+  Vorschau mit nativen Textfeldern an der Layoutposition bearbeitet.
+  Eingabe, mehrzeilige Enden und Einfügen von reinem Text wurden in einem
+  isolierten Iframe-Browser-Harness geprüft. Der Zwischenstand ist nicht
+  ausgerollt; Ende-zu-Ende-Speichern und weitere Editable-Typen sind offen.
+  Der bestehende AutoSave kann eine Änderung auslassen, wenn der Debounce
+  während eines laufenden Speichervorgangs abläuft; dies muss vor Abschluss
+  der Editables mit einer verlässlichen Schreibreihenfolge behoben werden.
+- **Danach prüfen und umsetzen:** weitere seitenlayoutgetreue Editables
+  sowie eine Demo-Seite mit allen
   unterstützten Editables im Demo-Layout. Die Sprachauswahl der Dokument-
   Sidebar bietet installierte Sprachen an (getestet und lokal ausgerollt);
   Übersetzungs- und Benutzerverwaltung sollen sich an den gezeigten

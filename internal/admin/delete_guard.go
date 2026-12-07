@@ -19,7 +19,11 @@ func guardDependencies(state *service.AppState, w http.ResponseWriter, r *http.R
 		return true
 	}
 	edges, err := state.Dependencies.RequiredBy(r.Context(), core.UserAccess{IsAdmin: true}, kind, id, path)
-	if err != nil || len(edges) == 0 {
+	if err != nil {
+		respondError(w, r, err)
+		return false
+	}
+	if len(edges) == 0 {
 		return true
 	}
 	writeJSON(w, http.StatusConflict, map[string]any{

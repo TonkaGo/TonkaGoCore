@@ -102,6 +102,9 @@ func TestNewsletterCampaignFreezesPersonalizedSnapshots(t *testing.T) {
 	if _, _, err := service.Start(context.Background(), access, filter, fingerprint); !errors.Is(err, core.ErrConflict) || queue.calls != 1 {
 		t.Fatalf("changed audience was accepted: %v", err)
 	}
+	if _, _, err := service.Start(context.Background(), core.UserAccess{IsAdmin: true}, filter, fingerprint); !errors.Is(err, core.ErrForbidden) || queue.calls != 1 {
+		t.Fatalf("anonymous campaign was accepted: %v", err)
+	}
 }
 
 func TestNewsletterSnapshotLinkRequiresSingleMatchingSite(t *testing.T) {

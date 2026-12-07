@@ -27,6 +27,7 @@ var rolePermissionCatalog = []RolePermission{
 	{PermissionLanguagesManage, "Sprachen verwalten"},
 	{PermissionAssetsUpload, "Assets hochladen"},
 	{PermissionSettingsManage, "Systemeinstellungen verwalten"},
+	{PermissionNewslettersManage, "Newsletter verwalten"},
 }
 
 // RolePermissionCatalog returns the known permissions (order stable).
