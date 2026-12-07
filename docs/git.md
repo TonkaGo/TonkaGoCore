@@ -38,6 +38,9 @@ Workflows, neue Konventionen und entfernte Altlasten sofort nachziehen
   (Solo-Projekt); jede Arbeitseinheit landet als eigener Commit auf `main`.
 - **Feature-Branches** optional für riskante Umbauten
   (`git switch -c feat/<thema>`), Merge per Fast-Forward zurück auf `main`.
+- Ein unvollständiger Zwischenstand kann auf ausdrücklichen Wunsch auf einem
+  `snapshot/`-Branch lokal gesichert werden. Er ist nicht als auslieferbarer
+  `main`-Stand zu verstehen; ein Remote-Push ist ein separater Schritt.
 - **Kein Rebase von publizierten Historien**, kein Force-Push auf `main`.
 - Die Studio- und Bricks-Submodule haben eigene `main`-Branches und werden
   **vor** dem Core-Commit gepusht/committet (siehe §5).

@@ -128,7 +128,8 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 	result, err := s.State.PageControllers.ExecuteForm(r.Context(), pageTemplate(live.Document), site.FormRequest{
 		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language,
 		RequestPath: r.URL.EscapedPath(), Values: values, Objects: service.NewPageObjectCreator(s.State.Objects),
-		Email: service.NewPageEmailSender(s.State.Mails),
+		Email:      service.NewPageEmailSender(s.State.Mails),
+		Newsletter: service.NewPageNewsletterSubscriber(s.State.NewsletterConsents, s.State.Mails, currentSite, s.State.Config.CookieSecure),
 	})
 	if err != nil {
 		slog.ErrorContext(r.Context(), "form controller failed", "error", err)

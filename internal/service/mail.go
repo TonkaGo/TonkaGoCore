@@ -139,15 +139,9 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 	if strings.ContainsAny(from+document.EmailSubject+document.EmailReplyTo, "\r\n") {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger E-Mail-Header", core.ErrInvalid)
 	}
-	if s.config.MailDebugTo != "" {
-		debugRecipients := strings.Split(s.config.MailDebugTo, ",")
-		for i, recipient := range debugRecipients {
-			debugRecipients[i] = strings.TrimSpace(recipient)
-			if !validMailbox(debugRecipients[i]) {
-				return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Mail-Debug-Adresse", core.ErrInvalid)
-			}
-		}
-		recipients = debugRecipients
+	recipients, err = s.deliveryRecipients(recipients)
+	if err != nil {
+		return store.EmailLogEntry{}, err
 	}
 
 	bodyHTML, err := s.renderBody(ctx, document, data)
@@ -162,7 +156,45 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 		Subject:  document.EmailSubject,
 		HTMLBody: bodyHTML,
 	}
-	err = s.sender.Send(ctx, mail.Config{
+	return s.deliver(ctx, &document.ID, userID, message, system)
+}
+
+func (s *MailService) deliveryRecipients(recipients []string) ([]string, error) {
+	if s.config.MailDebugTo == "" {
+		return recipients, nil
+	}
+	debugRecipients := strings.Split(s.config.MailDebugTo, ",")
+	for i, recipient := range debugRecipients {
+		debugRecipients[i] = strings.TrimSpace(recipient)
+		if !validMailbox(debugRecipients[i]) {
+			return nil, fmt.Errorf("%w: ungültige Mail-Debug-Adresse", core.ErrInvalid)
+		}
+	}
+	return debugRecipients, nil
+}
+
+func (s *MailService) sendNewsletterSnapshot(ctx context.Context, delivery store.NewsletterDelivery) (store.EmailLogEntry, error) {
+	if !s.Enabled() || !validMailbox(delivery.Recipient) || delivery.Sender == "" ||
+		strings.ContainsAny(delivery.Sender+delivery.Subject, "\r\n") {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: invalid newsletter email", core.ErrInvalid)
+	}
+	for _, address := range delivery.ReplyTo {
+		if !validMailbox(address) {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: invalid reply-to address", core.ErrInvalid)
+		}
+	}
+	recipients, err := s.deliveryRecipients([]string{delivery.Recipient})
+	if err != nil {
+		return store.EmailLogEntry{}, err
+	}
+	return s.deliver(ctx, delivery.DocumentID, nil, mail.Message{
+		From: delivery.Sender, To: recipients, ReplyTo: delivery.ReplyTo,
+		Subject: delivery.Subject, HTMLBody: delivery.HTMLBody,
+	}, true)
+}
+
+func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, message mail.Message, system bool) (store.EmailLogEntry, error) {
+	err := s.sender.Send(ctx, mail.Config{
 		Host:     s.config.SMTPHost,
 		Port:     s.config.SMTPPort,
 		Username: s.config.SMTPUsername,
@@ -170,9 +202,9 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 	}, message)
 
 	entry := store.EmailLogEntry{
-		DocumentID: &document.ID,
-		Subject:    document.EmailSubject,
-		Recipients: recipients,
+		DocumentID: documentID,
+		Subject:    message.Subject,
+		Recipients: message.To,
 		SentBy:     userID,
 		Status:     "sent",
 	}

@@ -123,6 +123,36 @@ Wiederholung kann Duplikate erzeugen. Objekt- und Mailaktionen sind nicht
 transaktional miteinander verbunden. Weitere Objektänderungen und der
 Newsletter-Massenversand fehlen.
 
+Der Newsletter-Zwischenstand speichert Einwilligungen pro Site und Adresse
+mit Zustimmungstext und Ereignishistorie. Für die Bestätigung und Abmeldung
+werden zufällige Tokens ausgegeben; die Datenbank speichert nur deren
+SHA-256-Digests. Bestätigungslinks laufen nach 48 Stunden ab. GET zeigt
+nur eine Bestätigungsseite, während POST den Zustand ändert; automatische
+Linkvorschauen sollen keine Einwilligung erteilen oder zurückziehen.
+Formular-Controller müssen die ausdrückliche Zustimmung selbst prüfen.
+Eine Debug-Umleitung auf einen anderen Empfänger ist für Bestätigungsmails
+nicht zulässig. Der Massenversand muss die Einwilligung unmittelbar vor
+der Übergabe erneut prüfen; ein nutzbarer Massenversand existiert noch nicht.
+
+Für den geplanten Massenversand gibt es eine noch nicht angeschlossene
+Queue-Grundlage. Sie speichert Nachrichten-Snapshots und pro Versuch einen
+eigenen Status; ein abgelaufener Claim wird als unklar markiert und pausiert
+die Kampagne. Ein Retry erfordert eine ausdrückliche Entscheidung. Die
+Drosselung reserviert Versandabstände datenbankweit. Abmeldetokens werden
+erst bei der Zustellung erzeugt und nur als Hash gespeichert; im Snapshot
+steht ein Platzhalter in einem absoluten Abmeldelink. Beim Einfügen muss die
+eingefrorene Empfängeradresse der bestätigten Einwilligung entsprechen.
+Der künftige Snapshot-Builder muss zusätzlich den Link-Host der richtigen
+Site zuordnen. Eine noch nicht angeschlossene Auswahlgrundlage liest
+Objekte und bestätigte Einwilligungen einer Site aus einem konsistenten
+Datenbank-Snapshot, prüft Klassen- und Pfadrechte und meldet Dubletten
+und Ausschlüsse. Sie unterstützt JSON-Filter, wählbaren Veröffentlichungs-
+status und nicht lokalisierte E-Mail-Felder. Snapshot-Erstellung und
+Dispatcher sind noch nicht angeschlossen. Jeder Versandversuch wird pro
+Empfänger protokolliert.
+Snapshot-Daten enthalten personenbezogene
+Inhalte und müssen entsprechend geschützt und aufbewahrt werden.
+
 ```
 tonkago/                          # Core-Repo (= Go-Modul)
 ├── go.mod

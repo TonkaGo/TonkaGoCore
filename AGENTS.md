@@ -64,6 +64,12 @@ Nächstes kommt, welche Entscheidungen gelten.
   `skeleton/scripts/demo-setup.sh` reproduzierbar anlegbar.
   In der aktuellen Dev-Instanz liegt die Testklasse
   `testklasse_alle_feldtypen` mit der Feldsammlung `test_merkmale`.
+  Die laufende Instanz verwendet `tonkago:project-checkpoint` mit dem
+  Skeleton-Projekt-Binary und dem aktuellen Studio-Build. Migrationen bis
+  0036 sind angewendet; vor dem Rollout wurde ein lokales Datenbank-Backup
+  erstellt. Mailpit ist aktiv und fängt den SMTP-Verkehr lokal ab. Das Image
+  wurde aus dem vorhandenen Runtime-Image sowie lokal gebauten Projekt- und
+  Studio-Artefakten erstellt, nicht über das Core-Dockerfile.
 
 - **In Arbeit — Profil und Studio-Layout:** Profilmenü mit Abmelden und
   Self-Service für Name, E-Mail, Sprache und Passwort, kompaktere Tabs und
@@ -71,14 +77,14 @@ Nächstes kommt, welche Entscheidungen gelten.
   das bisherige Passwort und erneuert die aktuelle Session und deren
   CSRF-Token; andere bereits bestehende Sessions bleiben gültig. Profil-API
   und isolierte Browserprüfungen sind getestet; der Zwischenstand ist im
-  lokalen Docker-Image `tonkago:email-templates` ausgerollt.
+  lokalen Projekt-Image ausgerollt.
 - **In Arbeit — einheitliche Referenzauswahl:** Die Objekt-Relationsprüfung
   lehnt beim Anlegen, Speichern und Wiederherstellen fehlende Ziele,
   Ordner und nicht erlaubte Klassen ab; lokalisierte Felder und
   Feldsammlungen werden berücksichtigt. Die globale Auswahl inklusive
   gemischter Referenzen, Migration, Berechtigungsprüfung, konfigurierbarer
   Filter und Editables ist noch offen. Der aktuelle Zwischenstand ist auf
-  ausdrücklichen Wunsch lokal im Docker-Image `tonkago:site-aware-links`
+  ausdrücklichen Wunsch lokal im Projekt-Image
   ausgerollt. Der Klassen- und Feldsammlungseditor bietet Auswahl für
   Elementarten, Objektklassen und Asset-/Dokumenttypen; typisierte
   Relationen und Asset-Felder nutzen eine erste Auswahl im Objekteditor.
@@ -112,22 +118,54 @@ Nächstes kommt, welche Entscheidungen gelten.
   Ablehnung; ein fehlgeschlagenes QUIT nach bestätigter Annahme gilt nicht
   als fehlgeschlagener Versand. Das E-Mail-Log unterscheidet unklare
   Zustellungen und das Studio warnt beim manuellen Versand vor möglichen
-  Duplikaten; dieser Zwischenstand ist noch nicht ausgerollt.
+  Duplikaten; dieser Zwischenstand ist lokal ausgerollt.
   Getrennte E-Mail-Templates mit Editables,
   Draft und Vorschau sowie ein Skeleton-Beispiel sind im Arbeitsverzeichnis
   ergänzt. Beim Versand dieser Templates müssen Links und Bildquellen
   derzeit absolut sein; relative Ziele werden mit Fehler abgewiesen.
-  Mit lokalem Fake-SMTP getestet und im lokalen Docker-Image
-  `tonkago:email-templates` ausgerollt. Personalisierung,
-  Abmeldung, Warteschlange und Massenversand sind noch nicht implementiert.
+  Mit lokalem Fake-SMTP getestet und im lokalen Projekt-Image ausgerollt.
+  Der personalisierte Massenversand ist noch nicht implementiert.
   Kontaktformular- und Newsletter-Versand sollen denselben E-Mail-Dokumenttyp
   und dieselben Templates verwenden, ohne Unterteilung nach Verwendungszweck.
   „Newsletter“ ist lediglich der Name eines Beispiel-Templates; die
   Kontaktformulare werden im Skeleton-Template erstellt. Projektseitige
   MVC-Controller sollen die Verarbeitung, Objektfeldwerte und E-Mail-
   Empfänger selbst definieren und dabei Core-Hilfsfunktionen verwenden.
-  Einwilligungen sollen von TonkaGo selbst mit Double-Opt-in und Abmeldung
-  verwaltet werden; dieses Verfahren ist noch nicht implementiert.
+  Einwilligungen verwaltet TonkaGo nun im Arbeitsverzeichnis pro Site und
+  Adresse mit 48 Stunden gültigem Double-Opt-in, Zustimmungstext und
+  Historie. Formular-Controller können Bestätigungsmails mit demselben
+  E-Mail-Dokumenttyp versenden. Bestätigung und Abmeldung erfordern nach
+  GET jeweils einen POST; Tokens werden nur als Hash gespeichert. Eine
+  Debug-Umleitung auf andere Empfänger wird für Anmeldungen abgewiesen.
+  Der Ablauf ist mit isoliertem PostgreSQL und Mailpit getestet und lokal
+  ausgerollt. Das Newsletter-Beispiel benötigt weiterhin ein separat
+  konfiguriertes Bestätigungsdokument. Eine persistente Queue-Grundlage mit eingefrorenen
+  Nachrichten, globaler Drosselung, Zustellhistorie und explizitem Retry
+  für fehlgeschlagene oder unklare Versuche ist im Arbeitsverzeichnis
+  ergänzt und mit isoliertem PostgreSQL getestet. Wiederaufnahmen überspringen
+  diese Versuche; abgelaufene Claims werden als unklar markiert. Frische
+  Abmeldetokens werden erst beim Versand erzeugt, die Queue speichert nur
+  einen Platzhalter. Die Queue prüft einen tatsächlichen absoluten
+  Abmeldelink und gleicht die eingefrorene Empfängeradresse mit der
+  bestätigten Einwilligung ab; die Zuordnung des Links zur richtigen Site
+  muss die spätere Snapshot-Erstellung zusätzlich prüfen. Der Worker-Versand
+  und der erzeugte Abmeldelink sind zusätzlich mit isoliertem PostgreSQL
+  und Mailpit getestet.
+  Für die spätere Empfängerauswahl soll der Veröffentlichungsstatus pro
+  Kampagne wählbar sein. Mehrfach vorkommende E-Mail-Adressen sollen vor
+  dem Versand geprüft bzw. übersprungen und zur anschließenden Bereinigung
+  sichtbar gemacht werden; Versandversuche werden je Empfänger protokolliert.
+  Eine noch nicht angeschlossene Auswahlgrundlage liest Objekte und
+  bestätigte Site-Einwilligungen konsistent, berücksichtigt Klassen- und
+  Pfadrechte, Veröffentlichungsstatus und JSON-Filter und meldet Dubletten
+  sowie ausgeschlossene Objekte. Vorerst werden nicht lokalisierte
+  E-Mail-Felder unterstützt. Datenbank- und Servicetests sind grün.
+  Snapshot-Erstellung, Dispatcher,
+  Studio-Bedienung und der vollständige Massenversand fehlen weiterhin.
+  Das Skeleton enthält ein Formular- und Bestätigungstemplate als Beispiel;
+  die ID des veröffentlichten Bestätigungsdokuments wird projektseitig
+  konfiguriert. Das Core-Dockerfile kopiert für den Build nun auch das
+  Controller-Paket `site`.
   Formularaktionen werden einer Systemidentität zugeordnet, keinem
   technischen Benutzerkonto. GET-Controller und geschützte Formular-POSTs
   mit CSRF, datenbankgestützter Rate-Begrenzung und optional vertrauenswürdigen
@@ -147,13 +185,15 @@ Nächstes kommt, welche Entscheidungen gelten.
 - **Lokaler E-Mail-Test:** Das optionale Compose-Override
   `docker-compose.mailpit.yml` konfiguriert Mailpit statt eines externen
   SMTP-Servers. Die Oberfläche bindet nur an Loopback, die Inbox ist
-  flüchtig; ausschließlich synthetische Testdaten verwenden.
+  flüchtig; ausschließlich synthetische Testdaten verwenden. Die Basis-
+  Compose-Konfiguration reicht SMTP-Einstellungen nun durch; bei gesetztem
+  SMTP-Host kann nach einem Neustart real versendet werden. Das Mailpit-
+  Override löscht auch eine eventuell gesetzte Debug-Umleitung.
 - **Danach prüfen und umsetzen:** Brick-Einstellungen in einem Modal
   (u. a. Ordnerrelation und Select), seitenlayoutgetreue Inline-Editables
   nach Prüfung der Pimcore-Editables sowie eine Demo-Seite mit allen
   unterstützten Editables im Demo-Layout. Die Sprachauswahl der Dokument-
-  Sidebar bietet im Arbeitsverzeichnis installierte Sprachen an (getestet,
-  noch nicht ausgerollt);
+  Sidebar bietet installierte Sprachen an (getestet und lokal ausgerollt);
   Übersetzungs- und Benutzerverwaltung sollen sich an den gezeigten
   Vorlagen orientieren. Nach diesen Optimierungen den Klasseneditor anhand
   der Pimcore-Vorlagen prüfen und testen: allgemeine Klasseneinstellungen,
@@ -179,7 +219,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   eine Dokument-/Asset-Auswahl. Dokumentziele verwenden
   `/_tonkago/document/{id}` und leiten auf den aktuellen siteabhängigen
   Pfad um; unveröffentlichte Ziele liefern 404. Der Zwischenstand ist im
-  lokalen Docker-Image `tonkago:email-templates` ausgerollt.
+  lokalen Projekt-Image ausgerollt.
   Benutzerdefinierte Routen und die Migration vorhandener URLs sind noch
   nicht umgesetzt.
 

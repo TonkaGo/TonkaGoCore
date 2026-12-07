@@ -32,6 +32,7 @@ type FormRequest struct {
 	Values      url.Values
 	Objects     FormObjects
 	Email       EmailSender
+	Newsletter  NewsletterSubscriber
 }
 
 // FormResult either returns field errors for redisplay or a local redirect.

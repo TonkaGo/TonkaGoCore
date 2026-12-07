@@ -126,21 +126,29 @@ func TestPageFormMailpit(t *testing.T) {
 		return response
 	}
 	client := &http.Client{Timeout: 5 * time.Second}
-	list := func() []struct{ ID string } {
+	list := func() []struct{ ID, Subject string } {
 		t.Helper()
 		response, err := client.Get(strings.TrimRight(apiAddress, "/") + "/api/v1/messages")
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = response.Body.Close() }()
-		var payload struct{ Messages []struct{ ID string } }
+		var payload struct {
+			Messages []struct{ ID, Subject string }
+		}
 		if response.StatusCode != http.StatusOK {
 			t.Fatalf("Mailpit list = %d", response.StatusCode)
 		}
 		if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
 			t.Fatal(err)
 		}
-		return payload.Messages
+		var matches []struct{ ID, Subject string }
+		for _, message := range payload.Messages {
+			if message.Subject == "Contact test" {
+				matches = append(matches, message)
+			}
+		}
+		return matches
 	}
 	if response := submit("<script>test</script>"); response.Code != http.StatusInternalServerError || len(list()) != 0 {
 		t.Fatalf("unpublished email: status %d", response.Code)

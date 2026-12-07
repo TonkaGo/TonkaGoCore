@@ -471,7 +471,7 @@ func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) e
 	if state.Schedules != nil {
 		go runScheduleDispatcher(ctx, state)
 	}
-	if state.PageControllers.HasForms() {
+	if state.FormLimits != nil {
 		cleanupCtx, stopCleanup := context.WithCancel(ctx)
 		defer stopCleanup()
 		go runFormLimitCleanup(cleanupCtx, state.FormLimits)
