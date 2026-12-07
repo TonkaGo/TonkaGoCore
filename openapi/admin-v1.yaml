@@ -536,16 +536,64 @@ components:
       type: object
       properties:
         name: { type: string, pattern: "^[A-Za-z][A-Za-z0-9_]*$" }
-        definition: { description: JSON class definition (fields), type: object }
+        definition: { $ref: "#/components/schemas/ClassDefinition" }
       required: [name, definition]
     Class:
       type: object
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
-        definition: { type: object }
+        definition: { $ref: "#/components/schemas/ClassDefinition" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ClassDefinition:
+      type: object
+      properties:
+        name: { type: string }
+        fields:
+          type: array
+          items: { $ref: "#/components/schemas/ClassField" }
+        layout:
+          type: array
+          items: { $ref: "#/components/schemas/ClassLayoutNode" }
+      required: [fields]
+    ClassField:
+      type: object
+      properties:
+        name: { type: string }
+        type: { type: string }
+        required: { type: boolean }
+        localized: { type: boolean }
+        options:
+          type: array
+          items: { type: string }
+        allowed_classes:
+          type: array
+          items: { type: string }
+        allowed:
+          type: array
+          items: { type: string }
+        title: { type: string }
+        title_key: { type: string, pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" }
+        tooltip: { type: string }
+        tooltip_key: { type: string, pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" }
+        width: { type: string, enum: ["", half, third] }
+      required: [name, type]
+    ClassLayoutNode:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [field, tabs, tab, panel, group, heading, note, separator]
+        field: { type: string }
+        title: { type: string }
+        title_key: { type: string, pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" }
+        tooltip: { type: string }
+        tooltip_key: { type: string, pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/ClassLayoutNode" }
+      required: [type]
     ObjectInput:
       type: object
       properties:
@@ -574,7 +622,10 @@ components:
       properties:
         object: { $ref: "#/components/schemas/Object" }
         class_name: { type: string, nullable: true }
-        class_definition: { type: object, nullable: true }
+        class_definition:
+          allOf:
+            - $ref: "#/components/schemas/ClassDefinition"
+          nullable: true
         versions:
           type: array
           items:

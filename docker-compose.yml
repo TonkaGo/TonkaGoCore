@@ -80,9 +80,11 @@ services:
       - tonkago-data:/data
       # Theme (TonkaGo/skeleton als Startpunkt) und Bricks
       # (TonkaGo/TonkaGoBricks-Submodul) sind kundeneigen: live
-      # editierbar am Host, kein Rebuild nötig.
-      - ./templates:/app/templates
-      - ./bricks:/app/bricks
+      # editierbar am Host, kein Rebuild nötig. TONKAGO_THEMES_HOST_DIR
+      # schaltet auf ein Kundentheme um (z. B. ../skeleton/templates);
+      # der Default bleibt die minimale Core-Theme.
+      - ${TONKAGO_THEMES_HOST_DIR:-./templates}:/app/templates
+      - ${TONKAGO_BRICKS_HOST_DIR:-./bricks}:/app/bricks
       # Workflows (Plätze/Übergänge) sind projektkonfigurierbar.
       - ./config:/app/config:ro
     read_only: true

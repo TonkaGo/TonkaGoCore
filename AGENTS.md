@@ -116,7 +116,15 @@ Nächstes kommt, welche Entscheidungen gelten.
   Base64-Body, Log und Test-Redirect), Style-Elemente in Klassen
   (FieldDefinition `title`/`tooltip`/`width` half|third mit
   Whitelist-Validierung; ClassTab Zeilen für Label/Hinweis/Breite;
-  ObjectTab rendert Label, Tooltip und Spaltenbreite). Tests: htmlsan,
+  ObjectTab rendert Label, Tooltip und Spaltenbreite), Klassenlayouts
+  (separater Layoutbaum mit Gruppen, Panels, Tabs, Überschriften,
+  Hinweisen und Trennern; Feldreferenzen werden serverseitig genau
+  einmal validiert; Übersetzungsschlüssel für Labels/Hinweise), per
+  Feld mehrsprachigen Objektwerten mit dauerhaftem Sprachumschalter und
+  fixierter Aktionsleiste. Das Layout ändert weder Objekt-Daten noch
+  Version-Snapshots; alte Klassen bleiben flach darstellbar. Zudem
+  scrollen Objektformular und Dokument-Versionen unabhängig von ihrer
+  festen Aktionsleiste. Tests: htmlsan,
   Mail-RFC822, Email-Send-DB-API, Migrationszähler 28; lint/vet/Tests
   grün; E2E grün.
   Studio-Navigation: schmale Icon-Leiste mit

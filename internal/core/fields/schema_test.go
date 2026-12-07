@@ -89,6 +89,93 @@ func TestNameIsOptionalInJSON(t *testing.T) {
 	}
 }
 
+func TestParsesClassLayoutAndTranslationKeys(t *testing.T) {
+	definition, err := ParseClassDefinition(jsonValue(t, `{
+		"fields": [
+			{ "name": "title", "type": "input", "title": "Titel", "title_key": "article.title", "tooltip_key": "article.title.help" },
+			{ "name": "slug", "type": "input" }
+		],
+		"layout": [
+			{
+				"type": "tabs",
+				"children": [
+					{
+						"type": "tab",
+						"title": "Inhalt",
+						"title_key": "article.content",
+						"children": [
+							{ "type": "field", "field": "title" },
+							{ "type": "group", "title": "Adresse", "children": [
+								{ "type": "field", "field": "slug" }
+							] }
+						]
+					}
+				]
+			}
+		]
+	}`))
+	if err != nil {
+		t.Fatalf("definition is valid: %v", err)
+	}
+	if definition.Fields[0].TitleKey != "article.title" || definition.Fields[0].TooltipKey != "article.title.help" {
+		t.Fatalf("field translation keys = %+v", definition.Fields[0])
+	}
+	if len(definition.Layout) != 1 || definition.Layout[0].Type != "tabs" {
+		t.Fatalf("layout = %+v", definition.Layout)
+	}
+	tab := definition.Layout[0].Children[0]
+	if tab.Type != "tab" || tab.TitleKey != "article.content" || len(tab.Children) != 2 {
+		t.Fatalf("tab = %+v", tab)
+	}
+}
+
+func TestRejectsInvalidLayoutFieldReferences(t *testing.T) {
+	tests := []struct {
+		name   string
+		layout string
+	}{
+		{
+			name:   "unknown field",
+			layout: `[{"type":"field","field":"missing"}]`,
+		},
+		{
+			name:   "duplicate field",
+			layout: `[{"type":"field","field":"title"},{"type":"field","field":"title"}]`,
+		},
+		{
+			name:   "omitted field",
+			layout: `[{"type":"field","field":"title"}]`,
+		},
+		{
+			name:   "tab outside tabs",
+			layout: `[{"type":"tab","title":"Inhalt","children":[]}]`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := ParseClassDefinition(jsonValue(t, `{
+				"fields": [
+					{ "name": "title", "type": "input" },
+					{ "name": "slug", "type": "input" }
+				],
+				"layout": `+test.layout+`
+			}`))
+			if err == nil {
+				t.Fatal("expected invalid layout")
+			}
+		})
+	}
+}
+
+func TestRejectsInvalidClassTranslationKey(t *testing.T) {
+	_, err := ParseClassDefinition(jsonValue(t, `{
+		"fields": [ { "name": "title", "type": "input", "title_key": "Article.Title" } ]
+	}`))
+	if got := schemaErr(t, err); got.Kind != KindInvalidProperty {
+		t.Fatalf("error = %+v, want invalid property", got)
+	}
+}
+
 func TestRejectsUnknownFieldType(t *testing.T) {
 	_, err := ParseClassDefinition(jsonValue(t, `{
 		"fields": [ { "name": "title", "type": "nosuchtype" } ]
