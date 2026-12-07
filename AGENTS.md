@@ -9,6 +9,9 @@ Nächstes kommt, welche Entscheidungen gelten.
 >
 > **Git-Doku:** `docs/git.md` — wird bei jeder Änderung am
 > Branch-/Commit-/Release-Workflow mit gepflegt (siehe Arbeitsregeln).
+> **Studio-Doku:** `studio/README.md` + `studio/docs/` (Architektur,
+> Styling, Konventionen) — gleiche Pflicht: nach jeder Studio-
+> Arbeitseinheit aktualisieren.
 
 ## Projektstatus
 
