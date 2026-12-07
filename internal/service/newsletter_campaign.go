@@ -35,8 +35,8 @@ func NewNewsletterCampaignService(selector *NewsletterRecipientSelector, mails *
 }
 
 // Start renders every selected recipient before atomically starting the queue.
-// Callers must present the preview's exclusions and duplicates to the user.
-func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserAccess, filter NewsletterRecipientFilter) (int64, NewsletterRecipientPreview, error) {
+// The fingerprint must come from the preview shown to the user.
+func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserAccess, filter NewsletterRecipientFilter, expectedFingerprint string) (int64, NewsletterRecipientPreview, error) {
 	var preview NewsletterRecipientPreview
 	if s.selector == nil || s.mails == nil || s.mails.documents == nil || s.sites == nil || s.queue == nil {
 		return 0, preview, fmt.Errorf("newsletter campaigns unavailable")
@@ -44,6 +44,16 @@ func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserA
 	preview, err := s.selector.Preview(ctx, access, filter)
 	if err != nil {
 		return 0, preview, err
+	}
+	fingerprint, err := preview.Fingerprint()
+	if err != nil {
+		return 0, preview, err
+	}
+	if expectedFingerprint == "" || expectedFingerprint != fingerprint {
+		return 0, preview, fmt.Errorf("%w: newsletter audience changed; review it again", core.ErrConflict)
+	}
+	if access.UserID < 1 {
+		return 0, preview, core.ErrForbidden
 	}
 	if len(preview.Recipients) == 0 {
 		return 0, preview, fmt.Errorf("%w: no eligible newsletter recipients", core.ErrInvalid)
@@ -78,15 +88,16 @@ func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserA
 	if ip := net.ParseIP(host); ip != nil && strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
-	baseURL := url.URL{Scheme: scheme, Host: host, Path: "/_tonkago/newsletter/unsubscribe"}
-	if baseURL.Hostname() == "" || baseURL.User != nil || baseURL.String() == "" {
+	baseURL, err := url.Parse(scheme + "://" + host + "/_tonkago/newsletter/unsubscribe")
+	if err != nil || baseURL.Host != host || baseURL.Hostname() == "" || baseURL.User != nil ||
+		baseURL.Path != "/_tonkago/newsletter/unsubscribe" || baseURL.RawQuery != "" || baseURL.Fragment != "" {
 		return 0, preview, fmt.Errorf("%w: invalid newsletter site domain", core.ErrInvalid)
 	}
 	from := document.EmailFrom
 	if from == "" {
 		from = s.mails.config.SMTPFrom
 	}
-	if from == "" || strings.ContainsAny(from+document.EmailSubject, "\r\n") {
+	if !validMailbox(from) || strings.ContainsAny(document.EmailSubject, "\r\n") {
 		return 0, preview, fmt.Errorf("%w: invalid newsletter sender or subject", core.ErrInvalid)
 	}
 	var replyTo []string
@@ -115,7 +126,7 @@ func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserA
 		if err != nil {
 			return 0, preview, err
 		}
-		unsubscribeURL := baseURL
+		unsubscribeURL := *baseURL
 		unsubscribeURL.RawQuery = url.Values{"token": {placeholder}}.Encode()
 		body, err := s.mails.renderBodyWithEditables(ctx, document, editables, map[string]any{
 			"Object": objectData, "Email": recipient.Email, "UnsubscribeURL": unsubscribeURL.String(),
@@ -132,11 +143,7 @@ func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserA
 			UnsubscribePlaceholder: placeholder,
 		})
 	}
-	var userID *int64
-	if access.UserID > 0 {
-		userID = &access.UserID
-	}
-	campaign, err := s.queue.Create(ctx, preview.SiteID, document.ID, userID, snapshots)
+	campaign, err := s.queue.Create(ctx, preview.SiteID, document.ID, &access.UserID, snapshots)
 	if err != nil {
 		return 0, preview, fmt.Errorf("start newsletter campaign: %w", err)
 	}

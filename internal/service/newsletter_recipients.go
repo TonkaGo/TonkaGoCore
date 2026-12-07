@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -53,6 +55,16 @@ type NewsletterRecipientPreview struct {
 	Recipients []NewsletterRecipient
 	Excluded   []NewsletterExcludedObject
 	Duplicates []NewsletterDuplicate
+}
+
+// Fingerprint binds a subsequent start to the exact previewed audience.
+func (p NewsletterRecipientPreview) Fingerprint() (string, error) {
+	payload, err := json.Marshal(p)
+	if err != nil {
+		return "", fmt.Errorf("encode newsletter preview: %w", err)
+	}
+	digest := sha256.Sum256(payload)
+	return hex.EncodeToString(digest[:]), nil
 }
 
 type NewsletterRecipientSelector struct {
