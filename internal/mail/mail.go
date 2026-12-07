@@ -4,12 +4,17 @@
 package mail
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/smtp"
+	"net/textproto"
 	"strings"
+	"time"
 )
 
 // Message is one outgoing email.
@@ -36,8 +41,17 @@ type Config struct {
 
 // Sender sends one message over SMTP.
 type Sender interface {
-	Send(config Config, message Message) error
+	Send(ctx context.Context, config Config, message Message) error
 }
+
+// DeliveryUnknown indicates that the SMTP server may have accepted the
+// message even though its final acknowledgement was not received.
+type DeliveryUnknown struct {
+	Err error
+}
+
+func (e *DeliveryUnknown) Error() string { return "smtp delivery outcome unknown: " + e.Err.Error() }
+func (e *DeliveryUnknown) Unwrap() error { return e.Err }
 
 type smtpSender struct{}
 
@@ -48,7 +62,7 @@ func NewSender() Sender {
 
 // Send delivers one message (STARTTLS when the server offers it and
 // SkipTLS is unset; AUTH PLAIN when credentials are set).
-func (smtpSender) Send(config Config, message Message) error {
+func (smtpSender) Send(ctx context.Context, config Config, message Message) error {
 	if config.Host == "" {
 		return fmt.Errorf("smtp host is not configured")
 	}
@@ -64,9 +78,24 @@ func (smtpSender) Send(config Config, message Message) error {
 		host = config.Host
 	}
 
-	client, err := smtp.Dial(addr)
+	dialer := net.Dialer{Timeout: 10 * time.Second}
+	conn, err := dialer.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("smtp dial: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	deadline := time.Now().Add(30 * time.Second)
+	if contextDeadline, ok := ctx.Deadline(); ok && contextDeadline.Before(deadline) {
+		deadline = contextDeadline
+	}
+	if err := conn.SetDeadline(deadline); err != nil {
+		return fmt.Errorf("smtp deadline: %w", err)
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	client, err := smtp.NewClient(conn, host)
+	if err != nil {
+		return fmt.Errorf("smtp greeting: %w", err)
 	}
 	defer func() { _ = client.Close() }()
 
@@ -99,9 +128,16 @@ func (smtpSender) Send(config Config, message Message) error {
 		return fmt.Errorf("write message: %w", err)
 	}
 	if err := writer.Close(); err != nil {
-		return fmt.Errorf("close data: %w", err)
+		var reply *textproto.Error
+		if errors.As(err, &reply) && reply.Code >= 400 && reply.Code <= 599 {
+			return fmt.Errorf("smtp data rejected: %w", err)
+		}
+		return &DeliveryUnknown{Err: fmt.Errorf("smtp data acknowledgement: %w", err)}
 	}
-	return client.Quit()
+	if err := client.Quit(); err != nil {
+		slog.Warn("smtp quit failed after message acceptance", "error", err)
+	}
+	return nil
 }
 
 // renderRFC822 builds the wire format: UTF-8 headers with encoded

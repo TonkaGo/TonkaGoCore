@@ -9,6 +9,16 @@ import (
 	"context"
 )
 
+const clearDefaultSite = `-- name: ClearDefaultSite :exec
+UPDATE sites SET is_default = FALSE, revision = revision + 1
+WHERE is_default AND id <> $1
+`
+
+func (q *Queries) ClearDefaultSite(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, clearDefaultSite, id)
+	return err
+}
+
 const clearDocumentEditablesDraft = `-- name: ClearDocumentEditablesDraft :exec
 DELETE FROM document_editables_draft WHERE document_id = $1
 `
@@ -103,8 +113,18 @@ func (q *Queries) DeleteDocument(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteSiteDomains = `-- name: DeleteSiteDomains :exec
+DELETE FROM site_domains WHERE site_id = $1
+`
+
+func (q *Queries) DeleteSiteDomains(ctx context.Context, siteID int64) error {
+	_, err := q.db.Exec(ctx, deleteSiteDomains, siteID)
+	return err
+}
+
 const findSiteByDomain = `-- name: FindSiteByDomain :one
-SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents FROM sites WHERE $1::text = ANY(domains) LIMIT 1
+SELECT sites.id, sites.key, sites.name, sites.default_language, sites.root_document_id, sites.domains, sites.error_document_id, sites.redirect_to_main_domain, sites.error_documents, sites.is_default, sites.revision FROM sites JOIN site_domains ON site_domains.site_id = sites.id
+WHERE site_domains.domain = lower($1::text)
 `
 
 func (q *Queries) FindSiteByDomain(ctx context.Context, host string) (Site, error) {
@@ -120,6 +140,8 @@ func (q *Queries) FindSiteByDomain(ctx context.Context, host string) (Site, erro
 		&i.ErrorDocumentID,
 		&i.RedirectToMainDomain,
 		&i.ErrorDocuments,
+		&i.IsDefault,
+		&i.Revision,
 	)
 	return i, err
 }
@@ -211,7 +233,7 @@ func (q *Queries) GetDocumentByPath(ctx context.Context, path string) (Document,
 }
 
 const getSiteByID = `-- name: GetSiteByID :one
-SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents FROM sites WHERE id = $1
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision FROM sites WHERE id = $1
 `
 
 func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
@@ -227,6 +249,8 @@ func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
 		&i.ErrorDocumentID,
 		&i.RedirectToMainDomain,
 		&i.ErrorDocuments,
+		&i.IsDefault,
+		&i.Revision,
 	)
 	return i, err
 }
@@ -298,6 +322,70 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 		&i.EmailReplyTo,
 	)
 	return i, err
+}
+
+const insertSite = `-- name: InsertSite :one
+INSERT INTO sites (key, name, default_language, root_document_id, domains,
+  error_document_id, redirect_to_main_domain, error_documents, is_default)
+VALUES ($1, $2, $3,
+  $4, $5, $6,
+  $7, $8, $9)
+RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision
+`
+
+type InsertSiteParams struct {
+	Key                  string
+	Name                 string
+	DefaultLanguage      *string
+	RootDocumentID       *int64
+	Domains              []string
+	ErrorDocumentID      *int64
+	RedirectToMainDomain bool
+	ErrorDocuments       []byte
+	IsDefault            bool
+}
+
+func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, error) {
+	row := q.db.QueryRow(ctx, insertSite,
+		arg.Key,
+		arg.Name,
+		arg.DefaultLanguage,
+		arg.RootDocumentID,
+		arg.Domains,
+		arg.ErrorDocumentID,
+		arg.RedirectToMainDomain,
+		arg.ErrorDocuments,
+		arg.IsDefault,
+	)
+	var i Site
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.DefaultLanguage,
+		&i.RootDocumentID,
+		&i.Domains,
+		&i.ErrorDocumentID,
+		&i.RedirectToMainDomain,
+		&i.ErrorDocuments,
+		&i.IsDefault,
+		&i.Revision,
+	)
+	return i, err
+}
+
+const insertSiteDomain = `-- name: InsertSiteDomain :exec
+INSERT INTO site_domains (site_id, domain) VALUES ($1, $2)
+`
+
+type InsertSiteDomainParams struct {
+	SiteID int64
+	Domain string
+}
+
+func (q *Queries) InsertSiteDomain(ctx context.Context, arg InsertSiteDomainParams) error {
+	_, err := q.db.Exec(ctx, insertSiteDomain, arg.SiteID, arg.Domain)
+	return err
 }
 
 const listDocumentChildren = `-- name: ListDocumentChildren :many
@@ -475,7 +563,7 @@ func (q *Queries) ListRootDocuments(ctx context.Context) ([]Document, error) {
 }
 
 const listSites = `-- name: ListSites :many
-SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents FROM sites ORDER BY id
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision FROM sites ORDER BY id
 `
 
 func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
@@ -497,6 +585,8 @@ func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
 			&i.ErrorDocumentID,
 			&i.RedirectToMainDomain,
 			&i.ErrorDocuments,
+			&i.IsDefault,
+			&i.Revision,
 		); err != nil {
 			return nil, err
 		}
@@ -506,6 +596,15 @@ func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockSiteSettings = `-- name: LockSiteSettings :exec
+SELECT pg_advisory_xact_lock(190305601)
+`
+
+func (q *Queries) LockSiteSettings(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockSiteSettings)
+	return err
 }
 
 const renameDocument = `-- name: RenameDocument :one
@@ -841,10 +940,12 @@ UPDATE sites SET
   error_document_id = $3,
   redirect_to_main_domain = $4,
   error_documents = $5,
-  name = COALESCE($6, name),
-  default_language = COALESCE($7, default_language)
-WHERE id = $8
-RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents
+  is_default = $6,
+  revision = revision + 1,
+  name = COALESCE($7, name),
+  default_language = COALESCE($8, default_language)
+WHERE id = $9 AND revision = $10
+RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision
 `
 
 type UpdateSiteParams struct {
@@ -853,9 +954,11 @@ type UpdateSiteParams struct {
 	ErrorDocumentID      *int64
 	RedirectToMainDomain bool
 	ErrorDocuments       []byte
+	IsDefault            bool
 	Name                 string
 	DefaultLanguage      *string
 	ID                   int64
+	Revision             int64
 }
 
 func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, error) {
@@ -865,9 +968,11 @@ func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, e
 		arg.ErrorDocumentID,
 		arg.RedirectToMainDomain,
 		arg.ErrorDocuments,
+		arg.IsDefault,
 		arg.Name,
 		arg.DefaultLanguage,
 		arg.ID,
+		arg.Revision,
 	)
 	var i Site
 	err := row.Scan(
@@ -880,6 +985,8 @@ func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, e
 		&i.ErrorDocumentID,
 		&i.RedirectToMainDomain,
 		&i.ErrorDocuments,
+		&i.IsDefault,
+		&i.Revision,
 	)
 	return i, err
 }

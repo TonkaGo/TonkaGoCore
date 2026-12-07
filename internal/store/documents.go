@@ -416,22 +416,64 @@ func (r *Documents) FindSiteByDomain(ctx context.Context, host string) (*core.Si
 // definition: root document, domains, error page, redirect + localized
 // error pages).
 func (r *Documents) UpdateSite(ctx context.Context, site core.Site) (core.Site, error) {
+	return r.saveSite(ctx, site, false)
+}
+
+func (r *Documents) CreateSite(ctx context.Context, site core.Site) (core.Site, error) {
+	return r.saveSite(ctx, site, true)
+}
+
+func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (core.Site, error) {
 	language := optionalPtr(site.DefaultLanguage)
 	errorDocuments, err := json.Marshal(site.ErrorDocuments)
 	if err != nil {
 		return core.Site{}, fmt.Errorf("encode error documents: %w", err)
 	}
-	row, err := r.queries.UpdateSite(ctx, sqlc.UpdateSiteParams{
-		ID:                   site.ID,
-		Name:                 site.Name,
-		DefaultLanguage:      language,
-		RootDocumentID:       site.RootDocumentID,
-		Domains:              site.Domains,
-		ErrorDocumentID:      site.ErrorDocumentID,
-		RedirectToMainDomain: site.RedirectToMainDomain,
-		ErrorDocuments:       errorDocuments,
-	})
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
+		return core.Site{}, mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	if err := queries.LockSiteSettings(ctx); err != nil {
+		return core.Site{}, mapError(err)
+	}
+	if site.IsDefault {
+		if err := queries.ClearDefaultSite(ctx, site.ID); err != nil {
+			return core.Site{}, mapError(err)
+		}
+	}
+	var row sqlc.Site
+	if create {
+		row, err = queries.InsertSite(ctx, sqlc.InsertSiteParams{
+			Key: site.Key, Name: site.Name, DefaultLanguage: language,
+			RootDocumentID: site.RootDocumentID, Domains: site.Domains,
+			ErrorDocumentID: site.ErrorDocumentID, RedirectToMainDomain: site.RedirectToMainDomain,
+			ErrorDocuments: errorDocuments, IsDefault: site.IsDefault,
+		})
+	} else {
+		row, err = queries.UpdateSite(ctx, sqlc.UpdateSiteParams{
+			ID: site.ID, Name: site.Name, DefaultLanguage: language,
+			RootDocumentID: site.RootDocumentID, Domains: site.Domains,
+			ErrorDocumentID: site.ErrorDocumentID, RedirectToMainDomain: site.RedirectToMainDomain,
+			ErrorDocuments: errorDocuments, IsDefault: site.IsDefault, Revision: site.Revision,
+		})
+	}
+	if err != nil {
+		if !create && errors.Is(err, pgx.ErrNoRows) {
+			return core.Site{}, fmt.Errorf("%w: Site wurde zwischenzeitlich geändert", core.ErrConflict)
+		}
+		return core.Site{}, mapError(err)
+	}
+	if err := queries.DeleteSiteDomains(ctx, row.ID); err != nil {
+		return core.Site{}, mapError(err)
+	}
+	for _, domain := range site.Domains {
+		if err := queries.InsertSiteDomain(ctx, sqlc.InsertSiteDomainParams{SiteID: row.ID, Domain: domain}); err != nil {
+			return core.Site{}, mapError(err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return core.Site{}, mapError(err)
 	}
 	return mapSite(row), nil
@@ -448,6 +490,8 @@ func mapSite(row sqlc.Site) core.Site {
 		Name:                 row.Name,
 		DefaultLanguage:      derefString(row.DefaultLanguage),
 		RootDocumentID:       row.RootDocumentID,
+		IsDefault:            row.IsDefault,
+		Revision:             row.Revision,
 		Domains:              row.Domains,
 		ErrorDocumentID:      row.ErrorDocumentID,
 		RedirectToMainDomain: row.RedirectToMainDomain,

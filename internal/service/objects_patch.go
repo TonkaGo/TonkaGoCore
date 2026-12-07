@@ -60,7 +60,7 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 	if baseVersion <= 0 {
 		baseVersion = -1
 	}
-	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
+	command, err := s.prepareCommand(ctx, access, *class, data, core.ObjectVersionCommand{
 		UserID:      userID,
 		ObjectID:    object.ID,
 		Kind:        versioning.KindSave,

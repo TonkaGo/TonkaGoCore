@@ -79,6 +79,11 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		defaultSite, err := state.Documents.DefaultSite(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
 		rows := make([]map[string]any, 0, len(sites))
 		for _, site := range sites {
 			rows = append(rows, map[string]any{
@@ -87,6 +92,8 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 				"name":                    site.Name,
 				"default_language":        site.DefaultLanguage,
 				"root_document_id":        site.RootDocumentID,
+				"is_default":              site.IsDefault,
+				"is_effective_default":    defaultSite != nil && defaultSite.ID == site.ID,
 				"domains":                 site.Domains,
 				"error_document_id":       site.ErrorDocumentID,
 				"redirect_to_main_domain": site.RedirectToMainDomain,
@@ -156,6 +163,16 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 		if err != nil {
 			respondError(w, r, err)
 			return
+		}
+		if document.Type == core.DocumentTypeEmail {
+			draft, err := state.Documents.ListEditablesDraft(r.Context(), access, id)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if len(draft) > 0 {
+				editables = draft
+			}
 		}
 		editableRows := make([]map[string]any, 0, len(editables))
 		for _, editable := range editables {

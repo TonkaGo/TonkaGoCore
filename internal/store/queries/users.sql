@@ -22,12 +22,22 @@ FROM users ORDER BY username;
 -- name: UpdateUserPassword :execrows
 UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1;
 
+-- name: ChangeOwnPassword :execrows
+UPDATE users SET password_hash = sqlc.arg(new_hash), updated_at = now()
+WHERE id = sqlc.arg(id) AND password_hash = sqlc.arg(old_hash) AND active = true;
+
 -- name: RecordUserLogin :execrows
 UPDATE users SET last_login_at = now(), updated_at = now() WHERE id = $1;
 
 -- name: UpdateUserProfile :one
 UPDATE users SET email = $2, display_name = $3, language = $4, active = $5, updated_at = now()
 WHERE id = $1
+RETURNING id, username, email, password_hash, display_name, language,
+          is_admin, active, last_login_at, created_at, updated_at, perspective;
+
+-- name: UpdateOwnUserProfile :one
+UPDATE users SET email = $2, display_name = $3, language = $4, updated_at = now()
+WHERE id = $1 AND active = true
 RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at, perspective;
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"sort"
 	"strconv"
@@ -20,6 +21,7 @@ import (
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
+	controllersite "github.com/tonkago/tonkago/site"
 )
 
 // SiteRenderer bundles everything the public site needs.
@@ -38,8 +40,56 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Get("/sitemap.xml", renderer.sitemap)
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
+	mux.Get("/_tonkago/document/{document_id}", renderer.documentReference)
 	mux.Get("/*", renderer.document)
+	mux.Post("/*", renderer.document)
 	return mux
+}
+
+// documentReference keeps links stable when a published document moves.
+func (s *SiteRenderer) documentReference(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "document_id"), 10, 64)
+	if err != nil || id < 1 {
+		http.NotFound(w, r)
+		return
+	}
+	site, err := s.resolveSite(r)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "reference site lookup failed", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if site == nil {
+		site, err = s.State.Documents.DefaultSite(r.Context())
+		if err != nil {
+			slog.ErrorContext(r.Context(), "reference default site lookup failed", "error", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+	}
+	target, err := s.State.Documents.LinkTargetForSite(r.Context(), &core.Document{LinkDocumentID: &id}, site)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "reference target lookup failed", "document_id", id, "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if target == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.URL.RawQuery != "" {
+		separator := "?"
+		if strings.Contains(target, "?") {
+			separator = "&"
+		}
+		if index := strings.IndexByte(target, '#'); index >= 0 {
+			target = target[:index] + separator + r.URL.RawQuery + target[index:]
+		} else {
+			target += separator + r.URL.RawQuery
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, target, http.StatusFound)
 }
 
 func healthz(w http.ResponseWriter, _ *http.Request) {
@@ -94,14 +144,40 @@ func readiness(state *service.AppState) http.HandlerFunc {
 // page renders are cached in the shared cache (tag "ssr") and served
 // from there; every document event invalidates the tag.
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
+	if s.State.PageControllers.HasControllers() {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
-	site := s.resolveSite(r)
+	site, err := s.resolveSite(r)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "site lookup failed", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	matchedDomain := site != nil
+	if !matchedDomain {
+		if r.Method == http.MethodPost && requestPath != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		site, err = s.State.Documents.DefaultSite(r.Context())
+		if err != nil {
+			slog.ErrorContext(r.Context(), "default site lookup failed", "error", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		requestPath = "/"
+	}
 	// Redirect to the main domain (editor-style site setting): every
 	// secondary domain sends the request to domains[0].
-	if site != nil && site.RedirectToMainDomain && len(site.Domains) > 0 {
+	if matchedDomain && site.RedirectToMainDomain && len(site.Domains) > 0 {
 		mainHost := strings.SplitN(site.Domains[0], ":", 2)[0]
 		requestHost := strings.SplitN(r.Host, ":", 2)[0]
 		if mainHost != "" && !strings.EqualFold(requestHost, mainHost) {
+			if r.Method == http.MethodPost {
+				http.Error(w, "form submissions require the main domain", http.StatusBadRequest)
+				return
+			}
 			target := "http://" + mainHost + requestPath
 			if r.TLS != nil {
 				target = "https://" + mainHost + requestPath
@@ -112,12 +188,16 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	}
 	// Redirects (editor-style): exact source match before the document
 	// resolution, site-scoped entries win over global ones.
-	if s.State.Redirects != nil {
+	if matchedDomain && s.State.Redirects != nil {
 		var siteID *int64
 		if site != nil {
 			siteID = &site.ID
 		}
 		if redirect, err := s.State.Redirects.Find(r.Context(), siteID, requestPath); err == nil && redirect != nil {
+			if r.Method == http.MethodPost {
+				http.NotFound(w, r)
+				return
+			}
 			status := int(redirect.StatusCode)
 			if status != 301 && status != 302 {
 				status = 301
@@ -129,10 +209,18 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// Multi-site: on a site domain the path resolves below the site
 	// root (Startseite); the direct path lookup stays the fallback.
 	path := requestPath
+	siteRootPath := ""
 	if site != nil && site.RootDocumentID != nil {
 		rootPath, err := s.State.Documents.DocumentPath(r.Context(), *site.RootDocumentID)
-		if err == nil {
-			path = strings.TrimSuffix(rootPath, "/") + requestPath
+		if err != nil {
+			slog.ErrorContext(r.Context(), "site root lookup failed", "error", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		siteRootPath = strings.TrimSuffix(rootPath, "/")
+		path = siteRootPath
+		if requestPath != "/" {
+			path += requestPath
 		}
 	}
 	if requestPath == "/" && (site == nil || site.RootDocumentID == nil) {
@@ -142,7 +230,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// Output cache (only for known sites or the local default host, and
 	// only for parameter-less GETs so attacker-controlled hosts cannot
 	// fill the cache and query variants do not collide).
-	cacheKey := s.ssrCacheKey(r, site, requestPath)
+	cacheKey := ""
+	if matchedDomain && !s.State.PageControllers.HasControllers() {
+		cacheKey = s.ssrCacheKey(r, site, requestPath)
+	}
 	if cacheKey != "" {
 		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -160,6 +251,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
+		if r.Method == http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
 		// Site 404 page (editor-style error document): per-language
 		// error pages win (Accept-Language), the plain one is the
 		// fallback.
@@ -170,7 +265,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 					slog.Warn("error document unavailable", "id", errorID, "error", err)
 					continue
 				}
-				errorHTML, renderErr := s.renderDocumentHTML(r, errorDoc, errorEditables, site)
+				errorHTML, renderErr := s.renderDocumentHTML(r, errorDoc, errorEditables, site, &formView{})
 				if renderErr != nil {
 					slog.Warn("error document render failed", "id", errorID, "error", renderErr)
 					continue
@@ -187,7 +282,16 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// Link documents redirect to their resolved target (internal IDs
 	// resolve at request time, so moves and renames keep working).
 	if live.Document.Type == core.DocumentTypeLink {
-		target := s.State.Documents.LinkTargetOf(r.Context(), live.Document)
+		if r.Method == http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		target, err := s.State.Documents.LinkTargetForSite(r.Context(), live.Document, site)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "link target lookup failed", "error", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
 		if target != "" && target != requestPath {
 			http.Redirect(w, r, target, http.StatusFound)
 			return
@@ -200,7 +304,20 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	html, renderErr := s.renderDocumentHTML(r, live.Document, live.Editables, site)
+	if r.Method == http.MethodPost {
+		s.submitForm(w, r, live, site)
+		return
+	}
+	form := &formView{}
+	if live.Document.Type == core.DocumentTypePage && s.State.PageControllers.HasForm(pageTemplate(live.Document)) {
+		form, err = s.issueForm(w, r, live.Document)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "form token creation failed", "error", err)
+			http.Error(w, "form protection unavailable", http.StatusServiceUnavailable)
+			return
+		}
+	}
+	html, renderErr := s.renderDocumentHTML(r, live.Document, live.Editables, site, form)
 	if renderErr != nil {
 		// Missing theme template (the core ships no templates): 404.
 		if errors.Is(renderErr, render.ErrTemplateMissing) {
@@ -216,7 +333,9 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=60")
+	if !s.State.PageControllers.HasControllers() {
+		w.Header().Set("Cache-Control", "public, max-age=60")
+	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(html))
 }
@@ -352,21 +471,19 @@ func parseAcceptLanguages(header string) []string {
 }
 
 // resolveSite matches the request host against the site domains.
-func (s *SiteRenderer) resolveSite(r *http.Request) *core.Site {
-	host := strings.SplitN(r.Host, ":", 2)[0]
-	if host == "" || host == "localhost" || host == "127.0.0.1" {
-		return nil
+func (s *SiteRenderer) resolveSite(r *http.Request) (*core.Site, error) {
+	host := r.Host
+	if parsed, _, err := net.SplitHostPort(host); err == nil {
+		host = parsed
+	} else {
+		host = strings.Trim(host, "[]")
 	}
-	site, err := s.State.Documents.FindSiteByHost(r.Context(), host)
-	if err != nil || site == nil {
-		return nil
-	}
-	return site
+	return s.State.Documents.FindSiteByHost(r.Context(), strings.ToLower(host))
 }
 
 // renderDocumentHTML renders one published document into HTML (the
 // caller writes it and may cache the result).
-func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site) (string, error) {
+func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site, form *formView) (string, error) {
 	templateName := document.Template
 	if templateName == "" {
 		templateName = "site/pages/default.html"
@@ -377,6 +494,10 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	siteName := s.State.Settings.ValueOf(r.Context(), "site_name")
 	if site != nil && site.Name != "" {
 		siteName = site.Name
+	}
+	navigation, err := s.State.Documents.NavigationForSite(r.Context(), document, site)
+	if err != nil {
+		return "", fmt.Errorf("site navigation: %w", err)
 	}
 	data := map[string]any{
 		"Document": map[string]any{
@@ -391,8 +512,19 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		// baked into this single HTML response.
 		"Doc":        render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects),
 		"SiteName":   siteName,
-		"Navigation": s.State.Documents.Navigation(r.Context(), document),
+		"Navigation": navigation,
+		"Form":       form,
 		"Year":       time.Now().Format("2006"),
+	}
+	if document.Type == core.DocumentTypePage {
+		controllerData, controllerErr := s.State.PageControllers.Execute(r.Context(), templateName, controllersite.PageRequest{
+			DocumentID: document.ID, Path: document.Path, Language: document.Language, Query: r.URL.Query(),
+			Objects: service.NewPageObjectReader(s.State.Objects),
+		})
+		if controllerErr != nil {
+			return "", controllerErr
+		}
+		data["Controller"] = controllerData
 	}
 	html, err := s.Templates.RenderLayout(layout, page, data)
 	if err != nil {

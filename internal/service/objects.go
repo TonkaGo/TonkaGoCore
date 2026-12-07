@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -57,6 +58,8 @@ type ObjectService struct {
 	objects     ObjectTreeStore
 	versions    ObjectVersionStore
 	classes     ObjectClassStore
+	assets      RelationAssetLookup
+	documents   RelationDocumentLookup
 	languages   DefaultLanguageProvider
 	collections CollectionDefinitionLookup
 	emit        func(events.Event)
@@ -64,6 +67,20 @@ type ObjectService struct {
 	workflows   extrasCleaner
 	schedules   extrasCleaner
 	recycle     recycleBinWriter
+}
+
+type RelationAssetLookup interface {
+	Get(ctx context.Context, id int64) (*core.Asset, error)
+}
+
+type RelationDocumentLookup interface {
+	Get(ctx context.Context, id int64) (*core.Document, error)
+}
+
+// SetRelationTargets wires the stores used to resolve mixed relations.
+func (s *ObjectService) SetRelationTargets(assets RelationAssetLookup, documents RelationDocumentLookup) {
+	s.assets = assets
+	s.documents = documents
 }
 
 // CollectionDefinitionLookup resolves field collection definitions for
@@ -226,6 +243,16 @@ func (s *ObjectService) CreateFolder(ctx context.Context, access core.UserAccess
 // the object with its first version (number 1, kind save). It requires
 // can_create on the parent path (or the root for top-level objects).
 func (s *ObjectService) CreateObject(ctx context.Context, access core.UserAccess, userID int64, parentID *int64, key, className string, data map[string]any, sortIndex int) (core.Object, error) {
+	return s.createObject(ctx, access, &userID, parentID, key, className, data, sortIndex)
+}
+
+// CreateSystemObject creates an unpublished, validated object attributed to
+// the system. Callers must authorize and protect the operation themselves.
+func (s *ObjectService) CreateSystemObject(ctx context.Context, parentID *int64, key, className string, data map[string]any, sortIndex int) (core.Object, error) {
+	return s.createObject(ctx, core.UserAccess{IsAdmin: true}, nil, parentID, key, className, data, sortIndex)
+}
+
+func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess, userID *int64, parentID *int64, key, className string, data map[string]any, sortIndex int) (core.Object, error) {
 	if err := validateKey(key); err != nil {
 		return core.Object{}, err
 	}
@@ -251,12 +278,16 @@ func (s *ObjectService) CreateObject(ctx context.Context, access core.UserAccess
 		return core.Object{}, fmt.Errorf("%w: Klasse %q ist für diesen Benutzer nicht freigegeben", core.ErrForbidden, class.Name)
 	}
 
-	command, err := s.prepareCommand(ctx, definition, data, core.ObjectVersionCommand{
-		UserID:      userID,
+	command := core.ObjectVersionCommand{
+		SystemActor: userID == nil,
 		Kind:        versioning.KindSave,
 		BaseVersion: -1,
 		Version:     1,
-	})
+	}
+	if userID != nil {
+		command.UserID = *userID
+	}
+	command, err = s.prepareCommand(ctx, access, definition, data, command)
 	if err != nil {
 		return core.Object{}, err
 	}
@@ -269,7 +300,7 @@ func (s *ObjectService) CreateObject(ctx context.Context, access core.UserAccess
 		Published: false,
 		Data:      command.Data,
 		SortIndex: sortIndex,
-		CreatedBy: &userID,
+		CreatedBy: userID,
 	}, command)
 }
 
@@ -287,7 +318,7 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 	if object.Locked {
 		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
 	}
-	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
+	command, err := s.prepareCommand(ctx, access, *class, data, core.ObjectVersionCommand{
 		UserID:      userID,
 		ObjectID:    object.ID,
 		Kind:        versioning.KindSave,
@@ -326,23 +357,22 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 	}
 	// The snapshot was validated when it was saved; a re-validation
 	// against the current class protects against changes since then.
-	if _, err := fields.ValidateObjectData(*class, decodeWithNumbers(snapshot), nil); err != nil {
-		return core.ObjectVersionResult{}, err
-	}
-	hash, err := versioning.ContentHash(decodeWithNumbers(snapshot))
-	if err != nil {
-		return core.ObjectVersionResult{}, err
-	}
 	published := true
-	result, err := s.objects.SaveVersion(ctx, core.ObjectVersionCommand{
+	data, ok := decodeWithNumbers(snapshot).(map[string]any)
+	if !ok {
+		return core.ObjectVersionResult{}, fmt.Errorf("publish: snapshot is not an object")
+	}
+	command, err := s.prepareCommand(ctx, access, *class, data, core.ObjectVersionCommand{
 		UserID:      userID,
 		ObjectID:    object.ID,
 		Kind:        versioning.KindPublish,
-		Data:        snapshot,
 		Published:   &published,
-		ContentHash: hash,
 		BaseVersion: baseVersion,
 	})
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
@@ -424,7 +454,7 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 				}
 				value = map[string]any{defaultLanguage: value}
 			}
-		} else if localizedValues, localized := value.(map[string]any); localized {
+		} else if localizedValues, localized := value.(map[string]any); localized && !isTypedRelation(field, localizedValues) {
 			if defaultLanguage == "" {
 				defaultLanguage, err = s.defaultLanguageCode(ctx)
 				if err != nil {
@@ -439,7 +469,7 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 		data[field.Name] = value
 	}
 
-	command, err := s.prepareCommand(ctx, *class, data, core.ObjectVersionCommand{
+	command, err := s.prepareCommand(ctx, access, *class, data, core.ObjectVersionCommand{
 		UserID:       userID,
 		ObjectID:     object.ID,
 		Kind:         versioning.KindSave,
@@ -715,7 +745,7 @@ func (s *ObjectService) Delete(ctx context.Context, access core.UserAccess, obje
 // prepareCommand validates data against the class, enforces the allowed
 // classes of relations, and fills the normalized data, content hash and
 // relation mirror of the command.
-func (s *ObjectService) prepareCommand(ctx context.Context, class fields.ClassDefinition, data map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
+func (s *ObjectService) prepareCommand(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, data map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
 	if data == nil {
 		data = map[string]any{}
 	}
@@ -730,7 +760,7 @@ func (s *ObjectService) prepareCommand(ctx context.Context, class fields.ClassDe
 	if err != nil {
 		return core.ObjectVersionCommand{}, fmt.Errorf("encode object data: %w", err)
 	}
-	relations, err := s.checkRelations(ctx, class, normalized.(map[string]any))
+	relations, err := s.checkRelations(ctx, access, class, normalized.(map[string]any))
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
@@ -756,41 +786,61 @@ func (s *ObjectService) validateCollectionEntries(ctx context.Context, class fie
 		if field.FieldType != fields.FieldCollection {
 			continue
 		}
-		entries, _ := data[field.Name].([]any)
-		for _, entryAny := range entries {
-			entry, ok := entryAny.(map[string]any)
-			if !ok {
-				continue // the shape validator reports this
-			}
-			entryType, _ := entry["type"].(string)
-			collection, err := s.collections.Get(ctx, entryType)
-			if err != nil {
-				return err
-			}
-			if collection == nil {
-				return fmt.Errorf("%w: Feldsammlung %q ist nicht definiert", core.ErrInvalid, entryType)
-			}
-			definition, err := fields.ParseClassDefinition(decodeWithNumbers(collection.Fields))
-			if err != nil {
-				return err
-			}
-			entryData, ok := entry["data"].(map[string]any)
-			if !ok {
-				entryData = map[string]any{}
-			}
-			normalizedEntry, err := fields.ValidateObjectData(definition, entryData, nil)
-			if err != nil {
-				return fmt.Errorf("%w: Feldsammlung %q: %v", core.ErrInvalid, entryType, err)
-			}
-			entry["data"] = normalizedEntry
+		value, present := data[field.Name]
+		if !present {
+			continue
 		}
+		values := []any{value}
+		if field.Localized {
+			values = values[:0]
+			for _, localizedValue := range value.(map[string]any) {
+				values = append(values, localizedValue)
+			}
+		}
+		for _, collectionValue := range values {
+			entries := collectionValue.([]any)
+			if err := s.validateCollectionValues(ctx, entries); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *ObjectService) validateCollectionValues(ctx context.Context, entries []any) error {
+	for _, entryAny := range entries {
+		entry, ok := entryAny.(map[string]any)
+		if !ok {
+			continue // the shape validator reports this
+		}
+		entryType, _ := entry["type"].(string)
+		collection, err := s.collections.Get(ctx, entryType)
+		if err != nil {
+			return err
+		}
+		if collection == nil {
+			return fmt.Errorf("%w: Feldsammlung %q ist nicht definiert", core.ErrInvalid, entryType)
+		}
+		definition, err := fields.ParseClassDefinition(decodeWithNumbers(collection.Fields))
+		if err != nil {
+			return err
+		}
+		entryData, ok := entry["data"].(map[string]any)
+		if !ok {
+			entryData = map[string]any{}
+		}
+		normalizedEntry, err := fields.ValidateObjectData(definition, entryData, nil)
+		if err != nil {
+			return fmt.Errorf("%w: Feldsammlung %q: %v", core.ErrInvalid, entryType, err)
+		}
+		entry["data"] = normalizedEntry
 	}
 	return nil
 }
 
 // checkRelations enforces allowed_classes (ARCHITECTURE.md §7) and
 // returns the relations to mirror.
-func (s *ObjectService) checkRelations(ctx context.Context, class fields.ClassDefinition, data map[string]any) ([]core.Relation, error) {
+func (s *ObjectService) checkRelations(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, data map[string]any) ([]core.Relation, error) {
 	var relations []core.Relation
 	for i := range class.Fields {
 		field := &class.Fields[i]
@@ -798,29 +848,62 @@ func (s *ObjectService) checkRelations(ctx context.Context, class fields.ClassDe
 		if !present {
 			continue
 		}
+		var found []core.Relation
+		var err error
 		switch field.FieldType {
-		case fields.FieldRelation:
-			ids := []any{value}
-			relations = append(relations, s.relationChecks(ctx, field, ids)...)
-		case fields.FieldRelations:
-			relations = append(relations, s.relationChecks(ctx, field, value.([]any))...)
+		case fields.FieldRelation, fields.FieldRelations, fields.FieldAsset, fields.FieldAssets:
+			found, err = s.relationFieldChecks(ctx, access, field, value)
 		case fields.FieldCollection:
-			relations = append(relations, s.collectionRelations(ctx, field, value)...)
+			values := []any{value}
+			if field.Localized {
+				values = values[:0]
+				localized := value.(map[string]any)
+				languages := make([]string, 0, len(localized))
+				for language := range localized {
+					languages = append(languages, language)
+				}
+				sort.Strings(languages)
+				for _, language := range languages {
+					values = append(values, localized[language])
+				}
+			}
+			for _, entry := range values {
+				var collectionFound []core.Relation
+				collectionFound, err = s.collectionRelations(ctx, access, field, entry)
+				if err != nil {
+					break
+				}
+				found = append(found, collectionFound...)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		relations = append(relations, found...)
+	}
+	seen := make(map[core.Relation]bool)
+	unique := relations[:0]
+	for _, relation := range relations {
+		key := relation
+		key.Position = 0
+		if !seen[key] {
+			seen[key] = true
+			unique = append(unique, relation)
 		}
 	}
-	return relations, nil
+	return unique, nil
 }
 
 // collectionRelations mirrors the relations inside field collection
 // entries; the field name carries the path
 // "<collectionField>.<entryField>".
-func (s *ObjectService) collectionRelations(ctx context.Context, field *fields.FieldDefinition, value any) []core.Relation {
+func (s *ObjectService) collectionRelations(ctx context.Context, access core.UserAccess, field *fields.FieldDefinition, value any) ([]core.Relation, error) {
 	if s.collections == nil {
-		return nil
+		return nil, nil
 	}
 	entries, ok := value.([]any)
 	if !ok {
-		return nil
+		return nil, fmt.Errorf("%w: ungültige Feldsammlung %q", core.ErrInvalid, field.Name)
 	}
 	var relations []core.Relation
 	for _, entryAny := range entries {
@@ -830,12 +913,15 @@ func (s *ObjectService) collectionRelations(ctx context.Context, field *fields.F
 		}
 		entryType, _ := entry["type"].(string)
 		collection, err := s.collections.Get(ctx, entryType)
-		if err != nil || collection == nil {
-			continue
+		if err != nil {
+			return nil, fmt.Errorf("load field collection %q: %w", entryType, err)
+		}
+		if collection == nil {
+			return nil, fmt.Errorf("%w: Feldsammlung %q ist nicht definiert", core.ErrInvalid, entryType)
 		}
 		definition, err := fields.ParseClassDefinition(decodeWithNumbers(collection.Fields))
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("parse field collection %q: %w", entryType, err)
 		}
 		entryData, _ := entry["data"].(map[string]any)
 		for j := range definition.Fields {
@@ -844,54 +930,174 @@ func (s *ObjectService) collectionRelations(ctx context.Context, field *fields.F
 			if !present {
 				continue
 			}
-			nested := fields.FieldDefinition{
-				Name:           field.Name + "." + entryField.Name,
-				FieldType:      entryField.FieldType,
-				AllowedClasses: entryField.AllowedClasses,
-			}
+			nested := *entryField
+			nested.Name = field.Name + "." + entryField.Name
+			var found []core.Relation
 			switch entryField.FieldType {
-			case fields.FieldRelation:
-				relations = append(relations, s.relationChecks(ctx, &nested, []any{entryValue})...)
-			case fields.FieldRelations:
-				if list, ok := entryValue.([]any); ok {
-					relations = append(relations, s.relationChecks(ctx, &nested, list)...)
-				}
+			case fields.FieldRelation, fields.FieldRelations, fields.FieldAsset, fields.FieldAssets:
+				found, err = s.relationFieldChecks(ctx, access, &nested, entryValue)
 			}
+			if err != nil {
+				return nil, err
+			}
+			relations = append(relations, found...)
 		}
 	}
-	return relations
+	return relations, nil
 }
 
-func (s *ObjectService) relationChecks(ctx context.Context, field *fields.FieldDefinition, ids []any) []core.Relation {
+func (s *ObjectService) relationFieldChecks(ctx context.Context, access core.UserAccess, field *fields.FieldDefinition, value any) ([]core.Relation, error) {
+	values := []any{value}
+	if field.Localized {
+		localized, ok := value.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("%w: ungültige Relation in Feld %q", core.ErrInvalid, field.Name)
+		}
+		languages := make([]string, 0, len(localized))
+		for language := range localized {
+			languages = append(languages, language)
+		}
+		sort.Strings(languages)
+		values = values[:0]
+		for _, language := range languages {
+			values = append(values, localized[language])
+		}
+	}
+	var result []core.Relation
+	for _, entry := range values {
+		ids := []any{entry}
+		if field.FieldType == fields.FieldRelations || field.FieldType == fields.FieldAssets {
+			var ok bool
+			ids, ok = entry.([]any)
+			if !ok {
+				return nil, fmt.Errorf("%w: ungültige Relation in Feld %q", core.ErrInvalid, field.Name)
+			}
+		}
+		found, err := s.relationChecks(ctx, access, field, ids)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, found...)
+	}
+	return result, nil
+}
+
+func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAccess, field *fields.FieldDefinition, ids []any) ([]core.Relation, error) {
 	var relations []core.Relation
 	for position, id := range ids {
+		targetType := core.RelationTargetObject
+		if field.FieldType == fields.FieldAsset || field.FieldType == fields.FieldAssets {
+			targetType = core.RelationTargetAsset
+		}
+		if typed, ok := id.(map[string]any); ok {
+			targetType, _ = typed["type"].(string)
+			id = typed["id"]
+		}
 		targetID, ok := id.(int64)
 		if !ok {
-			// Validation guarantees integers; a defensive skip keeps
-			// unexpected shapes from breaking the save.
-			continue
+			return nil, fmt.Errorf("%w: ungültige Relation in Feld %q", core.ErrInvalid, field.Name)
 		}
 		relation := core.Relation{
 			FieldName:  field.Name,
-			TargetType: core.RelationTargetObject,
+			TargetType: targetType,
 			TargetID:   targetID,
 			Position:   position,
 		}
-		if len(field.AllowedClasses) > 0 {
-			target, err := s.objects.Get(ctx, targetID)
-			if err != nil || target == nil {
-				// Unknown targets are rejected by the caller through the
-				// validation error path.
-				continue
+		if field.FieldType != fields.FieldAsset && field.FieldType != fields.FieldAssets && len(field.Allowed) > 0 && !containsString(field.Allowed, targetType) {
+			return nil, fmt.Errorf("%w: Elementtyp %q in Feld %q ist nicht erlaubt", core.ErrInvalid, targetType, field.Name)
+		}
+		if targetType == core.RelationTargetAsset {
+			if err := s.checkAssetRelation(ctx, access, field, targetID); err != nil {
+				return nil, err
 			}
-			class, err := s.classes.Get(ctx, deref(target.ClassID))
-			if err != nil || class == nil || !containsString(field.AllowedClasses, class.Name) {
-				continue
+			relations = append(relations, relation)
+			continue
+		}
+		if targetType == core.RelationTargetDocument {
+			if err := s.checkDocumentRelation(ctx, access, field, targetID); err != nil {
+				return nil, err
+			}
+			relations = append(relations, relation)
+			continue
+		}
+		if targetType != core.RelationTargetObject {
+			return nil, fmt.Errorf("%w: ungültiger Relationstyp %q", core.ErrInvalid, targetType)
+		}
+		target, err := s.objects.Get(ctx, targetID)
+		if err != nil {
+			return nil, fmt.Errorf("load relation target %d in field %q: %w", targetID, field.Name, err)
+		}
+		if target == nil || target.Type != core.ObjectTypeObject || target.ClassID == nil {
+			return nil, fmt.Errorf("%w: Objekt %d in Feld %q existiert nicht", core.ErrInvalid, targetID, field.Name)
+		}
+		if err := requireRight(access, core.ElementObject, target.Path, core.RightView); err != nil {
+			return nil, err
+		}
+		if len(field.AllowedClasses) > 0 {
+			class, err := s.classes.Get(ctx, *target.ClassID)
+			if err != nil {
+				return nil, fmt.Errorf("load class of relation target %d: %w", targetID, err)
+			}
+
+			if class == nil || (!containsString(field.AllowedClasses, class.Name) && !containsString(field.AllowedClasses, class.Key)) {
+				return nil, fmt.Errorf("%w: Objekt %d in Feld %q hat keine erlaubte Klasse", core.ErrInvalid, targetID, field.Name)
 			}
 		}
 		relations = append(relations, relation)
 	}
-	return relations
+	return relations, nil
+}
+
+func isTypedRelation(field fields.FieldDefinition, value map[string]any) bool {
+	if field.FieldType != fields.FieldRelation {
+		return false
+	}
+	kind, ok := value["type"].(string)
+	return ok && (kind == core.RelationTargetObject || kind == core.RelationTargetAsset || kind == core.RelationTargetDocument)
+}
+
+func (s *ObjectService) checkAssetRelation(ctx context.Context, access core.UserAccess, field *fields.FieldDefinition, id int64) error {
+	if s.assets == nil {
+		return fmt.Errorf("asset relation lookup not configured")
+	}
+	target, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return fmt.Errorf("load asset relation target %d: %w", id, err)
+	}
+	if target == nil || target.Type == core.AssetTypeFolder {
+		return fmt.Errorf("%w: Asset %d in Feld %q existiert nicht", core.ErrInvalid, id, field.Name)
+	}
+	if err := requireRight(access, core.ElementAsset, target.Path, core.RightView); err != nil {
+		return err
+	}
+	allowedTypes := field.AllowedAssetTypes
+	if field.FieldType == fields.FieldAsset || field.FieldType == fields.FieldAssets {
+		allowedTypes = field.Allowed
+	}
+	if len(allowedTypes) > 0 && !containsString(allowedTypes, target.Type) {
+		return fmt.Errorf("%w: Asset %d in Feld %q hat keinen erlaubten Typ", core.ErrInvalid, id, field.Name)
+	}
+	return nil
+}
+
+func (s *ObjectService) checkDocumentRelation(ctx context.Context, access core.UserAccess, field *fields.FieldDefinition, id int64) error {
+	if s.documents == nil {
+		return fmt.Errorf("document relation lookup not configured")
+	}
+	target, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return fmt.Errorf("load document relation target %d: %w", id, err)
+	}
+	if target == nil || target.Type == core.DocumentTypeFolder {
+		return fmt.Errorf("%w: Dokument %d in Feld %q existiert nicht", core.ErrInvalid, id, field.Name)
+	}
+	if err := requireRight(access, core.ElementDocument, target.Path, core.RightView); err != nil {
+		return err
+	}
+	if len(field.AllowedDocumentTypes) > 0 && !containsString(field.AllowedDocumentTypes, target.Type) {
+		return fmt.Errorf("%w: Dokument %d in Feld %q hat keinen erlaubten Typ", core.ErrInvalid, id, field.Name)
+	}
+	return nil
 }
 
 func (s *ObjectService) mustClass(ctx context.Context, name string) (*core.ObjectClass, error) {
@@ -996,13 +1202,6 @@ func validateKey(key string) error {
 		}
 	}
 	return nil
-}
-
-func deref(value *int64) int64 {
-	if value == nil {
-		return 0
-	}
-	return *value
 }
 
 func containsString(list []string, needle string) bool {

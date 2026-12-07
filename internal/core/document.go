@@ -84,6 +84,8 @@ type Site struct {
 	// RootDocumentID is the "Startseite" of the site; the navigation
 	// renders from here and the host matching starts below it.
 	RootDocumentID *int64
+	IsDefault      bool
+	Revision       int64
 	// Domains are host names assigned to this site (multi-site); the
 	// first entry is the main domain (see RedirectToMainDomain).
 	Domains []string
@@ -115,6 +117,8 @@ type NavEntry struct {
 	URL    string
 	Label  string
 	Active bool
+	// TargetDocumentID identifies internal link targets for site-aware URLs.
+	TargetDocumentID *int64
 	// Children are the nested subpages (folders render as groups,
 	// pages nest their subpages).
 	Children []NavEntry

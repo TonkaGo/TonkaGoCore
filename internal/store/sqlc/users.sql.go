@@ -9,6 +9,25 @@ import (
 	"context"
 )
 
+const changeOwnPassword = `-- name: ChangeOwnPassword :execrows
+UPDATE users SET password_hash = $1, updated_at = now()
+WHERE id = $2 AND password_hash = $3 AND active = true
+`
+
+type ChangeOwnPasswordParams struct {
+	NewHash string
+	ID      int64
+	OldHash string
+}
+
+func (q *Queries) ChangeOwnPassword(ctx context.Context, arg ChangeOwnPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeOwnPassword, arg.NewHash, arg.ID, arg.OldHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash, display_name, language, is_admin)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -170,6 +189,45 @@ func (q *Queries) SetUserPerspective(ctx context.Context, arg SetUserPerspective
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateOwnUserProfile = `-- name: UpdateOwnUserProfile :one
+UPDATE users SET email = $2, display_name = $3, language = $4, updated_at = now()
+WHERE id = $1 AND active = true
+RETURNING id, username, email, password_hash, display_name, language,
+          is_admin, active, last_login_at, created_at, updated_at, perspective
+`
+
+type UpdateOwnUserProfileParams struct {
+	ID          int64
+	Email       string
+	DisplayName string
+	Language    string
+}
+
+func (q *Queries) UpdateOwnUserProfile(ctx context.Context, arg UpdateOwnUserProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateOwnUserProfile,
+		arg.ID,
+		arg.Email,
+		arg.DisplayName,
+		arg.Language,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.DisplayName,
+		&i.Language,
+		&i.IsAdmin,
+		&i.Active,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Perspective,
+	)
+	return i, err
 }
 
 const updateUserPassword = `-- name: UpdateUserPassword :execrows

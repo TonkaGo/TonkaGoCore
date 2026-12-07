@@ -72,6 +72,22 @@ func TestDiffReportsIncompatibleTypeChange(t *testing.T) {
 	}
 }
 
+func TestAssetRelationConversionsWarnAboutIncompatibleValues(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"asset", "relation"}, {"relation", "asset"},
+		{"assets", "relations"}, {"relations", "assets"},
+	} {
+		t.Run(pair[0]+"_to_"+pair[1], func(t *testing.T) {
+			old := decodeClass(t, `{"fields":[{"name":"link","type":"`+pair[0]+`"}]}`)
+			next := decodeClass(t, `{"fields":[{"name":"link","type":"`+pair[1]+`"}]}`)
+			changes := DiffClassDefinition(old, next)
+			if len(changes) != 1 || changes[0].Migratable || !DataLoss(changes) {
+				t.Fatalf("conversion must warn about data loss: %+v", changes)
+			}
+		})
+	}
+}
+
 func TestDiffReportsRemovedField(t *testing.T) {
 	old := decodeClass(t, `{"fields":[{"name":"teaser","type":"textarea"},{"name":"title","type":"input"}]}`)
 	new := decodeClass(t, `{"fields":[{"name":"title","type":"input"}]}`)

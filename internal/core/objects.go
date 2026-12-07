@@ -69,6 +69,7 @@ type Relation struct {
 // rule for save versions (ARCHITECTURE.md §5.7, rules 1 and 4).
 type ObjectVersionCommand struct {
 	UserID       int64
+	SystemActor  bool
 	ObjectID     int64
 	Kind         string // save | publish | unpublish
 	Data         json.RawMessage

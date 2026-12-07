@@ -88,6 +88,17 @@ func (r *Users) UpdatePassword(ctx context.Context, id int64, passwordHash strin
 	return nil
 }
 
+func (r *Users) ChangeOwnPassword(ctx context.Context, id int64, oldHash, newHash string) error {
+	affected, err := r.queries.ChangeOwnPassword(ctx, sqlc.ChangeOwnPasswordParams{ID: id, OldHash: oldHash, NewHash: newHash})
+	if err != nil {
+		return mapError(err)
+	}
+	if affected == 0 {
+		return core.ErrConflict
+	}
+	return nil
+}
+
 // RecordLogin stores the time of a successful login; core.ErrNotFound when the
 // user is missing.
 func (r *Users) RecordLogin(ctx context.Context, id int64) error {
@@ -110,6 +121,16 @@ func (r *Users) Update(ctx context.Context, id int64, email, displayName, langua
 		DisplayName: displayName,
 		Language:    language,
 		Active:      active,
+	})
+	if err != nil {
+		return core.User{}, mapError(err)
+	}
+	return mapUser(row), nil
+}
+
+func (r *Users) UpdateOwnProfile(ctx context.Context, id int64, email, displayName, language string) (core.User, error) {
+	row, err := r.queries.UpdateOwnUserProfile(ctx, sqlc.UpdateOwnUserProfileParams{
+		ID: id, Email: email, DisplayName: displayName, Language: language,
 	})
 	if err != nil {
 		return core.User{}, mapError(err)

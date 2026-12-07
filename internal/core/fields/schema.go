@@ -59,13 +59,15 @@ func (e *SchemaError) Error() string {
 
 // FieldDefinition is one field of a class definition.
 type FieldDefinition struct {
-	Name           string    `json:"name"`
-	FieldType      FieldType `json:"type"`
-	Required       bool      `json:"required,omitempty"`
-	Localized      bool      `json:"localized,omitempty"`
-	Options        []string  `json:"options,omitempty"`
-	AllowedClasses []string  `json:"allowed_classes,omitempty"`
-	Allowed        []string  `json:"allowed,omitempty"`
+	Name                 string    `json:"name"`
+	FieldType            FieldType `json:"type"`
+	Required             bool      `json:"required,omitempty"`
+	Localized            bool      `json:"localized,omitempty"`
+	Options              []string  `json:"options,omitempty"`
+	AllowedClasses       []string  `json:"allowed_classes,omitempty"`
+	Allowed              []string  `json:"allowed,omitempty"`
+	AllowedAssetTypes    []string  `json:"allowed_asset_types,omitempty"`
+	AllowedDocumentTypes []string  `json:"allowed_document_types,omitempty"`
 	// Presentation metadata for the class and object editors.
 	Title      string `json:"title,omitempty"`       // display label, defaults to the name
 	TitleKey   string `json:"title_key,omitempty"`   // optional translations-table key
@@ -320,6 +322,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 	}
 	if err := ensureKnownKeys(object, []string{
 		"name", "type", "required", "localized", "options", "allowed_classes", "allowed",
+		"allowed_asset_types", "allowed_document_types",
 		"title", "title_key", "tooltip", "tooltip_key", "width",
 	}, context); err != nil {
 		return FieldDefinition{}, err
@@ -354,7 +357,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 	}
 
 	var required, localized bool
-	var options, allowedClasses, allowed []string
+	var options, allowedClasses, allowed, allowedAssetTypes, allowedDocumentTypes []string
 	if value, present := object["required"]; present {
 		if required, err = parseBool(value, context, "required"); err != nil {
 			return FieldDefinition{}, err
@@ -378,6 +381,44 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 	if value, present := object["allowed"]; present {
 		if allowed, err = parseStringArray(value, context, "allowed"); err != nil {
 			return FieldDefinition{}, err
+		}
+	}
+	if value, present := object["allowed_asset_types"]; present {
+		if allowedAssetTypes, err = parseStringArray(value, context, "allowed_asset_types"); err != nil {
+			return FieldDefinition{}, err
+		}
+	}
+	if value, present := object["allowed_document_types"]; present {
+		if allowedDocumentTypes, err = parseStringArray(value, context, "allowed_document_types"); err != nil {
+			return FieldDefinition{}, err
+		}
+	}
+	for _, check := range []struct {
+		name   string
+		values []string
+		valid  []string
+	}{
+		{"allowed_asset_types", allowedAssetTypes, []string{"image", "document", "video", "audio", "other"}},
+		{"allowed_document_types", allowedDocumentTypes, []string{"page", "snippet", "link", "email"}},
+	} {
+		for _, value := range check.values {
+			if !slices.Contains(check.valid, value) {
+				return FieldDefinition{}, invalidProperty(context+"."+check.name, "unknown type: "+value)
+			}
+		}
+	}
+	if fieldType == FieldRelation || fieldType == FieldRelations {
+		for _, value := range allowed {
+			if !slices.Contains([]string{"object", "asset", "document"}, value) {
+				return FieldDefinition{}, invalidProperty(context+".allowed", "unknown element type: "+value)
+			}
+		}
+	}
+	if fieldType == FieldAsset || fieldType == FieldAssets {
+		for _, value := range allowed {
+			if !slices.Contains([]string{"image", "document", "video", "audio", "other"}, value) {
+				return FieldDefinition{}, invalidProperty(context+".allowed", "unknown asset type: "+value)
+			}
 		}
 	}
 
@@ -424,18 +465,20 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 	}
 
 	return FieldDefinition{
-		Name:           name,
-		FieldType:      fieldType,
-		Required:       required,
-		Localized:      localized,
-		Options:        options,
-		AllowedClasses: allowedClasses,
-		Allowed:        allowed,
-		Title:          title,
-		TitleKey:       titleKey,
-		Tooltip:        tooltip,
-		TooltipKey:     tooltipKey,
-		Width:          width,
+		Name:                 name,
+		FieldType:            fieldType,
+		Required:             required,
+		Localized:            localized,
+		Options:              options,
+		AllowedClasses:       allowedClasses,
+		Allowed:              allowed,
+		AllowedAssetTypes:    allowedAssetTypes,
+		AllowedDocumentTypes: allowedDocumentTypes,
+		Title:                title,
+		TitleKey:             titleKey,
+		Tooltip:              tooltip,
+		TooltipKey:           tooltipKey,
+		Width:                width,
 	}, nil
 }
 

@@ -103,6 +103,26 @@ Kundenprojekt startet mit `TonkaGo/skeleton`: `cmd/tonkago/main.go`
 bootstrapt `tonkago.Run`, das Theme liegt unter `templates/`, der
 Data-Dir ist `var/` (`TONKAGO_DATA_DIR`, editor-artig).
 
+Seiten-Controller werden beim Start mit `WithPageController` für einen
+Template-Pfad registriert. GET und Studio-Vorschau erhalten
+dokumentbezogene Daten unter `.Controller`;
+in der Vorschau ist `Preview` gesetzt. Registrierte Controller
+deaktivieren den SSR-Cache für Seiten und erzwingen `no-store`. Lesende
+Objekthelfer geben ausschließlich veröffentlichte Objekte zurück.
+Optional registrierte Formular-Controller erhalten POSTs erst nach Prüfung
+eines browsergebundenen CSRF-Tokens und eines datenbankgestützten
+Rate-Limits. Die Vorschau löst keine Formularaktionen aus. Formularhelfer
+können validierte unveröffentlichte Objekte als System anlegen; die
+Versionshistorie unterscheidet Systemaktionen von Benutzeraktionen und
+unbekannten Autoren. Formular-Controller können veröffentlichte
+E-Mail-Dokumente an explizite Empfänger mit Template-Daten (`.Data`)
+versenden; der E-Mail-Log kennzeichnet Systemaktionen. Ein Debug-Empfänger
+ersetzt die tatsächlichen Empfänger. Fehlende SMTP-Bestätigung oder
+fehlgeschlagenes Log nach Annahme gilt als unklarer Versand; eine
+Wiederholung kann Duplikate erzeugen. Objekt- und Mailaktionen sind nicht
+transaktional miteinander verbunden. Weitere Objektänderungen und der
+Newsletter-Massenversand fehlen.
+
 ```
 tonkago/                          # Core-Repo (= Go-Modul)
 ├── go.mod
@@ -656,6 +676,16 @@ Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
 - **Klassenänderungen:** Entfernen/Typwechsel zeigen eine Datenverlustanalyse und benötigen eine explizite Bestätigung. Layoutänderungen sind reine Darstellungsänderungen und benötigen keine Datenmigration.
 - **Versionierung:** Jede Speicherung eines Objekts erzeugt eine Version (siehe 5.7). Beim Wiederherstellen alter Versionen nach einer Klassenänderung wird der Snapshot gegen die aktuelle Klassendefinition geprüft (entfernte Felder verworfen, neue Felder mit Standardwerten, Typkonflikte führen zu einer Meldung).
 - **Beziehungen** werden zusätzlich in `relations` gespiegelt (beim Speichern synchron aktualisiert).
+- Relationsfelder akzeptieren bisherige numerische Objekt-IDs und typisierte
+  Referenzen `{"type":"object|asset|document","id":123}`. Beim Anlegen,
+  Speichern, Veröffentlichen und Wiederherstellen werden Ziel, Leserecht
+  und konfigurierte Arten, Objektklassen bzw. Untertypen geprüft; fehlerhafte
+  Ziele verhindern die Aktion. Dies gilt auch für lokalisierte Felder und
+  Relationen in Feldsammlungen. Die gesonderte Prüfung von Bestandswerten
+  beim Ändern der Definition und die Migration gespeicherter Altwerte sind
+  noch nicht umgesetzt.
+- Asset-Felder speichern weiterhin numerische Asset-IDs; ihre erlaubten
+  Typen werden beim Speichern wie bei Relationen geprüft.
 - **Abfrage im Template/Code:** Ein `ObjectQuery`-Builder (Klasse, Pfad, Bedingungen auf JSONB, Sortierung, Limit), kein rohes SQL im Template.
 
 ---
@@ -720,6 +750,15 @@ Request GET /de/ueber-uns
   8. Antwort mit Cache-Headern
 ```
 
+- **Sites und Domains:** Jede Home-Seite kann eine eigene Site mit
+  eindeutig zugeordneten Domains besitzen. Bei bekannter Domain wird
+  der Pfad unter deren Home-Seite aufgelöst. Nicht zugeordnete Domains
+  zeigen unabhängig vom angefragten Pfad die Standard-Home-Seite;
+  diese ist auswählbar, andernfalls gilt die erste Home-Seite in
+  Dokumentbaum-Reihenfolge. Die Navigation wird relativ zur
+  aufgerufenen Site erzeugt. ID-basierte Link-Dokumente zu einer anderen
+  Site verwenden deren Hauptdomain mit HTTPS (Loopback mit HTTP); ohne
+  Hauptdomain wird der site-relative Pfad verwendet.
 - **Caching:** In-Memory-Cache für Dokumente, Navigation, Übersetzungstexte; Invalidierung bei Publish/Move/Delete. Optional später ein Voll-Seiten-Cache.
 - **Fehlerseiten:** 404/500 sind Dokumente vom Typ `snippet` oder Templates, pro Sprache konfigurierbar.
 - **Panic-Schutz:** Eine Recover-Middleware fängt unerwartete Panics ab, loggt sie mit Request-ID und antwortet mit 500. Das ersetzt keine saubere Fehlerbehandlung.

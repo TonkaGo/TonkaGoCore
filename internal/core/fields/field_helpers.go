@@ -1,5 +1,7 @@
 package fields
 
+import "slices"
+
 // Shared validators for the built-in field types. Each field type lives in
 // its own file; the helpers below are the pieces several of them reuse.
 
@@ -16,6 +18,25 @@ func validateTextField(_ *FieldDefinition, value any) (any, string) {
 // least 1 (asset and relation single values).
 func validateIDValue(value any) (any, string) {
 	return validateID(value)
+}
+
+func validateReferenceValue(value any) (any, string) {
+	reference, ok := value.(map[string]any)
+	if !ok {
+		return validateIDValue(value)
+	}
+	if len(reference) != 2 {
+		return nil, "type"
+	}
+	kind, ok := reference["type"].(string)
+	if !ok || !slices.Contains([]string{"object", "asset", "document"}, kind) {
+		return nil, "type"
+	}
+	id, code := validateIDValue(reference["id"])
+	if code != "" {
+		return nil, code
+	}
+	return map[string]any{"type": kind, "id": id}, ""
 }
 
 // validateIDListValue requires an array of ids (assets and relations).

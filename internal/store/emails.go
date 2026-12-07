@@ -15,9 +15,10 @@ type EmailLogEntry struct {
 	DocumentID *int64    `json:"document_id"`
 	Subject    string    `json:"subject"`
 	Recipients []string  `json:"recipients"`
-	Status     string    `json:"status"` // sent | error
+	Status     string    `json:"status"` // sent | error | unknown
 	Error      string    `json:"error,omitempty"`
 	SentBy     *int64    `json:"sent_by,omitempty"`
+	ActorKind  *string   `json:"actor_kind,omitempty"`
 	SentAt     time.Time `json:"sent_at"`
 }
 
@@ -43,6 +44,7 @@ func (r *EmailLogs) Insert(ctx context.Context, entry EmailLogEntry) (EmailLogEn
 		Status:     entry.Status,
 		Error:      message,
 		SentBy:     entry.SentBy,
+		ActorKind:  entry.ActorKind,
 	})
 	if err != nil {
 		return EmailLogEntry{}, mapError(err)
@@ -71,6 +73,7 @@ func mapEmailLog(row sqlc.EmailLog) EmailLogEntry {
 		Recipients: row.Recipients,
 		Status:     row.Status,
 		SentBy:     row.SentBy,
+		ActorKind:  row.ActorKind,
 		SentAt:     row.SentAt.Time,
 	}
 	if row.Error != nil {

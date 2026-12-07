@@ -160,6 +160,8 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/auth/login", apiLogin(state))
 	api.Post("/auth/logout", apiLogout(state))
 	api.Get("/auth/me", apiMe(state))
+	api.Put("/auth/me", apiWithCSRF(state, apiUpdateOwnProfile(state)))
+	api.Post("/auth/me/password", apiWithCSRF(state, apiChangeOwnPassword(state)))
 	api.Get("/events", apiEvents(state))
 	registerSearchRoutes(api, state)
 	registerClassIORoutes(api, state)
@@ -213,6 +215,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/documents/{id}/move", apiWithCSRF(state, apiMoveDocument(state)))
 	api.Post("/documents/reorder", apiWithCSRF(state, apiReorderDocuments(state)))
 	api.Put("/sites/{id}", apiWithCSRF(state, apiUpdateSiteRoot(state)))
+	api.Post("/sites", apiWithCSRF(state, apiCreateSite(state)))
 	api.Delete("/documents/{id}", apiWithCSRF(state, apiDeleteDocument(state)))
 	api.Get("/assets", apiListAssets(state))
 	api.Get("/assets/grid", apiAssetGrid(state))
@@ -396,6 +399,66 @@ func apiMe(state *service.AppState) http.HandlerFunc {
 			"user":       userJSON(*user),
 			"csrf_token": state.Sessions.GetString(r.Context(), sessionCSRF),
 		})
+	}
+}
+
+func apiUpdateOwnProfile(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, _, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Email       string `json:"email"`
+			DisplayName string `json:"display_name"`
+			Language    string `json:"language"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		user, err := state.Users.UpdateOwnProfile(r.Context(), userID, request.Email, request.DisplayName, request.Language)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, userJSON(user))
+	}
+}
+
+func apiChangeOwnPassword(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, _, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			CurrentPassword string `json:"current_password"`
+			NewPassword     string `json:"new_password"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Auth.ChangeOwnPassword(r.Context(), userID, request.CurrentPassword, request.NewPassword); err != nil {
+			if errors.Is(err, service.ErrInvalidCredentials) || errors.As(err, new(*service.RateLockedError)) {
+				writeAPIError(w, http.StatusBadRequest, "invalid_credentials", "Ungültige Zugangsdaten.", nil)
+				return
+			}
+			respondError(w, r, err)
+			return
+		}
+		if err := state.Sessions.RenewToken(r.Context()); err != nil {
+			internalError(w, r, err)
+			return
+		}
+		token, err := randomToken()
+		if err != nil {
+			internalError(w, r, err)
+			return
+		}
+		state.Sessions.Put(r.Context(), sessionCSRF, token)
+		writeJSON(w, http.StatusOK, map[string]any{"csrf_token": token})
 	}
 }
 
@@ -1184,6 +1247,7 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 				"pinned":         version.Pinned,
 				"created_at":     version.CreatedAt,
 				"user_id":        version.UserID,
+				"actor_kind":     version.ActorKind,
 			})
 		}
 		detail["versions"] = versions

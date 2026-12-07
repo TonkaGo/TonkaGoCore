@@ -1,0 +1,187 @@
+package web
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"mime"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/site"
+)
+
+const formBodyLimit = 64 * 1024
+
+type formView struct {
+	Token   string
+	Values  url.Values
+	Errors  map[string]string
+	Preview bool
+}
+
+func pageTemplate(document *core.Document) string {
+	if document.Template == "" {
+		return "site/pages/default.html"
+	}
+	return document.Template
+}
+
+func (s *SiteRenderer) formSecurity() (*service.FormSecurity, error) {
+	return service.NewFormSecurity(s.State.Config.SessionSecret)
+}
+
+func (s *SiteRenderer) formCookieName() string {
+	if s.State.Config.CookieSecure {
+		return "__Host-tonkago-form"
+	}
+	return "tonkago-form"
+}
+
+func (s *SiteRenderer) issueForm(w http.ResponseWriter, r *http.Request, document *core.Document) (*formView, error) {
+	security, err := s.formSecurity()
+	if err != nil {
+		return nil, err
+	}
+	nonce := ""
+	if cookie, cookieErr := r.Cookie(s.formCookieName()); cookieErr == nil {
+		nonce = cookie.Value
+	}
+	nonce, token, err := security.IssueToken(nonce, r.Host, document.ID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: s.formCookieName(), Value: nonce, Path: "/", HttpOnly: true,
+		Secure: s.State.Config.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: 7200,
+	})
+	return &formView{Token: token}, nil
+}
+
+func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *publishedDocument, currentSite *core.Site) {
+	w.Header().Set("Cache-Control", "no-store")
+	if live.Document.Type != core.DocumentTypePage || !s.State.PageControllers.HasForm(pageTemplate(live.Document)) {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	security, err := s.formSecurity()
+	if err != nil || s.State.FormLimits == nil || s.State.Config.FormRateLimit < 1 || s.State.Config.FormRateWindow < 1 {
+		slog.ErrorContext(r.Context(), "form protection unavailable", "error", err)
+		http.Error(w, "form protection unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	client, err := service.FormClientIP(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), s.State.Config.TrustedProxies)
+	if err != nil {
+		http.Error(w, "invalid client address", http.StatusBadRequest)
+		return
+	}
+	allowed, until, err := s.State.FormLimits.Consume(r.Context(), security.RateKey(client, live.Document.ID),
+		s.State.Config.FormRateLimit, s.State.Config.FormRateWindow)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "form rate limit failed", "error", err)
+		http.Error(w, "form protection unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if !allowed {
+		seconds := int(time.Until(until).Seconds()) + 1
+		if seconds < 1 {
+			seconds = 1
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/x-www-form-urlencoded" {
+		http.Error(w, "unsupported form encoding", http.StatusUnsupportedMediaType)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, formBodyLimit)
+	if err := r.ParseForm(); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "form too large", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "invalid form", http.StatusBadRequest)
+		}
+		return
+	}
+	cookie, cookieErr := r.Cookie(s.formCookieName())
+	tokens := r.PostForm["_csrf"]
+	if cookieErr != nil || len(tokens) != 1 || !security.VerifyToken(cookie.Value, tokens[0], r.Host, live.Document.ID, time.Now()) {
+		http.Error(w, "invalid form token", http.StatusForbidden)
+		return
+	}
+	values := r.PostForm
+	delete(values, "_csrf")
+	if s.State.Objects == nil {
+		slog.ErrorContext(r.Context(), "form object service unavailable")
+		http.Error(w, "form service unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	result, err := s.State.PageControllers.ExecuteForm(r.Context(), pageTemplate(live.Document), site.FormRequest{
+		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language,
+		RequestPath: r.URL.EscapedPath(), Values: values, Objects: service.NewPageObjectCreator(s.State.Objects),
+		Email: service.NewPageEmailSender(s.State.Mails),
+	})
+	if err != nil {
+		slog.ErrorContext(r.Context(), "form controller failed", "error", err)
+		var deliveryUnknown *site.DeliveryUnknown
+		if errors.As(err, &deliveryUnknown) {
+			http.Error(w, "E-Mail-Versand unklar; ein erneuter Versuch kann ein Duplikat erzeugen.", http.StatusBadGateway)
+			return
+		}
+		http.Error(w, "Formularverarbeitung fehlgeschlagen; eine Aktion könnte bereits ausgeführt worden sein.", http.StatusInternalServerError)
+		return
+	}
+	if len(result.Errors) > 0 {
+		if result.Redirect != "" {
+			slog.ErrorContext(r.Context(), "form controller returned errors and a redirect")
+			http.Error(w, "form processing failed", http.StatusInternalServerError)
+			return
+		}
+		view, err := s.issueForm(w, r, live.Document)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "form token creation failed", "error", err)
+			http.Error(w, "form protection unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		view.Values, view.Errors = values, result.Errors
+		html, err := s.renderDocumentHTML(r, live.Document, live.Editables, currentSite, view)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "form render failed", "error", err)
+			http.Error(w, "form processing failed", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(html))
+		return
+	}
+	target := result.Redirect
+	if target == "" {
+		target = r.URL.EscapedPath()
+	}
+	if err := validateFormRedirect(target); err != nil {
+		slog.ErrorContext(r.Context(), "invalid form redirect", "error", err)
+		http.Error(w, "form processing failed", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func validateFormRedirect(target string) error {
+	parsed, err := url.Parse(target)
+	if err != nil || parsed.IsAbs() || parsed.Host != "" || !strings.HasPrefix(parsed.Path, "/") ||
+		strings.HasPrefix(parsed.Path, "//") || strings.ContainsAny(target, "\\\r\n") ||
+		strings.ContainsAny(parsed.Path, "\\\r\n") {
+		return fmt.Errorf("redirect must be a local absolute path")
+	}
+	return nil
+}

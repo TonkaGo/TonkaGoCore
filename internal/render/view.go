@@ -189,7 +189,8 @@ func (v *DocumentView) Link(name string, options ...Options) template.HTML {
 	}
 	name0 := template.HTMLEscapeString(name)
 	value := template.HTMLEscapeString(stringOf(data["label"]))
-	return template.HTML(`<span data-tonkago-editable="` + name0 + `" data-tonkago-type="link" data-tonkago-value="` + value + `"` + attributes + `>` + rendered + `</span>`)
+	target := template.HTMLEscapeString(stringOf(data["target"]))
+	return template.HTML(`<span data-tonkago-editable="` + name0 + `" data-tonkago-type="link" data-tonkago-value="` + value + `" data-tonkago-target="` + target + `"` + attributes + `>` + rendered + `</span>`)
 }
 
 // Image places an image editable; the "thumbnail" option picks a

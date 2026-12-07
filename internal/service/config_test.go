@@ -66,6 +66,9 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if config.BindAddr != "0.0.0.0:8080" {
 		t.Fatalf("bind addr = %q", config.BindAddr)
 	}
+	if config.FormRateLimit != 10 || config.FormRateWindow != 60 || len(config.TrustedProxies) != 0 {
+		t.Fatalf("form security defaults: %d / %d, proxies %v", config.FormRateLimit, config.FormRateWindow, config.TrustedProxies)
+	}
 	if !config.CookieSecure {
 		t.Fatal("cookie secure must default to true")
 	}
@@ -97,6 +100,23 @@ func TestLoadConfigDefaults(t *testing.T) {
 	}
 	if config.StorageDir() != filepath.Join("./var", "storage") {
 		t.Fatalf("storage dir = %q", config.StorageDir())
+	}
+}
+
+func TestFormSecurityConfig(t *testing.T) {
+	clearTonkaGoEnv(t)
+	t.Setenv("TONKAGO_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("TONKAGO_SESSION_SECRET", strings.Repeat("s", 64))
+	t.Setenv("TONKAGO_FORM_RATE_LIMIT", "12")
+	t.Setenv("TONKAGO_FORM_RATE_WINDOW_SECONDS", "90")
+	t.Setenv("TONKAGO_TRUSTED_PROXIES", "10.0.0.1/8,2001:db8::/32")
+	config, err := LoadConfig()
+	if err != nil || config.FormRateLimit != 12 || config.FormRateWindow != 90 || len(config.TrustedProxies) != 2 || config.TrustedProxies[0].String() != "10.0.0.0/8" {
+		t.Fatalf("form config = %+v, error %v", config, err)
+	}
+	t.Setenv("TONKAGO_TRUSTED_PROXIES", "not-a-cidr")
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("invalid trusted proxy accepted")
 	}
 }
 

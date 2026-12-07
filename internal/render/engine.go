@@ -135,12 +135,24 @@ type PageTemplate struct {
 // PageTemplates lists the theme-provided page templates
 // (site/pages/*.html, editor-style selection in the studio).
 func (e *TemplateEngine) PageTemplates() []PageTemplate {
+	return e.templatesIn("site/pages/")
+}
+
+// EmailTemplates lists separately maintained email templates.
+func (e *TemplateEngine) EmailTemplates() []PageTemplate {
+	return e.templatesIn("site/emails/")
+}
+
+func (e *TemplateEngine) templatesIn(prefix string) []PageTemplate {
 	result := []PageTemplate{}
 	for name := range e.sources {
-		if !strings.HasPrefix(name, "site/pages/") || !strings.HasSuffix(name, ".html") {
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".html") {
 			continue
 		}
-		base := strings.TrimSuffix(strings.TrimPrefix(name, "site/pages/"), ".html")
+		base := strings.TrimSuffix(strings.TrimPrefix(name, prefix), ".html")
+		if base == "" {
+			continue
+		}
 		label := strings.ToUpper(base[:1]) + base[1:]
 		label = strings.NewReplacer("-", " ", "_", " ").Replace(label)
 		result = append(result, PageTemplate{Name: name, Label: label})

@@ -3,6 +3,7 @@ package admin_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -102,6 +103,73 @@ func responseCookies(t *testing.T, response *http.Response) string {
 		pairs = append(pairs, cookie.Name+"="+cookie.Value)
 	}
 	return strings.Join(pairs, "; ")
+}
+
+func TestOwnProfileAndPassword(t *testing.T) {
+	handler, auth, db := testHandler(t)
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "editor-password", "Editor", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie, token := loginAs(t, handler, "editor", "editor-password")
+	profile := map[string]any{"email": "new@example.com", "display_name": "New Name", "language": "en", "is_admin": true, "active": false}
+	if code, _ := apiRequest(t, handler, "", http.MethodPut, "/admin/api/v1/auth/me", "", profile); code != http.StatusForbidden {
+		t.Fatalf("anonymous profile = %d", code)
+	}
+	if code, _ := apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/auth/me", "", profile); code != http.StatusForbidden {
+		t.Fatalf("profile without CSRF = %d", code)
+	}
+	if code, _ := apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/auth/me", token,
+		map[string]any{"email": "invalid", "display_name": "Name", "language": "de"}); code != http.StatusBadRequest {
+		t.Fatalf("invalid profile = %d", code)
+	}
+	if code, _ := apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/auth/me", token, profile); code != http.StatusOK {
+		t.Fatalf("update own profile = %d", code)
+	}
+	updated, err := auth.FindUser(db.Ctx, user.ID)
+	if err != nil || updated == nil || updated.DisplayName != "New Name" || !updated.Active || updated.IsAdmin {
+		t.Fatalf("updated user = %+v, %v", updated, err)
+	}
+	if code, _ := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/auth/me/password", token,
+		map[string]any{"current_password": "wrong", "new_password": "new-password"}); code != http.StatusBadRequest {
+		t.Fatalf("wrong current password = %d", code)
+	}
+	if code, _ := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/auth/me/password", token,
+		map[string]any{"current_password": "editor-password", "new_password": "short"}); code != http.StatusBadRequest {
+		t.Fatalf("short password = %d", code)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/admin/api/v1/auth/me/password",
+		strings.NewReader(`{"current_password":"editor-password","new_password":"new-password"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Cookie", cookie)
+	request.Header.Set("X-CSRF-Token", token)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("change password = %d: %s", recorder.Code, recorder.Body.String())
+	}
+	var response struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil || response.CSRFToken == "" || response.CSRFToken == token {
+		t.Fatalf("rotated CSRF = %v", err)
+	}
+	newCookie := responseCookies(t, recorder.Result())
+	if code, _ := apiRequest(t, handler, cookie, http.MethodGet, "/admin/api/v1/auth/me", "", nil); code != http.StatusUnauthorized {
+		t.Fatalf("old session = %d", code)
+	}
+	if code, _ := apiRequest(t, handler, newCookie, http.MethodPut, "/admin/api/v1/auth/me", token, profile); code != http.StatusForbidden {
+		t.Fatalf("old CSRF = %d", code)
+	}
+	if code, _ := apiRequest(t, handler, newCookie, http.MethodPut, "/admin/api/v1/auth/me", response.CSRFToken, profile); code != http.StatusOK {
+		t.Fatalf("new session = %d", code)
+	}
+	if _, err := auth.Login(db.Ctx, "editor", "new-password"); err != nil {
+		t.Fatalf("new password login: %v", err)
+	}
+	if _, err := auth.Login(db.Ctx, "editor", "editor-password"); !errors.Is(err, service.ErrInvalidCredentials) {
+		t.Fatalf("old password login = %v", err)
+	}
 }
 
 func TestAPILoginAndSession(t *testing.T) {

@@ -77,6 +77,42 @@ func TestParsesTheArchitectureExample(t *testing.T) {
 	}
 }
 
+func TestMixedRelationValuesAndFilters(t *testing.T) {
+	definition, err := ParseClassDefinition(jsonValue(t, `{"fields":[
+		{"name":"links","type":"relations","allowed":["object","asset","document"],
+		 "allowed_asset_types":["image"],"allowed_document_types":["page"]}
+	]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	normalized, err := ValidateObjectData(definition, jsonValue(t, `{"links":[12,{"type":"asset","id":13},{"type":"document","id":14}]}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"links": []any{int64(12), map[string]any{"type": "asset", "id": int64(13)}, map[string]any{"type": "document", "id": int64(14)}}}
+	if !reflect.DeepEqual(normalized, want) {
+		t.Fatalf("normalized = %#v, want %#v", normalized, want)
+	}
+	for _, invalid := range []string{
+		`{"links":[{"type":"asset","id":0}]}`,
+		`{"links":[{"type":"other","id":1}]}`,
+		`{"links":[{"type":"asset","id":1,"path":"/x"}]}`,
+	} {
+		if _, err := ValidateObjectData(definition, jsonValue(t, invalid), nil); err == nil {
+			t.Fatalf("invalid value %s accepted", invalid)
+		}
+	}
+	for _, invalid := range []string{
+		`{"fields":[{"name":"link","type":"relation","allowed":["assets"]}]}`,
+		`{"fields":[{"name":"link","type":"relation","allowed_asset_types":["images"]}]}`,
+		`{"fields":[{"name":"link","type":"relation","allowed_document_types":["pages"]}]}`,
+	} {
+		if _, err := ParseClassDefinition(jsonValue(t, invalid)); err == nil {
+			t.Fatalf("invalid filter %s accepted", invalid)
+		}
+	}
+}
+
 func TestNameIsOptionalInJSON(t *testing.T) {
 	definition, err := ParseClassDefinition(jsonValue(t, `{
 		"fields": [ { "name": "title", "type": "input" } ]

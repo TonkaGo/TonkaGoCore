@@ -144,7 +144,7 @@ func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (VersionDraf
 const getLatestVersion = `-- name: GetLatestVersion :one
 SELECT v.id, v.element_type, v.element_id, v.version_number, v.kind,
        v.user_id, v.note, v.restored_from, v.schema_version, v.content_hash,
-       v.snapshot, v.pinned, v.created_at
+       v.snapshot, v.pinned, v.created_at, v.actor_kind
 FROM versions v
 WHERE v.element_type = $1 AND v.element_id = $2
   AND v.version_number = (SELECT MAX(m.version_number) FROM versions m
@@ -173,6 +173,7 @@ func (q *Queries) GetLatestVersion(ctx context.Context, arg GetLatestVersionPara
 		&i.Snapshot,
 		&i.Pinned,
 		&i.CreatedAt,
+		&i.ActorKind,
 	)
 	return i, err
 }
@@ -197,7 +198,7 @@ func (q *Queries) GetLatestVersionNumber(ctx context.Context, arg GetLatestVersi
 const getVersion = `-- name: GetVersion :one
 SELECT id, element_type, element_id, version_number, kind,
        user_id, note, restored_from, schema_version, content_hash,
-       snapshot, pinned, created_at
+       snapshot, pinned, created_at, actor_kind
 FROM versions
 WHERE element_type = $1 AND element_id = $2 AND version_number = $3
 `
@@ -225,18 +226,19 @@ func (q *Queries) GetVersion(ctx context.Context, arg GetVersionParams) (Version
 		&i.Snapshot,
 		&i.Pinned,
 		&i.CreatedAt,
+		&i.ActorKind,
 	)
 	return i, err
 }
 
 const insertVersion = `-- name: InsertVersion :one
 INSERT INTO versions (element_type, element_id, version_number, kind,
-                      user_id, note, restored_from, schema_version,
+                      user_id, actor_kind, note, restored_from, schema_version,
                       content_hash, snapshot, pinned)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING id, element_type, element_id, version_number, kind,
           user_id, note, restored_from, schema_version, content_hash,
-          snapshot, pinned, created_at
+          snapshot, pinned, created_at, actor_kind
 `
 
 type InsertVersionParams struct {
@@ -245,6 +247,7 @@ type InsertVersionParams struct {
 	VersionNumber int32
 	Kind          string
 	UserID        *int64
+	ActorKind     *string
 	Note          *string
 	RestoredFrom  *int32
 	SchemaVersion int32
@@ -260,6 +263,7 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (V
 		arg.VersionNumber,
 		arg.Kind,
 		arg.UserID,
+		arg.ActorKind,
 		arg.Note,
 		arg.RestoredFrom,
 		arg.SchemaVersion,
@@ -282,6 +286,7 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) (V
 		&i.Snapshot,
 		&i.Pinned,
 		&i.CreatedAt,
+		&i.ActorKind,
 	)
 	return i, err
 }
@@ -319,7 +324,7 @@ func (q *Queries) ListVersionedElements(ctx context.Context) ([]ListVersionedEle
 const listVersions = `-- name: ListVersions :many
 SELECT id, element_type, element_id, version_number, kind,
        user_id, note, restored_from, schema_version, content_hash,
-       snapshot, pinned, created_at
+       snapshot, pinned, created_at, actor_kind
 FROM versions
 WHERE element_type = $1 AND element_id = $2
 ORDER BY version_number DESC
@@ -353,6 +358,7 @@ func (q *Queries) ListVersions(ctx context.Context, arg ListVersionsParams) ([]V
 			&i.Snapshot,
 			&i.Pinned,
 			&i.CreatedAt,
+			&i.ActorKind,
 		); err != nil {
 			return nil, err
 		}

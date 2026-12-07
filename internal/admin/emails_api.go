@@ -5,10 +5,13 @@ package admin
 // GET /emails (settings.manage).
 
 import (
+	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/tonkago/tonkago/internal/mail"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
 )
@@ -37,6 +40,13 @@ func apiSendEmail(state *service.AppState) http.HandlerFunc {
 		}
 		entry, err := state.Mails.SendDocument(r.Context(), access, userID, id, request.TestTo)
 		if err != nil {
+			var unknown *mail.DeliveryUnknown
+			if errors.As(err, &unknown) {
+				slog.ErrorContext(r.Context(), "email delivery outcome unknown", "error", err)
+				writeAPIError(w, http.StatusBadGateway, "delivery_unknown",
+					"Der Versandstatus ist unklar. Die E-Mail wurde möglicherweise zugestellt; ein erneuter Versuch kann ein Duplikat erzeugen.", nil)
+				return
+			}
 			respondError(w, r, err)
 			return
 		}
@@ -84,6 +94,9 @@ func emailLogMap(entry store.EmailLogEntry) map[string]any {
 	}
 	if entry.SentBy != nil {
 		row["sent_by"] = *entry.SentBy
+	}
+	if entry.ActorKind != nil {
+		row["actor_kind"] = *entry.ActorKind
 	}
 	return row
 }

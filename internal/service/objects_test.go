@@ -1,7 +1,9 @@
 package service_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 const newsClassDefinition = `{
@@ -49,6 +52,7 @@ func newFixtures(t *testing.T) fixtures {
 	}
 	objectService := service.NewObjectService(objects, versions, classes)
 	objectService.SetDefaultLanguageProvider(languages)
+	objectService.SetRelationTargets(store.NewAssets(queries), store.NewDocuments(db.Pool, queries))
 	return fixtures{
 		db:       db,
 		classes:  service.NewClassServiceWithMigration(classes, objects),
@@ -105,6 +109,34 @@ func TestObjectRightsAreEnforced(t *testing.T) {
 	}}}
 	if _, err := f.objects.Get(ctx, scoped, object.ID); err != core.ErrForbidden {
 		t.Fatalf("scoped get = %v, want ErrForbidden", err)
+	}
+}
+
+func TestSystemObjectCreationIsValidatedAndAttributed(t *testing.T) {
+	f := newFixtures(t)
+	mustClass(t, f, "NewsArticle", newsClassDefinition)
+	data := jsonMap(t, `{"title":{"de":"Hallo"},"date":"2026-12-03"}`)
+	object, err := f.objects.CreateSystemObject(t.Context(), nil, "system-created", "NewsArticle", data, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object.CreatedBy != nil || object.Published {
+		t.Fatalf("system object = %+v", object)
+	}
+	history, err := f.objects.History(t.Context(), adminAccess(), object.ID)
+	if err != nil || len(history) != 1 || history[0].UserID != nil || history[0].ActorKind == nil || *history[0].ActorKind != "system" {
+		t.Fatalf("system history = %+v, error %v", history, err)
+	}
+	userObject := mustCreateObject(t, f, "user-created", "NewsArticle", `{"title":{"de":"Hallo"},"date":"2026-12-03"}`)
+	userHistory, err := f.objects.History(t.Context(), adminAccess(), userObject.ID)
+	if err != nil || len(userHistory) != 1 || userHistory[0].UserID == nil || *userHistory[0].UserID != f.userID || userHistory[0].ActorKind != nil {
+		t.Fatalf("user history = %+v, error %v", userHistory, err)
+	}
+	if _, err := f.objects.CreateSystemObject(t.Context(), nil, "invalid", "NewsArticle", map[string]any{}, 0); err == nil {
+		t.Fatal("missing required fields accepted")
+	}
+	if existing, err := f.objects.ObjectForTemplate(t.Context(), &object.ID, ""); err != nil || existing != nil {
+		t.Fatalf("unpublished object visible: %v, %v", existing, err)
 	}
 }
 
@@ -382,6 +414,151 @@ func TestRelationsMirror(t *testing.T) {
 		jsonMap(t, `{"title": {"de": "Zwei"}, "date": "2026-12-03"}`), 1, nil); err != nil {
 		t.Fatalf("save without relations: %v", err)
 	}
+}
+
+type testCollectionLookup struct {
+	collection store.FieldCollection
+}
+
+func (l testCollectionLookup) Get(_ context.Context, key string) (*store.FieldCollection, error) {
+	if key != l.collection.Key {
+		return nil, nil
+	}
+	return &l.collection, nil
+}
+
+func TestObjectRelationValidation(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	mustClass(t, f, "NewsArticle", newsClassDefinition)
+	mustClass(t, f, "Other", `{"fields":[]}`)
+	mustClass(t, f, "RelationTest", `{"fields":[
+		{"name":"single","type":"relation","allowed_classes":["NewsArticle"]},
+		{"name":"many","type":"relations"},
+		{"name":"localized","type":"relation","localized":true,"allowed_classes":["NewsArticle"]},
+		{"name":"items","type":"fieldcollection","options":["test"]},
+		{"name":"localized_items","type":"fieldcollection","localized":true,"options":["test"]}
+	]}`)
+	f.objects.SetCollectionStore(testCollectionLookup{collection: store.FieldCollection{
+		Key: "test", Fields: json.RawMessage(`{"fields":[{"name":"link","type":"relation","allowed_classes":["NewsArticle"]}]}`),
+	}})
+	allowed := mustCreateObject(t, f, "allowed", "NewsArticle", `{"title":{"de":"Allowed"},"date":"2026-12-03"}`)
+	other := mustCreateObject(t, f, "other", "Other", `{}`)
+	folder, err := f.objects.CreateFolder(ctx, adminAccess(), f.userID, nil, "folder", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	validID := jsonNumber(allowed.ID)
+	cases := []struct {
+		name string
+		data string
+	}{
+		{"missing target", `{"single":999999999}`},
+		{"disallowed class", `{"single":` + jsonNumber(other.ID) + `}`},
+		{"missing unrestricted target", `{"many":[999999999]}`},
+		{"folder target", `{"many":[` + jsonNumber(folder.ID) + `]}`},
+		{"localized disallowed", `{"localized":{"de":` + validID + `,"en":` + jsonNumber(other.ID) + `}}`},
+		{"collection disallowed", `{"items":[{"type":"test","data":{"link":` + jsonNumber(other.ID) + `}}]}`},
+		{"localized collection disallowed", `{"localized_items":{"de":[{"type":"test","data":{"link":` + jsonNumber(other.ID) + `}}]}}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, nil, "invalid", "RelationTest", jsonMap(t, tc.data), 0)
+			if !errors.Is(err, core.ErrInvalid) {
+				t.Fatalf("create error = %v, want ErrInvalid", err)
+			}
+		})
+	}
+	object := mustCreateObject(t, f, "valid", "RelationTest",
+		`{"single":`+validID+`,"many":[`+validID+`],"localized":{"de":`+validID+`,"en":`+validID+`},"items":[{"type":"test","data":{"link":`+validID+`}}]}`)
+	mirrored, err := f.db.Queries().ListRelationsForSource(ctx, sqlc.ListRelationsForSourceParams{
+		SourceType: core.RelationTargetObject, SourceID: object.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(mirrored) != 4 {
+		t.Fatalf("mirrored relations = %+v, want 4 unique fields", mirrored)
+	}
+	_, err = f.objects.Save(ctx, adminAccess(), f.userID, object.ID, jsonMap(t, `{"single":`+jsonNumber(other.ID)+`}`), 1, nil)
+	if !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("save error = %v, want ErrInvalid", err)
+	}
+	history, err := f.objects.History(ctx, adminAccess(), object.ID)
+	if err != nil || len(history) != 1 {
+		t.Fatalf("history after rejected save = %+v, error %v", history, err)
+	}
+}
+
+func TestMixedRelationsValidateAndMirror(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	mustClass(t, f, "Mixed", `{"fields":[
+		{"name":"link","type":"relation","allowed":["asset","document"],"allowed_asset_types":["image"],"allowed_document_types":["page"]},
+		{"name":"links","type":"relations"},
+		{"name":"image","type":"asset","allowed":["image"]},
+		{"name":"images","type":"assets","allowed":["image"]}
+	]}`)
+	assets := store.NewAssets(f.db.Queries())
+	image, err := assets.Create(ctx, core.NewAsset{Filename: "image", Path: "/image", Type: core.AssetTypeImage, Metadata: json.RawMessage(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	video, err := assets.Create(ctx, core.NewAsset{Filename: "video", Path: "/video", Type: core.AssetTypeVideo, Metadata: json.RawMessage(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs := service.NewDocumentService(store.NewDocuments(f.db.Pool, f.db.Queries()), f.versions)
+	sites, err := docs.ListSites(ctx)
+	if err != nil || len(sites) == 0 {
+		t.Fatalf("sites: %v", err)
+	}
+	page := mustDocument(t, docs, sites[0].ID, f.userID, nil, "page", core.DocumentTypePage)
+	email := mustDocument(t, docs, sites[0].ID, f.userID, nil, "email", core.DocumentTypeEmail)
+	ref := func(kind string, id int64) string { return `{"type":"` + kind + `","id":` + jsonNumber(id) + `}` }
+	for _, tc := range []struct{ name, value string }{
+		{"wrong asset subtype", ref("asset", video.ID)},
+		{"wrong document subtype", ref("document", email.ID)},
+		{"missing asset", ref("asset", 999999)},
+		{"forbidden kind", ref("object", 999999)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, nil, "bad", "Mixed", jsonMap(t, `{"link":`+tc.value+`}`), 0)
+			if !errors.Is(err, core.ErrInvalid) {
+				t.Fatalf("error = %v, want ErrInvalid", err)
+			}
+		})
+	}
+	_, err = f.objects.CreateObject(ctx, adminAccess(), f.userID, nil, "badasset", "Mixed", jsonMap(t, `{"image":`+jsonNumber(video.ID)+`}`), 0)
+	if !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("asset subtype error = %v, want invalid", err)
+	}
+	data := `{"link":` + ref("asset", image.ID) + `,"links":[` + ref("document", page.ID) + `,` + ref("asset", image.ID) + `],"image":` + jsonNumber(image.ID) + `,"images":[` + jsonNumber(image.ID) + `]}`
+	object := mustCreateObject(t, f, "mixed", "Mixed", data)
+	checkMirror := func() {
+		t.Helper()
+		rows, err := f.db.Queries().ListRelationsForSource(ctx, sqlc.ListRelationsForSourceParams{SourceType: core.RelationTargetObject, SourceID: object.ID})
+		if err != nil || len(rows) != 5 {
+			t.Fatalf("mirror = %+v, error %v", rows, err)
+		}
+	}
+	checkMirror()
+	access := core.UserAccess{Workspaces: []core.WorkspaceGrant{{ElementType: core.ElementObject, PathPrefix: "/", Rights: core.RightsAll}}}
+	if _, err := f.objects.Save(ctx, access, f.userID, object.ID, jsonMap(t, data), 1, nil); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("save without target view = %v, want forbidden", err)
+	}
+	if _, err := f.objects.Publish(ctx, adminAccess(), f.userID, object.ID, 1); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+	checkMirror()
+	if _, err := f.objects.Unpublish(ctx, adminAccess(), f.userID, object.ID, 2); err != nil {
+		t.Fatalf("unpublish: %v", err)
+	}
+	checkMirror()
+	if _, err := f.objects.Restore(ctx, adminAccess(), f.userID, object.ID, 1); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	checkMirror()
 }
 
 func jsonNumber(value int64) string {
