@@ -115,11 +115,26 @@ to change the host port. SMTP is reachable only inside the Compose network.
 The override points TonkaGo at Mailpit, clears SMTP credentials and uses
 `no-reply@example.test` as the default sender. The UI has no login: use
 synthetic data only. Mailpit's inbox is temporary and is lost on recreation.
+It also clears `TONKAGO_MAIL_DEBUG_TO` so local confirmations go only to
+their synthetic Mailpit recipients. The base Compose configuration passes
+the SMTP and debug settings through from its environment; setting an SMTP
+host there enables real delivery after the service is recreated.
 `TONKAGO_MAIL_DEBUG_TO`, when set, replaces recipients in both the SMTP
 envelope and message headers for Studio and form sends. It does not replace
 the SMTP server: use Mailpit for isolated testing. An unconfirmed SMTP DATA
 response or a logging failure after acceptance is an unknown delivery outcome;
 retrying may produce duplicates.
+
+Newsletter confirmation and unsubscribe links contain bearer tokens in their
+query strings. Configure reverse proxies and access logs to omit or redact
+the query string for `/_tonkago/newsletter/confirm` and
+`/_tonkago/newsletter/unsubscribe`; do not place third-party resources on
+these pages. Public token actions use the form rate-limit and trusted-proxy
+settings above. Project forms must validate explicit consent and pass the
+displayed text to the newsletter helper. For confirmation mail the site's
+main domain is required and `TONKAGO_COOKIE_SECURE` determines whether links
+use HTTPS; enable secure cookies and TLS outside local development.
+The newsletter queue and bulk delivery are not implemented yet.
 
 The command recreates TonkaGo with the test SMTP configuration. Do not use
 this override in production or with real recipients. To return to the

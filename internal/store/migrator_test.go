@@ -16,8 +16,8 @@ func TestMigrationsAreApplied(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 34 {
-		t.Fatalf("applied migrations = %d, want 34", applied)
+	if applied != 36 {
+		t.Fatalf("applied migrations = %d, want 36", applied)
 	}
 	for _, table := range []string{
 		"users", "roles", "user_roles", "role_permissions", "role_workspaces",

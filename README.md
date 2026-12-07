@@ -128,6 +128,19 @@ Ein Controller wird im Projekt-Binary registriert; Änderungen erfordern
 einen Neubau. Konfiguration für Limits und vertrauenswürdige Proxys steht in
 `docs/deployment.md`.
 
+Als Newsletter-Zwischenstand kann ein geschützter Formular-Controller
+`FormRequest.Newsletter.Subscribe` verwenden. Der Projektcode muss zuvor
+eine ausdrückliche Zustimmung prüfen und den angezeigten Text als
+`ConsentText` übergeben. Er wählt ein veröffentlichtes E-Mail-Dokument
+derselben Site, dessen Template `{{ .Data.ConfirmationURL }}` enthält.
+Die Hauptdomain der Site muss eingerichtet sein. Einwilligungen sind pro
+Site und E-Mail-Adresse getrennt; die Bestätigungslinks gelten 48 Stunden.
+Bestätigung und Abmeldung erfolgen erst nach einem zusätzlichen Klick.
+Eine Debug-Umleitung auf eine andere Adresse wird für die Anmeldung
+abgewiesen, damit nur der tatsächliche Empfänger zustimmen kann. Getestete
+Grundlagen für Queue und Empfängerauswahl sind vorhanden, aber noch nicht
+mit der Bedienung und dem automatischen Newsletterversand verbunden.
+
 ## Tests
 
 ```bash

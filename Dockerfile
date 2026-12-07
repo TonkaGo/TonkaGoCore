@@ -16,6 +16,7 @@ COPY embed.go ./
 COPY app.go ./
 COPY bundle.go ./
 COPY cmd ./cmd
+COPY site ./site
 COPY internal ./internal
 COPY migrations ./migrations
 RUN --mount=type=cache,target=/go/pkg/mod \

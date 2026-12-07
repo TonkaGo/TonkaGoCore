@@ -22,3 +22,4 @@ services:
       TONKAGO_SMTP_USERNAME: ""
       TONKAGO_SMTP_PASSWORD: ""
       TONKAGO_SMTP_FROM: no-reply@example.test
+      TONKAGO_MAIL_DEBUG_TO: ""

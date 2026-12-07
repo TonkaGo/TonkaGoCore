@@ -41,6 +41,10 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
 	mux.Get("/_tonkago/document/{document_id}", renderer.documentReference)
+	mux.Get("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
+	mux.Post("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
+	mux.Get("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
+	mux.Post("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
 	mux.Get("/*", renderer.document)
 	mux.Post("/*", renderer.document)
 	return mux
