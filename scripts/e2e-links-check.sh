@@ -2,8 +2,8 @@
 # E2E check of the link-document + navigation work against a live server.
 set -euo pipefail
 
-export PATH=/home/manuel/.local/go/bin:/home/manuel/go/bin:/usr/bin:/bin
-cd /var/www/tonkago
+export PATH="$HOME/.local/go/bin:$HOME/go/bin:/usr/bin:/bin"
+cd "$(dirname "$0")/.."
 
 export TONKAGO_DATABASE_URL="postgres://tonkago:tonkago@localhost:5434/tonkago?sslmode=disable"
 export TONKAGO_DATA_DIR=/tmp/tonkago-e2e-data
