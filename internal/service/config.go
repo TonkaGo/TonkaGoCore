@@ -56,6 +56,18 @@ type Config struct {
 	// WorkflowsFile is the project workflow definition file
 	// (TONKAGO_WORKFLOWS_FILE, default <data>/config/workflows.json).
 	WorkflowsFile string
+
+	// SMTP settings for the mail sending (Pimcore-style email settings;
+	// empty host disables the sending).
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
+	// MailDebugTo redirects every outgoing mail to these addresses
+	// (Pimcore debug email addresses; comma separated). Empty sends to
+	// the envelope recipients.
+	MailDebugTo string
 	// CacheURL points at a Redis instance for the shared cache
 	// (TONKAGO_CACHE_URL, e.g. redis://host:6379; empty = in-process
 	// memory cache).
@@ -142,6 +154,24 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	if config.CacheURL, err = optionalEnv("TONKAGO_CACHE_URL", ""); err != nil {
+		return Config{}, err
+	}
+	if config.SMTPHost, err = optionalEnv("TONKAGO_SMTP_HOST", ""); err != nil {
+		return Config{}, err
+	}
+	if config.SMTPPort, err = parseNonNegativeIntEnv("TONKAGO_SMTP_PORT", 587); err != nil {
+		return Config{}, err
+	}
+	if config.SMTPUsername, err = optionalEnv("TONKAGO_SMTP_USERNAME", ""); err != nil {
+		return Config{}, err
+	}
+	if config.SMTPPassword, err = optionalEnv("TONKAGO_SMTP_PASSWORD", ""); err != nil {
+		return Config{}, err
+	}
+	if config.SMTPFrom, err = optionalEnv("TONKAGO_SMTP_FROM", ""); err != nil {
+		return Config{}, err
+	}
+	if config.MailDebugTo, err = optionalEnv("TONKAGO_MAIL_DEBUG_TO", ""); err != nil {
 		return Config{}, err
 	}
 	if config.SSRCacheTTL, err = parseNonNegativeIntEnv("TONKAGO_SSR_CACHE_TTL", 300); err != nil {

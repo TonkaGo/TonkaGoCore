@@ -11,7 +11,8 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
-	"io"
+	"os/exec"
+	"strings"
 
 	xdraw "golang.org/x/image/draw"
 )
@@ -67,6 +68,16 @@ func Process(data []byte, op Operation) ([]byte, error) {
 		if err := encoder.Encode(&out, target); err != nil {
 			return nil, fmt.Errorf("encode png: %w", err)
 		}
+	case "webp":
+		// The Go stdlib cannot encode webp; the cwebp binary from the
+		// Debian webp package does it lossy with the requested quality.
+		// Without the binary (local dev without Docker) the caller
+		// falls back to jpeg via WebpAvailable().
+		encoded, err := encodeWebp(target, op.Quality)
+		if err != nil {
+			return nil, fmt.Errorf("encode webp: %w", err)
+		}
+		out.Write(encoded)
 	default:
 		quality := op.Quality
 		if quality <= 0 || quality > 100 {
@@ -155,5 +166,34 @@ func scaleImage(source image.Image, width, height int) image.Image {
 	return dst
 }
 
-// ensure the io import stays used if callers only use Process.
-var _ io.Reader = (io.Reader)(nil)
+// encodeWebp pipes the encoded temporary PNG through the cwebp binary
+// (Debian package webp; installed in the runtime image).
+func encodeWebp(source image.Image, quality int) ([]byte, error) {
+	cwebp, err := exec.LookPath("cwebp")
+	if err != nil {
+		return nil, fmt.Errorf("cwebp not installed: %w", err)
+	}
+	if quality <= 0 || quality > 100 {
+		quality = 82
+	}
+	var pngBuffer bytes.Buffer
+	if err := png.Encode(&pngBuffer, source); err != nil {
+		return nil, fmt.Errorf("encode png: %w", err)
+	}
+	command := exec.Command(cwebp, "-quiet", "-q", fmt.Sprint(quality), "-o", "-", "--", "-")
+	command.Stdin = &pngBuffer
+	var webpBuffer bytes.Buffer
+	var stderr bytes.Buffer
+	command.Stdout = &webpBuffer
+	command.Stderr = &stderr
+	if err := command.Run(); err != nil {
+		return nil, fmt.Errorf("cwebp: %v: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	return webpBuffer.Bytes(), nil
+}
+
+// WebpAvailable reports whether the cwebp encoder exists on this host.
+func WebpAvailable() bool {
+	_, err := exec.LookPath("cwebp")
+	return err == nil
+}

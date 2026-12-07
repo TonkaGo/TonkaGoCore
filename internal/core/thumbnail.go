@@ -7,6 +7,15 @@ const (
 	ThumbnailModeStretch = "stretch" // stretch to the target size
 )
 
+// Thumbnail formats (Pimcore-style): auto picks webp when the encoder
+// is available and falls back to jpeg.
+const (
+	ThumbnailFormatJpeg = "jpeg"
+	ThumbnailFormatPng  = "png"
+	ThumbnailFormatWebp = "webp"
+	ThumbnailFormatAuto = "auto"
+)
+
 // ThumbnailConfig is one configured thumbnail size.
 type ThumbnailConfig struct {
 	ID      int64
@@ -14,8 +23,10 @@ type ThumbnailConfig struct {
 	Width   int
 	Height  int
 	Mode    string
-	Format  string // jpeg | png
+	Format  string // jpeg | png | webp | auto
 	Quality int
+	// HighResolution scales the target size (1 = 1x, 2 = retina …).
+	HighResolution float64
 }
 
 // ImageEditOperation describes an image edit for the asset editor: an

@@ -48,6 +48,10 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
 	classes := service.NewClassServiceWithMigration(store.NewObjectClasses(db.Queries()), store.NewObjects(db.Pool, db.Queries()))
 	objects := service.NewObjectService(store.NewObjects(db.Pool, db.Queries()), store.NewVersions(db.Queries()), store.NewObjectClasses(db.Queries()))
+	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
+	// The brick registry is empty in tests; the wysiwyg sanitizer only
+	// knows the richtext brick through this stub.
+	documents.SetBricks(stubBrickTypes{"richtext": {Key: "richtext", Label: "Rich text", Fields: []core.BrickField{{Name: "text", Type: "wysiwyg"}}}})
 	languages := service.NewLanguageService(store.NewLanguages(db.Queries()))
 	settings := service.NewSettingsService(store.NewSettings(db.Queries()))
 	binaryStore, err := storage.NewLocal(t.TempDir())
@@ -55,7 +59,6 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 		t.Fatalf("storage: %v", err)
 	}
 	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
-	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
 	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(db.Queries()))
 	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets, documents, thumbnails)
 	state.Roles = store.NewRoles(db.Queries())
@@ -123,4 +126,13 @@ func TestAdminServesSPAHintWithoutDist(t *testing.T) {
 	if recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("api = %d, want 401", recorder.Code)
 	}
+}
+
+// stubBrickTypes serves the brick definitions the wysiwyg sanitizer
+// needs (the real registry is empty in tests).
+type stubBrickTypes map[string]core.BrickType
+
+func (s stubBrickTypes) Type(key string) (core.BrickType, bool) {
+	brick, ok := s[key]
+	return brick, ok
 }

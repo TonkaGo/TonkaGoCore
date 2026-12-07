@@ -211,6 +211,11 @@ func (v *DocumentView) Image(name string, options ...Options) template.HTML {
 	if assetID := stringOf(data["asset_id"]); assetID != "" {
 		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(assetID) + `"`
 	}
+	// The full payload (alt, title, link) rides along for the studio
+	// editor; unknown keys render as the empty object.
+	if payload, err := json.Marshal(data); err == nil {
+		attrs += ` data-tonkago-data="` + template.HTMLEscapeString(string(payload)) + `"`
+	}
 	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
 }
 

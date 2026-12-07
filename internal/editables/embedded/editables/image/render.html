@@ -1,6 +1,6 @@
 {{ if .asset_url }}
-<figure class="tonkago-editable-image">
-  <img src="{{ .asset_url }}" alt="{{ .caption }}" style="max-width:100%">
-  {{ if .caption }}<figcaption>{{ .caption }}</figcaption>{{ end }}
+<figure class="tonkago-editable-image{{ if .classes }} {{ .classes }}{{ end }}">
+{{ if .link }}<a href="{{ .link }}">{{ end }}<img src="{{ .asset_url }}" alt="{{ if .alt }}{{ .alt }}{{ else }}{{ .caption }}{{ end }}" title="{{ .title }}" style="max-width:100%">{{ if .link }}</a>{{ end }}
+{{ if .caption }}<figcaption>{{ .caption }}</figcaption>{{ end }}
 </figure>
 {{ end }}

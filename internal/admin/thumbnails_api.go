@@ -100,13 +100,14 @@ func apiListThumbnailConfigs(state *service.AppState) http.HandlerFunc {
 		rows := make([]map[string]any, 0, len(configs))
 		for _, config := range configs {
 			rows = append(rows, map[string]any{
-				"id":      config.ID,
-				"name":    config.Name,
-				"width":   config.Width,
-				"height":  config.Height,
-				"mode":    config.Mode,
-				"format":  config.Format,
-				"quality": config.Quality,
+				"id":              config.ID,
+				"name":            config.Name,
+				"width":           config.Width,
+				"height":          config.Height,
+				"mode":            config.Mode,
+				"format":          config.Format,
+				"quality":         config.Quality,
+				"high_resolution": config.HighResolution,
 			})
 		}
 		writeJSON(w, http.StatusOK, rows)
@@ -120,24 +121,26 @@ func apiCreateThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Name    string `json:"name"`
-			Width   int    `json:"width"`
-			Height  int    `json:"height"`
-			Mode    string `json:"mode"`
-			Format  string `json:"format"`
-			Quality int    `json:"quality"`
+			Name           string  `json:"name"`
+			Width          int     `json:"width"`
+			Height         int     `json:"height"`
+			Mode           string  `json:"mode"`
+			Format         string  `json:"format"`
+			Quality        int     `json:"quality"`
+			HighResolution float64 `json:"high_resolution"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		config, err := state.Thumbnails.Create(r.Context(), access, core.ThumbnailConfig{
-			Name:    request.Name,
-			Width:   request.Width,
-			Height:  request.Height,
-			Mode:    request.Mode,
-			Format:  request.Format,
-			Quality: request.Quality,
+			Name:           request.Name,
+			Width:          request.Width,
+			Height:         request.Height,
+			Mode:           request.Mode,
+			Format:         request.Format,
+			Quality:        request.Quality,
+			HighResolution: request.HighResolution,
 		})
 		if err != nil {
 			respondError(w, r, err)
@@ -158,23 +161,25 @@ func apiUpdateThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Width   int    `json:"width"`
-			Height  int    `json:"height"`
-			Mode    string `json:"mode"`
-			Format  string `json:"format"`
-			Quality int    `json:"quality"`
+			Width          int     `json:"width"`
+			Height         int     `json:"height"`
+			Mode           string  `json:"mode"`
+			Format         string  `json:"format"`
+			Quality        int     `json:"quality"`
+			HighResolution float64 `json:"high_resolution"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		config, err := state.Thumbnails.Update(r.Context(), access, core.ThumbnailConfig{
-			ID:      id,
-			Width:   request.Width,
-			Height:  request.Height,
-			Mode:    request.Mode,
-			Format:  request.Format,
-			Quality: request.Quality,
+			ID:             id,
+			Width:          request.Width,
+			Height:         request.Height,
+			Mode:           request.Mode,
+			Format:         request.Format,
+			Quality:        request.Quality,
+			HighResolution: request.HighResolution,
 		})
 		if err != nil {
 			respondError(w, r, err)

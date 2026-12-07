@@ -146,6 +146,17 @@ type ElementWorkflowState struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type EmailLog struct {
+	ID         int64
+	DocumentID *int64
+	Subject    string
+	Recipients []string
+	Status     string
+	Error      *string
+	SentBy     *int64
+	SentAt     pgtype.Timestamptz
+}
+
 type FieldCollection struct {
 	Key       string
 	Title     string
@@ -305,15 +316,16 @@ type Tag struct {
 }
 
 type ThumbnailConfig struct {
-	ID        int64
-	Name      string
-	Width     int32
-	Height    int32
-	Mode      string
-	Format    string
-	Quality   int32
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
+	ID             int64
+	Name           string
+	Width          int32
+	Height         int32
+	Mode           string
+	Format         string
+	Quality        int32
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	HighResolution float32
 }
 
 type TowerSessionsSession struct {
