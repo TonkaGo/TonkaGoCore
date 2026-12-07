@@ -5,11 +5,26 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func tempRoot(t *testing.T, name string) string {
 	t.Helper()
 	return t.TempDir() + "/tonkago-render-" + name
+}
+
+func TestEmailTemplatesAreListedSeparately(t *testing.T) {
+	engine, err := LoadTemplateEngine(fstest.MapFS{
+		"site/pages/home.html":        {Data: []byte("page")},
+		"site/emails/newsletter.html": {Data: []byte("email")},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages, emails := engine.PageTemplates(), engine.EmailTemplates()
+	if len(pages) != 1 || pages[0].Name != "site/pages/home.html" || len(emails) != 1 || emails[0].Name != "site/emails/newsletter.html" {
+		t.Fatalf("pages = %v, emails = %v", pages, emails)
+	}
 }
 
 func TestUserTemplatesOverrideBuiltin(t *testing.T) {

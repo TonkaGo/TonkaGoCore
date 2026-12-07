@@ -29,17 +29,21 @@ type sitemapDocument struct {
 // sitemap renders the published document tree of the site as sitemap
 // XML (host-based site resolution like the page delivery).
 func (s *SiteRenderer) sitemap(w http.ResponseWriter, r *http.Request) {
-	site := s.resolveSite(r)
+	site, err := s.resolveSite(r)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "site lookup failed", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
 	if site == nil {
-		// Local development (no host match): the default site.
-		sites, err := s.State.Documents.ListSites(r.Context())
-		if err != nil || len(sites) == 0 {
-			http.NotFound(w, r)
+		site, err = s.State.Documents.DefaultSite(r.Context())
+		if err != nil {
+			slog.ErrorContext(r.Context(), "default site lookup failed", "error", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
-		site = &sites[0]
 	}
-	if site.RootDocumentID == nil {
+	if site == nil || site.RootDocumentID == nil {
 		http.NotFound(w, r)
 		return
 	}

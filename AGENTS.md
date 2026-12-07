@@ -16,6 +16,11 @@ Nächstes kommt, welche Entscheidungen gelten.
 ## Projektstatus
 
 - **Stand:** 2026-12-07
+- **Studio-Zwischenstand:** Die rechte Dokument-Sidebar hat eine links
+  angeordnete Symbolleiste und eine Block-Palette mit Klick und Drag-and-drop.
+  Build, Tests und isolierte Vorschau sind geprüft; die laufende Instanz
+  verwendet den neuen Studio-Build. Controller-Schnittstelle und
+  Newsletter-Massenversand stehen weiterhin aus.
 - **Architektur:** Go-Core (`internal/`) + React-Studio (`studio/`) +
   Kundenprojekte als Skeleton (`/var/www/skeleton`). Datenhaltung
   PostgreSQL mit JSONB-Datenmodell (`objects.data`, GIN-Index,
@@ -42,10 +47,14 @@ Nächstes kommt, welche Entscheidungen gelten.
     E-Mail-Dokumente mit SMTP-Versand + Log
   - Klassen: Formular-Editor + Layout-Designer, Import/Export (JSON),
     Feldsammlungen, Style-Elemente (Label/Hinweis/Breite), erste
-    zusätzliche CRM-/Datum-/E-Mail-Feldtypen
-  - Studio-Navigation: Dokumente, Assets und Objekt-Klassentabs nutzen
-    die gemeinsame Abschnittsnavigation; Objekt-Tabs spiegeln die
-    Klassenvorgaben und zeigen Kategorien beschriftet
+    zusätzliche CRM-/Datum-/E-Mail-Feldtypen; Grundeinstellungen über
+    den Wurzelknoten, Feldtyp-Umwandlung über das Feld-Kontextmenü
+  - Studio-Navigation: Dokumente, Assets und Objekte nutzen die
+    gemeinsame Abschnittsnavigation für ihre Bereiche; Objekt-Klassentabs
+    liegen im Bearbeitungsbereich und spiegeln die Klassenvorgaben.
+    Bestehende Objekte werden über den Baum umbenannt; ihr Schlüssel
+    erscheint nicht im Bearbeitungsformular; die Klassenauswahl im
+    Anlege-Kontextmenü wird an den Dialog übernommen
   - Sicherheit: Argon2id, CSRF, Login-Rate-Limiter, WYSIWYG-
     Allowlist-Sanitizer (`internal/core/htmlsan`), Session-Rotation
 - **Dev-Runtime:** Docker-Compose (Postgres, Redis, OpenSearch),
@@ -53,6 +62,126 @@ Nächstes kommt, welche Entscheidungen gelten.
   `TONKAGO_BRICKS_HOST_DIR` — aktuell auf das Skeleton-Theme
   „Tonka-Rösterei" umgestellt), Demo-Seite via
   `skeleton/scripts/demo-setup.sh` reproduzierbar anlegbar.
+  In der aktuellen Dev-Instanz liegt die Testklasse
+  `testklasse_alle_feldtypen` mit der Feldsammlung `test_merkmale`.
+
+- **In Arbeit — Profil und Studio-Layout:** Profilmenü mit Abmelden und
+  Self-Service für Name, E-Mail, Sprache und Passwort, kompaktere Tabs und
+  Blockleiste sind im Arbeitsverzeichnis umgesetzt. Passwortwechsel prüft
+  das bisherige Passwort und erneuert die aktuelle Session und deren
+  CSRF-Token; andere bereits bestehende Sessions bleiben gültig. Profil-API
+  und isolierte Browserprüfungen sind getestet; der Zwischenstand ist im
+  lokalen Docker-Image `tonkago:email-templates` ausgerollt.
+- **In Arbeit — einheitliche Referenzauswahl:** Die Objekt-Relationsprüfung
+  lehnt beim Anlegen, Speichern und Wiederherstellen fehlende Ziele,
+  Ordner und nicht erlaubte Klassen ab; lokalisierte Felder und
+  Feldsammlungen werden berücksichtigt. Die globale Auswahl inklusive
+  gemischter Referenzen, Migration, Berechtigungsprüfung, konfigurierbarer
+  Filter und Editables ist noch offen. Der aktuelle Zwischenstand ist auf
+  ausdrücklichen Wunsch lokal im Docker-Image `tonkago:site-aware-links`
+  ausgerollt. Der Klassen- und Feldsammlungseditor bietet Auswahl für
+  Elementarten, Objektklassen und Asset-/Dokumenttypen; typisierte
+  Relationen und Asset-Felder nutzen eine erste Auswahl im Objekteditor.
+  Die Prüfung bestehender Werte bei
+  Änderungen der Definition, vollständige Migration und die systemweite
+  Integration fehlen noch; dieser Stand ist nicht produktionsreif.
+  Asset-/Relations-Konvertierungen warnen nun vor Datenverlust, statt
+  vorhandene IDs als Ziele einer anderen Elementart fehlzuinterpretieren.
+  Die Anzeige der Elementarten und Untertypen für `relation` und `relations`
+  ist durch Studio-Tests und im lokalen Browser geprüft.
+  Der Feldinspektor gruppiert die Untertypfilter nun aufklappbar nach
+  Elementart; ohne Elementart-Einschränkung sind alle Arten angehakt.
+  Ungültige Feldsammlungsdaten werden im Objekteditor nicht mehr still
+  durch eine leere Sammlung ersetzt; der Fehler blockiert das Speichern.
+- Die Seiten-, Asset- und Objektbäume zeigen Verbindungslinien mittig
+  unter den Ausklapppfeilen; die erste Eintragsebene hat keine Linie
+  und keinen zusätzlichen Einzug. Blätter und Ordner sind unabhängig
+  von der Ausklappbarkeit ausgerichtet. E-Mail-Dokumente tragen ein
+  Briefumschlag-Symbol. Die Baumabschnitte bleiben geöffnet; die
+  Wurzelknoten sind ohne Ausklapppfeil und Einzug dargestellt.
+- **Geplant — Newsletter:** E-Mail-Templates als Skeleton-Dateien mit
+  Editables; personalisierte Empfänger aus einer gefilterten Objektklasse,
+  nur mit aktiver und bestätigter Einwilligung und Abmeldemöglichkeit.
+  Dauerhafte Warteschlange mit globaler ENV-konfigurierbarer Drosselung
+  (Standard 60 E-Mails/Stunde) und Pause bei SMTP-Fehlern. Fortsetzen
+  überspringt bestätigte und unklare Sendungen; unklare bzw. fehlgeschlagene
+  Empfänger werden anschließend mit optionalem erneutem Versuch angezeigt.
+  Bei unklarer SMTP-Übergabe kann ein erneuter Versuch ein Duplikat erzeugen.
+  Als vorbereitender Baustein unterscheidet der SMTP-Sender im
+  Arbeitsverzeichnis eine fehlende DATA-Bestätigung von einer expliziten
+  Ablehnung; ein fehlgeschlagenes QUIT nach bestätigter Annahme gilt nicht
+  als fehlgeschlagener Versand. Das E-Mail-Log unterscheidet unklare
+  Zustellungen und das Studio warnt beim manuellen Versand vor möglichen
+  Duplikaten; dieser Zwischenstand ist noch nicht ausgerollt.
+  Getrennte E-Mail-Templates mit Editables,
+  Draft und Vorschau sowie ein Skeleton-Beispiel sind im Arbeitsverzeichnis
+  ergänzt. Beim Versand dieser Templates müssen Links und Bildquellen
+  derzeit absolut sein; relative Ziele werden mit Fehler abgewiesen.
+  Mit lokalem Fake-SMTP getestet und im lokalen Docker-Image
+  `tonkago:email-templates` ausgerollt. Personalisierung,
+  Abmeldung, Warteschlange und Massenversand sind noch nicht implementiert.
+  Kontaktformular- und Newsletter-Versand sollen denselben E-Mail-Dokumenttyp
+  und dieselben Templates verwenden, ohne Unterteilung nach Verwendungszweck.
+  „Newsletter“ ist lediglich der Name eines Beispiel-Templates; die
+  Kontaktformulare werden im Skeleton-Template erstellt. Projektseitige
+  MVC-Controller sollen die Verarbeitung, Objektfeldwerte und E-Mail-
+  Empfänger selbst definieren und dabei Core-Hilfsfunktionen verwenden.
+  Einwilligungen sollen von TonkaGo selbst mit Double-Opt-in und Abmeldung
+  verwaltet werden; dieses Verfahren ist noch nicht implementiert.
+  Formularaktionen werden einer Systemidentität zugeordnet, keinem
+  technischen Benutzerkonto. GET-Controller und geschützte Formular-POSTs
+  mit CSRF, datenbankgestützter Rate-Begrenzung und optional vertrauenswürdigen
+  Proxys sind im Arbeitsverzeichnis implementiert. Formular-Controller können
+  veröffentlichte Objekte lesen, validierte unveröffentlichte Objekte anlegen
+  und veröffentlichte E-Mail-Dokumente mit `.Data` und expliziten Empfängern
+  als System versenden. Debug-Umleitung, System-Log und HTML-Escaping wurden
+  mit isoliertem PostgreSQL und Mailpit getestet. Bei unklarer Zustellung oder
+  Logfehler nach SMTP-Annahme kann ein erneuter Versuch Duplikate erzeugen;
+  Objekt- und Mailaktionen sind nicht transaktional. SMTP-Verbindungen sind
+  zeitlich begrenzt und reagieren auf Kontextabbruch; beim erneuten Laden
+  eines Formulars wird die Laufzeit des CSRF-Cookies aufgefrischt.
+  Weitere Objektänderungen
+  und Newsletter-Versand stehen noch aus. Der Zwischenstand ist nicht ausgerollt.
+  Das Skeleton enthält eine lesende Objektliste und ein Kontaktformular-
+  Beispiel, das die Klasse `demo_contact` voraussetzt und keine E-Mail sendet.
+- **Lokaler E-Mail-Test:** Das optionale Compose-Override
+  `docker-compose.mailpit.yml` konfiguriert Mailpit statt eines externen
+  SMTP-Servers. Die Oberfläche bindet nur an Loopback, die Inbox ist
+  flüchtig; ausschließlich synthetische Testdaten verwenden.
+- **Danach prüfen und umsetzen:** Brick-Einstellungen in einem Modal
+  (u. a. Ordnerrelation und Select), seitenlayoutgetreue Inline-Editables
+  nach Prüfung der ReferenceCMS-Editables sowie eine Demo-Seite mit allen
+  unterstützten Editables im Demo-Layout. Die Sprachauswahl der Dokument-
+  Sidebar bietet im Arbeitsverzeichnis installierte Sprachen an (getestet,
+  noch nicht ausgerollt);
+  Übersetzungs- und Benutzerverwaltung sollen sich an den gezeigten
+  Vorlagen orientieren. Nach diesen Optimierungen den Klasseneditor anhand
+  der ReferenceCMS-Vorlagen prüfen und testen: allgemeine Klasseneinstellungen,
+  Feldoptionen einschließlich Select, Panel-Layout und Darstellung der
+  definierten Felder im Objekteditor.
+  Im Studio-Arbeitsverzeichnis hat der Dokumenteditor eine einklappbare
+  Einstellungsleiste mit Abschnittssymbolen und eine randbündige Fußleiste;
+  Tabs, Profil und Benachrichtigung wurden kompakter ausgerichtet. Die
+  Tab-Leiste ist nun auch bei Dashboard und Assets randbündig; Dokument-,
+  Asset-, Objekt-, Klassen- und Feldsammlungsaktionen liegen unten.
+- **Mehrere Home-Seiten:** Der Startseiten-Dialog legt für weitere Seiten
+  eigene Sites an. Domains sind eindeutig; eine Standard-Home-Seite kann
+  gewählt werden, sonst gilt die oberste Home-Seite im Dokumentbaum.
+  Nicht zugeordnete Domains zeigen unabhängig vom Pfad die Standardseite.
+  Hauptdomain und zusätzliche Domains sind getrennte Felder; Fehlerseiten
+  können aus dem Seitenbaum gezogen oder per Dokumentauswahl gesetzt werden.
+  Links innerhalb derselben Site bleiben relativ.
+- **Interne Links, Zwischenstand:** ID-basierte Link-Dokumente in
+  Navigation und Weiterleitung lösen Ziele anderer Sites über deren
+  Hauptdomain auf. Bei fehlender Hauptdomain wird der site-relative Pfad
+  verwendet, der nur auf dem passenden Host funktioniert. Text-, Link- und
+  Bild-Editables sowie Link-Felder von Bricks bieten im Arbeitsverzeichnis
+  eine Dokument-/Asset-Auswahl. Dokumentziele verwenden
+  `/_tonkago/document/{id}` und leiten auf den aktuellen siteabhängigen
+  Pfad um; unveröffentlichte Ziele liefern 404. Der Zwischenstand ist im
+  lokalen Docker-Image `tonkago:email-templates` ausgerollt.
+  Benutzerdefinierte Routen und die Migration vorhandener URLs sind noch
+  nicht umgesetzt.
 
 ## Dev-Umgebung (WSL, kein sudo)
 

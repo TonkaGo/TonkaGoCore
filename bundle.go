@@ -1,6 +1,10 @@
 package tonkago
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/tonkago/tonkago/site"
+)
 
 // BundleNavigationItem describes one Studio navigation entry supplied by a bundle.
 type BundleNavigationItem struct {
@@ -38,7 +42,8 @@ type Bundle interface {
 }
 
 type runOptions struct {
-	bundles []Bundle
+	bundles     []Bundle
+	controllers []site.Registration
 }
 
 // RunOption configures the public TonkaGo CLI host.
@@ -50,5 +55,19 @@ func WithBundle(bundle Bundle) RunOption {
 		if bundle != nil {
 			options.bundles = append(options.bundles, bundle)
 		}
+	}
+}
+
+// WithPageController registers read-only page data for a template.
+func WithPageController(template string, controller site.PageController) RunOption {
+	return func(options *runOptions) {
+		options.controllers = append(options.controllers, site.Registration{Template: template, Controller: controller})
+	}
+}
+
+// WithPageFormController registers page rendering and a protected POST handler.
+func WithPageFormController(template string, controller site.PageController, form site.FormController) RunOption {
+	return func(options *runOptions) {
+		options.controllers = append(options.controllers, site.Registration{Template: template, Controller: controller, Form: form})
 	}
 }

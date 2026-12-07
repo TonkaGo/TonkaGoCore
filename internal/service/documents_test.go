@@ -120,6 +120,51 @@ func TestLinkTargetOfResolvesAssetAndExternal(t *testing.T) {
 	}
 }
 
+func TestSiteLinkTargetUsesMostSpecificHomeAndHandlesCycles(t *testing.T) {
+	documents, siteID, userID := newDocumentFixtures(t)
+	ctx := t.Context()
+	root := mustDocument(t, documents, siteID, userID, nil, "main", core.DocumentTypePage)
+	nested := mustDocument(t, documents, siteID, userID, &root.ID, "other", core.DocumentTypePage)
+	target := mustDocument(t, documents, siteID, userID, &nested.ID, "target", core.DocumentTypePage)
+	for _, id := range []int64{root.ID, nested.ID, target.ID} {
+		if _, err := documents.Publish(ctx, adminAccess(), userID, id, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	current, err := documents.UpdateSiteRoot(ctx, adminAccess(), siteID, &root.ID, []string{"main.example"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := documents.CreateSite(ctx, adminAccess(), nested.ID, service.SiteUpdate{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := &core.Document{LinkDocumentID: &target.ID}
+	if got, err := documents.LinkTargetForSite(ctx, link, &current); err != nil || got != "/target" {
+		t.Fatalf("site without domain = %q, %v", got, err)
+	}
+	domains := []string{"other.example"}
+	if _, err := documents.UpdateSite(ctx, adminAccess(), other.ID, service.SiteUpdate{Domains: &domains}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := documents.LinkTargetForSite(ctx, link, &current); err != nil || got != "https://other.example/target" {
+		t.Fatalf("nested site target = %q, %v", got, err)
+	}
+	if got, err := documents.LinkTargetForSite(ctx, link, &other); err != nil || got != "/target" {
+		t.Fatalf("same site target = %q, %v", got, err)
+	}
+	cycle := mustDocument(t, documents, siteID, userID, &root.ID, "cycle", core.DocumentTypeLink)
+	if _, err := documents.UpdateSettings(ctx, adminAccess(), cycle.ID, core.Document{LinkDocumentID: &cycle.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := documents.Publish(ctx, adminAccess(), userID, cycle.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := documents.LinkTargetForSite(ctx, &core.Document{LinkDocumentID: &cycle.ID}, &current); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("cyclic target = %v, want invalid", err)
+	}
+}
+
 func TestNavigationIncludesSubpagesFoldersAndLinks(t *testing.T) {
 	documents, siteID, userID := newDocumentFixtures(t)
 	ctx := t.Context()

@@ -13,6 +13,7 @@ type UserStore interface {
 	FindByID(ctx context.Context, id int64) (*core.User, error)
 	FindByUsername(ctx context.Context, username string) (*core.User, error)
 	UpdatePassword(ctx context.Context, id int64, passwordHash string) error
+	ChangeOwnPassword(ctx context.Context, id int64, oldHash, newHash string) error
 	RecordLogin(ctx context.Context, id int64) error
 }
 
@@ -124,6 +125,52 @@ func (s *AuthService) ResetPassword(ctx context.Context, username, newPassword s
 		return err
 	}
 	return s.users.UpdatePassword(ctx, user.ID, passwordHash)
+}
+
+func (s *AuthService) ChangeOwnPassword(ctx context.Context, userID int64, currentPassword, newPassword string) error {
+	if len(newPassword) < 8 {
+		return &ValidationError{Message: "Das Passwort muss mindestens 8 Zeichen haben.", Fields: map[string][]string{"password": {"too_short"}}}
+	}
+	user, err := s.users.FindByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user == nil || !user.Active {
+		return ErrInvalidCredentials
+	}
+	key := "user:" + user.Username
+	if s.rateLimiter != nil {
+		locked, until, err := s.rateLimiter.Locked(ctx, key)
+		if err != nil {
+			return err
+		}
+		if locked {
+			return ErrRateLocked(until)
+		}
+	}
+	valid, err := VerifyPassword(currentPassword, user.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		if s.rateLimiter != nil {
+			if _, err := s.rateLimiter.RecordFailure(ctx, key); err != nil {
+				return err
+			}
+		}
+		return ErrInvalidCredentials
+	}
+	hash, err := HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	if err := s.users.ChangeOwnPassword(ctx, userID, user.PasswordHash, hash); err != nil {
+		return err
+	}
+	if s.rateLimiter != nil {
+		s.rateLimiter.Clear(ctx, key)
+	}
+	return nil
 }
 
 // FindUser looks up a user by id.

@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"net/mail"
+	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
 )
@@ -18,6 +20,7 @@ type UserAdminStore interface {
 	Update(ctx context.Context, id int64, email, displayName, language string, active bool) (core.User, error)
 	UpdatePassword(ctx context.Context, id int64, passwordHash string) error
 	SetPerspective(ctx context.Context, id int64, perspective string) error
+	UpdateOwnProfile(ctx context.Context, id int64, email, displayName, language string) (core.User, error)
 }
 
 // UserService implements the user administration for the
@@ -79,6 +82,15 @@ func (s *UserService) Update(ctx context.Context, access core.UserAccess, id int
 		return core.User{}, core.ErrForbidden
 	}
 	return s.users.Update(ctx, id, email, displayName, language, active)
+}
+
+func (s *UserService) UpdateOwnProfile(ctx context.Context, userID int64, email, displayName, language string) (core.User, error) {
+	email, displayName, language = strings.TrimSpace(email), strings.TrimSpace(displayName), strings.TrimSpace(language)
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email || displayName == "" || language == "" {
+		return core.User{}, fmt.Errorf("%w: gültige E-Mail, Anzeigename und Sprache sind erforderlich", core.ErrInvalid)
+	}
+	return s.users.UpdateOwnProfile(ctx, userID, email, displayName, language)
 }
 
 // SetPerspective stores the user's default studio area

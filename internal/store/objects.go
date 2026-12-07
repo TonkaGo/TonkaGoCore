@@ -342,8 +342,10 @@ func (r *Objects) SaveVersion(ctx context.Context, command core.ObjectVersionCom
 		}
 	}
 
-	if err := mirrorRelations(ctx, queries, core.RelationTargetObject, locked.ID, command.Relations); err != nil {
-		return core.ObjectVersionResult{}, err
+	if command.Kind != versioning.KindUnpublish {
+		if err := mirrorRelations(ctx, queries, core.RelationTargetObject, locked.ID, command.Relations); err != nil {
+			return core.ObjectVersionResult{}, err
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -529,12 +531,23 @@ func latestVersionNumber(ctx context.Context, queries *sqlc.Queries, objectID in
 }
 
 func insertVersionCommand(ctx context.Context, queries *sqlc.Queries, command core.ObjectVersionCommand) error {
+	userID := int64Ptr(command.UserID)
+	var actorKind *string
+	if command.SystemActor {
+		if command.UserID != 0 {
+			return fmt.Errorf("system object version cannot have a user")
+		}
+		userID = nil
+		system := "system"
+		actorKind = &system
+	}
 	_, err := queries.InsertVersion(ctx, sqlc.InsertVersionParams{
 		ElementType:   "object",
 		ElementID:     command.ObjectID,
 		VersionNumber: int32(command.Version),
 		Kind:          command.Kind,
-		UserID:        int64Ptr(command.UserID),
+		UserID:        userID,
+		ActorKind:     actorKind,
 		Note:          command.Note,
 		RestoredFrom:  int32Ptr(command.RestoredFrom),
 		SchemaVersion: int32(versioning.SchemaVersion),

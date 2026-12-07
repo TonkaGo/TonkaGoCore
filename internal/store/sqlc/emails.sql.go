@@ -21,9 +21,9 @@ func (q *Queries) CountEmailLog(ctx context.Context) (int64, error) {
 }
 
 const insertEmailLog = `-- name: InsertEmailLog :one
-INSERT INTO email_log (document_id, subject, recipients, status, error, sent_by)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, document_id, subject, recipients, status, error, sent_by, sent_at
+INSERT INTO email_log (document_id, subject, recipients, status, error, sent_by, actor_kind)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, document_id, subject, recipients, status, error, sent_by, sent_at, actor_kind
 `
 
 type InsertEmailLogParams struct {
@@ -33,6 +33,7 @@ type InsertEmailLogParams struct {
 	Status     string
 	Error      *string
 	SentBy     *int64
+	ActorKind  *string
 }
 
 func (q *Queries) InsertEmailLog(ctx context.Context, arg InsertEmailLogParams) (EmailLog, error) {
@@ -43,6 +44,7 @@ func (q *Queries) InsertEmailLog(ctx context.Context, arg InsertEmailLogParams) 
 		arg.Status,
 		arg.Error,
 		arg.SentBy,
+		arg.ActorKind,
 	)
 	var i EmailLog
 	err := row.Scan(
@@ -54,12 +56,13 @@ func (q *Queries) InsertEmailLog(ctx context.Context, arg InsertEmailLogParams) 
 		&i.Error,
 		&i.SentBy,
 		&i.SentAt,
+		&i.ActorKind,
 	)
 	return i, err
 }
 
 const listEmailLog = `-- name: ListEmailLog :many
-SELECT id, document_id, subject, recipients, status, error, sent_by, sent_at FROM email_log ORDER BY sent_at DESC, id DESC LIMIT 100
+SELECT id, document_id, subject, recipients, status, error, sent_by, sent_at, actor_kind FROM email_log ORDER BY sent_at DESC, id DESC LIMIT 100
 `
 
 func (q *Queries) ListEmailLog(ctx context.Context) ([]EmailLog, error) {
@@ -80,6 +83,7 @@ func (q *Queries) ListEmailLog(ctx context.Context) ([]EmailLog, error) {
 			&i.Error,
 			&i.SentBy,
 			&i.SentAt,
+			&i.ActorKind,
 		); err != nil {
 			return nil, err
 		}

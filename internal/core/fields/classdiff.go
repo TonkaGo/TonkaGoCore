@@ -210,14 +210,6 @@ func typeCompatibility(old, new FieldType) (bool, string) {
 		return true, ""
 	case old == FieldSelect && new == FieldMultiselect:
 		return true, "Einzelwert wird in eine Liste umgewandelt"
-	case old == FieldAsset && new == FieldRelation:
-		return true, ""
-	case old == FieldRelation && new == FieldAsset:
-		return true, ""
-	case old == FieldAssets && new == FieldRelations:
-		return true, ""
-	case old == FieldRelations && new == FieldAssets:
-		return true, ""
 	default:
 		return false, ""
 	}

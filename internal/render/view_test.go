@@ -106,6 +106,11 @@ func TestLinkClassOption(t *testing.T) {
 	if !contains(got, `class="btn btn-primary"`) || !contains(got, `href="/start"`) {
 		t.Fatalf("link = %q", got)
 	}
+	edit := testView(t, editableRows(row("cta_link", "link", map[string]any{"label": "Los", "target": `/_tonkago/document/7?a=1&b=2`})), true)
+	marker := string(edit.Link("cta_link"))
+	if !contains(marker, `data-tonkago-value="Los"`) || !contains(marker, `data-tonkago-target="/_tonkago/document/7?a=1&amp;b=2"`) {
+		t.Fatalf("link marker = %q", marker)
+	}
 }
 
 func TestSelectStoreAndValue(t *testing.T) {

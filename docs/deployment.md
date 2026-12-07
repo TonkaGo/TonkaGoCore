@@ -88,8 +88,43 @@ bash ./scripts/dev.sh exec -e TONKAGO_USER_PASSWORD='change-me-please' tonkago \
 Open <http://localhost:8080/admin/login>. For a non-local deployment put a TLS
 terminating reverse proxy in front and keep `TONKAGO_COOKIE_SECURE=true`.
 
+Public form controllers default to 10 attempts per IP and document per 60
+seconds. Set `TONKAGO_FORM_RATE_LIMIT` and
+`TONKAGO_FORM_RATE_WINDOW_SECONDS` to positive integers to adjust this.
+Set `TONKAGO_TRUSTED_PROXIES` to a comma-separated list of trusted proxy CIDR
+prefixes before relying on `X-Forwarded-For`. Without it, only the direct
+connection address is used. Restrict direct access to the application and
+ensure each trusted proxy removes or correctly appends untrusted forwarding
+headers. Otherwise the address limit may be bypassed or all visitors may
+share one limit. Use TLS and secure cookies in production.
+
 The Compose file runs the container read-only with a writable `/data` volume and
 a `tmpfs` for `/tmp`; PostgreSQL data is stored in the `postgres-data` volume.
+
+### Local email tests with Mailpit
+
+For a **local test installation**, opt in to the Mailpit override:
+
+```bash
+docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.mailpit.yml up -d
+```
+
+Mailpit captures SMTP messages instead of delivering them. Its web UI is
+available at <http://127.0.0.1:18025>; set `TONKAGO_MAILPIT_HTTP_PORT`
+to change the host port. SMTP is reachable only inside the Compose network.
+The override points TonkaGo at Mailpit, clears SMTP credentials and uses
+`no-reply@example.test` as the default sender. The UI has no login: use
+synthetic data only. Mailpit's inbox is temporary and is lost on recreation.
+`TONKAGO_MAIL_DEBUG_TO`, when set, replaces recipients in both the SMTP
+envelope and message headers for Studio and form sends. It does not replace
+the SMTP server: use Mailpit for isolated testing. An unconfirmed SMTP DATA
+response or a logging failure after acceptance is an unknown delivery outcome;
+retrying may produce duplicates.
+
+The command recreates TonkaGo with the test SMTP configuration. Do not use
+this override in production or with real recipients. To return to the
+normal Compose configuration, recreate TonkaGo without the override; its
+normal SMTP configuration must then be supplied separately.
 
 ## Updating and rolling back (Docker)
 

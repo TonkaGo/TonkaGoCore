@@ -5,7 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"net"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -42,6 +45,7 @@ type DocumentTreeStore interface {
 	GetSite(ctx context.Context, id int64) (*core.Site, error)
 	FindSiteByDomain(ctx context.Context, host string) (*core.Site, error)
 	UpdateSite(ctx context.Context, site core.Site) (core.Site, error)
+	CreateSite(ctx context.Context, site core.Site) (core.Site, error)
 }
 
 // DocumentVersionStore persists document versions (§5.7).
@@ -314,23 +318,103 @@ func validateLinkTarget(target string) error {
 // external targets pass through. Empty result when the internal target
 // is missing or unpublished.
 func (s *DocumentService) LinkTargetOf(ctx context.Context, document *core.Document) string {
-	if document == nil {
-		return ""
-	}
-	if document.LinkDocumentID != nil {
-		target, err := s.documents.Get(ctx, *document.LinkDocumentID)
+	visited := make(map[int64]bool)
+	for document != nil && document.LinkDocumentID != nil {
+		id := *document.LinkDocumentID
+		if visited[id] {
+			slog.WarnContext(ctx, "cyclic link target", "document_id", id)
+			return ""
+		}
+		visited[id] = true
+		target, err := s.documents.Get(ctx, id)
 		if err != nil || target == nil || !target.Published {
 			return ""
 		}
 		if target.Type == core.DocumentTypeLink {
-			return s.LinkTargetOf(ctx, target)
+			document = target
+			continue
 		}
 		return target.Path
+	}
+	if document == nil {
+		return ""
 	}
 	if document.LinkAssetID != nil {
 		return fmt.Sprintf("/asset/%d", *document.LinkAssetID)
 	}
 	return document.LinkTarget
+}
+
+// LinkTargetForSite resolves a link document against the site serving
+// the request. A target under another home uses that site's main domain.
+func (s *DocumentService) LinkTargetForSite(ctx context.Context, document *core.Document, current *core.Site) (string, error) {
+	visited := make(map[int64]bool)
+	for document != nil && document.LinkDocumentID != nil {
+		id := *document.LinkDocumentID
+		if visited[id] {
+			return "", fmt.Errorf("%w: zyklisches Link-Ziel", core.ErrInvalid)
+		}
+		visited[id] = true
+		target, err := s.documents.Get(ctx, id)
+		if err != nil {
+			return "", fmt.Errorf("load link target: %w", err)
+		}
+		if target == nil || !target.Published {
+			return "", nil
+		}
+		if target.Type != core.DocumentTypeLink {
+			return s.documentURLForSite(ctx, target.Path, current)
+		}
+		document = target
+	}
+	if document == nil {
+		return "", nil
+	}
+	if document.LinkAssetID != nil {
+		return fmt.Sprintf("/asset/%d", *document.LinkAssetID), nil
+	}
+	return document.LinkTarget, nil
+}
+
+func (s *DocumentService) documentURLForSite(ctx context.Context, path string, current *core.Site) (string, error) {
+	sites, err := s.documents.ListSites(ctx)
+	if err != nil {
+		return "", fmt.Errorf("list sites for link target: %w", err)
+	}
+	var selected *core.Site
+	rootPath := ""
+	for i := range sites {
+		if sites[i].RootDocumentID == nil {
+			continue
+		}
+		root, err := s.documents.Get(ctx, *sites[i].RootDocumentID)
+		if err != nil {
+			return "", fmt.Errorf("load site root for link target: %w", err)
+		}
+		if root == nil {
+			continue
+		}
+		rootCandidate := strings.TrimSuffix(root.Path, "/")
+		if (path == rootCandidate || strings.HasPrefix(path, rootCandidate+"/")) && len(rootCandidate) > len(rootPath) {
+			selected = &sites[i]
+			rootPath = rootCandidate
+		}
+	}
+	if selected == nil {
+		return path, nil
+	}
+	relative := strings.TrimPrefix(path, rootPath)
+	if relative == "" {
+		relative = "/"
+	}
+	if current != nil && current.ID == selected.ID || len(selected.Domains) == 0 {
+		return relative, nil
+	}
+	scheme := "https://"
+	if selected.Domains[0] == "localhost" || net.ParseIP(selected.Domains[0]) != nil && net.ParseIP(selected.Domains[0]).IsLoopback() {
+		scheme = "http://"
+	}
+	return scheme + selected.Domains[0] + relative, nil
 }
 
 // Publish writes the given editables to the live state and records a
@@ -352,12 +436,17 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if document.Locked {
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
-	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
-		return 0, fmt.Errorf("%w: nur Pages und Snippets haben Editables", core.ErrConflict)
+	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
+		return 0, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
 	}
 
 	// Normalize before storing (doubly-encoded strings → objects) and
 	// build the version snapshot from the clean shape.
+	if document.Type == core.DocumentTypeEmail {
+		for i := range editables {
+			editables[i].Data = normalizeEditableData(editables[i].Data)
+		}
+	}
 	s.sanitizeEditables(editables)
 	editablesMap := map[string]any{}
 	for i := range editables {
@@ -427,6 +516,21 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 				return 0, err
 			}
 		}
+		var emailContent map[string]any
+		if document.Type == core.DocumentTypeEmail {
+			for i := range editables {
+				editables[i].Data = normalizeEditableData(editables[i].Data)
+			}
+			s.sanitizeEditables(editables)
+			emailContent = make(map[string]any, len(editables))
+			for _, editable := range editables {
+				var value any
+				if err := json.Unmarshal(normalizeEditableData(editable.Data), &value); err != nil {
+					return 0, fmt.Errorf("decode email editable %s: %w", editable.Name, err)
+				}
+				emailContent[editable.Name] = value
+			}
+		}
 		if err := s.documents.ReplaceEditablesLive(ctx, id, editables); err != nil {
 			return 0, err
 		}
@@ -449,6 +553,8 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 			snapshot["email_from"] = document.EmailFrom
 			snapshot["email_to"] = document.EmailTo
 			snapshot["email_reply_to"] = document.EmailReplyTo
+			snapshot["template"] = document.Template
+			snapshot["editables"] = emailContent
 		}
 		hash, err := versioning.ContentHash(snapshot)
 		if err != nil {
@@ -470,6 +576,11 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		})
 		if err != nil {
 			return 0, err
+		}
+		if document.Type == core.DocumentTypeEmail {
+			if err := s.documents.ClearEditablesDraft(ctx, id); err != nil {
+				return 0, err
+			}
 		}
 		return result.Number, nil
 	}
@@ -1037,6 +1148,46 @@ func (s *DocumentService) Navigation(ctx context.Context, document *core.Documen
 	return entries
 }
 
+// NavigationForSite resolves navigation against the domain's site rather
+// than the document's original site assignment.
+func (s *DocumentService) NavigationForSite(ctx context.Context, document *core.Document, site *core.Site) ([]core.NavEntry, error) {
+	if site == nil || site.RootDocumentID == nil {
+		return s.Navigation(ctx, document), nil
+	}
+	root, err := s.documents.Get(ctx, *site.RootDocumentID)
+	if err != nil {
+		return nil, err
+	}
+	if root == nil {
+		return nil, core.ErrNotFound
+	}
+	entries := s.navChildren(ctx, root, document.Path)
+	var makeRelative func([]core.NavEntry) error
+	makeRelative = func(rows []core.NavEntry) error {
+		for i := range rows {
+			if rows[i].TargetDocumentID != nil {
+				target, err := s.LinkTargetForSite(ctx, &core.Document{LinkDocumentID: rows[i].TargetDocumentID}, site)
+				if err != nil {
+					return err
+				}
+				rows[i].URL = target
+			} else if rows[i].URL == root.Path {
+				rows[i].URL = "/"
+			} else if strings.HasPrefix(rows[i].URL, root.Path+"/") {
+				rows[i].URL = strings.TrimPrefix(rows[i].URL, root.Path)
+			}
+			if err := makeRelative(rows[i].Children); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := makeRelative(entries); err != nil {
+		return nil, fmt.Errorf("resolve navigation links: %w", err)
+	}
+	return entries, nil
+}
+
 // navChildren builds the navigation entries of a node's children.
 func (s *DocumentService) navChildren(ctx context.Context, parent *core.Document, activePath string) []core.NavEntry {
 	children, err := s.documents.ListChildren(ctx, parent.ID)
@@ -1072,6 +1223,7 @@ func (s *DocumentService) navEntry(ctx context.Context, document *core.Document,
 	switch document.Type {
 	case core.DocumentTypeLink:
 		entry.URL = s.LinkTargetOf(ctx, document)
+		entry.TargetDocumentID = document.LinkDocumentID
 		entry.Active = false
 		if entry.URL == "" {
 			return core.NavEntry{}, false
@@ -1110,8 +1262,59 @@ type SiteUpdate struct {
 	RootDocumentID       *int64
 	Domains              *[]string
 	ErrorDocumentID      *int64
+	ClearErrorDocument   bool
 	RedirectToMainDomain *bool
 	ErrorDocuments       map[string]int64
+	IsDefault            *bool
+}
+
+const siteDomainPattern = `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`
+
+func normalizeSiteDomains(domains []string) ([]string, error) {
+	result := make([]string, 0, len(domains))
+	seen := make(map[string]bool)
+	pattern, err := regexp.Compile(siteDomainPattern)
+	if err != nil {
+		return nil, fmt.Errorf("compile domain validation: %w", err)
+	}
+	for _, value := range domains {
+		domain := strings.ToLower(strings.TrimSpace(value))
+		if len(domain) > 253 || (net.ParseIP(domain) == nil && !pattern.MatchString(domain)) {
+			return nil, fmt.Errorf("%w: ungültige Domain %q (ohne Protokoll und Port)", core.ErrInvalid, value)
+		}
+		if seen[domain] {
+			return nil, fmt.Errorf("%w: Domain %q mehrfach angegeben", core.ErrInvalid, domain)
+		}
+		seen[domain] = true
+		result = append(result, domain)
+	}
+	return result, nil
+}
+
+func (s *DocumentService) CreateSite(ctx context.Context, access core.UserAccess, rootID int64, update SiteUpdate) (core.Site, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return core.Site{}, fmt.Errorf("%w: settings.manage fehlt", core.ErrForbidden)
+	}
+	document, err := s.Get(ctx, access, rootID)
+	if err != nil {
+		return core.Site{}, err
+	}
+	if document == nil {
+		return core.Site{}, core.ErrNotFound
+	}
+	if document.Type != core.DocumentTypePage {
+		return core.Site{}, fmt.Errorf("%w: nur Seiten können Startseiten sein", core.ErrInvalid)
+	}
+	site := core.Site{Key: fmt.Sprintf("site-%d", rootID), Name: document.Key, DefaultLanguage: document.Language, RootDocumentID: &rootID, Domains: []string{}, ErrorDocuments: map[string]int64{}}
+	if err := applySiteUpdate(&site, update); err != nil {
+		return core.Site{}, err
+	}
+	site.RootDocumentID = &rootID
+	result, err := s.documents.CreateSite(ctx, site)
+	if err == nil {
+		s.emitEvent(events.Event{Type: events.TypeDocumentMoved, Kind: events.KindDocument, ID: rootID})
+	}
+	return result, err
 }
 
 // UpdateSite stores the site configuration (settings.manage); fields
@@ -1129,13 +1332,42 @@ func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess
 		return core.Site{}, core.ErrNotFound
 	}
 	if update.RootDocumentID != nil {
+		document, err := s.Get(ctx, access, *update.RootDocumentID)
+		if err != nil {
+			return core.Site{}, err
+		}
+		if document == nil {
+			return core.Site{}, core.ErrNotFound
+		}
+		if document.Type != core.DocumentTypePage {
+			return core.Site{}, fmt.Errorf("%w: nur Seiten können Startseiten sein", core.ErrInvalid)
+		}
+	}
+	if err := applySiteUpdate(site, update); err != nil {
+		return core.Site{}, err
+	}
+	result, err := s.documents.UpdateSite(ctx, *site)
+	if err == nil && site.RootDocumentID != nil {
+		s.emitEvent(events.Event{Type: events.TypeDocumentMoved, Kind: events.KindDocument, ID: *site.RootDocumentID})
+	}
+	return result, err
+}
+
+func applySiteUpdate(site *core.Site, update SiteUpdate) error {
+	if update.RootDocumentID != nil {
 		site.RootDocumentID = update.RootDocumentID
 	}
 	if update.Domains != nil {
-		site.Domains = *update.Domains
+		domains, err := normalizeSiteDomains(*update.Domains)
+		if err != nil {
+			return err
+		}
+		site.Domains = domains
 	}
 	if update.ErrorDocumentID != nil {
 		site.ErrorDocumentID = update.ErrorDocumentID
+	} else if update.ClearErrorDocument {
+		site.ErrorDocumentID = nil
 	}
 	if update.RedirectToMainDomain != nil {
 		site.RedirectToMainDomain = *update.RedirectToMainDomain
@@ -1143,7 +1375,52 @@ func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess
 	if update.ErrorDocuments != nil {
 		site.ErrorDocuments = update.ErrorDocuments
 	}
-	return s.documents.UpdateSite(ctx, *site)
+	if update.IsDefault != nil {
+		site.IsDefault = *update.IsDefault
+	}
+	return nil
+}
+
+// DefaultSite selects the explicit default or the first home in tree order.
+func (s *DocumentService) DefaultSite(ctx context.Context) (*core.Site, error) {
+	sites, err := s.documents.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byRoot := make(map[int64]*core.Site, len(sites))
+	for i := range sites {
+		if sites[i].RootDocumentID == nil {
+			continue
+		}
+		if sites[i].IsDefault {
+			return &sites[i], nil
+		}
+		byRoot[*sites[i].RootDocumentID] = &sites[i]
+	}
+	if len(byRoot) == 0 {
+		return nil, nil
+	}
+	roots, err := s.documents.ListRoots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var visit func([]core.Document) (*core.Site, error)
+	visit = func(documents []core.Document) (*core.Site, error) {
+		for _, document := range documents {
+			if site := byRoot[document.ID]; site != nil {
+				return site, nil
+			}
+			children, err := s.documents.ListChildren(ctx, document.ID)
+			if err != nil {
+				return nil, err
+			}
+			if site, err := visit(children); site != nil || err != nil {
+				return site, err
+			}
+		}
+		return nil, nil
+	}
+	return visit(roots)
 }
 
 // FindSiteByHost resolves a request host against the site domains.

@@ -26,4 +26,10 @@ func apiListDocumentTemplates(state *service.AppState, templates *render.Templat
 // registerTemplateRoutes adds the template listing endpoint.
 func registerTemplateRoutes(api chi.Router, state *service.AppState, templates *render.TemplateEngine) {
 	api.Get("/document-templates", apiListDocumentTemplates(state, templates))
+	api.Get("/email-templates", func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		writeJSON(w, http.StatusOK, templates.EmailTemplates())
+	})
 }

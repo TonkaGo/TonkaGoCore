@@ -12,6 +12,29 @@ servers:
   - url: /admin/api/v1
 
 paths:
+  /email-templates:
+    get:
+      summary: List theme email templates
+      operationId: listEmailTemplates
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Email templates available to the Studio
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [name, label]
+                  properties:
+                    name:
+                      type: string
+                    label:
+                      type: string
+        "401":
+          description: Authentication required
   /auth/login:
     post:
       summary: Log in with credentials
@@ -60,7 +83,131 @@ paths:
               schema:
                 $ref: "#/components/schemas/SessionResponse"
         "401": { description: No session }
+    put:
+      summary: Update the current user's profile
+      operationId: updateOwnProfile
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, display_name, language]
+              properties:
+                email: { type: string, format: email }
+                display_name: { type: string }
+                language: { type: string }
+      responses:
+        "200": { description: Updated user }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /auth/me/password:
+    post:
+      summary: Change the current user's password and rotate the session
+      operationId: changeOwnPassword
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password, minLength: 8 }
+      responses:
+        "200":
+          description: Password changed; renewed session and CSRF token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csrf_token]
+                properties:
+                  csrf_token: { type: string }
+        "400": { description: Current password is incorrect or the new password is invalid }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
+  /documents/sites:
+    get:
+      summary: List home sites and their domains
+      operationId: listDocumentSites
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Configured sites
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Site" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /sites:
+    post:
+      summary: Create a home site for an existing page
+      operationId: createSite
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SiteSettings"
+                - type: object
+                  required: [root_document_id]
+      responses:
+        "201":
+          description: Created site
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /sites/{id}:
+    put:
+      summary: Update an existing home site
+      operationId: updateSite
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteSettings" }
+      responses:
+        "200":
+          description: Updated site
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Site" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /search:
     get:
       summary: Search classes and objects
@@ -515,6 +662,38 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
+    SiteSettings:
+      type: object
+      properties:
+        root_document_id: { type: integer, format: int64 }
+        domains:
+          type: array
+          items: { type: string }
+        error_document_id: { type: integer, format: int64, nullable: true }
+        error_documents:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+        redirect_to_main_domain: { type: boolean }
+        is_default: { type: boolean }
+    Site:
+      type: object
+      required: [id, key, name, default_language, root_document_id, domains, error_document_id, error_documents, redirect_to_main_domain, is_default]
+      properties:
+        id: { type: integer, format: int64 }
+        key: { type: string }
+        name: { type: string }
+        default_language: { type: string }
+        root_document_id: { type: integer, format: int64, nullable: true }
+        domains:
+          type: array
+          items: { type: string }
+        error_document_id: { type: integer, format: int64, nullable: true }
+        error_documents:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+        redirect_to_main_domain: { type: boolean }
+        is_default: { type: boolean }
+        is_effective_default: { type: boolean }
     LoginRequest:
       type: object
       properties:
@@ -590,8 +769,15 @@ components:
           type: array
           items: { type: string }
         allowed:
+          description: For relation fields, allowed element kinds; an empty list allows all kinds.
           type: array
           items: { type: string }
+        allowed_asset_types:
+          type: array
+          items: { type: string, enum: [image, document, video, audio, other] }
+        allowed_document_types:
+          type: array
+          items: { type: string, enum: [page, snippet, link, email] }
         title: { type: string }
         title_key: { type: string, pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" }
         tooltip: { type: string }
@@ -661,6 +847,7 @@ components:
         pinned: { type: boolean }
         created_at: { type: string, format: date-time }
         user_id: { type: integer, format: int64, nullable: true }
+        actor_kind: { type: string, enum: [system], nullable: true }
     SaveRequest:
       type: object
       properties:

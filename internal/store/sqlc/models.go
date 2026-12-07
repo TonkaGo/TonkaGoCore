@@ -155,6 +155,7 @@ type EmailLog struct {
 	Error      *string
 	SentBy     *int64
 	SentAt     pgtype.Timestamptz
+	ActorKind  *string
 }
 
 type FieldCollection struct {
@@ -162,6 +163,12 @@ type FieldCollection struct {
 	Title     string
 	Fields    []byte
 	UpdatedAt pgtype.Timestamptz
+}
+
+type FormRateLimit struct {
+	Key       string
+	Attempts  int32
+	ExpiresAt pgtype.Timestamptz
 }
 
 type Language struct {
@@ -285,6 +292,12 @@ type RoleWorkspace struct {
 	CanDelete   bool
 }
 
+type Session struct {
+	Token  string
+	Data   []byte
+	Expiry pgtype.Timestamptz
+}
+
 type Setting struct {
 	Key       string
 	Value     []byte
@@ -301,6 +314,13 @@ type Site struct {
 	ErrorDocumentID      *int64
 	RedirectToMainDomain bool
 	ErrorDocuments       []byte
+	IsDefault            bool
+	Revision             int64
+}
+
+type SiteDomain struct {
+	Domain string
+	SiteID int64
 }
 
 type Tag struct {
@@ -321,12 +341,6 @@ type ThumbnailConfig struct {
 	CreatedAt      pgtype.Timestamptz
 	UpdatedAt      pgtype.Timestamptz
 	HighResolution float32
-}
-
-type TowerSessionsSession struct {
-	ID         string
-	Data       []byte
-	ExpiryDate pgtype.Timestamptz
 }
 
 type Translation struct {
@@ -369,6 +383,7 @@ type Version struct {
 	Snapshot      []byte
 	Pinned        bool
 	CreatedAt     pgtype.Timestamptz
+	ActorKind     *string
 }
 
 type VersionDraft struct {

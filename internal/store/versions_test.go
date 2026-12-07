@@ -94,6 +94,18 @@ func TestVersionRoundtrip(t *testing.T) {
 	}
 }
 
+func TestSystemVersionCannotClaimUser(t *testing.T) {
+	db := dbtest.New(t)
+	userID := createVersionTestUser(t, db, "system-actor-test")
+	actor := "system"
+	version := sampleVersion(core.ElementObject, 11, 1, versioning.KindSave)
+	version.UserID = &userID
+	version.ActorKind = &actor
+	if _, err := store.NewVersions(db.Queries()).Insert(db.Ctx, version); err == nil {
+		t.Fatal("system version with a user was accepted")
+	}
+}
+
 func TestListVersionsIsNewestFirst(t *testing.T) {
 	db := dbtest.New(t)
 	repo := store.NewVersions(db.Queries())

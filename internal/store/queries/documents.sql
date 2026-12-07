@@ -76,13 +76,37 @@ UPDATE sites SET
   error_document_id = sqlc.arg('error_document_id'),
   redirect_to_main_domain = sqlc.arg('redirect_to_main_domain'),
   error_documents = sqlc.arg('error_documents'),
+  is_default = sqlc.arg('is_default'),
+  revision = revision + 1,
   name = COALESCE(sqlc.arg('name'), name),
   default_language = COALESCE(sqlc.arg('default_language'), default_language)
-WHERE id = sqlc.arg('id')
+WHERE id = sqlc.arg('id') AND revision = sqlc.arg('revision')
 RETURNING *;
 
 -- name: FindSiteByDomain :one
-SELECT * FROM sites WHERE sqlc.arg('host')::text = ANY(domains) LIMIT 1;
+SELECT sites.* FROM sites JOIN site_domains ON site_domains.site_id = sites.id
+WHERE site_domains.domain = lower(sqlc.arg('host')::text);
+
+-- name: LockSiteSettings :exec
+SELECT pg_advisory_xact_lock(190305601);
+
+-- name: ClearDefaultSite :exec
+UPDATE sites SET is_default = FALSE, revision = revision + 1
+WHERE is_default AND id <> sqlc.arg('id');
+
+-- name: InsertSite :one
+INSERT INTO sites (key, name, default_language, root_document_id, domains,
+  error_document_id, redirect_to_main_domain, error_documents, is_default)
+VALUES (sqlc.arg('key'), sqlc.arg('name'), sqlc.arg('default_language'),
+  sqlc.arg('root_document_id'), sqlc.arg('domains'), sqlc.arg('error_document_id'),
+  sqlc.arg('redirect_to_main_domain'), sqlc.arg('error_documents'), sqlc.arg('is_default'))
+RETURNING *;
+
+-- name: DeleteSiteDomains :exec
+DELETE FROM site_domains WHERE site_id = $1;
+
+-- name: InsertSiteDomain :exec
+INSERT INTO site_domains (site_id, domain) VALUES ($1, $2);
 
 -- name: ReplaceDocumentEditablesDraft :exec
 DELETE FROM document_editables_draft WHERE document_id = $1;

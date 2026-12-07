@@ -10,26 +10,30 @@ import (
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/tonkago/tonkago/site"
 )
 
 // AppState bundles everything handlers need. Dependencies are wired in
 // cmd/tonkago; there is no mutable global state.
 type AppState struct {
-	Config        Config
-	Pool          *pgxpool.Pool
-	Auth          *AuthService
-	Sessions      *scs.SessionManager
-	Classes       *ClassService
-	Objects       *ObjectService
-	Languages     *LanguageService
-	Users         *UserService
-	Settings      *SettingsService
-	Assets        *AssetService
-	Documents     *DocumentService
-	Thumbnails    *ThumbnailConfigService
-	WysiwygStyles []WysiwygStyle
-	Bricks        *editables.Registry
-	Editables     *editables.Registry
+	PageControllers *site.Registry
+	FormLimits      *store.FormRateLimits
+	Config          Config
+	Pool            *pgxpool.Pool
+	Auth            *AuthService
+	Sessions        *scs.SessionManager
+	Classes         *ClassService
+	Objects         *ObjectService
+	Languages       *LanguageService
+	Users           *UserService
+	Settings        *SettingsService
+	Assets          *AssetService
+	Documents       *DocumentService
+	Thumbnails      *ThumbnailConfigService
+	WysiwygStyles   []WysiwygStyle
+	Bricks          *editables.Registry
+	Editables       *editables.Registry
 	// Events fans element and job events out to the studio (SSE); nil
 	// in tests without a hub.
 	Events *events.Hub
@@ -86,5 +90,8 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	}
 	state.Bricks, _ = editables.LoadAreaBricks("")
 	state.Editables, _ = editables.LoadEditables("")
+	if pool != nil {
+		state.FormLimits = store.NewFormRateLimits(sqlc.New(pool))
+	}
 	return state
 }

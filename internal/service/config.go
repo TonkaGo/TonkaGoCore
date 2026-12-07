@@ -1,6 +1,8 @@
 package service
 
 import (
+	"math"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -22,6 +24,9 @@ type Config struct {
 	MaxConnections uint32
 	SessionSecret  string
 	CookieSecure   bool
+	FormRateLimit  int32
+	FormRateWindow int32
+	TrustedProxies []netip.Prefix
 	DataDir        string
 	LogFilter      string
 
@@ -143,6 +148,30 @@ func LoadConfig() (Config, error) {
 		CookieSecure:   cookieSecure,
 		DataDir:        dataDir,
 		LogFilter:      logFilter,
+	}
+	formLimit, err := parsePositiveIntEnv("TONKAGO_FORM_RATE_LIMIT", 10)
+	if err != nil {
+		return Config{}, err
+	}
+	formWindow, err := parsePositiveIntEnv("TONKAGO_FORM_RATE_WINDOW_SECONDS", 60)
+	if err != nil {
+		return Config{}, err
+	}
+	if formLimit >= math.MaxInt32 || formWindow > math.MaxInt32 {
+		return Config{}, ConfigError{Message: "form rate limit settings are too large"}
+	}
+	config.FormRateLimit = int32(formLimit)
+	config.FormRateWindow = int32(formWindow)
+	proxies, err := optionalEnv("TONKAGO_TRUSTED_PROXIES", "")
+	if err != nil {
+		return Config{}, err
+	}
+	for _, value := range splitOrigins(proxies) {
+		prefix, parseErr := netip.ParsePrefix(value)
+		if parseErr != nil {
+			return Config{}, ConfigError{Message: "TONKAGO_TRUSTED_PROXIES must contain CIDR prefixes"}
+		}
+		config.TrustedProxies = append(config.TrustedProxies, prefix.Masked())
 	}
 	if config.ThemesDir, err = optionalEnv("TONKAGO_THEMES_DIR", filepath.Join(dataDir, "templates")); err != nil {
 		return Config{}, err

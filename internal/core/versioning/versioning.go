@@ -25,6 +25,7 @@ type Version struct {
 	Number        int
 	Kind          string
 	UserID        *int64
+	ActorKind     *string
 	Note          *string
 	RestoredFrom  *int
 	SchemaVersion int

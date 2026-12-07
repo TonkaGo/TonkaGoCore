@@ -3,6 +3,7 @@ package admin
 // Rename and lock endpoints for the object and asset trees.
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/tonkago/tonkago/internal/service"
@@ -166,18 +167,28 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 		var request struct {
 			RootDocumentID       *int64            `json:"root_document_id"`
 			Domains              []string          `json:"domains"`
-			ErrorDocumentID      *int64            `json:"error_document_id"`
+			ErrorDocumentID      json.RawMessage   `json:"error_document_id"`
 			RedirectToMainDomain *bool             `json:"redirect_to_main_domain"`
 			ErrorDocuments       *map[string]int64 `json:"error_documents"`
+			IsDefault            *bool             `json:"is_default"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
+		var errorDocumentID *int64
+		if len(request.ErrorDocumentID) > 0 && string(request.ErrorDocumentID) != "null" {
+			if err := json.Unmarshal(request.ErrorDocumentID, &errorDocumentID); err != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige error_document_id.", nil)
+				return
+			}
+		}
 		update := service.SiteUpdate{
 			RootDocumentID:       request.RootDocumentID,
-			ErrorDocumentID:      request.ErrorDocumentID,
+			ErrorDocumentID:      errorDocumentID,
+			ClearErrorDocument:   string(request.ErrorDocumentID) == "null",
 			RedirectToMainDomain: request.RedirectToMainDomain,
+			IsDefault:            request.IsDefault,
 			ErrorDocuments:       nil,
 		}
 		if request.Domains != nil {
@@ -197,11 +208,43 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			"name":                    site.Name,
 			"default_language":        site.DefaultLanguage,
 			"root_document_id":        site.RootDocumentID,
+			"is_default":              site.IsDefault,
 			"domains":                 site.Domains,
 			"error_document_id":       site.ErrorDocumentID,
 			"redirect_to_main_domain": site.RedirectToMainDomain,
 			"error_documents":         site.ErrorDocuments,
 		})
+	}
+}
+
+func apiCreateSite(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			RootDocumentID       int64            `json:"root_document_id"`
+			Domains              []string         `json:"domains"`
+			ErrorDocumentID      *int64           `json:"error_document_id"`
+			RedirectToMainDomain *bool            `json:"redirect_to_main_domain"`
+			ErrorDocuments       map[string]int64 `json:"error_documents"`
+			IsDefault            *bool            `json:"is_default"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		site, err := state.Documents.CreateSite(r.Context(), access, request.RootDocumentID, service.SiteUpdate{
+			Domains: &request.Domains, ErrorDocumentID: request.ErrorDocumentID,
+			RedirectToMainDomain: request.RedirectToMainDomain, ErrorDocuments: request.ErrorDocuments,
+			IsDefault: request.IsDefault,
+		})
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{"id": site.ID})
 	}
 }
 

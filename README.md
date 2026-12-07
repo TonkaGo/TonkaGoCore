@@ -86,6 +86,48 @@ Der Studio-Login läuft über die JSON-API `/admin/api/v1` des Backends;
 CORS dafür mit `TONKAGO_CORS_ALLOWED_ORIGINS=http://localhost:5173` am
 Backend freigeben (siehe `docs/deployment.md`).
 
+### Seiten-Controller (Zwischenstand)
+
+Ein Projekt kann für ein Seitentemplate einen lesenden Controller über
+`tonkago.WithPageController` registrieren. Die Funktion erhält
+`site.PageRequest` und liefert Werte für `{{ .Controller.<Name> }}`.
+Auch die Studio-Vorschau ruft den Controller mit `Preview: true` auf;
+Controller dürfen bei GET und Vorschau keine Daten verändern. Sobald ein
+Controller registriert ist, werden Seiten nicht im SSR-Cache gespeichert
+und mit `Cache-Control: no-store` ausgeliefert. Fehler werden ausgegeben,
+nicht durch leere Daten ersetzt.
+
+`PageRequest.Objects` bietet paginierte Listen mit Feldfiltern sowie
+Einzelobjekte per ID oder Pfad. Es werden ausschließlich veröffentlichte
+Objekte gelesen; ungültige Filter und Datenbankfehler werden als Fehler
+zurückgegeben.
+
+Mit `WithPageFormController` kann zusätzlich ein POST-Controller registriert
+werden. Ein Template übergibt `{{ .Form.Token }}` in einem versteckten
+`_csrf`-Feld; die Vorschau setzt `.Form.Preview` und führt keine POSTs aus.
+Das Backend prüft ein browsergebundenes Token, beschränkt die Anfragen und
+akzeptiert höchstens 64 KiB URL-encoded Formulardaten. Feldfehler und
+Eingaben stehen unter `.Form.Errors` und `.Form.Values` zur Verfügung.
+`FormRequest.Objects` kann veröffentlichte Objekte lesen und validierte,
+unveröffentlichte Objekte mit Systemidentität anlegen. Projekt-Controller
+sind vertrauenswürdiger Code und müssen Daten und Zielklassen selbst prüfen.
+Weiterleitungen dürfen nur lokale absolute Pfade sein. Bei einem Fehler
+nach einer Schreibaktion kann diese bereits erfolgt sein; beim Wiederholen
+des Formulars sind Duplikate möglich.
+
+`FormRequest.Email.Send` versendet veröffentlichte E-Mail-Dokumente an
+explizit angegebene Empfänger; `EmailMessage.Data` steht dem Template als
+`.Data` zur Verfügung. Die Eingaben und Empfänger muss der Projekt-Controller
+prüfen. Der Versand wird als Systemaktion protokolliert; `TONKAGO_MAIL_DEBUG_TO`
+ersetzt dabei alle tatsächlichen Empfänger. Bei unklarer SMTP-Bestätigung
+oder einem Logfehler nach SMTP-Annahme kann ein erneuter Versuch ein Duplikat
+erzeugen. Objektänderung und E-Mail-Versand bilden keine gemeinsame Transaktion.
+
+Weitere Objektänderungen und der Newsletter-Massenversand sind noch offen.
+Ein Controller wird im Projekt-Binary registriert; Änderungen erfordern
+einen Neubau. Konfiguration für Limits und vertrauenswürdige Proxys steht in
+`docs/deployment.md`.
+
 ## Tests
 
 ```bash

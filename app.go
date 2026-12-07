@@ -36,6 +36,7 @@ import (
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 	"github.com/tonkago/tonkago/internal/web"
+	"github.com/tonkago/tonkago/site"
 )
 
 // version is overridable at build time with -ldflags.
@@ -71,7 +72,11 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		_, _ = fmt.Fprintln(stdout, helpText)
 		return nil
 	case "serve":
-		return serve(context.Background(), runConfig.bundles...)
+		controllers, err := site.NewRegistry(runConfig.controllers)
+		if err != nil {
+			return err
+		}
+		return serve(context.Background(), controllers, runConfig.bundles...)
 	case "migrate":
 		if len(args) > 1 && args[1] == "status" {
 			return migrateStatus(context.Background(), stdout)
@@ -161,7 +166,7 @@ func migrateStatus(ctx context.Context, stdout io.Writer) error {
 	return nil
 }
 
-func serve(ctx context.Context, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -224,6 +229,7 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 		return fmt.Errorf("storage: %w", err)
 	}
 	assetVersions := store.NewAssets(queries)
+	objects.SetRelationTargets(assetVersions, store.NewDocuments(pool, queries))
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
 	documents := service.NewDocumentService(store.NewDocuments(pool, queries), store.NewVersions(queries))
 
@@ -308,6 +314,7 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	defer jobManager.Close()
 
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries)))
+	state.PageControllers = controllers
 	state.WysiwygStyles = wysiwygStyles
 	state.Bricks = bricksRegistry
 	state.Editables = editablesRegistry
@@ -354,12 +361,26 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	// Mail sending: SMTP config from the environment, the log in the
 	// database, the body rendered through the site email theme.
 	state.Mails = service.NewMailService(config, mail.NewSender(), store.NewEmailLogs(queries),
-		func(ctx context.Context, subject, bodyHTML string) (string, error) {
-			return templates.Render("site/email.html", map[string]any{
-				"Subject":  subject,
+		func(ctx context.Context, document *core.Document, editables []core.DocumentEditable, bodyHTML string, data map[string]any) (string, error) {
+			if strings.HasPrefix(document.Template, "site/emails/") {
+				return templates.Render(document.Template, map[string]any{
+					"Subject":  document.EmailSubject,
+					"Data":     data,
+					"SiteName": state.Settings.ValueOf(ctx, "site_name"),
+					"Doc": render.NewDocumentView(ctx, editables, state.Bricks, state.Editables,
+						func(id, _ string) string { return "/asset/" + id }, false, state.Objects),
+				})
+			}
+			output, err := templates.Render("site/email.html", map[string]any{
+				"Subject":  document.EmailSubject,
 				"Body":     template.HTML(bodyHTML),
 				"SiteName": state.Settings.ValueOf(ctx, "site_name"),
 			})
+			if errors.Is(err, render.ErrTemplateMissing) {
+				slog.WarnContext(ctx, "legacy email template missing; using default wrapper")
+				return fmt.Sprintf("<html><body><h1>%s</h1>\n%s\n</body></html>", template.HTMLEscapeString(document.EmailSubject), bodyHTML), nil
+			}
+			return output, err
 		}, documents)
 	documents.SetSchedulesCleanup(state.Schedules.CleanupElement)
 	documents.SetBricks(bricksRegistry)
@@ -450,6 +471,11 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 	if state.Schedules != nil {
 		go runScheduleDispatcher(ctx, state)
 	}
+	if state.PageControllers.HasForms() {
+		cleanupCtx, stopCleanup := context.WithCancel(ctx)
+		defer stopCleanup()
+		go runFormLimitCleanup(cleanupCtx, state.FormLimits)
+	}
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)
@@ -501,6 +527,24 @@ func serve(ctx context.Context, bundles ...Bundle) error {
 		return fmt.Errorf("serving: %w", err)
 	}
 	return nil
+}
+
+func runFormLimitCleanup(ctx context.Context, limits *store.FormRateLimits) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			_, err := limits.DeleteExpired(cleanupCtx)
+			cancel()
+			if err != nil && ctx.Err() == nil {
+				slog.ErrorContext(ctx, "form rate limit cleanup failed", "error", err)
+			}
+		}
+	}
 }
 
 func userCommand(ctx context.Context, args []string, stdout io.Writer) error {

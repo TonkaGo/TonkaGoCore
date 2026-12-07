@@ -7,9 +7,12 @@ package admin
 
 import (
 	"net/http"
+	"strings"
 
+	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/site"
 )
 
 func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngine) http.HandlerFunc {
@@ -66,9 +69,29 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 			// Nested navigation so the preview shows the real page
 			// chrome (Unter-Seiten included).
 			"Navigation": state.Documents.Navigation(r.Context(), document),
+			"Subject":    document.EmailSubject,
+			"Data":       map[string]any{},
+			"Form":       map[string]any{"Token": "", "Preview": true},
+			"SiteName":   state.Settings.ValueOf(r.Context(), "site_name"),
+		}
+		if document.Type == core.DocumentTypePage {
+			controllerData, controllerErr := state.PageControllers.Execute(r.Context(), templateName, site.PageRequest{
+				DocumentID: document.ID, Path: document.Path, Language: document.Language, Preview: true,
+				Objects: service.NewPageObjectReader(state.Objects),
+			})
+			if controllerErr != nil {
+				respondError(w, r, controllerErr)
+				return
+			}
+			data["Controller"] = controllerData
 		}
 
-		html, err := templates.RenderLayout(layoutName, templateName, data)
+		var html string
+		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
+			html, err = templates.Render(templateName, data)
+		} else {
+			html, err = templates.RenderLayout(layoutName, templateName, data)
+		}
 		if err != nil {
 			respondError(w, r, err)
 			return

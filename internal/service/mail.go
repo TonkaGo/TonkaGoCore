@@ -8,8 +8,13 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	netmail "net/mail"
+	"net/url"
 	"strings"
+
+	"golang.org/x/net/html"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/mail"
@@ -30,7 +35,7 @@ type EmailLogStore interface {
 
 // EmailRenderer renders the email HTML: the caller wires the theme
 // template (site/email.html) with the site name.
-type EmailRenderer func(ctx context.Context, subject, bodyHTML string) (string, error)
+type EmailRenderer func(ctx context.Context, document *core.Document, editables []core.DocumentEditable, bodyHTML string, data map[string]any) (string, error)
 
 // EmailDocumentLookup reads the email document and its body editables
 // (implemented by the document service).
@@ -73,11 +78,36 @@ func (s *MailService) ListLog(ctx context.Context, access core.UserAccess) ([]st
 // redirect honored, attempt logged. testTo sends only to that address
 // (test send); without it the document recipients receive the mail.
 func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, userID int64, documentID int64, testTo string) (store.EmailLogEntry, error) {
-	if !s.Enabled() {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP ist nicht konfiguriert (TONKAGO_SMTP_HOST)", core.ErrInvalid)
-	}
 	if err := requireRight(access, core.ElementDocument, "/", core.RightPublish); err != nil {
 		return store.EmailLogEntry{}, err
+	}
+	var recipients []string
+	if testTo != "" {
+		recipients = parseAddresses(testTo)
+		if len(recipients) == 0 {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
+		}
+	}
+	return s.sendDocument(ctx, &userID, documentID, recipients, nil, false)
+}
+
+// SendSystemDocument sends a published email document to explicitly selected
+// recipients. Callers must authorize and protect the operation themselves.
+func (s *MailService) SendSystemDocument(ctx context.Context, documentID int64, recipients []string, data map[string]any) (store.EmailLogEntry, error) {
+	if len(recipients) == 0 {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
+	}
+	for _, recipient := range recipients {
+		if !validMailbox(recipient) {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Empfängeradresse", core.ErrInvalid)
+		}
+	}
+	return s.sendDocument(ctx, nil, documentID, recipients, data, true)
+}
+
+func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, data map[string]any, system bool) (store.EmailLogEntry, error) {
+	if !s.Enabled() {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP ist nicht konfiguriert (TONKAGO_SMTP_HOST)", core.ErrInvalid)
 	}
 	document, err := s.documents.Get(ctx, core.UserAccess{IsAdmin: true}, documentID)
 	if err != nil {
@@ -89,10 +119,12 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 	if document.Type != core.DocumentTypeEmail {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: nur E-Mail-Dokumente versenden", core.ErrInvalid)
 	}
+	if system && !document.Published {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: E-Mail-Dokument ist nicht veröffentlicht", core.ErrInvalid)
+	}
 
-	recipients := parseAddresses(document.EmailTo)
-	if testTo != "" {
-		recipients = parseAddresses(testTo)
+	if recipients == nil {
+		recipients = parseAddresses(document.EmailTo)
 	}
 	if len(recipients) == 0 {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
@@ -104,8 +136,24 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 	if from == "" {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: Absender fehlt (Dokument oder TONKAGO_SMTP_FROM)", core.ErrInvalid)
 	}
+	if strings.ContainsAny(from+document.EmailSubject+document.EmailReplyTo, "\r\n") {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger E-Mail-Header", core.ErrInvalid)
+	}
+	if s.config.MailDebugTo != "" {
+		debugRecipients := strings.Split(s.config.MailDebugTo, ",")
+		for i, recipient := range debugRecipients {
+			debugRecipients[i] = strings.TrimSpace(recipient)
+			if !validMailbox(debugRecipients[i]) {
+				return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Mail-Debug-Adresse", core.ErrInvalid)
+			}
+		}
+		recipients = debugRecipients
+	}
 
-	bodyHTML := s.renderBody(ctx, document)
+	bodyHTML, err := s.renderBody(ctx, document, data)
+	if err != nil {
+		return store.EmailLogEntry{}, err
+	}
 
 	message := mail.Message{
 		From:     from,
@@ -114,7 +162,7 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 		Subject:  document.EmailSubject,
 		HTMLBody: bodyHTML,
 	}
-	err = s.sender.Send(mail.Config{
+	err = s.sender.Send(ctx, mail.Config{
 		Host:     s.config.SMTPHost,
 		Port:     s.config.SMTPPort,
 		Username: s.config.SMTPUsername,
@@ -125,49 +173,113 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 		DocumentID: &document.ID,
 		Subject:    document.EmailSubject,
 		Recipients: recipients,
-		SentBy:     &userID,
+		SentBy:     userID,
 		Status:     "sent",
+	}
+	if system {
+		actor := "system"
+		entry.ActorKind = &actor
 	}
 	if err != nil {
 		entry.Status = "error"
+		var unknown *mail.DeliveryUnknown
+		if errors.As(err, &unknown) {
+			entry.Status = "unknown"
+		}
 		entry.Error = err.Error()
 	}
 	inserted, logErr := s.logs.Insert(ctx, entry)
 	if logErr != nil {
-		return inserted, logErr
+		if err == nil {
+			return inserted, &mail.DeliveryUnknown{Err: fmt.Errorf("message accepted but email log failed: %w", logErr)}
+		}
+		return inserted, errors.Join(err, fmt.Errorf("write email log: %w", logErr))
 	}
 	return inserted, err
 }
 
 // renderBody wraps the email body editables with the theme template
 // (site/email.html) when available.
-func (s *MailService) renderBody(ctx context.Context, document *core.Document) string {
+func (s *MailService) renderBody(ctx context.Context, document *core.Document, data map[string]any) (string, error) {
 	var builder strings.Builder
 	editables, err := s.documents.EmailBody(ctx, document)
-	if err == nil {
-		for _, editable := range editables {
-			// The email body lives in the flat editables (input/textarea/
-			// wysiwyg); the sanitized wysiwyg text is the HTML.
-			var payload struct {
-				Text string `json:"text"`
-			}
-			if err := decodeLoose(editable.Data, &payload); err == nil && strings.TrimSpace(payload.Text) != "" {
-				builder.WriteString(payload.Text)
-				builder.WriteString("\n")
-			}
+	if err != nil {
+		return "", fmt.Errorf("load email editables: %w", err)
+	}
+	for _, editable := range editables {
+		var payload struct {
+			Text string `json:"text"`
+		}
+		if err := decodeLoose(editable.Data, &payload); err != nil {
+			return "", fmt.Errorf("decode email editable %s: %w", editable.Name, err)
+		}
+		if strings.TrimSpace(payload.Text) != "" {
+			builder.WriteString(payload.Text)
+			builder.WriteString("\n")
 		}
 	}
 	body := builder.String()
 	if s.renderer == nil {
+		if strings.HasPrefix(document.Template, "site/emails/") {
+			return "", fmt.Errorf("email template renderer is not configured")
+		}
 		return fmt.Sprintf("<html><body><h1>%s</h1>\n%s\n</body></html>",
-			escapeHTML(document.EmailSubject), body)
+			escapeHTML(document.EmailSubject), body), nil
 	}
-	rendered, err := s.renderer(ctx, document.EmailSubject, body)
+	rendered, err := s.renderer(ctx, document, editables, body, data)
 	if err != nil {
-		return fmt.Sprintf("<html><body><h1>%s</h1>\n%s\n</body></html>",
-			escapeHTML(document.EmailSubject), body)
+		return "", fmt.Errorf("render email: %w", err)
 	}
-	return rendered
+	if strings.HasPrefix(document.Template, "site/emails/") {
+		if err := validateEmailURLs(rendered); err != nil {
+			return "", err
+		}
+	}
+	return rendered, nil
+}
+
+func validMailbox(value string) bool {
+	at := strings.LastIndexByte(value, '@')
+	if len(value) > 254 || at <= 0 || at == len(value)-1 || strings.ContainsAny(value, "\r\n") {
+		return false
+	}
+	address, err := netmail.ParseAddress(value)
+	return err == nil && address.Address == value
+}
+
+func validateEmailURLs(body string) error {
+	root, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("parse email HTML: %w", err)
+	}
+	var visit func(*html.Node) error
+	visit = func(node *html.Node) error {
+		if node.Type == html.ElementNode && (node.Data == "a" || node.Data == "img") {
+			for _, attr := range node.Attr {
+				if node.Data == "a" && attr.Key != "href" || node.Data == "img" && attr.Key != "src" {
+					continue
+				}
+				value := strings.TrimSpace(attr.Val)
+				if value == "" || node.Data == "a" && strings.HasPrefix(value, "#") {
+					continue
+				}
+				parsed, err := url.Parse(value)
+				if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+					if err == nil && node.Data == "a" && (parsed.Scheme == "mailto" || parsed.Scheme == "tel") {
+						continue
+					}
+					return fmt.Errorf("%w: E-Mail-Links und Bilder benötigen eine absolute URL", core.ErrInvalid)
+				}
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			if err := visit(child); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return visit(root)
 }
 
 // parseAddresses splits a comma separated address list.

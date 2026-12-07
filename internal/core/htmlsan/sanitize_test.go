@@ -24,6 +24,13 @@ func TestSanitizeKeepsSafeMarkup(t *testing.T) {
 	}
 }
 
+func TestSanitizeKeepsInternalDocumentReference(t *testing.T) {
+	input := `<a href="/_tonkago/document/7?x=1&amp;y=2">Seite</a>`
+	if got := Sanitize(input); got != input {
+		t.Fatalf("reference = %q", got)
+	}
+}
+
 func TestSanitizeDropsStylesAndClasses(t *testing.T) {
 	out := Sanitize(`<p style="color:red" id="x" class="evil">nur Text</p>`)
 	if out != "<p>nur Text</p>" {
