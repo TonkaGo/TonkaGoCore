@@ -95,6 +95,19 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 	if !bytes.Equal(content, cachedContent) {
 		t.Fatal("cached thumbnail differs from the rendered one")
 	}
+
+	config.Width = 2
+	changedKey, _, changedReader, err := assets.Thumbnail(db.Ctx, adminAccess(), uploaded.ID, config)
+	if err != nil {
+		t.Fatalf("changed thumbnail: %v", err)
+	}
+	changedContent, err := readAll(changedReader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changedKey == key || bytes.Equal(content, changedContent) {
+		t.Fatal("changed configuration reused the previous thumbnail")
+	}
 }
 
 func readAll(r io.Reader) ([]byte, error) {

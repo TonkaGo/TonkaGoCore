@@ -6,15 +6,20 @@ package imaging
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"os/exec"
 	"strings"
 
+	"github.com/tonkago/tonkago/internal/core"
 	xdraw "golang.org/x/image/draw"
+	"golang.org/x/image/tiff"
+	_ "golang.org/x/image/webp"
 )
 
 // Operation describes one image edit.
@@ -24,40 +29,91 @@ type Operation struct {
 	// Target size after the crop (0 keeps the cropped size).
 	Width, Height int
 	// Focus point in percent (0..100) for focus crops.
-	FocusX, FocusY float64
-	Format         string // jpeg | png
-	Quality        int
+	FocusX, FocusY  float64
+	Mode            string // focus | fit | stretch; empty preserves image-edit behavior
+	Transformations []core.ThumbnailTransform
+	HighResolution  float64
+	Format          string // jpeg | png
+	Quality         int
 }
 
 // Process reads an image, applies the operation and returns the encoded
 // result.
 func Process(data []byte, op Operation) ([]byte, error) {
+	return ProcessContext(context.Background(), data, op)
+}
+
+func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, error) {
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("decode image dimensions: %w", err)
+	}
+	if err := validThumbnailDimensions(config.Width, config.Height); err != nil {
+		return nil, fmt.Errorf("source image: %w", err)
+	}
+	if op.Format == "gif" {
+		if animated, err := processAnimatedGIF(ctx, data, op, config.Width, config.Height); err != nil {
+			return nil, err
+		} else if animated != nil {
+			return animated, nil
+		}
+	}
 	source, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("decode image: %w", err)
 	}
-	bounds := source.Bounds()
-	cropX, cropY := bounds.Min.X, bounds.Min.Y
-	cropW, cropH := bounds.Dx(), bounds.Dy()
-
-	if op.CropW > 0 && op.CropH > 0 {
-		cropX = bounds.Min.X + clamp(op.CropX, 0, bounds.Dx()-1)
-		cropY = bounds.Min.Y + clamp(op.CropY, 0, bounds.Dy()-1)
-		cropW = clamp(op.CropW, 1, bounds.Dx()-clamp(op.CropX, 0, bounds.Dx()-1))
-		cropH = clamp(op.CropH, 1, bounds.Dy()-clamp(op.CropY, 0, bounds.Dy()-1))
-	} else if op.FocusX > 0 || op.FocusY > 0 {
-		if op.Width > 0 && op.Height > 0 {
-			cropW, cropH = focusCropSize(bounds.Dx(), bounds.Dy(), op.Width, op.Height)
-			cropX = bounds.Min.X + focusOffset(bounds.Dx(), cropW, op.FocusX)
-			cropY = bounds.Min.Y + focusOffset(bounds.Dy(), cropH, op.FocusY)
+	target := source
+	if len(op.Transformations) > 0 {
+		target, err = ApplyThumbnailTransforms(source, op.Transformations, op.FocusX, op.FocusY)
+		if err != nil {
+			return nil, err
 		}
-	}
-	cropped := cropImage(source, cropX, cropY, cropW, cropH)
+		if op.HighResolution > 0 && op.HighResolution != 1 {
+			width := max(1, int(math.Round(float64(target.Bounds().Dx())*op.HighResolution)))
+			height := max(1, int(math.Round(float64(target.Bounds().Dy())*op.HighResolution)))
+			if err := validThumbnailDimensions(width, height); err != nil {
+				return nil, fmt.Errorf("high resolution: %w", err)
+			}
+			target = scaleImage(target, width, height)
+		}
+	} else {
+		if op.Width > 0 && op.Height > 0 {
+			if err := validThumbnailDimensions(op.Width, op.Height); err != nil {
+				return nil, fmt.Errorf("target image: %w", err)
+			}
+		}
+		bounds := source.Bounds()
+		cropX, cropY := bounds.Min.X, bounds.Min.Y
+		cropW, cropH := bounds.Dx(), bounds.Dy()
 
-	target := cropped
-	if op.Width > 0 && op.Height > 0 && (op.CropW == 0 || op.CropX != 0 || op.FocusX > 0) {
-		if cropped.Bounds().Dx() != op.Width || cropped.Bounds().Dy() != op.Height {
-			target = scaleImage(cropped, op.Width, op.Height)
+		if op.Mode == "fit" && op.Width > 0 && op.Height > 0 {
+			ratio := min(float64(op.Width)/float64(cropW), float64(op.Height)/float64(cropH))
+			op.Width = max(1, int(float64(cropW)*ratio))
+			op.Height = max(1, int(float64(cropH)*ratio))
+			op.FocusX, op.FocusY = 0, 0
+		} else if op.Mode == "stretch" {
+			op.FocusX, op.FocusY = 0, 0
+		}
+
+		if op.CropW > 0 && op.CropH > 0 {
+			cropX = bounds.Min.X + clamp(op.CropX, 0, bounds.Dx()-1)
+			cropY = bounds.Min.Y + clamp(op.CropY, 0, bounds.Dy()-1)
+			cropW = clamp(op.CropW, 1, bounds.Dx()-clamp(op.CropX, 0, bounds.Dx()-1))
+			cropH = clamp(op.CropH, 1, bounds.Dy()-clamp(op.CropY, 0, bounds.Dy()-1))
+		} else if op.Mode == "focus" || op.FocusX > 0 || op.FocusY > 0 {
+			if op.Width > 0 && op.Height > 0 {
+				cropW, cropH = focusCropSize(bounds.Dx(), bounds.Dy(), op.Width, op.Height)
+				cropX = bounds.Min.X + focusOffset(bounds.Dx(), cropW, op.FocusX)
+				cropY = bounds.Min.Y + focusOffset(bounds.Dy(), cropH, op.FocusY)
+			}
+		}
+		cropped := cropImage(source, cropX, cropY, cropW, cropH)
+
+		target = cropped
+		if op.Width > 0 && op.Height > 0 && (op.CropW == 0 || op.CropX != 0 || op.FocusX > 0) {
+			if cropped.Bounds().Dx() != op.Width || cropped.Bounds().Dy() != op.Height {
+				target = scaleImage(cropped, op.Width, op.Height)
+			}
 		}
 	}
 
@@ -73,12 +129,26 @@ func Process(data []byte, op Operation) ([]byte, error) {
 		// Debian webp package does it lossy with the requested quality.
 		// Without the binary (local dev without Docker) the caller
 		// falls back to jpeg via WebpAvailable().
-		encoded, err := encodeWebp(target, op.Quality)
+		encoded, err := encodeWebp(ctx, target, op.Quality)
 		if err != nil {
 			return nil, fmt.Errorf("encode webp: %w", err)
 		}
 		out.Write(encoded)
-	default:
+	case "gif":
+		if err := gif.Encode(&out, target, nil); err != nil {
+			return nil, fmt.Errorf("encode gif: %w", err)
+		}
+	case "tiff":
+		if err := tiff.Encode(&out, target, nil); err != nil {
+			return nil, fmt.Errorf("encode tiff: %w", err)
+		}
+	case "avif":
+		encoded, err := encodeAVIF(ctx, target, op.Quality)
+		if err != nil {
+			return nil, fmt.Errorf("encode avif: %w", err)
+		}
+		out.Write(encoded)
+	case "jpeg", "":
 		quality := op.Quality
 		if quality <= 0 || quality > 100 {
 			quality = 82
@@ -86,6 +156,8 @@ func Process(data []byte, op Operation) ([]byte, error) {
 		if err := jpeg.Encode(&out, target, &jpeg.Options{Quality: quality}); err != nil {
 			return nil, fmt.Errorf("encode jpeg: %w", err)
 		}
+	default:
+		return nil, fmt.Errorf("unsupported image output format %q", op.Format)
 	}
 	return out.Bytes(), nil
 }
@@ -128,9 +200,9 @@ func focusCropSize(srcW, srcH, targetW, targetH int) (int, int) {
 	srcRatio := float64(srcW) / float64(srcH)
 	targetRatio := float64(targetW) / float64(targetH)
 	if srcRatio > targetRatio {
-		return int(float64(srcH) * targetRatio), srcH
+		return max(1, int(float64(srcH)*targetRatio)), srcH
 	}
-	return srcW, int(float64(srcW) / targetRatio)
+	return srcW, max(1, int(float64(srcW)/targetRatio))
 }
 
 // focusOffset places the crop rectangle so the focus point sits at the
@@ -168,7 +240,7 @@ func scaleImage(source image.Image, width, height int) image.Image {
 
 // encodeWebp pipes the encoded temporary PNG through the cwebp binary
 // (Debian package webp; installed in the runtime image).
-func encodeWebp(source image.Image, quality int) ([]byte, error) {
+func encodeWebp(ctx context.Context, source image.Image, quality int) ([]byte, error) {
 	cwebp, err := exec.LookPath("cwebp")
 	if err != nil {
 		return nil, fmt.Errorf("cwebp not installed: %w", err)
@@ -180,7 +252,7 @@ func encodeWebp(source image.Image, quality int) ([]byte, error) {
 	if err := png.Encode(&pngBuffer, source); err != nil {
 		return nil, fmt.Errorf("encode png: %w", err)
 	}
-	command := exec.Command(cwebp, "-quiet", "-q", fmt.Sprint(quality), "-o", "-", "--", "-")
+	command := exec.CommandContext(ctx, cwebp, "-quiet", "-q", fmt.Sprint(quality), "-o", "-", "--", "-")
 	command.Stdin = &pngBuffer
 	var webpBuffer bytes.Buffer
 	var stderr bytes.Buffer

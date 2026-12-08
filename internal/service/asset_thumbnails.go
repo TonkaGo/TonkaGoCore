@@ -8,6 +8,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -41,7 +42,29 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 			format = core.ThumbnailFormatJpeg
 		}
 	}
-	cacheKey := "thumbs/" + fmt.Sprint(asset.ID) + "/" + config.Name + "/" + asset.Checksum + "." + format
+	if format == core.ThumbnailFormatOriginal {
+		switch asset.MimeType {
+		case "image/jpeg":
+			format = core.ThumbnailFormatJpeg
+		case "image/png":
+			format = core.ThumbnailFormatPng
+		case "image/gif":
+			format = core.ThumbnailFormatGif
+		case "image/webp":
+			format = core.ThumbnailFormatWebp
+		case "image/tiff":
+			format = core.ThumbnailFormatTiff
+		default:
+			return "", "", nil, fmt.Errorf("%w: unsupported original image format %q", core.ErrInvalid, asset.MimeType)
+		}
+	}
+	configJSON, err := json.Marshal(config.Transformations)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("encode thumbnail transformations: %w", err)
+	}
+	fingerprint := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s:%s:%d:%g:%s:%s",
+		config.Width, config.Height, config.Mode, format, config.Quality, config.HighResolution, asset.Metadata, configJSON)))
+	cacheKey := fmt.Sprintf("thumbs/%d/%s/%s-%x.%s", asset.ID, config.Name, asset.Checksum, fingerprint, format)
 	if reader, err := s.binary.Open(ctx, cacheKey); err == nil {
 		return cacheKey, thumbnailMime(format), reader, nil
 	}
@@ -58,14 +81,21 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 	_ = reader.Close()
 
 	focusX, focusY := focusFromMetadata(asset.Metadata)
-	out, err := imaging.Process(source, imaging.Operation{
+	highResolution := config.HighResolution
+	if highResolution == 0 {
+		highResolution = 1
+	}
+	out, err := imaging.ProcessContext(ctx, source, imaging.Operation{
 		// High resolution multiplies the target size (retina 2x …).
-		Width:   int(float64(config.Width) * config.HighResolution),
-		Height:  int(float64(config.Height) * config.HighResolution),
-		FocusX:  focusX,
-		FocusY:  focusY,
-		Format:  format,
-		Quality: config.Quality,
+		Width:           int(float64(config.Width) * highResolution),
+		Height:          int(float64(config.Height) * highResolution),
+		FocusX:          focusX,
+		FocusY:          focusY,
+		Mode:            config.Mode,
+		Transformations: config.Transformations,
+		HighResolution:  highResolution,
+		Format:          format,
+		Quality:         config.Quality,
 	})
 	if err != nil {
 		return "", "", nil, err
@@ -87,6 +117,12 @@ func thumbnailMime(format string) string {
 		return "image/png"
 	case core.ThumbnailFormatWebp:
 		return "image/webp"
+	case core.ThumbnailFormatGif:
+		return "image/gif"
+	case core.ThumbnailFormatTiff:
+		return "image/tiff"
+	case core.ThumbnailFormatAvif:
+		return "image/avif"
 	default:
 		return "image/jpeg"
 	}
@@ -190,11 +226,18 @@ func focusFromMetadata(metadata json.RawMessage) (float64, float64) {
 		return 50, 50
 	}
 	var parsed struct {
-		FocusX float64 `json:"focus_x"`
-		FocusY float64 `json:"focus_y"`
+		FocusX *float64 `json:"focus_x"`
+		FocusY *float64 `json:"focus_y"`
 	}
 	if err := json.Unmarshal(metadata, &parsed); err != nil {
 		return 50, 50
 	}
-	return parsed.FocusX, parsed.FocusY
+	x, y := 50.0, 50.0
+	if parsed.FocusX != nil {
+		x = *parsed.FocusX
+	}
+	if parsed.FocusY != nil {
+		y = *parsed.FocusY
+	}
+	return x, y
 }

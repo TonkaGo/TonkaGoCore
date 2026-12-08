@@ -37,6 +37,31 @@ func TestProcessScalesPNG(t *testing.T) {
 	}
 }
 
+func TestThumbnailModes(t *testing.T) {
+	source := solid(200, 100, color.RGBA{R: 255, A: 255})
+	for _, tt := range []struct {
+		mode          string
+		width, height int
+	}{
+		{mode: "focus", width: 100, height: 100},
+		{mode: "fit", width: 100, height: 50},
+		{mode: "stretch", width: 100, height: 100},
+	} {
+		t.Run(tt.mode, func(t *testing.T) {
+			out, err := Process(source, Operation{
+				Width: 100, Height: 100, Mode: tt.mode, FocusX: 50, FocusY: 50, Format: "png",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			width, height, err := DecodeDimensions(out)
+			if err != nil || width != tt.width || height != tt.height {
+				t.Fatalf("dimensions = %dx%d, err = %v; want %dx%d", width, height, err, tt.width, tt.height)
+			}
+		})
+	}
+}
+
 func TestProcessCropsAroundFocus(t *testing.T) {
 	// 200x100 source: left half red, right half blue. A focus crop to
 	// 100x100 with focus on the right must contain blue.
@@ -69,6 +94,18 @@ func TestProcessCropsAroundFocus(t *testing.T) {
 	center, ok := decoded.At(50, 50).(color.RGBA)
 	if !ok || center.B == 0 || center.R != 0 {
 		t.Fatalf("center pixel = %+v, want blue", decoded.At(50, 50))
+	}
+	out, err = Process(raw.Bytes(), Operation{Mode: "focus", Width: 100, Height: 100, Format: "png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err = png.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	red, _, blue, _ := decoded.At(50, 50).RGBA()
+	if red == 0 || blue != 0 {
+		t.Fatal("focus at origin did not select the left side")
 	}
 }
 
