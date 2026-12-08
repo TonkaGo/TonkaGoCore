@@ -401,16 +401,17 @@ type Tag struct {
 }
 
 type ThumbnailConfig struct {
-	ID             int64
-	Name           string
-	Width          int32
-	Height         int32
-	Mode           string
-	Format         string
-	Quality        int32
-	CreatedAt      pgtype.Timestamptz
-	UpdatedAt      pgtype.Timestamptz
-	HighResolution float32
+	ID              int64
+	Name            string
+	Width           int32
+	Height          int32
+	Mode            string
+	Format          string
+	Quality         int32
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	HighResolution  float32
+	Transformations []byte
 }
 
 type Translation struct {

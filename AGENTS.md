@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **In Arbeit — Thumbnail-Pipeline:** Die vorhandenen Modi `focus`, `fit`
+  und `stretch` werden nun unterschiedlich verarbeitet; der Thumbnail-Cache
+  berücksichtigt Konfiguration und Asset-Metadaten. Das Aktualisieren
+  bestehender Konfigurationen verlangt keinen nicht übergebenen Namen mehr.
+  Fehlende Fokuskoordinaten verwenden die Bildmitte, explizite Nullwerte
+  bleiben gültig.
+  Eine geordnete Transformationskette mit zehn Schritten wird gespeichert
+  und im Studio bearbeitet. GIF-, TIFF- und AVIF-Ausgabe sowie die
+  Originalformat-Auswahl sind ergänzt; GIF-Ausgabe erhält Animationen.
+  AVIF benötigt `avifenc` aus `libavif-bin`; AVIF als Eingabe wird noch
+  nicht unterstützt. GIF-Frames und Bildgrößen sind begrenzt. Tests für
+  Bildverarbeitung und Studio-Build sowie gezielte PostgreSQL-Tests liefen;
+  die Änderungen sind nicht ausgerollt. Responsive Media-Query-Varianten,
+  Farbprofile, Metadaten, SVG-Rasterung, Cropbox und weitere erweiterte
+  Einstellungen fehlen weiterhin. Auch die Auswahl der Übersetzungsbereiche
+  ist noch offen; bestehende Übersetzungen sollen Studio zugeordnet werden.
 - **Stand:** 2026-12-08
 - **In Arbeit — Pimcore-artiges Form-SDK (getestet, im
   Core/Skeleton committet):** Das `site`-Contract gibt geschützten
@@ -36,6 +52,14 @@ Nächstes kommt, welche Entscheidungen gelten.
   Umfrage-Demo (Anlegen/Bearbeiten/Löschen/Publish + Bestätigungsmail
   mit BCC) und das Kontakt-Demo auf die Bibliothek umgestellt; die
   Demo-Klassen kommen aus `scripts/demo-setup.sh`.
+- **Entscheidung Skeleton-Rolle:** Das Skeleton ist eine einmalige
+  Installations-/Strukturvorlage für das Startprojekt: Templates,
+  Controller und `demo-setup.sh` (Demo-/Formularseiten, Shop-Produkte,
+  Bestätigungsdokumente in einer laufenden Instanz) gehören zur
+  einmaligen Anfangsaufsetzung. Laufende Projekte entwickeln sich danach
+  eigenständig; wiederverwendbare Funktionalität gehört in Bundles
+  (TonkaGoShop, TonkaGoNewsletter), nicht ins Skeleton. Core und Studio
+  liefern keine Projekt-Demos.
 - **Bundles:** TonkaGoShop (`/var/www/TonkaGoShop`) und das neue
   TonkaGoNewsletter (`/var/www/TonkaGoNewsletter`) sind separate
   Git-Repos als kompilierte Bundles (Shop-Muster: Manifest +

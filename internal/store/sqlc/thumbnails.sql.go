@@ -22,7 +22,7 @@ func (q *Queries) DeleteThumbnailConfig(ctx context.Context, id int64) (int64, e
 }
 
 const getThumbnailConfigByName = `-- name: GetThumbnailConfigByName :one
-SELECT id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution FROM thumbnail_configs WHERE name = $1
+SELECT id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations FROM thumbnail_configs WHERE name = $1
 `
 
 func (q *Queries) GetThumbnailConfigByName(ctx context.Context, name string) (ThumbnailConfig, error) {
@@ -39,24 +39,26 @@ func (q *Queries) GetThumbnailConfigByName(ctx context.Context, name string) (Th
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HighResolution,
+		&i.Transformations,
 	)
 	return i, err
 }
 
 const insertThumbnailConfig = `-- name: InsertThumbnailConfig :one
-INSERT INTO thumbnail_configs (name, width, height, mode, format, quality, high_resolution)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution
+INSERT INTO thumbnail_configs (name, width, height, mode, format, quality, high_resolution, transformations)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations
 `
 
 type InsertThumbnailConfigParams struct {
-	Name           string
-	Width          int32
-	Height         int32
-	Mode           string
-	Format         string
-	Quality        int32
-	HighResolution float32
+	Name            string
+	Width           int32
+	Height          int32
+	Mode            string
+	Format          string
+	Quality         int32
+	HighResolution  float32
+	Transformations []byte
 }
 
 func (q *Queries) InsertThumbnailConfig(ctx context.Context, arg InsertThumbnailConfigParams) (ThumbnailConfig, error) {
@@ -68,6 +70,7 @@ func (q *Queries) InsertThumbnailConfig(ctx context.Context, arg InsertThumbnail
 		arg.Format,
 		arg.Quality,
 		arg.HighResolution,
+		arg.Transformations,
 	)
 	var i ThumbnailConfig
 	err := row.Scan(
@@ -81,12 +84,13 @@ func (q *Queries) InsertThumbnailConfig(ctx context.Context, arg InsertThumbnail
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HighResolution,
+		&i.Transformations,
 	)
 	return i, err
 }
 
 const listThumbnailConfigs = `-- name: ListThumbnailConfigs :many
-SELECT id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution FROM thumbnail_configs ORDER BY name
+SELECT id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations FROM thumbnail_configs ORDER BY name
 `
 
 func (q *Queries) ListThumbnailConfigs(ctx context.Context) ([]ThumbnailConfig, error) {
@@ -109,6 +113,7 @@ func (q *Queries) ListThumbnailConfigs(ctx context.Context) ([]ThumbnailConfig, 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.HighResolution,
+			&i.Transformations,
 		); err != nil {
 			return nil, err
 		}
@@ -121,19 +126,20 @@ func (q *Queries) ListThumbnailConfigs(ctx context.Context) ([]ThumbnailConfig, 
 }
 
 const updateThumbnailConfig = `-- name: UpdateThumbnailConfig :one
-UPDATE thumbnail_configs SET width = $2, height = $3, mode = $4, format = $5, quality = $6, high_resolution = $7, updated_at = now()
+UPDATE thumbnail_configs SET width = $2, height = $3, mode = $4, format = $5, quality = $6, high_resolution = $7, transformations = COALESCE($8::jsonb, transformations), updated_at = now()
 WHERE id = $1
-RETURNING id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution
+RETURNING id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations
 `
 
 type UpdateThumbnailConfigParams struct {
-	ID             int64
-	Width          int32
-	Height         int32
-	Mode           string
-	Format         string
-	Quality        int32
-	HighResolution float32
+	ID              int64
+	Width           int32
+	Height          int32
+	Mode            string
+	Format          string
+	Quality         int32
+	HighResolution  float32
+	Transformations []byte
 }
 
 func (q *Queries) UpdateThumbnailConfig(ctx context.Context, arg UpdateThumbnailConfigParams) (ThumbnailConfig, error) {
@@ -145,6 +151,7 @@ func (q *Queries) UpdateThumbnailConfig(ctx context.Context, arg UpdateThumbnail
 		arg.Format,
 		arg.Quality,
 		arg.HighResolution,
+		arg.Transformations,
 	)
 	var i ThumbnailConfig
 	err := row.Scan(
@@ -158,6 +165,7 @@ func (q *Queries) UpdateThumbnailConfig(ctx context.Context, arg UpdateThumbnail
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HighResolution,
+		&i.Transformations,
 	)
 	return i, err
 }

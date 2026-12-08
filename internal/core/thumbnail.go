@@ -10,10 +10,14 @@ const (
 // Thumbnail formats (editor-style): auto picks webp when the encoder
 // is available and falls back to jpeg.
 const (
-	ThumbnailFormatJpeg = "jpeg"
-	ThumbnailFormatPng  = "png"
-	ThumbnailFormatWebp = "webp"
-	ThumbnailFormatAuto = "auto"
+	ThumbnailFormatJpeg     = "jpeg"
+	ThumbnailFormatPng      = "png"
+	ThumbnailFormatWebp     = "webp"
+	ThumbnailFormatAuto     = "auto"
+	ThumbnailFormatGif      = "gif"
+	ThumbnailFormatTiff     = "tiff"
+	ThumbnailFormatAvif     = "avif"
+	ThumbnailFormatOriginal = "original"
 )
 
 // ThumbnailConfig is one configured thumbnail size.
@@ -26,7 +30,8 @@ type ThumbnailConfig struct {
 	Format  string // jpeg | png | webp | auto
 	Quality int
 	// HighResolution scales the target size (1 = 1x, 2 = retina …).
-	HighResolution float64
+	HighResolution  float64
+	Transformations []ThumbnailTransform
 }
 
 // ImageEditOperation describes an image edit for the asset editor: an

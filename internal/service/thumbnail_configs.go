@@ -42,7 +42,7 @@ func (s *ThumbnailConfigService) Create(ctx context.Context, access core.UserAcc
 	if !access.HasPermission(PermissionSettingsManage) {
 		return core.ThumbnailConfig{}, core.ErrForbidden
 	}
-	if err := validateThumbnailConfig(config); err != nil {
+	if err := validateThumbnailConfig(config, true); err != nil {
 		return core.ThumbnailConfig{}, err
 	}
 	return s.store.Insert(ctx, config)
@@ -53,7 +53,7 @@ func (s *ThumbnailConfigService) Update(ctx context.Context, access core.UserAcc
 	if !access.HasPermission(PermissionSettingsManage) {
 		return core.ThumbnailConfig{}, core.ErrForbidden
 	}
-	if err := validateThumbnailConfig(config); err != nil {
+	if err := validateThumbnailConfig(config, false); err != nil {
 		return core.ThumbnailConfig{}, err
 	}
 	return s.store.Update(ctx, config)
@@ -67,12 +67,13 @@ func (s *ThumbnailConfigService) Delete(ctx context.Context, access core.UserAcc
 	return s.store.Delete(ctx, id)
 }
 
-func validateThumbnailConfig(config core.ThumbnailConfig) error {
+func validateThumbnailConfig(config core.ThumbnailConfig, requireName bool) error {
 	fields := map[string][]string{}
-	if config.Name == "" {
+	if requireName && config.Name == "" {
 		fields["name"] = []string{"required"}
 	}
-	if config.Width < 1 || config.Height < 1 {
+	if config.Width < 1 || config.Height < 1 || config.Width > 8192 || config.Height > 8192 ||
+		float64(config.Width)*float64(config.Height)*max(config.HighResolution, 1)*max(config.HighResolution, 1) > 64_000_000 {
 		fields["width"] = []string{"invalid"}
 		fields["height"] = []string{"invalid"}
 	}
@@ -80,18 +81,44 @@ func validateThumbnailConfig(config core.ThumbnailConfig) error {
 		fields["mode"] = []string{"invalid"}
 	}
 	switch config.Format {
-	case core.ThumbnailFormatJpeg, core.ThumbnailFormatPng, core.ThumbnailFormatWebp, core.ThumbnailFormatAuto:
+	case core.ThumbnailFormatJpeg, core.ThumbnailFormatPng, core.ThumbnailFormatWebp, core.ThumbnailFormatAuto, core.ThumbnailFormatGif, core.ThumbnailFormatTiff, core.ThumbnailFormatAvif, core.ThumbnailFormatOriginal:
 	default:
 		fields["format"] = []string{"invalid"}
 	}
 	if config.Quality < 1 || config.Quality > 100 {
-		config.Quality = 82
+		fields["quality"] = []string{"invalid"}
 	}
 	switch config.HighResolution {
 	case 0, 1, 0.5, 1.5, 2, 3:
 		// 0 is the unset default from old rows; it means 1x.
 	default:
 		fields["high_resolution"] = []string{"invalid"}
+	}
+	if len(config.Transformations) > 32 {
+		fields["transformations"] = []string{"too_many"}
+	}
+	for _, step := range config.Transformations {
+		if step.Width < 0 || step.Height < 0 || step.Width > 8192 || step.Height > 8192 || step.X < 0 || step.Y < 0 || step.X > 8192 || step.Y > 8192 {
+			fields["transformations"] = []string{"invalid"}
+			break
+		}
+		switch step.Type {
+		case "cover", "resize", "contain", "crop":
+			if step.Width == 0 || step.Height == 0 {
+				fields["transformations"] = []string{"invalid"}
+			}
+		case "scale_width":
+			if step.Width == 0 {
+				fields["transformations"] = []string{"invalid"}
+			}
+		case "scale_height":
+			if step.Height == 0 {
+				fields["transformations"] = []string{"invalid"}
+			}
+		case "trim", "sepia", "grayscale", "sharpen":
+		default:
+			fields["transformations"] = []string{"invalid"}
+		}
 	}
 	if len(fields) > 0 {
 		return &ValidationError{Message: "Ungültige Thumbnail-Konfiguration.", Fields: fields}

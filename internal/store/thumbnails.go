@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
@@ -27,7 +29,11 @@ func (r *ThumbnailConfigs) List(ctx context.Context) ([]ThumbnailConfig, error) 
 	}
 	configs := make([]ThumbnailConfig, 0, len(rows))
 	for _, row := range rows {
-		configs = append(configs, mapThumbnailConfig(row))
+		config, err := mapThumbnailConfig(row)
+		if err != nil {
+			return nil, err
+		}
+		configs = append(configs, config)
 	}
 	return configs, nil
 }
@@ -41,42 +47,70 @@ func (r *ThumbnailConfigs) GetByName(ctx context.Context, name string) (*Thumbna
 		}
 		return nil, mapError(err)
 	}
-	mapped := mapThumbnailConfig(row)
+	mapped, err := mapThumbnailConfig(row)
+	if err != nil {
+		return nil, err
+	}
 	return &mapped, nil
 }
 
 // Insert stores a new config; ConflictError on a duplicate name.
 func (r *ThumbnailConfigs) Insert(ctx context.Context, config ThumbnailConfig) (ThumbnailConfig, error) {
+	transforms, err := marshalThumbnailTransforms(config.Transformations)
+	if err != nil {
+		return ThumbnailConfig{}, err
+	}
 	row, err := r.queries.InsertThumbnailConfig(ctx, sqlc.InsertThumbnailConfigParams{
-		Name:           config.Name,
-		Width:          int32(config.Width),
-		Height:         int32(config.Height),
-		Mode:           config.Mode,
-		Format:         config.Format,
-		Quality:        int32(config.Quality),
-		HighResolution: pgFloat(config.HighResolution),
+		Name:            config.Name,
+		Width:           int32(config.Width),
+		Height:          int32(config.Height),
+		Mode:            config.Mode,
+		Format:          config.Format,
+		Quality:         int32(config.Quality),
+		HighResolution:  pgFloat(config.HighResolution),
+		Transformations: transforms,
 	})
 	if err != nil {
 		return ThumbnailConfig{}, mapError(err)
 	}
-	return mapThumbnailConfig(row), nil
+	return mapThumbnailConfig(row)
 }
 
 // Update replaces a config; ErrNotFound when it does not exist.
 func (r *ThumbnailConfigs) Update(ctx context.Context, config ThumbnailConfig) (ThumbnailConfig, error) {
+	var transforms []byte
+	if config.Transformations != nil {
+		var err error
+		transforms, err = marshalThumbnailTransforms(config.Transformations)
+		if err != nil {
+			return ThumbnailConfig{}, err
+		}
+	}
 	row, err := r.queries.UpdateThumbnailConfig(ctx, sqlc.UpdateThumbnailConfigParams{
-		ID:             config.ID,
-		Width:          int32(config.Width),
-		Height:         int32(config.Height),
-		Mode:           config.Mode,
-		Format:         config.Format,
-		Quality:        int32(config.Quality),
-		HighResolution: pgFloat(config.HighResolution),
+		ID:              config.ID,
+		Width:           int32(config.Width),
+		Height:          int32(config.Height),
+		Mode:            config.Mode,
+		Format:          config.Format,
+		Quality:         int32(config.Quality),
+		HighResolution:  pgFloat(config.HighResolution),
+		Transformations: transforms,
 	})
 	if err != nil {
 		return ThumbnailConfig{}, mapError(err)
 	}
-	return mapThumbnailConfig(row), nil
+	return mapThumbnailConfig(row)
+}
+
+func marshalThumbnailTransforms(transforms []core.ThumbnailTransform) ([]byte, error) {
+	if transforms == nil {
+		transforms = []core.ThumbnailTransform{}
+	}
+	data, err := json.Marshal(transforms)
+	if err != nil {
+		return nil, fmt.Errorf("encode thumbnail transformations: %w", err)
+	}
+	return data, nil
 }
 
 // pgFloat maps 0 (unset) to the 1x default.
@@ -99,19 +133,24 @@ func (r *ThumbnailConfigs) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func mapThumbnailConfig(row sqlc.ThumbnailConfig) ThumbnailConfig {
+func mapThumbnailConfig(row sqlc.ThumbnailConfig) (ThumbnailConfig, error) {
+	var transforms []core.ThumbnailTransform
+	if err := json.Unmarshal(row.Transformations, &transforms); err != nil {
+		return ThumbnailConfig{}, fmt.Errorf("decode thumbnail transformations: %w", err)
+	}
 	highRes := float64(row.HighResolution)
 	if row.HighResolution == 0 {
 		highRes = 1
 	}
 	return ThumbnailConfig{
-		ID:             row.ID,
-		Name:           row.Name,
-		Width:          int(row.Width),
-		Height:         int(row.Height),
-		Mode:           row.Mode,
-		Format:         row.Format,
-		Quality:        int(row.Quality),
-		HighResolution: highRes,
-	}
+		ID:              row.ID,
+		Name:            row.Name,
+		Width:           int(row.Width),
+		Height:          int(row.Height),
+		Mode:            row.Mode,
+		Format:          row.Format,
+		Quality:         int(row.Quality),
+		HighResolution:  highRes,
+		Transformations: transforms,
+	}, nil
 }
