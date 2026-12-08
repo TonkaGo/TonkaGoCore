@@ -1,8 +1,10 @@
 package tonkago
 
 import (
+	"html/template"
 	"net/http"
 
+	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/site"
 )
 
@@ -71,3 +73,7 @@ func WithPageFormController(template string, controller site.PageController, for
 		options.controllers = append(options.controllers, site.Registration{Template: template, Controller: controller, Form: form})
 	}
 }
+
+// TemplateFuncs exposes the site template helper functions (dict,
+// slice, contains) for project-owned template previews and tests.
+func TemplateFuncs() template.FuncMap { return render.TemplateFuncs() }

@@ -45,6 +45,10 @@ type TemplateEngine struct {
 // templateFuncs are available to every template in the engine: dict
 // and slice build option maps for the document view ({{ .Doc.Input
 // "headline" (dict "placeholder" "…") }}).
+// TemplateFuncs exposes the helper functions for callers outside the
+// render package (project template previews).
+func TemplateFuncs() template.FuncMap { return templateFuncs() }
+
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
 		"dict": func(values ...any) map[string]any {
@@ -57,6 +61,9 @@ func templateFuncs() template.FuncMap {
 		},
 		"slice": func(items ...any) []any {
 			return items
+		},
+		"contains": func(haystack, needle string) bool {
+			return strings.Contains(haystack, needle)
 		},
 	}
 }
