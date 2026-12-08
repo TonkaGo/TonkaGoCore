@@ -21,7 +21,7 @@ func NewPageEmailSender(mails *MailService) site.EmailSender {
 }
 
 func (s pageEmailSender) Send(ctx context.Context, message site.EmailMessage) (site.EmailReceipt, error) {
-	entry, err := s.mails.SendSystemDocument(ctx, message.DocumentID, message.Recipients, message.Data)
+	entry, err := s.mails.SendSystemDocument(ctx, message.DocumentID, message.Recipients, message.Bcc, message.Data)
 	if err != nil {
 		var unknown *mail.DeliveryUnknown
 		if errors.As(err, &unknown) {

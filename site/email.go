@@ -8,7 +8,9 @@ import (
 type EmailMessage struct {
 	DocumentID int64
 	Recipients []string
-	Data       map[string]any
+	// Bcc receives blind copies: envelope-only, no Bcc header.
+	Bcc  []string
+	Data map[string]any
 }
 
 type EmailReceipt struct {

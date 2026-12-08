@@ -22,6 +22,7 @@ type formView struct {
 	Token   string
 	Values  url.Values
 	Errors  map[string]string
+	Flash   string
 	Preview bool
 }
 
@@ -41,6 +42,62 @@ func (s *SiteRenderer) formCookieName() string {
 		return "__Host-tonkago-form"
 	}
 	return "tonkago-form"
+}
+
+// flashCookieName is the one-shot success message cookie (signed by
+// FormSecurity, cleared after the next read).
+func (s *SiteRenderer) flashCookieName() string {
+	if s.State.Config.CookieSecure {
+		return "__Host-tonkago-flash"
+	}
+	return "tonkago-flash"
+}
+
+// setFlashCookie signs the message into a short-lived cookie before the
+// redirect; the next GET shows it under .Form.Flash.
+func (s *SiteRenderer) setFlashCookie(w http.ResponseWriter, message string, now time.Time) {
+	security, err := s.formSecurity()
+	if err != nil {
+		slog.Warn("flash message not stored", "error", err)
+		return
+	}
+	value, err := security.SignFlash(message, now)
+	if err != nil {
+		slog.Warn("flash message not stored", "error", err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: s.flashCookieName(), Value: value, Path: "/", HttpOnly: true,
+		Secure: s.State.Config.CookieSecure, SameSite: http.SameSiteLaxMode,
+		MaxAge: int(service.FlashLifetime().Seconds()),
+	})
+}
+
+// readFlash verifies the flash cookie, returns the message and clears
+// the cookie for the response.
+func (s *SiteRenderer) readFlash(w http.ResponseWriter, r *http.Request) (string, bool) {
+	clear := func() {
+		http.SetCookie(w, &http.Cookie{
+			Name: s.flashCookieName(), Value: "", Path: "/", HttpOnly: true,
+			Secure: s.State.Config.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1,
+		})
+	}
+	cookie, err := r.Cookie(s.flashCookieName())
+	if err != nil || cookie.Value == "" {
+		return "", false
+	}
+	security, err := s.formSecurity()
+	if err != nil {
+		clear()
+		return "", false
+	}
+	message, ok := security.VerifyFlash(cookie.Value, time.Now())
+	if !ok {
+		clear()
+		return "", false
+	}
+	clear()
+	return message, true
 }
 
 func (s *SiteRenderer) issueForm(w http.ResponseWriter, r *http.Request, document *core.Document) (*formView, error) {
@@ -173,6 +230,9 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		slog.ErrorContext(r.Context(), "invalid form redirect", "error", err)
 		http.Error(w, "form processing failed", http.StatusInternalServerError)
 		return
+	}
+	if result.Flash != "" {
+		s.setFlashCookie(w, result.Flash, time.Now())
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }

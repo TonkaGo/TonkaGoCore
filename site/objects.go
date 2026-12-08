@@ -43,13 +43,16 @@ type ObjectReader interface {
 	ByPath(context.Context, string) (*Object, error)
 }
 
-// NewObject describes an unpublished object created by a protected form.
+// NewObject describes an object created by a protected form. Without
+// Published the object stays unpublished (system default); with
+// Published it goes live right after creation.
 type NewObject struct {
 	ParentID  *int64
 	Key       string
 	ClassKey  string
 	Data      map[string]any
 	SortIndex int
+	Published bool
 }
 
 type ObjectCreator interface {
@@ -62,8 +65,19 @@ type CreatedObject struct {
 	Path string
 }
 
-// FormObjects reads published objects and creates unpublished system objects.
+// FormObjects gives a protected form full object management with the
+// system identity: read published objects, create (optionally
+// published), manage folders and keys, publish and unpublish, update
+// validated data and delete (to the recycle bin). The controller
+// decides which classes and entries it touches; the host enforces
+// validation and system attribution.
 type FormObjects interface {
 	ObjectReader
 	ObjectCreator
+	EnsureFolder(ctx context.Context, path string) (int64, error)
+	UniqueKey(ctx context.Context, parentID *int64, base string) (string, error)
+	Publish(ctx context.Context, id int64) error
+	Unpublish(ctx context.Context, id int64) error
+	Update(ctx context.Context, id int64, data map[string]any) error
+	Delete(ctx context.Context, id int64) error
 }

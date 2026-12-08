@@ -314,6 +314,9 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := &formView{}
+	if flash, ok := s.readFlash(w, r); ok {
+		form.Flash = flash
+	}
 	if live.Document.Type == core.DocumentTypePage && s.State.PageControllers.HasForm(pageTemplate(live.Document)) {
 		form, err = s.issueForm(w, r, live.Document)
 		if err != nil {

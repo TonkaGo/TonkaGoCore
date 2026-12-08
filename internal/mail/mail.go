@@ -19,8 +19,11 @@ import (
 
 // Message is one outgoing email.
 type Message struct {
-	From     string
-	To       []string
+	From string
+	To   []string
+	// Bcc receives blind copies: envelope recipients only, never a
+	// Bcc header (renderRFC822 omits it on purpose).
+	Bcc      []string
 	ReplyTo  []string
 	Subject  string
 	HTMLBody string
@@ -116,6 +119,11 @@ func (smtpSender) Send(ctx context.Context, config Config, message Message) erro
 		return fmt.Errorf("smtp from: %w", err)
 	}
 	for _, recipient := range message.To {
+		if err := client.Rcpt(recipient); err != nil {
+			return fmt.Errorf("smtp rcpt %s: %w", recipient, err)
+		}
+	}
+	for _, recipient := range message.Bcc {
 		if err := client.Rcpt(recipient); err != nil {
 			return fmt.Errorf("smtp rcpt %s: %w", recipient, err)
 		}
