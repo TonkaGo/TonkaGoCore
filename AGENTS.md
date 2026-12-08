@@ -15,7 +15,43 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **Stand:** 2026-12-07
+- **Stand:** 2026-12-08
+- **In Arbeit — Pimcore-artiges Form-SDK (getestet, im
+  Core/Skeleton committet):** Das `site`-Contract gibt geschützten
+  Formularen die volle Objektverwaltung mit Systemidentität:
+  `EnsureFolder` (Ordnerpfad inkl. Anlage, Pimcore-
+  createFolderByPath), `UniqueKey` (Bereinigung + -2/-3-Suffixe gegen
+  alle Geschwister-Keys), `Publish`/`Unpublish`, `Update`
+  (validierte neue Version; veröffentliche Objekte bleiben live
+  unverändert bis zum nächsten Publish) und `Delete` (nur Papierkorb,
+  nie Hard-Delete). `NewObject.Published` legt Objekte direkt
+  veröffentlicht an. E-Mail-Contract um BCC erweitert (nur Envelope,
+  kein Bcc-Header; Debug-Umleitung gilt auch für BCC). Flash-Meldungen
+  als signiertes, einmal lesbares Cookie (`FormResult.Flash` →
+  `{{ .Form.Flash }}`, TTL 30 min). Template-Funcs (`dict`, `slice`,
+  `contains`) sind über `tonkago.TemplateFuncs()` exportiert. Tests
+  mit isoliertem PostgreSQL und ohne DB sind grün. Das Skeleton hat
+  die Formular-Bibliothek `forms/` (Feldtypen in Go, Parse/Bind,
+  Pimcore-artiges Save, Aktions-Dispatcher für Buttons), das
+  Umfrage-Demo (Anlegen/Bearbeiten/Löschen/Publish + Bestätigungsmail
+  mit BCC) und das Kontakt-Demo auf die Bibliothek umgestellt; die
+  Demo-Klassen kommen aus `scripts/demo-setup.sh`.
+- **Bundles:** TonkaGoShop (`/var/www/TonkaGoShop`) und das neue
+  TonkaGoNewsletter (`/var/www/TonkaGoNewsletter`) sind separate
+  Git-Repos als kompilierte Bundles (Shop-Muster: Manifest +
+  `/admin/plugins/{key}`-Handler) und im Skeleton via
+  `WithBundle` registriert. Der Shop-Bundle baut den kleinen öffentlichen
+  Shop (Katalog, Produktdetail, Direkt-Bestellung über die
+  Formular-Pipeline, Bestellungen als `shop_order`-Objekte,
+  Bestätigungsmail mit BCC); `demo-setup.sh` legt Shop-Klassen,
+  Beispielp produkte, Seiten und Bestätigungsdokument an. Newsletter
+  behält die Mechanik vorerst im Core (Consent, Empfänger, Queue);
+  die Übersiedlung in das Bundle folgt mit dem Bundle-SDK
+  (Host-Injection, Worker-Lebenszyklus, eigene Migrationen,
+  öffentliche Routen). Achtung: Ein Hintergrund-Agent (Copilot)
+  committet regelmäßig Snapshots und hat zwischenzeitlich
+  Arbeitsdateien geleert/verworfen; der Zustand vor dem Reapply liegt
+  im Stash `agent-state-backup-before-forms-reapply`.
 - **Studio-Zwischenstand:** Die rechte Dokument-Sidebar hat eine links
   angeordnete Symbolleiste und eine Block-Palette mit Klick und Drag-and-drop.
   Build, Tests und isolierte Vorschau sind geprüft; die laufende Instanz
