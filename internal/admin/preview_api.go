@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -80,8 +81,9 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 			"Navigation": state.Documents.Navigation(r.Context(), document),
 			"Subject":    document.EmailSubject,
 			"Data":       map[string]any{},
-			"Form":       map[string]any{"Token": "", "Preview": true},
-			"SiteName":   state.Settings.ValueOf(r.Context(), "site_name"),
+			"Form": map[string]any{"Token": "", "Preview": true,
+				"Values": url.Values{}, "Errors": map[string]string{}},
+			"SiteName": state.Settings.ValueOf(r.Context(), "site_name"),
 		}
 		if document.Type == core.DocumentTypePage {
 			controllerData, controllerErr := state.PageControllers.Execute(r.Context(), templateName, site.PageRequest{
