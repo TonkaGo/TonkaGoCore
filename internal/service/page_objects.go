@@ -43,7 +43,67 @@ func (c pageObjectCreator) Create(ctx context.Context, input site.NewObject) (si
 	if err != nil {
 		return site.CreatedObject{}, fmt.Errorf("create form object: %w", err)
 	}
+	if input.Published {
+		if _, err := c.objects.PublishSystemObject(ctx, object.ID); err != nil {
+			return site.CreatedObject{}, fmt.Errorf("publish form object: %w", err)
+		}
+	}
 	return site.CreatedObject{ID: object.ID, Key: object.Key, Path: object.Path}, nil
+}
+
+// EnsureFolder resolves the path to a folder, creating missing levels
+// (Pimcore-style createFolderByPath).
+func (c pageObjectCreator) EnsureFolder(ctx context.Context, path string) (int64, error) {
+	folder, err := c.objects.EnsureSystemFolderByPath(ctx, path)
+	if err != nil {
+		return 0, fmt.Errorf("ensure folder %q: %w", path, err)
+	}
+	return folder.ID, nil
+}
+
+// UniqueKey sanitizes a base key and appends -2, -3 ... until it is
+// free among the parent's children (Pimcore-style getValidKey).
+func (c pageObjectCreator) UniqueKey(ctx context.Context, parentID *int64, base string) (string, error) {
+	key, err := c.objects.UniqueSystemKey(ctx, parentID, base)
+	if err != nil {
+		return "", fmt.Errorf("unique key: %w", err)
+	}
+	return key, nil
+}
+
+// Publish makes an object live with the system identity.
+func (c pageObjectCreator) Publish(ctx context.Context, id int64) error {
+	if _, err := c.objects.PublishSystemObject(ctx, id); err != nil {
+		return fmt.Errorf("publish form object %d: %w", id, err)
+	}
+	return nil
+}
+
+// Unpublish takes an object offline with the system identity.
+func (c pageObjectCreator) Unpublish(ctx context.Context, id int64) error {
+	if _, err := c.objects.UnpublishSystemObject(ctx, id); err != nil {
+		return fmt.Errorf("unpublish form object %d: %w", id, err)
+	}
+	return nil
+}
+
+// Update writes validated data as a new version with the system
+// identity; a published object keeps its live content until the next
+// publish.
+func (c pageObjectCreator) Update(ctx context.Context, id int64, data map[string]any) error {
+	if _, err := c.objects.UpdateSystemObject(ctx, id, data); err != nil {
+		return fmt.Errorf("update form object %d: %w", id, err)
+	}
+	return nil
+}
+
+// Delete moves an object to the recycle bin with the system identity
+// (never a hard delete from a public form).
+func (c pageObjectCreator) Delete(ctx context.Context, id int64) error {
+	if err := c.objects.DeleteSystemObject(ctx, id); err != nil {
+		return fmt.Errorf("delete form object %d: %w", id, err)
+	}
+	return nil
 }
 
 func (r pageObjectReader) List(ctx context.Context, filter site.ObjectFilter) (site.ObjectPage, error) {

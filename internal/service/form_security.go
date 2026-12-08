@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"net"
@@ -14,6 +15,12 @@ import (
 )
 
 const formTokenLifetime = 2 * time.Hour
+
+const (
+	flashLifetime  = 30 * time.Minute
+	maxFlashRunes  = 500
+	flashSeparator = "."
+)
 
 // FormSecurity signs browser-bound form tokens and rate-limit keys.
 type FormSecurity struct {
@@ -78,6 +85,61 @@ func (s *FormSecurity) VerifyToken(nonce, token, host string, documentID int64, 
 
 func (s *FormSecurity) RateKey(address netip.Addr, documentID int64) string {
 	return s.sign("form-rate-limit", address.Unmap().String(), strconv.FormatInt(documentID, 10))
+}
+
+// FlashLifetime reports how long a flash cookie stays valid (cookie
+// MaxAge uses the same duration).
+func FlashLifetime() time.Duration { return flashLifetime }
+
+// SignFlash turns a short one-shot success message into a signed,
+// expiring cookie value (the form equivalent of Pimcore's flash
+// messages).
+func (s *FormSecurity) SignFlash(message string, now time.Time) (string, error) {
+	runes := []rune(message)
+	if len(runes) == 0 || len(runes) > maxFlashRunes {
+		return "", fmt.Errorf("invalid flash message length")
+	}
+	if strings.ContainsAny(message, "\x00\r\n") {
+		return "", fmt.Errorf("invalid flash message")
+	}
+	payload := base64.RawURLEncoding.EncodeToString([]byte(message))
+	timestamp := strconv.FormatInt(now.Unix(), 10)
+	signature := s.sign("form-flash", timestamp, payload)
+	return timestamp + flashSeparator + payload + flashSeparator + signature, nil
+}
+
+// VerifyFlash validates a flash cookie value and returns the message.
+// The cookie is one-shot: the reader clears it afterwards.
+func (s *FormSecurity) VerifyFlash(value string, now time.Time) (string, bool) {
+	timestamp, rest, ok := strings.Cut(value, flashSeparator)
+	if !ok {
+		return "", false
+	}
+	payload, signature, ok := strings.Cut(rest, flashSeparator)
+	if !ok {
+		return "", false
+	}
+	issued, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil || len(signature) != sha256.Size*2 {
+		return "", false
+	}
+	when := time.Unix(issued, 0)
+	if when.After(now) || now.Sub(when) > flashLifetime {
+		return "", false
+	}
+	expected := s.sign("form-flash", timestamp, payload)
+	if !hmac.Equal([]byte(signature), []byte(expected)) {
+		return "", false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(payload)
+	if err != nil {
+		return "", false
+	}
+	message := string(raw)
+	if message == "" || len([]rune(message)) > maxFlashRunes {
+		return "", false
+	}
+	return message, true
 }
 
 // FormClientIP trusts X-Forwarded-For only through explicitly trusted peers.

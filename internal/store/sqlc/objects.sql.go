@@ -20,6 +20,23 @@ func (q *Queries) CountObjectChildren(ctx context.Context, parentID *int64) (int
 	return count, err
 }
 
+const countObjectKey = `-- name: CountObjectKey :one
+SELECT count(*) FROM objects
+WHERE key = $1 AND parent_id IS NOT DISTINCT FROM CAST($2 AS bigint)
+`
+
+type CountObjectKeyParams struct {
+	Key      string
+	ParentID *int64
+}
+
+func (q *Queries) CountObjectKey(ctx context.Context, arg CountObjectKeyParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countObjectKey, arg.Key, arg.ParentID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countObjectsOfClass = `-- name: CountObjectsOfClass :one
 SELECT count(*) FROM objects WHERE class_id = $1
 `

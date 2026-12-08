@@ -258,6 +258,19 @@ func (r *Objects) CountChildren(ctx context.Context, id int64) (int, error) {
 	return int(count), nil
 }
 
+// CountObjectKey reports objects with a given key among the parent's
+// children; parentID nil counts root objects.
+func (r *Objects) CountObjectKey(ctx context.Context, parentID *int64, key string) (int, error) {
+	count, err := r.queries.CountObjectKey(ctx, sqlc.CountObjectKeyParams{
+		ParentID: parentID,
+		Key:      key,
+	})
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return int(count), nil
+}
+
 // SaveVersion applies a versioned change in one transaction: it locks the
 // object row, checks optimistic concurrency, allocates the next version
 // number, honours the no-duplicate rule for save versions, writes the

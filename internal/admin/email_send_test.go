@@ -130,10 +130,13 @@ func TestEmailTemplateEscapesFormData(t *testing.T) {
 		func(_ context.Context, document *core.Document, _ []core.DocumentEditable, _ string, data map[string]any) (string, error) {
 			return templates.Render(document.Template, map[string]any{"Data": data})
 		}, documents)
-	_, err = mails.SendSystemDocument(context.Background(), 1, []string{"recipient@example.test"}, map[string]any{"Message": "<script>alert(1)</script>"})
+	_, err = mails.SendSystemDocument(context.Background(), 1, []string{"recipient@example.test"}, []string{"blind@example.test"}, map[string]any{"Message": "<script>alert(1)</script>"})
 	if err != nil || len(sender.messages) != 1 || strings.Contains(sender.messages[0].HTMLBody, "<script>") ||
 		!strings.Contains(sender.messages[0].HTMLBody, "&lt;script&gt;") {
 		t.Fatalf("escaped message = %+v, error %v", sender.messages, err)
+	}
+	if len(sender.messages[0].Bcc) != 1 || sender.messages[0].Bcc[0] != "blind@example.test" {
+		t.Fatalf("bcc = %+v", sender.messages[0].Bcc)
 	}
 }
 

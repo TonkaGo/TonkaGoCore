@@ -88,24 +88,24 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 			return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
 		}
 	}
-	return s.sendDocument(ctx, &userID, documentID, recipients, nil, false)
+	return s.sendDocument(ctx, &userID, documentID, recipients, nil, nil, false)
 }
 
 // SendSystemDocument sends a published email document to explicitly selected
 // recipients. Callers must authorize and protect the operation themselves.
-func (s *MailService) SendSystemDocument(ctx context.Context, documentID int64, recipients []string, data map[string]any) (store.EmailLogEntry, error) {
+func (s *MailService) SendSystemDocument(ctx context.Context, documentID int64, recipients []string, bcc []string, data map[string]any) (store.EmailLogEntry, error) {
 	if len(recipients) == 0 {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
 	}
-	for _, recipient := range recipients {
+	for _, recipient := range append(append([]string{}, recipients...), bcc...) {
 		if !validMailbox(recipient) {
 			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Empfängeradresse", core.ErrInvalid)
 		}
 	}
-	return s.sendDocument(ctx, nil, documentID, recipients, data, true)
+	return s.sendDocument(ctx, nil, documentID, recipients, bcc, data, true)
 }
 
-func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, data map[string]any, system bool) (store.EmailLogEntry, error) {
+func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, bcc []string, data map[string]any, system bool) (store.EmailLogEntry, error) {
 	if !s.Enabled() {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP ist nicht konfiguriert (TONKAGO_SMTP_HOST)", core.ErrInvalid)
 	}
@@ -143,6 +143,10 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 	if err != nil {
 		return store.EmailLogEntry{}, err
 	}
+	bcc, err = s.deliveryRecipients(bcc)
+	if err != nil {
+		return store.EmailLogEntry{}, err
+	}
 
 	bodyHTML, err := s.renderBody(ctx, document, data)
 	if err != nil {
@@ -152,6 +156,7 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 	message := mail.Message{
 		From:     from,
 		To:       recipients,
+		Bcc:      bcc,
 		ReplyTo:  parseAddresses(document.EmailReplyTo),
 		Subject:  document.EmailSubject,
 		HTMLBody: bodyHTML,

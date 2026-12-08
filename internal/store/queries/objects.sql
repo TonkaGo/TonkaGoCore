@@ -48,6 +48,10 @@ ORDER BY sort_index, key;
 -- name: CountObjectChildren :one
 SELECT count(*) FROM objects WHERE parent_id = $1;
 
+-- name: CountObjectKey :one
+SELECT count(*) FROM objects
+WHERE key = sqlc.arg('key') AND parent_id IS NOT DISTINCT FROM CAST(sqlc.narg('parent_id') AS bigint);
+
 -- name: UpdateObjectContent :one
 UPDATE objects SET data = $2, published = $3, updated_at = now()
 WHERE id = $1

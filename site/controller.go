@@ -36,9 +36,12 @@ type FormRequest struct {
 }
 
 // FormResult either returns field errors for redisplay or a local redirect.
+// Flash stores a short success message; the host signs it into a cookie
+// and the next page render shows it under .Form.Flash (then clears it).
 type FormResult struct {
 	Errors   map[string]string
 	Redirect string
+	Flash    string
 }
 
 type FormController func(context.Context, FormRequest) (FormResult, error)
