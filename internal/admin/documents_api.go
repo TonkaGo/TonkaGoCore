@@ -87,17 +87,18 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 		rows := make([]map[string]any, 0, len(sites))
 		for _, site := range sites {
 			rows = append(rows, map[string]any{
-				"id":                      site.ID,
-				"key":                     site.Key,
-				"name":                    site.Name,
-				"default_language":        site.DefaultLanguage,
-				"root_document_id":        site.RootDocumentID,
-				"is_default":              site.IsDefault,
-				"is_effective_default":    defaultSite != nil && defaultSite.ID == site.ID,
-				"domains":                 site.Domains,
-				"error_document_id":       site.ErrorDocumentID,
-				"redirect_to_main_domain": site.RedirectToMainDomain,
-				"error_documents":         site.ErrorDocuments,
+				"id":                       site.ID,
+				"key":                      site.Key,
+				"name":                     site.Name,
+				"default_language":         site.DefaultLanguage,
+				"root_document_id":         site.RootDocumentID,
+				"is_default":               site.IsDefault,
+				"is_effective_default":     defaultSite != nil && defaultSite.ID == site.ID,
+				"domains":                  site.Domains,
+				"error_document_id":        site.ErrorDocumentID,
+				"redirect_to_main_domain":  site.RedirectToMainDomain,
+				"redirect_unknown_domains": site.RedirectUnknownDomains,
+				"error_documents":          site.ErrorDocuments,
 			})
 		}
 		writeJSON(w, http.StatusOK, rows)

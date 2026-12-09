@@ -165,12 +165,13 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			RootDocumentID       *int64            `json:"root_document_id"`
-			Domains              []string          `json:"domains"`
-			ErrorDocumentID      json.RawMessage   `json:"error_document_id"`
-			RedirectToMainDomain *bool             `json:"redirect_to_main_domain"`
-			ErrorDocuments       *map[string]int64 `json:"error_documents"`
-			IsDefault            *bool             `json:"is_default"`
+			RootDocumentID         *int64            `json:"root_document_id"`
+			Domains                []string          `json:"domains"`
+			ErrorDocumentID        json.RawMessage   `json:"error_document_id"`
+			RedirectToMainDomain   *bool             `json:"redirect_to_main_domain"`
+			ErrorDocuments         *map[string]int64 `json:"error_documents"`
+			IsDefault              *bool             `json:"is_default"`
+			RedirectUnknownDomains *bool             `json:"redirect_unknown_domains"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -184,12 +185,13 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			}
 		}
 		update := service.SiteUpdate{
-			RootDocumentID:       request.RootDocumentID,
-			ErrorDocumentID:      errorDocumentID,
-			ClearErrorDocument:   string(request.ErrorDocumentID) == "null",
-			RedirectToMainDomain: request.RedirectToMainDomain,
-			IsDefault:            request.IsDefault,
-			ErrorDocuments:       nil,
+			RootDocumentID:         request.RootDocumentID,
+			ErrorDocumentID:        errorDocumentID,
+			ClearErrorDocument:     string(request.ErrorDocumentID) == "null",
+			RedirectToMainDomain:   request.RedirectToMainDomain,
+			IsDefault:              request.IsDefault,
+			RedirectUnknownDomains: request.RedirectUnknownDomains,
+			ErrorDocuments:         nil,
 		}
 		if request.Domains != nil {
 			update.Domains = &request.Domains
@@ -203,16 +205,17 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"id":                      site.ID,
-			"key":                     site.Key,
-			"name":                    site.Name,
-			"default_language":        site.DefaultLanguage,
-			"root_document_id":        site.RootDocumentID,
-			"is_default":              site.IsDefault,
-			"domains":                 site.Domains,
-			"error_document_id":       site.ErrorDocumentID,
-			"redirect_to_main_domain": site.RedirectToMainDomain,
-			"error_documents":         site.ErrorDocuments,
+			"id":                       site.ID,
+			"key":                      site.Key,
+			"name":                     site.Name,
+			"default_language":         site.DefaultLanguage,
+			"root_document_id":         site.RootDocumentID,
+			"is_default":               site.IsDefault,
+			"domains":                  site.Domains,
+			"error_document_id":        site.ErrorDocumentID,
+			"redirect_to_main_domain":  site.RedirectToMainDomain,
+			"redirect_unknown_domains": site.RedirectUnknownDomains,
+			"error_documents":          site.ErrorDocuments,
 		})
 	}
 }
@@ -224,12 +227,13 @@ func apiCreateSite(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			RootDocumentID       int64            `json:"root_document_id"`
-			Domains              []string         `json:"domains"`
-			ErrorDocumentID      *int64           `json:"error_document_id"`
-			RedirectToMainDomain *bool            `json:"redirect_to_main_domain"`
-			ErrorDocuments       map[string]int64 `json:"error_documents"`
-			IsDefault            *bool            `json:"is_default"`
+			RootDocumentID         int64            `json:"root_document_id"`
+			Domains                []string         `json:"domains"`
+			ErrorDocumentID        *int64           `json:"error_document_id"`
+			RedirectToMainDomain   *bool            `json:"redirect_to_main_domain"`
+			ErrorDocuments         map[string]int64 `json:"error_documents"`
+			IsDefault              *bool            `json:"is_default"`
+			RedirectUnknownDomains *bool            `json:"redirect_unknown_domains"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -238,7 +242,7 @@ func apiCreateSite(state *service.AppState) http.HandlerFunc {
 		site, err := state.Documents.CreateSite(r.Context(), access, request.RootDocumentID, service.SiteUpdate{
 			Domains: &request.Domains, ErrorDocumentID: request.ErrorDocumentID,
 			RedirectToMainDomain: request.RedirectToMainDomain, ErrorDocuments: request.ErrorDocuments,
-			IsDefault: request.IsDefault,
+			IsDefault: request.IsDefault, RedirectUnknownDomains: request.RedirectUnknownDomains,
 		})
 		if err != nil {
 			respondError(w, r, err)

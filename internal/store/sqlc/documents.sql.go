@@ -328,23 +328,26 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 
 const insertSite = `-- name: InsertSite :one
 INSERT INTO sites (key, name, default_language, root_document_id, domains,
-  error_document_id, redirect_to_main_domain, error_documents, is_default)
+  error_document_id, redirect_to_main_domain, error_documents, is_default,
+  redirect_unknown_domains)
 VALUES ($1, $2, $3,
   $4, $5, $6,
-  $7, $8, $9)
+  $7, $8, $9,
+  $10)
 RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains
 `
 
 type InsertSiteParams struct {
-	Key                  string
-	Name                 string
-	DefaultLanguage      *string
-	RootDocumentID       *int64
-	Domains              []string
-	ErrorDocumentID      *int64
-	RedirectToMainDomain bool
-	ErrorDocuments       []byte
-	IsDefault            bool
+	Key                    string
+	Name                   string
+	DefaultLanguage        *string
+	RootDocumentID         *int64
+	Domains                []string
+	ErrorDocumentID        *int64
+	RedirectToMainDomain   bool
+	ErrorDocuments         []byte
+	IsDefault              bool
+	RedirectUnknownDomains bool
 }
 
 func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, error) {
@@ -358,6 +361,7 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		arg.RedirectToMainDomain,
 		arg.ErrorDocuments,
 		arg.IsDefault,
+		arg.RedirectUnknownDomains,
 	)
 	var i Site
 	err := row.Scan(
@@ -945,24 +949,26 @@ UPDATE sites SET
   redirect_to_main_domain = $4,
   error_documents = $5,
   is_default = $6,
+  redirect_unknown_domains = $7,
   revision = revision + 1,
-  name = COALESCE($7, name),
-  default_language = COALESCE($8, default_language)
-WHERE id = $9 AND revision = $10
+  name = COALESCE($8, name),
+  default_language = COALESCE($9, default_language)
+WHERE id = $10 AND revision = $11
 RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains
 `
 
 type UpdateSiteParams struct {
-	RootDocumentID       *int64
-	Domains              []string
-	ErrorDocumentID      *int64
-	RedirectToMainDomain bool
-	ErrorDocuments       []byte
-	IsDefault            bool
-	Name                 string
-	DefaultLanguage      *string
-	ID                   int64
-	Revision             int64
+	RootDocumentID         *int64
+	Domains                []string
+	ErrorDocumentID        *int64
+	RedirectToMainDomain   bool
+	ErrorDocuments         []byte
+	IsDefault              bool
+	RedirectUnknownDomains bool
+	Name                   string
+	DefaultLanguage        *string
+	ID                     int64
+	Revision               int64
 }
 
 func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, error) {
@@ -973,6 +979,7 @@ func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, e
 		arg.RedirectToMainDomain,
 		arg.ErrorDocuments,
 		arg.IsDefault,
+		arg.RedirectUnknownDomains,
 		arg.Name,
 		arg.DefaultLanguage,
 		arg.ID,

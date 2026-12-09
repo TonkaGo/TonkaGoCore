@@ -450,6 +450,7 @@ func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (
 			RootDocumentID: site.RootDocumentID, Domains: site.Domains,
 			ErrorDocumentID: site.ErrorDocumentID, RedirectToMainDomain: site.RedirectToMainDomain,
 			ErrorDocuments: errorDocuments, IsDefault: site.IsDefault,
+			RedirectUnknownDomains: site.RedirectUnknownDomains,
 		})
 	} else {
 		row, err = queries.UpdateSite(ctx, sqlc.UpdateSiteParams{
@@ -457,6 +458,7 @@ func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (
 			RootDocumentID: site.RootDocumentID, Domains: site.Domains,
 			ErrorDocumentID: site.ErrorDocumentID, RedirectToMainDomain: site.RedirectToMainDomain,
 			ErrorDocuments: errorDocuments, IsDefault: site.IsDefault, Revision: site.Revision,
+			RedirectUnknownDomains: site.RedirectUnknownDomains,
 		})
 	}
 	if err != nil {
@@ -485,17 +487,18 @@ func mapSite(row sqlc.Site) core.Site {
 		_ = json.Unmarshal(row.ErrorDocuments, &errorDocuments)
 	}
 	return core.Site{
-		ID:                   row.ID,
-		Key:                  row.Key,
-		Name:                 row.Name,
-		DefaultLanguage:      derefString(row.DefaultLanguage),
-		RootDocumentID:       row.RootDocumentID,
-		IsDefault:            row.IsDefault,
-		Revision:             row.Revision,
-		Domains:              row.Domains,
-		ErrorDocumentID:      row.ErrorDocumentID,
-		RedirectToMainDomain: row.RedirectToMainDomain,
-		ErrorDocuments:       errorDocuments,
+		ID:                     row.ID,
+		Key:                    row.Key,
+		Name:                   row.Name,
+		DefaultLanguage:        derefString(row.DefaultLanguage),
+		RootDocumentID:         row.RootDocumentID,
+		IsDefault:              row.IsDefault,
+		Revision:               row.Revision,
+		Domains:                row.Domains,
+		ErrorDocumentID:        row.ErrorDocumentID,
+		RedirectToMainDomain:   row.RedirectToMainDomain,
+		ErrorDocuments:         errorDocuments,
+		RedirectUnknownDomains: row.RedirectUnknownDomains,
 	}
 }
 

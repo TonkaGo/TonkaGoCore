@@ -1336,13 +1336,14 @@ func (s *DocumentService) UpdateSiteRoot(ctx context.Context, access core.UserAc
 
 // SiteUpdate carries one site update (nil pointers keep the values).
 type SiteUpdate struct {
-	RootDocumentID       *int64
-	Domains              *[]string
-	ErrorDocumentID      *int64
-	ClearErrorDocument   bool
-	RedirectToMainDomain *bool
-	ErrorDocuments       map[string]int64
-	IsDefault            *bool
+	RootDocumentID         *int64
+	Domains                *[]string
+	ErrorDocumentID        *int64
+	ClearErrorDocument     bool
+	RedirectToMainDomain   *bool
+	ErrorDocuments         map[string]int64
+	IsDefault              *bool
+	RedirectUnknownDomains *bool
 }
 
 const siteDomainPattern = `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`
@@ -1448,6 +1449,9 @@ func applySiteUpdate(site *core.Site, update SiteUpdate) error {
 	}
 	if update.RedirectToMainDomain != nil {
 		site.RedirectToMainDomain = *update.RedirectToMainDomain
+	}
+	if update.RedirectUnknownDomains != nil {
+		site.RedirectUnknownDomains = *update.RedirectUnknownDomains
 	}
 	if update.ErrorDocuments != nil {
 		site.ErrorDocuments = update.ErrorDocuments
