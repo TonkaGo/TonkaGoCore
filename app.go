@@ -1,5 +1,5 @@
 // Run executes the tonkago CLI: serve, migrate, user management and
-// cache clear (ARCHITECTURE.md §15). Client projects bootstrap it from
+// cache clear (ARCHITECTURE.md Ãƒâ€šÃ‚Â§15). Client projects bootstrap it from
 // their thin cmd main (skeleton).
 package tonkago
 
@@ -102,7 +102,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 func cacheClear(ctx context.Context, stdout io.Writer) error {
 	cacheURL := os.Getenv("TONKAGO_CACHE_URL")
 	if cacheURL == "" {
-		_, _ = fmt.Fprintln(stdout, "cache: no Redis configured (TONKAGO_CACHE_URL) — the in-process memory cache resets on restart")
+		_, _ = fmt.Fprintln(stdout, "cache: no Redis configured (TONKAGO_CACHE_URL) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the in-process memory cache resets on restart")
 		return nil
 	}
 	appCache, err := cache.NewRedis(ctx, cacheURL, "tonkago:")
@@ -182,7 +182,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 
 	// Lifecycle hooks: host options and bundles veto (before) or
 	// observe (after) element mutations (ARCHITECTURE.md
-	// §Erweiterbarkeit).
+	// Ãƒâ€šÃ‚Â§Erweiterbarkeit).
 	hookRegistry := hooks.NewRegistry()
 	if err := registerHooks(hookRegistry, hookRegistrations); err != nil {
 		return err
@@ -241,7 +241,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		return fmt.Errorf("loading bricks: %w", err)
 	}
 	if len(bricksRegistry.Types()) == 0 {
-		slog.Warn("no bricks found — clone github.com/TonkaGo/TonkaGoBricks into TONKAGO_BRICKS_DIR (skeleton: templates/areas)",
+		slog.Warn("no bricks found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â clone github.com/TonkaGo/TonkaGoBricks into TONKAGO_BRICKS_DIR (skeleton: templates/areas)",
 			"dir", config.BricksDir)
 	}
 	editablesRegistry, err := editables.LoadEditables(config.EditablesDir)
@@ -269,7 +269,8 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	assetVersions := store.NewAssets(queries)
 	objects.SetRelationTargets(assetVersions, store.NewDocuments(pool, queries))
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
-	documents := service.NewDocumentService(store.NewDocuments(pool, queries), store.NewVersions(queries))
+	documentStore := store.NewDocuments(pool, queries)
+	documents := service.NewDocumentService(documentStore, store.NewVersions(queries))
 	documents.SetBrickAssets(assets)
 	documents.SetHooks(hookRegistry)
 	objects.SetHooks(hookRegistry)
@@ -488,6 +489,19 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	documents.SetBricks(bricksRegistry)
 	objects.SetSchedulesCleanup(state.Schedules.CleanupElement)
 
+	// Newsletter pipeline: recipient selection, campaign start (frozen
+	// snapshots) and the management view. The dispatcher below drains
+	// the queue; the global throttle enforces the hourly send rate.
+	if state.Mails != nil {
+		newsletterQueue := store.NewNewsletterQueue(pool, queries)
+		state.NewsletterSelector = service.NewNewsletterRecipientSelector(
+			store.NewNewsletterRecipientSource(pool, queries), classes, documents)
+		state.NewsletterCampaigns = service.NewNewsletterCampaignService(
+			state.NewsletterSelector, state.Mails, documentStore, newsletterQueue)
+		state.NewsletterManagement = service.NewNewsletterManagement(newsletterQueue, documents)
+		state.NewsletterWorker = service.NewNewsletterWorker(newsletterQueue, state.Mails)
+	}
+
 	// Bundle host: the public service surface bundles may call. Injected
 	// into HostAware bundles before any handler runs.
 	host := &bundleHost{objects: objects, classes: classes, mails: state.Mails}
@@ -581,6 +595,13 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	// 30 seconds (planned publishing; the shutdown context stops it).
 	if state.Schedules != nil {
 		go runScheduleDispatcher(ctx, state)
+	}
+	// Newsletter dispatcher: drain the queue every 10 seconds while the
+	// hourly limit allows (0 disables the dispatcher entirely).
+	if state.NewsletterWorker != nil && config.NewsletterHourlyLimit > 0 {
+		go service.RunNewsletterDispatcher(ctx, func(ctx context.Context) (bool, error) {
+			return state.NewsletterWorker.ProcessOne(ctx, config.NewsletterHourlyLimit)
+		}, 10*time.Second)
 	}
 	// Version cleanup: hourly, advisory-locked, first run reports only.
 	if state.Versions != nil {
