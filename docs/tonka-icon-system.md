@@ -4,10 +4,9 @@ Das Tonka Icon System ist ein zentrales, erweiterbares Icon-Management für das 
 
 ## Übersicht
 
-Alle Icons im Studio sind zentral in `studio/src/studio/ui/tonka-icons.ts` definiert. Dies ermöglicht:
-- **Konsistente Verwendung**: Ein Icon hat überall gleiche Darstellung
-- **Einfache Erweiterung**: Neue Icons hinzufügen ohne Code-Änderungen in Komponenten
-- **Zukünftige Icon Font**: Kann später auf webfont-basierte Ligatures migriert werden
+Die Link-Icons sind in `studio/src/studio/ui/tonka-icons.ts` als Ligaturen
+der lokal ausgelieferten Material-Symbols-Schrift definiert. Andere
+Studio-Bereiche sind noch nicht vollständig auf diese Registry umgestellt.
 
 ## Aktuelle Icons
 
@@ -21,9 +20,10 @@ Alle Icons im Studio sind zentral in `studio/src/studio/ui/tonka-icons.ts` defin
 ### In iframe-Editoren (direktes DOM)
 ```typescript
 // In IframeLayoutEditor.tsx
-const svgString = getTonkaIcon("pencil");
-button.innerHTML = `<svg>...${svgString}</svg>`;
+button.textContent = getTonkaIcon("pencil");
 ```
+Der Iframe muss die Schrift und Ligatur-Stile selbst laden; der
+Dokumenteditor verwendet dazu die von Vite aufgelöste Schrift-URL.
 
 ### In React-Komponenten
 ```typescript
@@ -36,10 +36,7 @@ export function MyComponent() {
 
 ## Icon hinzufügen
 
-1. **SVG-Pfad vorbereiten**
-2. **In `tonka-icons.ts` eintragen**
-3. **Verwenden mit `getTonkaIcon()` oder `<TonkaIcon />`**
-
-## Icon Font Integration (zukünftig)
-
-Vorbereitet für webfont-basierte Icon Ligatures.
+1. Prüfen, ob die Ligatur in `material-symbols-subset.woff2` enthalten ist;
+   andernfalls die Schrift um das Symbol erweitern.
+2. Name und Ligatur in `tonka-icons.ts` eintragen.
+3. Mit `getTonkaIcon()` oder `<TonkaIcon />` verwenden.
