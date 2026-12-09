@@ -41,6 +41,8 @@ type Manifest struct {
 	Description string            `json:"description,omitempty"`
 	Fields      []core.BrickField `json:"fields"`
 	Settings    []core.BrickField `json:"settings,omitempty"`
+	CSS         []string          `json:"css,omitempty"`
+	Scripts     []string          `json:"scripts,omitempty"`
 }
 
 // Registry holds loaded types with their parsed view templates. It is
@@ -62,6 +64,10 @@ var embedded embed.FS
 
 // keyPattern constrains keys to filesystem- and CSS-safe ids.
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+
+// assetFilePattern constrains brick asset file names to simple
+// lowercase css/js file names (no directories, no dotfiles).
+var assetFilePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]*\.(css|js)$`)
 
 // LoadBricks builds the brick registry from the brick directory only.
 // LoadAreaBricks builds the brick registry from the brick directory
@@ -322,6 +328,16 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		slog.Warn("extension without fields, skipped", "type", key)
 		return
 	}
+	// Asset file names must be simple names next to render.html; the
+	// site serves them under /brick-assets/{key}/{file} (no paths).
+	for _, list := range [][]string{manifest.CSS, manifest.Scripts} {
+		for _, file := range list {
+			if !assetFilePattern.MatchString(file) {
+				slog.Warn("extension asset file name invalid, skipped", "type", key, "file", file)
+				return
+			}
+		}
+	}
 	names := make(map[string]bool, len(manifest.Fields)+len(manifest.Settings))
 	for _, field := range manifest.Fields {
 		names[field.Name] = true
@@ -394,6 +410,8 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		Description: manifest.Description,
 		Fields:      manifest.Fields,
 		Settings:    manifest.Settings,
+		CSS:         manifest.CSS,
+		Scripts:     manifest.Scripts,
 	}
 	r.templates[key] = view
 }

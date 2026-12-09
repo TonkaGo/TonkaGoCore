@@ -42,6 +42,57 @@ type DocumentView struct {
 	ctx               context.Context
 	assetFolderImages func(context.Context, int64) ([]int64, error)
 	responsiveSources func(context.Context, string, string) (AssetSources, error)
+	usedBricks        []string
+	seenBricks        map[string]bool
+	brickAssets       map[string]*core.BrickType
+}
+
+// trackBrick records one used brick type for the asset collection.
+func (v *DocumentView) trackBrick(definition core.BrickType) {
+	if len(definition.CSS) == 0 && len(definition.Scripts) == 0 {
+		return
+	}
+	if v.seenBricks == nil {
+		v.seenBricks = map[string]bool{}
+		v.brickAssets = map[string]*core.BrickType{}
+	}
+	if v.seenBricks[definition.Key] {
+		return
+	}
+	v.seenBricks[definition.Key] = true
+	v.usedBricks = append(v.usedBricks, definition.Key)
+	v.brickAssets[definition.Key] = &definition
+}
+
+// brickAssetURLs collects one asset list in order of use.
+func (v *DocumentView) brickAssetURLs(files func(core.BrickType) []string) []string {
+	if v.brickAssets == nil {
+		return nil
+	}
+	urls := make([]string, 0, len(v.usedBricks))
+	seen := map[string]bool{}
+	for _, key := range v.usedBricks {
+		definition := v.brickAssets[key]
+		for _, file := range files(*definition) {
+			url := "/brick-assets/" + key + "/" + file
+			if !seen[url] {
+				seen[url] = true
+				urls = append(urls, url)
+			}
+		}
+	}
+	return urls
+}
+
+// BrickCSS returns the /brick-assets/{key}/{file} URLs of the css files
+// declared by the brick types used on this page (order of use).
+func (v *DocumentView) BrickCSS() []string {
+	return v.brickAssetURLs(func(t core.BrickType) []string { return t.CSS })
+}
+
+// BrickScripts returns the script URLs declared by the used brick types.
+func (v *DocumentView) BrickScripts() []string {
+	return v.brickAssetURLs(func(t core.BrickType) []string { return t.Scripts })
 }
 
 type AssetSources struct {
@@ -173,6 +224,15 @@ func typeOf(kind string) string {
 	default:
 		return kind
 	}
+}
+
+// Custom places an editable of any registry type by its kind key
+// (e.g. a disk-loaded custom editable type) without a dedicated method
+// (ARCHITECTURE.md §Erweiterbarkeit). The kind must match the registry
+// key (lowercase identifiers); unknown kinds render as the registry
+// fallback.
+func (v *DocumentView) Custom(kind, name string, options ...Options) template.HTML {
+	return v.renderTyped(strings.ToLower(kind), name, options)
 }
 
 // Input places a one-line text editable.
@@ -350,6 +410,7 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 		var folderImageIDs []int64
 		folderSelected := false
 		if definition, ok := v.bricks.Type(brickType); ok {
+			v.trackBrick(definition)
 			copyData := make(map[string]any, len(data))
 			for key, value := range data {
 				copyData[key] = value

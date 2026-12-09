@@ -244,13 +244,13 @@ paths:
         "401": { description: No session }
   /fieldtypes:
     get:
-      summary: Registered field types of the schema
+      summary: Registered field types of the schema (descriptors)
       operationId: listFieldTypes
       security:
         - sessionCookie: []
       responses:
         "200":
-          description: Field types with their option requirement
+          description: Field type descriptors for the generic studio widgets
           content:
             application/json:
               schema:
@@ -259,6 +259,9 @@ paths:
                   type: object
                   properties:
                     name: { type: string }
+                    label: { type: string }
+                    group: { type: string }
+                    editor_kind: { type: string }
                     requires_options: { type: boolean }
         "401": { description: No session }
 

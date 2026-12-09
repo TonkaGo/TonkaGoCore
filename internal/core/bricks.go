@@ -31,6 +31,12 @@ type BrickType struct {
 	Fields []BrickField `json:"fields"`
 	// Settings are edited separately in the brick settings dialog.
 	Settings []BrickField `json:"settings,omitempty"`
+	// CSS and Scripts list simple file names shipped next to the brick's
+	// render.html; the site emits them as /brick-assets/{key}/{file}
+	// URLs when the brick is used on a page (ARCHITECTURE.md
+	// §Erweiterbarkeit).
+	CSS     []string `json:"css,omitempty"`
+	Scripts []string `json:"scripts,omitempty"`
 }
 
 // BrickField is one editable field inside a brick instance.
