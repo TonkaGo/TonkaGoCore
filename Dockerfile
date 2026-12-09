@@ -15,6 +15,7 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY embed.go ./
 COPY app.go ./
 COPY bundle.go ./
+COPY bundle/ ./bundle/
 COPY cmd ./cmd
 COPY site ./site
 COPY internal ./internal
