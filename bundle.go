@@ -37,6 +37,11 @@ type BundleManifest struct {
 	// "newsletters.manage") a studio user needs for the plugin area.
 	// Empty means any logged-in user may open it.
 	Permissions []string `json:"permissions,omitempty"`
+	// StudioModule is the path of the bundle's native studio module JS
+	// (relative to the plugin prefix, e.g. "/studio-module.js"); the
+	// studio imports it at startup and runs init(sdk) (ARCHITECTURE.md
+	// §Erweiterbarkeit, D4). The bundle serves the file itself.
+	StudioModule string `json:"studio_module,omitempty"`
 }
 
 // Bundle is implemented by Go modules that extend TonkaGo from the host

@@ -81,6 +81,22 @@ Nächstes kommt, welche Entscheidungen gelten.
   damit auch in der echten Instanz. D4 (native Studio-Module) bleibt
   zurückgestellt. Die Änderungen sind in `main` (Core/Studio) und
   `master` (Skeleton) gemerged.
+  D4 ist inzwischen umgesetzt: `BundleManifest.StudioModule` zeigt auf
+  ein vom Bundle bedientes ES-Modul (z. B.
+  `/admin/plugins/<key>/studio-module.js`), das die Studio-Shell nach
+  `/plugins` dynamisch importiert und `init(sdk)` ausführt
+  (`sdk/studioSdk.ts`, `sdk/sdkStore.ts`, Loader in der Layout-Shell;
+  kaputte Module werden mit Warnung übersprungen). Registries:
+  eigene Workspace-Tabs (`registerTab`, URL `/admin/module/<kind>`,
+  `ModuleTab`-Renderer), Nav-Einträge im Erweiterungsmenü,
+  Kontextmenü-Einträge in den drei Bäumen und native Feld-Widgets, die
+  die generischen `editor_kind`-Widgets im ObjectTab schlagen. Das SDK
+  bindet die Host-React-Instanz (`sdk.h`/`render`) — Bundles bündeln
+  kein zweites React; Toasts laufen über einen gemeinsamen Store mit der
+  iframe-Bridge. Studio-Tests (50, inkl. SDK-Registries, Loader und
+  Tab-Roundtrip) und Build grün; Protokoll in `docs/bundles.md`
+  dokumentiert; das Skeleton-Demo liefert ein Beispielmodul (E2E prüft
+  Manifest-Pointer und Modul-Auslieferung).
 - **Thumbnail-Pipeline:** Die vorhandenen Modi `focus`, `fit`
   und `stretch` werden nun unterschiedlich verarbeitet; der Thumbnail-Cache
   berücksichtigt Konfiguration und Asset-Metadaten. Das Aktualisieren
