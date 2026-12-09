@@ -15,6 +15,18 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Plugin-Navigation, lokale Instanz:** Auf Port 8080 lief versehentlich
+  das Core-Binary ohne Projekt-Bundles. Die Instanz verwendet wieder ein
+  aus dem Skeleton gebautes Projekt-Binary mit Shop, Newsletter und Demo
+  (`tonkago:project-plugins-73ff`); der bestehende Studio-Dist-Mount bleibt.
+  `BundleNavigationItem.Sidebar` wird nun bis zur Plugin-API durchgereicht,
+  damit Bundle-Einträge und deren Iframe-Fallback in der Symbolleiste
+  erscheinen. Projekt-Build, gezielte Tests, `go vet` und `golangci-lint`
+  sind grün; Health, Ready, Admin und Startseite liefern 200. Die Anzeige
+  nach Anmeldung wurde noch nicht im Browser geprüft. Ein regulärer
+  Core-Build via `scripts/dev.sh` baut weiterhin kein Projekt-Binary und
+  kann die Bundles erneut entfernen.
+
 - **Wiederherstellung offen:** Bei der Icon-Umstellung wurden zuvor lokale
   Core-Änderungen zurückgesetzt und nicht versionierte Dateien in
   `internal/admin/data` und `static/admin` gelöscht; auch Änderungen im

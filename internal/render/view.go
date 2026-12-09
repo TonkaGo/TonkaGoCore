@@ -425,7 +425,7 @@ func (v *DocumentView) Image(name string, options ...Options) (template.HTML, er
 			data["asset_html"] = markup
 		}
 	}
-	rendered := v.types.RenderWithSources("image", data, assetURL, sources.Sources)
+	rendered := v.types.RenderWithSources("image", data, assetURL, sources.Sources, v.editmode)
 	if !v.editmode {
 		return template.HTML(rendered), nil
 	}
@@ -615,9 +615,19 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 		} else {
 			builder.WriteString(`<div class="tonkago-brick-plain">`)
 		}
-		builder.WriteString(v.bricks.Render(brickType, data, func(assetID string) string {
-			return v.assetFor(assetID, thumbnail)
-		}))
+		if v.editmode {
+			// In editmode, inject the JSON payload for the studio editor
+			if payload, err := json.Marshal(data); err == nil {
+				data["tonkago_payload"] = string(payload)
+			}
+			builder.WriteString(v.bricks.RenderEditable(brickType, data, func(assetID string) string {
+				return v.assetFor(assetID, thumbnail)
+			}))
+		} else {
+			builder.WriteString(v.bricks.Render(brickType, data, func(assetID string) string {
+				return v.assetFor(assetID, thumbnail)
+			}))
+		}
 		builder.WriteString(`</div>`)
 	}
 	builder.WriteString(`</div>`)

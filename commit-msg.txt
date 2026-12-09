@@ -1,0 +1,20 @@
+feat: Enable Editables in Brick Templates via RenderEditable()
+
+Bricks can now render data-tonkago-* attributes in editmode, enabling the
+Iframe Editor to discover and edit brick field editables (image, input, etc.)
+just like document template editables.
+
+Changes:
+- Add editmode parameter to Registry.RenderWithSources()
+- Add Registry.RenderEditable() for rendering bricks in editmode
+- Inject brick payload JSON as tonkago_payload in template data
+- Update Area rendering to use RenderEditable() when in editmode
+- Update Image Brick template to render editables with data-tonkago-* in editmode
+- Remove broken inline brick field rendering code from Studio
+
+The Image Brick now renders in editmode with:
+  <span data-tonkago-editable="asset_id" data-tonkago-type="image" ...>
+
+And in frontend mode as normal figure/figcaption HTML.
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
