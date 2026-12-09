@@ -216,6 +216,9 @@ func enrich(data map[string]any, assets assetURL) map[string]any {
 	for key, value := range data {
 		enriched[key] = value
 	}
+	if ids := AssetIDs(enriched["asset_ids"]); len(ids) > 0 {
+		enriched["asset_ids_csv"] = strings.Join(ids, ",")
+	}
 	if assets == nil {
 		return enriched
 	}

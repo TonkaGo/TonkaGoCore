@@ -114,6 +114,21 @@ func TestRenderAssetEnrichment(t *testing.T) {
 	if out != `<img src="">` {
 		t.Fatalf("render = %q", out)
 	}
+
+	// Asset lists derive the comma-joined csv key for editor markers,
+	// from both the array and the string representation.
+	writeBrick(t, dir, "gallery", `{"key":"gallery","label":"Galerie","fields":[{"name":"asset_ids","type":"assetlist"}]}`, `<g data-ids="{{ .asset_ids_csv }}">`)
+	if err := registry.Reload(dir); err != nil {
+		t.Fatal(err)
+	}
+	out = registry.Render("gallery", map[string]any{"asset_ids": []any{"7", "8"}}, func(id string) string { return "/thumb/" + id })
+	if out != `<g data-ids="7,8">` {
+		t.Fatalf("render = %q", out)
+	}
+	out = registry.Render("gallery", map[string]any{"asset_ids": "7,8"}, func(id string) string { return "/thumb/" + id })
+	if out != `<g data-ids="7,8">` {
+		t.Fatalf("render = %q", out)
+	}
 }
 
 func TestReload(t *testing.T) {
