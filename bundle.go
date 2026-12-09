@@ -46,6 +46,7 @@ type Bundle interface {
 type runOptions struct {
 	bundles     []Bundle
 	controllers []site.Registration
+	hooks       []HookRegistration
 }
 
 // RunOption configures the public TonkaGo CLI host.

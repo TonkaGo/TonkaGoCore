@@ -72,6 +72,12 @@ type ObjectService struct {
 	workflows   extrasCleaner
 	schedules   extrasCleaner
 	recycle     recycleBinWriter
+	hooks       hookRunner
+}
+
+// SetHooks wires the lifecycle hook registry (optional).
+func (s *ObjectService) SetHooks(runner hookRunner) {
+	s.hooks = runner
 }
 
 type RelationAssetLookup interface {
@@ -296,7 +302,14 @@ func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess
 	if err != nil {
 		return core.Object{}, err
 	}
-	return s.objects.Create(ctx, core.Object{
+	hookUserID := int64(0)
+	if userID != nil {
+		hookUserID = *userID
+	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionCreate, 0, path, hookUserID); err != nil {
+		return core.Object{}, err
+	}
+	created, err := s.objects.Create(ctx, core.Object{
 		ParentID:  parentID,
 		Key:       key,
 		Path:      path,
@@ -307,6 +320,11 @@ func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess
 		SortIndex: sortIndex,
 		CreatedBy: userID,
 	}, command)
+	if err != nil {
+		return core.Object{}, err
+	}
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionCreate, created.ID, created.Path, hookUserID)
+	return created, nil
 }
 
 // CreateSystemFolder creates a folder with the system identity. Callers
@@ -456,11 +474,15 @@ func (s *ObjectService) PublishSystemObject(ctx context.Context, objectID int64)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionPublish, object.ID, object.Path, 0); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionPublish, object.ID, object.Path, 0)
 	return result, nil
 }
 
@@ -478,6 +500,9 @@ func (s *ObjectService) UnpublishSystemObject(ctx context.Context, objectID int6
 		return core.ObjectVersionResult{}, err
 	}
 	unpublished := false
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionUnpublish, object.ID, object.Path, 0); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	result, err := s.objects.SaveVersion(ctx, core.ObjectVersionCommand{
 		ObjectID:    object.ID,
 		SystemActor: true,
@@ -491,6 +516,7 @@ func (s *ObjectService) UnpublishSystemObject(ctx context.Context, objectID int6
 		return core.ObjectVersionResult{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionUnpublish, object.ID, object.Path, 0)
 	return result, nil
 }
 
@@ -517,10 +543,14 @@ func (s *ObjectService) UpdateSystemObject(ctx context.Context, objectID int64, 
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, 0); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, 0)
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
 	return result, nil
 }
@@ -549,6 +579,9 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -558,6 +591,7 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 		return core.ObjectVersionResult{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID)
 	return result, nil
 }
 
@@ -593,6 +627,9 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionPublish, object.ID, object.Path, userID); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -601,6 +638,7 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 		return core.ObjectVersionResult{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionPublish, object.ID, object.Path, userID)
 	return result, nil
 }
 
@@ -622,7 +660,10 @@ func (s *ObjectService) Unpublish(ctx context.Context, access core.UserAccess, u
 		return core.ObjectVersionResult{}, err
 	}
 	unpublished := false
-	return s.objects.SaveVersion(ctx, core.ObjectVersionCommand{
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionUnpublish, object.ID, object.Path, userID); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	result, err := s.objects.SaveVersion(ctx, core.ObjectVersionCommand{
 		UserID:      userID,
 		ObjectID:    object.ID,
 		Kind:        versioning.KindUnpublish,
@@ -631,6 +672,11 @@ func (s *ObjectService) Unpublish(ctx context.Context, access core.UserAccess, u
 		ContentHash: hash,
 		BaseVersion: baseVersion,
 	})
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionUnpublish, object.ID, object.Path, userID)
+	return result, nil
 }
 
 // Restore loads an old version into the working state (rule 5): the
@@ -700,8 +746,15 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
-
-	return s.objects.SaveVersion(ctx, command)
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	result, err := s.objects.SaveVersion(ctx, command)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID)
+	return result, nil
 }
 
 func (s *ObjectService) defaultLanguageCode(ctx context.Context) (string, error) {
@@ -839,9 +892,13 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 		return core.Object{}, err
 	}
 	newPath := object.Path[:len(object.Path)-len(object.Key)] + newKey
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionRename, objectID, object.Path, access.UserID); err != nil {
+		return core.Object{}, err
+	}
 	renamed, err := s.objects.Rename(ctx, objectID, newKey, newPath)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeObjectRenamed, Kind: events.KindObject, ID: objectID})
+		runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionRename, objectID, renamed.Path, access.UserID)
 	}
 	return renamed, err
 }
@@ -914,6 +971,9 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 	} else if existing != nil && existing.ID != objectID {
 		return core.Object{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionMove, objectID, object.Path, access.UserID); err != nil {
+		return core.Object{}, err
+	}
 	if err := s.objects.MoveObject(ctx, objectID, parentID, newPath, object.Path); err != nil {
 		return core.Object{}, err
 	}
@@ -925,6 +985,7 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 		return core.Object{}, core.ErrNotFound
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectMoved, Kind: events.KindObject, ID: objectID})
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionMove, objectID, moved.Path, access.UserID)
 	return *moved, nil
 }
 
@@ -966,6 +1027,9 @@ func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, u
 	if children > 0 {
 		return core.ErrConflict
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionDelete, object.ID, object.Path, userID); err != nil {
+		return err
+	}
 	s.recycleSnapshot(ctx, object, userID)
 	if err := s.objects.Delete(ctx, object.ID); err != nil {
 		return err
@@ -978,6 +1042,7 @@ func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, u
 	}
 	s.cleanupExtras(ctx, object.ID)
 	s.emitEvent(events.Event{Type: events.TypeObjectDeleted, Kind: events.KindObject, ID: object.ID})
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionDelete, object.ID, object.Path, userID)
 	return nil
 }
 

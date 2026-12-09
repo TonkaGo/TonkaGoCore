@@ -27,6 +27,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/editables"
 	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/hooks"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/mail"
 	"github.com/tonkago/tonkago/internal/render"
@@ -76,7 +77,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		if err != nil {
 			return err
 		}
-		return serve(context.Background(), controllers, runConfig.bundles...)
+		return serve(context.Background(), controllers, runConfig.hooks, runConfig.bundles...)
 	case "migrate":
 		if len(args) > 1 && args[1] == "status" {
 			return migrateStatus(context.Background(), stdout)
@@ -166,7 +167,7 @@ func migrateStatus(ctx context.Context, stdout io.Writer) error {
 	return nil
 }
 
-func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []HookRegistration, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -176,6 +177,23 @@ func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) e
 	}
 	if err := config.EnsureDataDirs(); err != nil {
 		return fmt.Errorf("creating data directories: %w", err)
+	}
+
+	// Lifecycle hooks: host options and bundles veto (before) or
+	// observe (after) element mutations (ARCHITECTURE.md
+	// §Erweiterbarkeit).
+	hookRegistry := hooks.NewRegistry()
+	if err := registerHooks(hookRegistry, hookRegistrations); err != nil {
+		return err
+	}
+	for _, bundle := range bundles {
+		provider, ok := bundle.(HookProvider)
+		if !ok {
+			continue
+		}
+		if err := registerHooks(hookRegistry, provider.Hooks()); err != nil {
+			return err
+		}
 	}
 
 	pool, err := store.Connect(ctx, config.DatabaseURL, int32(config.MaxConnections))
@@ -233,6 +251,9 @@ func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) e
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
 	documents := service.NewDocumentService(store.NewDocuments(pool, queries), store.NewVersions(queries))
 	documents.SetBrickAssets(assets)
+	documents.SetHooks(hookRegistry)
+	objects.SetHooks(hookRegistry)
+	assets.SetHooks(hookRegistry)
 
 	// Element extras (properties/tags/notes) shared by all element kinds;
 	// relation properties are validated against the three trees.
@@ -534,6 +555,25 @@ func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) e
 
 	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serving: %w", err)
+	}
+	return nil
+}
+
+// registerHooks adds host/bundle hook registrations to the registry
+// (before by default, after with Observe); duplicate names abort the
+// startup.
+func registerHooks(registry *hooks.Registry, registrations []HookRegistration) error {
+	for _, registration := range registrations {
+		entry := hooks.Registration{Name: registration.Name, Hook: registration.Hook}
+		var err error
+		if registration.Observe {
+			err = registry.RegisterAfter(entry)
+		} else {
+			err = registry.RegisterBefore(entry)
+		}
+		if err != nil {
+			return fmt.Errorf("registering hook %s: %w", registration.Name, err)
+		}
 	}
 	return nil
 }

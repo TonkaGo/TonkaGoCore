@@ -10,6 +10,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/hooks"
 	"github.com/tonkago/tonkago/internal/imaging"
 	"github.com/tonkago/tonkago/internal/storage"
 )
@@ -65,6 +66,12 @@ type AssetService struct {
 	extras    extrasCleaner
 	workflows extrasCleaner
 	recycle   recycleBinWriter
+	hooks     hookRunner
+}
+
+// SetHooks wires the lifecycle hook registry (optional).
+func (s *AssetService) SetHooks(runner hookRunner) {
+	s.hooks = runner
 }
 
 func NewAssetService(assets AssetTreeStore, versions AssetVersionsStore, binary AssetBinaryStore) *AssetService {
@@ -286,13 +293,21 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 	if err := requireRight(access, core.ElementAsset, parentPathOfAsset(parentID, path), core.RightCreate); err != nil {
 		return core.Asset{}, err
 	}
-	return s.assets.CreateFolder(ctx, core.NewAsset{
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, 0, path, userID); err != nil {
+		return core.Asset{}, err
+	}
+	created, err := s.assets.CreateFolder(ctx, core.NewAsset{
 		ParentID:  parentID,
 		Filename:  filename,
 		Path:      path,
 		Type:      core.AssetTypeFolder,
 		CreatedBy: &userID,
 	})
+	if err != nil {
+		return core.Asset{}, err
+	}
+	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, created.ID, created.Path, userID)
+	return created, nil
 }
 
 // Upload stores a file and creates the asset with its first version. The
@@ -324,6 +339,10 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 		return core.Asset{}, err
 	} else if existing != nil {
 		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, path)
+	}
+
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, 0, path, userID); err != nil {
+		return core.Asset{}, err
 	}
 
 	// Buffer the content to detect the type before writing; uploads are
@@ -383,6 +402,7 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 		return core.Asset{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeAssetUploaded, Kind: events.KindAsset, ID: asset.ID})
+	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, asset.ID, asset.Path, userID)
 	return asset, nil
 }
 
@@ -402,6 +422,9 @@ func (s *AssetService) UpdateMetadata(ctx context.Context, access core.UserAcces
 	if !json.Valid(metadata) {
 		return core.Asset{}, &ValidationError{Message: "Metadaten sind kein gültiges JSON.", Fields: map[string][]string{"metadata": {"invalid"}}}
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionSave, id, asset.Path, userID); err != nil {
+		return core.Asset{}, err
+	}
 	updated, err := s.assets.UpdateMetadata(ctx, id, metadata)
 	if err != nil {
 		return core.Asset{}, err
@@ -409,6 +432,7 @@ func (s *AssetService) UpdateMetadata(ctx context.Context, access core.UserAcces
 	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "metadata", asset.Checksum, asset.StorageKey, asset.SizeBytes, asset.Width, asset.Height, &userID, metadata); err != nil {
 		return core.Asset{}, err
 	}
+	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionSave, id, updated.Path, userID)
 	return updated, nil
 }
 
@@ -452,9 +476,13 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 	} else if existing != nil && existing.ID != id {
 		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, asset.Path, access.UserID); err != nil {
+		return core.Asset{}, err
+	}
 	renamed, err := s.assets.Rename(ctx, id, newFilename, newPath)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeAssetRenamed, Kind: events.KindAsset, ID: id})
+		runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, renamed.Path, access.UserID)
 	}
 	return renamed, err
 }
@@ -509,6 +537,9 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 	} else if existing != nil && existing.ID != id {
 		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionMove, id, asset.Path, access.UserID); err != nil {
+		return core.Asset{}, err
+	}
 	if err := s.assets.MoveAsset(ctx, id, parentID, newPath, asset.Path); err != nil {
 		return core.Asset{}, err
 	}
@@ -520,6 +551,7 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 		return core.Asset{}, core.ErrNotFound
 	}
 	s.emitEvent(events.Event{Type: events.TypeAssetMoved, Kind: events.KindAsset, ID: id})
+	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionMove, id, moved.Path, access.UserID)
 	return *moved, nil
 }
 
@@ -559,12 +591,16 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	if children > 0 {
 		return core.ErrConflict
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionDelete, id, asset.Path, access.UserID); err != nil {
+		return err
+	}
 	s.recycleSnapshot(ctx, asset, access.UserID)
 	if err := s.assets.Delete(ctx, id); err != nil {
 		return err
 	}
 	s.cleanupExtras(ctx, id)
 	s.emitEvent(events.Event{Type: events.TypeAssetDeleted, Kind: events.KindAsset, ID: id})
+	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionDelete, id, asset.Path, access.UserID)
 	return nil
 }
 
