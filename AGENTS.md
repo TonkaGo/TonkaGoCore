@@ -15,6 +15,17 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **In Arbeit — Image-Editable Pimcore-Layout:** Das Image-Editable im
+  Dokumenteditor wurde nach Pimcore-Vorlage umgestaltet mit Pimcore-artigem
+  3-Punkte-Kontextmenü (⋮) oben rechts im Bild statt separater Buttons.
+  Alle sieben Funktionen sind implementiert und via postMessage-Kommunikation
+  verdrahtet (Zuschnitt, Marker, Öffnen, Im Baum, Suche, Hochladen, Leer).
+  Die Einstellungen (Alt, Titel, Link) sind in einer grauen Box oberhalb
+  des Bildes gruppiert; der Alt-Text ist ein schlichtes Single-Line-Input
+  unten ohne Label oder Rahmen. Layout, Event-Handling und
+  Menu-Zustandsverwaltung sind getestet. Studio-Build grün, Container
+  healthy, Deploy erfolgreich.
+
 - **Studio-SDK:** Native Plugin-Module können mit `sdk.SectionSubnav` und
   `sdk.useState` eigene Untertabs in der gemeinsamen Studio-Optik aufbauen.
   Iframe-Plugins behalten ihre eigene Oberfläche; bestehende Plugin-Menüs
