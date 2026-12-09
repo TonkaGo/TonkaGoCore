@@ -178,6 +178,16 @@ Nächstes kommt, welche Entscheidungen gelten.
   Build, Tests und isolierte Vorschau sind geprüft; die laufende Instanz
   verwendet den neuen Studio-Build. Controller-Schnittstelle und
   Newsletter-Massenversand stehen weiterhin aus.
+  Die Vereinheitlichung von Formularen, Tabellen und globalen Styles ist
+  umgesetzt: kein rohes `fetch` mehr außerhalb von `api/client.ts`
+  (Bäume, Übersetzungen, Modals und Upload laufen über den Client; der
+  Client setzt bei `FormData` keinen JSON-Content-Type), Bestätigungen
+  laufen über `uiConfirm` statt `window.confirm`, hartcodierte Farben in
+  den Komponenten-Styles sind durch `--tonkago-*`-Tokens ersetzt (neue
+  Tokens: surface-inverse, text-inverse, warning-surface/-border).
+  Tabellen nutzen die gemeinsamen Grid-Klassen, Aktionsleisten
+  `ActionFooter`. Tests (46) und Build sind grün; der neue
+  Studio-Bundle-Hash ist in der Dev-Instanz live.
 - **Architektur:** Go-Core (`internal/`) + React-Studio (`studio/`) +
   Kundenprojekte als Skeleton (`/var/www/skeleton`). Datenhaltung
   PostgreSQL mit JSONB-Datenmodell (`objects.data`, GIN-Index,
