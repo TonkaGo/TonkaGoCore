@@ -380,7 +380,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 | Sessions | `alexedwards/scs/v2` + pgxstore; Idle 8h + absolut 24h |
 | CSRF | eigene Implementierung, `subtle.ConstantTimeCompare` (Header `X-CSRF-Token`) |
 | Passwörter | Argon2id, PHC-Format, Parameter aus dem Hash |
-| Templates | `html/template` + `embed.FS` für die Site, Override `data/templates` |
+| Templates | `html/template`, geladen von disk (Themes + Override `data/templates`); eingebettet ist nur `MigrationsFS` |
 | Config | `TONKAGO_*`-Env-Vars; `koanf`/`tonkago.toml` erst bei Bedarf |
 | Logging | `log/slog` (nur Global-Level aus `TONKAGO_LOG`) |
 | Runtime-Image | debian:bookworm-slim + curl + webp, UID/GID 10001 |

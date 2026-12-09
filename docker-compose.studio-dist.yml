@@ -1,0 +1,9 @@
+# Local dev override: serve the studio build directly from the host
+# checkout instead of the image-baked /app/admin-dist. Rebuilding
+# studio/dist (cd studio && bun run build) makes the change live after a
+# container restart. Activate with:
+#   docker compose -f docker-compose.yml -f docker-compose.studio-dist.yml up -d tonkago
+services:
+  tonkago:
+    volumes:
+      - ./studio/dist:/app/admin-dist:ro
