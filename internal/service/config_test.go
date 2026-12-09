@@ -218,6 +218,45 @@ func TestCORSAndStudioDistAreConfigurable(t *testing.T) {
 	}
 }
 
+func TestNewsletterHourlyLimitIsConfigurable(t *testing.T) {
+	clearTonkaGoEnv(t)
+	t.Setenv("TONKAGO_DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("TONKAGO_SESSION_SECRET", strings.Repeat("s", 64))
+
+	config, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if config.NewsletterHourlyLimit != 60 {
+		t.Fatalf("newsletter limit default = %d, want 60", config.NewsletterHourlyLimit)
+	}
+
+	t.Setenv("TONKAGO_NEWSLETTER_HOURLY_LIMIT", "120")
+	config, err = LoadConfig()
+	if err != nil || config.NewsletterHourlyLimit != 120 {
+		t.Fatalf("newsletter limit = %d, %v", config.NewsletterHourlyLimit, err)
+	}
+
+	t.Setenv("TONKAGO_NEWSLETTER_HOURLY_LIMIT", "0")
+	config, err = LoadConfig()
+	if err != nil || config.NewsletterHourlyLimit != 0 {
+		t.Fatalf("disabled newsletter limit = %d, %v", config.NewsletterHourlyLimit, err)
+	}
+
+	t.Setenv("TONKAGO_NEWSLETTER_HOURLY_LIMIT", "seven")
+	_, err = LoadConfig()
+	var configErr ConfigError
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_NEWSLETTER_HOURLY_LIMIT") {
+		t.Fatalf("err = %v", err)
+	}
+
+	t.Setenv("TONKAGO_NEWSLETTER_HOURLY_LIMIT", "3600001")
+	_, err = LoadConfig()
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_NEWSLETTER_HOURLY_LIMIT is too large") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestEnsureDataDirsCreatesDirectories(t *testing.T) {
 	dataDir := t.TempDir()
 	config := Config{DataDir: dataDir}
