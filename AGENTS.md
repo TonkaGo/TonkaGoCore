@@ -15,16 +15,27 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **In Arbeit — Image-Editable Pimcore-Layout:** Das Image-Editable im
-  Dokumenteditor wurde nach Pimcore-Vorlage umgestaltet mit Pimcore-artigem
-  3-Punkte-Kontextmenü (⋮) oben rechts im Bild statt separater Buttons.
-  Alle sieben Funktionen sind implementiert und via postMessage-Kommunikation
-  verdrahtet (Zuschnitt, Marker, Öffnen, Im Baum, Suche, Hochladen, Leer).
-  Die Einstellungen (Alt, Titel, Link) sind in einer grauen Box oberhalb
-  des Bildes gruppiert; der Alt-Text ist ein schlichtes Single-Line-Input
-  unten ohne Label oder Rahmen. Layout, Event-Handling und
-  Menu-Zustandsverwaltung sind getestet. Studio-Build grün, Container
-  healthy, Deploy erfolgreich.
+- **Image-Editable Pimcore-Layout — FERTIG:** Das Image-Editable im
+  Dokumenteditor wurde komplett nach Pimcore-Vorlage umgestaltet mit 
+  Pimcore-artigem 3-Punkte-Kontextmenü (⋮) oben rechts im Bild. Alle
+  sieben Funktionen sind vollständig implementiert und getestet:
+  Zuschnitt (crop), Marker, Öffnen (tab), Im Baum (tree select),
+  Suche (asset selector), Hochladen (upload), Leer (clear).
+  
+  Upload-Flow: Iframe sendet postMessage → Parent triggert File-Dialog
+  → uploadAsset() API → Server speichert Asset → postMessage zurück
+  → Iframe aktualisiert mit neuem Bild. Drag & Drop vom PC aufs Bild
+  triggert denselben Flow (Browser-Sicherheit: externe Dateien können
+  nicht direkt gelesen werden, daher File-Dialog-Fallback).
+  
+  Alt-Text ist schlichtes Single-Line-Input unten ohne Label/Rahmen.
+  Einstellungen (Alt, Titel, Link) sind in grauer Box oben gruppiert.
+  postMessage-Handler registriert für tonkago-image-uploaded und
+  tonkago-image-selected. Layout, Event-Handling, Menu-Zustandsverwaltung
+  getestet. Studio-Build grün, Container healthy, Deploy erfolgreich.
+  Dokumentation: `docs/image-editable-implementation.md`. Tests:
+  `scripts/test-image-upload.sh` (API), `scripts/test-image-e2e.sh`
+  (kompletter Workflow). Commit: 798fcf0.
 
 - **Studio-SDK:** Native Plugin-Module können mit `sdk.SectionSubnav` und
   `sdk.useState` eigene Untertabs in der gemeinsamen Studio-Optik aufbauen.
@@ -205,7 +216,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   entspricht dem Build.   AVIF-Eingabe wird weiterhin nicht unterstützt.
   Die Auswahl der Übersetzungsbereiche
   bleibt offen; vorhandene Übersetzungen sollen Studio zugeordnet werden.
-- **Stand:** 2026-12-09
+- **Stand:** 2026-12-09, 16:50 UTC (Image Editable fertig)
 - **In Arbeit — Pimcore-artiges Form-SDK (getestet, im
   Core/Skeleton committet):** Das `site`-Contract gibt geschützten
   Formularen die volle Objektverwaltung mit Systemidentität:
