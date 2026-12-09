@@ -188,12 +188,17 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		return err
 	}
 	for _, bundleImpl := range bundles {
-		provider, ok := bundleImpl.(HookProvider)
-		if !ok {
-			continue
+		if provider, ok := bundleImpl.(HookProvider); ok {
+			if err := registerHooks(hookRegistry, provider.Hooks()); err != nil {
+				return err
+			}
 		}
-		if err := registerHooks(hookRegistry, provider.Hooks()); err != nil {
-			return err
+		if provider, ok := bundleImpl.(FieldTypeProvider); ok {
+			for _, spec := range provider.FieldTypes() {
+				if err := RegisterFieldType(spec); err != nil {
+					return fmt.Errorf("registering bundle field type %s: %w", spec.Name, err)
+				}
+			}
 		}
 	}
 

@@ -1,6 +1,18 @@
 package tonkago
 
-import "github.com/tonkago/tonkago/internal/core/fields"
+import (
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
+)
+
+// ErrHookVeto is the sentinel a before-hook rejects a mutation with;
+// hosts answer with a conflict response carrying the hook's message.
+// Wrap it: fmt.Errorf("...: %w", tonkago.ErrHookVeto).
+var ErrHookVeto = core.ErrHookVeto
+
+// HookVetoError is the typed rejection of a before hook; hosts answer
+// with a conflict response carrying Message.
+type HookVetoError = core.HookVetoError
 
 // FieldSpec is the class-definition field a custom field type validator
 // receives (mirror of the internal definition; the host converts).
@@ -18,6 +30,20 @@ type FieldSpec struct {
 	Width                string
 }
 
+// Editor kinds select the generic studio widget of a field type
+// (custom kinds fall back to the text widget).
+const (
+	EditorKindText       = fields.EditorKindText
+	EditorKindTextarea   = fields.EditorKindTextarea
+	EditorKindWysiwyg    = fields.EditorKindWysiwyg
+	EditorKindSelect     = fields.EditorKindSelect
+	EditorKindCheckbox   = fields.EditorKindCheckbox
+	EditorKindDate       = fields.EditorKindDate
+	EditorKindNumber     = fields.EditorKindNumber
+	EditorKindReference  = fields.EditorKindReference
+	EditorKindCollection = fields.EditorKindCollection
+)
+
 // FieldTypeSpec describes one custom object field type. It appears in
 // the class editor field type list (Label/Group) and the object editor
 // renders it with the generic widget of EditorKind (see
@@ -31,6 +57,13 @@ type FieldTypeSpec struct {
 	// Validate normalizes one value; the second return is an API error
 	// code ("type", "option") on rejection.
 	Validate func(field FieldSpec, value any) (any, string)
+}
+
+// FieldTypeProvider is an optional Bundle extension point: bundles
+// contribute custom object field types at startup (registered before
+// class definitions are parsed).
+type FieldTypeProvider interface {
+	FieldTypes() []FieldTypeSpec
 }
 
 // RegisterFieldType registers a custom object field type. It must be
