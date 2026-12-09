@@ -15,6 +15,17 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Wiederherstellung offen:** Bei der Icon-Umstellung wurden zuvor lokale
+  Core-Änderungen zurückgesetzt und nicht versionierte Dateien in
+  `internal/admin/data` und `static/admin` gelöscht; auch Änderungen im
+  Dokumenteditor wurden zurückgesetzt. Eine vollständige Sicherung des
+  unmittelbar vorherigen Zustands wurde noch nicht gefunden. Der ältere
+  Stash wurde nicht eingespielt und ist kein bestätigtes Backup.
+  Link-Editables laden die Icon-Schrift nun über die von Vite aufgelöste
+  URL und übernehmen die Textfarbe der Vorschau. Studio-Build und Icon-Test
+  sind grün; Schriftladung, Ligaturen und Link-Dialog wurden im Browser
+  geprüft. Der Studio-Build ist in der laufenden Instanz ausgerollt.
+
 - **Image-Editable Pimcore-Layout — FERTIG:** Das Image-Editable im
   Dokumenteditor wurde komplett nach Pimcore-Vorlage umgestaltet mit 
   Pimcore-artigem 3-Punkte-Kontextmenü (⋮) oben rechts im Bild. Alle
