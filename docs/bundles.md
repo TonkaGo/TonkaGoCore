@@ -180,7 +180,7 @@ plain ES-Module ohne Build-Schritt. Registries:
 | SDK-Aufruf | Wirkung |
 |---|---|
 | `registerTab({kind, title, render})` | eigener Workspace-Tab (URL `/admin/module/<kind>`) |
-| `registerNav({key, label, icon?, module, parent?})` | Eintrag im Verwaltungs-/Erweiterungsmenü |
+| `registerNav({key, label, icon?, module, parent?, replacesPlugin?})` | Eintrag im Verwaltungs-/Erweiterungsmenü; `replacesPlugin` blendet die Iframe-Menüeinträge des angegebenen Bundle-Keys aus, solange der native Eintrag registriert ist |
 | `registerContextMenu({kind: document\|asset\|object, label, action(node)})` | Eintrag im Baum-Kontextmenü |
 | `registerFieldWidget(fieldType, (field, value, onChange) => vdom)` | natives Widget für einen Objekt-Feldtyp (schlägt die generischen `editor_kind`-Widgets) |
 
@@ -189,6 +189,44 @@ title})`, `toast(message, kind)`, `refreshTrees()`. Beispiel im
 Skeleton-Demo (`demobundle/bundle.go`, `studioModuleJS`): registriert
 ein natives Tab, einen Menüeintrag, einen Kontextmenü-Eintrag und das
 Widget für `demo_color`.
+
+### Eigene Untertabs mit Studio-UI
+
+Ein natives Modul definiert seine Unterseiten selbst und nutzt dafür
+`sdk.SectionSubnav`, dieselbe Tab-Leiste wie die Studio-Editoren. Der
+Zustand gehört dem Plugin; `sdk.useState` ist der React-Hook des Hosts
+und darf nur innerhalb einer React-Komponente aufgerufen werden:
+
+```js
+export function init(sdk) {
+  function ShopPage() {
+    const [active, setActive] = sdk.useState("products");
+    const items = [
+      { key: "products", label: "Produkte" },
+      { key: "orders", label: "Bestellungen" },
+    ];
+    return sdk.h(sdk.Fragment, null,
+      sdk.h(sdk.SectionSubnav, {
+        items, activeKey: active, onSelect: setActive,
+        ariaLabel: "Shop", controlsId: "shop-panel", showLabels: "all",
+      }),
+      sdk.h("div", { id: "shop-panel", role: "tabpanel" },
+        active === "products" ? "Produkte" : "Bestellungen"),
+    );
+  }
+  sdk.registerTab({ kind: "shop", title: "Shop", render: () => sdk.h(ShopPage) });
+  sdk.registerNav({ key: "shop", label: "Shop", module: "shop" });
+}
+```
+
+`items` enthält `{key, label, icon?}`; `onSelect` erhält den Schlüssel.
+`showLabels: "all"` empfiehlt sich für Tabs ohne Icons. Für mehrere
+Instanzen müssen `controlsId`-Werte eindeutig sein. Das Plugin entscheidet
+über Inhalt, Speicherung und Navigation seiner Unterseiten; bestehende
+Plugin-Menüpunkte werden nicht automatisch zusammengelegt. Iframe-Plugins
+verwalten ihre Tabs weiterhin selbst und können die React-Komponente nicht
+direkt verwenden. Native Module laufen als vertrauenswürdiger Code im Studio;
+serverseitige Rechteprüfungen bleiben erforderlich.
 
 ## End-to-End-Nachweis
 
