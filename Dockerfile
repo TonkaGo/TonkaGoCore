@@ -12,11 +12,7 @@ FROM golang:1.27-bookworm AS builder
 WORKDIR /build
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
-COPY embed.go ./
-COPY app.go ./
-COPY bundle.go ./
-COPY bundlehost.go ./
-COPY hooks.go ./
+COPY *.go ./
 COPY bundle/ ./bundle/
 COPY cmd ./cmd
 COPY site ./site
