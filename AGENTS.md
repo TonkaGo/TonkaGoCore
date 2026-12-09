@@ -122,6 +122,72 @@ Nächstes kommt, welche Entscheidungen gelten.
   (paralleler Branch) liest `tree.page_size`; Studio-i18n bleibt
   außen vor.
 
+- **Editable-Arbeitsstand — PDF:** `core/pdf` unterstützt die Auswahl,
+  Vorschau, Entfernung und öffentliche Einbettung vorhandener PDF-Assets.
+  Save, Publish und Restore prüfen Datenform, Existenz, PDF-MIME-Typ und
+  Asset-Leserecht; Entwurf und Live-Inhalt erscheinen im Verwendungsnachweis
+  und schützen vor regulärem Löschen (`force=true` bleibt möglich).
+  PostgreSQL-, Go- und isolierte Browserprüfungen einschließlich öffentlicher
+  Asset-URL waren erfolgreich. Dokumentkonvertierung, generierte Vorschau und
+  Pimcore-Optionen wie `thumbnail` und `uploadPath` sind nicht umgesetzt.
+  Der Projekt-Build ist durch parallel geänderte Shop-/Newsletter-Bundles
+  mit dem im isolierten Core fehlenden Feld `Sidebar` blockiert. Die
+  bestehende Demo auf Port 8196 bleibt daher unverändert; getestet wurde
+  ein separater Core ohne Bundles und eine eigene Datenbank.
+
+- **Editable-Arbeitsstand:** Mehrfachauswahl (`core/multiselect`) und
+  Tabelle (`core/table`) sind in Renderer, Studio und Save/Publish/Restore
+  integriert; Plugin-Typen ohne `core/` bleiben unverändert. Die Tabelle
+  erlaubt bis zu 100 Zeilen und Spalten sowie 4096 Bytes pro Zelle;
+  Löschaktionen benötigen eine Bestätigung. Bei der Mehrfachauswahl sind
+  Template-Optionen keine serverseitige Allowlist. Der Bild-Editable bietet
+  zusätzlich eine Asset-Auswahl; Nichtbilder werden dort abgewiesen.
+  PostgreSQL-Lifecycle-Tests, Studio-Tests und ein isolierter Browser-Harness
+  waren erfolgreich (64 Studio-Tests). Das aktualisierte Core-Binary und
+  der Studio-Build laufen in der isolierten Demo auf Port 8196; die
+  vorhandene Demo-Datenbank wurde nicht zurückgesetzt. Numeric und Date sind
+  im Arbeitsstand integriert und mit Go-, Studio-, PostgreSQL- und
+  Browser-Tests geprüft. Die isolierte Demo auf Port 8196 läuft mit dem
+  aktualisierten Core und Studio-Build; die vorhandene Datenbank und
+  Konfiguration blieben erhalten. Numeric
+  unterstützt Grenzen, Präzision, Pflichtfeld und Default; diese
+  Template-Optionen werden nur im Studio geprüft, serverseitig lediglich
+  Datenform und gültiges Datum. Date unterstützt Kalenderdaten und zwei
+  Ausgabeformate. Relation/Relations besitzen eine Auswahl und
+  Save/Publish/Restore-Validierung; Verwendungsnachweis und Löschschutz
+  berücksichtigen Referenzen aus Live und Draft. Weitere Tests und Demo-
+  Prüfung stehen noch aus.
+
+- **Pimcore-artige Editables — Integration bereit, Rollout offen:** Core,
+  Studio und Skeleton sind in getrennten Worktrees integriert. Die Demo-Seite
+  deckt Input, Textarea, WYSIWYG, Link, Image, PDF, Video, Snippet, Select,
+  Checkbox, Multiselect, Numeric/Date, Table, Relation/Relations, Renderlet,
+  wiederholbare Blöcke und geplante Brick-Areas ab. Das Setup-Skript legt
+  benötigte Demo-Inhalte an; zusätzliche Seiten zeigen eingebettete Editables
+  und PDF. Core speichert Draft-Editable-Daten in Migration 0043, nachdem
+  Migration 0042 bereits für Systemeinstellungen belegt ist. Core-Tests samt
+  PostgreSQL, `go vet` und `golangci-lint` sind grün. Studio-Commit
+  `879fd02` besteht Typecheck, Build und 77 Tests; Skeleton-Commit
+  `aa81278` besteht Tests und Build gegen den integrierten Core. Die
+  reguläre Instanz ist noch nicht aktualisiert; vor Migration und Rollout
+  muss ein Datenbank-Backup erstellt werden.
+- **Video, Snippet, Renderlet und Blöcke:** `core/video` verwendet ausschließlich
+  vorhandene lokale Video-Assets; MIME-/Typprüfung, Studio-Auswahl,
+  Vorschau, Löschen sowie Asset-Verwendungsnachweis sind integriert.
+  `core/snippet` rendert veröffentlichte Snippet-Dokumente im Public-View und
+  Arbeitsstände in der autorisierten Vorschau; Rekursion und Graph-Größe
+  werden begrenzt, Video- und Snippet-Ziele werden beim Save, Publish und
+  Restore geprüft. Snippet-Referenzen fließen in den Verwendungsnachweis und
+  Löschschutz ein; Seiten mit Snippets werden nicht aus dem SSR-Cache bedient.
+  Renderlet ist als sicher benannte Projektregistrierung mit read-only
+  Vorschau integriert; arbitrary URL- und Controller-Auflösung gibt es nicht.
+  `.Doc.ScheduledBlock` nutzt Brick-Areas mit UTC-Zeitfenstern, Studio-
+  Zeitplansteuerung und Cache-Bypass. `.Doc.Block` bietet wiederholbare
+  Template-Einträge mit stabilen IDs und verschachtelten Feldnamen. Das Studio
+  kann Einträge hinzufügen, entfernen und sortieren; verwaiste Felder werden
+  beim Save, Publish und Restore entfernt.
+  Ein separates Pimcore-Area-Renderer-/Controller-Modell fehlt weiterhin;
+  `.Doc.Area` stellt den vorhandenen Brick-Bereich bereit.
 - **In Arbeit — Erweiterbarkeit (Branches `feature/extensibility`):**
   Lifecycle-Hooks, Bundle-SDK und Deskriptoren sind umgesetzt und im
   Skeleton per Demo-Bundle end-to-end nachgewiesen
@@ -516,32 +582,17 @@ Nächstes kommt, welche Entscheidungen gelten.
   `render.Link` validiert (Ziel nur `_blank/_self/_parent/_top`,
   numerischer Tabindex, einzelne Zugriffstaste), baut `href` aus
   Pfad/Parameter/Anker und setzt bei `_blank` ohne Relation
-  `rel="noopener"`; Go-Tests grün. Studio-Build wird über
-  `docker-compose.studio-dist.yml` live ausgeliefert; das Go-Backend
-  ist wegen des bestehenden Build-Fehlers (`HookRegistration`) noch
-  nicht im Image ausgerollt.
-- **In Arbeit — Inline-Editables:** Input und Textarea werden in der
-  Vorschau mit nativen Textfeldern an der Layoutposition bearbeitet.
-  Eingabe, mehrzeilige Enden und Einfügen von reinem Text wurden in einem
-  isolierten Iframe-Browser-Harness geprüft. Der Zwischenstand ist nicht
-  ausgerollt; Tests mit echter Instanz und weitere Editable-Typen sind offen.
-  AutoSave, Speichern, Veröffentlichen und Wiederherstellen sind pro
-  Dokument serialisiert; Tabwechsel erhalten den Editorzustand. Verzögerte
-  Schreibvorgänge, parallele Eingaben, Wiederherstellen und Tabwechsel wurden
-  mit synthetischen Browserdaten sowie Warteschlangen-Tests geprüft.
-  Der sichtbare Dokument-Tab füllt den verfügbaren Bereich wieder; die
-  Fußleiste wurde bei zwei Fenstergrößen und nach Tabwechsel im isolierten
-  Browser geprüft.
-  Die Änderungen nach dem Git-Snapshot sind noch nicht committet.
-- **Danach prüfen und umsetzen:** weitere seitenlayoutgetreue Editables
-  sowie eine Demo-Seite mit allen
-  unterstützten Editables im Demo-Layout. Die Sprachauswahl der Dokument-
-  Sidebar bietet installierte Sprachen an (getestet und lokal ausgerollt);
-  Übersetzungs- und Benutzerverwaltung sollen sich an den gezeigten
-  Vorlagen orientieren. Nach diesen Optimierungen den Klasseneditor anhand
-  der Pimcore-Vorlagen prüfen und testen: allgemeine Klasseneinstellungen,
-  Feldoptionen einschließlich Select, Panel-Layout und Darstellung der
-  definierten Felder im Objekteditor.
+  `rel="noopener"`; Go-Tests grün. Die Link- und Inline-Editables sind in
+  der Core-/Studio-Integration enthalten; der Skeleton-Projekt-Build gegen
+  den integrierten Core besteht. Der Rollout in die reguläre Instanz folgt
+  erst nach einem lokalen Datenbank-Backup und Prüfung der Demo-Seite.
+- **Nächster Schritt — Editables-Rollout:** Datenbank sichern, integriertes
+  Projekt-Binary und Studio ausrollen, Migration 0043 anwenden, die
+  Editables-Demo einrichten und `/admin` sowie die öffentliche Demo-Seite
+  gegen die laufende Instanz prüfen. Danach den Klasseneditor anhand der
+  Pimcore-Vorlagen prüfen: allgemeine Klasseneinstellungen, Feldoptionen
+  einschließlich Select, Panel-Layout und Darstellung der definierten
+  Felder im Objekteditor.
   Im Studio-Arbeitsverzeichnis hat der Dokumenteditor eine einklappbare
   Einstellungsleiste mit Abschnittssymbolen und eine randbündige Fußleiste;
   Tabs, Profil und Benachrichtigung wurden kompakter ausgerichtet. Die

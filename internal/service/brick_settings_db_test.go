@@ -40,7 +40,10 @@ func TestBrickSettingsSavePublishAndRestore(t *testing.T) {
 		{RoleID: 1, ElementType: core.ElementAsset, PathPrefix: "/gallery", Rights: core.PathRights{View: true, List: true}},
 	}}
 	raw := fmt.Sprintf(`{"bricks":[{"id":"a","type":"gallery","data":{"folder_id":"%d","color":"dark"}}]}`, folderID)
-	rows := []core.DocumentEditable{{Name: "areas:content", Type: "block", Data: json.RawMessage(raw)}}
+	rows := []core.DocumentEditable{
+		{Name: "areas:content", Type: "block", Data: json.RawMessage(raw)},
+		{Name: "custom", Type: "plugin-checkbox", Data: json.RawMessage(`{"value":false}`)},
+	}
 	version, err := documents.SaveEditables(db.Ctx, access, userID, documentID, rows)
 	if err != nil {
 		t.Fatalf("save: %v", err)
@@ -65,8 +68,15 @@ func TestBrickSettingsSavePublishAndRestore(t *testing.T) {
 		t.Fatalf("restore: %v", err)
 	}
 	draft, err := documents.ListEditablesDraft(db.Ctx, access, documentID)
-	if err != nil || len(draft) != 1 {
+	if err != nil || len(draft) != 2 || draft[0].Type != "block" || draft[1].Type != "plugin-checkbox" {
 		t.Fatalf("restored draft = %+v, %v", draft, err)
+	}
+	var custom map[string]any
+	if err := json.Unmarshal(draft[1].Data, &custom); err != nil || custom["value"] != false {
+		t.Fatalf("restored custom editable = %s, %v", draft[1].Data, err)
+	}
+	if _, err := documents.WorkingEditables(db.Ctx, core.UserAccess{UserID: userID}, documentID); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("working editables without view permission: %v", err)
 	}
 	var restored, expected any
 	if err := json.Unmarshal(draft[0].Data, &restored); err != nil {

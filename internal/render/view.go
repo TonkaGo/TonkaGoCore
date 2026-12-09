@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/editables"
@@ -86,6 +87,8 @@ type DocumentView struct {
 	usedBricks        []string
 	seenBricks        map[string]bool
 	brickAssets       map[string]*core.BrickType
+	snippetRenderer   func(string) (template.HTML, error)
+	renderletRenderer func(string, map[string]any) (template.HTML, error)
 }
 
 // SetLanguageSupport wires the language fallback and translation
@@ -156,6 +159,10 @@ func (v *DocumentView) SetResponsiveAssetSources(lookup func(context.Context, st
 // SetAssetFolderImages supplies the context-specific, authorized asset lookup.
 func (v *DocumentView) SetAssetFolderImages(lookup func(context.Context, int64) ([]int64, error)) {
 	v.assetFolderImages = lookup
+}
+
+func (v *DocumentView) SetRenderletRenderer(renderer func(string, map[string]any) (template.HTML, error)) {
+	v.renderletRenderer = renderer
 }
 
 // NewDocumentView builds the view; editmode markers are only rendered
@@ -276,11 +283,24 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	if placeholder := v.optionString(options, "placeholder"); placeholder != "" {
 		attrs += ` data-tonkago-placeholder="` + template.HTMLEscapeString(placeholder) + `"`
 	}
+	if typeOf(kind) == "wysiwyg" {
+		delete(data, "tonkago_marker")
+		if v.editmode {
+			data["tonkago_marker"] = template.HTMLAttr(attrs)
+		}
+	}
 	rendered := v.types.Render(typeOf(kind), data, func(assetID string) string {
 		return v.assetFor(assetID, "")
 	})
 	if !v.editmode {
 		return template.HTML(rendered)
+	}
+	if typeOf(kind) == "wysiwyg" {
+		return template.HTML(rendered)
+	}
+	if typeOf(kind) == "textarea" {
+		text, _ := data["text"].(string)
+		rendered = `<span class="tonkago-editable-textarea">` + template.HTMLEscapeString(text) + `</span>`
 	}
 	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
 }
@@ -451,7 +471,7 @@ func (v *DocumentView) Select(name string, options ...Options) template.HTML {
 	}
 	data := v.stored(name)
 	current := stringOf(data["text"])
-	if current == "" {
+	if _, exists := data["text"]; !exists {
 		current = v.optionString(options, "defaultValue")
 	}
 	var builder strings.Builder
@@ -478,6 +498,39 @@ func (v *DocumentView) Select(name string, options ...Options) template.HTML {
 	return template.HTML(builder.String())
 }
 
+// Checkbox places a boolean setting in edit mode; Checked reads its value.
+func (v *DocumentView) Checkbox(name string, options ...Options) (template.HTML, error) {
+	if reload, ok := v.option(options, "reload").(bool); ok && reload {
+		return "", fmt.Errorf("checkbox %q: reload is not supported", name)
+	}
+	if !v.editmode {
+		return "", nil
+	}
+	class := template.HTMLEscapeString(v.optionString(options, "class"))
+	label := v.optionString(options, "label")
+	checked := ""
+	if v.Checked(name) {
+		checked = " checked"
+	}
+	accessible := ""
+	if label == "" {
+		accessible = ` aria-label="` + template.HTMLEscapeString(name) + `"`
+	}
+	return template.HTML(`<label class="` + class + `"><input type="checkbox" data-tonkago-editable="` +
+		template.HTMLEscapeString(name) + `" data-tonkago-type="` + core.EditableTypeCheckbox + `"` +
+		accessible + checked + `> ` + template.HTMLEscapeString(label) + `</label>`), nil
+}
+
+// Checked returns the value of a core checkbox; an unset checkbox is false.
+func (v *DocumentView) Checked(name string) bool {
+	editable, exists := v.editables[name]
+	if !exists || editable.Type != core.EditableTypeCheckbox {
+		return false
+	}
+	checked, _ := v.stored(name)["checked"].(bool)
+	return checked
+}
+
 // Value returns the raw stored value of one editable (for select and
 // layout options).
 func (v *DocumentView) Value(name string) any {
@@ -487,6 +540,14 @@ func (v *DocumentView) Value(name string) any {
 // Area renders one brick area (areablock): editmode wraps it in the
 // tonkago-area marker with per-brick markers, public renders plain HTML.
 func (v *DocumentView) Area(name string) (template.HTML, error) {
+	return v.area(name, false)
+}
+
+func (v *DocumentView) ScheduledBlock(name string) (template.HTML, error) {
+	return v.area(name, true)
+}
+
+func (v *DocumentView) area(name string, scheduled bool) (template.HTML, error) {
 	editable, ok := v.editables["areas:"+name]
 	if !ok {
 		editable = core.DocumentEditable{Name: "areas:" + name, Type: "block"}
@@ -506,16 +567,40 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 	}
 	var builder strings.Builder
 	if v.editmode {
-		builder.WriteString(`<div class="tonkago-area" data-area="` + template.HTMLEscapeString(name) + `">`)
+		builder.WriteString(`<div class="tonkago-area" data-area="` + template.HTMLEscapeString(name) + `"`)
+		if scheduled {
+			builder.WriteString(` data-tonkago-scheduled-block="true"`)
+		}
+		builder.WriteString(`>`)
 	} else {
 		builder.WriteString(`<div class="tonkago-area-plain">`)
 	}
 	if len(content.Bricks) == 0 && v.editmode {
 		builder.WriteString(`<p class="tonkago-empty">Leer — im Studio Bricks hinzufügen.</p>`)
 	}
+	now := time.Now()
 	for _, brick := range content.Bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
+		var visibleFrom, visibleUntil *string
+		if scheduled {
+			var err error
+			visibleFrom, err = scheduleBoundary(brick, "visible_from")
+			if err != nil {
+				return "", fmt.Errorf("scheduled block %s: %w", name, err)
+			}
+			visibleUntil, err = scheduleBoundary(brick, "visible_until")
+			if err != nil {
+				return "", fmt.Errorf("scheduled block %s: %w", name, err)
+			}
+			schedule, err := core.NewBlockSchedule(visibleFrom, visibleUntil)
+			if err != nil {
+				return "", fmt.Errorf("scheduled block %s: %w", name, err)
+			}
+			if !v.editmode && !schedule.VisibleAt(now) {
+				continue
+			}
+		}
 		thumbnail := ""
 		var thumbnailSetting bool
 		var folderImageIDs []int64
@@ -611,7 +696,18 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 			data["asset_thumbnails"] = pictures
 		}
 		if v.editmode {
-			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
+			id, _ := brick["id"].(string)
+			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` +
+				template.HTMLEscapeString(brickType) + `" data-brick-id="` + template.HTMLEscapeString(id) + `"`)
+			if scheduled {
+				if visibleFrom != nil {
+					builder.WriteString(` data-visible-from="` + template.HTMLEscapeString(*visibleFrom) + `"`)
+				}
+				if visibleUntil != nil {
+					builder.WriteString(` data-visible-until="` + template.HTMLEscapeString(*visibleUntil) + `"`)
+				}
+			}
+			builder.WriteString(`>`)
 		} else {
 			builder.WriteString(`<div class="tonkago-brick-plain">`)
 		}
@@ -632,6 +728,21 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 	}
 	builder.WriteString(`</div>`)
 	return template.HTML(builder.String()), nil
+}
+
+func scheduleBoundary(block map[string]any, key string) (*string, error) {
+	raw, exists := block[key]
+	if !exists || raw == nil {
+		return nil, nil
+	}
+	value, ok := raw.(string)
+	if !ok {
+		return nil, fmt.Errorf("%s must be an RFC3339 string", key)
+	}
+	if value == "" {
+		return nil, nil
+	}
+	return &value, nil
 }
 
 func stringOf(value any) string {
