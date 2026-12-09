@@ -26,6 +26,15 @@ Nächstes kommt, welche Entscheidungen gelten.
   sind grün; Schriftladung, Ligaturen und Link-Dialog wurden im Browser
   geprüft. Der Studio-Build ist in der laufenden Instanz ausgerollt.
 
+- **Studio-Bedienicons:** Zeichen und Emojis der Bedienelemente in
+  Dokumentvorschau, Bäumen, Tabellen und Verwaltung auf die lokal
+  gebündelte Icon-Schrift umgestellt. Textwerte und Projektinhalte bleiben
+  unverändert. Die Iframe-Schrift wird über die gebündelte URL geladen.
+  Studio-Build, Tests (57 pass), Schrift-Ligaturen, Bildmenü und
+  Baumwechsel wurden geprüft; der aktualisierte Studio-Build läuft in der
+  lokalen Instanz. Im Studio-Repo committet: Plugin-Rail/native Module
+  (04556bb) und Icon-Umstellung (e5d8b33).
+
 - **Image-Editable Pimcore-Layout — FERTIG:** Das Image-Editable im
   Dokumenteditor wurde komplett nach Pimcore-Vorlage umgestaltet mit 
   Pimcore-artigem 3-Punkte-Kontextmenü (⋮) oben rechts im Bild. Alle
@@ -227,7 +236,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   entspricht dem Build.   AVIF-Eingabe wird weiterhin nicht unterstützt.
   Die Auswahl der Übersetzungsbereiche
   bleibt offen; vorhandene Übersetzungen sollen Studio zugeordnet werden.
-- **Stand:** 2026-12-09, 16:50 UTC (Image Editable fertig)
+- **Stand:** 2026-12-09, 17:50 UTC (Studio-Bedieneicons committet)
 - **In Arbeit — Pimcore-artiges Form-SDK (getestet, im
   Core/Skeleton committet):** Das `site`-Contract gibt geschützten
   Formularen die volle Objektverwaltung mit Systemidentität:
