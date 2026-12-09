@@ -211,6 +211,13 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 		return ""
 	}
 	attrs := `data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="` + strings.ToLower(kind) + `"`
+	// Disk-loaded editable types declare their studio widget; the
+	// iframe editor consults the attribute for unknown types.
+	if registryKey := typeOf(kind); registryKey != "" {
+		if definition, ok := v.types.Type(registryKey); ok && definition.EditorKind != "" {
+			attrs += ` data-tonkago-editor-kind="` + template.HTMLEscapeString(definition.EditorKind) + `"`
+		}
+	}
 	for _, attribute := range extra {
 		attrs += " " + attribute
 	}
