@@ -1,0 +1,169 @@
+// Package bundle is the public SDK for compiled TonkaGo bundles
+// (ARCHITECTURE.md §Erweiterbarkeit): the host interface injected at
+// startup, the access and object types of the object API, and the
+// optional lifecycle extension points (workers, public routes,
+// migrations). Bundles register through tonkago.WithBundle.
+package bundle
+
+import (
+	"context"
+	"io/fs"
+	"net/http"
+
+	"github.com/tonkago/tonkago/site"
+)
+
+// Element kinds for Can (same values as the tree APIs).
+const (
+	KindDocument = "document"
+	KindObject   = "object"
+	KindAsset    = "asset"
+)
+
+// Path rights for Can (same values as the studio roles).
+const (
+	RightList    = "list"
+	RightView    = "view"
+	RightCreate  = "create"
+	RightSave    = "save"
+	RightPublish = "publish"
+	RightRename  = "rename"
+	RightDelete  = "delete"
+)
+
+// Access carries the caller identity of a host call. Non-admin access
+// without workspace grants sees nothing; the host resolves the rights
+// from the roles of the current user.
+type Access struct {
+	UserID            int64
+	IsAdmin           bool
+	GlobalPermissions map[string]bool
+}
+
+// Has reports whether a global permission (e.g. "assets.upload") is
+// granted.
+func (a Access) Has(permission string) bool {
+	return a.IsAdmin || a.GlobalPermissions[permission]
+}
+
+// Object is the public shape of one object.
+type Object struct {
+	ID        int64
+	Key       string
+	Path      string
+	ClassKey  string
+	Published bool
+	Data      map[string]any
+}
+
+// ObjectFilter selects the objects of a listing.
+type ObjectFilter struct {
+	ClassKey  string
+	ParentID  *int64
+	Query     string
+	Published *bool
+	Page      int
+	PerPage   int
+}
+
+// ObjectPage is one page of an object listing.
+type ObjectPage struct {
+	Items   []Object
+	Page    int
+	PerPage int
+	Total   int64
+}
+
+// NewObject describes an object a bundle creates (validated against the
+// class; unpublished unless Published).
+type NewObject struct {
+	ParentID  *int64
+	Key       string
+	ClassKey  string
+	Data      map[string]any
+	SortIndex int
+	Published bool
+}
+
+// CreatedObject is the result of a bundle object creation.
+type CreatedObject struct {
+	ID   int64
+	Key  string
+	Path string
+}
+
+// ClassInfo identifies one object class for selection UIs.
+type ClassInfo struct {
+	Key  string
+	Name string
+}
+
+// Host is the service surface a bundle may use. Reads are
+// rights-scoped with the supplied Access, writes are validated against
+// the class definitions; system-attributed mutations happen when
+// access.UserID is 0.
+type Host interface {
+	// Can reports whether the access may exercise right on the element
+	// kind and path.
+	Can(ctx context.Context, access Access, kind, path, right string) (bool, error)
+
+	// Object management (rights-scoped reads, validated writes).
+	ListObjects(ctx context.Context, access Access, filter ObjectFilter) (ObjectPage, error)
+	GetObject(ctx context.Context, access Access, id int64) (*Object, error)
+	CreateObject(ctx context.Context, access Access, newObject NewObject) (CreatedObject, error)
+	UpdateObject(ctx context.Context, access Access, id int64, data map[string]any) error
+	PublishObject(ctx context.Context, access Access, id int64) error
+	UnpublishObject(ctx context.Context, access Access, id int64) error
+	DeleteObject(ctx context.Context, access Access, id int64) error
+	EnsureFolder(ctx context.Context, access Access, path string) (int64, error)
+
+	// Classes lists the object classes (key and name).
+	Classes(ctx context.Context) ([]ClassInfo, error)
+
+	// SendMail sends a published email document with .Data and explicit
+	// recipients through the configured SMTP transport (logged).
+	SendMail(ctx context.Context, message site.EmailMessage) (site.EmailReceipt, error)
+}
+
+// Worker is a long-running background task of a bundle. Start receives
+// the server context (cancelled on shutdown); Stop is called on
+// shutdown after Start returns.
+type Worker interface {
+	Start(ctx context.Context)
+	Stop(ctx context.Context) error
+}
+
+// WorkerProvider is an optional Bundle extension point: bundles
+// contributing background workers.
+type WorkerProvider interface {
+	Workers() []Worker
+}
+
+// PublicRoute is one route mounted outside the admin session area
+// (e.g. newsletter confirm/unsubscribe endpoints). Paths are prefixed
+// with "/b/" plus the bundle key.
+type PublicRoute struct {
+	Method  string
+	Path    string
+	Handler http.Handler
+}
+
+// PublicRouteProvider is an optional Bundle extension point: bundles
+// contributing public (unauthenticated) routes.
+type PublicRouteProvider interface {
+	PublicRoutes() []PublicRoute
+}
+
+// MigrationProvider is an optional Bundle extension point: a
+// goose-compatible migration FS applied at startup after the core
+// migrations. Versions share the core version space; use high, distinct
+// numbers.
+type MigrationProvider interface {
+	Migrations() fs.FS
+}
+
+// HostAware is an optional Bundle extension point: the host calls
+// BindHost once at startup before any bundle handler runs.
+type HostAware interface {
+	BindHost(Host)
+}

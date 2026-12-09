@@ -6,6 +6,7 @@ package admin
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"log/slog"
 	"net/http"
@@ -38,6 +39,7 @@ type PluginRegistration struct {
 	Routes      []PluginRoute          `json:"routes,omitempty"`
 	ClassKeys   []string               `json:"class_keys,omitempty"`
 	BrickKeys   []string               `json:"brick_keys,omitempty"`
+	Permissions []string               `json:"permissions,omitempty"`
 	Handler     http.Handler           `json:"-"`
 }
 
@@ -58,13 +60,41 @@ func Router(state *service.AppState, templates *render.TemplateEngine, plugins .
 		}
 		prefix := "/admin/plugins/" + plugin.Key
 		protected := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if state.Sessions.GetString(r.Context(), sessionUserID) == "" {
+			userID := state.Sessions.GetInt64(r.Context(), sessionUserID)
+			if userID == 0 {
 				http.Redirect(w, r, "/admin/login", http.StatusTemporaryRedirect)
 				return
 			}
+			// State-changing plugin requests need the CSRF header, the
+			// same way the JSON API enforces it.
+			switch r.Method {
+			case http.MethodGet, http.MethodHead, http.MethodOptions:
+			default:
+				expected := state.Sessions.GetString(r.Context(), sessionCSRF)
+				if expected == "" || subtle.ConstantTimeCompare([]byte(expected), []byte(r.Header.Get("X-CSRF-Token"))) != 1 {
+					http.Error(w, "CSRF-Token fehlt oder ist ungültig.", http.StatusForbidden)
+					return
+				}
+			}
+			// Manifest permissions: every listed global permission key
+			// must be granted to the session user.
+			if len(plugin.Permissions) > 0 {
+				access, err := state.Auth.Access(r.Context(), userID)
+				if err != nil {
+					http.Error(w, "forbidden", http.StatusForbidden)
+					return
+				}
+				for _, permission := range plugin.Permissions {
+					if !access.HasPermission(permission) {
+						http.Error(w, "forbidden", http.StatusForbidden)
+						return
+					}
+				}
+			}
 			plugin.Handler.ServeHTTP(w, r)
 		})
-		mux.Mount(prefix, protected)
+		mux.Handle(prefix, protected)
+		mux.Handle(prefix+"/*", protected)
 	}
 	spa := WithCORS(state)(SPAHandler(state.Config.AdminDistDir)).ServeHTTP
 	// Every /admin path serves the built TonkaGo-Studio (history fallback).

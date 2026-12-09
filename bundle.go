@@ -33,6 +33,10 @@ type BundleManifest struct {
 	Routes      []BundleRoute          `json:"routes,omitempty"`
 	ClassKeys   []string               `json:"class_keys,omitempty"`
 	BrickKeys   []string               `json:"brick_keys,omitempty"`
+	// Permissions lists the global permission keys (e.g.
+	// "newsletters.manage") a studio user needs for the plugin area.
+	// Empty means any logged-in user may open it.
+	Permissions []string `json:"permissions,omitempty"`
 }
 
 // Bundle is implemented by Go modules that extend TonkaGo from the host

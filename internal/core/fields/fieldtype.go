@@ -16,6 +16,21 @@ type FieldType string
 // ARCHITECTURE.md §14.
 type FieldValidator func(field *FieldDefinition, value any) (any, string)
 
+// Editor kinds select the generic studio widget of a field type
+// (ARCHITECTURE.md §Erweiterbarkeit); unknown or custom kinds render
+// with the fallback widget.
+const (
+	EditorKindText       = "text"
+	EditorKindTextarea   = "textarea"
+	EditorKindWysiwyg    = "wysiwyg"
+	EditorKindSelect     = "select"
+	EditorKindCheckbox   = "checkbox"
+	EditorKindDate       = "date"
+	EditorKindNumber     = "number"
+	EditorKindReference  = "reference"
+	EditorKindCollection = "collection"
+)
+
 // FieldTypeDefinition describes one field type for the registry.
 type FieldTypeDefinition struct {
 	Type     FieldType
@@ -23,32 +38,39 @@ type FieldTypeDefinition struct {
 	// RequiresOptions marks types whose definitions must carry at least
 	// one option (select, multiselect, and fieldcollection).
 	RequiresOptions bool
+	// Presentation metadata for the studio field type list and the
+	// generic object editor widgets. Empty Label/Group fall back to the
+	// name and the "Weitere" group; empty EditorKind falls back to the
+	// text widget.
+	Label      string
+	Group      string
+	EditorKind string
 }
 
 var (
 	fieldTypeMu       sync.RWMutex
 	fieldTypeRegistry = map[FieldType]FieldTypeDefinition{
-		FieldInput:               {Type: FieldInput, Validate: validateInputField},
-		FieldFirstname:           {Type: FieldFirstname, Validate: validateFirstnameField},
-		FieldLastname:            {Type: FieldLastname, Validate: validateLastnameField},
-		FieldEmail:               {Type: FieldEmail, Validate: validateEmailField},
-		FieldTextarea:            {Type: FieldTextarea, Validate: validateTextareaField},
-		FieldWysiwyg:             {Type: FieldWysiwyg, Validate: validateWysiwygField},
-		FieldNumber:              {Type: FieldNumber, Validate: validateNumberField},
-		FieldCheckbox:            {Type: FieldCheckbox, Validate: validateCheckboxField},
-		FieldNewsletterActive:    {Type: FieldNewsletterActive, Validate: validateNewsletterActiveField},
-		FieldNewsletterConfirmed: {Type: FieldNewsletterConfirmed, Validate: validateNewsletterConfirmedField},
-		FieldGender:              {Type: FieldGender, Validate: validateGenderField},
-		FieldDate:                {Type: FieldDate, Validate: validateDateField},
-		FieldDateTime:            {Type: FieldDateTime, Validate: validateDateTimeField},
-		FieldTime:                {Type: FieldTime, Validate: validateTimeField},
-		FieldSelect:              {Type: FieldSelect, Validate: validateSelectField, RequiresOptions: true},
-		FieldMultiselect:         {Type: FieldMultiselect, Validate: validateMultiselectField, RequiresOptions: true},
-		FieldAsset:               {Type: FieldAsset, Validate: validateAssetField},
-		FieldAssets:              {Type: FieldAssets, Validate: validateAssetsField},
-		FieldRelation:            {Type: FieldRelation, Validate: validateRelationField},
-		FieldRelations:           {Type: FieldRelations, Validate: validateRelationsField},
-		FieldCollection:          {Type: FieldCollection, Validate: validateCollectionField, RequiresOptions: true},
+		FieldInput:               {Type: FieldInput, Validate: validateInputField, Label: "Eingabe", Group: "Standard", EditorKind: EditorKindText},
+		FieldFirstname:           {Type: FieldFirstname, Validate: validateFirstnameField, Label: "Vorname", Group: "Standard", EditorKind: EditorKindText},
+		FieldLastname:            {Type: FieldLastname, Validate: validateLastnameField, Label: "Nachname", Group: "Standard", EditorKind: EditorKindText},
+		FieldEmail:               {Type: FieldEmail, Validate: validateEmailField, Label: "E-Mail", Group: "Standard", EditorKind: EditorKindText},
+		FieldTextarea:            {Type: FieldTextarea, Validate: validateTextareaField, Label: "Text (mehrzeilig)", Group: "Standard", EditorKind: EditorKindTextarea},
+		FieldWysiwyg:             {Type: FieldWysiwyg, Validate: validateWysiwygField, Label: "WYSIWYG", Group: "Standard", EditorKind: EditorKindWysiwyg},
+		FieldNumber:              {Type: FieldNumber, Validate: validateNumberField, Label: "Zahl", Group: "Standard", EditorKind: EditorKindNumber},
+		FieldCheckbox:            {Type: FieldCheckbox, Validate: validateCheckboxField, Label: "Checkbox", Group: "Standard", EditorKind: EditorKindCheckbox},
+		FieldNewsletterActive:    {Type: FieldNewsletterActive, Validate: validateNewsletterActiveField, Label: "Newsletter-Abonnent", Group: "Standard", EditorKind: EditorKindCheckbox},
+		FieldNewsletterConfirmed: {Type: FieldNewsletterConfirmed, Validate: validateNewsletterConfirmedField, Label: "Newsletter bestätigt", Group: "Standard", EditorKind: EditorKindCheckbox},
+		FieldGender:              {Type: FieldGender, Validate: validateGenderField, Label: "Anrede", Group: "Standard", EditorKind: EditorKindSelect},
+		FieldDate:                {Type: FieldDate, Validate: validateDateField, Label: "Datum", Group: "Standard", EditorKind: EditorKindDate},
+		FieldDateTime:            {Type: FieldDateTime, Validate: validateDateTimeField, Label: "Datum und Zeit", Group: "Standard", EditorKind: EditorKindDate},
+		FieldTime:                {Type: FieldTime, Validate: validateTimeField, Label: "Zeit", Group: "Standard", EditorKind: EditorKindDate},
+		FieldSelect:              {Type: FieldSelect, Validate: validateSelectField, RequiresOptions: true, Label: "Auswahl", Group: "Standard", EditorKind: EditorKindSelect},
+		FieldMultiselect:         {Type: FieldMultiselect, Validate: validateMultiselectField, RequiresOptions: true, Label: "Mehrfachauswahl", Group: "Standard", EditorKind: EditorKindSelect},
+		FieldAsset:               {Type: FieldAsset, Validate: validateAssetField, Label: "Asset", Group: "Standard", EditorKind: EditorKindReference},
+		FieldAssets:              {Type: FieldAssets, Validate: validateAssetsField, Label: "Assets", Group: "Standard", EditorKind: EditorKindCollection},
+		FieldRelation:            {Type: FieldRelation, Validate: validateRelationField, Label: "Referenz", Group: "Standard", EditorKind: EditorKindReference},
+		FieldRelations:           {Type: FieldRelations, Validate: validateRelationsField, Label: "Referenzen", Group: "Standard", EditorKind: EditorKindCollection},
+		FieldCollection:          {Type: FieldCollection, Validate: validateCollectionField, RequiresOptions: true, Label: "Feldsammlung", Group: "Standard", EditorKind: EditorKindCollection},
 	}
 )
 
