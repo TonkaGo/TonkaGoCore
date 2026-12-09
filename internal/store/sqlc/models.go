@@ -172,11 +172,12 @@ type FormRateLimit struct {
 }
 
 type Language struct {
-	Code      string
-	Name      string
-	IsDefault bool
-	Active    bool
-	Fallback  *string
+	Code        string
+	Name        string
+	IsDefault   bool
+	Active      bool
+	Fallbacks   []byte
+	IsMandatory bool
 }
 
 type LoginAttempt struct {
@@ -375,17 +376,18 @@ type Setting struct {
 }
 
 type Site struct {
-	ID                   int64
-	Key                  string
-	Name                 string
-	DefaultLanguage      *string
-	RootDocumentID       *int64
-	Domains              []string
-	ErrorDocumentID      *int64
-	RedirectToMainDomain bool
-	ErrorDocuments       []byte
-	IsDefault            bool
-	Revision             int64
+	ID                     int64
+	Key                    string
+	Name                   string
+	DefaultLanguage        *string
+	RootDocumentID         *int64
+	Domains                []string
+	ErrorDocumentID        *int64
+	RedirectToMainDomain   bool
+	ErrorDocuments         []byte
+	IsDefault              bool
+	Revision               int64
+	RedirectUnknownDomains bool
 }
 
 type SiteDomain struct {

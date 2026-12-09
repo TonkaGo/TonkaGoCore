@@ -36,5 +36,11 @@ type Language struct {
 	Name      string
 	IsDefault bool
 	Active    bool
-	Fallback  *string
+	// Fallbacks is the ordered display-fallback chain (§5.2): missing
+	// localized values or translation texts render from these
+	// languages; stored values stay untouched.
+	Fallbacks []string
+	// IsMandatory marks a language whose required localized fields must
+	// be filled on save and restore.
+	IsMandatory bool
 }

@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
@@ -67,12 +69,17 @@ func (r *Languages) Get(ctx context.Context, code string) (*Language, error) {
 
 // Insert stores a new language; ConflictError on a duplicate code.
 func (r *Languages) Insert(ctx context.Context, language Language) (Language, error) {
+	fallbacks, err := encodeFallbacks(language.Fallbacks)
+	if err != nil {
+		return Language{}, err
+	}
 	row, err := r.queries.InsertLanguage(ctx, sqlc.InsertLanguageParams{
-		Code:      language.Code,
-		Name:      language.Name,
-		IsDefault: language.IsDefault,
-		Active:    language.Active,
-		Fallback:  language.Fallback,
+		Code:        language.Code,
+		Name:        language.Name,
+		IsDefault:   language.IsDefault,
+		Active:      language.Active,
+		Fallbacks:   fallbacks,
+		IsMandatory: language.IsMandatory,
 	})
 	if err != nil {
 		return Language{}, mapError(err)
@@ -82,12 +89,17 @@ func (r *Languages) Insert(ctx context.Context, language Language) (Language, er
 
 // Update replaces a language row; ErrNotFound when it does not exist.
 func (r *Languages) Update(ctx context.Context, language Language) (Language, error) {
+	fallbacks, err := encodeFallbacks(language.Fallbacks)
+	if err != nil {
+		return Language{}, err
+	}
 	row, err := r.queries.UpdateLanguage(ctx, sqlc.UpdateLanguageParams{
-		Code:      language.Code,
-		Name:      language.Name,
-		IsDefault: language.IsDefault,
-		Active:    language.Active,
-		Fallback:  language.Fallback,
+		Code:        language.Code,
+		Name:        language.Name,
+		IsDefault:   language.IsDefault,
+		Active:      language.Active,
+		Fallbacks:   fallbacks,
+		IsMandatory: language.IsMandatory,
 	})
 	if err != nil {
 		return Language{}, mapError(err)
@@ -122,10 +134,37 @@ func mapLanguages(rows []sqlc.Language) []Language {
 
 func mapLanguage(row sqlc.Language) Language {
 	return Language{
-		Code:      row.Code,
-		Name:      row.Name,
-		IsDefault: row.IsDefault,
-		Active:    row.Active,
-		Fallback:  row.Fallback,
+		Code:        row.Code,
+		Name:        row.Name,
+		IsDefault:   row.IsDefault,
+		Active:      row.Active,
+		Fallbacks:   decodeFallbacks(row.Fallbacks),
+		IsMandatory: row.IsMandatory,
 	}
+}
+
+// encodeFallbacks marshals the ordered fallback list for the jsonb
+// column (empty list stores as []).
+func encodeFallbacks(fallbacks []string) ([]byte, error) {
+	if fallbacks == nil {
+		fallbacks = []string{}
+	}
+	encoded, err := json.Marshal(fallbacks)
+	if err != nil {
+		return nil, mapError(fmt.Errorf("encode language fallbacks: %w", err))
+	}
+	return encoded, nil
+}
+
+// decodeFallbacks parses the jsonb column; broken values degrade to an
+// empty list.
+func decodeFallbacks(raw []byte) []string {
+	var fallbacks []string
+	if len(raw) == 0 || json.Unmarshal(raw, &fallbacks) != nil {
+		return []string{}
+	}
+	if fallbacks == nil {
+		return []string{}
+	}
+	return fallbacks
 }
