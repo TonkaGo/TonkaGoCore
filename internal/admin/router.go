@@ -18,11 +18,12 @@ import (
 )
 
 type PluginNavigationItem struct {
-	Key    string `json:"key"`
-	Label  string `json:"label"`
-	Icon   string `json:"icon,omitempty"`
-	Parent string `json:"parent,omitempty"`
-	Route  string `json:"route"`
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Icon    string `json:"icon,omitempty"`
+	Parent  string `json:"parent,omitempty"`
+	Route   string `json:"route"`
+	Sidebar bool   `json:"sidebar,omitempty"`
 }
 
 type PluginRoute struct {

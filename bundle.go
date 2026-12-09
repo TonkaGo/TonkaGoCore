@@ -4,17 +4,30 @@ import (
 	"html/template"
 	"net/http"
 
+	"github.com/tonkago/tonkago/internal/admin"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/site"
 )
 
 // BundleNavigationItem describes one Studio navigation entry supplied by a bundle.
 type BundleNavigationItem struct {
-	Key    string `json:"key"`
-	Label  string `json:"label"`
-	Icon   string `json:"icon,omitempty"`
-	Parent string `json:"parent,omitempty"`
-	Route  string `json:"route"`
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Icon    string `json:"icon,omitempty"`
+	Parent  string `json:"parent,omitempty"`
+	Route   string `json:"route"`
+	Sidebar bool   `json:"sidebar,omitempty"`
+}
+
+func pluginNavigation(items []BundleNavigationItem) []admin.PluginNavigationItem {
+	navigation := make([]admin.PluginNavigationItem, 0, len(items))
+	for _, item := range items {
+		navigation = append(navigation, admin.PluginNavigationItem{
+			Key: item.Key, Label: item.Label, Icon: item.Icon,
+			Parent: item.Parent, Route: item.Route, Sidebar: item.Sidebar,
+		})
+	}
+	return navigation
 }
 
 // BundleRoute describes an HTTP route supplied by a bundle.

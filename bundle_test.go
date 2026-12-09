@@ -1,8 +1,10 @@
 package tonkago
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -12,6 +14,20 @@ func (testBundle) Manifest() BundleManifest {
 	return BundleManifest{
 		Key: "test", Name: "Test Bundle", Version: "1.0.0",
 		Navigation: []BundleNavigationItem{{Key: "test", Label: "Test", Route: "/admin/plugins/test"}},
+	}
+}
+
+func TestPluginNavigationSidebar(t *testing.T) {
+	navigation := pluginNavigation([]BundleNavigationItem{
+		{Key: "shop", Label: "Shop", Route: "/admin/plugins/shop", Sidebar: true},
+		{Key: "orders", Label: "Orders", Route: "/admin/plugins/shop/orders"},
+	})
+	payload, err := json.Marshal(navigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(payload), `"sidebar":true`) != 1 || strings.Contains(string(payload), `"sidebar":false`) {
+		t.Fatalf("navigation = %s", payload)
 	}
 }
 
