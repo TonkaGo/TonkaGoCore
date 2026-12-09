@@ -15,6 +15,17 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Studio-SDK:** Native Plugin-Module können mit `sdk.SectionSubnav` und
+  `sdk.useState` eigene Untertabs in der gemeinsamen Studio-Optik aufbauen.
+  Iframe-Plugins behalten ihre eigene Oberfläche; bestehende Plugin-Menüs
+  werden nicht automatisch umgebaut. SDK-Tests, Typecheck und Build sowie
+  Klick- und Tastaturwechsel im isolierten Browser wurden geprüft; die
+  laufende Instanz liefert den neuen Studio-Build aus.
+  Shop und Newsletter definieren je einen nativen Arbeitsbereich mit
+  Studio-Untertabs und behalten ihre bisherigen Iframe-Seiten. Ein
+  `replacesPlugin`-Menüeintrag ersetzt die alte Plugin-Navigation nur,
+  wenn das native Modul erfolgreich registriert wurde.
+
 - **In Arbeit — Systemeinstellungen nach ReferenceCMS-Vorlage:** Die
   Systemeinstellungen sind als einheitlicher Tab mit aufklappbaren
   Abschnitten umgesetzt (Lokalisierung, Debug, Website, Dokumente,
