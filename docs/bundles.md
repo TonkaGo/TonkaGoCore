@@ -162,6 +162,34 @@ function bridge(action, payload, timeoutMs = 15000) {
 Berechtigungen werden serverseitig über `bundle.Host.Can` geprüft, nicht
 im Iframe; `session` dient nur der Anzeige.
 
+## Native Studio-Module (Studio-SDK)
+
+Bundles können zusätzlich zur Iframe-Seite ein **ES-Modul** ausliefern,
+das die Studio-Shell beim Start dynamisch importiert
+(`ARCHITECTURE.md §Erweiterbarkeit`, D4). Das Manifest zeigt den Pfad:
+`BundleManifest.StudioModule = "/studio-module.js"`; das Bundle bedient
+die Datei selbst (z. B. über seinen Admin-Handler). Die Studio-Shell
+holt `/admin/api/v1/plugins` und ruft für jedes Plugin mit
+`studio_module` dessen `init(sdk)` auf — ein kaputtes Modul wird mit
+Log-Warnung übersprungen.
+
+Das SDK bindet die Host-React-Instanz (`sdk.h`, `sdk.Fragment`,
+`sdk.render`), damit Bundles kein zweites React bündeln; Module sind
+plain ES-Module ohne Build-Schritt. Registries:
+
+| SDK-Aufruf | Wirkung |
+|---|---|
+| `registerTab({kind, title, render})` | eigener Workspace-Tab (URL `/admin/module/<kind>`) |
+| `registerNav({key, label, icon?, module, parent?})` | Eintrag im Verwaltungs-/Erweiterungsmenü |
+| `registerContextMenu({kind: document\|asset\|object, label, action(node)})` | Eintrag im Baum-Kontextmenü |
+| `registerFieldWidget(fieldType, (field, value, onChange) => vdom)` | natives Widget für einen Objekt-Feldtyp (schlägt die generischen `editor_kind`-Widgets) |
+
+Dienste: `session()` (Benutzerinfo ohne CSRF-Token), `openTab({module,
+title})`, `toast(message, kind)`, `refreshTrees()`. Beispiel im
+Skeleton-Demo (`demobundle/bundle.go`, `studioModuleJS`): registriert
+ein natives Tab, einen Menüeintrag, einen Kontextmenü-Eintrag und das
+Widget für `demo_color`.
+
 ## End-to-End-Nachweis
 
 Das Skeleton enthält das Demo-Bundle

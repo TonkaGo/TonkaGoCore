@@ -554,8 +554,9 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 			Key: manifest.Key, Name: manifest.Name, Version: manifest.Version,
 			Description: manifest.Description, Navigation: navigation, Routes: routes,
 			ClassKeys: manifest.ClassKeys, BrickKeys: manifest.BrickKeys,
-			Permissions: manifest.Permissions,
-			Handler:     bundleImpl.AdminHandler(),
+			Permissions:  manifest.Permissions,
+			StudioModule: manifest.StudioModule,
+			Handler:      bundleImpl.AdminHandler(),
 		})
 		if provider, ok := bundleImpl.(bundle.WorkerProvider); ok {
 			bundleWorkers = append(bundleWorkers, provider.Workers()...)

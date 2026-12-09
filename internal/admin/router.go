@@ -31,16 +31,17 @@ type PluginRoute struct {
 }
 
 type PluginRegistration struct {
-	Key         string                 `json:"key"`
-	Name        string                 `json:"name"`
-	Version     string                 `json:"version"`
-	Description string                 `json:"description,omitempty"`
-	Navigation  []PluginNavigationItem `json:"navigation,omitempty"`
-	Routes      []PluginRoute          `json:"routes,omitempty"`
-	ClassKeys   []string               `json:"class_keys,omitempty"`
-	BrickKeys   []string               `json:"brick_keys,omitempty"`
-	Permissions []string               `json:"permissions,omitempty"`
-	Handler     http.Handler           `json:"-"`
+	Key          string                 `json:"key"`
+	Name         string                 `json:"name"`
+	Version      string                 `json:"version"`
+	Description  string                 `json:"description,omitempty"`
+	Navigation   []PluginNavigationItem `json:"navigation,omitempty"`
+	Routes       []PluginRoute          `json:"routes,omitempty"`
+	ClassKeys    []string               `json:"class_keys,omitempty"`
+	BrickKeys    []string               `json:"brick_keys,omitempty"`
+	Permissions  []string               `json:"permissions,omitempty"`
+	StudioModule string                 `json:"studio_module,omitempty"`
+	Handler      http.Handler           `json:"-"`
 }
 
 // Session keys used by the handlers.
