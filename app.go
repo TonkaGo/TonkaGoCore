@@ -598,13 +598,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	var bundleWorkers []bundle.Worker
 	for _, bundleImpl := range bundles {
 		manifest := bundleImpl.Manifest()
-		navigation := make([]admin.PluginNavigationItem, 0, len(manifest.Navigation))
-		for _, item := range manifest.Navigation {
-			navigation = append(navigation, admin.PluginNavigationItem{
-				Key: item.Key, Label: item.Label, Icon: item.Icon,
-				Parent: item.Parent, Route: item.Route,
-			})
-		}
+		navigation := pluginNavigation(manifest.Navigation)
 		routes := make([]admin.PluginRoute, 0, len(manifest.Routes))
 		for _, route := range manifest.Routes {
 			routes = append(routes, admin.PluginRoute{Method: route.Method, Path: route.Path})
