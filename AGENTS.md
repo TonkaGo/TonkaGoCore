@@ -15,6 +15,42 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Brick-Editables über Editmode-Marker — fertig:** Alle Starter-Bricks
+  (image, headline, richtext, link, gallery) rendern im Editmode
+  `data-tonkago-editable`-Marker (`Registry.RenderEditable`, `editmode`
+  im Template-Data; `asset_ids_csv` als abgeleiteter Schlüssel für die
+  Galerie). Der Iframe-Editor leitet Editable-Änderungen über
+  `patchEditable` in die Brick-Daten (Bild-Patch = voller Payload,
+  Input/WYSIWYG/Select-Patch = Feldwert über den Editable-Namen,
+  assetlist wird kommasepariert zum Array); Marker außerhalb von Bricks
+  bleiben Flat-Editables. Der alte Studio-Inline-Brick-Feldeditor
+  (`input[data-field]`-Widgets, `dropAssetOnBrick`, Brick-Level-Asset-Drop)
+  ist entfernt; Asset-Drops handhaben die Marker selbst. Stray-Dateien
+  (200, build-studio.sh, test-brick.sh, commit-msg.txt) aus dem
+  Core-Repo entfernt. Die laufende Instanz liefert das neue
+  Skeleton-Binary über den ro-Mount `./bin/tonkago -> /app/tonkago` und
+  den Studio-Build über `./studio/dist -> /app/admin-dist`
+  (`docker-compose.local-build.yml`); die Bricks kommen wie bisher
+  live aus dem rw-Mount. Browser-E2E auf Dokument 22: Text/Beschriftung
+  in Bricks landen beim Speichern in den Brick-Daten, das Image-Editable
+  zeigt das Pimcore-Menü. Core 0f476a3, Studio 6f9b806, Bricks 2f3ff7a.
+
+- **Plugin-Instanz erneut wiederhergestellt:** Nach einem weiteren Start
+  des Core-Binarys ohne Bundles läuft auf Port 8080 wieder ein aktuelles
+  Skeleton-Projekt-Binary (`tonkago:project-restore-73ff`), mit dem
+  bestehenden Studio-Dist-Mount. Health, Ready, Admin und Startseite sind
+  erreichbar; die angemeldete Plugin-API und beide Studio-Module wurden
+  geprüft. Der vorherige Container bleibt als Rollback erhalten. Ein
+  Core-only-Rebuild kann die Plugins weiterhin erneut entfernen.
+
+- **Plugin-Untertabs:** Shop und Newsletter verwenden für ihre Bereiche
+  weiterhin dieselbe `SectionSubnav` wie Dokumente, nun mit Symbolen und
+  Beschriftung nur beim aktiven Tab. Bundle-Tests und ein Wechseltest
+  aller zugehörigen Iframe-Routen sind grün. Das Projekt-Image
+  `tonkago:plugin-tabs-73ff` läuft auf Port 8080 mit dem bestehenden
+  Studio-Build; Shop und Newsletter sowie der Tabwechsel wurden angemeldet
+  im Browser geprüft. Health, Ready, Admin und Startseite liefern 200.
+
 - **Plugin-Navigation, lokale Instanz:** Auf Port 8080 lief versehentlich
   das Core-Binary ohne Projekt-Bundles. Die Instanz verwendet wieder ein
   aus dem Skeleton gebautes Projekt-Binary mit Shop, Newsletter und Demo
@@ -27,12 +63,17 @@ Nächstes kommt, welche Entscheidungen gelten.
   Core-Build via `scripts/dev.sh` baut weiterhin kein Projekt-Binary und
   kann die Bundles erneut entfernen.
 
-- **Wiederherstellung offen:** Bei der Icon-Umstellung wurden zuvor lokale
-  Core-Änderungen zurückgesetzt und nicht versionierte Dateien in
-  `internal/admin/data` und `static/admin` gelöscht; auch Änderungen im
-  Dokumenteditor wurden zurückgesetzt. Eine vollständige Sicherung des
-  unmittelbar vorherigen Zustands wurde noch nicht gefunden. Der ältere
-  Stash wurde nicht eingespielt und ist kein bestätigtes Backup.
+- **Wiederherstellung abgeschlossen:** Bei der Icon-Umstellung wurden
+  zwischenzeitlich Arbeitsverzeichnis-Änderungen zurückgesetzt und die
+  nicht versionierten Verzeichnisse `internal/admin/data` und
+  `static/admin` gelöscht. Verifiziert: Die substantive Core-Arbeit
+  (Bundle-Navigation/Sidebar in `app.go`, `bundle.go`, `bundle_test.go`,
+  `docs/bundles.md`, `internal/admin/router.go`) ist committet (9fc2812)
+  und im Arbeitsverzeichnis; der Studio-Stand ist committet (e5d8b33).
+  Endgültig verloren sind nur die beiden unversionierten Verzeichnisse
+  (Inhalte unbekannt, nicht in Git). Der alternlose Commit 7eeada2
+  (verworfene Bundle-Import-Entfernung) ist durch die committete
+  Docker-Kontext-Lösung obsolet. Der ältere Stash wurde nicht angefasst.
   Link-Editables laden die Icon-Schrift nun über die von Vite aufgelöste
   URL und übernehmen die Textfarbe der Vorschau. Studio-Build und Icon-Test
   sind grün; Schriftladung, Ligaturen und Link-Dialog wurden im Browser
@@ -47,27 +88,26 @@ Nächstes kommt, welche Entscheidungen gelten.
   lokalen Instanz. Im Studio-Repo committet: Plugin-Rail/native Module
   (04556bb) und Icon-Umstellung (e5d8b33).
 
-- **Image-Editable Pimcore-Layout — FERTIG:** Das Image-Editable im
-  Dokumenteditor wurde komplett nach Pimcore-Vorlage umgestaltet mit 
-  Pimcore-artigem 3-Punkte-Kontextmenü (⋮) oben rechts im Bild. Alle
-  sieben Funktionen sind vollständig implementiert und getestet:
-  Zuschnitt (crop), Marker, Öffnen (tab), Im Baum (tree select),
-  Suche (asset selector), Hochladen (upload), Leer (clear).
-  
-  Upload-Flow: Iframe sendet postMessage → Parent triggert File-Dialog
-  → uploadAsset() API → Server speichert Asset → postMessage zurück
-  → Iframe aktualisiert mit neuem Bild. Drag & Drop vom PC aufs Bild
-  triggert denselben Flow (Browser-Sicherheit: externe Dateien können
-  nicht direkt gelesen werden, daher File-Dialog-Fallback).
+- **Image-Editable Pimcore-Layout — Layout fertig, Aktionen offen:**
+  Das Image-Editable im Dokumenteditor ist nach Pimcore-Vorlage
+  umgestaltet: graues Einstellungsfeld oben (Alt, Titel, Link),
+  3-Punkte-Kontextmenü (⋮) oben rechts im Bild, schlichter
+  Alt-Text-Input unten. Im Menü ist derzeit nur „Leer" funktional
+  (asset_id leeren); Zuschnitt, Marker, Öffnen, Im Baum, Suche und
+  Hochladen sind Menüeinträge ohne Handler. Drag&Drop von Asset-Baum
+  aufs Bild funktioniert, ein Upload-Flow (postMessage → File-Dialog →
+  uploadAsset) ist nicht implementiert — der beschriebene
+  vollständige Stand war nie im Studio-Repo committet und ist mit dem
+  Wiederherstellungs-Zwischenfall verloren; verifiziert am 09.12.
+  gegen die Studio-Historie (kein Ref enthält die Flow-Strings).
   
   Alt-Text ist schlichtes Single-Line-Input unten ohne Label/Rahmen.
   Einstellungen (Alt, Titel, Link) sind in grauer Box oben gruppiert.
-  postMessage-Handler registriert für tonkago-image-uploaded und
-  tonkago-image-selected. Layout, Event-Handling, Menu-Zustandsverwaltung
-  getestet. Studio-Build grün, Container healthy, Deploy erfolgreich.
-  Dokumentation: `docs/image-editable-implementation.md`. Tests:
+  Studio-Build grün, Container healthy. Dokumentation:
+  `docs/image-editable-implementation.md`. Tests:
   `scripts/test-image-upload.sh` (API), `scripts/test-image-e2e.sh`
-  (kompletter Workflow). Commit: 798fcf0.
+  (kompletter Workflow). Commit: 798fcf0 (nur Doku/Scripts; der
+  implementierte Upload-Flow ist nicht im Studio-Code).
 
 - **Studio-SDK:** Native Plugin-Module können mit `sdk.SectionSubnav` und
   `sdk.useState` eigene Untertabs in der gemeinsamen Studio-Optik aufbauen.
