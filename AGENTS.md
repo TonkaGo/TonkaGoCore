@@ -15,6 +15,51 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **In Arbeit — Erweiterbarkeit (Branches `feature/extensibility`):**
+  Lifecycle-Hooks, Bundle-SDK und Deskriptoren sind umgesetzt und im
+  Skeleton per Demo-Bundle end-to-end nachgewiesen
+  (`skeleton/scripts/ext-demo-e2e.sh`, grün): Admin-Bereich mit
+  Nav-Gruppe und Rechten, eigener Objekt-Feldtyp
+  (`demo_color`, Deskriptor über `/fieldtypes` mit
+  `label/group/editor_kind`), Custom-Editable
+  (`.Doc.Custom "typ" "name"`, Ordner via
+  `scripts/ext-demo-setup.sh`), Brick mit eigenem CSS
+  (Manifest `css`/`scripts`, Auslieferung `GET /brick-assets/<key>/<file>`
+  mit Whitelist, Sammlung `.Doc.BrickCSS`/`.Doc.BrickScripts`
+  bereits im View-Konstruktor wegen Theme-Head-Order),
+  BeforePublish-Veto (`HookVetoError` → 409 mit Hook-Nachricht),
+  Worker und öffentliche Route. Weitere Bausteine: `internal/hooks`
+  (Before synchron mit Abbruch in Registrierungsreihenfolge, After
+  best-effort; Wiederherstellen zählt als save, Papierkorb-Restore als
+  create, Systemaktionen UserID 0), öffentliches Paket `bundle`
+  (Host: rechte-gescopede Objekt-Verwaltung, `Can`, Klassen, Mails —
+  kein *AppState; `Access.UserID == 0` = Systemaktion), optionale
+  Bundle-Interfaces (HookProvider, FieldTypeProvider,
+  WorkerProvider, PublicRouteProvider, MigrationProvider, HostAware),
+  `tonkago.RegisterFieldType` öffentlich, Plugin-Routen-Prechecks
+  (Session, CSRF ab POST, Manifest-Permissions), Rechteprüfung
+  dokumentiert in `docs/bundles.md`. ARCHITECTURE.md hat einen
+  verbindlichen Abschnitt §Erweiterbarkeit (Erweiterungspunkte-Matrix,
+  Deskriptoren statt 4 Registrierungsschichten, D4 nativer
+  Studio-Module bewusst zurückgestellt); Doc-Drift behoben
+  (studio/, embed-Claims, doppelte Roadmap, Newsletter-Prosa →
+  AGENTS.md). Gefixt unterwegs: Plugin-Routen und der
+  `/plugins`-Endpunkt lasen die User-ID als String statt int64 und
+  hielten gültige Sessions für leer (Plugin-Bereich war faktisch
+  unbetretbar); Klassen-Keys werden lowercased (Adapter-Test nutzt
+  `demoitem`). Die Studio-UI-Grundlage (Feature-Ordner, Workspace-
+  Tabs, Plugin-Iframe-Layout, Dialog-Fokus) aus dem separaten
+  Worktree `feature/studio-ui-foundation` ist in den
+  Studio-Branch gemerged (d1d9bda; 41 Tests + Build grün),
+  der Core-Gitlink aktualisiert; Ausrollen des Studio-Builds in der
+  Dev-Instanz über den neuen ro-Mount
+  `docker-compose.studio-dist.yml` (`/admin` liefert den neuen
+  Bundle-Hash; healthz/admin/Startseite 200). Offen: Studio-seitige
+  generische Widgets nach `editor_kind`, iframe-Bridge (D3), native
+  Studio-Module (D4, zurückgestellt); Merge in `main` nach Prüfung.
+  Achtung: Das Skeleton-Demo läuft nur mit dem Core-Stand des
+  Branches (Bundle-SDK); das alte Projekt-Image (Checkpoint) hat den
+  Stand noch nicht.
 - **Thumbnail-Pipeline:** Die vorhandenen Modi `focus`, `fit`
   und `stretch` werden nun unterschiedlich verarbeitet; der Thumbnail-Cache
   berücksichtigt Konfiguration und Asset-Metadaten. Das Aktualisieren
