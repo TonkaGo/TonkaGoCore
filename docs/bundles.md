@@ -29,6 +29,10 @@ Klassen- und Brick-Whitelist sowie `permissions` — globale Rollenrechte
 (z. B. `"demo.manage"`), die jeder Studio-Benutzer für den
 Plugin-Bereich braucht.
 
+Ein Navigationseintrag mit `Sidebar: true` erscheint zusätzlich in der
+Studio-Symbolleiste. Das gilt auch als Iframe-Fallback, wenn das native
+Studio-Modul des Bundles nicht geladen werden kann.
+
 Der Admin-Handler wird hinter einer harten Pipeline betrieben:
 Session-Prüfung, CSRF-Pflicht für alle nicht-lesenden Methoden
 (`X-CSRF-Token`) und die Manifest-Permissions vor jedem Aufruf.

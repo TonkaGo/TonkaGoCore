@@ -180,11 +180,17 @@ type AssetSource struct {
 // asset fields, asset_urls for asset lists. Unknown types render an
 // empty string.
 func (r *Registry) Render(key string, data map[string]any, assets assetURL) string {
-	return r.RenderWithSources(key, data, assets, nil)
+	return r.RenderWithSources(key, data, assets, nil, false)
+}
+
+// RenderEditable is like Render but signals editmode to the brick template,
+// enabling it to render data-tonkago-* attributes for studio editing.
+func (r *Registry) RenderEditable(key string, data map[string]any, assets assetURL) string {
+	return r.RenderWithSources(key, data, assets, nil, true)
 }
 
 // RenderWithSources renders an instance with optional responsive asset sources.
-func (r *Registry) RenderWithSources(key string, data map[string]any, assets assetURL, sources []AssetSource) string {
+func (r *Registry) RenderWithSources(key string, data map[string]any, assets assetURL, sources []AssetSource, editmode bool) string {
 	r.mu.RLock()
 	view, ok := r.templates[key]
 	r.mu.RUnlock()
@@ -195,6 +201,7 @@ func (r *Registry) RenderWithSources(key string, data map[string]any, assets ass
 	if len(sources) > 0 {
 		enriched["asset_sources"] = sources
 	}
+	enriched["editmode"] = editmode
 	var out bytes.Buffer
 	if err := view.Execute(&out, enriched); err != nil {
 		slog.Error("extension template failed", "type", key, "err", err)
