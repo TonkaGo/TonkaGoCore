@@ -158,8 +158,9 @@ Nächstes kommt, welche Entscheidungen gelten.
   berücksichtigen Referenzen aus Live und Draft. Weitere Tests und Demo-
   Prüfung stehen noch aus.
 
-- **Pimcore-artige Editables — Integration bereit, Rollout offen:** Core,
-  Studio und Skeleton sind in getrennten Worktrees integriert. Die Demo-Seite
+- **Pimcore-artige Editables — ausgerollt:** Core, Studio und Skeleton sind
+  in getrennten Worktrees integriert. Core-Commit `2c5432d`, Studio-Commit
+  `879fd02` und Skeleton-Commit `aa81278` enthalten den Stand. Die Demo-Seite
   deckt Input, Textarea, WYSIWYG, Link, Image, PDF, Video, Snippet, Select,
   Checkbox, Multiselect, Numeric/Date, Table, Relation/Relations, Renderlet,
   wiederholbare Blöcke und geplante Brick-Areas ab. Das Setup-Skript legt
@@ -168,9 +169,11 @@ Nächstes kommt, welche Entscheidungen gelten.
   Migration 0042 bereits für Systemeinstellungen belegt ist. Core-Tests samt
   PostgreSQL, `go vet` und `golangci-lint` sind grün. Studio-Commit
   `879fd02` besteht Typecheck, Build und 77 Tests; Skeleton-Commit
-  `aa81278` besteht Tests und Build gegen den integrierten Core. Die
-  reguläre Instanz ist noch nicht aktualisiert; vor Migration und Rollout
-  muss ein Datenbank-Backup erstellt werden.
+  `aa81278` besteht Tests und Build gegen den integrierten Core. Die lokale
+  Instanz läuft mit Image `tonkago:pimcore-editables-2c5432d`; Healthcheck,
+  `/admin` und Migration 0043 sind geprüft. Das Datenbank-Backup wurde vor
+  dem Rollout verifiziert. Die Demo-Templates sind live, das Setup-Skript
+  muss noch mit einem bestehenden Studio-Admin-Login ausgeführt werden.
 - **Video, Snippet, Renderlet und Blöcke:** `core/video` verwendet ausschließlich
   vorhandene lokale Video-Assets; MIME-/Typprüfung, Studio-Auswahl,
   Vorschau, Löschen sowie Asset-Verwendungsnachweis sind integriert.
@@ -586,13 +589,12 @@ Nächstes kommt, welche Entscheidungen gelten.
   der Core-/Studio-Integration enthalten; der Skeleton-Projekt-Build gegen
   den integrierten Core besteht. Der Rollout in die reguläre Instanz folgt
   erst nach einem lokalen Datenbank-Backup und Prüfung der Demo-Seite.
-- **Nächster Schritt — Editables-Rollout:** Datenbank sichern, integriertes
-  Projekt-Binary und Studio ausrollen, Migration 0043 anwenden, die
-  Editables-Demo einrichten und `/admin` sowie die öffentliche Demo-Seite
-  gegen die laufende Instanz prüfen. Danach den Klasseneditor anhand der
-  Pimcore-Vorlagen prüfen: allgemeine Klasseneinstellungen, Feldoptionen
-  einschließlich Select, Panel-Layout und Darstellung der definierten
-  Felder im Objekteditor.
+- **Nächster Schritt — Editables-Demo:** Mit einem bestehenden Studio-Admin-
+  Login `scripts/demo-editables-setup.sh` ausführen und die Studio-Seite sowie
+  öffentliche Demo gegen die laufende Instanz prüfen. Danach den Klasseneditor
+  anhand der Pimcore-Vorlagen prüfen: allgemeine Klasseneinstellungen,
+  Feldoptionen einschließlich Select, Panel-Layout und Darstellung der
+  definierten Felder im Objekteditor.
   Im Studio-Arbeitsverzeichnis hat der Dokumenteditor eine einklappbare
   Einstellungsleiste mit Abschnittssymbolen und eine randbündige Fußleiste;
   Tabs, Profil und Benachrichtigung wurden kompakter ausgerichtet. Die
