@@ -67,6 +67,11 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 		return http.StatusNotFound, "not_found", "Nicht gefunden.", nil
 	case errors.Is(err, core.ErrConflict):
 		return http.StatusConflict, "conflict", "Konflikt.", nil
+	case errors.As(err, new(*core.HookVetoError)):
+		// A before-hook veto: the hook's own message explains why.
+		var veto *core.HookVetoError
+		_ = errors.As(err, &veto)
+		return http.StatusConflict, "conflict", veto.Message, nil
 	case errors.Is(err, core.ErrInvalid):
 		return http.StatusBadRequest, "bad_request", stripErrorPrefix(err), nil
 	case errors.Is(err, service.ErrInvalidCredentials), errors.Is(err, service.ErrInactiveUser):
@@ -146,7 +151,7 @@ func decodeJSON(r *http.Request, target any) error {
 func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugins ...PluginRegistration) chi.Router {
 	api := chi.NewRouter()
 	api.Get("/plugins", func(w http.ResponseWriter, r *http.Request) {
-		if state.Sessions.GetString(r.Context(), sessionUserID) == "" {
+		if state.Sessions.GetInt64(r.Context(), sessionUserID) == 0 {
 			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Authentication required.", nil)
 			return
 		}

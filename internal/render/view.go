@@ -117,7 +117,7 @@ func NewDocumentView(ctx context.Context, editables []core.DocumentEditable, bri
 	for _, editable := range editables {
 		byName[editable.Name] = editable
 	}
-	return &DocumentView{
+	view := &DocumentView{
 		editables: byName,
 		bricks:    bricksReg,
 		types:     typesReg,
@@ -126,6 +126,28 @@ func NewDocumentView(ctx context.Context, editables []core.DocumentEditable, bri
 		objects:   objects,
 		ctx:       ctx,
 	}
+	// Collect the brick asset declarations of the used brick types up
+	// front: theme layouts emit the lists in the <head>, before the
+	// areas render.
+	if bricksReg != nil {
+		for name, editable := range byName {
+			if !strings.HasPrefix(name, "areas:") {
+				continue
+			}
+			if data := decodeEditableJSON(editable.Data); data != nil {
+				if bricks, ok := data["bricks"].([]any); ok {
+					for _, item := range bricks {
+						brick, _ := item.(map[string]any)
+						key, _ := brick["type"].(string)
+						if definition, ok := bricksReg.Type(key); ok {
+							view.trackBrick(definition)
+						}
+					}
+				}
+			}
+		}
+	}
+	return view
 }
 
 // Options is the options dict passed by templates (dict "...").
