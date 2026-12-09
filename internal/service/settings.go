@@ -51,6 +51,7 @@ var systemSettingCatalog = []SystemSetting{
 	{Key: "versions.keep_days_assets", Label: "Assets: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
 	{Key: "versions.keep_steps_objects", Label: "Objekte: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500)},
 	{Key: "versions.keep_days_objects", Label: "Objekte: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
+	{Key: "versions.cleanup_enabled", Label: "Automatische Versionsbereinigung", Kind: "checkbox"},
 	{Key: "tree.page_size", Label: "Einträge pro Baumseite", Kind: "number", Min: intPointer(10), Max: intPointer(100)},
 }
 
@@ -191,17 +192,23 @@ func validateSettingValue(entry *SystemSetting, value any) error {
 // BoolOf reads one setting as boolean (false when missing or not a
 // boolean).
 func (s *SettingsService) BoolOf(ctx context.Context, key string) bool {
+	return s.BoolWithDefault(ctx, key, false)
+}
+
+// BoolWithDefault reads one setting as boolean with an explicit default
+// for missing entries.
+func (s *SettingsService) BoolWithDefault(ctx context.Context, key string, fallback bool) bool {
 	raw, ok := s.rawValue(ctx, key)
 	if !ok {
-		return false
+		return fallback
 	}
 	value, err := json.Marshal(raw)
 	if err != nil {
-		return false
+		return fallback
 	}
 	var parsed bool
 	if json.Unmarshal(value, &parsed) != nil {
-		return false
+		return fallback
 	}
 	return parsed
 }

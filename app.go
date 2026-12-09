@@ -365,6 +365,32 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	state.Events = hub
 	state.Cache = appCache
 	state.Jobs = jobManager
+
+	// Version retention cleanup: the effective retention resolves ENV
+	// precedence over the studio settings; the job runs hourly with an
+	// advisory lock (multi-instance safe).
+	envVersionOverrides := config.VersionsEnvOverrides()
+	versionService := service.NewVersionService(store.NewVersions(queries), config.Retention())
+	versionService.SetRetentionProvider(func(ctx context.Context) (service.VersionRetention, error) {
+		resolve := func(setting string, fallback int) int {
+			if override, ok := envVersionOverrides[setting]; ok {
+				return override
+			}
+			if value, ok := state.Settings.IntOf(ctx, setting); ok && value > 0 {
+				return value
+			}
+			return fallback
+		}
+		return service.VersionRetention{
+			KeepStepsDocuments: resolve("versions.keep_steps_documents", config.VersionsKeepStepsDocuments),
+			KeepDaysDocuments:  resolve("versions.keep_days_documents", config.VersionsKeepDaysDocuments),
+			KeepStepsAssets:    resolve("versions.keep_steps_assets", config.VersionsKeepStepsAssets),
+			KeepDaysAssets:     resolve("versions.keep_days_assets", config.VersionsKeepDaysAssets),
+			KeepStepsObjects:   resolve("versions.keep_steps_objects", config.VersionsKeepStepsObjects),
+			KeepDaysObjects:    resolve("versions.keep_days_objects", config.VersionsKeepDaysObjects),
+		}, nil
+	})
+	state.Versions = versionService
 	state.ElementExtras = elementExtras
 
 	// Recycle bin: element services write snapshots on delete, the
@@ -556,6 +582,10 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	if state.Schedules != nil {
 		go runScheduleDispatcher(ctx, state)
 	}
+	// Version cleanup: hourly, advisory-locked, first run reports only.
+	if state.Versions != nil {
+		go runVersionCleanup(ctx, state, queries)
+	}
 	if state.FormLimits != nil {
 		cleanupCtx, stopCleanup := context.WithCancel(ctx)
 		defer stopCleanup()
@@ -685,6 +715,82 @@ func registerHooks(registry *hooks.Registry, registrations []HookRegistration) e
 		}
 	}
 	return nil
+}
+
+// versionCleanupLockID keys the advisory lock of the cleanup job
+// (multi-instance: one instance cleans, the others skip the hour).
+const versionCleanupLockID = 190305602
+
+// runVersionCleanup executes the retention cleanup hourly (system
+// settings). The first run after startup reports the candidates only;
+// a marker then enables the deletion.
+func runVersionCleanup(ctx context.Context, state *service.AppState, queries *sqlc.Queries) {
+	delay := time.Minute
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(delay):
+			runVersionCleanupOnce(ctx, state, queries)
+		}
+		delay = time.Hour
+	}
+}
+
+func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries *sqlc.Queries) {
+	if !state.Settings.BoolWithDefault(ctx, "versions.cleanup_enabled", true) {
+		return
+	}
+	conn, err := state.Pool.Acquire(ctx)
+	if err != nil {
+		slog.Warn("version cleanup lock failed", "error", err)
+		return
+	}
+	defer conn.Release()
+	var locked bool
+	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", versionCleanupLockID).Scan(&locked); err != nil {
+		slog.Warn("version cleanup lock failed", "error", err)
+		return
+	}
+	if !locked {
+		slog.Info("version cleanup skipped: another instance holds the lock")
+		return
+	}
+	defer func() {
+		if _, err := conn.Exec(ctx, "SELECT pg_advisory_unlock($1)", versionCleanupLockID); err != nil {
+			slog.Warn("version cleanup unlock failed", "error", err)
+		}
+	}()
+
+	// The first run reports the candidates without deleting anything.
+	var firstRun bool
+	if _, markerErr := queries.GetSetting(ctx, "versions.cleanup_state"); markerErr != nil {
+		firstRun = true
+	}
+	if firstRun {
+		report, cleanupErr := state.Versions.Cleanup(ctx, time.Now(), true)
+		if cleanupErr != nil {
+			slog.Warn("version cleanup report failed", "error", cleanupErr)
+			return
+		}
+		slog.Info("version cleanup report (first run, nothing deleted)", "elements", report.ElementsScanned,
+			"candidates", len(report.Deleted), "drafts", report.DraftsDeleted)
+		if err := queries.UpsertSetting(ctx, sqlc.UpsertSettingParams{
+			Key: "versions.cleanup_state", Value: []byte(`"reported"`),
+		}); err != nil {
+			slog.Warn("version cleanup marker failed", "error", err)
+		}
+		return
+	}
+	report, err := state.Versions.Cleanup(ctx, time.Now(), false)
+	if err != nil {
+		slog.Warn("version cleanup failed", "error", err)
+		return
+	}
+	if report.VersionsDeleted > 0 || report.DraftsDeleted > 0 {
+		slog.Info("version cleanup executed", "versions_deleted", report.VersionsDeleted,
+			"drafts_deleted", report.DraftsDeleted, "elements", report.ElementsScanned)
+	}
 }
 
 func runFormLimitCleanup(ctx context.Context, limits *store.FormRateLimits) {

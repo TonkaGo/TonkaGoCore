@@ -351,6 +351,35 @@ func parsePositiveIntEnv(key string, fallback int) (int, error) {
 	return parsed, nil
 }
 
+// versionsEnvKeys maps the retention ENV names to their setting keys.
+var versionsEnvKeys = map[string]string{
+	"TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS": "versions.keep_steps_documents",
+	"TONKAGO_VERSIONS_KEEP_DAYS_DOCUMENTS":  "versions.keep_days_documents",
+	"TONKAGO_VERSIONS_KEEP_STEPS_ASSETS":    "versions.keep_steps_assets",
+	"TONKAGO_VERSIONS_KEEP_DAYS_ASSETS":     "versions.keep_days_assets",
+	"TONKAGO_VERSIONS_KEEP_STEPS_OBJECTS":   "versions.keep_steps_objects",
+	"TONKAGO_VERSIONS_KEEP_DAYS_OBJECTS":    "versions.keep_days_objects",
+}
+
+// VersionsEnvOverrides lists the explicitly set retention ENV values
+// keyed by their setting keys; unset ENVs yield no override and the
+// studio setting applies.
+func (c Config) VersionsEnvOverrides() map[string]int {
+	overrides := map[string]int{}
+	for env, setting := range versionsEnvKeys {
+		value, ok := os.LookupEnv(env)
+		if !ok {
+			continue
+		}
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 {
+			continue // invalid values already failed the config load
+		}
+		overrides[setting] = parsed
+	}
+	return overrides
+}
+
 func parseBoolEnv(key string, fallback bool) (bool, error) {
 	value, ok := os.LookupEnv(key)
 	if !ok {
