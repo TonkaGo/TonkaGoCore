@@ -30,14 +30,16 @@ type AppState struct {
 	Classes              *ClassService
 	Objects              *ObjectService
 	Languages            *LanguageService
-	Users                *UserService
-	Settings             *SettingsService
-	Assets               *AssetService
-	Documents            *DocumentService
-	Thumbnails           *ThumbnailConfigService
-	WysiwygStyles        []WysiwygStyle
-	Bricks               *editables.Registry
-	Editables            *editables.Registry
+	// Versions runs the retention cleanup (nil-safe job wiring).
+	Versions      *VersionService
+	Users         *UserService
+	Settings      *SettingsService
+	Assets        *AssetService
+	Documents     *DocumentService
+	Thumbnails    *ThumbnailConfigService
+	WysiwygStyles []WysiwygStyle
+	Bricks        *editables.Registry
+	Editables     *editables.Registry
 	// Events fans element and job events out to the studio (SSE); nil
 	// in tests without a hub.
 	Events *events.Hub

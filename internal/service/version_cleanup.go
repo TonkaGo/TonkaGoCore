@@ -63,16 +63,38 @@ type DeletedVersion struct {
 type VersionService struct {
 	versions  ElementVersionsStore
 	retention VersionRetention
+	// retentionProvider overrides the static retention per run (the
+	// effective settings with ENV precedence).
+	retentionProvider func(ctx context.Context) (VersionRetention, error)
 }
 
 func NewVersionService(versions ElementVersionsStore, retention VersionRetention) *VersionService {
 	return &VersionService{versions: versions, retention: retention}
 }
 
+// SetRetentionProvider wires the effective retention resolution (ENV
+// precedence over the studio settings).
+func (s *VersionService) SetRetentionProvider(provider func(ctx context.Context) (VersionRetention, error)) {
+	s.retentionProvider = provider
+}
+
+// effectiveRetention resolves the retention of this run.
+func (s *VersionService) effectiveRetention(ctx context.Context) (VersionRetention, error) {
+	if s.retentionProvider != nil {
+		return s.retentionProvider(ctx)
+	}
+	return s.retention, nil
+}
+
 // Cleanup evaluates every element with versions. With dryRun the report
 // lists the candidates without deleting anything.
 func (s *VersionService) Cleanup(ctx context.Context, now time.Time, dryRun bool) (CleanupReport, error) {
 	report := CleanupReport{DryRun: dryRun}
+	retention, err := s.effectiveRetention(ctx)
+	if err != nil {
+		return report, err
+	}
+	s.retention = retention
 
 	elements, err := s.versions.ListVersionedElements(ctx)
 	if err != nil {
