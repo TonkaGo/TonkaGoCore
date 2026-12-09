@@ -66,7 +66,9 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 	case errors.Is(err, core.ErrNotFound):
 		return http.StatusNotFound, "not_found", "Nicht gefunden.", nil
 	case errors.Is(err, core.ErrConflict):
-		return http.StatusConflict, "conflict", "Konflikt.", nil
+		// Conflicts carry the domain detail (e.g. a stale newsletter
+		// fingerprint); the sentinel prefix stays stripped.
+		return http.StatusConflict, "conflict", stripErrorPrefix(err), nil
 	case errors.As(err, new(*core.HookVetoError)):
 		// A before-hook veto: the hook's own message explains why.
 		var veto *core.HookVetoError

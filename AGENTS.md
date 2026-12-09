@@ -15,6 +15,37 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Newsletter-Plugin funktionsfähig (erste lokale Tests grün):** Der
+  Core verdrahtet die Newsletter-Pipeline vollständig: Empfängerauswahl,
+  Kampagnenservice, Warteschlange, Verwaltung und ein Worker laufen im
+  `serve`-Prozess; ein neuer Dispatcher leert die Queue alle 10 Sekunden
+  (Runden bis 50 Sends, das globale Throttle erzwingt den Abstand).
+  `TONKAGO_NEWSLETTER_HOURLY_LIMIT` (Standard 60/h, 0 = Dispatcher aus)
+  steuert die Drosselung; die vorbereitete Admin-API liefert keine
+  „nicht verfügbar"-Antworten mehr. Das TonkaGoNewsletter-Bundle
+  (Bundle-Commits ba0e150, f4f765b, 8fd7844) hat statt Statusseiten echte
+  Iframe-Arbeitsseiten: Übersicht (Ablauf, Voraussetzungen), Empfänger
+  (Klassen-/E-Mail-Feldauswahl, Vorschau mit Dubletten- und
+  Ausschluss-Report, Kampagnenstart an den Vorschau-Fingerabdruck
+  gebunden, bei Selektionsänderung ungültig), Kampagnen (Liste je
+  E-Mail-Dokument mit Pause/Fortsetzen) und Warteschlange (Versand-
+  historie, Retry nur mit bestätigtem Duplikatrisiko); die Seiten rufen
+  die Core-Admin-API same-origin auf, CSRF kommt aus `/auth/me`.
+  Konfliktfehler (z. B. „Audience changed") zeigen ihre Detailnachricht
+  statt nur „Konflikt." (mapServiceError, Admin-Tests grün).
+  `TonkaGoNewsletter/scripts/e2e-newsletter.sh` deckt gegen die lokale
+  Instanz mit Mailpit den kompletten Lauf ab (synthetische `e2e-*`-Daten,
+  Cleanup der eigenen Rows): Anmeldung, Klasse mit E-Mail-Feld,
+  Empfängerobjekte mit bestätigten Einwilligungen, E-Mail-Dokument,
+  Vorschau (2 Empfänger, 1 Dublette), veralteter Fingerabdruck → 409,
+  Start → sofort Pause → Resume → Dispatcher sendet beide Mails über
+  Mailpit inklusive Abmelde-Link, Endstatus „completed" mit 2× sent.
+  Der Lauf ist grün; die Plugin-Seiten wurden zusätzlich im Browser
+  geprüft (Preview-Tabellen, Kampagnenkarte, Warteschlangen-Historie).
+  Die Instanz auf 8080 läuft mit dem neuen Skeleton-Binary
+  (`bin/tonkago`-ro-Mount) und Mailpit (`docker-compose.mailpit.yml` +
+  `docker-compose.local-build.yml`).
+
 - **Brick-Editables über Editmode-Marker — fertig:** Alle Starter-Bricks
   (image, headline, richtext, link, gallery) rendern im Editmode
   `data-tonkago-editable`-Marker (`Registry.RenderEditable`, `editmode`
@@ -291,7 +322,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   entspricht dem Build.   AVIF-Eingabe wird weiterhin nicht unterstützt.
   Die Auswahl der Übersetzungsbereiche
   bleibt offen; vorhandene Übersetzungen sollen Studio zugeordnet werden.
-- **Stand:** 2026-12-09, 17:50 UTC (Studio-Bedieneicons committet)
+- **Stand:** 2026-12-09, 18:35 UTC (Newsletter-Plugin funktionsfähig, E2E grün)
 - **In Arbeit — Pimcore-artiges Form-SDK (getestet, im
   Core/Skeleton committet):** Das `site`-Contract gibt geschützten
   Formularen die volle Objektverwaltung mit Systemidentität:
