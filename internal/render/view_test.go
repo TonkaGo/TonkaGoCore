@@ -152,8 +152,23 @@ func TestImageCustomHTMLAttributes(t *testing.T) {
 func TestLinkClassOption(t *testing.T) {
 	view := testView(t, editableRows(row("cta_link", "link", map[string]any{"label": "Jetzt starten", "target": "/start"})), false)
 	got := string(view.Link("cta_link", Options{"class": "btn btn-primary"}))
-	if !contains(got, `class="btn btn-primary"`) || !contains(got, `href="/start"`) {
+	if !contains(got, `class="tonkago-editable-link btn btn-primary"`) || !contains(got, `href="/start"`) {
 		t.Fatalf("link = %q", got)
+	}
+	extended := testView(t, editableRows(row("cta_link", "link", map[string]any{
+		"label": "Los", "target": "/start", "window": "_blank", "parameters": "?a=1", "anchor": "#top",
+		"title": "T", "accesskey": "s", "tabindex": "2", "class": "x",
+	})), false)
+	got = string(extended.Link("cta_link"))
+	for _, want := range []string{`href="/start?a=1#top"`, `target="_blank"`, `rel="noopener"`, `title="T"`, `accesskey="s"`, `tabindex="2"`, `class="tonkago-editable-link x"`} {
+		if !contains(got, want) {
+			t.Fatalf("link %q misses %s", got, want)
+		}
+	}
+	invalid := testView(t, editableRows(row("cta_link", "link", map[string]any{"label": "Los", "target": "/start", "window": "evil", "tabindex": "x", "accesskey": "ab"})), false)
+	got = string(invalid.Link("cta_link"))
+	if contains(got, "target=") || contains(got, "tabindex=") || contains(got, "accesskey=") {
+		t.Fatalf("invalid attributes rendered: %q", got)
 	}
 	edit := testView(t, editableRows(row("cta_link", "link", map[string]any{"label": "Los", "target": `/_tonkago/document/7?a=1&b=2`})), true)
 	marker := string(edit.Link("cta_link"))

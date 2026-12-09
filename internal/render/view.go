@@ -330,22 +330,56 @@ func (v *DocumentView) Wysiwyg(name string, options ...Options) template.HTML {
 // Link places a link editable: frontend renders the anchor with the
 // option's class.
 func (v *DocumentView) Link(name string, options ...Options) template.HTML {
-	data := v.stored(name)
-	attributes := ` data-tonkago-class="` + template.HTMLEscapeString(v.optionString(options, "class")) + `"`
+	data := linkAttributes(v.stored(name))
+	if class := v.optionString(options, "class"); class != "" {
+		data["class"] = strings.TrimSpace(class + " " + stringOf(data["class"]))
+	}
 	rendered := v.types.Render("link", data, func(assetID string) string {
 		return v.assetFor(assetID, "")
 	})
-	// Apply the class option to the first anchor.
-	if class := v.optionString(options, "class"); class != "" && strings.Contains(rendered, "<a ") {
-		rendered = strings.Replace(rendered, "<a ", `<a class="`+template.HTMLEscapeString(class)+`" `, 1)
-	}
 	if !v.editmode {
 		return template.HTML(rendered)
 	}
-	name0 := template.HTMLEscapeString(name)
-	value := template.HTMLEscapeString(stringOf(data["label"]))
-	target := template.HTMLEscapeString(stringOf(data["target"]))
-	return template.HTML(`<span data-tonkago-editable="` + name0 + `" data-tonkago-type="link" data-tonkago-value="` + value + `" data-tonkago-target="` + target + `"` + attributes + `>` + rendered + `</span>`)
+	attrs := `data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="link"` +
+		` data-tonkago-value="` + template.HTMLEscapeString(stringOf(data["label"])) + `"` +
+		` data-tonkago-target="` + template.HTMLEscapeString(stringOf(data["target"])) + `"` +
+		` data-tonkago-class="` + template.HTMLEscapeString(v.optionString(options, "class")) + `"`
+	if payload, err := json.Marshal(data); err == nil {
+		attrs += ` data-tonkago-data="` + template.HTMLEscapeString(string(payload)) + `"`
+	}
+	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
+}
+
+// linkAttributes copies the stored link data and keeps only valid values
+// for the optional anchor attributes.
+func linkAttributes(stored map[string]any) map[string]any {
+	data := make(map[string]any, len(stored))
+	for key, value := range stored {
+		data[key] = value
+	}
+	if window := stringOf(data["window"]); window != "_blank" && window != "_self" && window != "_parent" && window != "_top" {
+		delete(data, "window")
+	}
+	if tabindex := stringOf(data["tabindex"]); tabindex != "" {
+		if _, err := strconv.Atoi(tabindex); err != nil {
+			delete(data, "tabindex")
+		}
+	}
+	if len([]rune(stringOf(data["accesskey"]))) > 1 {
+		delete(data, "accesskey")
+	}
+	for _, key := range []string{"parameters", "anchor"} {
+		data[key] = strings.TrimLeft(stringOf(data[key]), "?#")
+	}
+	href := stringOf(data["target"])
+	if parameters := stringOf(data["parameters"]); parameters != "" {
+		href += "?" + parameters
+	}
+	if anchor := stringOf(data["anchor"]); anchor != "" {
+		href += "#" + anchor
+	}
+	data["href"] = href
+	return data
 }
 
 // Image places an image editable; the "thumbnail" option picks a

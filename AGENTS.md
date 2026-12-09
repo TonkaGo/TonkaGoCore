@@ -439,6 +439,19 @@ Nächstes kommt, welche Entscheidungen gelten.
   Studio, Bricks und Skeleton wird auf den bestehenden `snapshot/`-Branches
   lokal gesichert. Er ist nicht mit einem produktionsreifen Release oder
   einem Remote-Push gleichzusetzen.
+- **Link-Editables im Editmode:** Der gerenderte Link bleibt sichtbar;
+  daneben stehen zwei Icon-Buttons — Bleistift (Modal „Link bearbeiten“
+  mit Text und Pfad inkl. Auswahl interner Ziele) und Ordner (öffnet ein
+  internes Dokument/Asset als Tab, nur bei internem Ziel). Das Modal hat
+  die Tabs „Basis“ (Text, Pfad, Ziel, Parameter, Anker, Titel) und
+  „Erweitert“ (Zugriffstaste, Relation, Tabindex, Klasse). Backend:
+  `render.Link` validiert (Ziel nur `_blank/_self/_parent/_top`,
+  numerischer Tabindex, einzelne Zugriffstaste), baut `href` aus
+  Pfad/Parameter/Anker und setzt bei `_blank` ohne Relation
+  `rel="noopener"`; Go-Tests grün. Studio-Build wird über
+  `docker-compose.studio-dist.yml` live ausgeliefert; das Go-Backend
+  ist wegen des bestehenden Build-Fehlers (`HookRegistration`) noch
+  nicht im Image ausgerollt.
 - **In Arbeit — Inline-Editables:** Input und Textarea werden in der
   Vorschau mit nativen Textfeldern an der Layoutposition bearbeitet.
   Eingabe, mehrzeilige Enden und Einfügen von reinem Text wurden in einem
