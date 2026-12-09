@@ -11,6 +11,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,6 +45,7 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Get("/sitemap.xml", renderer.sitemap)
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
+	mux.Get("/brick-assets/{brick_type}/{file}", renderer.brickAsset)
 	mux.Get("/_tonkago/document/{document_id}", renderer.documentReference)
 	mux.Get("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
 	mux.Post("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
@@ -372,6 +376,56 @@ func (s *SiteRenderer) ssrTTL() int {
 // assetDownload serves the content of an asset for public link
 // documents (editor-style asset links); publishing a link to an asset
 // is the explicit act that makes it public.
+// brickAssetFilePattern matches the declared brick asset file names.
+var brickAssetFilePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]*\.(css|js)$`)
+
+// brickAsset serves one css/js file that the brick's manifest declares
+// next to render.html. Only declared files of registered brick types are
+// served (whitelist), so the route cannot read arbitrary disk content.
+func (s *SiteRenderer) brickAsset(w http.ResponseWriter, r *http.Request) {
+	brickType := chi.URLParam(r, "brick_type")
+	file := chi.URLParam(r, "file")
+	if !brickAssetFilePattern.MatchString(file) {
+		http.NotFound(w, r)
+		return
+	}
+	if s.State.Bricks == nil {
+		http.NotFound(w, r)
+		return
+	}
+	definition, ok := s.State.Bricks.Type(brickType)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	declared := false
+	for _, list := range [][]string{definition.CSS, definition.Scripts} {
+		for _, candidate := range list {
+			if candidate == file {
+				declared = true
+			}
+		}
+	}
+	if !declared {
+		http.NotFound(w, r)
+		return
+	}
+	path := filepath.Join(s.State.Config.BricksDir, brickType, file)
+	content, err := os.ReadFile(path)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if strings.HasSuffix(file, ".css") {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	} else {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	_, _ = w.Write(content)
+}
+
 func (s *SiteRenderer) assetDownload(w http.ResponseWriter, r *http.Request) {
 	assetID, err := strconv.ParseInt(chi.URLParam(r, "asset_id"), 10, 64)
 	if err != nil || assetID < 1 {
