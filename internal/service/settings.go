@@ -160,15 +160,25 @@ func validateSettingValue(entry *SystemSetting, value any) error {
 			// Unset: the setting falls back to ENV or the default.
 			break
 		}
-		number, ok := value.(float64)
+		// decodeJSON uses json.Number so integers stay integers.
+		number, ok := value.(json.Number)
 		if !ok {
+			if decoded, isFloat := value.(float64); isFloat {
+				number = json.Number(fmt.Sprintf("%g", decoded))
+			} else {
+				fields["value"] = []string{"invalid"}
+				break
+			}
+		}
+		parsed, parseErr := number.Float64()
+		if parseErr != nil {
 			fields["value"] = []string{"invalid"}
 			break
 		}
-		if entry.Min != nil && number < float64(*entry.Min) {
+		if entry.Min != nil && parsed < float64(*entry.Min) {
 			fields["value"] = []string{"min"}
 		}
-		if entry.Max != nil && number > float64(*entry.Max) {
+		if entry.Max != nil && parsed > float64(*entry.Max) {
 			fields["value"] = []string{"max"}
 		}
 	case "mail_list":
