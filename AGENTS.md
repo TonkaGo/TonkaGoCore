@@ -60,6 +60,27 @@ Nächstes kommt, welche Entscheidungen gelten.
   Achtung: Das Skeleton-Demo läuft nur mit dem Core-Stand des
   Branches (Bundle-SDK); das alte Projekt-Image (Checkpoint) hat den
   Stand noch nicht.
+  Weiterer Stand: Studio-seitige generische Widgets nach
+  `editor_kind` sind umgesetzt (ObjectTab löst den Widget-Typ über den
+  Deskriptor auf, Special-Widgets für E-Mail/Anrede/Multiselect
+  bleiben; unbekannte Typen fallen auf Text zurück) und der
+  Iframe-Editor liest `data-tonkago-editor-kind` aus dem
+  Editmode-Marker (Renderer setzt das Attribut aus dem
+  Editable-Manifest `editor_kind`). Die iframe-Bridge (D3) läuft:
+  `pluginBridge.ts` + `PluginBridgeHost` in der Studio-Shell,
+  same-origin postMessage mit Umschlag
+  (`tonkago-bridge`), Aktionen ping/session (ohne CSRF-Token)/toast/
+  refresh/open/selector; Toast-Stack und Selector-Mount im Layout,
+  Tests (5) und Build grün, Protokoll in `docs/bundles.md`
+  dokumentiert. Das Projekt-Image wurde erneuert
+  (`tonkago:test` auf Basis des vorherigen Images neu gebaut, vorheriger
+  Stand als `tonkago:pre-extensibility-checkpoint` gesichert): Die
+  Dev-Instanz läuft nun mit dem Core-Stand des Branches
+  (healthz/admin/Startseite 200, Plugin-Guard aktiv, neues
+  Studio-Bundle `index-x8_aV2G7.js` live); das Skeleton-Demo läuft
+  damit auch in der echten Instanz. D4 (native Studio-Module) bleibt
+  zurückgestellt. Die Änderungen sind in `main` (Core/Studio) und
+  `master` (Skeleton) gemerged.
 - **Thumbnail-Pipeline:** Die vorhandenen Modi `focus`, `fit`
   und `stretch` werden nun unterschiedlich verarbeitet; der Thumbnail-Cache
   berücksichtigt Konfiguration und Asset-Metadaten. Das Aktualisieren
