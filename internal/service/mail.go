@@ -46,17 +46,52 @@ type EmailDocumentLookup interface {
 
 // MailService sends email documents and keeps the log.
 type MailService struct {
-	config    Config
-	sender    mail.Sender
-	logs      EmailLogStore
-	renderer  EmailRenderer
-	documents EmailDocumentLookup
+	config        Config
+	sender        mail.Sender
+	logs          EmailLogStore
+	renderer      EmailRenderer
+	documents     EmailDocumentLookup
+	debugRedirect DebugRedirectProvider
 }
 
+// DebugRedirectProvider resolves the effective debug recipients and
+// their source ("env" or "studio"); empty recipients mean no redirect.
+type DebugRedirectProvider func(ctx context.Context) (recipients []string, source string, err error)
+
 // NewMailService wires the service; the renderer is optional (missing
-// template falls back to a plain wrapper).
+// template falls back to a plain wrapper). Without an explicit debug
+// provider the ENV configuration of the runtime config applies.
 func NewMailService(config Config, sender mail.Sender, logs EmailLogStore, renderer EmailRenderer, documents EmailDocumentLookup) *MailService {
 	return &MailService{config: config, sender: sender, logs: logs, renderer: renderer, documents: documents}
+}
+
+// SetDebugRedirect wires the effective debug redirect source (ENV has
+// precedence; the studio value applies when no ENV is set).
+func (s *MailService) SetDebugRedirect(provider DebugRedirectProvider) {
+	s.debugRedirect = provider
+}
+
+// DebugRedirect resolves the effective debug recipients (nil when no
+// redirect is active).
+func (s *MailService) DebugRedirect(ctx context.Context) ([]string, error) {
+	recipients, _, err := s.DebugRedirectSource(ctx)
+	return recipients, err
+}
+
+// DebugRedirectSource resolves the effective debug recipients plus
+// their origin ("env" or "studio") for the settings UI.
+func (s *MailService) DebugRedirectSource(ctx context.Context) ([]string, string, error) {
+	if s.debugRedirect != nil {
+		return s.debugRedirect(ctx)
+	}
+	if s.config.MailDebugTo == "" {
+		return nil, "", nil
+	}
+	recipients, err := ParseDebugRecipients(s.config.MailDebugTo)
+	if err != nil {
+		return nil, "", err
+	}
+	return recipients, "env", nil
 }
 
 // Enabled reports whether SMTP is configured (the studio shows the
@@ -139,11 +174,11 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 	if strings.ContainsAny(from+document.EmailSubject+document.EmailReplyTo, "\r\n") {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger E-Mail-Header", core.ErrInvalid)
 	}
-	recipients, err = s.deliveryRecipients(recipients)
+	recipients, err = s.deliveryRecipients(ctx, recipients)
 	if err != nil {
 		return store.EmailLogEntry{}, err
 	}
-	bcc, err = s.deliveryRecipients(bcc)
+	bcc, err = s.deliveryRecipients(ctx, bcc)
 	if err != nil {
 		return store.EmailLogEntry{}, err
 	}
@@ -164,18 +199,28 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 	return s.deliver(ctx, &document.ID, userID, message, system)
 }
 
-func (s *MailService) deliveryRecipients(recipients []string) ([]string, error) {
-	if s.config.MailDebugTo == "" {
+func (s *MailService) deliveryRecipients(ctx context.Context, recipients []string) ([]string, error) {
+	debugRecipients, err := s.DebugRedirect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(debugRecipients) == 0 {
 		return recipients, nil
 	}
-	debugRecipients := strings.Split(s.config.MailDebugTo, ",")
-	for i, recipient := range debugRecipients {
-		debugRecipients[i] = strings.TrimSpace(recipient)
-		if !validMailbox(debugRecipients[i]) {
+	return debugRecipients, nil
+}
+
+// ParseDebugRecipients splits and validates a comma separated debug
+// address list.
+func ParseDebugRecipients(value string) ([]string, error) {
+	recipients := strings.Split(value, ",")
+	for i, recipient := range recipients {
+		recipients[i] = strings.TrimSpace(recipient)
+		if !validMailbox(recipients[i]) {
 			return nil, fmt.Errorf("%w: ungültige Mail-Debug-Adresse", core.ErrInvalid)
 		}
 	}
-	return debugRecipients, nil
+	return recipients, nil
 }
 
 func (s *MailService) sendNewsletterSnapshot(ctx context.Context, delivery store.NewsletterDelivery) (store.EmailLogEntry, error) {
@@ -188,7 +233,7 @@ func (s *MailService) sendNewsletterSnapshot(ctx context.Context, delivery store
 			return store.EmailLogEntry{}, fmt.Errorf("%w: invalid reply-to address", core.ErrInvalid)
 		}
 	}
-	recipients, err := s.deliveryRecipients([]string{delivery.Recipient})
+	recipients, err := s.deliveryRecipients(ctx, []string{delivery.Recipient})
 	if err != nil {
 		return store.EmailLogEntry{}, err
 	}

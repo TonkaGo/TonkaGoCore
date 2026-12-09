@@ -544,6 +544,22 @@ func (s *SiteRenderer) resolveSite(r *http.Request) (*core.Site, error) {
 	return s.State.Documents.FindSiteByHost(r.Context(), strings.ToLower(host))
 }
 
+// languageSupport assembles the render language resolution (§5.2):
+// fallback chains, translation texts of the chain and the debug flag.
+func (s *SiteRenderer) languageSupport(ctx context.Context, language string) render.LanguageSupport {
+	languages, err := s.State.Languages.List(ctx)
+	if err != nil {
+		languages = nil
+	}
+	return render.BuildLanguageSupport(languages,
+		func(code string) ([]core.Translation, error) {
+			return s.State.Settings.TranslationsByLanguage(ctx, code)
+		},
+		func(key string) string { return s.State.Settings.ValueOf(ctx, key) },
+		language,
+	)
+}
+
 // renderDocumentHTML renders one published document into HTML (the
 // caller writes it and may cache the result).
 func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site, form *formView) (string, error) {
@@ -563,6 +579,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		return "", fmt.Errorf("site navigation: %w", err)
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
 		if thumbnail == "" {
 			thumbnail = "thumb"

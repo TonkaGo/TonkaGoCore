@@ -43,9 +43,13 @@ func (s pageNewsletterSubscriber) Subscribe(ctx context.Context, input site.News
 	if !s.mails.Enabled() {
 		return fmt.Errorf("%w: SMTP is not configured", core.ErrInvalid)
 	}
-	if debug := s.mails.config.MailDebugTo; debug != "" {
-		debugEmail, err := newsletterAddress(debug)
-		if err != nil || debugEmail != email {
+	if recipients, err := s.mails.DebugRedirect(ctx); err != nil {
+		return err
+	} else if len(recipients) > 0 {
+		// The opt-in may only proceed when the redirect targets exactly
+		// the subscribing address (test environments must not receive
+		// real consents).
+		if len(recipients) != 1 || recipients[0] != email {
 			return fmt.Errorf("%w: debug recipient must match the subscribing address", core.ErrInvalid)
 		}
 	}

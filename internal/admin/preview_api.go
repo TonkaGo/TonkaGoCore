@@ -59,6 +59,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		layoutName := "site/layout.html"
 
 		view := render.NewDocumentView(r.Context(), editables, state.Bricks, state.Editables, previewAssetURL, true, state.Objects)
+		view.SetLanguageSupport(languageSupportForPreview(r.Context(), state, document.Language))
 		view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 			if state.Assets == nil {
 				return nil, fmt.Errorf("asset service unavailable")
