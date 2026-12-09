@@ -41,6 +41,17 @@ type DocumentView struct {
 	objects           ObjectLister
 	ctx               context.Context
 	assetFolderImages func(context.Context, int64) ([]int64, error)
+	responsiveSources func(context.Context, string, string) (AssetSources, error)
+}
+
+type AssetSources struct {
+	SrcSet  string
+	Sources []editables.AssetSource
+}
+
+// SetResponsiveAssetSources provides authorized responsive thumbnail URLs.
+func (v *DocumentView) SetResponsiveAssetSources(lookup func(context.Context, string, string) (AssetSources, error)) {
+	v.responsiveSources = lookup
 }
 
 // SetAssetFolderImages supplies the context-specific, authorized asset lookup.
@@ -202,18 +213,50 @@ func (v *DocumentView) Link(name string, options ...Options) template.HTML {
 
 // Image places an image editable; the "thumbnail" option picks a
 // thumbnail config for the public render, "title" is the drop hint.
-func (v *DocumentView) Image(name string, options ...Options) template.HTML {
+func (v *DocumentView) Image(name string, options ...Options) (template.HTML, error) {
 	thumbnail := v.optionString(options, "thumbnail")
 	data := v.stored(name)
 	hints := `data-tonkago-thumbnail="` + template.HTMLEscapeString(thumbnail) + `"`
 	if title := v.optionString(options, "title"); title != "" {
 		hints += ` data-tonkago-hint="` + template.HTMLEscapeString(title) + `"`
 	}
-	rendered := v.types.Render("image", data, func(assetID string) string {
+	assetURL := func(assetID string) string {
 		return v.assetFor(assetID, thumbnail)
-	})
+	}
+	var sources AssetSources
+	if assetID := stringOf(data["asset_id"]); v.responsiveSources != nil && assetID != "" {
+		var err error
+		sources, err = v.responsiveSources(v.ctx, assetID, thumbnail)
+		if err != nil {
+			return "", fmt.Errorf("load image editable %q: %w", name, err)
+		}
+	}
+	data["asset_srcset"] = sources.SrcSet
+	htmlOptions := Options{}
+	for _, option := range options {
+		for _, key := range []string{"pictureAttributes", "sourceAttributes", "imgAttributes", "pictureCallback", "sourceCallback", "imgCallback", "useDataSrc", "disableImgTag", "alt"} {
+			if value, ok := option[key]; ok {
+				htmlOptions[key] = value
+			}
+		}
+	}
+	if len(htmlOptions) > 0 {
+		if assetID := stringOf(data["asset_id"]); assetID != "" {
+			alt := stringOf(data["alt"])
+			if alt == "" {
+				alt = stringOf(data["caption"])
+			}
+			image := Thumbnail{URL: assetURL(assetID), SrcSet: sources.SrcSet, Sources: sources.Sources}
+			markup, err := image.HTML(Options{"imgAttributes": map[string]any{"alt": alt, "title": stringOf(data["title"])}}, htmlOptions)
+			if err != nil {
+				return "", fmt.Errorf("render image editable %q: %w", name, err)
+			}
+			data["asset_html"] = markup
+		}
+	}
+	rendered := v.types.RenderWithSources("image", data, assetURL, sources.Sources)
 	if !v.editmode {
-		return template.HTML(rendered)
+		return template.HTML(rendered), nil
 	}
 	attrs := `data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="image" ` + hints
 	if assetID := stringOf(data["asset_id"]); assetID != "" {
@@ -224,7 +267,7 @@ func (v *DocumentView) Image(name string, options ...Options) template.HTML {
 	if payload, err := json.Marshal(data); err == nil {
 		attrs += ` data-tonkago-data="` + template.HTMLEscapeString(string(payload)) + `"`
 	}
-	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
+	return template.HTML("<span " + attrs + ">" + rendered + "</span>"), nil
 }
 
 // Select places a choice editable: in editmode a native select built
@@ -302,12 +345,24 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 	for _, brick := range content.Bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
+		thumbnail := ""
+		var thumbnailSetting bool
+		var folderImageIDs []int64
+		folderSelected := false
 		if definition, ok := v.bricks.Type(brickType); ok {
 			copyData := make(map[string]any, len(data))
 			for key, value := range data {
 				copyData[key] = value
 			}
 			data = copyData
+			for _, setting := range definition.Settings {
+				if setting.Type == "thumbnail" {
+					thumbnailSetting = true
+					if value, ok := data[setting.Name].(string); ok {
+						thumbnail = value
+					}
+				}
+			}
 			for _, setting := range definition.Settings {
 				if setting.Type != "asset_folder" {
 					continue
@@ -335,12 +390,53 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 				if err != nil {
 					return "", fmt.Errorf("brick %s asset folder %s: %w", brickType, setting.Name, err)
 				}
+				folderImageIDs = ids
+				folderSelected = true
 				urls := make([]string, 0, len(ids))
 				for _, assetID := range ids {
-					urls = append(urls, v.assetFor(strconv.FormatInt(assetID, 10), ""))
+					urls = append(urls, v.assetFor(strconv.FormatInt(assetID, 10), thumbnail))
 				}
 				data[setting.Name+"_urls"] = urls
 			}
+		}
+		if thumbnailSetting {
+			if thumbnail == "" {
+				thumbnail = "thumb"
+			}
+			makePicture := func(id, alt string) (template.HTML, error) {
+				image, err := v.Thumbnail(id, thumbnail)
+				if err != nil {
+					return "", err
+				}
+				return image.HTML(Options{"alt": alt})
+			}
+			if id := strings.TrimSpace(stringOf(data["asset_id"])); id != "" {
+				picture, err := makePicture(id, stringOf(data["caption"]))
+				if err != nil {
+					return "", fmt.Errorf("brick %s image: %w", brickType, err)
+				}
+				data["asset_thumbnail"] = picture
+			}
+			ids := editables.AssetIDs(data["asset_ids"])
+			if folderSelected {
+				ids = ids[:0]
+				for _, id := range folderImageIDs {
+					ids = append(ids, strconv.FormatInt(id, 10))
+				}
+			}
+			var pictures []template.HTML
+			for _, id := range ids {
+				id = strings.TrimSpace(id)
+				if id == "" {
+					continue
+				}
+				picture, err := makePicture(id, "")
+				if err != nil {
+					return "", fmt.Errorf("brick %s image: %w", brickType, err)
+				}
+				pictures = append(pictures, picture)
+			}
+			data["asset_thumbnails"] = pictures
 		}
 		if v.editmode {
 			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
@@ -348,7 +444,7 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 			builder.WriteString(`<div class="tonkago-brick-plain">`)
 		}
 		builder.WriteString(v.bricks.Render(brickType, data, func(assetID string) string {
-			return v.assetFor(assetID, "")
+			return v.assetFor(assetID, thumbnail)
 		}))
 		builder.WriteString(`</div>`)
 	}
@@ -361,7 +457,7 @@ func stringOf(value any) string {
 	case string:
 		return typed
 	case float64:
-		return strings.TrimSuffix(strings.TrimSuffix(jsonFloat(typed), "0"), ".")
+		return strconv.FormatFloat(typed, 'f', -1, 64)
 	default:
 		return ""
 	}
@@ -522,9 +618,4 @@ func (v *DocumentView) ObjectByPath(path string) *ObjectEntry {
 	}
 	entry := entryOf(*summary)
 	return &entry
-}
-
-func jsonFloat(value float64) string {
-	encoded, _ := json.Marshal(value)
-	return string(encoded)
 }

@@ -86,18 +86,66 @@ func TestInputEditmodeMarker(t *testing.T) {
 
 func TestImageThumbnailOption(t *testing.T) {
 	view := testView(t, editableRows(row("teaser_image", "image", map[string]any{"asset_id": "7", "caption": "Alt"})), false)
-	got := string(view.Image("teaser_image", Options{"thumbnail": "content"}))
+	image, err := view.Image("teaser_image", Options{"thumbnail": "content"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(image)
 	if !contains(got, `src="/thumb/content/7"`) {
 		t.Fatalf("thumbnail URL missing: %q", got)
 	}
+
 	if !contains(got, `alt="Alt"`) {
 		t.Fatalf("caption missing: %q", got)
 	}
+
 	// Editmode carries the drop hint and the asset id.
 	edit := testView(t, editableRows(row("teaser_image", "image", map[string]any{"asset_id": "7"})), true)
-	marked := string(edit.Image("teaser_image", Options{"title": "Bild hierher ziehen"}))
+	markedHTML, err := edit.Image("teaser_image", Options{"title": "Bild hierher ziehen"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	marked := string(markedHTML)
 	if !contains(marked, `data-tonkago-hint="Bild hierher ziehen"`) || !contains(marked, `data-tonkago-value="7"`) {
 		t.Fatalf("editmode image = %q", marked)
+	}
+}
+
+func TestImageRendersResponsivePictureSources(t *testing.T) {
+	view := testView(t, editableRows(row("hero", "image", map[string]any{"asset_id": "7"})), false)
+	view.SetResponsiveAssetSources(func(context.Context, string, string) (AssetSources, error) {
+		return AssetSources{
+			SrcSet: "/thumb/large/7?density=1 1x, /thumb/large/7?density=2 2x",
+			Sources: []editablesLoader.AssetSource{{Media: "(max-width: 600px)", URL: "/thumb/small/7",
+				SrcSet: "/thumb/small/7?density=1 1x, /thumb/small/7?density=2 2x"}},
+		}, nil
+	})
+	image, err := view.Image("hero", Options{"thumbnail": "large"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(image)
+	for _, expected := range []string{
+		"<picture>",
+		`<source media="(max-width: 600px)" srcset="/thumb/small/7?density=1 1x, /thumb/small/7?density=2 2x">`,
+		`<img src="/thumb/large/7"`,
+		`srcset="/thumb/large/7?density=1 1x, /thumb/large/7?density=2 2x"`,
+		"</picture>",
+	} {
+		if !contains(got, expected) {
+			t.Fatalf("responsive image missing %q in %q", expected, got)
+		}
+	}
+}
+
+func TestImageCustomHTMLAttributes(t *testing.T) {
+	view := testView(t, editableRows(row("hero", "image", map[string]any{"asset_id": "7", "caption": "Bild"})), false)
+	result, err := view.Image("hero", Options{"thumbnail": "large", "imgAttributes": map[string]any{"class": "hero", "loading": "lazy"}})
+	if err != nil || !strings.Contains(string(result), `class="hero"`) || !strings.Contains(string(result), `alt="Bild"`) {
+		t.Fatalf("image options = %q, %v", result, err)
+	}
+	if _, err := view.Image("hero", Options{"imgAttributes": map[string]any{"onerror": "alert(1)"}}); err == nil {
+		t.Fatal("unsafe image attribute accepted")
 	}
 }
 
@@ -218,6 +266,42 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 	output, err = view.Area("content")
 	if err != nil || !strings.Contains(string(output), `/asset/99`) {
 		t.Fatalf("legacy gallery = %q, %v", output, err)
+	}
+}
+
+func TestAreaUsesBrickThumbnailSetting(t *testing.T) {
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "gallery")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "brick.json"), []byte(`{"key":"gallery","fields":[{"name":"asset_ids","type":"assetlist"}],"settings":[{"name":"thumbnail","type":"thumbnail"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{range .asset_thumbnails}}{{.}}{{end}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := editablesLoader.LoadAreaBricks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := row("areas:content", "block", map[string]any{"bricks": []any{
+		map[string]any{"type": "gallery", "data": map[string]any{"asset_ids": "7,8", "thumbnail": "hero"}},
+	}})
+	view := NewDocumentView(context.Background(), []core.DocumentEditable{data}, registry, nil, func(id, preset string) string {
+		return "/thumb/" + preset + "/" + id
+	}, false, nil)
+	view.SetResponsiveAssetSources(func(_ context.Context, id, preset string) (AssetSources, error) {
+		if preset != "hero" {
+			t.Fatalf("unexpected preset %q", preset)
+		}
+		return AssetSources{Sources: []editablesLoader.AssetSource{{Media: "(max-width: 600px)", URL: "/small/" + id}}}, nil
+	})
+	output, err := view.Area("content")
+	if err != nil || !strings.Contains(string(output), `src="/thumb/hero/7"`) ||
+		!strings.Contains(string(output), `src="/thumb/hero/8"`) ||
+		!strings.Contains(string(output), `<source media="(max-width: 600px)"`) {
+		t.Fatalf("gallery output = %q, %v", output, err)
 	}
 }
 

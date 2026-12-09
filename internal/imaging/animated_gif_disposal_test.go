@@ -27,7 +27,7 @@ func TestAnimatedGIFPartialFramesAndPreviousDisposal(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	output, err := Process(input.Bytes(), Operation{Format: "gif"})
+	output, err := Process(input.Bytes(), Operation{Format: "gif", PreserveAnimation: true})
 	if err != nil {
 		t.Fatal(err)
 	}

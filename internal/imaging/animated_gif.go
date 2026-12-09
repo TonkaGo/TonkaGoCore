@@ -58,6 +58,9 @@ func processAnimatedGIF(ctx context.Context, data []byte, op Operation, width, h
 		}
 		frameOp := op
 		frameOp.Format = "png"
+		frameOp.PreserveMetadata = false
+		frameOp.PreserveColor = false
+		frameOp.PreserveAnimation = false
 		processed, err := ProcessContext(ctx, input.Bytes(), frameOp)
 		if err != nil {
 			return nil, fmt.Errorf("process gif frame %d: %w", index, err)

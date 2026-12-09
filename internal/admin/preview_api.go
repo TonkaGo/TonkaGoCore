@@ -114,7 +114,10 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 	}
 }
 
-// previewAssetURL serves the full-quality asset behind the session.
-func previewAssetURL(assetID, _ string) string {
+// previewAssetURL uses the protected thumbnail endpoint for named presets.
+func previewAssetURL(assetID, thumbnail string) string {
+	if thumbnail != "" {
+		return "/admin/api/v1/assets/" + assetID + "/thumb/" + url.PathEscape(thumbnail)
+	}
 	return "/admin/api/v1/assets/" + assetID + "/content"
 }

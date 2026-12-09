@@ -12,6 +12,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core/fields"
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/hooks"
 	"github.com/tonkago/tonkago/internal/store"
 )
 

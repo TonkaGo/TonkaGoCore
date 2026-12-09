@@ -100,15 +100,26 @@ func apiListThumbnailConfigs(state *service.AppState) http.HandlerFunc {
 		rows := make([]map[string]any, 0, len(configs))
 		for _, config := range configs {
 			rows = append(rows, map[string]any{
-				"id":              config.ID,
-				"name":            config.Name,
-				"width":           config.Width,
-				"height":          config.Height,
-				"mode":            config.Mode,
-				"format":          config.Format,
-				"quality":         config.Quality,
-				"high_resolution": config.HighResolution,
-				"transformations": config.Transformations,
+				"id":                 config.ID,
+				"name":               config.Name,
+				"group":              config.GroupName,
+				"description":        config.Description,
+				"width":              config.Width,
+				"height":             config.Height,
+				"mode":               config.Mode,
+				"format":             config.Format,
+				"quality":            config.Quality,
+				"high_resolution":    config.HighResolution,
+				"transformations":    config.Transformations,
+				"pipeline_only":      config.PipelineOnly,
+				"responsive":         config.Responsive,
+				"preserve_color":     config.PreserveColor,
+				"force_icc":          config.ForceICC,
+				"preserve_metadata":  config.PreserveMetadata,
+				"use_cropbox":        config.UseCropbox,
+				"preserve_animation": config.PreserveAnimation,
+				"downloadable":       config.Downloadable,
+				"rasterize_svg":      config.RasterizeSVG,
 			})
 		}
 		writeJSON(w, http.StatusOK, rows)
@@ -122,28 +133,50 @@ func apiCreateThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Name            string                    `json:"name"`
-			Width           int                       `json:"width"`
-			Height          int                       `json:"height"`
-			Mode            string                    `json:"mode"`
-			Format          string                    `json:"format"`
-			Quality         int                       `json:"quality"`
-			HighResolution  float64                   `json:"high_resolution"`
-			Transformations []core.ThumbnailTransform `json:"transformations"`
+			Name              string                            `json:"name"`
+			GroupName         *string                           `json:"group"`
+			Description       *string                           `json:"description"`
+			Width             int                               `json:"width"`
+			Height            int                               `json:"height"`
+			Mode              string                            `json:"mode"`
+			Format            string                            `json:"format"`
+			Quality           int                               `json:"quality"`
+			HighResolution    float64                           `json:"high_resolution"`
+			Transformations   []core.ThumbnailTransform         `json:"transformations"`
+			PipelineOnly      *bool                             `json:"pipeline_only"`
+			Responsive        []core.ThumbnailResponsiveVariant `json:"responsive"`
+			PreserveColor     bool                              `json:"preserve_color"`
+			ForceICC          bool                              `json:"force_icc"`
+			PreserveMetadata  bool                              `json:"preserve_metadata"`
+			UseCropbox        bool                              `json:"use_cropbox"`
+			PreserveAnimation *bool                             `json:"preserve_animation"`
+			Downloadable      bool                              `json:"downloadable"`
+			RasterizeSVG      bool                              `json:"rasterize_svg"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		config, err := state.Thumbnails.Create(r.Context(), access, core.ThumbnailConfig{
-			Name:            request.Name,
-			Width:           request.Width,
-			Height:          request.Height,
-			Mode:            request.Mode,
-			Format:          request.Format,
-			Quality:         request.Quality,
-			HighResolution:  request.HighResolution,
-			Transformations: request.Transformations,
+			Name:              request.Name,
+			GroupName:         request.GroupName,
+			Description:       request.Description,
+			Width:             request.Width,
+			Height:            request.Height,
+			Mode:              request.Mode,
+			Format:            request.Format,
+			Quality:           request.Quality,
+			HighResolution:    request.HighResolution,
+			Transformations:   request.Transformations,
+			PipelineOnly:      request.PipelineOnly,
+			Responsive:        request.Responsive,
+			PreserveColor:     request.PreserveColor,
+			ForceICC:          request.ForceICC,
+			PreserveMetadata:  request.PreserveMetadata,
+			UseCropbox:        request.UseCropbox,
+			PreserveAnimation: request.PreserveAnimation == nil || *request.PreserveAnimation,
+			Downloadable:      request.Downloadable,
+			RasterizeSVG:      request.RasterizeSVG,
 		})
 		if err != nil {
 			respondError(w, r, err)
@@ -164,27 +197,49 @@ func apiUpdateThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Width           int                       `json:"width"`
-			Height          int                       `json:"height"`
-			Mode            string                    `json:"mode"`
-			Format          string                    `json:"format"`
-			Quality         int                       `json:"quality"`
-			HighResolution  float64                   `json:"high_resolution"`
-			Transformations []core.ThumbnailTransform `json:"transformations"`
+			GroupName         *string                           `json:"group"`
+			Description       *string                           `json:"description"`
+			Width             int                               `json:"width"`
+			Height            int                               `json:"height"`
+			Mode              string                            `json:"mode"`
+			Format            string                            `json:"format"`
+			Quality           int                               `json:"quality"`
+			HighResolution    float64                           `json:"high_resolution"`
+			Transformations   []core.ThumbnailTransform         `json:"transformations"`
+			PipelineOnly      *bool                             `json:"pipeline_only"`
+			Responsive        []core.ThumbnailResponsiveVariant `json:"responsive"`
+			PreserveColor     bool                              `json:"preserve_color"`
+			ForceICC          bool                              `json:"force_icc"`
+			PreserveMetadata  bool                              `json:"preserve_metadata"`
+			UseCropbox        bool                              `json:"use_cropbox"`
+			PreserveAnimation *bool                             `json:"preserve_animation"`
+			Downloadable      bool                              `json:"downloadable"`
+			RasterizeSVG      *bool                             `json:"rasterize_svg"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		config, err := state.Thumbnails.Update(r.Context(), access, core.ThumbnailConfig{
-			ID:              id,
-			Width:           request.Width,
-			Height:          request.Height,
-			Mode:            request.Mode,
-			Format:          request.Format,
-			Quality:         request.Quality,
-			HighResolution:  request.HighResolution,
-			Transformations: request.Transformations,
+			ID:                id,
+			GroupName:         request.GroupName,
+			Description:       request.Description,
+			Width:             request.Width,
+			Height:            request.Height,
+			Mode:              request.Mode,
+			Format:            request.Format,
+			Quality:           request.Quality,
+			HighResolution:    request.HighResolution,
+			Transformations:   request.Transformations,
+			PipelineOnly:      request.PipelineOnly,
+			Responsive:        request.Responsive,
+			PreserveColor:     request.PreserveColor,
+			ForceICC:          request.ForceICC,
+			PreserveMetadata:  request.PreserveMetadata,
+			UseCropbox:        request.UseCropbox,
+			PreserveAnimation: request.PreserveAnimation != nil && *request.PreserveAnimation,
+			Downloadable:      request.Downloadable,
+			RasterizeSVG:      request.RasterizeSVG != nil && *request.RasterizeSVG,
 		})
 		if err != nil {
 			respondError(w, r, err)

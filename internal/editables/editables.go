@@ -161,11 +161,23 @@ func (r *Registry) Type(key string) (core.BrickType, bool) {
 // context (studio preview vs public thumbnail).
 type assetURL func(assetID string) string
 
+// AssetSource describes one media-specific URL for a picture element.
+type AssetSource struct {
+	Media  string
+	URL    string
+	SrcSet string
+}
+
 // Render renders one instance with the type's view template. data is
 // enriched with derived keys so templates stay simple: asset_url for
 // asset fields, asset_urls for asset lists. Unknown types render an
 // empty string.
 func (r *Registry) Render(key string, data map[string]any, assets assetURL) string {
+	return r.RenderWithSources(key, data, assets, nil)
+}
+
+// RenderWithSources renders an instance with optional responsive asset sources.
+func (r *Registry) RenderWithSources(key string, data map[string]any, assets assetURL, sources []AssetSource) string {
 	r.mu.RLock()
 	view, ok := r.templates[key]
 	r.mu.RUnlock()
@@ -173,6 +185,9 @@ func (r *Registry) Render(key string, data map[string]any, assets assetURL) stri
 		return ""
 	}
 	enriched := enrich(data, assets)
+	if len(sources) > 0 {
+		enriched["asset_sources"] = sources
+	}
 	var out bytes.Buffer
 	if err := view.Execute(&out, enriched); err != nil {
 		slog.Error("extension template failed", "type", key, "err", err)
@@ -193,7 +208,7 @@ func enrich(data map[string]any, assets assetURL) map[string]any {
 	if id := strings.TrimSpace(stringOf(enriched["asset_id"])); id != "" {
 		enriched["asset_url"] = assets(id)
 	}
-	if ids := listOf(enriched["asset_ids"]); len(ids) > 0 {
+	if ids := AssetIDs(enriched["asset_ids"]); len(ids) > 0 {
 		urls := make([]string, 0, len(ids))
 		for _, id := range ids {
 			if id = strings.TrimSpace(id); id != "" {
@@ -218,7 +233,8 @@ func stringOf(value any) string {
 	}
 }
 
-func listOf(value any) []string {
+// AssetIDs normalizes the asset-list representations used by brick fields.
+func AssetIDs(value any) []string {
 	switch typed := value.(type) {
 	case []any:
 		ids := make([]string, 0, len(typed))
@@ -310,6 +326,7 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 	for _, field := range manifest.Fields {
 		names[field.Name] = true
 	}
+	hasThumbnailSetting := false
 	for _, setting := range manifest.Settings {
 		if !keyPattern.MatchString(setting.Name) || names[setting.Name] {
 			slog.Warn("extension setting name invalid or duplicated, skipped", "type", key, "field", setting.Name)
@@ -330,10 +347,17 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 				}
 				values[option.Value] = true
 			}
-		case "asset_folder":
+		case "asset_folder", "thumbnail":
 			if len(setting.Options) != 0 {
-				slog.Warn("extension folder setting has options, skipped", "type", key, "field", setting.Name)
+				slog.Warn("extension setting has unexpected options, skipped", "type", key, "field", setting.Name)
 				return
+			}
+			if setting.Type == "thumbnail" {
+				if hasThumbnailSetting {
+					slog.Warn("extension has multiple thumbnail settings, skipped", "type", key)
+					return
+				}
+				hasThumbnailSetting = true
 			}
 		default:
 			slog.Warn("extension setting type invalid, skipped", "type", key, "field", setting.Name)

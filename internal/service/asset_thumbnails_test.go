@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -18,6 +19,37 @@ import (
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
 )
+
+func TestThumbnailDensitySafe(t *testing.T) {
+	width, height := int32(6000), int32(4000)
+	asset := core.Asset{Width: &width, Height: &height}
+	config := core.ThumbnailConfig{Width: 800, Height: 600}
+	if !service.ThumbnailDensitySafe(config, -1, asset, 2) {
+		t.Fatal("normal target should permit 2x")
+	}
+	pipelineOnly := true
+	config.PipelineOnly = &pipelineOnly
+	if service.ThumbnailDensitySafe(config, -1, asset, 2) {
+		t.Fatal("empty pipeline must use original size for the density limit")
+	}
+	config.PipelineOnly = nil
+	config.Transformations = []core.ThumbnailTransform{{Type: "grayscale"}}
+	if service.ThumbnailDensitySafe(config, -1, asset, 2) {
+		t.Fatal("large original without resizing must not expose an invalid 2x")
+	}
+	config.Transformations = []core.ThumbnailTransform{{Type: "scale_width", Width: 800}}
+	if !service.ThumbnailDensitySafe(config, -1, asset, 2) {
+		t.Fatal("scaled output should permit 2x")
+	}
+	config.Transformations = []core.ThumbnailTransform{{Type: "trim"}, {Type: "scale_width", Width: 800}}
+	if service.ThumbnailDensitySafe(config, -1, asset, 2) {
+		t.Fatal("content-dependent trim must use a conservative bound")
+	}
+	config.Transformations = append(config.Transformations, core.ThumbnailTransform{Type: "resize", Width: 800, Height: 600})
+	if !service.ThumbnailDensitySafe(config, -1, asset, 2) {
+		t.Fatal("fixed resize should restore a known bound")
+	}
+}
 
 func TestThumbnailCacheIsReadable(t *testing.T) {
 	db := dbtest.New(t)
@@ -51,6 +83,10 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 		t.Fatalf("upload: %v", err)
 	}
 
+	variantTransforms := []core.ThumbnailTransform{
+		{Type: "resize", Width: 2, Height: 3},
+		{Type: "grayscale"},
+	}
 	config := core.ThumbnailConfig{
 		ID:      1,
 		Name:    "thumb",
@@ -59,6 +95,17 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 		Mode:    "focus",
 		Format:  "jpeg",
 		Quality: 82,
+		Transformations: []core.ThumbnailTransform{
+			{Type: "sepia"},
+		},
+		Responsive: []core.ThumbnailResponsiveVariant{
+			{
+				Media: "(max-width: 600px)", Width: 2, Height: 3,
+				Options: &core.ThumbnailResponsiveOptions{
+					Format: "png", HighResolution: 2, Transformations: &variantTransforms,
+				},
+			},
+		},
 	}
 
 	// First call renders and caches; the bug used to 404 right here
@@ -95,8 +142,35 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 	if !bytes.Equal(content, cachedContent) {
 		t.Fatal("cached thumbnail differs from the rendered one")
 	}
+	variantKey, variantMime, variantReader, err := assets.ThumbnailVariant(db.Ctx, adminAccess(), uploaded.ID, config, 0)
+	if err != nil {
+		t.Fatalf("responsive thumbnail: %v", err)
+	}
+	if variantMime != "image/png" {
+		t.Fatalf("responsive MIME = %s; want image/png", variantMime)
+	}
+	variantContent, err := readAll(variantReader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	variantConfig, _, err := image.DecodeConfig(bytes.NewReader(variantContent))
+	if err != nil || variantConfig.Width != 4 || variantConfig.Height != 6 || variantKey == key {
+		t.Fatalf("responsive variant dimensions/cache key: %+v %v", variantConfig, err)
+	}
+	variantImage, _, err := image.Decode(bytes.NewReader(variantContent))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, g, b, _ := variantImage.At(0, 0).RGBA()
+	if r != g || g != b {
+		t.Fatalf("responsive transformation was not overridden to grayscale: %d %d %d", r, g, b)
+	}
+	if _, _, _, err := assets.ThumbnailVariant(db.Ctx, adminAccess(), uploaded.ID, config, 1); err != core.ErrNotFound {
+		t.Fatalf("invalid variant error = %v", err)
+	}
 
 	config.Width = 2
+	config.Transformations = nil
 	changedKey, _, changedReader, err := assets.Thumbnail(db.Ctx, adminAccess(), uploaded.ID, config)
 	if err != nil {
 		t.Fatalf("changed thumbnail: %v", err)
@@ -107,6 +181,55 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 	}
 	if changedKey == key || bytes.Equal(content, changedContent) {
 		t.Fatal("changed configuration reused the previous thumbnail")
+	}
+	pipelineOnly := true
+	config.PipelineOnly = &pipelineOnly
+	originalKey, _, originalReader, err := assets.Thumbnail(db.Ctx, adminAccess(), uploaded.ID, config)
+	if err != nil {
+		t.Fatalf("empty pipeline thumbnail: %v", err)
+	}
+	original, err := readAll(originalReader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalSize, _, err := image.DecodeConfig(bytes.NewReader(original))
+	if err != nil || originalSize.Width != 8 || originalSize.Height != 8 || originalKey == changedKey {
+		t.Fatalf("original dimensions/cache key = %+v, %v", originalSize, err)
+	}
+}
+
+func TestSVGUploadStoresSanitizedImageAsset(t *testing.T) {
+	db := dbtest.New(t)
+	binaryStore, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
+	user, err := auth.CreateUser(db.Ctx, "svg-admin", "svg-admin@example.com", "s3cret-password", "Admin", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
+	input := `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24" onload="alert(1)"><script>alert(2)</script><rect width="32" height="24"/></svg>`
+	uploaded, err := assets.Upload(db.Ctx, adminAccess(), user.ID, nil, "safe.svg", strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uploaded.Type != core.AssetTypeImage || uploaded.MimeType != "image/svg+xml" ||
+		uploaded.Width == nil || *uploaded.Width != 32 || uploaded.Height == nil || *uploaded.Height != 24 {
+		t.Fatalf("unexpected sanitized SVG asset: %+v", uploaded)
+	}
+	reader, err := binaryStore.Open(db.Ctx, uploaded.StorageKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reader.Close() }()
+	stored, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(stored), "script") || strings.Contains(string(stored), "onload") {
+		t.Fatalf("active SVG content survived sanitization: %s", stored)
 	}
 }
 

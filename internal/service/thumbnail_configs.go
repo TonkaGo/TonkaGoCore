@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"regexp"
 
 	"github.com/tonkago/tonkago/internal/core"
 )
@@ -72,56 +73,147 @@ func validateThumbnailConfig(config core.ThumbnailConfig, requireName bool) erro
 	if requireName && config.Name == "" {
 		fields["name"] = []string{"required"}
 	}
+	pipelineOnly := config.PipelineOnly != nil && *config.PipelineOnly
 	if config.Width < 1 || config.Height < 1 || config.Width > 8192 || config.Height > 8192 ||
-		float64(config.Width)*float64(config.Height)*max(config.HighResolution, 1)*max(config.HighResolution, 1) > 64_000_000 {
+		(!pipelineOnly && float64(config.Width)*float64(config.Height)*max(config.HighResolution, 1)*max(config.HighResolution, 1) > 64_000_000) {
 		fields["width"] = []string{"invalid"}
 		fields["height"] = []string{"invalid"}
 	}
 	if config.Mode != core.ThumbnailModeFocus && config.Mode != core.ThumbnailModeFit && config.Mode != core.ThumbnailModeStretch {
 		fields["mode"] = []string{"invalid"}
 	}
-	switch config.Format {
-	case core.ThumbnailFormatJpeg, core.ThumbnailFormatPng, core.ThumbnailFormatWebp, core.ThumbnailFormatAuto, core.ThumbnailFormatGif, core.ThumbnailFormatTiff, core.ThumbnailFormatAvif, core.ThumbnailFormatOriginal:
-	default:
+	if !validThumbnailFormat(config.Format) {
 		fields["format"] = []string{"invalid"}
 	}
 	if config.Quality < 1 || config.Quality > 100 {
 		fields["quality"] = []string{"invalid"}
 	}
-	switch config.HighResolution {
-	case 0, 1, 0.5, 1.5, 2, 3:
-		// 0 is the unset default from old rows; it means 1x.
-	default:
+	if config.ForceICC && config.PreserveColor {
+		fields["force_icc"] = []string{"incompatible_with_preserve_color"}
+		fields["preserve_color"] = []string{"incompatible_with_force_icc"}
+	}
+	if !validThumbnailHighResolution(config.HighResolution) {
 		fields["high_resolution"] = []string{"invalid"}
 	}
 	if len(config.Transformations) > 32 {
 		fields["transformations"] = []string{"too_many"}
 	}
-	for _, step := range config.Transformations {
-		if step.Width < 0 || step.Height < 0 || step.Width > 8192 || step.Height > 8192 || step.X < 0 || step.Y < 0 || step.X > 8192 || step.Y > 8192 {
-			fields["transformations"] = []string{"invalid"}
+	if len(config.Responsive) > 10 {
+		fields["responsive"] = []string{"too_many"}
+	}
+	mediaQueries := make(map[string]struct{}, len(config.Responsive))
+	for _, variant := range config.Responsive {
+		if _, exists := mediaQueries[variant.Media]; exists {
+			fields["responsive"] = []string{"duplicate_media_query"}
 			break
 		}
-		switch step.Type {
-		case "cover", "resize", "contain", "crop":
-			if step.Width == 0 || step.Height == 0 {
-				fields["transformations"] = []string{"invalid"}
-			}
-		case "scale_width":
-			if step.Width == 0 {
-				fields["transformations"] = []string{"invalid"}
-			}
-		case "scale_height":
-			if step.Height == 0 {
-				fields["transformations"] = []string{"invalid"}
-			}
-		case "trim", "sepia", "grayscale", "sharpen":
-		default:
-			fields["transformations"] = []string{"invalid"}
+		mediaQueries[variant.Media] = struct{}{}
+		highResolution := config.HighResolution
+		if highResolution == 0 {
+			highResolution = 1
 		}
+		if variant.Options != nil && variant.Options.HighResolution != 0 {
+			highResolution = variant.Options.HighResolution
+		}
+		if !thumbnailMediaQuery.MatchString(variant.Media) ||
+			variant.Width < 1 || variant.Height < 1 ||
+			variant.Width > 8192 || variant.Height > 8192 ||
+			(!pipelineOnly && float64(variant.Width)*float64(variant.Height)*max(highResolution, 1)*max(highResolution, 1) > 64_000_000) {
+			fields["responsive"] = []string{"invalid"}
+			break
+		}
+		if variant.Options == nil {
+			continue
+		}
+		options := variant.Options
+		if options.Mode != "" && options.Mode != core.ThumbnailModeFocus &&
+			options.Mode != core.ThumbnailModeFit && options.Mode != core.ThumbnailModeStretch {
+			fields["responsive"] = []string{"invalid_options"}
+			break
+		}
+		if options.Format != "" && !validThumbnailFormat(options.Format) {
+			fields["responsive"] = []string{"invalid_options"}
+			break
+		}
+		if options.Quality < 0 || (options.Quality != 0 && (options.Quality < 1 || options.Quality > 100)) {
+			fields["responsive"] = []string{"invalid_options"}
+			break
+		}
+		if options.HighResolution != 0 && !validThumbnailHighResolution(options.HighResolution) {
+			fields["responsive"] = []string{"invalid_options"}
+			break
+		}
+		preserveColor := config.PreserveColor
+		forceICC := config.ForceICC
+		if options.PreserveColor != nil {
+			preserveColor = *options.PreserveColor
+		}
+		if options.ForceICC != nil {
+			forceICC = *options.ForceICC
+		}
+		if forceICC && preserveColor {
+			fields["responsive"] = []string{"incompatible_color_options"}
+			break
+		}
+		if options.Transformations != nil &&
+			(len(*options.Transformations) > 32 || !validThumbnailTransformations(*options.Transformations)) {
+			fields["responsive"] = []string{"invalid_transformations"}
+			break
+		}
+	}
+	if !validThumbnailTransformations(config.Transformations) {
+		fields["transformations"] = []string{"invalid"}
 	}
 	if len(fields) > 0 {
 		return &ValidationError{Message: "Ungültige Thumbnail-Konfiguration.", Fields: fields}
 	}
 	return nil
 }
+
+func validThumbnailFormat(format string) bool {
+	switch format {
+	case core.ThumbnailFormatJpeg, core.ThumbnailFormatPng, core.ThumbnailFormatWebp, core.ThumbnailFormatAuto,
+		core.ThumbnailFormatGif, core.ThumbnailFormatTiff, core.ThumbnailFormatAvif, core.ThumbnailFormatOriginal:
+		return true
+	default:
+		return false
+	}
+}
+
+func validThumbnailHighResolution(value float64) bool {
+	switch value {
+	case 0, 0.5, 1, 1.5, 2, 3:
+		return true
+	default:
+		return false
+	}
+}
+
+func validThumbnailTransformations(transformations []core.ThumbnailTransform) bool {
+	for _, step := range transformations {
+		if step.Width < 0 || step.Height < 0 || step.Width > 8192 || step.Height > 8192 ||
+			step.X < 0 || step.Y < 0 || step.X > 8192 || step.Y > 8192 {
+			return false
+		}
+		switch step.Type {
+		case "cover", "resize", "contain", "crop":
+			if step.Width == 0 || step.Height == 0 {
+				return false
+			}
+		case "scale_width":
+			if step.Width == 0 {
+				return false
+			}
+		case "scale_height":
+			if step.Height == 0 {
+				return false
+			}
+		case "trim", "sepia", "grayscale", "sharpen":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+var thumbnailMediaQuery = regexp.MustCompile(`^\((max|min)-width:\s*[0-9]{1,5}(px|em|rem)\)$`)

@@ -15,6 +15,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core/htmlsan"
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/hooks"
 )
 
 // DocumentTreeStore is the document persistence the service needs.
@@ -60,15 +61,22 @@ type DocumentVersionStore interface {
 // DocumentService implements the document use cases: tree management,
 // settings (SEO/navigation), publish with editables and versioned saves.
 type DocumentService struct {
-	documents   DocumentTreeStore
-	versions    DocumentVersionStore
-	emit        func(events.Event)
-	extras      extrasCleaner
-	workflows   extrasCleaner
-	schedules   extrasCleaner
-	recycle     recycleBinWriter
-	bricks      BrickTypeLookup
-	brickAssets brickAssetLookup
+	documents       DocumentTreeStore
+	versions        DocumentVersionStore
+	emit            func(events.Event)
+	extras          extrasCleaner
+	workflows       extrasCleaner
+	schedules       extrasCleaner
+	recycle         recycleBinWriter
+	hooks           hookRunner
+	bricks          BrickTypeLookup
+	brickAssets     brickAssetLookup
+	brickThumbnails brickThumbnailLookup
+}
+
+// SetHooks wires the lifecycle hook registry (optional).
+func (s *DocumentService) SetHooks(runner hookRunner) {
+	s.hooks = runner
 }
 
 type brickAssetLookup interface {
@@ -76,8 +84,16 @@ type brickAssetLookup interface {
 	ListChildren(context.Context, core.UserAccess, int64) ([]core.Asset, error)
 }
 
+type brickThumbnailLookup interface {
+	GetByName(context.Context, string) (*core.ThumbnailConfig, error)
+}
+
 func (s *DocumentService) SetBrickAssets(assets brickAssetLookup) {
 	s.brickAssets = assets
+}
+
+func (s *DocumentService) SetBrickThumbnails(thumbnails brickThumbnailLookup) {
+	s.brickThumbnails = thumbnails
 }
 
 // BrickTypeLookup resolves brick definitions; wysiwyg sanitizing inside
@@ -237,7 +253,10 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 	if err := requireRight(access, core.ElementDocument, documentParentPath(parent), core.RightCreate); err != nil {
 		return core.Document{}, err
 	}
-	return s.documents.Create(ctx, core.NewDocument{
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionCreate, 0, path, userID); err != nil {
+		return core.Document{}, err
+	}
+	created, err := s.documents.Create(ctx, core.NewDocument{
 		SiteID:    document.SiteID,
 		ParentID:  document.ParentID,
 		Key:       document.Key,
@@ -248,6 +267,11 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 		SortIndex: document.SortIndex,
 		CreatedBy: &userID,
 	})
+	if err != nil {
+		return core.Document{}, err
+	}
+	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionCreate, created.ID, created.Path, userID)
+	return created, nil
 }
 
 // UpdateSettings replaces the SEO/navigation fields of a document.
@@ -270,7 +294,15 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 			return core.Document{}, err
 		}
 	}
-	return s.documents.UpdateSettings(ctx, id, settings)
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, access.UserID); err != nil {
+		return core.Document{}, err
+	}
+	updated, err := s.documents.UpdateSettings(ctx, id, settings)
+	if err != nil {
+		return core.Document{}, err
+	}
+	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, updated.Path, access.UserID)
+	return updated, nil
 }
 
 // validateLinkDocument enforces the editor-style link rules: exactly
@@ -452,6 +484,9 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID); err != nil {
+		return 0, err
+	}
 
 	// Normalize before storing (doubly-encoded strings → objects) and
 	// build the version snapshot from the clean shape.
@@ -498,6 +533,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if err != nil {
 		return 0, err
 	}
+	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID)
 	return result.Number, nil
 }
 
@@ -518,6 +554,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionPublish, id, document.Path, userID); err != nil {
 		return 0, err
 	}
 
@@ -598,6 +637,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 				return 0, err
 			}
 		}
+		runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionPublish, id, document.Path, userID)
 		return result.Number, nil
 	}
 
@@ -650,6 +690,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		return 0, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeDocumentPublished, Kind: events.KindDocument, ID: id})
+	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionPublish, id, document.Path, userID)
 	return result.Number, nil
 }
 
@@ -673,6 +714,9 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 	}
 	if !document.Published {
 		return s.latestVersion(ctx, id), nil
+	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionUnpublish, id, document.Path, userID); err != nil {
+		return 0, err
 	}
 	if _, err := s.documents.SetPublished(ctx, id, false); err != nil {
 		return 0, err
@@ -723,6 +767,7 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 		return 0, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeDocumentUnpublished, Kind: events.KindDocument, ID: id})
+	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionUnpublish, id, document.Path, userID)
 	return result.Number, nil
 }
 
@@ -970,6 +1015,10 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
 	}
+	// A restore writes a new save version; hooks veto it like a save.
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID); err != nil {
+		return 0, err
+	}
 	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
 		return 0, err
 	}
@@ -988,6 +1037,7 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	if err != nil {
 		return 0, err
 	}
+	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID)
 	return result.Number, nil
 }
 
@@ -1045,9 +1095,13 @@ func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id
 		return core.Document{}, err
 	}
 	newPath := document.Path[:len(document.Path)-len(document.Key)] + newKey
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionRename, id, document.Path, access.UserID); err != nil {
+		return core.Document{}, err
+	}
 	renamed, err := s.documents.Rename(ctx, id, newKey, newPath)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeDocumentRenamed, Kind: events.KindDocument, ID: id})
+		runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionRename, id, renamed.Path, access.UserID)
 	}
 	return renamed, err
 }
@@ -1090,6 +1144,9 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 	if children > 0 {
 		return core.ErrConflict
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionDelete, id, document.Path, access.UserID); err != nil {
+		return err
+	}
 	s.recycleSnapshot(ctx, document, access.UserID)
 	if err := s.documents.Delete(ctx, id); err != nil {
 		return err
@@ -1102,6 +1159,7 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 	}
 	s.cleanupExtras(ctx, id)
 	s.emitEvent(events.Event{Type: events.TypeDocumentDeleted, Kind: events.KindDocument, ID: id})
+	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionDelete, id, document.Path, access.UserID)
 	return nil
 }
 
@@ -1519,6 +1577,9 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	if document.Path == newPath {
 		return *document, nil
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionMove, id, document.Path, access.UserID); err != nil {
+		return core.Document{}, err
+	}
 	if err := s.documents.MoveDocument(ctx, id, parentID, newPath, document.Path); err != nil {
 		return core.Document{}, err
 	}
@@ -1530,6 +1591,7 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 		return core.Document{}, core.ErrNotFound
 	}
 	s.emitEvent(events.Event{Type: events.TypeDocumentMoved, Kind: events.KindDocument, ID: id})
+	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionMove, id, moved.Path, access.UserID)
 	return *moved, nil
 }
 

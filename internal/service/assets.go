@@ -10,6 +10,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/imaging"
 	"github.com/tonkago/tonkago/internal/storage"
 )
 
@@ -335,6 +336,16 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 	if len(buffered) == 0 {
 		return core.Asset{}, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
 	}
+	var svgWidth, svgHeight *int32
+	if strings.EqualFold(filenameExtension(filename), "svg") {
+		sanitized, width, height, err := imaging.SanitizeSVG(buffered)
+		if err != nil {
+			return core.Asset{}, &ValidationError{Message: "Ungültige oder unsichere SVG-Datei.", Fields: map[string][]string{"file": {"invalid_svg"}}}
+		}
+		buffered = sanitized
+		mimeType = "image/svg+xml"
+		svgWidth, svgHeight = &width, &height
+	}
 
 	ext := filenameExtension(filename)
 	checksum, size, err := s.binary.Save(ctx, strings.NewReader(string(buffered)), ext)
@@ -345,6 +356,9 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 	var width, height *int32
 	if assetType == core.AssetTypeImage {
 		width, height = imageSize(buffered)
+		if svgWidth != nil {
+			width, height = svgWidth, svgHeight
+		}
 	}
 	storageKey := storageKeyFor(checksum, ext)
 
@@ -627,7 +641,7 @@ func validateFilename(filename string) error {
 var blockedUploadExtensions = map[string]bool{
 	"php": true, "phtml": true, "php5": true, "php7": true,
 	"js": true, "mjs": true,
-	"html": true, "htm": true, "xhtml": true, "svg": true,
+	"html": true, "htm": true, "xhtml": true,
 	"sh": true, "bash": true, "zsh": true, "bat": true, "cmd": true, "ps1": true,
 	"exe": true, "dll": true, "so": true, "bin": true,
 	"py": true, "pl": true, "rb": true, "cgi": true,
@@ -642,7 +656,7 @@ func validateUploadExtension(filename string) error {
 	}
 	if blockedUploadExtensions[ext] {
 		return &ValidationError{
-			Message: "Dateien mit ausführbarem Inhalt (.php, .js, .html, .svg, …) dürfen nicht hochgeladen werden.",
+			Message: "Dateien mit ausführbarem Inhalt (.php, .js, .html, …) dürfen nicht hochgeladen werden.",
 			Fields:  map[string][]string{"file": {"blocked_extension"}},
 		}
 	}

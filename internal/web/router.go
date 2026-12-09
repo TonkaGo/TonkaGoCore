@@ -19,6 +19,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tonkago/tonkago/internal/core"
+	editabletypes "github.com/tonkago/tonkago/internal/editables"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
@@ -508,6 +509,55 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		return "", fmt.Errorf("site navigation: %w", err)
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
+		if thumbnail == "" {
+			thumbnail = "thumb"
+		}
+		if s.State.Thumbnails == nil {
+			return render.AssetSources{}, fmt.Errorf("thumbnail config service unavailable")
+		}
+		config, err := s.State.Thumbnails.GetByName(ctx, thumbnail)
+		if err != nil {
+			return render.AssetSources{}, fmt.Errorf("get thumbnail config %q: %w", thumbnail, err)
+		}
+		if config == nil {
+			return render.AssetSources{}, fmt.Errorf("thumbnail config %q not found", thumbnail)
+		}
+		id, err := strconv.ParseInt(assetID, 10, 64)
+		if err != nil || id < 1 {
+			return render.AssetSources{}, fmt.Errorf("invalid thumbnail asset ID %q", assetID)
+		}
+		asset, err := s.State.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+		if err != nil {
+			return render.AssetSources{}, fmt.Errorf("get thumbnail asset: %w", err)
+		}
+		if asset == nil || asset.Type != core.AssetTypeImage {
+			return render.AssetSources{}, fmt.Errorf("thumbnail image %d not found", id)
+		}
+		baseURL := publicAssetURL(assetID, thumbnail)
+		densitySet := func(url, separator string) string {
+			return url + separator + "density=1 1x, " + url + separator + "density=2 2x"
+		}
+		result := render.AssetSources{}
+		if service.ThumbnailDensitySafe(*config, -1, *asset, 2) {
+			result.SrcSet = densitySet(baseURL, "?")
+		}
+		sources := make([]editabletypes.AssetSource, 0, len(config.Responsive))
+		for index, variant := range config.Responsive {
+			variantURL := baseURL + "?variant=" + strconv.Itoa(index)
+			srcset := ""
+			if service.ThumbnailDensitySafe(*config, index, *asset, 2) {
+				srcset = densitySet(variantURL, "&")
+			}
+			sources = append(sources, editabletypes.AssetSource{
+				Media:  variant.Media,
+				URL:    variantURL,
+				SrcSet: srcset,
+			})
+		}
+		result.Sources = sources
+		return result, nil
+	})
 	view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
@@ -600,9 +650,28 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	variantIndex := -1
+	if rawVariant := r.URL.Query().Get("variant"); rawVariant != "" {
+		variantIndex, err = strconv.Atoi(rawVariant)
+		if err != nil || variantIndex < 0 {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	density := 0.0
+	switch r.URL.Query().Get("density") {
+	case "":
+	case "1":
+		density = 1
+	case "2":
+		density = 2
+	default:
+		http.NotFound(w, r)
+		return
+	}
 	// Public thumbnails only render images of image type; the full
 	// content stays behind the session.
-	mimeType, reader, renderErr := s.State.Assets.ThumbnailPublic(r.Context(), assetID, *config)
+	mimeType, reader, renderErr := s.State.Assets.ThumbnailPublicDensityVariant(r.Context(), assetID, *config, variantIndex, density)
 	if renderErr != nil {
 		http.NotFound(w, r)
 		return
@@ -611,6 +680,22 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", mimeType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
+	downloadable := config.Downloadable
+	if variantIndex >= 0 && variantIndex < len(config.Responsive) {
+		if override := config.Responsive[variantIndex].Options; override != nil && override.Downloadable != nil {
+			downloadable = *override.Downloadable
+		}
+	}
+	if downloadable {
+		extension := map[string]string{
+			"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif",
+			"image/webp": ".webp", "image/tiff": ".tiff", "image/avif": ".avif",
+		}[mimeType]
+		if extension == "" {
+			extension = ".img"
+		}
+		w.Header().Set("Content-Disposition", `attachment; filename="thumbnail`+extension+`"`)
+	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, reader)
 }
