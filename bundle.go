@@ -68,6 +68,7 @@ type Bundle interface {
 type runOptions struct {
 	bundles     []Bundle
 	controllers []site.Registration
+	renderlets  []site.RenderletRegistration
 	hooks       []HookRegistration
 }
 
@@ -94,6 +95,14 @@ func WithPageController(template string, controller site.PageController) RunOpti
 func WithPageFormController(template string, controller site.PageController, form site.FormController) RunOption {
 	return func(options *runOptions) {
 		options.controllers = append(options.controllers, site.Registration{Template: template, Controller: controller, Form: form})
+	}
+}
+
+// WithRenderlet registers a named, read-only template renderer. Renderlets
+// are selected by registered name, never by a user-controlled URL or action.
+func WithRenderlet(name string, controller site.RenderletController) RunOption {
+	return func(options *runOptions) {
+		options.renderlets = append(options.renderlets, site.RenderletRegistration{Name: name, Controller: controller})
 	}
 }
 

@@ -78,7 +78,11 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		if err != nil {
 			return err
 		}
-		return serve(context.Background(), controllers, runConfig.hooks, runConfig.bundles...)
+		renderlets, err := site.NewRenderletRegistry(runConfig.renderlets)
+		if err != nil {
+			return err
+		}
+		return serve(context.Background(), controllers, renderlets, runConfig.hooks, runConfig.bundles...)
 	case "migrate":
 		if len(args) > 1 && args[1] == "status" {
 			return migrateStatus(context.Background(), stdout)
@@ -168,7 +172,7 @@ func migrateStatus(ctx context.Context, stdout io.Writer) error {
 	return nil
 }
 
-func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []HookRegistration, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, renderlets *site.RenderletRegistry, hookRegistrations []HookRegistration, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -271,6 +275,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
 	documents := service.NewDocumentService(store.NewDocuments(pool, queries), store.NewVersions(queries))
 	documents.SetBrickAssets(assets)
+	documents.SetRelationObjects(objects)
 	documents.SetHooks(hookRegistry)
 	objects.SetHooks(hookRegistry)
 	assets.SetHooks(hookRegistry)
@@ -359,6 +364,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	documents.SetBrickThumbnails(thumbnails)
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, thumbnails)
 	state.PageControllers = controllers
+	state.Renderlets = renderlets
 	state.WysiwygStyles = wysiwygStyles
 	state.Bricks = bricksRegistry
 	state.Editables = editablesRegistry

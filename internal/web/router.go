@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"log/slog"
 	"net"
@@ -155,7 +156,7 @@ func readiness(state *service.AppState) http.HandlerFunc {
 // page renders are cached in the shared cache (tag "ssr") and served
 // from there; every document event invalidates the tag.
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
-	if s.State.PageControllers.HasControllers() {
+	if s.State.PageControllers.HasControllers() || s.State.Renderlets.HasControllers() || s.ssrTTL() <= 0 {
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
@@ -261,17 +262,8 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// only for parameter-less GETs so attacker-controlled hosts cannot
 	// fill the cache and query variants do not collide).
 	cacheKey := ""
-	if matchedDomain && !s.State.PageControllers.HasControllers() {
+	if matchedDomain && !s.State.PageControllers.HasControllers() && !s.State.Renderlets.HasControllers() && s.ssrTTL() > 0 {
 		cacheKey = s.ssrCacheKey(r, site, requestPath)
-	}
-	if cacheKey != "" {
-		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Cache-Control", "public, max-age=60")
-			w.Header().Set("X-Tonkago-Cache", "hit")
-			_, _ = w.Write([]byte(html))
-			return
-		}
 	}
 	// Public delivery uses its own read path: published-only, no rights.
 	found, live, err := s.loadPublished(r, path)
@@ -308,6 +300,25 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		}
 		http.NotFound(w, r)
 		return
+	}
+	hasSnippet := false
+	for _, editable := range live.Editables {
+		if editable.Type == core.EditableTypeSnippet {
+			hasSnippet = true
+			break
+		}
+	}
+	hasScheduledBlocks := render.HasScheduledBlocks(live.Editables)
+	if hasSnippet || hasScheduledBlocks {
+		cacheKey = ""
+	} else if cacheKey != "" && live.Document.Type == core.DocumentTypePage {
+		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "public, max-age=60")
+			w.Header().Set("X-Tonkago-Cache", "hit")
+			_, _ = w.Write([]byte(html))
+			return
+		}
 	}
 	// Link documents redirect to their resolved target (internal IDs
 	// resolve at request time, so moves and renames keep working).
@@ -366,7 +377,11 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if !s.State.PageControllers.HasControllers() {
+	if hasSnippet || hasScheduledBlocks {
+		w.Header().Set("Cache-Control", "no-store")
+	} else if s.State.Renderlets.HasControllers() {
+		w.Header().Set("Cache-Control", "no-store")
+	} else if !s.State.PageControllers.HasControllers() && s.ssrTTL() > 0 {
 		w.Header().Set("Cache-Control", "public, max-age=60")
 	}
 	w.WriteHeader(http.StatusOK)
@@ -615,6 +630,15 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
+	view.SetRenderletRenderer(func(name string, options map[string]any) (template.HTML, error) {
+		return s.State.Renderlets.Execute(r.Context(), name, controllersite.RenderletRequest{
+			Page: controllersite.PageRequest{
+				DocumentID: document.ID, Path: document.Path, Language: document.Language,
+				Query: r.URL.Query(), Objects: service.NewPageObjectReader(s.State.Objects),
+			},
+			Options: options,
+		})
+	})
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
 		if thumbnail == "" {
 			thumbnail = "thumb"
@@ -696,6 +720,11 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 			return "", controllerErr
 		}
 		data["Controller"] = controllerData
+	}
+	if _, err := render.PrepareSnippets(view, document.ID, s.Templates, data, func(ctx context.Context, id int64) (*core.Document, []core.DocumentEditable, error) {
+		return s.State.Documents.PublishedDocumentWithEditables(ctx, id)
+	}); err != nil {
+		return "", fmt.Errorf("prepare snippets: %w", err)
 	}
 	html, err := s.Templates.RenderLayout(layout, page, data)
 	if err != nil {

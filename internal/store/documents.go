@@ -331,11 +331,17 @@ func (r *Documents) ListEditablesLive(ctx context.Context, documentID int64) ([]
 // clear + batch of upserts (rule 3, §5.7: exactly one draft per user
 // dimension is per document in v1).
 func (r *Documents) SaveEditablesDraft(ctx context.Context, documentID int64, editables []core.DocumentEditable) error {
-	if err := r.queries.ReplaceDocumentEditablesDraft(ctx, documentID); err != nil {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	if err := queries.ReplaceDocumentEditablesDraft(ctx, documentID); err != nil {
 		return mapError(err)
 	}
 	for _, editable := range editables {
-		if err := r.queries.UpsertDocumentEditableDraft(ctx, sqlc.UpsertDocumentEditableDraftParams{
+		if err := queries.UpsertDocumentEditableDraft(ctx, sqlc.UpsertDocumentEditableDraftParams{
 			DocumentID: documentID,
 			Name:       editable.Name,
 			Type:       editable.Type,
@@ -344,7 +350,10 @@ func (r *Documents) SaveEditablesDraft(ctx context.Context, documentID int64, ed
 			return mapError(err)
 		}
 	}
-	return nil
+	if err := queries.MarkDocumentEditablesDraft(ctx, documentID); err != nil {
+		return mapError(err)
+	}
+	return mapError(tx.Commit(ctx))
 }
 
 // ListEditablesDraft returns the working draft; empty when none exists.
@@ -364,9 +373,34 @@ func (r *Documents) ListEditablesDraft(ctx context.Context, documentID int64) ([
 	return editables, nil
 }
 
+// ListEditablesWorking reads the draft or live state in one database snapshot.
+func (r *Documents) ListEditablesWorking(ctx context.Context, documentID int64) ([]core.DocumentEditable, error) {
+	rows, err := r.queries.ListDocumentEditablesWorking(ctx, documentID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	editables := make([]core.DocumentEditable, 0, len(rows))
+	for _, row := range rows {
+		editables = append(editables, core.DocumentEditable{Name: row.Name, Type: row.Type, Data: row.Data})
+	}
+	return editables, nil
+}
+
 // ClearEditablesDraft discards the working draft (after publish).
 func (r *Documents) ClearEditablesDraft(ctx context.Context, documentID int64) error {
-	return mapError(r.queries.ClearDocumentEditablesDraft(ctx, documentID))
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	if err := queries.ClearDocumentEditablesDraft(ctx, documentID); err != nil {
+		return mapError(err)
+	}
+	if err := queries.ClearDocumentEditablesDraftState(ctx, documentID); err != nil {
+		return mapError(err)
+	}
+	return mapError(tx.Commit(ctx))
 }
 
 // ListSites returns the configured sites.

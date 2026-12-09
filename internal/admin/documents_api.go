@@ -160,20 +160,15 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
 			return
 		}
-		editables, err := state.Documents.Editables(r.Context(), access, id)
+		var editables []core.DocumentEditable
+		if r.URL.Query().Get("editables") == "working" || document.Type == core.DocumentTypeEmail {
+			editables, err = state.Documents.WorkingEditables(r.Context(), access, id)
+		} else {
+			editables, err = state.Documents.Editables(r.Context(), access, id)
+		}
 		if err != nil {
 			respondError(w, r, err)
 			return
-		}
-		if document.Type == core.DocumentTypeEmail {
-			draft, err := state.Documents.ListEditablesDraft(r.Context(), access, id)
-			if err != nil {
-				respondError(w, r, err)
-				return
-			}
-			if len(draft) > 0 {
-				editables = draft
-			}
 		}
 		editableRows := make([]map[string]any, 0, len(editables))
 		for _, editable := range editables {

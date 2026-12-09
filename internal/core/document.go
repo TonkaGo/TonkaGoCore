@@ -68,6 +68,9 @@ type Document struct {
 	UpdatedAt  time.Time
 }
 
+// EditableTypeCheckbox is reserved outside the plugin key syntax.
+const EditableTypeCheckbox = "core/checkbox"
+
 // DocumentEditable is one editable of a document (live state).
 type DocumentEditable struct {
 	Name string

@@ -28,6 +28,15 @@ func (q *Queries) ClearDocumentEditablesDraft(ctx context.Context, documentID in
 	return err
 }
 
+const clearDocumentEditablesDraftState = `-- name: ClearDocumentEditablesDraftState :exec
+DELETE FROM document_editable_draft_states WHERE document_id = $1
+`
+
+func (q *Queries) ClearDocumentEditablesDraftState(ctx context.Context, documentID int64) error {
+	_, err := q.db.Exec(ctx, clearDocumentEditablesDraftState, documentID)
+	return err
+}
+
 const countDocumentChildCounts = `-- name: CountDocumentChildCounts :many
 SELECT d.parent_id, count(*) AS count FROM documents d
 WHERE d.parent_id IN (SELECT s.id FROM documents s WHERE s.parent_id = $1)
@@ -512,6 +521,45 @@ func (q *Queries) ListDocumentEditablesLive(ctx context.Context, documentID int6
 	return items, nil
 }
 
+const listDocumentEditablesWorking = `-- name: ListDocumentEditablesWorking :many
+SELECT draft.name, draft.type, draft.data FROM document_editables_draft AS draft
+WHERE draft.document_id = $1 AND EXISTS (
+  SELECT 1 FROM document_editable_draft_states AS state WHERE state.document_id = $1
+)
+UNION ALL
+SELECT live.name, live.type, live.data FROM document_editables AS live
+WHERE live.document_id = $1 AND NOT EXISTS (
+  SELECT 1 FROM document_editable_draft_states AS state WHERE state.document_id = $1
+)
+ORDER BY name
+`
+
+type ListDocumentEditablesWorkingRow struct {
+	Name string
+	Type string
+	Data []byte
+}
+
+func (q *Queries) ListDocumentEditablesWorking(ctx context.Context, documentID int64) ([]ListDocumentEditablesWorkingRow, error) {
+	rows, err := q.db.Query(ctx, listDocumentEditablesWorking, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDocumentEditablesWorkingRow{}
+	for rows.Next() {
+		var i ListDocumentEditablesWorkingRow
+		if err := rows.Scan(&i.Name, &i.Type, &i.Data); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRootDocuments = `-- name: ListRootDocuments :many
 SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to FROM documents WHERE parent_id IS NULL
 ORDER BY sort_index, key
@@ -612,6 +660,16 @@ SELECT pg_advisory_xact_lock(190305601)
 
 func (q *Queries) LockSiteSettings(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockSiteSettings)
+	return err
+}
+
+const markDocumentEditablesDraft = `-- name: MarkDocumentEditablesDraft :exec
+INSERT INTO document_editable_draft_states (document_id) VALUES ($1)
+ON CONFLICT (document_id) DO NOTHING
+`
+
+func (q *Queries) MarkDocumentEditablesDraft(ctx context.Context, documentID int64) error {
+	_, err := q.db.Exec(ctx, markDocumentEditablesDraft, documentID)
 	return err
 }
 
