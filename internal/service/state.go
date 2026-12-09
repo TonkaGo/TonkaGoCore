@@ -18,6 +18,7 @@ import (
 // cmd/tonkago; there is no mutable global state.
 type AppState struct {
 	PageControllers      *site.Registry
+	Renderlets           *site.RenderletRegistry
 	FormLimits           *store.FormRateLimits
 	NewsletterConsents   *NewsletterConsentService
 	NewsletterSelector   *NewsletterRecipientSelector

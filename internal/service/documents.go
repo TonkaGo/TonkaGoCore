@@ -41,6 +41,7 @@ type DocumentTreeStore interface {
 	ListEditablesLive(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
 	SaveEditablesDraft(ctx context.Context, documentID int64, editables []core.DocumentEditable) error
 	ListEditablesDraft(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
+	ListEditablesWorking(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
 	ClearEditablesDraft(ctx context.Context, documentID int64) error
 	ListSites(ctx context.Context) ([]core.Site, error)
 	GetSite(ctx context.Context, id int64) (*core.Site, error)
@@ -58,6 +59,60 @@ type DocumentVersionStore interface {
 	DeleteDraftsForElement(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
 }
 
+// Document snapshots from schema 2 retain the type of each editable.
+const documentEditableSchemaVersion = 2
+
+func documentEditableTypes(editables []core.DocumentEditable) (map[string]any, error) {
+	types := make(map[string]any, len(editables))
+	for _, editable := range editables {
+		if editable.Type == "" {
+			return nil, fmt.Errorf("%w: Editable %q hat keinen Typ", core.ErrInvalid, editable.Name)
+		}
+		types[editable.Name] = editable.Type
+	}
+	return types, nil
+}
+
+func validateDocumentEditables(editables []core.DocumentEditable) error {
+	for _, editable := range editables {
+		if editable.Type == core.EditableTypeBlock {
+			if _, err := core.ParseBlockEditableData(normalizeEditableData(editable.Data)); err != nil {
+				return fmt.Errorf("%w: Block %q enthält ungültige Daten", core.ErrInvalid, editable.Name)
+			}
+			continue
+		}
+		if err := validateScheduledBlockEditable(editable); err != nil {
+			return err
+		}
+		if err := ValidateNumericDateEditable(editable); err != nil {
+			return err
+		}
+		if editable.Type == "core/table" {
+			if err := validateTableEditable(editable); err != nil {
+				return err
+			}
+			continue
+		}
+		if editable.Type == "core/multiselect" {
+			if err := ValidateMultiselectEditable(editable); err != nil {
+				return err
+			}
+			continue
+		}
+		if editable.Type != core.EditableTypeCheckbox {
+			continue
+		}
+		var data map[string]any
+		if err := json.Unmarshal(normalizeEditableData(editable.Data), &data); err != nil {
+			return fmt.Errorf("%w: Checkbox %q enthält ungültige Daten", core.ErrInvalid, editable.Name)
+		}
+		if _, ok := data["checked"].(bool); !ok {
+			return fmt.Errorf("%w: Checkbox %q benötigt einen booleschen Wert", core.ErrInvalid, editable.Name)
+		}
+	}
+	return nil
+}
+
 // DocumentService implements the document use cases: tree management,
 // settings (SEO/navigation), publish with editables and versioned saves.
 type DocumentService struct {
@@ -72,6 +127,7 @@ type DocumentService struct {
 	bricks          BrickTypeLookup
 	brickAssets     brickAssetLookup
 	brickThumbnails brickThumbnailLookup
+	relationObjects relationObjectLookup
 }
 
 // SetHooks wires the lifecycle hook registry (optional).
@@ -481,6 +537,29 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
 		return 0, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
 	}
+	editables, err = pruneInactiveBlockEditables(editables)
+	if err != nil {
+		return 0, err
+	}
+	editableTypes, err := documentEditableTypes(editables)
+	if err != nil {
+		return 0, err
+	}
+	if err := validateDocumentEditables(editables); err != nil {
+		return 0, err
+	}
+	if err := s.validatePDFEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateVideoEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateSnippetEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateRelationEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
 	}
@@ -510,7 +589,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		return 0, err
 	}
 
-	snapshot := map[string]any{"editables": editablesMap}
+	snapshot := map[string]any{"editables": editablesMap, "editable_types": editableTypes}
 	hash, err := versioning.ContentHash(snapshot)
 	if err != nil {
 		return 0, err
@@ -526,7 +605,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		Number:        latest + 1,
 		Kind:          versioning.KindSave,
 		UserID:        &userID,
-		SchemaVersion: versioning.SchemaVersion,
+		SchemaVersion: documentEditableSchemaVersion,
 		ContentHash:   hash,
 		Snapshot:      data,
 	})
@@ -552,6 +631,29 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	}
 	if document.Locked {
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	editables, err = pruneInactiveBlockEditables(editables)
+	if err != nil {
+		return 0, err
+	}
+	editableTypes, err := documentEditableTypes(editables)
+	if err != nil {
+		return 0, err
+	}
+	if err := validateDocumentEditables(editables); err != nil {
+		return 0, err
+	}
+	if err := s.validatePDFEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateVideoEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateSnippetEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateRelationEditables(ctx, access, editables); err != nil {
+		return 0, err
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
@@ -610,6 +712,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 			snapshot["email_reply_to"] = document.EmailReplyTo
 			snapshot["template"] = document.Template
 			snapshot["editables"] = emailContent
+			snapshot["editable_types"] = editableTypes
 		}
 		hash, err := versioning.ContentHash(snapshot)
 		if err != nil {
@@ -625,7 +728,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 			Number:        latest + 1,
 			Kind:          versioning.KindPublish,
 			UserID:        &userID,
-			SchemaVersion: versioning.SchemaVersion,
+			SchemaVersion: documentEditableSchemaVersion,
 			ContentHash:   hash,
 			Snapshot:      data,
 		})
@@ -661,7 +764,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		}
 		editablesMap[editables[i].Name] = decoded
 	}
-	snapshot := map[string]any{"editables": editablesMap}
+	snapshot := map[string]any{"editables": editablesMap, "editable_types": editableTypes}
 	hash, err := versioning.ContentHash(snapshot)
 	if err != nil {
 		return 0, err
@@ -678,7 +781,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		Number:        latest + 1,
 		Kind:          versioning.KindPublish,
 		UserID:        &userID,
-		SchemaVersion: versioning.SchemaVersion,
+		SchemaVersion: documentEditableSchemaVersion,
 		ContentHash:   hash,
 		Snapshot:      data,
 	})
@@ -715,6 +818,18 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 	if !document.Published {
 		return s.latestVersion(ctx, id), nil
 	}
+	var editables []core.DocumentEditable
+	var editableTypes map[string]any
+	if document.Type == core.DocumentTypePage || document.Type == core.DocumentTypeSnippet {
+		editables, err = s.documents.ListEditablesLive(ctx, id)
+		if err != nil {
+			return 0, err
+		}
+		editableTypes, err = documentEditableTypes(editables)
+		if err != nil {
+			return 0, err
+		}
+	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionUnpublish, id, document.Path, userID); err != nil {
 		return 0, err
 	}
@@ -726,10 +841,6 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 	snapshot := map[string]any{"published": false}
 	if document.Type == core.DocumentTypePage || document.Type == core.DocumentTypeSnippet {
 		editablesMap := map[string]any{}
-		editables, err := s.documents.ListEditablesLive(ctx, id)
-		if err != nil {
-			return 0, err
-		}
 		for _, editable := range editables {
 			var decoded any
 			if err := json.Unmarshal(editable.Data, &decoded); err != nil {
@@ -738,6 +849,7 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 			editablesMap[editable.Name] = decoded
 		}
 		snapshot["editables"] = editablesMap
+		snapshot["editable_types"] = editableTypes
 	} else {
 		snapshot["nav_name"] = document.NavName
 		if document.Type == core.DocumentTypeLink {
@@ -759,7 +871,7 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 		Number:        latest + 1,
 		Kind:          versioning.KindUnpublish,
 		UserID:        &userID,
-		SchemaVersion: versioning.SchemaVersion,
+		SchemaVersion: documentEditableSchemaVersion,
 		ContentHash:   hash,
 		Snapshot:      data,
 	})
@@ -992,6 +1104,9 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	if version == nil {
 		return 0, core.ErrNotFound
 	}
+	if version.SchemaVersion != documentEditableSchemaVersion {
+		return 0, fmt.Errorf("%w: diese alte Dokumentversion enthält keine Editable-Typen und kann nicht sicher wiederhergestellt werden", core.ErrInvalid)
+	}
 	var snapshot map[string]any
 	if err := json.Unmarshal(version.Snapshot, &snapshot); err != nil {
 		return 0, fmt.Errorf("decode snapshot: %w", err)
@@ -1004,13 +1119,40 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	if !ok {
 		return 0, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
 	}
+	typeMap, ok := snapshot["editable_types"].(map[string]any)
+	if !ok {
+		return 0, fmt.Errorf("%w: Version enthält keine Editable-Typen", core.ErrInvalid)
+	}
 	editables := make([]core.DocumentEditable, 0, len(editablesMap))
 	for name, data := range editablesMap {
+		editableType, ok := typeMap[name].(string)
+		if !ok || editableType == "" {
+			return 0, fmt.Errorf("%w: Version enthält keinen Typ für Editable %q", core.ErrInvalid, name)
+		}
 		encoded, err := json.Marshal(data)
 		if err != nil {
 			return 0, fmt.Errorf("encode editable %s: %w", name, err)
 		}
-		editables = append(editables, core.DocumentEditable{Name: name, Data: encoded})
+		editables = append(editables, core.DocumentEditable{Name: name, Type: editableType, Data: encoded})
+	}
+	editables, err = pruneInactiveBlockEditables(editables)
+	if err != nil {
+		return 0, err
+	}
+	if err := validateDocumentEditables(editables); err != nil {
+		return 0, err
+	}
+	if err := s.validatePDFEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateVideoEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateSnippetEditables(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateRelationEditables(ctx, access, editables); err != nil {
+		return 0, err
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
@@ -1030,7 +1172,7 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 		Kind:          versioning.KindSave,
 		UserID:        &userID,
 		RestoredFrom:  &number,
-		SchemaVersion: versioning.SchemaVersion,
+		SchemaVersion: documentEditableSchemaVersion,
 		ContentHash:   version.ContentHash,
 		Snapshot:      version.Snapshot,
 	})
@@ -1055,6 +1197,22 @@ func (s *DocumentService) ListEditablesDraft(ctx context.Context, access core.Us
 		return nil, err
 	}
 	return s.documents.ListEditablesDraft(ctx, id)
+}
+
+// WorkingEditables returns the draft, including an empty draft, or the live
+// editables when no draft exists.
+func (s *DocumentService) WorkingEditables(ctx context.Context, access core.UserAccess, id int64) ([]core.DocumentEditable, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return s.documents.ListEditablesWorking(ctx, id)
 }
 
 // GetPublishedByPath loads a published document by path for the public

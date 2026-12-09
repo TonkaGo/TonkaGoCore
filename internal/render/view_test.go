@@ -84,6 +84,43 @@ func TestInputEditmodeMarker(t *testing.T) {
 	}
 }
 
+func TestTextareaEditmodeUsesInlineMarkup(t *testing.T) {
+	rows := editableRows(row("body", "textarea", map[string]any{"text": "<script>\nText"}))
+	edit := string(testView(t, rows, true).Textarea("body"))
+	if !strings.Contains(edit, `<span class="tonkago-editable-textarea">&lt;script&gt;`) || strings.Contains(edit, "<p") {
+		t.Fatalf("textarea editmode = %q", edit)
+	}
+	live := string(testView(t, rows, false).Textarea("body"))
+	if !strings.Contains(live, `<p class="tonkago-editable-textarea">`) || strings.Contains(live, "<script>") {
+		t.Fatalf("textarea live = %q", live)
+	}
+}
+
+func TestWysiwygMarkerPreservesRenderedRoot(t *testing.T) {
+	rows := editableRows(row("body", "wysiwyg", map[string]any{
+		"text":           `<p class="lead">Hallo <strong>Welt</strong></p>`,
+		"tonkago_marker": `onclick="alert(1)"`,
+	}))
+	edit := string(testView(t, rows, true).Wysiwyg("body", Options{"placeholder": `Text "hier"`}))
+	for _, want := range []string{
+		`<div class="tonkago-editable-wysiwyg" data-tonkago-editable="body"`,
+		`data-tonkago-type="wysiwyg"`,
+		`data-tonkago-placeholder="Text &#34;hier&#34;"`,
+		`<p class="lead">Hallo <strong>Welt</strong></p>`,
+	} {
+		if !strings.Contains(edit, want) {
+			t.Fatalf("wysiwyg editmode missing %q in %q", want, edit)
+		}
+	}
+	if strings.Contains(edit, "onclick") || strings.Contains(edit, "<span ") {
+		t.Fatalf("wysiwyg editmode = %q", edit)
+	}
+	live := string(testView(t, rows, false).Wysiwyg("body"))
+	if live != `<div class="tonkago-editable-wysiwyg"><p class="lead">Hallo <strong>Welt</strong></p></div>`+"\n" {
+		t.Fatalf("wysiwyg live = %q", live)
+	}
+}
+
 func TestImageThumbnailOption(t *testing.T) {
 	view := testView(t, editableRows(row("teaser_image", "image", map[string]any{"asset_id": "7", "caption": "Alt"})), false)
 	image, err := view.Image("teaser_image", Options{"thumbnail": "content"})
@@ -169,6 +206,7 @@ func TestSelectStoreAndValue(t *testing.T) {
 		[]any{"white", "Weißer Hintergrund"},
 		[]any{"gray", "Grauer Hintergrund"},
 	}
+
 	got := string(edit.Select("bg_color", Options{"store": store, "defaultValue": "white"}))
 	if !contains(got, `data-tonkago-type="select"`) || !contains(got, `<option value="gray" selected>`) {
 		t.Fatalf("select editmode = %q", got)
@@ -185,6 +223,47 @@ func TestSelectStoreAndValue(t *testing.T) {
 	fresh := testView(t, nil, true)
 	if rendered := string(fresh.Select("bg_color", Options{"store": store, "defaultValue": "white"})); !contains(rendered, `<option value="white" selected>`) {
 		t.Fatalf("default select = %q", rendered)
+	}
+	empty := testView(t, editableRows(row("bg_color", "select", map[string]any{"text": ""})), true)
+	emptyStore := []any{[]any{"", "Keine Auswahl"}, []any{"white", "Weiß"}}
+	if rendered := string(empty.Select("bg_color", Options{"store": emptyStore, "defaultValue": "white"})); !contains(rendered, `<option value="" selected>`) {
+		t.Fatalf("saved empty select = %q", rendered)
+	}
+}
+
+func TestCheckboxEditmodeAndValue(t *testing.T) {
+	rows := editableRows(
+		row("enabled", core.EditableTypeCheckbox, map[string]any{"checked": true}),
+		row("disabled", core.EditableTypeCheckbox, map[string]any{"checked": false}),
+		row("plugin", "checkbox", map[string]any{"checked": true}),
+	)
+	edit := testView(t, rows, true)
+	markup, err := edit.Checkbox("enabled", Options{"label": `<b>anzeigen</b>`, "class": `"danger`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`class="&#34;danger"`, `data-tonkago-editable="enabled"`,
+		`data-tonkago-type="core/checkbox"`, ` checked>`, `&lt;b&gt;anzeigen&lt;/b&gt;`,
+	} {
+		if !strings.Contains(string(markup), want) {
+			t.Fatalf("checkbox missing %q in %q", want, markup)
+		}
+	}
+	if !edit.Checked("enabled") || edit.Checked("disabled") || edit.Checked("plugin") || edit.Checked("missing") {
+		t.Fatal("incorrect checkbox values")
+	}
+	unchecked, err := edit.Checkbox("disabled")
+	if err != nil || strings.Contains(string(unchecked), " checked") || !strings.Contains(string(unchecked), `aria-label="disabled"`) {
+		t.Fatalf("unchecked checkbox = %q, %v", unchecked, err)
+	}
+	if _, err := edit.Checkbox("enabled", Options{"reload": true}); err == nil {
+		t.Fatal("unsupported reload must be reported")
+	}
+	live := testView(t, rows, false)
+	result, err := live.Checkbox("enabled")
+	if err != nil || result != "" || !live.Checked("enabled") {
+		t.Fatalf("live checkbox = %q, %v", result, err)
 	}
 }
 

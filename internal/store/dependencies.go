@@ -86,6 +86,28 @@ func (r *Dependencies) Requires(ctx context.Context, kind string, id int64) ([]c
 				edges = append(edges, core.DependencyEdge{Kind: "requires", TargetKind: core.ElementKindAsset, TargetID: *document.LinkAssetID})
 			}
 		}
+		relations, err := r.queries.DependencyEditableRelationsRequires(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("list editable relations: %w", mapError(err))
+		}
+		for _, relation := range relations {
+			targetID, err := strconv.ParseInt(relation.TargetID, 10, 64)
+			if err != nil || targetID < 1 {
+				return nil, fmt.Errorf("invalid editable relation ID %q", relation.TargetID)
+			}
+			edges = append(edges, core.DependencyEdge{
+				Kind: "requires", TargetKind: relation.TargetType, TargetID: targetID, FieldName: relation.Name,
+			})
+		}
+		snippets, err := r.queries.DependencyEditableSnippetsRequires(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("list snippet dependencies: %w", mapError(err))
+		}
+		for _, targetID := range snippets {
+			edges = append(edges, core.DependencyEdge{
+				Kind: "requires", TargetKind: core.ElementKindDocument, TargetID: targetID,
+			})
+		}
 		// Editables reference assets (image editable, gallery brick —
 		// flat rows and nested brick payloads alike).
 		refs, err := r.queries.DependencyDocumentEditableAssetRefs(ctx, id)
@@ -154,6 +176,30 @@ func (r *Dependencies) RequiredBy(ctx context.Context, kind string, id int64) ([
 		}
 		if kind == core.ElementKindAsset && row.LinkAssetID != nil && *row.LinkAssetID == id {
 			edges = append(edges, core.DependencyEdge{Kind: "required_by", TargetKind: core.ElementKindDocument, TargetID: row.ID, TargetPath: row.Path})
+		}
+	}
+	relations, err := r.queries.DependencyEditableRelationsRequiredBy(ctx, sqlc.DependencyEditableRelationsRequiredByParams{
+		TargetType: kind, TargetID: strconv.FormatInt(id, 10),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list editable dependents: %w", mapError(err))
+	}
+	for _, relation := range relations {
+		edges = append(edges, core.DependencyEdge{
+			Kind: "required_by", TargetKind: core.ElementKindDocument,
+			TargetID: relation.ID, TargetPath: relation.Path, FieldName: relation.Name,
+		})
+	}
+	if kind == core.ElementKindDocument {
+		snippets, err := r.queries.DependencyEditableSnippetsRequiredBy(ctx, strconv.FormatInt(id, 10))
+		if err != nil {
+			return nil, fmt.Errorf("list snippet dependents: %w", mapError(err))
+		}
+		for _, snippet := range snippets {
+			edges = append(edges, core.DependencyEdge{
+				Kind: "required_by", TargetKind: core.ElementKindDocument,
+				TargetID: snippet.ID, TargetPath: snippet.Path, FieldName: snippet.Name,
+			})
 		}
 	}
 	// Document editables referencing this asset (image editable and

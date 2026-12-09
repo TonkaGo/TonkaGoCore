@@ -83,6 +83,10 @@ type DocumentEditable struct {
 	Data       []byte
 }
 
+type DocumentEditableDraftState struct {
+	DocumentID int64
+}
+
 type DocumentEditablesDraft struct {
 	DocumentID int64
 	Name       string

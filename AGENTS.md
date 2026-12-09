@@ -15,6 +15,96 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Editable-Arbeitsstand — PDF:** `core/pdf` unterstützt die Auswahl,
+  Vorschau, Entfernung und öffentliche Einbettung vorhandener PDF-Assets.
+  Save, Publish und Restore prüfen Datenform, Existenz, PDF-MIME-Typ und
+  Asset-Leserecht; Entwurf und Live-Inhalt erscheinen im Verwendungsnachweis
+  und schützen vor regulärem Löschen (`force=true` bleibt möglich).
+  PostgreSQL-, Go- und isolierte Browserprüfungen einschließlich öffentlicher
+  Asset-URL waren erfolgreich. Dokumentkonvertierung, generierte Vorschau und
+  ReferenceCMS-Optionen wie `thumbnail` und `uploadPath` sind nicht umgesetzt.
+  Der Projekt-Build ist durch parallel geänderte Shop-/Newsletter-Bundles
+  mit dem im isolierten Core fehlenden Feld `Sidebar` blockiert. Die
+  bestehende Demo auf Port 8196 bleibt daher unverändert; getestet wurde
+  ein separater Core ohne Bundles und eine eigene Datenbank.
+
+- **Editable-Arbeitsstand:** Mehrfachauswahl (`core/multiselect`) und
+  Tabelle (`core/table`) sind in Renderer, Studio und Save/Publish/Restore
+  integriert; Plugin-Typen ohne `core/` bleiben unverändert. Die Tabelle
+  erlaubt bis zu 100 Zeilen und Spalten sowie 4096 Bytes pro Zelle;
+  Löschaktionen benötigen eine Bestätigung. Bei der Mehrfachauswahl sind
+  Template-Optionen keine serverseitige Allowlist. Der Bild-Editable bietet
+  zusätzlich eine Asset-Auswahl; Nichtbilder werden dort abgewiesen.
+  PostgreSQL-Lifecycle-Tests, Studio-Tests und ein isolierter Browser-Harness
+  waren erfolgreich (64 Studio-Tests). Das aktualisierte Core-Binary und
+  der Studio-Build laufen in der isolierten Demo auf Port 8196; die
+  vorhandene Demo-Datenbank wurde nicht zurückgesetzt. Numeric und Date sind
+  im Arbeitsstand integriert und mit Go-, Studio-, PostgreSQL- und
+  Browser-Tests geprüft. Die isolierte Demo auf Port 8196 läuft mit dem
+  aktualisierten Core und Studio-Build; die vorhandene Datenbank und
+  Konfiguration blieben erhalten. Numeric
+  unterstützt Grenzen, Präzision, Pflichtfeld und Default; diese
+  Template-Optionen werden nur im Studio geprüft, serverseitig lediglich
+  Datenform und gültiges Datum. Date unterstützt Kalenderdaten und zwei
+  Ausgabeformate. Relation/Relations besitzen eine Auswahl und
+  Save/Publish/Restore-Validierung; Verwendungsnachweis und Löschschutz
+  berücksichtigen Referenzen aus Live und Draft. Weitere Tests und Demo-
+  Prüfung stehen noch aus.
+
+- **In Arbeit — ReferenceCMS-artige Editables:** Im separaten Core- und
+  Studio-Branch `feature/editables` bearbeiten Input und Textarea
+  ihren Text direkt an der Markerposition und erben Schrift und Farbe.
+  Der Core gibt Textarea nur im Editmodus mit Inline-Markup aus, damit der
+  HTML-Parser sie nicht aus verschachtelten Absätzen löst; die Live-Ausgabe
+  bleibt unverändert. Renderer-Tests, Studio-Build und ein isolierter
+  Browser-Harness wurden geprüft. AutoSave, Speichern, Publish und Restore
+  werden pro offenem Dokument serialisiert; Tabwechsel erhalten den Editor.
+  Warteschlangentests und simulierte Browser-Tests mit verzögerten
+  Save-/Publish-/Restore-Antworten sind grün. Getrennte Browser und bereits
+  gestartete Requests beim erzwungenen Schließen sind nicht transaktional
+  koordiniert. Der Zwischenstand ist nicht ausgerollt.   WYSIWYG bearbeitet jetzt das originale Template-Element mit schwebender
+  Werkzeugleiste und Tastaturzugang; Klartext-Paste und gesperrter
+  Inhalts-Drop verhindern unsichere HTML-Einfügung. Formatierung, interne
+  Links, Theme-CSS und Paste wurden im isolierten Browser getestet.
+  Der Editor und die Vorschau laden denselben Arbeitsstand; ein leerer
+  Entwurf bleibt auch bei vorhandenem Live-Inhalt leer. Neue Dokumentversionen
+  speichern die Editable-Typen mit. Alte Versionen ohne diese Angaben werden
+  nicht automatisch migriert und können nicht wiederhergestellt werden;
+  sie wurden nicht gelöscht. Migration 0042 markiert vorhandene nichtleere
+  Entwürfe. Ein bereits vorher gespeicherter leerer Entwurf lässt sich
+  rückwirkend nicht von einem fehlenden Entwurf unterscheiden. Speichern,
+  Veröffentlichen und Wiederherstellen sind mit isoliertem PostgreSQL über
+  die API geprüft, ebenso der Zugriffsschutz. Weitere Editable-Typen und
+  vollständige Template-CSS-Treue sind noch offen. Checkbox unterstützt
+  boolesche Werte, `label` und `class`; `reload=true` wird bis zur sicheren
+  Implementierung abgewiesen. Der interne Typ `core/checkbox` kollidiert nicht
+  mit gleichnamigen Plugin-Editables. Save/Publish/Restore, Plugin-Kompatibilität
+  und Browserbedienung wurden getestet. `TONKAGO_SSR_CACHE_TTL=0` schaltet den
+  öffentlichen Seiten- und Browsercache für die Demo ab. Das separate
+  Skeleton-Worktree `feature/editables` enthält ein Demo-Template und
+  ein Setup-Skript; die isolierte Demo läuft unter Port 8196 mit eigener
+  Datenbank. Die reguläre Instanz wurde nicht verändert. Weitere ReferenceCMS-
+  Optionen und eigenständige Area-Renderer-Semantik fehlen noch.
+- **In Arbeit — Video und Snippet:** `core/video` verwendet ausschließlich
+  vorhandene lokale Video-Assets; MIME-/Typprüfung, Studio-Auswahl,
+  Vorschau, Löschen sowie Asset-Verwendungsnachweis sind integriert.
+  `core/snippet` rendert veröffentlichte Snippet-Dokumente im Public-View und
+  Arbeitsstände in der autorisierten Vorschau; Rekursion und Graph-Größe
+  werden begrenzt, Video- und Snippet-Ziele werden beim Save, Publish und
+  Restore geprüft. Snippet-Referenzen fließen in den Verwendungsnachweis und
+  Löschschutz ein; Seiten mit Snippets werden nicht aus dem SSR-Cache bedient.
+  Renderlet ist als sicher benannte Projektregistrierung mit read-only
+  Vorschau integriert; arbitrary URL- und Controller-Auflösung gibt es nicht.
+  `.Doc.ScheduledBlock` nutzt Brick-Areas mit UTC-Zeitfenstern, Studio-
+  Zeitplansteuerung und Cache-Bypass. `.Doc.Block` bietet wiederholbare
+  Template-Einträge mit stabilen IDs und verschachtelten Feldnamen. Das Studio
+  kann Einträge hinzufügen, entfernen und sortieren; verwaiste Felder werden
+  beim Save, Publish und Restore entfernt. Die Editables-Demo enthält einen
+  Block mit Input und Textarea. Nach den Block-Änderungen sind die Go-Suite
+  samt `go vet` sowie Studio-Typecheck, 70 Tests und Build grün. Browser-E2E
+  und Rollout stehen aus.
+  Ein separates ReferenceCMS-Area-Renderer-/Controller-Modell fehlt weiterhin;
+  `.Doc.Area` stellt den vorhandenen Brick-Bereich bereit.
 - **In Arbeit — Erweiterbarkeit (Branches `feature/extensibility`):**
   Lifecycle-Hooks, Bundle-SDK und Deskriptoren sind umgesetzt und im
   Skeleton per Demo-Bundle end-to-end nachgewiesen

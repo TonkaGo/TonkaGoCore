@@ -1,1 +1,1 @@
-<div class="tonkago-editable-wysiwyg">{{ html .text }}</div>
+<div class="tonkago-editable-wysiwyg"{{if .tonkago_marker}} {{.tonkago_marker}}{{end}}>{{ html .text }}</div>
