@@ -526,7 +526,7 @@ func TestAPIObjectsLifecycle(t *testing.T) {
 		t.Fatalf("search class = %v", classMatch)
 	}
 
-	// Field types list the registry.
+	// Field types list the registry as descriptors.
 	code, types := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/fieldtypes", "", nil)
 	if code != http.StatusOK {
 		t.Fatalf("fieldtypes = %d", code)
@@ -534,6 +534,16 @@ func TestAPIObjectsLifecycle(t *testing.T) {
 	list, _ := types.([]any)
 	if len(list) < 12 {
 		t.Fatalf("field types = %d", len(list))
+	}
+	inputDescriptor := map[string]any{}
+	for _, item := range list {
+		entry := apiMap(t, item)
+		if entry["name"] == "input" {
+			inputDescriptor = entry
+		}
+	}
+	if inputDescriptor["label"] == "" || inputDescriptor["editor_kind"] != "text" {
+		t.Fatalf("input descriptor = %v", inputDescriptor)
 	}
 
 	// Both endpoints require a session.
