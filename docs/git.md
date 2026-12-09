@@ -78,6 +78,12 @@ Workflows, neue Konventionen und entfernte Altlasten sofort nachziehen
    cd studio && git add -A && git commit -m "..."   # 1. Submodule zuerst
    cd .. && git add -A && git commit -m "..."       # 2. dann Core (Gitlink + Rest)
    ```
+6. **Sicherung in allen Repos (bis zum Beta-Ende verbindlich):** jede
+   Arbeitseinheit endet mit Commits **und Push** in allen berührten
+   Repos — Submodule zuerst (Studio, Bricks), danach Skeleton (falls
+   berührt) und Core (`main`/`master`); Zwischenstände auf
+   `snapshot/`-Branches werden mitgepusht. Damit ist der Stand über
+   einen Arbeitsplatzverlust hinaus gesichert.
 
 ## 5. Submodule: Studio & Bricks
 
