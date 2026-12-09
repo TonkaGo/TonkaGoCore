@@ -23,27 +23,56 @@ TonkaGo ist ein selbst gehostetes, in Go geschriebenes CMS mit TonkaGo-Studio:
 
 Bewusst nicht Teil von v1, um den Scope klein zu halten:
 
-- Kein Plugin-/Bundle-System zur Laufzeit (Erweiterbarkeit wird aber vorbereitet, siehe unten)
+- Kein Plugin-System zur Laufzeit: Bundles sind kompiliert in das Binary
+  eingebaut (§Erweiterbarkeit); kein WASM-/Subprozess-Plugin-Loader
 - Kein E-Commerce, kein Workflow-Engine, keine Produktvarianten
 - Kein Page-Builder mit Drag-and-drop-Layouts außerhalb definierter Editables
 - Keine Multi-Mandanten-Fähigkeit (eine Instanz = eine Site-Gruppe)
 - Kein GraphQL (REST/JSON reicht)
 
-### Erweiterbarkeit (Vorbereitung für später)
+### Erweiterbarkeit (§Erweiterbarkeit)
 
-Plugins und Erweiterungen sind **nach v1** geplant. Damit sie ohne Umbau
-möglich werden, gelten schon jetzt diese Leitlinien:
+TonkaGo ist ohne Kern-Änderung erweiterbar. Core und Studio bauen einmal
+die Erweiterungsmaschinerien (Registries, Deskriptoren, Bridges); jede
+weitere Erweiterung braucht danach keinen Core- und keinen Studio-Change
+mehr — wie Pimcore-Plugins in dessen Registries, aber ohne deren vier
+Registrierungsschichten pro Feature (PHP-Klasse → Config-Map →
+Index-Adapter → React-Dynamic-Type). TonkaGo kürzt das auf **eine
+deskriptive Schicht** (JSON/Go-Descriptoren, wie `brick.json`).
 
-- Stabile **Interfaces** an den Schichtgrenzen (Repositories, Storage, Renderer, Hooks)
-  statt konkreter Typen. Interfaces werden dort definiert, wo sie benutzt werden.
-- Ein Service-Hook-/Event-Bus (z. B. `BeforeSave`, `AfterPublish`) als
-  definierter Erweiterungspunkt; Handler bleiben frei von Logik.
-- Versionierte Admin-API (`/admin/api/v1`), damit Erweiterungen dagegen
-  entwickeln können.
-- Der konkrete Plugin-Mechanismus wird erst nach v1 entschieden (siehe §17).
-  Das Go-Paket `plugin` ist dafür **nicht** vorgesehen (nur Linux/macOS, exakt gleiche
-  Toolchain und Abhängigkeitsversionen nötig, nicht mit statischem Binary vereinbar).
-  In Betracht kommen WASM (z. B. `wazero`) und Subprozess mit RPC.
+**Erweiterungspunkte-Matrix** (verbindliche Leitplanke):
+
+| Erweiterung | Mechanismus |
+|---|---|
+| Bundle (kompiliert, `WithBundle`) | Manifest + `AdminHandler`, optionale Interfaces: `HookProvider`, `WorkerProvider`, `PublicRouteProvider`, `MigrationProvider`, `HostAware` |
+| Host-Zugriff | `bundle.Host` (öffentliches Paket `bundle`): rechte-scopedes Objekt-Lesen/Schreiben, `Can`, Klassen, Mails — kein `*AppState` |
+| Lebenszyklus-Hooks | `internal/hooks`-Registry; `WithHook(...)` und/oder `HookProvider`; Events `Kind×Action` (create/save/publish/unpublish/delete/move/rename) |
+| Objekt-Feldtypen | Öffentliche `tonkago.RegisterFieldType`-API; Deskriptor `{name, label, group, editor_kind, requires_options}` über `/admin/api/v1/fieldtypes` |
+| Editables/Bricks | Ordner-Bricks deklarativ (`brick.json`); Manifest-Felder `css`/`scripts` für Site-Assets; Editables-Registry (deskriptiv) |
+| Studio | Deskriptor-getriebene Widgets nach `editor_kind`; iframe-Seiten für Bundle-UIs; iframle-Bridge (`postMessage`-SDK) erst wenn D2 nicht reicht |
+
+**Hook-Semantik:** `Before*`-Hooks laufen synchron in Registrierungsreihen-
+folge; der erste Fehler bricht die Mutation ab (`func(ctx, Event) error` —
+kein Exception-Cancel wie in Pimcore). `After*`-Hooks sind best-effort;
+Fehler werden geloggt und beeinflussen die abgeschlossene Mutation nicht.
+Die Reihenfolge ist deterministisch (Registrierungsreihenfolge,
+doppelte Namen abgelehnt). Der Studio-SSE-Hub (`internal/events`) bleibt
+getrennt. Versionen-Wiederherstellung zählt als `save`, Papierkorb-Restore
+als `create`; Systemaktionen tragen `UserID 0`.
+
+**Sicherheitsstand der Bundle-Admin-Routen:** Session-Prüfung
+(`GetInt64`-User-ID), CSRF-Pflicht für alle nicht-lesenden Methoden
+(`X-CSRF-Token`) und Manifest-`Permissions` (globale Rollenrechte) vor
+jedem Handler-Aufruf.
+
+**Bewusst zurückgestellt:** native Studio-Module (SPA-seitiges
+Plugin-Loading à la Pimcore Registry) — erst wenn die iframe-Bridge plus
+Deskriptoren einen realen Bedarf nicht mehr decken. Kriterium für die
+Aufnahme: wiederkehrende Bundles, die Element-Selector, Nav-Einträge und
+Widgets im Studio nativ brauchen, ohne Iframe-Akzeptanz.
+
+Das Go-Paket `plugin` bleibt ausgeschlossen (nur Linux/macOS, exakt
+gleiche Toolchain, nicht mit statischem Binary vereinbar).
 
 ### Leitprinzipien
 
@@ -68,7 +97,7 @@ möglich werden, gelten schon jetzt diese Leitlinien:
 | Migrationen | `goose` | Eingebettet per `embed`, nur vorwärts, siehe §15 |
 | Frontend-Templates | `html/template` | Zur Laufzeit ladbar (Override aus `data/templates`), kontextabhängiges Autoescaping |
 | Admin-Templates | – | Das Studio ist eine SPA und rendert client-seitig; `html/template` bleibt nur für die Site (§6) |
-| Admin-UI | React + TypeScript + Vite | SPA in `frontend/`; `bun` als Paketmanager, `zustand` für Tabs/State; Kommunikation ausschließlich über `/admin/api/v1` (§14) |
+| Admin-UI | React + TypeScript + Vite | SPA in `studio/`; `bun` als Paketmanager, `zustand` für Tabs/State; Kommunikation ausschließlich über `/admin/api/v1` (§14) |
 | API-Typen | `openapi/admin-v1.yaml` + `openapi-typescript` | Der typisierte Client wird aus der Spezifikation generiert |
 | Rich-Text-Editor | TipTap (JS) | Läuft im Studio (Browser), nicht selbst gebaut |
 | Passwörter | `golang.org/x/crypto/argon2` (Argon2id) | PHC-Hash-Format; die Parameter stehen im Hash und bleiben so erhalten |
@@ -120,48 +149,16 @@ versenden; der E-Mail-Log kennzeichnet Systemaktionen. Ein Debug-Empfänger
 ersetzt die tatsächlichen Empfänger. Fehlende SMTP-Bestätigung oder
 fehlgeschlagenes Log nach Annahme gilt als unklarer Versand; eine
 Wiederholung kann Duplikate erzeugen. Objekt- und Mailaktionen sind nicht
-transaktional miteinander verbunden. Weitere Objektänderungen und der
-Newsletter-Massenversand fehlen.
+transaktional miteinander verbunden.
 
-Der Newsletter-Zwischenstand speichert Einwilligungen pro Site und Adresse
-mit Zustimmungstext und Ereignishistorie. Für die Bestätigung und Abmeldung
-werden zufällige Tokens ausgegeben; die Datenbank speichert nur deren
-SHA-256-Digests. Bestätigungslinks laufen nach 48 Stunden ab. GET zeigt
-nur eine Bestätigungsseite, während POST den Zustand ändert; automatische
-Linkvorschauen sollen keine Einwilligung erteilen oder zurückziehen.
-Formular-Controller müssen die ausdrückliche Zustimmung selbst prüfen.
-Eine Debug-Umleitung auf einen anderen Empfänger ist für Bestätigungsmails
-nicht zulässig. Der Massenversand muss die Einwilligung unmittelbar vor
-der Übergabe erneut prüfen; ein nutzbarer Massenversand existiert noch nicht.
-
-Für den geplanten Massenversand gibt es eine noch nicht angeschlossene
-Queue-Grundlage. Sie speichert Nachrichten-Snapshots und pro Versuch einen
-eigenen Status; ein abgelaufener Claim wird als unklar markiert und pausiert
-die Kampagne. Ein Retry erfordert eine ausdrückliche Entscheidung. Die
-Drosselung reserviert Versandabstände datenbankweit. Abmeldetokens werden
-erst bei der Zustellung erzeugt und nur als Hash gespeichert; im Snapshot
-steht ein Platzhalter in einem absoluten Abmeldelink. Beim Einfügen muss die
-eingefrorene Empfängeradresse der bestätigten Einwilligung entsprechen.
-Der künftige Snapshot-Builder muss zusätzlich den Link-Host der richtigen
-Site zuordnen. Eine noch nicht angeschlossene Auswahlgrundlage liest
-Objekte und bestätigte Einwilligungen einer Site aus einem konsistenten
-Datenbank-Snapshot, prüft Klassen- und Pfadrechte und meldet Dubletten
-und Ausschlüsse. Sie unterstützt JSON-Filter, wählbaren Veröffentlichungs-
-status und nicht lokalisierte E-Mail-Felder. Ein noch nicht angeschlossener
-Kampagnenservice prüft einen Fingerabdruck der Empfängervorschau und rendert
-personalisierte Snapshots mit einem Abmeldelink der zugehörigen Site. Der
-Dispatcher ist noch nicht angeschlossen. Jeder Versandversuch wird pro
-Empfänger protokolliert. Die Newsletter-Verwaltung benötigt das globale
-Rollenrecht `newsletters.manage` sowie die jeweiligen Dokument-, Klassen-
-und Objektzugriffe; Administratoren umgehen diese Einschränkungen. Protokolle
-und Aktionen prüfen sämtliche Empfänger anhand ihrer aktuellen Klasse und
-ihres aktuellen Objektpfads. Fehlt das Dokument oder ein Empfänger, ist die
-Kampagne nur für Administratoren zugänglich. Eine manuelle Pause stoppt keine
-bereits laufende SMTP-Übergabe; ein Retry erfordert die Bestätigung des
-Duplikatrisikos. Die Admin-API ist vorbereitet, ihre Dienste aber noch nicht
-in der laufenden Anwendung verdrahtet.
-Snapshot-Daten enthalten personenbezogene
-Inhalte und müssen entsprechend geschützt und aufbewahrt werden.
+**Newsletter und Einwilligungen** sind Architektur-Bausteine (Consent
+pro Site und Adresse, Double-Opt-in, persistente Queue mit eingefrorenen
+Snapshots, personalisierter Massenversand): die verbindliche Semantik
+steht in den betroffenen Paketen (`site`, Newsletter-Services); der
+laufende Projektstatus inklusive Verdrahtungsstand lebt in `AGENTS.md` —
+dieses Dokument hält hier keine Statusprosa. Snapshot-Daten enthalten
+personenbezogene Inhalte und müssen entsprechend geschützt und
+aufbewahrt werden.
 
 ```
 tonkago/                          # Core-Repo (= Go-Modul)
@@ -210,8 +207,9 @@ tonkago/                          # Core-Repo (= Go-Modul)
 ```
 
 **Hinweis zu `embed.go`:** `go:embed` kann nicht in übergeordnete Verzeichnisse greifen. Deshalb liegt
-`embed.go` im Repository-Root und exportiert `TemplatesFS`, `StaticFS` und `MigrationsFS`, die in
-`app.go` an die Pakete übergeben werden. Die Pakete selbst importieren das Root-Paket nicht.
+`embed.go` im Repository-Root und exportiert `MigrationsFS` (einzige eingebettete Quelle); Site-Templates
+und Static-Assets laden zur Laufzeit von disk (`TONKAGO_THEMES_DIR`, Override `data/templates`), damit
+Projekte sie ohne Rebuild ändern können.
 Das gebaute Studio (`studio/dist/`) wird **nicht** eingebettet, sondern als Ordner im Image
 ausgeliefert und über `TONKAGO_ADMIN_DIST_DIR` gefunden (§15.1).
 
@@ -843,7 +841,7 @@ Request GET /de/ueber-uns
 ## 14. API- und Routen-Konventionen
 
 - **Site (SSR):** `/{pfad…}` (Catch-All, löst Dokumente auf), `/thumb/…`, `/sitemap.xml`, `/robots.txt`
-- **Studio (SPA):** `/admin/**` liefert das gebaute `frontend/dist/` (History-Fallback auf `index.html`), wenn `TONKAGO_ADMIN_DIST_DIR` gesetzt ist
+- **Studio (SPA):** `/admin/**` liefert das gebaute `studio/dist/` (History-Fallback auf `index.html`), wenn `TONKAGO_ADMIN_DIST_DIR` gesetzt ist
 - **Admin-API (JSON):** `/admin/api/v1/…`, versioniert — die einzige Quelle der Wahrheit für das Studio
 - **Auth im Studio:** Session-Cookie (`scs`, unverändert) + `X-CSRF-Token`-Header für alle Mutationen; `POST /auth/login` ist CSRF-frei und rotiert nach Erfolg das Session-Token
 - **CORS:** `TONKAGO_CORS_ALLOWED_ORIGINS` (default leer = aus) erlaubt der Vite-Dev-Instanz den API-Zugriff
@@ -880,7 +878,7 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
 
 - **Anwendung (Image):** unveränderlicher Code, inklusive der mitgelieferten
   Standard-Templates (per `embed` **im Binary**) und des gebauten Studios
-  (`frontend/dist/`, als Ordner im Image).
+  (`studio/dist/`, als Ordner im Image).
   Das Image kann read-only laufen.
 - **Daten (`TONKAGO_DATA_DIR`, Standard `/data`):** persistente Volumes mit
   `storage/` (Assets), `templates/` (überschreibbare **Site**-Templates),
@@ -941,8 +939,8 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
 | Studio-UX | Alles per Klick/Input editierbar: Listen-Übersichten mit Sortierung, Formulare aus der Klassendefinition, interner Suche im Baum; Assets mit Ordnerorganisation, Bildbearbeitung und Thumbnail-Fokuspunkt |
 | Editable-Bricks | Bricks als **separate Erweiterungen** (Template + Daten + optionale Komponenten-CSS/JS), im Seitentemplate per Name eingebaut; wiederholbar/sortierbar; Studio-Assets vollständig von der Kundenseite getrennt |
 | Implementierungssprache | Go |
-| Studio-UI | **React + TypeScript + Vite** als eigenständige SPA in `frontend/`; `bun` als Paketmanager; `zustand` für Tabs/Dirty-State; der typisierte API-Client wird aus `openapi/admin-v1.yaml` generiert (`openapi-typescript`). Die server-seitigen Studio-Seiten (html/template) wurden entfernt; die Site rendert weiter server-seitig |
-| Studio-Auslieferung | `frontend/dist/` als Ordner im Image (`TONKAGO_ADMIN_DIST_DIR`), nicht per `embed` — Frontend-Updates erfordern ein neues Image, aber kein Go-Binary-Wachstum |
+| Studio-UI | **React + TypeScript + Vite** als eigenständige SPA in `studio/`; `bun` als Paketmanager; `zustand` für Tabs/Dirty-State; der typisierte API-Client wird aus `openapi/admin-v1.yaml` generiert (`openapi-typescript`). Die server-seitigen Studio-Seiten (html/template) wurden entfernt; die Site rendert weiter server-seitig |
+| Studio-Auslieferung | `studio/dist/` als Ordner im Image (`TONKAGO_ADMIN_DIST_DIR`), nicht per `embed` — Studio-Updates erfordern ein neues Image oder einen dist-Mount (dev: `docker-compose.studio-dist.yml`), aber kein Go-Binary-Wachstum |
 | Template-Helfer | Methoden des Render-Kontexts statt globaler `FuncMap` (§6.3) |
 | Datenzugriff | `pgx` + `sqlc`, Migrationen mit `goose` |
 | Sessions | `scs` mit `pgxstore`; Cookie enthält nur die Session-ID (serverseitiger Store), eigene CSRF-Prüfung in konstanter Zeit |
@@ -965,48 +963,40 @@ Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
 - [x] Klassendefinitionen (Validierung, Editor)
 - [x] Objektbaum, Validierung über das fields-Schema
 - [x] Beziehungen, Versionen (Speichern/Publish/Restore/Aufräumen)
-- [ ] Studio-Ablösung React: `openapi/admin-v1.yaml` → JSON-API `/admin/api/v1` →
-      SPA-Gerüst (bun/Vite/SCSS/zustand) → Baum + Multi-Tab-Studio →
-      server-seitige Studio-Seiten entfernen → Docker/CI mit `dist/`
+- [x] Studio-Ablösung React: `openapi/admin-v1.yaml` → JSON-API `/admin/api/v1` →
+      SPA (bun/Vite/SCSS/zustand) → Baum + Multi-Tab-Studio →
+      server-seitige Studio-Seiten entfernt → Docker/CI mit `dist/`
 
 **Phase 3: Assets**
-- [ ] Upload, Ordnerbaum, Listen-Übersichten, Storage-Abstraktion
-- [ ] Metadaten: Alt-Text/Titel pro Sprache, Copyright, SEO-Texte
-- [ ] Thumbnails mit **Fokuspunkt** pro Bild (Ausschnitt um den gesetzten Punkt)
-- [ ] Direkte Bildbearbeitung im Studio (Zuschneiden/Drehen, neue Version statt Datei-Überschreibung)
+- [x] Upload, Ordnerbaum, Listen-Übersichten, Storage-Abstraktion
+- [x] Metadaten: Alt-Text/Titel pro Sprache, Copyright, SEO-Texte
+- [x] Thumbnails mit **Fokuspunkt** pro Bild (Ausschnitt um den gesetzten Punkt) und Transformationsketten
+- [x] Direkte Bildbearbeitung im Studio (Zuschneiden/Drehen, neue Version statt Datei-Überschreibung)
 - [ ] Verwendungsnachweis
 - [ ] Interne Suche über den Asset-Baum (Name, Metadaten)
 
 **Phase 4: Dokumente und Inline-Editing**
-- [ ] Dokumentenbaum, Templates, Editables (input, wysiwyg, image, link, block)
-- [ ] **Bricks als eigene Erweiterungen:** Jeder Brick ist ein in sich
-      geschlossenes Stück (Template + Daten + ggf. CSS/JS im Studio-Bundle),
-      das im Seitentemplate per Name eingebaut wird; Blöcke sind
-      wiederholbar und sortierbar. Studio-CSS/JS bleibt komplett getrennt
-      von der Kundenseite
-- [ ] Edit-Modus im Renderer, Editoren im TonkaGo-Studio, Entwürfe, Veröffentlichen
-- [ ] Frontend-Auslieferung mit Cache
+- [x] Dokumentenbaum, Templates, Editables (input, wysiwyg, image, link, block)
+- [x] **Bricks als eigene Erweiterungen:** Ordner-Bricks deklarativ
+      (Template + Daten + optional Settings/Felder), im Seitentemplate
+      per Name eingebaut; wiederholbar und sortierbar. Studio-CSS/JS
+      bleibt komplett getrennt von der Kundenseite
+- [x] Edit-Modus im Renderer, Editoren im TonkaGo-Studio, Entwürfe, Veröffentlichen
+- [x] Frontend-Auslieferung mit SSR-Cache
 
 **Phase 4b: Klassen-Werkzeuge**
-- [ ] Klassen-Export/Import als JSON-Paket (Definition + Feldtypen), inkl.
+- [x] Klassen-Export/Import als JSON-Paket (Definition + Feldtypen), inkl.
       Warnung bei Typkonflikten
 
 **Phase 5: Mehrsprachigkeit, SEO, Navigation**
-- [ ] Sprachen, Übersetzungsgruppen, Sprachumschalter, `hreflang`
-- [ ] SEO-Felder pro Dokument (Title, Description, Canonical, Robots, OG-Bild)
-- [ ] Navigation, Breadcrumbs, Statische Übersetzungstexte
+- [x] Sprachen, Übersetzungsgruppen, Sprachumschalter
+- [x] SEO-Felder pro Dokument (Title, Description, Canonical, Robots, OG-Bild)
+- [x] Navigation, Breadcrumbs, Statische Übersetzungstexte
+- [ ] `hreflang`, Sitemap, robots.txt, Redirects aus dem Studio (Redirects existieren server-seitig)
 
 **Phase 6: Feinschliff (laufend)**
-- [ ] Interne Suche (Dokumente/Objekte), Voll-Seiten-Cache-Entscheidung,
-      Backups, Metriken, Performance, Sicherheits-Review, Dokumentation
-
-**Phase 5: Mehrsprachigkeit, SEO, Navigation (ca. 3 Wochen)**
-- [ ] Sprachen, Übersetzungsgruppen, Sprachumschalter, `hreflang`
-- [ ] SEO-Felder, Sitemap, robots.txt, Redirects
-- [ ] Navigation, Breadcrumbs, Statische Übersetzungstexte
-
-**Phase 6: Feinschliff (laufend)**
-- [ ] Suche, Backups, Metriken, Performance, Sicherheits-Review, Dokumentation
+- [ ] Interne Suche (Dokumente/Objekte: OpenSearch-Qualität), Backups,
+      Metriken, Performance, Sicherheits-Review, Dokumentation
 
 ---
 
