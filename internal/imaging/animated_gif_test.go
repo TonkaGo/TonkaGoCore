@@ -26,8 +26,9 @@ func TestAnimatedGIFPipelinePreservesFramesAndTiming(t *testing.T) {
 		t.Fatal(err)
 	}
 	output, err := Process(input.Bytes(), Operation{
-		Format:          "gif",
-		Transformations: []core.ThumbnailTransform{{Type: "scale_width", Width: 4}},
+		Format:            "gif",
+		Transformations:   []core.ThumbnailTransform{{Type: "scale_width", Width: 4}},
+		PreserveAnimation: true,
 	})
 	if err != nil {
 		t.Fatal(err)

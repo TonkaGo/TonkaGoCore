@@ -15,7 +15,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **In Arbeit — Thumbnail-Pipeline:** Die vorhandenen Modi `focus`, `fit`
+- **Thumbnail-Pipeline:** Die vorhandenen Modi `focus`, `fit`
   und `stretch` werden nun unterschiedlich verarbeitet; der Thumbnail-Cache
   berücksichtigt Konfiguration und Asset-Metadaten. Das Aktualisieren
   bestehender Konfigurationen verlangt keinen nicht übergebenen Namen mehr.
@@ -23,15 +23,46 @@ Nächstes kommt, welche Entscheidungen gelten.
   bleiben gültig.
   Eine geordnete Transformationskette mit zehn Schritten wird gespeichert
   und im Studio bearbeitet. GIF-, TIFF- und AVIF-Ausgabe sowie die
-  Originalformat-Auswahl sind ergänzt; GIF-Ausgabe erhält Animationen.
-  AVIF benötigt `avifenc` aus `libavif-bin`; AVIF als Eingabe wird noch
-  nicht unterstützt. GIF-Frames und Bildgrößen sind begrenzt. Tests für
-  Bildverarbeitung und Studio-Build sowie gezielte PostgreSQL-Tests liefen;
-  die Änderungen sind nicht ausgerollt. Responsive Media-Query-Varianten,
-  Farbprofile, Metadaten, SVG-Rasterung, Cropbox und weitere erweiterte
-  Einstellungen fehlen weiterhin. Auch die Auswahl der Übersetzungsbereiche
-  ist noch offen; bestehende Übersetzungen sollen Studio zugeordnet werden.
-- **Stand:** 2026-12-08
+  Originalformat-Auswahl sind ergänzt; GIF-Animation ist konfigurierbar.
+  Responsive Media-Query-Varianten werden in `<picture>` ausgegeben und
+  pro Variante gecacht. Transformationsketten können je Variante
+  abweichen; Qualität, Format, Pixeldichte und erweiterte Bildoptionen
+  sowie Gruppe und Beschreibung liegen in den allgemeinen Einstellungen.
+  Bestehende Größen-/Moduseinstellungen werden beim Laden im Editor für die
+  Bearbeitung in Transformationen überführt; variantenbezogene Overrides
+  globaler Optionen entfallen dabei im Editor. Erst Speichern schreibt die
+  Umstellung, die Größe oder Ausschnitt verändern kann. Es gibt keine
+  zusätzlichen Umstellungsdialoge oder Datenbankmigration. Neue
+  Konfigurationen behalten ohne Transformationen bei 1× die Originalgröße.
+  Die eigene Verarbeitung pro Variante ist direkt auswählbar und die
+  Checkbox im Studio-Layout korrigiert. Tests und synthetische
+  Browserprüfungen liefen erfolgreich; der Studio-Build ist lokal ausgerollt.
+  Breakpoints sind im Studio als Media-Query-Tabs mit Presets bearbeitbar
+  und sortierbar; doppelte Media Queries werden abgewiesen. Dafür wird die
+  gemeinsame `SectionSubnav`-Komponente verwendet, die auch Dokumente,
+  Assets und Objekte für ihre Abschnitts-Tabs nutzen.
+  Farbprofil-Erhalt, ICC-Umwandlung, Metadaten, Cropbox, SVG-Rasterung und
+  Download-Verhalten sind global konfigurierbar.
+  SVG-Uploads werden vor Speicherung sanitisiert; Rasterung läuft begrenzt
+  über librsvg. AVIF benötigt `avifenc`, ICC-Umwandlung ImageMagick und
+  Metadaten-Erhalt `exiftool`; AVIF-Eingabe wird noch nicht unterstützt.
+  Bildgrößen und GIF-Frames sind begrenzt. Go-Tests, `go vet`, gezieltes
+  `golangci-lint`, Studio-Typecheck/Build und isolierte PostgreSQL-Tests
+  liefen erfolgreich. Template-Helper und Bild-/Galerie-Bricks unterstützen
+  Presets und responsive HTML mit 1x-/2x-Ausgabe; die bisherige URL behält
+  ihre konfigurierte Pixeldichte. Bei Transformationsketten wird die
+  Pixeldichte nachträglich skaliert; 2x gewinnt nach einer Verkleinerung
+  keine zusätzlichen Bilddetails. Die Änderungen sind im lokalen
+  Skeleton-Projekt-Image `tonkago:thumbnail-editor-project-checkpoint`
+  ausgerollt; Migration 0041 ist angewendet. `tonkago:test` zeigt ebenfalls
+  auf dieses Image; das vorherige Projekt-Image bleibt als
+  `tonkago:pipeline-project-checkpoint` verfügbar.
+  Vorher wurde ein lokales Datenbank-Backup erstellt. `/healthz`, `/admin`
+  und die Startseite liefern HTTP 200; das ausgelieferte Studio-Bundle
+  entspricht dem Build.   AVIF-Eingabe wird weiterhin nicht unterstützt.
+  Die Auswahl der Übersetzungsbereiche
+  bleibt offen; vorhandene Übersetzungen sollen Studio zugeordnet werden.
+- **Stand:** 2026-12-09
 - **In Arbeit — Pimcore-artiges Form-SDK (getestet, im
   Core/Skeleton committet):** Das `site`-Contract gibt geschützten
   Formularen die volle Objektverwaltung mit Systemidentität:

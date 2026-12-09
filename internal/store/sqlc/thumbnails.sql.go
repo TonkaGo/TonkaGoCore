@@ -22,7 +22,7 @@ func (q *Queries) DeleteThumbnailConfig(ctx context.Context, id int64) (int64, e
 }
 
 const getThumbnailConfigByName = `-- name: GetThumbnailConfigByName :one
-SELECT id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations FROM thumbnail_configs WHERE name = $1
+SELECT id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations, responsive, preserve_color, force_icc, preserve_metadata, use_cropbox, preserve_animation, downloadable, rasterize_svg, group_name, description, pipeline_only FROM thumbnail_configs WHERE name = $1
 `
 
 func (q *Queries) GetThumbnailConfigByName(ctx context.Context, name string) (ThumbnailConfig, error) {
@@ -40,25 +40,47 @@ func (q *Queries) GetThumbnailConfigByName(ctx context.Context, name string) (Th
 		&i.UpdatedAt,
 		&i.HighResolution,
 		&i.Transformations,
+		&i.Responsive,
+		&i.PreserveColor,
+		&i.ForceIcc,
+		&i.PreserveMetadata,
+		&i.UseCropbox,
+		&i.PreserveAnimation,
+		&i.Downloadable,
+		&i.RasterizeSvg,
+		&i.GroupName,
+		&i.Description,
+		&i.PipelineOnly,
 	)
 	return i, err
 }
 
 const insertThumbnailConfig = `-- name: InsertThumbnailConfig :one
-INSERT INTO thumbnail_configs (name, width, height, mode, format, quality, high_resolution, transformations)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations
+INSERT INTO thumbnail_configs (name, width, height, mode, format, quality, high_resolution, transformations, responsive, preserve_color, force_icc, preserve_metadata, use_cropbox, preserve_animation, downloadable, rasterize_svg, group_name, description, pipeline_only)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+RETURNING id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations, responsive, preserve_color, force_icc, preserve_metadata, use_cropbox, preserve_animation, downloadable, rasterize_svg, group_name, description, pipeline_only
 `
 
 type InsertThumbnailConfigParams struct {
-	Name            string
-	Width           int32
-	Height          int32
-	Mode            string
-	Format          string
-	Quality         int32
-	HighResolution  float32
-	Transformations []byte
+	Name              string
+	Width             int32
+	Height            int32
+	Mode              string
+	Format            string
+	Quality           int32
+	HighResolution    float32
+	Transformations   []byte
+	Responsive        []byte
+	PreserveColor     bool
+	ForceIcc          bool
+	PreserveMetadata  bool
+	UseCropbox        bool
+	PreserveAnimation bool
+	Downloadable      bool
+	RasterizeSvg      bool
+	GroupName         string
+	Description       string
+	PipelineOnly      bool
 }
 
 func (q *Queries) InsertThumbnailConfig(ctx context.Context, arg InsertThumbnailConfigParams) (ThumbnailConfig, error) {
@@ -71,6 +93,17 @@ func (q *Queries) InsertThumbnailConfig(ctx context.Context, arg InsertThumbnail
 		arg.Quality,
 		arg.HighResolution,
 		arg.Transformations,
+		arg.Responsive,
+		arg.PreserveColor,
+		arg.ForceIcc,
+		arg.PreserveMetadata,
+		arg.UseCropbox,
+		arg.PreserveAnimation,
+		arg.Downloadable,
+		arg.RasterizeSvg,
+		arg.GroupName,
+		arg.Description,
+		arg.PipelineOnly,
 	)
 	var i ThumbnailConfig
 	err := row.Scan(
@@ -85,12 +118,23 @@ func (q *Queries) InsertThumbnailConfig(ctx context.Context, arg InsertThumbnail
 		&i.UpdatedAt,
 		&i.HighResolution,
 		&i.Transformations,
+		&i.Responsive,
+		&i.PreserveColor,
+		&i.ForceIcc,
+		&i.PreserveMetadata,
+		&i.UseCropbox,
+		&i.PreserveAnimation,
+		&i.Downloadable,
+		&i.RasterizeSvg,
+		&i.GroupName,
+		&i.Description,
+		&i.PipelineOnly,
 	)
 	return i, err
 }
 
 const listThumbnailConfigs = `-- name: ListThumbnailConfigs :many
-SELECT id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations FROM thumbnail_configs ORDER BY name
+SELECT id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations, responsive, preserve_color, force_icc, preserve_metadata, use_cropbox, preserve_animation, downloadable, rasterize_svg, group_name, description, pipeline_only FROM thumbnail_configs ORDER BY name
 `
 
 func (q *Queries) ListThumbnailConfigs(ctx context.Context) ([]ThumbnailConfig, error) {
@@ -114,6 +158,17 @@ func (q *Queries) ListThumbnailConfigs(ctx context.Context) ([]ThumbnailConfig, 
 			&i.UpdatedAt,
 			&i.HighResolution,
 			&i.Transformations,
+			&i.Responsive,
+			&i.PreserveColor,
+			&i.ForceIcc,
+			&i.PreserveMetadata,
+			&i.UseCropbox,
+			&i.PreserveAnimation,
+			&i.Downloadable,
+			&i.RasterizeSvg,
+			&i.GroupName,
+			&i.Description,
+			&i.PipelineOnly,
 		); err != nil {
 			return nil, err
 		}
@@ -126,20 +181,31 @@ func (q *Queries) ListThumbnailConfigs(ctx context.Context) ([]ThumbnailConfig, 
 }
 
 const updateThumbnailConfig = `-- name: UpdateThumbnailConfig :one
-UPDATE thumbnail_configs SET width = $2, height = $3, mode = $4, format = $5, quality = $6, high_resolution = $7, transformations = COALESCE($8::jsonb, transformations), updated_at = now()
+UPDATE thumbnail_configs SET width = $2, height = $3, mode = $4, format = $5, quality = $6, high_resolution = $7, transformations = COALESCE($8::jsonb, transformations), responsive = COALESCE($9::jsonb, responsive), preserve_color = COALESCE($10::boolean, preserve_color), force_icc = COALESCE($11::boolean, force_icc), preserve_metadata = COALESCE($12::boolean, preserve_metadata), use_cropbox = COALESCE($13::boolean, use_cropbox), preserve_animation = COALESCE($14::boolean, preserve_animation), downloadable = COALESCE($15::boolean, downloadable), rasterize_svg = COALESCE($16::boolean, rasterize_svg), group_name = COALESCE($17::text, group_name), description = COALESCE($18::text, description), pipeline_only = COALESCE($19::boolean, pipeline_only), updated_at = now()
 WHERE id = $1
-RETURNING id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations
+RETURNING id, name, width, height, mode, format, quality, created_at, updated_at, high_resolution, transformations, responsive, preserve_color, force_icc, preserve_metadata, use_cropbox, preserve_animation, downloadable, rasterize_svg, group_name, description, pipeline_only
 `
 
 type UpdateThumbnailConfigParams struct {
-	ID              int64
-	Width           int32
-	Height          int32
-	Mode            string
-	Format          string
-	Quality         int32
-	HighResolution  float32
-	Transformations []byte
+	ID                int64
+	Width             int32
+	Height            int32
+	Mode              string
+	Format            string
+	Quality           int32
+	HighResolution    float32
+	Transformations   []byte
+	Responsive        []byte
+	PreserveColor     *bool
+	ForceIcc          *bool
+	PreserveMetadata  *bool
+	UseCropbox        *bool
+	PreserveAnimation *bool
+	Downloadable      *bool
+	RasterizeSvg      *bool
+	GroupName         *string
+	Description       *string
+	PipelineOnly      *bool
 }
 
 func (q *Queries) UpdateThumbnailConfig(ctx context.Context, arg UpdateThumbnailConfigParams) (ThumbnailConfig, error) {
@@ -152,6 +218,17 @@ func (q *Queries) UpdateThumbnailConfig(ctx context.Context, arg UpdateThumbnail
 		arg.Quality,
 		arg.HighResolution,
 		arg.Transformations,
+		arg.Responsive,
+		arg.PreserveColor,
+		arg.ForceIcc,
+		arg.PreserveMetadata,
+		arg.UseCropbox,
+		arg.PreserveAnimation,
+		arg.Downloadable,
+		arg.RasterizeSvg,
+		arg.GroupName,
+		arg.Description,
+		arg.PipelineOnly,
 	)
 	var i ThumbnailConfig
 	err := row.Scan(
@@ -166,6 +243,17 @@ func (q *Queries) UpdateThumbnailConfig(ctx context.Context, arg UpdateThumbnail
 		&i.UpdatedAt,
 		&i.HighResolution,
 		&i.Transformations,
+		&i.Responsive,
+		&i.PreserveColor,
+		&i.ForceIcc,
+		&i.PreserveMetadata,
+		&i.UseCropbox,
+		&i.PreserveAnimation,
+		&i.Downloadable,
+		&i.RasterizeSvg,
+		&i.GroupName,
+		&i.Description,
+		&i.PipelineOnly,
 	)
 	return i, err
 }

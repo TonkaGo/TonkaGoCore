@@ -71,3 +71,28 @@ func TestThumbnailPipelineRejectsInvalidSteps(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyPipelineKeepsOriginalSizeAndSupportsDensityAndCropbox(t *testing.T) {
+	source := solid(100, 50, color.RGBA{R: 200, A: 255})
+	for _, tt := range []struct {
+		name         string
+		op           Operation
+		wantW, wantH int
+	}{
+		{"original", Operation{PipelineOnly: true, Width: 10, Height: 10, Mode: "focus", Format: "png"}, 100, 50},
+		{"density", Operation{PipelineOnly: true, Width: 10, Height: 10, HighResolution: 2, Format: "png"}, 200, 100},
+		{"cropbox", Operation{PipelineOnly: true, CropX: 2, CropY: 3, CropW: 20, CropH: 10, Format: "png"}, 20, 10},
+		{"legacy", Operation{Width: 10, Height: 10, Mode: "focus", Format: "png"}, 10, 10},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := Process(source, tt.op)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decoded, _, err := image.DecodeConfig(bytes.NewReader(result))
+			if err != nil || decoded.Width != tt.wantW || decoded.Height != tt.wantH {
+				t.Fatalf("dimensions = %dx%d, err = %v; want %dx%d", decoded.Width, decoded.Height, err, tt.wantW, tt.wantH)
+			}
+		})
+	}
+}

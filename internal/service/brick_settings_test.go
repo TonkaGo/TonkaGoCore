@@ -19,7 +19,17 @@ func (testBrickSettingsRegistry) Type(key string) (core.BrickType, bool) {
 	return core.BrickType{Settings: []core.BrickField{
 		{Name: "folder_id", Type: "asset_folder"},
 		{Name: "color", Type: "select", Options: []core.BrickOption{{Value: "dark", Label: "Dunkel"}}},
+		{Name: "thumbnail", Type: "thumbnail"},
 	}}, true
+}
+
+type testBrickThumbnails struct{}
+
+func (testBrickThumbnails) GetByName(_ context.Context, name string) (*core.ThumbnailConfig, error) {
+	if name == "hero" {
+		return &core.ThumbnailConfig{Name: name}, nil
+	}
+	return nil, nil
 }
 
 type testBrickSettingsAssets struct{}
@@ -45,6 +55,7 @@ func TestValidateBrickSettings(t *testing.T) {
 	service := NewDocumentService(nil, nil)
 	service.SetBricks(testBrickSettingsRegistry{})
 	service.SetBrickAssets(testBrickSettingsAssets{})
+	service.SetBrickThumbnails(testBrickThumbnails{})
 	access := core.UserAccess{Workspaces: []core.WorkspaceGrant{{
 		ElementType: core.ElementAsset, PathPrefix: "/assets", Rights: core.PathRights{View: true, List: true},
 	}}}
@@ -54,6 +65,8 @@ func TestValidateBrickSettings(t *testing.T) {
 		want       error
 	}{
 		{"valid", `{"folder_id":"1","color":"dark"}`, access, nil},
+		{"valid thumbnail", `{"thumbnail":"hero"}`, access, nil},
+		{"unknown thumbnail", `{"thumbnail":"missing"}`, access, core.ErrInvalid},
 		{"empty", `{}`, access, nil},
 		{"unknown select", `{"color":"other"}`, access, core.ErrInvalid},
 		{"invalid ID", `{"folder_id":12}`, access, core.ErrInvalid},

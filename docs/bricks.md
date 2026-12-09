@@ -70,7 +70,8 @@ gespeichert und sind im Template unter ihrem Namen verfügbar:
     { "name": "color", "label": "Hintergrund", "type": "select", "options": [
       { "value": "light", "label": "Hell" },
       { "value": "dark", "label": "Dunkel" }
-    ] }
+    ] },
+    { "name": "thumbnail", "label": "Thumbnail", "type": "thumbnail" }
   ]
 }
 ```
@@ -95,6 +96,12 @@ Nicht mehr verfügbare Select-Werte müssen vor dem Speichern korrigiert
 werden. Ohne gewählten Ordner bleibt die bestehende manuelle Bilderliste
 der Beispielgalerie erhalten. Die Vorschau aktualisiert sich nach dem
 manuellen Speichern des Dokuments.
+Eine `thumbnail`-Einstellung wählt eine benannte Thumbnail-Konfiguration;
+leer verwendet `thumb`. Pro Brick ist eine solche Einstellung möglich.
+Die Auswahl wird beim Speichern serverseitig geprüft. Für Bild- und
+Galerie-Bricks stellt der Renderer `asset_thumbnail` bzw.
+`asset_thumbnails` als fertige Bild-HTML-Ausgabe bereit; ein gewählter
+Galerieordner ersetzt dabei die manuelle Liste auch dann, wenn er leer ist.
 
 ## View-Template (`render.html`)
 
@@ -105,6 +112,8 @@ manuellen Speichern des Dokuments.
 - `{{ .asset_url }}` — Asset-URL aus `asset_id` (Studio: volles Bild
   hinter der Session, öffentlich: Thumbnail mit Cache)
 - `{{ .asset_urls }}` — Liste aus `asset_ids`
+- `{{ .asset_thumbnail }}` / `{{ .asset_thumbnails }}` — Bild-Markup mit
+  der gewählten Konfiguration und ihren Media-Query-Varianten
 
 ```html
 {{ if .asset_url }}
@@ -125,6 +134,7 @@ teilen denselben Code-Pfad:
 <h1>{{ .Doc.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}</h1>
 <div class="content">{{ .Doc.Wysiwyg "text" (dict "placeholder" "Fließtext...") }}</div>
 {{ .Doc.Image "teaser_image" (dict "thumbnail" "content" "title" "Bild hierher ziehen") }}
+{{ .Doc.Image "hero_image" (dict "thumbnail" "hero" "imgAttributes" (dict "class" "hero" "loading" "lazy")) }}
 {{ .Doc.Link "cta_link" (dict "class" "btn btn-primary") }}
 {{ if .Doc.Editmode }}
   <div>Hintergrund: {{ .Doc.Select "bg_color" (dict "store" (slice (slice "white" "Weiß") (slice "gray" "Grau")) "defaultValue" "white") }}</div>
@@ -133,6 +143,35 @@ teilen denselben Code-Pfad:
 {{ .Doc.Area "content" }}
 {{ end }}
 ```
+
+Für Asset-IDs aus Objektfeldern oder Controller-Daten ist dieselbe Ausgabe
+auch ohne Editable verfügbar:
+
+```html
+{{ $image := .Doc.Thumbnail .Data.image "content" }}
+<img src="{{ $image.URL }}" alt="Beispiel">
+{{ $image.HTML (dict "alt" "Beispiel" "imgAttributes" (dict "class" "teaser" "loading" "lazy")) }}
+```
+
+`.URL` liefert die bestehende Standard-URL; `.Media "(max-width: 600px)"`
+liefert die URL einer bestimmten konfigurierten Media Query. `.HTML`
+unterstützt `pictureAttributes`, `sourceAttributes`, `imgAttributes`,
+`alt`, `useDataSrc` und `disableImgTag`. Projektcontroller können zusätzlich
+`pictureCallback`, `sourceCallback` und `imgCallback` als Go-Funktionen
+`func(map[string]string) map[string]string` übergeben. Erlaubt sind
+übliche unkritische Attribute sowie `data-*` und `aria-*`; URL- und
+Event-Handler-Attribute werden abgewiesen.
+
+Öffentliches HTML enthält 1x-/2x-`srcset`, soweit die 2x-Ausgabe anhand
+der Bild- und Transformationsgrößen sicher innerhalb der Pixelgrenze liegt.
+Bei nicht sicher abschätzbaren oder zu großen Ausgaben bleibt die bisherige
+URL ohne 2x-Alternative erhalten. Bestehende URLs behalten ihre konfigurierte
+Pixeldichte; die `density=1`- und `density=2`-URLs erzeugen separate,
+gecachte Varianten. Die Studio-Vorschau verwendet für benannte Presets den
+geschützten Thumbnail-Endpunkt. Bei Transformationsketten wird die
+Pixeldichte nach der Kette skaliert: Ein 2x-Bild hat damit doppelte
+Abmessungen, gewinnt aber nach einer Verkleinerung in der Kette keine
+zusätzlichen Bilddetails.
 
 - Im **Frontend** rendert nur der gespeicherte Inhalt; nicht gesetzte
   Editables geben nichts aus — die Seite bleibt ein einziges

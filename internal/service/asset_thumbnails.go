@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/imaging"
@@ -21,6 +22,145 @@ import (
 // caches the result in the storage under thumbs/<asset>/<config>. The
 // focus point from the metadata steers the crop (mode focus).
 func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig) (string, string, io.ReadCloser, error) {
+	return s.ThumbnailVariant(ctx, access, id, config, -1)
+}
+
+// ThumbnailVariant renders the base thumbnail or a media-specific variant.
+func (s *AssetService) ThumbnailVariant(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, variantIndex int) (string, string, io.ReadCloser, error) {
+	return s.thumbnailVariant(ctx, access, id, config, variantIndex, 0)
+}
+
+func thumbnailVariantConfig(config core.ThumbnailConfig, variantIndex int) (core.ThumbnailConfig, error) {
+	if variantIndex >= 0 {
+		if variantIndex >= len(config.Responsive) {
+			return core.ThumbnailConfig{}, core.ErrNotFound
+		}
+		variant := config.Responsive[variantIndex]
+		baseWidth, baseHeight := config.Width, config.Height
+		config.Transformations = append([]core.ThumbnailTransform(nil), config.Transformations...)
+		scaleTransformations := config.PipelineOnly == nil || !*config.PipelineOnly
+		if options := variant.Options; options != nil {
+			if options.Mode != "" {
+				config.Mode = options.Mode
+			}
+			if options.Format != "" {
+				config.Format = options.Format
+			}
+			if options.Quality != 0 {
+				config.Quality = options.Quality
+			}
+			if options.HighResolution != 0 {
+				config.HighResolution = options.HighResolution
+			}
+			if options.Transformations != nil {
+				config.Transformations = append([]core.ThumbnailTransform(nil), (*options.Transformations)...)
+				scaleTransformations = false
+			}
+			if options.PreserveColor != nil {
+				config.PreserveColor = *options.PreserveColor
+			}
+			if options.ForceICC != nil {
+				config.ForceICC = *options.ForceICC
+			}
+			if options.PreserveMetadata != nil {
+				config.PreserveMetadata = *options.PreserveMetadata
+			}
+			if options.UseCropbox != nil {
+				config.UseCropbox = *options.UseCropbox
+			}
+			if options.PreserveAnimation != nil {
+				config.PreserveAnimation = *options.PreserveAnimation
+			}
+			if options.Downloadable != nil {
+				config.Downloadable = *options.Downloadable
+			}
+			if options.RasterizeSVG != nil {
+				config.RasterizeSVG = *options.RasterizeSVG
+			}
+		}
+		if scaleTransformations && len(config.Transformations) > 0 {
+			scaleX := float64(variant.Width) / float64(baseWidth)
+			scaleY := float64(variant.Height) / float64(baseHeight)
+			for index := range config.Transformations {
+				step := &config.Transformations[index]
+				switch step.Type {
+				case "cover", "resize", "contain":
+					step.Width = max(1, int(float64(step.Width)*scaleX))
+					step.Height = max(1, int(float64(step.Height)*scaleY))
+				case "scale_width":
+					step.Width = max(1, int(float64(step.Width)*scaleX))
+				case "scale_height":
+					step.Height = max(1, int(float64(step.Height)*scaleY))
+				}
+			}
+		}
+		config.Width = variant.Width
+		config.Height = variant.Height
+	}
+	return config, nil
+}
+
+// ThumbnailDensitySafe reports whether a density variant is guaranteed not to
+// exceed the image pipeline's pixel limit, using conservative size bounds.
+func ThumbnailDensitySafe(config core.ThumbnailConfig, variantIndex int, asset core.Asset, density float64) bool {
+	if density != 1 && density != 2 {
+		return false
+	}
+	config, err := thumbnailVariantConfig(config, variantIndex)
+	if err != nil {
+		return false
+	}
+	maxWidth, maxHeight := float64(config.Width), float64(config.Height)
+	if len(config.Transformations) > 0 || (config.PipelineOnly != nil && *config.PipelineOnly) {
+		minWidth, minHeight := 1.0, 1.0
+		maxWidth, maxHeight = 64_000_000, 64_000_000
+		if asset.Width != nil && asset.Height != nil && *asset.Width > 0 && *asset.Height > 0 {
+			maxWidth, maxHeight = float64(*asset.Width), float64(*asset.Height)
+			if !config.UseCropbox {
+				minWidth, minHeight = maxWidth, maxHeight
+			}
+		}
+		for _, step := range config.Transformations {
+			switch step.Type {
+			case "cover", "resize", "crop":
+				minWidth, maxWidth = float64(step.Width), float64(step.Width)
+				minHeight, maxHeight = float64(step.Height), float64(step.Height)
+			case "contain":
+				minWidth, minHeight = 1, 1
+				maxWidth, maxHeight = float64(step.Width), float64(step.Height)
+			case "scale_width":
+				minHeight = math.Max(1, math.Floor(minHeight*float64(step.Width)/maxWidth))
+				maxHeight = math.Ceil(maxHeight * float64(step.Width) / minWidth)
+				minWidth, maxWidth = float64(step.Width), float64(step.Width)
+			case "scale_height":
+				minWidth = math.Max(1, math.Floor(minWidth*float64(step.Height)/maxHeight))
+				maxWidth = math.Ceil(maxWidth * float64(step.Height) / minHeight)
+				minHeight, maxHeight = float64(step.Height), float64(step.Height)
+			case "trim":
+				minWidth, minHeight = 1, 1
+			case "grayscale", "sepia", "sharpen":
+			default:
+				return false
+			}
+			if minWidth < 1 || minHeight < 1 || maxWidth < 1 || maxHeight < 1 {
+				return false
+			}
+		}
+	}
+	return math.Ceil(maxWidth*density)*math.Ceil(maxHeight*density) <= 64_000_000
+}
+
+func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, variantIndex int, density float64) (string, string, io.ReadCloser, error) {
+	config, err := thumbnailVariantConfig(config, variantIndex)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if density != 0 {
+		if density != 1 && density != 2 {
+			return "", "", nil, fmt.Errorf("%w: invalid thumbnail density", core.ErrInvalid)
+		}
+		config.HighResolution = density
+	}
 	asset, err := s.Get(ctx, access, id)
 	if err != nil {
 		return "", "", nil, err
@@ -58,9 +198,27 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 			return "", "", nil, fmt.Errorf("%w: unsupported original image format %q", core.ErrInvalid, asset.MimeType)
 		}
 	}
-	configJSON, err := json.Marshal(config.Transformations)
+	if config.ForceICC && config.PreserveColor {
+		return "", "", nil, fmt.Errorf("%w: ICC conversion and copying the source profile cannot be combined", core.ErrInvalid)
+	}
+	configJSON, err := json.Marshal(struct {
+		Transformations   []core.ThumbnailTransform         `json:"transformations"`
+		PipelineOnly      bool                              `json:"pipeline_only"`
+		Responsive        []core.ThumbnailResponsiveVariant `json:"responsive"`
+		PreserveColor     bool                              `json:"preserve_color"`
+		ForceICC          bool                              `json:"force_icc"`
+		PreserveMetadata  bool                              `json:"preserve_metadata"`
+		UseCropbox        bool                              `json:"use_cropbox"`
+		PreserveAnimation bool                              `json:"preserve_animation"`
+		Downloadable      bool                              `json:"downloadable"`
+		RasterizeSVG      bool                              `json:"rasterize_svg"`
+	}{Transformations: config.Transformations, PipelineOnly: config.PipelineOnly != nil && *config.PipelineOnly, Responsive: config.Responsive,
+		PreserveColor: config.PreserveColor, ForceICC: config.ForceICC,
+		PreserveMetadata: config.PreserveMetadata, UseCropbox: config.UseCropbox,
+		PreserveAnimation: config.PreserveAnimation, Downloadable: config.Downloadable,
+		RasterizeSVG: config.RasterizeSVG})
 	if err != nil {
-		return "", "", nil, fmt.Errorf("encode thumbnail transformations: %w", err)
+		return "", "", nil, fmt.Errorf("encode thumbnail pipeline options: %w", err)
 	}
 	fingerprint := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s:%s:%d:%g:%s:%s",
 		config.Width, config.Height, config.Mode, format, config.Quality, config.HighResolution, asset.Metadata, configJSON)))
@@ -81,21 +239,39 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 	_ = reader.Close()
 
 	focusX, focusY := focusFromMetadata(asset.Metadata)
+	cropBox := core.ImageEditOperation{}
+	if config.UseCropbox {
+		cropBox, err = cropboxFromMetadata(asset.Metadata)
+		if err != nil {
+			return "", "", nil, err
+		}
+	}
 	highResolution := config.HighResolution
 	if highResolution == 0 {
 		highResolution = 1
 	}
 	out, err := imaging.ProcessContext(ctx, source, imaging.Operation{
 		// High resolution multiplies the target size (retina 2x …).
-		Width:           int(float64(config.Width) * highResolution),
-		Height:          int(float64(config.Height) * highResolution),
-		FocusX:          focusX,
-		FocusY:          focusY,
-		Mode:            config.Mode,
-		Transformations: config.Transformations,
-		HighResolution:  highResolution,
-		Format:          format,
-		Quality:         config.Quality,
+		Width:             int(float64(config.Width) * highResolution),
+		Height:            int(float64(config.Height) * highResolution),
+		FocusX:            focusX,
+		FocusY:            focusY,
+		Mode:              config.Mode,
+		Transformations:   config.Transformations,
+		PipelineOnly:      config.PipelineOnly != nil && *config.PipelineOnly,
+		HighResolution:    highResolution,
+		Format:            format,
+		Quality:           config.Quality,
+		CropX:             cropBox.CropX,
+		CropY:             cropBox.CropY,
+		CropW:             cropBox.CropW,
+		CropH:             cropBox.CropH,
+		PreserveColor:     config.PreserveColor,
+		ForceICC:          config.ForceICC,
+		PreserveMetadata:  config.PreserveMetadata,
+		UseCropbox:        config.UseCropbox,
+		PreserveAnimation: config.PreserveAnimation,
+		RasterizeSVG:      config.RasterizeSVG,
 	})
 	if err != nil {
 		return "", "", nil, err
@@ -108,6 +284,30 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 		return "", "", nil, err
 	}
 	return cacheKey, thumbnailMime(format), outReader, nil
+}
+
+func cropboxFromMetadata(metadata json.RawMessage) (core.ImageEditOperation, error) {
+	var parsed struct {
+		CropBox *struct {
+			X      int `json:"x"`
+			Y      int `json:"y"`
+			Width  int `json:"width"`
+			Height int `json:"height"`
+		} `json:"crop_box"`
+	}
+	if err := json.Unmarshal(metadata, &parsed); err != nil {
+		return core.ImageEditOperation{}, fmt.Errorf("decode asset crop box: %w", err)
+	}
+	if parsed.CropBox == nil {
+		return core.ImageEditOperation{}, nil
+	}
+	box := parsed.CropBox
+	if box.X < 0 || box.Y < 0 || box.Width < 1 || box.Height < 1 ||
+		box.X > 8192 || box.Y > 8192 || box.Width > 8192 || box.Height > 8192 ||
+		box.X+box.Width > 8192 || box.Y+box.Height > 8192 {
+		return core.ImageEditOperation{}, fmt.Errorf("%w: invalid asset crop box", core.ErrInvalid)
+	}
+	return core.ImageEditOperation{CropX: box.X, CropY: box.Y, CropW: box.Width, CropH: box.Height}, nil
 }
 
 // thumbnailMime maps the resolved format to its content type.
@@ -206,6 +406,16 @@ func (s *AssetService) EditImage(ctx context.Context, access core.UserAccess, us
 // have no publish workflow (v1) — thumbnails are public, the full
 // content stays behind the session.
 func (s *AssetService) ThumbnailPublic(ctx context.Context, id int64, config core.ThumbnailConfig) (string, io.ReadCloser, error) {
+	return s.ThumbnailPublicVariant(ctx, id, config, -1)
+}
+
+func (s *AssetService) ThumbnailPublicVariant(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int) (string, io.ReadCloser, error) {
+	return s.ThumbnailPublicDensityVariant(ctx, id, config, variantIndex, 0)
+}
+
+// ThumbnailPublicDensityVariant overrides the configured density when it is
+// nonzero, without changing the existing thumbnail URL's behaviour.
+func (s *AssetService) ThumbnailPublicDensityVariant(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int, density float64) (string, io.ReadCloser, error) {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
 		return "", nil, err
@@ -213,7 +423,7 @@ func (s *AssetService) ThumbnailPublic(ctx context.Context, id int64, config cor
 	if asset == nil || asset.Type != core.AssetTypeImage {
 		return "", nil, core.ErrNotFound
 	}
-	_, mimeType, reader, err := s.Thumbnail(ctx, core.UserAccess{IsAdmin: true}, id, config)
+	_, mimeType, reader, err := s.thumbnailVariant(ctx, core.UserAccess{IsAdmin: true}, id, config, variantIndex, density)
 	if err != nil {
 		return "", nil, err
 	}

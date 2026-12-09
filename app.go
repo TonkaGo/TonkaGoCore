@@ -314,7 +314,9 @@ func serve(ctx context.Context, controllers *site.Registry, bundles ...Bundle) e
 	jobManager := jobs.NewManager(hub.Publish)
 	defer jobManager.Close()
 
-	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries)))
+	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries))
+	documents.SetBrickThumbnails(thumbnails)
+	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, thumbnails)
 	state.PageControllers = controllers
 	state.WysiwygStyles = wysiwygStyles
 	state.Bricks = bricksRegistry

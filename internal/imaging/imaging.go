@@ -29,12 +29,19 @@ type Operation struct {
 	// Target size after the crop (0 keeps the cropped size).
 	Width, Height int
 	// Focus point in percent (0..100) for focus crops.
-	FocusX, FocusY  float64
-	Mode            string // focus | fit | stretch; empty preserves image-edit behavior
-	Transformations []core.ThumbnailTransform
-	HighResolution  float64
-	Format          string // jpeg | png
-	Quality         int
+	FocusX, FocusY    float64
+	Mode              string // focus | fit | stretch; empty preserves image-edit behavior
+	Transformations   []core.ThumbnailTransform
+	PipelineOnly      bool
+	HighResolution    float64
+	Format            string // jpeg | png
+	Quality           int
+	PreserveColor     bool
+	ForceICC          bool
+	PreserveMetadata  bool
+	UseCropbox        bool
+	PreserveAnimation bool
+	RasterizeSVG      bool
 }
 
 // Process reads an image, applies the operation and returns the encoded
@@ -44,18 +51,39 @@ func Process(data []byte, op Operation) ([]byte, error) {
 }
 
 func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, error) {
+	originalData := data
+	if op.ForceICC && op.PreserveColor {
+		return nil, fmt.Errorf("ICC conversion cannot retain the original ICC profile")
+	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil && op.RasterizeSVG && looksLikeSVG(data) {
+		sanitized, width, height, sanitizeErr := SanitizeSVG(data)
+		if sanitizeErr != nil {
+			return nil, sanitizeErr
+		}
+		data, err = rasterizeSVG(ctx, sanitized, int(width), int(height))
+		if err != nil {
+			return nil, err
+		}
+		config = image.Config{Width: int(width), Height: int(height)}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("decode image dimensions: %w", err)
 	}
 	if err := validThumbnailDimensions(config.Width, config.Height); err != nil {
 		return nil, fmt.Errorf("source image: %w", err)
 	}
-	if op.Format == "gif" {
+	if op.Format == "gif" && op.PreserveAnimation {
 		if animated, err := processAnimatedGIF(ctx, data, op, config.Width, config.Height); err != nil {
 			return nil, err
 		} else if animated != nil {
-			return animated, nil
+			return copyImageMetadata(ctx, originalData, animated, op.Format, op.PreserveMetadata, op.PreserveColor, op.ForceICC)
+		}
+	}
+	if op.ForceICC {
+		data, err = normalizeICCToSRGB(ctx, data)
+		if err != nil {
+			return nil, err
 		}
 	}
 	source, _, err := image.Decode(bytes.NewReader(data))
@@ -63,7 +91,17 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 		return nil, fmt.Errorf("decode image: %w", err)
 	}
 	target := source
-	if len(op.Transformations) > 0 {
+	if (op.CropW > 0 || op.CropH > 0) && (len(op.Transformations) > 0 || op.PipelineOnly) {
+		bounds := source.Bounds()
+		if op.CropW < 1 || op.CropH < 1 || op.CropX < 0 || op.CropY < 0 ||
+			op.CropX >= bounds.Dx() || op.CropY >= bounds.Dy() ||
+			op.CropW > bounds.Dx()-op.CropX || op.CropH > bounds.Dy()-op.CropY {
+			return nil, fmt.Errorf("crop box is outside the image")
+		}
+		source = cropImage(source, bounds.Min.X+op.CropX, bounds.Min.Y+op.CropY, op.CropW, op.CropH)
+		target = source
+	}
+	if len(op.Transformations) > 0 || op.PipelineOnly {
 		target, err = ApplyThumbnailTransforms(source, op.Transformations, op.FocusX, op.FocusY)
 		if err != nil {
 			return nil, err
@@ -96,10 +134,14 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 		}
 
 		if op.CropW > 0 && op.CropH > 0 {
-			cropX = bounds.Min.X + clamp(op.CropX, 0, bounds.Dx()-1)
-			cropY = bounds.Min.Y + clamp(op.CropY, 0, bounds.Dy()-1)
-			cropW = clamp(op.CropW, 1, bounds.Dx()-clamp(op.CropX, 0, bounds.Dx()-1))
-			cropH = clamp(op.CropH, 1, bounds.Dy()-clamp(op.CropY, 0, bounds.Dy()-1))
+			if op.CropX < 0 || op.CropY < 0 || op.CropX >= bounds.Dx() || op.CropY >= bounds.Dy() ||
+				op.CropW > bounds.Dx()-op.CropX || op.CropH > bounds.Dy()-op.CropY {
+				return nil, fmt.Errorf("crop rectangle is outside the image")
+			}
+			cropX = bounds.Min.X + op.CropX
+			cropY = bounds.Min.Y + op.CropY
+			cropW = op.CropW
+			cropH = op.CropH
 		} else if op.Mode == "focus" || op.FocusX > 0 || op.FocusY > 0 {
 			if op.Width > 0 && op.Height > 0 {
 				cropW, cropH = focusCropSize(bounds.Dx(), bounds.Dy(), op.Width, op.Height)
@@ -110,7 +152,7 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 		cropped := cropImage(source, cropX, cropY, cropW, cropH)
 
 		target = cropped
-		if op.Width > 0 && op.Height > 0 && (op.CropW == 0 || op.CropX != 0 || op.FocusX > 0) {
+		if op.Width > 0 && op.Height > 0 {
 			if cropped.Bounds().Dx() != op.Width || cropped.Bounds().Dy() != op.Height {
 				target = scaleImage(cropped, op.Width, op.Height)
 			}
@@ -159,7 +201,7 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 	default:
 		return nil, fmt.Errorf("unsupported image output format %q", op.Format)
 	}
-	return out.Bytes(), nil
+	return copyImageMetadata(ctx, originalData, out.Bytes(), op.Format, op.PreserveMetadata, op.PreserveColor, op.ForceICC)
 }
 
 // DecodeDimensions reads the pixel size of an image buffer.

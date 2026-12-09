@@ -83,6 +83,17 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 							return core.ErrForbidden
 						}
 					}
+				case "thumbnail":
+					if s.brickThumbnails == nil {
+						return fmt.Errorf("brick thumbnail lookup unavailable")
+					}
+					config, err := s.brickThumbnails.GetByName(ctx, value)
+					if err != nil {
+						return fmt.Errorf("load brick thumbnail: %w", err)
+					}
+					if config == nil {
+						return fmt.Errorf("%w: Thumbnail-Konfiguration für %s nicht gefunden", core.ErrInvalid, setting.Name)
+					}
 				}
 			}
 		}

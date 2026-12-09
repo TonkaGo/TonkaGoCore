@@ -406,7 +406,16 @@ CREATE TABLE assets (
 CREATE INDEX assets_path_prefix ON assets (path text_pattern_ops);
 ```
 
-Thumbnail-Konfigurationen (Name, Breite/Höhe, Modus, Format, Qualität) liegen in einer Tabelle `thumbnail_configs`. Erzeugte Thumbnails werden bei Bedarf generiert und im Storage gecacht.
+Thumbnail-Konfigurationen (Name, Gruppe, Beschreibung, Breite/Höhe, Modus,
+Format, Qualität und responsive Varianten) liegen in `thumbnail_configs`.
+Im Pipeline-Modus können Transformationen pro Variante abweichen; eine
+leere Transformationsliste erhält bei 1× die Originalgröße. Qualität, Format,
+Pixeldichte und erweiterte Bildoptionen werden im Studio allgemein
+eingestellt. Alte Größen-/Moduseinstellungen und Varianten-Overrides dieser
+Optionen bleiben aus Kompatibilitätsgründen bis zu einer bestätigten
+Umstellung wirksam. Fehlende Varianten-Overrides erben die
+Standardverarbeitung. Erzeugte Thumbnails werden bei Bedarf generiert und
+im Storage gecacht.
 
 ### 5.5 Datenobjekte
 
