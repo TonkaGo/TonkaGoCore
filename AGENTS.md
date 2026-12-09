@@ -15,6 +15,45 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **In Arbeit — Systemeinstellungen nach ReferenceCMS-Vorlage:** Die
+  Systemeinstellungen sind als einheitlicher Tab mit aufklappbaren
+  Abschnitten umgesetzt (Lokalisierung, Debug, Website, Dokumente,
+  Navigation). Migration 0042 ergänzt die Sprachspalten
+  `fallbacks` (geordnete Kette, statt der einzelnen `fallback`-Spalte)
+  und `is_mandatory` sowie `sites.redirect_unknown_domains`.
+  Fallback-Ketten dienen nur der Anzeige (lokalisierte Objektfelder via
+  `ObjectEntry.Localized`, Übersetzungstexte via neuem `\.T` am
+  Dokument-View; Texte werden pro Request-Kette vorgeladen); Selbst-
+  bezüge, fremde Codes und Zyklen lehnt der Sprachservice ab.
+  Pflichtsprachen verlangen lokalisierte Pflichtfelder beim Speichern,
+  Wiederherstellen und Veröffentlichen in jeder Pflichtsprache
+  (Fehler mit Feld und Sprache; die Prüfung läuft über
+  `prepareCommand`, ohne Pflichtsprachen bleibt das Verhalten
+  unverändert). Debug: Schalter `translations.debug` markiert
+  Site-Übersetzungen mit `[schlüssel]`; die Debug-Mail-Umleitung
+  (`mail.debug_to`, mehrere Adressen) gilt für alle Versandwege
+  inkl. BCC und Newsletter, eine gesetzte ENV `TONKAGO_MAIL_DEBUG_TO`
+  hat stets Vorrang, die wirksame Quelle zeigt das UI (Newsletter-
+  Double-Opt-in-Ablehnung bei Umleitung auf fremde Adressen bleibt).
+  Website: die Standard-Site ist in den Einstellungen bearbeitbar
+  (Hauptdomain, Fehlerseite, neuer optionaler Schalter „Unbekannte
+  Domains umleiten" — nur GET/HEAD, 302 zur Hauptdomain, POST bleibt
+  404, Standard aus, keine Schleifen, Site-APIfeld
+  `redirect_unknown_domains`). Dokumente: Aufbewahrung (Steps/Tage je
+  Elementart) im Studio bearbeitbar, explizite
+  `TONKAGO_VERSIONS_*`-ENVs haben Vorrang; der automatische
+  Bereinigungsjob (Stunde-Takt, PostgreSQL-Advisory-Lock, Standard
+  aktiviert mit Studio-Schalter) läuft im ersten Durchlauf nur als
+  Report und löscht danach; bestehende Schutzregeln bleiben. Settings
+  erweitern den Katalog (checkbox/number mit Min/Max, mail_list mit
+  Mailbox-Validierung; `tree.page_size` 10–100 als Grundlage für die
+  Pagination des parallelen Branches). Tests: Go-Suite mit DB grün
+  (Fallback-Regeln, Pflichtprüfung, Mail-Präzedenz, Redirect-Fälle,
+  Retention), E2E-Skript um Settings-Checks erweitert (18 Checks
+  grün), Studio 51 Tests + Build grün. Offen: die Pagination selbst
+  (paralleler Branch) liest `tree.page_size`; Studio-i18n bleibt
+  außen vor.
+
 - **In Arbeit — Erweiterbarkeit (Branches `feature/extensibility`):**
   Lifecycle-Hooks, Bundle-SDK und Deskriptoren sind umgesetzt und im
   Skeleton per Demo-Bundle end-to-end nachgewiesen

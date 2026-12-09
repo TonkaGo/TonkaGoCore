@@ -327,14 +327,26 @@ CREATE TABLE role_workspaces (
 
 ```sql
 CREATE TABLE languages (
-  code       TEXT PRIMARY KEY,        -- 'de', 'en', 'fr' ...
-  name       TEXT NOT NULL,
-  is_default BOOLEAN NOT NULL DEFAULT FALSE,
-  active     BOOLEAN NOT NULL DEFAULT TRUE,
-  fallback   TEXT REFERENCES languages(code)
+  code         TEXT PRIMARY KEY,        -- 'de', 'en', 'fr' ...
+  name         TEXT NOT NULL,
+  is_default   BOOLEAN NOT NULL DEFAULT FALSE,
+  active       BOOLEAN NOT NULL DEFAULT TRUE,
+  fallbacks    JSONB NOT NULL DEFAULT '[]', -- geordnete Ersatzsprachen
+  is_mandatory BOOLEAN NOT NULL DEFAULT FALSE
 );
 ```
 
+**Fallbacks und Pflichtsprachen (Systemeinstellungen, §Erweiterbarkeit):**
+Fallback-Ketten dienen nur der **Anzeige** — fehlende lokalisierte
+Objektfeldwerte und Übersetzungstexte (`.T`) rendern aus den
+Ersatzsprachen, gespeicherte Werte bleiben unberührt; Selbstbezüge,
+fremde Codes und Zyklen lehnt der Service ab. Pflichtsprachen
+verlangen, dass lokalisierte Pflichtfelder beim Speichern, Wieder-
+herstellen und Veröffentlichen in jeder Pflichtsprache gefüllt sind
+(Fehler mit Feld und Sprache). Die Übersetzungs-Debug-Ausgabe
+(`translations.debug`) stellt `[schlüssel]` vor den Text. Fehlende
+Übersetzungsinfrastruktur im Studio wird nicht vorgetäuscht — der
+Schalter wirkt auf die Site-Übersetzungen.
 ### 5.3 Dokumente
 
 ```sql
