@@ -104,6 +104,25 @@ func (e *TemplateEngine) Render(name string, data any) (string, error) {
 	return output.String(), nil
 }
 
+// RenderContent renders a page's content block without its surrounding layout.
+func (e *TemplateEngine) RenderContent(name string, data any) (string, error) {
+	parsed, found := e.templates[name]
+	if !found {
+		return "", &Error{Message: fmt.Sprintf("template error: unknown template %q", name), Err: ErrTemplateMissing}
+	}
+	var output bytes.Buffer
+	var err error
+	if parsed.Lookup("content") != nil {
+		err = parsed.ExecuteTemplate(&output, "content", data)
+	} else {
+		err = parsed.Execute(&output, data)
+	}
+	if err != nil {
+		return "", &Error{Message: "template error", Err: err}
+	}
+	return output.String(), nil
+}
+
 // RenderLayout renders a page template inside a layout: both files are
 // parsed into one template set so the page fills the layout's blocks
 // (ARCHITECTURE.md §6.1). Sources come from the engine's stored set

@@ -123,6 +123,25 @@ WHERE document_id = $1 ORDER BY name;
 -- name: ClearDocumentEditablesDraft :exec
 DELETE FROM document_editables_draft WHERE document_id = $1;
 
+-- name: MarkDocumentEditablesDraft :exec
+INSERT INTO document_editable_draft_states (document_id) VALUES ($1)
+ON CONFLICT (document_id) DO NOTHING;
+
+-- name: ListDocumentEditablesWorking :many
+SELECT draft.name, draft.type, draft.data FROM document_editables_draft AS draft
+WHERE draft.document_id = $1 AND EXISTS (
+  SELECT 1 FROM document_editable_draft_states AS state WHERE state.document_id = $1
+)
+UNION ALL
+SELECT live.name, live.type, live.data FROM document_editables AS live
+WHERE live.document_id = $1 AND NOT EXISTS (
+  SELECT 1 FROM document_editable_draft_states AS state WHERE state.document_id = $1
+)
+ORDER BY name;
+
+-- name: ClearDocumentEditablesDraftState :exec
+DELETE FROM document_editable_draft_states WHERE document_id = $1;
+
 -- name: SetDocumentPublished :one
 UPDATE documents SET published = $2, updated_at = now() WHERE id = $1
 RETURNING *;

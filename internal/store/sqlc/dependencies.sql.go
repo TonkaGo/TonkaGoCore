@@ -126,6 +126,22 @@ SELECT refs.ref FROM (
   FROM document_editables_draft e
   WHERE e.document_id = $1 AND e.type = 'image'
   UNION ALL
+  SELECT (CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END) ->> 'asset_id'
+  FROM document_editables e
+  WHERE e.document_id = $1 AND e.type = 'core/pdf'
+  UNION ALL
+  SELECT (CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END) ->> 'asset_id'
+  FROM document_editables_draft e
+  WHERE e.document_id = $1 AND e.type = 'core/pdf'
+  UNION ALL
+  SELECT (CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END) ->> 'asset_id'
+  FROM document_editables e
+  WHERE e.document_id = $1 AND e.type = 'core/video'
+  UNION ALL
+  SELECT (CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END) ->> 'asset_id'
+  FROM document_editables_draft e
+  WHERE e.document_id = $1 AND e.type = 'core/video'
+  UNION ALL
   SELECT jsonb_array_elements_text(e.data -> 'asset_ids')
   FROM document_editables_draft e
   WHERE e.document_id = $1 AND e.data ? 'asset_ids'
@@ -191,16 +207,196 @@ func (q *Queries) DependencyDocumentLinks(ctx context.Context) ([]DependencyDocu
 	return items, nil
 }
 
+const dependencyEditableRelationsRequiredBy = `-- name: DependencyEditableRelationsRequiredBy :many
+WITH editables AS (
+  SELECT e.document_id, e.name, e.type, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.type IN ('core/relation', 'core/relations')
+  UNION ALL
+  SELECT e.document_id, e.name, e.type, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.type IN ('core/relation', 'core/relations')
+), refs AS (
+  SELECT e.document_id, e.name, ref
+  FROM editables e
+  CROSS JOIN LATERAL jsonb_array_elements(
+    CASE WHEN e.type = 'core/relation' AND jsonb_typeof(e.data -> 'value') = 'object'
+      THEN jsonb_build_array(e.data -> 'value')
+      WHEN e.type = 'core/relations' AND jsonb_typeof(e.data -> 'values') = 'array'
+      THEN e.data -> 'values' ELSE '[]'::jsonb END
+  ) ref
+)
+SELECT DISTINCT d.id, d.path, refs.name FROM refs
+JOIN documents d ON d.id = refs.document_id
+WHERE refs.ref ->> 'type' = $1::text
+  AND refs.ref ->> 'id' = $2::text
+`
+
+type DependencyEditableRelationsRequiredByParams struct {
+	TargetType string
+	TargetID   string
+}
+
+type DependencyEditableRelationsRequiredByRow struct {
+	ID   int64
+	Path string
+	Name string
+}
+
+func (q *Queries) DependencyEditableRelationsRequiredBy(ctx context.Context, arg DependencyEditableRelationsRequiredByParams) ([]DependencyEditableRelationsRequiredByRow, error) {
+	rows, err := q.db.Query(ctx, dependencyEditableRelationsRequiredBy, arg.TargetType, arg.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DependencyEditableRelationsRequiredByRow{}
+	for rows.Next() {
+		var i DependencyEditableRelationsRequiredByRow
+		if err := rows.Scan(&i.ID, &i.Path, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dependencyEditableRelationsRequires = `-- name: DependencyEditableRelationsRequires :many
+WITH editables AS (
+  SELECT e.name, e.type, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.document_id = $1 AND e.type IN ('core/relation', 'core/relations')
+  UNION ALL
+  SELECT e.name, e.type, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.document_id = $1 AND e.type IN ('core/relation', 'core/relations')
+), refs AS (
+  SELECT e.name, ref
+  FROM editables e
+  CROSS JOIN LATERAL jsonb_array_elements(
+    CASE WHEN e.type = 'core/relation' AND jsonb_typeof(e.data -> 'value') = 'object'
+      THEN jsonb_build_array(e.data -> 'value')
+      WHEN e.type = 'core/relations' AND jsonb_typeof(e.data -> 'values') = 'array'
+      THEN e.data -> 'values' ELSE '[]'::jsonb END
+  ) ref
+)
+SELECT DISTINCT name, (ref ->> 'type')::text AS target_type, (ref ->> 'id')::text AS target_id
+FROM refs WHERE ref ->> 'type' IN ('document', 'asset', 'object')
+  AND ref ->> 'id' ~ '^[1-9][0-9]*$'
+`
+
+type DependencyEditableRelationsRequiresRow struct {
+	Name       string
+	TargetType string
+	TargetID   string
+}
+
+func (q *Queries) DependencyEditableRelationsRequires(ctx context.Context, sourceDocumentID int64) ([]DependencyEditableRelationsRequiresRow, error) {
+	rows, err := q.db.Query(ctx, dependencyEditableRelationsRequires, sourceDocumentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DependencyEditableRelationsRequiresRow{}
+	for rows.Next() {
+		var i DependencyEditableRelationsRequiresRow
+		if err := rows.Scan(&i.Name, &i.TargetType, &i.TargetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dependencyEditableSnippetsRequiredBy = `-- name: DependencyEditableSnippetsRequiredBy :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.type = 'core/snippet'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.type = 'core/snippet'
+)
+SELECT DISTINCT d.id, d.path, e.name
+FROM editables e
+JOIN documents d ON d.id = e.document_id
+WHERE e.data ->> 'document_id' = $1::text
+`
+
+type DependencyEditableSnippetsRequiredByRow struct {
+	ID   int64
+	Path string
+	Name string
+}
+
+func (q *Queries) DependencyEditableSnippetsRequiredBy(ctx context.Context, targetID string) ([]DependencyEditableSnippetsRequiredByRow, error) {
+	rows, err := q.db.Query(ctx, dependencyEditableSnippetsRequiredBy, targetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DependencyEditableSnippetsRequiredByRow{}
+	for rows.Next() {
+		var i DependencyEditableSnippetsRequiredByRow
+		if err := rows.Scan(&i.ID, &i.Path, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dependencyEditableSnippetsRequires = `-- name: DependencyEditableSnippetsRequires :many
+WITH editables AS (
+  SELECT e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.document_id = $1 AND e.type = 'core/snippet'
+  UNION ALL
+  SELECT e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.document_id = $1 AND e.type = 'core/snippet'
+)
+SELECT DISTINCT (e.data ->> 'document_id')::bigint AS target_id
+FROM editables e
+WHERE e.data ->> 'document_id' ~ '^[1-9][0-9]*$'
+`
+
+// Snippet document links are dependencies in both live and draft content.
+func (q *Queries) DependencyEditableSnippetsRequires(ctx context.Context, sourceDocumentID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, dependencyEditableSnippetsRequires, sourceDocumentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var target_id int64
+		if err := rows.Scan(&target_id); err != nil {
+			return nil, err
+		}
+		items = append(items, target_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dependencyRequiredByEditables = `-- name: DependencyRequiredByEditables :many
 SELECT DISTINCT d.id, d.path, e.name FROM documents d
 JOIN document_editables e ON e.document_id = d.id
 WHERE e.type = 'image' AND e.data ->> 'asset_id' = $1::text
    OR (e.data ? 'asset_ids' AND e.data -> 'asset_ids' ? $1::text)
+   OR CASE WHEN e.type = 'core/pdf' THEN (CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END) ->> 'asset_id' = $1::text ELSE false END
+   OR CASE WHEN e.type = 'core/video' THEN (CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END) ->> 'asset_id' = $1::text ELSE false END
 UNION
 SELECT DISTINCT d.id, d.path, e.name FROM documents d
 JOIN document_editables_draft e ON e.document_id = d.id
 WHERE e.type = 'image' AND e.data ->> 'asset_id' = $1::text
    OR (e.data ? 'asset_ids' AND e.data -> 'asset_ids' ? $1::text)
+   OR CASE WHEN e.type = 'core/pdf' THEN (CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END) ->> 'asset_id' = $1::text ELSE false END
+   OR CASE WHEN e.type = 'core/video' THEN (CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END) ->> 'asset_id' = $1::text ELSE false END
 `
 
 type DependencyRequiredByEditablesRow struct {

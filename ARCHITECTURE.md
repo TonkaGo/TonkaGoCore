@@ -138,6 +138,11 @@ dokumentbezogene Daten unter `.Controller`;
 in der Vorschau ist `Preview` gesetzt. Registrierte Controller
 deaktivieren den SSR-Cache für Seiten und erzwingen `no-store`. Lesende
 Objekthelfer geben ausschließlich veröffentlichte Objekte zurück.
+Renderlets werden separat mit `WithRenderlet` unter einem statischen Namen
+registriert und über `.Doc.Renderlet "name" (dict ...)` aufgerufen. Es gibt
+keine Template-gesteuerte URL-, Controller- oder Action-Auflösung; der
+registrierte Callback erhält nur den aktuellen Dokumentkontext und explizite
+Optionen. Renderlet-Registrierungen deaktivieren den SSR-Cache.
 Optional registrierte Formular-Controller erhalten POSTs erst nach Prüfung
 eines browsergebundenen CSRF-Tokens und eines datenbankgestützten
 Rate-Limits. Die Vorschau löst keine Formularaktionen aus. Formularhelfer
@@ -648,10 +653,19 @@ Template-Set aus `layout.html` und der Seitendatei geparst. Das Layout definiert
 {{ end }}
 ```
 
-### 6.2 Editable-Typen (v1)
+### 6.2 Editable-Typen
 
-`input`, `textarea`, `wysiwyg`, `checkbox`, `select`, `image`, `link`, `relation` (zu Dokument/Asset/Objekt), `block` (wiederholbare Gruppe).
-Weitere (Areablock, Video, Tabelle) kommen später.
+Dokument-Templates verwenden die Methoden von `.Doc`, zum Beispiel
+`.Doc.Input`, `.Doc.Image` und `.Doc.Area`. Unterstützt werden Input,
+Textarea, WYSIWYG, Link, Bild, Select, Checkbox, Mehrfachauswahl, Zahl,
+Datum, Tabelle, PDF, Video, Snippet, Relation, Relationsliste, Renderlet
+und wiederholbare Blöcke (`.Doc.Block`). Blockeinträge speichern stabile
+IDs; ihre Feldnamen sind mit `blockname:id.` verschachtelt und können
+innerhalb des jeweiligen Eintrags mit den üblichen Editable-Methoden
+platziert werden. Templates geben `$block.Marker` und pro Eintrag `.Marker`
+aus, damit das Studio die strukturellen Bedienelemente einsetzen kann.
+`.Doc.Area` stellt Brick-Bereiche bereit; ein separates Pimcore-
+Area-Renderer-/Controller-Modell ist nicht implementiert.
 
 ### 6.3 Umsetzung im Renderer
 

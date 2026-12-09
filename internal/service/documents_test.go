@@ -45,6 +45,155 @@ func mustDocument(t *testing.T, documents *service.DocumentService, siteID, user
 	return document
 }
 
+func TestCheckboxSavePublishAndRestore(t *testing.T) {
+	documents, siteID, userID := newDocumentFixtures(t)
+	document := mustDocument(t, documents, siteID, userID, nil, "checkbox", core.DocumentTypePage)
+	ctx := t.Context()
+	rows := []core.DocumentEditable{
+		{Name: "enabled", Type: core.EditableTypeCheckbox, Data: json.RawMessage(`{"checked":true}`)},
+		{Name: "plugin", Type: "checkbox", Data: json.RawMessage(`{"value":"custom"}`)},
+	}
+	version, err := documents.SaveEditables(ctx, adminAccess(), userID, document.ID, rows)
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	rows[0].Data = json.RawMessage(`{"checked":false}`)
+	if _, err := documents.Publish(ctx, adminAccess(), userID, document.ID, rows); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+	if _, err := documents.RestoreVersion(ctx, adminAccess(), userID, document.ID, version); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	restored, err := documents.WorkingEditables(ctx, adminAccess(), document.ID)
+	if err != nil || len(restored) != 2 || restored[0].Type != core.EditableTypeCheckbox {
+		t.Fatalf("restored = %+v, %v", restored, err)
+	}
+	var data map[string]any
+	if err := json.Unmarshal(restored[0].Data, &data); err != nil || data["checked"] != true {
+		t.Fatalf("restored checkbox = %s, %v", restored[0].Data, err)
+	}
+	if restored[1].Type != "checkbox" {
+		t.Fatalf("plugin type changed: %+v", restored[1])
+	}
+	for _, invalid := range []string{`{"checked":"false"}`, `{"checked":null}`, `{}`, `[]`} {
+		bad := []core.DocumentEditable{{Name: "enabled", Type: core.EditableTypeCheckbox, Data: json.RawMessage(invalid)}}
+		if _, err := documents.SaveEditables(ctx, adminAccess(), userID, document.ID, bad); !errors.Is(err, core.ErrInvalid) {
+			t.Fatalf("save %s = %v", invalid, err)
+		}
+		if _, err := documents.Publish(ctx, adminAccess(), userID, document.ID, bad); !errors.Is(err, core.ErrInvalid) {
+			t.Fatalf("publish %s = %v", invalid, err)
+		}
+	}
+}
+
+func TestMultiselectAndTableSavePublishRestore(t *testing.T) {
+	documents, siteID, userID := newDocumentFixtures(t)
+	document := mustDocument(t, documents, siteID, userID, nil, "new-editables", core.DocumentTypePage)
+	ctx := t.Context()
+	rows := []core.DocumentEditable{
+		{Name: "selection", Type: "core/multiselect", Data: json.RawMessage(`{"values":["b","a"]}`)},
+		{Name: "table", Type: "core/table", Data: json.RawMessage(`{"data":[["a","b"]]}`)},
+		{Name: "plugin", Type: "table", Data: json.RawMessage(`{"custom":true}`)},
+	}
+	version, err := documents.SaveEditables(ctx, adminAccess(), userID, document.ID, rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows[0].Data = json.RawMessage(`{"values":[]}`)
+	rows[1].Data = json.RawMessage(`{"data":[]}`)
+	if _, err := documents.Publish(ctx, adminAccess(), userID, document.ID, rows); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := documents.RestoreVersion(ctx, adminAccess(), userID, document.ID, version); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := documents.WorkingEditables(ctx, adminAccess(), document.ID)
+	if err != nil || len(restored) != 3 {
+		t.Fatalf("restore: %+v, %v", restored, err)
+	}
+	byName := make(map[string]core.DocumentEditable, len(restored))
+	for _, row := range restored {
+		byName[row.Name] = row
+	}
+	var selected struct {
+		Values []string `json:"values"`
+	}
+	if err := json.Unmarshal(byName["selection"].Data, &selected); err != nil || len(selected.Values) != 2 || selected.Values[0] != "b" {
+		t.Fatalf("selection: %s, %v", byName["selection"].Data, err)
+	}
+	var table struct {
+		Data [][]string `json:"data"`
+	}
+	if err := json.Unmarshal(byName["table"].Data, &table); err != nil || len(table.Data) != 1 || len(table.Data[0]) != 2 || table.Data[0][1] != "b" {
+		t.Fatalf("table: %s, %v", byName["table"].Data, err)
+	}
+	for _, bad := range []core.DocumentEditable{
+		{Name: "selection", Type: "core/multiselect", Data: json.RawMessage(`{"values":[1]}`)},
+		{Name: "table", Type: "core/table", Data: json.RawMessage(`{"data":[["a"],["b","c"]]}`)},
+	} {
+		if _, err := documents.SaveEditables(ctx, adminAccess(), userID, document.ID, []core.DocumentEditable{bad}); !errors.Is(err, core.ErrInvalid) {
+			t.Fatalf("save invalid %s: %v", bad.Type, err)
+		}
+		if _, err := documents.Publish(ctx, adminAccess(), userID, document.ID, []core.DocumentEditable{bad}); !errors.Is(err, core.ErrInvalid) {
+			t.Fatalf("publish invalid %s: %v", bad.Type, err)
+		}
+	}
+}
+
+func TestNumericDateSavePublishRestore(t *testing.T) {
+	documents, siteID, userID := newDocumentFixtures(t)
+	document := mustDocument(t, documents, siteID, userID, nil, "numeric-date", core.DocumentTypePage)
+	ctx := t.Context()
+	rows := []core.DocumentEditable{
+		{Name: "number", Type: "core/numeric", Data: json.RawMessage(`"{\"value\":0}"`)},
+		{Name: "date", Type: "core/date", Data: json.RawMessage(`"{\"value\":\"2024-02-29\"}"`)},
+		{Name: "plugin", Type: "numeric", Data: json.RawMessage(`{"custom":true}`)},
+	}
+	version, err := documents.SaveEditables(ctx, adminAccess(), userID, document.ID, rows)
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	rows[0].Data = json.RawMessage(`{"value":null}`)
+	rows[1].Data = json.RawMessage(`{"value":"2025-01-01"}`)
+	if _, err := documents.Publish(ctx, adminAccess(), userID, document.ID, rows); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+	if _, err := documents.RestoreVersion(ctx, adminAccess(), userID, document.ID, version); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	restored, err := documents.WorkingEditables(ctx, adminAccess(), document.ID)
+	if err != nil || len(restored) != 3 {
+		t.Fatalf("restore: %+v, %v", restored, err)
+	}
+	values := make(map[string]core.DocumentEditable, len(restored))
+	for _, row := range restored {
+		values[row.Name] = row
+	}
+	var number struct {
+		Value *float64 `json:"value"`
+	}
+	if err := json.Unmarshal(values["number"].Data, &number); err != nil || number.Value == nil || *number.Value != 0 {
+		t.Fatalf("restored number: %s, %v", values["number"].Data, err)
+	}
+	var date struct {
+		Value string `json:"value"`
+	}
+	if err := json.Unmarshal(values["date"].Data, &date); err != nil || date.Value != "2024-02-29" {
+		t.Fatalf("restored date: %s, %v", values["date"].Data, err)
+	}
+	for _, bad := range []core.DocumentEditable{
+		{Name: "number", Type: "core/numeric", Data: json.RawMessage(`{"value":"bad"}`)},
+		{Name: "date", Type: "core/date", Data: json.RawMessage(`{"value":"2023-02-29"}`)},
+	} {
+		if _, err := documents.SaveEditables(ctx, adminAccess(), userID, document.ID, []core.DocumentEditable{bad}); !errors.Is(err, core.ErrInvalid) {
+			t.Fatalf("save invalid %s: %v", bad.Type, err)
+		}
+		if _, err := documents.Publish(ctx, adminAccess(), userID, document.ID, []core.DocumentEditable{bad}); !errors.Is(err, core.ErrInvalid) {
+			t.Fatalf("publish invalid %s: %v", bad.Type, err)
+		}
+	}
+}
+
 func TestUpdateSettingsValidatesLinkTargets(t *testing.T) {
 	documents, siteID, userID := newDocumentFixtures(t)
 	link := mustDocument(t, documents, siteID, userID, nil, "extern", core.DocumentTypeLink)

@@ -8,6 +8,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"strings"
@@ -37,19 +38,10 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
 			return
 		}
-		editables, err := state.Documents.Editables(r.Context(), access, id)
+		editables, err := state.Documents.WorkingEditables(r.Context(), access, id)
 		if err != nil {
 			respondError(w, r, err)
 			return
-		}
-		// Editors see the working draft on top of the live state.
-		draft, err := state.Documents.ListEditablesDraft(r.Context(), access, id)
-		if err != nil {
-			respondError(w, r, err)
-			return
-		}
-		if len(draft) > 0 {
-			editables = draft
 		}
 
 		templateName := document.Template
@@ -59,6 +51,15 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		layoutName := "site/layout.html"
 
 		view := render.NewDocumentView(r.Context(), editables, state.Bricks, state.Editables, previewAssetURL, true, state.Objects)
+		view.SetRenderletRenderer(func(name string, options map[string]any) (template.HTML, error) {
+			return state.Renderlets.Execute(r.Context(), name, site.RenderletRequest{
+				Page: site.PageRequest{
+					DocumentID: document.ID, Path: document.Path, Language: document.Language, Preview: true,
+					Objects: service.NewPageObjectReader(state.Objects),
+				},
+				Options: options,
+			})
+		})
 		view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 			if state.Assets == nil {
 				return nil, fmt.Errorf("asset service unavailable")
@@ -95,6 +96,19 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 				return
 			}
 			data["Controller"] = controllerData
+		}
+
+		_, err = render.PrepareSnippets(view, document.ID, templates, data, func(ctx context.Context, id int64) (*core.Document, []core.DocumentEditable, error) {
+			target, err := state.Documents.Get(ctx, access, id)
+			if err != nil || target == nil {
+				return target, nil, err
+			}
+			rows, err := state.Documents.WorkingEditables(ctx, access, id)
+			return target, rows, err
+		})
+		if err != nil {
+			respondError(w, r, err)
+			return
 		}
 
 		var html string
