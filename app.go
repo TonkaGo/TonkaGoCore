@@ -411,6 +411,17 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 			if strings.HasPrefix(document.Template, "site/emails/") {
 				view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables,
 					func(id, _ string) string { return "/asset/" + id }, false, state.Objects)
+				emailLanguages, langErr := state.Languages.List(ctx)
+				if langErr != nil {
+					emailLanguages = nil
+				}
+				view.SetLanguageSupport(render.BuildLanguageSupport(emailLanguages,
+					func(code string) ([]core.Translation, error) {
+						return state.Settings.TranslationsByLanguage(ctx, code)
+					},
+					func(key string) string { return state.Settings.ValueOf(ctx, key) },
+					document.Language,
+				))
 				view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 					return state.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
 				})
@@ -432,6 +443,21 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 			}
 			return output, err
 		}, documents)
+	// Debug mail redirect: an explicit ENV value always wins; the
+	// studio setting applies when no ENV redirect is set.
+	envDebugTo := config.MailDebugTo
+	state.Mails.SetDebugRedirect(func(ctx context.Context) ([]string, string, error) {
+		if envDebugTo != "" {
+			recipients, err := service.ParseDebugRecipients(envDebugTo)
+			return recipients, "env", err
+		}
+		value := state.Settings.ValueOf(ctx, "mail.debug_to")
+		if strings.TrimSpace(value) == "" {
+			return nil, "", nil
+		}
+		recipients, err := service.ParseDebugRecipients(value)
+		return recipients, "studio", err
+	})
 	documents.SetSchedulesCleanup(state.Schedules.CleanupElement)
 	documents.SetBricks(bricksRegistry)
 	objects.SetSchedulesCleanup(state.Schedules.CleanupElement)

@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -30,6 +31,45 @@ type ObjectLister interface {
 	ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error)
 }
 
+// LanguageSupport carries the display-language resolution of one render
+// (§5.2, system settings): the language of the document, the fallback
+// chains of the language settings, the preloaded translation texts and
+// the translation debug flag.
+type LanguageSupport struct {
+	Language string
+	// Fallbacks maps every configured language to its ordered fallback
+	// chain (languages table).
+	Fallbacks map[string][]string
+	// Texts maps language -> key -> text, preloaded for the render
+	// language and its fallback chain.
+	Texts             map[string]map[string]string
+	DefaultLanguage   string
+	DebugTranslations bool
+}
+
+// Chain returns the display chain of one language: the language itself,
+// its fallbacks and finally the default language.
+func (s LanguageSupport) Chain(language string) []string {
+	chain := []string{}
+	if language != "" {
+		chain = append(chain, language)
+	}
+	seen := map[string]bool{}
+	for _, code := range chain {
+		seen[code] = true
+	}
+	for _, code := range s.Fallbacks[language] {
+		if !seen[code] {
+			seen[code] = true
+			chain = append(chain, code)
+		}
+	}
+	if s.DefaultLanguage != "" && !seen[s.DefaultLanguage] {
+		chain = append(chain, s.DefaultLanguage)
+	}
+	return chain
+}
+
 // DocumentView carries the document's editables plus the extension
 // registries into the template.
 type DocumentView struct {
@@ -42,9 +82,17 @@ type DocumentView struct {
 	ctx               context.Context
 	assetFolderImages func(context.Context, int64) ([]int64, error)
 	responsiveSources func(context.Context, string, string) (AssetSources, error)
+	languageSupport   *LanguageSupport
 	usedBricks        []string
 	seenBricks        map[string]bool
 	brickAssets       map[string]*core.BrickType
+}
+
+// SetLanguageSupport wires the language fallback and translation
+// resolution (optional; without it .T resolves nothing and localized
+// object values render raw).
+func (v *DocumentView) SetLanguageSupport(support LanguageSupport) {
+	v.languageSupport = &support
 }
 
 // trackBrick records one used brick type for the asset collection.
@@ -564,6 +612,8 @@ type ObjectEntry struct {
 	ClassKey  string
 	Published bool
 	Data      map[string]any
+	// language carries the render language support for Localized.
+	language *LanguageSupport
 }
 
 // ObjectList is one page of objects with pagination metadata.
@@ -576,7 +626,7 @@ type ObjectList struct {
 }
 
 // entryOf maps a summary into the template shape.
-func entryOf(summary core.ObjectSummary) ObjectEntry {
+func entryOf(summary core.ObjectSummary, support *LanguageSupport) ObjectEntry {
 	data := map[string]any{}
 	_ = json.Unmarshal(summary.Data, &data)
 	return ObjectEntry{
@@ -586,7 +636,76 @@ func entryOf(summary core.ObjectSummary) ObjectEntry {
 		ClassKey:  summary.ClassKey,
 		Published: summary.Published,
 		Data:      data,
+		language:  support,
 	}
+}
+
+// Localized resolves one object field for the render language with the
+// configured fallback chain (display-only: stored values stay
+// untouched). Non-localized values pass through. Empty values resolve
+// through the chain; a value in an unlisted language is the last resort.
+func (o ObjectEntry) Localized(name string) any {
+	raw, ok := o.Data[name]
+	if !ok {
+		return ""
+	}
+	values, isMap := raw.(map[string]any)
+	if !isMap {
+		return raw
+	}
+	if o.language == nil {
+		return firstNonEmptyLocalized(values)
+	}
+	for _, code := range o.language.Chain(o.language.Language) {
+		if value, ok := values[code]; ok && !isEmptyLocalized(value) {
+			return value
+		}
+	}
+	return firstNonEmptyLocalized(values)
+}
+
+func isEmptyLocalized(value any) bool {
+	text, isString := value.(string)
+	return value == nil || (isString && strings.TrimSpace(text) == "")
+}
+
+func firstNonEmptyLocalized(values map[string]any) any {
+	names := make([]string, 0, len(values))
+	for name := range values {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if value := values[name]; !isEmptyLocalized(value) {
+			return value
+		}
+	}
+	return ""
+}
+
+// T resolves one translation text for the render language through the
+// fallback chain (§5.2). Unknown keys render empty; with the debug
+// switch the key prefixes the text so missing translations are visible.
+func (v *DocumentView) T(key string) string {
+	if v.languageSupport == nil {
+		return ""
+	}
+	for _, code := range v.languageSupport.Chain(v.languageSupport.Language) {
+		if text, ok := v.languageSupport.Texts[code][key]; ok {
+			return v.markTranslation(key, text)
+		}
+	}
+	return v.markTranslation(key, "")
+}
+
+func (v *DocumentView) markTranslation(key, text string) string {
+	if v.languageSupport == nil || !v.languageSupport.DebugTranslations {
+		return text
+	}
+	if text == "" {
+		return "[" + key + "]"
+	}
+	return "[" + key + "] " + text
 }
 
 func (v *DocumentView) numberOf(key string, options []Options) int64 {
@@ -673,7 +792,7 @@ func (v *DocumentView) Objects(classKey string, options ...Options) *ObjectList 
 		Pages:   page.Pages,
 	}
 	for _, summary := range page.Items {
-		list.Items = append(list.Items, entryOf(summary))
+		list.Items = append(list.Items, entryOf(summary, v.languageSupport))
 	}
 	return list
 }
@@ -692,7 +811,7 @@ func (v *DocumentView) ObjectByID(id any) *ObjectEntry {
 	if err != nil || summary == nil {
 		return nil
 	}
-	entry := entryOf(*summary)
+	entry := entryOf(*summary, v.languageSupport)
 	return &entry
 }
 
@@ -706,6 +825,6 @@ func (v *DocumentView) ObjectByPath(path string) *ObjectEntry {
 	if err != nil || summary == nil {
 		return nil
 	}
-	entry := entryOf(*summary)
+	entry := entryOf(*summary, v.languageSupport)
 	return &entry
 }

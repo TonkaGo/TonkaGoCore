@@ -27,15 +27,31 @@ type SettingsStore interface {
 type SystemSetting struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
-	// Kind limits the input: "text" or "date_format".
+	// Kind limits the input: "text", "checkbox", "number", "mail_list"
+	// or "date_format".
 	Kind string `json:"kind"`
+	// Min/Max bound number settings (nil = unbounded).
+	Min *int `json:"min,omitempty"`
+	Max *int `json:"max,omitempty"`
 }
+
+// intPointer is a small helper for the catalog bounds.
+func intPointer(value int) *int { return &value }
 
 // systemSettingCatalog is the whitelist of editable settings; everything
 // else is read-only (no arbitrary key injection).
 var systemSettingCatalog = []SystemSetting{
 	{Key: "site_name", Label: "Name der Site", Kind: "text"},
 	{Key: "date_format", Label: "Datumsformat", Kind: "date_format"},
+	{Key: "translations.debug", Label: "Übersetzungen markieren (Debug)", Kind: "checkbox"},
+	{Key: "mail.debug_to", Label: "Debug-E-Mail-Adressen", Kind: "mail_list"},
+	{Key: "versions.keep_steps_documents", Label: "Dokumente: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500)},
+	{Key: "versions.keep_days_documents", Label: "Dokumente: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
+	{Key: "versions.keep_steps_assets", Label: "Assets: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500)},
+	{Key: "versions.keep_days_assets", Label: "Assets: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
+	{Key: "versions.keep_steps_objects", Label: "Objekte: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500)},
+	{Key: "versions.keep_days_objects", Label: "Objekte: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
+	{Key: "tree.page_size", Label: "Einträge pro Baumseite", Kind: "number", Min: intPointer(10), Max: intPointer(100)},
 }
 
 // SystemSettingCatalog returns the editable settings metadata.
@@ -116,16 +132,113 @@ func (s *SettingsService) UpdateSetting(ctx context.Context, access core.UserAcc
 	if entry == nil {
 		return fmt.Errorf("%w: unknown setting %s", core.ErrNotFound, key)
 	}
+	if err := validateSettingValue(entry, value); err != nil {
+		return err
+	}
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return &ValidationError{Message: "Ungültiger Wert.", Fields: map[string][]string{"value": {"invalid"}}}
 	}
-	if entry.Kind == "date_format" {
+	return s.store.Upsert(ctx, key, encoded)
+}
+
+// validateSettingValue checks the value shape per kind.
+func validateSettingValue(entry *SystemSetting, value any) error {
+	fields := map[string][]string{}
+	switch entry.Kind {
+	case "date_format":
 		if text, ok := value.(string); !ok || text == "" {
-			return &ValidationError{Message: "Datumsformat erforderlich.", Fields: map[string][]string{"value": {"required"}}}
+			fields["value"] = []string{"required"}
+		}
+	case "checkbox":
+		if _, ok := value.(bool); !ok {
+			fields["value"] = []string{"invalid"}
+		}
+	case "number":
+		number, ok := value.(float64)
+		if !ok {
+			fields["value"] = []string{"invalid"}
+			break
+		}
+		if entry.Min != nil && number < float64(*entry.Min) {
+			fields["value"] = []string{"min"}
+		}
+		if entry.Max != nil && number > float64(*entry.Max) {
+			fields["value"] = []string{"max"}
+		}
+	case "mail_list":
+		text, ok := value.(string)
+		if !ok {
+			fields["value"] = []string{"invalid"}
+			break
+		}
+		for _, address := range strings.Split(text, ",") {
+			address = strings.TrimSpace(address)
+			if address == "" {
+				continue
+			}
+			if !validMailbox(address) {
+				fields["value"] = append(fields["value"], "invalid_mailbox")
+			}
 		}
 	}
-	return s.store.Upsert(ctx, key, encoded)
+	if len(fields) > 0 {
+		return &ValidationError{Message: "Ungültiger Wert.", Fields: fields}
+	}
+	return nil
+}
+
+// BoolOf reads one setting as boolean (false when missing or not a
+// boolean).
+func (s *SettingsService) BoolOf(ctx context.Context, key string) bool {
+	raw, ok := s.rawValue(ctx, key)
+	if !ok {
+		return false
+	}
+	value, err := json.Marshal(raw)
+	if err != nil {
+		return false
+	}
+	var parsed bool
+	if json.Unmarshal(value, &parsed) != nil {
+		return false
+	}
+	return parsed
+}
+
+// IntOf reads one setting as integer (0 when missing or out of range).
+func (s *SettingsService) IntOf(ctx context.Context, key string) (int, bool) {
+	raw, ok := s.rawValue(ctx, key)
+	if !ok {
+		return 0, false
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return 0, false
+	}
+	var parsed int
+	if json.Unmarshal(encoded, &parsed) != nil {
+		return 0, false
+	}
+	return parsed, true
+}
+
+// rawValue loads the stored value of one setting.
+func (s *SettingsService) rawValue(ctx context.Context, key string) (any, bool) {
+	rows, err := s.store.List(ctx)
+	if err != nil {
+		return nil, false
+	}
+	for _, row := range rows {
+		if row.Key != key {
+			continue
+		}
+		var value any
+		if json.Unmarshal(row.Value, &value) == nil {
+			return value, true
+		}
+	}
+	return nil, false
 }
 
 // Translations returns every shared translation text.
