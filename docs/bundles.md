@@ -111,7 +111,56 @@ Zusätzlich zu den festen Methoden (`.Input`, `.Textarea`, `.Wysiwyg`,
 `.Image`, `.Link`, …) platziert `.Doc.Custom "<type>" "<name>"` jeden
 Registry-Typ — auch Ordner-Erweiterungen aus
 `TONKAGO_EDITABLES_DIR` (Beispiel im Skeleton:
-`scripts/ext-demo-setup.sh` legt `demo_quote` an).
+`scripts/ext-demo-setup.sh` legt `demo_quote` an). Das Editable-Manifest
+kann `editor_kind` setzen (`textarea`, `select`, …); der Renderer führt
+es im Editmode-Marker als `data-tonkago-editor-kind` mit, und der
+Studio-Iframe-Editor leitet daraus das generische Widget ab (unbekannte
+Typen ohne Angabe erhalten ein Textfeld).
+
+## iframe-Bridge (Studio-Dienste für Plugin-Seiten)
+
+Bundle-Admin-Seiten laufen in same-origin iframes
+(`/admin/plugins/<key>/...`). Die Studio-Shell beantwortet
+postMessage-Anfragen mit dem Protokoll-Umschlag
+`{ "tonkago-bridge": true, version: 1, action, nonce, payload }` —
+nur von derselben Origin, nur mit Umschlag. Aktionen:
+
+| Action | Payload | Antwort |
+|---|---|---|
+| `ping` | – | `{ version: 1 }` |
+| `session` | – | `{user_id, username, display_name, is_admin, perspective, permissions: []}` — das CSRF-Token wird nie über die Bridge übergeben |
+| `toast` | `{message, kind?: "info"\|"success"\|"error"}` | zeigt einen Toast in der Studio-Shell |
+| `refresh` | – | aktualisiert die Bäume (dasselbe Signal wie der SSE-Hub) |
+| `open` | `{kind: "document"\|"asset"\|"object", id}` | öffnet das Element als Workspace-Tab |
+| `select` | `{kinds?: [...]}` | öffnet den Element-Selector und liefert `{kind, id, path}` oder `null` |
+
+Hilfsfunktion für Plugin-Seiten (selbst in die Bundle-Seite kopieren):
+
+```js
+function bridge(action, payload, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const nonce = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const onReply = (event) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data;
+      if (data?.["tonkago-bridge"] !== true || data.reply !== nonce) return;
+      window.removeEventListener("message", onReply);
+      data.ok ? resolve(data.payload) : reject(new Error(data.message));
+    };
+    window.addEventListener("message", onReply);
+    window.parent.postMessage(
+      { "tonkago-bridge": true, version: 1, action, nonce, payload },
+      window.location.origin,
+    );
+    setTimeout(() => { window.removeEventListener("message", onReply); reject(new Error("bridge timeout")); }, timeoutMs);
+  });
+}
+// bridge("toast", { message: "Gespeichert", kind: "success" });
+// bridge("select", { kinds: ["object"] }).then((picked) => { ... });
+```
+
+Berechtigungen werden serverseitig über `bundle.Host.Can` geprüft, nicht
+im Iframe; `session` dient nur der Anzeige.
 
 ## End-to-End-Nachweis
 
