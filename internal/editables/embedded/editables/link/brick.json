@@ -3,6 +3,14 @@
   "label": "Link",
   "fields": [
     { "name": "target", "type": "input", "label": "Ziel-URL" },
-    { "name": "label", "type": "input", "label": "Beschriftung" }
+    { "name": "label", "type": "input", "label": "Beschriftung" },
+    { "name": "window", "type": "input", "label": "Ziel" },
+    { "name": "parameters", "type": "input", "label": "Parameter" },
+    { "name": "anchor", "type": "input", "label": "Anker" },
+    { "name": "title", "type": "input", "label": "Titel" },
+    { "name": "accesskey", "type": "input", "label": "Zugriffstaste" },
+    { "name": "rel", "type": "input", "label": "Relation" },
+    { "name": "tabindex", "type": "input", "label": "Tabindex" },
+    { "name": "class", "type": "input", "label": "Klasse" }
   ]
 }

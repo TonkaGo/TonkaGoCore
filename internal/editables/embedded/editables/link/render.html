@@ -1,1 +1,1 @@
-<a class="tonkago-editable-link" href="{{ .target }}">{{ .label }}</a>
+<a class="tonkago-editable-link{{ with .class }} {{ . }}{{ end }}" href="{{ if .href }}{{ .href }}{{ else }}{{ .target }}{{ end }}"{{ with .window }} target="{{ . }}"{{ if eq . "_blank" }}{{ if not $.rel }} rel="noopener"{{ end }}{{ end }}{{ end }}{{ with .title }} title="{{ . }}"{{ end }}{{ with .accesskey }} accesskey="{{ . }}"{{ end }}{{ with .rel }} rel="{{ . }}"{{ end }}{{ with .tabindex }} tabindex="{{ . }}"{{ end }}>{{ .label }}</a>
