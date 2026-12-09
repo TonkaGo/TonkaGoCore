@@ -123,7 +123,7 @@ func (q *Queries) DeleteSiteDomains(ctx context.Context, siteID int64) error {
 }
 
 const findSiteByDomain = `-- name: FindSiteByDomain :one
-SELECT sites.id, sites.key, sites.name, sites.default_language, sites.root_document_id, sites.domains, sites.error_document_id, sites.redirect_to_main_domain, sites.error_documents, sites.is_default, sites.revision FROM sites JOIN site_domains ON site_domains.site_id = sites.id
+SELECT sites.id, sites.key, sites.name, sites.default_language, sites.root_document_id, sites.domains, sites.error_document_id, sites.redirect_to_main_domain, sites.error_documents, sites.is_default, sites.revision, sites.redirect_unknown_domains FROM sites JOIN site_domains ON site_domains.site_id = sites.id
 WHERE site_domains.domain = lower($1::text)
 `
 
@@ -142,6 +142,7 @@ func (q *Queries) FindSiteByDomain(ctx context.Context, host string) (Site, erro
 		&i.ErrorDocuments,
 		&i.IsDefault,
 		&i.Revision,
+		&i.RedirectUnknownDomains,
 	)
 	return i, err
 }
@@ -233,7 +234,7 @@ func (q *Queries) GetDocumentByPath(ctx context.Context, path string) (Document,
 }
 
 const getSiteByID = `-- name: GetSiteByID :one
-SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision FROM sites WHERE id = $1
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains FROM sites WHERE id = $1
 `
 
 func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
@@ -251,6 +252,7 @@ func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
 		&i.ErrorDocuments,
 		&i.IsDefault,
 		&i.Revision,
+		&i.RedirectUnknownDomains,
 	)
 	return i, err
 }
@@ -330,7 +332,7 @@ INSERT INTO sites (key, name, default_language, root_document_id, domains,
 VALUES ($1, $2, $3,
   $4, $5, $6,
   $7, $8, $9)
-RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision
+RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains
 `
 
 type InsertSiteParams struct {
@@ -370,6 +372,7 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		&i.ErrorDocuments,
 		&i.IsDefault,
 		&i.Revision,
+		&i.RedirectUnknownDomains,
 	)
 	return i, err
 }
@@ -563,7 +566,7 @@ func (q *Queries) ListRootDocuments(ctx context.Context) ([]Document, error) {
 }
 
 const listSites = `-- name: ListSites :many
-SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision FROM sites ORDER BY id
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains FROM sites ORDER BY id
 `
 
 func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
@@ -587,6 +590,7 @@ func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
 			&i.ErrorDocuments,
 			&i.IsDefault,
 			&i.Revision,
+			&i.RedirectUnknownDomains,
 		); err != nil {
 			return nil, err
 		}
@@ -945,7 +949,7 @@ UPDATE sites SET
   name = COALESCE($7, name),
   default_language = COALESCE($8, default_language)
 WHERE id = $9 AND revision = $10
-RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision
+RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains
 `
 
 type UpdateSiteParams struct {
@@ -987,6 +991,7 @@ func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, e
 		&i.ErrorDocuments,
 		&i.IsDefault,
 		&i.Revision,
+		&i.RedirectUnknownDomains,
 	)
 	return i, err
 }

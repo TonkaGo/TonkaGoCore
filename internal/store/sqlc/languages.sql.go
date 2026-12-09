@@ -42,7 +42,7 @@ func (q *Queries) GetDefaultLanguage(ctx context.Context) (string, error) {
 }
 
 const getLanguage = `-- name: GetLanguage :one
-SELECT code, name, is_default, active, fallback
+SELECT code, name, is_default, active, fallbacks, is_mandatory
 FROM languages WHERE code = $1
 `
 
@@ -54,23 +54,25 @@ func (q *Queries) GetLanguage(ctx context.Context, code string) (Language, error
 		&i.Name,
 		&i.IsDefault,
 		&i.Active,
-		&i.Fallback,
+		&i.Fallbacks,
+		&i.IsMandatory,
 	)
 	return i, err
 }
 
 const insertLanguage = `-- name: InsertLanguage :one
-INSERT INTO languages (code, name, is_default, active, fallback)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING code, name, is_default, active, fallback
+INSERT INTO languages (code, name, is_default, active, fallbacks, is_mandatory)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING code, name, is_default, active, fallbacks, is_mandatory
 `
 
 type InsertLanguageParams struct {
-	Code      string
-	Name      string
-	IsDefault bool
-	Active    bool
-	Fallback  *string
+	Code        string
+	Name        string
+	IsDefault   bool
+	Active      bool
+	Fallbacks   []byte
+	IsMandatory bool
 }
 
 func (q *Queries) InsertLanguage(ctx context.Context, arg InsertLanguageParams) (Language, error) {
@@ -79,7 +81,8 @@ func (q *Queries) InsertLanguage(ctx context.Context, arg InsertLanguageParams) 
 		arg.Name,
 		arg.IsDefault,
 		arg.Active,
-		arg.Fallback,
+		arg.Fallbacks,
+		arg.IsMandatory,
 	)
 	var i Language
 	err := row.Scan(
@@ -87,13 +90,14 @@ func (q *Queries) InsertLanguage(ctx context.Context, arg InsertLanguageParams) 
 		&i.Name,
 		&i.IsDefault,
 		&i.Active,
-		&i.Fallback,
+		&i.Fallbacks,
+		&i.IsMandatory,
 	)
 	return i, err
 }
 
 const listLanguages = `-- name: ListLanguages :many
-SELECT code, name, is_default, active, fallback
+SELECT code, name, is_default, active, fallbacks, is_mandatory
 FROM languages
 ORDER BY is_default DESC, code
 `
@@ -112,7 +116,8 @@ func (q *Queries) ListLanguages(ctx context.Context) ([]Language, error) {
 			&i.Name,
 			&i.IsDefault,
 			&i.Active,
-			&i.Fallback,
+			&i.Fallbacks,
+			&i.IsMandatory,
 		); err != nil {
 			return nil, err
 		}
@@ -125,17 +130,18 @@ func (q *Queries) ListLanguages(ctx context.Context) ([]Language, error) {
 }
 
 const updateLanguage = `-- name: UpdateLanguage :one
-UPDATE languages SET name = $2, is_default = $3, active = $4, fallback = $5
+UPDATE languages SET name = $2, is_default = $3, active = $4, fallbacks = $5, is_mandatory = $6
 WHERE code = $1
-RETURNING code, name, is_default, active, fallback
+RETURNING code, name, is_default, active, fallbacks, is_mandatory
 `
 
 type UpdateLanguageParams struct {
-	Code      string
-	Name      string
-	IsDefault bool
-	Active    bool
-	Fallback  *string
+	Code        string
+	Name        string
+	IsDefault   bool
+	Active      bool
+	Fallbacks   []byte
+	IsMandatory bool
 }
 
 func (q *Queries) UpdateLanguage(ctx context.Context, arg UpdateLanguageParams) (Language, error) {
@@ -144,7 +150,8 @@ func (q *Queries) UpdateLanguage(ctx context.Context, arg UpdateLanguageParams) 
 		arg.Name,
 		arg.IsDefault,
 		arg.Active,
-		arg.Fallback,
+		arg.Fallbacks,
+		arg.IsMandatory,
 	)
 	var i Language
 	err := row.Scan(
@@ -152,7 +159,8 @@ func (q *Queries) UpdateLanguage(ctx context.Context, arg UpdateLanguageParams) 
 		&i.Name,
 		&i.IsDefault,
 		&i.Active,
-		&i.Fallback,
+		&i.Fallbacks,
+		&i.IsMandatory,
 	)
 	return i, err
 }

@@ -66,6 +66,7 @@ type ObjectService struct {
 	assets      RelationAssetLookup
 	documents   RelationDocumentLookup
 	languages   DefaultLanguageProvider
+	mandatory   MandatoryLanguagesProvider
 	collections CollectionDefinitionLookup
 	emit        func(events.Event)
 	extras      extrasCleaner
@@ -112,6 +113,19 @@ func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, clas
 
 func (s *ObjectService) SetDefaultLanguageProvider(provider DefaultLanguageProvider) {
 	s.languages = provider
+}
+
+// MandatoryLanguagesProvider resolves the mandatory language codes
+// (languages flagged in the language settings); wired after
+// construction.
+type MandatoryLanguagesProvider interface {
+	MandatoryLanguages(ctx context.Context) ([]string, error)
+}
+
+// SetMandatoryLanguages wires the mandatory language check (optional;
+// without it no mandatory validation runs).
+func (s *ObjectService) SetMandatoryLanguages(provider MandatoryLanguagesProvider) {
+	s.mandatory = provider
 }
 
 // SetRecycleBin wires the recycle bin snapshot writer (optional).
@@ -1057,6 +1071,9 @@ func (s *ObjectService) prepareCommand(ctx context.Context, access core.UserAcce
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
+	if err := s.validateMandatoryLanguages(ctx, class, normalized.(map[string]any)); err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
 	if err := s.validateCollectionEntries(ctx, class, normalized.(map[string]any)); err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
@@ -1076,6 +1093,69 @@ func (s *ObjectService) prepareCommand(ctx context.Context, access core.UserAcce
 	command.ContentHash = hash
 	command.Relations = relations
 	return command, nil
+}
+
+// validateMandatoryLanguages enforces the mandatory language rule
+// (§5.2): a localized field marked required in its class must carry a
+// non-empty value in every mandatory language. Save, restore and
+// publish all run through prepareCommand, so enforcement covers every
+// write path.
+func (s *ObjectService) validateMandatoryLanguages(ctx context.Context, class fields.ClassDefinition, data map[string]any) error {
+	if s.mandatory == nil {
+		return nil
+	}
+	mandatory, err := s.mandatory.MandatoryLanguages(ctx)
+	if err != nil {
+		return fmt.Errorf("mandatory languages: %w", err)
+	}
+	if len(mandatory) == 0 {
+		return nil
+	}
+	fields := map[string][]string{}
+	missingMessage := ""
+	for i := range class.Fields {
+		field := &class.Fields[i]
+		if !field.Required || !field.Localized {
+			continue
+		}
+		raw, present := data[field.Name]
+		if !present {
+			fields[field.Name] = append(fields[field.Name], mandatory...)
+			if missingMessage == "" {
+				missingMessage = fmt.Sprintf("Pflichtfeld %s fehlt in: %s", field.Name, strings.Join(mandatory, ", "))
+			}
+			continue
+		}
+		values, ok := raw.(map[string]any)
+		if !ok {
+			continue // the shape validator reports this
+		}
+		for _, language := range mandatory {
+			value, present := values[language]
+			if !present || isEmptyValue(value) {
+				fields[field.Name] = append(fields[field.Name], language)
+				if missingMessage == "" {
+					missingMessage = fmt.Sprintf("Pflichtfeld %s fehlt in: %s", field.Name, language)
+				}
+			}
+		}
+	}
+	if len(fields) > 0 {
+		return &ValidationError{Message: missingMessage, Fields: fields}
+	}
+	return nil
+}
+
+// isEmptyValue reports whether a localized entry counts as unfilled.
+func isEmptyValue(value any) bool {
+	switch typed := value.(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(typed) == ""
+	default:
+		return false
+	}
 }
 
 // validateCollectionEntries validates the entry data of fieldcollection

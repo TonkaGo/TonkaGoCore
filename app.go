@@ -257,6 +257,9 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	languageStore := store.NewLanguages(queries)
 	languages := service.NewLanguageService(languageStore)
 	objects.SetDefaultLanguageProvider(languageStore)
+	// Mandatory language rule: required localized fields must be filled
+	// in every mandatory language (save/restore/publish).
+	objects.SetMandatoryLanguages(languages)
 	users := service.NewUserService(store.NewUsers(queries))
 	settings := service.NewSettingsService(store.NewSettings(queries))
 	binaryStore, err := storage.NewLocal(config.StorageDir())
