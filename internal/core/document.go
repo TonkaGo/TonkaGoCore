@@ -97,6 +97,10 @@ type Site struct {
 	// ErrorDocuments maps a language code to a 404 document id; the
 	// selection uses the Accept-Language header.
 	ErrorDocuments map[string]int64
+	// RedirectUnknownDomains sends requests to hosts that match no
+	// site to the main domain of the default site (302, GET/HEAD
+	// only). Default off: unknown hosts render the default site home.
+	RedirectUnknownDomains bool
 }
 
 // NewDocument holds the fields to create a document.

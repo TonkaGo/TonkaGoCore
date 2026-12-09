@@ -52,6 +52,7 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Get("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
 	mux.Post("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
 	mux.Get("/*", renderer.document)
+	mux.Head("/*", renderer.document)
 	mux.Post("/*", renderer.document)
 	return mux
 }
@@ -166,14 +167,33 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	}
 	matchedDomain := site != nil
 	if !matchedDomain {
-		if r.Method == http.MethodPost && requestPath != "/" {
-			http.NotFound(w, r)
-			return
-		}
 		site, err = s.State.Documents.DefaultSite(r.Context())
 		if err != nil {
 			slog.ErrorContext(r.Context(), "default site lookup failed", "error", err)
 			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		// Optional redirect of unknown hosts to the main domain of the
+		// default site (site setting, GET/HEAD only; POST keeps the
+		// previous behavior). The host cannot equal the main domain —
+		// that one matches resolveSite — so no loop is possible. The
+		// scheme follows the request (http without TLS), like the
+		// secondary-domain redirect.
+		if site != nil && site.RedirectUnknownDomains && len(site.Domains) > 0 {
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				if mainHost, ok := mainDomainOf(site); ok && !strings.EqualFold(mainHost, requestHost(r)) {
+					scheme := "http://"
+					if r.TLS != nil {
+						scheme = "https://"
+					}
+					w.Header().Set("Cache-Control", "no-store")
+					http.Redirect(w, r, scheme+mainHost+requestPath, http.StatusFound)
+					return
+				}
+			}
+		}
+		if r.Method == http.MethodPost && requestPath != "/" {
+			http.NotFound(w, r)
 			return
 		}
 		requestPath = "/"
@@ -535,13 +555,28 @@ func parseAcceptLanguages(header string) []string {
 
 // resolveSite matches the request host against the site domains.
 func (s *SiteRenderer) resolveSite(r *http.Request) (*core.Site, error) {
+	return s.State.Documents.FindSiteByHost(r.Context(), requestHost(r))
+}
+
+// requestHost returns the host of the request without the port.
+func requestHost(r *http.Request) string {
 	host := r.Host
 	if parsed, _, err := net.SplitHostPort(host); err == nil {
 		host = parsed
 	} else {
 		host = strings.Trim(host, "[]")
 	}
-	return s.State.Documents.FindSiteByHost(r.Context(), strings.ToLower(host))
+	return strings.ToLower(host)
+}
+
+// mainDomainOf returns the main domain (first entry) of a site; ok is
+// false without one.
+func mainDomainOf(site *core.Site) (string, bool) {
+	if len(site.Domains) == 0 {
+		return "", false
+	}
+	mainHost := strings.SplitN(site.Domains[0], ":", 2)[0]
+	return mainHost, mainHost != ""
 }
 
 // languageSupport assembles the render language resolution (§5.2):

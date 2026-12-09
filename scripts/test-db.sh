@@ -18,7 +18,7 @@ docker run -d --name "$PG" \
   -e POSTGRES_PASSWORD=tonkago \
   -e POSTGRES_DB=tonkago \
   -p "$PG_PORT:5432" \
-  postgres:16-bookworm >/dev/null
+  postgres:16-bookworm -c max_connections=300 >/dev/null
 
 for _ in $(seq 1 60); do
   if docker exec "$PG" pg_isready -U tonkago -d tonkago >/dev/null 2>&1; then
