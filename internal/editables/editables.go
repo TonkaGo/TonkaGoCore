@@ -43,6 +43,7 @@ type Manifest struct {
 	Settings    []core.BrickField `json:"settings,omitempty"`
 	CSS         []string          `json:"css,omitempty"`
 	Scripts     []string          `json:"scripts,omitempty"`
+	EditorKind  string            `json:"editor_kind,omitempty"`
 }
 
 // Registry holds loaded types with their parsed view templates. It is
@@ -412,6 +413,7 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		Settings:    manifest.Settings,
 		CSS:         manifest.CSS,
 		Scripts:     manifest.Scripts,
+		EditorKind:  manifest.EditorKind,
 	}
 	r.templates[key] = view
 }

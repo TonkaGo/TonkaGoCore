@@ -37,6 +37,9 @@ type BrickType struct {
 	// §Erweiterbarkeit).
 	CSS     []string `json:"css,omitempty"`
 	Scripts []string `json:"scripts,omitempty"`
+	// EditorKind steers the studio widget for disk-loaded editable
+	// types (textarea, select, ...); empty means the studio default.
+	EditorKind string `json:"editor_kind,omitempty"`
 }
 
 // BrickField is one editable field inside a brick instance.
