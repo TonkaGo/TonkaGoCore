@@ -11,8 +11,8 @@ import (
 // veto the mutation, after hooks only observe (ARCHITECTURE.md
 // §Erweiterbarkeit).
 type hookRunner interface {
-	RunBefore(ctx context.Context, kind, action string, id int64, path string, userID int64) error
-	RunAfter(ctx context.Context, kind, action string, id int64, path string, userID int64)
+	RunBefore(ctx context.Context, event hooks.Event) error
+	RunAfter(ctx context.Context, event hooks.Event)
 }
 
 func runHookBefore(runner hookRunner, ctx context.Context, kind, action string, id int64, path string, userID int64) error {
