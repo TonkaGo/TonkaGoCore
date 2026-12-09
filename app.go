@@ -22,6 +22,7 @@ import (
 
 	"github.com/pressly/goose/v3"
 
+	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/admin"
 	"github.com/tonkago/tonkago/internal/cache"
 	"github.com/tonkago/tonkago/internal/core"
@@ -186,8 +187,8 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	if err := registerHooks(hookRegistry, hookRegistrations); err != nil {
 		return err
 	}
-	for _, bundle := range bundles {
-		provider, ok := bundle.(HookProvider)
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(HookProvider)
 		if !ok {
 			continue
 		}
@@ -203,6 +204,17 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	defer pool.Close()
 	if err := store.Migrate(ctx, config.DatabaseURL, MigrationsFS); err != nil {
 		return fmt.Errorf("applying migrations: %w", err)
+	}
+	// Bundle migrations share the core version space; they run after
+	// the core set so a bundle can build on core tables.
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.MigrationProvider)
+		if !ok {
+			continue
+		}
+		if err := store.Migrate(ctx, config.DatabaseURL, provider.Migrations()); err != nil {
+			return fmt.Errorf("applying bundle migrations (%s): %w", bundleImpl.Manifest().Key, err)
+		}
 	}
 
 	templates, err := render.LoadTemplateEngine(nil, config.ThemesDir)
@@ -415,6 +427,15 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	documents.SetSchedulesCleanup(state.Schedules.CleanupElement)
 	documents.SetBricks(bricksRegistry)
 	objects.SetSchedulesCleanup(state.Schedules.CleanupElement)
+
+	// Bundle host: the public service surface bundles may call. Injected
+	// into HostAware bundles before any handler runs.
+	host := &bundleHost{objects: objects, classes: classes, mails: state.Mails}
+	for _, bundleImpl := range bundles {
+		if aware, ok := bundleImpl.(bundle.HostAware); ok {
+			aware.BindHost(host)
+		}
+	}
 	// Edit locks: one advisory lock per element; the loader resolves
 	// rights through the element services.
 	elementPathLoader := func(ctx context.Context, access core.UserAccess, kind string, id int64) (string, error) {
@@ -510,8 +531,9 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)
 	pluginRegistrations := make([]admin.PluginRegistration, 0, len(bundles))
-	for _, bundle := range bundles {
-		manifest := bundle.Manifest()
+	var bundleWorkers []bundle.Worker
+	for _, bundleImpl := range bundles {
+		manifest := bundleImpl.Manifest()
 		navigation := make([]admin.PluginNavigationItem, 0, len(manifest.Navigation))
 		for _, item := range manifest.Navigation {
 			navigation = append(navigation, admin.PluginNavigationItem{
@@ -527,8 +549,20 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 			Key: manifest.Key, Name: manifest.Name, Version: manifest.Version,
 			Description: manifest.Description, Navigation: navigation, Routes: routes,
 			ClassKeys: manifest.ClassKeys, BrickKeys: manifest.BrickKeys,
-			Handler: bundle.AdminHandler(),
+			Permissions: manifest.Permissions,
+			Handler:     bundleImpl.AdminHandler(),
 		})
+		if provider, ok := bundleImpl.(bundle.WorkerProvider); ok {
+			bundleWorkers = append(bundleWorkers, provider.Workers()...)
+		}
+		if provider, ok := bundleImpl.(bundle.PublicRouteProvider); ok {
+			for _, route := range provider.PublicRoutes() {
+				if route.Handler == nil || route.Path == "" {
+					continue
+				}
+				root.Handle(publicRoutePattern(manifest.Key, route), publicMethodGuard(route.Method, route.Handler))
+			}
+		}
 	}
 	adminRouter := admin.Router(state, templates, pluginRegistrations...)
 	root.Handle("/admin", adminRouter)
@@ -542,6 +576,12 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	}
 	slog.Info("tonkago listening", "addr", config.BindAddr)
 
+	// Bundle workers run with the server context; shutdown stops them
+	// after the HTTP server drained (graceful drain for in-flight work).
+	for _, worker := range bundleWorkers {
+		worker.Start(ctx)
+	}
+
 	shutdownCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
@@ -551,12 +591,46 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		if err := server.Shutdown(timeout); err != nil {
 			slog.Warn("graceful shutdown failed", "error", err)
 		}
+		stopBundleWorkers(bundleWorkers)
 	}()
 
 	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serving: %w", err)
 	}
 	return nil
+}
+
+// publicRoutePattern builds the ServeMux pattern of one bundle public
+// route ("/b/<key><path>").
+func publicRoutePattern(bundleKey string, route bundle.PublicRoute) string {
+	return "/b/" + bundleKey + route.Path
+}
+
+// publicMethodGuard enforces the declared method of a bundle public
+// route (empty allows every method).
+func publicMethodGuard(method string, handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if method != "" && !strings.EqualFold(r.Method, method) {
+			w.Header().Set("Allow", strings.ToUpper(method))
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
+}
+
+// stopBundleWorkers stops the bundle workers with a bounded context.
+func stopBundleWorkers(workers []bundle.Worker) {
+	if len(workers) == 0 {
+		return
+	}
+	timeout, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, worker := range workers {
+		if err := worker.Stop(timeout); err != nil {
+			slog.Warn("bundle worker stop failed", "error", err)
+		}
+	}
 }
 
 // registerHooks adds host/bundle hook registrations to the registry
