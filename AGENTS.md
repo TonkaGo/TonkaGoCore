@@ -66,7 +66,10 @@ Nächstes kommt, welche Entscheidungen gelten.
   Shop und Newsletter definieren je einen nativen Arbeitsbereich mit
   Studio-Untertabs und behalten ihre bisherigen Iframe-Seiten. Ein
   `replacesPlugin`-Menüeintrag ersetzt die alte Plugin-Navigation nur,
-  wenn das native Modul erfolgreich registriert wurde.
+  wenn das native Modul erfolgreich registriert wurde. Plugins mit
+  `sidebar`-Einträgen und native Module erscheinen zusätzlich als
+  Buttons in der linken Icon-Leiste (PluginRail) und öffnen dort direkt
+  ihren Arbeitsbereich.
 
 - **In Arbeit — Systemeinstellungen nach ReferenceCMS-Vorlage:** Die
   Systemeinstellungen sind als einheitlicher Tab mit aufklappbaren

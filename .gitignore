@@ -9,3 +9,4 @@ env.local
 /tonkago
 coverage.out
 /templates/
+/cookies.txt

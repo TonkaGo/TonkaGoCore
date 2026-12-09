@@ -4,9 +4,10 @@ Das Tonka Icon System ist ein zentrales, erweiterbares Icon-Management für das 
 
 ## Übersicht
 
-Die Link-Icons sind in `studio/src/studio/ui/tonka-icons.ts` als Ligaturen
-der lokal ausgelieferten Material-Symbols-Schrift definiert. Andere
-Studio-Bereiche sind noch nicht vollständig auf diese Registry umgestellt.
+Bedienicons verwenden die lokal ausgelieferte Material-Symbols-Schrift.
+React-Komponenten nutzen `Icon` mit dem Ligaturnamen; für die
+Dokumentvorschau stehen die Namen in `studio/src/studio/ui/tonka-icons.ts`.
+Projektinhalte und Werte wie Größenangaben bleiben davon unberührt.
 
 ## Aktuelle Icons
 
@@ -38,5 +39,6 @@ export function MyComponent() {
 
 1. Prüfen, ob die Ligatur in `material-symbols-subset.woff2` enthalten ist;
    andernfalls die Schrift um das Symbol erweitern.
-2. Name und Ligatur in `tonka-icons.ts` eintragen.
-3. Mit `getTonkaIcon()` oder `<TonkaIcon />` verwenden.
+2. In React `Icon` mit der Ligatur verwenden; für die Dokumentvorschau
+   zusätzlich Name und Ligatur in `tonka-icons.ts` eintragen.
+3. Iframe-Icons über `getTonkaIcon()` verwenden und Icon-Buttons beschriften.
