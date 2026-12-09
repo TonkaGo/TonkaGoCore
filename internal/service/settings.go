@@ -156,6 +156,10 @@ func validateSettingValue(entry *SystemSetting, value any) error {
 			fields["value"] = []string{"invalid"}
 		}
 	case "number":
+		if value == nil {
+			// Unset: the setting falls back to ENV or the default.
+			break
+		}
 		number, ok := value.(float64)
 		if !ok {
 			fields["value"] = []string{"invalid"}

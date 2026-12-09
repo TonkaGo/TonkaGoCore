@@ -845,6 +845,18 @@ func apiSettingsCatalog(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		// The debug mail redirect shows its effective source (ENV wins
+		// over the studio value); nil-safe for test states without a
+		// mail service.
+		if state.Mails != nil {
+			if recipients, source, redirectErr := state.Mails.DebugRedirectSource(r.Context()); redirectErr == nil && len(recipients) > 0 {
+				for _, row := range catalog {
+					if row["key"] == "mail.debug_to" {
+						row["effective_source"] = source
+					}
+				}
+			}
+		}
 		writeJSON(w, http.StatusOK, catalog)
 	}
 }
