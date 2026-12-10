@@ -153,12 +153,24 @@ func decodeJSON(r *http.Request, target any) error {
 func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugins ...PluginRegistration) chi.Router {
 	api := chi.NewRouter()
 	api.Get("/plugins", func(w http.ResponseWriter, r *http.Request) {
-		if state.Sessions.GetInt64(r.Context(), sessionUserID) == 0 {
+		userID := state.Sessions.GetInt64(r.Context(), sessionUserID)
+		if userID == 0 {
 			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Authentication required.", nil)
+			return
+		}
+		// Plugins with manifest permissions are only visible to users
+		// who hold them (admins see everything); the route guard applies
+		// the same check at request time.
+		access, err := state.Auth.Access(r.Context(), userID)
+		if err != nil {
+			respondError(w, r, err)
 			return
 		}
 		payload := make([]PluginRegistration, 0, len(plugins))
 		for _, plugin := range plugins {
+			if !access.HasAllPermissions(plugin.Permissions) {
+				continue
+			}
 			plugin.Handler = nil
 			payload = append(payload, plugin)
 		}
@@ -177,7 +189,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	registerTemplateRoutes(api, state, templates)
 	registerRecycleRoutes(api, state)
 	registerZipRoutes(api, state)
-	registerRoleRoutes(api, state)
+	registerRoleRoutes(api, state, plugins...)
 	registerWorkflowRoutes(api, state)
 	registerRedirectRoutes(api, state)
 	registerScheduleRoutes(api, state)
@@ -209,6 +221,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/documents", apiWithCSRF(state, apiCreateDocument(state)))
 	api.Get("/documents/{id}", apiGetDocument(state))
 	api.Get("/documents/{id}/preview", apiDocumentPreview(state, templates))
+	api.Post("/documents/{id}/brick-preview", apiWithCSRF(state, apiBrickPreview(state)))
 	api.Put("/documents/{id}/settings", apiWithCSRF(state, apiUpdateDocumentSettings(state)))
 	api.Post("/documents/{id}/publish", apiWithCSRF(state, apiPublishDocument(state)))
 	api.Post("/documents/{id}/save", apiWithCSRF(state, apiSaveDocument(state)))
@@ -1103,17 +1116,18 @@ func objectMap(state *service.AppState, r *http.Request, object core.Object) (ma
 		data = json.RawMessage("{}")
 	}
 	return map[string]any{
-		"id":         object.ID,
-		"parent_id":  object.ParentID,
-		"key":        object.Key,
-		"path":       object.Path,
-		"type":       object.Type,
-		"class_id":   object.ClassID,
-		"class_name": className,
-		"published":  object.Published,
-		"data":       data,
-		"sort_index": object.SortIndex,
-		"updated_at": object.UpdatedAt,
+		"id":             object.ID,
+		"parent_id":      object.ParentID,
+		"key":            object.Key,
+		"path":           object.Path,
+		"type":           object.Type,
+		"class_id":       object.ClassID,
+		"class_name":     className,
+		"inherit_parent": object.InheritParent,
+		"published":      object.Published,
+		"data":           data,
+		"sort_index":     object.SortIndex,
+		"updated_at":     object.UpdatedAt,
 	}, nil
 }
 
@@ -1165,6 +1179,7 @@ func apiListObjects(state *service.AppState) http.HandlerFunc {
 		rows := make([]map[string]any, 0, len(nodes))
 		for _, node := range nodes {
 			className := any(nil)
+			classKey := any(nil)
 			if node.ClassID != nil {
 				class, err := state.Classes.Get(r.Context(), *node.ClassID)
 				if err != nil {
@@ -1173,6 +1188,7 @@ func apiListObjects(state *service.AppState) http.HandlerFunc {
 				}
 				if class != nil {
 					className = class.Name
+					classKey = class.Key
 				}
 			}
 			rows = append(rows, map[string]any{
@@ -1182,6 +1198,7 @@ func apiListObjects(state *service.AppState) http.HandlerFunc {
 				"path":       node.Path,
 				"type":       node.Type,
 				"class_name": className,
+				"class_key":  classKey,
 				"published":  node.Published,
 				"updated_at": node.UpdatedAt,
 			})
@@ -1198,12 +1215,13 @@ func apiCreateObject(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Kind      string         `json:"kind"`
-			Key       string         `json:"key"`
-			ParentID  *int64         `json:"parent_id"`
-			Class     string         `json:"class"`
-			Data      map[string]any `json:"data"`
-			SortIndex int            `json:"sort_index"`
+			Kind          string         `json:"kind"`
+			Key           string         `json:"key"`
+			ParentID      *int64         `json:"parent_id"`
+			Class         string         `json:"class"`
+			Data          map[string]any `json:"data"`
+			SortIndex     int            `json:"sort_index"`
+			InheritParent bool           `json:"inherit_parent"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -1211,7 +1229,13 @@ func apiCreateObject(state *service.AppState) http.HandlerFunc {
 		}
 		var object core.Object
 		var err error
-		if request.Kind == core.ObjectTypeFolder {
+		if request.InheritParent {
+			if request.Kind == core.ObjectTypeFolder || request.ParentID == nil || request.Class != "" {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ein vererbendes Objekt benötigt ein Elternobjekt und übernimmt dessen Klasse.", nil)
+				return
+			}
+			object, err = state.Objects.CreateInheritedObject(r.Context(), access, userID, *request.ParentID, request.Key, request.Data, request.SortIndex)
+		} else if request.Kind == core.ObjectTypeFolder {
 			object, err = state.Objects.CreateFolder(r.Context(), access, userID, request.ParentID, request.Key, request.SortIndex)
 		} else {
 			object, err = state.Objects.CreateObject(r.Context(), access, userID, request.ParentID, request.Key, request.Class, request.Data, request.SortIndex)
@@ -1244,12 +1268,35 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 			return
 		}
 
+		var inherited *service.InheritedWorkingState
+		if object.InheritParent {
+			working, err := state.Objects.InheritedWorkingState(r.Context(), access, id)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if !working.Object.InheritParent {
+				respondError(w, r, core.ErrConflict)
+				return
+			}
+			inherited = &working
+			object = &working.Object
+		}
 		objectDTO, err := objectMap(state, r, *object)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
 		detail := map[string]any{"object": objectDTO}
+		if inherited != nil {
+			detail["inheritance"] = map[string]any{
+				"overrides":      inherited.Overrides,
+				"effective_data": inherited.EffectiveData,
+				"parent_data":    inherited.ParentData,
+				"origins":        inherited.Origins,
+				"base_version":   inherited.BaseVersion,
+			}
+		}
 		if object.Type == core.ObjectTypeObject && object.ClassID != nil {
 			class, err := state.Classes.Get(r.Context(), *object.ClassID)
 			if err != nil {
@@ -1257,13 +1304,17 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 				return
 			}
 			if class != nil {
-				definition, err := service.ParsedDefinition(*class)
-				if err != nil {
-					respondError(w, r, err)
-					return
-				}
 				detail["class_name"] = class.Name
-				detail["class_definition"] = definition
+				if inherited != nil {
+					detail["class_definition"] = inherited.Definition
+				} else {
+					definition, err := service.ParsedDefinition(*class)
+					if err != nil {
+						respondError(w, r, err)
+						return
+					}
+					detail["class_definition"] = definition
+				}
 			}
 		}
 		history, err := state.Objects.History(r.Context(), access, id)
@@ -1301,15 +1352,26 @@ func apiSaveObject(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Data        map[string]any `json:"data"`
-			BaseVersion int            `json:"base_version"`
-			Note        *string        `json:"note"`
+			Data        map[string]any  `json:"data"`
+			BaseVersion int             `json:"base_version"`
+			Note        *string         `json:"note"`
+			Overrides   *map[string]any `json:"overrides"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
-		result, err := state.Objects.Save(r.Context(), access, userID, id, request.Data, request.BaseVersion, request.Note)
+		var result core.ObjectVersionResult
+		var err error
+		if request.Overrides != nil {
+			if request.Data != nil || request.BaseVersion <= 0 {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Überschreibungen benötigen eine Basisversion und dürfen nicht mit data kombiniert werden.", nil)
+				return
+			}
+			result, err = state.Objects.SaveInheritedObject(r.Context(), access, userID, id, *request.Overrides, request.BaseVersion, request.Note)
+		} else {
+			result, err = state.Objects.Save(r.Context(), access, userID, id, request.Data, request.BaseVersion, request.Note)
+		}
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -1416,14 +1478,13 @@ func apiDeleteObject(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		if object != nil && !guardDependencies(state, w, r, core.ElementKindObject, id, object.Path) {
+		if object == nil {
+			respondError(w, r, core.ErrNotFound)
 			return
 		}
-		if err := state.Objects.Delete(r.Context(), access, id); err != nil {
-			respondError(w, r, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
+		deleteWithDependencies(state, w, r, core.ElementKindObject, id, object.Path, func() error {
+			return state.Objects.DeleteForced(r.Context(), access, id)
+		})
 	}
 }
 

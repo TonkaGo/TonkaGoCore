@@ -90,8 +90,9 @@ func apiGetRole(state *service.AppState) http.HandlerFunc {
 	}
 }
 
-// apiSaveRole creates (no id) or updates (id set) a role.
-func apiSaveRole(state *service.AppState) http.HandlerFunc {
+// apiSaveRole creates (no id) or updates (id set) a role. The plugin
+// manifests' permissions extend the accepted permission keys.
+func apiSaveRole(state *service.AppState, plugins ...PluginRegistration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
 		if !ok {
@@ -106,7 +107,11 @@ func apiSaveRole(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
 			return
 		}
-		permissions, err := service.NormalizeRolePermissions(body.Permissions)
+		extra := make([]string, 0, len(plugins))
+		for _, plugin := range plugins {
+			extra = append(extra, plugin.Permissions...)
+		}
+		permissions, err := service.NormalizeRolePermissions(body.Permissions, extra...)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -249,8 +254,9 @@ func apiListUserRoles(state *service.AppState) http.HandlerFunc {
 }
 
 // apiListRolePermissions returns the permission catalog for the studio
-// (admin-only; the checkboxes of the roles editor).
-func apiListRolePermissions(state *service.AppState) http.HandlerFunc {
+// (admin-only; the checkboxes of the roles editor). Plugin permissions
+// from the registered bundles extend the static core catalog.
+func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
 		if !ok {
@@ -260,18 +266,35 @@ func apiListRolePermissions(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
 			return
 		}
-		writeJSON(w, http.StatusOK, service.RolePermissionCatalog())
+		catalog := service.RolePermissionCatalog()
+		known := make(map[string]bool, len(catalog))
+		for _, entry := range catalog {
+			known[entry.Key] = true
+		}
+		for _, plugin := range plugins {
+			for _, permission := range plugin.Permissions {
+				if known[permission] {
+					continue
+				}
+				known[permission] = true
+				catalog = append(catalog, service.RolePermission{
+					Key:   permission,
+					Label: "Plugin: " + plugin.Name,
+				})
+			}
+		}
+		writeJSON(w, http.StatusOK, catalog)
 	}
 }
 
 // registerRoleRoutes adds the role administration endpoints.
-func registerRoleRoutes(api chi.Router, state *service.AppState) {
+func registerRoleRoutes(api chi.Router, state *service.AppState, plugins ...PluginRegistration) {
 	api.Get("/roles", apiListRoles(state))
 	api.Get("/roles/{id}", apiGetRole(state))
-	api.Post("/roles", apiWithCSRF(state, apiSaveRole(state)))
-	api.Put("/roles/{id}", apiWithCSRF(state, apiSaveRole(state)))
+	api.Post("/roles", apiWithCSRF(state, apiSaveRole(state, plugins...)))
+	api.Put("/roles/{id}", apiWithCSRF(state, apiSaveRole(state, plugins...)))
 	api.Delete("/roles/{id}", apiWithCSRF(state, apiDeleteRole(state)))
-	api.Get("/permissions", apiListRolePermissions(state))
+	api.Get("/permissions", apiListRolePermissions(state, plugins...))
 	api.Get("/users/{userId}/roles", apiListUserRoles(state))
 	api.Post("/users/{userId}/roles/{roleId}", apiWithCSRF(state, apiAssignUserRole(state)))
 	api.Delete("/users/{userId}/roles/{roleId}", apiWithCSRF(state, apiAssignUserRole(state)))

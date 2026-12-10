@@ -132,6 +132,20 @@ func (u UserAccess) HasPermission(permission string) bool {
 	return u.IsAdmin || u.GlobalPermissions[permission]
 }
 
+// HasAllPermissions reports whether every listed global permission is
+// granted (empty list means no restriction; admins pass always).
+func (u UserAccess) HasAllPermissions(permissions []string) bool {
+	if len(permissions) == 0 {
+		return true
+	}
+	for _, permission := range permissions {
+		if !u.HasPermission(permission) {
+			return false
+		}
+	}
+	return true
+}
+
 // RightsFor returns the resolved rights for an element type and path.
 func (u UserAccess) RightsFor(elementType ElementType, path string) PathRights {
 	if u.IsAdmin {
