@@ -23,6 +23,14 @@ func apiObjectGrid(state *service.AppState) http.HandlerFunc {
 			Query:    query.Get("q"),
 			Order:    query.Get("order"),
 		}
+		if raw := query.Get("parent"); raw != "" {
+			parentID, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || parentID < 1 {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges parent.", nil)
+				return
+			}
+			filter.ParentID = parentID
+		}
 		if raw := query.Get("published"); raw != "" {
 			published, err := strconv.ParseBool(raw)
 			if err != nil {

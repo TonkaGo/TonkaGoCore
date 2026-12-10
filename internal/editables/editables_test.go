@@ -1,11 +1,37 @@
 package editables
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestBrickWysiwygToolbarManifest(t *testing.T) {
+	dir := t.TempDir()
+	writeBrick(t, dir, "text", `{"key":"text","fields":[{"name":"body","type":"wysiwyg","toolbar":["bold","link"]},{"name":"plain","type":"wysiwyg","toolbar":[]},{"name":"default","type":"wysiwyg"}]}`, `<p>{{ .body }}</p>`)
+	registry, err := LoadAreaBricks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	brick, ok := registry.Type("text")
+	if !ok {
+		t.Fatal("brick not registered")
+	}
+	encoded, err := json.Marshal(brick)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"toolbar":["bold","link"]`, `"toolbar":[]`} {
+		if !strings.Contains(string(encoded), want) {
+			t.Fatalf("manifest missing %s: %s", want, encoded)
+		}
+	}
+	if brick.Fields[2].Toolbar != nil {
+		t.Fatal("unconfigured field should retain default toolbar")
+	}
+}
 
 func writeBrick(t *testing.T, dir, key, manifest, view string) {
 	t.Helper()

@@ -1,0 +1,74 @@
+package admin_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/cache"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/web"
+)
+
+func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
+	_, auth, _, state := testState(t)
+	templates, err := render.LoadTemplateEngine(fstest.MapFS{
+		"site/layout.html":        &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/pages/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}{{ .Doc.Translation.Translate "Keine Bilder gewählt." "shop" }}{{ end }}`)},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Cache = cache.NewMemory()
+	t.Cleanup(func() { _ = state.Cache.Close() })
+	state.Config.SSRCacheTTL = 60
+	handler := http.NewServeMux()
+	handler.Handle("/admin/", admin.Router(state, templates))
+	handler.Handle("/", web.Router(state, templates))
+	if _, err := auth.CreateUser(t.Context(), "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+		t.Fatal(err)
+	}
+	cookie, token := loggedInAPISession(t, handler)
+	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
+		map[string]any{"site_id": 1, "key": "translation-page", "type": "page", "language": "de"})
+	if code != http.StatusCreated {
+		t.Fatalf("create = %d: %v", code, body)
+	}
+	id := int(apiMap(t, body)["id"].(float64))
+	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/"+itoa(id)+"/publish", token,
+		map[string]any{"editables": []any{}})
+	if code != http.StatusOK {
+		t.Fatalf("publish = %d: %v", code, body)
+	}
+	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/sites/1", token,
+		map[string]any{"root_document_id": id, "domains": []string{"translation.example"}})
+	if code != http.StatusOK {
+		t.Fatalf("site = %d: %v", code, body)
+	}
+	renderPage := func() string {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "http://translation.example/", nil))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("page = %d: %s", recorder.Code, recorder.Body.String())
+		}
+		return recorder.Body.String()
+	}
+	if got := renderPage(); !strings.Contains(got, "Keine Bilder gewählt.") {
+		t.Fatalf("initial = %q", got)
+	}
+	code, body = apiRequest(t, handler, cookie, http.MethodGet, "/admin/api/v1/translations?domain=shop", "", nil)
+	if code != http.StatusOK || len(body.([]any)) != 1 {
+		t.Fatalf("registered = %d: %v", code, body)
+	}
+	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/translations", token,
+		map[string]any{"domain": "shop", "key": "Keine Bilder gewählt.", "language": "de", "text": "Keine Fotos vorhanden."})
+	if code != http.StatusNoContent {
+		t.Fatalf("update = %d: %v", code, body)
+	}
+	if got := renderPage(); !strings.Contains(got, "Keine Fotos vorhanden.") {
+		t.Fatalf("updated = %q", got)
+	}
+}

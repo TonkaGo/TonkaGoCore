@@ -7,10 +7,12 @@ package service
 // upsert path, so validation and rights stay in one place.
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/csv"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -18,12 +20,13 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 )
 
-// ExportCSV renders every translation as CSV (header: key,<lang>...).
-func (s *SettingsService) ExportCSV(ctx context.Context) ([]byte, error) {
+// ExportCSV renders one domain as CSV (header: domain,key,<lang>...).
+func (s *SettingsService) ExportCSV(ctx context.Context, domains ...string) ([]byte, error) {
 	rows, err := s.store.Translations(ctx)
 	if err != nil {
 		return nil, err
 	}
+	rows = translationsInDomain(rows, domains)
 	grouped := groupTranslations(rows)
 	keys := sortedKeys(grouped)
 	languages := unionLanguages(rows)
@@ -32,13 +35,17 @@ func (s *SettingsService) ExportCSV(ctx context.Context) ([]byte, error) {
 	buffer.WriteString("\xEF\xBB\xBF") // UTF-8 BOM for Excel
 	writer := csv.NewWriter(&buffer)
 	writer.Comma = ';'
-	header := append([]string{"key"}, languages...)
+	domain := "messages"
+	if len(domains) > 0 {
+		domain = translationDomain(domains[0])
+	}
+	header := append([]string{"domain", "key"}, languages...)
 	if err := writer.Write(header); err != nil {
 		return nil, fmt.Errorf("csv header: %w", err)
 	}
 	for _, key := range keys {
 		row := make([]string, 0, len(header))
-		row = append(row, key)
+		row = append(row, domain, key)
 		for _, language := range languages {
 			row = append(row, grouped[key][language])
 		}
@@ -55,10 +62,15 @@ func (s *SettingsService) ExportCSV(ctx context.Context) ([]byte, error) {
 
 // ExportXLIFF renders the translations of one language as XLIFF 1.2
 // (source = key, target = text).
-func (s *SettingsService) ExportXLIFF(ctx context.Context, language string) ([]byte, error) {
+func (s *SettingsService) ExportXLIFF(ctx context.Context, language string, domains ...string) ([]byte, error) {
 	rows, err := s.store.TranslationsByLanguage(ctx, language)
 	if err != nil {
 		return nil, err
+	}
+	rows = translationsInDomain(rows, domains)
+	domain := "messages"
+	if len(domains) > 0 {
+		domain = translationDomain(domains[0])
 	}
 	sort.Slice(rows, func(a, b int) bool { return rows[a].Key < rows[b].Key })
 	document := xliffDocument{
@@ -66,13 +78,14 @@ func (s *SettingsService) ExportXLIFF(ctx context.Context, language string) ([]b
 		Version: "1.2",
 		Xmlns:   "urn:oasis:names:tc:xliff:document:1.2",
 		File: xliffFile{
-			Original:       "tonkago",
+			Original:       "tonkago:" + domain,
 			Datatype:       "plaintext",
 			SourceLanguage: "key",
 			TargetLanguage: language,
 			Body:           xliffBody{Units: make([]xliffUnit, 0, len(rows))},
 		},
 	}
+
 	for index, row := range rows {
 		document.File.Body.Units = append(document.File.Body.Units, xliffUnit{
 			ID:      index + 1,
@@ -91,22 +104,42 @@ func (s *SettingsService) ExportXLIFF(ctx context.Context, language string) ([]b
 	return buffer.Bytes(), nil
 }
 
+func translationsInDomain(rows []core.Translation, domains []string) []core.Translation {
+	domain := "messages"
+	if len(domains) > 0 {
+		domain = translationDomain(domains[0])
+	}
+	filtered := make([]core.Translation, 0, len(rows))
+	for _, row := range rows {
+		if translationDomain(row.Domain) == domain {
+			filtered = append(filtered, row)
+		}
+	}
+	return filtered
+}
+
 // ImportTranslations validates and upserts parsed rows; it returns the
 // counts (imported/skipped) — skipped rows carry invalid keys,
 // languages or empty texts and never abort the import.
 func (s *SettingsService) ImportTranslations(ctx context.Context, access core.UserAccess, rows []core.Translation) (imported int, skipped int, err error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return 0, 0, core.ErrForbidden
+	}
 	for _, row := range rows {
 		if err := s.UpsertTranslation(ctx, access, row); err != nil {
-			skipped++
-			continue
+			var validation *ValidationError
+			if errors.As(err, &validation) || errors.Is(err, core.ErrInvalid) {
+				skipped++
+				continue
+			}
+			return imported, skipped, fmt.Errorf("import translation: %w", err)
 		}
 		imported++
 	}
 	return imported, skipped, nil
 }
 
-// ParseTranslationCSV parses exported CSV (BOM optional; the first
-// column is the key, every further column a language).
+// ParseTranslationCSV accepts domain-aware and older key-only exports.
 func ParseTranslationCSV(data []byte) ([]core.Translation, error) {
 	data = bytes.TrimPrefix(data, []byte("\xEF\xBB\xBF"))
 	reader := csv.NewReader(bytes.NewReader(data))
@@ -119,24 +152,35 @@ func ParseTranslationCSV(data []byte) ([]core.Translation, error) {
 		return nil, fmt.Errorf("csv: leer")
 	}
 	header := records[0]
-	languages := make([]string, 0, len(header)-1)
-	for _, column := range header[1:] {
+	keyIndex := 0
+	if len(header) > 1 && header[0] == "domain" && header[1] == "key" {
+		keyIndex = 1
+	}
+	languages := make([]string, 0, len(header)-keyIndex-1)
+	for _, column := range header[keyIndex+1:] {
 		languages = append(languages, strings.TrimSpace(column))
 	}
 	rows := []core.Translation{}
 	for _, record := range records[1:] {
-		if len(record) == 0 || strings.TrimSpace(record[0]) == "" {
+		if len(record) <= keyIndex || strings.TrimSpace(record[keyIndex]) == "" {
 			continue
+		}
+		domain := ""
+		if keyIndex == 1 {
+			domain = strings.TrimSpace(record[0])
+			if domain == "" {
+				return nil, fmt.Errorf("csv: Übersetzungsbereich fehlt")
+			}
 		}
 		for index, language := range languages {
 			text := ""
-			if index+1 < len(record) {
-				text = strings.TrimSpace(record[index+1])
+			if index+keyIndex+1 < len(record) {
+				text = strings.TrimSpace(record[index+keyIndex+1])
 			}
 			if language == "" || text == "" {
 				continue
 			}
-			rows = append(rows, core.Translation{Key: strings.TrimSpace(record[0]), Language: language, Text: text})
+			rows = append(rows, core.Translation{Domain: domain, Key: strings.TrimSpace(record[keyIndex]), Language: language, Text: text})
 		}
 	}
 	return rows, nil
@@ -150,6 +194,10 @@ func ParseTranslationXLIFF(data []byte) ([]core.Translation, error) {
 		return nil, fmt.Errorf("xliff parse: %w", err)
 	}
 	rows := []core.Translation{}
+	domain := strings.TrimPrefix(document.File.Original, "tonkago:")
+	if domain == document.File.Original {
+		domain = ""
+	}
 	for _, unit := range document.File.Body.Units {
 		key := unit.Resname
 		if key == "" {
@@ -159,7 +207,7 @@ func ParseTranslationXLIFF(data []byte) ([]core.Translation, error) {
 		if key == "" || text == "" {
 			continue
 		}
-		rows = append(rows, core.Translation{Key: key, Language: document.File.TargetLanguage, Text: text})
+		rows = append(rows, core.Translation{Domain: domain, Key: key, Language: document.File.TargetLanguage, Text: text})
 	}
 	return rows, nil
 }
@@ -234,4 +282,108 @@ type xliffUnit struct {
 	Resname string `xml:"resname,attr"`
 	Source  string `xml:"source"`
 	Target  string `xml:"target"`
+}
+
+// ParseTranslationCSVLax parses a catalog CSV and skips malformed rows
+// instead of failing the whole file (shipped catalogs must never take
+// the server down); it returns the usable rows and the skipped count.
+func ParseTranslationCSVLax(data []byte) ([]core.Translation, int, error) {
+	data = bytes.TrimPrefix(data, []byte("\xEF\xBB\xBF"))
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	records := make([][]string, 0, 256)
+	var record []string
+	var cell strings.Builder
+	quoted := false
+	flushCell := func() {
+		record = append(record, cell.String())
+		cell.Reset()
+	}
+	for scanner.Scan() {
+		line := scanner.Text()
+		i := 0
+		for i < len(line) {
+			c := line[i]
+			if quoted {
+				if c == '"' {
+					if i+1 < len(line) && line[i+1] == '"' {
+						cell.WriteByte('"')
+						i += 2
+						continue
+					}
+					quoted = false
+					i++
+					continue
+				}
+				cell.WriteByte(c)
+				i++
+				continue
+			}
+			switch c {
+			case '"':
+				quoted = true
+			case ';':
+				flushCell()
+			default:
+				cell.WriteByte(c)
+			}
+			i++
+		}
+		// Unfinished quoted cell: the literal continues on the next line.
+		if quoted {
+			cell.WriteByte('\n')
+			continue
+		}
+		flushCell()
+		records = append(records, record)
+		record = nil
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, 0, fmt.Errorf("csv scan: %w", err)
+	}
+	if quoted || len(record) > 0 {
+		flushCell()
+		records = append(records, record)
+	}
+	if len(records) == 0 {
+		return nil, 0, fmt.Errorf("csv: leer")
+	}
+	header := records[0]
+	keyIndex := 0
+	if len(header) > 1 && header[0] == "domain" && header[1] == "key" {
+		keyIndex = 1
+	}
+	languages := header[keyIndex+1:]
+	rows := []core.Translation{}
+	skipped := 0
+	for _, rec := range records[1:] {
+		if len(rec) <= keyIndex || strings.TrimSpace(rec[keyIndex]) == "" {
+			skipped++
+			continue
+		}
+		domain := ""
+		if keyIndex == 1 {
+			domain = strings.TrimSpace(rec[0])
+			if domain == "" {
+				skipped++
+				continue
+			}
+		}
+		rowUsed := false
+		for index, language := range languages {
+			text := ""
+			if index+keyIndex+1 < len(rec) {
+				text = strings.TrimSpace(rec[index+keyIndex+1])
+			}
+			if language == "" || text == "" {
+				continue
+			}
+			rows = append(rows, core.Translation{Domain: domain, Key: strings.TrimSpace(rec[keyIndex]), Language: language, Text: text})
+			rowUsed = true
+		}
+		if !rowUsed {
+			skipped++
+		}
+	}
+	return rows, skipped, nil
 }

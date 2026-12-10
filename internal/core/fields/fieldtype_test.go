@@ -77,3 +77,20 @@ func TestBuiltinFieldTypesAreRegistered(t *testing.T) {
 		t.Fatalf("error message = %v", err)
 	}
 }
+
+func TestReferenceListFieldsUseReferenceEditor(t *testing.T) {
+	for _, fieldType := range []FieldType{FieldAssets, FieldRelations} {
+		definition, ok := LookupFieldType(fieldType)
+		if !ok {
+			t.Fatalf("%s must be registered", fieldType)
+		}
+		if definition.EditorKind != EditorKindReference {
+			t.Errorf("%s editor kind = %q, want %q", fieldType, definition.EditorKind, EditorKindReference)
+		}
+	}
+
+	collection, ok := LookupFieldType(FieldCollection)
+	if !ok || collection.EditorKind != EditorKindCollection {
+		t.Fatalf("fieldcollection editor kind = %+v, want %q", collection, EditorKindCollection)
+	}
+}

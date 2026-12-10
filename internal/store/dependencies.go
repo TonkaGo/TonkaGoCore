@@ -45,6 +45,43 @@ func (r *Dependencies) brickFolderSettings() ([]byte, error) {
 	return json.Marshal(settings)
 }
 
+func (r *Dependencies) brickAssetFields() ([]byte, error) {
+	type assetField struct {
+		Type      string `json:"type"`
+		Field     string `json:"field"`
+		FieldType string `json:"field_type"`
+	}
+	fields := []assetField{}
+	if r.bricks != nil {
+		for _, brick := range r.bricks.Types() {
+			for _, field := range brick.Fields {
+				if field.Type == "asset" || field.Type == "assetlist" {
+					fields = append(fields, assetField{Type: brick.Key, Field: field.Name, FieldType: field.Type})
+				}
+			}
+		}
+	}
+	return json.Marshal(fields)
+}
+
+func (r *Dependencies) brickElementSettings() ([]byte, error) {
+	type setting struct {
+		Type  string `json:"type"`
+		Field string `json:"field"`
+	}
+	settings := []setting{}
+	if r.bricks != nil {
+		for _, brick := range r.bricks.Types() {
+			for _, field := range brick.Settings {
+				if field.Type == "element" {
+					settings = append(settings, setting{Type: brick.Key, Field: field.Name})
+				}
+			}
+		}
+	}
+	return json.Marshal(settings)
+}
+
 func NewDependencies(queries *sqlc.Queries, documents *Documents, assets *Assets, objects *Objects) *Dependencies {
 	return &Dependencies{queries: queries, documents: documents, assets: assets, objects: objects}
 }
@@ -120,6 +157,45 @@ func (r *Dependencies) Requires(ctx context.Context, kind string, id int64) ([]c
 				Kind: "requires", TargetKind: core.ElementKindAsset, TargetID: assetID, FieldName: folder.Name,
 			})
 		}
+		fields, err := r.brickAssetFields()
+		if err != nil {
+			return nil, fmt.Errorf("encode brick asset fields: %w", err)
+		}
+		assets, err := r.queries.DependencyBrickAssetRequires(ctx, sqlc.DependencyBrickAssetRequiresParams{
+			Fields: fields, SourceDocumentID: id,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list brick asset dependencies: %w", mapError(err))
+		}
+		for _, asset := range assets {
+			raw := string(asset.AssetID)
+			assetID, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || assetID < 1 {
+				return nil, fmt.Errorf("invalid brick asset dependency %q", raw)
+			}
+			edges = append(edges, core.DependencyEdge{
+				Kind: "requires", TargetKind: core.ElementKindAsset, TargetID: assetID, FieldName: asset.Name,
+			})
+		}
+		elementSettings, err := r.brickElementSettings()
+		if err != nil {
+			return nil, fmt.Errorf("encode brick element settings: %w", err)
+		}
+		elements, err := r.queries.DependencyBrickElementRequires(ctx, sqlc.DependencyBrickElementRequiresParams{
+			Settings: elementSettings, SourceDocumentID: id,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list brick element dependencies: %w", mapError(err))
+		}
+		for _, element := range elements {
+			targetID, err := strconv.ParseInt(element.TargetID, 10, 64)
+			if err != nil || targetID < 1 {
+				return nil, fmt.Errorf("invalid brick element dependency %q", element.TargetID)
+			}
+			edges = append(edges, core.DependencyEdge{
+				Kind: "requires", TargetKind: element.TargetType, TargetID: targetID, FieldName: element.Name,
+			})
+		}
 	}
 	return edges, nil
 }
@@ -185,6 +261,38 @@ func (r *Dependencies) RequiredBy(ctx context.Context, kind string, id int64) ([
 				TargetID: row.ID, TargetPath: row.Path, FieldName: row.Name,
 			})
 		}
+		fields, err := r.brickAssetFields()
+		if err != nil {
+			return nil, fmt.Errorf("encode brick asset fields: %w", err)
+		}
+		assets, err := r.queries.DependencyBrickAssetRequiredBy(ctx, sqlc.DependencyBrickAssetRequiredByParams{
+			Fields: fields, AssetID: strconv.FormatInt(id, 10),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list brick asset dependents: %w", mapError(err))
+		}
+		for _, row := range assets {
+			edges = append(edges, core.DependencyEdge{
+				Kind: "required_by", TargetKind: core.ElementKindDocument,
+				TargetID: row.ID, TargetPath: row.Path, FieldName: row.Name,
+			})
+		}
+	}
+	elementSettings, err := r.brickElementSettings()
+	if err != nil {
+		return nil, fmt.Errorf("encode brick element settings: %w", err)
+	}
+	elements, err := r.queries.DependencyBrickElementRequiredBy(ctx, sqlc.DependencyBrickElementRequiredByParams{
+		Settings: elementSettings, TargetType: kind, TargetID: strconv.FormatInt(id, 10),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list brick element dependents: %w", mapError(err))
+	}
+	for _, row := range elements {
+		edges = append(edges, core.DependencyEdge{
+			Kind: "required_by", TargetKind: core.ElementKindDocument,
+			TargetID: row.ID, TargetPath: row.Path, FieldName: row.Name,
+		})
 	}
 	return edges, nil
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -20,7 +21,9 @@ type SettingsStore interface {
 	Translations(ctx context.Context) ([]core.Translation, error)
 	TranslationsByLanguage(ctx context.Context, language string) ([]core.Translation, error)
 	UpsertTranslation(ctx context.Context, translation core.Translation) error
-	DeleteTranslation(ctx context.Context, key string) error
+	DeleteTranslation(ctx context.Context, domain, key string) error
+	InsertMissingTranslation(ctx context.Context, translation core.Translation) error
+	EnsureStudioLanguage(ctx context.Context, code string) error
 }
 
 // SystemSetting describes one editable system setting for the studio.
@@ -44,6 +47,7 @@ var systemSettingCatalog = []SystemSetting{
 	{Key: "site_name", Label: "Name der Site", Kind: "text"},
 	{Key: "date_format", Label: "Datumsformat", Kind: "date_format"},
 	{Key: "translations.debug", Label: "Übersetzungen markieren (Debug)", Kind: "checkbox"},
+	{Key: "documents.autosave_enabled", Label: "Dokumente automatisch speichern", Kind: "checkbox"},
 	{Key: "mail.debug_to", Label: "Debug-E-Mail-Adressen", Kind: "mail_list"},
 	{Key: "versions.keep_steps_documents", Label: "Dokumente: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500)},
 	{Key: "versions.keep_days_documents", Label: "Dokumente: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
@@ -102,6 +106,9 @@ func (s *SettingsService) Catalog(ctx context.Context) ([]map[string]any, error)
 	catalog := make([]map[string]any, 0, len(systemSettingCatalog))
 	for _, entry := range systemSettingCatalog {
 		value := any(nil)
+		if entry.Key == "documents.autosave_enabled" {
+			value = true
+		}
 		if raw, ok := values[entry.Key]; ok {
 			var decoded any
 			if err := json.Unmarshal(raw, &decoded); err == nil {
@@ -272,16 +279,19 @@ func (s *SettingsService) TranslationsByLanguage(ctx context.Context, language s
 	return s.store.TranslationsByLanguage(ctx, language)
 }
 
-// UpsertTranslation stores or replaces one text; the key must be an
-// identifier and the language must exist in the languages table.
+// UpsertTranslation stores or replaces one text in a domain.
 func (s *SettingsService) UpsertTranslation(ctx context.Context, access core.UserAccess, translation core.Translation) error {
 	if !access.HasPermission(PermissionSettingsManage) {
 		return core.ErrForbidden
 	}
 	fields := map[string][]string{}
 	key := strings.TrimSpace(translation.Key)
-	if key == "" || !isTranslationKey(key) {
+	if key == "" || len(key) > 1024 || strings.ContainsRune(key, 0) {
 		fields["key"] = []string{"invalid"}
+	}
+	translation.Domain = translationDomain(translation.Domain)
+	if len(translation.Domain) > 64 || !isTranslationKey(translation.Domain) {
+		fields["domain"] = []string{"invalid"}
 	}
 	if strings.TrimSpace(translation.Text) == "" {
 		fields["text"] = []string{"required"}
@@ -294,14 +304,103 @@ func (s *SettingsService) UpsertTranslation(ctx context.Context, access core.Use
 }
 
 // DeleteTranslation removes every text of a key.
-func (s *SettingsService) DeleteTranslation(ctx context.Context, access core.UserAccess, key string) error {
+func (s *SettingsService) DeleteTranslation(ctx context.Context, access core.UserAccess, key string, domains ...string) error {
 	if !access.HasPermission(PermissionSettingsManage) {
 		return core.ErrForbidden
 	}
-	return s.store.DeleteTranslation(ctx, key)
+	domain := "messages"
+	if len(domains) > 0 {
+		domain = translationDomain(domains[0])
+	}
+	if len(domain) > 64 || !isTranslationKey(domain) {
+		return &ValidationError{Message: "Ungültiger Übersetzungsbereich.", Fields: map[string][]string{"domain": {"invalid"}}}
+	}
+	return s.store.DeleteTranslation(ctx, domain, key)
 }
 
-// isTranslationKey allows dotted lowercase keys like footer.imprint.
+func translationDomain(domain string) string {
+	if domain == "" {
+		return "messages"
+	}
+
+	return domain
+}
+
+// RecordTranslation registers an explicitly requested missing source text.
+func (s *SettingsService) RecordTranslation(ctx context.Context, domain, key, language string) error {
+	domain = translationDomain(domain)
+	key = strings.TrimSpace(key)
+	if len(domain) > 64 || !isTranslationKey(domain) || key == "" || len(key) > 1024 || strings.ContainsRune(key, 0) || language == "" {
+		return &ValidationError{Message: "Ungültige Übersetzung."}
+	}
+	return s.store.InsertMissingTranslation(ctx, core.Translation{
+		Domain: domain, Key: key, Language: language, Text: key,
+	})
+}
+
+// ShippedCatalogRows returns the catalog rows currently shipped with
+// the application state (core, bundles, bricks); brick rows are rebuilt
+// so a reloaded brick set is reflected.
+func ShippedCatalogRows(stateRows []core.Translation, bricks []core.BrickType) ([]core.Translation, error) {
+	brickRows, err := BrickTranslationRows(bricks)
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]core.Translation{}, stateRows...), brickRows...), nil
+}
+
+// InstallCatalog installs shipped catalog rows (core, bundles, bricks):
+// missing keys are added; with overwrite existing catalog texts are
+// replaced. Rows with an invalid domain, key or empty text abort the
+// installation. Studio-domain rows are stored with CMS languages
+// independently of the site languages.
+func (s *SettingsService) InstallCatalog(ctx context.Context, rows []core.Translation, overwrite bool) (int, error) {
+	installed := 0
+	admin := core.UserAccess{IsAdmin: true}
+	ensuredLanguages := map[string]bool{}
+	ensureLanguage := func(language string) error {
+		if ensuredLanguages[language] {
+			return nil
+		}
+		ensuredLanguages[language] = true
+		return s.store.EnsureStudioLanguage(ctx, language)
+	}
+	for _, row := range rows {
+		if len(row.Domain) > 64 || !isTranslationKey(row.Domain) {
+			return installed, fmt.Errorf("%w: invalid catalog domain %q", core.ErrInvalid, row.Domain)
+		}
+		key := strings.TrimSpace(row.Key)
+		if key == "" || len(key) > 1024 || strings.ContainsRune(key, 0) {
+			return installed, fmt.Errorf("%w: invalid catalog key %q", core.ErrInvalid, row.Key)
+		}
+		if strings.TrimSpace(row.Text) == "" {
+			return installed, fmt.Errorf("%w: empty catalog text for %q", core.ErrInvalid, key)
+		}
+		row.Key = key
+		if row.Domain == "studio" {
+			if err := ensureLanguage(row.Language); err != nil {
+				return installed, fmt.Errorf("ensure studio language %q: %w", row.Language, err)
+			}
+		}
+		if overwrite {
+			if err := s.UpsertTranslation(ctx, admin, row); err != nil {
+				if row.Domain != "studio" && errors.Is(err, core.ErrInvalid) {
+					continue
+				}
+				return installed, fmt.Errorf("overwrite catalog %s/%s: %w", row.Domain, row.Key, err)
+			}
+		} else if err := s.store.InsertMissingTranslation(ctx, row); err != nil {
+			if row.Domain != "studio" && errors.Is(err, core.ErrInvalid) {
+				continue
+			}
+			return installed, fmt.Errorf("install catalog %s/%s: %w", row.Domain, row.Key, err)
+		}
+		installed++
+	}
+	return installed, nil
+}
+
+// isTranslationKey allows dotted lowercase domain names.
 func isTranslationKey(key string) bool {
 	for _, part := range strings.Split(key, ".") {
 		if part == "" {

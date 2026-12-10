@@ -9,6 +9,26 @@ import (
 	"context"
 )
 
+const copyObjectLiveRelationsToWorking = `-- name: CopyObjectLiveRelationsToWorking :exec
+INSERT INTO relations (source_type, source_id, field_name, target_type, target_id, position)
+SELECT 'object', live.source_id, live.field_name, live.target_type, live.target_id, live.position
+FROM object_live_relations live WHERE live.source_id = $1
+`
+
+func (q *Queries) CopyObjectLiveRelationsToWorking(ctx context.Context, sourceID int64) error {
+	_, err := q.db.Exec(ctx, copyObjectLiveRelationsToWorking, sourceID)
+	return err
+}
+
+const deleteObjectLiveRelations = `-- name: DeleteObjectLiveRelations :exec
+DELETE FROM object_live_relations WHERE source_id = $1
+`
+
+func (q *Queries) DeleteObjectLiveRelations(ctx context.Context, sourceID int64) error {
+	_, err := q.db.Exec(ctx, deleteObjectLiveRelations, sourceID)
+	return err
+}
+
 const deleteRelationsForSource = `-- name: DeleteRelationsForSource :execrows
 DELETE FROM relations
 WHERE source_type = $1 AND source_id = $2
@@ -25,6 +45,41 @@ func (q *Queries) DeleteRelationsForSource(ctx context.Context, arg DeleteRelati
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const hasInheritedObjectChildren = `-- name: HasInheritedObjectChildren :one
+SELECT EXISTS (SELECT 1 FROM objects WHERE parent_id = $1 AND inherit_parent)::boolean
+`
+
+func (q *Queries) HasInheritedObjectChildren(ctx context.Context, parentID *int64) (bool, error) {
+	row := q.db.QueryRow(ctx, hasInheritedObjectChildren, parentID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const insertObjectLiveRelation = `-- name: InsertObjectLiveRelation :exec
+INSERT INTO object_live_relations (source_id, field_name, target_type, target_id, position)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertObjectLiveRelationParams struct {
+	SourceID   int64
+	FieldName  string
+	TargetType string
+	TargetID   int64
+	Position   int32
+}
+
+func (q *Queries) InsertObjectLiveRelation(ctx context.Context, arg InsertObjectLiveRelationParams) error {
+	_, err := q.db.Exec(ctx, insertObjectLiveRelation,
+		arg.SourceID,
+		arg.FieldName,
+		arg.TargetType,
+		arg.TargetID,
+		arg.Position,
+	)
+	return err
 }
 
 const insertRelation = `-- name: InsertRelation :exec

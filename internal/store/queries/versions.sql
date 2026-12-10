@@ -70,6 +70,11 @@ WHERE element_type = $1 AND element_id = $2 AND user_id = $3;
 DELETE FROM version_drafts
 WHERE element_type = $1 AND element_id = $2 AND user_id = $3;
 
+-- name: DeleteDraftBefore :execrows
+DELETE FROM version_drafts
+WHERE element_type = $1 AND element_id = $2 AND user_id = $3
+  AND updated_at <= $4;
+
 -- name: DeleteDraftsForElement :execrows
 DELETE FROM version_drafts
 WHERE element_type = $1 AND element_id = $2;

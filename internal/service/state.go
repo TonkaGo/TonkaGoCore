@@ -2,7 +2,9 @@ package service
 
 import (
 	"github.com/alexedwards/scs/v2"
+
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/tonkago/tonkago/internal/core"
 
 	"github.com/tonkago/tonkago/internal/cache"
 	"github.com/tonkago/tonkago/internal/editables"
@@ -87,6 +89,10 @@ type AppState struct {
 	Mails *MailService
 	// Redirects resolves the public route aliases; nil in tests.
 	Redirects *store.Redirects
+	// TranslationCatalogs are the shipped catalog rows (core, bundles,
+	// bricks) installed at startup; the translations API reinstalls
+	// them on demand.
+	TranslationCatalogs []core.Translation
 }
 
 // NewAppState wires the state; bricks and editables default to empty

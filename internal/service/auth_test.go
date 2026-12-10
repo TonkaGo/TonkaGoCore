@@ -23,6 +23,9 @@ func TestLoginSucceedsAndRecordsLogin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
+	if user.Language != "en" {
+		t.Fatalf("new user language = %q, want en", user.Language)
+	}
 
 	loggedIn, err := auth.Login(db.Ctx, "alice", "s3cret-password")
 	if err != nil {

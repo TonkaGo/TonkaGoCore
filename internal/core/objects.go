@@ -41,19 +41,37 @@ type NewObjectClass struct {
 
 // Object is one node of the object tree.
 type Object struct {
-	ID        int64
-	ParentID  *int64
-	Key       string
-	Path      string
-	Type      string
-	ClassID   *int64
-	Published bool
-	Locked    bool
-	Data      json.RawMessage
-	SortIndex int
-	CreatedBy *int64
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID            int64
+	ParentID      *int64
+	Key           string
+	Path          string
+	Type          string
+	ClassID       *int64
+	InheritParent bool
+	Published     bool
+	Locked        bool
+	Data          json.RawMessage
+	SortIndex     int
+	CreatedBy     *int64
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// ObjectInheritanceSnapshot contains one node and its working state and
+// class definition, captured in the same database statement.
+type ObjectInheritanceSnapshot struct {
+	Object          Object
+	WorkingSnapshot json.RawMessage
+	WorkingVersion  int
+	ClassDefinition json.RawMessage
+	ClassKey        string
+	ClassName       string
+}
+
+// ObjectRelationSnapshot contains one ancestor's own references.
+type ObjectRelationSnapshot struct {
+	ObjectID  int64
+	Relations []Relation
 }
 
 // Relation is one mirrored relation of the relations table.
@@ -78,6 +96,11 @@ type ObjectVersionCommand struct {
 	RestoredFrom *int
 	ContentHash  string
 	Relations    []Relation
+	// InheritanceExpected is the validated child-to-root chain. Its state
+	// must still match under transaction locks before an inherited save.
+	InheritanceExpected []ObjectInheritanceSnapshot
+	InheritanceLive     []ObjectRelationSnapshot
+	InheritanceWorking  []ObjectRelationSnapshot
 	// BaseVersion is the version the caller based the change on; -1 skips
 	// the optimistic concurrency check (used by create).
 	BaseVersion int
@@ -119,6 +142,10 @@ type ObjectGridFilter struct {
 	Order     string // "<column> asc|desc", validated in the store
 	Page      int
 	PerPage   int
+	// ParentID scopes the listing to the subtree below one folder
+	// (0 = whole tree); ParentPath is resolved by the service.
+	ParentID   int64
+	ParentPath string
 }
 
 // ListCondition is one condition of an object listing: a class field

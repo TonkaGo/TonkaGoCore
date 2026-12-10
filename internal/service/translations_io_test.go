@@ -43,10 +43,10 @@ func TestExportCSVAndRoundtrip(t *testing.T) {
 		t.Fatalf("export csv: %v", err)
 	}
 	text := string(data)
-	if !strings.HasPrefix(text, "\xEF\xBB\xBFkey;") {
+	if !strings.HasPrefix(text, "\xEF\xBB\xBFdomain;key;") {
 		t.Fatalf("missing BOM/header: %q", text[:40])
 	}
-	if !strings.Contains(text, "footer.imprint;Impressum;Imprint") && !strings.Contains(text, "footer.imprint;Impressum;") {
+	if !strings.Contains(text, "messages;footer.imprint;Impressum;Imprint") && !strings.Contains(text, "messages;footer.imprint;Impressum;") {
 		t.Fatalf("csv rows wrong: %s", text)
 	}
 
@@ -94,7 +94,7 @@ func TestImportValidatesAndSkipsBadRows(t *testing.T) {
 	admin := adminAccess()
 	rows := []core.Translation{
 		{Key: "footer.imprint", Language: "de", Text: "Impressum (neu)"},
-		{Key: "ungültig", Language: "de", Text: "x"},  // invalid key
+		{Key: " ", Language: "de", Text: "x"},         // invalid key
 		{Key: "nav.new", Language: "nope", Text: "x"}, // unknown language
 		{Key: "nav.empty", Language: "de", Text: ""},  // empty text
 		{Key: "nav.neu", Language: "de", Text: "Neu"}, // valid new key
@@ -122,5 +122,79 @@ func TestDetectFormat(t *testing.T) {
 	}
 	if got := service.DetectTranslationFormat([]byte("\xEF\xBB\xBFkey;de\n")); got != "csv" {
 		t.Fatalf("csv detect = %q", got)
+	}
+}
+
+func TestTranslationDomainsDoNotOverwrite(t *testing.T) {
+	settings := seedTranslations(t)
+	ctx := context.Background()
+	admin := adminAccess()
+	for _, row := range []core.Translation{
+		{Domain: "studio", Key: "Keine Bilder gewählt.", Language: "de", Text: "Studio"},
+		{Domain: "shop", Key: "Keine Bilder gewählt.", Language: "de", Text: "Shop"},
+	} {
+		if err := settings.UpsertTranslation(ctx, admin, row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := settings.RecordTranslation(ctx, "shop", "Keine Bilder gewählt.", "de"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := settings.ExportCSV(ctx, "shop")
+	if err != nil || !strings.Contains(string(data), "Shop") || strings.Contains(string(data), "Studio") {
+		t.Fatalf("shop CSV = %q, %v", data, err)
+	}
+	csvRows, err := service.ParseTranslationCSV(data)
+	if err != nil || len(csvRows) != 1 || csvRows[0].Domain != "shop" {
+		t.Fatalf("shop CSV roundtrip = %+v, %v", csvRows, err)
+	}
+	xliff, err := settings.ExportXLIFF(ctx, "de", "studio")
+	if err != nil || !strings.Contains(string(xliff), "Studio") || strings.Contains(string(xliff), "Shop") {
+		t.Fatalf("studio XLIFF = %q, %v", xliff, err)
+	}
+	xliffRows, err := service.ParseTranslationXLIFF(xliff)
+	if err != nil || len(xliffRows) != 1 || xliffRows[0].Domain != "studio" {
+		t.Fatalf("studio XLIFF roundtrip = %+v, %v", xliffRows, err)
+	}
+	if err := settings.DeleteTranslation(ctx, admin, "Keine Bilder gewählt.", "studio"); err != nil {
+		t.Fatal(err)
+	}
+	data, err = settings.ExportCSV(ctx, "shop")
+	if err != nil || !strings.Contains(string(data), "Shop") {
+		t.Fatalf("shop after studio delete = %q, %v", data, err)
+	}
+}
+
+func TestStudioLanguagesAreIndependentOfSiteLanguages(t *testing.T) {
+	db := dbtest.New(t)
+	settings := service.NewSettingsService(store.NewSettings(db.Queries()))
+	admin := adminAccess()
+	ctx := db.Ctx
+
+	for _, row := range []core.Translation{
+		{Domain: "studio", Key: "example", Language: "fr", Text: "Exemple"},
+		{Domain: "studio", Key: "example", Language: "de", Text: "Beispiel"},
+		{Domain: "messages", Key: "example", Language: "de", Text: "Seite"},
+	} {
+		if err := settings.UpsertTranslation(ctx, admin, row); err != nil {
+			t.Fatalf("upsert %v: %v", row, err)
+		}
+	}
+	if err := settings.UpsertTranslation(ctx, admin, core.Translation{Domain: "messages", Key: "example", Language: "fr", Text: "Site"}); err == nil {
+		t.Fatal("site language must exist independently")
+	}
+	if err := settings.RecordTranslation(ctx, "studio", "example", "fr"); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := settings.TranslationsByLanguage(ctx, "fr")
+	if err != nil || len(rows) != 1 || rows[0].Text != "Exemple" {
+		t.Fatalf("studio rows = %+v, %v", rows, err)
+	}
+	if err := settings.DeleteTranslation(ctx, admin, "example", "studio"); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = settings.TranslationsByLanguage(ctx, "de")
+	if err != nil || len(rows) != 1 || rows[0].Domain != "messages" || rows[0].Text != "Seite" {
+		t.Fatalf("site rows = %+v, %v", rows, err)
 	}
 }

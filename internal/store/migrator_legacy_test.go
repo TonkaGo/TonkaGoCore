@@ -135,6 +135,13 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 		}
 	}
 
+	if _, err := pool.Exec(ctx, "INSERT INTO translations (key, language, text) VALUES ($1, $2, $3)", "legacy.label", "de", "Alt"); err != nil {
+		t.Fatalf("seed legacy translation: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO users (username, email, password_hash, display_name, language) VALUES ($1, $2, $3, $4, $5)", "legacy", "legacy@example.test", "hash", "Legacy", "de"); err != nil {
+		t.Fatalf("seed legacy user: %v", err)
+	}
+
 	// The upgrade: full FS → import 1-14, apply 15+.
 	if err := store.Migrate(ctx, databaseURL, fullFS); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -146,8 +153,16 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 42 {
-		t.Fatalf("applied migrations = %d, want 42 (14 imported + 28 applied)", applied)
+	if applied != 46 {
+		t.Fatalf("applied migrations = %d, want 46 (14 imported + 32 applied)", applied)
+	}
+	var copies int
+	if err := pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM translations WHERE key = $1 AND language = $2 AND text = $3 AND domain = 'messages') + (SELECT count(*) FROM studio_translations WHERE key = $1 AND language = $2 AND text = $3)", "legacy.label", "de", "Alt").Scan(&copies); err != nil || copies != 2 {
+		t.Fatalf("legacy translation copies = %d, %v", copies, err)
+	}
+	var language string
+	if err := pool.QueryRow(ctx, "SELECT language FROM users WHERE username = $1", "legacy").Scan(&language); err != nil || language != "de" {
+		t.Fatalf("legacy user language = %q, %v", language, err)
 	}
 
 	var legacyExists bool

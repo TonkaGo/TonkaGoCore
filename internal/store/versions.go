@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/versioning"
@@ -176,6 +179,22 @@ func (r *Versions) DeleteDraft(ctx context.Context, elementType core.ElementType
 		ElementType: string(elementType),
 		ElementID:   elementID,
 		UserID:      userID,
+	})
+	if err != nil {
+		return false, mapError(err)
+	}
+	return affected > 0, nil
+}
+
+// DeleteDraftBefore removes the user's draft when it is not newer than
+// the given instant (the created time of the version that replaces it);
+// a concurrent newer autosave draft survives.
+func (r *Versions) DeleteDraftBefore(ctx context.Context, elementType core.ElementType, elementID, userID int64, before time.Time) (bool, error) {
+	affected, err := r.queries.DeleteDraftBefore(ctx, sqlc.DeleteDraftBeforeParams{
+		ElementType: string(elementType),
+		ElementID:   elementID,
+		UserID:      userID,
+		UpdatedAt:   pgtype.Timestamptz{Time: before, Valid: true},
 	})
 	if err != nil {
 		return false, mapError(err)

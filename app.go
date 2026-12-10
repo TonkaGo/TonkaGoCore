@@ -54,6 +54,7 @@ Usage:
   tonkago user reset-password <username>
   tonkago user list
   tonkago cache clear
+  tonkago translations install [--overwrite]
 
 Passwords are read from TONKAGO_USER_PASSWORD, never from arguments.`
 
@@ -91,6 +92,11 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 			return cacheClear(context.Background(), stdout)
 		}
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
+	case "translations":
+		if len(args) > 1 && args[1] == "install" {
+			return translationsInstall(context.Background(), args[2:], runConfig.bundles, stdout)
+		}
+		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	default:
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	}
@@ -114,6 +120,58 @@ func cacheClear(ctx context.Context, stdout io.Writer) error {
 		return err
 	}
 	_, _ = fmt.Fprintln(stdout, "cache cleared")
+	return nil
+}
+
+// translationsInstall writes the shipped translation catalogs (core
+// studio texts, bundle catalogs, brick manifest texts) into the
+// database. Missing keys only unless --overwrite is given; the serve
+// process no longer touches translations on startup.
+func translationsInstall(ctx context.Context, args []string, bundles []Bundle, stdout io.Writer) error {
+	overwrite := false
+	for _, arg := range args {
+		switch arg {
+		case "--overwrite":
+			overwrite = true
+		default:
+			return fmt.Errorf("unknown flag: %s\n\n%s", arg, helpText)
+		}
+	}
+	config, err := service.LoadDatabaseConfig()
+	if err != nil {
+		return err
+	}
+	pool, err := store.Connect(ctx, config.URL, int32(config.MaxConnections))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	catalogRows, err := StudioCatalogs()
+	if err != nil {
+		return err
+	}
+	catalogRows = append(catalogRows, collectBundleCatalogs(bundles)...)
+	appConfig, err := service.LoadConfig()
+	if err != nil {
+		return err
+	}
+	bricksRegistry, err := editables.LoadAreaBricks(appConfig.BricksDir)
+	if err != nil {
+		return fmt.Errorf("loading bricks: %w", err)
+	}
+	brickRows, err := service.BrickTranslationRows(bricksRegistry.Types())
+	if err != nil {
+		return fmt.Errorf("building brick translation rows: %w", err)
+	}
+	catalogRows = append(catalogRows, brickRows...)
+
+	settings := service.NewSettingsService(store.NewSettings(sqlc.New(pool)))
+	installed, err := settings.InstallCatalog(ctx, catalogRows, overwrite)
+	if err != nil {
+		return fmt.Errorf("installing translation catalogs: %w", err)
+	}
+	_, _ = fmt.Fprintf(stdout, "translation catalogs installed: %d keys written (%d rows, overwrite=%v)\n", installed, len(catalogRows), overwrite)
 	return nil
 }
 
@@ -262,6 +320,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	objects.SetMandatoryLanguages(languages)
 	users := service.NewUserService(store.NewUsers(queries))
 	settings := service.NewSettingsService(store.NewSettings(queries))
+
 	binaryStore, err := storage.NewLocal(config.StorageDir())
 	if err != nil {
 		return fmt.Errorf("storage: %w", err)
@@ -272,6 +331,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	documentStore := store.NewDocuments(pool, queries)
 	documents := service.NewDocumentService(documentStore, store.NewVersions(queries))
 	documents.SetBrickAssets(assets)
+	documents.SetBrickObjects(objects, classes)
 	documents.SetHooks(hookRegistry)
 	objects.SetHooks(hookRegistry)
 	assets.SetHooks(hookRegistry)
@@ -358,6 +418,21 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 
 	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries))
 	documents.SetBrickThumbnails(thumbnails)
+
+	// Shipped catalog rows stay available for the studio translations
+	// API; installation runs through `tonkago translations install` and
+	// the API endpoint.
+	catalogRows, err := StudioCatalogs()
+	if err != nil {
+		return fmt.Errorf("loading translation catalogs: %w", err)
+	}
+	catalogRows = append(catalogRows, collectBundleCatalogs(bundles)...)
+	brickRows, err := service.BrickTranslationRows(bricksRegistry.Types())
+	if err != nil {
+		return fmt.Errorf("building brick translation rows: %w", err)
+	}
+	catalogRows = append(catalogRows, brickRows...)
+
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, thumbnails)
 	state.PageControllers = controllers
 	state.WysiwygStyles = wysiwygStyles
@@ -366,6 +441,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	state.Events = hub
 	state.Cache = appCache
 	state.Jobs = jobManager
+	state.TranslationCatalogs = catalogRows
 
 	// Version retention cleanup: the effective retention resolves ENV
 	// precedence over the studio settings; the job runs hourly with an
@@ -415,6 +491,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	dependencies := store.NewDependencies(queries, store.NewDocuments(pool, queries), assetVersions, store.NewObjects(pool, queries))
 	dependencies.SetBrickTypes(bricksRegistry)
 	state.Dependencies = service.NewDependenciesService(dependencies)
+	state.Dependencies.SetObjectService(objects)
 	state.Roles = store.NewRoles(queries)
 	auth.SetRateLimiter(service.NewLoginRateLimiter(queries))
 	state.Notifications = service.NewNotificationsService(store.NewNotifications(queries))
@@ -431,6 +508,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	fieldCollections := service.NewFieldCollectionService(store.NewFieldCollections(queries))
 	state.FieldCollections = fieldCollections
 	objects.SetCollectionStore(store.NewFieldCollections(queries))
+	objects.EnableInheritanceWrites()
 	// Mail sending: SMTP config from the environment, the log in the
 	// database, the body rendered through the site email theme.
 	state.Mails = service.NewMailService(config, mail.NewSender(), store.NewEmailLogs(queries),
@@ -440,7 +518,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 					func(id, _ string) string { return "/asset/" + id }, false, state.Objects)
 				emailLanguages, langErr := state.Languages.List(ctx)
 				if langErr != nil {
-					emailLanguages = nil
+					return "", fmt.Errorf("load email languages: %w", langErr)
 				}
 				view.SetLanguageSupport(render.BuildLanguageSupport(emailLanguages,
 					func(code string) ([]core.Translation, error) {
@@ -449,6 +527,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 					func(key string) string { return state.Settings.ValueOf(ctx, key) },
 					document.Language,
 				))
+				view.SetTranslationRecorder(state.Settings.RecordTranslation)
 				view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
 					if state.Assets == nil {
 						return nil, fmt.Errorf("asset service unavailable")
@@ -457,6 +536,12 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 				})
 				view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 					return state.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
+				})
+				view.SetAssetFolderAssets(func(ctx context.Context, id int64, recursive bool, kind string) ([]core.Asset, error) {
+					if state.Assets == nil {
+						return nil, fmt.Errorf("asset service unavailable")
+					}
+					return state.Assets.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
 				})
 				return templates.Render(document.Template, map[string]any{
 					"Subject":  document.EmailSubject,
@@ -1306,4 +1391,25 @@ func usernameLookup(state *service.AppState) service.UserNameLookup {
 		}
 		return user.Username, nil
 	})
+}
+
+// collectBundleCatalogs flattens the translation catalog rows of bundle
+// translation providers.
+func collectBundleCatalogs(bundles []Bundle) []core.Translation {
+	rows := make([]core.Translation, 0)
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.TranslationProvider)
+		if !ok {
+			continue
+		}
+		for _, catalog := range provider.Translations() {
+			for _, row := range catalog.Rows {
+				rows = append(rows, core.Translation{
+					Domain: catalog.Domain, Key: row.Key,
+					Language: row.Language, Text: row.Text,
+				})
+			}
+		}
+	}
+	return rows
 }

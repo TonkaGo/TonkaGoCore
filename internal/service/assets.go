@@ -181,6 +181,53 @@ func (s *AssetService) FolderImages(ctx context.Context, access core.UserAccess,
 	return ids, nil
 }
 
+// FolderAssets lists visible children, optionally including descendants and
+// restricting the returned assets to one type. Unreadable subtrees are omitted.
+func (s *AssetService) FolderAssets(ctx context.Context, access core.UserAccess, folderID int64, recursive bool, assetType string) ([]core.Asset, error) {
+	switch assetType {
+	case "", core.AssetTypeFolder, core.AssetTypeImage, core.AssetTypeDocument, core.AssetTypeVideo, core.AssetTypeAudio, core.AssetTypeOther:
+	default:
+		return nil, fmt.Errorf("%w: invalid asset type %q", core.ErrInvalid, assetType)
+	}
+	folder, err := s.Get(ctx, access, folderID)
+	if err != nil {
+		return nil, fmt.Errorf("load asset folder: %w", err)
+	}
+	if folder == nil {
+		return nil, core.ErrNotFound
+	}
+	if folder.Type != core.AssetTypeFolder {
+		return nil, fmt.Errorf("%w: asset is not a folder", core.ErrInvalid)
+	}
+	result := []core.Asset{}
+	pending := []int64{folderID}
+	seen := map[int64]bool{folderID: true}
+	for len(pending) > 0 {
+		id := pending[0]
+		pending = pending[1:]
+		children, err := s.ListChildren(ctx, access, id)
+		if err != nil {
+			return nil, fmt.Errorf("list asset folder %d: %w", id, err)
+		}
+		for _, child := range children {
+			if !access.Allows(core.ElementAsset, child.Path, core.RightView) {
+				continue
+			}
+			if assetType == "" || child.Type == assetType {
+				result = append(result, child)
+			}
+			if recursive && child.Type == core.AssetTypeFolder && access.Allows(core.ElementAsset, child.Path, core.RightList) {
+				if seen[child.ID] {
+					return nil, fmt.Errorf("cycle in asset tree at %d", child.ID)
+				}
+				seen[child.ID] = true
+				pending = append(pending, child.ID)
+			}
+		}
+	}
+	return result, nil
+}
+
 // Get returns an asset; it requires can_view.
 func (s *AssetService) Get(ctx context.Context, access core.UserAccess, id int64) (*core.Asset, error) {
 	asset, err := s.assets.Get(ctx, id)

@@ -25,7 +25,8 @@ Bewusst nicht Teil von v1, um den Scope klein zu halten:
 
 - Kein Plugin-System zur Laufzeit: Bundles sind kompiliert in das Binary
   eingebaut (§Erweiterbarkeit); kein WASM-/Subprozess-Plugin-Loader
-- Kein E-Commerce, kein Workflow-Engine, keine Produktvarianten
+- Kein E-Commerce und keine Workflow-Engine; allgemeine
+  Objektvererbung ist davon unabhängig und gemäß §7 vorgesehen.
 - Kein Page-Builder mit Drag-and-drop-Layouts außerhalb definierter Editables
 - Keine Multi-Mandanten-Fähigkeit (eine Instanz = eine Site-Gruppe)
 - Kein GraphQL (REST/JSON reicht)
@@ -679,10 +680,18 @@ Weitere (Areablock, Video, Tabelle) kommen später.
 - Editables in `block`-Wiederholungen bekommen hierarchische Namen (`sections:0.title`).
 - Area-Bricks können `settings` mit Select- und Asset-Ordnerfeldern
   deklarieren; die Einstellungen liegen in den Brick-Daten und werden im
-  Studio separat bearbeitet. Ordnerfelder liefern dem Brick-Template die
-  URLs der direkt enthaltenen Bilder und prüfen beim Speichern die
-  Asset-Zugriffsrechte. Änderungen am Ordnerinhalt wirken auf die gerenderte
-  Seite; entfernte Ordner ergeben einen expliziten Renderfehler.
+  Studio separat bearbeitet. Das Brick-Template übergibt den Ordner
+  ausdrücklich an einen Render-Helfer, wenn es dessen direkte Bilder
+  benötigt; die Namen der Felder lösen keine automatische Bild- oder
+  Linkverarbeitung aus. Beim Speichern gelten die Asset-Zugriffsrechte.
+  Änderungen am Ordnerinhalt wirken auf die gerenderte Seite; entfernte
+  Ordner ergeben einen expliziten Renderfehler.
+- Dieselben Editable-Renderer und Optionen stehen in Seiten und Bricks
+  zur Verfügung. Die Speicherung und Wiedergabe vorhandener Brick-Daten
+  bleibt erhalten; Anpassungen an älteren Brick-Templates erfolgen explizit.
+  Auswahlfilter unterscheiden Elementarten und ihre jeweiligen Untertypen.
+  Navigationsknoten bleiben erreichbar, ohne automatisch auswählbar zu sein;
+  UI-Filter ersetzen keine serverseitige Prüfung und keine Zugriffsrechte.
 - Der Renderer sammelt während des Renderns, welche Editables das Template tatsächlich verwendet. Das ist die Grundlage für „unbenutzte Editables aufräumen".
 - **Template-Auflösung:** Standard-Templates stammen aus dem eingebetteten Dateisystem, gleichnamige Dateien in `data/templates` überschreiben sie (siehe §15.1). Geparste Template-Sets werden gecacht und beim Ändern von Override-Dateien neu geladen.
 
@@ -753,6 +762,34 @@ Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
   Typen werden beim Speichern wie bei Relationen geprüft.
 - **Abfrage im Template/Code:** Ein `ObjectQuery`-Builder (Klasse, Pfad, Bedingungen auf JSONB, Sortierung, Limit), kein rohes SQL im Template.
 
+### Objektvererbung
+
+- Vererbung ist pro Klasse ausdrücklich freizuschalten und für bestehende
+  Klassen standardmäßig ausgeschaltet. Untergeordnete Objekte derselben
+  Klasse können einzelne Felder überschreiben. Die bestehende
+  Versionshistorie bleibt davon getrennt; Versionen speichern ausschließlich
+  die eigenen Overrides, nicht erneut kopierte Elternwerte.
+- Eigene Werte und geerbte Werte müssen unterscheidbar bleiben: Ein
+  ausdrücklich leerer Wert, `false` oder `0` ist eine Überschreibung.
+  Eine Aktion im Studio stellt für ein Feld die Vererbung wieder her.
+  Lokalisierte Felder werden für jede Sprache separat überschrieben.
+- Das Studio zeigt die Herkunft der Werte. Änderungen am Elternobjekt
+  wirken auf nicht überschriebene Kinderwerte; auch mehrstufige
+  Vererbung ist zu berücksichtigen. Öffentliche Lesewege dürfen
+  ausschließlich veröffentlichte Elternwerte verwenden und niemals
+  Entwürfe preisgeben.
+- Effektive Werte werden konsistent bei Einzelabruf, Listen, Filtern und
+Sortierung aufgelöst. Validierung, Pflichtsprachen, Beziehungen,
+Löschschutz, Zugriffsrechte und Wiederherstellen berücksichtigen die
+Elternkette. Das Verschieben vererbender Objekte wird abgewiesen, da sich
+ihr Elternbezug nicht durch einen Ordnerwechsel ändern darf. Ihre
+Sortierung kann ausschließlich innerhalb der vollständigen Geschwisterliste
+ihres festen Elternobjekts geändert werden; die Sortieroperation ändert
+niemals `parent_id`. Änderungen an
+Felddefinitionen einer Klasse mit vererbenden Objekten werden bis zur
+sicheren Migration ihrer Overrides abgewiesen; reine Layoutänderungen
+bleiben möglich.
+
 ---
 
 ## 8. Assets
@@ -774,7 +811,7 @@ Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
 - **Sprachen** sind konfigurierte Datensätze (`languages`) mit Standardsprache und optionalem Fallback.
 - **Dokumente:** Jede Sprachversion ist ein eigenes Dokument im Baum (z. B. `/de/...`, `/en/...`). Verbundene Versionen teilen eine `translation_group_id`. Daraus entstehen `hreflang`-Links und der Sprachumschalter.
 - **Objekte/Assets-Metadaten:** Lokalisierte Felder im JSON (siehe 7).
-- **Statische Texte:** Tabelle `translations`, im Template via `{{ .T "footer.imprint" }}` mit Fallback auf die Standardsprache.
+- **Statische Texte:** Tabelle `translations`, im Template via `{{ .Doc.Translation.T "footer.imprint" }}` mit Fallback auf die Standardsprache.
 - **Admin-Oberfläche:** Sprache pro User (`users.language`); UI-Texte in Sprachdateien (eingebettete TOML/JSON-Dateien oder `go-i18n`, Entscheidung beim Einbau der zweiten Admin-Sprache).
 - **Sprachermittlung im Frontend:** Aus dem Pfadpräfix, nie aus `Accept-Language` allein. Die Startseite `/` darf per Header zur passenden Sprache weiterleiten.
 

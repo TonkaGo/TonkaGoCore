@@ -226,6 +226,30 @@ func TestDraftUpsertGetAndDelete(t *testing.T) {
 	}
 }
 
+func TestDeleteDraftBeforeKeepsNewerDrafts(t *testing.T) {
+	db := dbtest.New(t)
+	repo := store.NewVersions(db.Queries())
+	userID := createVersionTestUser(t, db, "draft-guard")
+	if err := repo.UpsertDraft(db.Ctx, versioning.Draft{
+		ElementType: core.ElementDocument,
+		ElementID:   3,
+		UserID:      userID,
+		Snapshot:    []byte(`{}`),
+	}); err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	// A cutoff before the draft write keeps it (concurrent newer draft).
+	existed, err := repo.DeleteDraftBefore(db.Ctx, core.ElementDocument, 3, userID, time.Now().Add(-time.Hour))
+	if err != nil || existed {
+		t.Fatalf("old cutoff kept the draft: existed=%v, %v", existed, err)
+	}
+	// A cutoff after the draft write removes it.
+	existed, err = repo.DeleteDraftBefore(db.Ctx, core.ElementDocument, 3, userID, time.Now().Add(time.Hour))
+	if err != nil || !existed {
+		t.Fatalf("future cutoff deleted the draft: existed=%v, %v", existed, err)
+	}
+}
+
 func TestDeleteDraftsForElement(t *testing.T) {
 	db := dbtest.New(t)
 	repo := store.NewVersions(db.Queries())

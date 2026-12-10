@@ -2,7 +2,11 @@ package render
 
 // Language fallback and translation debug resolution (§5.2).
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"html/template"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -18,30 +22,67 @@ func supportFixture(debug bool) LanguageSupport {
 	}
 }
 
+func TestTranslateDomainsAndRegistration(t *testing.T) {
+	view := testView(t, nil, false)
+	view.SetLanguageSupport(BuildLanguageSupport(
+		[]core.Language{{Code: "de", IsDefault: true}, {Code: "en"}},
+		func(code string) ([]core.Translation, error) {
+			if code == "en" {
+				return []core.Translation{
+					{Domain: "messages", Key: "Hello", Text: "Website"},
+					{Domain: "studio", Key: "Hello", Text: "Studio"},
+				}, nil
+			}
+			return nil, nil
+		}, func(string) string { return "" }, "en",
+	))
+	registered := 0
+	view.SetTranslationRecorder(func(_ context.Context, domain, key, language string) error {
+		if domain != "shop" || key != "Fehlt" || language != "de" {
+			t.Fatalf("record = %s/%s/%s", domain, key, language)
+		}
+		registered++
+		return nil
+	})
+	for domain, want := range map[string]string{"messages": "Website", "studio": "Studio", "shop": "Fehlt"} {
+		got, err := view.Translation().Translate(map[bool]string{true: "Fehlt", false: "Hello"}[domain == "shop"], domain)
+		if err != nil || got != want {
+			t.Fatalf("%s = %q, %v; want %q", domain, got, err, want)
+		}
+	}
+	if _, err := view.Translation().Translate("Fehlt", "shop"); err != nil || registered != 1 {
+		t.Fatalf("duplicate registration count = %d, err = %v", registered, err)
+	}
+	view.SetTranslationRecorder(func(context.Context, string, string, string) error { return errors.New("db down") })
+	if _, err := view.Translation().Translate("Other"); err == nil {
+		t.Fatal("expected recorder error")
+	}
+}
+
 func TestTResolvesThroughFallbackChain(t *testing.T) {
 	view := testView(t, nil, false)
 	view.SetLanguageSupport(supportFixture(false))
 
 	// Direct hit in the render language has priority over the chain.
 	view.languageSupport.Texts["en"] = map[string]string{"greeting": "Hello"}
-	if got := view.T("greeting"); got != "Hello" {
+	if got := view.Translation().T("greeting"); got != "Hello" {
 		t.Fatalf("T = %q, want Hello", got)
 	}
 	delete(view.languageSupport.Texts, "en")
 
 	// Chain order: fr before de.
-	if got := view.T("greeting"); got != "Bonjour" {
+	if got := view.Translation().T("greeting"); got != "Bonjour" {
 		t.Fatalf("T = %q, want Bonjour", got)
 	}
-	if got := view.T("farewell"); got != "Salut" {
+	if got := view.Translation().T("farewell"); got != "Salut" {
 		t.Fatalf("T = %q, want Salut", got)
 	}
 	// Missing everywhere: empty.
-	if got := view.T("missing"); got != "" {
+	if got := view.Translation().T("missing"); got != "" {
 		t.Fatalf("T = %q, want empty", got)
 	}
 	// Without support wired: empty.
-	if got := testView(t, nil, false).T("greeting"); got != "" {
+	if got := testView(t, nil, false).Translation().T("greeting"); got != "" {
 		t.Fatalf("unwired T = %q, want empty", got)
 	}
 }
@@ -49,11 +90,42 @@ func TestTResolvesThroughFallbackChain(t *testing.T) {
 func TestTDebugMarksTheKey(t *testing.T) {
 	view := testView(t, nil, false)
 	view.SetLanguageSupport(supportFixture(true))
-	if got := view.T("farewell"); got != "[farewell] Salut" {
+	if got := view.Translation().T("farewell"); got != "[farewell] Salut" {
 		t.Fatalf("T = %q", got)
 	}
-	if got := view.T("missing"); got != "[missing]" {
+	if got := view.Translation().T("missing"); got != "[missing]" {
 		t.Fatalf("missing T = %q", got)
+	}
+}
+
+func TestTranslationNamespaceInPageAndBrickTemplates(t *testing.T) {
+	view := testView(t, nil, false)
+	support := supportFixture(false)
+	support.DomainTexts = map[string]map[string]map[string]string{
+		"shop": {"en": {"Hello": "Shop"}},
+	}
+	view.SetLanguageSupport(support)
+	page := view
+	brick := &BrickDocumentView{view: view}
+	for name, doc := range map[string]any{"page": page, "brick": brick} {
+		t.Run(name, func(t *testing.T) {
+			for source, want := range map[string]string{
+				`{{ .Doc.Translation.Translate "Hello" "shop" }}|{{ .Doc.Translation.T "greeting" }}`: "Shop|Bonjour",
+				`{{ .Doc.Translate "Hello" }}`: "",
+				`{{ .Doc.T "greeting" }}`:      "",
+			} {
+				tmpl := template.Must(template.New("translation").Parse(source))
+				var output bytes.Buffer
+				err := tmpl.Execute(&output, map[string]any{"Doc": doc})
+				if want == "" {
+					if err == nil {
+						t.Fatalf("old template %q unexpectedly succeeded", source)
+					}
+				} else if err != nil || output.String() != want {
+					t.Fatalf("template %q: output = %q, err = %v", source, output.String(), err)
+				}
+			}
+		})
 	}
 }
 

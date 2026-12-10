@@ -28,6 +28,15 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightSave); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.InheritParent {
+		if !s.inheritanceWritesEnabled {
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		}
+		return s.patchInheritedObject(ctx, access, userID, objectID, patches, baseVersion)
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	if object.Locked {
 		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
 	}

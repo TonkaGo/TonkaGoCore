@@ -3,6 +3,10 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
@@ -53,6 +57,7 @@ func (r *Settings) Translations(ctx context.Context) ([]Translation, error) {
 	translations := make([]Translation, 0, len(rows))
 	for _, row := range rows {
 		translations = append(translations, Translation{
+			Domain:   row.Domain,
 			Key:      row.Key,
 			Language: row.Language,
 			Text:     row.Text,
@@ -70,6 +75,7 @@ func (r *Settings) TranslationsByLanguage(ctx context.Context, language string) 
 	translations := make([]Translation, 0, len(rows))
 	for _, row := range rows {
 		translations = append(translations, Translation{
+			Domain:   row.Domain,
 			Key:      row.Key,
 			Language: row.Language,
 			Text:     row.Text,
@@ -80,22 +86,71 @@ func (r *Settings) TranslationsByLanguage(ctx context.Context, language string) 
 
 // UpsertTranslation stores or replaces one text.
 func (r *Settings) UpsertTranslation(ctx context.Context, translation Translation) error {
-	return mapError(r.queries.UpsertTranslation(ctx, sqlc.UpsertTranslationParams{
-		Key:      translation.Key,
-		Language: translation.Language,
-		Text:     translation.Text,
-	}))
+	var err error
+	if translation.Domain == "studio" {
+		if err2 := r.queries.EnsureStudioLanguage(ctx, translation.Language); err2 != nil {
+			return mapError(err2)
+		}
+		err = r.queries.UpsertStudioTranslation(ctx, sqlc.UpsertStudioTranslationParams{
+			Key: translation.Key, Language: translation.Language, Text: translation.Text,
+		})
+	} else {
+		err = r.queries.UpsertTranslation(ctx, sqlc.UpsertTranslationParams{
+			Domain: translation.Domain, Key: translation.Key,
+			Language: translation.Language, Text: translation.Text,
+		})
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return fmt.Errorf("%w: translation language does not exist", core.ErrInvalid)
+	}
+	return mapError(err)
 }
 
 // DeleteTranslation removes every text of a key; ErrNotFound when the key
 // does not exist.
-func (r *Settings) DeleteTranslation(ctx context.Context, key string) error {
-	affected, err := r.queries.DeleteTranslation(ctx, key)
+func (r *Settings) DeleteTranslation(ctx context.Context, domain, key string) error {
+	var affected int64
+	var err error
+	if domain == "studio" {
+		affected, err = r.queries.DeleteStudioTranslation(ctx, key)
+	} else {
+		affected, err = r.queries.DeleteTranslation(ctx, sqlc.DeleteTranslationParams{Domain: domain, Key: key})
+	}
 	if err != nil {
 		return mapError(err)
 	}
+
 	if affected == 0 {
 		return core.ErrNotFound
 	}
 	return nil
+}
+
+// EnsureStudioLanguage registers a language code for the studio
+// translation table; existing rows stay untouched.
+func (r *Settings) EnsureStudioLanguage(ctx context.Context, code string) error {
+	return mapError(r.queries.EnsureStudioLanguage(ctx, code))
+}
+
+func (r *Settings) InsertMissingTranslation(ctx context.Context, translation Translation) error {
+	if translation.Domain == "studio" {
+		if err := r.queries.EnsureStudioLanguage(ctx, translation.Language); err != nil {
+			return mapError(err)
+		}
+		return mapError(r.queries.InsertMissingStudioTranslation(ctx, sqlc.InsertMissingStudioTranslationParams{
+			Key: translation.Key, Language: translation.Language, Text: translation.Text,
+		}))
+	}
+	err := r.queries.InsertMissingTranslation(ctx, sqlc.InsertMissingTranslationParams{
+		Domain:   translation.Domain,
+		Key:      translation.Key,
+		Language: translation.Language,
+		Text:     translation.Text,
+	})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return fmt.Errorf("%w: translation language does not exist", core.ErrInvalid)
+	}
+	return mapError(err)
 }

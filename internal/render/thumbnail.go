@@ -20,7 +20,7 @@ type Thumbnail struct {
 }
 
 // Thumbnail resolves an image asset ID and a named thumbnail configuration.
-func (v *DocumentView) Thumbnail(assetID any, name string) (Thumbnail, error) {
+func (v *DocumentView) thumbnail(assetID any, name string) (Thumbnail, error) {
 	var raw string
 	switch value := assetID.(type) {
 	case string:

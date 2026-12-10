@@ -21,6 +21,7 @@ type ObjectTreeStore interface {
 	Create(ctx context.Context, object core.Object, firstVersion core.ObjectVersionCommand) (core.Object, error)
 	Get(ctx context.Context, id int64) (*core.Object, error)
 	GetByPath(ctx context.Context, path string) (*core.Object, error)
+	InheritanceChain(ctx context.Context, id int64) ([]core.ObjectInheritanceSnapshot, error)
 	ListChildren(ctx context.Context, parentID int64) ([]core.Object, error)
 	ListRoots(ctx context.Context) ([]core.Object, error)
 	Search(ctx context.Context, term string) ([]core.Object, error)
@@ -31,13 +32,14 @@ type ObjectTreeStore interface {
 	SaveVersion(ctx context.Context, command core.ObjectVersionCommand) (core.ObjectVersionResult, error)
 	Rename(ctx context.Context, id int64, key, path string) (core.Object, error)
 	MoveObject(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
+	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Object, error)
 	Delete(ctx context.Context, id int64) error
 	// Template listings (render-time reads, published-only).
 	ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error)
 	ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error)
 	// Studio grid (also unpublished objects).
-	ListForStudio(ctx context.Context, filter core.ObjectGridFilter) (core.ObjectListPage, error)
+	ListForStudio(ctx context.Context, access core.UserAccess, filter core.ObjectGridFilter) (core.ObjectListPage, error)
 }
 
 // ObjectVersionStore is the version persistence the object service needs.
@@ -60,20 +62,28 @@ type DefaultLanguageProvider interface {
 // restore and deletion. All content changes run through it, so nothing
 // bypasses the versioning (ARCHITECTURE.md §5.7, §7).
 type ObjectService struct {
-	objects     ObjectTreeStore
-	versions    ObjectVersionStore
-	classes     ObjectClassStore
-	assets      RelationAssetLookup
-	documents   RelationDocumentLookup
-	languages   DefaultLanguageProvider
-	mandatory   MandatoryLanguagesProvider
-	collections CollectionDefinitionLookup
-	emit        func(events.Event)
-	extras      extrasCleaner
-	workflows   extrasCleaner
-	schedules   extrasCleaner
-	recycle     recycleBinWriter
-	hooks       hookRunner
+	objects                  ObjectTreeStore
+	versions                 ObjectVersionStore
+	classes                  ObjectClassStore
+	assets                   RelationAssetLookup
+	documents                RelationDocumentLookup
+	languages                DefaultLanguageProvider
+	mandatory                MandatoryLanguagesProvider
+	collections              CollectionDefinitionLookup
+	emit                     func(events.Event)
+	extras                   extrasCleaner
+	workflows                extrasCleaner
+	schedules                extrasCleaner
+	recycle                  recycleBinWriter
+	hooks                    hookRunner
+	dependencies             *DependenciesService
+	inheritanceWritesEnabled bool
+}
+
+// EnableInheritanceWrites enables the still-experimental inherited write paths.
+// It must only be configured before the service starts handling requests.
+func (s *ObjectService) EnableInheritanceWrites() {
+	s.inheritanceWritesEnabled = true
 }
 
 // SetHooks wires the lifecycle hook registry (optional).
@@ -207,7 +217,17 @@ func (s *ObjectService) GridForStudio(ctx context.Context, access core.UserAcces
 	if filter.Page < 1 {
 		filter.Page = 1
 	}
-	return s.objects.ListForStudio(ctx, filter)
+	if filter.ParentID > 0 {
+		parent, err := s.objects.Get(ctx, filter.ParentID)
+		if err != nil {
+			return core.ObjectListPage{}, fmt.Errorf("grid parent: %w", err)
+		}
+		if parent == nil {
+			return core.ObjectListPage{}, fmt.Errorf("grid parent: %w", core.ErrNotFound)
+		}
+		filter.ParentPath = parent.Path
+	}
+	return s.objects.ListForStudio(ctx, access, filter)
 }
 
 // ListForTemplate backs the template object listing: published objects// of one class with conditions and pagination. Per page is clamped to
@@ -301,6 +321,14 @@ func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess
 	// those class keys (matched against the class key OR name).
 	if !access.IsAdmin && len(access.AllowedClasses) > 0 && !containsString(access.AllowedClasses, class.Key) && !containsString(access.AllowedClasses, class.Name) {
 		return core.Object{}, fmt.Errorf("%w: Klasse %q ist für diesen Benutzer nicht freigegeben", core.ErrForbidden, class.Name)
+	}
+	// Pimcore-style tree inheritance: a new object of a class that allows
+	// inheritance under an object parent of the same class is always an
+	// inheriting child; its payload is stored as explicit overrides only.
+	if s.inheritanceWritesEnabled && parent != nil &&
+		parent.Type == core.ObjectTypeObject && parent.ClassID != nil &&
+		*parent.ClassID == class.ID && definition.AllowInheritance {
+		return s.createInheritedObject(ctx, access, userID, *parentID, key, data, sortIndex)
 	}
 
 	command := core.ObjectVersionCommand{
@@ -469,6 +497,15 @@ func (s *ObjectService) PublishSystemObject(ctx context.Context, objectID int64)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.InheritParent {
+		if !s.inheritanceWritesEnabled {
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		}
+		return s.publishInheritedObjectActor(ctx, core.UserAccess{IsAdmin: true}, 0, objectID, -1, true)
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	snapshot, err := s.workingState(ctx, object)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -504,6 +541,15 @@ func (s *ObjectService) PublishSystemObject(ctx context.Context, objectID int64)
 func (s *ObjectService) UnpublishSystemObject(ctx context.Context, objectID int64) (core.ObjectVersionResult, error) {
 	object, _, err := s.mustObjectWithClass(ctx, objectID)
 	if err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if object.InheritParent {
+		if !s.inheritanceWritesEnabled {
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		}
+		return s.unpublishInheritedObjectActor(ctx, core.UserAccess{IsAdmin: true}, 0, objectID, -1, true)
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
 	if !object.Published {
@@ -543,6 +589,16 @@ func (s *ObjectService) UpdateSystemObject(ctx context.Context, objectID int64, 
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.InheritParent {
+		if !s.inheritanceWritesEnabled {
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		}
+		note := "form update"
+		return s.saveInheritedObjectActor(ctx, core.UserAccess{IsAdmin: true}, 0, objectID, data, -1, &note, true)
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	if object.Locked {
 		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
 	}
@@ -578,6 +634,9 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 		return core.ObjectVersionResult{}, err
 	}
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightSave); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
@@ -618,6 +677,15 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 		return core.ObjectVersionResult{}, err
 	}
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightPublish); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+	if object.InheritParent {
+		if !s.inheritanceWritesEnabled {
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		}
+		return s.publishInheritedObject(ctx, access, userID, objectID, baseVersion)
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
 	snapshot, err := s.workingState(ctx, object)
@@ -666,6 +734,15 @@ func (s *ObjectService) Unpublish(ctx context.Context, access core.UserAccess, u
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightPublish); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.InheritParent {
+		if !s.inheritanceWritesEnabled {
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		}
+		return s.unpublishInheritedObject(ctx, access, userID, objectID, baseVersion)
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	if !object.Published {
 		return core.ObjectVersionResult{}, core.ErrConflict
 	}
@@ -705,6 +782,15 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightSave); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.InheritParent {
+		if !s.inheritanceWritesEnabled {
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		}
+		return s.restoreInheritedObject(ctx, access, userID, objectID, number)
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	version, err := s.versions.Get(ctx, core.ElementObject, object.ID, number)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -717,37 +803,9 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	if !ok {
 		return core.ObjectVersionResult{}, fmt.Errorf("restore: snapshot is not an object")
 	}
-	// Drop fields the current class no longer knows (rule 6).
-	data := make(map[string]any, len(source))
-	defaultLanguage := ""
-	for _, field := range class.Fields {
-		value, present := source[field.Name]
-		if !present {
-			continue
-		}
-		if field.Localized {
-			if _, localized := value.(map[string]any); !localized {
-				if defaultLanguage == "" {
-					defaultLanguage, err = s.defaultLanguageCode(ctx)
-					if err != nil {
-						return core.ObjectVersionResult{}, err
-					}
-				}
-				value = map[string]any{defaultLanguage: value}
-			}
-		} else if localizedValues, localized := value.(map[string]any); localized && !isTypedRelation(field, localizedValues) {
-			if defaultLanguage == "" {
-				defaultLanguage, err = s.defaultLanguageCode(ctx)
-				if err != nil {
-					return core.ObjectVersionResult{}, err
-				}
-			}
-			value, present = localizedValues[defaultLanguage]
-			if !present {
-				continue
-			}
-		}
-		data[field.Name] = value
+	data, err := s.restoreObjectData(ctx, *class, source, false)
+	if err != nil {
+		return core.ObjectVersionResult{}, err
 	}
 
 	command, err := s.prepareCommand(ctx, access, *class, data, core.ObjectVersionCommand{
@@ -769,6 +827,44 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	}
 	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID)
 	return result, nil
+}
+
+// restoreObjectData adapts old field shapes to the current class.
+func (s *ObjectService) restoreObjectData(ctx context.Context, class fields.ClassDefinition, source map[string]any, preserveNull bool) (map[string]any, error) {
+	data := make(map[string]any, len(source))
+	defaultLanguage := ""
+	for _, field := range class.Fields {
+		value, present := source[field.Name]
+		if !present {
+			continue
+		}
+		if field.Localized {
+			if _, localized := value.(map[string]any); !localized && (value != nil || !preserveNull) {
+				if defaultLanguage == "" {
+					var err error
+					defaultLanguage, err = s.defaultLanguageCode(ctx)
+					if err != nil {
+						return nil, err
+					}
+				}
+				value = map[string]any{defaultLanguage: value}
+			}
+		} else if localizedValues, localized := value.(map[string]any); localized && !isTypedRelation(field, localizedValues) {
+			if defaultLanguage == "" {
+				var err error
+				defaultLanguage, err = s.defaultLanguageCode(ctx)
+				if err != nil {
+					return nil, err
+				}
+			}
+			value, present = localizedValues[defaultLanguage]
+			if !present {
+				continue
+			}
+		}
+		data[field.Name] = value
+	}
+	return data, nil
 }
 
 func (s *ObjectService) defaultLanguageCode(ctx context.Context) (string, error) {
@@ -933,6 +1029,64 @@ func (s *ObjectService) SetLocked(ctx context.Context, access core.UserAccess, o
 	return s.objects.SetLocked(ctx, objectID, locked)
 }
 
+// Reorder changes only the sort order of one complete sibling list. It
+// never changes parent_id, so inherited objects remain under their parent.
+func (s *ObjectService) Reorder(ctx context.Context, access core.UserAccess, parentID *int64, ids []int64) error {
+	if len(ids) == 0 {
+		return fmt.Errorf("%w: mindestens ein Objekt erforderlich", core.ErrInvalid)
+	}
+
+	var siblings []core.Object
+	if parentID == nil {
+		if err := requireRight(access, core.ElementObject, "/", core.RightSave); err != nil {
+			return err
+		}
+		var err error
+		siblings, err = s.objects.ListRoots(ctx)
+		if err != nil {
+			return err
+		}
+	} else {
+		parent, err := s.objects.Get(ctx, *parentID)
+		if err != nil {
+			return err
+		}
+		if parent == nil {
+			return core.ErrNotFound
+		}
+		if err := requireRight(access, core.ElementObject, parent.Path, core.RightSave); err != nil {
+			return err
+		}
+		siblings, err = s.objects.ListChildren(ctx, *parentID)
+		if err != nil {
+			return err
+		}
+	}
+
+	if len(ids) != len(siblings) {
+		return fmt.Errorf("%w: Sortierung muss alle Geschwister enthalten", core.ErrConflict)
+	}
+	byID := make(map[int64]core.Object, len(siblings))
+	for _, sibling := range siblings {
+		byID[sibling.ID] = sibling
+	}
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if _, duplicate := seen[id]; duplicate {
+			return fmt.Errorf("%w: doppelte Objekt-ID in Sortierung", core.ErrInvalid)
+		}
+		seen[id] = struct{}{}
+		sibling, found := byID[id]
+		if !found {
+			return fmt.Errorf("%w: Objekt %d gehört nicht unter diesen Elternteil", core.ErrConflict, id)
+		}
+		if sibling.Locked {
+			return fmt.Errorf("%w: Objekt %s ist gesperrt", core.ErrConflict, sibling.Key)
+		}
+	}
+	return s.objects.Reorder(ctx, parentID, ids)
+}
+
 // Move moves an object below a new parent folder; locked objects refuse
 // the move and cycles are refused. The subtree paths update in one
 // transaction (ARCHITECTURE.md §5).
@@ -945,6 +1099,9 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 		return core.Object{}, core.ErrNotFound
 	}
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightRename); err != nil {
+		return core.Object{}, err
+	}
+	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.Object{}, err
 	}
 	if object.Locked {
@@ -1006,6 +1163,16 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 // Delete removes an object without children together with its versions
 // and drafts (rule 11); it requires can_delete on the object path.
 func (s *ObjectService) Delete(ctx context.Context, access core.UserAccess, objectID int64) error {
+	return s.deleteWithAccess(ctx, access, objectID, false)
+}
+
+// DeleteForced is used after the admin dependency guard or an explicit
+// force request. It still checks the caller's deletion permission.
+func (s *ObjectService) DeleteForced(ctx context.Context, access core.UserAccess, objectID int64) error {
+	return s.deleteWithAccess(ctx, access, objectID, true)
+}
+
+func (s *ObjectService) deleteWithAccess(ctx context.Context, access core.UserAccess, objectID int64, force bool) error {
 	object, err := s.objects.Get(ctx, objectID)
 	if err != nil {
 		return err
@@ -1016,12 +1183,12 @@ func (s *ObjectService) Delete(ctx context.Context, access core.UserAccess, obje
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightDelete); err != nil {
 		return err
 	}
-	return s.deleteObject(ctx, object, access.UserID)
+	return s.deleteObjectGuarded(ctx, object, access.UserID, force)
 }
 
 // DeleteSystemObject removes an object with the system identity. The
 // entry moves to the recycle bin (DeletedBy 0 marks the system); the
-// caller must authorize and protect the operation themselves.
+// caller must authorize the operation.
 func (s *ObjectService) DeleteSystemObject(ctx context.Context, objectID int64) error {
 	object, err := s.objects.Get(ctx, objectID)
 	if err != nil {
@@ -1030,7 +1197,16 @@ func (s *ObjectService) DeleteSystemObject(ctx context.Context, objectID int64) 
 	if object == nil {
 		return core.ErrNotFound
 	}
-	return s.deleteObject(ctx, object, 0)
+	return s.deleteObjectGuarded(ctx, object, 0, false)
+}
+
+func (s *ObjectService) deleteObjectGuarded(ctx context.Context, object *core.Object, userID int64, force bool) error {
+	if !force && s.dependencies != nil {
+		return s.dependencies.guardDeletion(ctx, core.ElementKindObject, object.ID, object.Path, func() error {
+			return s.deleteObject(ctx, object, userID)
+		})
+	}
+	return s.deleteObject(ctx, object, userID)
 }
 
 func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, userID int64) error {
@@ -1060,6 +1236,13 @@ func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, u
 	return nil
 }
 
+func requireSupportedObjectWrite(object *core.Object) error {
+	if object.InheritParent {
+		return fmt.Errorf("%w: vererbte Objekte können noch nicht bearbeitet werden", core.ErrConflict)
+	}
+	return nil
+}
+
 // prepareCommand validates data against the class, enforces the allowed
 // classes of relations, and fills the normalized data, content hash and
 // relation mirror of the command.
@@ -1071,21 +1254,59 @@ func (s *ObjectService) prepareCommand(ctx context.Context, access core.UserAcce
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
-	if err := s.validateMandatoryLanguages(ctx, class, normalized.(map[string]any)); err != nil {
+	values := normalized.(map[string]any)
+	return s.prepareNormalizedCommand(ctx, access, class, values, values, command)
+}
+
+func (s *ObjectService) prepareInheritedCommand(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, parent, overrides map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
+	effective, own, err := fields.ValidateInheritedObjectData(class, parent, overrides, nil)
+	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
-	if err := s.validateCollectionEntries(ctx, class, normalized.(map[string]any)); err != nil {
+	command, err = s.prepareNormalizedCommand(ctx, access, class, effective, own, command)
+	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
-	encoded, err := json.Marshal(normalized)
+	command.Relations, err = s.inheritanceOwnRelations(ctx, access, class, overrides)
+	if err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
+	return command, nil
+}
+
+func (s *ObjectService) inheritanceOwnRelations(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, own map[string]any) ([]core.Relation, error) {
+	optional := class
+	optional.Fields = append([]fields.FieldDefinition(nil), class.Fields...)
+	for i := range optional.Fields {
+		optional.Fields[i].Required = false
+	}
+	normalized, err := fields.ValidateObjectData(optional, own, nil)
+	if err != nil {
+		return nil, err
+	}
+	values := normalized.(map[string]any)
+	if err := s.validateCollectionEntries(ctx, optional, values); err != nil {
+		return nil, err
+	}
+	return s.checkRelations(ctx, access, optional, values)
+}
+
+func (s *ObjectService) prepareNormalizedCommand(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, effective, stored map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
+	if err := s.validateMandatoryLanguages(ctx, class, effective); err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
+	if err := s.validateCollectionEntries(ctx, class, effective); err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
+	encoded, err := json.Marshal(stored)
 	if err != nil {
 		return core.ObjectVersionCommand{}, fmt.Errorf("encode object data: %w", err)
 	}
-	relations, err := s.checkRelations(ctx, access, class, normalized.(map[string]any))
+	relations, err := s.checkRelations(ctx, access, class, effective)
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
-	hash, err := versioning.ContentHash(normalized)
+	hash, err := versioning.ContentHash(stored)
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}

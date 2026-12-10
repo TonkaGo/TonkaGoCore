@@ -12,7 +12,7 @@ import (
 const renameObject = `-- name: RenameObject :one
 UPDATE objects SET key = $2, path = $3, updated_at = now()
 WHERE id = $1
-RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked
+RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent
 `
 
 type RenameObjectParams struct {
@@ -38,6 +38,7 @@ func (q *Queries) RenameObject(ctx context.Context, arg RenameObjectParams) (Obj
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locked,
+		&i.InheritParent,
 	)
 	return i, err
 }
@@ -45,7 +46,7 @@ func (q *Queries) RenameObject(ctx context.Context, arg RenameObjectParams) (Obj
 const setObjectLocked = `-- name: SetObjectLocked :one
 UPDATE objects SET locked = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked
+RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent
 `
 
 type SetObjectLockedParams struct {
@@ -70,6 +71,7 @@ func (q *Queries) SetObjectLocked(ctx context.Context, arg SetObjectLockedParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locked,
+		&i.InheritParent,
 	)
 	return i, err
 }

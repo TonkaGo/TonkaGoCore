@@ -1,19 +1,19 @@
 {{ define "content" }}
 <section class="page-hero">
-  {{ .Doc.Image "hero_image" (dict "thumbnail" "teaser" "title" "Bild hierher ziehen") }}
+  {{ .Doc.Editable.Image "hero_image" (dict "thumbnail" "teaser" "title" "Bild hierher ziehen") }}
   <h1 class="page-headline">
-    {{ .Doc.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}
+    {{ .Doc.Editable.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}
   </h1>
   <div class="content">
-    {{ .Doc.Wysiwyg "teasertext" (dict "placeholder" "Hier steht der Fließtext...") }}
+    {{ .Doc.Editable.Wysiwyg "teasertext" (dict "placeholder" "Hier steht der Fließtext...") }}
   </div>
   <div class="cta">
-    {{ .Doc.Link "cta_link" (dict "class" "btn btn-primary") }}
+    {{ .Doc.Editable.Link "cta_link" (dict "class" "btn btn-primary") }}
   </div>
 </section>
-<div>{{ .Doc.Area "hero" }}</div>
+<div>{{ .Doc.Editable.Area "hero" }}</div>
 
-{{ $list := .Doc.Objects "artikel" (dict "per_page" 5 "order" "title asc") }}
+{{ $list := .Doc.Object.List "artikel" (dict "per_page" 5 "order" "title asc") }}
 {{ if $list.Items }}
 <section class="object-list">
   <h2>Aktuelle Objekte</h2>
@@ -26,17 +26,17 @@
 </section>
 {{ end }}
 
-{{ $single := .Doc.ObjectByPath "/artikel-1" }}
+{{ $single := .Doc.Object.ByPath "/artikel-1" }}
 {{ if $single }}
 <section class="object-detail">
   <h2>{{ $single.Data.title }}</h2>
 </section>
 {{ end }}
 
-<div class="two-col{{ if eq (.Doc.Value "bg_color") "gray" }} two-col--gray{{ end }}">
-  <div>{{ .Doc.Area "content" }}</div>
+<div class="two-col{{ if eq (.Doc.Editable.Value "bg_color") "gray" }} two-col--gray{{ end }}">
+  <div>{{ .Doc.Editable.Area "content" }}</div>
   <div>
-    {{ .Doc.Area "sidebar" }}
+    {{ .Doc.Editable.Area "sidebar" }}
   </div>
 </div>
 {{ end }}

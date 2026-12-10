@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/tonkago/tonkago/internal/editables"
 )
 
 // Error reports template loading or rendering failure.
@@ -43,7 +45,7 @@ type TemplateEngine struct {
 }
 
 // templateFuncs are available to every template in the engine: dict
-// and slice build option maps for the document view ({{ .Doc.Input
+// and slice build option maps for the document view ({{ .Doc.Editable.Input
 // "headline" (dict "placeholder" "…") }}).
 // TemplateFuncs exposes the helper functions for callers outside the
 // render package (project template previews).
@@ -51,17 +53,8 @@ func TemplateFuncs() template.FuncMap { return templateFuncs() }
 
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
-		"dict": func(values ...any) map[string]any {
-			options := make(map[string]any, len(values)/2)
-			for i := 0; i+1 < len(values); i += 2 {
-				key, _ := values[i].(string)
-				options[key] = values[i+1]
-			}
-			return options
-		},
-		"slice": func(items ...any) []any {
-			return items
-		},
+		"dict":  editables.TemplateDict,
+		"slice": editables.TemplateSlice,
 		"contains": func(haystack, needle string) bool {
 			return strings.Contains(haystack, needle)
 		},

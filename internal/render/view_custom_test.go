@@ -77,12 +77,12 @@ func testViewWithBrick(t *testing.T, editables []core.DocumentEditable, editmode
 func TestCustomEditablePlacement(t *testing.T) {
 	// Unknown types render nothing public and a marker in editmode.
 	view := testView(t, nil, false)
-	if got := string(view.Custom("missing", "x")); got != "" {
+	if got := string(view.custom("missing", "x")); got != "" {
 		t.Fatalf("unknown custom public = %q, want empty", got)
 	}
 
 	edit := testView(t, nil, true)
-	marker := string(edit.Custom("missing", "x"))
+	marker := string(edit.custom("missing", "x"))
 	if !strings.Contains(marker, `data-tonkago-editable="x"`) || !strings.Contains(marker, `data-tonkago-type="missing"`) {
 		t.Fatalf("unknown custom editmode = %q", marker)
 	}
@@ -91,7 +91,7 @@ func TestCustomEditablePlacement(t *testing.T) {
 	stored := testViewWithCustomEditable(t, editableRows(
 		row("picks", "gallery", map[string]any{"ids": "7,9"}),
 	), false)
-	out := stored.Custom("gallery", "picks")
+	out := stored.custom("gallery", "picks")
 	if !strings.Contains(string(out), `class="gallery"`) || !strings.Contains(string(out), "7,9") {
 		t.Fatalf("custom render = %q", out)
 	}
@@ -104,7 +104,7 @@ func TestBrickAssetURLCollection(t *testing.T) {
 			map[string]any{"id": "b2", "type": "banner", "data": map[string]any{"text": "Nochmal"}},
 		}}),
 	), false)
-	if _, err := view.Area("content"); err != nil {
+	if _, err := view.area("content"); err != nil {
 		t.Fatal(err)
 	}
 	css := view.BrickCSS()

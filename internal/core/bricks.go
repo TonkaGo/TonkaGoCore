@@ -44,10 +44,17 @@ type BrickType struct {
 
 // BrickField is one editable field inside a brick instance.
 type BrickField struct {
-	Name    string        `json:"name"`
-	Label   string        `json:"label,omitempty"`
-	Type    string        `json:"type"` // input | textarea | wysiwyg | asset | assetlist | link
-	Options []BrickOption `json:"options,omitempty"`
+	Name                 string        `json:"name"`
+	Label                string        `json:"label,omitempty"`
+	Type                 string        `json:"type"` // input | textarea | wysiwyg | asset | assetlist | link
+	Options              []BrickOption `json:"options,omitempty"`
+	Toolbar              *[]string     `json:"toolbar,omitempty"`
+	Allowed              []string      `json:"allowed,omitempty"`
+	AllowedAssetTypes    []string      `json:"allowed_asset_types,omitempty"`
+	AllowedDocumentTypes []string      `json:"allowed_document_types,omitempty"`
+	AllowedObjectTypes   []string      `json:"allowed_object_types,omitempty"`
+	AllowedClasses       []string      `json:"allowed_classes,omitempty"`
+	Recursive            bool          `json:"recursive,omitempty"`
 }
 
 type BrickOption struct {

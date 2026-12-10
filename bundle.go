@@ -4,8 +4,10 @@ import (
 	"html/template"
 	"net/http"
 
+	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/admin"
 	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/site"
 )
 
@@ -63,6 +65,28 @@ type BundleManifest struct {
 type Bundle interface {
 	Manifest() BundleManifest
 	AdminHandler() http.Handler
+}
+
+// TranslationCatalog and TranslationRow are the bundle SDK types,
+// re-exported here so bundle manifests can implement the translation
+// provider through the host package.
+type (
+	TranslationCatalog = bundle.TranslationCatalog
+	TranslationRow     = bundle.TranslationRow
+)
+
+// ParseCatalogCSV parses one catalog CSV in the import dialect
+// (domain;key;<language>) into catalog rows for translation providers.
+func ParseCatalogCSV(data []byte) ([]TranslationRow, error) {
+	rows, err := service.ParseTranslationCSV(data)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]TranslationRow, len(rows))
+	for i, row := range rows {
+		result[i] = TranslationRow{Key: row.Key, Language: row.Language, Text: row.Text}
+	}
+	return result, nil
 }
 
 type runOptions struct {

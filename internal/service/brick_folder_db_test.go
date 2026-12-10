@@ -28,8 +28,13 @@ func TestBrickFolderImagesDirectAndAuthorized(t *testing.T) {
 		VALUES ($1, 'nested', '/gallery/nested', 'folder') RETURNING id`, folderID).Scan(&nestedFolderID); err != nil {
 		t.Fatal(err)
 	}
+	var nestedImageID int64
+	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO assets (parent_id, filename, path, type)
+		VALUES ($1, 'nested.jpg', '/gallery/nested/nested.jpg', 'image') RETURNING id`, nestedFolderID).Scan(&nestedImageID); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Pool.Exec(db.Ctx, `INSERT INTO assets (parent_id, filename, path, type)
-		VALUES ($1, 'nested.jpg', '/gallery/nested/nested.jpg', 'image'), ($2, 'file.pdf', '/gallery/file.pdf', 'document')`, nestedFolderID, folderID); err != nil {
+		VALUES ($1, 'file.pdf', '/gallery/file.pdf', 'document')`, folderID); err != nil {
 		t.Fatal(err)
 	}
 	assets := NewAssetService(store.NewAssets(db.Queries()), nil, nil)
@@ -50,5 +55,24 @@ func TestBrickFolderImagesDirectAndAuthorized(t *testing.T) {
 	}
 	if _, err := assets.FolderImages(db.Ctx, core.UserAccess{}, folderID); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("folder rights = %v", err)
+	}
+	direct, err := assets.FolderAssets(db.Ctx, access, folderID, false, "image")
+	if err != nil || len(direct) != 1 || direct[0].ID != imageID {
+		t.Fatalf("filtered direct assets = %v, %v", direct, err)
+	}
+	descendants, err := assets.FolderAssets(db.Ctx, access, folderID, true, "image")
+	if err != nil || len(descendants) != 2 || descendants[0].ID != imageID || descendants[1].ID != nestedImageID {
+		t.Fatalf("filtered descendants = %v, %v", descendants, err)
+	}
+	denied := access
+	denied.Workspaces = append(append([]core.WorkspaceGrant{}, access.Workspaces...), core.WorkspaceGrant{
+		RoleID: 1, ElementType: core.ElementAsset, PathPrefix: "/gallery/nested", Rights: core.PathRights{View: true},
+	})
+	descendants, err = assets.FolderAssets(db.Ctx, denied, folderID, true, "image")
+	if err != nil || len(descendants) != 1 || descendants[0].ID != imageID {
+		t.Fatalf("inaccessible subtree = %v, %v", descendants, err)
+	}
+	if _, err := assets.FolderAssets(db.Ctx, access, folderID, true, "unknown"); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("invalid type = %v", err)
 	}
 }

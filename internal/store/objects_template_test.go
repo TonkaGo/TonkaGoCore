@@ -14,6 +14,50 @@ import (
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
+func TestObjectInheritanceFlagPersistence(t *testing.T) {
+	db := dbtest.New(t)
+	defer db.Pool.Close()
+	repo := store.NewObjects(db.Pool, db.Queries())
+	class, err := store.NewObjectClasses(db.Queries()).Create(db.Ctx, core.NewObjectClass{
+		Key: "product", Name: "Product", Definition: json.RawMessage(`{"fields":[]}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := repo.Create(db.Ctx, core.Object{
+		Key: "product", Path: "/product", Type: core.ObjectTypeObject,
+		ClassID: &class.ID, Data: json.RawMessage(`{}`),
+	}, core.ObjectVersionCommand{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parent.InheritParent {
+		t.Fatal("ordinary objects must not inherit by default")
+	}
+	child, err := repo.Create(db.Ctx, core.Object{
+		Key: "large", Path: "/product/large", Type: core.ObjectTypeObject,
+		ParentID: &parent.ID, ClassID: &class.ID, InheritParent: true,
+		Data: json.RawMessage(`{}`),
+	}, core.ObjectVersionCommand{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := repo.Get(db.Ctx, child.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded == nil || !loaded.InheritParent {
+		t.Fatalf("inheritance flag not persisted: %+v", loaded)
+	}
+	_, err = repo.Create(db.Ctx, core.Object{
+		Key: "invalid", Path: "/invalid", Type: core.ObjectTypeObject,
+		ClassID: &class.ID, InheritParent: true, Data: json.RawMessage(`{}`),
+	}, core.ObjectVersionCommand{})
+	if err == nil {
+		t.Fatal("inheritance without a parent must be rejected")
+	}
+}
+
 func TestListForTemplate(t *testing.T) {
 	db := dbtest.New(t)
 	defer db.Pool.Close()

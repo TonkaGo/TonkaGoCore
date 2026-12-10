@@ -9,6 +9,231 @@ import (
 	"context"
 )
 
+const dependencyBrickAssetRequiredBy = `-- name: DependencyBrickAssetRequiredBy :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
+)
+SELECT DISTINCT d.id, d.path, e.name
+FROM editables e JOIN documents d ON d.id = e.document_id
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array' THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset($1::jsonb) AS definition(type text, field text, field_type text)
+  ON brick ->> 'type' = definition.type
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN jsonb_typeof(brick -> 'data' -> definition.field) = 'object'
+    THEN brick -> 'data' -> definition.field ->> 'asset_id'
+    ELSE brick -> 'data' ->> definition.field END AS value
+  WHERE definition.field_type = 'asset'
+  UNION ALL
+  SELECT jsonb_array_elements_text(brick -> 'data' -> definition.field)
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'array'
+  UNION ALL
+  SELECT unnest(string_to_array(brick -> 'data' ->> definition.field, ','))
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'string'
+) ref
+WHERE btrim(ref.value) ~ '^\+?[0-9]+$'
+  AND ltrim(ltrim(btrim(ref.value), '+'), '0') = $2::text
+`
+
+type DependencyBrickAssetRequiredByParams struct {
+	Fields  []byte
+	AssetID string
+}
+
+type DependencyBrickAssetRequiredByRow struct {
+	ID   int64
+	Path string
+	Name string
+}
+
+func (q *Queries) DependencyBrickAssetRequiredBy(ctx context.Context, arg DependencyBrickAssetRequiredByParams) ([]DependencyBrickAssetRequiredByRow, error) {
+	rows, err := q.db.Query(ctx, dependencyBrickAssetRequiredBy, arg.Fields, arg.AssetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DependencyBrickAssetRequiredByRow{}
+	for rows.Next() {
+		var i DependencyBrickAssetRequiredByRow
+		if err := rows.Scan(&i.ID, &i.Path, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dependencyBrickAssetRequires = `-- name: DependencyBrickAssetRequires :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
+)
+SELECT DISTINCT e.name, ltrim(ltrim(btrim(ref.value), '+'), '0') AS asset_id
+FROM editables e
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array' THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset($1::jsonb) AS definition(type text, field text, field_type text)
+  ON brick ->> 'type' = definition.type
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN jsonb_typeof(brick -> 'data' -> definition.field) = 'object'
+    THEN brick -> 'data' -> definition.field ->> 'asset_id'
+    ELSE brick -> 'data' ->> definition.field END AS value
+  WHERE definition.field_type = 'asset'
+  UNION ALL
+  SELECT jsonb_array_elements_text(brick -> 'data' -> definition.field)
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'array'
+  UNION ALL
+  SELECT unnest(string_to_array(brick -> 'data' ->> definition.field, ','))
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'string'
+) ref
+WHERE btrim(ref.value) ~ '^\+?[0-9]+$'
+  AND ltrim(ltrim(btrim(ref.value), '+'), '0') <> ''
+`
+
+type DependencyBrickAssetRequiresParams struct {
+	Fields           []byte
+	SourceDocumentID int64
+}
+
+type DependencyBrickAssetRequiresRow struct {
+	Name    string
+	AssetID []byte
+}
+
+func (q *Queries) DependencyBrickAssetRequires(ctx context.Context, arg DependencyBrickAssetRequiresParams) ([]DependencyBrickAssetRequiresRow, error) {
+	rows, err := q.db.Query(ctx, dependencyBrickAssetRequires, arg.Fields, arg.SourceDocumentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DependencyBrickAssetRequiresRow{}
+	for rows.Next() {
+		var i DependencyBrickAssetRequiresRow
+		if err := rows.Scan(&i.Name, &i.AssetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dependencyBrickElementRequiredBy = `-- name: DependencyBrickElementRequiredBy :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
+)
+SELECT DISTINCT d.id, d.path, e.name
+FROM editables e JOIN documents d ON d.id = e.document_id
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array' THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset($1::jsonb) AS definition(type text, field text)
+  ON brick ->> 'type' = definition.type
+WHERE brick -> 'data' -> definition.field ->> 'type' = $2::text
+  AND brick -> 'data' -> definition.field ->> 'id' = $3::text
+`
+
+type DependencyBrickElementRequiredByParams struct {
+	Settings   []byte
+	TargetType string
+	TargetID   string
+}
+
+type DependencyBrickElementRequiredByRow struct {
+	ID   int64
+	Path string
+	Name string
+}
+
+func (q *Queries) DependencyBrickElementRequiredBy(ctx context.Context, arg DependencyBrickElementRequiredByParams) ([]DependencyBrickElementRequiredByRow, error) {
+	rows, err := q.db.Query(ctx, dependencyBrickElementRequiredBy, arg.Settings, arg.TargetType, arg.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DependencyBrickElementRequiredByRow{}
+	for rows.Next() {
+		var i DependencyBrickElementRequiredByRow
+		if err := rows.Scan(&i.ID, &i.Path, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dependencyBrickElementRequires = `-- name: DependencyBrickElementRequires :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
+)
+SELECT DISTINCT e.name, COALESCE(brick -> 'data' -> definition.field ->> 'type', '')::text AS target_type,
+       COALESCE(brick -> 'data' -> definition.field ->> 'id', '')::text AS target_id
+FROM editables e
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array' THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset($1::jsonb) AS definition(type text, field text)
+  ON brick ->> 'type' = definition.type
+WHERE brick -> 'data' -> definition.field ->> 'type' IN ('asset', 'document', 'object')
+  AND brick -> 'data' -> definition.field ->> 'id' ~ '^[1-9][0-9]*$'
+`
+
+type DependencyBrickElementRequiresParams struct {
+	Settings         []byte
+	SourceDocumentID int64
+}
+
+type DependencyBrickElementRequiresRow struct {
+	Name       string
+	TargetType string
+	TargetID   string
+}
+
+func (q *Queries) DependencyBrickElementRequires(ctx context.Context, arg DependencyBrickElementRequiresParams) ([]DependencyBrickElementRequiresRow, error) {
+	rows, err := q.db.Query(ctx, dependencyBrickElementRequires, arg.Settings, arg.SourceDocumentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DependencyBrickElementRequiresRow{}
+	for rows.Next() {
+		var i DependencyBrickElementRequiresRow
+		if err := rows.Scan(&i.Name, &i.TargetType, &i.TargetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dependencyBrickFolderRequiredBy = `-- name: DependencyBrickFolderRequiredBy :many
 WITH editables AS (
   SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
@@ -230,8 +455,11 @@ func (q *Queries) DependencyRequiredByEditables(ctx context.Context, dollar_1 st
 }
 
 const dependencyRequiredByViaRelations = `-- name: DependencyRequiredByViaRelations :many
-SELECT source_type, source_id, field_name FROM relations
-WHERE target_type = $1 AND target_id = $2
+SELECT r.source_type, r.source_id, r.field_name FROM relations r
+WHERE r.target_type = $1 AND r.target_id = $2
+UNION
+SELECT 'object'::text AS source_type, l.source_id, l.field_name FROM object_live_relations l
+WHERE l.target_type = $1 AND l.target_id = $2
 `
 
 type DependencyRequiredByViaRelationsParams struct {

@@ -321,13 +321,12 @@ func apiDeleteAsset(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		if asset != nil && !guardDependencies(state, w, r, core.ElementKindAsset, id, asset.Path) {
+		if asset == nil {
+			respondError(w, r, core.ErrNotFound)
 			return
 		}
-		if err := state.Assets.Delete(r.Context(), access, id); err != nil {
-			respondError(w, r, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
+		deleteWithDependencies(state, w, r, core.ElementKindAsset, id, asset.Path, func() error {
+			return state.Assets.Delete(r.Context(), access, id)
+		})
 	}
 }

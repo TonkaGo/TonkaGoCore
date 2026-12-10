@@ -162,6 +162,30 @@ type MigrationProvider interface {
 	Migrations() fs.FS
 }
 
+// TranslationRow is one key/text pair of a bundle translation catalog.
+// Keys are clean English identifiers (dot-case); texts are the UI
+// strings of one language.
+type TranslationRow struct {
+	Key      string
+	Language string
+	Text     string
+}
+
+// TranslationCatalog carries the rows of one translation domain (the
+// bundle's own UI domain or "studio").
+type TranslationCatalog struct {
+	Domain string
+	Rows   []TranslationRow
+}
+
+// TranslationProvider is an optional Bundle extension point: bundles
+// installing UI translation catalogs at startup. Missing keys are
+// added only; overwriting happens through the explicit translations
+// API. Invalid rows abort the server start.
+type TranslationProvider interface {
+	Translations() []TranslationCatalog
+}
+
 // HostAware is an optional Bundle extension point: the host calls
 // BindHost once at startup before any bundle handler runs.
 type HostAware interface {

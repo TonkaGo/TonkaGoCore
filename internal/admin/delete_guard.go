@@ -11,27 +11,36 @@ import (
 	"github.com/tonkago/tonkago/internal/service"
 )
 
-// guardDependencies answers 409 with the required-by edges when the
-// element is referenced and force was not given. Returns ok=false
-// after writing the response.
-func guardDependencies(state *service.AppState, w http.ResponseWriter, r *http.Request, kind string, id int64, path string) bool {
-	if r.URL.Query().Get("force") == "true" || state.Dependencies == nil {
-		return true
+func deleteWithDependencies(state *service.AppState, w http.ResponseWriter, r *http.Request, kind string, id int64, path string, action func() error) {
+	var err error
+	var edges []core.DependencyEdge
+	if state.Dependencies == nil || r.URL.Query().Get("force") == "true" {
+		err = action()
+	} else {
+		err = state.Dependencies.WithTargetLock(r.Context(), kind, id, func() error {
+			edges, err = state.Dependencies.RequiredBy(r.Context(), core.UserAccess{IsAdmin: true}, kind, id, path)
+			if err != nil {
+				return err
+			}
+			if len(edges) > 0 {
+				return nil
+			}
+			return action()
+		})
 	}
-	edges, err := state.Dependencies.RequiredBy(r.Context(), core.UserAccess{IsAdmin: true}, kind, id, path)
 	if err != nil {
 		respondError(w, r, err)
-		return false
+		return
 	}
-	if len(edges) == 0 {
-		return true
+	if len(edges) > 0 {
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error": map[string]any{
+				"code":    "dependencies",
+				"message": "Das Element wird von anderen Elementen verwendet — force=true zum Erzwingen.",
+			},
+			"required_by": edges,
+		})
+		return
 	}
-	writeJSON(w, http.StatusConflict, map[string]any{
-		"error": map[string]any{
-			"code":    "dependencies",
-			"message": "Das Element wird von anderen Elementen verwendet — force=true zum Erzwingen.",
-		},
-		"required_by": edges,
-	})
-	return false
+	w.WriteHeader(http.StatusNoContent)
 }

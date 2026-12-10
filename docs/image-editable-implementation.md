@@ -19,22 +19,35 @@ editor preview/settings panel.
 ## Edit mode
 
 The existing page-rendered image remains in place. The only image-specific
-controls are the alt-text input below the image and a small context menu for
-selecting or removing the asset. Dragging an image from the asset tree onto
-the editable selects it. Asset selection reads metadata through the
-authorized asset API; the image updates in place and retains the editable's
-thumbnail preset. Area-brick image markers receive the same controls and
-update the brick payload without requiring a save first. Crop, marker,
-open-in-tree, and upload actions are not currently available from this
-context menu. Search is available within the "Bild auswählen" asset selector.
+controls are the alt-text input below the image and the image-options menu.
+Page images and image bricks use the same `data-tonkago-editable` marker and
+Studio handler. The menu supports asset search, crop editing, clickable
+hotspots and markers, opening the asset in a tab, locating it in the asset
+tree, upload, and clearing the selection. Changes patch the editable payload
+immediately; the page's ordinary save/publish flow persists them.
+When no image is selected, edit mode renders a shared 240px-wide, 160px-high
+minimum drop target; the public render remains empty.
+
+Uploads use an explicit folder ID or path when configured. `.Doc.Editable.Image`
+accepts `uploadFolderID` or `uploadPath`; the image brick explicitly passes
+its `upload_folder_id` setting as `uploadFolderID` to `.Doc.Editable.Image`. Stored
+data alone does not configure the upload destination. With neither option, the Studio creates or
+uses the `uploads` folder at the asset root. The selected asset's thumbnail
+preset is retained. Dragging an image from the asset tree onto the editable
+also selects it.
+
+Crop coordinates are stored as percentages and applied by the shared Core
+image renderer. Hotspots and markers render as overlays on the public image;
+only safe relative, HTTP(S), `mailto:`, and `tel:` destinations become links.
+Overlays do not intercept editing in the Studio preview.
 
 ## Implementation
 
 - `internal/render/view.go` resolves asset metadata and shares one image HTML
-  builder between `.Doc.Image` and image bricks.
+  builder and crop/hotspot renderer between `.Doc.Editable.Image` and image bricks.
 - `internal/editables/embedded/editables/image/render.html` renders the
   ordinary image editable.
-- `bricks/image/render.html` uses the same `<figure>` class and generated
-  image HTML.
-- `studio/src/studio/features/documents/IframeLayoutEditor.tsx` adds only
-  edit-mode controls without substituting a separate image layout.
+- The image brick's `render.html` calls the same `.Doc.Editable.Image` renderer with
+  the thumbnail and upload-folder options from its settings.
+- `studio/src/studio/features/documents/IframeLayoutEditor.tsx` routes both
+  page and brick images through one image-editing handler.

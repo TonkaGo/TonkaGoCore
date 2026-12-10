@@ -1,0 +1,886 @@
+domain;key;it
+studio;assets.actions;Azioni asset
+studio;assets.alt_text_de;Testo alt (de)
+studio;assets.batch_delete_confirm;Eliminare {count} asset? Gli elementi bloccati o con dipendenze vengono rifiutati.
+studio;assets.batch_deleted;{count} asset eliminati.
+studio;assets.crop_hint;“Senza impostazioni di ritaglio, l'immagine viene ritagliata attorno al punto focale alla dimensione di destinazione. Il ritaglio può essere tagliato e incollato tra le aree.”
+studio;assets.edit_image;Modifica immagine
+studio;assets.edit_saved_version;Modifica salvata come nuova versione.
+studio;assets.empty_folder_hint;Questa cartella è vuota. Carica file tramite la struttura o trascinali qui.
+studio;assets.focus_hint;“Punto focale: un clic imposta il punto su cui le miniature (modalità ‘focus’) vengono ritagliate in modo centrato.”
+studio;assets.invalid_folder_path;“Il percorso della cartella asset non è valido.”
+studio;assets.linked_objects;Oggetti
+studio;assets.meta_saved;Metadati salvati.
+studio;assets.metadata_tab;Metadati
+studio;assets.none_found;Nessun asset trovato.
+studio;assets.save_new_version;Salva come nuova versione
+studio;assets.search_placeholder;Cerca (nome/percorso) …
+studio;assets.sections;Sezioni asset
+studio;assets.select_row;Seleziona {filename}
+studio;assets.seo_description;Descrizione SEO
+studio;assets.set_focus;Imposta punto focale
+studio;assets.size;Dimensione
+studio;assets.target_height;Altezza di destinazione (px)
+studio;assets.target_width;Larghezza di destinazione (px, 0 = come ritaglio)
+studio;assets.title;Titolo
+studio;assets.type_audio;Audio
+studio;assets.type_documents;Documenti
+studio;assets.type_folder;Cartelle
+studio;assets.type_images;Immagini
+studio;assets.type_other;Altri
+studio;assets.type_videos;Video
+studio;assets.upload_progress;{done} di {total} file
+studio;assets.uploaded;Caricato
+studio;bricks.add_hint;Aggiungi brick:
+studio;bricks.add_to_first_area;Aggiungi il brick “{type}” alla prima area
+studio;bricks.asset_folder_label;Cartella asset #{name}
+studio;bricks.asset_folder_pick_failed;Impossibile selezionare la cartella asset.
+studio;bricks.asset_open_failed;Impossibile aprire l'asset.
+studio;bricks.asset_open_failed_title;Apertura dell'asset non riuscita
+studio;bricks.choose_asset_folder;Seleziona cartella asset
+studio;bricks.choose_folder;Seleziona cartella
+studio;bricks.clipboard_hint;Brick “{type}” negli appunti — incolla nell'area di destinazione.
+studio;bricks.clipboard_status;Copiato: {type} — incollalo in un'area.
+studio;bricks.empty_hint;Vuoto — aggiungi i brick tramite i pulsanti in alto.
+studio;bricks.image_apply_failed;Impossibile applicare l'immagine.
+studio;bricks.image_pick_failed;Selezione dell'immagine non riuscita
+studio;bricks.image_upload_failed;Caricamento dell'immagine non riuscito
+studio;bricks.invalid_file_type;Tipo di file non valido
+studio;bricks.invalid_saved_selection;Una selezione salvata non è più disponibile. Correggila.
+studio;bricks.invalid_settings;Impostazioni non valide: {fields}. Correggile.
+studio;bricks.move_down;verso il basso
+studio;bricks.move_up;verso l'alto
+studio;bricks.no_element_selected;Nessun elemento selezionato
+studio;bricks.no_folder_selected;Nessuna cartella selezionata
+studio;bricks.no_selection;— Nessuna selezione —
+studio;bricks.object_type_not_allowed;Questo tipo di oggetto non è consentito.
+studio;bricks.pick_asset_folder;Seleziona una cartella asset.
+studio;bricks.pick_image;Seleziona un'immagine.
+studio;bricks.pick_image_file;Seleziona un file immagine.
+studio;bricks.pick_not_folder;Seleziona un elemento invece di una cartella.
+studio;bricks.pick_page_or_link;Seleziona una pagina o un documento di tipo link.
+studio;bricks.pick_pdf;Seleziona un file PDF.
+studio;bricks.pick_snippet;Seleziona un documento di tipo snippet.
+studio;bricks.pick_video;Seleziona un asset video.
+studio;bricks.preview_after_save_hint;L'anteprima della pagina si aggiorna dopo il salvataggio del documento.
+studio;bricks.preview_failed;Anteprima del brick non riuscita: {error}
+studio;bricks.settings_title;Impostazioni del brick: {label}
+studio;bricks.unavailable;(non più disponibile)
+studio;bricks.unknown_setting_type;Tipo di impostazione sconosciuto:
+studio;bricks.upload_folder_invalid;L'ID della cartella di upload non è valido.
+studio;bricks.upload_target_not_folder;La destinazione di upload configurata non è una cartella asset.
+studio;classes.actions;Azioni classe
+studio;classes.change_localized;Impostazione multilingue modificata
+studio;classes.change_removed;rimosso
+studio;classes.change_type;Tipo modificato
+studio;classes.created;Classe “{name}” creata.
+studio;classes.data_loss_intro;Questa modifica può rimuovere dati oggetto salvati:
+studio;classes.description;Le classi definiscono i campi e la struttura degli oggetti.
+studio;classes.list_title;Classi
+studio;classes.nav;Classi
+studio;classes.new;Nuova classe
+studio;classes.save_anyway;Salva comunque
+studio;classes.saved;Classe salvata.
+studio;classes.tab_title;Classe {second}
+studio;collections.actions;Azioni raccolta di campi
+studio;collections.delete_confirm;Eliminare la raccolta di campi “{collectionKey}”? Gli oggetti con voci di questo tipo non potranno più essere salvati.
+studio;collections.delete_title;Elimina raccolta di campi
+studio;collections.entry_add;Voce
+studio;collections.entry_remove;Rimuovi voce
+studio;collections.invalid_data;Raccolta di campi non valida.
+studio;collections.invalid_entry;Voce della raccolta di campi non valida.
+studio;collections.keys_placeholder;Chiavi raccolta di campi
+studio;collections.nav;Raccolte di campi
+studio;collections.new;Nuova raccolta di campi
+studio;collections.none_for_field;Nessuna raccolta di campi definita per questo campo.
+studio;collections.not_found;La raccolta di campi “{collectionKey}” non è stata trovata.
+studio;collections.options_label;Raccolte di campi
+studio;collections.saved;Raccolta di campi salvata.
+studio;collections.select_hint;Seleziona una raccolta di campi a sinistra o creane una nuova.
+studio;collections.tab_title;Raccolta di campi {second}
+studio;collections.title;Raccolte di campi
+studio;collections.undefined_type;La raccolta di campi “{type}” non è (più) definita.
+studio;common.actions;Azioni
+studio;common.add;Aggiungi
+studio;common.all;Tutti
+studio;common.apply;Applica
+studio;common.back;Indietro
+studio;common.batch_failures;{count} di {count2} non eliminati — {summary}
+studio;common.batch_more; (+{count} altri)
+studio;common.cancel;Annulla
+studio;common.close;Chiudi
+studio;common.copy;Copia
+studio;common.create;Crea
+studio;common.created_at;Creato
+studio;common.cut;Taglia
+studio;common.delete;Elimina
+studio;common.delete_busy;Eliminazione …
+studio;common.delete_count;Elimina ({count})
+studio;common.discard;Scarta
+studio;common.discard_title;Scarta le modifiche
+studio;common.edit;Modifica
+studio;common.error;Errore
+studio;common.export_csv_page;Esporta CSV (pagina)
+studio;common.icon_invalid;L'icona deve avere un nome e una legatura
+studio;common.kind;Genere
+studio;common.modified;Modificato
+studio;common.name;Nome
+studio;common.next;Avanti
+studio;common.number;N.
+studio;common.page;Pagina
+studio;common.paste;Incolla
+studio;common.path;Percorso
+studio;common.preview;Anteprima
+studio;common.refresh;Aggiorna
+studio;common.remove;Rimuovi
+studio;common.rename;Rinomina
+studio;common.restore;Ripristina
+studio;common.save;Salva
+studio;common.save_busy;Salvataggio …
+studio;common.select_all;Seleziona tutto
+studio;common.select_placeholder;– seleziona –
+studio;common.status;Stato
+studio;common.type;Tipo
+studio;common.unsaved;Modifiche non salvate
+studio;dashboard.classes_count;Classi definite
+studio;dashboard.classes_title;Classi
+studio;dashboard.create_class;Crea classe
+studio;dashboard.hint;"“Seleziona classi e oggetti nella struttura a sinistra; le modifiche vengono versionate e possono essere ripristinate in qualsiasi momento.”"
+studio;dashboard.object_tree;Struttura oggetti
+studio;dashboard.root_nodes;Nodi radice
+studio;dependencies.loading;Caricamento delle dipendenze …
+studio;dependencies.none;Nessuna dipendenza.
+studio;dependencies.not_referenced;Nessun riferimento a questo elemento.
+studio;dependencies.required_by_title;Richiesto da
+studio;dependencies.required_title;Questo elemento richiede
+studio;dialogs.confirm_title;Conferma
+studio;dialogs.hint_title;Nota
+studio;dialogs.prompt_title;Inserimento
+studio;documents.absolute_urls_hint;I link e le immagini delle e-mail richiedono attualmente URL assoluti. Le destinazioni interne relative bloccano l'invio.
+studio;documents.actions;Azioni documento
+studio;documents.add_areas;Aggiungi aree
+studio;documents.asset_folder_link_denied;Le cartelle asset non possono essere collegate.
+studio;documents.autosave_draft_offer;Esiste una bozza salvata automaticamente del {date} per questo documento. È mostrata nell'editor. Scartarla la elimina e carica l'ultimo stato salvato.
+studio;documents.autosave_draft_title;Bozza salvata automaticamente
+studio;documents.autosave_failed;Salvataggio automatico non riuscito: {error}
+studio;documents.autosave_setting_invalid;“L'impostazione AutoSave non è valida o non è disponibile.”
+studio;documents.body_publish_hint;"“Il corpo viene applicato alla pubblicazione; i documenti e-mail non sono pubblici.”"
+studio;documents.confirm_row_col_delete;Eliminare davvero la riga o la colonna e il suo contenuto?
+studio;documents.content_settings;Impostazioni contenuto
+studio;documents.device_desktop;Desktop
+studio;documents.device_desktop_title;Desktop — larghezza disponibile
+studio;documents.device_mobile_landscape;Mobile orizzontale
+studio;documents.device_mobile_landscape_title;Mobile orizzontale (844 × 390)
+studio;documents.device_mobile_portrait;Mobile verticale
+studio;documents.device_mobile_portrait_title;Mobile verticale (390 × 844)
+studio;documents.device_tablet;Tablet
+studio;documents.device_tablet_title;Tablet (768 × 1024)
+studio;documents.drop_block_hint;Trascina un brick in un'area o aggiungilo con un clic.
+studio;documents.email_address;Indirizzo e-mail
+studio;documents.email_from;Da
+studio;documents.email_send_failed;Invio non riuscito (vedi registro e-mail).
+studio;documents.email_sent;E-mail inviata.
+studio;documents.email_settings;Impostazioni e-mail
+studio;documents.email_subject;Oggetto
+studio;documents.email_template;Modello e-mail
+studio;documents.email_to;A
+studio;documents.folder_hint;"“Cartelle: raccolgono pagine e link; la navigazione la mostra come gruppo con i suoi figli.”"
+studio;documents.hide_navigation;Nascondi nella navigazione
+studio;documents.hide_translation;Nascondi
+studio;documents.internal_link_hint;Le destinazioni dei link interni seguono spostamenti e rinomine tramite l'ID memorizzata.
+studio;documents.invalid_blocks;Voci di brick non valide.
+studio;documents.invalid_multiselect_values;Il multiselect contiene valori di selezione non validi.
+studio;documents.invalid_value;Valore non valido in “{name}”.
+studio;documents.keep_current_body;Corpo e-mail precedente
+studio;documents.keep_draft;Conserva
+studio;documents.kind_email;E-mail
+studio;documents.kind_page;Pagina
+studio;documents.language;Lingua
+studio;documents.link_drop_hint;Trascina qui una pagina/un asset oppure selezionalo — viene salvato l'ID, mostrato il percorso.
+studio;documents.link_page;Collega pagina …
+studio;documents.link_pick_asset;Destinazione link: scegli asset
+studio;documents.link_pick_page;Destinazione link: scegli pagina
+studio;documents.link_target;Destinazione link
+studio;documents.link_target_saved;Destinazione link salvata.
+studio;documents.link_translation;Collega traduzione
+studio;documents.linked_by_id;— collegato tramite ID #
+studio;documents.mail_body;Corpo del messaggio
+studio;documents.multiselect_array;Il multiselect richiede un array di stringhe.
+studio;documents.nav_name;Nome di navigazione
+studio;documents.nav_title;Titolo di navigazione
+studio;documents.navigation;Navigazione
+studio;documents.new;Nuova pagina
+studio;documents.no_bricks;Nessun brick disponibile.
+studio;documents.no_versions;Nessuna versione salvata finora.
+studio;documents.pdf_preview_aria;Anteprima PDF {name}
+studio;documents.pick_asset;Scegli asset
+studio;documents.pick_page;Scegli pagina
+studio;documents.preview_size;Dimensione anteprima
+studio;documents.preview_title;Anteprima: {path}
+studio;documents.publish;Pubblica
+studio;documents.published_badge;Pubblicato
+studio;documents.queue_unavailable;La coda di salvataggio dei documenti non è disponibile.
+studio;documents.remove_relation;Rimuovi {type} #{id}
+studio;documents.required_missing;Il campo obbligatorio “{name}” deve essere compilato.
+studio;documents.restore_version_confirm;Ripristinare la versione {number} ({kind}) come bozza di lavoro?
+studio;documents.restored_draft_updated;Versione {version} ripristinata — bozza aggiornata.
+studio;documents.restored_keep_newer;Versione {version} ripristinata. Le modifiche più recenti restano e possono sovrascrivere la bozza ripristinata.
+studio;documents.save_draft;Salva bozza
+studio;documents.save_link;Salva link
+studio;documents.save_settings_first;Prima salva le impostazioni del documento modificate.
+studio;documents.saved_version;Salvato (versione {version}).
+studio;documents.sections_aria;Aree della pagina
+studio;documents.send;Invia
+studio;documents.send_confirm;Inviare l'e-mail ai destinatari del documento? ({recipients})
+studio;documents.send_email;Invia e-mail
+studio;documents.send_test;Invia test
+studio;documents.send_test_hint;Invia a un indirizzo di test invece che ai destinatari
+studio;documents.seo;SEO
+studio;documents.seo_description;Descrizione SEO
+studio;documents.seo_title;Titolo SEO
+studio;documents.settings_aria;Impostazioni documento
+studio;documents.settings_collapse;Comprimi impostazioni documento
+studio;documents.settings_expand;Espandi impostazioni documento
+studio;documents.settings_saved_email_body;Impostazioni salvate. Il corpo e-mail modificato viene applicato solo alla pubblicazione.
+studio;documents.show_translations;Mostra traduzioni
+studio;documents.tab_title;Pagina {second}
+studio;documents.table_cell_aria;Riga {rowIndex}, colonna {col}
+studio;documents.table_col_delete;Elimina colonna {col}
+studio;documents.table_col_left;Sposta colonna {col} a sinistra
+studio;documents.table_col_right;Sposta colonna {col} a destra
+studio;documents.table_row_delete;Elimina riga {rowIndex}
+studio;documents.table_row_down;Sposta riga {rowIndex} in basso
+studio;documents.table_row_up;Sposta riga {rowIndex} in alto
+studio;documents.target_area;Area di destinazione
+studio;documents.target_fallback;Documento #{id}
+studio;documents.template_save_hint;Applica il cambio di modello con “Salva”.
+studio;documents.test_recipient_prompt;Destinatario di test (e-mail):
+studio;documents.this_document;questo documento
+studio;documents.translations_section;Traduzioni
+studio;documents.unlink;Rimuovi collegamento
+studio;documents.version;Versione
+studio;documents.version_history;Cronologia versioni
+studio;documents.version_note;Nota
+studio;documents.versions;Versioni
+studio;editlock.edited_suffix;.
+studio;editlock.locked_prefix;L'elemento è in fase di modifica da
+studio;editlock.takeover;Assumi il blocco
+studio;emaillog.document;Documento
+studio;emaillog.document_ref;Pagina
+studio;emaillog.none_yet;Nessun invio finora.
+studio;emaillog.recipient;Destinatario
+studio;emaillog.sent;Inviata
+studio;emaillog.title;Registro e-mail
+studio;extras.dependencies;Dipendenze
+studio;extras.details_aria;Dettagli elemento
+studio;extras.inherit_children;Ereditato alle sottocartelle
+studio;extras.inherit_toggle;eredita
+studio;extras.inherited_from;Ereditato da {path}
+studio;extras.no_notes;Nessuna nota finora.
+studio;extras.no_properties;Nessuna proprietà finora.
+studio;extras.no_tags_admin;Nessun tag finora (Amministrazione → Tag).
+studio;extras.note_add;Aggiungi nota
+studio;extras.note_delete;Elimina nota
+studio;extras.note_text;Descrizione
+studio;extras.note_title;Titolo
+studio;extras.notes;Note
+studio;extras.properties;Proprietà
+studio;extras.property_key;Chiave
+studio;extras.property_remove;Rimuovi {key}
+studio;extras.property_value;Valore
+studio;extras.schedule;Pianificazione
+studio;extras.tags;Tag
+studio;extras.value_number;Numero
+studio;extras.value_text;Testo
+studio;extras.value_yesno;Sì/No
+studio;fields.group_dates;Data
+studio;fields.group_media;Media
+studio;fields.group_numbers;Numeri
+studio;fields.group_other;Altro
+studio;fields.group_relations;Relazioni
+studio;fields.group_select;Selezione
+studio;fields.group_structured;Dati strutturati
+studio;fields.group_text;Testo
+studio;fields.preset_email;E-mail
+studio;fields.preset_firstname;Nome
+studio;fields.preset_gender;Sesso
+studio;fields.preset_lastname;Cognome
+studio;fields.preset_newsletter_active;Newsletter attiva
+studio;fields.preset_newsletter_confirmed;Newsletter confermata
+studio;image.crop_hint;Trascina il ritaglio desiderato direttamente nell'immagine.
+studio;image.crop_missing_dimensions;Le dimensioni dell'immagine mancano per il ritaglio.
+studio;image.crop_outside;Il ritaglio si trova fuori dall'immagine.
+studio;image.crop_title;Ritaglia immagine
+studio;image.draw_hotspot;Disegna hotspot
+studio;image.hotspot_prefix;Hotspot:
+studio;image.invalid_data;I dati dell'immagine non sono validi.
+studio;image.invalid_link_target;{label} contiene una destinazione link non valida.
+studio;image.invalid_overlay_data;{label} contiene dati non validi.
+studio;image.invalid_text;{label} contiene testo non valido.
+studio;image.link_target_invalid;La destinazione del link non è valida.
+studio;image.link_target_label;Destinazione link
+studio;image.load_failed;Impossibile caricare l'immagine.
+studio;image.marker_prefix;Marcatore:
+studio;image.not_an_image;L'asset non è un'immagine.
+studio;image.overlay_height;{label} {index} altezza
+studio;image.overlay_name;{label} {index} nome
+studio;image.overlay_outside;{label} {index} si trova fuori dall'immagine.
+studio;image.overlay_title;{label} {index} titolo
+studio;image.overlay_title_label;Titolo
+studio;image.overlay_width;{label} {index} larghezza
+studio;image.overlays_title;Modifica marcatori e hotspot
+studio;image.place_hint;Fai clic o trascina nell'immagine per posizionare il {kind}.
+studio;image.remove_crop;Rimuovi ritaglio
+studio;image.set_marker;Imposta marcatore
+studio;image.unsafe_link_target;{label} contiene una destinazione link non sicura.
+studio;languages.active;Attivo
+studio;languages.created;Lingua “{name}” creata.
+studio;languages.default;Lingua predefinita
+studio;languages.default_delete_denied;La lingua predefinita non può essere eliminata.
+studio;languages.description;Gestisci le lingue disponibili nello Studio e i loro valori predefiniti.
+studio;languages.edit_title;Lingua: {target}
+studio;languages.new;Nuova lingua
+studio;languages.pick_language;Scegli lingua
+studio;languages.saved;Lingua salvata.
+studio;languages.tab_title;Lingua {second}
+studio;languages.title;Lingue
+studio;layout.admin_extensions;Amministrazione ed estensioni
+studio;layout.administration;Amministrazione
+studio;layout.areas_hint;“Le aree sono predefinite nel modello. I brick si possono ordinare con trascina e rilascia e tagliare e incollare tra le aree.”
+studio;layout.cache_cleared;Cache svuotata.
+studio;layout.clear_cache;Svuota cache
+studio;layout.close_nav;Chiudi navigazione
+studio;layout.edit_title;Modifica del layout
+studio;layout.extensions;Estensioni
+studio;layout.group_communication;Comunicazione
+studio;layout.group_configuration;Configurazione
+studio;layout.group_localization;Localizzazione
+studio;layout.group_maintenance;Manutenzione
+studio;layout.group_media;Media
+studio;layout.group_structure;Struttura
+studio;layout.group_users_rights;Utenti & diritti
+studio;layout.nav_aria;Navigazione dello Studio
+studio;layout.nav_objects;Oggetti
+studio;layout.nav_pages;Pagine
+studio;layout.no_extensions;Nessuna estensione installata
+studio;layout.sidebar_empty;Nessuna voce finora.
+studio;link.accesskey;Tasto di accesso
+studio;link.anchor;Ancora
+studio;link.clear;Svuota
+studio;link.css_class;Classe
+studio;link.edit_title;Modifica link
+studio;link.parameters;Parametri
+studio;link.pick_internal;Seleziona destinazione interna
+studio;link.pick_target;Seleziona destinazione link interna
+studio;link.rel;Relazione
+studio;link.tab_advanced;Avanzate
+studio;link.tab_basic;Base
+studio;link.target;Destinazione
+studio;link.target_blank;Nuova finestra (_blank)
+studio;link.target_parent;Frame padre (_parent)
+studio;link.target_self;Stessa finestra (_self)
+studio;link.target_standard;Standard
+studio;link.target_top;Finestra superiore (_top)
+studio;link.text;Testo
+studio;link.title;Titolo
+studio;login.failed;Accesso non riuscito.
+studio;login.loading;Caricamento …
+studio;login.logout_csrf_missing;Impossibile disconnettersi: token CSRF mancante.
+studio;login.password;Password
+studio;login.username;Nome utente
+studio;notifications.mark_read;Segna come letto
+studio;notifications.none;Nessuna voce.
+studio;notifications.title;Notifiche
+studio;objects.actions;Azioni oggetto
+studio;objects.actor_unknown;Sconosciuto
+studio;objects.actor_user;Utente {userId}
+studio;objects.all_classes;Tutte le classi
+studio;objects.author;Autore
+studio;objects.batch_delete_confirm;Eliminare {count} oggetti? Gli oggetti con figli o dipendenze vengono rifiutati.
+studio;objects.batch_deleted;{count} oggetti eliminati.
+studio;objects.categories;Categorie di oggetti
+studio;objects.choose_columns;Scegli colonne
+studio;objects.class_column;Classe
+studio;objects.class_gone;La classe selezionata non è più disponibile. Scegline un'altra.
+studio;objects.class_label;Classe
+studio;objects.columns;Colonne
+studio;objects.fallback_title;Oggetto
+studio;objects.gender_female;Femminile
+studio;objects.gender_male;Maschile
+studio;objects.gender_other;Altro
+studio;objects.gender_unknown;Sconosciuto
+studio;objects.grid_title;Oggetti
+studio;objects.inherited_from;Ereditato dall'oggetto {origin}
+studio;objects.inherits_hint;Eredita i campi vuoti dall'oggetto padre. Le voci proprie sostituiscono i valori ereditati.
+studio;objects.invalid_localized_relation;Relazione localizzata non valida:
+studio;objects.invalid_multiselect;Multiselect non valido.
+studio;objects.key;Chiave
+studio;objects.key_example;es. homepage-banner
+studio;objects.language_selector;Lingua dell'oggetto
+studio;objects.layout_unknown_field;Il layout fa riferimento a un campo sconosciuto:
+studio;objects.localized_fields;Campi localizzati
+studio;objects.new;Nuovo oggetto
+studio;objects.new_node;Nuovo nodo
+studio;objects.no_changes;Nessuna modifica — nessuna nuova versione necessaria.
+studio;objects.no_versions;Nessuna versione disponibile.
+studio;objects.none_found;Nessun oggetto trovato.
+studio;objects.own_value;Valore proprio
+studio;objects.parent_folder;Cartella padre
+studio;objects.publish;Pubblica
+studio;objects.published_column;Pubblicato
+studio;objects.published_suffix;· Pubblicato
+studio;objects.published_version;Pubblicato (versione {version}).
+studio;objects.reset_inheritance;Ripristina ereditarietà
+studio;objects.root_option;– Radice –
+studio;objects.save_first;Prima salva le modifiche.
+studio;objects.search_placeholder;Cerca (chiave/percorso/contenuto) …
+studio;objects.sections;Sezioni oggetti
+studio;objects.select_row;Seleziona {key}
+studio;objects.tab_title;Oggetto {second}
+studio;objects.translations_load_failed;Impossibile caricare le traduzioni:
+studio;objects.type_folder;Cartella
+studio;objects.type_key_required;Scegli tipo e nome.
+studio;objects.type_label;Tipo di oggetto
+studio;objects.type_object;Oggetto
+studio;objects.unsaved_suffix;· Modifiche non salvate
+studio;objects.version_saved;Versione {version} salvata.
+studio;objects.withdraw;Ritira
+studio;objects.withdrawn_version;Ritirato (versione {version}).
+studio;plugins.landing_hint;Seleziona una voce nella colonna di sinistra o creane una nuova lì.
+studio;plugins.module_not_loaded;Modulo non caricato.
+studio;plugins.pick_target;Seleziona la destinazione per il bundle
+studio;profile.change_password;Modifica password
+studio;profile.current_password;Password attuale
+studio;profile.display_name;Nome visualizzato
+studio;profile.edit;Modifica profilo
+studio;profile.email;E-mail
+studio;profile.language;Lingua
+studio;profile.logout;Disconnetti
+studio;profile.modal_title;Il mio profilo
+studio;profile.new_password;Nuova password
+studio;profile.password_changed;Password modificata.
+studio;profile.password_mismatch;Le nuove password non coincidono.
+studio;profile.repeat_password;Ripeti nuova password
+studio;profile.save;Salva profilo
+studio;profile.saved;Profilo salvato.
+studio;profile.title;Profilo
+studio;profile.username;Nome utente
+studio;properties.created;Definizione creata.
+studio;properties.default_value;Valore predefinito
+studio;properties.delete_confirm;Eliminare la proprietà predefinita “{name}”?
+studio;properties.delete_row;Elimina definizione {name}
+studio;properties.deleted;Definizione “{name}” eliminata.
+studio;properties.description;Descrizione
+studio;properties.edit_definition;Modifica definizione
+studio;properties.for_assets;Asset
+studio;properties.for_documents;Documenti
+studio;properties.for_elements;Elementi
+studio;properties.for_objects;Oggetti
+studio;properties.inheritable;Ereditabile
+studio;properties.inheritable_hint;Ereditabile (i figli ereditano la proprietà)
+studio;properties.key_label;Chiave (identificatore sull'elemento)
+studio;properties.nav;Proprietà predefinite
+studio;properties.new_definition;Nuova definizione
+studio;properties.none_yet;Nessuna proprietà predefinita finora.
+studio;properties.offered_for;Offerto per
+studio;properties.saved;Definizione salvata.
+studio;properties.type_asset;Riferimento asset
+studio;properties.type_document;Riferimento documento
+studio;properties.type_number;Numero
+studio;properties.type_object;Riferimento oggetto
+studio;properties.type_select;Selezione
+studio;properties.type_text;Testo
+studio;properties.type_yesno;Sì/No
+studio;properties.value;Valore
+studio;recyclebin.delete_forever;Elimina definitivamente
+studio;recyclebin.deleted_by;Eliminato da
+studio;recyclebin.deleted_on;Il
+studio;recyclebin.element;Elemento
+studio;recyclebin.empty;Il cestino è vuoto.
+studio;recyclebin.hint;Gli elementi eliminati possono tornare al percorso originale finché il percorso è libero.
+studio;recyclebin.purged;“{path}” eliminato definitivamente.
+studio;recyclebin.title;Cestino
+studio;roles.allowed_classes;Classi di oggetti consentite
+studio;roles.classes_hint;Vuoto = tutte le classi. L'utente non può creare le classi non elencate.
+studio;roles.created;Ruolo creato.
+studio;roles.delete_confirm;Eliminare il ruolo “{name}”?
+studio;roles.delete_row;Elimina ruolo {name}
+studio;roles.deleted;Ruolo “{name}” eliminato.
+studio;roles.description;Descrizione
+studio;roles.edit;Modifica ruolo
+studio;roles.for_assets;Asset
+studio;roles.for_documents;Documenti
+studio;roles.for_objects;Oggetti
+studio;roles.global_rights;Diritti globali
+studio;roles.nav;Ruoli & diritti
+studio;roles.new;Nuovo ruolo
+studio;roles.none;Nessun ruolo
+studio;roles.saved;Ruolo salvato.
+studio;roles.select_hint;Seleziona un ruolo a sinistra o creane uno.
+studio;roles.title;Ruoli
+studio;roles.workspace;Area di lavoro
+studio;roles.workspace_remove;Rimuovi area di lavoro
+studio;schedule.add;Pianifica
+studio;schedule.delete;Elimina pianificazione
+studio;schedule.executed_at; · eseguito {time}
+studio;schedule.hint;"“Il server esegue le azioni pianificate ogni 30 secondi; l'ora si intende lato server (UTC).”"
+studio;schedule.none;Nessuna azione pianificata.
+studio;schedule.pending; · in attesa
+studio;schedule.publish;Pubblica
+studio;schedule.unpublish;Termina pubblicazione
+studio;schema.add_field;Crea campo
+studio;schema.add_layout_element;Crea elemento di layout
+studio;schema.allow_inheritance;Consenti ereditarietà oggetti
+studio;schema.allow_kind;Consenti {label}
+studio;schema.allowed_asset_types;Tipi di asset consentiti
+studio;schema.allowed_classes;Classi di oggetti consentite
+studio;schema.allowed_kinds;Tipi di elemento consentiti
+studio;schema.allowed_page_types;Tipi di pagina consentiti
+studio;schema.basic_settings;Impostazioni di base
+studio;schema.caption;Etichetta
+studio;schema.class_name;Nome della classe
+studio;schema.class_not_found;(classe non trovata)
+studio;schema.classes_loading;Caricamento delle classi …
+studio;schema.classes_no_restriction_hint;Nessuna selezione significa: tutte le classi di oggetti sono consentite.
+studio;schema.collapse;Comprimi
+studio;schema.delete_field;Elimina campo
+studio;schema.detach_layout;Scollega dal layout
+studio;schema.discard_confirm;Scartare le modifiche di “{title}” e chiudere la scheda?
+studio;schema.divider;Separatore
+studio;schema.drop_here;Rilascia qui
+studio;schema.element_gone;Questo elemento non esiste più.
+studio;schema.existing_refs_hint;Le referenze esistenti non vengono ancora verificate modificando le restrizioni.
+studio;schema.existing_values_hint;I valori oggetto esistenti vengono verificati solo al prossimo salvataggio.
+studio;schema.expand;Espandi
+studio;schema.field;Campo
+studio;schema.field_name;Nome campo
+studio;schema.field_settings;Impostazioni campo
+studio;schema.field_width;Larghezza campo
+studio;schema.fields_count;Campi
+studio;schema.group;Gruppo
+studio;schema.heading;Intestazione
+studio;schema.hint_fallback;Nota (fallback)
+studio;schema.hint_key;Chiave di traduzione della nota
+studio;schema.hint_key_short;Chiave nota
+studio;schema.identity_grouping_hint;Identità e raggruppamento delle {kindLabel}
+studio;schema.identity_hint;Identità delle {kindLabel}
+studio;schema.inheritance_preview_hint;Preparazione: gli oggetti ereditanti non si possono ancora creare o modificare. La disattivazione è bloccata per ora.
+studio;schema.insert_layout;Inserisci nel layout
+studio;schema.key_label;Chiave {kindLabel}
+studio;schema.kind_class;Classe
+studio;schema.kind_collection;Raccolta di campi
+studio;schema.kind_not_allowed_kept;Questo tipo di elemento non è consentito. I suoi filtri restano invariati.
+studio;schema.kinds_hint;Seleziona il tipo di elemento ed espandilo per i suoi sottotipi. Senza restrizione sono consentiti tutti.
+studio;schema.label_fallback;Etichetta (fallback)
+studio;schema.label_key;Chiave di traduzione dell'etichetta
+studio;schema.layout_element;Elemento di layout
+studio;schema.localized_hint;"“Multilingue; la lingua viene scelta nel modulo oggetto.”"
+studio;schema.localizedfields;Campi localizzati
+studio;schema.navigation_aria;Navigazione delle classi
+studio;schema.new_kind;Nuova {kindLabel}
+studio;schema.no_classes;Nessuna classe disponibile.
+studio;schema.no_extra_settings;Questo elemento di layout non ha impostazioni aggiuntive.
+studio;schema.no_restriction_hint;Nessuna selezione significa: tutto consentito.
+studio;schema.not_placed;Non posizionato
+studio;schema.note;Nota
+studio;schema.open_settings;Apri impostazioni
+studio;schema.optional_placeholder;Facoltativo
+studio;schema.options_placeholder;Valori, separati da virgola
+studio;schema.panel;Pannello
+studio;schema.remove_layout_element;Rimuovi elemento di layout
+studio;schema.required;Campo obbligatorio
+studio;schema.select_options;Opzioni di selezione
+studio;schema.structure;Struttura della classe
+studio;schema.subtype_documents;Documenti
+studio;schema.subtype_emails;E-mail
+studio;schema.subtype_other_files;Altri file
+studio;schema.subtype_pages;Pagine
+studio;schema.tab;Scheda
+studio;schema.tabgroup;Gruppo di schede
+studio;schema.title_key_example;es. articolo.titolo
+studio;schema.title_label;Titolo
+studio;schema.tooltip_key_example;es. articolo.titolo.nota
+studio;schema.translation_key;Chiave di traduzione
+studio;schema.tree_hint;Clic destro: crea e gestisci · Trascina: sposta
+studio;schema.width_full;Intera
+studio;schema.width_half;Metà
+studio;schema.width_third;Un terzo
+studio;search.in_progress;Ricerca …
+studio;search.no_results;Nessun risultato.
+studio;search.open_hint;Ricerca globale (Ctrl+K)
+studio;search.placeholder;Cerca …
+studio;search.placeholder_long;Cerca documenti, asset e oggetti … (almeno 2 caratteri)
+studio;search.title;Ricerca globale
+studio;selector.add_element;Aggiungi elemento
+studio;selector.already_selected;Questo elemento è già selezionato.
+studio;selector.asset_folder_unavailable;Le cartelle asset non possono essere selezionate.
+studio;selector.asset_type_not_allowed;Questo tipo di asset non è consentito.
+studio;selector.assets_only_field;Questo campo consente solo asset.
+studio;selector.class_not_allowed;Questa classe di oggetti non è consentita.
+studio;selector.document_folder_unavailable;Le cartelle documenti non possono essere selezionate.
+studio;selector.document_type_not_allowed;Questo tipo di documento non è consentito.
+studio;selector.drag_hint;Oppure trascina qui un elemento dalla struttura.
+studio;selector.drop_hint;Trascina un elemento da una struttura TonkaGo.
+studio;selector.invalid_element_id;ID elemento non valido.
+studio;selector.invalid_saved_relation;Relazione salvata non valida.
+studio;selector.kind_not_allowed;Questo tipo di elemento non è consentito.
+studio;selector.load_failed;Caricamento non riuscito
+studio;selector.object_folder_unavailable;Le cartelle oggetti non possono essere selezionate.
+studio;selector.pick_asset;Seleziona asset
+studio;selector.pick_element;Seleziona elemento
+studio;selector.pick_failed;Impossibile selezionare l'elemento.
+studio;selector.pick_image;Seleziona immagine
+studio;selector.pick_pdf;Seleziona PDF
+studio;selector.pick_relation;Seleziona relazione
+studio;selector.pick_snippet;Seleziona snippet
+studio;selector.pick_video;Seleziona video
+studio;selector.remove_relation;Rimuovi relazione
+studio;selector.search_failed;Ricerca non riuscita
+studio;selector.search_placeholder;Cerca (almeno 2 caratteri) o sfoglia la struttura …
+studio;selector.unpublished;(non pubblicato)
+studio;settings.autosave;Salva automaticamente i documenti
+studio;settings.autosave_hint;Il salvataggio automatico si applica agli editables di pagine e snippet e crea attualmente versioni di salvataggio.
+studio;settings.days;Giorni
+studio;settings.debug_mail;Indirizzi e-mail di debug
+studio;settings.debug_mail_hint;"“Separati da virgola; tutte le e-mail in uscita, incluse BCC e newsletter, vengono consegnate solo a questi indirizzi. Una variabile d'ambiente impostata ha sempre la precedenza.”"
+studio;settings.debug_translations;Contrassegna le traduzioni
+studio;settings.debug_translations_hint;I testi di traduzione del sito mostrano la loro chiave (output di debug).
+studio;settings.default_badge;Standard
+studio;settings.default_errordoc;Pagina di errore predefinita (ID documento)
+studio;settings.effective_source;Effettivo da:
+studio;settings.fallbacks_hint;I fallback mostrano i valori mancanti dalle lingue sostitutive senza modificare i dati salvati. Le lingue obbligatorie richiedono che i campi obbligatori degli oggetti siano compilati in ogni lingua obbligatoria.
+studio;settings.fallbacks_label;Fallback:
+studio;settings.keep_recent;mantieni le più recenti
+studio;settings.kind_documents;Documenti
+studio;settings.kind_objects;Oggetti
+studio;settings.language_add;Aggiungi lingua
+studio;settings.language_code_hint;Codice (es. fr)
+studio;settings.language_delete;Elimina lingua {name}
+studio;settings.language_name_hint;Nome (es. Français)
+studio;settings.main_domain;Dominio principale
+studio;settings.mandatory_language;Lingua obbligatoria
+studio;settings.no_default_site;Nessun sito predefinito trovato.
+studio;settings.redirect_hint;"“Finora i domini sconosciuti mostrano la pagina predefinita. L'interruttore reindirizza le richieste GET (302) al dominio principale; il comportamento precedente resta l'impostazione predefinita.”"
+studio;settings.redirect_unknown_domains;Reindirizza i domini sconosciuti al dominio principale
+studio;settings.save_website;Salva sito web
+studio;settings.saved;Impostazioni salvate.
+studio;settings.section_localization;Localizzazione & internazionalizzazione
+studio;settings.section_versions;Documenti — versioni
+studio;settings.section_website;Sito web — sito predefinito
+studio;settings.sites_hint;Gli altri siti conservano i propri domini e le proprie pagine di errore. La pagina di errore si può impostare anche tramite la selezione del documento nella struttura delle pagine.
+studio;settings.source_env;Ambiente (ENV)
+studio;settings.title;Impostazioni di sistema
+studio;settings.tree_page_size;Voci per pagina della struttura
+studio;settings.tree_page_size_hint;Caricamento delle strutture per pagine (10–100 voci).
+studio;settings.versions_retention_hint;"“Le versioni più vecchie vengono ripulite ogni ora; le versioni più recenti, le versioni giovani e l'ultima pubblicata restano protette. Una variabile d'ambiente impostata (TONKAGO_VERSIONS_*) ha la precedenza.”"
+studio;tabs.close;Chiudi scheda
+studio;tabs.close_all;Chiudi tutte
+studio;tabs.close_bulk_alert;Non chiuse (modifiche non salvate): {names}
+studio;tabs.close_bulk_title;Schede non chiuse
+studio;tabs.close_others;Chiudi le altre schede
+studio;tabs.close_tab;Chiudi {title}
+studio;tabs.close_unchanged;Chiudi le non modificate
+studio;tabs.dashboard;Cruscotto
+studio;tabs.discard_close;Scarta le modifiche e chiudi
+studio;tabs.discard_close_confirm;“{key}” ha modifiche non salvate. Scartare e chiudere?
+studio;tabs.locked_unsaved_hint;“{title}” ha modifiche non salvate — prima salva. La modifica si può scartare tramite il menu contestuale.
+studio;tabs.unsaved_hint;Modifiche non salvate — prima salva.
+studio;tags.create_child;Crea sotto-tag per {name}
+studio;tags.created;Tag creato.
+studio;tags.delete_confirm;Eliminare il tag “{name}”? Gli elementi associati perdono il tag.
+studio;tags.delete_row;Elimina tag {name}
+studio;tags.deleted;Tag “{name}” eliminato.
+studio;tags.edit_row;Modifica tag {name}
+studio;tags.name_placeholder;Nome del tag
+studio;tags.nav;Tag
+studio;tags.new;Nuovo tag
+studio;tags.new_child_label;Crea un nuovo tag sotto “{name}”.
+studio;tags.none;Nessun tag finora.
+studio;tags.saved;Tag salvato.
+studio;tags.title;Tag
+studio;thumbnails.add_variant;Aggiungi variante responsive
+studio;thumbnails.advanced_options;Opzioni immagine avanzate
+studio;thumbnails.convert_icc;Converti profilo ICC in sRGB
+studio;thumbnails.created;Configurazione “{name}” creata.
+studio;thumbnails.custom;Personalizzato
+studio;thumbnails.description;Descrizione
+studio;thumbnails.format_auto;Auto (ottimizzato web)
+studio;thumbnails.format_original;Formato originale
+studio;thumbnails.general_settings;Impostazioni generali
+studio;thumbnails.group;Gruppo
+studio;thumbnails.height;Altezza
+studio;thumbnails.high_resolution;Alta risoluzione (densità di pixel)
+studio;thumbnails.independent_transforms;Definisci le trasformazioni in modo indipendente.
+studio;thumbnails.inherit_default_transforms;Riprende le trasformazioni dell'output predefinito.
+studio;thumbnails.keep_color_profile;Mantieni profilo colore
+studio;thumbnails.keep_gif_animation;Mantieni animazione GIF
+studio;thumbnails.keep_metadata;Mantieni metadati
+studio;thumbnails.load_failed;Le miniature non sono state caricate:
+studio;thumbnails.loading;Caricamento delle miniature …
+studio;thumbnails.media_hint;"“Scegli una media query. ‘Standard’ è il fallback; le varianti possono avere impostazioni di elaborazione proprie.”"
+studio;thumbnails.media_new;Nuovo
+studio;thumbnails.media_syntax_hint;Supporta max-width o min-width in px, em e rem.
+studio;thumbnails.nav;Configurazioni miniature
+studio;thumbnails.new;Nuova configurazione miniature
+studio;thumbnails.order;Ordine
+studio;thumbnails.output_format;Formato di output
+studio;thumbnails.own_processing;Elaborazione propria per questa variante
+studio;thumbnails.pick_transform;Seleziona …
+studio;thumbnails.preset_mobile;Smartphone · fino a 600 px
+studio;thumbnails.preset_tablet;Tablet · fino a 900 px
+studio;thumbnails.quality;Qualità
+studio;thumbnails.rasterize_svg;Rasterizza gli SVG ripuliti
+studio;thumbnails.responsive_variants;Varianti responsive
+studio;thumbnails.saved;Configurazione “{name}” salvata.
+studio;thumbnails.select_hint;Seleziona una configurazione a sinistra o creane una nuova.
+studio;thumbnails.serve_download;Fornisci come download
+studio;thumbnails.standard;Standard
+studio;thumbnails.step_add;Aggiungi trasformazione
+studio;thumbnails.step_down;Sposta trasformazione in basso
+studio;thumbnails.step_remove;Rimuovi trasformazione
+studio;thumbnails.step_up;Sposta trasformazione in alto
+studio;thumbnails.steps_hint;I passi vengono applicati dall'alto in basso. Senza passi, alla 1× resta la dimensione originale.
+studio;thumbnails.title;Miniature
+studio;thumbnails.use_cropbox;Usa cropbox dell'asset
+studio;thumbnails.variant_down;Sposta variante in basso
+studio;thumbnails.variant_number;Variante {number}
+studio;thumbnails.variant_transforms_title;Trasformazioni della variante
+studio;thumbnails.variant_up;Sposta variante in alto
+studio;thumbnails.width;Larghezza
+studio;translations.add_button;Nuovo
+studio;translations.choose_domain;Scegli l'area
+studio;translations.delete_all_confirm;Eliminare “{key}” e tutte le sue versioni di lingua?
+studio;translations.delete_cell;Elimina {key}
+studio;translations.delete_title;Elimina traduzione
+studio;translations.deleted;Traduzione “{key}” eliminata.
+studio;translations.domain;Area
+studio;translations.domain_bundle;Area del bundle
+studio;translations.domain_new;Nuova area di traduzione
+studio;translations.domain_select;Area di traduzione
+studio;translations.duplicate_confirm;La chiave “{key}” esiste già in questa lingua. Sostituire il testo?
+studio;translations.edit_cell;Modifica {key} — {language}
+studio;translations.export_csv;Esporta CSV
+studio;translations.export_xliff;Esporta XLIFF ({language})
+studio;translations.import_csv_xliff;Importa CSV / XLIFF
+studio;translations.import_result;Importazione: {imported} applicate, {skipped} ignorate.
+studio;translations.key;Chiave
+studio;translations.language_aria;Lingua per la nuova traduzione
+studio;translations.nav;Traduzioni
+studio;translations.new_entry;Nuova traduzione
+studio;translations.new_key_aria;Nuova chiave
+studio;translations.new_text_aria;Nuovo testo di traduzione
+studio;translations.none_found;Nessuna traduzione trovata.
+studio;translations.pick_language;Scegli lingua
+studio;translations.replace_title;Sostituisci traduzione
+studio;translations.saved;Traduzione salvata.
+studio;translations.search_aria;Cerca traduzioni
+studio;translations.search_key;Cerca chiave
+studio;translations.text;Testo
+studio;translations.title;Traduzioni
+studio;translations.toggle_languages;Mostra/nascondi lingue
+studio;tree.additional_domains;Domini aggiuntivi (uno per riga)
+studio;tree.asset_not_found;L'asset non è stato trovato nella struttura.
+studio;tree.asset_not_found_title;Asset non trovato
+studio;tree.collapse;comprimi
+studio;tree.convert_home;Converti in pagina iniziale
+studio;tree.convert_home_title;Converti “{key}” in pagina iniziale
+studio;tree.create_and_open;OK — crea e apri
+studio;tree.create_failed;Creazione non riuscita
+studio;tree.create_inherited;Crea oggetto ereditante
+studio;tree.create_object;Crea oggetto
+studio;tree.create_title;Crea {kind}
+studio;tree.default_errordoc;Documento di errore predefinito
+studio;tree.default_home_hint;Senza selezione, la pagina iniziale più in alto nella struttura funge da predefinita.
+studio;tree.delete_confirm;Eliminare “{path}”?
+studio;tree.delete_failed;Eliminazione non riuscita
+studio;tree.domain_conflict;Il dominio è già assegnato o il sito è stato modificato nel frattempo. Verifica e riprova.
+studio;tree.drop_page_here;Rilascia una pagina qui
+studio;tree.drop_page_hint;Trascina una pagina dalla struttura dei documenti.
+studio;tree.empty;La struttura è vuota
+studio;tree.errordoc_load_failed;Il documento di errore non è stato caricato.
+studio;tree.errordoc_must_be_page;Seleziona una pagina come documento di errore.
+studio;tree.errordoc_pick_failed;Impossibile selezionare la pagina.
+studio;tree.errordoc_remove;Rimuovi {label}
+studio;tree.errordoc_select;Seleziona {label}
+studio;tree.errordocuments;Documenti di errore
+studio;tree.expand;espandi
+studio;tree.folder_name_prompt;Nome della cartella
+studio;tree.home;Pagina iniziale
+studio;tree.home_edit_title;Modifica pagina iniziale “{key}”
+studio;tree.inherit_hint;Oggetto ereditante — resta con l'oggetto padre
+studio;tree.invalid_document_id;ID documento non valido.
+studio;tree.key_example;es. chi-siamo
+studio;tree.kind_email;E-mail
+studio;tree.kind_folder;Cartella
+studio;tree.kind_page;Pagina
+studio;tree.language_errordoc;Documento di errore {name} ({code})
+studio;tree.languages_load_failed;Le lingue non sono state caricate.
+studio;tree.locked;Bloccato
+studio;tree.main_domain;Dominio principale
+studio;tree.main_domain_required;Inserisci un dominio principale per i domini aggiuntivi.
+studio;tree.move_failed;Spostamento non riuscito
+studio;tree.name_key;Nome (chiave)
+studio;tree.name_required;Inserisci un nome.
+studio;tree.new_folder;Nuova cartella
+studio;tree.new_name;Nuovo nome
+studio;tree.no_assets;Nessun asset
+studio;tree.no_classes;Nessuna classe definita
+studio;tree.no_hits;Nessun risultato
+studio;tree.no_pages;Nessuna pagina
+studio;tree.objects_section;Struttura oggetti
+studio;tree.objects_title;Oggetti
+studio;tree.open_asset_grid;Apri griglia asset
+studio;tree.open_object_grid;Apri griglia oggetti
+studio;tree.pages_section;Pagine
+studio;tree.redirect_domains;Reindirizza i domini aggiuntivi al dominio principale
+studio;tree.rename_failed;Rinomina non riuscita
+studio;tree.rename_prompt;Nuova chiave
+studio;tree.reorder_down;Sposta in basso nell'ordinamento
+studio;tree.reorder_failed;Ordinamento non riuscito
+studio;tree.reorder_up;Sposta in alto nell'ordinamento
+studio;tree.set_home;Imposta come pagina iniziale
+studio;tree.sites_load_failed;I siti non sono stati caricati.
+studio;tree.upload_files;Carica file
+studio;tree.use_default_home;Usa come pagina iniziale predefinita
+studio;users.action_failed;Azione non riuscita.
+studio;users.active;Attivo
+studio;users.active_hint;Attivo (gli utenti disattivati non possono accedere)
+studio;users.administrator;Amministratore
+studio;users.created;Utente creato.
+studio;users.display_name;Nome visualizzato
+studio;users.edit_suffix;modifica
+studio;users.email;E-mail
+studio;users.initial_password;Password iniziale (min. 8 caratteri)
+studio;users.language;Lingua
+studio;users.nav;Gestione utenti
+studio;users.new;Nuovo utente
+studio;users.new_password_hint;Nuova password (min. 8 caratteri)
+studio;users.no_roles;"“Nessun ruolo disponibile (Amministrazione → Ruoli &amp; diritti).”"
+studio;users.password_min;La password deve avere almeno 8 caratteri.
+studio;users.password_set;Password impostata per {username}.
+studio;users.reset_password;Reimposta password
+studio;users.roles;Ruoli
+studio;users.saved;Utente salvato.
+studio;users.set_password;Imposta password
+studio;users.title;Utenti
+studio;users.username;Nome utente
+studio;workflow.title;Workflow
+studio;workflow.transition_failed;Transizione non riuscita
+studio;wysiwyg.clipboard_blocked;Appunti bloccati: {error} — in alternativa usa Ctrl+V.
+studio;wysiwyg.copy_failed;Copia non possibile: {error}
+studio;wysiwyg.heading2;Intestazione 2
+studio;wysiwyg.heading3;Intestazione 3
+studio;wysiwyg.heading4;Intestazione 4
+studio;wysiwyg.styles_load_failed;I fogli di stile del progetto non sono stati caricati:
+studio;wysiwyg.toolbar_invalid;La barra degli strumenti WYSIWYG deve contenere un elenco di funzioni valide.
+studio;translations.catalog_badge;“Catalogo”
+studio;translations.catalog_backup;“Testo di catalogo fornito (ripristinato tramite Aggiorna cataloghi)”
+studio;translations.delete_blocked;“Le chiavi di catalogo non possono essere eliminate.”
+studio;translations.catalogs_update;“Aggiorna cataloghi”
+studio;translations.catalogs_overwrite_confirm;“Sovrascrivere i testi di catalogo forniti? Le modifiche esistenti alle chiavi di catalogo andranno perdute.”
+studio;translations.catalogs_reinstalled;“Cataloghi reinstallati: {count} voci.”
+studio;assets.path_not_folder;"„{segment}“ non è una cartella di asset."
+studio;assets.folder_unresolved;"La cartella di asset non è stata determinata."
+studio;tree.search_in;"Cerca in {name}"
+studio;objects.grid_in_folder;Cartella: {path}
+studio;objects.grid_folder_clear;Mostra tutti gli oggetti

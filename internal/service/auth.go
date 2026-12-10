@@ -107,6 +107,7 @@ func (s *AuthService) CreateUser(ctx context.Context, username, email, password,
 		Email:        email,
 		PasswordHash: passwordHash,
 		DisplayName:  displayName,
+		Language:     languageOrDefault(""),
 		IsAdmin:      isAdmin,
 	})
 }

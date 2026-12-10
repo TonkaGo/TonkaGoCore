@@ -97,6 +97,30 @@ func apiMoveObject(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiReorderObjects changes the order of a complete sibling list without
+// changing any object's parent.
+func apiReorderObjects(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			ParentID *int64  `json:"parent_id"`
+			IDs      []int64 `json:"ids"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Objects.Reorder(r.Context(), access, request.ParentID, request.IDs); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // apiReorderDocuments writes the sibling order of one parent's
 // children (drag & drop sorting).
 func apiReorderDocuments(state *service.AppState) http.HandlerFunc {

@@ -15,7 +15,381 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **Geplant — Objektvererbung:** Noch nicht implementiert. Die
+- **In Arbeit — Objektvererbung wie Pimcore (Baumautomatik):** Auf
+  Rückfrage ist die Vererbung nun rein baumbasiert und ohne jeden
+  Verknüpfungsschritt: Das Anlegen eines Objekts einer Klasse mit
+  `allow_inheritance` unter einem Objekt-Elternknoten derselben Klasse
+  erbt automatisch (Servicepfad des regulären Create, nur Overrides
+  werden gespeichert; die explizite `inherit_parent`-API-Option und der
+  Kontextmenüpunkt „Vererbendes Objekt anlegen" bleiben bestehen). Ohne
+  Freigabe-Schalter (`EnableInheritanceWrites`) verhält sich das Anlegen
+  unverändert. Im Objekteditor sind geerbte Werte ausgegraut-kursiv
+  dargestellt, eigene Werte tragen ein X in der Feldzeile, das die
+  Vererbung wiederherstellt; Leerlassen bleibt eigener leerer Wert. Im
+  Objektbaum zeigt ein ↳-Pfeil (`subdirectory_arrow_left`, Subset-Schrift
+  erweitert) vor vererbenden Kindern; der Anlagedialog weist auf die
+  Automatik hin, wenn die gewählte Klasse der Elternklasse entspricht.
+  Verifiziert: vollständige Go-Suite mit isoliertem PostgreSQL
+  (neue Tests `TestCreateObjectInheritsFromTreeParent`,
+  `TestAPIObjectInheritsAutomatically`), 89 Studio-Tests, Typecheck und
+  Studio-Build sind grün; der isolierte Browserlauf
+  (`studio/tests/object-inheritance-ui-browser.html`, synthetische API)
+  prüft Ausgrauen, X-Rückweg, Baum-Icon und Glyphendarstellung. Der
+  Objektbaum-Endpunkt `GET /objects` liefert jetzt `class_id` und
+  `inherit_parent` mit (davor fehlten beide — Icon und Menüpunkt blieben
+  im echten Baum unsichtbar). Angemeldete Live-Prüfung auf Port 8080:
+  ↳-Icon am Kind, Menüpunkt „Vererbendes Objekt anlegen" vorhanden,
+  normales „Objekt anlegen" mit Elternklasse erbt automatisch
+  (Anlagedialog-Hinweis sichtbar), Editor zeigt geerbte Werte
+  grau-kursiv mit Herkunft, X-Zyklus (Eingabe → eigener Wert → X →
+  geerbt) funktioniert; Testobjekte wurden wieder gelöscht. Die
+  Übersetzungskataloge enthalten die neuen Schlüssel (`objects.inherits_hint`,
+  `assets.path_not_folder`, `assets.folder_unresolved`) in allen fünf
+  Sprachen; alle Katalog-CSVs wurden auf gültiges CSV normalisiert
+  (Semikolon-Zeilen, Fragmentzeilen repariert, Texte zusammengeführt)
+  und mit dem strengen Go-CSV-Parser geprüft.
+- **In Arbeit — Dokument-AutoSave:** Der standardmäßig aktive
+  Systemeinstellungsschalter ist ausgerollt; die benutzerbezogene
+  Entwurfsspeicherung ist implementiert, getestet und im zusammengeführten
+  Stand ausgerollt: AutoSave schreibt für Seiten und Snippets periodisch
+  in `PUT /documents/{id}/draft` nach `version_drafts` (ein Entwurf je
+  Dokument und Benutzer, validiert und sanitisiert wie ein Save, ohne
+  Version und ohne Save-Hooks). Explizites Speichern, Veröffentlichen und
+  Wiederherstellen verwerfen den eigenen, nicht neueren Entwurf
+  bedingungsweise anhand der Versionszeit; ein paralleler neuerer
+  Entwurf und Entwürfe anderer Benutzer bleiben erhalten.
+  Dokumentdetail und Editmode-Vorschau überlagern den eigenen Entwurf
+  name-basiert; ein abweichender Entwurf wird beim Öffnen im Dialog zum
+  Fortsetzen oder Verwerfen angeboten. Bei fehlgeschlagener
+  Einstellungsabfrage wird AutoSave gestoppt. Tests: 5 Service-Tests,
+  Store-Guard-Test und Admin-API-Test mit isoliertem PostgreSQL,
+  vollständige Store-/Service-/Admin-Pakete, Vet und gofmt grün;
+  89 Studio-Tests, Typecheck, Build und synthetische Browserprüfung
+  (Schalter, Entwurfsschreibvorgänge, Dialog-Roundtrip) grün. Der
+  Rollout lief gemeinsam mit Migration 0046 und der Katalog-Installation;
+  vorherige Datenbankbackups liegen in `backups/`, der zuletzt gültige
+  Studio-Build in `/tmp/tonkago-dist-backup`.
+- **In Arbeit — CMS-Übersetzungskataloge (saubere Schlüssel):** Die
+  Studio-Oberfläche verwendet englische Dot-Case-Schlüssel; der Re-Key
+  von 59 Quelldateien (1174 t()-Stellen) und 27 Testdateien ist
+  abgeschlossen, Typecheck und alle 89 Studio-Tests sind grün. Die fünf
+  Kataloge in `translations/studio-*.csv` (EN/DE/FR/IT/ES) sind
+  vollständig: 880 Schlüssel je Sprache, strenge CSV-Prüfung ohne
+  Defekte. Englisch ist Fallback über den generierten `catalog.ts`
+  (Build-Schritt). Übersetzungsgrid im Pimcore-Stil: Zeilenbearbeitung
+  mit Speichern/Verwerfen unter der Zeile, Hervorhebung der aktiven
+  Spalte, Katalog-Badge und Katalogtext als Backup für leere Zellen;
+  Löschschutz für Katalogschlüssel (API 409). Mitgelieferte Kataloge
+  (Core-CSVs, Brick-Manifesttexte unter `brick.<key>…`,
+  Bundle-Kataloge über `bundle.TranslationProvider` und
+  `tonkago.ParseCatalogCSV`) werden über `tonkago translations install`
+  beziehungsweise den Studio-Button „Kataloge aktualisieren“
+  installiert; Überschreiben nur ausdrücklich (`--overwrite`,
+  `POST /translations/catalogs?overwrite=true`, `settings.manage`).
+  Migration 0046 trennt die Studio-Übersetzungen von den Seitensprachen;
+  neue Benutzer erhalten Englisch, bestehende Profilsprachen bleiben.
+  Ausgerollt: Projekt-Binary und Studio-Build auf Port 8080, Migration
+  46/46, Datenbank geprüft (880 Zeilen je Sprache, Brick-Keys als
+  englische Zeilen, keine verwaisten Schlüssel), angemeldete
+  Browserprüfung zeigt eine durchgängig deutsche Oberfläche ohne rohe
+  Schlüssel. Datenbankbackup in `var/backups/pre-rollout-catalogs.sql`;
+  ein Backup vor den 0046er Rollout liegt in
+  `var/backups/pre-rollout-ns.sql`. defekte Katalogzeilen überspringt
+  der Lax-Parser; `tmp_renderprobe/studio-key-map.csv` (Quelle des
+  Re-Keys) wurde nach Abschluss entfernt, die Katalog-CSVs sind die
+  Quelle der Wahrheit.
+
+- **Studio-Dialoge vereinheitlicht:** Die Studio-Modale einschließlich
+  Block-Einstellungen, Auswahl, Suche, Bild/Link, Anlage, Profil, Upload
+  und Alert/Confirm/Prompt verwenden einen gemeinsamen React-Rahmen mit
+  Titel, Schließen, Inhalt und optionalem Aktionsfooter. Verschachtelte
+  Dialoge, Escape, Tab-Fokus, Fokusrückgabe und Auswahl-Roundtrip wurden
+  isoliert im Browser geprüft. Alle 88 Studio-Tests, Typecheck und Build
+  sind grün. Das Studio-Bundle ist ohne Serverneustart lokal ausgerollt;
+  die angemeldete globale Suche und Fokusrückgabe sowie Health und Ready
+  wurden geprüft. Iframe-Plugins behalten ihre eigene UI.
+
+- **Template-Übersetzungen:** Seiten und Bricks verwenden
+  `.Doc.Translation.Translate` beziehungsweise `.Doc.Translation.T`;
+  die bisherigen flachen Aufrufe entfallen ohne Alias. Bestehende externe
+  Templates müssen umgestellt werden. Render- und Admin-Tests ohne Datenbank,
+  Vet sowie der echte Galerie-Template-Test sind grün. Der Skeleton-Build
+  verwendet den lokalen Core-Stand samt Bundles; Health, Ready und Admin
+  liefern 200, die aktive Galerie-Vorlage verwendet den neuen Aufruf.
+  Migration 0045 ist in der laufenden Datenbank angewendet. Die veralteten
+  Editable-Mocks der Kontakt- und Newsletter-Skeleton-Tests sind auf die
+  verschachtelte API aktualisiert; alle Skeleton-Tests bestehen. Eine
+  angemeldete Galerieprüfung steht aus.
+
+- **Migrationsprobe auf Datenbankkopie:** Eine aktuelle lokale Sicherung
+  der laufenden Datenbank wurde erstellt, in einem isolierten PostgreSQL
+  wiederhergestellt und dort mit dem Skeleton-Projekt-Binary auf 0045
+  migriert. Der Migrationsstatus zeigt 45/45; sämtliche bestehenden
+  Übersetzungen sind in `messages` und `studio` vorhanden. Auch die laufende
+  Datenbank ist inzwischen auf 45/45; die vorhandene Sicherung bleibt als
+  Rollback erhalten. Store-, Service- und Admin-Tests mit isoliertem
+  PostgreSQL, vollständige Core-Tests/Vet und Studio-Typecheck/Build sind
+  grün.
+
+- **Vererbte Klassenfeldtypen:** Ein isolierter PostgreSQL-Service-Test
+  legt eine Testklasse mit allen 21 eingebauten Feldtypen und zugehörigen
+  synthetischen Zielen an. Er prüft Vererbung, eigene Werte, Zurücksetzen,
+  Veröffentlichung und Draft-Isolation; lokalisierte Texte, Assets und
+  Feldsammlungen sind enthalten. Zusätzlich liegt in der lokalen Instanz
+  die Klasse `inheritancefieldtypestest20261210` mit Elternobjekt 68,
+  Kindobjekt 69 und Zielobjekten 66/67. Sie enthält alle Feldtypen,
+  lokalisierte Varianten, echte Bild-Assets und eine Feldsammlung; das
+  Kind ist veröffentlicht und hat zusätzlich einen unveröffentlichten
+  Override-Draft. Im Studio speichern Mehrfachauswahlen
+  nun Listen auch bei Kommas in Optionen; lokalisierte Feldsammlungen
+  und Mehrfachauswahlen bleiben strukturiert. Datum mit Zeit und Uhrzeit
+  verwenden die passenden Eingaben. Die angemeldete Live-Browserprüfung
+  zeigte alle Feldtypen am Eltern- und Kindobjekt, Herkunftsmarkierungen,
+  eigene Overrides, den explizit leeren deutschen Wert und den geerbten
+  englischen Wert. Dabei wurde behoben, dass `assets` und `relations`
+  fälschlich als Feldsammlungen gerendert wurden: ihre Registry-Metadaten
+  wählen nun den Referenz-Editor. PostgreSQL-Tests, 88 Studio-Tests,
+  Typecheck/Build, vollständige Go-Tests und Vet sind grün. Der neue
+  Skeleton-Projektstand samt Studio-Build ist ausgerollt; Health, Ready und
+  Admin liefern 200.
+
+- **Rollout Objektvererbung:** Migrationen stehen live auf 45/45; die
+  Schreibpfade sind im Anwendungsaufbau aktiviert. Das Skeleton-Projekt-
+  Binary mit Bundles und der Studio-Build laufen im lokalen Container.
+  Vollständige Go-Tests und Vet, Store-/Service-/Admin-DB-Tests mit
+  isoliertem PostgreSQL, alle 88 Studio-Tests, Typecheck/Build sowie
+  Skeleton-Tests und Projekt-Build sind grün. Health, Ready und Admin
+  liefern 200. Die angemeldete Sichtprüfung von Eltern-/Kindobjekt,
+  Relationsfeldern und Sprach-Overrides ist abgeschlossen. Ein
+  Datenbankbackup und die vorherigen Binaries liegen als Rollback bereit.
+
+- **Baumregel für Vererbungsobjekte:** Vererbende Kinder sind im Studio-
+  Baum nicht mehr ziehbar. Die Sortierung erfolgt über „In der Sortierung
+  nach oben/unten“ und schreibt nur eine vollständige Geschwisterliste
+  unter demselben Elternobjekt; Service und Store verifizieren diese
+  Elternzugehörigkeit, gesperrte Knoten und Zugriffsrechte. Verschieben
+  bleibt serverseitig abgewiesen. API-/PostgreSQL-Regressionstests,
+  Studio-Typecheck und Build sind zu prüfen; der Stand ist noch nicht
+  ausgerollt.
+
+- **In Arbeit — Brick-Vorschau, Galerie und Übersetzungen:** Für neu
+  eingefügte und eingefügte kopierte Bricks ist eine servergerenderte
+  Vorschau vorbereitet; Session, CSRF sowie WYSIWYG-, Bild- und Linkmarker
+  wurden gezielt geprüft. Ein Custom-Textarea-Patch bewahrt weitere
+  gespeicherte Eigenschaften. Die Galerie verwendet Template-Helfer
+  für direkte und rekursive Asset-Kinder mit optionalem Typfilter und rendert
+  Bilder ausdrücklich über Thumbnails, einschließlich E-Mail-Renderpfad.
+  Berechtigungen der rekursiven Suche und die echte Galerievorlage wurden
+  gezielt mit PostgreSQL beziehungsweise Go-Tests geprüft. Studio-Tests,
+  Typecheck und isolierter Build sowie synthetische Browserprüfungen sind
+  grün. Eine echte Galerie-Browserprüfung steht noch aus.
+  `.Doc.Translation.Translate` erfasst ausdrücklich übergebene Texte beim Rendern,
+  einschließlich öffentlich; `messages`, `studio` und Bundle-Bereiche sind
+  getrennt. Bestehende Werte bleiben durch Migration 0045 in beiden
+  bisherigen Verwendungen erhalten. Studio-Verwaltung und CSV-/XLIFF-
+  Rundlauf sind bereichsbezogen. Migration, HTTP-Render, Cache-Invalidierung,
+  Datenbankpakete und synthetischer Studio-Browserlauf sind geprüft.
+  Dynamische Besucherdaten dürfen nicht als Übersetzungsschlüssel dienen.
+  Lint meldet weiterhin S1017 in `internal/render/image_features.go`.
+  Migration 0044 ist inzwischen in der lokalen Datenbank angewendet;
+  Migration 0045 und dieser neue Stand sind nicht ausgerollt. Die
+  Vererbungsintegration bleibt weiterhin nicht freigegeben. Der vollständige
+  Roundtrip aller Custom-Widgets bleibt offen.
+
+- **In Arbeit — einheitliche Brick-Editables und Auswahlfilter:** Auf Wunsch
+  wird die bisherige implizite Brick-Sonderlogik vollständig entfernt;
+  externe Brick-Templates müssen für diese Beta-Umstellung angepasst werden.
+  Text-, Bild-, Link- und Galerie-Bricks rufen ihre Renderer ausdrücklich
+  auf; bestehende flache Bild- und Linkdaten bleiben mit `flat` lesbar.
+  Die Elementauswahl unterstützt mehrere Arten, Untertypen und Klassen;
+  Navigationsordner bleiben sichtbar. Ein `element`-Setting speichert
+  typisierte Referenzen und prüft Ziel und Rechte beim Speichern,
+  Veröffentlichen und Wiederherstellen. Der Löschschutz berücksichtigt
+  diese Referenzen sowie Bildfelder in Draft und Live. Gezielte PostgreSQL-
+  und Browserprüfungen, Go-Tests und Vet ohne Datenbank, Studio-Tests,
+  Typecheck und isolierter Build sind grün. Lint meldet weiterhin den
+  bestehenden S1017-Befund in `internal/render/image_features.go`.
+  **Offen:** Der vollständige Roundtrip aller Custom-Widgets ist noch nicht
+  geprüft; neu eingefügte Bricks werden inzwischen serverseitig gerendert.
+  Nicht ausgerollt; insbesondere keinen Server mit der noch nicht
+  freigegebenen Migration 0044 neu starten. Brick-Dokumentation liegt im
+  Brick-Repository.
+
+- **Image-Editable im Brick:** Der Bild-Brick ruft `.Doc.Editable.Image` mit den
+  Optionen aus seinem Manifest auf; `upload_folder_id` wird ausdrücklich
+  als `uploadFolderID` übergeben. Gespeicherte Daten allein legen das
+  Upload-Ziel nicht mehr fest. Go-Tests und Vet sowie 81 Studio-Tests,
+  Build und isolierte Browserprüfungen für Upload-Ziele und Bildfelder sind
+  grün. Der Studio-Build ist verfügbar; das Core-Binary ist noch nicht
+  ausgerollt, da der parallele Arbeitsstand die neue Migration 0044 enthält.
+  Gezielt gemeldetes Lint: bestehendes S1017 in `image_features.go`.
+
+- **Editable-Dokumentation:** Die Core-Referenz `docs/editables.md` beschreibt
+  die tatsächlich vorhandenen Template-Methoden und ihre Optionen. Die
+  Brick-Dokumentation liegt ausschließlich im separaten Brick-Repository;
+  beide Referenzen sind bei Änderungen ihrer Funktionen aktuell zu halten.
+  Studio-Dokumentation kennzeichnet nur vorbereitete Widgets als solche.
+
+- **WYSIWYG-Toolbar pro Editable:** Seiten-Templates können `toolbar` an
+  `.Doc.Editable.Wysiwyg` übergeben; Brick-Feldmanifeste verwenden dieselbe Liste.
+  Ohne Option bleibt die Leiste vollständig, eine leere Liste blendet sie
+  aus. Ungültige Konfiguration zeigt einen Fehler im Editmode. Die Option
+  steuert nur Bedienelemente, nicht die serverseitige HTML-Allowlist.
+  Go-Tests und Vet, 81 Studio-Tests, Typecheck/Build sowie isolierte
+  Browserprüfungen für Seiten und vorhandene/neue Bricks sind grün.
+  Studio und das Projekt-Binary einschließlich der parallelen Änderungen
+  sind auf Port 8080 ausgerollt; Health, Ready, Admin und Startseite liefern
+  200. Der Container wurde für den neuen Datei-Bind-Mount neu erstellt.
+  Eine angemeldete Prüfung des Dokuments steht aus. Lint für
+  die Go-Pakete meldet den bestehenden Befund S1017 in
+  `internal/render/image_features.go`.
+
+- **In Arbeit — Objektvererbung:** Noch nicht benutzbar. Die reine
+  Core-Funktion `fields.ResolveInheritedData` führt Elternwerte und
+  ausdrückliche Überschreibungen zusammen, lokalisierte Felder je
+  Sprache. Migration 0043 ergänzt das standardmäßig deaktivierte
+  `objects.inherit_parent`; die Store-Schicht speichert und liest es.
+  Gezielt mit isoliertem PostgreSQL getestet; Migration 0043 ist in der
+  lokalen Datenbank angewendet. Eine weitere Service-Grundlage löst mehrstufige
+  Ketten auf und prüft Zyklen, Klassen und Veröffentlichungsstatus;
+  öffentliche Daten stammen ausschließlich aus Live-Snapshots,
+  redaktionelle Daten aus den übergebenen Arbeitsständen. Zugriffsprüfung
+  erfolgt durch den aufzurufenden Eltern-Loader. Für redaktionelle
+  Einzelwerte liest der Store Elternkette, neueste gespeicherte Stände
+  und Klassendefinition nun gemeinsam in einer Datenbankabfrage; der
+  Service prüft das Leserecht für jeden Vorfahren. Mehrstufigkeit,
+  Entwürfe, Rechte und Zyklen wurden mit isoliertem PostgreSQL geprüft.
+  Die Objekt-Detail-API gibt für vererbende Objekte eigene und effektive
+  Arbeitswerte, die Herkunft je Feld beziehungsweise Sprache und den
+  zugehörigen Basisversionsstand getrennt zurück. Die Herkunft wurde
+  für mehrstufige Ketten und explizite null-Werte über die API getestet.
+  Noch nicht unterstützte Inhaltsänderungen und Verschieben solcher
+  Objekte werden ausdrücklich mit Konflikt abgewiesen, damit bestehende
+  Editoren keine Überschreibungen verlieren. Für spätere Schreibpfade
+  sperrt und vergleicht der Store die zuvor geprüfte Elternkette und
+  Klassendefinition transaktional; Änderungen am Eltern-Arbeitsstand
+  führen zu einem Konflikt. Das wurde einschließlich konkurrierender
+  Elternänderung mit isoliertem PostgreSQL geprüft. Interne,
+  durch eine standardmäßig geschlossene API-Sperre geschützte Servicepfade können vererbende
+  Kinder anlegen, eigene Überschreibungen speichern oder patchen sowie
+  veröffentlichen, zurückziehen und wiederherstellen. Die Anlage prüft Klassen-Opt-in
+  und Rechte; bei konkurrierenden Eltern- oder Klassenänderungen schlägt
+  sie transaktional fehl. Beim Veröffentlichen werden ausschließlich
+  veröffentlichte Elternwerte validiert. Lifecycle und Draft-Isolation
+  wurden mit isoliertem PostgreSQL getestet. Die vollständigen betroffenen
+  Go-Datenbankpakete sind mit isoliertem PostgreSQL ebenfalls grün.
+  Der begonnene Löschschutz trennt mit Migration 0044 Arbeits- und
+  Live-Beziehungen; eigene Überschreibungen werden getrennt gespiegelt,
+  geerbte Werte weiterhin validiert. Ein gezielter PostgreSQL-Test prüft
+  die Initialisierung eines vor der Migration veröffentlichten Elternteils
+  mit abweichendem Entwurf, eigene und geleerte Kind-Overrides sowie das
+  spätere Veröffentlichen des Elternteils. Gezielt sind Tests, Vet und Lint
+  grün. Migration 0044 ist noch nicht ausgerollt; insbesondere
+  Löschkonkurrenz, Schemaänderungen und die Abhängigkeitsanzeige geerbter
+  Werte sind vor der Freigabe weiterhin zu klären und zu testen.
+  Beim Zurückziehen vererbender Objekte oder ihrer Eltern wird der
+  Arbeits-Beziehungsspiegel nun transaktional an den zurückgesetzten
+  Live-Snapshot angepasst. Bei der späteren Anlage eines Kindes werden
+  zusätzlich die Arbeitsreferenzen aller Vorfahren unter denselben
+  Kettensperren neu aufgebaut; das deckt auch bereits vor Migration 0044
+  zurückgezogene Eltern mit abweichendem früherem Entwurf ab. Die
+  betroffenen Core-, Service-, Store- und Admin-Tests liefen mit isoliertem
+  PostgreSQL, Vet und gezieltes Lint sind grün. Die Freigabe bleibt
+  bis zur Integration und Prüfung der übrigen Fälle gesperrt.
+  Ergänzend sind lokalisierte Asset-Überschreibungen einschließlich
+  explizitem `null` und einer fehlenden geerbten Referenz gezielt getestet.
+  Ein experimenteller, standardmäßig gesperrter Schreibpfad verbindet nun
+  die interne Anlage und explizite Overrides mit der Admin-API;
+  Veröffentlichung und Wiederherstellung sind dort ebenfalls vorbereitet.
+  Der reguläre Objekt-PATCH verwendet bei aktivierter Freigabe denselben
+  Servicepfad für explizite Overrides; lokalisierte Feldmaps werden dabei
+  wie beim bisherigen PATCH vollständig ersetzt, `null` leert ausdrücklich.
+  API-Tests prüfen Speicherung, CSRF und Versionskonflikte; OpenAPI und
+  generierte Studio-Typen sind aktualisiert.
+  Alte vollständige Save-Payloads bleiben für vererbende Objekte gesperrt.
+  Studio enthält im Arbeitsverzeichnis den Klassenschalter und einen ersten
+  Baum-/Editorpfad mit Herkunft und sprachweisen Overrides. Gezielte API-
+  und Studio-Tests sowie Typecheck, Vet und gezieltes Lint sind grün.
+  Ein isolierter Browserlauf mit synthetischer API prüft leere lokalisierte
+  Overrides und das Wiederherstellen der Vererbung. Während Schreibvorgängen
+  und anschließendem Neuladen sperrt der Editor bei vererbenden Objekten
+  die Standard-Feldeingaben gegen Verlust späterer Eingaben; dies wurde
+  mit einer verzögerten synthetischen Speicherantwort im Browser geprüft.
+  Die vorwärtsgerichtete Abhängigkeitsanzeige löst effektive Arbeitswerte
+  vererbender Objekte einschließlich Vorfahrenrechten auf; ein Datenbanktest
+  deckt die Anzeige und fehlendes Eltern-Leserecht ab.
+  Klassenänderungen sperren die Klasse nun transaktional gegen die Anlage
+  vererbender Kinder, prüfen den ursprünglichen Definitionsstand und führen
+  Definition und Datenmigration gemeinsam aus. Solange vererbende Objekte
+  existieren, werden Feldänderungen und das Abschalten der Vererbung
+  ausdrücklich abgewiesen; reine Layoutänderungen bleiben möglich. Beide
+  Sperrrichtungen und ein Rollback bei Migrationsfehlern werden mit
+  isoliertem PostgreSQL geprüft; die vollständigen Service-, Store- und
+  Admin-Tests mit isolierter Datenbank sowie gezieltes Vet und Lint sind
+  grün. Die vollständige Migration bestehender
+  Overrides und Versionen bei Feldänderungen fehlt weiterhin.
+  Für gespiegelte Objektbeziehungen serialisiert der reguläre Admin-
+  Löschschutz die Prüfung und Löschung von Objekten, Assets und Dokumenten
+  mit konkurrierenden Objekt-Schreibvorgängen. Auch Objektlöschungen über
+  Bundle- und Systempfade verwenden den Schutz, sofern der
+  Abhängigkeitsservice verdrahtet ist; `force=true` bleibt ein ausdrücklicher
+  Bypass. Bei zeitgleicher Löschung meldet ein Objekt-Schreibvorgang
+  Konflikt statt zu warten. Isolierte PostgreSQL-Tests decken beide
+  Reihenfolgen, alle drei Zielarten, Eltern-Snapshots, den API-/Systempfad
+  sowie einen Anwendungspool mit nur einer Verbindung ab. Die vollständigen
+  Service-, Store- und Admin-Tests mit isoliertem PostgreSQL sowie gezieltes
+  Vet und Lint sind erneut grün. Andere Referenzschreibpfade, insbesondere
+  Dokument-Editables, sind durch diese Sperre noch nicht abgesichert.
+  Das Ersetzen der Live- und Draft-Editables erfolgt nun jeweils in einer
+  Transaktion: Bei einem Fehler bleiben die bisherigen Werte erhalten und
+  andere Transaktionen sehen keinen zwischenzeitlich geleerten Satz. Ein
+  PostgreSQL-Test prüft den Rollback beider Varianten. Dies ersetzt noch
+  nicht die fehlende Zielsperre für neu hinzukommende Dokumentreferenzen.
+  Parallele Ersetzungen und das Leeren eines Drafts werden zusätzlich je
+  Dokument serialisiert, damit gleichzeitig gestartete Schreibvorgänge
+  keine gemischten Feldsätze hinterlassen. Ein gezielter PostgreSQL-Test
+  prüft konkurrierende Live- und Draft-Ersetzungen; Vet und gezieltes Lint
+  sind grün. Nach Abschluss paralleler Settings-/Migrationsänderungen sind
+  die vollständigen Service-, Store- und Admin-Datenbanktests wieder grün.
+  Beim Zurückziehen vererbender Objekte oder ihrer Eltern werden nach dem
+  Zurücksetzen der Arbeitsbeziehungen nun auch die nicht mehr gültigen
+  Live-Beziehungen entfernt. Die Kindanlage bereinigt entsprechende
+  veraltete Live-Beziehungen unveröffentlichter Vorfahren. Ein gezielter
+  PostgreSQL-Test prüft diese Fälle und den unveränderten Löschschutz der
+  weiterhin vorhandenen Arbeitsreferenzen.
+  Diese Integration ist nicht freigegeben: Schema-Migrationen, Löschrennen,
+  rückwärtige Herkunftsanzeige und ein vollständiger Browserlauf fehlen. Die laufende
+  Instanz hat lediglich den Klassenschalter mit Vorbereitungshinweis aus
+  einem früheren Studio-Build; der weitere Stand ist nicht ausgerollt.
+  Das Klassenschema akzeptiert das optionale, standardmäßig deaktivierte
+  `allow_inheritance`; ältere Klassen-Updates ohne dieses Feld erhalten
+  ein bereits gesetztes Opt-in. Studio bewahrt den Wert beim Bearbeiten
+  der Definition und bietet dafür einen vorbereiteten Schalter an. Dies
+  aktiviert noch keine Objektvererbung in der laufenden Anwendung.
+  Gezielt sind Tests, Vet und Lint grün; vollständige Go-Tests und Vet
+  sind ebenfalls grün. Das vollständige Lint meldet bestehende
+  Zeichenkodierungsprobleme in `app.go` und eine Vereinfachung im
+  parallel bearbeiteten `internal/render/image_features.go`.
+  Die vorbereitete
+  Schreibvalidierung prüft effektive Werte einschließlich Pflichtsprachen
+  und Beziehungen, hält aber nur normalisierte eigene Überschreibungen
+  (auch explizites null und leere Sprachwerte) im Versionssnapshot.
+  Änderungen ausschließlich am Elternwert verändern den Hash des
+  Kind-Snapshots nicht.
+  Öffentliche Template-Listen und Einzelabrufe lösen veröffentlichte
+  Elternwerte nun in einem konsistenten Datenbank-Snapshot vor Filterung,
+  Sortierung und Pagination auf. Nicht veröffentlichte Eltern machen
+  ihre vererbenden Nachfahren öffentlich unsichtbar; ungültige Ketten
+  und Daten liefern einen Fehler. Filter, Pagination, Einzelabrufe,
+  Sprachwerte, Draft-Isolation und Zyklen wurden mit isoliertem
+  PostgreSQL geprüft. Die schreibende Objektverwaltung und der Studio-Editor
+  sind nur experimentell angebunden. Das Objekt-Grid löst gespeicherte
+  Arbeitsstände und mehrstufige Vererbung in einem konsistenten Snapshot
+  vor Suche, Sortierung und Pagination auf; nur Objekte mit Leserecht auf
+  die gesamte Elternkette erscheinen. PostgreSQL- und API-Tests prüfen
+  Entwürfe, sprachweise Leerwerte, Rechte, Pagination und Zyklen.
+  Es fehlen insbesondere die sichere Behandlung vererbter Beziehungen
+  und die vollständige transaktionale Integration der Schreibpfade. Die
   Versionshistorie bleibt unabhängig: Sie dient dem Wiederherstellen
   älterer Stände, Vererbung dagegen untergeordneten Objekten mit
   einzelnen eigenen Feldwerten. Öffentliche Aufrufe dürfen nur
@@ -26,8 +400,9 @@ Nächstes kommt, welche Entscheidungen gelten.
   Verschieben sowie Draft/Publish/Restore. Die Klassengruppe ist
   bereits vorhanden; ein Klassenicon und weitere sinnvolle
   Grundeinstellungen nach Pimcore-Vorlage sind ebenfalls gewünscht.
-  Die Architektur schließt Produktvarianten bislang aus und muss vor
-  deren Umsetzung entsprechend angepasst werden.
+  `ARCHITECTURE.md` §7 beschreibt die vereinbarten Anforderungen;
+  die bisherigen Nicht-Ziele schließen allgemeine Objektvererbung
+  nicht mehr aus.
 
 - **Newsletter-Plugin funktionsfähig (erste lokale Tests grün):** Der
   Core verdrahtet die Newsletter-Pipeline vollständig: Empfängerauswahl,
@@ -82,14 +457,36 @@ Nächstes kommt, welche Entscheidungen gelten.
   (`docker-compose.local-build.yml`); die Bricks kommen wie bisher
   live aus dem rw-Mount. Browser-Harness für Bild-, Link- und
   Richtext-Bricks sowie die Asset-Metadatenauflösung sind ergänzt. Das
-  Bildmenü bietet aktuell Bildauswahl und Entfernen; die Auswahl enthält
-  Suche. Zuschneiden, Marker, Öffnen, Im Baum und Hochladen sind noch nicht
-  umgesetzt. Go-Tests
-  und `go vet ./...`, 77 Studio-Tests, Typecheck und Build sind grün. Der
-  neue Skeleton-Core-Build und Studio-Bundle (`index-Dg7BR1uY.js`) laufen
-  auf Port 8080; Container healthy, `/healthz`, `/readyz` und `/admin`
-  liefern 200. Der Browser-Aufruf von Dokument 20 wurde nicht geprüft,
-  da die Browser-Sitzung zur Anmeldung umgeleitet wurde.
+  Bildmenü bietet Bildsuche, Zuschneiden, Marker/Hotspots, Asset öffnen,
+  „Im Baum“, Hochladen und Leeren. Page-Images und Image-Bricks verwenden
+  denselben Studio-Handler; Crop und sichere klickbare Overlays rendert der
+  gemeinsame Core-Bildpfad. Upload nutzt den konfigurierten Ordner bzw. Pfad,
+  sonst wird root/uploads idempotent angelegt. Der Bild-Brick hat dafür einen
+  asset_folder-Uploadordner. Leere Bild-Editables zeigen im Editmode eine
+  mindestens 240×160 große Drop-Fläche; im öffentlichen Render bleibt sie
+  verborgen. Bei Auswahl/Drop ersetzt die Bildvorschau den Platzhalter
+  unmittelbar und das Menü erhält die zum aktuellen Asset passenden Aktionen;
+  Leeren stellt den Platzhalter wieder her. Der Browser-Harness prüft den
+  Ablauf für Seiten- und Brick-Bilder einschließlich Asset-Wechsel.
+  Der Asset-Baum expandiert den Pfad und hebt das Ziel hervor.
+  Ein separater `wysiwyg`-Brick im TonkaGoBricks-Repo demonstriert den
+  gemeinsamen Inline-WYSIWYG-Marker. Die Full-Go-Suite inklusive Vet ist
+  grün. Neu eingefügte WYSIWYG-Bricks erhielten bisher nur den generischen
+  Platzhalter und erst nach dem Speichern den servergerenderten Marker;
+  Studio erstellt den Marker jetzt sofort aus dem Feldmanifest und bindet
+  denselben Inline-Editor an. Der Browser-Harness bestätigt Einfügen,
+  Bearbeitung und Daten-Roundtrip. Die gemeinsame WYSIWYG-Leiste wird
+  abhängig vom Platz direkt ober- oder unterhalb des aktiven Textfelds
+  positioniert, passt sich dessen Breite an und folgt dem Scrollen im
+  Vorschau-Iframe. Das
+  Skeleton-Projekt-Binary wurde neu
+  gebaut und auf Port 8080 gestartet; der `wysiwyg`-Brick ist im laufenden
+  Container gemountet. Studio-Tests (80) und Build sind grün; das neue
+  Bundle wird über den Dist-Mount ausgeliefert.
+  Health/Ready/Admin liefern 200. Die angemeldete Dokumentvorschau konnte
+  nicht geprüft werden, da der Browser zur Anmeldung führt.
+  Migration 0043 bleibt angewendet (Status 43/43); diese Arbeit ergänzt keine
+  Migration.
 
 - **Plugin-Instanz erneut wiederhergestellt:** Nach einem weiteren Start
   des Core-Binarys ohne Bundles läuft auf Port 8080 wieder ein aktuelles
@@ -149,14 +546,18 @@ Nächstes kommt, welche Entscheidungen gelten.
   Bild-Markup wie auf der Seite; die separate Einstellungsbox und
   bildspezifische Link-/Titel-Eingaben entfallen. Asset-Metadaten liefern
   Alt-Text und Titel; ein nichtleerer Editable-Alt-Text überschreibt den
-  Asset-Alt-Text. Beschriftungen bleiben Bildinhalt. Gezielte Tests und
-  kompletter Studio-Typecheck/Build (temporäres Ziel) sowie Go-Tests und
-  `go vet` sind erfolgreich. Das Skeleton-Projekt-Binary wurde gegen den
-  lokalen Core-Checkout und die registrierten Bundles gebaut; Core-Binary
-  und Studio-Bundle laufen auf Port 8080 über
-  `docker-compose.local-build.yml`. Health, Ready und `/admin` liefern 200;
-  Datenbank und Mailpit wurden nicht verändert. Eine visuelle Prüfung nach
-  Anmeldung steht aus (Browser-Session zeigte die Login-Seite).
+  Asset-Alt-Text. Beschriftungen bleiben Bildinhalt. Das gemeinsame Menü
+  bietet Suche, Crop, Marker/Hotspots, Asset-Tab, Baumposition, Upload und
+  Leeren. Crops und klickbare Hotspots werden serverseitig validiert und
+  gerendert; unsichere Linkziele werden abgewiesen. Der explizite Uploadordner
+  wird verwendet, andernfalls wird root/uploads erstellt. Go-Suite/Vet,
+  Studio-Tests, Typecheck und Build sind grün. Der Skeleton-Projekt-Build
+  wurde gegen den lokalen Core-Checkout und die registrierten Bundles
+  gebaut; Core-Build und Studio-Bundle laufen auf Port 8080 über
+  `docker-compose.local-build.yml`. Migration 0043 ist angewendet,
+  Migrationsstatus 43/43; Health, Ready und `/admin` liefern 200. Eine
+  visuelle Prüfung nach Anmeldung steht aus, da der Browser zur Login-Seite
+  umgeleitet wurde.
 
 - **Studio-SDK:** Native Plugin-Module können mit `sdk.SectionSubnav` und
   `sdk.useState` eigene Untertabs in der gemeinsamen Studio-Optik aufbauen.
@@ -218,7 +619,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Nav-Gruppe und Rechten, eigener Objekt-Feldtyp
   (`demo_color`, Deskriptor über `/fieldtypes` mit
   `label/group/editor_kind`), Custom-Editable
-  (`.Doc.Custom "typ" "name"`, Ordner via
+  (`.Doc.Editable.Custom "typ" "name"`, Ordner via
   `scripts/ext-demo-setup.sh`), Brick mit eigenem CSS
   (Manifest `css`/`scripts`, Auslieferung `GET /brick-assets/<key>/<file>`
   mit Whitelist, Sammlung `.Doc.BrickCSS`/`.Doc.BrickScripts`
@@ -340,7 +741,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   entspricht dem Build.   AVIF-Eingabe wird weiterhin nicht unterstützt.
   Die Auswahl der Übersetzungsbereiche
   bleibt offen; vorhandene Übersetzungen sollen Studio zugeordnet werden.
-- **Stand:** 2026-12-10, 08:05 UTC (Area-Brick-Editables aktualisiert und auf Port 8080 ausgerollt)
+- **Stand:** 2026-12-10, 08:35 UTC (Bild-Editables mit Crop/Hotspots aktualisiert und ausgerollt)
 - **In Arbeit — Pimcore-artiges Form-SDK (getestet, im
   Core/Skeleton committet):** Das `site`-Contract gibt geschützten
   Formularen die volle Objektverwaltung mit Systemidentität:
@@ -668,6 +1069,13 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Entscheidungen (verbindlich)
 
+Die CMS-Oberflächensprachen Deutsch, Englisch, Französisch, Italienisch
+und Spanisch sind unabhängig von den Seitensprachen zu behandeln. Die
+zugehörigen Studio-Übersetzungskataloge sind bei jeder Änderung von
+Oberflächentexten aktuell und vollständig zu halten. Englisch ist die
+Voreinstellung für neue Benutzer; vorhandene Profilsprachen bleiben
+erhalten. Benutzer können die Backend-Sprache im Profil ändern.
+
 | Thema | Entscheidung |
 |---|---|
 | Modulpfad | `github.com/tonkago/tonkago` |
@@ -681,7 +1089,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 | Sessions | `alexedwards/scs/v2` + pgxstore; Idle 8h + absolut 24h |
 | CSRF | eigene Implementierung, `subtle.ConstantTimeCompare` (Header `X-CSRF-Token`) |
 | Passwörter | Argon2id, PHC-Format, Parameter aus dem Hash |
-| Templates | `html/template`, geladen von disk (Themes + Override `data/templates`); eingebettet ist nur `MigrationsFS` |
+| Templates | `html/template`, geladen von disk (Themes + Override `data/templates`); eingebettet sind `MigrationsFS` und die Übersetzungskataloge (`translations/`) |
 | Config | `TONKAGO_*`-Env-Vars; `koanf`/`tonkago.toml` erst bei Bedarf |
 | Logging | `log/slog` (nur Global-Level aus `TONKAGO_LOG`) |
 | Runtime-Image | debian:bookworm-slim + curl + webp, UID/GID 10001 |
@@ -744,3 +1152,5 @@ TONKAGO_BASE=http://127.0.0.1:8080 TONKAGO_USER=admin \
 11. **Doku-Pflege:** `AGENTS.md` (Status) und `docs/git.md` (Git-Workflow)
     werden nach jeder Arbeitseinheit mit aktualisiert — neue Workflows,
     neue Konventionen, entfernte Altlasten sofort nachziehen.
+    Bei Editable-Änderungen `docs/editables.md` mit dem implementierten
+    Verhalten abgleichen; Brick-Dokumentation im Brick-Repository pflegen.

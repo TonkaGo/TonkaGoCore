@@ -9,6 +9,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -225,6 +226,9 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Put("/documents/{id}/settings", apiWithCSRF(state, apiUpdateDocumentSettings(state)))
 	api.Post("/documents/{id}/publish", apiWithCSRF(state, apiPublishDocument(state)))
 	api.Post("/documents/{id}/save", apiWithCSRF(state, apiSaveDocument(state)))
+	api.Put("/documents/{id}/draft", apiWithCSRF(state, apiPutDocumentDraft(state)))
+	api.Get("/documents/{id}/draft", apiGetDocumentDraft(state))
+	api.Delete("/documents/{id}/draft", apiWithCSRF(state, apiDeleteDocumentDraft(state)))
 	api.Get("/documents/{id}/versions", apiDocumentVersions(state))
 	api.Post("/documents/{id}/restore", apiWithCSRF(state, apiRestoreDocumentVersion(state)))
 	api.Post("/documents/{id}/convert", apiWithCSRF(state, apiConvertDocument(state)))
@@ -265,8 +269,11 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/translations", apiListTranslations(state))
 	api.Get("/translations/export", apiExportTranslations(state))
 	api.Post("/translations/import", apiWithCSRF(state, apiImportTranslations(state)))
+	api.Post("/translations/catalogs", apiWithCSRF(state, apiInstallTranslationCatalogs(state)))
+	api.Get("/translations/catalogs", apiTranslationCatalogs(state))
 	api.Post("/translations", apiWithCSRF(state, apiUpsertTranslation(state)))
 	api.Delete("/translations/{key}", apiWithCSRF(state, apiDeleteTranslation(state)))
+	api.Delete("/translations", apiWithCSRF(state, apiDeleteTranslation(state)))
 	api.Get("/users", apiListUsers(state))
 	api.Post("/users", apiWithCSRF(state, apiCreateUser(state)))
 	api.Put("/users/{id}", apiWithCSRF(state, apiUpdateUser(state)))
@@ -283,6 +290,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/objects/{id}/rename", apiWithCSRF(state, apiRenameObject(state)))
 	api.Post("/objects/{id}/lock", apiWithCSRF(state, apiLockObject(state)))
 	api.Post("/objects/{id}/move", apiWithCSRF(state, apiMoveObject(state)))
+	api.Post("/objects/reorder", apiWithCSRF(state, apiReorderObjects(state)))
 	return api
 }
 
@@ -903,6 +911,27 @@ func apiListTranslations(state *service.AppState) http.HandlerFunc {
 		if _, _, ok := apiUser(state, w, r); !ok {
 			return
 		}
+		if r.URL.Query().Get("domains") == "true" {
+			translations, err := state.Settings.Translations(r.Context())
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			domains := []string{"messages", "studio"}
+			seen := map[string]bool{"messages": true, "studio": true}
+			for _, row := range translations {
+				if !seen[row.Domain] {
+					domains = append(domains, row.Domain)
+					seen[row.Domain] = true
+				}
+			}
+			writeJSON(w, http.StatusOK, domains)
+			return
+		}
+		domain := r.URL.Query().Get("domain")
+		if domain == "" {
+			domain = "messages"
+		}
 		if language := r.URL.Query().Get("language"); language != "" {
 			translations, err := state.Settings.TranslationsByLanguage(r.Context(), language)
 			if err != nil {
@@ -911,7 +940,11 @@ func apiListTranslations(state *service.AppState) http.HandlerFunc {
 			}
 			rows := make([]map[string]any, 0, len(translations))
 			for _, translation := range translations {
+				if translation.Domain != domain {
+					continue
+				}
 				rows = append(rows, map[string]any{
+					"domain":   translation.Domain,
 					"key":      translation.Key,
 					"language": translation.Language,
 					"text":     translation.Text,
@@ -927,7 +960,11 @@ func apiListTranslations(state *service.AppState) http.HandlerFunc {
 		}
 		rows := make([]map[string]any, 0, len(translations))
 		for _, translation := range translations {
+			if translation.Domain != domain {
+				continue
+			}
 			rows = append(rows, map[string]any{
+				"domain":   translation.Domain,
 				"key":      translation.Key,
 				"language": translation.Language,
 				"text":     translation.Text,
@@ -944,6 +981,7 @@ func apiUpsertTranslation(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
+			Domain   string `json:"domain"`
 			Key      string `json:"key"`
 			Language string `json:"language"`
 			Text     string `json:"text"`
@@ -953,12 +991,19 @@ func apiUpsertTranslation(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if err := state.Settings.UpsertTranslation(r.Context(), access, core.Translation{
+			Domain:   request.Domain,
 			Key:      request.Key,
 			Language: request.Language,
 			Text:     request.Text,
 		}); err != nil {
 			respondError(w, r, err)
 			return
+		}
+		if state.Cache != nil {
+			if err := state.Cache.InvalidateTags(r.Context(), "ssr"); err != nil {
+				respondError(w, r, fmt.Errorf("translation saved but cache invalidation failed: %w", err))
+				return
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -970,9 +1015,37 @@ func apiDeleteTranslation(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if err := state.Settings.DeleteTranslation(r.Context(), access, chi.URLParam(r, "key")); err != nil {
+		key := chi.URLParam(r, "key")
+		if key == "" {
+			key = r.URL.Query().Get("key")
+		}
+		// Catalog keys are managed by the shipped catalogs: they can be
+		// translated but never deleted (the shipped value stays the
+		// fallback).
+		catalogRows, err := service.ShippedCatalogRows(state.TranslationCatalogs, state.Bricks.Types())
+		if err != nil {
 			respondError(w, r, err)
 			return
+		}
+		domain := r.URL.Query().Get("domain")
+		if domain == "" {
+			domain = "messages"
+		}
+		for _, row := range catalogRows {
+			if row.Domain == domain && row.Key == key {
+				writeAPIError(w, http.StatusConflict, "conflict", "Katalogschlüssel können nicht gelöscht werden.", nil)
+				return
+			}
+		}
+		if err := state.Settings.DeleteTranslation(r.Context(), access, key, r.URL.Query().Get("domain")); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if state.Cache != nil {
+			if err := state.Cache.InvalidateTags(r.Context(), "ssr"); err != nil {
+				respondError(w, r, fmt.Errorf("translation deleted but cache invalidation failed: %w", err))
+				return
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -1192,15 +1265,17 @@ func apiListObjects(state *service.AppState) http.HandlerFunc {
 				}
 			}
 			rows = append(rows, map[string]any{
-				"id":         node.ID,
-				"parent_id":  node.ParentID,
-				"key":        node.Key,
-				"path":       node.Path,
-				"type":       node.Type,
-				"class_name": className,
-				"class_key":  classKey,
-				"published":  node.Published,
-				"updated_at": node.UpdatedAt,
+				"id":             node.ID,
+				"parent_id":      node.ParentID,
+				"key":            node.Key,
+				"path":           node.Path,
+				"type":           node.Type,
+				"class_id":       node.ClassID,
+				"class_name":     className,
+				"class_key":      classKey,
+				"inherit_parent": node.InheritParent,
+				"published":      node.Published,
+				"updated_at":     node.UpdatedAt,
 			})
 		}
 		_ = userID
