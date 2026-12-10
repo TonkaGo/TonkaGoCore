@@ -38,7 +38,7 @@ func TestPageObjectReader(t *testing.T) {
 	public := create("public", true, "news")
 	create("other", true, "events")
 	hidden := create("hidden", false, "news")
-	reader := service.NewPageObjectReader(service.NewObjectService(objects, store.NewVersions(db.Queries()), classes))
+	reader := service.NewPageObjectReader(service.NewObjectService(objects, store.NewVersions(db.Queries()), classes), "")
 	page, err := reader.List(db.Ctx, site.ObjectFilter{ClassKey: "article", Fields: []site.ObjectCondition{{Field: "category", Value: "news"}}})
 	if err != nil || page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != public.ID || page.Items[0].Data["title"] != "public" {
 		t.Fatalf("published list = %#v, %v", page, err)

@@ -1114,6 +1114,22 @@ Nächstes kommt, welche Entscheidungen gelten.
   wird das Löschen verweigert. Erzwungenes Löschen und entfernte
   Brick-Erweiterungen bleiben Sonderfälle. Dieser Zwischenstand ist nicht
   ausgerollt.
+- **Shop-Varianten über Klassen-Zusammenführung:** shop_product und
+  shop_variant sind zu einer Klasse zusammengeführt: `shop_product`
+  trägt `sku`/`ean` und `allow_inheritance: true`; Varianten sind
+  Kind-Objekte derselben Klasse, die die Baumautomatik anlegt
+  (Titel/Preis/Stock geerbt, Overrides nur für die Abweichung). Der
+  Katalog blendet geerbte Kinder aus (`site.Object.InheritParent`),
+  die Produktseite listet Varianten über ParentID; öffentliche
+  Objekt-Ausgaben lösen lokalisierte Felder sprachaufgelöst auf
+  (`NewPageObjectReader(objects, language)`). Die alten
+  shop_variant-Objekte und die Klasse sind migriert; Beispieldaten
+  liegen unter Produkt `bohne-250g`. Tests: Shop-Suite, Site-/
+  Store-/Service-/Admin-/Web-Pakete mit isoliertem PostgreSQL, Vet und
+  gofmt grün; ausgerollt und live geprüft (Katalog ohne Varianten,
+  Produktdetail mit Variantenliste). Offen: das e2e-shop-Skript
+  verwendet noch die getrennte Klasse.
+
 - **Lokale Git-Sicherung:** Der getestete Arbeitszwischenstand von Core,
   Studio, Bricks und Skeleton wird auf den bestehenden `snapshot/`-Branches
   lokal gesichert. Er ist nicht mit einem produktionsreifen Release oder

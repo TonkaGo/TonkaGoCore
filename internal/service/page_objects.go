@@ -15,15 +15,18 @@ var pageObjectField = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 var pageObjectOrder = regexp.MustCompile(`^[a-z][a-z0-9_]*( (asc|desc))?$`)
 
 type pageObjectReader struct {
-	objects *ObjectService
+	objects  *ObjectService
+	language string
 }
 
-// NewPageObjectReader exposes the published-only template object queries.
-func NewPageObjectReader(objects *ObjectService) site.ObjectReader {
+// NewPageObjectReader exposes the published-only template object
+// queries; language resolves localized object values (the document's
+// language).
+func NewPageObjectReader(objects *ObjectService, language string) site.ObjectReader {
 	if objects == nil {
 		return nil
 	}
-	return pageObjectReader{objects: objects}
+	return pageObjectReader{objects: objects, language: language}
 }
 
 type pageObjectCreator struct {
@@ -31,11 +34,11 @@ type pageObjectCreator struct {
 }
 
 // NewPageObjectCreator exposes system-attributed creation to a protected form.
-func NewPageObjectCreator(objects *ObjectService) site.FormObjects {
+func NewPageObjectCreator(objects *ObjectService, language string) site.FormObjects {
 	if objects == nil {
 		return nil
 	}
-	return pageObjectCreator{pageObjectReader{objects: objects}}
+	return pageObjectCreator{pageObjectReader{objects: objects, language: language}}
 }
 
 func (c pageObjectCreator) Create(ctx context.Context, input site.NewObject) (site.CreatedObject, error) {
@@ -129,7 +132,7 @@ func (r pageObjectReader) List(ctx context.Context, filter site.ObjectFilter) (s
 	}
 	result := site.ObjectPage{Items: make([]site.Object, 0, len(page.Items)), Page: page.Page, PerPage: page.PerPage, Total: page.Total, Pages: page.Pages}
 	for _, summary := range page.Items {
-		object, err := pageObject(summary)
+		object, err := r.pageObject(ctx, summary)
 		if err != nil {
 			return site.ObjectPage{}, err
 		}
@@ -160,20 +163,23 @@ func (r pageObjectReader) get(ctx context.Context, id *int64, path string) (*sit
 	if summary == nil {
 		return nil, nil
 	}
-	object, err := pageObject(*summary)
+	object, err := r.pageObject(ctx, *summary)
 	if err != nil {
 		return nil, err
 	}
 	return &object, nil
 }
 
-func pageObject(summary core.ObjectSummary) (site.Object, error) {
+func (r pageObjectReader) pageObject(ctx context.Context, summary core.ObjectSummary) (site.Object, error) {
 	var data map[string]any
 	if err := json.Unmarshal(summary.Data, &data); err != nil {
 		return site.Object{}, fmt.Errorf("decode object %d data: %w", summary.ID, err)
 	}
 	if data == nil {
 		return site.Object{}, fmt.Errorf("decode object %d data: expected an object", summary.ID)
+	}
+	if err := r.objects.ResolveLocalizedTemplateData(ctx, summary.ClassKey, data, r.language); err != nil {
+		return site.Object{}, fmt.Errorf("resolve localized object %d: %w", summary.ID, err)
 	}
 	return site.Object{ID: summary.ID, Key: summary.Key, Path: summary.Path, ClassKey: summary.ClassKey, InheritParent: summary.InheritParent, Data: data}, nil
 }

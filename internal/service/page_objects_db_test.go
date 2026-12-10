@@ -133,7 +133,7 @@ func TestPageFormObjectsLifecycle(t *testing.T) {
 	db, objects := newFormFixtures(t)
 	mustFormClass(t, db, formClassDefinition)
 	ctx := db.Ctx
-	forms := service.NewPageObjectCreator(objects)
+	forms := service.NewPageObjectCreator(objects, "")
 
 	// Create (unpublished): validated, invisible for template reads.
 	created, err := forms.Create(ctx, site.NewObject{
