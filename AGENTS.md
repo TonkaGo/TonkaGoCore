@@ -48,6 +48,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Sprachen; alle Katalog-CSVs wurden auf gültiges CSV normalisiert
   (Semikolon-Zeilen, Fragmentzeilen repariert, Texte zusammengeführt)
   und mit dem strengen Go-CSV-Parser geprüft.
+  Der Arbeitsstand ist gesichert: Core `e3ffafb` + Nachcommit `0ecf793`, Studio `d1db189` und der Bricks-Snapshot `83ff0ac` sind committet und gepusht; die drei neuen Schlüssel sind per `tonkago translations install` in der Datenbank (15 Zeilen je Sprache, EN-Textkorrektur als Nachcommit).
 - **In Arbeit — Dokument-AutoSave:** Der standardmäßig aktive
   Systemeinstellungsschalter ist ausgerollt; die benutzerbezogene
   Entwurfsspeicherung ist implementiert, getestet und im zusammengeführten
