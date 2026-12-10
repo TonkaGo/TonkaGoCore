@@ -15,6 +15,40 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Sicherheitsaudit — Bundles und Bricks nachgeprüft (3 gepaakte
+  Reviewer):** TonkaGoNewsletter, TonkaGoShop und die Brick-Vorlagen
+  wurden vollständig gelesen; Newsletter und Bricks ohne
+  Sicherheitsbefunde (Newsletter: nur Härtung — `no-cache`/`nosniff`
+  auf Bundle-Assets, Loopback-Sperre im E2E-Skript,
+  README-Berichtigung; Bricks: die Vorlagen rendern ausschließlich
+  über die geschützten Editable-Renderer). Shop-Fixes: der
+  Bestätigungsdecoder lehnt leere Signaturen/leeres Secret ab und
+  Tokens laufen nach 30 Tagen ab (Ausstellungszeit im Payload), der
+  Bestätigungs-POST übernimmt `cart_items` nur aus dem signierten
+  Payload (kein Client-Einfluss mehr auf die Positionsliste),
+  Bestätigungen verwerfen Operator-Status (nur `open`/`requested`
+  werden bestätigt), Direkt-Checkouts von Miet- und unpreisigen
+  Produkten werden als Feldfehler abgewiesen (kein Rohpreis-Fallback),
+  Versandarten in Fremdwährung werden ignoriert, Reservierungen
+  durchblättern alle Seiten vor der Verfügbarkeitsprüfung, Zeiträume
+  über 90 Tage werden abgewiesen, Gästekunden-Upserts loggen Fehler,
+  das Admin-Badge escaped die Klasse, und die Reservierungen trennen
+  jetzt Fenster (veröffentlicht, ohne Kundenwerte) von Kontaktdaten
+  (unveröffentlichtes `shop_reservation_contact`; Admin-Seite legt
+  Kontaktdaten darüber, E2E/Demo definieren die Klasse, Live-Klassen
+  migriert). Bricks/Core: `cart_path` akzeptiert nur relative Ziele
+  (Vorlagenwächter), die Brick-Feldtypen werden beim Laden validiert
+  (unbekannter Typ überspringt die Erweiterung), und WYSIWYG-Werte
+  werden zusätzlich bei der Ausgabe sanitisiert (Renderpfad; der
+  `html`-Template-Filter bleibt für diese Werte roh, alles andere
+  escape weiter). Shop-E2E (Bestellung, Rabatt, Warenkorb,
+  Bestätigung, Miete, Kollision, Versand, Tracking) läuft grün mit
+  den neuen Abläufen; vollständige Go-Suite, DB-Suite, Vet und
+  gofmt sind grün. Offen (Betriebs-/Produktentscheidungen):
+  `TONKAGO_SHOP_CART_SECRET`-Entropy und `TONKAGO_SHOP_SITE_URL` in
+  Produktion, Miet-TOCTOU ohne Datenbank-Serialisierung,
+  Rabatt-Redemptions-Buchhaltung, PII-Löschfristen.
+
 - **Sicherheitsaudit — offene Punkte geschlossen (Fortsetzung):**
   Auch die übrigen Befunde sind behoben: `/asset/{id}` ist öffentlich
   nur noch, wenn ein veröffentlichtes Dokument das Asset referenziert

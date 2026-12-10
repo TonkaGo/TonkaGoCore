@@ -32,6 +32,7 @@ import (
 	"sync"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/htmlsan"
 )
 
 // Manifest is the brick.json file of an extension folder.
@@ -221,9 +222,27 @@ func (r *Registry) RenderBrick(key string, data map[string]any, editmode bool) (
 func (r *Registry) renderTemplate(key string, data map[string]any) (string, error) {
 	r.mu.RLock()
 	view, ok := r.templates[key]
+	var wysiwygFields []string
+	if ok && view != nil {
+		if brickType, known := r.types[key]; known {
+			for _, field := range brickType.Fields {
+				if field.Type == "wysiwyg" {
+					wysiwygFields = append(wysiwygFields, field.Name)
+				}
+			}
+		}
+	}
 	r.mu.RUnlock()
 	if !ok || view == nil {
 		return "", nil
+	}
+	// Wysiwyg values reach templates raw (the html func); re-sanitize
+	// them at render so even rows stored before the sanitizer existed
+	// (or written by bundles) cannot carry markup.
+	for _, name := range wysiwygFields {
+		if text, isString := data[name].(string); isString {
+			data[name] = htmlsan.Sanitize(text)
+		}
 	}
 	var out bytes.Buffer
 	if err := view.Execute(&out, data); err != nil {
@@ -391,6 +410,16 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 	names := make(map[string]bool, len(manifest.Fields)+len(manifest.Settings))
 	for _, field := range manifest.Fields {
 		names[field.Name] = true
+		// Unknown field types would store unvalidated shapes; fail
+		// closed like invalid settings.
+		switch field.Type {
+		case "input", "textarea", "wysiwyg", "asset", "assetlist",
+			"asset_folder", "number", "select", "checkbox",
+			"relation", "relations":
+		default:
+			slog.Warn("extension field type invalid, skipped", "type", key, "field", field.Name, "field_type", field.Type)
+			return
+		}
 		if err := validateSelectorFilters(field); err != nil {
 			slog.Warn("extension field filter invalid, skipped", "type", key, "field", field.Name, "err", err)
 			return
@@ -441,8 +470,13 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 	view, err := template.New(key).Funcs(template.FuncMap{
 		"dict":  TemplateDict,
 		"slice": TemplateSlice,
-		// html marks a value as safe HTML (richtext/wysiwyg); everything
-		// else auto-escapes.
+		// Same helper as the site engine: bricks compose small guards
+		// (e.g. relative-only cart targets).
+		"contains": func(haystack, needle string) bool {
+			return strings.Contains(haystack, needle)
+		},
+		// html marks a value as safe HTML (richtext/wysiwyg);
+		// everything else auto-escapes.
 		"html": func(value any) template.HTML {
 			text, _ := value.(string)
 			return template.HTML(text)
