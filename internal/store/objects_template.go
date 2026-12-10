@@ -160,7 +160,7 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 	offset := (page - 1) * perPage
 
 	args = append(args, perPage, offset)
-	rows, err := tx.Query(ctx, cte+`SELECT id, key, path, data, updated_at FROM `+from+` WHERE`+where+
+	rows, err := tx.Query(ctx, cte+`SELECT id, key, path, data, updated_at, inherit_parent FROM `+from+` WHERE`+where+
 		fmt.Sprintf(" ORDER BY %s LIMIT $%d OFFSET $%d", order, len(args)-1, len(args)), args...)
 	if err != nil {
 		return result, fmt.Errorf("list objects: %w", err)
@@ -174,7 +174,7 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 			data    []byte
 			updated time.Time
 		)
-		if err := rows.Scan(&item.ID, &item.Key, &item.Path, &data, &updated); err != nil {
+		if err := rows.Scan(&item.ID, &item.Key, &item.Path, &data, &updated, &item.InheritParent); err != nil {
 			return result, fmt.Errorf("scan object summary: %w", err)
 		}
 		item.ClassKey = filter.ClassKey
@@ -202,8 +202,8 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 }
 
 const templateInheritanceCTE = `WITH RECURSIVE resolved_objects
-	(id, parent_id, key, path, type, class_id, published, data, updated_at) AS (
-	SELECT id, parent_id, key, path, type, class_id, published, data, updated_at
+	(id, parent_id, key, path, type, class_id, published, data, updated_at, inherit_parent) AS (
+	SELECT id, parent_id, key, path, type, class_id, published, data, updated_at, false
 	FROM objects
 	WHERE class_id = $1 AND published AND type = 'object' AND NOT inherit_parent
 	UNION ALL
@@ -214,7 +214,7 @@ const templateInheritanceCTE = `WITH RECURSIVE resolved_objects
 					THEN (parent.data -> entry.key) || entry.value ELSE entry.value END)
 			FROM jsonb_each(child.data) AS entry
 			WHERE entry.key = ANY($2::text[]) AND jsonb_typeof(entry.value) = 'object'
-		), '{}'::jsonb), child.updated_at
+		), '{}'::jsonb), child.updated_at, child.inherit_parent
 	FROM resolved_objects parent JOIN objects child ON child.parent_id = parent.id
 	WHERE child.class_id = $1 AND child.published AND child.type = 'object' AND child.inherit_parent
 ) `

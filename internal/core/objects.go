@@ -127,9 +127,12 @@ type ObjectSummary struct {
 	Path      string
 	ClassKey  string
 	Published bool
-	Data      json.RawMessage
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// InheritParent marks objects that resolve their base values from a
+	// parent object (product variants etc.).
+	InheritParent bool
+	Data          json.RawMessage
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // ObjectGridFilter describes a studio object grid listing: one class

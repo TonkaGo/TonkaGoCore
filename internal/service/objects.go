@@ -867,6 +867,70 @@ func (s *ObjectService) restoreObjectData(ctx context.Context, class fields.Clas
 	return data, nil
 }
 
+// ResolveLocalizedTemplateData flattens localized object values for the
+// public template output: localized fields (per the class definition)
+// become the value of the requested language, falling back to the
+// configured default language and then to any stored value.
+func (s *ObjectService) ResolveLocalizedTemplateData(ctx context.Context, classKey string, data map[string]any, language string) error {
+	if len(data) == 0 {
+		return nil
+	}
+	class, err := s.classes.GetByKey(ctx, classKey)
+	if err != nil {
+		return err
+	}
+	if class == nil {
+		return nil
+	}
+	definition, err := ParsedDefinition(*class)
+	if err != nil {
+		return err
+	}
+	var localized []string
+	for _, field := range definition.Fields {
+		if field.Localized {
+			localized = append(localized, field.Name)
+		}
+	}
+	if len(localized) == 0 {
+		return nil
+	}
+	fallback, _ := s.defaultLanguageCode(ctx)
+	for _, name := range localized {
+		value, present := data[name]
+		if !present {
+			continue
+		}
+		localizedValues, ok := value.(map[string]any)
+		if !ok {
+			continue
+		}
+		picked := ""
+		if stored, hasLanguage := localizedValues[language]; hasLanguage {
+			if text, isText := stored.(string); isText {
+				picked = text
+			}
+		}
+		if picked == "" && fallback != "" {
+			if stored, hasLanguage := localizedValues[fallback]; hasLanguage {
+				if text, isText := stored.(string); isText {
+					picked = text
+				}
+			}
+		}
+		if picked == "" {
+			for _, stored := range localizedValues {
+				if text, isText := stored.(string); isText && text != "" {
+					picked = text
+					break
+				}
+			}
+		}
+		data[name] = picked
+	}
+	return nil
+}
+
 func (s *ObjectService) defaultLanguageCode(ctx context.Context) (string, error) {
 	if s.languages == nil {
 		return "", fmt.Errorf("restore localized field data: default language provider is not configured")

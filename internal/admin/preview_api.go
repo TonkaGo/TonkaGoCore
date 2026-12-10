@@ -93,7 +93,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		if document.Type == core.DocumentTypePage {
 			controllerData, controllerErr := state.PageControllers.Execute(r.Context(), templateName, site.PageRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, Preview: true,
-				Objects: service.NewPageObjectReader(state.Objects),
+				Objects: service.NewPageObjectReader(state.Objects, document.Language),
 			})
 			if controllerErr != nil {
 				respondError(w, r, controllerErr)

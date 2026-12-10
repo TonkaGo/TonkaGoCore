@@ -706,7 +706,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	if document.Type == core.DocumentTypePage {
 		controllerData, controllerErr := s.State.PageControllers.Execute(r.Context(), templateName, controllersite.PageRequest{
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, Query: r.URL.Query(),
-			Objects: service.NewPageObjectReader(s.State.Objects),
+			Objects: service.NewPageObjectReader(s.State.Objects, document.Language),
 		})
 		if controllerErr != nil {
 			return "", controllerErr
