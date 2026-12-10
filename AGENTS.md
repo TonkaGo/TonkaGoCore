@@ -1161,6 +1161,11 @@ Nächstes kommt, welche Entscheidungen gelten.
   liegen unter Produkt `bohne-250g`. Tests: Shop-Suite, Site-/
   Store-/Service-/Admin-/Web-Pakete mit isoliertem PostgreSQL, Vet und
   gofmt grün; ausgerollt und live geprüft (Katalog ohne Varianten,
+  `e2e-shop.sh` angepasst). 2026-12-10 20:40 zusammengeführter Stand
+  (parallele Shop-Arbeit Redemption-Ledger/Race-Guard/PII-Split
+  eingearbeitet, Shop-E2E komplett grün inkl. Variantenfluss,
+  PII-Split-Reservierungen und Collision-422) ausgerollt: Katalog
+  ohne Varianten-Leak, Produktdetail mit Variantenliste.
   Produktdetail mit Variantenliste). Das e2e-shop-Skript ist auf die
   zusammengeführte Klasse umgestellt und grün gelaufen: Variante über
   die Vererbungs-Automatik (inherit_parent), Produktseite listet die
