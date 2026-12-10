@@ -15,6 +15,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Geplant — Objektvererbung:** Noch nicht implementiert. Die
+  Versionshistorie bleibt unabhängig: Sie dient dem Wiederherstellen
+  älterer Stände, Vererbung dagegen untergeordneten Objekten mit
+  einzelnen eigenen Feldwerten. Öffentliche Aufrufe dürfen nur
+  veröffentlichte Elternwerte übernehmen; ein Kind darf einen Wert
+  ausdrücklich leer überschreiben und die Vererbung wiederherstellen.
+  Zu prüfen sind insbesondere lokalisierte Felder, Pflichtfelder,
+  Beziehungen und deren Löschschutz, Filter und Listen, Rechte,
+  Verschieben sowie Draft/Publish/Restore. Die Klassengruppe ist
+  bereits vorhanden; ein Klassenicon und weitere sinnvolle
+  Grundeinstellungen nach ReferenceCMS-Vorlage sind ebenfalls gewünscht.
+  Die Architektur schließt Produktvarianten bislang aus und muss vor
+  deren Umsetzung entsprechend angepasst werden.
+
 - **Newsletter-Plugin funktionsfähig (erste lokale Tests grün):** Der
   Core verdrahtet die Newsletter-Pipeline vollständig: Empfängerauswahl,
   Kampagnenservice, Warteschlange, Verwaltung und ein Worker laufen im
