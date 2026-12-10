@@ -103,15 +103,25 @@ func NormalizeRoleWorkspaces(inputs []RoleWorkspaceInput) ([]core.WorkspaceGrant
 }
 
 // NormalizeRolePermissions validates the permission keys of a save
-// payload against the catalog.
-func NormalizeRolePermissions(keys []string) ([]string, error) {
+// payload against the catalog plus the extra plugin permissions the
+// running bundles provide.
+func NormalizeRolePermissions(keys []string, extra ...string) ([]string, error) {
+	known := make(map[string]bool, len(rolePermissionCatalog)+len(extra))
+	for _, entry := range rolePermissionCatalog {
+		known[entry.Key] = true
+	}
+	for _, key := range extra {
+		if trimmed := strings.TrimSpace(key); trimmed != "" {
+			known[trimmed] = true
+		}
+	}
 	result := make([]string, 0, len(keys))
 	for _, key := range keys {
 		trimmed := strings.TrimSpace(key)
 		if trimmed == "" {
 			continue
 		}
-		if !IsKnownRolePermission(trimmed) {
+		if !known[trimmed] {
 			return nil, fmt.Errorf("%w: unbekanntes Recht %q", core.ErrInvalid, key)
 		}
 		result = append(result, trimmed)

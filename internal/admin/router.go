@@ -79,18 +79,17 @@ func Router(state *service.AppState, templates *render.TemplateEngine, plugins .
 				}
 			}
 			// Manifest permissions: every listed global permission key
-			// must be granted to the session user.
+			// must be granted to the session user (empty list = open to
+			// every logged-in user).
 			if len(plugin.Permissions) > 0 {
 				access, err := state.Auth.Access(r.Context(), userID)
 				if err != nil {
 					http.Error(w, "forbidden", http.StatusForbidden)
 					return
 				}
-				for _, permission := range plugin.Permissions {
-					if !access.HasPermission(permission) {
-						http.Error(w, "forbidden", http.StatusForbidden)
-						return
-					}
+				if !access.HasAllPermissions(plugin.Permissions) {
+					http.Error(w, "forbidden", http.StatusForbidden)
+					return
 				}
 			}
 			plugin.Handler.ServeHTTP(w, r)
