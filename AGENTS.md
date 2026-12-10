@@ -1127,8 +1127,14 @@ Nächstes kommt, welche Entscheidungen gelten.
   liegen unter Produkt `bohne-250g`. Tests: Shop-Suite, Site-/
   Store-/Service-/Admin-/Web-Pakete mit isoliertem PostgreSQL, Vet und
   gofmt grün; ausgerollt und live geprüft (Katalog ohne Varianten,
-  Produktdetail mit Variantenliste). Offen: das e2e-shop-Skript
-  verwendet noch die getrennte Klasse.
+  Produktdetail mit Variantenliste). Das e2e-shop-Skript ist auf die
+  zusammengeführte Klasse umgestellt und grün gelaufen: Variante über
+  die Vererbungs-Automatik (inherit_parent), Produktseite listet die
+  Variante, der Katalog blendet sie aus; Bestellung, Rabatt, Warenkorb,
+  Bestätigungsmail und Vermietung bis zum Kollisionscheck grün. Offen:
+  der neue PII-Check des Skripts (Reservierung ohne Kundendaten,
+  Kontakt als eigenes Objekt) wartet auf die laufende Shop-Erweiterung.
+
 
 - **Lokale Git-Sicherung:** Der getestete Arbeitszwischenstand von Core,
   Studio, Bricks und Skeleton wird auf den bestehenden `snapshot/`-Branches
