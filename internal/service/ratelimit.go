@@ -8,9 +8,11 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
@@ -38,8 +40,12 @@ func NewLoginRateLimiter(queries *sqlc.Queries) *LoginRateLimiter {
 func (l *LoginRateLimiter) Locked(ctx context.Context, key string) (bool, time.Time, error) {
 	attempt, err := l.queries.GetLoginAttempt(ctx, key)
 	if err != nil {
-		// No row = not locked.
-		return false, time.Time{}, nil
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, time.Time{}, nil
+		}
+		// Fail closed on storage errors (a transient read error must
+		// not bypass the lock check).
+		return false, time.Time{}, err
 	}
 	if attempt.LockedUntil.Valid && attempt.LockedUntil.Time.After(time.Now()) {
 		return true, attempt.LockedUntil.Time, nil
@@ -52,13 +58,23 @@ func (l *LoginRateLimiter) Locked(ctx context.Context, key string) (bool, time.T
 	return false, time.Time{}, nil
 }
 
+// DeleteExpired removes rows whose failure window passed and whose
+// lock expired (the hourly cleanup job).
+func (l *LoginRateLimiter) DeleteExpired(ctx context.Context) (int64, error) {
+	rows, err := l.queries.DeleteExpiredLoginAttempts(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("delete expired login attempts: %w", err)
+	}
+	return rows, nil
+}
+
 // RecordFailure counts one failed attempt and returns whether the key
 // is now locked.
 func (l *LoginRateLimiter) RecordFailure(ctx context.Context, key string) (bool, error) {
 	result, err := l.queries.UpsertLoginFailure(ctx, sqlc.UpsertLoginFailureParams{
-		Key:      key,
-		Failures: int32(l.maxFailures),
-		Column3:  int32(l.lockSeconds),
+		Key:         key,
+		MaxFailures: int32(l.maxFailures),
+		LockSeconds: int32(l.lockSeconds),
 	})
 	if err != nil {
 		return false, fmt.Errorf("rate limit: %w", err)

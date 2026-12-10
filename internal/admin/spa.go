@@ -57,6 +57,9 @@ func SPAHandler(distDir string) http.Handler {
 	fs := http.Dir(distDir)
 	fileServer := http.StripPrefix("/admin", http.FileServer(fs))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The admin shell must not be framed (clickjacking).
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		if distDir == "" {
 			http.Error(w, "studio not built: set TONKAGO_ADMIN_DIST_DIR", http.StatusNotImplemented)
 			return

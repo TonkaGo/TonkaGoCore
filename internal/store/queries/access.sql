@@ -1,5 +1,5 @@
 -- name: GetUserIsAdmin :one
-SELECT is_admin FROM users WHERE id = $1;
+SELECT is_admin FROM users WHERE id = $1 AND active = true;
 
 -- name: ListUserPermissions :many
 SELECT DISTINCT rp.permission

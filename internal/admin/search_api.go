@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
@@ -19,7 +20,8 @@ import (
 // apiGlobalSearch queries the element index (unpublished included).
 func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		if state.Search == nil || !state.Search.Enabled() {
@@ -38,6 +40,16 @@ func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		// The index spans all workspaces; hits outside the caller's
+		// view rights are dropped.
+		allowed := result.Hits[:0]
+		for _, hit := range result.Hits {
+			elementType, parseErr := core.ParseElementType(hit.Kind)
+			if parseErr != nil || access.Allows(elementType, hit.Path, core.RightView) {
+				allowed = append(allowed, hit)
+			}
+		}
+		result.Hits = allowed
 		writeJSON(w, http.StatusOK, result)
 	}
 }
@@ -61,7 +73,7 @@ func apiReindexSearch(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Job-Engine nicht aktiv.", nil)
 			return
 		}
-		jobID, err := state.Jobs.Start("Suchindex neu aufbauen", func(ctx context.Context, report jobs.Reporter) error {
+		jobID, err := state.Jobs.StartOwned(userID, "Suchindex neu aufbauen", func(ctx context.Context, report jobs.Reporter) error {
 			report(10, "Index leeren")
 			indexed, indexErr := state.Search.ReindexAll(ctx)
 			if state.Notifications != nil {

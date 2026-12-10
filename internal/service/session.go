@@ -26,5 +26,8 @@ func NewSessionManagerWithStore(store scs.CtxStore, cookieSecure bool) *scs.Sess
 	manager.Cookie.HttpOnly = true
 	manager.Cookie.Secure = cookieSecure
 	manager.Cookie.SameSite = http.SameSiteLaxMode
+	// Tokens are stored hashed in the sessions table, so a database
+	// dump does not yield live sessions.
+	manager.HashTokenInStore = true
 	return manager
 }

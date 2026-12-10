@@ -204,9 +204,10 @@ func (r *Assets) MoveAsset(ctx context.Context, id int64, parentID *int64, newPa
 		return mapError(err)
 	}
 	if _, err := queries.MoveAssetSubtree(ctx, sqlc.MoveAssetSubtreeParams{
-		ID:      id,
-		OldPath: oldPath,
-		NewPath: newPath,
+		ID:         id,
+		OldPath:    oldPath,
+		OldPattern: likeEscape(oldPath),
+		NewPath:    newPath,
 	}); err != nil {
 		return mapError(err)
 	}
@@ -225,6 +226,16 @@ func (r *Assets) Search(ctx context.Context, term string) ([]core.Asset, error) 
 // SearchGrid runs the studio asset grid: all assets (recursively) with
 // an optional search term and type filter, ordered by the whitelisted
 // column and paginated.
+// HasPublicReference reports whether a published document references
+// the asset (relations mirror or published asset link).
+func (r *Assets) HasPublicReference(ctx context.Context, id int64) (bool, error) {
+	public, err := r.queries.AssetHasPublicReference(ctx, id)
+	if err != nil {
+		return false, mapError(err)
+	}
+	return public, nil
+}
+
 func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32) ([]core.Asset, error) {
 	rows, err := r.queries.SearchAssetGrid(ctx, sqlc.SearchAssetGridParams{
 		Column1: termPattern(term),

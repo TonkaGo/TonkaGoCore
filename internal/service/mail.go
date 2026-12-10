@@ -113,7 +113,14 @@ func (s *MailService) ListLog(ctx context.Context, access core.UserAccess) ([]st
 // redirect honored, attempt logged. testTo sends only to that address
 // (test send); without it the document recipients receive the mail.
 func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, userID int64, documentID int64, testTo string) (store.EmailLogEntry, error) {
-	if err := requireRight(access, core.ElementDocument, "/", core.RightPublish); err != nil {
+	document, err := s.documents.Get(ctx, access, documentID)
+	if err != nil {
+		return store.EmailLogEntry{}, err
+	}
+	if document == nil {
+		return store.EmailLogEntry{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightPublish); err != nil {
 		return store.EmailLogEntry{}, err
 	}
 	var recipients []string
@@ -121,6 +128,14 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 		recipients = parseAddresses(testTo)
 		if len(recipients) == 0 {
 			return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
+		}
+		for _, recipient := range recipients {
+			if !validMailbox(recipient) {
+				return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Testadresse", core.ErrInvalid)
+			}
+		}
+		if len(recipients) > 5 {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: maximal 5 Test-Empfänger", core.ErrInvalid)
 		}
 	}
 	return s.sendDocument(ctx, &userID, documentID, recipients, nil, nil, false)
@@ -163,6 +178,11 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 	}
 	if len(recipients) == 0 {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
+	}
+	for _, recipient := range append(append([]string{}, recipients...), bcc...) {
+		if !validMailbox(recipient) {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger Empfänger", core.ErrInvalid)
+		}
 	}
 	from := document.EmailFrom
 	if from == "" {

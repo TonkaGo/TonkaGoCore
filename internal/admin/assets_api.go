@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
@@ -243,6 +244,11 @@ func apiAssetContent(state *service.AppState) http.HandlerFunc {
 			w.Header().Set("Content-Type", asset.MimeType)
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if strings.HasPrefix(asset.MimeType, "text/html") {
+			// Legacy rows with a stale HTML declaration render as a
+			// download, never inline.
+			w.Header().Set("Content-Disposition", "attachment")
+		}
 		w.Header().Set("ETag", `"`+asset.Checksum+`"`)
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.WriteHeader(http.StatusOK)

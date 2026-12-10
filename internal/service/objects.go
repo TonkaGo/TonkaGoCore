@@ -30,7 +30,7 @@ type ObjectTreeStore interface {
 	// counts root objects (used for system key uniqueness).
 	CountObjectKey(ctx context.Context, parentID *int64, key string) (int, error)
 	SaveVersion(ctx context.Context, command core.ObjectVersionCommand) (core.ObjectVersionResult, error)
-	Rename(ctx context.Context, id int64, key, path string) (core.Object, error)
+	Rename(ctx context.Context, id int64, key, newPath, oldPath string) (core.Object, error)
 	MoveObject(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Object, error)
@@ -1005,7 +1005,7 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionRename, objectID, object.Path, access.UserID); err != nil {
 		return core.Object{}, err
 	}
-	renamed, err := s.objects.Rename(ctx, objectID, newKey, newPath)
+	renamed, err := s.objects.Rename(ctx, objectID, newKey, newPath, object.Path)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeObjectRenamed, Kind: events.KindObject, ID: objectID})
 		runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionRename, objectID, renamed.Path, access.UserID)
@@ -1118,7 +1118,7 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 			return core.Object{}, core.ErrNotFound
 		}
 		if parent.Type != core.ObjectTypeFolder {
-			return core.Object{}, fmt.Errorf("%w: Ziel ist kein Ordner", core.ErrConflict)
+			return core.Object{}, fmt.Errorf("%w: Ziel ist für diese Aktion ungeeignet", core.ErrConflict)
 		}
 		// Cycle: the target must not sit below the source.
 		if strings.HasPrefix(parent.Path+"/", object.Path+"/") {
@@ -1137,10 +1137,17 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 	if newPath == object.Path {
 		return *object, nil
 	}
+	targetPath := "/"
+	if parent != nil {
+		targetPath = parent.Path
+	}
+	if err := requireRight(access, core.ElementObject, targetPath, core.RightCreate); err != nil {
+		return core.Object{}, err
+	}
 	if existing, err := s.objects.GetByPath(ctx, newPath); err != nil {
 		return core.Object{}, err
 	} else if existing != nil && existing.ID != objectID {
-		return core.Object{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
+		return core.Object{}, fmt.Errorf("%w: Ziel ist bereits belegt", core.ErrConflict)
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionMove, objectID, object.Path, access.UserID); err != nil {
 		return core.Object{}, err

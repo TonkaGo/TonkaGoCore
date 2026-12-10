@@ -1155,6 +1155,8 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 		return 0, err
 	}
 	// A restore writes a new save version; hooks veto it like a save.
+	// Snapshots predating the sanitizer are re-sanitized here.
+	s.sanitizeEditables(editables)
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID); err != nil {
 		return 0, err
 	}

@@ -6,7 +6,7 @@ RETURNING *;
 -- name: MoveObjectSubtree :execrows
 UPDATE objects
 SET path = sqlc.arg('new_path') || substr(path, length(sqlc.arg('old_path')::text) + 1)
-WHERE path LIKE sqlc.arg('old_path')::text || '/%' AND id <> sqlc.arg('id');
+WHERE path LIKE sqlc.arg('old_pattern')::text || '/%' ESCAPE '\' AND id <> sqlc.arg('id');
 
 -- name: MoveAsset :one
 UPDATE assets SET parent_id = sqlc.arg('parent_id'), path = sqlc.arg('new_path'), updated_at = now()
@@ -16,7 +16,7 @@ RETURNING *;
 -- name: MoveAssetSubtree :execrows
 UPDATE assets
 SET path = sqlc.arg('new_path') || substr(path, length(sqlc.arg('old_path')::text) + 1)
-WHERE path LIKE sqlc.arg('old_path')::text || '/%' AND id <> sqlc.arg('id');
+WHERE path LIKE sqlc.arg('old_pattern')::text || '/%' ESCAPE '\' AND id <> sqlc.arg('id');
 
 -- name: MoveDocument :one
 UPDATE documents SET parent_id = sqlc.arg('parent_id'), path = sqlc.arg('new_path'), updated_at = now()
@@ -26,4 +26,9 @@ RETURNING *;
 -- name: MoveDocumentSubtree :execrows
 UPDATE documents
 SET path = sqlc.arg('new_path') || substr(path, length(sqlc.arg('old_path')::text) + 1)
-WHERE path LIKE sqlc.arg('old_path')::text || '/%' AND id <> sqlc.arg('id');
+WHERE path LIKE sqlc.arg('old_pattern')::text || '/%' ESCAPE '\' AND id <> sqlc.arg('id');
+
+-- name: RenameObjectSubtree :execrows
+UPDATE objects
+SET path = sqlc.arg('new_path') || substr(path, length(sqlc.arg('old_path')::text) + 1)
+WHERE path LIKE sqlc.arg('old_pattern')::text || '/%' ESCAPE '\';

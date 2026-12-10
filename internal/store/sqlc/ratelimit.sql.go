@@ -23,6 +23,20 @@ func (q *Queries) ClearLoginAttempts(ctx context.Context, key string) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const deleteExpiredLoginAttempts = `-- name: DeleteExpiredLoginAttempts :execrows
+DELETE FROM login_attempts
+WHERE last_failure < now() - interval '1 hour'
+  AND (locked_until IS NULL OR locked_until < now())
+`
+
+func (q *Queries) DeleteExpiredLoginAttempts(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredLoginAttempts)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getLoginAttempt = `-- name: GetLoginAttempt :one
 SELECT failures, last_failure, locked_until FROM login_attempts WHERE key = $1
 `
@@ -46,19 +60,20 @@ VALUES ($1, 1, now(), NULL)
 ON CONFLICT (key) DO UPDATE SET
   failures = CASE
     WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until > now() THEN login_attempts.failures
+    WHEN login_attempts.last_failure < now() - interval '1 hour' THEN 1
     ELSE login_attempts.failures + 1 END,
   last_failure = now(),
   locked_until = CASE
     WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until > now() THEN login_attempts.locked_until
-    WHEN (login_attempts.failures + 1) >= $2 THEN now() + make_interval(secs => $3::int)
+    WHEN (CASE WHEN login_attempts.last_failure < now() - interval '1 hour' THEN 1 ELSE login_attempts.failures + 1 END) >= $2::int THEN now() + make_interval(secs => $3::int)
     ELSE NULL END
 RETURNING failures, locked_until
 `
 
 type UpsertLoginFailureParams struct {
-	Key      string
-	Failures int32
-	Column3  int32
+	Key         string
+	MaxFailures int32
+	LockSeconds int32
 }
 
 type UpsertLoginFailureRow struct {
@@ -69,7 +84,7 @@ type UpsertLoginFailureRow struct {
 // While locked, the counter freezes and the lock keeps its original
 // expiry (another failure must not unlock early).
 func (q *Queries) UpsertLoginFailure(ctx context.Context, arg UpsertLoginFailureParams) (UpsertLoginFailureRow, error) {
-	row := q.db.QueryRow(ctx, upsertLoginFailure, arg.Key, arg.Failures, arg.Column3)
+	row := q.db.QueryRow(ctx, upsertLoginFailure, arg.Key, arg.MaxFailures, arg.LockSeconds)
 	var i UpsertLoginFailureRow
 	err := row.Scan(&i.Failures, &i.LockedUntil)
 	return i, err

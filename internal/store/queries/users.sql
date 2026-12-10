@@ -43,3 +43,6 @@ RETURNING id, username, email, password_hash, display_name, language,
 
 -- name: SetUserPerspective :execrows
 UPDATE users SET perspective = $2, updated_at = now() WHERE id = $1;
+
+-- name: GetUserPasswordHash :one
+SELECT password_hash FROM users WHERE id = $1;

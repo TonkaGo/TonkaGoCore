@@ -175,5 +175,5 @@ func pageObject(summary core.ObjectSummary) (site.Object, error) {
 	if data == nil {
 		return site.Object{}, fmt.Errorf("decode object %d data: expected an object", summary.ID)
 	}
-	return site.Object{ID: summary.ID, Key: summary.Key, Path: summary.Path, ClassKey: summary.ClassKey, Data: data}, nil
+	return site.Object{ID: summary.ID, Key: summary.Key, Path: summary.Path, ClassKey: summary.ClassKey, InheritParent: summary.InheritParent, Data: data}, nil
 }

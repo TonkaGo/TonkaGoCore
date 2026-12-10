@@ -2,13 +2,16 @@ package site
 
 import "context"
 
-// Object contains the public data of a published object.
+// Object contains the public data of a published object. InheritParent
+// marks objects that resolve their base values from a parent object
+// (product variants etc.), so listings can hide or group them.
 type Object struct {
-	ID       int64
-	Key      string
-	Path     string
-	ClassKey string
-	Data     map[string]any
+	ID            int64
+	Key           string
+	Path          string
+	ClassKey      string
+	InheritParent bool
+	Data          map[string]any
 }
 
 type ObjectCondition struct {

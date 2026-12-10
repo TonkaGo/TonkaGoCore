@@ -29,6 +29,7 @@ const (
 type Job struct {
 	ID         string         `json:"id"`
 	Name       string         `json:"name"`
+	UserID     int64          `json:"user_id,omitempty"`
 	Status     string         `json:"status"`
 	Percent    int            `json:"percent"`
 	Message    string         `json:"message,omitempty"`
@@ -70,6 +71,11 @@ type RunFunc func(ctx context.Context, report Reporter) error
 // Start registers and runs a job in the background. The returned id
 // identifies the job for status and cancellation.
 func (m *Manager) Start(name string, run RunFunc) (string, error) {
+	return m.StartOwned(0, name, run)
+}
+
+// StartOwned registers a job attributable to a user (0 = system).
+func (m *Manager) StartOwned(userID int64, name string, run RunFunc) (string, error) {
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
@@ -83,6 +89,7 @@ func (m *Manager) Start(name string, run RunFunc) (string, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	state := &jobState{
 		view: Job{
+			UserID:    userID,
 			ID:        id,
 			Name:      name,
 			Status:    StatusRunning,

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/htmlsan"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/site"
@@ -113,6 +114,9 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("X-Robots-Tag", "noindex")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+		// Draft content must not land in shared caches.
+		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(html))
 	}
@@ -171,6 +175,12 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "invalid", "Ungültige Blockvorschau.", nil)
 			return
 		}
+		// The preview renders client data outside the save pipeline;
+		// wysiwyg-shaped values ({ "text": "<html>" }) go through the
+		// shared allowlist sanitizer first.
+		if sanitized, ok := sanitizePreviewData(request.Data).(map[string]any); ok {
+			request.Data = sanitized
+		}
 		kind := request.Type
 		if state.Bricks == nil {
 			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Bricks sind nicht verfügbar.", nil)
@@ -188,7 +198,30 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Robots-Tag", "noindex")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
 		writeJSON(w, http.StatusOK, map[string]string{"html": string(result)})
+	}
+}
+
+// sanitizePreviewData walks preview payloads and sanitizes wysiwyg
+// shaped values ({ "text": "<html>" }) with the shared allowlist.
+func sanitizePreviewData(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		if text, ok := typed["text"].(string); ok {
+			typed["text"] = htmlsan.Sanitize(text)
+		}
+		for key, item := range typed {
+			typed[key] = sanitizePreviewData(item)
+		}
+		return typed
+	case []any:
+		for index, item := range typed {
+			typed[index] = sanitizePreviewData(item)
+		}
+		return typed
+	default:
+		return value
 	}
 }
 

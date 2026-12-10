@@ -166,8 +166,10 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		where += fmt.Sprintf(" AND (o.key ILIKE $%d OR o.path ILIKE $%d OR o.data::text ILIKE $%d)", len(args), len(args), len(args))
 	}
 	if filter.ParentPath != "" {
-		args = append(args, filter.ParentPath+"/%")
-		where += fmt.Sprintf(" AND o.path LIKE $%d", len(args))
+		// Escaped LIKE: stored keys may contain % and _ (non-C
+		// collations make range bounds unreliable).
+		args = append(args, likeEscape(filter.ParentPath)+"/%")
+		where += fmt.Sprintf(" AND o.path LIKE $%d ESCAPE '\\'", len(args))
 	}
 	if err := tx.QueryRow(ctx, cte+"SELECT count(*) FROM resolved o"+where, args...).Scan(&result.Total); err != nil {
 		return result, fmt.Errorf("count studio objects: %w", err)

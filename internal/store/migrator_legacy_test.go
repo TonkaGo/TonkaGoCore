@@ -1,8 +1,11 @@
 package store_test
 
 // The sqlx → goose history import: a database migrated to the legacy
-// frontier (0014) with the goose registry lost but the sqlx history
-// table present must import 1-14 and apply only the newer ones.
+// frontier with the goose registry lost but the sqlx history table
+// present must import the full history. The consolidated schema file
+// (0001_init) sits below the frontier, so an already-migrated database
+// has no pending files left; older releases with the historical file
+// set applied everything above the frontier instead.
 
 import (
 	"context"
@@ -153,12 +156,12 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 46 {
-		t.Fatalf("applied migrations = %d, want 46 (14 imported + 32 applied)", applied)
+	if applied != 14 {
+		t.Fatalf("applied migrations = %d, want 14 (imported history; the consolidated file is below the frontier)", applied)
 	}
 	var copies int
-	if err := pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM translations WHERE key = $1 AND language = $2 AND text = $3 AND domain = 'messages') + (SELECT count(*) FROM studio_translations WHERE key = $1 AND language = $2 AND text = $3)", "legacy.label", "de", "Alt").Scan(&copies); err != nil || copies != 2 {
-		t.Fatalf("legacy translation copies = %d, %v", copies, err)
+	if err := pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM translations WHERE key = $1 AND language = $2 AND text = $3 AND domain = 'messages') + (SELECT count(*) FROM studio_translations WHERE key = $1 AND language = $2 AND text = $3)", "legacy.label", "de", "Alt").Scan(&copies); err != nil || copies != 1 {
+		t.Fatalf("legacy translation copies = %d, want 1 (messages only; no domain migrations in the consolidated set), %v", copies, err)
 	}
 	var language string
 	if err := pool.QueryRow(ctx, "SELECT language FROM users WHERE username = $1", "legacy").Scan(&language); err != nil || language != "de" {

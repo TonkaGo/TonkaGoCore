@@ -702,6 +702,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		cleanupCtx, stopCleanup := context.WithCancel(ctx)
 		defer stopCleanup()
 		go runFormLimitCleanup(cleanupCtx, state.FormLimits)
+		go runLoginAttemptCleanup(cleanupCtx, state.Auth)
 	}
 
 	root := http.NewServeMux()
@@ -912,6 +913,25 @@ func runFormLimitCleanup(ctx context.Context, limits *store.FormRateLimits) {
 			cancel()
 			if err != nil && ctx.Err() == nil {
 				slog.ErrorContext(ctx, "form rate limit cleanup failed", "error", err)
+			}
+		}
+	}
+}
+
+// runLoginAttemptCleanup removes stale login rate-limit rows hourly.
+func runLoginAttemptCleanup(ctx context.Context, auth *service.AuthService) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			_, err := auth.DeleteExpiredLoginAttempts(cleanupCtx)
+			cancel()
+			if err != nil && ctx.Err() == nil {
+				slog.ErrorContext(ctx, "login attempt cleanup failed", "error", err)
 			}
 		}
 	}

@@ -150,6 +150,9 @@ func ThumbnailDensitySafe(config core.ThumbnailConfig, variantIndex int, asset c
 	return math.Ceil(maxWidth*density)*math.Ceil(maxHeight*density) <= 64_000_000
 }
 
+// thumbnailGate bounds concurrent heavy image processing.
+var thumbnailGate = make(chan struct{}, 4)
+
 func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, variantIndex int, density float64) (string, string, io.ReadCloser, error) {
 	config, err := thumbnailVariantConfig(config, variantIndex)
 	if err != nil {
@@ -223,6 +226,14 @@ func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAcc
 	fingerprint := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s:%s:%d:%g:%s:%s",
 		config.Width, config.Height, config.Mode, format, config.Quality, config.HighResolution, asset.Metadata, configJSON)))
 	cacheKey := fmt.Sprintf("thumbs/%d/%s/%s-%x.%s", asset.ID, config.Name, asset.Checksum, fingerprint, format)
+	if reader, err := s.binary.Open(ctx, cacheKey); err == nil {
+		return cacheKey, thumbnailMime(format), reader, nil
+	}
+
+	// Bound concurrent decodes: requests queue on the gate and re-check
+	// the cache, so a thundering herd of cache misses generates once.
+	thumbnailGate <- struct{}{}
+	defer func() { <-thumbnailGate }()
 	if reader, err := s.binary.Open(ctx, cacheKey); err == nil {
 		return cacheKey, thumbnailMime(format), reader, nil
 	}
