@@ -9,6 +9,29 @@ import (
 	"context"
 )
 
+const assetHasPublicReference = `-- name: AssetHasPublicReference :one
+SELECT (
+  EXISTS (
+    SELECT 1 FROM relations r JOIN documents d ON d.id = r.source_id
+    WHERE r.source_type = 'document' AND r.target_type = 'asset'
+      AND r.target_id = $1::bigint AND d.published
+  )
+  OR EXISTS (
+    SELECT 1 FROM documents d
+    WHERE d.link_asset_id = $1::bigint AND d.published
+  )
+)::boolean
+`
+
+// An asset is publicly downloadable when a published document
+// references it (editable relations or a published asset link).
+func (q *Queries) AssetHasPublicReference(ctx context.Context, assetID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, assetHasPublicReference, assetID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countAssetChildren = `-- name: CountAssetChildren :one
 SELECT count(*) FROM assets WHERE parent_id = $1
 `

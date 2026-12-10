@@ -177,6 +177,14 @@ start) performs a one-time transfer:
 
 `tonkago migrate status` lists the imported versions as `ok`. Failed legacy
 entries are not imported; if any exist, inspect them before migrating.
+
+The embedded migration set is consolidated (`migrations/0001_init.sql`,
+squash of the historical 0001-0046 files). A fresh database applies this
+single file. Databases already migrated past the frontier are skipped:
+the consolidated file's version sits below their registry version. A
+legacy sqlx database must therefore first be upgraded with the last
+release that still shipped the historical migration files (goose
+frontier 0046), and only afterwards to a consolidated release.
 Password hashes stay valid: Argon2id PHC hashes are read back with the
 parameters stored in the hash. If a session-store schema changed between
 releases, existing sessions become invalid and users log in once more.

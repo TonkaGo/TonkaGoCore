@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -626,15 +627,39 @@ func (r *Objects) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-// Rename changes the key and path of an object; children keep their
-// paths (the service updates subtrees separately in a later step).
-func (r *Objects) Rename(ctx context.Context, id int64, key, path string) (core.Object, error) {
-	row, err := r.queries.RenameObject(ctx, sqlc.RenameObjectParams{
+// likeEscape escapes the LIKE metacharacters of a value used as a
+// literal prefix pattern (paths may contain % and _).
+func likeEscape(value string) string {
+	replacer := strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_")
+	return replacer.Replace(value)
+}
+
+// Rename changes the key and path of an object and rewrites the
+// subtree paths in the same transaction (ARCHITECTURE.md §5).
+func (r *Objects) Rename(ctx context.Context, id int64, key, newPath, oldPath string) (core.Object, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return core.Object{}, mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+
+	row, err := queries.RenameObject(ctx, sqlc.RenameObjectParams{
 		ID:   id,
 		Key:  key,
-		Path: path,
+		Path: newPath,
 	})
 	if err != nil {
+		return core.Object{}, mapError(err)
+	}
+	if _, err := queries.RenameObjectSubtree(ctx, sqlc.RenameObjectSubtreeParams{
+		OldPath:    oldPath,
+		OldPattern: likeEscape(oldPath),
+		NewPath:    newPath,
+	}); err != nil {
+		return core.Object{}, mapError(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return core.Object{}, mapError(err)
 	}
 	return mapObject(row), nil
@@ -670,9 +695,10 @@ func (r *Objects) MoveObject(ctx context.Context, id int64, parentID *int64, new
 		return mapError(err)
 	}
 	if _, err := queries.MoveObjectSubtree(ctx, sqlc.MoveObjectSubtreeParams{
-		ID:      id,
-		OldPath: oldPath,
-		NewPath: newPath,
+		ID:         id,
+		OldPath:    oldPath,
+		OldPattern: likeEscape(oldPath),
+		NewPath:    newPath,
 	}); err != nil {
 		return mapError(err)
 	}

@@ -6,6 +6,7 @@ package admin
 // POST /admin/api/v1/jobs/{id}/cancel.
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -13,6 +14,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
@@ -21,7 +24,8 @@ import (
 // idle connection.
 func apiEvents(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		if state.Events == nil {
@@ -44,6 +48,9 @@ func apiEvents(state *service.AppState) http.HandlerFunc {
 		heartbeat := time.NewTicker(15 * time.Second)
 		defer heartbeat.Stop()
 
+		// Events carry element ids only; restricted subscribers receive
+		// only events whose element they may view (path resolved once
+		// per event), without the event payload.
 		for {
 			select {
 			case <-r.Context().Done():
@@ -51,6 +58,12 @@ func apiEvents(state *service.AppState) http.HandlerFunc {
 			case event, open := <-events:
 				if !open {
 					return
+				}
+				if !eventVisible(state, access, event) {
+					continue
+				}
+				if !access.IsAdmin {
+					event.Data = nil
 				}
 				payload, err := json.Marshal(event)
 				if err != nil {
@@ -70,24 +83,76 @@ func apiEvents(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// eventVisible resolves the element path of an event and checks the
+// subscriber's view right; unresolvable (deleted) events pass through.
+func eventVisible(state *service.AppState, access core.UserAccess, event events.Event) bool {
+	switch event.Kind {
+	case events.KindDocument, events.KindObject, events.KindAsset:
+	default:
+		return true
+	}
+	var path string
+	var err error
+	switch event.Kind {
+	case events.KindDocument:
+		document, docErr := state.Documents.Get(context.Background(), core.UserAccess{IsAdmin: true}, event.ID)
+		err = docErr
+		if document != nil {
+			path = document.Path
+		}
+	case events.KindObject:
+		object, objErr := state.Objects.Get(context.Background(), core.UserAccess{IsAdmin: true}, event.ID)
+		err = objErr
+		if object != nil {
+			path = object.Path
+		}
+	case events.KindAsset:
+		asset, assetErr := state.Assets.Get(context.Background(), core.UserAccess{IsAdmin: true}, event.ID)
+		err = assetErr
+		if asset != nil {
+			path = asset.Path
+		}
+	}
+	if err != nil || path == "" {
+		return true
+	}
+	elementType, parseErr := core.ParseElementType(event.Kind)
+	if parseErr != nil {
+		return true
+	}
+	return access.Allows(elementType, path, core.RightView)
+}
+
 // apiListJobs returns the current job list.
 func apiListJobs(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		if state.Jobs == nil {
 			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Jobs sind nicht aktiv.", nil)
 			return
 		}
-		writeJSON(w, http.StatusOK, state.Jobs.List())
+		list := state.Jobs.List()
+		if !access.IsAdmin {
+			own := list[:0]
+			for _, job := range list {
+				if job.UserID == userID {
+					own = append(own, job)
+				}
+			}
+			list = own
+		}
+		writeJSON(w, http.StatusOK, list)
 	}
 }
 
 // apiCancelJob cancels a running job.
 func apiCancelJob(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		if state.Jobs == nil {
@@ -95,6 +160,15 @@ func apiCancelJob(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		id := chi.URLParam(r, "id")
+		job, found := state.Jobs.Get(id)
+		if !found {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Job nicht gefunden oder nicht lauffähig.", nil)
+			return
+		}
+		if !access.IsAdmin && job.UserID != userID {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Fremder Job.", nil)
+			return
+		}
 		if !state.Jobs.Cancel(id) {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Job nicht gefunden oder nicht lauffähig.", nil)
 			return

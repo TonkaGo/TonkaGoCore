@@ -15,6 +15,8 @@ type UserStore interface {
 	UpdatePassword(ctx context.Context, id int64, passwordHash string) error
 	ChangeOwnPassword(ctx context.Context, id int64, oldHash, newHash string) error
 	RecordLogin(ctx context.Context, id int64) error
+	// PasswordHash reads the stored PHC hash (session stamp).
+	PasswordHash(ctx context.Context, id int64) (string, error)
 }
 
 // AccessStore loads the authorization data a user needs.
@@ -41,6 +43,21 @@ func NewAuthService(users UserStore, access AccessStore) *AuthService {
 // SetRateLimiter wires the login rate limiter (optional).
 func (s *AuthService) SetRateLimiter(limiter *LoginRateLimiter) {
 	s.rateLimiter = limiter
+}
+
+// PasswordHashOf reads the current password hash of a user (session
+// stamp check; the hash never leaves the server).
+func (s *AuthService) PasswordHashOf(ctx context.Context, userID int64) (string, error) {
+	return s.users.PasswordHash(ctx, userID)
+}
+
+// DeleteExpiredLoginAttempts removes stale rate-limit rows (cleanup
+// job); a no-op without a limiter.
+func (s *AuthService) DeleteExpiredLoginAttempts(ctx context.Context) (int64, error) {
+	if s.rateLimiter == nil {
+		return 0, nil
+	}
+	return s.rateLimiter.DeleteExpired(ctx)
 }
 
 // Login verifies credentials, rejects inactive users, and records the
@@ -73,6 +90,9 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 		return core.User{}, ErrInvalidCredentials
 	}
 	if !user.Active {
+		// Burn the same verify time as wrong passwords so account state
+		// stays invisible to timing analysis.
+		_, _ = VerifyPassword(password, s.dummyHash)
 		return core.User{}, ErrInactiveUser
 	}
 	valid, err := VerifyPassword(password, user.PasswordHash)

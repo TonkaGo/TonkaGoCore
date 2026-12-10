@@ -55,11 +55,17 @@ func (s *SiteRenderer) sitemap(w http.ResponseWriter, r *http.Request) {
 
 	// Walk the published tree from the site root; the start page
 	// itself leads the list (Loc "/").
+	// The canonical host is the site's main domain, not the request's
+	// Host header (cache poisoning with attacker hosts).
+	baseHost := r.Host
+	if len(site.Domains) > 0 && site.Domains[0] != "" {
+		baseHost = site.Domains[0]
+	}
 	urls := []sitemapURL{}
 	root, err := s.State.Documents.Get(r.Context(), core.UserAccess{IsAdmin: true}, *site.RootDocumentID)
 	if err == nil && root != nil && root.Published {
 		urls = append(urls, sitemapURL{
-			Loc:     "https://" + r.Host + "/",
+			Loc:     "https://" + baseHost + "/",
 			LastMod: root.UpdatedAt.Format("2006-01-02"),
 		})
 	}
@@ -81,7 +87,7 @@ func (s *SiteRenderer) sitemap(w http.ResponseWriter, r *http.Request) {
 			if document.Type != core.DocumentTypeFolder {
 				relative := strings.TrimPrefix(document.Path, strings.TrimSuffix(rootPath, "/"))
 				urls = append(urls, sitemapURL{
-					Loc:     "https://" + r.Host + relative,
+					Loc:     "https://" + baseHost + relative,
 					LastMod: document.UpdatedAt.Format("2006-01-02"),
 				})
 			}

@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/service"
@@ -55,6 +57,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		complete := r.URL.Query().Get("complete") == "1"
 
 		if !complete {
+			r.Body = http.MaxBytesReader(w, r.Body, 65<<20)
 			if err := r.ParseMultipartForm(8 << 20); err != nil {
 				writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
 				return
@@ -67,6 +70,11 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 			defer func() { _ = file.Close() }()
 			index := r.FormValue("index")
 			if !chunkIndexPattern.MatchString(index) {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiger Index.", nil)
+				return
+			}
+			numericIndex, indexErr := strconv.Atoi(index)
+			if indexErr != nil || numericIndex > 9999 {
 				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiger Index.", nil)
 				return
 			}
@@ -95,6 +103,10 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		}()
 		if size == 0 {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Keine Chunks empfangen.", nil)
+			return
+		}
+		if size > 256<<20 {
+			writeAPIError(w, http.StatusRequestEntityTooLarge, "too_large", "Die hochgeladene Datei ist zu groß (max. 256 MiB).", nil)
 			return
 		}
 		asset, err := state.Assets.Upload(r.Context(), access, userID, parentID, filename, assembled)
@@ -129,13 +141,25 @@ func assembleChunks(dir string) (*os.File, int64, error) {
 	if err != nil {
 		return nil, 0, fmt.Errorf("assemble: %w", err)
 	}
-	var size int64
+	// Numeric order: os.ReadDir sorts lexicographically, so chunk-10
+	// would come before chunk-2 and corrupt the assembled file.
+	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		name := entry.Name()
-		if !strings.HasPrefix(name, "chunk-") {
-			continue
+		if strings.HasPrefix(entry.Name(), "chunk-") {
+			names = append(names, strings.TrimPrefix(entry.Name(), "chunk-"))
 		}
-		chunk, err := os.Open(filepath.Join(dir, name))
+	}
+	sort.Slice(names, func(i, j int) bool {
+		left, leftErr := strconv.Atoi(names[i])
+		right, rightErr := strconv.Atoi(names[j])
+		if leftErr != nil || rightErr != nil {
+			return names[i] < names[j]
+		}
+		return left < right
+	})
+	var size int64
+	for _, index := range names {
+		chunk, err := os.Open(filepath.Join(dir, "chunk-"+index))
 		if err != nil {
 			_ = assembled.Close()
 			return nil, 0, fmt.Errorf("open chunk: %w", err)

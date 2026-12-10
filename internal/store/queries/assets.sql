@@ -75,3 +75,18 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
 SELECT id, asset_id, version, kind, user_id, storage_key, checksum, size_bytes, width, height, metadata, created_at
 FROM asset_versions WHERE asset_id = $1
 ORDER BY version DESC;
+
+-- name: AssetHasPublicReference :one
+-- An asset is publicly downloadable when a published document
+-- references it (editable relations or a published asset link).
+SELECT (
+  EXISTS (
+    SELECT 1 FROM relations r JOIN documents d ON d.id = r.source_id
+    WHERE r.source_type = 'document' AND r.target_type = 'asset'
+      AND r.target_id = sqlc.arg('asset_id')::bigint AND d.published
+  )
+  OR EXISTS (
+    SELECT 1 FROM documents d
+    WHERE d.link_asset_id = sqlc.arg('asset_id')::bigint AND d.published
+  )
+)::boolean;

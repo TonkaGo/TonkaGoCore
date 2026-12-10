@@ -157,6 +157,14 @@ func apiWorkflowTransition(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		path, ok := resolveElementPath(state, w, r, kind, id)
+		if !ok {
+			return
+		}
+		if err := requireWorkflowView(access, kind, path); err != nil {
+			respondError(w, r, err)
+			return
+		}
 		var body struct {
 			To string `json:"to"`
 		}

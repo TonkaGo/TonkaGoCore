@@ -12,7 +12,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
@@ -21,6 +20,10 @@ func apiElementDependencies(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if state.Dependencies == nil {
 			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Dependencies sind nicht aktiv.", nil)
+			return
+		}
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		kind, ok := resolveElementKind(w, r)
@@ -35,12 +38,12 @@ func apiElementDependencies(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		requires, err := state.Dependencies.Requires(r.Context(), core.UserAccess{IsAdmin: true}, kind, id, path)
+		requires, err := state.Dependencies.Requires(r.Context(), access, kind, id, path)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
-		requiredBy, err := state.Dependencies.RequiredBy(r.Context(), core.UserAccess{IsAdmin: true}, kind, id, path)
+		requiredBy, err := state.Dependencies.RequiredBy(r.Context(), access, kind, id, path)
 		if err != nil {
 			respondError(w, r, err)
 			return

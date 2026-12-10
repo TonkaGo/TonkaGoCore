@@ -10,7 +10,7 @@ import (
 )
 
 const getUserIsAdmin = `-- name: GetUserIsAdmin :one
-SELECT is_admin FROM users WHERE id = $1
+SELECT is_admin FROM users WHERE id = $1 AND active = true
 `
 
 func (q *Queries) GetUserIsAdmin(ctx context.Context, id int64) (bool, error) {

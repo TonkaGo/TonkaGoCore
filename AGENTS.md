@@ -15,6 +15,126 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Sicherheitsaudit — offene Punkte geschlossen (Fortsetzung):**
+  Auch die übrigen Befunde sind behoben: `/asset/{id}` ist öffentlich
+  nur noch, wenn ein veröffentlichtes Dokument das Asset referenziert
+  (Relations-Mirror oder veröffentlichtes Asset-Link-Dokument; live
+  beidseitig geprüft: 404 ohne Referenz, 200 mit Referenz, 404 nach
+  Löschen des Dokuments). Das Asset-Grid filtert Zeilen je
+  Ansichtsrecht und paginiert danach (Parität zum Objekt-Grid).
+  Verschieben verlangt jetzt das Erstellungsrecht am Zielordner
+  (Objekte/Assets/Dokumente), Konflikttexte nennen keinen Pfad mehr,
+  und „Ziel ist kein Ordner" ist generisch. Jobs tragen einen
+  Besitzer (`StartOwned`), Liste/Löschung filtern je Benutzer
+  (Admins sehen alle); der SSE-Event-Stream filtert Ereignisse je
+  Ansichtsrecht des Abonnenten (Pfad wird einmal je Ereignis
+  aufgelöst, gelöschte Elemente bleiben id-basiert sichtbar) und
+  `data` wird für Nicht-Admins geleert. Öffentliche Thumbnails
+  laufen durch ein Semaphor (4) mit Cache-Recheck (Singleflight-
+  Wirkung), die Dokumentvorschau sendet `Cache-Control: no-store`.
+  Passwort-Stempel in der Session: Admin-Resets und eigener
+  Passwortwechsel beenden sofort alle anderen Sessions des
+  Benutzers (bisherige Entscheidung „andere Sessions bleiben
+  gültig" ist damit ersetzt; die eigene Session erneuert sich
+  weiter). Vollständige Go-Suite, DB-Suite, 89 Studio-Tests,
+  Typecheck/Build, Vet und gofmt sind grün; Health/Ready/Admin
+  liefern 200.
+  Katalogabdeckung abgeschlossen: alle 925 Schlüssel haben Texte in
+  allen fünf Sprachen; die 41 Brick-Manifesttexte liegen als
+  Studio-Katalogzeilen (de/fr/it/es) in der Datenbank. Der
+  Arbeitsstand ist committet und gepusht (Core, Studio, Bricks-Snapshot).
+
+- **Sicherheitsaudit (Cloudflare security-audit-skill, 6 gepaakte
+  Reviewer) mit Fixes:** Befunde aus sechs Quellcode-Reviews
+  (Auth/Sessions, Admin-API, öffentliche Website, Objekte/Store,
+  Assets/Bilder, Studio/Plugins) wurden verifiziert und teils direkt
+  behoben: Zip-Download nutzt jetzt die Aufrufer-Rechte statt
+  Admin-Zugriffs (`zip_api.go`), Uploads mit HTML-Inhalt werden
+  abgelehnt und text/html-Zeilen werden als Download ausgeliefert
+  (`assets.go`, `assets_api.go`, `router.go`), Chunk-Uploads haben
+  pro Chunk ein Body-Limit, einen 256-MiB-Gesamtcap und numerische
+  Sortierung (`chunk_api.go`), Teilbaum-Umschreibungen (Move/Rename
+  aller drei Elementarten) nutzen ESCAPE-gesicherte LIKE-Muster,
+  damit %- und _-Schlüssel keine fremden Teilbäume umschreiben;
+  Rename schreibt Kinderpfade jetzt transaktional mit um
+  (`RenameObjectSubtree`), der Grid-Ordnerfilter nutzt das
+  gesicherte Muster. Sessions werden gehasht im Store abgelegt
+  (`HashTokenInStore`; einmalige Abmeldung aller Sessions),
+  deaktivierte/gelöschte Benutzer verlieren sofort den API-Zugriff
+  (`access.sql` prüft `active`, apiUser antwortet 401), der
+  Login-Rate-Limiter zählt das Fehlerfenster jetzt zurück
+  (kein Dauer-Lockout), scheitert bei Speicherfehlern
+  geschlossen, und inaktive Konten verbrauchen dieselbe
+  Prüfzeit (Dummy-Hash); Logout erfordert CSRF, der
+  Login-Body ist begrenzt, veraltete `login_attempts`-Zeilen
+  räumt ein Stundencleanup ab. Rechte-Filter ergänzt:
+  `/search/index` und die Schnellsuche filtern Treffer je
+  Ansichtsrecht, Workflow-Übergänge verlangen das Element-
+  Ansichtsrecht, der Abhängigkeitsgraph läuft mit
+  Aufrufer-Rechten, der E-Mail-Testversand verlangt das
+  Publish-Recht am Dokumentpfad und validiert Test-Empfänger
+  (max. 5), Empfänger werden auf beiden Versandpfaden über
+  `validMailbox` geprüft, die Sitemap nutzt die Hauptdomain
+  statt des Host-Headers, Wiederherstellen sanitisiert
+  Editables erneut, die Brick-Vorschau sanitisiert
+  wysiwyg-förmige Werte, und der Admin-Bereich sendet
+  `X-Frame-Options: DENY`/`Referrer-Policy` (Vorschau- und
+  Plugin-HTML nur `frame-ancestors 'self'`). Studio:
+  `plugin-view`-Tabs akzeptieren nur registrierte
+  `/admin/plugins/…`-Routen (kein `javascript:`-Iframe). Offen
+  (Entscheidung/Bau): öffentliche `/asset/{id}`-Freigabe
+  (Kommentar/Wirklichkeit widersprechen sich), Asset-Grid
+  ohne Ansichtsrechte pro Pfad, Suchindex- und Ereignis-
+  Metadaten für eingeschränkte Benutzer, Singleflight/
+  Semaphore für öffentliche Thumbnails, Move ohne
+  Zielordner-Recht und Konflikttexte mit Pfadangabe,
+  Jobs/Ereignisse ohne Besitzerfilter.
+
+- **In Arbeit — Studio-Bäume, Objekt-Grid, Editor-Feinschliff (diese
+  Sitzung):** Die Navigationsbäume (Dokumente, Assets, Objekte) haben
+  Suche und Pagination zurück: die oberen Suchfelder treffen jetzt
+  alle drei Bereiche (Dokumente/Assets über /search/quick
+  eingeschränkt, Objekte über den bestehenden Endpunkt), die
+  Seitenlänge folgt der Systemeinstellung `tree.page_size` (Standard
+  10, Bereich 10-100). Die Wurzelliste bleibt unpaginiert; pro
+  aufklappbarem Knoten erscheinen ein Suchfeld („Suchen in …") und
+  ein Pager (‹ 1 / 3 ›) erst, wenn die Kindliste tatsächlich seitelt.
+  Neue Datei `studio/src/studio/tree/treePager.tsx`; die fünf
+  Kataloge tragen die neuen Schlüssel (`tree.search_in`,
+  `objects.grid_in_folder`, `objects.grid_folder_clear`).
+  Kontextmenüs klemmen im Viewport ein (rechts/unten) und das
+  „Objekt anlegen"-Submenü kippt am rechten Rand nach links, vertikal
+  wird es angehoben. Das Objekt-Grid ist über den
+  Baum-Kontextmenüpunkt „Objekt-Übersicht öffnen" auf einen Ordner
+  beschränkbar (`/objects/grid?parent=<id>` — Backend `ParentID`/
+  `ParentPath` mit Pfad-Präfixfilter, URL `/admin/objects-grid/<id>`
+  mit Ordner-Zeile und Zurücksetzen; Test
+  `TestGridForStudioListsSubtreeBelowParent`). Objekt-Editor: keine
+  Löschaktion mehr in der Fußleiste (Löschen nur über den
+  Rechtsklick), die Herkunftszeilen „Geerbt von …"/„Eigener Wert"
+  entfallen zugunsten der Schrift-Stilisierung, und das Feldlayout
+  (half/third-Spalten) ist wieder funktionsfähig — die Sperre der
+  Vererbung nutzt `display: contents` statt eines Blockumschlags und
+  die Selektoren matchen Nachfahren. WYSIWYG-Felder im Objekt-Editor
+  nutzen jetzt den gemeinsamen Rich-Text-Editor (nicht-inline Modus
+  des `buildWysiwygEditor`, mit `destroy` für den
+  selectionchange-Listener). Migrationskette auf eine Datei
+  zusammengezogen: `migrations/0001_init.sql` (Squash von 0001-0046,
+  Schema aus dem Live-Dump plus Install-Defaults; die historischen
+  Dateien sind entfernt). Frische Datenbanken wenden nur diese eine
+  Datei an, bestehende (Registrierung ≥ 46) überspringen sie;
+  `TestMigrationsAreApplied` zählt die eingebetteten Dateien,
+  `TestSQLxHistoryIsImported` erwartet die importierte Historie ohne
+  ausstehende Dateien (Legacy-sqlx-Datenbanken müssen über die letzte
+  Veröffentlichung mit der historischen Dateiliste migrieren; Doku in
+  docs/deployment.md). Verifiziert: Schema-Diff Live ↔ Squash auf
+  frischer Datenbank identisch, vollständige Go-Suite, DB-Suite
+  (isolierter PostgreSQL, mit der Squash), 89 Studio-Tests, Typecheck
+  und Build grün; live geprüft im Browser: Baum-Pager/Suche
+  (pag-test mit 250 Kindern: 25 Seiten, Filter, kleiner Ordner ohne
+  Suchfeld), Ordner-Grid (250 Objekte des Teilbaums), Feldlayout
+  `calc(50% - 8px)`, Fußleiste ohne Löschen, WYSIWYG-Editor gerendert.
+
 - **In Arbeit — Objektvererbung wie Pimcore (Baumautomatik):** Auf
   Rückfrage ist die Vererbung nun rein baumbasiert und ohne jeden
   Verknüpfungsschritt: Das Anlegen eines Objekts einer Klasse mit

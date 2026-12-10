@@ -185,9 +185,10 @@ func (r *Documents) MoveDocument(ctx context.Context, id int64, parentID *int64,
 		return mapError(err)
 	}
 	if _, err := queries.MoveDocumentSubtree(ctx, sqlc.MoveDocumentSubtreeParams{
-		ID:      id,
-		OldPath: oldPath,
-		NewPath: newPath,
+		ID:         id,
+		OldPath:    oldPath,
+		OldPattern: likeEscape(oldPath),
+		NewPath:    newPath,
 	}); err != nil {
 		return mapError(err)
 	}

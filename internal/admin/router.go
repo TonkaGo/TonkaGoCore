@@ -47,8 +47,9 @@ type PluginRegistration struct {
 
 // Session keys used by the handlers.
 const (
-	sessionUserID = "user_id"
-	sessionCSRF   = "csrf_token"
+	sessionUserID        = "user_id"
+	sessionPasswordStamp = "password_stamp"
+	sessionCSRF          = "csrf_token"
 )
 
 // Router builds the admin routes wrapped in the session middleware: the
@@ -66,6 +67,13 @@ func Router(state *service.AppState, templates *render.TemplateEngine, plugins .
 			if userID == 0 {
 				http.Redirect(w, r, "/admin/login", http.StatusTemporaryRedirect)
 				return
+			}
+			if stamp := state.Sessions.GetString(r.Context(), sessionPasswordStamp); stamp != "" {
+				if current, hashErr := state.Auth.PasswordHashOf(r.Context(), userID); hashErr != nil || current != stamp {
+					_ = state.Sessions.Destroy(r.Context())
+					http.Redirect(w, r, "/admin/login", http.StatusTemporaryRedirect)
+					return
+				}
 			}
 			// State-changing plugin requests need the CSRF header, the
 			// same way the JSON API enforces it.
@@ -92,6 +100,9 @@ func Router(state *service.AppState, templates *render.TemplateEngine, plugins .
 					return
 				}
 			}
+			// Plugin pages render HTML inside the studio: same-origin
+			// framing only.
+			w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
 			plugin.Handler.ServeHTTP(w, r)
 		})
 		mux.Handle(prefix, protected)

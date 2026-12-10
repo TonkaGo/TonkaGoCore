@@ -462,6 +462,9 @@ func (s *SiteRenderer) assetDownload(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", asset.MimeType)
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if strings.HasPrefix(asset.MimeType, "text/html") {
+		w.Header().Set("Content-Disposition", "attachment")
+	}
 	w.Header().Set("ETag", `"`+asset.Checksum+`"`)
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 

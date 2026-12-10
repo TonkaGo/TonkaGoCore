@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"io/fs"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/store"
@@ -16,8 +17,12 @@ func TestMigrationsAreApplied(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	if applied != 46 {
-		t.Fatalf("applied migrations = %d, want 46", applied)
+	files, err := fs.Glob(dbtest.MigrationsFS(), "*.sql")
+	if err != nil {
+		t.Fatalf("list embedded migrations: %v", err)
+	}
+	if applied != len(files) {
+		t.Fatalf("applied migrations = %d, want %d (embedded files)", applied, len(files))
 	}
 	for _, table := range []string{
 		"users", "roles", "user_roles", "role_permissions", "role_workspaces",

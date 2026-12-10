@@ -48,17 +48,23 @@ func (q *Queries) MoveAsset(ctx context.Context, arg MoveAssetParams) (Asset, er
 const moveAssetSubtree = `-- name: MoveAssetSubtree :execrows
 UPDATE assets
 SET path = $1 || substr(path, length($2::text) + 1)
-WHERE path LIKE $2::text || '/%' AND id <> $3
+WHERE path LIKE $3::text || '/%' ESCAPE '\' AND id <> $4
 `
 
 type MoveAssetSubtreeParams struct {
-	NewPath string
-	OldPath string
-	ID      int64
+	NewPath    string
+	OldPath    string
+	OldPattern string
+	ID         int64
 }
 
 func (q *Queries) MoveAssetSubtree(ctx context.Context, arg MoveAssetSubtreeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, moveAssetSubtree, arg.NewPath, arg.OldPath, arg.ID)
+	result, err := q.db.Exec(ctx, moveAssetSubtree,
+		arg.NewPath,
+		arg.OldPath,
+		arg.OldPattern,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -119,17 +125,23 @@ func (q *Queries) MoveDocument(ctx context.Context, arg MoveDocumentParams) (Doc
 const moveDocumentSubtree = `-- name: MoveDocumentSubtree :execrows
 UPDATE documents
 SET path = $1 || substr(path, length($2::text) + 1)
-WHERE path LIKE $2::text || '/%' AND id <> $3
+WHERE path LIKE $3::text || '/%' ESCAPE '\' AND id <> $4
 `
 
 type MoveDocumentSubtreeParams struct {
-	NewPath string
-	OldPath string
-	ID      int64
+	NewPath    string
+	OldPath    string
+	OldPattern string
+	ID         int64
 }
 
 func (q *Queries) MoveDocumentSubtree(ctx context.Context, arg MoveDocumentSubtreeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, moveDocumentSubtree, arg.NewPath, arg.OldPath, arg.ID)
+	result, err := q.db.Exec(ctx, moveDocumentSubtree,
+		arg.NewPath,
+		arg.OldPath,
+		arg.OldPattern,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -173,17 +185,43 @@ func (q *Queries) MoveObject(ctx context.Context, arg MoveObjectParams) (Object,
 const moveObjectSubtree = `-- name: MoveObjectSubtree :execrows
 UPDATE objects
 SET path = $1 || substr(path, length($2::text) + 1)
-WHERE path LIKE $2::text || '/%' AND id <> $3
+WHERE path LIKE $3::text || '/%' ESCAPE '\' AND id <> $4
 `
 
 type MoveObjectSubtreeParams struct {
-	NewPath string
-	OldPath string
-	ID      int64
+	NewPath    string
+	OldPath    string
+	OldPattern string
+	ID         int64
 }
 
 func (q *Queries) MoveObjectSubtree(ctx context.Context, arg MoveObjectSubtreeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, moveObjectSubtree, arg.NewPath, arg.OldPath, arg.ID)
+	result, err := q.db.Exec(ctx, moveObjectSubtree,
+		arg.NewPath,
+		arg.OldPath,
+		arg.OldPattern,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const renameObjectSubtree = `-- name: RenameObjectSubtree :execrows
+UPDATE objects
+SET path = $1 || substr(path, length($2::text) + 1)
+WHERE path LIKE $3::text || '/%' ESCAPE '\'
+`
+
+type RenameObjectSubtreeParams struct {
+	NewPath    string
+	OldPath    string
+	OldPattern string
+}
+
+func (q *Queries) RenameObjectSubtree(ctx context.Context, arg RenameObjectSubtreeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameObjectSubtree, arg.NewPath, arg.OldPath, arg.OldPattern)
 	if err != nil {
 		return 0, err
 	}

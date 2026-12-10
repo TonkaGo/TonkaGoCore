@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 
@@ -46,6 +47,8 @@ type AssetTreeStore interface {
 	MoveAsset(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error)
 	Delete(ctx context.Context, id int64) error
+	// HasPublicReference reports whether published content references the asset.
+	HasPublicReference(ctx context.Context, id int64) (bool, error)
 }
 
 // AssetVersionsStore persists asset versions (§5.7).
@@ -270,6 +273,15 @@ func (s *AssetService) OpenContentPublic(ctx context.Context, id int64) (core.As
 	if asset == nil || asset.Type == core.AssetTypeFolder || asset.StorageKey == "" {
 		return core.Asset{}, nil, core.ErrNotFound
 	}
+	// Public delivery needs a published reference (asset link document
+	// or editable relation); everything else stays behind the session.
+	public, err := s.assets.HasPublicReference(ctx, id)
+	if err != nil {
+		return core.Asset{}, nil, err
+	}
+	if !public {
+		return core.Asset{}, nil, core.ErrNotFound
+	}
 	reader, err := s.binary.Open(ctx, asset.StorageKey)
 	if err != nil {
 		return core.Asset{}, nil, err
@@ -312,20 +324,32 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 	if sortDirection == "desc" {
 		direction = "desc"
 	}
-	offset := (page - 1) * perPage
-	items, err := s.assets.SearchGrid(ctx, term, typeFilter, column, direction, int32(perPage), int32(offset))
+	// Load the matching rows unbounded, drop rows outside the caller's
+	// view rights and paginate in Go (parity with the object grid).
+	matched, err := s.assets.SearchGrid(ctx, term, typeFilter, column, direction, math.MaxInt32, 0)
 	if err != nil {
 		return AssetGrid{}, err
 	}
-	total, err := s.assets.CountGrid(ctx, term, typeFilter)
-	if err != nil {
-		return AssetGrid{}, err
+	allowed := make([]core.Asset, 0, len(matched))
+	for _, item := range matched {
+		if access.Allows(core.ElementAsset, item.Path, core.RightView) {
+			allowed = append(allowed, item)
+		}
 	}
-	pages := int(total) / perPage
-	if int(total)%perPage > 0 {
+	total := len(allowed)
+	start := (page - 1) * perPage
+	if start > total {
+		start = total
+	}
+	end := start + perPage
+	if end > total {
+		end = total
+	}
+	pages := total / perPage
+	if total%perPage > 0 {
 		pages++
 	}
-	return AssetGrid{Items: items, Page: page, PerPage: perPage, Total: total, Pages: pages}, nil
+	return AssetGrid{Items: allowed[start:end], Page: page, PerPage: perPage, Total: int64(total), Pages: pages}, nil
 }
 
 // CreateFolder adds a folder node.
@@ -411,6 +435,9 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 		buffered = sanitized
 		mimeType = "image/svg+xml"
 		svgWidth, svgHeight = &width, &height
+	}
+	if strings.HasPrefix(mimeType, "text/html") {
+		return core.Asset{}, &ValidationError{Message: "HTML-Dateien dürfen nicht hochgeladen werden.", Fields: map[string][]string{"file": {"blocked_content"}}}
 	}
 
 	ext := filenameExtension(filename)
@@ -562,7 +589,7 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 			return core.Asset{}, core.ErrNotFound
 		}
 		if parent.Type != core.AssetTypeFolder {
-			return core.Asset{}, fmt.Errorf("%w: Ziel ist kein Ordner", core.ErrConflict)
+			return core.Asset{}, fmt.Errorf("%w: Ziel ist für diese Aktion ungeeignet", core.ErrConflict)
 		}
 		if strings.HasPrefix(parent.Path+"/", asset.Path+"/") {
 			return core.Asset{}, fmt.Errorf("%w: Ziel liegt unterhalb der Quelle", core.ErrConflict)
@@ -576,13 +603,20 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 	} else {
 		return *asset, nil
 	}
+	targetPath := "/"
+	if parent != nil {
+		targetPath = parent.Path
+	}
+	if err := requireRight(access, core.ElementAsset, targetPath, core.RightCreate); err != nil {
+		return core.Asset{}, err
+	}
 	if newPath == asset.Path {
 		return *asset, nil
 	}
 	if existing, err := s.assets.GetByPath(ctx, newPath); err != nil {
 		return core.Asset{}, err
 	} else if existing != nil && existing.ID != id {
-		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
+		return core.Asset{}, fmt.Errorf("%w: Ziel ist bereits belegt", core.ErrConflict)
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionMove, id, asset.Path, access.UserID); err != nil {
 		return core.Asset{}, err

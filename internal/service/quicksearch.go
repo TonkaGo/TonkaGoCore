@@ -97,6 +97,10 @@ func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess,
 	if limit < 1 || limit > 50 {
 		limit = DefaultQuickSearchLimit
 	}
+	visible := func(kind, path string) bool {
+		elementType, parseErr := core.ParseElementType(kind)
+		return parseErr == nil && access.Allows(elementType, path, core.RightView)
+	}
 	if s.engine != nil && s.engine.Enabled() {
 		result, err := s.engine.Search(ctx, search.Query{Term: term, Limit: limit * 3})
 		if err != nil {
@@ -104,15 +108,30 @@ func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess,
 		}
 		hits := make([]QuickSearchHit, 0, len(result.Hits))
 		for _, hit := range result.Hits {
+			if !visible(hit.Kind, hit.Path) {
+				continue
+			}
 			hits = append(hits, QuickSearchHit{
 				Kind: hit.Kind, ID: hit.ID, Path: hit.Path, Title: hit.Title, Published: hit.Published,
 			})
 		}
 		return hits, nil
 	}
-	// SQL fallback: escape LIKE wildcards, wrap in %term%.
+	// SQL fallback: escape LIKE wildcards, wrap in %term%; hits outside
+	// the caller's view rights are dropped (parity with SearchSelector).
 	pattern := "%" + strings.NewReplacer("%", "\\%", "_", "\\_").Replace(term) + "%"
-	return s.quick.Search(ctx, pattern, int32(limit))
+	matched, err := s.quick.Search(ctx, pattern, int32(limit))
+	if err != nil {
+		return nil, err
+	}
+	hits := make([]QuickSearchHit, 0, len(matched))
+	for _, hit := range matched {
+		if !visible(hit.Kind, hit.Path) {
+			continue
+		}
+		hits = append(hits, hit)
+	}
+	return hits, nil
 }
 
 // Enabled reports whether a search backend (index or SQL fallback) is

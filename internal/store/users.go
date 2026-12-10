@@ -13,6 +13,16 @@ type Users struct {
 	queries *sqlc.Queries
 }
 
+// PasswordHash returns the stored PHC hash of a user (session stamp
+// comparison; missing rows map to ErrNotFound).
+func (r *Users) PasswordHash(ctx context.Context, id int64) (string, error) {
+	row, err := r.queries.GetUserPasswordHash(ctx, id)
+	if err != nil {
+		return "", mapError(err)
+	}
+	return row, nil
+}
+
 func NewUsers(queries *sqlc.Queries) *Users {
 	return &Users{queries: queries}
 }

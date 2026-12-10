@@ -52,7 +52,7 @@ type zipRequest struct {
 // job_id (progress) and zip_id (download once done).
 func apiZipAssets(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		userID, _, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -74,8 +74,8 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		jobID, err := state.Jobs.Start("Zip-Download erstellen", func(ctx context.Context, report jobs.Reporter) error {
-			zipErr := buildAssetsZip(ctx, state, body.FolderID, body.IDs, zipID, report)
+		jobID, err := state.Jobs.StartOwned(userID, "Zip-Download erstellen", func(ctx context.Context, report jobs.Reporter) error {
+			zipErr := buildAssetsZip(ctx, state, access, body.FolderID, body.IDs, zipID, report)
 			if state.Notifications != nil {
 				title := "Zip-Download fertig"
 				message := "Download steht 30 Minuten bereit."
@@ -97,19 +97,18 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 
 // buildAssetsZip collects the selection and writes the zip into the
 // cache (tag zips, TTL 30 min).
-func buildAssetsZip(ctx context.Context, state *service.AppState, folderID *int64, ids []int64, zipID string, report jobs.Reporter) error {
-	adminAccess := core.UserAccess{IsAdmin: true}
+func buildAssetsZip(ctx context.Context, state *service.AppState, access core.UserAccess, folderID *int64, ids []int64, zipID string, report jobs.Reporter) error {
 	report(10, "Auswahl lesen")
 	var selection []core.Asset
 	if folderID != nil {
-		children, err := state.Assets.ListChildren(ctx, adminAccess, *folderID)
+		children, err := state.Assets.ListChildren(ctx, access, *folderID)
 		if err != nil {
 			return err
 		}
 		selection = children
 	} else {
 		for _, id := range ids {
-			asset, err := state.Assets.Get(ctx, adminAccess, id)
+			asset, err := state.Assets.Get(ctx, access, id)
 			if err != nil {
 				return err
 			}
@@ -133,7 +132,7 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, folderID *int6
 	zipWriter := zip.NewWriter(buffer)
 	for index, asset := range files {
 		report(40+(70*index)/len(files), asset.Filename)
-		_, content, err := state.Assets.OpenContent(ctx, adminAccess, asset.ID)
+		_, content, err := state.Assets.OpenContent(ctx, access, asset.ID)
 		if err != nil {
 			_ = zipWriter.Close()
 			return err

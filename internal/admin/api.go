@@ -178,7 +178,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 		writeJSON(w, http.StatusOK, payload)
 	})
 	api.Post("/auth/login", apiLogin(state))
-	api.Post("/auth/logout", apiLogout(state))
+	api.Post("/auth/logout", apiWithCSRF(state, apiLogout(state)))
 	api.Get("/auth/me", apiMe(state))
 	api.Put("/auth/me", apiWithCSRF(state, apiUpdateOwnProfile(state)))
 	api.Post("/auth/me/password", apiWithCSRF(state, apiChangeOwnPassword(state)))
@@ -316,8 +316,20 @@ func apiUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (i
 	userID := state.Sessions.GetInt64(r.Context(), sessionUserID)
 	access, err := state.Auth.Access(r.Context(), userID)
 	if err != nil {
-		respondError(w, r, err)
+		// A missing row (deleted or deactivated user) ends the session
+		// instead of leaking a 404/500.
+		writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
 		return 0, core.UserAccess{}, false
+	}
+	// The password stamp evicts every session of a user whose password
+	// changed (self change or admin reset).
+	if stamp := state.Sessions.GetString(r.Context(), sessionPasswordStamp); stamp != "" {
+		current, hashErr := state.Auth.PasswordHashOf(r.Context(), userID)
+		if hashErr != nil || current != stamp {
+			_ = state.Sessions.Destroy(r.Context())
+			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
+			return 0, core.UserAccess{}, false
+		}
 	}
 	return userID, access, true
 }
@@ -368,6 +380,7 @@ func apiSetUserPerspective(state *service.AppState) http.HandlerFunc {
 
 func apiLogin(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		var request struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
@@ -391,6 +404,7 @@ func apiLogin(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		state.Sessions.Put(r.Context(), sessionUserID, user.ID)
+		state.Sessions.Put(r.Context(), sessionPasswordStamp, user.PasswordHash)
 		state.Sessions.Put(r.Context(), sessionCSRF, token)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"user":       userJSON(user),
@@ -486,6 +500,12 @@ func apiChangeOwnPassword(state *service.AppState) http.HandlerFunc {
 			internalError(w, r, err)
 			return
 		}
+		newHash, hashErr := state.Auth.PasswordHashOf(r.Context(), userID)
+		if hashErr != nil {
+			internalError(w, r, hashErr)
+			return
+		}
+		state.Sessions.Put(r.Context(), sessionPasswordStamp, newHash)
 		state.Sessions.Put(r.Context(), sessionCSRF, token)
 		writeJSON(w, http.StatusOK, map[string]any{"csrf_token": token})
 	}
