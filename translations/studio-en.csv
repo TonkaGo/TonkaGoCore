@@ -879,7 +879,7 @@ studio;translations.delete_blocked;“Catalog keys cannot be deleted.”
 studio;translations.catalogs_update;“Update catalogs”
 studio;translations.catalogs_overwrite_confirm;“Overwrite delivered catalog texts? Existing changes to catalog keys will be lost.”
 studio;translations.catalogs_reinstalled;“Catalogs reinstalled: {count} entries.”
-studio;assets.path_not_folder;"{segment}"" is not an asset folder."
+studio;assets.path_not_folder;"“{segment}” is not an asset folder."
 studio;assets.folder_unresolved;"The asset folder could not be determined."
 studio;tree.search_in;"Search in {name}"
 studio;objects.grid_in_folder;Folder: {path}
