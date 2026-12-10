@@ -12,3 +12,5 @@ services:
       # Shop: order confirmation email document (the demo setup prints
       # the id; set it here to enable the confirmation mail locally).
       TONKAGO_SHOP_ORDER_DOCUMENT_ID: ${TONKAGO_SHOP_ORDER_DOCUMENT_ID:-}
+      TONKAGO_SHOP_CART_SECRET: ${TONKAGO_SHOP_CART_SECRET:-}
+      TONKAGO_SHOP_SITE_URL: ${TONKAGO_SHOP_SITE_URL:-}
