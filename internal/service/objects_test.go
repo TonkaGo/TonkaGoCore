@@ -77,6 +77,28 @@ func noAccess() core.UserAccess {
 	return core.UserAccess{}
 }
 
+func TestClassInheritanceOptionSurvivesLegacyUpdates(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "Product", `{"fields":[],"allow_inheritance":true}`)
+	updated, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields":[]}`), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	definition, err := service.ParsedDefinition(updated)
+	if err != nil || !definition.AllowInheritance {
+		t.Fatalf("legacy update lost inheritance setting: %+v, %v", definition, err)
+	}
+	updated, err = f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields":[],"allow_inheritance":false}`), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	definition, err = service.ParsedDefinition(updated)
+	if err != nil || definition.AllowInheritance {
+		t.Fatalf("explicit disable failed: %+v, %v", definition, err)
+	}
+}
+
 func TestObjectRightsAreEnforced(t *testing.T) {
 	f := newFixtures(t)
 	ctx := t.Context()
@@ -821,5 +843,101 @@ func TestCleanupHonoursRetention(t *testing.T) {
 	}
 	if len(kept) != 2 || kept[0].Number != 4 || kept[1].Number != 3 {
 		t.Fatalf("kept versions = %+v", kept)
+	}
+}
+
+func TestEffectiveWorkingDataInheritance(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "Product", `{"fields":[
+		{"name":"title","type":"input","required":true,"localized":true},
+		{"name":"size","type":"input"}
+	]}`)
+	parent := mustCreateObject(t, f, "coat", "Product", `{"title":{"de":"Mantel","en":"Coat"},"size":"M"}`)
+	if _, err := f.objects.Publish(ctx, adminAccess(), f.userID, parent.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, parent.ID, jsonMap(t, `{"title":{"de":"Jacke","en":"Jacket"},"size":"M"}`), 2, nil); err != nil {
+		t.Fatal(err)
+	}
+	repo := store.NewObjects(f.db.Pool, f.db.Queries())
+	child, err := repo.Create(ctx, core.Object{
+		Key: "large", Path: "/coat/large", Type: core.ObjectTypeObject,
+		ParentID: &parent.ID, ClassID: &class.ID, InheritParent: true,
+		Data: json.RawMessage(`{"size":"L"}`),
+	}, core.ObjectVersionCommand{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	grandchild, err := repo.Create(ctx, core.Object{
+		Key: "blue", Path: "/coat/large/blue", Type: core.ObjectTypeObject,
+		ParentID: &child.ID, ClassID: &class.ID, InheritParent: true,
+		Data: json.RawMessage(`{"title":{"de":""}}`),
+	}, core.ObjectVersionCommand{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, err := repo.InheritanceChain(ctx, grandchild.ID)
+	if err != nil || len(chain) != 3 {
+		t.Fatalf("inheritance chain = %#v, %v", chain, err)
+	}
+	if string(chain[2].Object.Data) == string(chain[2].WorkingSnapshot) {
+		t.Fatal("published data and newer working snapshot must remain distinct")
+	}
+	state, err := f.objects.InheritedWorkingState(ctx, adminAccess(), grandchild.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"title": map[string]any{"de": "", "en": "Jacket"}, "size": "L"}
+	if !reflect.DeepEqual(state.EffectiveData, want) {
+		t.Fatalf("effective working data = %#v, want %#v", state.EffectiveData, want)
+	}
+	if !reflect.DeepEqual(state.Overrides, map[string]any{"title": map[string]any{"de": ""}}) {
+		t.Fatalf("working overrides = %#v", state.Overrides)
+	}
+	if _, err := f.objects.UpdateSystemObject(ctx, grandchild.ID, map[string]any{"size": "XL"}); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("system update must not overwrite inherited data: %v", err)
+	}
+	if _, err := f.objects.PublishSystemObject(ctx, grandchild.ID); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("system publish must not bypass inheritance: %v", err)
+	}
+	if _, err := f.objects.Move(ctx, adminAccess(), grandchild.ID, nil); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("move must not silently change the inheritance parent: %v", err)
+	}
+
+	childOnly := core.UserAccess{Workspaces: []core.WorkspaceGrant{{
+		RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/coat/large", Rights: core.RightsAll,
+	}}}
+	if _, err := f.objects.InheritedWorkingState(ctx, childOnly, grandchild.ID); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("ancestor access must be checked: %v", err)
+	}
+	if _, err := f.objects.InheritedWorkingState(ctx, adminAccess(), -1); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("missing object: %v", err)
+	}
+	folder, err := f.objects.CreateFolder(ctx, adminAccess(), f.userID, nil, "folder", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.objects.InheritedWorkingState(ctx, adminAccess(), folder.ID); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("folder has no working object data: %v", err)
+	}
+	otherClass := mustClass(t, f, "OtherProduct", `{"fields":[]}`)
+	wrongClass, err := repo.Create(ctx, core.Object{
+		Key: "other", Path: "/coat/other", Type: core.ObjectTypeObject,
+		ParentID: &parent.ID, ClassID: &otherClass.ID, InheritParent: true,
+		Data: json.RawMessage(`{}`),
+	}, core.ObjectVersionCommand{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.objects.InheritedWorkingState(ctx, adminAccess(), wrongClass.ID); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("different parent class: %v", err)
+	}
+	if _, err := f.db.Pool.Exec(ctx, "UPDATE objects SET parent_id = $1, inherit_parent = true WHERE id = $2", grandchild.ID, parent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.objects.InheritedWorkingState(ctx, adminAccess(), grandchild.ID); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("inheritance cycle: %v", err)
 	}
 }

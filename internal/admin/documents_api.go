@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
@@ -143,7 +144,7 @@ func apiCreateDocument(state *service.AppState) http.HandlerFunc {
 
 func apiGetDocument(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -175,6 +176,16 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 				editables = draft
 			}
 		}
+		// The requesting user's autosave draft is their freshest state;
+		// editor state and editmode preview must agree on it (rule 3).
+		ownDraft, own, err := state.Documents.AutoSaveDraftEditables(r.Context(), access, userID, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if ownDraft != nil && len(own) > 0 {
+			editables = overlayDraftEditables(editables, own)
+		}
 		editableRows := make([]map[string]any, 0, len(editables))
 		for _, editable := range editables {
 			editableRows = append(editableRows, map[string]any{
@@ -191,10 +202,25 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 
 func apiBrickTypes(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		userID, _, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
-		writeJSON(w, http.StatusOK, state.Bricks.Types())
+		user, err := state.Auth.FindUser(r.Context(), userID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if user == nil {
+			respondError(w, r, core.ErrNotFound)
+			return
+		}
+		translations, err := state.Settings.TranslationsByLanguage(r.Context(), user.Language)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, service.LocalizeBricks(state.Bricks.Types(), translations))
 	}
 }
 
@@ -288,6 +314,159 @@ func apiSaveDocument(state *service.AppState) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"version": version})
 	}
+}
+
+// apiPutDocumentDraft stores the calling user's autosave draft
+// (rule 3, §5.7): no version, private per document and user.
+func apiPutDocumentDraft(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Editables []struct {
+				Name string          `json:"name"`
+				Type string          `json:"type"`
+				Data json.RawMessage `json:"data"`
+			} `json:"editables"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		editables := make([]core.DocumentEditable, 0, len(request.Editables))
+		for _, editable := range request.Editables {
+			editables = append(editables, core.DocumentEditable{
+				Name: editable.Name,
+				Type: editable.Type,
+				Data: editable.Data,
+			})
+		}
+		draft, err := state.Documents.SaveAutoSaveDraft(r.Context(), access, userID, id, editables)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, draftResponse(draft))
+	}
+}
+
+// apiGetDocumentDraft returns the calling user's autosave draft or 404
+// when none exists ("Entwurf fortsetzen oder verwerfen").
+func apiGetDocumentDraft(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		draft, rows, err := state.Documents.AutoSaveDraftEditables(r.Context(), access, userID, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if draft == nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Kein Entwurf vorhanden.", nil)
+			return
+		}
+		// "differs" tells the editor whether the draft holds work that
+		// the plain working chain does not (resume offer).
+		working, err := state.Documents.Editables(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		editableRows := make([]map[string]any, 0, len(rows))
+		for _, editable := range rows {
+			editableRows = append(editableRows, map[string]any{
+				"name": editable.Name,
+				"type": editable.Type,
+				"data": json.RawMessage(editable.Data),
+			})
+		}
+		payload := draftResponse(draft)
+		payload["editables"] = editableRows
+		payload["differs"] = draftDiffers(working, rows)
+		writeJSON(w, http.StatusOK, payload)
+	}
+}
+
+// apiDeleteDocumentDraft discards the calling user's autosave draft.
+func apiDeleteDocumentDraft(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		existed, err := state.Documents.DiscardAutoSaveDraft(r.Context(), access, userID, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if !existed {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Kein Entwurf vorhanden.", nil)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func draftResponse(draft *versioning.Draft) map[string]any {
+	payload := map[string]any{
+		"updated_at": draft.UpdatedAt,
+	}
+	if draft.BaseVersion != nil {
+		payload["base_version"] = *draft.BaseVersion
+	}
+	return payload
+}
+
+// canonicalEditableMap builds name → canonical JSON so draft rows and
+// working-chain rows compare without encoding order noise.
+func canonicalEditableMap(rows []core.DocumentEditable) map[string]string {
+	result := make(map[string]string, len(rows))
+	for _, row := range rows {
+		var decoded any
+		if err := json.Unmarshal(row.Data, &decoded); err != nil {
+			result[row.Name] = string(row.Data)
+			continue
+		}
+		encoded, err := json.Marshal(decoded)
+		if err != nil {
+			result[row.Name] = string(row.Data)
+			continue
+		}
+		result[row.Name] = string(encoded)
+	}
+	return result
+}
+
+// draftDiffers reports whether the draft holds values other than the
+// working chain (the editor shows the resume offer only then).
+func draftDiffers(working []core.DocumentEditable, draft []core.DocumentEditable) bool {
+	plain := canonicalEditableMap(working)
+	stored := canonicalEditableMap(draft)
+	if len(plain) != len(stored) {
+		return true
+	}
+	for name, value := range stored {
+		if plain[name] != value {
+			return true
+		}
+	}
+	return false
 }
 
 // apiConvertDocument changes the document type (can_save).
@@ -607,13 +786,12 @@ func apiDeleteDocument(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		if document != nil && !guardDependencies(state, w, r, core.ElementKindDocument, id, document.Path) {
+		if document == nil {
+			respondError(w, r, core.ErrNotFound)
 			return
 		}
-		if err := state.Documents.Delete(r.Context(), access, id); err != nil {
-			respondError(w, r, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
+		deleteWithDependencies(state, w, r, core.ElementKindDocument, id, document.Path, func() error {
+			return state.Documents.Delete(r.Context(), access, id)
+		})
 	}
 }

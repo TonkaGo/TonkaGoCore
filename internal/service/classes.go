@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -25,10 +26,10 @@ type ObjectClassStore interface {
 	Delete(ctx context.Context, id int64) error
 }
 
-// ClassDataMigrator applies field migrations to the stored object data of
-// a class; internal/store implements it.
+// ClassDataMigrator updates a class and migrates its object data atomically;
+// internal/store implements it.
 type ClassDataMigrator interface {
-	MigrateClassData(ctx context.Context, classID int64, operations []fields.MigrationOperation) error
+	UpdateClassDefinition(ctx context.Context, classID int64, expected, definition json.RawMessage, operations []fields.MigrationOperation, restrictInherited bool) (core.ObjectClass, error)
 }
 
 // Permission guarding class management (ARCHITECTURE.md §5.1).
@@ -132,7 +133,7 @@ func (e *DataLossWarning) Error() string {
 // It requires the global classes.manage permission. When the change would
 // drop object data and ConfirmDataLoss is false, the update answers with
 // the analysis instead of applying it; with confirmation the migratable
-// changes are applied to the stored data first.
+// changes and the definition are applied atomically.
 func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id int64, definition json.RawMessage, confirmDataLoss bool) (core.ObjectClass, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return core.ObjectClass{}, core.ErrForbidden
@@ -152,6 +153,20 @@ func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id in
 	if err != nil {
 		return core.ObjectClass{}, err
 	}
+	if previous.AllowInheritance {
+		var properties map[string]json.RawMessage
+		if err := json.Unmarshal(definition, &properties); err != nil {
+			return core.ObjectClass{}, fmt.Errorf("decode class definition: %w", err)
+		}
+		if _, present := properties["allow_inheritance"]; !present {
+			properties["allow_inheritance"] = json.RawMessage("true")
+			definition, err = json.Marshal(properties)
+			if err != nil {
+				return core.ObjectClass{}, fmt.Errorf("preserve class inheritance option: %w", err)
+			}
+			parsed.AllowInheritance = true
+		}
+	}
 
 	changes := fields.DiffClassDefinition(previous, parsed)
 	if fields.DataLoss(changes) && !confirmDataLoss {
@@ -167,16 +182,15 @@ func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id in
 		return core.ObjectClass{}, warning
 	}
 
-	updated, err := s.classes.Update(ctx, id, definition)
-	if err != nil {
-		return core.ObjectClass{}, err
-	}
-	if operations := fields.BuildMigrationOperations(changes); len(operations) > 0 {
-		if err := s.dataMigrator.MigrateClassData(ctx, id, operations); err != nil {
-			return core.ObjectClass{}, err
+	operations := fields.BuildMigrationOperations(changes)
+	if s.dataMigrator == nil {
+		if previous.AllowInheritance || parsed.AllowInheritance || len(operations) > 0 {
+			return core.ObjectClass{}, fmt.Errorf("%w: Klassenänderung benötigt eine transaktionale Datenmigration", core.ErrConflict)
 		}
+		return s.classes.Update(ctx, id, definition)
 	}
-	return updated, nil
+	restrictInherited := !parsed.AllowInheritance || !reflect.DeepEqual(previous.Fields, parsed.Fields)
+	return s.dataMigrator.UpdateClassDefinition(ctx, id, existing.Definition, definition, operations, restrictInherited)
 }
 
 // UpdateIdentity changes the display name and group of a class

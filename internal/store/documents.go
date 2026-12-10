@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -294,20 +297,22 @@ func (r *Documents) Delete(ctx context.Context, id int64) error {
 // ReplaceEditablesLive writes the published editable set in one clear +
 // batch of upserts.
 func (r *Documents) ReplaceEditablesLive(ctx context.Context, documentID int64, editables []core.DocumentEditable) error {
-	if err := r.queries.ReplaceDocumentEditablesLive(ctx, documentID); err != nil {
-		return mapError(err)
-	}
-	for _, editable := range editables {
-		if err := r.queries.UpsertDocumentEditableLive(ctx, sqlc.UpsertDocumentEditableLiveParams{
-			DocumentID: documentID,
-			Name:       editable.Name,
-			Type:       editable.Type,
-			Data:       editable.Data,
-		}); err != nil {
+	return r.withEditablesLock(ctx, documentID, editables, func(queries *sqlc.Queries) error {
+		if err := queries.ReplaceDocumentEditablesLive(ctx, documentID); err != nil {
 			return mapError(err)
 		}
-	}
-	return nil
+		for _, editable := range editables {
+			if err := queries.UpsertDocumentEditableLive(ctx, sqlc.UpsertDocumentEditableLiveParams{
+				DocumentID: documentID,
+				Name:       editable.Name,
+				Type:       editable.Type,
+				Data:       editable.Data,
+			}); err != nil {
+				return mapError(err)
+			}
+		}
+		return nil
+	})
 }
 
 // ListEditablesLive returns the published editables of a document.
@@ -331,17 +336,136 @@ func (r *Documents) ListEditablesLive(ctx context.Context, documentID int64) ([]
 // clear + batch of upserts (rule 3, §5.7: exactly one draft per user
 // dimension is per document in v1).
 func (r *Documents) SaveEditablesDraft(ctx context.Context, documentID int64, editables []core.DocumentEditable) error {
-	if err := r.queries.ReplaceDocumentEditablesDraft(ctx, documentID); err != nil {
+	return r.withEditablesLock(ctx, documentID, editables, func(queries *sqlc.Queries) error {
+		if err := queries.ReplaceDocumentEditablesDraft(ctx, documentID); err != nil {
+			return mapError(err)
+		}
+		for _, editable := range editables {
+			if err := queries.UpsertDocumentEditableDraft(ctx, sqlc.UpsertDocumentEditableDraftParams{
+				DocumentID: documentID,
+				Name:       editable.Name,
+				Type:       editable.Type,
+				Data:       editable.Data,
+			}); err != nil {
+				return mapError(err)
+			}
+		}
+		return nil
+	})
+}
+
+func (r *Documents) withEditablesLock(ctx context.Context, documentID int64, editables []core.DocumentEditable, action func(*sqlc.Queries) error) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
 		return mapError(err)
 	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	if err := queries.LockRelationTarget(ctx, core.RelationTargetLockKey("document-editables", documentID)); err != nil {
+		return mapError(err)
+	}
+	if err := lockEditableRelationTargets(ctx, queries, editables); err != nil {
+		return err
+	}
+	if err := action(queries); err != nil {
+		return err
+	}
+	return mapError(tx.Commit(ctx))
+}
+
+type editableRelationTarget struct {
+	kind string
+	id   int64
+	key  int64
+}
+
+func lockEditableRelationTargets(ctx context.Context, queries *sqlc.Queries, editables []core.DocumentEditable) error {
+	targets := make(map[editableRelationTarget]struct{})
+	add := func(kind string, value any) {
+		var id int64
+		switch typed := value.(type) {
+		case json.Number:
+			id, _ = typed.Int64()
+		case string:
+			id, _ = strconv.ParseInt(strings.TrimSpace(typed), 10, 64)
+		}
+		if id <= 0 {
+			return
+		}
+		targets[editableRelationTarget{kind: kind, id: id, key: core.RelationTargetLockKey(kind, id)}] = struct{}{}
+	}
+	var visit func(any)
+	visit = func(value any) {
+		switch typed := value.(type) {
+		case map[string]any:
+			if kind, ok := typed["type"].(string); ok {
+				if id, exists := typed["id"]; exists {
+					switch kind {
+					case core.RelationTargetAsset, core.RelationTargetDocument, core.RelationTargetObject:
+						add(kind, id)
+					}
+				}
+			}
+			for key, child := range typed {
+				switch key {
+				case "asset_id":
+					add(core.RelationTargetAsset, child)
+				case "asset_ids":
+					switch ids := child.(type) {
+					case []any:
+						for _, id := range ids {
+							add(core.RelationTargetAsset, id)
+						}
+					case string:
+						for _, id := range strings.Split(ids, ",") {
+							add(core.RelationTargetAsset, id)
+						}
+					}
+				}
+				visit(child)
+			}
+		case []any:
+			for _, child := range typed {
+				visit(child)
+			}
+		}
+	}
 	for _, editable := range editables {
-		if err := r.queries.UpsertDocumentEditableDraft(ctx, sqlc.UpsertDocumentEditableDraftParams{
-			DocumentID: documentID,
-			Name:       editable.Name,
-			Type:       editable.Type,
-			Data:       editable.Data,
-		}); err != nil {
-			return mapError(err)
+		decoder := json.NewDecoder(strings.NewReader(string(editable.Data)))
+		decoder.UseNumber()
+		var value any
+		if err := decoder.Decode(&value); err != nil {
+			return fmt.Errorf("decode editable %q references: %w", editable.Name, err)
+		}
+		visit(value)
+	}
+	ordered := make([]editableRelationTarget, 0, len(targets))
+	for target := range targets {
+		ordered = append(ordered, target)
+	}
+	sort.Slice(ordered, func(i, j int) bool { return ordered[i].key < ordered[j].key })
+	for _, target := range ordered {
+		locked, err := queries.TryLockRelationTarget(ctx, target.key)
+		if err != nil {
+			return fmt.Errorf("lock editable relation target: %w", mapError(err))
+		}
+		if !locked {
+			return fmt.Errorf("%w: editable relation target %s %d is being changed", core.ErrConflict, target.kind, target.id)
+		}
+		var targetErr error
+		switch target.kind {
+		case core.RelationTargetAsset:
+			_, targetErr = queries.GetAssetByID(ctx, target.id)
+		case core.RelationTargetDocument:
+			_, targetErr = queries.GetDocumentByID(ctx, target.id)
+		case core.RelationTargetObject:
+			_, targetErr = queries.GetObjectByID(ctx, target.id)
+		}
+		if errors.Is(targetErr, pgx.ErrNoRows) {
+			return fmt.Errorf("%w: editable relation target %s %d no longer exists", core.ErrConflict, target.kind, target.id)
+		}
+		if targetErr != nil {
+			return fmt.Errorf("check editable relation target: %w", mapError(targetErr))
 		}
 	}
 	return nil
@@ -366,7 +490,9 @@ func (r *Documents) ListEditablesDraft(ctx context.Context, documentID int64) ([
 
 // ClearEditablesDraft discards the working draft (after publish).
 func (r *Documents) ClearEditablesDraft(ctx context.Context, documentID int64) error {
-	return mapError(r.queries.ClearDocumentEditablesDraft(ctx, documentID))
+	return r.withEditablesLock(ctx, documentID, nil, func(queries *sqlc.Queries) error {
+		return mapError(queries.ClearDocumentEditablesDraft(ctx, documentID))
+	})
 }
 
 // ListSites returns the configured sites.

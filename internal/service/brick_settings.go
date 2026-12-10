@@ -32,11 +32,30 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 			if !ok {
 				continue
 			}
+			for _, field := range definition.Fields {
+				if field.Type != "asset" && field.Type != "assetlist" {
+					continue
+				}
+				raw, exists := brick.Data[field.Name]
+				if !exists || string(raw) == "null" {
+					continue
+				}
+				if err := s.validateBrickAssetField(ctx, access, field, raw); err != nil {
+					return err
+				}
+			}
 			for _, setting := range definition.Settings {
 				raw, exists := brick.Data[setting.Name]
 				if !exists || string(raw) == "null" {
 					continue
 				}
+				if setting.Type == "element" {
+					if err := s.validateBrickElementSetting(ctx, access, setting, raw); err != nil {
+						return err
+					}
+					continue
+				}
+
 				var value string
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return fmt.Errorf("%w: ungültige Block-Einstellung %s", core.ErrInvalid, setting.Name)
@@ -74,19 +93,14 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 					if err := requireRight(access, core.ElementAsset, asset.Path, core.RightList); err != nil {
 						return err
 					}
-					children, err := s.brickAssets.ListChildren(ctx, access, id)
-					if err != nil {
-						return fmt.Errorf("list brick asset folder: %w", err)
-					}
-					for _, child := range children {
-						if child.Type == core.AssetTypeImage && !access.Allows(core.ElementAsset, child.Path, core.RightView) {
-							return core.ErrForbidden
-						}
+					if err := s.validateBrickFolderContents(ctx, access, id, setting.Recursive); err != nil {
+						return err
 					}
 				case "thumbnail":
 					if s.brickThumbnails == nil {
 						return fmt.Errorf("brick thumbnail lookup unavailable")
 					}
+
 					config, err := s.brickThumbnails.GetByName(ctx, value)
 					if err != nil {
 						return fmt.Errorf("load brick thumbnail: %w", err)
@@ -95,6 +109,35 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 						return fmt.Errorf("%w: Thumbnail-Konfiguration für %s nicht gefunden", core.ErrInvalid, setting.Name)
 					}
 				}
+			}
+		}
+	}
+	return nil
+}
+
+func (s *DocumentService) validateBrickFolderContents(ctx context.Context, access core.UserAccess, folderID int64, recursive bool) error {
+	pending := []int64{folderID}
+	seen := map[int64]bool{folderID: true}
+	for len(pending) > 0 {
+		id := pending[0]
+		pending = pending[1:]
+		children, err := s.brickAssets.ListChildren(ctx, access, id)
+		if err != nil {
+			return fmt.Errorf("list brick asset folder: %w", err)
+		}
+		for _, child := range children {
+			if child.Type == core.AssetTypeImage && !access.Allows(core.ElementAsset, child.Path, core.RightView) {
+				return core.ErrForbidden
+			}
+			if recursive && child.Type == core.AssetTypeFolder {
+				if !access.Allows(core.ElementAsset, child.Path, core.RightView) || !access.Allows(core.ElementAsset, child.Path, core.RightList) {
+					return core.ErrForbidden
+				}
+				if seen[child.ID] {
+					return fmt.Errorf("cycle in brick asset folders at %d", child.ID)
+				}
+				seen[child.ID] = true
+				pending = append(pending, child.ID)
 			}
 		}
 	}

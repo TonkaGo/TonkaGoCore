@@ -1,6 +1,6 @@
 // DocumentView is the template-facing API of a document render
 // (ARCHITECTURE.md §6.2): page templates place editables and areas
-// freely, editor-style — {{ .Doc.Input "headline" }}, {{ .Doc.Area
+// freely, editor-style — {{ .Doc.Editable.Input "headline" }}, {{ .Doc.Editable.Area
 // "content" }} — with options (placeholder, class, thumbnail, store).
 // In editmode (studio preview) every placement renders a marker the
 // studio can attach inputs and drop targets to; the public render is
@@ -43,8 +43,10 @@ type LanguageSupport struct {
 	// Texts maps language -> key -> text, preloaded for the render
 	// language and its fallback chain.
 	Texts             map[string]map[string]string
+	DomainTexts       map[string]map[string]map[string]string
 	DefaultLanguage   string
 	DebugTranslations bool
+	LoadError         error
 }
 
 // Chain returns the display chain of one language: the language itself,
@@ -73,28 +75,36 @@ func (s LanguageSupport) Chain(language string) []string {
 // DocumentView carries the document's editables plus the extension
 // registries into the template.
 type DocumentView struct {
-	editables         map[string]core.DocumentEditable
-	bricks            *editables.Registry
-	types             *editables.Registry
-	assetFor          AssetURL
-	editmode          bool
-	objects           ObjectLister
-	ctx               context.Context
-	assetFolderImages func(context.Context, int64) ([]int64, error)
-	responsiveSources func(context.Context, string, string) (AssetSources, error)
-	assetLookup       func(context.Context, int64) (*core.Asset, error)
-	assetCache        map[int64]*core.Asset
-	languageSupport   *LanguageSupport
-	usedBricks        []string
-	seenBricks        map[string]bool
-	brickAssets       map[string]*core.BrickType
+	editables            map[string]core.DocumentEditable
+	bricks               *editables.Registry
+	types                *editables.Registry
+	assetFor             AssetURL
+	editmode             bool
+	objects              ObjectLister
+	ctx                  context.Context
+	assetFolderImages    func(context.Context, int64) ([]int64, error)
+	assetFolderAssets    func(context.Context, int64, bool, string) ([]core.Asset, error)
+	responsiveSources    func(context.Context, string, string) (AssetSources, error)
+	assetLookup          func(context.Context, int64) (*core.Asset, error)
+	assetCache           map[int64]*core.Asset
+	languageSupport      *LanguageSupport
+	recordTranslation    func(context.Context, string, string, string) error
+	recordedTranslations map[string]bool
+	usedBricks           []string
+	seenBricks           map[string]bool
+	brickAssets          map[string]*core.BrickType
 }
 
 // SetLanguageSupport wires the language fallback and translation
-// resolution (optional; without it .T resolves nothing and localized
+// resolution (optional; without it Translation.T resolves nothing and localized
 // object values render raw).
 func (v *DocumentView) SetLanguageSupport(support LanguageSupport) {
 	v.languageSupport = &support
+}
+
+// SetTranslationRecorder enables registration of explicitly translated texts.
+func (v *DocumentView) SetTranslationRecorder(record func(context.Context, string, string, string) error) {
+	v.recordTranslation = record
 }
 
 // trackBrick records one used brick type for the asset collection.
@@ -409,28 +419,40 @@ func typeOf(kind string) string {
 // (ARCHITECTURE.md §Erweiterbarkeit). The kind must match the registry
 // key (lowercase identifiers); unknown kinds render as the registry
 // fallback.
-func (v *DocumentView) Custom(kind, name string, options ...Options) template.HTML {
+func (v *DocumentView) custom(kind, name string, options ...Options) template.HTML {
 	return v.renderTyped(strings.ToLower(kind), name, options)
 }
 
 // Input places a one-line text editable.
-func (v *DocumentView) Input(name string, options ...Options) template.HTML {
+func (v *DocumentView) input(name string, options ...Options) template.HTML {
 	return v.renderTyped("Input", name, options)
 }
 
 // Textarea places a multi-line text editable.
-func (v *DocumentView) Textarea(name string, options ...Options) template.HTML {
+func (v *DocumentView) textarea(name string, options ...Options) template.HTML {
 	return v.renderTyped("Textarea", name, options)
 }
 
 // Wysiwyg places a formatted-text editable (HTML allowed).
-func (v *DocumentView) Wysiwyg(name string, options ...Options) template.HTML {
-	return v.renderTyped("Wysiwyg", name, options)
+func (v *DocumentView) wysiwyg(name string, options ...Options) (template.HTML, error) {
+	if v.editmode {
+		for _, set := range options {
+			if toolbar, ok := set["toolbar"]; ok {
+				encoded, err := json.Marshal(toolbar)
+				if err != nil {
+					return "", fmt.Errorf("wysiwyg %s toolbar: %w", name, err)
+				}
+				return v.renderTyped("Wysiwyg", name, options,
+					`data-tonkago-toolbar="`+template.HTMLEscapeString(string(encoded))+`"`), nil
+			}
+		}
+	}
+	return v.renderTyped("Wysiwyg", name, options), nil
 }
 
 // Link places a link editable: frontend renders the anchor with the
 // option's class.
-func (v *DocumentView) Link(name string, options ...Options) template.HTML {
+func (v *DocumentView) link(name string, options ...Options) template.HTML {
 	return v.renderLink(name, v.stored(name), options...)
 }
 
@@ -489,12 +511,21 @@ func linkAttributes(stored map[string]any) map[string]any {
 
 // Image places an image editable; the "thumbnail" option picks a
 // thumbnail config for the public render, "title" is the drop hint.
-func (v *DocumentView) Image(name string, options ...Options) (template.HTML, error) {
+func (v *DocumentView) image(name string, options ...Options) (template.HTML, error) {
+	return v.renderImage(name, v.stored(name), options...)
+}
+
+func (v *DocumentView) renderImage(name string, data map[string]any, options ...Options) (template.HTML, error) {
 	thumbnail := v.optionString(options, "thumbnail")
-	data := v.stored(name)
 	hints := `data-tonkago-thumbnail="` + template.HTMLEscapeString(thumbnail) + `"`
 	if title := v.optionString(options, "title"); title != "" {
 		hints += ` data-tonkago-hint="` + template.HTMLEscapeString(title) + `"`
+	}
+	if folderID := optionText(v.option(options, "uploadFolderID")); folderID != "" {
+		hints += ` data-tonkago-upload-folder-id="` + template.HTMLEscapeString(folderID) + `"`
+	}
+	if uploadPath := optionText(v.option(options, "uploadPath")); uploadPath != "" {
+		hints += ` data-tonkago-upload-path="` + template.HTMLEscapeString(uploadPath) + `"`
 	}
 	assetURL := func(assetID string) string {
 		return v.assetFor(assetID, thumbnail)
@@ -512,6 +543,9 @@ func (v *DocumentView) Image(name string, options ...Options) (template.HTML, er
 		renderData[key] = value
 	}
 	assetID := stringOf(data["asset_id"])
+	if v.editmode && assetID == "" {
+		renderData["asset_placeholder"] = imagePlaceholderHTML
+	}
 	assetAlt := ""
 	if assetID != "" {
 		markup, resolvedAssetAlt, assetTitle, err := v.imageHTML(assetID, thumbnail,
@@ -523,6 +557,10 @@ func (v *DocumentView) Image(name string, options ...Options) (template.HTML, er
 		renderData["asset_alt"] = resolvedAssetAlt
 		renderData["asset_title"] = assetTitle
 		assetAlt = resolvedAssetAlt
+		renderData["asset_html"], err = v.decorateImageMarkup(markup, assetID, data)
+		if err != nil {
+			return "", fmt.Errorf("render image editable %q features: %w", name, err)
+		}
 	}
 	rendered := v.types.RenderWithSources("image", renderData, assetURL, nil, v.editmode)
 	if !v.editmode {
@@ -546,11 +584,193 @@ func (v *DocumentView) Image(name string, options ...Options) (template.HTML, er
 	return template.HTML("<span " + attrs + ">" + rendered + "</span>"), nil
 }
 
+// BrickDocumentView uses the brick's stored data with the shared editable renderer.
+type BrickDocumentView struct {
+	view *DocumentView
+	data map[string]any
+}
+
+// textView supplies a brick field to the same renderers used by page editables.
+func (b *BrickDocumentView) textView(name string) (*DocumentView, error) {
+	view := *b.view
+	view.editables = make(map[string]core.DocumentEditable)
+	if value, ok := b.data[name]; ok {
+		if _, isList := value.([]any); isList {
+			value = strings.Join(editables.AssetIDs(value), ",")
+		}
+		data, err := json.Marshal(map[string]any{"text": value})
+		if err != nil {
+			return nil, fmt.Errorf("brick editable %q: %w", name, err)
+		}
+		view.editables[name] = core.DocumentEditable{Name: name, Data: data}
+	}
+	return &view, nil
+}
+
+// Input places a brick text field using the shared input renderer.
+func (b *BrickDocumentView) input(name string, options ...Options) (template.HTML, error) {
+	view, err := b.textView(name)
+	if err != nil {
+		return "", err
+	}
+	return view.input(name, options...), nil
+}
+
+// Textarea places a brick text field using the shared textarea renderer.
+func (b *BrickDocumentView) textarea(name string, options ...Options) (template.HTML, error) {
+	view, err := b.textView(name)
+	if err != nil {
+		return "", err
+	}
+	return view.textarea(name, options...), nil
+}
+
+// Wysiwyg places a brick text field using the shared WYSIWYG renderer.
+func (b *BrickDocumentView) wysiwyg(name string, options ...Options) (template.HTML, error) {
+	view, err := b.textView(name)
+	if err != nil {
+		return "", err
+	}
+	return view.wysiwyg(name, options...)
+}
+
+// Select places a choice editable using the same options as a page.
+func (b *BrickDocumentView) selectBox(name string, options ...Options) (template.HTML, error) {
+	view, err := b.textView(name)
+	if err != nil {
+		return "", err
+	}
+	return view.selectBox(name, options...), nil
+}
+
+// Value returns the value of a brick field.
+func (b *BrickDocumentView) value(name string) any {
+	return b.data[name]
+}
+
+// Custom places a registered editable with its own named data payload.
+func (b *BrickDocumentView) custom(kind, name string, options ...Options) (template.HTML, error) {
+	view := *b.view
+	view.editables = make(map[string]core.DocumentEditable)
+	if value, ok := b.data[name]; ok {
+		data, isObject := value.(map[string]any)
+		if !isObject {
+			data = map[string]any{"text": value}
+		}
+		encoded, err := json.Marshal(data)
+		if err != nil {
+			return "", fmt.Errorf("brick editable %q: %w", name, err)
+		}
+		view.editables[name] = core.DocumentEditable{Name: name, Data: encoded}
+	}
+	return brickStorageMarker(view.custom(kind, name, options...), "object", b.view.editmode), nil
+}
+
+func brickStorageMarker(rendered template.HTML, storage string, editmode bool) template.HTML {
+	if !editmode {
+		return rendered
+	}
+	return template.HTML(strings.Replace(string(rendered), "data-tonkago-editable=", `data-tonkago-brick-storage="`+storage+`" data-tonkago-editable=`, 1))
+}
+
+// Link places a link from the named brick field. The flat option supports
+// existing bricks whose link properties are stored directly in brick data.
+func (b *BrickDocumentView) link(name string, options ...Options) template.HTML {
+	data, _ := b.data[name].(map[string]any)
+	flat, _ := b.view.option(options, "flat").(bool)
+	if flat {
+		data = b.data
+	}
+	storage := "object"
+	if flat {
+		storage = "flat"
+	}
+	return brickStorageMarker(b.view.renderLink(name, data, options...), storage, b.view.editmode)
+}
+
+// AssetImages renders the selected assets or the direct images in an explicitly
+// supplied folder using the same image renderer as image editables.
+func (v *DocumentView) assetImages(value any, options ...Options) ([]template.HTML, error) {
+	thumbnail := v.optionString(options, "thumbnail")
+	if thumbnail == "" {
+		thumbnail = "thumb"
+	}
+	ids := editables.AssetIDs(value)
+	folderValue := v.option(options, "folderID")
+	switch folderValue.(type) {
+	case nil, string, int, int32, int64, float64, json.Number:
+	default:
+		return nil, fmt.Errorf("invalid asset folder value of type %T", folderValue)
+	}
+	if folder := strings.TrimSpace(optionText(folderValue)); folder != "" {
+		id, err := strconv.ParseInt(folder, 10, 64)
+		if err != nil || id < 1 {
+			return nil, fmt.Errorf("invalid asset folder %q", folder)
+		}
+		if v.assetFolderImages == nil {
+			return nil, fmt.Errorf("asset folder lookup unavailable")
+		}
+		folderIDs, err := v.assetFolderImages(v.ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("load asset folder %s: %w", folder, err)
+		}
+		ids = make([]string, 0, len(folderIDs))
+		for _, assetID := range folderIDs {
+			ids = append(ids, strconv.FormatInt(assetID, 10))
+		}
+	}
+	pictures := make([]template.HTML, 0, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		picture, _, _, err := v.imageHTML(id, thumbnail, "", "")
+		if err != nil {
+			return nil, fmt.Errorf("render asset image %q: %w", id, err)
+		}
+		pictures = append(pictures, picture)
+	}
+	return pictures, nil
+}
+
+// AssetImages makes the document asset helper available to brick templates.
+func (b *BrickDocumentView) assetImages(value any, options ...Options) ([]template.HTML, error) {
+	return b.view.assetImages(value, options...)
+}
+
+// Image places the brick's image editable with explicit template options.
+func (b *BrickDocumentView) image(name string, options ...Options) (template.HTML, error) {
+	flat, _ := b.view.option(options, "flat").(bool)
+	data := make(map[string]any)
+	if flat {
+		for key, value := range b.data {
+			data[key] = value
+		}
+		data["asset_id"] = b.data[name]
+	} else if field, ok := b.data[name].(map[string]any); ok {
+		for key, value := range field {
+			data[key] = value
+		}
+	} else {
+		data["asset_id"] = b.data[name]
+	}
+	rendered, err := b.view.renderImage(name, data, options...)
+	if err != nil {
+		return "", err
+	}
+	storage := "object"
+	if flat {
+		storage = "flat"
+	}
+	return brickStorageMarker(rendered, storage, b.view.editmode), nil
+}
+
 // Select places a choice editable: in editmode a native select built
 // from the "store" option (list of [value, label] pairs, "defaultValue"
 // preselected); in the frontend nothing is rendered — read the value
-// with {{ .Doc.Value "name" }}.
-func (v *DocumentView) Select(name string, options ...Options) template.HTML {
+// with {{ .Doc.Editable.Value "name" }}.
+func (v *DocumentView) selectBox(name string, options ...Options) template.HTML {
 	if !v.editmode {
 		return ""
 	}
@@ -585,13 +805,13 @@ func (v *DocumentView) Select(name string, options ...Options) template.HTML {
 
 // Value returns the raw stored value of one editable (for select and
 // layout options).
-func (v *DocumentView) Value(name string) any {
+func (v *DocumentView) value(name string) any {
 	return v.stored(name)["text"]
 }
 
 // Area renders one brick area (areablock): editmode wraps it in the
 // tonkago-area marker with per-brick markers, public renders plain HTML.
-func (v *DocumentView) Area(name string) (template.HTML, error) {
+func (v *DocumentView) area(name string) (template.HTML, error) {
 	editable, ok := v.editables["areas:"+name]
 	if !ok {
 		editable = core.DocumentEditable{Name: "areas:" + name, Type: "block"}
@@ -621,128 +841,48 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 	for _, brick := range content.Bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
-		sourceData := make(map[string]any, len(data))
-		for key, value := range data {
-			sourceData[key] = value
-		}
-		if brickType == "link" {
-			data["tonkago_link_html"] = v.renderLink("label", data, Options{"class": "tonkago-link"})
-		}
-		thumbnail := ""
-		var thumbnailSetting bool
-		var folderImageIDs []int64
-		folderSelected := false
-		if definition, ok := v.bricks.Type(brickType); ok {
-			v.trackBrick(definition)
-			copyData := make(map[string]any, len(data))
-			for key, value := range data {
-				copyData[key] = value
-			}
-			data = copyData
-			for _, setting := range definition.Settings {
-				if setting.Type == "thumbnail" {
-					thumbnailSetting = true
-					if value, ok := data[setting.Name].(string); ok {
-						thumbnail = value
-					}
-				}
-			}
-			for _, setting := range definition.Settings {
-				if setting.Type != "asset_folder" {
-					continue
-				}
-				value, exists := data[setting.Name]
-				if !exists || value == nil {
-					continue
-				}
-				raw, ok := value.(string)
-				if !ok {
-					return "", fmt.Errorf("brick %s: invalid asset folder %s", brickType, setting.Name)
-				}
-				raw = strings.TrimSpace(raw)
-				if raw == "" {
-					continue
-				}
-				id, err := strconv.ParseInt(raw, 10, 64)
-				if err != nil || id < 1 {
-					return "", fmt.Errorf("brick %s: invalid asset folder %s", brickType, setting.Name)
-				}
-				if v.assetFolderImages == nil {
-					return "", fmt.Errorf("brick %s: asset folder lookup unavailable", brickType)
-				}
-				ids, err := v.assetFolderImages(v.ctx, id)
-				if err != nil {
-					return "", fmt.Errorf("brick %s asset folder %s: %w", brickType, setting.Name, err)
-				}
-				folderImageIDs = ids
-				folderSelected = true
-				urls := make([]string, 0, len(ids))
-				for _, assetID := range ids {
-					urls = append(urls, v.assetFor(strconv.FormatInt(assetID, 10), thumbnail))
-				}
-				data[setting.Name+"_urls"] = urls
-			}
-		}
-		if thumbnailSetting {
-			if thumbnail == "" {
-				thumbnail = "thumb"
-			}
-			if id := strings.TrimSpace(stringOf(data["asset_id"])); id != "" {
-				picture, assetAlt, assetTitle, err := v.imageHTML(id, thumbnail,
-					stringOf(data["alt"]), "")
-				if err != nil {
-					return "", fmt.Errorf("brick %s image: %w", brickType, err)
-				}
-				data["asset_thumbnail"] = picture
-				data["asset_alt"] = assetAlt
-				data["asset_title"] = assetTitle
-			}
-			if languages := v.assetLanguageChain(); len(languages) > 0 {
-				data["asset_languages"] = strings.Join(languages, ",")
-			}
-			ids := editables.AssetIDs(data["asset_ids"])
-			if folderSelected {
-				ids = ids[:0]
-				for _, id := range folderImageIDs {
-					ids = append(ids, strconv.FormatInt(id, 10))
-				}
-			}
-			var pictures []template.HTML
-			for _, id := range ids {
-				id = strings.TrimSpace(id)
-				if id == "" {
-					continue
-				}
-				picture, _, _, err := v.imageHTML(id, thumbnail, "", "")
-				if err != nil {
-					return "", fmt.Errorf("brick %s image: %w", brickType, err)
-				}
-				pictures = append(pictures, picture)
-			}
-			data["asset_thumbnails"] = pictures
-		}
 		if v.editmode {
 			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
 		} else {
 			builder.WriteString(`<div class="tonkago-brick-plain">`)
 		}
-		if v.editmode {
-			// In editmode, inject the JSON payload for the studio editor
-			if payload, err := json.Marshal(sourceData); err == nil {
-				data["tonkago_payload"] = string(payload)
-			}
-			builder.WriteString(v.bricks.RenderEditable(brickType, data, func(assetID string) string {
-				return v.assetFor(assetID, thumbnail)
-			}))
-		} else {
-			builder.WriteString(v.bricks.Render(brickType, data, func(assetID string) string {
-				return v.assetFor(assetID, thumbnail)
-			}))
+		rendered, err := v.brick(brickType, data)
+		if err != nil {
+			return "", err
 		}
+		builder.WriteString(string(rendered))
 		builder.WriteString(`</div>`)
 	}
 	builder.WriteString(`</div>`)
 	return template.HTML(builder.String()), nil
+}
+
+// Brick renders one brick using the same view as an area placement.
+func (v *DocumentView) brick(brickType string, source map[string]any) (template.HTML, error) {
+	sourceData := make(map[string]any, len(source))
+	for key, value := range source {
+		sourceData[key] = value
+	}
+	if definition, ok := v.bricks.Type(brickType); ok {
+		v.trackBrick(definition)
+	}
+	data := make(map[string]any, len(sourceData)+2)
+	for key, value := range sourceData {
+		data[key] = value
+	}
+	if v.editmode {
+		payload, err := json.Marshal(sourceData)
+		if err != nil {
+			return "", fmt.Errorf("encode brick %s: %w", brickType, err)
+		}
+		data["tonkago_payload"] = string(payload)
+	}
+	data["Doc"] = &BrickDocumentView{view: v, data: sourceData}
+	rendered, err := v.bricks.RenderBrick(brickType, data, v.editmode)
+	if err != nil {
+		return "", fmt.Errorf("render brick %s: %w", brickType, err)
+	}
+	return template.HTML(rendered), nil
 }
 
 func stringOf(value any) string {
@@ -838,19 +978,67 @@ func firstNonEmptyLocalized(values map[string]any) any {
 	return ""
 }
 
-// T resolves one translation text for the render language through the
+// translationText resolves one translation text for the render language through the
 // fallback chain (§5.2). Unknown keys render empty; with the debug
 // switch the key prefixes the text so missing translations are visible.
-func (v *DocumentView) T(key string) string {
+func (v *DocumentView) translationText(key string) string {
 	if v.languageSupport == nil {
 		return ""
 	}
+
 	for _, code := range v.languageSupport.Chain(v.languageSupport.Language) {
 		if text, ok := v.languageSupport.Texts[code][key]; ok {
 			return v.markTranslation(key, text)
 		}
 	}
 	return v.markTranslation(key, "")
+}
+
+// translate resolves and records an explicitly requested source text.
+func (v *DocumentView) translate(key string, domains ...string) (string, error) {
+	if v.languageSupport == nil {
+		return "", fmt.Errorf("translation support unavailable")
+	}
+	if v.languageSupport.LoadError != nil {
+		return "", fmt.Errorf("load translations: %w", v.languageSupport.LoadError)
+	}
+	if len(domains) > 1 {
+		return "", fmt.Errorf("translate accepts at most one domain")
+	}
+	domain := "messages"
+	if len(domains) == 1 {
+		domain = domains[0]
+	}
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 1024 || strings.ContainsRune(key, 0) || domain == "" {
+		return "", fmt.Errorf("invalid translation key or domain")
+	}
+	for _, code := range v.languageSupport.Chain(v.languageSupport.Language) {
+		if text, ok := v.languageSupport.DomainTexts[domain][code][key]; ok && text != "" {
+			return v.markTranslation(key, text), nil
+		}
+	}
+	if v.recordTranslation == nil {
+		return "", fmt.Errorf("translation recorder unavailable")
+	}
+	language := v.languageSupport.DefaultLanguage
+	if language == "" {
+		return "", fmt.Errorf("default translation language unavailable")
+	}
+	recordKey := domain + "\x00" + key
+	if !v.recordedTranslations[recordKey] {
+		if len(v.recordedTranslations) >= 128 {
+			return "", fmt.Errorf("too many missing translations in one render")
+		}
+		if err := v.recordTranslation(v.ctx, domain, key, language); err != nil {
+			return "", fmt.Errorf("register translation: %w", err)
+		}
+		if v.recordedTranslations == nil {
+			v.recordedTranslations = make(map[string]bool)
+		}
+		v.recordedTranslations[recordKey] = true
+	}
+	return v.markTranslation(key, key), nil
 }
 
 func (v *DocumentView) markTranslation(key, text string) string {
@@ -889,7 +1077,7 @@ func (v *DocumentView) numberOf(key string, options []Options) int64 {
 // "parent_id" and "path" filter identity columns; "order" is
 // "<field> asc|desc". Returns an empty list on errors so a broken
 // placement never takes the page down.
-func (v *DocumentView) Objects(classKey string, options ...Options) *ObjectList {
+func (v *DocumentView) objectList(classKey string, options ...Options) *ObjectList {
 	if v.objects == nil {
 		return &ObjectList{Items: []ObjectEntry{}}
 	}
@@ -954,7 +1142,7 @@ func (v *DocumentView) Objects(classKey string, options ...Options) *ObjectList 
 
 // ObjectByID returns one published object by id; nil when missing or
 // unpublished (templates check with {{ if . }}).
-func (v *DocumentView) ObjectByID(id any) *ObjectEntry {
+func (v *DocumentView) objectByID(id any) *ObjectEntry {
 	if v.objects == nil {
 		return nil
 	}
@@ -972,7 +1160,7 @@ func (v *DocumentView) ObjectByID(id any) *ObjectEntry {
 
 // ObjectByPath returns one published object by path; nil when missing
 // or unpublished.
-func (v *DocumentView) ObjectByPath(path string) *ObjectEntry {
+func (v *DocumentView) objectByPath(path string) *ObjectEntry {
 	if v.objects == nil {
 		return nil
 	}

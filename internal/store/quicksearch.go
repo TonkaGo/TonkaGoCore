@@ -18,6 +18,18 @@ type QuickSearchHit struct {
 	Published bool   `json:"published"`
 }
 
+// SelectorHit carries the subtype and class needed for a filtered picker.
+type SelectorHit struct {
+	Kind      string `json:"kind"`
+	ID        int64  `json:"id"`
+	Path      string `json:"path"`
+	Title     string `json:"title"`
+	Type      string `json:"type"`
+	ClassKey  string `json:"class_key,omitempty"`
+	ClassName string `json:"class_name,omitempty"`
+	Published bool   `json:"published"`
+}
+
 // QuickSearch runs the LIKE fallback across the three element trees.
 type QuickSearch struct {
 	queries *sqlc.Queries
@@ -25,6 +37,30 @@ type QuickSearch struct {
 
 func NewQuickSearch(queries *sqlc.Queries) *QuickSearch {
 	return &QuickSearch{queries: queries}
+}
+
+// SearchSelector applies subtype and class filters before pagination.
+func (r *QuickSearch) SearchSelector(ctx context.Context, kind, pattern string, types, classes []string, limit, offset int32) ([]SelectorHit, error) {
+	if types == nil {
+		types = []string{}
+	}
+	if classes == nil {
+		classes = []string{}
+	}
+	rows, err := r.queries.SearchSelectorElements(ctx, sqlc.SearchSelectorElementsParams{
+		Kind: kind, Pattern: pattern, Types: types, Classes: classes, MaxRows: limit, RowOffset: offset,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	hits := make([]SelectorHit, 0, len(rows))
+	for _, row := range rows {
+		hits = append(hits, SelectorHit{
+			Kind: row.Kind, ID: row.ID, Path: row.Path, Title: row.Title, Type: row.Type,
+			ClassKey: row.ClassKey, ClassName: row.ClassName, Published: row.Published,
+		})
+	}
+	return hits, nil
 }
 
 // Search returns up to limit hits per element kind (documents, assets,

@@ -97,7 +97,7 @@ func TestEmailTemplateSendsRenderedPublishedContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/emails/newsletter.html": {Data: []byte(`<html><body>{{ .Doc.Input "headline" }}</body></html>`)},
+		"site/emails/newsletter.html": {Data: []byte(`<html><body>{{ .Doc.Editable.Input "headline" }}</body></html>`)},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestEmailTemplateDraftPreviewAndPublish(t *testing.T) {
 	}
 	state.Editables = registry
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/emails/newsletter.html": {Data: []byte(`<html><body>{{ .Doc.Input "headline" }}{{ .Doc.Wysiwyg "content" }}</body></html>`)},
+		"site/emails/newsletter.html": {Data: []byte(`<html><body>{{ .Doc.Editable.Input "headline" }}{{ .Doc.Editable.Wysiwyg "content" }}</body></html>`)},
 	}, "")
 	if err != nil {
 		t.Fatal(err)

@@ -30,6 +30,7 @@ func TestAPIBrickFolderDependencies(t *testing.T) {
 	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
+
 	cookies, token := loggedInAPISession(t, handler)
 	var documentID, folderID, otherID int64
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id, key, path, type)

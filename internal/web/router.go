@@ -584,7 +584,7 @@ func mainDomainOf(site *core.Site) (string, bool) {
 func (s *SiteRenderer) languageSupport(ctx context.Context, language string) render.LanguageSupport {
 	languages, err := s.State.Languages.List(ctx)
 	if err != nil {
-		languages = nil
+		return render.LanguageSupport{Language: language, LoadError: fmt.Errorf("load languages: %w", err)}
 	}
 	return render.BuildLanguageSupport(languages,
 		func(code string) ([]core.Translation, error) {
@@ -615,6 +615,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
+	view.SetTranslationRecorder(s.State.Settings.RecordTranslation)
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
@@ -675,6 +676,12 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 			return nil, fmt.Errorf("asset service unavailable")
 		}
 		return s.State.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
+	})
+	view.SetAssetFolderAssets(func(ctx context.Context, id int64, recursive bool, kind string) ([]core.Asset, error) {
+		if s.State.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return s.State.Assets.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
 	})
 	data := map[string]any{
 		"Document": map[string]any{

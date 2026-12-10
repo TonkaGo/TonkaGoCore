@@ -12,6 +12,243 @@ servers:
   - url: /admin/api/v1
 
 paths:
+  /translations:
+    get:
+      summary: List translations in a domain, or list domains
+      operationId: listTranslations
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - in: query
+          name: domain
+          schema: { type: string, default: messages }
+        - in: query
+          name: language
+          schema: { type: string }
+        - in: query
+          name: domains
+          description: Set to true to return domain names instead of translations.
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Translation rows or domain names
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items: { $ref: "#/components/schemas/Translation" }
+                  - type: array
+                    items: { type: string }
+        "401": { description: Authentication required }
+    post:
+      summary: Create or replace one translation
+      operationId: upsertTranslation
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Translation" }
+      responses:
+        "204": { description: Saved }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { description: Authentication required }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      summary: Delete all languages of one key in a domain
+      operationId: deleteTranslation
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+        - in: query
+          name: domain
+          schema: { type: string, default: messages }
+        - in: query
+          name: key
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted }
+        "401": { description: Authentication required }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Translation not found }
+  /translations/export:
+    get:
+      summary: Export one translation domain as CSV or XLIFF
+      operationId: exportTranslations
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - in: query
+          name: domain
+          schema: { type: string, default: messages }
+        - in: query
+          name: format
+          schema: { type: string, enum: [csv, xliff], default: csv }
+        - in: query
+          name: language
+          description: Required for XLIFF.
+          schema: { type: string }
+      responses:
+        "200": { description: Translation file }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { description: Authentication required }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /translations/catalogs:
+    post:
+      summary: Reinstall the shipped translation catalogs
+      description: >-
+        Installs the shipped catalog rows (core studio texts, bundle
+        catalogs, brick manifest texts). Missing keys are added; with
+        overwrite=true existing catalog texts are replaced. Requires
+        settings.manage.
+      operationId: installTranslationCatalogs
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+        - in: query
+          name: overwrite
+          description: Replace existing catalog texts with the shipped defaults.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Number of installed rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  installed: { type: integer }
+        "401": { description: Authentication required }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /translations/import:
+    post:
+      summary: Import CSV or XLIFF into the selected domain
+      operationId: importTranslations
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+        - in: query
+          name: domain
+          schema: { type: string, default: messages }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200":
+          description: Import counts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported, skipped]
+                properties:
+                  imported: { type: integer }
+                  skipped: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { description: Authentication required }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /documents/{id}/brick-preview:
+    post:
+      summary: Render one unsaved brick for the document editor
+      operationId: previewBrick
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type: { type: string }
+                data: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Editmode brick markup
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [html]
+                properties:
+                  html: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Document or brick type not found }
+        "503": { description: Brick registry unavailable }
+  /search/selector:
+    get:
+      summary: Search selectable elements by kind, subtype and class
+      description: Requires list access at the root and view access for each returned element.
+      operationId: searchSelector
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: kind
+          required: true
+          schema: { type: string, enum: [asset, document, object] }
+        - in: query
+          name: type
+          description: Allowed subtypes; repeat for multiple values.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string }
+        - in: query
+          name: class
+          description: Allowed object class keys or names; repeat for multiple values.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string }
+        - in: query
+          name: limit
+          description: Maximum results, from 1 to 50. Invalid values use the default of 10.
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Matching, accessible elements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [kind, id, path, title, type, published]
+                  properties:
+                    kind: { type: string, enum: [asset, document, object] }
+                    id: { type: integer, format: int64 }
+                    path: { type: string }
+                    title: { type: string }
+                    type: { type: string }
+                    class_key: { type: string }
+                    class_name: { type: string }
+                    published: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { description: Authentication required }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: Selector search unavailable }
   /email-templates:
     get:
       summary: List theme email templates
@@ -408,6 +645,35 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /objects/reorder:
+    post:
+      summary: Reorder all children of one object-tree parent
+      description: Updates sort_index only; every sibling ID must be included exactly once and stays under the same parent.
+      operationId: reorderObjects
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parent_id: { type: integer, format: int64, nullable: true }
+                ids:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: { type: integer, format: int64 }
+              required: [ids]
+      responses:
+        "204": { description: Reordered }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /objects/{id}:
     get:
       summary: One object with class definition and version history
@@ -460,6 +726,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      summary: Patch object fields
+      description: >
+        Replaces the specified fields in the working state. For inherited
+        objects, when inheritance writes are enabled, only explicit overrides
+        are patched; a localized field's language map is replaced as a whole.
+        A null value explicitly clears the field rather than restoring inheritance.
+      operationId: patchObject
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - $ref: "#/components/parameters/CSRFToken"
+        - name: base_version
+          in: query
+          schema: { type: integer, minimum: 0 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResult"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
     delete:
       summary: Delete an object without children
       operationId: deleteObject
@@ -665,6 +965,14 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
+    Translation:
+      type: object
+      required: [key, language, text]
+      properties:
+        domain: { type: string, default: messages }
+        key: { type: string }
+        language: { type: string }
+        text: { type: string }
     SiteSettings:
       type: object
       properties:
@@ -749,6 +1057,9 @@ components:
       type: object
       properties:
         name: { type: string }
+        allow_inheritance:
+          type: boolean
+          description: Class opt-in for object inheritance, false when omitted; inherited writes are experimental and disabled by default.
         fields:
           type: array
           items: { $ref: "#/components/schemas/ClassField" }
@@ -809,8 +1120,9 @@ components:
         kind: { type: string, enum: [folder, object] }
         key: { type: string, minLength: 1, maxLength: 255 }
         parent_id: { type: integer, format: int64, nullable: true }
-        class: { type: string, description: Class name; required for objects }
-        data: { type: object, description: Field values; required for objects }
+        class: { type: string, description: Class name for ordinary objects; omitted for inherited objects }
+        data: { type: object, description: Field values or, for inherited objects, explicit overrides }
+        inherit_parent: { type: boolean, description: Create an inheriting child that uses the parent object's class; objects of a class with allow_inheritance under an object parent of the same class inherit automatically when omitted }
         sort_index: { type: integer }
     Object:
       type: object
@@ -822,6 +1134,7 @@ components:
         type: { type: string, enum: [folder, object] }
         class_id: { type: integer, format: int64, nullable: true }
         class_name: { type: string, nullable: true }
+        inherit_parent: { type: boolean }
         published: { type: boolean }
         data: { type: object }
         sort_index: { type: integer }
@@ -835,6 +1148,29 @@ components:
           allOf:
             - $ref: "#/components/schemas/ClassDefinition"
           nullable: true
+        inheritance:
+          type: object
+          description: >-
+            Present for inherited objects. The saved overrides, effective
+            working values, parent values and base version are read together.
+            Inherited writes are experimental and disabled by default.
+            Patch and move for inherited objects are not yet supported.
+          properties:
+            overrides: { type: object, additionalProperties: true }
+            effective_data: { type: object, additionalProperties: true }
+            parent_data: { type: object, additionalProperties: true }
+            origins:
+              type: object
+              description: Source object ID per field or per language for localized fields.
+              additionalProperties:
+                type: object
+                properties:
+                  object_id: { type: integer, format: int64 }
+                  languages:
+                    type: object
+                    additionalProperties: { type: integer, format: int64 }
+            base_version: { type: integer, minimum: 0 }
+          required: [overrides, effective_data, parent_data, origins, base_version]
         versions:
           type: array
           items:
@@ -855,9 +1191,10 @@ components:
       type: object
       properties:
         data: { type: object }
+        overrides: { type: object, description: Explicit overrides for an inherited object, instead of data }
         base_version: { type: integer, minimum: 0 }
         note: { type: string, nullable: true }
-      required: [data, base_version]
+      required: [base_version]
     BaseVersionRequest:
       type: object
       properties:
@@ -883,6 +1220,10 @@ components:
               name: { type: string }
               label: { type: string, nullable: true }
               type: { type: string, description: input | textarea | wysiwyg | asset | assetlist | link }
+              toolbar:
+                type: array
+                description: Optional WYSIWYG toolbar action names; an empty array hides all actions.
+                items: { type: string }
     WysiwygStyle:
       type: object
       properties:

@@ -5,6 +5,7 @@ package admin
 // fallback chains, like the public render.
 import (
 	"context"
+	"fmt"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/render"
@@ -14,7 +15,7 @@ import (
 func languageSupportForPreview(ctx context.Context, state *service.AppState, language string) render.LanguageSupport {
 	languages, err := state.Languages.List(ctx)
 	if err != nil {
-		languages = nil
+		return render.LanguageSupport{Language: language, LoadError: fmt.Errorf("load languages: %w", err)}
 	}
 	return render.BuildLanguageSupport(languages,
 		func(code string) ([]core.Translation, error) {

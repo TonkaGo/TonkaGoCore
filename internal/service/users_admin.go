@@ -126,7 +126,7 @@ func (s *UserService) ResetPassword(ctx context.Context, access core.UserAccess,
 // languageOrDefault fills the studio language of a new user.
 func languageOrDefault(language string) string {
 	if language == "" {
-		return "de"
+		return "en"
 	}
 	return language
 }

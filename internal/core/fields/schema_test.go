@@ -125,6 +125,25 @@ func TestNameIsOptionalInJSON(t *testing.T) {
 	}
 }
 
+func TestClassInheritanceOption(t *testing.T) {
+	for _, test := range []struct {
+		definition string
+		want       bool
+		valid      bool
+	}{
+		{`{"fields":[]}`, false, true},
+		{`{"fields":[],"allow_inheritance":true}`, true, true},
+		{`{"fields":[],"allow_inheritance":false}`, false, true},
+		{`{"fields":[],"allow_inheritance":"true"}`, false, false},
+		{`{"fields":[],"allow_inheritance":null}`, false, false},
+	} {
+		definition, err := ParseClassDefinition(jsonValue(t, test.definition))
+		if (err == nil) != test.valid || (err == nil && definition.AllowInheritance != test.want) {
+			t.Errorf("ParseClassDefinition(%s) = %+v, %v", test.definition, definition, err)
+		}
+	}
+}
+
 func TestParsesClassLayoutAndTranslationKeys(t *testing.T) {
 	definition, err := ParseClassDefinition(jsonValue(t, `{
 		"fields": [

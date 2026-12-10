@@ -8,8 +8,9 @@ type Setting struct {
 	Value json.RawMessage
 }
 
-// Translation is one shared translation text (translations table, §5.6).
+// Translation is one text in a translation domain.
 type Translation struct {
+	Domain   string
 	Key      string
 	Language string
 	Text     string

@@ -191,23 +191,60 @@ func (r *Registry) RenderEditable(key string, data map[string]any, assets assetU
 
 // RenderWithSources renders an instance with optional responsive asset sources.
 func (r *Registry) RenderWithSources(key string, data map[string]any, assets assetURL, sources []AssetSource, editmode bool) string {
-	r.mu.RLock()
-	view, ok := r.templates[key]
-	r.mu.RUnlock()
-	if !ok || view == nil {
-		return ""
+	rendered, err := r.RenderWithSourcesError(key, data, assets, sources, editmode)
+	if err != nil {
+		slog.Error("extension template failed", "type", key, "err", err)
 	}
+	return rendered
+}
+
+// RenderWithSourcesError reports template failures to callers that can propagate them.
+func (r *Registry) RenderWithSourcesError(key string, data map[string]any, assets assetURL, sources []AssetSource, editmode bool) (string, error) {
 	enriched := enrich(data, assets)
 	if len(sources) > 0 {
 		enriched["asset_sources"] = sources
 	}
 	enriched["editmode"] = editmode
-	var out bytes.Buffer
-	if err := view.Execute(&out, enriched); err != nil {
-		slog.Error("extension template failed", "type", key, "err", err)
-		return ""
+	return r.renderTemplate(key, enriched)
+}
+
+// RenderBrick executes a brick template without inferring data from field names.
+func (r *Registry) RenderBrick(key string, data map[string]any, editmode bool) (string, error) {
+	values := make(map[string]any, len(data)+1)
+	for name, value := range data {
+		values[name] = value
 	}
-	return out.String()
+	values["editmode"] = editmode
+	return r.renderTemplate(key, values)
+}
+
+func (r *Registry) renderTemplate(key string, data map[string]any) (string, error) {
+	r.mu.RLock()
+	view, ok := r.templates[key]
+	r.mu.RUnlock()
+	if !ok || view == nil {
+		return "", nil
+	}
+	var out bytes.Buffer
+	if err := view.Execute(&out, data); err != nil {
+		return "", fmt.Errorf("render extension %s: %w", key, err)
+	}
+	return out.String(), nil
+}
+
+// TemplateDict constructs option maps for document and extension templates.
+func TemplateDict(values ...any) map[string]any {
+	options := make(map[string]any, len(values)/2)
+	for i := 0; i+1 < len(values); i += 2 {
+		key, _ := values[i].(string)
+		options[key] = values[i+1]
+	}
+	return options
+}
+
+// TemplateSlice constructs lists for document and extension templates.
+func TemplateSlice(items ...any) []any {
+	return items
 }
 
 // enrich copies the data map and derives URL keys from asset fields.
@@ -253,6 +290,8 @@ func stringOf(value any) string {
 // AssetIDs normalizes the asset-list representations used by brick fields.
 func AssetIDs(value any) []string {
 	switch typed := value.(type) {
+	case []string:
+		return typed
 	case []any:
 		ids := make([]string, 0, len(typed))
 		for _, item := range typed {
@@ -352,6 +391,10 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 	names := make(map[string]bool, len(manifest.Fields)+len(manifest.Settings))
 	for _, field := range manifest.Fields {
 		names[field.Name] = true
+		if err := validateSelectorFilters(field); err != nil {
+			slog.Warn("extension field filter invalid, skipped", "type", key, "field", field.Name, "err", err)
+			return
+		}
 	}
 	hasThumbnailSetting := false
 	for _, setting := range manifest.Settings {
@@ -360,6 +403,10 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 			return
 		}
 		names[setting.Name] = true
+		if err := validateSelectorFilters(setting); err != nil {
+			slog.Warn("extension setting filter invalid, skipped", "type", key, "field", setting.Name, "err", err)
+			return
+		}
 		switch setting.Type {
 		case "select":
 			values := make(map[string]bool, len(setting.Options))
@@ -374,7 +421,7 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 				}
 				values[option.Value] = true
 			}
-		case "asset_folder", "thumbnail":
+		case "asset_folder", "thumbnail", "element":
 			if len(setting.Options) != 0 {
 				slog.Warn("extension setting has unexpected options, skipped", "type", key, "field", setting.Name)
 				return
@@ -391,13 +438,9 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 			return
 		}
 	}
-	for _, setting := range manifest.Settings {
-		if setting.Type == "asset_folder" && names[setting.Name+"_urls"] {
-			slog.Warn("extension folder URL key conflicts with a field, skipped", "type", key, "field", setting.Name)
-			return
-		}
-	}
 	view, err := template.New(key).Funcs(template.FuncMap{
+		"dict":  TemplateDict,
+		"slice": TemplateSlice,
 		// html marks a value as safe HTML (richtext/wysiwyg); everything
 		// else auto-escapes.
 		"html": func(value any) template.HTML {

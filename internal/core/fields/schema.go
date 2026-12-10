@@ -90,9 +90,10 @@ type LayoutNode struct {
 
 // ClassDefinition is a parsed class definition (ARCHITECTURE.md §7).
 type ClassDefinition struct {
-	Name   string            `json:"name,omitempty"`
-	Fields []FieldDefinition `json:"fields"`
-	Layout []LayoutNode      `json:"layout,omitempty"`
+	Name             string            `json:"name,omitempty"`
+	AllowInheritance bool              `json:"allow_inheritance,omitempty"`
+	Fields           []FieldDefinition `json:"fields"`
+	Layout           []LayoutNode      `json:"layout,omitempty"`
 }
 
 // reservedFieldNames collide with columns of the objects table.
@@ -238,8 +239,17 @@ func ParseClassDefinition(raw any) (ClassDefinition, error) {
 	if !ok {
 		return ClassDefinition{}, &SchemaError{Kind: KindNotAnObject}
 	}
-	if err := ensureKnownKeys(object, []string{"name", "fields", "layout"}, "class definition"); err != nil {
+	if err := ensureKnownKeys(object, []string{"name", "allow_inheritance", "fields", "layout"}, "class definition"); err != nil {
 		return ClassDefinition{}, err
+	}
+
+	var allowInheritance bool
+	if value, present := object["allow_inheritance"]; present {
+		var ok bool
+		allowInheritance, ok = value.(bool)
+		if !ok {
+			return ClassDefinition{}, invalidProperty("allow_inheritance", "must be a boolean")
+		}
 	}
 
 	var name string
@@ -311,7 +321,7 @@ func ParseClassDefinition(raw any) (ClassDefinition, error) {
 		}
 	}
 
-	return ClassDefinition{Name: name, Fields: fields, Layout: layout}, nil
+	return ClassDefinition{Name: name, AllowInheritance: allowInheritance, Fields: fields, Layout: layout}, nil
 }
 
 func parseField(raw any, index int) (FieldDefinition, error) {

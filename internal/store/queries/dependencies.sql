@@ -6,8 +6,11 @@ SELECT target_type, target_id, field_name FROM relations
 WHERE source_type = $1 AND source_id = $2;
 
 -- name: DependencyRequiredByViaRelations :many
-SELECT source_type, source_id, field_name FROM relations
-WHERE target_type = $1 AND target_id = $2;
+SELECT r.source_type, r.source_id, r.field_name FROM relations r
+WHERE r.target_type = $1 AND r.target_id = $2
+UNION
+SELECT 'object'::text AS source_type, l.source_id, l.field_name FROM object_live_relations l
+WHERE l.target_type = $1 AND l.target_id = $2;
 
 -- name: DependencyDocumentLinks :many
 SELECT id, path, link_document_id, link_asset_id FROM documents
@@ -64,6 +67,103 @@ JOIN jsonb_to_recordset(sqlc.arg(settings)::jsonb) AS definition(type text, fiel
   ON brick ->> 'type' = definition.type
 WHERE btrim(brick -> 'data' ->> definition.field) ~ '^\+?[0-9]+$'
   AND ltrim(ltrim(btrim(brick -> 'data' ->> definition.field), '+'), '0') <> '';
+
+-- name: DependencyBrickAssetRequires :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
+)
+SELECT DISTINCT e.name, ltrim(ltrim(btrim(ref.value), '+'), '0') AS asset_id
+FROM editables e
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array' THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset(sqlc.arg(fields)::jsonb) AS definition(type text, field text, field_type text)
+  ON brick ->> 'type' = definition.type
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN jsonb_typeof(brick -> 'data' -> definition.field) = 'object'
+    THEN brick -> 'data' -> definition.field ->> 'asset_id'
+    ELSE brick -> 'data' ->> definition.field END AS value
+  WHERE definition.field_type = 'asset'
+  UNION ALL
+  SELECT jsonb_array_elements_text(brick -> 'data' -> definition.field)
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'array'
+  UNION ALL
+  SELECT unnest(string_to_array(brick -> 'data' ->> definition.field, ','))
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'string'
+) ref
+WHERE btrim(ref.value) ~ '^\+?[0-9]+$'
+  AND ltrim(ltrim(btrim(ref.value), '+'), '0') <> '';
+
+-- name: DependencyBrickAssetRequiredBy :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
+)
+SELECT DISTINCT d.id, d.path, e.name
+FROM editables e JOIN documents d ON d.id = e.document_id
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array' THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset(sqlc.arg(fields)::jsonb) AS definition(type text, field text, field_type text)
+  ON brick ->> 'type' = definition.type
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN jsonb_typeof(brick -> 'data' -> definition.field) = 'object'
+    THEN brick -> 'data' -> definition.field ->> 'asset_id'
+    ELSE brick -> 'data' ->> definition.field END AS value
+  WHERE definition.field_type = 'asset'
+  UNION ALL
+  SELECT jsonb_array_elements_text(brick -> 'data' -> definition.field)
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'array'
+  UNION ALL
+  SELECT unnest(string_to_array(brick -> 'data' ->> definition.field, ','))
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'string'
+) ref
+WHERE btrim(ref.value) ~ '^\+?[0-9]+$'
+  AND ltrim(ltrim(btrim(ref.value), '+'), '0') = sqlc.arg(asset_id)::text;
+
+-- name: DependencyBrickElementRequires :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
+)
+SELECT DISTINCT e.name, COALESCE(brick -> 'data' -> definition.field ->> 'type', '')::text AS target_type,
+       COALESCE(brick -> 'data' -> definition.field ->> 'id', '')::text AS target_id
+FROM editables e
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array' THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset(sqlc.arg(settings)::jsonb) AS definition(type text, field text)
+  ON brick ->> 'type' = definition.type
+WHERE brick -> 'data' -> definition.field ->> 'type' IN ('asset', 'document', 'object')
+  AND brick -> 'data' -> definition.field ->> 'id' ~ '^[1-9][0-9]*$';
+
+-- name: DependencyBrickElementRequiredBy :many
+WITH editables AS (
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  FROM document_editables e WHERE e.name LIKE 'areas:%'
+  UNION ALL
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
+)
+SELECT DISTINCT d.id, d.path, e.name
+FROM editables e JOIN documents d ON d.id = e.document_id
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(e.data -> 'bricks') = 'array' THEN e.data -> 'bricks' ELSE '[]'::jsonb END
+) brick
+JOIN jsonb_to_recordset(sqlc.arg(settings)::jsonb) AS definition(type text, field text)
+  ON brick ->> 'type' = definition.type
+WHERE brick -> 'data' -> definition.field ->> 'type' = sqlc.arg(target_type)::text
+  AND brick -> 'data' -> definition.field ->> 'id' = sqlc.arg(target_id)::text;
 
 -- name: DependencyBrickFolderRequiredBy :many
 WITH editables AS (

@@ -128,10 +128,32 @@ func apiQuickSearch(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+func apiSelectorSearch(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.QuickSearch == nil || !state.QuickSearch.Enabled() {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Suche nicht aktiv.", nil)
+			return
+		}
+		query := r.URL.Query()
+		limit, _ := strconv.Atoi(query.Get("limit"))
+		hits, err := state.QuickSearch.SearchSelector(r.Context(), access, query.Get("kind"), query.Get("q"), query["type"], query["class"], limit)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, hits)
+	}
+}
+
 // registerSearchRoutes adds the search endpoints to the API router.
 func registerSearchRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/search/index", apiGlobalSearch(state))
 	api.Get("/search/quick", apiQuickSearch(state))
+	api.Get("/search/selector", apiSelectorSearch(state))
 	api.Post("/search/reindex", apiWithCSRF(state, apiReindexSearch(state)))
 	api.Get("/search/status", apiSearchStatus(state))
 }

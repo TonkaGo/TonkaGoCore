@@ -67,9 +67,9 @@ var (
 		FieldSelect:              {Type: FieldSelect, Validate: validateSelectField, RequiresOptions: true, Label: "Auswahl", Group: "Standard", EditorKind: EditorKindSelect},
 		FieldMultiselect:         {Type: FieldMultiselect, Validate: validateMultiselectField, RequiresOptions: true, Label: "Mehrfachauswahl", Group: "Standard", EditorKind: EditorKindSelect},
 		FieldAsset:               {Type: FieldAsset, Validate: validateAssetField, Label: "Asset", Group: "Standard", EditorKind: EditorKindReference},
-		FieldAssets:              {Type: FieldAssets, Validate: validateAssetsField, Label: "Assets", Group: "Standard", EditorKind: EditorKindCollection},
+		FieldAssets:              {Type: FieldAssets, Validate: validateAssetsField, Label: "Assets", Group: "Standard", EditorKind: EditorKindReference},
 		FieldRelation:            {Type: FieldRelation, Validate: validateRelationField, Label: "Referenz", Group: "Standard", EditorKind: EditorKindReference},
-		FieldRelations:           {Type: FieldRelations, Validate: validateRelationsField, Label: "Referenzen", Group: "Standard", EditorKind: EditorKindCollection},
+		FieldRelations:           {Type: FieldRelations, Validate: validateRelationsField, Label: "Referenzen", Group: "Standard", EditorKind: EditorKindReference},
 		FieldCollection:          {Type: FieldCollection, Validate: validateCollectionField, RequiresOptions: true, Label: "Feldsammlung", Group: "Standard", EditorKind: EditorKindCollection},
 	}
 )

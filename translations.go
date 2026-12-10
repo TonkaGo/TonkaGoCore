@@ -1,0 +1,46 @@
+package tonkago
+
+// Shipped translation catalogs (ARCHITECTURE.md §5.2): the studio UI
+// texts as CSV in the import dialect, embedded like MigrationsFS and
+// installed at startup. Missing keys are added only; overwriting stays
+// an explicit API action.
+
+import (
+	"embed"
+	"fmt"
+	"io/fs"
+	"os"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
+)
+
+//go:embed translations/studio-*.csv
+var translationCatalogFS embed.FS
+
+// StudioCatalogs parses the embedded studio translation catalogs.
+func StudioCatalogs() ([]core.Translation, error) {
+	entries, err := fs.Glob(translationCatalogFS, "translations/*.csv")
+	if err != nil {
+		return nil, fmt.Errorf("listing translation catalogs: %w", err)
+	}
+	if len(entries) == 0 {
+		return nil, fmt.Errorf("no translation catalogs embedded")
+	}
+	rows := make([]core.Translation, 0, 1024)
+	for _, entry := range entries {
+		data, err := translationCatalogFS.ReadFile(entry)
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", entry, err)
+		}
+		parsed, skipped, err := service.ParseTranslationCSVLax(data)
+		if err != nil {
+			return nil, fmt.Errorf("parsing %s: %w", entry, err)
+		}
+		if skipped > 0 {
+			fmt.Fprintf(os.Stderr, "warning: %s: skipped %d malformed rows\n", entry, skipped)
+		}
+		rows = append(rows, parsed...)
+	}
+	return rows, nil
+}

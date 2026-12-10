@@ -65,6 +65,10 @@ Klassendefinition; `Access.UserID == 0` führt Systemaktionen aus):
 - `SendMail` (veröffentlichtes E-Mail-Dokument mit `.Data` und
   expliziten Empfängern; Debug-Umleitung gilt)
 
+`DeleteObject` verweigert im regulären Host auch bei Systemaktionen das
+Löschen referenzierter Objekte. Im Admin ist erzwungenes Löschen weiterhin
+ausdrücklich möglich.
+
 ## Lebenszyklus-Hooks
 
 Events sind `Kind × Action` (document/object/asset ×
@@ -112,7 +116,7 @@ Verwendung, dedupliziert) — im Theme-Layout im `<head>` ausgeben.
 ## Custom-Editables platzieren
 
 Zusätzlich zu den festen Methoden (`.Input`, `.Textarea`, `.Wysiwyg`,
-`.Image`, `.Link`, …) platziert `.Doc.Custom "<type>" "<name>"` jeden
+`.Image`, `.Link`, …) platziert `.Doc.Editable.Custom "<type>" "<name>"` jeden
 Registry-Typ — auch Ordner-Erweiterungen aus
 `TONKAGO_EDITABLES_DIR` (Beispiel im Skeleton:
 `scripts/ext-demo-setup.sh` legt `demo_quote` an). Das Editable-Manifest

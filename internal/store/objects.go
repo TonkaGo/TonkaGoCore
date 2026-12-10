@@ -1,10 +1,15 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"reflect"
+	"sort"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -168,16 +173,73 @@ func (r *Objects) Create(ctx context.Context, object core.Object, firstVersion c
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
 
+	if err := lockObjectRelationTargets(ctx, queries, firstVersion); err != nil {
+		return core.Object{}, err
+	}
+
+	if object.InheritParent && firstVersion.Kind != "" {
+		if object.ParentID == nil || len(firstVersion.InheritanceExpected) == 0 {
+			return core.Object{}, fmt.Errorf("%w: inheritance precondition required", core.ErrConflict)
+		}
+		if err := lockAndCheckInheritance(ctx, queries, *object.ParentID, firstVersion.InheritanceExpected); err != nil {
+			return core.Object{}, err
+		}
+		parent := firstVersion.InheritanceExpected[0].Object
+		if parent.Type != core.ObjectTypeObject || parent.ClassID == nil || object.ClassID == nil || *parent.ClassID != *object.ClassID {
+			return core.Object{}, fmt.Errorf("%w: invalid inheritance parent", core.ErrConflict)
+		}
+		working := make(map[int64][]core.Relation, len(firstVersion.InheritanceWorking))
+		for _, snapshot := range firstVersion.InheritanceWorking {
+			if _, duplicate := working[snapshot.ObjectID]; duplicate {
+				return core.Object{}, fmt.Errorf("%w: duplicate working relation snapshot", core.ErrConflict)
+			}
+			working[snapshot.ObjectID] = snapshot.Relations
+		}
+		live := make(map[int64][]core.Relation, len(firstVersion.InheritanceLive))
+		for _, snapshot := range firstVersion.InheritanceLive {
+			if _, duplicate := live[snapshot.ObjectID]; duplicate {
+				return core.Object{}, fmt.Errorf("%w: duplicate live relation snapshot", core.ErrConflict)
+			}
+			live[snapshot.ObjectID] = snapshot.Relations
+		}
+		for _, snapshot := range firstVersion.InheritanceExpected {
+			workingRelations, found := working[snapshot.Object.ID]
+			if !found {
+				return core.Object{}, fmt.Errorf("%w: incomplete working relation snapshots", core.ErrConflict)
+			}
+			if err := mirrorRelations(ctx, queries, core.RelationTargetObject, snapshot.Object.ID, workingRelations); err != nil {
+				return core.Object{}, err
+			}
+			delete(working, snapshot.Object.ID)
+			relations, found := live[snapshot.Object.ID]
+			if snapshot.Object.Published != found {
+				return core.Object{}, fmt.Errorf("%w: incomplete live relation snapshots", core.ErrConflict)
+			}
+			if found {
+				if err := mirrorObjectLiveRelations(ctx, queries, snapshot.Object.ID, relations); err != nil {
+					return core.Object{}, err
+				}
+				delete(live, snapshot.Object.ID)
+			} else if err := queries.DeleteObjectLiveRelations(ctx, snapshot.Object.ID); err != nil {
+				return core.Object{}, mapError(err)
+			}
+		}
+		if len(live) != 0 || len(working) != 0 {
+			return core.Object{}, fmt.Errorf("%w: unexpected relation snapshot", core.ErrConflict)
+		}
+	}
+
 	row, err := queries.InsertObject(ctx, sqlc.InsertObjectParams{
-		ParentID:  object.ParentID,
-		Key:       object.Key,
-		Path:      object.Path,
-		Type:      object.Type,
-		ClassID:   object.ClassID,
-		Published: object.Published,
-		Data:      object.Data,
-		SortIndex: int32(object.SortIndex),
-		CreatedBy: object.CreatedBy,
+		ParentID:      object.ParentID,
+		Key:           object.Key,
+		Path:          object.Path,
+		Type:          object.Type,
+		ClassID:       object.ClassID,
+		InheritParent: object.InheritParent,
+		Published:     object.Published,
+		Data:          object.Data,
+		SortIndex:     int32(object.SortIndex),
+		CreatedBy:     object.CreatedBy,
 	})
 	if err != nil {
 		return core.Object{}, mapError(err)
@@ -196,6 +258,11 @@ func (r *Objects) Create(ctx context.Context, object core.Object, firstVersion c
 	}
 	if err := mirrorRelations(ctx, queries, core.RelationTargetObject, row.ID, firstVersion.Relations); err != nil {
 		return core.Object{}, err
+	}
+	if object.Published && firstVersion.Kind != "" {
+		if err := mirrorObjectLiveRelations(ctx, queries, row.ID, firstVersion.Relations); err != nil {
+			return core.Object{}, err
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -228,6 +295,78 @@ func (r *Objects) Get(ctx context.Context, id int64) (*core.Object, error) {
 	}
 	mapped := mapObject(row)
 	return &mapped, nil
+}
+
+// InheritanceChain reads all ancestors and their latest saved snapshots in a
+// single statement, so every node reflects the same database snapshot.
+func (r *Objects) InheritanceChain(ctx context.Context, id int64) ([]core.ObjectInheritanceSnapshot, error) {
+	rows, err := r.queries.GetObjectInheritanceChain(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("load object inheritance chain: %w", err)
+	}
+	result := make([]core.ObjectInheritanceSnapshot, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, mapInheritanceSnapshot(row))
+	}
+	return result, nil
+}
+
+func mapInheritanceSnapshot(row sqlc.GetObjectInheritanceChainRow) core.ObjectInheritanceSnapshot {
+	object := mapObject(row.Object)
+	object.Locked = row.Object.Locked
+	return core.ObjectInheritanceSnapshot{
+		Object:          object,
+		WorkingSnapshot: row.WorkingSnapshot,
+		WorkingVersion:  int(row.WorkingVersion),
+		ClassDefinition: row.ClassDefinition,
+		ClassKey:        row.ClassKey,
+		ClassName:       row.ClassName,
+	}
+}
+
+func lockAndCheckInheritance(ctx context.Context, queries *sqlc.Queries, objectID int64, expected []core.ObjectInheritanceSnapshot) error {
+	if len(expected) == 0 || expected[0].Object.ID != objectID {
+		return fmt.Errorf("%w: invalid inheritance precondition", core.ErrConflict)
+	}
+	objectIDs := make([]int64, 0, len(expected))
+	classIDs := make([]int64, 0, len(expected))
+	objects := make(map[int64]bool, len(expected))
+	classes := make(map[int64]bool, len(expected))
+	for _, node := range expected {
+		if objects[node.Object.ID] || node.Object.ClassID == nil {
+			return fmt.Errorf("%w: invalid inheritance chain", core.ErrConflict)
+		}
+		objects[node.Object.ID] = true
+		objectIDs = append(objectIDs, node.Object.ID)
+		if !classes[*node.Object.ClassID] {
+			classes[*node.Object.ClassID] = true
+			classIDs = append(classIDs, *node.Object.ClassID)
+		}
+	}
+	lockedClasses, err := queries.LockInheritanceClasses(ctx, classIDs)
+	if err != nil {
+		return fmt.Errorf("lock inheritance classes: %w", err)
+	}
+	lockedObjects, err := queries.LockInheritanceObjects(ctx, objectIDs)
+	if err != nil {
+		return fmt.Errorf("lock inheritance objects: %w", err)
+	}
+	if len(lockedClasses) != len(classIDs) || len(lockedObjects) != len(objectIDs) {
+		return fmt.Errorf("%w: inheritance chain changed", core.ErrConflict)
+	}
+	current, err := queries.GetObjectInheritanceChain(ctx, objectID)
+	if err != nil {
+		return fmt.Errorf("reload inheritance chain: %w", err)
+	}
+	if len(current) != len(expected) {
+		return fmt.Errorf("%w: inheritance chain changed", core.ErrConflict)
+	}
+	for i, row := range current {
+		if row.Cycle || !reflect.DeepEqual(mapInheritanceSnapshot(row), expected[i]) {
+			return fmt.Errorf("%w: inheritance chain changed", core.ErrConflict)
+		}
+	}
+	return nil
 }
 
 // ListChildren returns the children of a parent ordered by sort index and
@@ -283,12 +422,24 @@ func (r *Objects) SaveVersion(ctx context.Context, command core.ObjectVersionCom
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
 
+	if err := lockObjectRelationTargets(ctx, queries, command); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
+
+	if len(command.InheritanceExpected) > 0 {
+		if err := lockAndCheckInheritance(ctx, queries, command.ObjectID, command.InheritanceExpected); err != nil {
+			return core.ObjectVersionResult{}, err
+		}
+	}
 	locked, err := queries.LockObjectForUpdate(ctx, command.ObjectID)
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
 			return core.ObjectVersionResult{}, core.ErrNotFound
 		}
 		return core.ObjectVersionResult{}, mapError(err)
+	}
+	if locked.InheritParent && len(command.InheritanceExpected) == 0 {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: inheritance precondition required", core.ErrConflict)
 	}
 
 	latest, err := latestVersionNumber(ctx, queries, locked.ID)
@@ -355,9 +506,36 @@ func (r *Objects) SaveVersion(ctx context.Context, command core.ObjectVersionCom
 		}
 	}
 
-	if command.Kind != versioning.KindUnpublish {
+	if command.Kind == versioning.KindUnpublish {
+		hasChildren, err := queries.HasInheritedObjectChildren(ctx, &locked.ID)
+		if err != nil {
+			return core.ObjectVersionResult{}, mapError(err)
+		}
+		if locked.InheritParent || hasChildren {
+			if _, err := queries.DeleteRelationsForSource(ctx, sqlc.DeleteRelationsForSourceParams{
+				SourceType: core.RelationTargetObject, SourceID: locked.ID,
+			}); err != nil {
+				return core.ObjectVersionResult{}, mapError(err)
+			}
+			if err := queries.CopyObjectLiveRelationsToWorking(ctx, locked.ID); err != nil {
+				return core.ObjectVersionResult{}, mapError(err)
+			}
+			if err := queries.DeleteObjectLiveRelations(ctx, locked.ID); err != nil {
+				return core.ObjectVersionResult{}, mapError(err)
+			}
+		}
+	} else {
 		if err := mirrorRelations(ctx, queries, core.RelationTargetObject, locked.ID, command.Relations); err != nil {
 			return core.ObjectVersionResult{}, err
+		}
+		if command.Kind == versioning.KindPublish {
+			if err := mirrorObjectLiveRelations(ctx, queries, locked.ID, command.Relations); err != nil {
+				return core.ObjectVersionResult{}, err
+			}
+		} else if command.Kind == versioning.KindSave && !locked.Published {
+			if err := queries.DeleteObjectLiveRelations(ctx, locked.ID); err != nil {
+				return core.ObjectVersionResult{}, mapError(err)
+			}
 		}
 	}
 
@@ -365,6 +543,74 @@ func (r *Objects) SaveVersion(ctx context.Context, command core.ObjectVersionCom
 		return core.ObjectVersionResult{}, mapError(err)
 	}
 	return result, nil
+}
+
+func lockObjectRelationTargets(ctx context.Context, queries *sqlc.Queries, command core.ObjectVersionCommand) error {
+	type target struct {
+		kind string
+		id   int64
+		key  int64
+	}
+	unique := make(map[target]struct{})
+	add := func(relations []core.Relation) error {
+		for _, relation := range relations {
+			switch relation.TargetType {
+			case core.RelationTargetObject, core.RelationTargetAsset, core.RelationTargetDocument:
+			default:
+				return fmt.Errorf("%w: unknown relation target type %q", core.ErrInvalid, relation.TargetType)
+			}
+			if relation.TargetID <= 0 {
+				return fmt.Errorf("%w: invalid relation target", core.ErrInvalid)
+			}
+			unique[target{kind: relation.TargetType, id: relation.TargetID, key: core.RelationTargetLockKey(relation.TargetType, relation.TargetID)}] = struct{}{}
+		}
+		return nil
+	}
+	if err := add(command.Relations); err != nil {
+		return err
+	}
+	for _, snapshot := range command.InheritanceWorking {
+		if err := add(snapshot.Relations); err != nil {
+			return err
+		}
+	}
+	for _, snapshot := range command.InheritanceLive {
+		if err := add(snapshot.Relations); err != nil {
+			return err
+		}
+	}
+	targets := make([]target, 0, len(unique))
+	for target := range unique {
+		targets = append(targets, target)
+	}
+	sort.Slice(targets, func(i, j int) bool { return targets[i].key < targets[j].key })
+	for _, target := range targets {
+		locked, err := queries.TryLockRelationTarget(ctx, target.key)
+		if err != nil {
+			return fmt.Errorf("lock relation target: %w", mapError(err))
+		}
+		if !locked {
+			return fmt.Errorf("%w: relation target %s %d is being changed", core.ErrConflict, target.kind, target.id)
+		}
+	}
+	for _, target := range targets {
+		var err error
+		switch target.kind {
+		case core.RelationTargetObject:
+			_, err = queries.GetObjectByID(ctx, target.id)
+		case core.RelationTargetAsset:
+			_, err = queries.GetAssetByID(ctx, target.id)
+		case core.RelationTargetDocument:
+			_, err = queries.GetDocumentByID(ctx, target.id)
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("%w: relation target %s %d no longer exists", core.ErrConflict, target.kind, target.id)
+		}
+		if err != nil {
+			return fmt.Errorf("check relation target: %w", mapError(err))
+		}
+	}
+	return nil
 }
 
 // Delete removes an object row; ErrNotFound when it does not exist.
@@ -433,6 +679,31 @@ func (r *Objects) MoveObject(ctx context.Context, id int64, parentID *int64, new
 	return tx.Commit(ctx)
 }
 
+// Reorder writes the complete sibling order transactionally. Each object
+// must remain under the same parent; nil parentID means the root level.
+func (r *Objects) Reorder(ctx context.Context, parentID *int64, ids []int64) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	for index, id := range ids {
+		affected, err := queries.ReorderObject(ctx, sqlc.ReorderObjectParams{
+			ID:        id,
+			SortIndex: int32(index),
+			ParentID:  parentID,
+		})
+		if err != nil {
+			return mapError(err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("%w: Objekt %d gehört nicht unter diesen Elternteil", core.ErrConflict, id)
+		}
+	}
+	return tx.Commit(ctx)
+}
+
 // UpdateClassIdentity changes the display name and group of a class; the
 // key stays immutable.
 func (r *ObjectClasses) UpdateIdentity(ctx context.Context, id int64, name, groupName string) (core.ObjectClass, error) {
@@ -462,15 +733,45 @@ func (r *Objects) Search(ctx context.Context, term string) ([]core.Object, error
 	return mapObjects(rows), nil
 }
 
-// MigrateClassData applies field migrations to the object data of one
-// class in a single transaction (ARCHITECTURE.md §7).
-func (r *Objects) MigrateClassData(ctx context.Context, classID int64, operations []fields.MigrationOperation) error {
+// UpdateClassDefinition serializes schema changes with inherited writes and
+// applies the definition and data migration in the same transaction.
+func (r *Objects) UpdateClassDefinition(ctx context.Context, classID int64, expected, definition json.RawMessage, operations []fields.MigrationOperation, restrictInherited bool) (core.ObjectClass, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return mapError(err)
+		return core.ObjectClass{}, mapError(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
+	locked, err := queries.LockClassForInheritanceUpdate(ctx, classID)
+	if err != nil {
+		return core.ObjectClass{}, mapError(err)
+	}
+	if !bytes.Equal(locked.Definition, expected) {
+		return core.ObjectClass{}, fmt.Errorf("%w: Klassendefinition wurde zwischenzeitlich geändert", core.ErrConflict)
+	}
+	if restrictInherited {
+		inherited, err := queries.HasInheritedObjectsOfClass(ctx, &classID)
+		if err != nil {
+			return core.ObjectClass{}, mapError(err)
+		}
+		if inherited {
+			return core.ObjectClass{}, fmt.Errorf("%w: Feldänderungen oder das Abschalten der Vererbung sind bei vererbenden Objekten noch nicht möglich", core.ErrConflict)
+		}
+	}
+	updated, err := queries.UpdateObjectClass(ctx, sqlc.UpdateObjectClassParams{ID: classID, Definition: definition})
+	if err != nil {
+		return core.ObjectClass{}, mapError(err)
+	}
+	if err := migrateClassData(ctx, queries, classID, operations); err != nil {
+		return core.ObjectClass{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return core.ObjectClass{}, mapError(err)
+	}
+	return mapObjectClass(updated), nil
+}
+
+func migrateClassData(ctx context.Context, queries *sqlc.Queries, classID int64, operations []fields.MigrationOperation) error {
 	defaultLanguage := ""
 
 	for _, operation := range operations {
@@ -526,9 +827,6 @@ func (r *Objects) MigrateClassData(ctx context.Context, classID int64, operation
 		}
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return mapError(err)
-	}
 	return nil
 }
 
@@ -596,20 +894,36 @@ func mirrorRelations(ctx context.Context, queries *sqlc.Queries, sourceType stri
 	return nil
 }
 
+func mirrorObjectLiveRelations(ctx context.Context, queries *sqlc.Queries, sourceID int64, relations []core.Relation) error {
+	if err := queries.DeleteObjectLiveRelations(ctx, sourceID); err != nil {
+		return mapError(err)
+	}
+	for _, relation := range relations {
+		if err := queries.InsertObjectLiveRelation(ctx, sqlc.InsertObjectLiveRelationParams{
+			SourceID: sourceID, FieldName: relation.FieldName, TargetType: relation.TargetType,
+			TargetID: relation.TargetID, Position: int32(relation.Position),
+		}); err != nil {
+			return mapError(err)
+		}
+	}
+	return nil
+}
+
 func mapObject(row sqlc.Object) core.Object {
 	return core.Object{
-		ID:        row.ID,
-		ParentID:  row.ParentID,
-		Key:       row.Key,
-		Path:      row.Path,
-		Type:      row.Type,
-		ClassID:   row.ClassID,
-		Published: row.Published,
-		Data:      row.Data,
-		SortIndex: int(row.SortIndex),
-		CreatedBy: row.CreatedBy,
-		CreatedAt: row.CreatedAt.Time,
-		UpdatedAt: row.UpdatedAt.Time,
+		ID:            row.ID,
+		ParentID:      row.ParentID,
+		Key:           row.Key,
+		Path:          row.Path,
+		Type:          row.Type,
+		ClassID:       row.ClassID,
+		InheritParent: row.InheritParent,
+		Published:     row.Published,
+		Data:          row.Data,
+		SortIndex:     int(row.SortIndex),
+		CreatedBy:     row.CreatedBy,
+		CreatedAt:     row.CreatedAt.Time,
+		UpdatedAt:     row.UpdatedAt.Time,
 	}
 }
 

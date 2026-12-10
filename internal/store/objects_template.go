@@ -7,6 +7,7 @@ package store
 // validated against a strict pattern, every value is a parameter.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // identifierPattern whitelists field names and order columns.
@@ -30,11 +33,15 @@ var orderPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*( (asc|desc))?$`)
 func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error) {
 	result := core.ObjectListPage{Page: filter.Page, PerPage: filter.PerPage}
 
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return result, fmt.Errorf("begin template listing: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
 	// Resolve the class key first; unknown classes yield an empty page.
-	var classID int64
-	err := r.pool.QueryRow(ctx,
-		"SELECT id FROM object_classes WHERE key = $1", filter.ClassKey,
-	).Scan(&classID)
+	queries := r.queries.WithTx(tx)
+	class, err := queries.GetObjectClassByKey(ctx, filter.ClassKey)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return result, nil
@@ -42,8 +49,53 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 		return result, fmt.Errorf("resolve class %s: %w", filter.ClassKey, err)
 	}
 
-	where := " class_id = $1 AND published = true AND type = 'object'"
+	classID := class.ID
+	hasInheritance, err := queries.HasPublishedInheritedObjects(ctx, classID)
+	if err != nil {
+		return result, fmt.Errorf("check template inheritance: %w", err)
+	}
+
+	from := "objects"
+	cte := ""
 	args := []any{classID}
+	if hasInheritance {
+		var raw any
+		decoder := json.NewDecoder(bytes.NewReader(class.Definition))
+		decoder.UseNumber()
+		if err := decoder.Decode(&raw); err != nil {
+			return result, fmt.Errorf("decode template class definition: %w", err)
+		}
+		definition, err := fields.ParseClassDefinition(raw)
+		if err != nil {
+			return result, fmt.Errorf("parse template class definition: %w", err)
+		}
+		localized := make([]string, 0)
+		for _, field := range definition.Fields {
+			if field.Localized {
+				localized = append(localized, field.Name)
+			}
+		}
+		args = append(args, localized)
+		invalidChain, err := queries.HasInvalidPublishedInheritanceChain(ctx, classID)
+		if err != nil {
+			return result, fmt.Errorf("check template inheritance chain: %w", err)
+		}
+		if invalidChain {
+			return result, fmt.Errorf("%w: invalid inheritance chain", core.ErrConflict)
+		}
+		invalid, err := queries.HasInvalidPublishedInheritanceData(ctx, sqlc.HasInvalidPublishedInheritanceDataParams{
+			ClassID: classID, LocalizedFields: localized,
+		})
+		if err != nil {
+			return result, fmt.Errorf("validate template inheritance: %w", err)
+		}
+		if invalid {
+			return result, fmt.Errorf("%w: invalid inherited object data", core.ErrConflict)
+		}
+		cte = templateInheritanceCTE
+		from = "resolved_objects"
+	}
+	where := " class_id = $1 AND published = true AND type = 'object'"
 	condition := func(expression string, value any) {
 		args = append(args, value)
 		where += fmt.Sprintf(" AND %s = $%d", expression, len(args))
@@ -72,7 +124,7 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 
 	// Total for the pagination metadata.
 	var total int64
-	if err := r.pool.QueryRow(ctx, "SELECT count(*) FROM objects WHERE"+where, args...).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, cte+"SELECT count(*) FROM "+from+" WHERE"+where, args...).Scan(&total); err != nil {
 		return result, fmt.Errorf("count objects: %w", err)
 	}
 	result.Total = total
@@ -108,7 +160,7 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 	offset := (page - 1) * perPage
 
 	args = append(args, perPage, offset)
-	rows, err := r.pool.Query(ctx, `SELECT id, key, path, data, updated_at FROM objects WHERE`+where+
+	rows, err := tx.Query(ctx, cte+`SELECT id, key, path, data, updated_at FROM `+from+` WHERE`+where+
 		fmt.Sprintf(" ORDER BY %s LIMIT $%d OFFSET $%d", order, len(args)-1, len(args)), args...)
 	if err != nil {
 		return result, fmt.Errorf("list objects: %w", err)
@@ -134,6 +186,10 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 	if err := rows.Err(); err != nil {
 		return result, fmt.Errorf("iterate objects: %w", err)
 	}
+	rows.Close()
+	if err := tx.Commit(ctx); err != nil {
+		return result, fmt.Errorf("commit template listing: %w", err)
+	}
 
 	result.Page = page
 	result.PerPage = perPage
@@ -144,6 +200,24 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 	result.Pages = pages
 	return result, nil
 }
+
+const templateInheritanceCTE = `WITH RECURSIVE resolved_objects
+	(id, parent_id, key, path, type, class_id, published, data, updated_at) AS (
+	SELECT id, parent_id, key, path, type, class_id, published, data, updated_at
+	FROM objects
+	WHERE class_id = $1 AND published AND type = 'object' AND NOT inherit_parent
+	UNION ALL
+	SELECT child.id, child.parent_id, child.key, child.path, child.type, child.class_id, child.published,
+		parent.data || child.data || COALESCE((
+			SELECT jsonb_object_agg(entry.key,
+				CASE WHEN jsonb_typeof(parent.data -> entry.key) = 'object'
+					THEN (parent.data -> entry.key) || entry.value ELSE entry.value END)
+			FROM jsonb_each(child.data) AS entry
+			WHERE entry.key = ANY($2::text[]) AND jsonb_typeof(entry.value) = 'object'
+		), '{}'::jsonb), child.updated_at
+	FROM resolved_objects parent JOIN objects child ON child.parent_id = parent.id
+	WHERE child.class_id = $1 AND child.published AND child.type = 'object' AND child.inherit_parent
+) `
 
 // ObjectSummary is aliased here only for readability of the scan loop.
 type ObjectSummary = core.ObjectSummary
@@ -171,138 +245,53 @@ func splitOrder(order string) []string {
 // all), search across key/path/data, published filter, order and
 // pagination. Unlike the template listing it also serves unpublished
 // objects and exposes created_at/published.
-func (r *Objects) ListForStudio(ctx context.Context, filter core.ObjectGridFilter) (core.ObjectListPage, error) {
-	result := core.ObjectListPage{Page: filter.Page, PerPage: filter.PerPage}
-
-	where := " o.type = 'object'"
-	args := []any{}
-
-	if filter.ClassKey != "" {
-		var classID int64
-		err := r.pool.QueryRow(ctx,
-			"SELECT id FROM object_classes WHERE key = $1", filter.ClassKey,
-		).Scan(&classID)
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return result, nil
-			}
-			return result, fmt.Errorf("resolve class %s: %w", filter.ClassKey, err)
-		}
-		args = append(args, classID)
-		where += fmt.Sprintf(" AND o.class_id = $%d", len(args))
-	}
-	if filter.Published != nil {
-		args = append(args, *filter.Published)
-		where += fmt.Sprintf(" AND o.published = $%d", len(args))
-	}
-	if filter.Query != "" {
-		args = append(args, "%"+filter.Query+"%")
-		where += fmt.Sprintf(" AND (o.key ILIKE $%d OR o.path ILIKE $%d OR o.data::text ILIKE $%d)", len(args), len(args), len(args))
-	}
-
-	// Total for the pagination metadata.
-	var total int64
-	if err := r.pool.QueryRow(ctx, "SELECT count(*) FROM objects o WHERE"+where, args...).Scan(&total); err != nil {
-		return result, fmt.Errorf("count objects: %w", err)
-	}
-	result.Total = total
-
-	// Order: whitelist of identity columns, timestamps and jsonb fields.
-	order := "o.key ASC"
-	if orderPattern.MatchString(filter.Order) {
-		parts := splitOrder(filter.Order)
-		column, direction := parts[0], "ASC"
-		if len(parts) > 1 && parts[1] == "desc" {
-			direction = "DESC"
-		}
-		switch column {
-		case "id", "key", "path", "created_at", "updated_at":
-			order = "o." + column + " " + direction
-		default:
-			order = fmt.Sprintf("o.data->>'%s' %s", column, direction)
-		}
-	}
-
-	perPage := filter.PerPage
-	if perPage < 1 {
-		perPage = 25
-	}
-	if perPage > 100 {
-		perPage = 100
-	}
-	page := filter.Page
-	if page < 1 {
-		page = 1
-	}
-	offset := (page - 1) * perPage
-
-	args = append(args, perPage, offset)
-	rows, err := r.pool.Query(ctx, `SELECT o.id, o.key, o.path, c.key, o.published, o.data, o.created_at, o.updated_at
-		FROM objects o JOIN object_classes c ON c.id = o.class_id WHERE`+where+
-		fmt.Sprintf(" ORDER BY %s LIMIT $%d OFFSET $%d", order, len(args)-1, len(args)), args...)
-	if err != nil {
-		return result, fmt.Errorf("list objects: %w", err)
-	}
-	defer rows.Close()
-
-	result.Items = []core.ObjectSummary{}
-	for rows.Next() {
-		var (
-			item      core.ObjectSummary
-			data      []byte
-			createdAt time.Time
-			updatedAt time.Time
-		)
-		if err := rows.Scan(&item.ID, &item.Key, &item.Path, &item.ClassKey, &item.Published, &data, &createdAt, &updatedAt); err != nil {
-			return result, fmt.Errorf("scan object row: %w", err)
-		}
-		item.Data = json.RawMessage(data)
-		item.CreatedAt = createdAt
-		item.UpdatedAt = updatedAt
-		result.Items = append(result.Items, item)
-	}
-	if err := rows.Err(); err != nil {
-		return result, fmt.Errorf("iterate objects: %w", err)
-	}
-
-	result.Page = page
-	result.PerPage = perPage
-	pages := int(total) / perPage
-	if int(total)%perPage > 0 {
-		pages++
-	}
-	result.Pages = pages
-	return result, nil
+func (r *Objects) ListForStudio(ctx context.Context, access core.UserAccess, filter core.ObjectGridFilter) (core.ObjectListPage, error) {
+	return r.listWorkingForStudio(ctx, access, filter)
 }
 
 // ObjectForTemplate returns one published object by id or path
 // (nil when missing or unpublished).
 func (r *Objects) ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error) {
 	var (
-		item    core.ObjectSummary
-		classID int64
-		data    []byte
-		updated time.Time
+		item     core.ObjectSummary
+		classID  int64
+		data     []byte
+		updated  time.Time
+		inherits bool
 	)
 	var err error
 	if id != nil {
 		err = r.pool.QueryRow(ctx,
-			`SELECT o.id, o.key, o.path, o.class_id, o.data, o.updated_at, c.key
+			`SELECT o.id, o.key, o.path, o.class_id, o.data, o.updated_at, c.key, o.inherit_parent
 			 FROM objects o JOIN object_classes c ON c.id = o.class_id
 			 WHERE o.id = $1 AND o.published = true AND o.type = 'object'`, *id,
-		).Scan(&item.ID, &item.Key, &item.Path, &classID, &data, &updated, &item.ClassKey)
+		).Scan(&item.ID, &item.Key, &item.Path, &classID, &data, &updated, &item.ClassKey, &inherits)
 	} else {
 		err = r.pool.QueryRow(ctx,
-			`SELECT o.id, o.key, o.path, o.class_id, o.data, o.updated_at, c.key
+			`SELECT o.id, o.key, o.path, o.class_id, o.data, o.updated_at, c.key, o.inherit_parent
 			 FROM objects o JOIN object_classes c ON c.id = o.class_id
 			 WHERE o.path = $1 AND o.published = true AND o.type = 'object'`, path,
-		).Scan(&item.ID, &item.Key, &item.Path, &classID, &data, &updated, &item.ClassKey)
+		).Scan(&item.ID, &item.Key, &item.Path, &classID, &data, &updated, &item.ClassKey, &inherits)
 	}
 	if err != nil {
-		if err.Error() == "no rows in result set" {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("object for template: %w", err)
+	}
+	if inherits {
+		filter := core.ObjectListFilter{ClassKey: item.ClassKey, ID: &item.ID, Page: 1, PerPage: 1}
+		if id == nil {
+			filter.Path = path
+		}
+		page, err := r.ListForTemplate(ctx, filter)
+		if err != nil {
+			return nil, fmt.Errorf("resolve template object: %w", err)
+		}
+		if len(page.Items) == 0 {
+			return nil, nil
+		}
+		return &page.Items[0], nil
 	}
 	item.Published = true
 	item.Data = json.RawMessage(data)

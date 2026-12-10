@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/htmlsan"
@@ -49,13 +50,18 @@ type DocumentTreeStore interface {
 	CreateSite(ctx context.Context, site core.Site) (core.Site, error)
 }
 
-// DocumentVersionStore persists document versions (§5.7).
+// DocumentVersionStore persists document versions and autosave drafts
+// (§5.7).
 type DocumentVersionStore interface {
 	Insert(ctx context.Context, version versioning.Version) (versioning.Version, error)
 	Get(ctx context.Context, elementType core.ElementType, elementID int64, number int) (*versioning.Version, error)
 	List(ctx context.Context, elementType core.ElementType, elementID int64) ([]versioning.Version, error)
 	DeleteAll(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
 	DeleteDraftsForElement(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
+	UpsertDraft(ctx context.Context, draft versioning.Draft) error
+	GetDraft(ctx context.Context, elementType core.ElementType, elementID, userID int64) (*versioning.Draft, error)
+	DeleteDraft(ctx context.Context, elementType core.ElementType, elementID, userID int64) (bool, error)
+	DeleteDraftBefore(ctx context.Context, elementType core.ElementType, elementID, userID int64, before time.Time) (bool, error)
 }
 
 // DocumentService implements the document use cases: tree management,
@@ -72,6 +78,8 @@ type DocumentService struct {
 	bricks          BrickTypeLookup
 	brickAssets     brickAssetLookup
 	brickThumbnails brickThumbnailLookup
+	brickObjects    brickObjectLookup
+	brickClasses    brickClassLookup
 }
 
 // SetHooks wires the lifecycle hook registry (optional).
@@ -88,12 +96,25 @@ type brickThumbnailLookup interface {
 	GetByName(context.Context, string) (*core.ThumbnailConfig, error)
 }
 
+type brickObjectLookup interface {
+	Get(context.Context, core.UserAccess, int64) (*core.Object, error)
+}
+
+type brickClassLookup interface {
+	Get(context.Context, int64) (*core.ObjectClass, error)
+}
+
 func (s *DocumentService) SetBrickAssets(assets brickAssetLookup) {
 	s.brickAssets = assets
 }
 
 func (s *DocumentService) SetBrickThumbnails(thumbnails brickThumbnailLookup) {
 	s.brickThumbnails = thumbnails
+}
+
+func (s *DocumentService) SetBrickObjects(objects brickObjectLookup, classes brickClassLookup) {
+	s.brickObjects = objects
+	s.brickClasses = classes
 }
 
 // BrickTypeLookup resolves brick definitions; wysiwyg sanitizing inside
@@ -533,8 +554,118 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if err != nil {
 		return 0, err
 	}
+	// An explicit save discards autosave drafts that are not newer than
+	// this version; a concurrent newer autosave draft survives (rule 3).
+	if _, err := s.versions.DeleteDraftBefore(ctx, core.ElementDocument, id, userID, result.CreatedAt); err != nil {
+		return 0, err
+	}
 	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID)
 	return result.Number, nil
+}
+
+// SaveAutoSaveDraft upserts the calling user's autosave draft (rule 3,
+// §5.7): validated and sanitized like an explicit save, but without a
+// version, without changing the shared working draft and without save
+// hooks. The snapshot carries typed editable rows so the editor and the
+// preview can resume the draft directly.
+func (s *DocumentService) SaveAutoSaveDraft(ctx context.Context, access core.UserAccess, userID int64, id int64, editables []core.DocumentEditable) (*versioning.Draft, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
+		return nil, err
+	}
+	if document.Locked {
+		return nil, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
+		return nil, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
+	}
+	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+		return nil, err
+	}
+	if document.Type == core.DocumentTypeEmail {
+		for i := range editables {
+			editables[i].Data = normalizeEditableData(editables[i].Data)
+		}
+	}
+	s.sanitizeEditables(editables)
+	rows := make([]map[string]any, 0, len(editables))
+	for i := range editables {
+		editables[i].Data = normalizeEditableData(editables[i].Data)
+		var decoded any
+		if err := json.Unmarshal(editables[i].Data, &decoded); err != nil {
+			return nil, fmt.Errorf("decode editable %s: %w", editables[i].Name, err)
+		}
+		rows = append(rows, map[string]any{"name": editables[i].Name, "type": editables[i].Type, "data": decoded})
+	}
+	data, err := json.Marshal(map[string]any{"editables": rows})
+	if err != nil {
+		return nil, err
+	}
+	base := s.latestVersion(ctx, id)
+	if err := s.versions.UpsertDraft(ctx, versioning.Draft{
+		ElementType: core.ElementDocument,
+		ElementID:   id,
+		UserID:      userID,
+		BaseVersion: &base,
+		Snapshot:    data,
+	}); err != nil {
+		return nil, err
+	}
+	return s.versions.GetDraft(ctx, core.ElementDocument, id, userID)
+}
+
+// AutoSaveDraft returns the calling user's autosave draft, or nil when
+// none exists.
+func (s *DocumentService) AutoSaveDraft(ctx context.Context, access core.UserAccess, userID int64, id int64) (*versioning.Draft, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return s.versions.GetDraft(ctx, core.ElementDocument, id, userID)
+}
+
+// AutoSaveDraftEditables decodes the autosave draft snapshot into typed
+// editable rows for the GET endpoint and the preview overlay.
+func (s *DocumentService) AutoSaveDraftEditables(ctx context.Context, access core.UserAccess, userID int64, id int64) (*versioning.Draft, []core.DocumentEditable, error) {
+	draft, err := s.AutoSaveDraft(ctx, access, userID, id)
+	if err != nil || draft == nil {
+		return nil, nil, err
+	}
+	var body struct {
+		Editables []core.DocumentEditable `json:"editables"`
+	}
+	if err := json.Unmarshal(draft.Snapshot, &body); err != nil {
+		return nil, nil, fmt.Errorf("decode autosave draft: %w", err)
+	}
+	return draft, body.Editables, nil
+}
+
+// DiscardAutoSaveDraft removes the calling user's autosave draft
+// ("Entwurf verwerfen") and reports whether one existed.
+func (s *DocumentService) DiscardAutoSaveDraft(ctx context.Context, access core.UserAccess, userID int64, id int64) (bool, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if document == nil {
+		return false, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
+		return false, err
+	}
+	return s.versions.DeleteDraft(ctx, core.ElementDocument, id, userID)
 }
 
 // Publish writes the given editables to the live state and records a
@@ -632,6 +763,10 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		if err != nil {
 			return 0, err
 		}
+		// Publishing discards the user's stale autosave draft (rule 3).
+		if _, err := s.versions.DeleteDraftBefore(ctx, core.ElementDocument, id, userID, result.CreatedAt); err != nil {
+			return 0, err
+		}
 		if document.Type == core.DocumentTypeEmail {
 			if err := s.documents.ClearEditablesDraft(ctx, id); err != nil {
 				return 0, err
@@ -683,6 +818,10 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		Snapshot:      data,
 	})
 	if err != nil {
+		return 0, err
+	}
+	// Publishing discards the user's stale autosave draft (rule 3).
+	if _, err := s.versions.DeleteDraftBefore(ctx, core.ElementDocument, id, userID, result.CreatedAt); err != nil {
 		return 0, err
 	}
 	// Publish discards the working draft (rule 5).
@@ -1035,6 +1174,10 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 		Snapshot:      version.Snapshot,
 	})
 	if err != nil {
+		return 0, err
+	}
+	// A restore discards the user's stale autosave draft (rule 3).
+	if _, err := s.versions.DeleteDraftBefore(ctx, core.ElementDocument, id, userID, result.CreatedAt); err != nil {
 		return 0, err
 	}
 	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID)

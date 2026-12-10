@@ -268,19 +268,20 @@ type Notification struct {
 }
 
 type Object struct {
-	ID        int64
-	ParentID  *int64
-	Key       string
-	Path      string
-	Type      string
-	ClassID   *int64
-	Published bool
-	Data      []byte
-	SortIndex int32
-	CreatedBy *int64
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-	Locked    bool
+	ID            int64
+	ParentID      *int64
+	Key           string
+	Path          string
+	Type          string
+	ClassID       *int64
+	Published     bool
+	Data          []byte
+	SortIndex     int32
+	CreatedBy     *int64
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	Locked        bool
+	InheritParent bool
 }
 
 type ObjectClass struct {
@@ -291,6 +292,14 @@ type ObjectClass struct {
 	UpdatedAt  pgtype.Timestamptz
 	Key        string
 	GroupName  string
+}
+
+type ObjectLiveRelation struct {
+	SourceID   int64
+	FieldName  string
+	TargetType string
+	TargetID   int64
+	Position   int32
 }
 
 type PredefinedProperty struct {
@@ -395,6 +404,16 @@ type SiteDomain struct {
 	SiteID int64
 }
 
+type StudioLanguage struct {
+	Code string
+}
+
+type StudioTranslation struct {
+	Key      string
+	Language string
+	Text     string
+}
+
 type Tag struct {
 	ID        int64
 	Name      string
@@ -431,6 +450,7 @@ type Translation struct {
 	Key      string
 	Language string
 	Text     string
+	Domain   string
 }
 
 type User struct {

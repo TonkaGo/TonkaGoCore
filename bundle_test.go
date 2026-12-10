@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/tonkago/tonkago/bundle"
 )
 
 type testBundle struct{}
@@ -54,5 +56,26 @@ func TestWithBundleIgnoresNil(t *testing.T) {
 	WithBundle(nil)(options)
 	if len(options.bundles) != 0 {
 		t.Fatalf("bundles = %d, want 0", len(options.bundles))
+	}
+}
+
+type catalogBundle struct{}
+
+func (catalogBundle) Manifest() BundleManifest   { return BundleManifest{Key: "catalog"} }
+func (catalogBundle) AdminHandler() http.Handler { return nil }
+func (catalogBundle) Translations() []bundle.TranslationCatalog {
+	return []bundle.TranslationCatalog{
+		{Domain: "studio", Rows: []bundle.TranslationRow{{Key: "common.save", Language: "en", Text: "Save"}}},
+		{Domain: "shop", Rows: []bundle.TranslationRow{{Key: "checkout.title", Language: "en", Text: "Checkout"}}},
+	}
+}
+
+func TestCollectBundleCatalogs(t *testing.T) {
+	rows := collectBundleCatalogs([]Bundle{catalogBundle{}, testBundle{}})
+	if len(rows) != 2 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	if rows[0].Domain != "studio" || rows[0].Key != "common.save" || rows[1].Domain != "shop" {
+		t.Fatalf("rows = %+v", rows)
 	}
 }

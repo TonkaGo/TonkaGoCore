@@ -20,7 +20,7 @@ import (
 
 func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngine) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -51,6 +51,16 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		if len(draft) > 0 {
 			editables = draft
 		}
+		// The user's own autosave draft wins over the shared working
+		// draft (rule 3, §5.7).
+		ownDraft, own, err := state.Documents.AutoSaveDraftEditables(r.Context(), access, userID, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if ownDraft != nil && len(own) > 0 {
+			editables = overlayDraftEditables(editables, own)
+		}
 
 		templateName := document.Template
 		if templateName == "" {
@@ -58,20 +68,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		}
 		layoutName := "site/layout.html"
 
-		view := render.NewDocumentView(r.Context(), editables, state.Bricks, state.Editables, previewAssetURL, true, state.Objects)
-		view.SetLanguageSupport(languageSupportForPreview(r.Context(), state, document.Language))
-		view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
-			if state.Assets == nil {
-				return nil, fmt.Errorf("asset service unavailable")
-			}
-			return state.Assets.Get(ctx, access, id)
-		})
-		view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
-			if state.Assets == nil {
-				return nil, fmt.Errorf("asset service unavailable")
-			}
-			return state.Assets.FolderImages(ctx, access, id)
-		})
+		view := previewDocumentView(r.Context(), state, access, document.Language, editables)
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID":        document.ID,
@@ -80,8 +77,8 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 				"NavName":   document.NavName,
 				"Published": document.Published,
 			},
-			// editor-style placements: {{ .Doc.Input "headline" }},
-			// {{ .Doc.Area "content" }} with editmode markers.
+			// editor-style placements: {{ .Doc.Editable.Input "headline" }},
+			// {{ .Doc.Editable.Area "content" }} with editmode markers.
 			"Doc": view,
 			// Nested navigation so the preview shows the real page
 			// chrome (Unter-Seiten included).
@@ -121,10 +118,105 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 	}
 }
 
+func previewDocumentView(ctx context.Context, state *service.AppState, access core.UserAccess, language string, rows []core.DocumentEditable) *render.DocumentView {
+	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, true, state.Objects)
+	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))
+	view.SetTranslationRecorder(state.Settings.RecordTranslation)
+	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
+		if state.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return state.Assets.Get(ctx, access, id)
+	})
+	view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
+		if state.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return state.Assets.FolderImages(ctx, access, id)
+	})
+	view.SetAssetFolderAssets(func(ctx context.Context, id int64, recursive bool, kind string) ([]core.Asset, error) {
+		if state.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return state.Assets.FolderAssets(ctx, access, id, recursive, kind)
+	})
+	return view
+}
+
+func apiBrickPreview(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		document, err := state.Documents.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if document == nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			return
+		}
+		var request struct {
+			Type string         `json:"type"`
+			Data map[string]any `json:"data"`
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "invalid", "Ungültige Blockvorschau.", nil)
+			return
+		}
+		kind := request.Type
+		if state.Bricks == nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Bricks sind nicht verfügbar.", nil)
+			return
+		}
+		if _, ok := state.Bricks.Type(kind); !ok {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Brick-Typ nicht gefunden.", nil)
+			return
+		}
+		view := previewDocumentView(r.Context(), state, access, document.Language, nil)
+		result, err := view.Editable().Brick(kind, request.Data)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Robots-Tag", "noindex")
+		writeJSON(w, http.StatusOK, map[string]string{"html": string(result)})
+	}
+}
+
 // previewAssetURL uses the protected thumbnail endpoint for named presets.
 func previewAssetURL(assetID, thumbnail string) string {
 	if thumbnail != "" {
 		return "/admin/api/v1/assets/" + assetID + "/thumb/" + url.PathEscape(thumbnail)
 	}
 	return "/admin/api/v1/assets/" + assetID + "/content"
+}
+
+// overlayDraftEditables replaces editable data by name with the draft's
+// values, keeping the types of existing rows and appending draft-only
+// rows (the own autosave draft over the working chain).
+func overlayDraftEditables(rows []core.DocumentEditable, draft []core.DocumentEditable) []core.DocumentEditable {
+	merged := make([]core.DocumentEditable, len(rows), len(rows)+len(draft))
+	copy(merged, rows)
+	index := make(map[string]int, len(merged)+len(draft))
+	for i, row := range merged {
+		index[row.Name] = i
+	}
+	for _, row := range draft {
+		if i, ok := index[row.Name]; ok {
+			merged[i].Data = row.Data
+			continue
+		}
+		index[row.Name] = len(merged)
+		merged = append(merged, row)
+	}
+	return merged
 }

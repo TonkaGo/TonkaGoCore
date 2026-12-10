@@ -3,4 +3,6 @@
 {{ if .asset_html }}{{ .asset_html }}{{ else }}{{ if .asset_sources }}<picture>{{ range .asset_sources }}<source media="{{ .Media }}" srcset="{{ if .SrcSet }}{{ .SrcSet }}{{ else }}{{ .URL }}{{ end }}">{{ end }}{{ end }}<img src="{{ .asset_url }}"{{ if .asset_srcset }} srcset="{{ .asset_srcset }}"{{ end }} alt="{{ if .alt }}{{ .alt }}{{ else if .asset_alt }}{{ .asset_alt }}{{ else }}{{ .caption }}{{ end }}" title="{{ .asset_title }}" style="max-width:100%">{{ if .asset_sources }}</picture>{{ end }}{{ end }}
 {{ if .caption }}<figcaption>{{ .caption }}</figcaption>{{ end }}
 </figure>
+{{ else if .editmode }}
+{{ .asset_placeholder }}
 {{ end }}

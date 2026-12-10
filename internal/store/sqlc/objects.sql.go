@@ -106,7 +106,7 @@ func (q *Queries) DeleteObjectClass(ctx context.Context, id int64) (int64, error
 }
 
 const getObjectByID = `-- name: GetObjectByID :one
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE id = $1
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE id = $1
 `
 
 func (q *Queries) GetObjectByID(ctx context.Context, id int64) (Object, error) {
@@ -126,12 +126,13 @@ func (q *Queries) GetObjectByID(ctx context.Context, id int64) (Object, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locked,
+		&i.InheritParent,
 	)
 	return i, err
 }
 
 const getObjectByPath = `-- name: GetObjectByPath :one
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE path = $1
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE path = $1
 `
 
 func (q *Queries) GetObjectByPath(ctx context.Context, path string) (Object, error) {
@@ -151,6 +152,7 @@ func (q *Queries) GetObjectByPath(ctx context.Context, path string) (Object, err
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locked,
+		&i.InheritParent,
 	)
 	return i, err
 }
@@ -212,22 +214,165 @@ func (q *Queries) GetObjectClassByName(ctx context.Context, name string) (Object
 	return i, err
 }
 
+const getObjectInheritanceChain = `-- name: GetObjectInheritanceChain :many
+WITH RECURSIVE ancestors AS (
+    SELECT initial.id, ARRAY[initial.id]::bigint[] AS visited, false AS cycle, 0 AS depth
+    FROM objects initial WHERE initial.id = $1
+    UNION ALL
+    SELECT parent.id, ancestors.visited || parent.id,
+           parent.id = ANY(ancestors.visited), ancestors.depth + 1
+    FROM ancestors
+    JOIN objects child ON child.id = ancestors.id
+    JOIN objects parent ON parent.id = child.parent_id
+    WHERE child.inherit_parent AND NOT ancestors.cycle
+)
+SELECT o.id, o.parent_id, o.key, o.path, o.type, o.class_id, o.published, o.data, o.sort_index, o.created_by, o.created_at, o.updated_at, o.locked, o.inherit_parent, COALESCE(v.snapshot, o.data)::jsonb AS working_snapshot,
+       COALESCE(v.version_number, 0)::integer AS working_version,
+       c.definition AS class_definition, COALESCE(c.key, '')::text AS class_key,
+       COALESCE(c.name, '')::text AS class_name, ancestors.cycle
+FROM ancestors
+JOIN objects o ON o.id = ancestors.id
+LEFT JOIN object_classes c ON c.id = o.class_id
+LEFT JOIN LATERAL (
+    SELECT snapshot, version_number FROM versions
+    WHERE element_type = 'object' AND element_id = o.id
+    ORDER BY version_number DESC LIMIT 1
+) v ON true
+ORDER BY ancestors.depth
+`
+
+type GetObjectInheritanceChainRow struct {
+	Object          Object
+	WorkingSnapshot []byte
+	WorkingVersion  int32
+	ClassDefinition []byte
+	ClassKey        string
+	ClassName       string
+	Cycle           bool
+}
+
+func (q *Queries) GetObjectInheritanceChain(ctx context.Context, objectID int64) ([]GetObjectInheritanceChainRow, error) {
+	rows, err := q.db.Query(ctx, getObjectInheritanceChain, objectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetObjectInheritanceChainRow{}
+	for rows.Next() {
+		var i GetObjectInheritanceChainRow
+		if err := rows.Scan(
+			&i.Object.ID,
+			&i.Object.ParentID,
+			&i.Object.Key,
+			&i.Object.Path,
+			&i.Object.Type,
+			&i.Object.ClassID,
+			&i.Object.Published,
+			&i.Object.Data,
+			&i.Object.SortIndex,
+			&i.Object.CreatedBy,
+			&i.Object.CreatedAt,
+			&i.Object.UpdatedAt,
+			&i.Object.Locked,
+			&i.Object.InheritParent,
+			&i.WorkingSnapshot,
+			&i.WorkingVersion,
+			&i.ClassDefinition,
+			&i.ClassKey,
+			&i.ClassName,
+			&i.Cycle,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hasInvalidPublishedInheritanceChain = `-- name: HasInvalidPublishedInheritanceChain :one
+WITH RECURSIVE ancestors
+    (id, parent_id, class_id, inherit_parent, visited, cycle) AS (
+    SELECT o.id, o.parent_id, o.class_id, o.inherit_parent, ARRAY[o.id]::bigint[], false
+    FROM objects o
+    WHERE o.class_id = $1::bigint AND o.published AND o.type = 'object' AND o.inherit_parent
+    UNION ALL
+    SELECT p.id, p.parent_id, p.class_id, p.inherit_parent, a.visited || p.id, p.id = ANY(a.visited)
+    FROM ancestors a JOIN objects p ON p.id = a.parent_id
+    WHERE a.inherit_parent AND NOT a.cycle AND p.published AND p.type = 'object' AND p.class_id = a.class_id
+)
+SELECT EXISTS (
+    SELECT 1 FROM ancestors a LEFT JOIN objects p ON p.id = a.parent_id
+    WHERE a.cycle OR (a.inherit_parent AND
+        (p.id IS NULL OR p.type <> 'object' OR p.class_id IS DISTINCT FROM a.class_id))
+)::boolean
+`
+
+func (q *Queries) HasInvalidPublishedInheritanceChain(ctx context.Context, classID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, hasInvalidPublishedInheritanceChain, classID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const hasInvalidPublishedInheritanceData = `-- name: HasInvalidPublishedInheritanceData :one
+SELECT EXISTS (
+    SELECT 1 FROM objects o
+    WHERE o.class_id = $1::bigint AND o.published AND o.type = 'object' AND (
+        jsonb_typeof(o.data) <> 'object' OR EXISTS (
+            SELECT 1 FROM unnest($2::text[]) AS f(name)
+            WHERE o.data ? f.name AND jsonb_typeof(o.data -> f.name) NOT IN ('object', 'null')
+        )
+    )
+)::boolean
+`
+
+type HasInvalidPublishedInheritanceDataParams struct {
+	ClassID         int64
+	LocalizedFields []string
+}
+
+func (q *Queries) HasInvalidPublishedInheritanceData(ctx context.Context, arg HasInvalidPublishedInheritanceDataParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasInvalidPublishedInheritanceData, arg.ClassID, arg.LocalizedFields)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const hasPublishedInheritedObjects = `-- name: HasPublishedInheritedObjects :one
+SELECT EXISTS (
+    SELECT 1 FROM objects
+    WHERE class_id = $1::bigint
+      AND type = 'object' AND published AND inherit_parent
+)::boolean
+`
+
+func (q *Queries) HasPublishedInheritedObjects(ctx context.Context, classID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPublishedInheritedObjects, classID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertObject = `-- name: InsertObject :one
-INSERT INTO objects (parent_id, key, path, type, class_id, published, data, sort_index, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked
+INSERT INTO objects (parent_id, key, path, type, class_id, published, data, sort_index, created_by, inherit_parent)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent
 `
 
 type InsertObjectParams struct {
-	ParentID  *int64
-	Key       string
-	Path      string
-	Type      string
-	ClassID   *int64
-	Published bool
-	Data      []byte
-	SortIndex int32
-	CreatedBy *int64
+	ParentID      *int64
+	Key           string
+	Path          string
+	Type          string
+	ClassID       *int64
+	Published     bool
+	Data          []byte
+	SortIndex     int32
+	CreatedBy     *int64
+	InheritParent bool
 }
 
 func (q *Queries) InsertObject(ctx context.Context, arg InsertObjectParams) (Object, error) {
@@ -241,6 +386,7 @@ func (q *Queries) InsertObject(ctx context.Context, arg InsertObjectParams) (Obj
 		arg.Data,
 		arg.SortIndex,
 		arg.CreatedBy,
+		arg.InheritParent,
 	)
 	var i Object
 	err := row.Scan(
@@ -257,12 +403,13 @@ func (q *Queries) InsertObject(ctx context.Context, arg InsertObjectParams) (Obj
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locked,
+		&i.InheritParent,
 	)
 	return i, err
 }
 
 const listObjectChildren = `-- name: ListObjectChildren :many
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE parent_id = $1
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE parent_id = $1
 ORDER BY sort_index, key
 `
 
@@ -289,6 +436,7 @@ func (q *Queries) ListObjectChildren(ctx context.Context, parentID *int64) ([]Ob
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Locked,
+			&i.InheritParent,
 		); err != nil {
 			return nil, err
 		}
@@ -333,7 +481,7 @@ func (q *Queries) ListObjectClasses(ctx context.Context) ([]ObjectClass, error) 
 }
 
 const listRootObjects = `-- name: ListRootObjects :many
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE parent_id IS NULL
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE parent_id IS NULL
 ORDER BY sort_index, key
 `
 
@@ -360,6 +508,7 @@ func (q *Queries) ListRootObjects(ctx context.Context) ([]Object, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Locked,
+			&i.InheritParent,
 		); err != nil {
 			return nil, err
 		}
@@ -371,8 +520,62 @@ func (q *Queries) ListRootObjects(ctx context.Context) ([]Object, error) {
 	return items, nil
 }
 
+const lockInheritanceClasses = `-- name: LockInheritanceClasses :many
+SELECT id FROM object_classes
+WHERE id = ANY($1::bigint[])
+ORDER BY id
+FOR SHARE
+`
+
+func (q *Queries) LockInheritanceClasses(ctx context.Context, classIds []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockInheritanceClasses, classIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockInheritanceObjects = `-- name: LockInheritanceObjects :many
+SELECT id FROM objects
+WHERE id = ANY($1::bigint[])
+ORDER BY id
+FOR UPDATE
+`
+
+func (q *Queries) LockInheritanceObjects(ctx context.Context, objectIds []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockInheritanceObjects, objectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockObjectForUpdate = `-- name: LockObjectForUpdate :one
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects WHERE id = $1
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE id = $1
 FOR UPDATE
 `
 
@@ -393,6 +596,7 @@ func (q *Queries) LockObjectForUpdate(ctx context.Context, id int64) (Object, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locked,
+		&i.InheritParent,
 	)
 	return i, err
 }
@@ -541,6 +745,25 @@ func (q *Queries) MigrateWrapObjectField(ctx context.Context, arg MigrateWrapObj
 	return result.RowsAffected(), nil
 }
 
+const reorderObject = `-- name: ReorderObject :execrows
+UPDATE objects SET sort_index = $2, updated_at = now()
+WHERE id = $1 AND parent_id IS NOT DISTINCT FROM $3
+`
+
+type ReorderObjectParams struct {
+	ID        int64
+	SortIndex int32
+	ParentID  *int64
+}
+
+func (q *Queries) ReorderObject(ctx context.Context, arg ReorderObjectParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reorderObject, arg.ID, arg.SortIndex, arg.ParentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const searchObjectClasses = `-- name: SearchObjectClasses :many
 SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes
 WHERE name ILIKE $1
@@ -576,7 +799,7 @@ func (q *Queries) SearchObjectClasses(ctx context.Context, name string) ([]Objec
 }
 
 const searchObjects = `-- name: SearchObjects :many
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects
 WHERE key ILIKE $1 OR path ILIKE $1
 ORDER BY path LIMIT 20
 `
@@ -604,6 +827,7 @@ func (q *Queries) SearchObjects(ctx context.Context, key string) ([]Object, erro
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Locked,
+			&i.InheritParent,
 		); err != nil {
 			return nil, err
 		}
@@ -644,7 +868,7 @@ func (q *Queries) UpdateObjectClass(ctx context.Context, arg UpdateObjectClassPa
 const updateObjectContent = `-- name: UpdateObjectContent :one
 UPDATE objects SET data = $2, published = $3, updated_at = now()
 WHERE id = $1
-RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked
+RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent
 `
 
 type UpdateObjectContentParams struct {
@@ -670,6 +894,7 @@ func (q *Queries) UpdateObjectContent(ctx context.Context, arg UpdateObjectConte
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locked,
+		&i.InheritParent,
 	)
 	return i, err
 }

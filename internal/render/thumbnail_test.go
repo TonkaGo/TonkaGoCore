@@ -11,6 +11,22 @@ import (
 	"github.com/tonkago/tonkago/internal/editables"
 )
 
+func TestNamespacedTemplateAccess(t *testing.T) {
+	view := testView(t, nil, true)
+	parsed, err := template.New("ns").Funcs(TemplateFuncs()).Parse(
+		`{{ .Doc.Editable.Input "headline" }}|{{ $a := .Doc.Asset }}{{ with $a.Thumbnail 7 "hero" }}{{ .HTML (dict "alt" "x") }}{{ end }}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := parsed.Execute(&output, map[string]any{"Doc": view}); err != nil {
+		t.Fatalf("template execution: %v", err)
+	}
+	if !strings.Contains(output.String(), `data-tonkago-editable="headline"`) || !strings.Contains(output.String(), `alt="x"`) {
+		t.Fatalf("output = %q", output.String())
+	}
+}
+
 func TestThumbnailTemplateHTMLAndAttributes(t *testing.T) {
 	view := testView(t, nil, false)
 	view.SetResponsiveAssetSources(func(_ context.Context, id, name string) (AssetSources, error) {
@@ -25,11 +41,11 @@ func TestThumbnailTemplateHTMLAndAttributes(t *testing.T) {
 			}},
 		}, nil
 	})
-	thumbnail, err := view.Thumbnail(7, "hero")
+	thumbnail, err := view.thumbnail(7, "hero")
 	if err != nil {
 		t.Fatal(err)
 	}
-	parsed, err := template.New("example").Funcs(TemplateFuncs()).Parse(`{{$thumb := .Doc.Thumbnail .Image "hero"}}{{ $thumb.HTML (dict "alt" "Titel") }}`)
+	parsed, err := template.New("example").Funcs(TemplateFuncs()).Parse(`{{$thumb := .Doc.Asset.Thumbnail .Image "hero"}}{{ $thumb.HTML (dict "alt" "Titel") }}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,25 +95,25 @@ func TestThumbnailTemplateHTMLAndAttributes(t *testing.T) {
 
 func TestThumbnailErrorsAndDataAttributes(t *testing.T) {
 	view := testView(t, nil, false)
-	if _, err := view.Thumbnail(-1, "hero"); err == nil {
+	if _, err := view.thumbnail(-1, "hero"); err == nil {
 		t.Fatal("invalid asset ID accepted")
 	}
 
-	if _, err := view.Thumbnail(2.5, "hero"); err == nil {
+	if _, err := view.thumbnail(2.5, "hero"); err == nil {
 		t.Fatal("fractional asset ID accepted")
 	}
-	large, err := view.Thumbnail(float64(1_000_000), "hero")
+	large, err := view.thumbnail(float64(1_000_000), "hero")
 	if err != nil || large.URL != "/thumb/hero/1000000" {
 		t.Fatalf("numeric ID = %+v, %v", large, err)
 	}
-	if _, err := view.Thumbnail(7, ""); err == nil {
+	if _, err := view.thumbnail(7, ""); err == nil {
 		t.Fatal("empty config accepted")
 	}
 	lookupErr := errors.New("unavailable")
 	view.SetResponsiveAssetSources(func(context.Context, string, string) (AssetSources, error) {
 		return AssetSources{}, lookupErr
 	})
-	if _, err := view.Thumbnail(7, "hero"); !errors.Is(err, lookupErr) {
+	if _, err := view.thumbnail(7, "hero"); !errors.Is(err, lookupErr) {
 		t.Fatalf("lookup error = %v", err)
 	}
 	thumbnail := Thumbnail{URL: "/thumb/hero/7", SrcSet: "/thumb/hero/7?density=2 2x"}

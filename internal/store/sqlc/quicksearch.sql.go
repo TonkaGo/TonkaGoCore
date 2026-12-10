@@ -124,7 +124,7 @@ func (q *Queries) QuickSearchDocuments(ctx context.Context, arg QuickSearchDocum
 }
 
 const quickSearchObjects = `-- name: QuickSearchObjects :many
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked FROM objects
+SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects
 WHERE key ILIKE $1::text
    OR path ILIKE $1::text
    OR data::text ILIKE $1::text
@@ -159,6 +159,90 @@ func (q *Queries) QuickSearchObjects(ctx context.Context, arg QuickSearchObjects
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Locked,
+			&i.InheritParent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchSelectorElements = `-- name: SearchSelectorElements :many
+SELECT 'asset'::text AS kind, a.id, a.path, a.filename AS title, a.type,
+       ''::text AS class_key, ''::text AS class_name, false AS published
+FROM assets a
+WHERE $3::text = 'asset'
+  AND (a.filename ILIKE $4::text OR a.path ILIKE $4::text)
+  AND (cardinality($5::text[]) = 0 OR a.type = ANY($5::text[]))
+UNION ALL
+SELECT 'document'::text, d.id, d.path, d.key, d.type,
+       ''::text, ''::text, d.published
+FROM documents d
+WHERE $3::text = 'document'
+  AND (d.key ILIKE $4::text OR d.path ILIKE $4::text OR d.seo_title ILIKE $4::text)
+  AND (cardinality($5::text[]) = 0 OR d.type = ANY($5::text[]))
+UNION ALL
+SELECT 'object'::text, o.id, o.path, o.key, o.type,
+       COALESCE(c.key, ''), COALESCE(c.name, ''), o.published
+FROM objects o LEFT JOIN object_classes c ON c.id = o.class_id
+WHERE $3::text = 'object'
+  AND (o.key ILIKE $4::text OR o.path ILIKE $4::text)
+  AND (cardinality($5::text[]) = 0 OR o.type = ANY($5::text[]))
+  AND (cardinality($6::text[]) = 0
+       OR c.key = ANY($6::text[]) OR c.name = ANY($6::text[]))
+ORDER BY path
+LIMIT $2::int OFFSET $1::int
+`
+
+type SearchSelectorElementsParams struct {
+	RowOffset int32
+	MaxRows   int32
+	Kind      string
+	Pattern   string
+	Types     []string
+	Classes   []string
+}
+
+type SearchSelectorElementsRow struct {
+	Kind      string
+	ID        int64
+	Path      string
+	Title     string
+	Type      string
+	ClassKey  string
+	ClassName string
+	Published bool
+}
+
+func (q *Queries) SearchSelectorElements(ctx context.Context, arg SearchSelectorElementsParams) ([]SearchSelectorElementsRow, error) {
+	rows, err := q.db.Query(ctx, searchSelectorElements,
+		arg.RowOffset,
+		arg.MaxRows,
+		arg.Kind,
+		arg.Pattern,
+		arg.Types,
+		arg.Classes,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchSelectorElementsRow{}
+	for rows.Next() {
+		var i SearchSelectorElementsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ID,
+			&i.Path,
+			&i.Title,
+			&i.Type,
+			&i.ClassKey,
+			&i.ClassName,
+			&i.Published,
 		); err != nil {
 			return nil, err
 		}

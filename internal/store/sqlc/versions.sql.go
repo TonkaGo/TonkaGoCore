@@ -65,6 +65,32 @@ func (q *Queries) DeleteDraft(ctx context.Context, arg DeleteDraftParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const deleteDraftBefore = `-- name: DeleteDraftBefore :execrows
+DELETE FROM version_drafts
+WHERE element_type = $1 AND element_id = $2 AND user_id = $3
+  AND updated_at <= $4
+`
+
+type DeleteDraftBeforeParams struct {
+	ElementType string
+	ElementID   int64
+	UserID      int64
+	UpdatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) DeleteDraftBefore(ctx context.Context, arg DeleteDraftBeforeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDraftBefore,
+		arg.ElementType,
+		arg.ElementID,
+		arg.UserID,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteDraftsForElement = `-- name: DeleteDraftsForElement :execrows
 DELETE FROM version_drafts
 WHERE element_type = $1 AND element_id = $2

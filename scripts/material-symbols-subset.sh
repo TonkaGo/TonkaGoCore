@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NAMES="folder,folder_open,image,description,extension,link,link_off,home,inventory_2,category,lock,lock_open,search,close,settings,delete,edit,add,upload_file,note_add,create_new_folder,content_copy,content_paste,cut,undo,redo,format_bold,format_italic,format_underlined,strikethrough_s,format_align_left,format_align_center,format_align_right,format_align_justify,format_list_numbered,format_list_bulleted,format_indent_increase,format_indent_decrease,format_quote,format_clear,arrow_upward,arrow_downward,publish,save,visibility,history,more_vert,drag_indicator,warning,check_circle,error,chevron_right,expand_more,grid_view,view_list,rename,drive_file_move,unfold_more,open_in_new,tab,public,mail"
+NAMES="folder,folder_open,image,description,extension,link,link_off,home,inventory_2,category,lock,lock_open,search,close,settings,delete,edit,add,upload_file,note_add,create_new_folder,content_copy,content_paste,cut,undo,redo,format_bold,format_italic,format_underlined,strikethrough_s,format_align_left,format_align_center,format_align_right,format_align_justify,format_list_numbered,format_list_bulleted,format_indent_increase,format_indent_decrease,format_quote,format_clear,arrow_upward,arrow_downward,publish,save,visibility,history,more_vert,drag_indicator,warning,check_circle,error,chevron_right,expand_more,grid_view,view_list,rename,drive_file_move,unfold_more,open_in_new,tab,public,mail,subdirectory_arrow_left,subdirectory_arrow_right"
 
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 TEXT=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$NAMES")

@@ -7,6 +7,7 @@ package render
 // language, not per key.
 
 import (
+	"fmt"
 	"github.com/tonkago/tonkago/internal/core"
 )
 
@@ -25,9 +26,10 @@ func BuildLanguageSupport(
 	language string,
 ) LanguageSupport {
 	support := LanguageSupport{
-		Language:  language,
-		Fallbacks: map[string][]string{},
-		Texts:     map[string]map[string]string{},
+		Language:    language,
+		Fallbacks:   map[string][]string{},
+		Texts:       map[string]map[string]string{},
+		DomainTexts: map[string]map[string]map[string]string{},
 	}
 	defaultLanguage := ""
 	for _, entry := range languages {
@@ -46,12 +48,29 @@ func BuildLanguageSupport(
 		}
 		loaded[code] = true
 		rows, err := textsByLanguage(code)
-		if err != nil || len(rows) == 0 {
+		if err != nil {
+			support.LoadError = fmt.Errorf("language %s: %w", code, err)
+			continue
+		}
+		if len(rows) == 0 {
 			continue
 		}
 		texts := make(map[string]string, len(rows))
 		for _, row := range rows {
-			texts[row.Key] = row.Text
+			domain := row.Domain
+			if domain == "" {
+				domain = "messages"
+			}
+			if support.DomainTexts[domain] == nil {
+				support.DomainTexts[domain] = map[string]map[string]string{}
+			}
+			if support.DomainTexts[domain][code] == nil {
+				support.DomainTexts[domain][code] = map[string]string{}
+			}
+			support.DomainTexts[domain][code][row.Key] = row.Text
+			if domain == "messages" {
+				texts[row.Key] = row.Text
+			}
 		}
 		support.Texts[code] = texts
 	}

@@ -1,15 +1,15 @@
 {{ define "content" }}
 <h1 class="page-headline">
-  {{ .Doc.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}
+  {{ .Doc.Editable.Input "headline" (dict "placeholder" "Überschrift eingeben...") }}
 </h1>
 {{ if .Doc.Editmode }}
-<div class="admin-settings">Hintergrund: {{ .Doc.Select "bg_color" (dict "store" (slice (slice "white" "Weißer Hintergrund") (slice "gray" "Grauer Hintergrund")) "defaultValue" "white") }}</div>
+<div class="admin-settings">Hintergrund: {{ .Doc.Editable.Select "bg_color" (dict "store" (slice (slice "white" "Weißer Hintergrund") (slice "gray" "Grauer Hintergrund")) "defaultValue" "white") }}</div>
 {{ end }}
-<div class="two-col{{ if eq (.Doc.Value "bg_color") "gray" }} two-col--gray{{ end }}">
-  <div>{{ .Doc.Area "content" }}</div>
+<div class="two-col{{ if eq (.Doc.Editable.Value "bg_color") "gray" }} two-col--gray{{ end }}">
+  <div>{{ .Doc.Editable.Area "content" }}</div>
   <div>
-    {{ .Doc.Wysiwyg "sidebar_text" (dict "placeholder" "Hier steht der Fließtext...") }}
-    {{ .Doc.Area "sidebar" }}
+    {{ .Doc.Editable.Wysiwyg "sidebar_text" (dict "placeholder" "Hier steht der Fließtext...") }}
+    {{ .Doc.Editable.Area "sidebar" }}
   </div>
 </div>
 {{ end }}

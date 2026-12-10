@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"html/template"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,18 +62,18 @@ func testView(t *testing.T, editables []core.DocumentEditable, editmode bool) *D
 
 func TestInputRendersStoredValue(t *testing.T) {
 	view := testView(t, editableRows(row("headline", "input", map[string]any{"text": "Willkommen"})), false)
-	got := string(view.Input("headline"))
+	got := string(view.input("headline"))
 	if !contains(got, "Willkommen") {
 		t.Fatalf("input = %q", got)
 	}
-	if missing := string(view.Input("other")); missing != "" {
+	if missing := string(view.input("other")); missing != "" {
 		t.Fatalf("unset input = %q", missing)
 	}
 }
 
 func TestInputEditmodeMarker(t *testing.T) {
 	view := testView(t, editableRows(row("headline", "input", map[string]any{"text": "Titel"})), true)
-	got := string(view.Input("headline", Options{"placeholder": "Überschrift eingeben..."}))
+	got := string(view.input("headline", Options{"placeholder": "Überschrift eingeben..."}))
 	for _, want := range []string{
 		`data-tonkago-editable="headline"`,
 		`data-tonkago-type="input"`,
@@ -84,9 +86,162 @@ func TestInputEditmodeMarker(t *testing.T) {
 	}
 }
 
+func TestWysiwygToolbarOption(t *testing.T) {
+	edit := testView(t, nil, true)
+	standard, err := edit.wysiwyg("body")
+	if err != nil || strings.Contains(string(standard), "data-tonkago-toolbar") {
+		t.Fatalf("default toolbar = %s, %v", standard, err)
+	}
+	markup, err := edit.wysiwyg("body", Options{"toolbar": []string{"bold", "internalLink"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(markup), `data-tonkago-toolbar="[&#34;bold&#34;,&#34;internalLink&#34;]"`) {
+		t.Fatalf("toolbar marker missing: %s", markup)
+	}
+	tmpl, err := template.New("page").Funcs(TemplateFuncs()).Parse(`{{ .Editable.Wysiwyg "body" (dict "toolbar" (slice "bold" "internalLink")) }}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rendered strings.Builder
+	if err := tmpl.Execute(&rendered, edit); err != nil || !strings.Contains(rendered.String(), `data-tonkago-toolbar="[&#34;bold&#34;,&#34;internalLink&#34;]"`) {
+		t.Fatalf("template toolbar = %s, %v", rendered.String(), err)
+	}
+	empty, err := edit.wysiwyg("body", Options{"toolbar": []string{}})
+	if err != nil || !strings.Contains(string(empty), `data-tonkago-toolbar="[]"`) {
+		t.Fatalf("empty toolbar = %s, %v", empty, err)
+	}
+	escaped, err := edit.wysiwyg("body", Options{"toolbar": []string{`"><script>alert(1)</script>`}})
+	if err != nil || strings.Contains(string(escaped), "<script>") || strings.Contains(string(escaped), `"><script`) {
+		t.Fatalf("unsafe toolbar attribute = %s, %v", escaped, err)
+	}
+	if _, err := edit.wysiwyg("body", Options{"toolbar": make(chan int)}); err == nil {
+		t.Fatal("unserializable toolbar accepted")
+	}
+	public := testView(t, editableRows(row("body", "wysiwyg", map[string]any{"text": "<p>Text</p>"})), false)
+	result, err := public.wysiwyg("body", Options{"toolbar": []string{"bold"}})
+	if err != nil || strings.Contains(string(result), "data-tonkago-toolbar") {
+		t.Fatalf("public output = %s, %v", result, err)
+	}
+}
+
+func TestBrickTextEditablesUsePageRenderers(t *testing.T) {
+	for _, editmode := range []bool{false, true} {
+		view := testView(t, editableRows(
+			row("title", "input", map[string]any{"text": `Titel & Text`}),
+			row("body", "wysiwyg", map[string]any{"text": `<p>Text</p>`}),
+		), editmode)
+		brick := &BrickDocumentView{view: view, data: map[string]any{
+			"title": `Titel & Text`, "body": `<p>Text</p>`,
+		}}
+		input, err := brick.input("title", Options{"placeholder": "Titel"})
+		if err != nil || input != view.input("title", Options{"placeholder": "Titel"}) {
+			t.Fatalf("brick input = %q, %v", input, err)
+		}
+		textarea, err := brick.textarea("title")
+		if err != nil || textarea != view.textarea("title") {
+			t.Fatalf("brick textarea = %q, %v", textarea, err)
+		}
+		options := Options{"toolbar": []string{"bold"}}
+		want, err := view.wysiwyg("body", options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := brick.wysiwyg("body", options)
+		if err != nil || got != want {
+			t.Fatalf("brick wysiwyg = %q, %v; want %q", got, err, want)
+		}
+		missing, err := brick.input("missing")
+		if err != nil || missing != view.input("missing") {
+			t.Fatalf("missing brick input = %q, %v", missing, err)
+		}
+	}
+}
+
+func TestBrickTextEditableReportsInvalidData(t *testing.T) {
+	view := testView(t, nil, true)
+	brick := &BrickDocumentView{view: view, data: map[string]any{"title": make(chan int)}}
+	if _, err := brick.input("title"); err == nil {
+		t.Fatal("unserializable brick data accepted")
+	}
+}
+
+func TestBrickCustomEditableUsesNamedPayload(t *testing.T) {
+	view := testView(t, nil, true)
+	brick := &BrickDocumentView{view: view, data: map[string]any{"title": map[string]any{"text": "Test"}}}
+	result, err := brick.custom("input", "title")
+	if err != nil || !strings.Contains(string(result), `data-tonkago-brick-storage="object"`) || !strings.Contains(string(result), "Test") {
+		t.Fatalf("brick custom = %s, %v", result, err)
+	}
+}
+
+func TestAssetImagesValidatesExplicitFolderAndAcceptsStringLists(t *testing.T) {
+	view := testView(t, nil, false)
+	images, err := view.assetImages([]string{"4", "5"})
+	if err != nil || len(images) != 2 || !strings.Contains(string(images[0]), "/thumb/thumb/4") {
+		t.Fatalf("images = %v, %v", images, err)
+	}
+	if _, err := view.assetImages(nil, Options{"folderID": true}); err == nil {
+		t.Fatal("invalid folder value accepted")
+	}
+}
+
+func TestBrickLinksUseNamedOrExplicitFlatData(t *testing.T) {
+	view := testView(t, nil, true)
+	brick := &BrickDocumentView{view: view, data: map[string]any{
+		"first":  map[string]any{"label": "First", "target": "/first"},
+		"second": map[string]any{"label": "Second", "target": "/second"},
+		"label":  "Legacy", "target": "/legacy",
+	}}
+	for _, spec := range []struct {
+		name, target, storage string
+		options               Options
+	}{
+		{"first", "/first", "object", nil},
+		{"second", "/second", "object", nil},
+		{"label", "/legacy", "flat", Options{"flat": true}},
+	} {
+		output := string(brick.link(spec.name, spec.options))
+		if !strings.Contains(output, spec.target) || !strings.Contains(output, `data-tonkago-brick-storage="`+spec.storage+`"`) {
+			t.Fatalf("brick link %s = %s", spec.name, output)
+		}
+	}
+}
+
+func TestAreaRendersExplicitBrickTextEditable(t *testing.T) {
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "text")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "brick.json"), []byte(`{"key":"text","fields":[{"name":"body","type":"wysiwyg"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{ .Doc.Editable.Wysiwyg "body" (dict "toolbar" (slice "bold")) }}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := editablesLoader.LoadAreaBricks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := testView(t, editableRows(row("areas:content", "block", map[string]any{"bricks": []any{
+		map[string]any{"type": "text", "data": map[string]any{"body": "<p>Alt</p>"}},
+	}})), true)
+	view.bricks = registry
+	output, err := view.area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`data-tonkago-editable="body"`, `data-tonkago-type="wysiwyg"`, `data-tonkago-toolbar="[&#34;bold&#34;]"`, "<p>Alt</p>"} {
+		if !strings.Contains(string(output), want) {
+			t.Fatalf("brick output missing %q: %s", want, output)
+		}
+	}
+}
+
 func TestImageThumbnailOption(t *testing.T) {
 	view := testView(t, editableRows(row("teaser_image", "image", map[string]any{"asset_id": "7", "caption": "Alt"})), false)
-	image, err := view.Image("teaser_image", Options{"thumbnail": "content"})
+	image, err := view.image("teaser_image", Options{"thumbnail": "content"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +256,7 @@ func TestImageThumbnailOption(t *testing.T) {
 
 	// Editmode carries the drop hint and the asset id.
 	edit := testView(t, editableRows(row("teaser_image", "image", map[string]any{"asset_id": "7"})), true)
-	markedHTML, err := edit.Image("teaser_image", Options{"title": "Bild hierher ziehen"})
+	markedHTML, err := edit.image("teaser_image", Options{"title": "Bild hierher ziehen"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +279,7 @@ func TestImageUsesAssetMetadataAndEditableAltOverride(t *testing.T) {
 		return view
 	}
 
-	rendered, err := newView("", false).Image("hero")
+	rendered, err := newView("", false).image("hero")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +292,7 @@ func TestImageUsesAssetMetadataAndEditableAltOverride(t *testing.T) {
 		t.Fatalf("legacy image link still rendered: %q", rendered)
 	}
 
-	override, err := newView("Editable-Alt", true).Image("hero")
+	override, err := newView("Editable-Alt", true).image("hero")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +350,7 @@ func TestImageBrickUsesSharedAssetMarkup(t *testing.T) {
 	view.SetAssetLookup(func(_ context.Context, id int64) (*core.Asset, error) {
 		return &core.Asset{ID: id, Metadata: json.RawMessage(`{"alt":{"de":"Asset-Alt"},"title":"Asset-Titel"}`)}, nil
 	})
-	output, err := view.Area("content")
+	output, err := view.area("content")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +392,7 @@ func TestLinkBrickUsesSharedLinkEditable(t *testing.T) {
 	})), bricks, types, func(id, thumbnail string) string {
 		return "/thumb/" + thumbnail + "/" + id
 	}, true, nil)
-	output, err := view.Area("content")
+	output, err := view.area("content")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +430,7 @@ func TestRichtextBrickRendersWysiwygMarker(t *testing.T) {
 			"data": map[string]any{"text": "<p>Formatierten Text</p>"},
 		}},
 	})), bricks, types, nil, true, nil)
-	output, err := view.Area("content")
+	output, err := view.area("content")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,6 +447,62 @@ func TestRichtextBrickRendersWysiwygMarker(t *testing.T) {
 	}
 }
 
+func TestWysiwygBrickRendersSharedWysiwygMarker(t *testing.T) {
+	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	types, err := editablesLoader.LoadEditables("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := NewDocumentView(context.Background(), editableRows(row("areas:content", "block", map[string]any{
+		"bricks": []any{map[string]any{
+			"type": "wysiwyg",
+			"data": map[string]any{"text": "<p>Formatierter Brick-Text</p>"},
+		}},
+	})), bricks, types, nil, true, nil)
+	output, err := view.area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(output)
+	for _, expected := range []string{
+		`class="tonkago-editable-wysiwyg"`,
+		`data-tonkago-editable="text"`,
+		`data-tonkago-type="wysiwyg"`,
+		`<p>Formatierter Brick-Text</p>`,
+	} {
+		if !strings.Contains(got, expected) {
+			t.Fatalf("WYSIWYG brick missing %q in %q", expected, got)
+		}
+	}
+}
+
+func TestStarterTextBricksUseSharedEditables(t *testing.T) {
+	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, editmode := range []bool{false, true} {
+		for _, kind := range []string{"headline", "richtext", "wysiwyg"} {
+			t.Run(fmt.Sprintf("%s/editmode=%t", kind, editmode), func(t *testing.T) {
+				view := testView(t, editableRows(row("areas:content", "block", map[string]any{
+					"bricks": []any{map[string]any{"type": kind, "data": map[string]any{"text": "Gespeicherter Text"}}},
+				})), editmode)
+				view.bricks = bricks
+				output, err := view.area("content")
+				if err != nil || !strings.Contains(string(output), "Gespeicherter Text") {
+					t.Fatalf("brick output = %q, %v", output, err)
+				}
+				if strings.Contains(string(output), `data-tonkago-editable="text"`) != editmode {
+					t.Fatalf("unexpected edit marker: %s", output)
+				}
+			})
+		}
+	}
+}
+
 func TestImageRendersResponsivePictureSources(t *testing.T) {
 	view := testView(t, editableRows(row("hero", "image", map[string]any{"asset_id": "7"})), false)
 	view.SetResponsiveAssetSources(func(context.Context, string, string) (AssetSources, error) {
@@ -301,7 +512,7 @@ func TestImageRendersResponsivePictureSources(t *testing.T) {
 				SrcSet: "/thumb/small/7?density=1 1x, /thumb/small/7?density=2 2x"}},
 		}, nil
 	})
-	image, err := view.Image("hero", Options{"thumbnail": "large"})
+	image, err := view.image("hero", Options{"thumbnail": "large"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,18 +532,18 @@ func TestImageRendersResponsivePictureSources(t *testing.T) {
 
 func TestImageCustomHTMLAttributes(t *testing.T) {
 	view := testView(t, editableRows(row("hero", "image", map[string]any{"asset_id": "7", "caption": "Bild"})), false)
-	result, err := view.Image("hero", Options{"thumbnail": "large", "imgAttributes": map[string]any{"class": "hero", "loading": "lazy"}})
+	result, err := view.image("hero", Options{"thumbnail": "large", "imgAttributes": map[string]any{"class": "hero", "loading": "lazy"}})
 	if err != nil || !strings.Contains(string(result), `class="hero"`) || !strings.Contains(string(result), `alt="Bild"`) {
 		t.Fatalf("image options = %q, %v", result, err)
 	}
-	if _, err := view.Image("hero", Options{"imgAttributes": map[string]any{"onerror": "alert(1)"}}); err == nil {
+	if _, err := view.image("hero", Options{"imgAttributes": map[string]any{"onerror": "alert(1)"}}); err == nil {
 		t.Fatal("unsafe image attribute accepted")
 	}
 }
 
 func TestLinkClassOption(t *testing.T) {
 	view := testView(t, editableRows(row("cta_link", "link", map[string]any{"label": "Jetzt starten", "target": "/start"})), false)
-	got := string(view.Link("cta_link", Options{"class": "btn btn-primary"}))
+	got := string(view.link("cta_link", Options{"class": "btn btn-primary"}))
 	if !contains(got, `class="tonkago-editable-link btn btn-primary"`) || !contains(got, `href="/start"`) {
 		t.Fatalf("link = %q", got)
 	}
@@ -340,19 +551,19 @@ func TestLinkClassOption(t *testing.T) {
 		"label": "Los", "target": "/start", "window": "_blank", "parameters": "?a=1", "anchor": "#top",
 		"title": "T", "accesskey": "s", "tabindex": "2", "class": "x",
 	})), false)
-	got = string(extended.Link("cta_link"))
+	got = string(extended.link("cta_link"))
 	for _, want := range []string{`href="/start?a=1#top"`, `target="_blank"`, `rel="noopener"`, `title="T"`, `accesskey="s"`, `tabindex="2"`, `class="tonkago-editable-link x"`} {
 		if !contains(got, want) {
 			t.Fatalf("link %q misses %s", got, want)
 		}
 	}
 	invalid := testView(t, editableRows(row("cta_link", "link", map[string]any{"label": "Los", "target": "/start", "window": "evil", "tabindex": "x", "accesskey": "ab"})), false)
-	got = string(invalid.Link("cta_link"))
+	got = string(invalid.link("cta_link"))
 	if contains(got, "target=") || contains(got, "tabindex=") || contains(got, "accesskey=") {
 		t.Fatalf("invalid attributes rendered: %q", got)
 	}
 	edit := testView(t, editableRows(row("cta_link", "link", map[string]any{"label": "Los", "target": `/_tonkago/document/7?a=1&b=2`})), true)
-	marker := string(edit.Link("cta_link"))
+	marker := string(edit.link("cta_link"))
 	if !contains(marker, `data-tonkago-value="Los"`) || !contains(marker, `data-tonkago-target="/_tonkago/document/7?a=1&amp;b=2"`) {
 		t.Fatalf("link marker = %q", marker)
 	}
@@ -365,21 +576,21 @@ func TestSelectStoreAndValue(t *testing.T) {
 		[]any{"white", "Weißer Hintergrund"},
 		[]any{"gray", "Grauer Hintergrund"},
 	}
-	got := string(edit.Select("bg_color", Options{"store": store, "defaultValue": "white"}))
+	got := string(edit.selectBox("bg_color", Options{"store": store, "defaultValue": "white"}))
 	if !contains(got, `data-tonkago-type="select"`) || !contains(got, `<option value="gray" selected>`) {
 		t.Fatalf("select editmode = %q", got)
 	}
 	// Frontend renders nothing; the value is read separately.
 	public := testView(t, editables, false)
-	if rendered := string(public.Select("bg_color", Options{"store": store})); rendered != "" {
+	if rendered := string(public.selectBox("bg_color", Options{"store": store})); rendered != "" {
 		t.Fatalf("public select = %q", rendered)
 	}
-	if value := public.Value("bg_color"); value != "gray" {
+	if value := public.value("bg_color"); value != "gray" {
 		t.Fatalf("value = %v", value)
 	}
 	// Unset select uses the default value in editmode.
 	fresh := testView(t, nil, true)
-	if rendered := string(fresh.Select("bg_color", Options{"store": store, "defaultValue": "white"})); !contains(rendered, `<option value="white" selected>`) {
+	if rendered := string(fresh.selectBox("bg_color", Options{"store": store, "defaultValue": "white"})); !contains(rendered, `<option value="white" selected>`) {
 		t.Fatalf("default select = %q", rendered)
 	}
 }
@@ -390,7 +601,7 @@ func TestAreaBricksAndMarkers(t *testing.T) {
 			map[string]any{"id": "b1", "type": "headline", "data": map[string]any{"text": "Hallo"}},
 		}}),
 	), true)
-	area, err := view.Area("content")
+	area, err := view.area("content")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +618,7 @@ func TestAreaBricksAndMarkers(t *testing.T) {
 	}
 	// Public: plain HTML, no markers.
 	public := testView(t, view.editablesAsRows(), false)
-	area, err = public.Area("content")
+	area, err = public.area("content")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +637,7 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "brick.json"), []byte(`{"key":"gallery","fields":[{"name":"asset_ids","type":"assetlist"}],"settings":[{"name":"folder_id","type":"asset_folder"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{if .folder_id}}{{range .folder_id_urls}}<img src="{{.}}">{{end}}{{else}}{{range .asset_urls}}<img src="{{.}}">{{end}}{{end}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{range .Doc.Asset.Images .asset_ids (dict "folderID" .folder_id)}}{{.}}{{end}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	registry, err := editablesLoader.LoadAreaBricks(dir)
@@ -437,7 +648,7 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 		map[string]any{"id": "a", "type": "gallery", "data": map[string]any{"folder_id": "10", "asset_ids": []any{"99"}}},
 	}})
 	view := NewDocumentView(context.Background(), []core.DocumentEditable{data}, registry, nil, func(id, _ string) string { return "/asset/" + id }, false, nil)
-	if _, err := view.Area("content"); err == nil {
+	if _, err := view.area("content"); err == nil {
 		t.Fatal("folder lookup must be configured")
 	}
 	view.SetAssetFolderImages(func(_ context.Context, id int64) ([]int64, error) {
@@ -446,22 +657,54 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 		}
 		return []int64{12, 13}, nil
 	})
-	output, err := view.Area("content")
+	output, err := view.area("content")
 	if err != nil || !strings.Contains(string(output), `/asset/12`) || !strings.Contains(string(output), `/asset/13`) || strings.Contains(string(output), `/asset/99`) {
 		t.Fatalf("folder render = %q, %v", output, err)
 	}
 	lookupErr := errors.New("folder unavailable")
 	view.SetAssetFolderImages(func(context.Context, int64) ([]int64, error) { return nil, lookupErr })
-	if _, err := view.Area("content"); !errors.Is(err, lookupErr) {
+	if _, err := view.area("content"); !errors.Is(err, lookupErr) {
 		t.Fatalf("folder error = %v", err)
 	}
 	data = row("areas:content", "block", map[string]any{"bricks": []any{
 		map[string]any{"type": "gallery", "data": map[string]any{"asset_ids": []any{"99"}}},
 	}})
 	view.editables[data.Name] = data
-	output, err = view.Area("content")
+	output, err = view.area("content")
 	if err != nil || !strings.Contains(string(output), `/asset/99`) {
 		t.Fatalf("legacy gallery = %q, %v", output, err)
+	}
+}
+
+func TestRealGalleryBrickListsDescendantImages(t *testing.T) {
+	registry, err := editablesLoader.LoadAreaBricks("../../bricks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := row("areas:content", "block", map[string]any{"bricks": []any{
+		map[string]any{"id": "g", "type": "gallery", "data": map[string]any{"folder_id": "10", "thumbnail": "hero"}},
+	}})
+	view := NewDocumentView(context.Background(), []core.DocumentEditable{data}, registry, nil, func(id, preset string) string {
+		return "/thumb/" + preset + "/" + id
+	}, false, nil)
+	var recursive bool
+	var kind string
+	view.SetAssetFolderAssets(func(_ context.Context, id int64, rec bool, typ string) ([]core.Asset, error) {
+		recursive, kind = rec, typ
+		return []core.Asset{
+			{ID: 21, Type: core.AssetTypeImage, Filename: "nested.jpg"},
+			{ID: 22, Type: core.AssetTypeDocument, Filename: "skip.pdf"},
+		}, nil
+	})
+	output, err := view.area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recursive || kind != "image" {
+		t.Fatalf("lookup recursive=%v type=%q", recursive, kind)
+	}
+	if !strings.Contains(string(output), `/thumb/hero/21`) || strings.Contains(string(output), `/thumb/hero/22`) {
+		t.Fatalf("gallery output = %q", output)
 	}
 }
 
@@ -474,7 +717,7 @@ func TestAreaUsesBrickThumbnailSetting(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "brick.json"), []byte(`{"key":"gallery","fields":[{"name":"asset_ids","type":"assetlist"}],"settings":[{"name":"thumbnail","type":"thumbnail"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{range .asset_thumbnails}}{{.}}{{end}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{range .Doc.Asset.Images .asset_ids (dict "thumbnail" .thumbnail)}}{{.}}{{end}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	registry, err := editablesLoader.LoadAreaBricks(dir)
@@ -493,7 +736,7 @@ func TestAreaUsesBrickThumbnailSetting(t *testing.T) {
 		}
 		return AssetSources{Sources: []editablesLoader.AssetSource{{Media: "(max-width: 600px)", URL: "/small/" + id}}}, nil
 	})
-	output, err := view.Area("content")
+	output, err := view.area("content")
 	if err != nil || !strings.Contains(string(output), `src="/thumb/hero/7"`) ||
 		!strings.Contains(string(output), `src="/thumb/hero/8"`) ||
 		!strings.Contains(string(output), `<source media="(max-width: 600px)"`) {
@@ -511,7 +754,7 @@ func TestLegacyDoubleEncodedRows(t *testing.T) {
 
 	double, _ := json.Marshal(`{"text":"Alt"}`)
 	view2 := testView(t, editableRows(core.DocumentEditable{Name: "headline", Type: "input", Data: double}), false)
-	if got := string(view2.Input("headline")); !contains(got, "Alt") {
+	if got := string(view2.input("headline")); !contains(got, "Alt") {
 		t.Fatalf("legacy input = %q", got)
 	}
 }

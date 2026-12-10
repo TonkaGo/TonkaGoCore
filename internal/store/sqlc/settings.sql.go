@@ -9,16 +9,42 @@ import (
 	"context"
 )
 
-const deleteTranslation = `-- name: DeleteTranslation :execrows
-DELETE FROM translations WHERE key = $1
+const deleteStudioTranslation = `-- name: DeleteStudioTranslation :execrows
+DELETE FROM studio_translations WHERE key = $1
 `
 
-func (q *Queries) DeleteTranslation(ctx context.Context, key string) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTranslation, key)
+func (q *Queries) DeleteStudioTranslation(ctx context.Context, key string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteStudioTranslation, key)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteTranslation = `-- name: DeleteTranslation :execrows
+DELETE FROM translations WHERE domain = $1 AND key = $2
+`
+
+type DeleteTranslationParams struct {
+	Domain string
+	Key    string
+}
+
+func (q *Queries) DeleteTranslation(ctx context.Context, arg DeleteTranslationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTranslation, arg.Domain, arg.Key)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const ensureStudioLanguage = `-- name: EnsureStudioLanguage :exec
+INSERT INTO studio_languages (code) VALUES ($1) ON CONFLICT DO NOTHING
+`
+
+func (q *Queries) EnsureStudioLanguage(ctx context.Context, code string) error {
+	_, err := q.db.Exec(ctx, ensureStudioLanguage, code)
+	return err
 }
 
 const getSetting = `-- name: GetSetting :one
@@ -30,6 +56,44 @@ func (q *Queries) GetSetting(ctx context.Context, key string) (Setting, error) {
 	var i Setting
 	err := row.Scan(&i.Key, &i.Value, &i.UpdatedAt)
 	return i, err
+}
+
+const insertMissingStudioTranslation = `-- name: InsertMissingStudioTranslation :exec
+INSERT INTO studio_translations (key, language, text) VALUES ($1, $2, $3)
+ON CONFLICT (key, language) DO NOTHING
+`
+
+type InsertMissingStudioTranslationParams struct {
+	Key      string
+	Language string
+	Text     string
+}
+
+func (q *Queries) InsertMissingStudioTranslation(ctx context.Context, arg InsertMissingStudioTranslationParams) error {
+	_, err := q.db.Exec(ctx, insertMissingStudioTranslation, arg.Key, arg.Language, arg.Text)
+	return err
+}
+
+const insertMissingTranslation = `-- name: InsertMissingTranslation :exec
+INSERT INTO translations (domain, key, language, text) VALUES ($1, $2, $3, $4)
+ON CONFLICT (domain, key, language) DO NOTHING
+`
+
+type InsertMissingTranslationParams struct {
+	Domain   string
+	Key      string
+	Language string
+	Text     string
+}
+
+func (q *Queries) InsertMissingTranslation(ctx context.Context, arg InsertMissingTranslationParams) error {
+	_, err := q.db.Exec(ctx, insertMissingTranslation,
+		arg.Domain,
+		arg.Key,
+		arg.Language,
+		arg.Text,
+	)
+	return err
 }
 
 const listSettings = `-- name: ListSettings :many
@@ -57,19 +121,34 @@ func (q *Queries) ListSettings(ctx context.Context) ([]Setting, error) {
 }
 
 const listTranslations = `-- name: ListTranslations :many
-SELECT key, language, text FROM translations ORDER BY key, language
+SELECT domain, key, language, text FROM translations
+UNION ALL
+SELECT 'studio' AS domain, key, language, text FROM studio_translations
+ORDER BY domain, key, language
 `
 
-func (q *Queries) ListTranslations(ctx context.Context) ([]Translation, error) {
+type ListTranslationsRow struct {
+	Domain   string
+	Key      string
+	Language string
+	Text     string
+}
+
+func (q *Queries) ListTranslations(ctx context.Context) ([]ListTranslationsRow, error) {
 	rows, err := q.db.Query(ctx, listTranslations)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Translation{}
+	items := []ListTranslationsRow{}
 	for rows.Next() {
-		var i Translation
-		if err := rows.Scan(&i.Key, &i.Language, &i.Text); err != nil {
+		var i ListTranslationsRow
+		if err := rows.Scan(
+			&i.Domain,
+			&i.Key,
+			&i.Language,
+			&i.Text,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -81,19 +160,34 @@ func (q *Queries) ListTranslations(ctx context.Context) ([]Translation, error) {
 }
 
 const listTranslationsByLanguage = `-- name: ListTranslationsByLanguage :many
-SELECT key, language, text FROM translations WHERE language = $1 ORDER BY key
+SELECT domain, key, language, text FROM translations WHERE translations.language = $1
+UNION ALL
+SELECT 'studio' AS domain, key, language, text FROM studio_translations WHERE studio_translations.language = $1
+ORDER BY domain, key
 `
 
-func (q *Queries) ListTranslationsByLanguage(ctx context.Context, language string) ([]Translation, error) {
+type ListTranslationsByLanguageRow struct {
+	Domain   string
+	Key      string
+	Language string
+	Text     string
+}
+
+func (q *Queries) ListTranslationsByLanguage(ctx context.Context, language string) ([]ListTranslationsByLanguageRow, error) {
 	rows, err := q.db.Query(ctx, listTranslationsByLanguage, language)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Translation{}
+	items := []ListTranslationsByLanguageRow{}
 	for rows.Next() {
-		var i Translation
-		if err := rows.Scan(&i.Key, &i.Language, &i.Text); err != nil {
+		var i ListTranslationsByLanguageRow
+		if err := rows.Scan(
+			&i.Domain,
+			&i.Key,
+			&i.Language,
+			&i.Text,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -119,18 +213,40 @@ func (q *Queries) UpsertSetting(ctx context.Context, arg UpsertSettingParams) er
 	return err
 }
 
-const upsertTranslation = `-- name: UpsertTranslation :exec
-INSERT INTO translations (key, language, text) VALUES ($1, $2, $3)
+const upsertStudioTranslation = `-- name: UpsertStudioTranslation :exec
+INSERT INTO studio_translations (key, language, text) VALUES ($1, $2, $3)
 ON CONFLICT (key, language) DO UPDATE SET text = EXCLUDED.text
 `
 
+type UpsertStudioTranslationParams struct {
+	Key      string
+	Language string
+	Text     string
+}
+
+func (q *Queries) UpsertStudioTranslation(ctx context.Context, arg UpsertStudioTranslationParams) error {
+	_, err := q.db.Exec(ctx, upsertStudioTranslation, arg.Key, arg.Language, arg.Text)
+	return err
+}
+
+const upsertTranslation = `-- name: UpsertTranslation :exec
+INSERT INTO translations (domain, key, language, text) VALUES ($1, $2, $3, $4)
+ON CONFLICT (domain, key, language) DO UPDATE SET text = EXCLUDED.text
+`
+
 type UpsertTranslationParams struct {
+	Domain   string
 	Key      string
 	Language string
 	Text     string
 }
 
 func (q *Queries) UpsertTranslation(ctx context.Context, arg UpsertTranslationParams) error {
-	_, err := q.db.Exec(ctx, upsertTranslation, arg.Key, arg.Language, arg.Text)
+	_, err := q.db.Exec(ctx, upsertTranslation,
+		arg.Domain,
+		arg.Key,
+		arg.Language,
+		arg.Text,
+	)
 	return err
 }

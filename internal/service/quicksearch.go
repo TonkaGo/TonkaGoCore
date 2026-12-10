@@ -6,6 +6,8 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -30,6 +32,58 @@ type QuickSearchHit = store.QuickSearchHit
 
 // DefaultQuickSearchLimit bounds the hits per element kind.
 const DefaultQuickSearchLimit = 10
+
+// SearchSelector searches one tree using authoritative subtype and class
+// filters, then removes elements the caller cannot view.
+func (s *QuickSearchService) SearchSelector(ctx context.Context, access core.UserAccess, kind, term string, types, classes []string, limit int) ([]store.SelectorHit, error) {
+	elementType, err := core.ParseElementType(kind)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid selector kind", core.ErrInvalid)
+	}
+	if err := requireRight(access, elementType, "/", core.RightList); err != nil {
+		return nil, err
+	}
+	allowedTypes := map[core.ElementType][]string{
+		core.ElementAsset:    {"folder", "image", "document", "video", "audio", "other"},
+		core.ElementDocument: {"folder", "page", "snippet", "link", "email"},
+		core.ElementObject:   {"folder", "object"},
+	}
+	for _, subtype := range types {
+		if !slices.Contains(allowedTypes[elementType], subtype) {
+			return nil, fmt.Errorf("%w: invalid selector subtype %q", core.ErrInvalid, subtype)
+		}
+	}
+	if len(classes) > 0 && elementType != core.ElementObject {
+		return nil, fmt.Errorf("%w: class filter requires objects", core.ErrInvalid)
+	}
+	term = strings.TrimSpace(term)
+	hits := []store.SelectorHit{}
+	if term == "" {
+		return hits, nil
+	}
+	if limit < 1 || limit > 50 {
+		limit = DefaultQuickSearchLimit
+	}
+	pattern := "%" + strings.NewReplacer("%", "\\%", "_", "\\_").Replace(term) + "%"
+	const batchSize = 100
+	for offset := int32(0); ; offset += batchSize {
+		rows, err := s.quick.SearchSelector(ctx, kind, pattern, types, classes, batchSize, offset)
+		if err != nil {
+			return nil, fmt.Errorf("selector search: %w", err)
+		}
+		for _, row := range rows {
+			if access.Allows(elementType, row.Path, core.RightView) {
+				hits = append(hits, row)
+				if len(hits) == limit {
+					return hits, nil
+				}
+			}
+		}
+		if len(rows) < batchSize {
+			return hits, nil
+		}
+	}
+}
 
 // Search runs a global quick search (list right on "/" required).
 func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess, term string, limit int) ([]QuickSearchHit, error) {
