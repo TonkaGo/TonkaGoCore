@@ -66,6 +66,9 @@ func TestThumbnailTemplateHTMLAndAttributes(t *testing.T) {
 	if _, err := thumbnail.HTML(Options{"imgAttributes": map[string]any{"onerror": "alert(1)"}}); err == nil {
 		t.Fatal("event-handler attribute must be rejected")
 	}
+	if _, err := thumbnail.HTML(Options{"imgAttributes": map[string]any{"style": "background:url(javascript:alert(1))"}}); err == nil {
+		t.Fatal("unsafe inline style must be rejected")
+	}
 	if _, err := thumbnail.HTML(Options{"imgCallback": func(attrs map[string]string) map[string]string {
 		attrs["src"] = "javascript:alert(1)"
 		return attrs

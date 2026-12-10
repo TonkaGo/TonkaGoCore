@@ -615,6 +615,12 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
+	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
+		if s.State.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return s.State.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+	})
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
 		if thumbnail == "" {
 			thumbnail = "thumb"

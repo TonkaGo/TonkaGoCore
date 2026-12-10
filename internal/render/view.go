@@ -82,6 +82,8 @@ type DocumentView struct {
 	ctx               context.Context
 	assetFolderImages func(context.Context, int64) ([]int64, error)
 	responsiveSources func(context.Context, string, string) (AssetSources, error)
+	assetLookup       func(context.Context, int64) (*core.Asset, error)
+	assetCache        map[int64]*core.Asset
 	languageSupport   *LanguageSupport
 	usedBricks        []string
 	seenBricks        map[string]bool
@@ -151,6 +153,105 @@ type AssetSources struct {
 // SetResponsiveAssetSources provides authorized responsive thumbnail URLs.
 func (v *DocumentView) SetResponsiveAssetSources(lookup func(context.Context, string, string) (AssetSources, error)) {
 	v.responsiveSources = lookup
+}
+
+// SetAssetLookup supplies the authorized asset metadata lookup for image
+// editables and bricks.
+func (v *DocumentView) SetAssetLookup(lookup func(context.Context, int64) (*core.Asset, error)) {
+	v.assetLookup = lookup
+}
+
+func (v *DocumentView) assetPresentation(assetID string) (string, string, error) {
+	id, err := strconv.ParseInt(assetID, 10, 64)
+	if err != nil || id < 1 {
+		return "", "", fmt.Errorf("invalid image asset ID %q", assetID)
+	}
+	if v.assetLookup == nil {
+		return "", "", nil
+	}
+	if v.assetCache == nil {
+		v.assetCache = make(map[int64]*core.Asset)
+	}
+	asset, ok := v.assetCache[id]
+	if !ok {
+		asset, err = v.assetLookup(v.ctx, id)
+		if err != nil {
+			return "", "", fmt.Errorf("load image asset %d metadata: %w", id, err)
+		}
+		if asset == nil {
+			return "", "", fmt.Errorf("load image asset %d metadata: asset not found", id)
+		}
+		v.assetCache[id] = asset
+	}
+	var metadata struct {
+		Alt   map[string]string `json:"alt"`
+		Title string            `json:"title"`
+	}
+	if len(asset.Metadata) > 0 {
+		if err := json.Unmarshal(asset.Metadata, &metadata); err != nil {
+			return "", "", fmt.Errorf("decode image asset %d metadata: %w", id, err)
+		}
+	}
+	alt := ""
+	if v.languageSupport != nil {
+		for _, language := range v.assetLanguageChain() {
+			if value := strings.TrimSpace(metadata.Alt[language]); value != "" {
+				alt = value
+				break
+			}
+		}
+	} else {
+		languages := make([]string, 0, len(metadata.Alt))
+		for language := range metadata.Alt {
+			languages = append(languages, language)
+		}
+		sort.Strings(languages)
+		for _, language := range languages {
+			if value := strings.TrimSpace(metadata.Alt[language]); value != "" {
+				alt = value
+				break
+			}
+		}
+	}
+	return alt, metadata.Title, nil
+}
+
+func (v *DocumentView) assetLanguageChain() []string {
+	if v.languageSupport == nil {
+		return nil
+	}
+	return v.languageSupport.Chain(v.languageSupport.Language)
+}
+
+func (v *DocumentView) imageHTML(assetID, thumbnail, altOverride, altFallback string, options ...Options) (template.HTML, string, string, error) {
+	assetAlt, assetTitle, err := v.assetPresentation(assetID)
+	if err != nil {
+		return "", "", "", err
+	}
+	alt := strings.TrimSpace(altOverride)
+	if alt == "" {
+		alt = assetAlt
+	}
+	if alt == "" {
+		alt = altFallback
+	}
+	var sources AssetSources
+	if v.responsiveSources != nil {
+		sources, err = v.responsiveSources(v.ctx, assetID, thumbnail)
+		if err != nil {
+			return "", "", "", fmt.Errorf("load image sources: %w", err)
+		}
+	}
+	image := Thumbnail{URL: v.assetFor(assetID, thumbnail), SrcSet: sources.SrcSet, Sources: sources.Sources}
+	imageOptions := []Options{{"imgAttributes": map[string]any{
+		"alt": alt, "title": assetTitle, "style": "max-width:100%",
+	}}}
+	imageOptions = append(imageOptions, options...)
+	markup, err := image.HTML(imageOptions...)
+	if err != nil {
+		return "", "", "", fmt.Errorf("render image HTML: %w", err)
+	}
+	return markup, assetAlt, assetTitle, nil
 }
 
 // SetAssetFolderImages supplies the context-specific, authorized asset lookup.
@@ -330,7 +431,11 @@ func (v *DocumentView) Wysiwyg(name string, options ...Options) template.HTML {
 // Link places a link editable: frontend renders the anchor with the
 // option's class.
 func (v *DocumentView) Link(name string, options ...Options) template.HTML {
-	data := linkAttributes(v.stored(name))
+	return v.renderLink(name, v.stored(name), options...)
+}
+
+func (v *DocumentView) renderLink(name string, stored map[string]any, options ...Options) template.HTML {
+	data := linkAttributes(stored)
 	if class := v.optionString(options, "class"); class != "" {
 		data["class"] = strings.TrimSpace(class + " " + stringOf(data["class"]))
 	}
@@ -394,15 +499,6 @@ func (v *DocumentView) Image(name string, options ...Options) (template.HTML, er
 	assetURL := func(assetID string) string {
 		return v.assetFor(assetID, thumbnail)
 	}
-	var sources AssetSources
-	if assetID := stringOf(data["asset_id"]); v.responsiveSources != nil && assetID != "" {
-		var err error
-		sources, err = v.responsiveSources(v.ctx, assetID, thumbnail)
-		if err != nil {
-			return "", fmt.Errorf("load image editable %q: %w", name, err)
-		}
-	}
-	data["asset_srcset"] = sources.SrcSet
 	htmlOptions := Options{}
 	for _, option := range options {
 		for _, key := range []string{"pictureAttributes", "sourceAttributes", "imgAttributes", "pictureCallback", "sourceCallback", "imgCallback", "useDataSrc", "disableImgTag", "alt"} {
@@ -411,30 +507,39 @@ func (v *DocumentView) Image(name string, options ...Options) (template.HTML, er
 			}
 		}
 	}
-	if len(htmlOptions) > 0 {
-		if assetID := stringOf(data["asset_id"]); assetID != "" {
-			alt := stringOf(data["alt"])
-			if alt == "" {
-				alt = stringOf(data["caption"])
-			}
-			image := Thumbnail{URL: assetURL(assetID), SrcSet: sources.SrcSet, Sources: sources.Sources}
-			markup, err := image.HTML(Options{"imgAttributes": map[string]any{"alt": alt, "title": stringOf(data["title"])}}, htmlOptions)
-			if err != nil {
-				return "", fmt.Errorf("render image editable %q: %w", name, err)
-			}
-			data["asset_html"] = markup
-		}
+	renderData := make(map[string]any, len(data))
+	for key, value := range data {
+		renderData[key] = value
 	}
-	rendered := v.types.RenderWithSources("image", data, assetURL, sources.Sources, v.editmode)
+	assetID := stringOf(data["asset_id"])
+	assetAlt := ""
+	if assetID != "" {
+		markup, resolvedAssetAlt, assetTitle, err := v.imageHTML(assetID, thumbnail,
+			stringOf(data["alt"]), stringOf(data["caption"]), htmlOptions)
+		if err != nil {
+			return "", fmt.Errorf("render image editable %q: %w", name, err)
+		}
+		renderData["asset_html"] = markup
+		renderData["asset_alt"] = resolvedAssetAlt
+		renderData["asset_title"] = assetTitle
+		assetAlt = resolvedAssetAlt
+	}
+	rendered := v.types.RenderWithSources("image", renderData, assetURL, nil, v.editmode)
 	if !v.editmode {
 		return template.HTML(rendered), nil
 	}
 	attrs := `data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="image" ` + hints
 	if assetID := stringOf(data["asset_id"]); assetID != "" {
 		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(assetID) + `"`
+		if assetAlt != "" {
+			attrs += ` data-tonkago-asset-alt="` + template.HTMLEscapeString(assetAlt) + `"`
+		}
 	}
-	// The full payload (alt, title, link) rides along for the studio
-	// editor; unknown keys render as the empty object.
+	if languages := v.assetLanguageChain(); len(languages) > 0 {
+		attrs += ` data-tonkago-languages="` + template.HTMLEscapeString(strings.Join(languages, ",")) + `"`
+	}
+	// Preserve the stored editable payload while rendering derived asset
+	// metadata separately.
 	if payload, err := json.Marshal(data); err == nil {
 		attrs += ` data-tonkago-data="` + template.HTMLEscapeString(string(payload)) + `"`
 	}
@@ -516,6 +621,13 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 	for _, brick := range content.Bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
+		sourceData := make(map[string]any, len(data))
+		for key, value := range data {
+			sourceData[key] = value
+		}
+		if brickType == "link" {
+			data["tonkago_link_html"] = v.renderLink("label", data, Options{"class": "tonkago-link"})
+		}
 		thumbnail := ""
 		var thumbnailSetting bool
 		var folderImageIDs []int64
@@ -575,19 +687,18 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 			if thumbnail == "" {
 				thumbnail = "thumb"
 			}
-			makePicture := func(id, alt string) (template.HTML, error) {
-				image, err := v.Thumbnail(id, thumbnail)
-				if err != nil {
-					return "", err
-				}
-				return image.HTML(Options{"alt": alt})
-			}
 			if id := strings.TrimSpace(stringOf(data["asset_id"])); id != "" {
-				picture, err := makePicture(id, stringOf(data["caption"]))
+				picture, assetAlt, assetTitle, err := v.imageHTML(id, thumbnail,
+					stringOf(data["alt"]), "")
 				if err != nil {
 					return "", fmt.Errorf("brick %s image: %w", brickType, err)
 				}
 				data["asset_thumbnail"] = picture
+				data["asset_alt"] = assetAlt
+				data["asset_title"] = assetTitle
+			}
+			if languages := v.assetLanguageChain(); len(languages) > 0 {
+				data["asset_languages"] = strings.Join(languages, ",")
 			}
 			ids := editables.AssetIDs(data["asset_ids"])
 			if folderSelected {
@@ -602,7 +713,7 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 				if id == "" {
 					continue
 				}
-				picture, err := makePicture(id, "")
+				picture, _, _, err := v.imageHTML(id, thumbnail, "", "")
 				if err != nil {
 					return "", fmt.Errorf("brick %s image: %w", brickType, err)
 				}
@@ -617,7 +728,7 @@ func (v *DocumentView) Area(name string) (template.HTML, error) {
 		}
 		if v.editmode {
 			// In editmode, inject the JSON payload for the studio editor
-			if payload, err := json.Marshal(data); err == nil {
+			if payload, err := json.Marshal(sourceData); err == nil {
 				data["tonkago_payload"] = string(payload)
 			}
 			builder.WriteString(v.bricks.RenderEditable(brickType, data, func(assetID string) string {

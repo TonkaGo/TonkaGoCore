@@ -111,6 +111,187 @@ func TestImageThumbnailOption(t *testing.T) {
 	}
 }
 
+func TestImageUsesAssetMetadataAndEditableAltOverride(t *testing.T) {
+	metadata := json.RawMessage(`{"alt":{"de":"Asset-Alt","en":"Asset alt"},"title":"Asset-Titel"}`)
+	newView := func(alt string, editmode bool) *DocumentView {
+		view := testView(t, editableRows(row("hero", "image", map[string]any{
+			"asset_id": "7", "alt": alt, "link": "/legacy-link", "title": "Legacy-Titel",
+		})), editmode)
+		view.SetLanguageSupport(LanguageSupport{Language: "de", DefaultLanguage: "en"})
+		view.SetAssetLookup(func(_ context.Context, id int64) (*core.Asset, error) {
+			return &core.Asset{ID: id, Metadata: metadata}, nil
+		})
+		return view
+	}
+
+	rendered, err := newView("", false).Image("hero")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{`alt="Asset-Alt"`, `title="Asset-Titel"`} {
+		if !strings.Contains(string(rendered), expected) {
+			t.Fatalf("asset metadata %q missing from %q", expected, rendered)
+		}
+	}
+	if strings.Contains(string(rendered), `href="/legacy-link"`) {
+		t.Fatalf("legacy image link still rendered: %q", rendered)
+	}
+
+	override, err := newView("Editable-Alt", true).Image("hero")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{
+		`alt="Editable-Alt"`,
+		`data-tonkago-asset-alt="Asset-Alt"`,
+		`data-tonkago-languages="de,en"`,
+	} {
+		if !strings.Contains(string(override), expected) {
+			t.Fatalf("editable alt %q missing from %q", expected, override)
+		}
+	}
+	if strings.Contains(string(override), `title="Legacy-Titel"`) {
+		t.Fatalf("legacy title still rendered: %q", override)
+	}
+}
+
+func TestImageBrickUsesSharedAssetMarkup(t *testing.T) {
+	dir := t.TempDir()
+	imageDir := filepath.Join(dir, "image")
+	if err := os.MkdirAll(imageDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile(filepath.Join("..", "..", "bricks", "image", "brick.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewTemplate, err := os.ReadFile(filepath.Join("..", "..", "bricks", "image", "render.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(imageDir, "brick.json"), manifest, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(imageDir, "render.html"), viewTemplate, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bricks, err := editablesLoader.LoadAreaBricks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	types, err := editablesLoader.LoadEditables("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := NewDocumentView(context.Background(), editableRows(row("areas:content", "block", map[string]any{
+		"bricks": []any{map[string]any{
+			"type": "image",
+			"data": map[string]any{"asset_id": "7", "caption": "Bildunterschrift"},
+		}},
+	})), bricks, types, func(id, thumbnail string) string {
+		return "/thumb/" + thumbnail + "/" + id
+	}, true, nil)
+	view.SetLanguageSupport(LanguageSupport{Language: "de"})
+	view.SetAssetLookup(func(_ context.Context, id int64) (*core.Asset, error) {
+		return &core.Asset{ID: id, Metadata: json.RawMessage(`{"alt":{"de":"Asset-Alt"},"title":"Asset-Titel"}`)}, nil
+	})
+	output, err := view.Area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(output)
+	for _, expected := range []string{
+		`<figure class="tonkago-editable-image">`,
+		`alt="Asset-Alt"`,
+		`title="Asset-Titel"`,
+		`<figcaption>Bildunterschrift</figcaption>`,
+		`data-tonkago-asset-alt="Asset-Alt"`,
+	} {
+		if !strings.Contains(got, expected) {
+			t.Fatalf("shared brick image markup missing %q in %q", expected, got)
+		}
+	}
+	if strings.Contains(got, `"asset_alt"`) || strings.Contains(got, `"asset_thumbnail"`) {
+		t.Fatalf("derived render metadata leaked into editable payload: %q", got)
+	}
+}
+
+func TestLinkBrickUsesSharedLinkEditable(t *testing.T) {
+	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	types, err := editablesLoader.LoadEditables("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := NewDocumentView(context.Background(), editableRows(row("areas:content", "block", map[string]any{
+		"bricks": []any{map[string]any{
+			"type": "link",
+			"data": map[string]any{
+				"label": "Mehr erfahren", "target": "/kontakt", "window": "_blank",
+				"parameters": "source=studio", "anchor": "formular", "title": "Kontakt",
+				"accesskey": "k", "rel": "nofollow", "tabindex": "2", "class": "call-to-action",
+			},
+		}},
+	})), bricks, types, func(id, thumbnail string) string {
+		return "/thumb/" + thumbnail + "/" + id
+	}, true, nil)
+	output, err := view.Area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(output)
+	for _, expected := range []string{
+		`data-tonkago-editable="label"`,
+		`data-tonkago-type="link"`,
+		`data-tonkago-value="Mehr erfahren"`,
+		`data-tonkago-target="/kontakt"`,
+		`href="/kontakt?source=studio#formular"`,
+		`target="_blank"`,
+		`title="Kontakt"`,
+		`rel="nofollow"`,
+		`tabindex="2"`,
+		`class="tonkago-editable-link tonkago-link call-to-action"`,
+	} {
+		if !strings.Contains(got, expected) {
+			t.Fatalf("shared link markup missing %q in %q", expected, got)
+		}
+	}
+}
+
+func TestRichtextBrickRendersWysiwygMarker(t *testing.T) {
+	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	types, err := editablesLoader.LoadEditables("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := NewDocumentView(context.Background(), editableRows(row("areas:content", "block", map[string]any{
+		"bricks": []any{map[string]any{
+			"type": "richtext",
+			"data": map[string]any{"text": "<p>Formatierten Text</p>"},
+		}},
+	})), bricks, types, nil, true, nil)
+	output, err := view.Area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(output)
+	for _, expected := range []string{
+		`data-tonkago-editable="text"`,
+		`data-tonkago-type="wysiwyg"`,
+		`data-tonkago-value="&lt;p&gt;Formatierten Text&lt;/p&gt;"`,
+		`<p>Formatierten Text</p>`,
+	} {
+		if !strings.Contains(got, expected) {
+			t.Fatalf("richtext brick marker missing %q in %q", expected, got)
+		}
+	}
+}
+
 func TestImageRendersResponsivePictureSources(t *testing.T) {
 	view := testView(t, editableRows(row("hero", "image", map[string]any{"asset_id": "7"})), false)
 	view.SetResponsiveAssetSources(func(context.Context, string, string) (AssetSources, error) {
