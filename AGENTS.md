@@ -51,10 +51,14 @@ Nächstes kommt, welche Entscheidungen gelten.
   `data-tonkago-editable`-Marker (`Registry.RenderEditable`, `editmode`
   im Template-Data; `asset_ids_csv` als abgeleiteter Schlüssel für die
   Galerie). Der Iframe-Editor leitet Editable-Änderungen über
-  `patchEditable` in die Brick-Daten (Bild-Patch = voller Payload,
+  `patchEditable` in die Brick-Daten (Bild-/Link-Patch = voller Payload,
   Input/WYSIWYG/Select-Patch = Feldwert über den Editable-Namen,
-  assetlist wird kommasepariert zum Array); Marker außerhalb von Bricks
-  bleiben Flat-Editables. Der alte Studio-Inline-Brick-Feldeditor
+  assetlist wird kommasepariert zum Array); der Link-Brick verwendet
+  denselben Link-Renderer und dasselbe Bearbeitungsmodal wie normale
+  Editables. Richtext-Bricks starten direkt mit dem gemeinsamen WYSIWYG-
+  Editor. Bild-Editables beziehen Alt-Text und Titel aus den Asset-Metadaten;
+  ein expliziter Editable-Alt-Text bleibt vorrangig. Marker außerhalb von
+  Bricks bleiben Flat-Editables. Der alte Studio-Inline-Brick-Feldeditor
   (`input[data-field]`-Widgets, `dropAssetOnBrick`, Brick-Level-Asset-Drop)
   ist entfernt; Asset-Drops handhaben die Marker selbst. Stray-Dateien
   (200, build-studio.sh, test-brick.sh, commit-msg.txt) aus dem
@@ -62,9 +66,16 @@ Nächstes kommt, welche Entscheidungen gelten.
   Skeleton-Binary über den ro-Mount `./bin/tonkago -> /app/tonkago` und
   den Studio-Build über `./studio/dist -> /app/admin-dist`
   (`docker-compose.local-build.yml`); die Bricks kommen wie bisher
-  live aus dem rw-Mount. Browser-E2E auf Dokument 22: Text/Beschriftung
-  in Bricks landen beim Speichern in den Brick-Daten, das Image-Editable
-  zeigt das Pimcore-Menü. Core 0f476a3, Studio 6f9b806, Bricks 2f3ff7a.
+  live aus dem rw-Mount. Browser-Harness für Bild-, Link- und
+  Richtext-Bricks sowie die Asset-Metadatenauflösung sind ergänzt. Das
+  Bildmenü bietet aktuell Bildauswahl und Entfernen; die Auswahl enthält
+  Suche. Zuschneiden, Marker, Öffnen, Im Baum und Hochladen sind noch nicht
+  umgesetzt. Go-Tests
+  und `go vet ./...`, 77 Studio-Tests, Typecheck und Build sind grün. Der
+  neue Skeleton-Core-Build und Studio-Bundle (`index-Dg7BR1uY.js`) laufen
+  auf Port 8080; Container healthy, `/healthz`, `/readyz` und `/admin`
+  liefern 200. Der Browser-Aufruf von Dokument 20 wurde nicht geprüft,
+  da die Browser-Sitzung zur Anmeldung umgeleitet wurde.
 
 - **Plugin-Instanz erneut wiederhergestellt:** Nach einem weiteren Start
   des Core-Binarys ohne Bundles läuft auf Port 8080 wieder ein aktuelles
@@ -119,26 +130,19 @@ Nächstes kommt, welche Entscheidungen gelten.
   lokalen Instanz. Im Studio-Repo committet: Plugin-Rail/native Module
   (04556bb) und Icon-Umstellung (e5d8b33).
 
-- **Image-Editable Pimcore-Layout — Layout fertig, Aktionen offen:**
-  Das Image-Editable im Dokumenteditor ist nach Pimcore-Vorlage
-  umgestaltet: graues Einstellungsfeld oben (Alt, Titel, Link),
-  3-Punkte-Kontextmenü (⋮) oben rechts im Bild, schlichter
-  Alt-Text-Input unten. Im Menü ist derzeit nur „Leer" funktional
-  (asset_id leeren); Zuschnitt, Marker, Öffnen, Im Baum, Suche und
-  Hochladen sind Menüeinträge ohne Handler. Drag&Drop von Asset-Baum
-  aufs Bild funktioniert, ein Upload-Flow (postMessage → File-Dialog →
-  uploadAsset) ist nicht implementiert — der beschriebene
-  vollständige Stand war nie im Studio-Repo committet und ist mit dem
-  Wiederherstellungs-Zwischenfall verloren; verifiziert am 09.12.
-  gegen die Studio-Historie (kein Ref enthält die Flow-Strings).
-  
-  Alt-Text ist schlichtes Single-Line-Input unten ohne Label/Rahmen.
-  Einstellungen (Alt, Titel, Link) sind in grauer Box oben gruppiert.
-  Studio-Build grün, Container healthy. Dokumentation:
-  `docs/image-editable-implementation.md`. Tests:
-  `scripts/test-image-upload.sh` (API), `scripts/test-image-e2e.sh`
-  (kompletter Workflow). Commit: 798fcf0 (nur Doku/Scripts; der
-  implementierte Upload-Flow ist nicht im Studio-Code).
+- **Bild-Editables/Area-Bricks vereinheitlicht (Arbeitsstand):** Image-
+  Editable und Bild-Brick behalten im Editmode dasselbe servergerenderte
+  Bild-Markup wie auf der Seite; die separate Einstellungsbox und
+  bildspezifische Link-/Titel-Eingaben entfallen. Asset-Metadaten liefern
+  Alt-Text und Titel; ein nichtleerer Editable-Alt-Text überschreibt den
+  Asset-Alt-Text. Beschriftungen bleiben Bildinhalt. Gezielte Tests und
+  kompletter Studio-Typecheck/Build (temporäres Ziel) sowie Go-Tests und
+  `go vet` sind erfolgreich. Das Skeleton-Projekt-Binary wurde gegen den
+  lokalen Core-Checkout und die registrierten Bundles gebaut; Core-Binary
+  und Studio-Bundle laufen auf Port 8080 über
+  `docker-compose.local-build.yml`. Health, Ready und `/admin` liefern 200;
+  Datenbank und Mailpit wurden nicht verändert. Eine visuelle Prüfung nach
+  Anmeldung steht aus (Browser-Session zeigte die Login-Seite).
 
 - **Studio-SDK:** Native Plugin-Module können mit `sdk.SectionSubnav` und
   `sdk.useState` eigene Untertabs in der gemeinsamen Studio-Optik aufbauen.
@@ -322,7 +326,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   entspricht dem Build.   AVIF-Eingabe wird weiterhin nicht unterstützt.
   Die Auswahl der Übersetzungsbereiche
   bleibt offen; vorhandene Übersetzungen sollen Studio zugeordnet werden.
-- **Stand:** 2026-12-09, 18:35 UTC (Newsletter-Plugin funktionsfähig, E2E grün)
+- **Stand:** 2026-12-10, 08:05 UTC (Area-Brick-Editables aktualisiert und auf Port 8080 ausgerollt)
 - **In Arbeit — Pimcore-artiges Form-SDK (getestet, im
   Core/Skeleton committet):** Das `site`-Contract gibt geschützten
   Formularen die volle Objektverwaltung mit Systemidentität:

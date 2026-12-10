@@ -207,6 +207,9 @@ func writeThumbnailAttrs(b *strings.Builder, attrs map[string]string) error {
 		if !validThumbnailAttribute(key) {
 			return fmt.Errorf("unsupported thumbnail HTML attribute %q", key)
 		}
+		if key == "style" && attrs[key] != "max-width:100%" {
+			return fmt.Errorf("unsupported thumbnail style %q", attrs[key])
+		}
 		b.WriteString(" ")
 		b.WriteString(key)
 		b.WriteString("=\"")
@@ -218,7 +221,7 @@ func writeThumbnailAttrs(b *strings.Builder, attrs map[string]string) error {
 
 func validThumbnailAttribute(name string) bool {
 	switch name {
-	case "id", "class", "alt", "title", "width", "height", "loading", "decoding", "fetchpriority", "sizes", "role":
+	case "id", "class", "alt", "title", "width", "height", "loading", "decoding", "fetchpriority", "sizes", "role", "style":
 		return true
 	}
 	if !strings.HasPrefix(name, "data-") && !strings.HasPrefix(name, "aria-") {

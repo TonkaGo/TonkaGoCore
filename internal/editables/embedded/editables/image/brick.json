@@ -3,8 +3,6 @@
   "label": "Bild",
   "fields": [
     { "name": "asset_id", "type": "asset", "label": "Bild" },
-    { "name": "alt", "type": "input", "label": "Alternativtext" },
-    { "name": "title", "type": "input", "label": "Titel" },
-    { "name": "link", "type": "input", "label": "Verlinkung (URL)" }
+    { "name": "alt", "type": "input", "label": "Alternativtext" }
   ]
 }

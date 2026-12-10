@@ -449,6 +449,12 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 					func(key string) string { return state.Settings.ValueOf(ctx, key) },
 					document.Language,
 				))
+				view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
+					if state.Assets == nil {
+						return nil, fmt.Errorf("asset service unavailable")
+					}
+					return state.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+				})
 				view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 					return state.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
 				})
