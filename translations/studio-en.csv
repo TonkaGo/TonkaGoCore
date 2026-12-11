@@ -313,6 +313,7 @@ studio;extras.property_key;Key
 studio;extras.property_reference_id;{kind} ID
 studio;extras.property_remove;Remove {key}
 studio;extras.property_value;Value
+studio;extras.property_drop_wrong_kind;Please drag a {kind} here.
 studio;extras.property_value_empty;Empty
 studio;extras.value_no;No
 studio;extras.value_yes;Yes
@@ -871,6 +872,7 @@ studio;tree.reorder_up;Move up in the sort order
 studio;tree.set_home;Set home page
 studio;tree.sites_load_failed;The sites could not be loaded.
 studio;tree.upload_files;Upload files
+studio;tree.upload_folder;Upload whole folder
 studio;tree.use_default_home;Use as default home page
 studio;users.action_failed;Action failed.
 studio;users.active;Active

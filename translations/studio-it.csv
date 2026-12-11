@@ -313,6 +313,7 @@ studio;extras.property_key;Chiave
 studio;extras.property_reference_id;ID {kind}
 studio;extras.property_remove;Rimuovi {key}
 studio;extras.property_value;Valore
+studio;extras.property_drop_wrong_kind;Trascina qui un elemento di tipo {kind}.
 studio;extras.property_value_empty;Vuoto
 studio;extras.value_no;No
 studio;extras.value_yes;Sì
@@ -871,6 +872,7 @@ studio;tree.reorder_up;Sposta in alto nell'ordinamento
 studio;tree.set_home;Imposta come pagina iniziale
 studio;tree.sites_load_failed;I siti non sono stati caricati.
 studio;tree.upload_files;Carica file
+studio;tree.upload_folder;Carica intera cartella
 studio;tree.use_default_home;Usa come pagina iniziale predefinita
 studio;users.action_failed;Azione non riuscita.
 studio;users.active;Attivo
