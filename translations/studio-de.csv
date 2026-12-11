@@ -217,6 +217,8 @@ studio;documents.pick_asset;Asset wählen
 studio;documents.pick_page;Seite wählen
 studio;documents.preview_size;Vorschaugröße
 studio;documents.preview_title;Vorschau: {path}
+studio;documents.reload_preview;Vorschau neu laden
+studio;documents.show_editables;Editables anzeigen
 studio;documents.publish;Veröffentlichen
 studio;documents.published_badge;Veröffentlicht
 studio;documents.queue_unavailable;Dokument-Speicherwarteschlange ist nicht verfügbar.
@@ -882,5 +884,6 @@ studio;wysiwyg.toolbar_invalid;Die WYSIWYG-Toolbar muss eine Liste gültiger Fun
 studio;assets.path_not_folder;"„{segment}“ ist kein Asset-Ordner."
 studio;assets.folder_unresolved;"Der Asset-Ordner konnte nicht bestimmt werden."
 studio;tree.search_in;"Suchen in {name}"
+studio;tree.show_links;Verknüpfungen anzeigen
 studio;objects.grid_in_folder;Ordner: {path}
 studio;objects.grid_folder_clear;Alle Objekte zeigen

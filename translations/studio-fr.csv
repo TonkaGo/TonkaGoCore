@@ -217,6 +217,8 @@ studio;documents.pick_asset;Choisir un asset
 studio;documents.pick_page;Choisir une page
 studio;documents.preview_size;Taille d'aperçu
 studio;documents.preview_title;Aperçu : {path}
+studio;documents.reload_preview;Recharger l'aperçu
+studio;documents.show_editables;Afficher les éditables
 studio;documents.publish;Publier
 studio;documents.published_badge;Publié
 studio;documents.queue_unavailable;La file d'attente d'enregistrement des documents est indisponible.
@@ -882,5 +884,6 @@ studio;translations.catalogs_reinstalled;« Catalogues réinstallés : {count} e
 studio;assets.path_not_folder;"« {segment} » n'est pas un dossier d'assets."
 studio;assets.folder_unresolved;"Le dossier d'assets n'a pas pu être déterminé."
 studio;tree.search_in;"Rechercher dans {name}"
+studio;tree.show_links;Afficher les liens
 studio;objects.grid_in_folder;Dossier : {path}
 studio;objects.grid_folder_clear;Afficher tous les objets

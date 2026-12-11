@@ -217,6 +217,8 @@ studio;documents.pick_asset;Select asset
 studio;documents.pick_page;Select page
 studio;documents.preview_size;Preview size
 studio;documents.preview_title;Preview: {path}
+studio;documents.reload_preview;Reload preview
+studio;documents.show_editables;Show editables
 studio;documents.publish;Publish
 studio;documents.published_badge;Published
 studio;documents.queue_unavailable;The document save queue is not available.
@@ -882,5 +884,6 @@ studio;translations.catalogs_reinstalled;“Catalogs reinstalled: {count} entrie
 studio;assets.path_not_folder;"“{segment}” is not an asset folder."
 studio;assets.folder_unresolved;"The asset folder could not be determined."
 studio;tree.search_in;"Search in {name}"
+studio;tree.show_links;Show links
 studio;objects.grid_in_folder;Folder: {path}
 studio;objects.grid_folder_clear;Show all objects
