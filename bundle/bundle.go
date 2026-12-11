@@ -2,7 +2,7 @@
 // (ARCHITECTURE.md §Erweiterbarkeit): the host interface injected at
 // startup, the access and object types of the object API, and the
 // optional lifecycle extension points (workers, public routes,
-// migrations). Bundles register through tonkago.WithBundle.
+// migrations, bricks). Bundles register through tonkago.WithBundle.
 package bundle
 
 import (
@@ -190,4 +190,23 @@ type TranslationProvider interface {
 // BindHost once at startup before any bundle handler runs.
 type HostAware interface {
 	BindHost(Host)
+}
+
+// BrickSource carries one bundle's area bricks: an FS laid out as
+// <Root>/<key>/brick.json + render.html (the same folder shape as the
+// project bricks directory). Root may be "." when the FS root already
+// is the bricks folder.
+type BrickSource struct {
+	FS   fs.FS
+	Root string
+}
+
+// BrickProvider is an optional Bundle extension point: bundles
+// shipping area bricks inside the compiled binary. Bundle bricks are
+// the fallback set — a project bricks folder with the same key in the
+// bricks directory (TONKAGO_BRICKS_DIR) overrides the bundle's brick,
+// so projects can restyle or replace bundle bricks without forking
+// the bundle (docs/bundles.md).
+type BrickProvider interface {
+	Bricks() BrickSource
 }

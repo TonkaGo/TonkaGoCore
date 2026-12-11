@@ -441,11 +441,17 @@ func (s *SiteRenderer) brickAsset(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// Disk first (project override), then the bundle source the type
+	// was registered from.
 	path := filepath.Join(s.State.Config.BricksDir, brickType, file)
 	content, err := os.ReadFile(path)
 	if err != nil {
-		http.NotFound(w, r)
-		return
+		var ok bool
+		content, ok = s.State.Bricks.BrickAsset(brickType, file)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	if strings.HasSuffix(file, ".css") {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")

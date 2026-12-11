@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -108,7 +109,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 func cacheClear(ctx context.Context, stdout io.Writer) error {
 	cacheURL := os.Getenv("TONKAGO_CACHE_URL")
 	if cacheURL == "" {
-		_, _ = fmt.Fprintln(stdout, "cache: no Redis configured (TONKAGO_CACHE_URL) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the in-process memory cache resets on restart")
+		_, _ = fmt.Fprintln(stdout, "cache: no Redis configured (TONKAGO_CACHE_URL) \u2014 the in-process memory cache resets on restart")
 		return nil
 	}
 	appCache, err := cache.NewRedis(ctx, cacheURL, "tonkago:")
@@ -156,7 +157,7 @@ func translationsInstall(ctx context.Context, args []string, bundles []Bundle, s
 	if err != nil {
 		return err
 	}
-	bricksRegistry, err := editables.LoadAreaBricks(appConfig.BricksDir)
+	bricksRegistry, err := editables.LoadAreaBricks(appConfig.BricksDir, collectBundleBricks(bundles)...)
 	if err != nil {
 		return fmt.Errorf("loading bricks: %w", err)
 	}
@@ -294,12 +295,12 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	// bricks, customer-owned). The core ships no bricks. Editable types
 	// keep their core set (embedded, protected) and accept additions
 	// from disk.
-	bricksRegistry, err := editables.LoadAreaBricks(config.BricksDir)
+	bricksRegistry, err := editables.LoadAreaBricks(config.BricksDir, collectBundleBricks(bundles)...)
 	if err != nil {
 		return fmt.Errorf("loading bricks: %w", err)
 	}
 	if len(bricksRegistry.Types()) == 0 {
-		slog.Warn("no bricks found ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â clone github.com/TonkaGo/TonkaGoBricks into TONKAGO_BRICKS_DIR (skeleton: templates/areas)",
+		slog.Warn("no bricks found \u2014 clone github.com/TonkaGo/TonkaGoBricks into TONKAGO_BRICKS_DIR or register a bundle with bricks",
 			"dir", config.BricksDir)
 	}
 	editablesRegistry, err := editables.LoadEditables(config.EditablesDir)
@@ -325,7 +326,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	if err != nil {
 		return fmt.Errorf("storage: %w", err)
 	}
-	assetVersions := store.NewAssets(queries)
+	assetVersions := store.NewAssets(pool, queries)
 	objects.SetRelationTargets(assetVersions, store.NewDocuments(pool, queries))
 	assets := service.NewAssetService(assetVersions, assetVersions, binaryStore)
 	documentStore := store.NewDocuments(pool, queries)
@@ -1412,6 +1413,35 @@ func usernameLookup(state *service.AppState) service.UserNameLookup {
 		}
 		return user.Username, nil
 	})
+}
+
+// collectBundleBricks returns the brick FSs of bundle brick
+// providers, rooted at each bundle's bricks folder. They load before
+// the project bricks directory, so a disk folder with the same key
+// overrides the bundle brick.
+func collectBundleBricks(bundles []Bundle) []fs.FS {
+	sources := make([]fs.FS, 0, len(bundles))
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.BrickProvider)
+		if !ok {
+			continue
+		}
+		source := provider.Bricks()
+		if source.FS == nil {
+			continue
+		}
+		root := source.Root
+		if root == "" {
+			root = "."
+		}
+		sub, err := fs.Sub(source.FS, root)
+		if err != nil {
+			slog.Warn("bundle brick root invalid, skipped", "err", err)
+			continue
+		}
+		sources = append(sources, sub)
+	}
+	return sources
 }
 
 // collectBundleCatalogs flattens the translation catalog rows of bundle

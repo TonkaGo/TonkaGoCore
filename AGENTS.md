@@ -15,6 +15,141 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Bundle-Bricks im Binary + Projekt-Override (diese Sitzung):**
+  Bundles können ihre Area-Bricks jetzt im kompilierten Binary
+  ausliefern (`bundle.BrickProvider` → `Bricks() BrickSource`, FS mit
+  `<key>/brick.json` + `render.html` + deklarierte CSS/JS). Der
+  Loader (`LoadAreaBricks(dir, sources...)`) lädt zuerst die
+  Bundle-Quellen, dann das Projektverzeichnis `TONKAGO_BRICKS_DIR` —
+  ein Disk-Ordner mit demselben Schlüssel **überschreibt** den
+  Bundle-Brick vollständig (Log: „brick type overridden by a later
+  source“); Reload des Studios behält die Quellen. `/brick-assets`
+  liefert CSS/JS zuerst von Disk, dann aus der Bundle-Herkunft
+  (`Registry.BrickAsset`). Umgezogen: Shop-Bricks
+  (`shop-product-list`, `shop-cart`, `shop-add-to-cart`,
+  byte-identisch aus dem Bricks-Submodule kopiert; altes Manifest mit
+  `product-list/cart/checkout/add-to-cart` korrigiert) nach
+  `TonkaGoShop/bricks/`; neuer `newsletter-signup`-Brick im
+  Newsletter-Bundle (war nur deklariert, existierte nicht:
+  Formular mit E-Mail + Consent, POST auf die Seite, Controller des
+  Projekts bleibt zuständig); Demo-Referenz `demo-quote` im
+  Skeleton-Demobundle. Die TonkaGoBricks-Starter (image, headline,
+  richtext, link, gallery, wysiwyg) bleiben Disk-Erweiterungen;
+  ihre Shop-Ordner im Mount sind jetzt nur noch Overrides.
+  Verifiziert: Core-Loader-Tests (Bundle-Laden, Disk-Override,
+  BrickAsset-Fallback, Reload), Bundle-Tests (Shop/Newsletter/Demo),
+  komplette DB-Suite EXIT 0, Lint 0; live auf 8080: ohne die
+  Disk-Shop-Ordner bleiben alle 5 Bundle-Bricks in der
+  Bricks-API (11 Typen), mit Disk-Ordner gewinnt das
+  Disk-Feld (`override_probe_field` erschien und verschwand nach
+  Revert). Nebenbefund repariert: `store.NewAssets` bekam den
+  Pool nicht (Reorder/MoveAsset panickten mit nil-Pool) — jetzt
+  `NewAssets(pool, queries)` wie Documents/Objects, alle 32
+  Aufrufer umgestellt; der DB-Test `TestAssetReorderSortsChildren`
+  hatte deshalb nie gelaufen. Doku: `docs/bundles.md`
+  (Abschnitt „Bundle-Bricks“), `ARCHITECTURE.md`-Matrix.
+
+- **Rail-Anheftung pro Profil (diese Sitzung):** Funktionen der
+  Verwaltung und Plugins/Module lassen sich per Rechtsklick im
+  Verwaltungs-Menü „An Sidebar anheften“; die linke Icon-Rail zeigt
+  dann nur die angehefteten Einträge in der gespeicherten
+  Reihenfolge. In der Rail selbst: Ziehen zum Umsortieren,
+  Rechtsklick mit Nach oben/Nach unten/„Von Sidebar lösen“. Die
+  Liste wird pro Benutzer im Profil gespeichert (`rail_pinned`,
+  JSONB, Migration `0047_rail_pinned.sql`, `PUT /auth/me/rail` mit
+  Schlüssel-Validierung + Selbstrecht, max. 64 Einträge); sie wird
+  über `auth/me`/Login als `rail_pinned` + `permissions` an das
+  Studio geliefert. Sichtbarkeit folgt den Rechten doppelt:
+  serverseitig filtert `/plugins` bereits nach Manifest-Rechten,
+  die Verwaltungs-Einträge nach der Permission des Benutzers
+  (`hasPermission` im Auth-Store) – Angepinntes ohne Recht wird
+  nicht angezeigt, aber auch nicht gelöscht. Store:
+  `studio/railPins.ts`, Rail: `PluginRail.tsx` (+
+  `adminRailItems`), Menü: `AdminNavigationMenu.tsx`. Pin-Schlüssel
+  sind verwaltungs- und rail-seitig identisch
+  (`plugin:<key>:<itemKey>`, Fallback `plugin:<key>`,
+  `module:<moduleId>`, `admin:<kind>` – vorher schrieb das Menü
+  kürzere Schlüssel, sodass Plugin-Pins nie in der Rail ankamen);
+  jeder Navigationseintrag ist pinnbar (das alte
+  `sidebar: true`-Manifest-Flag gated die Rail nicht mehr).
+  Verifiziert:
+  93 Studio-Tests (inkl. `railPins.test.ts`), Typecheck, Build
+  (`index-THDjwUe5.js` live auf 8080), komplette DB-Suite inkl.
+  Migration.
+
+- **Editables an Pimcore angeglichen (diese Sitzung):** Feldname-Labels
+  und Umrandungen erscheinen im Ruhezustand nur noch bei
+  Hover/Fokus (dezent grau statt pink) – im Iframe-Editor wie in der
+  Vorschau (`DocumentTab.PreviewFrame`); Inline-Text steht ohne
+  Kasten in der Seitentypografie. Der Auge-Schalter („Editables
+  anzeigen“, unten in der Dokument-Sidebar) umrandet bei aktivem
+  Zustand dagegen alle Editables gestrichelt und zeigt ihre Namen
+  (vorher blieb die Outline auch aktiv transparent, das Auge wirkte
+  wirkungslos). Das Auswahlfenster (`ElementSelector`) ist das
+  globale Suchfenster für Seiten, Assets und Objekte: eine Tabelle
+  mit Vorschau-Thumbnails/-Icons, Name, Typ-Badge und Pfad, Suche,
+  Typ-Select und Pagination – angetrieben von den Grid-Endpunkten
+  (`/assets/grid`, `/objects/grid`, neu `/documents/grid` mit
+  sqlc-Queries `SearchDocumentGrid`/`CountDocumentGrid`,
+  Service-`Grid` mit Rechtefilter wie beim Asset-Grid); der Baum
+  bleibt als Navigation darunter. Die Typ-Filter je Editable sind
+  fest gesetzt und werden vom Typ-Select nie aufgeweicht:
+  Video-Editable nur `video`, Bild-Editable nur `image`,
+  PDF-Editable nur `document`, Snippet-Editable nur `snippet`,
+  Link-Ziel (Dokumente) nur `page`/`link` – bei genau einem erlaubten
+  Typ ist der Select gesperrt und zeigt nur diese Option
+  (`selector.fixed_type_hint`); die Auswahl-Validierung (Typ,
+  Ordner, Rechte) greift beim Übernehmen unverändert. Bild/Video/PDF sind helle gestrichelte
+  Drop-Zonen mit Icon + Text („Hochladen, hinzufügen oder Bild
+  direkt hier ablegen“, „Klicken, um ein Video hinzuzufügen“,
+  „Dokument-Asset hier ablegen“) und •••-Menü oben rechts
+  (Suche/Upload/Crop/Marker/Öffnen/Im Baum/Leeren wie bisher);
+  Klick und Drag-and-Drop aus dem Asset-Baum füllen das Feld. Ein
+  leeres Video zeigt keinen leeren Player, erst mit gesetztem Video
+  erscheint der Player mit Standbild (`preload="metadata"`).
+  Snippet („Snippet hier ablegen“) und Renderlet („Element hier
+  ablegen“) nutzen dieselbe Zone und nehmen Elemente per
+  Drag-and-Drop aus den Bäumen entgegen (Snippet nur
+  Snippet-Dokumente als `document_id`; Renderlet Dokumente und
+  Objekte, Ordner abgewiesen – Validierung wie die Auswahl).
+  Das Bildmenü bietet Zuschneiden sowie Marker/Hotspots als
+  Dialoge mit Vorschau (Ziehen/Zeichnen, Name/Titel/Link,
+  Übernehmen speichert `crop`/`hotspots`/`marker`), Öffnen und
+  „Im Baum“ (wechselt die Sidebar in den Asset-Baum via
+  `tonkago:show-section`, klappt den Pfad auf und hebt das Asset
+  hervor – vorher lief das Event ins Leere, weil der Asset-Baum
+  verborgen war). Die Dialoge wurden anschließend noch einmal
+  gehärtet (Pointer-Capture-Fehler darf die Platzierung nicht
+  abbrechen; Menü-Klicks werden vom Outside-Click-Handler nicht
+  verschluckt) und um Klick-Assertions im Browser-Harness
+  (`editables-browser.html`) ergänzt. Link-Editables nehmen Dokumente/
+  Assets per Drag-and-Drop aus den Bäumen entgegen (gleiche interne
+  URL + Validierung wie die Auswahl: `/_tonkago/document/<id>` bzw.
+  `/asset/<id>`); `https://`-Eingabe im Link-Modal bleibt
+  unverändert, übrige Drop-Handler sind unberührt. Backend:
+  Bild-Platzhalter auf dieselbe Zonengestalt umgestellt
+  (`image_placeholder` mit Icon + Pimcore-Text). Die `core/*`-Widgets
+  (Checkbox/Multiselect/Table/Numeric/Date/PDF/Video/Snippet/
+  Renderlet/Relation/Block) werden über Custom-Typen mit
+  Slash-Schlüsseln (`core/video` usw.) aktiviert –
+  `{{ .Doc.Editable.Custom "core/video" "name" }}`; der Core stellt
+  dafür weiterhin keine eigenen Template-Methoden bereit.
+  Testseite `/editables-test` (ID 269, Template
+  `site/pages/editables-test.html` im Skeleton) trägt alle platzierten
+  Typen zum Durchtesten; die Demo-Typen liegen als
+  `/data/editables/core_*`-Ordner im lokalen Container-Volume.
+  Neuer Katalogschlüssel `documents.link_drop_failed` in allen fünf
+  Sprachen. Verifiziert: 90 Studio-Tests, Typecheck, Build
+  (`index-VJ0FHkYy.js` mit generischem Selector + festen Typ-Filtern
+  + repariertem Auge + Bild-Aktionen/Snippet-Drag), Go-Render-Tests, komplette DB-Suite auf
+  Throwaway-Postgres (inkl. neuem
+  `TestDocumentGridSearchTypeAndPagination`: Suche, Typfilter,
+  Pagination, Rechte); live auf 8080: Bild per Suche gefüllt
+  (bohne.png), HTTPS-Link im Modal gespeichert, Seite 269 mit allen
+  Feldern angelegt, neuer Bundle-Hash live ausgeliefert. Doku:
+  [docs/editables.md](docs/editables.md) (Abschnitt „Darstellung im
+  Studio (Pimcore-Abgleich)“).
+
 - **Baum-Kontextmenüs wie Pimcore + Copy/Cut/Paste + Anlege-Dialoge
   (diese Sitzung):** Alle drei Bäume haben strukturierte Menüs mit
   Gruppen, Trennlinien, Icons und „Erweitert"-Untermenü
@@ -65,6 +200,63 @@ Nächstes kommt, welche Entscheidungen gelten.
   Portal-Umbau des „Mehr“-Menüs (bestehender, unveränderter
   Arbeitsstand im Studio-Baum: `DocumentMoreMenu.tsx` +
   `DocumentTab.tsx` + `_action-footer.scss`, noch nicht verifiziert).
+
+- **Asset-Baum: Ordner zuerst + frei sortierbar, Vorschau-Platzhalter
+  (diese Sitzung):** Innerhalb der Assets stehen Ordner immer vor
+  Dateien (Server `ORDER BY (type='folder') DESC, sort_index,
+  filename` + stabile Client-Sortierung in Baum, Asset-Tab und
+  Auswahlfenster), sodass Unterordner direkt unter ihren
+  Eltern-Ordnern sichtbar/aufklappbar sind. Die Reihenfolge ist
+  per Drag-and-Drop **frei** umsortierbar: Ziehen auf eine
+  Geschwister-Zeile schreibt die volle Folge als `sort_index`
+  (Migration `0048_asset_sort_index.sql`, `POST /assets/reorder`
+  wie bei Dokumenten) – die gespeicherte Folge ist damit auch die
+  Galerie-Reihenfolge für Template-Listen. Ziehen auf einen Ordner
+  verschiebt weiterhin in den Ordner. Nicht erzeugbare
+  Thumbnails zeigen einen Platzhalter (Icon + Dateiname,
+  `AssetThumb`) statt eines kaputten Bilds; das
+  102-MP-Foto `pexels-ali-lim-2165664218-40965669.jpg` scheiterte
+  an der 64-MP-Pipelinegrenze – Limit auf 150 MP angehoben
+  (Thumbnail jetzt 200), Platzhalter bleibt für echte Fehler.
+  Verifiziert: DB-Suite inkl.
+  `TestAssetReorderSortsChildren`, 93 Studio-Tests, Typecheck,
+  Build (`index-BaxzSrFw.js` live).
+
+- **Ordner-Upload repariert + Schadcode-Sperre gehärtet (diese
+  Sitzung):** Das Droppen ganzer Ordner auf den Asset-Baum lieferte
+  bisher nur Dateien der obersten Ebene (`dataTransfer.files` ohne
+  Unterordner) – jetzt wird der Drop rekursiv über
+  `webkitGetAsEntry` ausgewertet (`filesFromDataTransfer` in
+  `AssetTree.tsx`), jede Datei bekommt ihren relativen Pfad und die
+  bestehende Unterordner-Anlage (`webkitRelativePath`) bildet die
+  Struktur wie am PC nach; alle drei Drop-Flächen (Ordnerknoten,
+  Baum-Wurzel, virtueller Hauptknoten) nutzen denselben Pfad,
+  interne Baum-Drops bleiben Verschieben. Ein bereits
+  vorhandener Ordner beim Nachbilden der Struktur ist kein
+  Abbruch mehr (`CreateFolder` meldet sauber „existiert bereits“,
+  der Client sucht den Ordner erneut statt mit rohem
+  `assets_path_key`-Constraint-Fehler abzubrechen – der Fehler
+  trat beim Hochladen ganzer Video-Ordner auf). Der
+  Upload-Fortschritt zeigt jetzt pro Datei einen echten
+  Ladebalken mit Prozentwerten (XHR-Upload-Events in
+  `uploadAsset`, Gesamtbalken oben im Dialog, Fehlertext je
+  Datei); alle übrigen Aufrufer ohne Fortschritts-Callback
+  bleiben auf dem Fetch-Pfad. Serverseitig gilt für
+  **alle** Upload-Wege (Einzel, Chunk-Finalize läuft über denselben
+  Service-Pfad, Replace) jetzt eine zweistufige Sperre:
+  Erweiterungs-Blockliste inkl. Doppel-Endungen (`job.php.txt`) und
+  Inhaltsprüfung `validateUploadContent` (MZ/ELF/Mach-O-Magic,
+  generische ZIP/JAR/APK-Container – nur echte
+  Office-Open-XML-Typen passieren –, Shebang, `<?php`/`<%`/`<script`/
+  `javascript:`-Marker im Kopfbereich). Replace prüfte vorher weder
+  Endung noch Inhalt und ist jetzt gleichgezogen. Regressionstest
+  `TestUploadRejectsExecutableExtensions` um Doppel-Endungen,
+  Magic-Bytes- und Marker-Fälle plus Unbedenklichkeits-Gegenprobe
+  (normaler Text lädt weiter) erweitert; dazu
+  `TestCreateFolderDuplicateIsConflictNotRawDbError`. Verifiziert:
+  komplette DB-Suite auf Throwaway-Postgres (EXIT 0), 93
+  Studio-Tests,
+  Typecheck, Build (`index-zzXCmcWV.js`, live auf 8080).
 
 - **Asset-Upload: ganzer Ordner + Größenprüfung (diese Sitzung):**
   Der Kontextmenüpunkt „Dateien hochladen" im Asset-Baum öffnete

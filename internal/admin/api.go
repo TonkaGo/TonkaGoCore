@@ -182,6 +182,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/auth/me", apiMe(state))
 	api.Put("/auth/me", apiWithCSRF(state, apiUpdateOwnProfile(state)))
 	api.Post("/auth/me/password", apiWithCSRF(state, apiChangeOwnPassword(state)))
+	api.Put("/auth/me/rail", apiWithCSRF(state, apiSetRailPinned(state)))
 	api.Get("/events", apiEvents(state))
 	registerSearchRoutes(api, state)
 	registerClassIORoutes(api, state)
@@ -212,6 +213,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/objects/{id}", apiGetObject(state))
 	api.Get("/search", apiSearch(state))
 	api.Get("/documents", apiListDocuments(state))
+	api.Get("/documents/grid", apiDocumentGrid(state))
 	api.Get("/documents/sites", apiListDocumentSites(state))
 	api.Get("/documents/bricks", apiBrickTypes(state))
 	api.Get("/documents/areas", apiDocumentAreas(state))
@@ -266,6 +268,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/assets/{id}/rename", apiWithCSRF(state, apiRenameAsset(state)))
 	api.Post("/assets/{id}/lock", apiWithCSRF(state, apiLockAsset(state)))
 	api.Post("/assets/{id}/move", apiWithCSRF(state, apiMoveAsset(state)))
+	api.Post("/assets/reorder", apiWithCSRF(state, apiReorderAssets(state)))
 	api.Post("/assets/{id}/copy", apiWithCSRF(state, apiCopyAsset(state)))
 	api.Get("/fieldtypes", apiFieldTypes(state))
 	api.Get("/languages", apiListLanguages(state))
@@ -342,9 +345,25 @@ func apiUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (i
 
 // --- auth ---
 
+// grantedPermissions lists the caller's global permissions in
+// catalog order (admins hold every catalog entry).
+func grantedPermissions(access core.UserAccess) []string {
+	granted := []string{}
+	for _, entry := range service.RolePermissionCatalog() {
+		if access.HasPermission(entry.Key) {
+			granted = append(granted, entry.Key)
+		}
+	}
+	return granted
+}
+
 // userJSON serializes the safe user fields (snake_case per API
 // conventions); the password hash never leaves the backend.
 func userJSON(user core.User) map[string]any {
+	pinned := user.RailPinned
+	if pinned == nil {
+		pinned = []string{}
+	}
 	return map[string]any{
 		"id":           user.ID,
 		"username":     user.Username,
@@ -354,6 +373,7 @@ func userJSON(user core.User) map[string]any {
 		"is_admin":     user.IsAdmin,
 		"active":       user.Active,
 		"perspective":  user.Perspective,
+		"rail_pinned":  pinned,
 	}
 }
 
@@ -412,9 +432,15 @@ func apiLogin(state *service.AppState) http.HandlerFunc {
 		state.Sessions.Put(r.Context(), sessionUserID, user.ID)
 		state.Sessions.Put(r.Context(), sessionPasswordStamp, user.PasswordHash)
 		state.Sessions.Put(r.Context(), sessionCSRF, token)
+		access, accessErr := state.Auth.Access(r.Context(), user.ID)
+		if accessErr != nil {
+			respondError(w, r, accessErr)
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"user":       userJSON(user),
-			"csrf_token": token,
+			"user":        userJSON(user),
+			"permissions": grantedPermissions(access),
+			"csrf_token":  token,
 		})
 	}
 }
@@ -431,7 +457,7 @@ func apiLogout(state *service.AppState) http.HandlerFunc {
 
 func apiMe(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		userID, _, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -445,8 +471,9 @@ func apiMe(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"user":       userJSON(*user),
-			"csrf_token": state.Sessions.GetString(r.Context(), sessionCSRF),
+			"user":        userJSON(*user),
+			"permissions": grantedPermissions(access),
+			"csrf_token":  state.Sessions.GetString(r.Context(), sessionCSRF),
 		})
 	}
 }
@@ -472,6 +499,29 @@ func apiUpdateOwnProfile(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, userJSON(user))
+	}
+}
+
+// apiSetRailPinned stores the caller's pinned studio rail keys
+// (admin functions and plugin/module entries, in display order).
+func apiSetRailPinned(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Pinned []string `json:"pinned"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Users.SetRailPinned(r.Context(), access, userID, request.Pinned); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"pinned": request.Pinned})
 	}
 }
 

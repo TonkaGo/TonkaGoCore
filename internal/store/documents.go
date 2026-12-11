@@ -133,6 +133,34 @@ func (r *Documents) CountChildren(ctx context.Context, id int64) (int, error) {
 	return int(count), nil
 }
 
+// SearchGrid runs the studio document grid: all documents with an
+// optional search term (key/path/nav name) and type filter, ordered
+// by path and paginated.
+func (r *Documents) SearchGrid(ctx context.Context, term, typeFilter string, limit, offset int32) ([]core.Document, error) {
+	rows, err := r.queries.SearchDocumentGrid(ctx, sqlc.SearchDocumentGridParams{
+		Column1: termPattern(term),
+		Column2: typeFilter,
+		Limit:   limit,
+		Offset:  offset,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return mapDocuments(rows), nil
+}
+
+// CountGrid counts the documents matching the grid filters.
+func (r *Documents) CountGrid(ctx context.Context, term, typeFilter string) (int64, error) {
+	count, err := r.queries.CountDocumentGrid(ctx, sqlc.CountDocumentGridParams{
+		Column1: termPattern(term),
+		Column2: typeFilter,
+	})
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return count, nil
+}
+
 // UpdateSettings replaces the SEO/navigation/template fields.
 func (r *Documents) UpdateSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error) {
 	row, err := r.queries.UpdateDocumentSettings(ctx, sqlc.UpdateDocumentSettingsParams{

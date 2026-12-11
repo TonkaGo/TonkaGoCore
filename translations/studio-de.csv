@@ -104,6 +104,8 @@ studio;common.actions;Aktionen
 studio;common.add;Hinzufügen
 studio;common.all;Alle
 studio;common.apply;Übernehmen
+studio;common.previous_page;Vorherige Seite
+studio;common.next_page;Nächste Seite
 studio;common.back;Zurück
 studio;common.batch_failures;{count} von {count2} nicht gelöscht — {summary}
 studio;common.batch_more;(+{count} weitere)
@@ -197,6 +199,9 @@ studio;documents.kind_email;E-Mail
 studio;documents.kind_page;Seite
 studio;documents.language;Sprache
 studio;documents.link_drop_hint;Seite/Asset hier hineinziehen oder auswählen — gespeichert wird die ID, angezeigt der Pfad.
+studio;documents.link_drop_failed;Ziel konnte nicht übernommen werden.
+studio;documents.snippet_drop_failed;Das Snippet konnte nicht übernommen werden.
+studio;documents.renderlet_drop_failed;Das Element konnte nicht übernommen werden.
 studio;documents.link_page;Seite verknüpfen …
 studio;documents.link_pick_asset;Link-Ziel Asset wählen
 studio;documents.link_pick_page;Link-Ziel Seite wählen
@@ -677,6 +682,26 @@ studio;selector.pick_video;Video auswählen
 studio;selector.remove_relation;Relation entfernen
 studio;selector.search_failed;Suche fehlgeschlagen
 studio;selector.search_placeholder;Suchen (mind. 2 Zeichen) oder Baum durchsuchen …
+studio;selector.search_assets_placeholder;Assets nach Name oder Pfad suchen …
+studio;selector.type_label;Asset-Typ
+studio;selector.fixed_type_hint;Dieses Editable erlaubt nur diesen Typ.
+studio;rail.pin;An Sidebar anheften
+studio;rail.unpin;Von Sidebar lösen
+studio;rail.move_up;Nach oben verschieben
+studio;rail.move_down;Nach unten verschieben
+studio;selector.type_page;Seiten
+studio;selector.type_snippet;Snippets
+studio;selector.type_link;Links
+studio;selector.type_email;E-Mails
+studio;selector.type_object;Objekte
+studio;selector.type_folder;Ordner
+studio;selector.preview_column;Vorschau
+studio;selector.name_column;Name
+studio;selector.type_column;Typ
+studio;selector.path_column;Pfad
+studio;selector.no_results;Keine Assets gefunden.
+studio;selector.page_of;Seite {{page}} von {{pages}} — {{total}} Assets
+studio;selector.browse_tree;Stattdessen Baum durchsuchen
 studio;selector.unpublished;(unveröffentlicht)
 studio;settings.autosave;Dokumente automatisch speichern
 studio;settings.autosave_hint;Automatisches Speichern legt Änderungen in Ihrem privaten Entwurf ab. Entwurf speichern oder Veröffentlichen erzeugt die Version.

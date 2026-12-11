@@ -32,7 +32,7 @@ func TestRelationTargetLockWithSingleConnectionPool(t *testing.T) {
 	}
 	defer pool.Close()
 	queries := sqlc.New(pool)
-	dependencies := store.NewDependencies(queries, store.NewDocuments(pool, queries), store.NewAssets(queries), store.NewObjects(pool, queries))
+	dependencies := store.NewDependencies(queries, store.NewDocuments(pool, queries), store.NewAssets(pool, queries), store.NewObjects(pool, queries))
 	if err := dependencies.WithTargetLock(ctx, core.RelationTargetObject, 1, func() error {
 		var value int
 		return pool.QueryRow(ctx, "SELECT 1").Scan(&value)
@@ -47,7 +47,7 @@ func TestInheritedCreateLocksAncestorRelationSnapshots(t *testing.T) {
 	defer cancel()
 	classes := store.NewObjectClasses(db.Queries())
 	objects := store.NewObjects(db.Pool, db.Queries())
-	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), objects)
+	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), objects)
 	class, err := classes.Create(ctx, core.NewObjectClass{
 		Key: "product", Name: "Product", Definition: json.RawMessage(`{"allow_inheritance":true,"fields":[]}`),
 	})
@@ -119,7 +119,7 @@ func TestRelationTargetDeleteRaces(t *testing.T) {
 			defer cancel()
 			objects := store.NewObjects(db.Pool, db.Queries())
 			documents := store.NewDocuments(db.Pool, db.Queries())
-			assets := store.NewAssets(db.Queries())
+			assets := store.NewAssets(db.Pool, db.Queries())
 			dependencies := store.NewDependencies(db.Queries(), documents, assets, objects)
 			class, err := store.NewObjectClasses(db.Queries()).Create(ctx, core.NewObjectClass{
 				Key: "product", Name: "Product", Definition: json.RawMessage(`{"fields":[]}`),

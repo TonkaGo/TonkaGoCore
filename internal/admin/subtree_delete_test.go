@@ -85,7 +85,7 @@ func TestAPIAssetSubtreeDeleteBlockedByExternalReference(t *testing.T) {
 	}
 	// The brick inside the document editables references the child
 	// asset; deleting the folder must be blocked by the guard.
-	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), store.NewObjects(db.Pool, db.Queries()))
+	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), store.NewObjects(db.Pool, db.Queries()))
 	dependencies.SetBrickTypes(stubBrickTypes{
 		"gallery": {Key: "gallery", Fields: []core.BrickField{{Name: "pictures", Type: "assetlist"}}},
 	})

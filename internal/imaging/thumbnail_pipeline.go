@@ -9,7 +9,11 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 )
 
-const maxThumbnailPixels = 64_000_000
+// maxThumbnailPixels bounds decode/transform work (DoS guard). Modern
+// cameras easily exceed 64 MP (e.g. 11656×8742 ≈ 102 MP); the pipeline
+// downscales on decode, so 150 MP keeps thumbnails available for
+// large photos without unbounded work.
+const maxThumbnailPixels = 150_000_000
 
 // ApplyThumbnailTransforms applies the configured operations in order.
 func ApplyThumbnailTransforms(source image.Image, steps []core.ThumbnailTransform, focusX, focusY float64) (image.Image, error) {

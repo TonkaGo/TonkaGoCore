@@ -46,7 +46,7 @@ func TestAPIBrickFolderDependencies(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), store.NewObjects(db.Pool, db.Queries()))
+	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), store.NewObjects(db.Pool, db.Queries()))
 	dependencies.SetBrickTypes(stubBrickTypes{
 		"gallery": {Key: "gallery", Settings: []core.BrickField{{Name: "pictures", Type: "asset_folder"}, {Name: "color", Type: "select"}}},
 	})

@@ -1,6 +1,9 @@
 package core
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // User is a user row as used by services and handlers.
 type User struct {
@@ -15,9 +18,26 @@ type User struct {
 	// Perspective is the studio area the user lands in
 	// ('content' | 'admin'); admins may switch freely.
 	Perspective string
+	// RailPinned lists the studio rail keys (admin functions and
+	// plugin/module entries) this user pinned to the left icon rail,
+	// in display order. Visibility still follows the user's rights.
+	RailPinned  []string
 	LastLoginAt *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+// RailPinnedJSON renders the pinned rail keys for storage (empty
+// list stays a valid JSON array).
+func RailPinnedJSON(keys []string) json.RawMessage {
+	if keys == nil {
+		keys = []string{}
+	}
+	data, err := json.Marshal(keys)
+	if err != nil {
+		return json.RawMessage("[]")
+	}
+	return data
 }
 
 // NewUser holds the fields required to create a user.

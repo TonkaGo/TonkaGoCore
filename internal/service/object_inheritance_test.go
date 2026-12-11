@@ -318,7 +318,7 @@ func TestObjectServiceDeletionRespectsDependencies(t *testing.T) {
 		map[string]any{"related": json.Number(strconv.FormatInt(target.ID, 10))}, 0); err != nil {
 		t.Fatal(err)
 	}
-	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), objects)
+	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), objects)
 	dependencyService := NewDependenciesService(dependencies)
 	dependencyService.SetObjectService(service)
 	if err := service.Delete(ctx, access, target.ID); !errors.Is(err, core.ErrConflict) {
@@ -376,7 +376,7 @@ func TestInheritedLiveRelationsRetainPublishedParentReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), objects)
+	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), objects)
 	dependencyService := NewDependenciesService(dependencies)
 	dependencyService.SetObjectService(service)
 	edges, err := dependencyService.Requires(ctx, access, core.ElementKindObject, child.ID, child.Path)

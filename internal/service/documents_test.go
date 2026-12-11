@@ -476,3 +476,61 @@ func TestObjectGridListsUnpublishedWithSearchAndOrder(t *testing.T) {
 		t.Fatalf("grid denied = %v, want ErrForbidden", err)
 	}
 }
+
+func TestDocumentGridSearchTypeAndPagination(t *testing.T) {
+	db := dbtest.New(t)
+	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
+	ctx := t.Context()
+	site, err := documents.ListSites(ctx)
+	if err != nil || len(site) == 0 {
+		t.Fatalf("sites: %v (%d)", err, len(site))
+	}
+	siteID := site[0].ID
+	for _, tc := range []struct{ key, typ string }{
+		{"grid-alpha", "page"},
+		{"grid-beta", "snippet"},
+		{"grid-gamma", "page"},
+	} {
+		if _, err := documents.Create(ctx, adminAccess(), user.ID, core.NewDocument{
+			SiteID: siteID, Key: tc.key, Type: tc.typ,
+		}); err != nil {
+			t.Fatalf("create %s: %v", tc.key, err)
+		}
+	}
+
+	grid, err := documents.Grid(ctx, adminAccess(), "grid-", "", 1, 2)
+	if err != nil {
+		t.Fatalf("grid: %v", err)
+	}
+	if grid.Total != 3 || grid.Pages != 2 || len(grid.Items) != 2 {
+		t.Fatalf("grid page1 = %+v, want total 3 pages 2 items 2", grid)
+	}
+	if grid.Items[0].Key != "grid-alpha" {
+		t.Fatalf("first item = %s, want grid-alpha (path order)", grid.Items[0].Key)
+	}
+
+	grid, err = documents.Grid(ctx, adminAccess(), "grid-", "", 2, 2)
+	if err != nil {
+		t.Fatalf("grid page2: %v", err)
+	}
+	if len(grid.Items) != 1 || grid.Items[0].Key != "grid-gamma" {
+		t.Fatalf("grid page2 = %+v, want [grid-gamma]", grid.Items)
+	}
+
+	grid, err = documents.Grid(ctx, adminAccess(), "grid-", "snippet", 1, 10)
+	if err != nil {
+		t.Fatalf("grid type filter: %v", err)
+	}
+	if grid.Total != 1 || grid.Items[0].Key != "grid-beta" {
+		t.Fatalf("type grid = %+v, want [grid-beta]", grid.Items)
+	}
+
+	if _, err := documents.Grid(ctx, noAccess(), "", "", 1, 10); err != core.ErrForbidden {
+		t.Fatalf("grid denied = %v, want ErrForbidden", err)
+	}
+}

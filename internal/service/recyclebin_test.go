@@ -52,7 +52,7 @@ func newBinFixture(t *testing.T) *binFixture {
 	db := dbtest.New(t)
 	queries := db.Queries()
 	documentsStore := store.NewDocuments(db.Pool, queries)
-	assetStore := store.NewAssets(queries)
+	assetStore := store.NewAssets(db.Pool, queries)
 	recycleStore := store.NewRecycleBin(queries)
 
 	// Restorers match the app.go wiring (state services recreate).

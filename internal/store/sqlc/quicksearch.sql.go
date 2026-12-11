@@ -10,7 +10,7 @@ import (
 )
 
 const quickSearchAssets = `-- name: QuickSearchAssets :many
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked FROM assets
+SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
 WHERE filename ILIKE $1::text
    OR path ILIKE $1::text
 ORDER BY path LIMIT $2::int
@@ -47,6 +47,7 @@ func (q *Queries) QuickSearchAssets(ctx context.Context, arg QuickSearchAssetsPa
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Locked,
+			&i.SortIndex,
 		); err != nil {
 			return nil, err
 		}

@@ -38,6 +38,9 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 	if err := validateFilename(filename); err != nil {
 		return core.Asset{}, err
 	}
+	if err := validateUploadExtension(filename); err != nil {
+		return core.Asset{}, err
+	}
 	buffered, err := io.ReadAll(content)
 	if err != nil {
 		return core.Asset{}, fmt.Errorf("read upload: %w", err)
@@ -46,6 +49,9 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
 	}
 	mimeType := http.DetectContentType(buffered)
+	if err := validateUploadContent(buffered, mimeType); err != nil {
+		return core.Asset{}, err
+	}
 	if !sameTypeFamily(mimeType, asset.MimeType) {
 		return core.Asset{}, fmt.Errorf("%w: Typ wechselt (%s → %s) — neues Asset anlegen", core.ErrConflict, asset.MimeType, mimeType)
 	}

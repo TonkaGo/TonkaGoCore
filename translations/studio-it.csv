@@ -104,6 +104,8 @@ studio;common.actions;Azioni
 studio;common.add;Aggiungi
 studio;common.all;Tutti
 studio;common.apply;Applica
+studio;common.previous_page;Pagina precedente
+studio;common.next_page;Pagina successiva
 studio;common.back;Indietro
 studio;common.batch_failures;{count} di {count2} non eliminati — {summary}
 studio;common.batch_more; (+{count} altri)
@@ -197,6 +199,9 @@ studio;documents.kind_email;E-mail
 studio;documents.kind_page;Pagina
 studio;documents.language;Lingua
 studio;documents.link_drop_hint;Trascina qui una pagina/un asset oppure selezionalo — viene salvato l'ID, mostrato il percorso.
+studio;documents.link_drop_failed;La destinazione non è stata applicata.
+studio;documents.snippet_drop_failed;Lo snippet non è stato applicato.
+studio;documents.renderlet_drop_failed;L'elemento non è stato applicato.
 studio;documents.link_page;Collega pagina …
 studio;documents.link_pick_asset;Destinazione link: scegli asset
 studio;documents.link_pick_page;Destinazione link: scegli pagina
@@ -677,6 +682,26 @@ studio;selector.pick_video;Seleziona video
 studio;selector.remove_relation;Rimuovi relazione
 studio;selector.search_failed;Ricerca non riuscita
 studio;selector.search_placeholder;Cerca (almeno 2 caratteri) o sfoglia la struttura …
+studio;selector.search_assets_placeholder;Cerca asset per nome o percorso …
+studio;selector.type_label;Tipo di asset
+studio;selector.fixed_type_hint;Questo editable consente solo questo tipo.
+studio;rail.pin;Fissa alla barra laterale
+studio;rail.unpin;Rimuovi dalla barra laterale
+studio;rail.move_up;Sposta su
+studio;rail.move_down;Sposta giù
+studio;selector.type_page;Pagine
+studio;selector.type_snippet;Snippet
+studio;selector.type_link;Link
+studio;selector.type_email;E-mail
+studio;selector.type_object;Oggetti
+studio;selector.type_folder;Cartelle
+studio;selector.preview_column;Anteprima
+studio;selector.name_column;Nome
+studio;selector.type_column;Tipo
+studio;selector.path_column;Ruta
+studio;selector.no_results;Nessun asset trovato.
+studio;selector.page_of;Pagina {{page}} di {{pages}} — {{total}} asset
+studio;selector.browse_tree;Sfoglia la struttura
 studio;selector.unpublished;(non pubblicato)
 studio;settings.autosave;Salva automaticamente i documenti
 studio;settings.autosave_hint;Il salvataggio automatico si applica agli editables di pagine e snippet e crea attualmente versioni di salvataggio.

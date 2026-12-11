@@ -29,7 +29,7 @@ func TestBrickElementDependenciesAllKinds(t *testing.T) {
 	if _, err := db.Pool.Exec(db.Ctx, `INSERT INTO document_editables_draft (document_id,name,type,data) VALUES ($1,'areas:content','block',$2::jsonb)`, sourceID, data); err != nil {
 		t.Fatal(err)
 	}
-	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), store.NewObjects(db.Pool, db.Queries()))
+	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), store.NewObjects(db.Pool, db.Queries()))
 	dependencies.SetBrickTypes(stubBrickTypes{
 		"selector": {Key: "selector", Settings: []core.BrickField{{Name: "target", Type: "element"}}},
 	})

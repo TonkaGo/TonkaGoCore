@@ -12,7 +12,7 @@ import (
 const moveAsset = `-- name: MoveAsset :one
 UPDATE assets SET parent_id = $1, path = $2, updated_at = now()
 WHERE id = $3
-RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked
+RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index
 `
 
 type MoveAssetParams struct {
@@ -41,6 +41,7 @@ func (q *Queries) MoveAsset(ctx context.Context, arg MoveAssetParams) (Asset, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locked,
+		&i.SortIndex,
 	)
 	return i, err
 }

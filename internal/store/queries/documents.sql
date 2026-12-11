@@ -30,6 +30,18 @@ GROUP BY d.parent_id;
 -- name: CountDocumentChildren :one
 SELECT count(*) FROM documents WHERE parent_id = $1;
 
+-- name: SearchDocumentGrid :many
+SELECT * FROM documents
+WHERE ($1 = '' OR key ILIKE $1 OR path ILIKE $1 OR nav_name ILIKE $1)
+  AND ($2 = '' OR type = $2)
+ORDER BY path ASC
+LIMIT $3 OFFSET $4;
+
+-- name: CountDocumentGrid :one
+SELECT count(*) FROM documents
+WHERE ($1 = '' OR key ILIKE $1 OR path ILIKE $1 OR nav_name ILIKE $1)
+  AND ($2 = '' OR type = $2);
+
 -- name: UpdateDocumentSettings :one
 UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_description = $5,
        seo_canonical = $6, seo_robots = $7, nav_name = $8, nav_title = $9, nav_hidden = $10,

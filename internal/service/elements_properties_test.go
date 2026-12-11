@@ -22,7 +22,7 @@ func TestListPredefinedForElement(t *testing.T) {
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id,key,path,type) VALUES (1,'prop-page','/prop-page','page') RETURNING id`).Scan(&pageID); err != nil {
 		t.Fatal(err)
 	}
-	extras := NewElementExtrasService(store.NewElementExtras(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), store.NewObjects(db.Pool, db.Queries())), nil)
+	extras := NewElementExtrasService(store.NewElementExtras(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), store.NewObjects(db.Pool, db.Queries())), nil)
 	admin := core.UserAccess{UserID: userID, IsAdmin: true}
 	for _, definition := range []core.NewPredefinedProperty{
 		{Name: "Für alle", Key: "everywhere", Type: "text", ElementTypes: nil},

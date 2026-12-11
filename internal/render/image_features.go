@@ -19,7 +19,7 @@ type imageCrop struct {
 	height float64
 }
 
-const imagePlaceholderHTML template.HTML = `<div class="tonkago-image-placeholder" role="img" aria-label="Bild hier ablegen" style="box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:240px;min-width:min(240px,100%);min-height:160px;max-width:100%;padding:16px;border:2px dashed #7b8b91;border-radius:4px;background:rgba(127,139,145,.08);color:#51616a;text-align:center;">Bild hier ablegen oder über das Menü auswählen</div>`
+const imagePlaceholderHTML template.HTML = `<div class="tonkago-image-placeholder tonkago-media-dropzone" role="img" aria-label="Bild hier ablegen" style="box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:118px;padding:20px 16px;border:1px dashed #b9c0c7;border-radius:4px;background:#f5f5f4;color:#6b7280;text-align:center;font:13px/1.4 system-ui,sans-serif;"><span style="font-family:'TonkaGo Link Icons';font-size:26px;line-height:1;" aria-hidden="true">add_photo_alternate</span><span>Hochladen, hinzufügen oder Bild direkt hier ablegen</span></div>`
 
 func (v *DocumentView) decorateImageMarkup(markup template.HTML, assetID string, data map[string]any) (template.HTML, error) {
 	crop, hasCrop, err := parseImageCrop(data["crop"])
@@ -340,9 +340,7 @@ func optionText(value any) string {
 
 func rewriteImageStyle(markup template.HTML, imageStyle string) string {
 	raw := string(markup)
-	if strings.Contains(raw, "<picture") {
-		raw = strings.Replace(raw, "<picture", `<picture style="position:relative;width:100%;height:100%;max-width:none;"`, 1)
-	}
+	raw = strings.Replace(raw, "<picture", `<picture style="position:relative;width:100%;height:100%;max-width:none;"`, 1)
 	if strings.Contains(raw, "<img ") {
 		raw = strings.Replace(raw, `style="max-width:100%"`, `style="`+imageStyle+`"`, 1)
 	}

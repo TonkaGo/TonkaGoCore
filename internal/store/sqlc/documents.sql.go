@@ -70,6 +70,24 @@ func (q *Queries) CountDocumentChildren(ctx context.Context, parentID *int64) (i
 	return count, err
 }
 
+const countDocumentGrid = `-- name: CountDocumentGrid :one
+SELECT count(*) FROM documents
+WHERE ($1 = '' OR key ILIKE $1 OR path ILIKE $1 OR nav_name ILIKE $1)
+  AND ($2 = '' OR type = $2)
+`
+
+type CountDocumentGridParams struct {
+	Column1 interface{}
+	Column2 interface{}
+}
+
+func (q *Queries) CountDocumentGrid(ctx context.Context, arg CountDocumentGridParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countDocumentGrid, arg.Column1, arg.Column2)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRootChildCounts = `-- name: CountRootChildCounts :many
 SELECT d.parent_id, count(*) AS count FROM documents d
 WHERE d.parent_id IN (SELECT s.id FROM documents s WHERE s.parent_id IS NULL)
@@ -717,6 +735,78 @@ DELETE FROM document_editables WHERE document_id = $1
 func (q *Queries) ReplaceDocumentEditablesLive(ctx context.Context, documentID int64) error {
 	_, err := q.db.Exec(ctx, replaceDocumentEditablesLive, documentID)
 	return err
+}
+
+const searchDocumentGrid = `-- name: SearchDocumentGrid :many
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to FROM documents
+WHERE ($1 = '' OR key ILIKE $1 OR path ILIKE $1 OR nav_name ILIKE $1)
+  AND ($2 = '' OR type = $2)
+ORDER BY path ASC
+LIMIT $3 OFFSET $4
+`
+
+type SearchDocumentGridParams struct {
+	Column1 interface{}
+	Column2 interface{}
+	Limit   int32
+	Offset  int32
+}
+
+func (q *Queries) SearchDocumentGrid(ctx context.Context, arg SearchDocumentGridParams) ([]Document, error) {
+	rows, err := q.db.Query(ctx, searchDocumentGrid,
+		arg.Column1,
+		arg.Column2,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Document{}
+	for rows.Next() {
+		var i Document
+		if err := rows.Scan(
+			&i.ID,
+			&i.SiteID,
+			&i.ParentID,
+			&i.Key,
+			&i.Path,
+			&i.Type,
+			&i.Template,
+			&i.Language,
+			&i.TranslationGroupID,
+			&i.Published,
+			&i.Locked,
+			&i.SortIndex,
+			&i.SeoTitle,
+			&i.SeoDescription,
+			&i.SeoCanonical,
+			&i.SeoRobots,
+			&i.OgImageAssetID,
+			&i.NavName,
+			&i.NavTitle,
+			&i.NavHidden,
+			&i.NavTarget,
+			&i.LinkTarget,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.LinkDocumentID,
+			&i.LinkAssetID,
+			&i.EmailSubject,
+			&i.EmailFrom,
+			&i.EmailTo,
+			&i.EmailReplyTo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setDocumentLocked = `-- name: SetDocumentLocked :one

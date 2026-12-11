@@ -48,7 +48,7 @@ func TestPublicThumbnailResponsiveVariantAndDownloadHeader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
+	assets := service.NewAssetService(store.NewAssets(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), binaryStore)
 	imageData := image.NewRGBA(image.Rect(0, 0, 8, 8))
 	for y := 0; y < 8; y++ {
 		for x := 0; x < 8; x++ {

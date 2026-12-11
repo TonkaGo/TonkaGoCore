@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/mail"
+	"regexp"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -20,6 +21,7 @@ type UserAdminStore interface {
 	Update(ctx context.Context, id int64, email, displayName, language string, active bool) (core.User, error)
 	UpdatePassword(ctx context.Context, id int64, passwordHash string) error
 	SetPerspective(ctx context.Context, id int64, perspective string) error
+	SetRailPinned(ctx context.Context, id int64, pinned []string) error
 	UpdateOwnProfile(ctx context.Context, id int64, email, displayName, language string) (core.User, error)
 }
 
@@ -91,6 +93,43 @@ func (s *UserService) UpdateOwnProfile(ctx context.Context, userID int64, email,
 		return core.User{}, fmt.Errorf("%w: gültige E-Mail, Anzeigename und Sprache sind erforderlich", core.ErrInvalid)
 	}
 	return s.users.UpdateOwnProfile(ctx, userID, email, displayName, language)
+}
+
+// MaxRailPinned caps the per-user rail list so a client cannot grow
+// unbounded state through repeated pinning.
+const MaxRailPinned = 64
+
+// railKeyPattern constrains a pinned key to the shared key shape the
+// studio builds (kind-prefixed, url-safe segments).
+var railKeyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9:._/-]{0,127}$`)
+
+// SetRailPinned stores the user's ordered rail pin list; users may
+// set their own, admins any. Keys are deduplicated; unknown shapes
+// are refused so the stored list stays renderable.
+func (s *UserService) SetRailPinned(ctx context.Context, access core.UserAccess, id int64, pinned []string) error {
+	if access.UserID != id && !access.HasPermission(PermissionUsersManage) {
+		return core.ErrForbidden
+	}
+	if len(pinned) > MaxRailPinned {
+		return fmt.Errorf("%w: höchstens %d angeheftete Einträge", core.ErrInvalid, MaxRailPinned)
+	}
+	seen := make(map[string]bool, len(pinned))
+	clean := make([]string, 0, len(pinned))
+	for _, key := range pinned {
+		key = strings.TrimSpace(key)
+		if key == "" {
+			continue
+		}
+		if !railKeyPattern.MatchString(key) {
+			return fmt.Errorf("%w: ungültiger Rail-Schlüssel %q", core.ErrInvalid, key)
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		clean = append(clean, key)
+	}
+	return s.users.SetRailPinned(ctx, id, clean)
 }
 
 // SetPerspective stores the user's default studio area

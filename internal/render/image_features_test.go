@@ -112,9 +112,9 @@ func TestEmptyImageEditableRendersDropPlaceholderInEditmode(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`class="tonkago-image-placeholder"`,
-		`width:240px;min-width:min(240px,100%);min-height:160px`,
-		"Bild hier ablegen oder über das Menü auswählen",
+		`class="tonkago-image-placeholder tonkago-media-dropzone"`,
+		`min-height:118px`,
+		"Hochladen, hinzufügen oder Bild direkt hier ablegen",
 	} {
 		if !strings.Contains(string(markup), want) {
 			t.Errorf("empty image editable missing %q: %s", want, markup)
@@ -244,9 +244,9 @@ func TestEmptyImageBrickRendersDropPlaceholderInEditmode(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`class="tonkago-image-placeholder"`,
-		`width:240px;min-width:min(240px,100%);min-height:160px`,
-		"Bild hier ablegen oder über das Menü auswählen",
+		`class="tonkago-image-placeholder tonkago-media-dropzone"`,
+		`min-height:118px`,
+		"Hochladen, hinzufügen oder Bild direkt hier ablegen",
 	} {
 		if !strings.Contains(string(output), want) {
 			t.Errorf("empty image brick missing %q: %s", want, output)

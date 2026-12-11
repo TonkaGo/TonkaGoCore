@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -16,8 +17,8 @@ type Assets struct {
 	pool    *pgxpool.Pool
 }
 
-func NewAssets(queries *sqlc.Queries) *Assets {
-	return &Assets{queries: queries}
+func NewAssets(pool *pgxpool.Pool, queries *sqlc.Queries) *Assets {
+	return &Assets{queries: queries, pool: pool}
 }
 
 // Create inserts an asset row.
@@ -193,9 +194,7 @@ func (r *Assets) Delete(ctx context.Context, id int64) error {
 }
 
 // DeleteSubtree removes assets in one statement. Asset versions
-// cascade; referenced documents and objects stay untouched. (The
-// asset store is queries-only - no pool - so there is no extra
-// transaction or relations cleanup to run.)
+// cascade; referenced documents and objects stay untouched.
 func (r *Assets) DeleteSubtree(ctx context.Context, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
@@ -217,6 +216,32 @@ func (r *Assets) Rename(ctx context.Context, id int64, filename, path string) (c
 		return core.Asset{}, mapError(err)
 	}
 	return mapAsset(row), nil
+}
+
+// Reorder writes the sibling order in one transaction: ids in their
+// new order become sort_index 0..n; every id must stay a child of
+// parentID (nil = root level).
+func (r *Assets) Reorder(ctx context.Context, parentID *int64, ids []int64) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	for index, id := range ids {
+		affected, err := queries.ReorderAsset(ctx, sqlc.ReorderAssetParams{
+			ID:        id,
+			SortIndex: int32(index),
+			ParentID:  parentID,
+		})
+		if err != nil {
+			return mapError(err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("%w: Asset %d gehört nicht unter diesen Elternteil", core.ErrConflict, id)
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 // SetLocked toggles the write protection of an asset.
@@ -374,6 +399,7 @@ func mapAsset(row sqlc.Asset) core.Asset {
 		Width:      row.Width,
 		Height:     row.Height,
 		Locked:     row.Locked,
+		SortIndex:  row.SortIndex,
 		Metadata:   row.Metadata,
 		CreatedBy:  row.CreatedBy,
 		CreatedAt:  row.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),

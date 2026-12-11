@@ -2,11 +2,11 @@
 // (ARCHITECTURE.md §6.2). Two registries share one loader:
 //
 //   - Bricks are project extensions (editor-style area bricks): they
-//     live ONLY on disk under TONKAGO_BRICKS_DIR/<key>/ (brick.json +
-//     render.html) and come from the separate TonkaGoBricks repository
-//     (submodule in the skeleton, mounted into the container). The core
-//     ships no bricks at all — operators edit, remove and add them
-//     freely.
+//     live on disk under TONKAGO_BRICKS_DIR/<key>/ (brick.json +
+//     render.html; the TonkaGoBricks starter set) and bundles may ship
+//     their own bricks inside the binary (BrickProvider). Precedence:
+//     a disk folder with the same key overrides the bundle brick, so
+//     projects restyle bundle bricks without forking the bundle.
 //   - Editable types are the engine's base vocabulary (input, textarea,
 //     wysiwyg, image, link) and stay embedded in the core, protected
 //     from overrides; TONKAGO_EDITABLES_DIR/<type>/ can add further
@@ -55,6 +55,13 @@ type Registry struct {
 	templates map[string]*template.Template
 	// protected keys cannot be overridden from the data directory.
 	protected map[string]bool
+	// sources are the bundle brick FSs (already rooted at the bricks
+	// folder) in registration order; disk folders override them.
+	// Reload re-reads them, and BrickAsset falls back to them when a
+	// declared css/js file is not on disk.
+	sources []fs.FS
+	// origins remembers which source provided each type ("" = disk).
+	origins map[string]fs.FS
 }
 
 // embedded holds only the core-protected editable types
@@ -71,11 +78,13 @@ var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 // lowercase css/js file names (no directories, no dotfiles).
 var assetFilePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]*\.(css|js)$`)
 
-// LoadBricks builds the brick registry from the brick directory only.
-// LoadAreaBricks builds the brick registry from the brick directory
-// only (the customer-owned TonkaGoBricks folders).
-func LoadAreaBricks(dir string) (*Registry, error) {
+// LoadAreaBricks builds the brick registry: bundle sources first
+// (each rooted at its bricks folder), then the project bricks
+// directory, whose folders override bundle bricks with the same key.
+func LoadAreaBricks(dir string, sources ...fs.FS) (*Registry, error) {
 	r := newRegistry(nil)
+	r.sources = sources
+	r.loadSources()
 	if err := r.loadDir(dir); err != nil {
 		return r, err
 	}
@@ -97,7 +106,7 @@ func LoadEditables(dir string) (*Registry, error) {
 		}
 	}
 	r := newRegistry(protected)
-	r.loadFS(editablesRoot{embedded}, "embedded/editables", false)
+	r.loadFS(editablesRoot{embedded}, "embedded/editables", false, nil)
 	if err := r.loadDir(dir); err != nil {
 		return r, err
 	}
@@ -123,16 +132,20 @@ func newRegistry(protected map[string]bool) *Registry {
 		types:     map[string]core.BrickType{},
 		templates: map[string]*template.Template{},
 		protected: protected,
+		origins:   map[string]fs.FS{},
 	}
 }
 
-// Reload rescans the data directory and replaces the registry (the
-// studio reload endpoint uses this). Core editables stay protected.
+// Reload rescans the bundle sources and the data directory and
+// replaces the registry (the studio reload endpoint uses this). Core
+// editables stay protected; disk folders still override bundle bricks.
 func (r *Registry) Reload(dir string) error {
 	next := newRegistry(r.protected)
+	next.sources = r.sources
 	if r.protectsCore() {
-		next.loadFS(editablesRoot{embedded}, "embedded/editables", false)
+		next.loadFS(editablesRoot{embedded}, "embedded/editables", false, nil)
 	}
+	next.loadSources()
 	if err := next.loadDir(dir); err != nil {
 		return err
 	}
@@ -140,7 +153,19 @@ func (r *Registry) Reload(dir string) error {
 	defer r.mu.Unlock()
 	r.types = next.types
 	r.templates = next.templates
+	r.origins = next.origins
 	return nil
+}
+
+// loadSources loads every bundle brick source (registration order;
+// later sources override earlier ones on key collisions, disk last).
+func (r *Registry) loadSources() {
+	for _, source := range r.sources {
+		if source == nil {
+			continue
+		}
+		r.loadFS(source, ".", false, source)
+	}
 }
 
 func (r *Registry) protectsCore() bool { return len(r.protected) > 0 }
@@ -325,8 +350,16 @@ func AssetIDs(value any) []string {
 }
 
 // loadFS loads type folders from any FS (<root>/<key>/...). Embedded
-// sources bypass the protected check (they ARE the core).
-func (r *Registry) loadFS(source fs.FS, root string, checkProtected bool) {
+// and bundle sources bypass the protected check (they ARE the core).
+// origin (nil for core editables) is remembered for BrickAsset.
+func (r *Registry) loadFS(source fs.FS, root string, checkProtected bool, origin fs.FS) {
+	// fs paths never start with "./": the "." root means the FS root.
+	prefix := root
+	if prefix != "." {
+		prefix += "/"
+	} else {
+		prefix = ""
+	}
 	entries, err := fs.ReadDir(source, root)
 	if err != nil {
 		return
@@ -335,17 +368,17 @@ func (r *Registry) loadFS(source fs.FS, root string, checkProtected bool) {
 		if !entry.IsDir() {
 			continue
 		}
-		manifestData, err := fs.ReadFile(source, root+"/"+entry.Name()+"/brick.json")
+		manifestData, err := fs.ReadFile(source, prefix+entry.Name()+"/brick.json")
 		if err != nil {
 			slog.Warn("extension without manifest skipped", "type", entry.Name(), "err", err)
 			continue
 		}
-		viewData, err := fs.ReadFile(source, root+"/"+entry.Name()+"/render.html")
+		viewData, err := fs.ReadFile(source, prefix+entry.Name()+"/render.html")
 		if err != nil {
 			slog.Warn("extension without view template skipped", "type", entry.Name(), "err", err)
 			continue
 		}
-		r.register(entry.Name(), manifestData, viewData, checkProtected)
+		r.register(entry.Name(), manifestData, viewData, checkProtected, origin)
 	}
 }
 
@@ -372,14 +405,16 @@ func (r *Registry) loadDir(dir string) error {
 			slog.Warn("extension without view template skipped", "type", entry.Name(), "err", err)
 			continue
 		}
-		r.register(entry.Name(), manifestData, viewData, true)
+		r.register(entry.Name(), manifestData, viewData, true, nil)
 	}
 	return nil
 }
 
 // register validates and adds one type; invalid or protected entries
-// are skipped with a log line.
-func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkProtected bool) {
+// are skipped with a log line. origin is the bundle FS the type came
+// from (nil for disk folders and core editables); a later folder with
+// the same key overrides the earlier registration.
+func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkProtected bool, origin fs.FS) {
 	var manifest Manifest
 	if err := json.Unmarshal(manifestData, &manifest); err != nil {
 		slog.Warn("extension manifest invalid, skipped", "type", dirKey, "err", err)
@@ -492,6 +527,9 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		slog.Warn("extension key is protected by the core, skipped", "type", key)
 		return
 	}
+	if _, exists := r.types[key]; exists {
+		slog.Info("brick type overridden by a later source", "key", key, "from_disk", origin == nil)
+	}
 	r.types[key] = core.BrickType{
 		Key:         key,
 		Label:       manifest.Label,
@@ -503,4 +541,45 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		EditorKind:  manifest.EditorKind,
 	}
 	r.templates[key] = view
+	if origin == nil {
+		delete(r.origins, key)
+	} else {
+		r.origins[key] = origin
+	}
+}
+
+// BrickAsset returns one declared css/js file of a registered brick
+// type: the bundle source first (when the type came from a bundle and
+// no disk folder shadows it), then the bricks directory. It returns
+// false for undeclared files, unknown types and missing content; the
+// caller answers 404 (the /brick-assets whitelist stays in charge of
+// the declaration check).
+func (r *Registry) BrickAsset(key, file string) ([]byte, bool) {
+	if !assetFilePattern.MatchString(file) {
+		return nil, false
+	}
+	definition, ok := r.Type(key)
+	if !ok {
+		return nil, false
+	}
+	declared := false
+	for _, list := range [][]string{definition.CSS, definition.Scripts} {
+		for _, candidate := range list {
+			if candidate == file {
+				declared = true
+			}
+		}
+	}
+	if !declared {
+		return nil, false
+	}
+	r.mu.RLock()
+	origin := r.origins[key]
+	r.mu.RUnlock()
+	if origin != nil {
+		if content, err := fs.ReadFile(origin, key+"/"+file); err == nil {
+			return content, true
+		}
+	}
+	return nil, false
 }

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -148,6 +149,22 @@ func (r *Users) UpdateOwnProfile(ctx context.Context, id int64, email, displayNa
 	return mapUser(row), nil
 }
 
+// SetRailPinned stores the user's pinned studio rail keys (ordered
+// JSON list); ErrNotFound when the user is missing.
+func (r *Users) SetRailPinned(ctx context.Context, id int64, pinned []string) error {
+	affected, err := r.queries.SetUserRailPinned(ctx, sqlc.SetUserRailPinnedParams{
+		ID:         id,
+		RailPinned: core.RailPinnedJSON(pinned),
+	})
+	if err != nil {
+		return mapError(err)
+	}
+	if affected == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
 // SetPerspective stores the user's default studio area;
 // ErrNotFound when the user is missing.
 func (r *Users) SetPerspective(ctx context.Context, id int64, perspective string) error {
@@ -170,6 +187,13 @@ func mapUser(row sqlc.User) core.User {
 		timeValue := row.LastLoginAt.Time
 		lastLogin = &timeValue
 	}
+	var railPinned []string
+	if len(row.RailPinned) > 0 {
+		_ = json.Unmarshal(row.RailPinned, &railPinned)
+	}
+	if railPinned == nil {
+		railPinned = []string{}
+	}
 	return core.User{
 		ID:           row.ID,
 		Username:     row.Username,
@@ -180,6 +204,7 @@ func mapUser(row sqlc.User) core.User {
 		IsAdmin:      row.IsAdmin,
 		Active:       row.Active,
 		Perspective:  row.Perspective,
+		RailPinned:   railPinned,
 		LastLoginAt:  lastLogin,
 		CreatedAt:    row.CreatedAt.Time,
 		UpdatedAt:    row.UpdatedAt.Time,

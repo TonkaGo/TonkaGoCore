@@ -30,7 +30,7 @@ func newFormFixtures(t *testing.T) (*dbtest.DB, *service.ObjectService) {
 	languages := store.NewLanguages(queries)
 	objectService := service.NewObjectService(objects, versions, classes)
 	objectService.SetDefaultLanguageProvider(languages)
-	objectService.SetRelationTargets(store.NewAssets(queries), store.NewDocuments(db.Pool, queries))
+	objectService.SetRelationTargets(store.NewAssets(db.Pool, queries), store.NewDocuments(db.Pool, queries))
 	recycle := store.NewRecycleBin(queries)
 	objectService.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycle.Insert(ctx, entry) })
 	return db, objectService
