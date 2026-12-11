@@ -5,7 +5,7 @@ Bundles sind **kompilierte Go-Bundles** (ARCHITECTURE.md
 (`WithBundle`), nicht aus Datenordnern geladen und nicht dynamisch
 ausgeführt. Core und Studio liefern keine Projekt-Bundles —
 wiederverwendbare Funktionalität gehört in eigene Repos
-(TonkaGoShop, TonkaGoNewsletter). Ein Bundle braucht **keine
+(TonkaGoShop, TonkaGoNewsletter, TonkaGoAI). Ein Bundle braucht **keine
 Core-/Studio-Änderung**: alles läuft über die öffentliche API des
 Root-Pakets `tonkago` und des Pakets `github.com/tonkago/tonkago/bundle`.
 
