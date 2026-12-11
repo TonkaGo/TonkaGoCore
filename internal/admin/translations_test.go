@@ -172,4 +172,57 @@ func TestAPIDocumentTranslations(t *testing.T) {
 	if code != http.StatusConflict {
 		t.Fatalf("duplicate translation = %d, %v, want 409", code, body)
 	}
+
+	// The link is ID-based (translation_group_id): moving the linked
+	// English page to a new parent keeps the group, and the German
+	// source still lists it under its new path.
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+		"site_id": 1, "parent_id": enID, "key": "archive", "type": "folder", "language": "en",
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create archive folder = %d, %v", code, created)
+	}
+	archiveID := int(apiMap(t, created)["id"].(float64))
+	code, body = apiRequest(t, handler, cookies, http.MethodPost,
+		"/admin/api/v1/documents/"+itoa(enTestID)+"/move", token, map[string]any{"parent_id": archiveID})
+	if code != http.StatusOK {
+		t.Fatalf("move linked page = %d, %v", code, body)
+	}
+	moved := apiMap(t, body)
+	if moved["path"] != "/home-en/archive/test" {
+		t.Fatalf("moved path = %v, want /home-en/archive/test", moved)
+	}
+	// German source still lists the moved member by ID (path updated).
+	code, body = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/documents/"+itoa(deTestID)+"/translations", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list after move = %d, %v", code, body)
+	}
+	members, _ = body.([]any)
+	if len(members) != 2 {
+		t.Fatalf("members after move = %v, want 2", body)
+	}
+	byID := map[float64]map[string]any{}
+	for _, member := range members {
+		entry := member.(map[string]any)
+		byID[entry["id"].(float64)] = entry
+	}
+	movedMember, ok := byID[float64(enTestID)]
+	if !ok || movedMember["path"] != "/home-en/archive/test" {
+		t.Fatalf("moved member in group = %v, want en/test at new path", movedMember)
+	}
+	// Rename also keeps the link (ID-based, path follows).
+	code, body = apiRequest(t, handler, cookies, http.MethodPost,
+		"/admin/api/v1/documents/"+itoa(enTestID)+"/rename", token, map[string]any{"key": "moved-test"})
+	if code != http.StatusOK {
+		// Rename endpoint may answer with the updated document or ok; accept 200 only.
+		t.Fatalf("rename linked page = %d, %v", code, body)
+	}
+	code, body = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/documents/"+itoa(deTestID)+"/translations", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list after rename = %d, %v", code, body)
+	}
+	members, _ = body.([]any)
+	if len(members) != 2 {
+		t.Fatalf("members after rename = %v, want 2", body)
+	}
 }

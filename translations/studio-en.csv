@@ -224,6 +224,7 @@ studio;documents.translation_link_existing;Link existing document
 studio;documents.translation_open;Open translation
 studio;documents.translation_unlink;Unlink existing document
 studio;documents.translation_new;New document
+studio;documents.translation_none_linked;No linked translation
 studio;documents.translation_new_empty;Empty
 studio;documents.translation_action_failed;Translation action failed
 studio;documents.translation_create_failed;Could not create translation

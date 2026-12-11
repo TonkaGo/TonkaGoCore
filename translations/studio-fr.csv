@@ -224,6 +224,7 @@ studio;documents.translation_link_existing;Lier un document existant
 studio;documents.translation_open;Ouvrir la traduction
 studio;documents.translation_unlink;Délier le document existant
 studio;documents.translation_new;Nouveau document
+studio;documents.translation_none_linked;Aucune traduction liée
 studio;documents.translation_new_empty;Vide
 studio;documents.translation_action_failed;Échec de l’action de traduction
 studio;documents.translation_create_failed;Impossible de créer la traduction
