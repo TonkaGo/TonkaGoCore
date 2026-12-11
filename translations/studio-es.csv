@@ -217,6 +217,8 @@ studio;documents.pick_asset;Elegir asset
 studio;documents.pick_page;Elegir página
 studio;documents.preview_size;Tamaño de vista previa
 studio;documents.preview_title;Vista previa: {path}
+studio;documents.reload_preview;Recargar vista previa
+studio;documents.show_editables;Mostrar elementos editables
 studio;documents.publish;Publicar
 studio;documents.published_badge;Publicado
 studio;documents.queue_unavailable;La cola de guardado de documentos no está disponible.
@@ -882,5 +884,6 @@ studio;translations.catalogs_reinstalled;«Catálogos reinstalados: {count} entr
 studio;assets.path_not_folder;"„{segment}“ no es una carpeta de assets."
 studio;assets.folder_unresolved;"No se pudo determinar la carpeta de assets."
 studio;tree.search_in;"Buscar en {name}"
+studio;tree.show_links;Mostrar vínculos
 studio;objects.grid_in_folder;Carpeta: {path}
 studio;objects.grid_folder_clear;Mostrar todos los objetos

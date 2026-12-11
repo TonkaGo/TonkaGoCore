@@ -217,6 +217,8 @@ studio;documents.pick_asset;Scegli asset
 studio;documents.pick_page;Scegli pagina
 studio;documents.preview_size;Dimensione anteprima
 studio;documents.preview_title;Anteprima: {path}
+studio;documents.reload_preview;Ricarica anteprima
+studio;documents.show_editables;Mostra elementi modificabili
 studio;documents.publish;Pubblica
 studio;documents.published_badge;Pubblicato
 studio;documents.queue_unavailable;La coda di salvataggio dei documenti non è disponibile.
@@ -882,5 +884,6 @@ studio;translations.catalogs_reinstalled;“Cataloghi reinstallati: {count} voci
 studio;assets.path_not_folder;"„{segment}“ non è una cartella di asset."
 studio;assets.folder_unresolved;"La cartella di asset non è stata determinata."
 studio;tree.search_in;"Cerca in {name}"
+studio;tree.show_links;Mostra collegamenti
 studio;objects.grid_in_folder;Cartella: {path}
 studio;objects.grid_folder_clear;Mostra tutti gli oggetti
