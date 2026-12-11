@@ -105,6 +105,18 @@ func (q *Queries) DeleteObjectClass(ctx context.Context, id int64) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const deleteObjectsByIDs = `-- name: DeleteObjectsByIDs :execrows
+DELETE FROM objects WHERE id = ANY($1::bigint[])
+`
+
+func (q *Queries) DeleteObjectsByIDs(ctx context.Context, ids []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteObjectsByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getObjectByID = `-- name: GetObjectByID :one
 SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE id = $1
 `

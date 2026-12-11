@@ -35,6 +35,10 @@ type DocumentTreeStore interface {
 	SetPublished(ctx context.Context, id int64, published bool) (core.Document, error)
 	UpdateType(ctx context.Context, id int64, newType string) (core.Document, error)
 	Delete(ctx context.Context, id int64) error
+	// DeleteSubtree removes the whole subtree in one transaction
+	// (relations mirror rows sourced by the deleted documents go
+	// with them; referenced assets/objects are never touched).
+	DeleteSubtree(ctx context.Context, ids []int64) error
 	LinkTranslation(ctx context.Context, id int64, groupID *int64) error
 	ListByTranslationGroup(ctx context.Context, groupID int64) ([]core.Document, error)
 	NextTranslationGroup(ctx context.Context) (int64, error)
@@ -1526,41 +1530,110 @@ func (s *DocumentService) SetLocked(ctx context.Context, access core.UserAccess,
 	return lockedDocument, err
 }
 
-// Delete removes a document without children together with its versions.
+// Delete removes a document together with its whole subtree (pages,
+// snippets, links, folders - including their editables, bricks/areas,
+// versions, drafts and extras). Referenced assets and objects are
+// never deleted with it; external references to elements inside the
+// subtree are refused by the dependency guard in the admin layer.
+// Every element needs its own recycle-bin snapshot, and a site
+// start page inside the subtree blocks the deletion.
 func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id int64) error {
-	document, err := s.documents.Get(ctx, id)
+	root, err := s.documents.Get(ctx, id)
 	if err != nil {
 		return err
 	}
-	if document == nil {
+	if root == nil {
 		return core.ErrNotFound
 	}
-	if err := requireRight(access, core.ElementDocument, document.Path, core.RightDelete); err != nil {
-		return err
-	}
-	children, err := s.documents.CountChildren(ctx, id)
+	subtree, err := s.documentSubtree(ctx, *root)
 	if err != nil {
 		return err
 	}
-	if children > 0 {
-		return core.ErrConflict
-	}
-	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionDelete, id, document.Path, access.UserID); err != nil {
+	if err := s.rejectSiteRootInSubtree(ctx, subtree); err != nil {
 		return err
 	}
-	s.recycleSnapshot(ctx, document, access.UserID)
-	if err := s.documents.Delete(ctx, id); err != nil {
+	for i := range subtree {
+		if err := requireRight(access, core.ElementDocument, subtree[i].Path, core.RightDelete); err != nil {
+			return err
+		}
+	}
+	for i := range subtree {
+		if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, access.UserID); err != nil {
+			return err
+		}
+	}
+	for i := range subtree {
+		s.recycleSnapshot(ctx, &subtree[i], access.UserID)
+	}
+	ids := make([]int64, len(subtree))
+	for i := range subtree {
+		ids[i] = subtree[i].ID
+	}
+	if err := s.documents.DeleteSubtree(ctx, ids); err != nil {
 		return err
 	}
-	if _, err := s.versions.DeleteAll(ctx, core.ElementDocument, id); err != nil {
+	for i := range subtree {
+		if _, err := s.versions.DeleteAll(ctx, core.ElementDocument, subtree[i].ID); err != nil {
+			return err
+		}
+		if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementDocument, subtree[i].ID); err != nil {
+			return err
+		}
+		s.cleanupExtras(ctx, subtree[i].ID)
+	}
+	for i := range subtree {
+		s.emitEvent(events.Event{Type: events.TypeDocumentDeleted, Kind: events.KindDocument, ID: subtree[i].ID})
+		runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, access.UserID)
+	}
+	return nil
+}
+
+// documentSubtree returns root plus all descendants, descendants
+// first (deepest first) so parents never outlive their children.
+func (s *DocumentService) documentSubtree(ctx context.Context, root core.Document) ([]core.Document, error) {
+	var out []core.Document
+	var walk func(parent core.Document) error
+	walk = func(parent core.Document) error {
+		children, err := s.documents.ListChildren(ctx, parent.ID)
+		if err != nil {
+			return err
+		}
+		for i := range children {
+			if err := walk(children[i]); err != nil {
+				return err
+			}
+		}
+		out = append(out, parent)
+		return nil
+	}
+	if err := walk(root); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// rejectSiteRootInSubtree refuses the deletion when any element of
+// the subtree is the start page of a site.
+func (s *DocumentService) rejectSiteRootInSubtree(ctx context.Context, subtree []core.Document) error {
+	sites, err := s.documents.ListSites(ctx)
+	if err != nil {
 		return err
 	}
-	if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementDocument, id); err != nil {
-		return err
+	if len(sites) == 0 {
+		return nil
 	}
-	s.cleanupExtras(ctx, id)
-	s.emitEvent(events.Event{Type: events.TypeDocumentDeleted, Kind: events.KindDocument, ID: id})
-	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionDelete, id, document.Path, access.UserID)
+	ids := make(map[int64]struct{}, len(subtree))
+	for i := range subtree {
+		ids[subtree[i].ID] = struct{}{}
+	}
+	for i := range sites {
+		if sites[i].RootDocumentID == nil {
+			continue
+		}
+		if _, found := ids[*sites[i].RootDocumentID]; found {
+			return fmt.Errorf("%w: %s ist die Startseite einer Website und kann nicht gelöscht werden", core.ErrConflict, sites[i].Name)
+		}
+	}
 	return nil
 }
 
@@ -1748,6 +1821,7 @@ func (s *DocumentService) UpdateSiteRoot(ctx context.Context, access core.UserAc
 // SiteUpdate carries one site update (nil pointers keep the values).
 type SiteUpdate struct {
 	RootDocumentID         *int64
+	ClearRootDocument      bool
 	Domains                *[]string
 	ErrorDocumentID        *int64
 	ClearErrorDocument     bool
@@ -1845,6 +1919,8 @@ func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess
 func applySiteUpdate(site *core.Site, update SiteUpdate) error {
 	if update.RootDocumentID != nil {
 		site.RootDocumentID = update.RootDocumentID
+	} else if update.ClearRootDocument {
+		site.RootDocumentID = nil
 	}
 	if update.Domains != nil {
 		domains, err := normalizeSiteDomains(*update.Domains)

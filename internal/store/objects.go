@@ -627,6 +627,36 @@ func (r *Objects) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+// DeleteSubtree removes objects in one transaction: the relations
+// mirror rows sourced by them (working and live), then the rows
+// themselves. Live relations cascade on source delete; documents and
+// assets stay untouched.
+func (r *Objects) DeleteSubtree(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	for _, id := range ids {
+		if _, err := queries.DeleteRelationsForSource(ctx, sqlc.DeleteRelationsForSourceParams{
+			SourceType: core.RelationTargetObject, SourceID: id,
+		}); err != nil {
+			return mapError(err)
+		}
+		if err := queries.DeleteObjectLiveRelations(ctx, id); err != nil {
+			return mapError(err)
+		}
+	}
+	if _, err := queries.DeleteObjectsByIDs(ctx, ids); err != nil {
+		return mapError(err)
+	}
+	return mapError(tx.Commit(ctx))
+}
+
 // likeEscape escapes the LIKE metacharacters of a value used as a
 // literal prefix pattern (paths may contain % and _).
 func likeEscape(value string) string {

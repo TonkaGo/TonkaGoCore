@@ -832,6 +832,9 @@ studio;tree.create_title;Create {kind}
 studio;tree.default_errordoc;Default error document
 studio;tree.default_home_hint;Without a selection, the topmost home page in the tree serves as the default.
 studio;tree.delete_confirm;Delete “{path}”?
+studio;tree.delete_confirm_with_children;Delete “{path}” and everything inside it?
+studio;tree.delete_children_one;All contents will be deleted too.
+studio;tree.delete_children_many;{count} direct children will be deleted too.
 studio;tree.delete_failed;Deleting failed
 studio;tree.domain_conflict;The domain is already assigned or the site has changed in the meantime. Please check and try again.
 studio;tree.drop_page_here;Drop a page here

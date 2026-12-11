@@ -125,6 +125,9 @@ RETURNING *;
 -- name: DeleteObject :execrows
 DELETE FROM objects WHERE id = $1;
 
+-- name: DeleteObjectsByIDs :execrows
+DELETE FROM objects WHERE id = ANY(sqlc.arg('ids')::bigint[]);
+
 -- name: LockObjectForUpdate :one
 SELECT * FROM objects WHERE id = $1
 FOR UPDATE;

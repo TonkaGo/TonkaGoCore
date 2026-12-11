@@ -161,6 +161,20 @@ func (r *Assets) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+// DeleteSubtree removes assets in one statement. Asset versions
+// cascade; referenced documents and objects stay untouched. (The
+// asset store is queries-only - no pool - so there is no extra
+// transaction or relations cleanup to run.)
+func (r *Assets) DeleteSubtree(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if _, err := r.queries.DeleteAssetsByIDs(ctx, ids); err != nil {
+		return mapError(err)
+	}
+	return nil
+}
+
 // Rename changes the filename and path of an asset.
 func (r *Assets) Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error) {
 	row, err := r.queries.RenameAsset(ctx, sqlc.RenameAssetParams{

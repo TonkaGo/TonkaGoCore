@@ -838,6 +838,9 @@ studio;tree.create_title;{kind} anlegen
 studio;tree.default_errordoc;Standard-Fehlerdokument
 studio;tree.default_home_hint;Ohne Auswahl dient die oberste Startseite im Baum als Standard.
 studio;tree.delete_confirm;„{path}“ löschen?
+studio;tree.delete_confirm_with_children;„{path}“ und alles darin löschen?
+studio;tree.delete_children_one;Alle Inhalte werden dabei ebenfalls gelöscht.
+studio;tree.delete_children_many;{count} direkte Kinder werden ebenfalls gelöscht.
 studio;tree.delete_failed;Löschen fehlgeschlagen
 studio;tree.domain_conflict;Die Domain ist bereits zugeordnet oder die Site wurde zwischenzeitlich geändert. Bitte prüfen und erneut versuchen.
 studio;tree.drop_page_here;Seite hier ablegen

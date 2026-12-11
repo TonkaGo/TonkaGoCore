@@ -492,6 +492,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	dependencies.SetBrickTypes(bricksRegistry)
 	state.Dependencies = service.NewDependenciesService(dependencies)
 	state.Dependencies.SetObjectService(objects)
+	state.Dependencies.SetTreeServices(documents, assets)
 	state.Roles = store.NewRoles(queries)
 	auth.SetRateLimiter(service.NewLoginRateLimiter(queries))
 	state.Notifications = service.NewNotificationsService(store.NewNotifications(queries))

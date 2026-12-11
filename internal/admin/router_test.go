@@ -104,6 +104,8 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 	}), loader)
 	state.FieldCollections = service.NewFieldCollectionService(store.NewFieldCollections(db.Queries()))
 	state.Dependencies = service.NewDependenciesService(store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), store.NewObjects(db.Pool, db.Queries())))
+	state.Dependencies.SetObjectService(objects)
+	state.Dependencies.SetTreeServices(documents, assets)
 	objects.SetCollectionStore(store.NewFieldCollections(db.Queries()))
 	return admin.Router(state, templates), auth, db, state
 }

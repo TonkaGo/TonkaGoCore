@@ -47,6 +47,10 @@ type AssetTreeStore interface {
 	MoveAsset(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error)
 	Delete(ctx context.Context, id int64) error
+	// DeleteSubtree removes the whole subtree in one transaction
+	// (relations mirror rows sourced by the deleted assets go
+	// with them; referenced documents/objects stay untouched).
+	DeleteSubtree(ctx context.Context, ids []int64) error
 	// HasPublicReference reports whether published content references the asset.
 	HasPublicReference(ctx context.Context, id int64) (bool, error)
 }
@@ -649,37 +653,75 @@ func (s *AssetService) SetLocked(ctx context.Context, access core.UserAccess, id
 	return s.assets.SetLocked(ctx, id, locked)
 }
 
-// Delete removes an asset without children; the content stays in the
-// storage until the garbage collection finds no references.
+// Delete removes an asset together with its whole subtree; the
+// content stays in the storage until the garbage collection finds
+// no references. Referenced documents and objects are never deleted
+// with it; external references to elements inside the subtree are
+// refused by the dependency guard in the admin layer.
 func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id int64) error {
-	asset, err := s.assets.Get(ctx, id)
+	root, err := s.assets.Get(ctx, id)
 	if err != nil {
 		return err
 	}
-	if asset == nil {
+	if root == nil {
 		return core.ErrNotFound
 	}
-	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightDelete); err != nil {
-		return err
-	}
-	children, err := s.assets.CountChildren(ctx, id)
+	subtree, err := s.assetSubtree(ctx, *root)
 	if err != nil {
 		return err
 	}
-	if children > 0 {
-		return core.ErrConflict
+	for i := range subtree {
+		if err := requireRight(access, core.ElementAsset, subtree[i].Path, core.RightDelete); err != nil {
+			return err
+		}
 	}
-	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionDelete, id, asset.Path, access.UserID); err != nil {
+	for i := range subtree {
+		if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, access.UserID); err != nil {
+			return err
+		}
+	}
+	for i := range subtree {
+		s.recycleSnapshot(ctx, &subtree[i], access.UserID)
+	}
+	ids := make([]int64, len(subtree))
+	for i := range subtree {
+		ids[i] = subtree[i].ID
+	}
+	if err := s.assets.DeleteSubtree(ctx, ids); err != nil {
 		return err
 	}
-	s.recycleSnapshot(ctx, asset, access.UserID)
-	if err := s.assets.Delete(ctx, id); err != nil {
-		return err
+	for i := range subtree {
+		s.cleanupExtras(ctx, subtree[i].ID)
 	}
-	s.cleanupExtras(ctx, id)
-	s.emitEvent(events.Event{Type: events.TypeAssetDeleted, Kind: events.KindAsset, ID: id})
-	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionDelete, id, asset.Path, access.UserID)
+	for i := range subtree {
+		s.emitEvent(events.Event{Type: events.TypeAssetDeleted, Kind: events.KindAsset, ID: subtree[i].ID})
+		runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, access.UserID)
+	}
 	return nil
+}
+
+// assetSubtree returns root plus all descendants, descendants first
+// (deepest first) so parents never outlive their children.
+func (s *AssetService) assetSubtree(ctx context.Context, root core.Asset) ([]core.Asset, error) {
+	var out []core.Asset
+	var walk func(parent core.Asset) error
+	walk = func(parent core.Asset) error {
+		children, err := s.assets.ListChildren(ctx, parent.ID)
+		if err != nil {
+			return err
+		}
+		for i := range children {
+			if err := walk(children[i]); err != nil {
+				return err
+			}
+		}
+		out = append(out, parent)
+		return nil
+	}
+	if err := walk(root); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Search finds assets by filename or path (view-filtered).

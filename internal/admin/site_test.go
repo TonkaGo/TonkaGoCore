@@ -113,9 +113,14 @@ func TestAPISiteRedirectAndErrorDocs(t *testing.T) {
 		t.Fatalf("english error page missing: %s", body)
 	}
 
-	// Cleanup: reset the site and delete the pages.
+	// Cleanup: reset the site (error docs and root cleared, since a
+	// site root cannot be deleted) and delete the pages.
+	var nilRoot *int64
 	code, _ = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/sites/1", token, map[string]any{
 		"redirect_to_main_domain": false,
+		"root_document_id":        nilRoot,
+		"error_document_id":       nilRoot,
+		"error_documents":         map[string]int64{},
 	})
 	if code != http.StatusOK {
 		t.Fatalf("reset site = %d", code)

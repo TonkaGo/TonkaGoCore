@@ -832,6 +832,9 @@ studio;tree.create_title;Créer {kind}
 studio;tree.default_errordoc;Document d'erreur par défaut
 studio;tree.default_home_hint;Sans sélection, la page d'accueil la plus haute de l'arborescence sert de valeur par défaut.
 studio;tree.delete_confirm;Supprimer « {path} » ?
+studio;tree.delete_confirm_with_children;Supprimer « {path} » et tout son contenu ?
+studio;tree.delete_children_one;Tout le contenu sera également supprimé.
+studio;tree.delete_children_many;{count} éléments enfants directs seront également supprimés.
 studio;tree.delete_failed;Échec de la suppression
 studio;tree.domain_conflict;Le domaine est déjà attribué ou le site a été modifié entre-temps. Veuillez vérifier et réessayer.
 studio;tree.drop_page_here;Déposer une page ici

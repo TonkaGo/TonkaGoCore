@@ -33,6 +33,9 @@ RETURNING *;
 -- name: DeleteAsset :execrows
 DELETE FROM assets WHERE id = $1;
 
+-- name: DeleteAssetsByIDs :execrows
+DELETE FROM assets WHERE id = ANY(sqlc.arg('ids')::bigint[]);
+
 -- name: SearchAssets :many
 SELECT * FROM assets
 WHERE filename ILIKE $1 OR path ILIKE $1

@@ -73,6 +73,18 @@ func (q *Queries) DeleteAsset(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteAssetsByIDs = `-- name: DeleteAssetsByIDs :execrows
+DELETE FROM assets WHERE id = ANY($1::bigint[])
+`
+
+func (q *Queries) DeleteAssetsByIDs(ctx context.Context, ids []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAssetsByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getAssetByID = `-- name: GetAssetByID :one
 SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked FROM assets WHERE id = $1
 `
