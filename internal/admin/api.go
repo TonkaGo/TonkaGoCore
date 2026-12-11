@@ -235,6 +235,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/documents/{id}/restore", apiWithCSRF(state, apiRestoreDocumentVersion(state)))
 	api.Post("/documents/{id}/convert", apiWithCSRF(state, apiConvertDocument(state)))
 	api.Get("/documents/{id}/translations", apiDocumentTranslations(state))
+	api.Post("/documents/{id}/translations/create", apiWithCSRF(state, apiCreateDocumentTranslation(state)))
 	api.Post("/documents/{id}/translations/{targetId}", apiWithCSRF(state, apiLinkDocumentTranslation(state)))
 	api.Delete("/documents/{id}/translations/{targetId}", apiWithCSRF(state, apiLinkDocumentTranslation(state)))
 	api.Post("/documents/{id}/rename", apiWithCSRF(state, apiRenameDocument(state)))

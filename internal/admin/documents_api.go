@@ -520,6 +520,35 @@ func apiDocumentTranslations(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiCreateDocumentTranslation creates a linked translation under
+// the target-language folder (POST body: {language, inherit}).
+func apiCreateDocumentTranslation(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Language string `json:"language"`
+			Inherit  bool   `json:"inherit"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		created, err := state.Documents.CreateTranslation(r.Context(), access, userID, id, request.Language, request.Inherit)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, documentMap(created))
+	}
+}
+
 // apiLinkDocumentTranslation links (POST) or unlinks (DELETE) a
 // translation.
 func apiLinkDocumentTranslation(state *service.AppState) http.HandlerFunc {

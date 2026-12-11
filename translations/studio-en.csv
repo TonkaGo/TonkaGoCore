@@ -225,6 +225,9 @@ studio;documents.translation_open;Open translation
 studio;documents.translation_unlink;Unlink existing document
 studio;documents.translation_new;New document
 studio;documents.translation_new_empty;Empty
+studio;documents.translation_action_failed;Translation action failed
+studio;documents.translation_create_failed;Could not create translation
+studio;documents.translation_created;Translation created: {path}
 studio;documents.translation_new_inherit;Inherit from this document
 studio;documents.preview_title;Preview: {path}
 studio;documents.jump_to_id;Go to ID
@@ -284,6 +287,10 @@ studio;documents.version_history;Version history
 studio;documents.version_note;Note
 studio;documents.versions;Versions
 studio;editlock.edited_suffix;.
+studio;errors.log_clear;Clear log
+studio;errors.log_empty;No errors in this session yet.
+studio;errors.log_hint;Errors stay here for this studio session so they can be re-read after the toast disappears.
+studio;errors.log_title;Error log
 studio;editlock.locked_prefix;The element is currently being edited by
 studio;editlock.takeover;Take over lock
 studio;emaillog.document;Document

@@ -98,4 +98,78 @@ func TestAPIDocumentTranslations(t *testing.T) {
 	if code != http.StatusOK || len(members) != 1 {
 		t.Fatalf("members after unlink = %d, %v", code, body)
 	}
+
+	// CreateTranslation: /home-en (en root page) → /de/home-en,
+	// linked, with copied draft content on inherit.
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+		"site_id": 1, "parent_id": enID, "key": "test", "type": "page", "language": "en",
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create en/test = %d, %v", code, created)
+	}
+	enTestID := int(apiMap(t, created)["id"].(float64))
+	code, saved := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents/"+itoa(enTestID)+"/save", token, map[string]any{
+		"editables": []map[string]any{{"name": "headline", "type": "input", "data": map[string]any{"text": "English headline"}}},
+	})
+	if code != http.StatusOK {
+		t.Fatalf("save en/test = %d, %v", code, saved)
+	}
+	code, created = apiRequest(t, handler, cookies, http.MethodPost,
+		"/admin/api/v1/documents/"+itoa(enTestID)+"/translations/create", token,
+		map[string]any{"language": "de", "inherit": true})
+	if code != http.StatusCreated {
+		t.Fatalf("create translation = %d, %v", code, created)
+	}
+	createdMap := apiMap(t, created)
+	if createdMap["path"] != "/de/home-en/test" || createdMap["language"] != "de" {
+		t.Fatalf("translation = %v, want /de/home-en/test (de)", createdMap)
+	}
+	deTestID := int(createdMap["id"].(float64))
+	// Group membership both ways.
+	code, body = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/documents/"+itoa(enTestID)+"/translations", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list after create = %d, %v", code, body)
+	}
+	members, _ = body.([]any)
+	if len(members) != 2 {
+		t.Fatalf("members after create = %v, want 2", body)
+	}
+	// Inherited content check via the publish-version flow: the
+	// copied draft is version 1 of the new document; publishing
+	// that version makes the headline live (the plain publish
+	// endpoint would overwrite live editables with its payload).
+	code, published := apiRequest(t, handler, cookies, http.MethodPost,
+		"/admin/api/v1/documents/"+itoa(deTestID)+"/versions/1/publish", token, nil)
+	if code != http.StatusOK {
+		t.Fatalf("publish inherited version = %d, %v", code, published)
+	}
+	// The detail read stays live-only for pages (draft text is not
+	// in "editables" until published) — the preview above is the
+	// working-state proof; here we only pin the new document shape.
+	code, detail := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/documents/"+itoa(deTestID), "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("detail de/test = %d, %v", code, detail)
+	}
+	detailMap := apiMap(t, detail)
+	if detailMap["path"] != "/de/home-en/test" || detailMap["published"] != true {
+		t.Fatalf("detail = %v, want published /de/home-en/test", detailMap)
+	}
+	found := false
+	for _, editable := range detailMap["editables"].([]any) {
+		entry := editable.(map[string]any)
+		if entry["name"] == "headline" && entry["data"].(map[string]any)["text"] == "English headline" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("inherited editables after publish = %v", detailMap["editables"])
+	}
+	// Second creation into the same language conflicts cleanly (409,
+	// no raw unique violation text).
+	code, body = apiRequest(t, handler, cookies, http.MethodPost,
+		"/admin/api/v1/documents/"+itoa(enTestID)+"/translations/create", token,
+		map[string]any{"language": "de", "inherit": false})
+	if code != http.StatusConflict {
+		t.Fatalf("duplicate translation = %d, %v, want 409", code, body)
+	}
 }

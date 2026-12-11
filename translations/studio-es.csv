@@ -225,6 +225,9 @@ studio;documents.translation_open;Abrir traducción
 studio;documents.translation_unlink;Desvincular documento existente
 studio;documents.translation_new;Nuevo documento
 studio;documents.translation_new_empty;Vacío
+studio;documents.translation_action_failed;La acción de traducción falló
+studio;documents.translation_create_failed;No se pudo crear la traducción
+studio;documents.translation_created;Traducción creada: {path}
 studio;documents.translation_new_inherit;Heredar de este documento
 studio;documents.preview_title;Vista previa: {path}
 studio;documents.jump_to_id;Ir al ID
@@ -286,6 +289,10 @@ studio;documents.versions;Versiones
 studio;editlock.edited_suffix;.
 studio;editlock.locked_prefix;El elemento está siendo editado por
 studio;editlock.takeover;Tomar el bloqueo
+studio;errors.log_clear;Vaciar registro
+studio;errors.log_empty;Todavía no hay errores en esta sesión.
+studio;errors.log_hint;Los errores permanecen aquí durante esta sesión del estudio para poder volver a leerlos cuando desaparezca el aviso.
+studio;errors.log_title;Registro de errores
 studio;emaillog.document;Documento
 studio;emaillog.document_ref;Página
 studio;emaillog.none_yet;Todavía no hay envíos.

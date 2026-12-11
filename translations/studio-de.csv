@@ -225,6 +225,9 @@ studio;documents.translation_open;Übersetzung öffnen
 studio;documents.translation_unlink;Bestehendes Dokument trennen
 studio;documents.translation_new;Neues Dokument
 studio;documents.translation_new_empty;Leer
+studio;documents.translation_action_failed;Aktion für Übersetzung fehlgeschlagen
+studio;documents.translation_create_failed;Übersetzung konnte nicht angelegt werden
+studio;documents.translation_created;Übersetzung angelegt: {path}
 studio;documents.translation_new_inherit;Vererbung verwenden
 studio;documents.preview_title;Vorschau: {path}
 studio;documents.jump_to_id;Zu ID springen
@@ -284,6 +287,10 @@ studio;documents.version_history;Versionshistorie
 studio;documents.version_note;Notiz
 studio;documents.versions;Versionen
 studio;editlock.edited_suffix;bearbeitet.
+studio;errors.log_clear;Log leeren
+studio;errors.log_empty;Noch keine Fehler in dieser Sitzung.
+studio;errors.log_hint;Fehler bleiben hier für diese Studio-Sitzung gespeichert, damit sie nach dem Verschwinden des Toasts nachgelesen werden können.
+studio;errors.log_title;Fehlerlog
 studio;editlock.locked_prefix;Das Element wird gerade von
 studio;editlock.takeover;Sperre übernehmen
 studio;emaillog.document;Dokument
