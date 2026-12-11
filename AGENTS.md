@@ -25,6 +25,11 @@ Nächstes kommt, welche Entscheidungen gelten.
   der Fortschritts-Dialog matcht Einträge jetzt per Index statt Name
   (doppelte Dateinamen bei Ordner-Uploaden ließ vorher Einträge
   hängen) und Netzwerkfehler werden als lesbare Meldung angezeigt.
+  Ordner-Uploads legen die Unterordner-Struktur wie am PC nach:
+  `webkitRelativePath` wird ausgewertet und fehlende Unterordner
+  werden vor dem Upload angelegt (bestehende Ordner gleichen Namens
+  werden wiederverwendet); Drag-and-drop eines Ordners vom Dateisystem
+  bleibt eine Browser-Limitation (nur Dateien der obersten Ebene).
   Client-seitige Größenprüfung: `uploadAsset` und die Upload-Schleife
   weisen Dateien über 64 MiB (entspricht dem backend-MaxBytesReader-
   Limit) vor dem Request ab. Backend: die Extensions-Blockliste für
