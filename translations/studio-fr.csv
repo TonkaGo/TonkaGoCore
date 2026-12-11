@@ -509,6 +509,7 @@ studio;properties.for_objects;Objets
 studio;properties.inheritable;Héritable
 studio;properties.inheritable_hint;Héritable (les enfants héritent de la propriété)
 studio;properties.inline_hint;Cliquez sur une cellule pour la modifier directement — les modifications sont enregistrées automatiquement.
+studio;properties.key_hint;Clé propre pour le code : minuscules, chiffres et traits de soulignement — espaces et accents convertis automatiquement.
 studio;properties.key_label;Clé (identifiant sur l'élément)
 studio;properties.nav;Propriétés prédéfinies
 studio;properties.new_definition;Nouvelle définition

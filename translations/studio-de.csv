@@ -509,6 +509,7 @@ studio;properties.for_objects;Objekte
 studio;properties.inheritable;Vererbbar
 studio;properties.inheritable_hint;Vererbbar (Kinder erben die Property)
 studio;properties.inline_hint;Zelle anklicken und direkt bearbeiten — Änderungen werden automatisch gespeichert.
+studio;properties.key_hint;Code-sauberer Key: Kleinbuchstaben, Zahlen und Unterstriche — Abstände und Umlaute werden automatisch umgewandelt.
 studio;properties.key_label;Key (Bezeichner am Element)
 studio;properties.nav;Vordefinierte Properties
 studio;properties.new_definition;Neue Definition
