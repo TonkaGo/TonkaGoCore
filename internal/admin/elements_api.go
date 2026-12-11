@@ -169,6 +169,35 @@ func apiDeleteElementProperty(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiListPredefinedForElement returns the definitions offered for one
+// element (editor-style property picker; view right on the element).
+func apiListPredefinedForElement(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		kind, ok := resolveElementKind(w, r)
+		if !ok {
+			return
+		}
+		id, ok := resolveElementIDNamed(w, r, "id")
+		if !ok {
+			return
+		}
+		path, ok := resolveElementPath(state, w, r, kind, id)
+		if !ok {
+			return
+		}
+		definitions, err := state.ElementExtras.ListPredefinedForElement(r.Context(), access, kind, path)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, definitions)
+	}
+}
+
 // apiListPredefinedProperties returns all predefined definitions.
 func apiListPredefinedProperties(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -451,6 +480,7 @@ func registerElementExtrasRoutes(api chi.Router, state *service.AppState) {
 	api.Put("/predefined-properties/{id}", apiWithCSRF(state, apiSavePredefinedProperty(state)))
 	api.Delete("/predefined-properties/{id}", apiWithCSRF(state, apiDeletePredefinedProperty(state)))
 	api.Get("/elements/{kind}/{id}/extras", apiElementExtras(state))
+	api.Get("/elements/{kind}/{id}/predefined", apiListPredefinedForElement(state))
 	api.Post("/elements/{kind}/{id}/properties", apiWithCSRF(state, apiSetElementProperty(state)))
 	api.Delete("/elements/{kind}/{id}/properties/{key}", apiWithCSRF(state, apiDeleteElementProperty(state)))
 	api.Post("/elements/{kind}/{id}/tags/{tagId}", apiWithCSRF(state, apiAssignElementTag(state)))

@@ -65,6 +65,34 @@ func (s *ElementExtrasService) ListPredefined(ctx context.Context, access core.U
 	return s.store.ListPredefined(ctx)
 }
 
+// ListPredefinedForElement returns the predefined definitions offered
+// for one element (editor-style "add defined property" picker): the
+// caller needs view right on the element path, definitions with an
+// empty element_types list are offered for every kind.
+func (s *ElementExtrasService) ListPredefinedForElement(ctx context.Context, access core.UserAccess, kind string, path string) ([]core.PredefinedProperty, error) {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightView); err != nil {
+		return nil, err
+	}
+	definitions, err := s.store.ListPredefined(ctx)
+	if err != nil {
+		return nil, err
+	}
+	offered := make([]core.PredefinedProperty, 0, len(definitions))
+	for _, definition := range definitions {
+		if len(definition.ElementTypes) == 0 {
+			offered = append(offered, definition)
+			continue
+		}
+		for _, offeredKind := range definition.ElementTypes {
+			if offeredKind == kind {
+				offered = append(offered, definition)
+				break
+			}
+		}
+	}
+	return offered, nil
+}
+
 // CreatePredefined validates and stores a definition.
 func (s *ElementExtrasService) CreatePredefined(ctx context.Context, access core.UserAccess, definition core.NewPredefinedProperty) (core.PredefinedProperty, error) {
 	if !access.HasPermission(PermissionSettingsManage) {
