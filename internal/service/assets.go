@@ -394,9 +394,6 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 	if err := validateUploadExtension(filename); err != nil {
 		return core.Asset{}, err
 	}
-	if err := validateFilename(filename); err != nil {
-		return core.Asset{}, err
-	}
 	path, _, err := s.buildPath(ctx, parentID, filename)
 	if err != nil {
 		return core.Asset{}, err
@@ -756,13 +753,14 @@ func validateFilename(filename string) error {
 // executed on the server or in the browser (ARCHITECTURE.md §13: SVG
 // needs sanitization, scripts and executables are out).
 var blockedUploadExtensions = map[string]bool{
-	"php": true, "phtml": true, "php5": true, "php7": true,
-	"js": true, "mjs": true,
-	"html": true, "htm": true, "xhtml": true,
-	"sh": true, "bash": true, "zsh": true, "bat": true, "cmd": true, "ps1": true,
-	"exe": true, "dll": true, "so": true, "bin": true,
-	"py": true, "pl": true, "rb": true, "cgi": true,
-	"jsp": true, "asp": true, "aspx": true, "cshtml": true,
+	"php": true, "phtml": true, "php5": true, "php7": true, "phps": true,
+	"js": true, "mjs": true, "cjs": true,
+	"html": true, "htm": true, "xhtml": true, "shtml": true,
+	"sh": true, "bash": true, "zsh": true, "bat": true, "cmd": true, "ps1": true, "psm1": true,
+	"exe": true, "dll": true, "so": true, "bin": true, "com": true, "msi": true, "scr": true,
+	"py": true, "pyc": true, "pl": true, "rb": true, "cgi": true,
+	"jsp": true, "jspx": true, "asp": true, "aspx": true, "cshtml": true,
+	"ts": true, "vbs": true, "vbe": true, "wsf": true, "wsh": true, "jar": true, "apk": true,
 }
 
 // validateUploadExtension refuses uploads that could carry code.

@@ -15,6 +15,30 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Asset-Upload: ganzer Ordner + Größenprüfung (diese Sitzung):**
+  Der Kontextmenüpunkt „Dateien hochladen" im Asset-Baum öffnete
+  bisher keinen Dateidialog; jetzt öffnen der Wurzelknoten und die
+  Ordner einen nativen Mehrfachauswahl-Dialog, dazu kommt
+  „Ganzen Ordner hochladen" (`webkitdirectory`, Dateien werden
+  einzeln hochgeladen, Beschriftung mit relativen Pfaden). Die
+  Upload-Schleife liegt in einer gemeinsamen `uploadFilesTo`-Funktion;
+  der Fortschritts-Dialog matcht Einträge jetzt per Index statt Name
+  (doppelte Dateinamen bei Ordner-Uploaden ließ vorher Einträge
+  hängen) und Netzwerkfehler werden als lesbare Meldung angezeigt.
+  Client-seitige Größenprüfung: `uploadAsset` und die Upload-Schleife
+  weisen Dateien über 64 MiB (entspricht dem backend-MaxBytesReader-
+  Limit) vor dem Request ab. Backend: die Extensions-Blockliste für
+  Uploads wurde erweitert (u. a. .vbs, .jar, .psm1, .cjs, .msi, .scr,
+  .phps, .shtml, .jspx, .pyc) und eine doppelte `validateFilename`-
+  Prüfung entfernt; neuer Regressionstest
+  `TestUploadRejectsExecutableExtensions`. Verifiziert: vollständige
+  Go-Suite mit isoliertem PostgreSQL (test-db.sh, 0 Fehler), 89
+  Studio-Tests, Typecheck und Build grün; der neue Studio-Build
+  (`index-D_uzqQhU.js`) läuft in der Instanz auf Port 8080. Ein
+  verwaister `migrations/0002_fix_root_documents.sql` (BOM +
+  identische Kopie des Squashes, von einem parallelen Agenten
+  erzeugt) wurde entfernt — er ließ alle DB-Tests scheitern.
+
 - **Studio — Eigenschaften wie Pimcore, Toasts global, SCSS gruppiert:**
   Element-Eigenschaften und Vordefinierte Properties teilen sich die
   `PropertiesTable` (`studio/src/studio/features/elements/`) mit
