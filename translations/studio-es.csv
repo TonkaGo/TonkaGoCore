@@ -819,10 +819,17 @@ studio;translations.text;Texto
 studio;translations.title;Traducciones
 studio;translations.toggle_languages;Mostrar/ocultar idiomas
 studio;tree.additional_domains;Dominios adicionales (uno por línea)
+studio;tree.advanced;Avanzado
 studio;tree.asset_not_found;No se encontró el asset en el árbol.
 studio;tree.asset_not_found_title;Asset no encontrado
 studio;tree.collapse;plegar
 studio;tree.convert_home;Convertir en página de inicio
+studio;tree.edit_home;Editar página principal
+studio;tree.remove_home;Quitar página principal
+studio;tree.remove_home_confirm;¿Quitar el estado de página principal de «{path}»? La página en sí no cambia.
+studio;tree.remove_home_failed;Error al quitar la página principal
+studio;tree.home_removed;«{path}» ya no es página principal.
+studio;tree.top_home_protected;La página principal superior no se puede quitar.
 studio;tree.convert_home_title;Convertir «{key}» en página de inicio
 studio;tree.create_and_open;Aceptar — crear y abrir
 studio;tree.create_failed;Error al crear
@@ -833,6 +840,10 @@ studio;tree.default_errordoc;Documento de error predeterminado
 studio;tree.default_home_hint;Sin selección, la página de inicio más alta del árbol sirve como predeterminada.
 studio;tree.delete_confirm;¿Eliminar «{path}»?
 studio;tree.delete_confirm_with_children;¿Eliminar «{path}» y todo su contenido?
+studio;tree.copy;Copiar
+studio;tree.copied;«{name}» copiado.
+studio;tree.cut;Cortar
+studio;tree.cut_done;«{name}» cortado: pégalo para insertarlo.
 studio;tree.delete_children_one;También se eliminará todo el contenido.
 studio;tree.delete_children_many;También se eliminarán {count} elementos hijos directos.
 studio;tree.delete_failed;Error al eliminar
@@ -874,6 +885,10 @@ studio;tree.objects_section;Árbol de objetos
 studio;tree.objects_title;Objetos
 studio;tree.open_asset_grid;Abrir la cuadrícula de assets
 studio;tree.open_object_grid;Abrir la cuadrícula de objetos
+studio;tree.paste;Pegar
+studio;tree.moved_pasted;«{name}» movido aquí.
+studio;tree.pasted;Insertado como {path}.
+studio;tree.paste_failed;Error al pegar
 studio;tree.pages_section;Páginas
 studio;tree.redirect_domains;Redirigir los dominios adicionales al dominio principal
 studio;tree.rename_failed;Error al renombrar

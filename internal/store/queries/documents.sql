@@ -1,6 +1,6 @@
 -- name: InsertDocument :one
-INSERT INTO documents (site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO documents (site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by, seo_title, nav_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
 -- name: GetDocumentByID :one

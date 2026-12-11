@@ -1386,8 +1386,9 @@ go vet ./...
 ./scripts/test.sh          # gofmt + vet + tests (race, wenn Compiler da)
 golangci-lint run
 sqlc generate              # nach Query-/Schema-Änderungen
-./scripts/test-db.sh > /tmp/testdb.log 2>&1   # wie test.sh + Throwaway-Postgres für DB-Tests,
-                                              # Ausgabe ins eigene /tmp/testdb.log schreiben
+./scripts/test-db.sh > /tmp/testdb.$$.log 2>&1  # wie test.sh + Throwaway-Postgres für DB-Tests;
+                                                 # eigener Log-Pfad pro Agent (PID-Suffix), damit
+                                                 # parallele Läufe sich nicht blockieren/überschreiben
 
 # TonkaGo-Studio:
 cd studio && bun install && bun run dev   # http://localhost:5173
@@ -1427,3 +1428,10 @@ TONKAGO_BASE=http://127.0.0.1:8080 TONKAGO_USER=admin \
     neue Konventionen, entfernte Altlasten sofort nachziehen.
     Bei Editable-Änderungen `docs/editables.md` mit dem implementierten
     Verhalten abgleichen; Brick-Dokumentation im Brick-Repository pflegen.
+12. **Agent-Logs:** Jeder Agent (Sitzung/Parallelauftrag) legt seine
+    Log-Datei selbst an und schreibt nur in sein eigenes Log, damit
+    sich parallele Agenten nicht blockieren: `/tmp/testdb-<agent>.log`
+    (z. B. `/tmp/testdb-ai.log`, `/tmp/testdb-shop.log`). Gemeinsame
+    Dateien wie `/tmp/testdb.log` sind nur für den Hauptagenten
+    vorgesehen; Hilfs- und Testläufe umleiten ihre Ausgabe in die
+    agenteneigene Datei.

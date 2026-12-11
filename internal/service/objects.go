@@ -1350,6 +1350,140 @@ func (s *ObjectService) objectSubtree(ctx context.Context, root core.Object) ([]
 	return out, nil
 }
 
+// Copy duplicates an object (including the whole subtree below a
+// folder) under targetParentID (nil = root). The copy keeps the
+// source working-state data; a published source is republished, an
+// unpublished one stays a draft. Folder copies recurse. Key
+// collisions get a numeric suffix. Inheriting sources are refused:
+// a copy cannot guess which parent it should inherit from, and the
+// regular write paths reject inherited objects anyway.
+func (s *ObjectService) Copy(ctx context.Context, access core.UserAccess, userID, sourceID int64, targetParentID *int64) (core.Object, error) {
+	source, err := s.objects.Get(ctx, sourceID)
+	if err != nil {
+		return core.Object{}, err
+	}
+	if source == nil {
+		return core.Object{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementObject, source.Path, core.RightView); err != nil {
+		return core.Object{}, err
+	}
+	if err := requireSupportedObjectWrite(source); err != nil {
+		return core.Object{}, err
+	}
+	if targetParentID != nil {
+		parent, err := s.objects.Get(ctx, *targetParentID)
+		if err != nil {
+			return core.Object{}, err
+		}
+		if parent == nil {
+			return core.Object{}, core.ErrNotFound
+		}
+		if parent.Type != core.ObjectTypeFolder {
+			return core.Object{}, fmt.Errorf("%w: Ziel ist für diese Aktion ungeeignet", core.ErrConflict)
+		}
+		if parent.ID == source.ID || strings.HasPrefix(parent.Path+"/", source.Path+"/") {
+			return core.Object{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+		}
+	}
+	subtree, err := s.objectSubtree(ctx, *source)
+	if err != nil {
+		return core.Object{}, err
+	}
+	// Subtree is deepest-first; the root is last and starts the copy.
+	copied := make(map[int64]int64, len(subtree))
+	var rootCopy core.Object
+	for i := len(subtree) - 1; i >= 0; i-- {
+		node := subtree[i]
+		if err := requireRight(access, core.ElementObject, node.Path, core.RightView); err != nil {
+			return core.Object{}, err
+		}
+		if err := requireSupportedObjectWrite(&node); err != nil {
+			return core.Object{}, err
+		}
+		parentID := targetParentID
+		if node.ID != source.ID {
+			newParentID := copied[*node.ParentID]
+			parentID = &newParentID
+		}
+		key, err := s.uniqueObjectKey(ctx, parentID, node.Key)
+		if err != nil {
+			return core.Object{}, err
+		}
+		if node.Type == core.ObjectTypeFolder {
+			created, err := s.CreateFolder(ctx, access, userID, parentID, key, node.SortIndex)
+			if err != nil {
+				return core.Object{}, err
+			}
+			copied[node.ID] = created.ID
+			if node.ID == source.ID {
+				rootCopy = created
+			}
+			continue
+		}
+		if node.ClassID == nil {
+			return core.Object{}, fmt.Errorf("%w: object without class", core.ErrConflict)
+		}
+		class, err := s.classes.Get(ctx, *node.ClassID)
+		if err != nil {
+			return core.Object{}, err
+		}
+		if class == nil {
+			return core.Object{}, fmt.Errorf("%w: class of object is gone", core.ErrNotFound)
+		}
+		snapshot, err := s.workingState(ctx, &node)
+		if err != nil {
+			return core.Object{}, err
+		}
+		data, ok := decodeWithNumbers(snapshot).(map[string]any)
+		if !ok {
+			return core.Object{}, fmt.Errorf("copy: snapshot of object %d is not an object", node.ID)
+		}
+		created, err := s.createObject(ctx, access, &userID, parentID, key, class.Name, data, node.SortIndex)
+		if err != nil {
+			return core.Object{}, err
+		}
+		if node.Published {
+			if _, err := s.Publish(ctx, access, userID, created.ID, 1); err != nil {
+				return core.Object{}, err
+			}
+		}
+		copied[node.ID] = created.ID
+		if node.ID == source.ID {
+			rootCopy = created
+		}
+	}
+	final, err := s.objects.Get(ctx, rootCopy.ID)
+	if err != nil || final == nil {
+		return rootCopy, err
+	}
+	return *final, nil
+}
+
+// uniqueObjectKey returns key, or key-2, key-3 ... while a sibling
+// already uses it.
+func (s *ObjectService) uniqueObjectKey(ctx context.Context, parentID *int64, key string) (string, error) {
+	for suffix := 1; ; suffix++ {
+		candidate := key
+		if suffix > 1 {
+			candidate = fmt.Sprintf("%s-%d", key, suffix)
+		}
+		if err := validateKey(candidate); err != nil {
+			return "", err
+		}
+		count, err := s.objects.CountObjectKey(ctx, parentID, candidate)
+		if err != nil {
+			return "", err
+		}
+		if count == 0 {
+			return candidate, nil
+		}
+		if suffix > 100 {
+			return "", fmt.Errorf("%w: kein freier Key unter %s", core.ErrConflict, key)
+		}
+	}
+}
+
 func requireSupportedObjectWrite(object *core.Object) error {
 	if object.InheritParent {
 		return fmt.Errorf("%w: vererbte Objekte können noch nicht bearbeitet werden", core.ErrConflict)

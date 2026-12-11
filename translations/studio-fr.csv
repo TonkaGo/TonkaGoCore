@@ -819,10 +819,17 @@ studio;translations.text;Texte
 studio;translations.title;Traductions
 studio;translations.toggle_languages;Afficher/masquer les langues
 studio;tree.additional_domains;Domaines supplémentaires (un par ligne)
+studio;tree.advanced;Avancé
 studio;tree.asset_not_found;L'asset est introuvable dans l'arborescence.
 studio;tree.asset_not_found_title;Asset introuvable
 studio;tree.collapse;replier
 studio;tree.convert_home;Convertir en page d'accueil
+studio;tree.edit_home;Modifier la page d'accueil
+studio;tree.remove_home;Retirer la page d'accueil
+studio;tree.remove_home_confirm;Retirer le statut de page d'accueil de « {path} » ? La page elle-même reste inchangée.
+studio;tree.remove_home_failed;Échec du retrait de la page d'accueil
+studio;tree.home_removed;« {path} » n'est plus une page d'accueil.
+studio;tree.top_home_protected;La page d'accueil supérieure ne peut pas être retirée.
 studio;tree.convert_home_title;Convertir « {key} » en page d'accueil
 studio;tree.create_and_open;OK — créer et ouvrir
 studio;tree.create_failed;Échec de la création
@@ -833,6 +840,10 @@ studio;tree.default_errordoc;Document d'erreur par défaut
 studio;tree.default_home_hint;Sans sélection, la page d'accueil la plus haute de l'arborescence sert de valeur par défaut.
 studio;tree.delete_confirm;Supprimer « {path} » ?
 studio;tree.delete_confirm_with_children;Supprimer « {path} » et tout son contenu ?
+studio;tree.copy;Copier
+studio;tree.copied;« {name} » copié.
+studio;tree.cut;Couper
+studio;tree.cut_done;« {name} » coupé — collez-le pour l'insérer.
 studio;tree.delete_children_one;Tout le contenu sera également supprimé.
 studio;tree.delete_children_many;{count} éléments enfants directs seront également supprimés.
 studio;tree.delete_failed;Échec de la suppression
@@ -874,6 +885,10 @@ studio;tree.objects_section;Arborescence des objets
 studio;tree.objects_title;Objets
 studio;tree.open_asset_grid;Ouvrir la grille d'assets
 studio;tree.open_object_grid;Ouvrir la grille d'objets
+studio;tree.paste;Coller
+studio;tree.moved_pasted;« {name} » déplacé ici.
+studio;tree.pasted;Inséré sous {path}.
+studio;tree.paste_failed;Échec du collage
 studio;tree.pages_section;Pages
 studio;tree.redirect_domains;Rediriger les domaines supplémentaires vers le domaine principal
 studio;tree.rename_failed;Échec du renommage

@@ -241,6 +241,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/documents/{id}/rename", apiWithCSRF(state, apiRenameDocument(state)))
 	api.Post("/documents/{id}/lock", apiWithCSRF(state, apiLockDocument(state)))
 	api.Post("/documents/{id}/move", apiWithCSRF(state, apiMoveDocument(state)))
+	api.Post("/documents/{id}/copy", apiWithCSRF(state, apiCopyDocument(state)))
 	api.Post("/documents/reorder", apiWithCSRF(state, apiReorderDocuments(state)))
 	api.Put("/sites/{id}", apiWithCSRF(state, apiUpdateSiteRoot(state)))
 	api.Post("/sites", apiWithCSRF(state, apiCreateSite(state)))
@@ -265,6 +266,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/assets/{id}/rename", apiWithCSRF(state, apiRenameAsset(state)))
 	api.Post("/assets/{id}/lock", apiWithCSRF(state, apiLockAsset(state)))
 	api.Post("/assets/{id}/move", apiWithCSRF(state, apiMoveAsset(state)))
+	api.Post("/assets/{id}/copy", apiWithCSRF(state, apiCopyAsset(state)))
 	api.Get("/fieldtypes", apiFieldTypes(state))
 	api.Get("/languages", apiListLanguages(state))
 	api.Get("/settings", apiSettingsCatalog(state))
@@ -293,6 +295,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/objects/{id}/rename", apiWithCSRF(state, apiRenameObject(state)))
 	api.Post("/objects/{id}/lock", apiWithCSRF(state, apiLockObject(state)))
 	api.Post("/objects/{id}/move", apiWithCSRF(state, apiMoveObject(state)))
+	api.Post("/objects/{id}/copy", apiWithCSRF(state, apiCopyObject(state)))
 	api.Post("/objects/reorder", apiWithCSRF(state, apiReorderObjects(state)))
 	return api
 }

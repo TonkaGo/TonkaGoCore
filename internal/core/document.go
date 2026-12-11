@@ -114,6 +114,10 @@ type NewDocument struct {
 	Language  string
 	SortIndex int
 	CreatedBy *int64
+	// SeoTitle and NavName seed the document settings at creation
+	// (the create dialog asks for title and navigation right away).
+	SeoTitle string
+	NavName  string
 }
 
 // NavEntry is one navigation link rendered by the site layout.

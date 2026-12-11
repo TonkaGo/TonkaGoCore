@@ -700,6 +700,162 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	return nil
 }
 
+// Copy duplicates an asset (including the whole subtree below a
+// folder) under targetParentID (nil = root). File content is copied
+// through the binary store under a fresh storage key (content-
+// addressed, so identical bytes share the key); the copy starts
+// with one fresh version of kind "copy" and unlocked. Filename
+// collisions get a numeric suffix before the extension.
+func (s *AssetService) Copy(ctx context.Context, access core.UserAccess, userID, sourceID int64, targetParentID *int64) (core.Asset, error) {
+	source, err := s.assets.Get(ctx, sourceID)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if source == nil {
+		return core.Asset{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, source.Path, core.RightView); err != nil {
+		return core.Asset{}, err
+	}
+	subtree, err := s.assetSubtree(ctx, *source)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	// Subtree is deepest-first; the root is last and starts the copy.
+	copied := make(map[int64]int64, len(subtree))
+	var rootCopy core.Asset
+	for i := len(subtree) - 1; i >= 0; i-- {
+		node := subtree[i]
+		if err := requireRight(access, core.ElementAsset, node.Path, core.RightView); err != nil {
+			return core.Asset{}, err
+		}
+		parentID := targetParentID
+		if node.ID != source.ID {
+			newParentID := copied[*node.ParentID]
+			parentID = &newParentID
+		}
+		// Cycle guard for the root copy: the target must not sit
+		// inside the source subtree.
+		if node.ID == source.ID && targetParentID != nil {
+			if parent, err := s.assets.Get(ctx, *targetParentID); err != nil {
+				return core.Asset{}, err
+			} else if parent != nil && (parent.ID == source.ID || strings.HasPrefix(parent.Path+"/", source.Path+"/")) {
+				return core.Asset{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+			}
+		}
+		filename, err := s.uniqueAssetFilename(ctx, parentID, node.Filename)
+		if err != nil {
+			return core.Asset{}, err
+		}
+		if node.Type == core.AssetTypeFolder {
+			created, err := s.CreateFolder(ctx, access, userID, parentID, filename)
+			if err != nil {
+				return core.Asset{}, err
+			}
+			copied[node.ID] = created.ID
+			if node.ID == source.ID {
+				rootCopy = created
+			}
+			continue
+		}
+		reader, err := s.binary.Open(ctx, node.StorageKey)
+		if err != nil {
+			return core.Asset{}, fmt.Errorf("storage content missing for %s: %w", node.StorageKey, err)
+		}
+		checksum, size, err := s.binary.Save(ctx, reader, filenameExtension(filename))
+		_ = reader.Close()
+		if err != nil {
+			return core.Asset{}, err
+		}
+		storageKey := storageKeyFor(checksum, filenameExtension(filename))
+		// The stored path must point at the NEW parent, not the
+		// source subtree: resolve it from the just-created parent
+		// row (or the target parent for the copy root).
+		parentPath := "/"
+		if parentID != nil {
+			parent, err := s.assets.Get(ctx, *parentID)
+			if err != nil {
+				return core.Asset{}, err
+			}
+			if parent == nil {
+				return core.Asset{}, core.ErrNotFound
+			}
+			parentPath = parent.Path
+		}
+		createdBy := userID
+		created, err := s.assets.Create(ctx, core.NewAsset{
+			ParentID:   parentID,
+			Filename:   filename,
+			Path:       joinAssetPath(parentPath, filename),
+			Type:       node.Type,
+			MimeType:   node.MimeType,
+			SizeBytes:  size,
+			Checksum:   checksum,
+			StorageKey: storageKey,
+			Width:      node.Width,
+			Height:     node.Height,
+			Metadata:   node.Metadata,
+			CreatedBy:  &createdBy,
+		})
+		if err != nil {
+			return core.Asset{}, err
+		}
+		if err := s.versions.InsertAssetVersion(ctx, created.ID, 1, "upload", checksum, storageKey, size, node.Width, node.Height, &createdBy, node.Metadata); err != nil {
+			return core.Asset{}, err
+		}
+		s.emitEvent(events.Event{Type: events.TypeAssetUploaded, Kind: events.KindAsset, ID: created.ID})
+		copied[node.ID] = created.ID
+		if node.ID == source.ID {
+			rootCopy = created
+		}
+	}
+	final, err := s.assets.Get(ctx, rootCopy.ID)
+	if err != nil || final == nil {
+		return rootCopy, err
+	}
+	return *final, nil
+}
+
+// joinAssetPath builds the stored path for a copied asset: the
+// parent path prefix plus the (possibly suffixed) filename.
+func joinAssetPath(parentPath, filename string) string {
+	if parentPath == "/" || parentPath == "" {
+		return "/" + filename
+	}
+	return parentPath + "/" + filename
+}
+
+// uniqueAssetFilename returns filename, or name-2.ext, name-3.ext ...
+// while a sibling asset already uses it.
+func (s *AssetService) uniqueAssetFilename(ctx context.Context, parentID *int64, filename string) (string, error) {
+	ext := filenameExtension(filename)
+	stem := strings.TrimSuffix(filename, "."+ext)
+	for suffix := 1; ; suffix++ {
+		candidate := filename
+		if suffix > 1 {
+			if ext != "" {
+				candidate = fmt.Sprintf("%s-%d.%s", stem, suffix, ext)
+			} else {
+				candidate = fmt.Sprintf("%s-%d", stem, suffix)
+			}
+		}
+		path, _, err := s.buildPath(ctx, parentID, candidate)
+		if err != nil {
+			return "", err
+		}
+		existing, err := s.assets.GetByPath(ctx, path)
+		if err != nil {
+			return "", err
+		}
+		if existing == nil {
+			return candidate, nil
+		}
+		if suffix > 100 {
+			return "", fmt.Errorf("%w: kein freier Dateiname unter %s", core.ErrConflict, path)
+		}
+	}
+}
+
 // assetSubtree returns root plus all descendants, descendants first
 // (deepest first) so parents never outlive their children.
 func (s *AssetService) assetSubtree(ctx context.Context, root core.Asset) ([]core.Asset, error) {

@@ -819,10 +819,17 @@ studio;translations.text;Text
 studio;translations.title;Translations
 studio;translations.toggle_languages;Show/hide languages
 studio;tree.additional_domains;Additional domains (one per line)
+studio;tree.advanced;Advanced
 studio;tree.asset_not_found;The asset could not be found in the tree.
 studio;tree.asset_not_found_title;Asset not found
 studio;tree.collapse;collapse
 studio;tree.convert_home;Convert to home page
+studio;tree.edit_home;Edit home page
+studio;tree.remove_home;Remove home page
+studio;tree.remove_home_confirm;Remove home page status from “{path}”? The page itself stays unchanged.
+studio;tree.remove_home_failed;Removing the home page failed
+studio;tree.home_removed;“{path}” is no longer a home page.
+studio;tree.top_home_protected;The topmost home page cannot be removed.
 studio;tree.convert_home_title;Convert “{key}” to a home page
 studio;tree.create_and_open;OK — create and open
 studio;tree.create_failed;Creating failed
@@ -833,6 +840,10 @@ studio;tree.default_errordoc;Default error document
 studio;tree.default_home_hint;Without a selection, the topmost home page in the tree serves as the default.
 studio;tree.delete_confirm;Delete “{path}”?
 studio;tree.delete_confirm_with_children;Delete “{path}” and everything inside it?
+studio;tree.copy;Copy
+studio;tree.copied;“{name}” copied.
+studio;tree.cut;Cut
+studio;tree.cut_done;“{name}” cut — insert it with Paste.
 studio;tree.delete_children_one;All contents will be deleted too.
 studio;tree.delete_children_many;{count} direct children will be deleted too.
 studio;tree.delete_failed;Deleting failed
@@ -874,6 +885,10 @@ studio;tree.objects_section;Object tree
 studio;tree.objects_title;Objects
 studio;tree.open_asset_grid;Open asset grid
 studio;tree.open_object_grid;Open object grid
+studio;tree.paste;Paste
+studio;tree.moved_pasted;“{name}” moved here.
+studio;tree.pasted;Inserted as {path}.
+studio;tree.paste_failed;Paste failed
 studio;tree.pages_section;Pages
 studio;tree.redirect_domains;Redirect additional domains to the main domain
 studio;tree.rename_failed;Renaming failed
