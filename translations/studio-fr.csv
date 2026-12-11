@@ -217,6 +217,8 @@ studio;documents.pick_asset;Choisir un asset
 studio;documents.pick_page;Choisir une page
 studio;documents.preview_size;Taille d'aperçu
 studio;documents.preview_title;Aperçu : {path}
+studio;documents.jump_to_id;Aller ? l’ID
+studio;documents.locate_in_tree;Localiser dans l’arborescence
 studio;documents.reload_preview;Recharger l'aperçu
 studio;documents.show_editables;Afficher les éditables
 studio;documents.publish;Publier
@@ -881,9 +883,9 @@ studio;translations.delete_blocked;« Les clés de catalogue ne peuvent pas êtr
 studio;translations.catalogs_update;« Mettre à jour les catalogues »
 studio;translations.catalogs_overwrite_confirm;« Remplacer les textes de catalogue livrés ? Les modifications existantes des clés de catalogue seront perdues. »
 studio;translations.catalogs_reinstalled;« Catalogues réinstallés : {count} entrées. »
-studio;assets.path_not_folder;"« {segment} » n'est pas un dossier d'assets."
-studio;assets.folder_unresolved;"Le dossier d'assets n'a pas pu être déterminé."
-studio;tree.search_in;"Rechercher dans {name}"
+studio;assets.path_not_folder;« {segment} » n'est pas un dossier d'assets.
+studio;assets.folder_unresolved;Le dossier d'assets n'a pas pu être déterminé.
+studio;tree.search_in;Rechercher dans {name}
 studio;tree.show_links;Afficher les liens
 studio;objects.grid_in_folder;Dossier : {path}
 studio;objects.grid_folder_clear;Afficher tous les objets

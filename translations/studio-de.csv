@@ -217,6 +217,8 @@ studio;documents.pick_asset;Asset wählen
 studio;documents.pick_page;Seite wählen
 studio;documents.preview_size;Vorschaugröße
 studio;documents.preview_title;Vorschau: {path}
+studio;documents.jump_to_id;Zu ID springen
+studio;documents.locate_in_tree;Im Baum anzeigen
 studio;documents.reload_preview;Vorschau neu laden
 studio;documents.show_editables;Editables anzeigen
 studio;documents.publish;Veröffentlichen
@@ -881,9 +883,9 @@ studio;wysiwyg.heading3;Überschrift 3
 studio;wysiwyg.heading4;Überschrift 4
 studio;wysiwyg.styles_load_failed;Projekt-Formatvorlagen konnten nicht geladen werden:
 studio;wysiwyg.toolbar_invalid;Die WYSIWYG-Toolbar muss eine Liste gültiger Funktionen enthalten.
-studio;assets.path_not_folder;"„{segment}“ ist kein Asset-Ordner."
-studio;assets.folder_unresolved;"Der Asset-Ordner konnte nicht bestimmt werden."
-studio;tree.search_in;"Suchen in {name}"
+studio;assets.path_not_folder;„{segment}“ ist kein Asset-Ordner.
+studio;assets.folder_unresolved;Der Asset-Ordner konnte nicht bestimmt werden.
+studio;tree.search_in;Suchen in {name}
 studio;tree.show_links;Verknüpfungen anzeigen
 studio;objects.grid_in_folder;Ordner: {path}
 studio;objects.grid_folder_clear;Alle Objekte zeigen

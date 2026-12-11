@@ -217,6 +217,8 @@ studio;documents.pick_asset;Select asset
 studio;documents.pick_page;Select page
 studio;documents.preview_size;Preview size
 studio;documents.preview_title;Preview: {path}
+studio;documents.jump_to_id;Go to ID
+studio;documents.locate_in_tree;Locate in tree
 studio;documents.reload_preview;Reload preview
 studio;documents.show_editables;Show editables
 studio;documents.publish;Publish
@@ -881,9 +883,9 @@ studio;translations.delete_blocked;“Catalog keys cannot be deleted.”
 studio;translations.catalogs_update;“Update catalogs”
 studio;translations.catalogs_overwrite_confirm;“Overwrite delivered catalog texts? Existing changes to catalog keys will be lost.”
 studio;translations.catalogs_reinstalled;“Catalogs reinstalled: {count} entries.”
-studio;assets.path_not_folder;"“{segment}” is not an asset folder."
-studio;assets.folder_unresolved;"The asset folder could not be determined."
-studio;tree.search_in;"Search in {name}"
+studio;assets.path_not_folder;“{segment}” is not an asset folder.
+studio;assets.folder_unresolved;The asset folder could not be determined.
+studio;tree.search_in;Search in {name}
 studio;tree.show_links;Show links
 studio;objects.grid_in_folder;Folder: {path}
 studio;objects.grid_folder_clear;Show all objects
