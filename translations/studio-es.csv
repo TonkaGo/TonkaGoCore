@@ -507,6 +507,7 @@ studio;properties.for_elements;Elementos
 studio;properties.for_objects;Objetos
 studio;properties.inheritable;Heredable
 studio;properties.inheritable_hint;Heredable (los hijos heredan la propiedad)
+studio;properties.inline_hint;Haz clic en una celda para editarla directamente: los cambios se guardan automáticamente.
 studio;properties.key_label;Clave (identificador en el elemento)
 studio;properties.nav;Propiedades predefinidas
 studio;properties.new_definition;Nueva definición

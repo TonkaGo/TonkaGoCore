@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Studio — Eigenschaften wie Pimcore, Toasts global, SCSS gruppiert:**
+  Element-Eigenschaften und Vordefinierte Properties teilen sich die
+  `PropertiesTable` (`studio/src/studio/features/elements/`) mit
+  Inline-Bearbeitung pro Zelle (Typ, Wert, Vererbung, Beschreibung,
+  Elementarten-Badges); der Element-Tab zieht Definitionen über den
+  Picker (`GET /elements/{kind}/{id}/predefined`, nur Ansichtsrecht —
+  die Verwaltungsliste bleibt `settings.manage`). Erfolgsmeldungen
+  laufen über den globalen `ToastStack` (`studio/src/studio/ui/`),
+  im Dokumenteditor in der unteren Ecke des Iframe-Bereichs verankert
+  (folgt der einklappbaren Sidebar, verdeckt nie den Footer).
+  SCSS ist nach Bereichen gruppiert (`styles/components/<bereich>/`,
+  z. B. `elements/_properties-table.scss`,
+  `documents/_document-versions.scss`); `main.scss` importiert
+  bereichsweise — Details in `studio/docs/styles.md`. Live-Bundle
+  `index-DE_q9rca.js`; Typecheck, 89 Studio-Tests und Build grün.
+
 - **Sicherheitsaudit — Bundles und Bricks nachgeprüft (3 gepaakte
   Reviewer):** TonkaGoNewsletter, TonkaGoShop und die Brick-Vorlagen
   wurden vollständig gelesen; Newsletter und Bricks ohne
