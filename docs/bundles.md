@@ -244,3 +244,16 @@ mit Nav-Gruppe und Rechten, eigener Feldtyp, Custom-Editable,
 Brick mit CSS, Publish-Veto, Worker und öffentliche Route.
 `bash scripts/ext-demo-e2e.sh` baut, startet gegen eine Wegwerf-Postgres
 und prüft alles end-to-end.
+
+## Bestehende Bundles
+
+| Repo | Key | Inhalt |
+|---|---|---|
+| TonkaGoShop | `shop` | Öffentlicher Shop (Katalog, Produktdetail, Direkt-Bestellung, Bestellungen als Objekte, Bestätigungsmail) |
+| TonkaGoNewsletter | `newsletter` | Newsletter (Empfänger, Kampagnen, Warteschlange, Versand) |
+| TonkaGoAI | `ai` | KI-Funktionen (Auto-Übersetzung, KI-Seitenbau, Website-Prüfung, Automatisierungen, WYSIWYG-Textoptimierung) — Grundgerüst, Sektionen Platzhalter |
+
+Alle drei folgen dem Shop-Muster (kompiliertes Bundle, Manifest +
+`/admin/plugins/<key>`-Handler, natives Studio-Modul) und arbeiten
+ausschließlich über die hier beschriebenen Erweiterungspunkte —
+keine direkten Eingriffe in Core, Studio oder andere Bundles.
