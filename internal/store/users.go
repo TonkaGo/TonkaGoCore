@@ -195,18 +195,20 @@ func mapUser(row sqlc.User) core.User {
 		railPinned = []string{}
 	}
 	return core.User{
-		ID:           row.ID,
-		Username:     row.Username,
-		Email:        row.Email,
-		PasswordHash: row.PasswordHash,
-		DisplayName:  row.DisplayName,
-		Language:     row.Language,
-		IsAdmin:      row.IsAdmin,
-		Active:       row.Active,
-		Perspective:  row.Perspective,
-		RailPinned:   railPinned,
-		LastLoginAt:  lastLogin,
-		CreatedAt:    row.CreatedAt.Time,
-		UpdatedAt:    row.UpdatedAt.Time,
+		ID:                    row.ID,
+		Username:              row.Username,
+		Email:                 row.Email,
+		PasswordHash:          row.PasswordHash,
+		DisplayName:           row.DisplayName,
+		Language:              row.Language,
+		IsAdmin:               row.IsAdmin,
+		Active:                row.Active,
+		Perspective:           row.Perspective,
+		RailPinned:            railPinned,
+		TwoFAEmailEnabled:     row.TwofaEmailEnabled,
+		PasswordLoginDisabled: row.PasswordLoginDisabled,
+		LastLoginAt:           lastLogin,
+		CreatedAt:             row.CreatedAt.Time,
+		UpdatedAt:             row.UpdatedAt.Time,
 	}
 }

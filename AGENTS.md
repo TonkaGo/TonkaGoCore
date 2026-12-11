@@ -15,6 +15,45 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Sicherheitsausbau: Passwort-Policy, OIDC, E-Mail-2FA, Passkeys
+  (diese Sitzung):** Audit des Ist-Zustands (Argon2id/Dummy-Hash/
+  Rate-Limiter/gehashte Sessions/Password-Stamp/CSRF waren bereits
+  stark; Lücken: nur „mind. 8 Zeichen“, kein OIDC/2FA). Neu:
+  zentrale `service.DefaultPasswordPolicy` (≥12 Zeichen, ≥3
+  Zeichenklassen, Common-Liste inkl. Padding, keine
+  Benutzername-/E-Mail-Tokens; an allen Pfaden Create/Reset/
+  ChangeOwn/CLI); Migration `0049_security_auth.sql`
+  (`auth_identities`, `passkeys`, `login_challenges`,
+  `users.twofa_email_enabled`/`password_login_disabled`).
+  OIDC (`coreos/go-oidc`, Authorization Code + PKCE, State/Nome im
+  HttpOnly-Cookie): Link per Subject, JIT nur über verifizierte
+  E-Mail (provisionierte SSO-Konten mit deaktiviertem Passwort-Login),
+  `TONKAGO_OIDC_*`; Passwort-Login global per
+  `TONKAGO_PASSWORD_LOGIN_DISABLED` abschaltbar. E-Mail-OTP als
+  zweiter Faktor (10-stelliger Code, nur SHA-256-Hash gespeichert,
+  10 min TTL, 5 Versuche, Single-use; Versand über `SendPlain` mit
+  Debug-Redirect + Mail-Log) und WebAuthn-Passkeys (`go-webauthn`:
+  Registrierung/Login passwortlos oder als 2. Faktor; RP-ID muss
+  Domain sein — IP wird von der Spec abgelehnt und deaktiviert
+  Passkeys lokal mit Warnung). Login-State-Machine: verifizierter
+  erster Faktor parkt nur `pending_user_id` in der unauthentifizierten
+  Session (`apiUser` bleibt geschlossen); Either-Factor-Policy
+  (E-Mail-Code ODER Passkey genügt). Studio: LoginView mit
+  2FA-Schritt + OIDC-/Passkey-Buttons aus `/auth/login-options`,
+  Profil-Sicherheit (Passkey-Verwaltung, E-Mail-2FA-Schalter,
+  Policy-Hinweis), 17 neue Katalogschlüssel in fünf Sprachen.
+  Bundles geprüft: keine Core-Interna-Imports, Manifest-Rechte
+  unverändert, keine neue unauthentifizierte Fläche;
+  `go mod tidy` in allen drei Bundle-Modulen für die neuen
+  Core-Abhängigkeiten. Verifiziert: Policy-/OTP-Unit-Tests,
+  komplette DB-Suite EXIT 0 (inkl. umgestellter Test-Passwörter und
+  Legacy-Zähler 17), Lint 0, 93 Studio-Tests + Typecheck/Build
+  (`index-x6NJcAHu.js` live); live auf 8080: Migration 49,
+  Login-Optionen, E-Mail-2FA-Toggle an/aus, OIDC/Passkey sauber
+  deaktiviert ohne Konfiguration. Doku: [docs/deployment.md]
+  (Abschnitt „Authentication“ + ENV-Tabelle), ARCHITECTURE.md §13,
+  docs/bundles.md (Sicherheitsabsatz).
+
 - **Bundle-Bricks im Binary + Projekt-Override (diese Sitzung):**
   Bundles können ihre Area-Bricks jetzt im kompilierten Binary
   ausliefern (`bundle.BrickProvider` → `Bricks() BrickSource`, FS mit

@@ -96,7 +96,7 @@ func TestMandatoryLanguageValidationBlocksObjectSave(t *testing.T) {
 	objectService.SetDefaultLanguageProvider(languages)
 	objectService.SetMandatoryLanguages(languageService)
 	auth := service.NewAuthService(store.NewUsers(queries), store.NewAccess(queries))
-	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", true)
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", true)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}

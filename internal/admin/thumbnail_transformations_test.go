@@ -7,7 +7,7 @@ import (
 
 func TestThumbnailTransformationsRoundTrip(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -88,7 +88,7 @@ func TestThumbnailTransformationsRoundTrip(t *testing.T) {
 
 func TestThumbnailMetadataCanBeCleared(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -124,7 +124,7 @@ func TestThumbnailMetadataCanBeCleared(t *testing.T) {
 
 func TestThumbnailPipelineModeSurvivesLegacyUpdate(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -160,7 +160,7 @@ func TestThumbnailPipelineModeSurvivesLegacyUpdate(t *testing.T) {
 
 func TestThumbnailRejectsInvalidResponsiveOverrides(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -179,7 +179,7 @@ func TestThumbnailRejectsInvalidResponsiveOverrides(t *testing.T) {
 
 func TestThumbnailRejectsDuplicateResponsiveMediaQueries(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -198,7 +198,7 @@ func TestThumbnailRejectsDuplicateResponsiveMediaQueries(t *testing.T) {
 
 func TestThumbnailRejectsUnsafeResponsiveMediaQuery(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookies, token := loggedInAPISession(t, handler)

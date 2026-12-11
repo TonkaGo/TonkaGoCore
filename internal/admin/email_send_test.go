@@ -142,7 +142,7 @@ func TestEmailTemplateEscapesFormData(t *testing.T) {
 
 func TestEmailUnknownDeliveryIsLoggedAndWarned(t *testing.T) {
 	handler, auth, db, state := testState(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.test", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.test", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	sender := &testEmailSender{err: &mail.DeliveryUnknown{Err: errors.New("connection lost")}}
@@ -191,7 +191,7 @@ func TestEmailTemplateDraftPreviewAndPublish(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := admin.Router(state, templates)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookie, token := loggedInAPISession(t, handler)
@@ -351,7 +351,7 @@ func TestAPIEmailSend(t *testing.T) {
 	}()
 
 	handler, auth, db, state := testState(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)

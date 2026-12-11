@@ -58,7 +58,7 @@ func newBinFixture(t *testing.T) *binFixture {
 	// Restorers match the app.go wiring (state services recreate).
 	admin := adminAccess()
 	auth := service.NewAuthService(store.NewUsers(queries), store.NewAccess(queries))
-	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}

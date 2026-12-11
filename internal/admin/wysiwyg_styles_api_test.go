@@ -16,7 +16,7 @@ func TestWysiwygStylesAPIRequiresSession(t *testing.T) {
 		t.Fatalf("unauthenticated styles request = %d, want %d", code, http.StatusUnauthorized)
 	}
 
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, _ := loggedInAPISession(t, handler)

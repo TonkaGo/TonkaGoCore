@@ -19,7 +19,7 @@ func newAuthService(t *testing.T) (service.AuthService, *dbtest.DB) {
 func TestLoginSucceedsAndRecordsLogin(t *testing.T) {
 	auth, db := newAuthService(t)
 
-	user, err := auth.CreateUser(db.Ctx, "alice", "alice@example.com", "s3cret-password", "Alice", false)
+	user, err := auth.CreateUser(db.Ctx, "alice", "alice@example.com", "Korrekt-Pferd-42-Batterie!", "Alice", false)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
@@ -27,7 +27,7 @@ func TestLoginSucceedsAndRecordsLogin(t *testing.T) {
 		t.Fatalf("new user language = %q, want en", user.Language)
 	}
 
-	loggedIn, err := auth.Login(db.Ctx, "alice", "s3cret-password")
+	loggedIn, err := auth.Login(db.Ctx, "alice", "Korrekt-Pferd-42-Batterie!")
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestLoginSucceedsAndRecordsLogin(t *testing.T) {
 func TestWrongPasswordIsRejected(t *testing.T) {
 	auth, db := newAuthService(t)
 
-	if _, err := auth.CreateUser(db.Ctx, "bob", "bob@example.com", "right-password", "Bob", false); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "bob", "bob@example.com", "Korrekt-Pferd-42-Batterie!", "Bob", false); err != nil {
 		t.Fatalf("create user: %v", err)
 	}
 
@@ -62,7 +62,7 @@ func TestWrongPasswordIsRejected(t *testing.T) {
 func TestInactiveUserCannotLogIn(t *testing.T) {
 	auth, db := newAuthService(t)
 
-	user, err := auth.CreateUser(db.Ctx, "carol", "carol@example.com", "password", "Carol", false)
+	user, err := auth.CreateUser(db.Ctx, "carol", "carol@example.com", "Korrekt-Pferd-42-Batterie!", "Carol", false)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestInactiveUserCannotLogIn(t *testing.T) {
 		t.Fatalf("update: %v", err)
 	}
 
-	if _, err := auth.Login(db.Ctx, "carol", "password"); !errors.Is(err, service.ErrInactiveUser) {
+	if _, err := auth.Login(db.Ctx, "carol", "Korrekt-Pferd-42-Batterie!"); !errors.Is(err, service.ErrInactiveUser) {
 		t.Fatalf("inactive login = %v, want ErrInactiveUser", err)
 	}
 }
@@ -79,17 +79,17 @@ func TestInactiveUserCannotLogIn(t *testing.T) {
 func TestResetPasswordChangesCredentials(t *testing.T) {
 	auth, db := newAuthService(t)
 
-	if _, err := auth.CreateUser(db.Ctx, "dave", "dave@example.com", "old-password", "Dave", false); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "dave", "dave@example.com", "Altes-Pferd-11-Sicher!", "Dave", false); err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	if err := auth.ResetPassword(db.Ctx, "dave", "new-password"); err != nil {
+	if err := auth.ResetPassword(db.Ctx, "dave", "Neues-Pferd-22-Sicher!"); err != nil {
 		t.Fatalf("reset password: %v", err)
 	}
 
-	if _, err := auth.Login(db.Ctx, "dave", "new-password"); err != nil {
+	if _, err := auth.Login(db.Ctx, "dave", "Neues-Pferd-22-Sicher!"); err != nil {
 		t.Fatalf("login with new password: %v", err)
 	}
-	if _, err := auth.Login(db.Ctx, "dave", "old-password"); !errors.Is(err, service.ErrInvalidCredentials) {
+	if _, err := auth.Login(db.Ctx, "dave", "Altes-Pferd-11-Sicher!"); !errors.Is(err, service.ErrInvalidCredentials) {
 		t.Fatalf("old password = %v, want ErrInvalidCredentials", err)
 	}
 }
@@ -97,7 +97,7 @@ func TestResetPasswordChangesCredentials(t *testing.T) {
 func TestResetPasswordOfUnknownUserIsNotFound(t *testing.T) {
 	auth, db := newAuthService(t)
 
-	if err := auth.ResetPassword(db.Ctx, "nobody", "new-password"); !errors.Is(err, core.ErrNotFound) {
+	if err := auth.ResetPassword(db.Ctx, "nobody", "Korrekt-Pferd-42-Batterie!"); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("reset unknown = %v, want core.ErrNotFound", err)
 	}
 }

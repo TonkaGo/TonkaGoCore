@@ -13,7 +13,7 @@ import (
 
 func TestAPIInheritedWorkingState(t *testing.T) {
 	handler, auth, db, state := testState(t)
-	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestAPIInheritedWorkingState(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("create role = %d, %v", code, role)
 	}
-	reader, err := auth.CreateUser(db.Ctx, "reader", "reader@example.com", "reader-password", "Reader", false)
+	reader, err := auth.CreateUser(db.Ctx, "reader", "reader@example.com", "Korrekt-Pferd-42-Batterie!", "Reader", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestAPIInheritedWorkingState(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("assign role = %d, %v", code, body)
 	}
-	readerCookies, _ := loginAs(t, handler, "reader", "reader-password")
+	readerCookies, _ := loginAs(t, handler, "reader", "Korrekt-Pferd-42-Batterie!")
 	if code, body := apiRequest(t, handler, readerCookies, http.MethodGet, path, "", nil); code != http.StatusForbidden {
 		t.Fatalf("read without parent access = %d, %v", code, body)
 	}

@@ -44,7 +44,7 @@ func TestPublicThumbnailResponsiveVariantAndDownloadHeader(t *testing.T) {
 	}
 	users := store.NewUsers(db.Queries())
 	auth := service.NewAuthService(users, store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "thumb-admin", "thumb-admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "thumb-admin", "thumb-admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}

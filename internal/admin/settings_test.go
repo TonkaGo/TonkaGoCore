@@ -7,7 +7,7 @@ import (
 
 func TestAPISettingsAndTranslations(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 
@@ -120,10 +120,10 @@ func TestAPISettingsAndTranslations(t *testing.T) {
 	}
 
 	// Mutations need the settings.manage permission.
-	if _, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "editor-password", "Editor", false); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false); err != nil {
 		t.Fatalf("create editor: %v", err)
 	}
-	editorCookies, editorToken := loginAs(t, handler, "editor", "editor-password")
+	editorCookies, editorToken := loginAs(t, handler, "editor", "Korrekt-Pferd-42-Batterie!")
 	code, body = apiRequest(t, handler, editorCookies, http.MethodPost, "/admin/api/v1/translations", editorToken, map[string]any{
 		"key": "x.y", "language": "de", "text": "x",
 	})

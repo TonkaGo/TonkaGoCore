@@ -10,7 +10,7 @@ import (
 
 func TestAPIFieldCollections(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -166,12 +166,12 @@ func TestAPIFieldCollections(t *testing.T) {
 	// Non-admins are forbidden.
 	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
 		"username": "plain", "email": "plain@example.com", "display_name": "P",
-		"password": "plain-password", "language": "de", "is_admin": false,
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create user = %d", code)
 	}
-	plainCookies, plainToken := loginAs(t, handler, "plain", "plain-password")
+	plainCookies, plainToken := loginAs(t, handler, "plain", "Korrekt-Pferd-42-Batterie!")
 	code, _ = apiRequest(t, handler, plainCookies, http.MethodGet, "/admin/api/v1/fieldcollections", plainToken, nil)
 	if code != http.StatusForbidden {
 		t.Fatalf("denied list = %d", code)

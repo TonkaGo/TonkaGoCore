@@ -33,14 +33,14 @@ func pluginGuardFixtures(t *testing.T) (http.Handler, string, string, string) {
 		},
 	)
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
-	editor, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
+	editor, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
 	if err != nil {
 		t.Fatalf("create editor: %v", err)
 	}
-	if _, err := auth.CreateUser(db.Ctx, "plain", "plain@example.com", "s3cret-password", "Plain", false); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "plain", "plain@example.com", "Korrekt-Pferd-42-Batterie!", "Plain", false); err != nil {
 		t.Fatalf("create plain: %v", err)
 	}
 	roles := store.NewRoles(db.Queries())
@@ -54,9 +54,9 @@ func pluginGuardFixtures(t *testing.T) (http.Handler, string, string, string) {
 	if err := roles.AssignUser(db.Ctx, editor.ID, role.ID); err != nil {
 		t.Fatalf("assign role: %v", err)
 	}
-	adminCookie, adminCSRF := loginAs(t, handler, "admin", "s3cret-password")
-	editorCookie, _ := loginAs(t, handler, "editor", "s3cret-password")
-	plainCookie, _ := loginAs(t, handler, "plain", "s3cret-password")
+	adminCookie, adminCSRF := loginAs(t, handler, "admin", "Korrekt-Pferd-42-Batterie!")
+	editorCookie, _ := loginAs(t, handler, "editor", "Korrekt-Pferd-42-Batterie!")
+	plainCookie, _ := loginAs(t, handler, "plain", "Korrekt-Pferd-42-Batterie!")
 	return handler, adminCookie, adminCSRF, editorCookie + "\x00" + plainCookie
 }
 

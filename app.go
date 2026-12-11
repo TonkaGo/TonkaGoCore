@@ -444,6 +444,53 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	state.Jobs = jobManager
 	state.TranslationCatalogs = catalogRows
 
+	// Security services: second-factor state, passkeys, OIDC login.
+	// All three are optional and nil-safe in the handlers; a broken
+	// OIDC discovery logs and leaves password login untouched.
+	userStore := store.NewUsers(queries)
+	securityService := service.NewSecurityService(store.NewSecurity(queries), userStore)
+	state.Security = securityService
+	{
+		rpOrigin := config.WebAuthnRPOrigin
+		rpID := config.WebAuthnRPID
+		if rpOrigin == "" {
+			rpOrigin = "http://" + config.BindAddr
+			if config.CookieSecure {
+				rpOrigin = "https://" + config.BindAddr
+			}
+		}
+		if rpID == "" {
+			rpID = strings.TrimPrefix(strings.TrimPrefix(rpOrigin, "https://"), "http://")
+			if idx := strings.Index(rpID, "/"); idx >= 0 {
+				rpID = rpID[:idx]
+			}
+			if idx := strings.Index(rpID, ":"); idx >= 0 {
+				rpID = rpID[:idx]
+			}
+		}
+		passkeys, passkeyErr := service.NewPasskeyService(service.PasskeyConfig{
+			RPID: rpID, Origin: rpOrigin, RPName: config.WebAuthnRPName, Enabled: true,
+		}, securityService)
+		if passkeyErr != nil {
+			slog.Warn("passkeys disabled (invalid relying-party config)", "err", passkeyErr)
+		} else {
+			state.Passkeys = passkeys
+		}
+	}
+	if config.OIDCIssuer != "" && config.OIDCClientID != "" {
+		oidcService, oidcErr := service.NewOIDCService(ctx, service.OIDCConfig{
+			Issuer: config.OIDCIssuer, ClientID: config.OIDCClientID,
+			ClientSecret: config.OIDCClientSecret, ProviderKey: config.OIDCProviderKey,
+			RedirectURL:   oidcRedirectURL(config.WebAuthnRPOrigin, config.BindAddr, config.CookieSecure),
+			AllowEmailJIT: config.OIDCAllowEmailJIT,
+		}, securityService, userStore)
+		if oidcErr != nil {
+			slog.Warn("OIDC login disabled (discovery failed)", "err", oidcErr)
+		} else {
+			state.OIDC = oidcService
+		}
+	}
+
 	// Version retention cleanup: the effective retention resolves ENV
 	// precedence over the studio settings; the job runs hourly with an
 	// advisory lock (multi-instance safe).
@@ -1413,6 +1460,20 @@ func usernameLookup(state *service.AppState) service.UserNameLookup {
 		}
 		return user.Username, nil
 	})
+}
+
+// oidcRedirectURL derives the OIDC callback from the same origin the
+// passkey relying party uses (falls back to the bind address).
+func oidcRedirectURL(origin, bindAddr string, secure bool) string {
+	base := origin
+	if base == "" {
+		scheme := "http"
+		if secure {
+			scheme = "https"
+		}
+		base = scheme + "://" + bindAddr
+	}
+	return strings.TrimSuffix(base, "/") + "/admin/api/v1/auth/oidc/callback"
 }
 
 // collectBundleBricks returns the brick FSs of bundle brick

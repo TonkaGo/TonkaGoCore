@@ -178,6 +178,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 		writeJSON(w, http.StatusOK, payload)
 	})
 	api.Post("/auth/login", apiLogin(state))
+	registerSecurityRoutes(api, state)
 	api.Post("/auth/logout", apiWithCSRF(state, apiLogout(state)))
 	api.Get("/auth/me", apiMe(state))
 	api.Put("/auth/me", apiWithCSRF(state, apiUpdateOwnProfile(state)))
@@ -365,15 +366,17 @@ func userJSON(user core.User) map[string]any {
 		pinned = []string{}
 	}
 	return map[string]any{
-		"id":           user.ID,
-		"username":     user.Username,
-		"email":        user.Email,
-		"display_name": user.DisplayName,
-		"language":     user.Language,
-		"is_admin":     user.IsAdmin,
-		"active":       user.Active,
-		"perspective":  user.Perspective,
-		"rail_pinned":  pinned,
+		"id":                      user.ID,
+		"username":                user.Username,
+		"email":                   user.Email,
+		"display_name":            user.DisplayName,
+		"language":                user.Language,
+		"is_admin":                user.IsAdmin,
+		"active":                  user.Active,
+		"perspective":             user.Perspective,
+		"rail_pinned":             pinned,
+		"twofa_email_enabled":     user.TwoFAEmailEnabled,
+		"password_login_disabled": user.PasswordLoginDisabled,
 	}
 }
 
@@ -420,28 +423,21 @@ func apiLogin(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		if err := state.Sessions.RenewToken(r.Context()); err != nil {
-			internalError(w, r, err)
-			return
+		// Second factor when configured: park the pending login and
+		// let the studio continue with email code and/or passkey.
+		// Without security wiring (tests) the login completes directly.
+		if state.Security != nil {
+			methods, methodsErr := state.Security.SecondFactorMethods(r.Context(), user)
+			if methodsErr != nil {
+				respondError(w, r, methodsErr)
+				return
+			}
+			if len(methods) > 0 {
+				pendingLogin(state, w, r, user, methods)
+				return
+			}
 		}
-		token, err := randomToken()
-		if err != nil {
-			internalError(w, r, err)
-			return
-		}
-		state.Sessions.Put(r.Context(), sessionUserID, user.ID)
-		state.Sessions.Put(r.Context(), sessionPasswordStamp, user.PasswordHash)
-		state.Sessions.Put(r.Context(), sessionCSRF, token)
-		access, accessErr := state.Auth.Access(r.Context(), user.ID)
-		if accessErr != nil {
-			respondError(w, r, accessErr)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"user":        userJSON(user),
-			"permissions": grantedPermissions(access),
-			"csrf_token":  token,
-		})
+		completeLogin(state, w, r, user)
 	}
 }
 

@@ -11,7 +11,7 @@ import (
 
 func TestAPIQuickSearch(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 
@@ -58,12 +58,12 @@ func TestAPIQuickSearch(t *testing.T) {
 	// A user without list rights on / is forbidden.
 	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
 		"username": "guest", "email": "guest@example.com", "display_name": "Guest",
-		"password": "guest-password", "language": "de", "is_admin": false,
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create guest = %d", code)
 	}
-	guestCookies, guestToken := loginAs(t, handler, "guest", "guest-password")
+	guestCookies, guestToken := loginAs(t, handler, "guest", "Korrekt-Pferd-42-Batterie!")
 	code, body = apiRequest(t, handler, guestCookies, http.MethodGet, "/admin/api/v1/search/quick?q=impressum", guestToken, nil)
 	if code != http.StatusForbidden || parseError(t, apiMap(t, body)).Error.Code != "forbidden" {
 		t.Fatalf("denied search = %d, %v", code, body)
@@ -72,7 +72,7 @@ func TestAPIQuickSearch(t *testing.T) {
 
 func TestAPISelectorSearchFiltersBeforeLimit(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookies, _ := loggedInAPISession(t, handler)

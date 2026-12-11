@@ -22,7 +22,7 @@ func TestCreateInheritedObject(t *testing.T) {
 	versions := store.NewVersions(db.Queries())
 	service := NewObjectService(objects, versions, classes)
 	auth := NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "test-password", "Creator", true)
+	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "Korrekt-Pferd-42-Batterie!", "Creator", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestInheritedObjectSystemLifecycle(t *testing.T) {
 	classes := store.NewObjectClasses(db.Queries())
 	objectService := NewObjectService(store.NewObjects(db.Pool, db.Queries()), store.NewVersions(db.Queries()), classes)
 	auth := NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(ctx, "system-editor", "system-editor@example.com", "test-password", "System Editor", true)
+	user, err := auth.CreateUser(ctx, "system-editor", "system-editor@example.com", "Korrekt-Pferd-42-Batterie!", "System Editor", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestClassUpdateWithInheritedObjects(t *testing.T) {
 	objectService := NewObjectService(objects, store.NewVersions(db.Queries()), classes)
 	access := core.UserAccess{IsAdmin: true}
 	auth := NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "test-password", "Creator", true)
+	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "Korrekt-Pferd-42-Batterie!", "Creator", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestObjectServiceDeletionRespectsDependencies(t *testing.T) {
 	objects := store.NewObjects(db.Pool, db.Queries())
 	service := NewObjectService(objects, store.NewVersions(db.Queries()), classes)
 	auth := NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "test-password", "Creator", true)
+	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "Korrekt-Pferd-42-Batterie!", "Creator", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +340,7 @@ func TestInheritedLiveRelationsRetainPublishedParentReferences(t *testing.T) {
 	versions := store.NewVersions(db.Queries())
 	service := NewObjectService(objects, versions, classes)
 	auth := NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "test-password", "Creator", true)
+	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "Korrekt-Pferd-42-Batterie!", "Creator", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -728,7 +728,7 @@ func TestCreateObjectInheritsFromTreeParent(t *testing.T) {
 	versions := store.NewVersions(db.Queries())
 	service := NewObjectService(objects, versions, classes)
 	auth := NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "test-password", "Creator", true)
+	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "Korrekt-Pferd-42-Batterie!", "Creator", true)
 	if err != nil {
 		t.Fatal(err)
 	}

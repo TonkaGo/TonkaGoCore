@@ -23,7 +23,7 @@ func newNotificationsService(t *testing.T) (*service.NotificationsService, conte
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
 	userIDs := map[int64]int64{}
 	for index, name := range []string{"alice", "bob", "carol"} {
-		user, err := auth.CreateUser(db.Ctx, name, name+"@example.com", "s3cret-password", name, false)
+		user, err := auth.CreateUser(db.Ctx, name, name+"@example.com", "Korrekt-Pferd-42-Batterie!", name, false)
 		if err != nil {
 			t.Fatalf("create user: %v", err)
 		}
@@ -107,7 +107,7 @@ func workflowFixture(t *testing.T, document string) (*service.WorkflowService, c
 	}
 	states := store.NewWorkflowStates(db.Queries())
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "workflow-admin", "workflow@example.com", "s3cret-password", "Workflow Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "workflow-admin", "workflow@example.com", "Korrekt-Pferd-42-Batterie!", "Workflow Admin", true)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}

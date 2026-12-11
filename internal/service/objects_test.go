@@ -46,7 +46,7 @@ func newFixtures(t *testing.T) fixtures {
 	languages := store.NewLanguages(queries)
 	auth := service.NewAuthService(store.NewUsers(queries), store.NewAccess(queries))
 
-	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}

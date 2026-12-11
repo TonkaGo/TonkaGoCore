@@ -10,7 +10,7 @@ import (
 
 func TestAPIEditLocks(t *testing.T) {
 	handler, auth, db, _ := testState(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -40,12 +40,12 @@ func TestAPIEditLocks(t *testing.T) {
 	// A second user sees a foreign lock.
 	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
 		"username": "second", "email": "second@example.com", "display_name": "Second",
-		"password": "second-password", "language": "de", "is_admin": false,
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create second user = %d", code)
 	}
-	secondCookies, secondToken := loginAs(t, handler, "second", "second-password")
+	secondCookies, secondToken := loginAs(t, handler, "second", "Korrekt-Pferd-42-Batterie!")
 
 	// Without list rights the lock read is forbidden.
 	code, body = apiRequest(t, handler, secondCookies, http.MethodGet, lockPath, secondToken, nil)

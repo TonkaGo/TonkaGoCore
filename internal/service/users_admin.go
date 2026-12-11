@@ -49,11 +49,11 @@ func (s *UserService) Create(ctx context.Context, access core.UserAccess, userna
 	if !access.HasPermission(PermissionUsersManage) {
 		return core.User{}, core.ErrForbidden
 	}
-	if len(password) < 8 {
-		return core.User{}, &ValidationError{
-			Message: "Das Passwort muss mindestens 8 Zeichen haben.",
-			Fields:  map[string][]string{"password": {"too_short"}},
+	if err := DefaultPasswordPolicy.Validate(password, username, email); err != nil {
+		if policyErr, ok := err.(*PasswordPolicyError); ok {
+			return core.User{}, &ValidationError{Message: policyErr.Message, Fields: map[string][]string{"password": {policyErr.Code}}}
 		}
+		return core.User{}, err
 	}
 	passwordHash, err := HashPassword(password)
 	if err != nil {
@@ -149,11 +149,11 @@ func (s *UserService) ResetPassword(ctx context.Context, access core.UserAccess,
 	if !access.HasPermission(PermissionUsersManage) {
 		return core.ErrForbidden
 	}
-	if len(password) < 8 {
-		return &ValidationError{
-			Message: "Das Passwort muss mindestens 8 Zeichen haben.",
-			Fields:  map[string][]string{"password": {"too_short"}},
+	if err := DefaultPasswordPolicy.Validate(password, "", ""); err != nil {
+		if policyErr, ok := err.(*PasswordPolicyError); ok {
+			return &ValidationError{Message: policyErr.Message, Fields: map[string][]string{"password": {policyErr.Code}}}
 		}
+		return err
 	}
 	passwordHash, err := HashPassword(password)
 	if err != nil {

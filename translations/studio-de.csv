@@ -969,3 +969,20 @@ studio;tree.search_in;Suchen in {name}
 studio;tree.show_links;Verknüpfungen anzeigen
 studio;objects.grid_in_folder;Ordner: {path}
 studio;objects.grid_folder_clear;Alle Objekte zeigen
+studio;login.two_factor_hint;Zweiter Faktor erforderlich. Geben Sie den Code aus Ihrer E-Mail ein oder nutzen Sie Ihren Passkey.
+studio;login.email_code;E-Mail-Code
+studio;login.verify;Bestätigen
+studio;login.with_passkey;Mit Passkey anmelden
+studio;login.with_sso;Mit SSO anmelden
+studio;login.back;Zurück zur Anmeldung
+studio;profile.password_policy_hint;Mindestens 12 Zeichen, drei Zeichenarten gemischt, kein verbreitetes Passwort.
+studio;profile.security_title;Zwei-Faktor-Anmeldung
+studio;profile.twofa_email;E-Mail-Code bei der Anmeldung
+studio;profile.twofa_email_hint;Nach dem Passwort senden wir Ihnen einen Code an Ihre Profil-E-Mail. Passkey geht immer auch.
+studio;profile.twofa_on;E-Mail-Code aktiviert.
+studio;profile.twofa_off;E-Mail-Code deaktiviert.
+studio;profile.passkeys_title;Passkeys
+studio;profile.passkeys_empty;Noch keine Passkeys registriert.
+studio;profile.passkey_default_name;Passkey
+studio;profile.add_passkey;Passkey hinzufügen
+studio;profile.passkey_added;Passkey registriert.

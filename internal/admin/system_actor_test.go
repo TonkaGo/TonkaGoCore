@@ -7,7 +7,7 @@ import (
 
 func TestSystemObjectHistoryAPI(t *testing.T) {
 	handler, auth, db, state := testState(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.test", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.test", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookie, token := loggedInAPISession(t, handler)

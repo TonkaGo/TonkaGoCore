@@ -10,7 +10,7 @@ import (
 
 func TestAPIClassImportExport(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -89,12 +89,12 @@ func TestAPIClassImportExport(t *testing.T) {
 	// A user without classes.manage is forbidden.
 	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
 		"username": "nobody", "email": "nobody@example.com", "display_name": "N",
-		"password": "nobody-password", "language": "de", "is_admin": false,
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create user = %d", code)
 	}
-	nobodyCookies, nobodyToken := loginAs(t, handler, "nobody", "nobody-password")
+	nobodyCookies, nobodyToken := loginAs(t, handler, "nobody", "Korrekt-Pferd-42-Batterie!")
 	code, _ = apiRequest(t, handler, nobodyCookies, http.MethodGet, "/admin/api/v1/classes/"+itoa(classID)+"/export", nobodyToken, nil)
 	if code != http.StatusForbidden {
 		t.Fatalf("denied export = %d", code)

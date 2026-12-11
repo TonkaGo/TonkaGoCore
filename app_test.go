@@ -136,7 +136,7 @@ func TestMigrateAndStatus(t *testing.T) {
 func TestUserLifecycle(t *testing.T) {
 	db := dbtest.New(t)
 	t.Setenv("TONKAGO_DATABASE_URL", db.URL)
-	t.Setenv("TONKAGO_USER_PASSWORD", "s3cret-password")
+	t.Setenv("TONKAGO_USER_PASSWORD", "Korrekt-Pferd-42-Batterie!")
 
 	var stdout bytes.Buffer
 	if err := Run([]string{"user", "create", "alice", "alice@example.com", "Alice", "--admin"}, &stdout); err != nil {

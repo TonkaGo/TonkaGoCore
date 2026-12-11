@@ -969,3 +969,20 @@ studio;tree.search_in;Cerca in {name}
 studio;tree.show_links;Mostra collegamenti
 studio;objects.grid_in_folder;Cartella: {path}
 studio;objects.grid_folder_clear;Mostra tutti gli oggetti
+studio;login.two_factor_hint;Secondo fattore richiesto. Inserisci il codice ricevuto via e-mail o usa la tua passkey.
+studio;login.email_code;Codice e-mail
+studio;login.verify;Verifica
+studio;login.with_passkey;Accedi con passkey
+studio;login.with_sso;Accedi con SSO
+studio;login.back;Torna all'accesso
+studio;profile.password_policy_hint;Almeno 12 caratteri, tre classi miste, nessuna password comune.
+studio;profile.security_title;Accesso a due fattori
+studio;profile.twofa_email;Codice e-mail all'accesso
+studio;profile.twofa_email_hint;Dopo la password inviamo un codice alla tua e-mail. La passkey funziona sempre.
+studio;profile.twofa_on;Codice e-mail attivato.
+studio;profile.twofa_off;Codice e-mail disattivato.
+studio;profile.passkeys_title;Passkey
+studio;profile.passkeys_empty;Nessuna passkey registrata.
+studio;profile.passkey_default_name;Passkey
+studio;profile.add_passkey;Aggiungi passkey
+studio;profile.passkey_added;Passkey registrata.
