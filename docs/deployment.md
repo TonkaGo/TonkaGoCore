@@ -58,8 +58,13 @@ methods, all optional and disabled until configured:
   stored hashed). Either-factor policy: with both email code and a
   passkey configured, one verified factor completes the login.
 
-Password policy (create/reset/change): at least 12 characters, three
-character classes mixed, no common password, no username/email token.
+Password policy (create/reset/change): at least 12 characters, a
+symbol is mandatory, at least three character classes mixed, no
+common password, no username/email token and no obvious patterns
+(sequences like 123456/abcd, repetitions like aaaa/abcabc, keyboard
+walks). The studio login shows a live strength meter (score 0-4 plus
+checklist) driven by the same rules, mirrored via `password_policy`
+in `/auth/login-options`; the server score decides acceptance.
 `TONKAGO_PASSWORD_LOGIN_DISABLED=true` removes the password step for
 everyone (keep a break-glass admin via CLI `user reset-password` in
 mind — it sets a password but login stays SSO/passkey-only while the

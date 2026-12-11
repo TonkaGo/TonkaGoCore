@@ -54,6 +54,24 @@ Nächstes kommt, welche Entscheidungen gelten.
   (Abschnitt „Authentication“ + ENV-Tabelle), ARCHITECTURE.md §13,
   docs/bundles.md (Sicherheitsabsatz).
 
+- **Passwort-Stärke mit Live-Meter (diese Sitzung):** Policy
+  geschärft: Sonderzeichen Pflicht, Mustererkennung (Sequenzen
+  `123456$abcd`, `abcd…`, Wiederholungen `aaaa`/`abcabc`,
+  Tastaturläufe `qwertz`) → `too_patterned`, zentrale
+  `AssessPasswordStrength` (Score 0–4, Ablehnung <2) als eine
+  Quelle für Server + Studio; Policy-Werte über
+  `password_policy` in `/auth/login-options` ans Studio gespiegelt.
+  Studio: `PasswordStrengthMeter` (Balken + Checkliste) im Profil-
+  Passwortwechsel und bei Create/Reset in der Benutzerverwaltung,
+  `assessPassword`-Mirror (identische Regeln, eigener Test),
+  11 neue Katalogschlüssel × 5 Sprachen. Verifiziert: Go-Policy-
+  Tests (inkl. `123456$abcd!` → patterned), Studio-Tests 97/97,
+  DB-Suite EXIT 0 mit geschärfter Policy, Lint 0; live auf 8080
+  (`password_policy` in login-options). Homepage-Trennung in der
+  Dev-DB: Standard-Site fest auf Dokument 1 (Pfad `/`, eigenständig
+  auf oberster Ebene, Display-Key `start`); `/home` (Site 2,
+  homedemo.ch) davon getrennt; `/enroot`-Restore (270) unpubliziert.
+
 - **Bundle-Bricks im Binary + Projekt-Override (diese Sitzung):**
   Bundles können ihre Area-Bricks jetzt im kompilierten Binary
   ausliefern (`bundle.BrickProvider` → `Bricks() BrickSource`, FS mit

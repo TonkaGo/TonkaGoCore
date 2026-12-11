@@ -986,3 +986,14 @@ studio;profile.passkeys_empty;No passkeys registered yet.
 studio;profile.passkey_default_name;Passkey
 studio;profile.add_passkey;Add passkey
 studio;profile.passkey_added;Passkey registered.
+studio;profile.password_strength_very_weak;Very weak
+studio;profile.password_strength_weak;Weak
+studio;profile.password_strength_medium;Medium
+studio;profile.password_strength_good;Good
+studio;profile.password_strength_strong;Strong
+studio;profile.password_check_length;At least {min} characters
+studio;profile.password_check_symbol;Contains a symbol
+studio;profile.password_check_classes;Three character classes mixed
+studio;profile.password_check_common;Not a common password
+studio;profile.password_check_pattern;No sequence or repetition
+studio;profile.password_check_account;Does not contain username/email
