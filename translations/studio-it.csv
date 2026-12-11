@@ -306,9 +306,16 @@ studio;extras.note_text;Descrizione
 studio;extras.note_title;Titolo
 studio;extras.notes;Note
 studio;extras.properties;Proprietà
+studio;extras.property_add;Aggiungi
+studio;extras.property_add_defined;Aggiungi proprietà predefinita
+studio;extras.property_added;Proprietà {key} aggiunta.
 studio;extras.property_key;Chiave
+studio;extras.property_reference_id;ID {kind}
 studio;extras.property_remove;Rimuovi {key}
 studio;extras.property_value;Valore
+studio;extras.property_value_empty;Vuoto
+studio;extras.value_no;No
+studio;extras.value_yes;Sì
 studio;extras.schedule;Pianificazione
 studio;extras.tags;Tag
 studio;extras.value_number;Numero
@@ -494,6 +501,7 @@ studio;properties.deleted;Definizione “{name}” eliminata.
 studio;properties.description;Descrizione
 studio;properties.edit_definition;Modifica definizione
 studio;properties.for_assets;Asset
+studio;properties.for_all_elements;Tutti gli elementi
 studio;properties.for_documents;Documenti
 studio;properties.for_elements;Elementi
 studio;properties.for_objects;Oggetti
