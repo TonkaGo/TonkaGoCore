@@ -60,3 +60,28 @@ func TestListPredefinedForElement(t *testing.T) {
 		t.Fatalf("list without view right = %v, want forbidden", err)
 	}
 }
+
+// TestSanitizePropertyKey covers the code-clean key normalization:
+// umlauts transliterated, spaces/dashes collapsed, lowercase,
+// leading digits prefixed — keys stay readable from templates.
+func TestSanitizePropertyKey(t *testing.T) {
+	cases := map[string]string{
+		"Mein Schlüssel":      "mein_schluessel",
+		"Größe ß":             "groesse_ss",
+		"  --Hello--World-- ": "hello_world",
+		"123 start":           "key_123_start",
+		"café":                "cafe",
+		"a.b_c d":             "a_b_c_d",
+		"":                    "",
+		"!!!":                 "",
+		"ok_key1":             "ok_key1",
+	}
+	for raw, want := range cases {
+		if got := sanitizePropertyKey(raw); got != want {
+			t.Errorf("sanitizePropertyKey(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	if !validPropertyKey("mein_schluessel") || validPropertyKey("Mein Schlüssel") || validPropertyKey("1abc") {
+		t.Fatal("validPropertyKey must accept only code-clean keys")
+	}
+}

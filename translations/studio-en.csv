@@ -509,6 +509,7 @@ studio;properties.for_objects;Objects
 studio;properties.inheritable;Inheritable
 studio;properties.inheritable_hint;Inheritable (children inherit the property)
 studio;properties.inline_hint;Click a cell to edit it directly — changes save automatically.
+studio;properties.key_hint;Code-clean key: lowercase letters, digits and underscores — spaces and umlauts are converted automatically.
 studio;properties.key_label;Key (identifier on the element)
 studio;properties.nav;Predefined properties
 studio;properties.new_definition;New definition

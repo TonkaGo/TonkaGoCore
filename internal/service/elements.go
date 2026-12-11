@@ -142,14 +142,112 @@ func (s *ElementExtrasService) DeletePredefined(ctx context.Context, access core
 	return s.store.DeletePredefined(ctx, id)
 }
 
+// sanitizePropertyKey normalizes a property key to a code-safe
+// identifier readable from templates: lowercase ASCII letters,
+// digits and underscores, umlauts transliterated (ä→ae, ö→oe,
+// ü→ue, ß→ss, à-ÿ stripped to base letters), every other run
+// (spaces, dashes, dots) collapsed to a single underscore, leading
+// digits prefixed. Returns "" when nothing usable remains.
+func sanitizePropertyKey(raw string) string {
+	var b strings.Builder
+	lastUnderscore := true // also trims leading separators/digits handled below
+	for _, r := range raw {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+			lastUnderscore = false
+		case r >= 'A' && r <= 'Z':
+			b.WriteRune(r - 'A' + 'a')
+			lastUnderscore = false
+		case r == 'ä' || r == 'Ä':
+			b.WriteString("ae")
+			lastUnderscore = false
+		case r == 'ö' || r == 'Ö':
+			b.WriteString("oe")
+			lastUnderscore = false
+		case r == 'ü' || r == 'Ü':
+			b.WriteString("ue")
+			lastUnderscore = false
+		case r == 'ß':
+			b.WriteString("ss")
+			lastUnderscore = false
+		case r >= 0xC0 && r <= 0xFF && r != 0xD7 && r != 0xF7:
+			// Latin-1 letters À-ÿ (except × ÷): rough base-letter fold.
+			if r >= 'A' && r <= 'Z' {
+				b.WriteByte(byte(r - 'A' + 'a'))
+			} else if r >= 'a' && r <= 'z' {
+				b.WriteByte(byte(r))
+			} else if r >= 0xC0 && r <= 0xC5 {
+				b.WriteByte('a')
+			} else if r >= 0xC8 && r <= 0xCB {
+				b.WriteByte('e')
+			} else if r >= 0xCC && r <= 0xCF {
+				b.WriteByte('i')
+			} else if r >= 0xD2 && r <= 0xD6 {
+				b.WriteByte('o')
+			} else if r >= 0xD9 && r <= 0xDC {
+				b.WriteByte('u')
+			} else if r >= 0xE0 && r <= 0xE5 {
+				b.WriteByte('a')
+			} else if r >= 0xE8 && r <= 0xEB {
+				b.WriteByte('e')
+			} else if r >= 0xEC && r <= 0xEF {
+				b.WriteByte('i')
+			} else if r == 0xF1 {
+				b.WriteByte('n')
+			} else if r >= 0xF2 && r <= 0xF6 {
+				b.WriteByte('o')
+			} else if r >= 0xF9 && r <= 0xFC {
+				b.WriteByte('u')
+			} else {
+				continue
+			}
+			lastUnderscore = false
+		case r == '_' || r == '-' || r == ' ' || r == '.' || r == '\t':
+			if !lastUnderscore {
+				b.WriteByte('_')
+				lastUnderscore = true
+			}
+		default:
+			if !lastUnderscore {
+				b.WriteByte('_')
+				lastUnderscore = true
+			}
+		}
+	}
+	key := strings.Trim(b.String(), "_")
+	if key != "" && key[0] >= '0' && key[0] <= '9' {
+		key = "key_" + key
+	}
+	if len(key) > 255 {
+		key = key[:255]
+	}
+	return key
+}
+
+// validPropertyKey reports whether key is already code-clean (the
+// shape sanitizePropertyKey produces without leading-digit prefix).
+func validPropertyKey(key string) bool {
+	if key == "" || len(key) > 255 {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		c := key[i]
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' {
+			return false
+		}
+	}
+	return !(key[0] >= '0' && key[0] <= '9')
+}
+
 func (s *ElementExtrasService) validatePredefined(definition core.NewPredefinedProperty) (core.PredefinedProperty, error) {
 	name := strings.TrimSpace(definition.Name)
-	key := strings.TrimSpace(definition.Key)
+	key := sanitizePropertyKey(definition.Key)
 	if name == "" {
 		return core.PredefinedProperty{}, &ValidationError{Message: "Name fehlt.", Fields: map[string][]string{"name": {"required"}}}
 	}
-	if err := validateKey(key); err != nil {
-		return core.PredefinedProperty{}, &ValidationError{Message: "Ungültiger Property-Key.", Fields: map[string][]string{"key": {key}}}
+	if key == "" {
+		return core.PredefinedProperty{}, &ValidationError{Message: "Ungültiger Property-Key: nur Buchstaben, Zahlen und Unterstriche sind erlaubt (wird automatisch bereinigt).", Fields: map[string][]string{"key": {definition.Key}}}
 	}
 	if !core.ValidPropertyType(definition.Type) {
 		return core.PredefinedProperty{}, &ValidationError{Message: "Unbekannter Property-Typ.", Fields: map[string][]string{"type": {definition.Type}}}
@@ -227,6 +325,9 @@ func (s *ElementExtrasService) SetProperty(ctx context.Context, access core.User
 	}
 	if strings.TrimSpace(property.Key) == "" {
 		return &ValidationError{Message: "Property-Key fehlt.", Fields: map[string][]string{"key": {"required"}}}
+	}
+	if !validPropertyKey(property.Key) {
+		return &ValidationError{Message: "Property-Key muss code-sauber sein (Kleinbuchstaben, Zahlen, Unterstriche; keine Abstände oder Umlaute).", Fields: map[string][]string{"key": {property.Key}}}
 	}
 	if !core.ValidPropertyType(property.Type) {
 		return &ValidationError{Message: "Unbekannter Property-Typ.", Fields: map[string][]string{"type": {property.Type}}}
