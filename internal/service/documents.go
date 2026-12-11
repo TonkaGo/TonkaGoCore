@@ -1020,6 +1020,188 @@ func (s *DocumentService) Translations(ctx context.Context, access core.UserAcce
 	return s.documents.ListByTranslationGroup(ctx, *document.TranslationGroupID)
 }
 
+// CreateTranslation creates the translation of a document in another
+// language under the matching language folder (editor-style):
+// /home/en/Test → /home/de/Test. The parent chain mirrors the source
+// path with the source-language segment replaced by the target
+// language; missing folders are created on the way. Key collisions
+// get a numeric suffix instead of a raw unique violation. With
+// inherit, the source working-draft editables are copied; otherwise
+// the new document starts empty. The new document joins the source
+// translation group and is returned unpublished.
+func (s *DocumentService) CreateTranslation(ctx context.Context, access core.UserAccess, userID, sourceID int64, language string, inherit bool) (core.Document, error) {
+	language = strings.TrimSpace(language)
+	if language == "" {
+		return core.Document{}, fmt.Errorf("%w: Zielsprache fehlt", core.ErrInvalid)
+	}
+	source, err := s.documents.Get(ctx, sourceID)
+	if err != nil {
+		return core.Document{}, err
+	}
+	if source == nil {
+		return core.Document{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, source.Path, core.RightSave); err != nil {
+		return core.Document{}, err
+	}
+	if source.Type != core.DocumentTypePage && source.Type != core.DocumentTypeSnippet {
+		return core.Document{}, fmt.Errorf("%w: Übersetzungen gibt es nur für Seiten und Snippets", core.ErrInvalid)
+	}
+	if source.Language == language {
+		return core.Document{}, fmt.Errorf("%w: eine Übersetzung braucht eine andere Sprache als %s", core.ErrInvalid, language)
+	}
+	// Already translated into this language?
+	members, err := s.Translations(ctx, access, sourceID)
+	if err != nil {
+		return core.Document{}, err
+	}
+	for _, member := range members {
+		if member.Language == language {
+			return core.Document{}, fmt.Errorf("%w: Übersetzung (%s) existiert bereits: %s", core.ErrConflict, language, member.Path)
+		}
+	}
+	parentPath := translationTargetParentPath(source.Path, source.Language, language)
+	parentID, err := s.ensureDocumentPath(ctx, access, userID, source.SiteID, parentPath)
+	if err != nil {
+		return core.Document{}, err
+	}
+	key := source.Key
+	for suffix := 2; ; suffix++ {
+		targetPath := joinDocumentPath(parentPath, key)
+		existing, getErr := s.documents.GetByPath(ctx, targetPath)
+		if getErr != nil {
+			return core.Document{}, getErr
+		}
+		if existing == nil {
+			break
+		}
+		key = fmt.Sprintf("%s-%d", source.Key, suffix)
+		if suffix > 100 {
+			return core.Document{}, fmt.Errorf("%w: kein freier Key unter %s", core.ErrConflict, parentPath)
+		}
+	}
+	created, err := s.Create(ctx, access, userID, core.NewDocument{
+		SiteID:    source.SiteID,
+		ParentID:  parentID,
+		Key:       key,
+		Type:      source.Type,
+		Template:  source.Template,
+		Language:  language,
+		SortIndex: source.SortIndex,
+	})
+	if err != nil {
+		return core.Document{}, err
+	}
+	if inherit && (source.Type == core.DocumentTypePage || source.Type == core.DocumentTypeSnippet) {
+		editables, listErr := s.documents.ListEditablesDraft(ctx, source.ID)
+		if listErr != nil {
+			return core.Document{}, listErr
+		}
+		if len(editables) == 0 {
+			editables, listErr = s.documents.ListEditablesLive(ctx, source.ID)
+			if listErr != nil {
+				return core.Document{}, listErr
+			}
+		}
+		if len(editables) > 0 {
+			if _, saveErr := s.SaveEditables(ctx, access, userID, created.ID, editables); saveErr != nil {
+				return core.Document{}, saveErr
+			}
+		}
+	}
+	if err := s.LinkTranslation(ctx, access, source.ID, created.ID); err != nil {
+		return created, err
+	}
+	linked, err := s.documents.Get(ctx, created.ID)
+	if err != nil || linked == nil {
+		return created, err
+	}
+	return *linked, nil
+}
+
+// translationTargetParentPath mirrors the source parent path into
+// the target language: the first segment equal to the source
+// language becomes the target language; without a language segment
+// the target language segment is prepended under the site root
+// chain (parent of the top-level segment). Root "/" stays "/"+lang.
+func translationTargetParentPath(sourcePath, sourceLanguage, targetLanguage string) string {
+	if sourceLanguage == "" {
+		sourceLanguage = "en"
+	}
+	parent := sourcePath
+	if idx := strings.LastIndex(parent, "/"); idx >= 0 {
+		parent = parent[:idx]
+		if parent == "" {
+			parent = "/"
+		}
+	}
+	if parent == "/" || parent == "" {
+		return "/" + targetLanguage
+	}
+	segments := strings.Split(strings.Trim(parent, "/"), "/")
+	for i, segment := range segments {
+		if segment == sourceLanguage {
+			segments[i] = targetLanguage
+			return "/" + strings.Join(segments, "/")
+		}
+	}
+	return "/" + targetLanguage + "/" + strings.Join(segments, "/")
+}
+
+// ensureDocumentPath walks/creates the folder chain for path under
+// the site and returns the deepest folder id (nil for the root).
+// Existing folders are reused; non-folder obstacles conflict.
+func (s *DocumentService) ensureDocumentPath(ctx context.Context, access core.UserAccess, userID, siteID int64, path string) (*int64, error) {
+	if path == "/" || path == "" {
+		return nil, nil
+	}
+	segments := strings.Split(strings.Trim(path, "/"), "/")
+	var parentID *int64
+	current := ""
+	for _, segment := range segments {
+		if segment == "" {
+			continue
+		}
+		current += "/" + segment
+		existing, err := s.documents.GetByPath(ctx, current)
+		if err != nil {
+			return nil, err
+		}
+		if existing != nil {
+			if existing.Type != core.DocumentTypeFolder {
+				return nil, fmt.Errorf("%w: %s ist kein Ordner", core.ErrConflict, current)
+			}
+			id := existing.ID
+			parentID = &id
+			continue
+		}
+		created, err := s.Create(ctx, access, userID, core.NewDocument{
+			SiteID:   siteID,
+			ParentID: parentID,
+			Key:      segment,
+			Type:     core.DocumentTypeFolder,
+			Language: segmentLanguageHint(segments, segment),
+		})
+		if err != nil {
+			return nil, err
+		}
+		id := created.ID
+		parentID = &id
+	}
+	return parentID, nil
+}
+
+func segmentLanguageHint(segments []string, segment string) string {
+	// Folder languages stay empty except a leading language segment,
+	// which carries the language code for readability in the tree.
+	if len(segments) > 0 && segments[0] == segment {
+		if len(segment) == 2 || len(segment) == 5 {
+			return segment
+		}
+	}
+	return ""
+}
+
 // LinkTranslation puts the target into the source's translation group
 // (save right on both). A source without group gets a fresh group;
 // both documents must be pages or snippets of the same type and
