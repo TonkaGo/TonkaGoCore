@@ -16,10 +16,10 @@ func TestPasswordPolicyRejectsWeak(t *testing.T) {
 		name, password, wantCode string
 	}{
 		{"too short", "Ab1!xyz", "too_short"},
-		{"common", "password123456", "too_common"},
-		{"padded common", "password123456!", "too_common"},
-		{"single class long", "abcdefghijklmno", "too_weak"},
-		{"two classes", "abcdefghijkl1", "too_weak"},
+		{"common", "password2026!", "too_common"},
+		{"padded common", "password123456!", "too_patterned"},
+		{"single class long", "abcdefghijklmno", "too_patterned"},
+		{"two classes", "kwxmpqzvth!!", "too_weak"},
 		{"resembles username", "HansMuster12!", "resembles_account"},
 	}
 	for _, tc := range cases {
@@ -264,5 +264,52 @@ func TestSecondFactorMethods(t *testing.T) {
 	methods, err = svc.SecondFactorMethods(ctx, user)
 	if err != nil || len(methods) != 2 {
 		t.Fatalf("both factors, methods=%v err=%v", methods, err)
+	}
+}
+
+func TestPasswordPolicyRequiresSymbolAndRejectsPatterns(t *testing.T) {
+	cases := []struct {
+		name, password, wantCode string
+	}{
+		{"sequence with symbol", "123456$abcd!", "too_patterned"},
+		{"ascending run", "Abcdefgh1!xY", "too_patterned"},
+		{"descending run", "Zyx98765!aBx", "too_patterned"},
+		{"repeated char", "Aaaaaaaa1!xYz", "too_patterned"},
+		{"repeated unit", "abcabcabc1!X", "too_patterned"},
+		{"keyboard walk", "Qwertz123!xY", "too_patterned"},
+		{"no symbol", "KorrektPferd42Batterie", "missing_symbol"},
+		{"common padded", "password2026!!!", "too_common"},
+	}
+	for _, tc := range cases {
+		err := DefaultPasswordPolicy.Validate(tc.password, "hansmuster", "hans@example.com")
+		if err == nil {
+			t.Fatalf("%s: accepted %q", tc.name, tc.password)
+		}
+		var policyErr *PasswordPolicyError
+		if !errors.As(err, &policyErr) || policyErr.Code != tc.wantCode {
+			t.Fatalf("%s: err = %v, want code %q", tc.name, err, tc.wantCode)
+		}
+	}
+	// Strong passphrases stay accepted (no false positives on words).
+	if err := DefaultPasswordPolicy.Validate("Korrekt-Pferd-42-Batterie!", "hansmuster", "hans@example.com"); err != nil {
+		t.Fatalf("strong passphrase rejected: %v", err)
+	}
+	if err := DefaultPasswordPolicy.Validate("mein-geheimnis-ist-gut-9!", "hansmuster", "hans@example.com"); err != nil {
+		t.Fatalf("german passphrase rejected: %v", err)
+	}
+}
+
+func TestAssessPasswordStrengthScores(t *testing.T) {
+	if got := AssessPasswordStrength("123456$abcd!", "", ""); got.Score != 0 {
+		t.Fatalf("patterned score = %d, want 0 (%v)", got.Score, got.Problems)
+	}
+	if got := AssessPasswordStrength("KorrektPferd42Batterie", "", ""); got.Score > 2 {
+		t.Fatalf("symbol-less score = %d, want <= 2 (%v)", got.Score, got.Problems)
+	}
+	if got := AssessPasswordStrength("Korrekt-Pferd-42-Batterie!", "", ""); got.Score < 3 {
+		t.Fatalf("strong score = %d, want >= 3 (%v)", got.Score, got.Problems)
+	}
+	if got := AssessPasswordStrength("kurz1!", "", ""); got.Score > 1 {
+		t.Fatalf("short score = %d, want <= 1", got.Score)
 	}
 }

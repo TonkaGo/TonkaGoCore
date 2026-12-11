@@ -40,13 +40,200 @@ type PasswordPolicy struct {
 	// RequireMixedClasses requires at least three of the four classes
 	// (lower, upper, digit, symbol).
 	RequireMixedClasses bool
+	// RequireSymbol makes a non-alphanumeric character mandatory.
+	RequireSymbol bool
 }
 
-// DefaultPasswordPolicy is the shipped policy: at least 12 characters
-// with three of the four character classes. It is deliberately not
-// stricter: length beats composition rules in practice, and users
-// still need passkeys/SSO as their second factor.
-var DefaultPasswordPolicy = PasswordPolicy{MinLength: 12, RequireMixedClasses: true}
+// DefaultPasswordPolicy is the shipped policy: at least 12 characters,
+// a symbol is mandatory, at least three of the four character classes,
+// no common passwords and no obvious sequences/repetitions. The
+// concrete numbers are exposed to the studio via login-options so the
+// strength meter never drifts from the server rules.
+var DefaultPasswordPolicy = PasswordPolicy{MinLength: 12, RequireMixedClasses: true, RequireSymbol: true}
+
+// PasswordStrength scores a candidate password from 0 (very weak)
+// to 4 (strong). It is the single source of truth for both the
+// server rejection (score < 2 refuses) and the studio meter.
+type PasswordStrength struct {
+	Score    int      `json:"score"`
+	Length   int      `json:"length"`
+	Classes  int      `json:"classes"`
+	Problems []string `json:"problems,omitempty"`
+}
+
+// MinAcceptableStrength is the lowest score Validate accepts.
+const MinAcceptableStrength = 2
+
+// AssessPasswordStrength computes the score and the problem codes
+// (too_short, missing_symbol, too_few_classes, too_common,
+// too_patterned, resembles_account) independently of the account
+// checks in Validate.
+func AssessPasswordStrength(password, username, email string) PasswordStrength {
+	result := PasswordStrength{Length: len(password), Classes: characterClasses(password)}
+	lowered := strings.ToLower(password)
+	if result.Length < DefaultPasswordPolicy.MinLength {
+		result.Problems = append(result.Problems, "too_short")
+	}
+	if !hasSymbol(password) {
+		result.Problems = append(result.Problems, "missing_symbol")
+	}
+	if result.Classes < 3 {
+		result.Problems = append(result.Problems, "too_few_classes")
+	}
+	if isCommonPassword(lowered) {
+		result.Problems = append(result.Problems, "too_common")
+	}
+	if hasObviousPattern(password) {
+		result.Problems = append(result.Problems, "too_patterned")
+	}
+	for _, identifier := range []string{strings.ToLower(username), strings.ToLower(email)} {
+		local, _, _ := strings.Cut(identifier, "@")
+		if (len(identifier) >= 4 && containsToken(lowered, identifier)) || (len(local) >= 4 && containsToken(lowered, local)) {
+			result.Problems = append(result.Problems, "resembles_account")
+			break
+		}
+	}
+	score := 0
+	if result.Length >= DefaultPasswordPolicy.MinLength {
+		score++
+	}
+	if result.Length >= 16 {
+		score++
+	}
+	if result.Classes >= 3 {
+		score++
+	}
+	if result.Classes == 4 {
+		score++
+	}
+	for _, problem := range result.Problems {
+		switch problem {
+		case "too_common", "too_patterned", "resembles_account":
+			score = 0
+		case "too_short":
+			if score > 1 {
+				score = 1
+			}
+		case "missing_symbol":
+			if score > 2 {
+				score = 2
+			}
+		case "too_few_classes":
+			if score > 2 {
+				score = 2
+			}
+		}
+	}
+	result.Score = score
+	return result
+}
+
+func hasSymbol(password string) bool {
+	for _, r := range password {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
+			return true
+		}
+	}
+	return false
+}
+
+// hasObviousPattern detects the guesses a human (or a short wordlist
+// rule) tries first: long ascending/descending runs (12345, abcd),
+// immediate repetitions (aaaaaa, abcabc) and keyboard walks
+// (qwertz). It is deliberately conservative — a strong passphrase
+// rarely trips it.
+func hasObviousPattern(password string) bool {
+	return hasSequentialRun(password, 5) || hasRepeatedRun(password, 4) || hasKeyboardWalk(password)
+}
+
+func hasSequentialRun(password string, minLen int) bool {
+	runes := []rune(password)
+	if len(runes) < minLen {
+		return false
+	}
+	for i := 0; i+minLen-1 < len(runes); i++ {
+		step := runes[i+1] - runes[i]
+		if step != 1 && step != -1 {
+			continue
+		}
+		ok := true
+		for j := 1; j < minLen; j++ {
+			if runes[i+j]-runes[i+j-1] != step {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+func hasRepeatedRun(password string, minRep int) bool {
+	runes := []rune(password)
+	// Same character repeated (aaaa…).
+	count := 1
+	for i := 1; i < len(runes); i++ {
+		if runes[i] == runes[i-1] {
+			count++
+			if count >= minRep {
+				return true
+			}
+		} else {
+			count = 1
+		}
+	}
+	// Short unit repeated immediately (abcabc, 121212).
+	for unit := 2; unit <= 4; unit++ {
+		reps := 0
+		for i := 0; i+unit <= len(runes); i += unit {
+			same := true
+			for j := 0; j < unit; j++ {
+				if runes[i+j] != runes[j] {
+					same = false
+					break
+				}
+			}
+			if !same {
+				break
+			}
+			reps++
+			if reps >= 3 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var keyboardRows = []string{
+	"qwertzuiop", "qwertyuiop", "asdfghjkl", "yxcvbnm", "1234567890",
+	"azertyuiop", "qsdfghjklm", "wxcvbn",
+}
+
+func hasKeyboardWalk(password string) bool {
+	lowered := strings.ToLower(password)
+	for _, row := range keyboardRows {
+		if strings.Contains(lowered, row[:5]) {
+			return true
+		}
+		// Reverse walks count too (98765, poiuy).
+		reversed := reverseRunes(row)
+		if strings.Contains(lowered, reversed[:5]) {
+			return true
+		}
+	}
+	return false
+}
+
+func reverseRunes(value string) string {
+	runes := []rune(value)
+	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
+		runes[i], runes[j] = runes[j], runes[i]
+	}
+	return string(runes)
+}
 
 // PasswordPolicyError explains why a candidate password was rejected.
 // Fields codes stay stable for the studio (too_short, too_weak,
@@ -91,10 +278,23 @@ func (p PasswordPolicy) Validate(password, username, email string) error {
 			}
 		}
 	}
+	if hasObviousPattern(password) {
+		return &PasswordPolicyError{
+			Message: "Das Passwort enthält eine zu offensichtliche Reihenfolge oder Wiederholung (z. B. 123456 oder abcabc).",
+			Code:    "too_patterned",
+		}
+	}
 	if isCommonPassword(lowered) {
 		return &PasswordPolicyError{
 			Message: "Dieses Passwort ist zu verbreitet. Bitte ein weniger übliches wählen.",
 			Code:    "too_common",
+		}
+	}
+	requireSymbol := p.RequireSymbol || p.MinLength == 0 && DefaultPasswordPolicy.RequireSymbol
+	if requireSymbol && !hasSymbol(password) {
+		return &PasswordPolicyError{
+			Message: "Das Passwort muss mindestens ein Sonderzeichen enthalten (z. B. !, -, _ oder ?).",
+			Code:    "missing_symbol",
 		}
 	}
 	if p.RequireMixedClasses || p.MinLength == 0 && DefaultPasswordPolicy.RequireMixedClasses {
@@ -103,6 +303,12 @@ func (p PasswordPolicy) Validate(password, username, email string) error {
 				Message: "Das Passwort muss mindestens drei Arten von Zeichen mischen (Klein-/Großbuchstaben, Ziffern, Sonderzeichen).",
 				Code:    "too_weak",
 			}
+		}
+	}
+	if AssessPasswordStrength(password, username, email).Score < MinAcceptableStrength {
+		return &PasswordPolicyError{
+			Message: "Das Passwort ist zu schwach. Bitte länger und gemischter wählen.",
+			Code:    "too_weak",
 		}
 	}
 	return nil
