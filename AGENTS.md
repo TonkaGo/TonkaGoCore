@@ -1271,7 +1271,21 @@ Nächstes kommt, welche Entscheidungen gelten.
   Shop (Katalog, Produktdetail, Direkt-Bestellung über die
   Formular-Pipeline, Bestellungen als `shop_order`-Objekte,
   Bestätigungsmail mit BCC); `demo-setup.sh` legt Shop-Klassen,
-  Beispielp produkte, Seiten und Bestätigungsdokument an. Newsletter
+  Beispielp produkte, Seiten und Bestätigungsdokument an.
+  **Shop-Admin-Einstellungen (diese Sitzung):** Das native
+  Studio-Modul hat fünf neue Tabs — Versand (`shop_shipping`, CRUD
+  mit lokalisiertem Titel, Gewichte-Staffel, Abholung), Rabatte
+  (`shop_discount`, CRUD), Kunden (`shop_customer`, Bearbeiten),
+  Zahlungen (Statusseite, lesend) und Einlösungen
+  (`shopredemption`-Ledger, lesend). Alle Schreibpfade laufen über
+  die Core-Objekt-API; lokalisierte Felder werden als Sprach-Map
+  gesendet (Core-Validierung sonst `type`-Fehler). Bricks
+  (`shop-product-list`, `shop-cart`, `shop-add-to-cart`) liegen jetzt
+  im Bundle (`bricks/`, BrickProvider, Projekt-Override möglich).
+  Agent-Übersicht aller Funktionen und offenen Wünsche:
+  `TonkaGoShop/docs/FUNKTIONEN.md`. Verifiziert: Go-Tests,
+  `bun build`-Syntaxcheck, Live-Roundtrip auf 8080 (Seiten 200,
+  Objekt-API Anlegen/Validieren/Löschen). Newsletter
   behält die Mechanik vorerst im Core (Consent, Empfänger, Queue);
   die Übersiedlung in das Bundle folgt mit dem Bundle-SDK
   (Host-Injection, Worker-Lebenszyklus, eigene Migrationen,
