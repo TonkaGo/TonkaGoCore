@@ -196,7 +196,15 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		requestPath = "/"
+		// Unknown domains render the default site: with a legacy
+		// prefixed root the request path is ignored and the home page
+		// shows; a "/" root sits above every path, so the requested
+		// path resolves below it like on a matched domain.
+		if site == nil || site.RootDocumentID == nil {
+			requestPath = "/"
+		} else if rootPath, rootErr := s.State.Documents.DocumentPath(r.Context(), *site.RootDocumentID); rootErr != nil || strings.TrimSuffix(rootPath, "/") != "" {
+			requestPath = "/"
+		}
 	}
 	// Redirect to the main domain (editor-style site setting): every
 	// secondary domain sends the request to domains[0].
@@ -247,9 +255,12 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
+		// A "/" root maps the request path unchanged.
 		siteRootPath = strings.TrimSuffix(rootPath, "/")
 		path = siteRootPath
-		if requestPath != "/" {
+		if path == "" {
+			path = requestPath
+		} else if requestPath != "/" {
 			path += requestPath
 		}
 	}

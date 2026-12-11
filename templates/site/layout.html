@@ -59,9 +59,7 @@
     <div class="site-header-inner">
       <span class="site-brand">TonkaGo</span>
       <nav class="site-nav">
-        <ul>
-          {{ template "nav-items" .Navigation }}
-        </ul>
+        {{ template "nav" .Navigation }}
       </nav>
     </div>
   </header>
@@ -76,6 +74,20 @@
   </footer>
 </body>
 </html>
+{{ define "nav" }}
+<ul>
+{{- range . }}
+  <li class="site-nav-item{{ if .Active }} is-active{{ end }}">
+    {{ if .URL }}<a href="{{ .URL }}"{{ if .Active }} class="active" aria-current="page"{{ end }}>{{ .Label }}</a>
+    {{ else }}<span>{{ .Label }}</span>{{ end }}
+    {{ with .Children }}
+      <ul class="site-nav-sub">{{ template "nav" . }}</ul>
+    {{ end }}
+  </li>
+{{- end }}
+</ul>
+{{ end }}
+
 {{ define "nav-items" }}
 {{ range . }}
 <li class="site-nav-item">
