@@ -1237,9 +1237,18 @@ func objectResponse(state *service.AppState, w http.ResponseWriter, r *http.Requ
 
 // apiID parses the {id} path parameter; garbage answers 404.
 func apiID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, ok := apiIDValue(r)
+	if !ok {
+		writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+		return 0, false
+	}
+	return id, true
+}
+
+// apiIDValue parses the {id} path parameter without writing a response.
+func apiIDValue(r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || id < 1 {
-		writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
 		return 0, false
 	}
 	return id, true

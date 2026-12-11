@@ -8,7 +8,7 @@ RUN bun install --frozen-lockfile
 COPY studio/ ./
 RUN bun run codegen && bun run build
 
-FROM golang:1.27-bookworm AS builder
+FROM golang:1.27.5-bookworm AS builder
 WORKDIR /build
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
