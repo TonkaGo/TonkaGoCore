@@ -15,6 +15,29 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Rekursives Löschen (diese Sitzung):** Ordner löschen entfernt
+  jetzt den ganzen Teilbaum — bei Dokumenten, Assets und Objekten
+  (z. B. `/en` mit `/en/Demo Shop`). Jedes Element bekommt seinen
+  eigenen Papierkorb-Snapshot; Versionen, Entwürfe und Extras
+  werden je Element bereinigt, die Zeilen gehen in einer
+  Transaktion weg (Relations-Spiegel der gelöschten Elemente
+  inklusive). Verweise **von außen** in den Teilbaum blockieren
+  das Löschen (remark: „force=true“ löscht nur den Teilbaum, nie
+  die verweisende Stelle — referenzierte Assets/Objekte/Dokumente
+  außerhalb werden nie mitgelöscht); Verweise **innerhalb** des
+  Teilbaums sterben mit ihm. Startseiten (Site-Roots) im Teilbaum
+  bleiben geschützt (die Site-API kann den Root explizit leeren).
+  Studio-Bäume warnen vor dem Löschen mit Ordnerinhalt
+  (`tree.delete_confirm_with_children` + Kinderzahl, fünf
+  Sprachen). Verifiziert: komplette Go-Suite (20 Pakete),
+  89 Studio-Tests, Typecheck/Build; Live-Löschung von `/en`
+  (258/259, HTTP 204, beide im Papierkorb) gegen die Instanz auf
+  8080. Commits: Studio `60d9d59`, Core `e0ff113` (inkl.
+  Submodule-Zeiger), gepusht. Offen bleibt nur der
+  Portal-Umbau des „Mehr“-Menüs (bestehender, unveränderter
+  Arbeitsstand im Studio-Baum: `DocumentMoreMenu.tsx` +
+  `DocumentTab.tsx` + `_action-footer.scss`, noch nicht verifiziert).
+
 - **Asset-Upload: ganzer Ordner + Größenprüfung (diese Sitzung):**
   Der Kontextmenüpunkt „Dateien hochladen" im Asset-Baum öffnete
   bisher keinen Dateidialog; jetzt öffnen der Wurzelknoten und die
@@ -970,11 +993,22 @@ Nächstes kommt, welche Entscheidungen gelten.
   eigenständig; wiederverwendbare Funktionalität gehört in Bundles
   (TonkaGoShop, TonkaGoNewsletter), nicht ins Skeleton. Core und Studio
   liefern keine Projekt-Demos.
-- **Bundles:** TonkaGoShop (`/var/www/TonkaGoShop`) und das neue
-  TonkaGoNewsletter (`/var/www/TonkaGoNewsletter`) sind separate
-  Git-Repos als kompilierte Bundles (Shop-Muster: Manifest +
-  `/admin/plugins/{key}`-Handler) und im Skeleton via
-  `WithBundle` registriert. Der Shop-Bundle baut den kleinen öffentlichen
+- **Bundles:** TonkaGoShop (`/var/www/TonkaGoShop`),
+  TonkaGoNewsletter (`/var/www/TonkaGoNewsletter`) und das neue
+  TonkaGoAI (`/var/www/TonkaGoAI`, GitHub `TonkaGo/TonkaGoAI`,
+  privat) sind separate Git-Repos als kompilierte Bundles (Shop-Muster:
+  Manifest + `/admin/plugins/{key}`-Handler) und im Skeleton via
+  `WithBundle` registriert. Der AI-Bundle ist Grundgerüst-Stand
+  (Manifest `ai`, Admin-Sektionen Übersetzung/Seitenbau/Seitenprüfung/
+  Automatisierungen unter `/admin/plugins/ai`, natives Studio-Modul,
+  Recht `ai.manage`; alle Sektionen Platzhalter, Tests grün):
+  geplant sind Auto-Übersetzung ganzer Seiten, KI-Seitenbau/Templates
+  (nur über Editables/Bricks, nie direkte Core-/Studio-/Plugin-
+  Eingriffe), Website-Fehlerprüfung, n8n-artige Automatisierungen und
+  eine WYSIWYG-Erweiterung zum Text-Umschreiben. Bestehende
+  Core-Funktionen (Dokument-/Draft-API, Übersetzungsverlinkung,
+  Jobs/Worker, Bundle-SDK) sollen bevorzugt wiederverwendet werden;
+  neue Schnittstellen erfordern Rückfrage. Der Shop-Bundle baut den kleinen öffentlichen
   Shop (Katalog, Produktdetail, Direkt-Bestellung über die
   Formular-Pipeline, Bestellungen als `shop_order`-Objekte,
   Bestätigungsmail mit BCC); `demo-setup.sh` legt Shop-Klassen,
