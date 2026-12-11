@@ -50,11 +50,15 @@ type Object struct {
 	InheritParent bool
 	Published     bool
 	Locked        bool
-	Data          json.RawMessage
-	SortIndex     int
-	CreatedBy     *int64
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// ChildCount is the number of direct children; list queries fill
+	// it so the studio tree only shows an expand toggle when there
+	// is something below (0 for single Get).
+	ChildCount int `json:"child_count"`
+	Data       json.RawMessage
+	SortIndex  int
+	CreatedBy  *int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // ObjectInheritanceSnapshot contains one node and its working state and

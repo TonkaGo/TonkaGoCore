@@ -106,6 +106,16 @@ ORDER BY sort_index, key;
 SELECT * FROM objects WHERE parent_id IS NULL
 ORDER BY sort_index, key;
 
+-- name: CountObjectChildCounts :many
+SELECT o.parent_id, count(*) AS count FROM objects o
+WHERE o.parent_id IN (SELECT s.id FROM objects s WHERE s.parent_id = $1)
+GROUP BY o.parent_id;
+
+-- name: CountRootObjectChildCounts :many
+SELECT o.parent_id, count(*) AS count FROM objects o
+WHERE o.parent_id IN (SELECT s.id FROM objects s WHERE s.parent_id IS NULL)
+GROUP BY o.parent_id;
+
 -- name: ReorderObject :execrows
 UPDATE objects SET sort_index = $2, updated_at = now()
 WHERE id = $1 AND parent_id IS NOT DISTINCT FROM sqlc.narg('parent_id');

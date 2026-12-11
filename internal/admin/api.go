@@ -1306,6 +1306,7 @@ func apiListObjects(state *service.AppState) http.HandlerFunc {
 				"class_name":     className,
 				"class_key":      classKey,
 				"inherit_parent": node.InheritParent,
+				"child_count":    node.ChildCount,
 				"published":      node.Published,
 				"updated_at":     node.UpdatedAt,
 			})

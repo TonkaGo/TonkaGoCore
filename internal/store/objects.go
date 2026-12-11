@@ -377,16 +377,47 @@ func (r *Objects) ListChildren(ctx context.Context, parentID int64) ([]core.Obje
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return mapObjects(rows), nil
+	objects := mapObjects(rows)
+	countRows, err := r.queries.CountObjectChildCounts(ctx, &parentID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	counts := make(map[int64]int, len(countRows))
+	for _, row := range countRows {
+		if row.ParentID != nil {
+			counts[*row.ParentID] = int(row.Count)
+		}
+	}
+	applyObjectChildCounts(objects, counts)
+	return objects, nil
 }
 
-// ListRoots returns objects without a parent.
+// ListRoots returns objects without a parent, with their child counts.
 func (r *Objects) ListRoots(ctx context.Context) ([]core.Object, error) {
 	rows, err := r.queries.ListRootObjects(ctx)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return mapObjects(rows), nil
+	objects := mapObjects(rows)
+	countRows, err := r.queries.CountRootObjectChildCounts(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	counts := make(map[int64]int, len(countRows))
+	for _, row := range countRows {
+		if row.ParentID != nil {
+			counts[*row.ParentID] = int(row.Count)
+		}
+	}
+	applyObjectChildCounts(objects, counts)
+	return objects, nil
+}
+
+// applyObjectChildCounts fills the ChildCount of the listed objects.
+func applyObjectChildCounts(objects []core.Object, counts map[int64]int) {
+	for i := range objects {
+		objects[i].ChildCount = counts[objects[i].ID]
+	}
 }
 
 // CountChildren reports how many children an object has.
