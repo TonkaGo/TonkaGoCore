@@ -15,6 +15,34 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Baum-Kontextmenüs wie ReferenceCMS + Copy/Cut/Paste + Anlege-Dialoge
+  (diese Sitzung):** Alle drei Bäume haben strukturierte Menüs mit
+  Gruppen, Trennlinien, Icons und „Erweitert"-Untermenü
+  (`SidebarSection.MenuItem`: icon/disabled/separator). Kopieren/
+  Ausschneiden/Einfügen über eine gemeinsame Clipboard-Ablage
+  (`tree/clipboardStore.ts` + `clipboardActions.ts`); Cut =_move
+  über die bestehenden Move-Endpunkte, Copy über neue rekursive
+  `/copy`-Endpunkte (Dokumente/Assets/Objekte, Eltern zuerst,
+  eindeutige Schlüssel mit `-2/-3`-Suffix, eigene Teilbäume und
+  Site-Roots werden abgewiesen, referenzierte Assets/Objekte
+  werden nie mitkopiert oder -gelöscht). Anlege-Dialoge folgen
+  ReferenceCMS: Typ/Klasse wird im Menü gewählt, der Dialog fragt nur
+  noch Name — bei Dokumenten zusätzlich Titel (`seo_title`) und
+  Navigation (`nav_name`), der Schlüssel ist Pflicht (`*`,
+  Create-Button bleibt bis zum Schlüssel gesperrt) und wird live
+  als Pfad angezeigt; `core.NewDocument` trägt `SeoTitle`/`NavName`
+  bis in den Insert. Dokumentmenü: „Startseite bearbeiten" statt
+  „Zur Startseite umwandeln", wenn das Dokument schon eine
+  Startseite ist, plus „Startseite entfernen" (Root wird geleert,
+  Seite bleibt; die oberste Startseite `/` der effektiven
+  Standard-Site ist geschützt). Verifiziert: komplette Go-DB-Suite
+  (service/store/admin auf Throwaway-Postgres), 89 Studio-Tests,
+  Typecheck/Build (`index-CzYui4bN.js`); Live-Roundtrip auf 8080:
+  Ordner kopieren (`-2`/`-3` mit Kind), Seite mit Titel/Navigation
+  anlegen, zur Startseite umwandeln und wieder entfernen — alles
+  sauber aufgeräumt. Commits: Studio `b0a10e2`, Core `ac308a5`
+  (inkl. Submodule-Zeiger), gepusht.
+
 - **Rekursives Löschen (diese Sitzung):** Ordner löschen entfernt
   jetzt den ganzen Teilbaum — bei Dokumenten, Assets und Objekten
   (z. B. `/en` mit `/en/Demo Shop`). Jedes Element bekommt seinen
