@@ -313,6 +313,7 @@ studio;extras.property_key;Schlüssel
 studio;extras.property_reference_id;{kind}-ID
 studio;extras.property_remove;{key} entfernen
 studio;extras.property_value;Wert
+studio;extras.property_drop_wrong_kind;Bitte eine {kind} hierher ziehen.
 studio;extras.property_value_empty;Leer
 studio;extras.value_no;Nein
 studio;extras.value_yes;Ja
@@ -877,6 +878,7 @@ studio;tree.reorder_up;In der Sortierung nach oben
 studio;tree.set_home;Startseite festlegen
 studio;tree.sites_load_failed;Sites konnten nicht geladen werden.
 studio;tree.upload_files;Dateien hochladen
+studio;tree.upload_folder;Ganzen Ordner hochladen
 studio;tree.use_default_home;Als Standard-Startseite verwenden
 studio;users.action_failed;Aktion fehlgeschlagen.
 studio;users.active;Aktiv
