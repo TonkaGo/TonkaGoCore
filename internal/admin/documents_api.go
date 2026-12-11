@@ -589,9 +589,19 @@ func apiDocumentVersions(state *service.AppState) http.HandlerFunc {
 // apiVersionNumber parses the {version} path parameter; garbage
 // answers 404 like apiID.
 func apiVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
+	number, ok := apiVersionNumberValue(r)
+	if !ok {
+		writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+		return 0, false
+	}
+	return number, true
+}
+
+// apiVersionNumberValue parses the {version} path parameter without
+// writing a response.
+func apiVersionNumberValue(r *http.Request) (int, bool) {
 	number, err := strconv.Atoi(chi.URLParam(r, "version"))
 	if err != nil || number < 1 {
-		writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
 		return 0, false
 	}
 	return number, true

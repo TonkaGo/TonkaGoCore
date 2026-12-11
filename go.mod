@@ -1,6 +1,6 @@
 module github.com/tonkago/tonkago
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/alexedwards/scs/pgxstore v0.0.0-20261119174900-ed2e92329119

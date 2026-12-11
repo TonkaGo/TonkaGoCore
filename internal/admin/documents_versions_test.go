@@ -136,9 +136,14 @@ func TestAPIDocumentVersions(t *testing.T) {
 	if code2 != http.StatusOK || !strings.Contains(html2, "Version zwei") {
 		t.Fatalf("version 2 preview = %d: %s", code2, html2)
 	}
-	// Missing version is an error, never a silent fallback.
-	if code99, _ := previewVersion(99); code99 != http.StatusNotFound {
+	// Missing version is an HTML error page, never a silent fallback
+	// and never the JSON envelope inside the iframe.
+	code99, body99 := previewVersion(99)
+	if code99 != http.StatusNotFound {
 		t.Fatalf("missing version preview = %d, want 404", code99)
+	}
+	if !strings.Contains(body99, "Nicht gefunden.") || !strings.Contains(body99, "<html") || strings.Contains(body99, `"code"`) {
+		t.Fatalf("missing version preview body = %q, want HTML error page", body99)
 	}
 	// A malformed snapshot errors instead of rendering live content.
 	if _, err := store.NewVersions(db.Queries()).Insert(db.Ctx, versioning.Version{
@@ -151,6 +156,25 @@ func TestAPIDocumentVersions(t *testing.T) {
 	codeBroken, brokenBody := previewVersion(90)
 	if codeBroken == http.StatusOK || strings.Contains(brokenBody, "Version zwei") {
 		t.Fatalf("broken version preview = %d: %s", codeBroken, brokenBody)
+	}
+	if !strings.Contains(brokenBody, "<html") || strings.Contains(brokenBody, `"code"`) {
+		t.Fatalf("broken version preview body = %q, want HTML error page", brokenBody)
+	}
+	// Garbage path values also answer HTML, not JSON.
+	request := httptest.NewRequest(http.MethodGet, idPath+"/versions/abc/preview", nil)
+	request.Header.Set("Cookie", cookies)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusNotFound || !strings.Contains(recorder.Body.String(), "<html") || strings.Contains(recorder.Body.String(), `"code"`) {
+		t.Fatalf("garbage version preview = %d: %s", recorder.Code, recorder.Body.String())
+	}
+	// Unauthenticated preview requests answer HTML too (the iframe
+	// must never receive the JSON envelope).
+	request = httptest.NewRequest(http.MethodGet, idPath+"/versions/1/preview", nil)
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusUnauthorized || !strings.Contains(recorder.Body.String(), "<html") || strings.Contains(recorder.Body.String(), `"code"`) {
+		t.Fatalf("unauthenticated version preview = %d: %s", recorder.Code, recorder.Body.String())
 	}
 
 	// Publish version 1 directly: it becomes live.

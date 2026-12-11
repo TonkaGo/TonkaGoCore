@@ -8,6 +8,8 @@ package admin
 import (
 	"context"
 	"fmt"
+	"html"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -122,38 +124,70 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 	}
 }
 
+// writePreviewError renders a standalone HTML error page for the
+// version preview iframe. The iframe only ever receives HTML — never
+// the JSON error envelope of the API.
+func writePreviewError(w http.ResponseWriter, r *http.Request, err error) {
+	status, _, message, _ := mapServiceError(err)
+	if status == http.StatusInternalServerError {
+		slog.ErrorContext(r.Context(), "admin request failed", "error", err)
+		message = "Die Vorschau dieser Version konnte nicht geladen werden."
+	}
+	writePreviewErrorPage(w, status, message)
+}
+
+// writePreviewPlainError is writePreviewError for the guards that
+// currently answer with the JSON envelope (session, id, version).
+func writePreviewPlainError(w http.ResponseWriter, r *http.Request, status int, message string) {
+	writePreviewErrorPage(w, status, message)
+}
+
+func writePreviewErrorPage(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_, _ = fmt.Fprintf(w, "<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"/><title>Vorschau</title></head><body><p role=\"alert\">%s</p></body></html>", html.EscapeString(message))
+}
+
+// respondPreviewError maps a domain error onto the HTML error page.
+func respondPreviewError(w http.ResponseWriter, r *http.Request, err error) {
+	writePreviewError(w, r, err)
+}
+
 // apiDocumentVersionPreview renders one snapshot version read-only
 // (can_view), like the editor preview but with the version's
 // sanitized editables and live=false. A missing or malformed
-// snapshot answers with an error instead of falling back to the
-// current document state (the ReferenceCMS version preview must never
-// silently show the wrong content).
+// snapshot answers with an HTML error page instead of falling back
+// to the current document state (the ReferenceCMS version preview must
+// never silently show the wrong content).
 func apiDocumentVersionPreview(state *service.AppState, templates *render.TemplateEngine) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		_, access, ok := apiPreviewUser(state, w, r)
 		if !ok {
 			return
 		}
-		id, ok := apiID(w, r)
+		id, ok := apiPreviewID(w, r)
 		if !ok {
 			return
 		}
-		number, ok := apiVersionNumber(w, r)
+		number, ok := apiPreviewVersionNumber(w, r)
 		if !ok {
 			return
 		}
 		document, err := state.Documents.Get(r.Context(), access, id)
 		if err != nil {
-			respondError(w, r, err)
+			respondPreviewError(w, r, err)
 			return
 		}
 		if document == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			writePreviewPlainError(w, r, http.StatusNotFound, "Nicht gefunden.")
 			return
 		}
 		_, editables, err := state.Documents.VersionEditables(r.Context(), access, id, number)
 		if err != nil {
-			respondError(w, r, err)
+			respondPreviewError(w, r, err)
 			return
 		}
 		templateName := document.Template
@@ -184,7 +218,7 @@ func apiDocumentVersionPreview(state *service.AppState, templates *render.Templa
 				Objects: service.NewPageObjectReader(state.Objects, document.Language),
 			})
 			if controllerErr != nil {
-				respondError(w, r, controllerErr)
+				respondPreviewError(w, r, controllerErr)
 				return
 			}
 			data["Controller"] = controllerData
@@ -196,7 +230,7 @@ func apiDocumentVersionPreview(state *service.AppState, templates *render.Templa
 			html, err = templates.RenderLayout(layoutName, templateName, data)
 		}
 		if err != nil {
-			respondError(w, r, err)
+			respondPreviewError(w, r, err)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -206,6 +240,51 @@ func apiDocumentVersionPreview(state *service.AppState, templates *render.Templa
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(html))
 	}
+}
+
+// apiPreviewUser mirrors apiUser for the version preview iframe:
+// the session check answers with the HTML error page, never JSON.
+func apiPreviewUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (int64, core.UserAccess, bool) {
+	if !state.Sessions.Exists(r.Context(), sessionUserID) {
+		writePreviewPlainError(w, r, http.StatusUnauthorized, "Nicht eingeloggt.")
+		return 0, core.UserAccess{}, false
+	}
+	userID := state.Sessions.GetInt64(r.Context(), sessionUserID)
+	access, err := state.Auth.Access(r.Context(), userID)
+	if err != nil {
+		writePreviewPlainError(w, r, http.StatusUnauthorized, "Nicht eingeloggt.")
+		return 0, core.UserAccess{}, false
+	}
+	if stamp := state.Sessions.GetString(r.Context(), sessionPasswordStamp); stamp != "" {
+		current, hashErr := state.Auth.PasswordHashOf(r.Context(), userID)
+		if hashErr != nil || current != stamp {
+			_ = state.Sessions.Destroy(r.Context())
+			writePreviewPlainError(w, r, http.StatusUnauthorized, "Nicht eingeloggt.")
+			return 0, core.UserAccess{}, false
+		}
+	}
+	return userID, access, true
+}
+
+// apiPreviewID / apiPreviewVersionNumber mirror apiID /
+// apiVersionNumber for the version preview iframe: invalid values get
+// the HTML error page, never the JSON envelope.
+func apiPreviewID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, ok := apiIDValue(r)
+	if !ok {
+		writePreviewPlainError(w, r, http.StatusNotFound, "Nicht gefunden.")
+		return 0, false
+	}
+	return id, true
+}
+
+func apiPreviewVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
+	number, ok := apiVersionNumberValue(r)
+	if !ok {
+		writePreviewPlainError(w, r, http.StatusNotFound, "Nicht gefunden.")
+		return 0, false
+	}
+	return number, true
 }
 
 func previewDocumentView(ctx context.Context, state *service.AppState, access core.UserAccess, language string, rows []core.DocumentEditable) *render.DocumentView {
