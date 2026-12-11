@@ -3,6 +3,7 @@ package web_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -16,6 +17,7 @@ import (
 	"github.com/tonkago/tonkago/internal/storage"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 	"github.com/tonkago/tonkago/internal/web"
 )
 
@@ -79,6 +81,52 @@ func TestPublicThumbnailResponsiveVariantAndDownloadHeader(t *testing.T) {
 	state.Assets = assets
 	state.Thumbnails = thumbnails
 	handler := web.Router(state, nil)
+
+	// Without a published reference the public thumbnail route must
+	// not serve the image (draft-only assets stay behind the session;
+	// the studio preview uses the protected endpoint).
+	{
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/thumb/responsive/%d", asset.ID), nil))
+		if recorder.Code != http.StatusNotFound {
+			t.Fatalf("unreferenced public thumbnail = %d, want 404", recorder.Code)
+		}
+	}
+
+	// Publish a document referencing the asset → public thumbnails open.
+	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
+	documents.SetBrickAssets(assets)
+	sites, err := documents.ListSites(db.Ctx)
+	if err != nil || len(sites) == 0 {
+		t.Fatalf("list sites: %v", err)
+	}
+	page, err := documents.Create(db.Ctx, core.UserAccess{IsAdmin: true}, user.ID, core.NewDocument{
+		SiteID: sites[0].ID,
+		Key:    "thumb-page", Type: core.DocumentTypePage, Template: "site/pages/default.html", Language: "de",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	editables := []core.DocumentEditable{{
+		Name: "hero", Type: "image",
+		Data: json.RawMessage(fmt.Sprintf(`{"asset_id":%d}`, asset.ID)),
+	}}
+	if _, err := documents.SaveEditables(db.Ctx, core.UserAccess{IsAdmin: true}, user.ID, page.ID, editables); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := documents.Publish(db.Ctx, core.UserAccess{IsAdmin: true}, user.ID, page.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	// Mirror the published editable reference the way the store does
+	// on publish (relations source=document → target=asset).
+	if err := db.Queries().InsertRelation(db.Ctx, sqlc.InsertRelationParams{
+		SourceType: core.RelationTargetDocument, SourceID: page.ID, FieldName: "hero",
+		TargetType: core.RelationTargetAsset, TargetID: asset.ID, Position: 0,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	state.Documents = documents
+
 	recorder := httptest.NewRecorder()
 	path := fmt.Sprintf("/thumb/responsive/%d?variant=0", asset.ID)
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))

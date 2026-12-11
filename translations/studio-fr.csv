@@ -997,3 +997,5 @@ studio;profile.password_check_classes;Trois classes mélangées
 studio;profile.password_check_common;Pas un mot de passe courant
 studio;profile.password_check_pattern;Aucune séquence ni répétition
 studio;profile.password_check_account;Ne contient pas le nom ou l'e-mail
+studio;profile.password_show;Afficher le mot de passe
+studio;profile.password_hide;Masquer le mot de passe
