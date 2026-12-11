@@ -88,6 +88,32 @@ type Config struct {
 	// (TONKAGO_SEARCH_URL, e.g. http://opensearch:9200; empty = search
 	// disabled, the admin search falls back to SQL).
 	SearchURL string
+	// OIDC configures the optional OpenID Connect login
+	// (TONKAGO_OIDC_ISSUER, _CLIENT_ID, _CLIENT_SECRET; empty issuer
+	// disables the button). Authorization Code flow with PKCE.
+	OIDCIssuer       string
+	OIDCClientID     string
+	OIDCClientSecret string
+	// OIDCProviderKey namespaces identities (auth_identities.provider);
+	// defaults to the issuer host when empty.
+	OIDCProviderKey string
+	// OIDCAllowEmailJIT allows first-login provisioning by verified
+	// email match (TONKAGO_OIDC_ALLOW_EMAIL_JIT, default true).
+	OIDCAllowEmailJIT bool
+	// PasswordLoginDisabled turns the password step off globally
+	// (TONKAGO_PASSWORD_LOGIN_DISABLED, default false). OIDC and
+	// passkey login stay available; keep an admin account break-glass
+	// in mind (CLI reset).
+	PasswordLoginDisabled bool
+	// WebAuthnRPID / WebAuthnRPOrigin configure passkeys
+	// (TONKAGO_WEBAUTHN_RP_ID, _RP_ORIGIN; defaults: RP ID = host part
+	// of the origin, origin = http://127.0.0.1:8080 in dev). Empty RP
+	// ID disables passkeys.
+	WebAuthnRPID     string
+	WebAuthnRPOrigin string
+	// WebAuthnRPName is the relying-party display name shown by
+	// authenticators (default "TonkaGo Studio").
+	WebAuthnRPName string
 }
 
 // DatabaseConfig holds database connection settings.
@@ -219,6 +245,33 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	if config.SearchURL, err = optionalEnv("TONKAGO_SEARCH_URL", ""); err != nil {
+		return Config{}, err
+	}
+	if config.OIDCIssuer, err = optionalEnv("TONKAGO_OIDC_ISSUER", ""); err != nil {
+		return Config{}, err
+	}
+	if config.OIDCClientID, err = optionalEnv("TONKAGO_OIDC_CLIENT_ID", ""); err != nil {
+		return Config{}, err
+	}
+	if config.OIDCClientSecret, err = optionalEnv("TONKAGO_OIDC_CLIENT_SECRET", ""); err != nil {
+		return Config{}, err
+	}
+	if config.OIDCProviderKey, err = optionalEnv("TONKAGO_OIDC_PROVIDER_KEY", ""); err != nil {
+		return Config{}, err
+	}
+	if config.OIDCAllowEmailJIT, err = parseBoolEnv("TONKAGO_OIDC_ALLOW_EMAIL_JIT", true); err != nil {
+		return Config{}, err
+	}
+	if config.PasswordLoginDisabled, err = parseBoolEnv("TONKAGO_PASSWORD_LOGIN_DISABLED", false); err != nil {
+		return Config{}, err
+	}
+	if config.WebAuthnRPID, err = optionalEnv("TONKAGO_WEBAUTHN_RP_ID", ""); err != nil {
+		return Config{}, err
+	}
+	if config.WebAuthnRPOrigin, err = optionalEnv("TONKAGO_WEBAUTHN_RP_ORIGIN", ""); err != nil {
+		return Config{}, err
+	}
+	if config.WebAuthnRPName, err = optionalEnv("TONKAGO_WEBAUTHN_RP_NAME", "TonkaGo Studio"); err != nil {
 		return Config{}, err
 	}
 	if config.VersionsKeepStepsDocuments, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS", 10); err != nil {

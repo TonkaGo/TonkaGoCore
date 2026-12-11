@@ -14,7 +14,7 @@ import (
 
 func TestTranslationImportRejectsDifferentDomain(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookie, token := loggedInAPISession(t, handler)
@@ -56,7 +56,7 @@ func TestTranslationImportRejectsDifferentDomain(t *testing.T) {
 
 func TestTranslationCatalogsEndpoint(t *testing.T) {
 	handler, auth, db, state := testState(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookie, token := loggedInAPISession(t, handler)

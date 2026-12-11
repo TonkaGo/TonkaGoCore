@@ -21,10 +21,17 @@ type User struct {
 	// RailPinned lists the studio rail keys (admin functions and
 	// plugin/module entries) this user pinned to the left icon rail,
 	// in display order. Visibility still follows the user's rights.
-	RailPinned  []string
-	LastLoginAt *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	RailPinned []string
+	// TwoFAEmailEnabled opts the user into the email-code second
+	// factor at password login.
+	TwoFAEmailEnabled bool
+	// PasswordLoginDisabled turns the password step off (SSO-only
+	// accounts and operator lockdown); OIDC and passkey login stay
+	// available.
+	PasswordLoginDisabled bool
+	LastLoginAt           *time.Time
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
 }
 
 // RailPinnedJSON renders the pinned rail keys for storage (empty

@@ -24,7 +24,7 @@ func demoPNG() []byte {
 
 func TestAPIDependenciesCoverEditables(t *testing.T) {
 	handler, auth, db, _ := testState(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -128,7 +128,7 @@ func TestAPIDependenciesCoverEditables(t *testing.T) {
 
 func TestAPIRoleAllowedClasses(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -170,7 +170,7 @@ func TestAPIRoleAllowedClasses(t *testing.T) {
 	// A user with that role may create Product objects only.
 	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
 		"username": "pim", "email": "pim@example.com", "display_name": "Pim",
-		"password": "pim-password", "language": "de", "is_admin": false,
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create user = %d", code)
@@ -180,7 +180,7 @@ func TestAPIRoleAllowedClasses(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("assign role = %d", code)
 	}
-	pimCookies, pimToken := loginAs(t, handler, "pim", "pim-password")
+	pimCookies, pimToken := loginAs(t, handler, "pim", "Korrekt-Pferd-42-Batterie!")
 
 	code, _ = apiRequest(t, handler, pimCookies, http.MethodPost, "/admin/api/v1/objects", pimToken, map[string]any{
 		"kind": "object", "key": "p1", "class": "Product",

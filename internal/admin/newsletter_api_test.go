@@ -15,10 +15,10 @@ import (
 
 func TestNewsletterAPIProtectsPreviewAndCampaignHistory(t *testing.T) {
 	handler, auth, db, state := testState(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.test", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.test", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := auth.CreateUser(db.Ctx, "editor", "editor@example.test", "editor-password", "Editor", false); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "editor", "editor@example.test", "Korrekt-Pferd-42-Batterie!", "Editor", false); err != nil {
 		t.Fatal(err)
 	}
 	var documentID, classID, objectID, consentID int64
@@ -56,7 +56,7 @@ func TestNewsletterAPIProtectsPreviewAndCampaignHistory(t *testing.T) {
 	if code, _ := apiRequest(t, handler, "", http.MethodGet, campaignPath, "", nil); code != http.StatusUnauthorized {
 		t.Fatalf("anonymous campaign = %d", code)
 	}
-	editorCookie, editorToken := loginAs(t, handler, "editor", "editor-password")
+	editorCookie, editorToken := loginAs(t, handler, "editor", "Korrekt-Pferd-42-Batterie!")
 	if code, _ := apiRequest(t, handler, editorCookie, http.MethodGet, campaignPath, "", nil); code != http.StatusForbidden {
 		t.Fatalf("unauthorized campaign = %d", code)
 	}

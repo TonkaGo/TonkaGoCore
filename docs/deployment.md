@@ -21,12 +21,49 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_VERSIONS_KEEP_DAYS_ASSETS` | no | `30` | Age in days for asset versions outside the steps window |
 | `TONKAGO_VERSIONS_KEEP_STEPS_OBJECTS` | no | `10` | Newest object versions the cleanup job always keeps |
 | `TONKAGO_VERSIONS_KEEP_DAYS_OBJECTS` | no | `30` | Age in days for object versions outside the steps window |
+| `TONKAGO_OIDC_ISSUER` | no | – | OpenID Connect issuer URL; empty disables SSO login |
+| `TONKAGO_OIDC_CLIENT_ID` | no | – | OIDC client id (with issuer set) |
+| `TONKAGO_OIDC_CLIENT_SECRET` | no | – | OIDC client secret (empty for public PKCE clients) |
+| `TONKAGO_OIDC_PROVIDER_KEY` | no | issuer host | Identity namespace in `auth_identities` |
+| `TONKAGO_OIDC_ALLOW_EMAIL_JIT` | no | `true` | Link/provision by verified email on first SSO login |
+| `TONKAGO_PASSWORD_LOGIN_DISABLED` | no | `false` | Turn the password step off globally (SSO/passkey only) |
+| `TONKAGO_WEBAUTHN_RP_ID` | no | derived | Passkey relying-party ID (domain; IPs are refused by WebAuthn) |
+| `TONKAGO_WEBAUTHN_RP_ORIGIN` | no | derived from bind addr | Passkey origin, e.g. `https://cms.example.com` |
+| `TONKAGO_WEBAUTHN_RP_NAME` | no | `TonkaGo Studio` | Display name shown by authenticators |
 
 The `KEEP_STEPS` window is absolute: the newest `KEEP_STEPS` versions of an
 element are never deleted, regardless of their age, so a backup history
 always remains. The `KEEP_DAYS` age rule applies only to versions outside
 that window. Additionally protected (see ARCHITECTURE.md §5.7, rule 9)
 are pinned versions and the newest published version of an element.
+
+## Authentication (OIDC, passkeys, second factor)
+
+Besides the password login, the core supports three more sign-in
+methods, all optional and disabled until configured:
+
+- **OpenID Connect (SSO):** Authorization Code flow with PKCE against
+  any OIDC provider (Keycloak, Authentik, Entra ID, …). First login
+  links by subject; with `TONKAGO_OIDC_ALLOW_EMAIL_JIT` a *verified*
+  provider email also links an existing account or provisions a new
+  SSO-only user (password login disabled for that account). The
+  callback is `<origin>/admin/api/v1/auth/oidc/callback`.
+- **Passkeys (WebAuthn):** users register credentials in the studio
+  profile; login works username-less or as second factor after the
+  password. Requires a real domain as RP ID — IP addresses are
+  refused by the WebAuthn spec, so on `127.0.0.1` passkeys stay
+  disabled with a startup warning.
+- **Email code (second factor):** after the password (or OIDC) step,
+  a 10-digit code is mailed (10 min valid, 5 attempts, single use,
+  stored hashed). Either-factor policy: with both email code and a
+  passkey configured, one verified factor completes the login.
+
+Password policy (create/reset/change): at least 12 characters, three
+character classes mixed, no common password, no username/email token.
+`TONKAGO_PASSWORD_LOGIN_DISABLED=true` removes the password step for
+everyone (keep a break-glass admin via CLI `user reset-password` in
+mind — it sets a password but login stays SSO/passkey-only while the
+switch is on).
 
 Built-in templates are embedded in the binary; `TONKAGO_BUILTIN_TEMPLATES_DIR` is
 no longer used. Overriding them works through `data/templates` alone.

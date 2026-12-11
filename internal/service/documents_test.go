@@ -18,7 +18,7 @@ func newDocumentFixtures(t *testing.T) (*service.DocumentService, int64, int64) 
 	t.Helper()
 	db := dbtest.New(t)
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
@@ -254,7 +254,7 @@ func TestNavigationIncludesSubpagesFoldersAndLinks(t *testing.T) {
 func TestSlashRootNavigation(t *testing.T) {
 	db := dbtest.New(t)
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
@@ -422,7 +422,7 @@ func ptrInt64(value int64) *int64 {
 func TestObjectGridListsUnpublishedWithSearchAndOrder(t *testing.T) {
 	db := dbtest.New(t)
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
@@ -480,7 +480,7 @@ func TestObjectGridListsUnpublishedWithSearchAndOrder(t *testing.T) {
 func TestDocumentGridSearchTypeAndPagination(t *testing.T) {
 	db := dbtest.New(t)
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}

@@ -54,6 +54,8 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen (Versionen teilen den Core-Versionraum) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 
+**Sicherheit der Bundles:** Bundles laufen ausschliesslich über die permission-gescopeten Host-APIs (Manifest-`Permissions` werden im Studio und an den Routen geprüft); sie importieren keine Core-Interna (`internal/store`, `internal/service`, `internal/admin`) und erhalten keine Session-, Passwort- oder Store-Zugriffe. Neue Login-Methoden (OIDC, Passkeys, E-Mail-Code) stehen Bundles nicht offen — Auth bleibt Kernverantwortung; Bundles dürfen sich per `bundle.Host.Can` auf Rechte prüfen, aber keine eigenen Auth-Flows bauen.
+
 ## Host-API (`bundle.Host`)
 
 Der Host stellt rechte-gescopede Objektzugriffe bereit (lesend mit dem

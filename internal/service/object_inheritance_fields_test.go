@@ -25,7 +25,7 @@ func TestInheritedObjectFieldTypes(t *testing.T) {
 	access := core.UserAccess{IsAdmin: true}
 
 	auth := NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "test-password", "Creator", true)
+	user, err := auth.CreateUser(ctx, "creator", "creator@example.com", "Korrekt-Pferd-42-Batterie!", "Creator", true)
 	if err != nil {
 		t.Fatal(err)
 	}

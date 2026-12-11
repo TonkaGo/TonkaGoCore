@@ -20,7 +20,7 @@ func TestUploadRejectsExecutableExtensions(t *testing.T) {
 		t.Fatal(err)
 	}
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "ext-admin", "ext-admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "ext-admin", "ext-admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestCreateFolderDuplicateIsConflictNotRawDbError(t *testing.T) {
 		t.Fatal(err)
 	}
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "folder-admin", "folder-admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "folder-admin", "folder-admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestAssetReorderSortsChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "reorder-admin", "reorder-admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "reorder-admin", "reorder-admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}

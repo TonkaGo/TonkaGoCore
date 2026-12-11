@@ -43,6 +43,16 @@ type AssetVersion struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type AuthIdentity struct {
+	ID        int64
+	UserID    int64
+	Provider  string
+	Subject   string
+	Email     *string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type Document struct {
 	ID                 int64
 	SiteID             int64
@@ -192,6 +202,16 @@ type LoginAttempt struct {
 	LockedUntil pgtype.Timestamptz
 }
 
+type LoginChallenge struct {
+	ID        int64
+	UserID    int64
+	Kind      string
+	Payload   string
+	Attempts  int32
+	ExpiresAt pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}
+
 type NewsletterCampaign struct {
 	ID          int64
 	SiteID      int64
@@ -305,6 +325,17 @@ type ObjectLiveRelation struct {
 	TargetType string
 	TargetID   int64
 	Position   int32
+}
+
+type Passkey struct {
+	ID         []byte
+	UserID     int64
+	PublicKey  []byte
+	SignCount  int64
+	Name       string
+	Transports []string
+	CreatedAt  pgtype.Timestamptz
+	LastUsedAt pgtype.Timestamptz
 }
 
 type PredefinedProperty struct {
@@ -459,19 +490,21 @@ type Translation struct {
 }
 
 type User struct {
-	ID           int64
-	Username     string
-	Email        string
-	PasswordHash string
-	DisplayName  string
-	Language     string
-	IsAdmin      bool
-	Active       bool
-	LastLoginAt  pgtype.Timestamptz
-	CreatedAt    pgtype.Timestamptz
-	UpdatedAt    pgtype.Timestamptz
-	Perspective  string
-	RailPinned   []byte
+	ID                    int64
+	Username              string
+	Email                 string
+	PasswordHash          string
+	DisplayName           string
+	Language              string
+	IsAdmin               bool
+	Active                bool
+	LastLoginAt           pgtype.Timestamptz
+	CreatedAt             pgtype.Timestamptz
+	UpdatedAt             pgtype.Timestamptz
+	Perspective           string
+	RailPinned            []byte
+	TwofaEmailEnabled     bool
+	PasswordLoginDisabled bool
 }
 
 type UserRole struct {

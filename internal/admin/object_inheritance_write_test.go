@@ -10,7 +10,7 @@ import (
 
 func TestAPIInheritedObjectWrites(t *testing.T) {
 	handler, auth, db, state := testState(t)
-	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestAPIInheritedObjectWrites(t *testing.T) {
 
 func TestAPIObjectInheritsAutomatically(t *testing.T) {
 	handler, auth, db, state := testState(t)
-	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}

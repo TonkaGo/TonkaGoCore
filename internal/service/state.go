@@ -93,6 +93,13 @@ type AppState struct {
 	// bricks) installed at startup; the translations API reinstalls
 	// them on demand.
 	TranslationCatalogs []core.Translation
+	// Security owns second-factor state (email OTP, passkey
+	// credentials, OIDC identity links); nil in tests without wiring.
+	Security *SecurityService
+	// Passkeys runs WebAuthn ceremonies; nil when unconfigured.
+	Passkeys *PasskeyService
+	// OIDC runs the OpenID Connect login flow; nil when unconfigured.
+	OIDC *OIDCService
 }
 
 // NewAppState wires the state; bricks and editables default to empty

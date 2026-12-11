@@ -73,7 +73,7 @@ func apiMap(t *testing.T, body any) map[string]any {
 func loggedInAPISession(t *testing.T, handler http.Handler) (string, string) {
 	t.Helper()
 	request := httptest.NewRequest(http.MethodPost, "/admin/api/v1/auth/login", strings.NewReader(
-		`{"username":"admin","password":"s3cret-password"}`))
+		`{"username":"admin","password":"Korrekt-Pferd-42-Batterie!"}`))
 	request.Header.Set("Content-Type", "application/json")
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
@@ -107,11 +107,11 @@ func responseCookies(t *testing.T, response *http.Response) string {
 
 func TestOwnProfileAndPassword(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "editor-password", "Editor", false)
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cookie, token := loginAs(t, handler, "editor", "editor-password")
+	cookie, token := loginAs(t, handler, "editor", "Korrekt-Pferd-42-Batterie!")
 	profile := map[string]any{"email": "new@example.com", "display_name": "New Name", "language": "en", "is_admin": true, "active": false}
 	if code, _ := apiRequest(t, handler, "", http.MethodPut, "/admin/api/v1/auth/me", "", profile); code != http.StatusForbidden {
 		t.Fatalf("anonymous profile = %d", code)
@@ -131,15 +131,15 @@ func TestOwnProfileAndPassword(t *testing.T) {
 		t.Fatalf("updated user = %+v, %v", updated, err)
 	}
 	if code, _ := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/auth/me/password", token,
-		map[string]any{"current_password": "wrong", "new_password": "new-password"}); code != http.StatusBadRequest {
+		map[string]any{"current_password": "wrong", "new_password": "Korrekt-Pferd-42-Batterie!"}); code != http.StatusBadRequest {
 		t.Fatalf("wrong current password = %d", code)
 	}
 	if code, _ := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/auth/me/password", token,
-		map[string]any{"current_password": "editor-password", "new_password": "short"}); code != http.StatusBadRequest {
+		map[string]any{"current_password": "Korrekt-Pferd-42-Batterie!", "new_password": "short"}); code != http.StatusBadRequest {
 		t.Fatalf("short password = %d", code)
 	}
 	request := httptest.NewRequest(http.MethodPost, "/admin/api/v1/auth/me/password",
-		strings.NewReader(`{"current_password":"editor-password","new_password":"new-password"}`))
+		strings.NewReader(`{"current_password":"Korrekt-Pferd-42-Batterie!","new_password":"Neues-Pferd-22-Sicher!"}`))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Cookie", cookie)
 	request.Header.Set("X-CSRF-Token", token)
@@ -164,17 +164,17 @@ func TestOwnProfileAndPassword(t *testing.T) {
 	if code, _ := apiRequest(t, handler, newCookie, http.MethodPut, "/admin/api/v1/auth/me", response.CSRFToken, profile); code != http.StatusOK {
 		t.Fatalf("new session = %d", code)
 	}
-	if _, err := auth.Login(db.Ctx, "editor", "new-password"); err != nil {
+	if _, err := auth.Login(db.Ctx, "editor", "Neues-Pferd-22-Sicher!"); err != nil {
 		t.Fatalf("new password login: %v", err)
 	}
-	if _, err := auth.Login(db.Ctx, "editor", "editor-password"); !errors.Is(err, service.ErrInvalidCredentials) {
+	if _, err := auth.Login(db.Ctx, "editor", "Korrekt-Pferd-42-Batterie!"); !errors.Is(err, service.ErrInvalidCredentials) {
 		t.Fatalf("old password login = %v", err)
 	}
 }
 
 func TestAPILoginAndSession(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 
@@ -240,7 +240,7 @@ func parseError(t *testing.T, body map[string]any) apiError {
 
 func TestAPIClassesLifecycle(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -338,11 +338,11 @@ func TestAPIClassesLifecycle(t *testing.T) {
 	}
 
 	// Non-admin without the permission → 403.
-	nonAdmin, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "editor-password", "Editor", false)
+	nonAdmin, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
 	if err != nil {
 		t.Fatalf("create editor: %v", err)
 	}
-	editorCookies, editorToken := loginAs(t, handler, "editor", "editor-password")
+	editorCookies, editorToken := loginAs(t, handler, "editor", "Korrekt-Pferd-42-Batterie!")
 	code, body = apiRequest(t, handler, editorCookies, http.MethodPost, "/admin/api/v1/classes", editorToken, map[string]any{
 		"name": "Denied", "definition": map[string]any{},
 	})
@@ -372,7 +372,7 @@ func loginAs(t *testing.T, handler http.Handler, username, password string) (str
 
 func TestAPIObjectsLifecycle(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)

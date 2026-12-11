@@ -61,7 +61,7 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 
 	// Assets carry a created_by FK, so a real user is needed.
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
@@ -205,7 +205,7 @@ func TestSVGUploadStoresSanitizedImageAsset(t *testing.T) {
 		t.Fatal(err)
 	}
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
-	user, err := auth.CreateUser(db.Ctx, "svg-admin", "svg-admin@example.com", "s3cret-password", "Admin", true)
+	user, err := auth.CreateUser(db.Ctx, "svg-admin", "svg-admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}

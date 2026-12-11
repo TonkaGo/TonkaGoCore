@@ -10,7 +10,7 @@ import (
 
 func TestAPIRoleLifecycle(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -28,12 +28,12 @@ func TestAPIRoleLifecycle(t *testing.T) {
 	// Non-admins cannot manage roles.
 	code, body := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
 		"username": "bob", "email": "bob@example.com", "display_name": "Bob",
-		"password": "bob-password", "language": "de", "is_admin": false,
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create user = %d, %v", code, body)
 	}
-	editorCookies, editorToken := loginAs(t, handler, "bob", "bob-password")
+	editorCookies, editorToken := loginAs(t, handler, "bob", "Korrekt-Pferd-42-Batterie!")
 	code, body = apiRequest(t, handler, editorCookies, http.MethodGet, "/admin/api/v1/roles", editorToken, nil)
 	if code != http.StatusForbidden || parseError(t, apiMap(t, body)).Error.Code != "forbidden" {
 		t.Fatalf("denied roles = %d, %v", code, body)

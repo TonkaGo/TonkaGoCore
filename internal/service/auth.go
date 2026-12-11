@@ -34,10 +34,27 @@ type AuthService struct {
 	// rateLimiter locks keys after repeated failures (optional, wired
 	// after construction).
 	rateLimiter *LoginRateLimiter
+	// passwordLoginDisabled turns the password step off globally
+	// (TONKAGO_PASSWORD_LOGIN_DISABLED); OIDC/passkey logins still
+	// work. Wired after construction from the runtime config.
+	passwordLoginDisabled bool
 }
 
 func NewAuthService(users UserStore, access AccessStore) *AuthService {
 	return &AuthService{users: users, access: access, dummyHash: dummyPasswordHash}
+}
+
+// SetPasswordLoginDisabled flips the global password-login switch
+// (TONKAGO_PASSWORD_LOGIN_DISABLED).
+func (s *AuthService) SetPasswordLoginDisabled(disabled bool) {
+	s.passwordLoginDisabled = disabled
+}
+
+// ErrPasswordLoginDisabled reports a refused password step (global or
+// per-user switch); the message stays generic for the login UI.
+var ErrPasswordLoginDisabled = &ValidationError{
+	Message: "Der Passwort-Login ist deaktiviert. Bitte melden Sie sich mit Single Sign-on oder Passkey an.",
+	Fields:  map[string][]string{"password": {"disabled"}},
 }
 
 // SetRateLimiter wires the login rate limiter (optional).
@@ -95,6 +112,10 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 		_, _ = VerifyPassword(password, s.dummyHash)
 		return core.User{}, ErrInactiveUser
 	}
+	if s.passwordLoginDisabled || user.PasswordLoginDisabled {
+		_, _ = VerifyPassword(password, s.dummyHash)
+		return core.User{}, ErrPasswordLoginDisabled
+	}
 	valid, err := VerifyPassword(password, user.PasswordHash)
 	if err != nil {
 		return core.User{}, err
@@ -118,6 +139,9 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 
 // CreateUser creates a user with a hashed password.
 func (s *AuthService) CreateUser(ctx context.Context, username, email, password, displayName string, isAdmin bool) (core.User, error) {
+	if err := DefaultPasswordPolicy.Validate(password, username, email); err != nil {
+		return core.User{}, err
+	}
 	passwordHash, err := HashPassword(password)
 	if err != nil {
 		return core.User{}, err
@@ -141,6 +165,9 @@ func (s *AuthService) ResetPassword(ctx context.Context, username, newPassword s
 	if user == nil {
 		return core.ErrNotFound
 	}
+	if err := DefaultPasswordPolicy.Validate(newPassword, user.Username, user.Email); err != nil {
+		return err
+	}
 	passwordHash, err := HashPassword(newPassword)
 	if err != nil {
 		return err
@@ -149,9 +176,6 @@ func (s *AuthService) ResetPassword(ctx context.Context, username, newPassword s
 }
 
 func (s *AuthService) ChangeOwnPassword(ctx context.Context, userID int64, currentPassword, newPassword string) error {
-	if len(newPassword) < 8 {
-		return &ValidationError{Message: "Das Passwort muss mindestens 8 Zeichen haben.", Fields: map[string][]string{"password": {"too_short"}}}
-	}
 	user, err := s.users.FindByID(ctx, userID)
 	if err != nil {
 		return err
@@ -168,6 +192,12 @@ func (s *AuthService) ChangeOwnPassword(ctx context.Context, userID int64, curre
 		if locked {
 			return ErrRateLocked(until)
 		}
+	}
+	if err := DefaultPasswordPolicy.Validate(newPassword, user.Username, user.Email); err != nil {
+		if policyErr, ok := err.(*PasswordPolicyError); ok {
+			return &ValidationError{Message: policyErr.Message, Fields: map[string][]string{"password": {policyErr.Code}}}
+		}
+		return err
 	}
 	valid, err := VerifyPassword(currentPassword, user.PasswordHash)
 	if err != nil {
@@ -192,6 +222,12 @@ func (s *AuthService) ChangeOwnPassword(ctx context.Context, userID int64, curre
 		s.rateLimiter.Clear(ctx, key)
 	}
 	return nil
+}
+
+// FindUserByUsername looks up a user by username (returns nil when
+// unknown); used by the passkey login begin step.
+func (s *AuthService) FindUserByUsername(ctx context.Context, username string) (*core.User, error) {
+	return s.users.FindByUsername(ctx, username)
 }
 
 // FindUser looks up a user by id.

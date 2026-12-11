@@ -969,3 +969,20 @@ studio;tree.search_in;Search in {name}
 studio;tree.show_links;Show links
 studio;objects.grid_in_folder;Folder: {path}
 studio;objects.grid_folder_clear;Show all objects
+studio;login.two_factor_hint;Second factor required. Enter the code from your email or use your passkey.
+studio;login.email_code;Email code
+studio;login.verify;Verify
+studio;login.with_passkey;Sign in with passkey
+studio;login.with_sso;Sign in with SSO
+studio;login.back;Back to sign-in
+studio;profile.password_policy_hint;At least 12 characters, three character classes mixed, no common password.
+studio;profile.security_title;Two-factor sign-in
+studio;profile.twofa_email;Email code at sign-in
+studio;profile.twofa_email_hint;After your password we send a code to your profile email. A passkey always works too.
+studio;profile.twofa_on;Email code enabled.
+studio;profile.twofa_off;Email code disabled.
+studio;profile.passkeys_title;Passkeys
+studio;profile.passkeys_empty;No passkeys registered yet.
+studio;profile.passkey_default_name;Passkey
+studio;profile.add_passkey;Add passkey
+studio;profile.passkey_added;Passkey registered.

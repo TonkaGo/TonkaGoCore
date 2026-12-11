@@ -7,7 +7,7 @@ import (
 
 func TestAPIUsersAdministration(t *testing.T) {
 	handler, auth, db := testHandler(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)
@@ -25,7 +25,7 @@ func TestAPIUsersAdministration(t *testing.T) {
 	// Create a second user.
 	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
 		"username": "bob", "email": "bob@example.com", "display_name": "Bob",
-		"password": "bob-password", "language": "de", "is_admin": false,
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d, %v", code, created)
@@ -59,13 +59,13 @@ func TestAPIUsersAdministration(t *testing.T) {
 	}
 
 	// Deactivated user cannot log in.
-	if _, err := loginExpect(t, handler, "bob", "bob-password", http.StatusUnauthorized); err != nil {
+	if _, err := loginExpect(t, handler, "bob", "Korrekt-Pferd-42-Batterie!", http.StatusUnauthorized); err != nil {
 		t.Fatalf("loginExpect: %v", err)
 	}
 
 	// Password reset plus reactivation lets Bob in again.
 	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users/2/password", token, map[string]any{
-		"password": "new-bob-password",
+		"password": "Korrekt-Pferd-42-Batterie!",
 	})
 	if code != http.StatusNoContent {
 		t.Fatalf("password reset = %d", code)
@@ -76,12 +76,12 @@ func TestAPIUsersAdministration(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("reactivation = %d", code)
 	}
-	if _, err := loginExpect(t, handler, "bob", "new-bob-password", http.StatusOK); err != nil {
+	if _, err := loginExpect(t, handler, "bob", "Korrekt-Pferd-42-Batterie!", http.StatusOK); err != nil {
 		t.Fatalf("loginExpect: %v", err)
 	}
 
 	// Non-admin without the permission is forbidden.
-	editorCookies, editorToken := loginAs(t, handler, "bob", "new-bob-password")
+	editorCookies, editorToken := loginAs(t, handler, "bob", "Korrekt-Pferd-42-Batterie!")
 	code, body = apiRequest(t, handler, editorCookies, http.MethodGet, "/admin/api/v1/users", editorToken, nil)
 	if code != http.StatusForbidden || parseError(t, apiMap(t, body)).Error.Code != "forbidden" {
 		t.Fatalf("denied list = %d, %v", code, body)

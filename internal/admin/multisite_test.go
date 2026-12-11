@@ -23,7 +23,7 @@ func TestMultipleHomesAndDomainFallback(t *testing.T) {
 	handler := http.NewServeMux()
 	handler.Handle("/admin/", adminHandler)
 	handler.Handle("/", web.Router(state, templates))
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookie, token := loggedInAPISession(t, handler)

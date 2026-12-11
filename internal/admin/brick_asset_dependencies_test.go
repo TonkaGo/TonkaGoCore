@@ -12,7 +12,7 @@ import (
 
 func TestAPIBrickAssetDependencies(t *testing.T) {
 	handler, auth, db, state := testState(t)
-	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}
 	cookies, token := loggedInAPISession(t, handler)

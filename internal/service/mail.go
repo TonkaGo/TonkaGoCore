@@ -94,6 +94,25 @@ func (s *MailService) DebugRedirectSource(ctx context.Context) ([]string, string
 	return recipients, "env", nil
 }
 
+// SendPlain sends one plain-text system message (security flows:
+// login codes). It runs through the same debug redirect and log as
+// document mail, so the studio mail log shows these sends too.
+func (s *MailService) SendPlain(ctx context.Context, to, subject, body string) error {
+	if !s.Enabled() {
+		return fmt.Errorf("smtp is not configured")
+	}
+	recipients, err := s.deliveryRecipients(ctx, []string{to})
+	if err != nil {
+		return err
+	}
+	message := mail.Message{
+		From: s.config.SMTPFrom, To: recipients, Subject: subject,
+		HTMLBody: "<pre style=\"white-space:pre-wrap;font-family:inherit\">" + html.EscapeString(body) + "</pre>",
+	}
+	_, err = s.deliver(ctx, nil, nil, message, true)
+	return err
+}
+
 // Enabled reports whether SMTP is configured (the studio shows the
 // send actions only then).
 func (s *MailService) Enabled() bool {
