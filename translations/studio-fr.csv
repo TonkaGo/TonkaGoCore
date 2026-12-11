@@ -216,8 +216,18 @@ studio;documents.pdf_preview_aria;Aperçu PDF {name}
 studio;documents.pick_asset;Choisir un asset
 studio;documents.pick_page;Choisir une page
 studio;documents.preview_size;Taille d'aperçu
+studio;documents.more;Plus
+studio;documents.open_new_window;Ouvrir dans une nouvelle fenêtre
+studio;documents.preview_new_window;Ouvrir l’aperçu dans une nouvelle fenêtre
+studio;documents.translation;Traduction
+studio;documents.translation_link_existing;Lier un document existant
+studio;documents.translation_open;Ouvrir la traduction
+studio;documents.translation_unlink;Délier le document existant
+studio;documents.translation_new;Nouveau document
+studio;documents.translation_new_empty;Vide
+studio;documents.translation_new_inherit;Hériter de ce document
 studio;documents.preview_title;Aperçu : {path}
-studio;documents.jump_to_id;Aller ? l’ID
+studio;documents.jump_to_id;Aller à l’ID
 studio;documents.locate_in_tree;Localiser dans l’arborescence
 studio;documents.reload_preview;Recharger l'aperçu
 studio;documents.show_editables;Afficher les éditables
