@@ -230,6 +230,8 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/documents/{id}/draft", apiGetDocumentDraft(state))
 	api.Delete("/documents/{id}/draft", apiWithCSRF(state, apiDeleteDocumentDraft(state)))
 	api.Get("/documents/{id}/versions", apiDocumentVersions(state))
+	api.Get("/documents/{id}/versions/{version}/preview", apiDocumentVersionPreview(state, templates))
+	api.Post("/documents/{id}/versions/{version}/publish", apiWithCSRF(state, apiPublishDocumentVersion(state)))
 	api.Post("/documents/{id}/restore", apiWithCSRF(state, apiRestoreDocumentVersion(state)))
 	api.Post("/documents/{id}/convert", apiWithCSRF(state, apiConvertDocument(state)))
 	api.Get("/documents/{id}/translations", apiDocumentTranslations(state))

@@ -273,6 +273,13 @@ studio;documents.this_document;ce document
 studio;documents.translations_section;Traductions
 studio;documents.unlink;Supprimer le lien
 studio;documents.version;Version
+studio;documents.version_kind_publish;Publié
+studio;documents.version_kind_save;Brouillon enregistré
+studio;documents.version_kind_unpublish;Dépublié
+studio;documents.version_live;En ligne
+studio;documents.publish_version_confirm;Publier la version {number} ?
+studio;documents.version_preview_loading;Chargement de l’aperçu…
+studio;documents.version_preview_failed;L’aperçu de cette version n’a pas pu être chargé.
 studio;documents.version_history;Historique des versions
 studio;documents.version_note;Note
 studio;documents.versions;Versions

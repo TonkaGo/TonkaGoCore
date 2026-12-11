@@ -273,6 +273,13 @@ studio;documents.this_document;dieses Dokument
 studio;documents.translations_section;Übersetzungen
 studio;documents.unlink;Verknüpfung aufheben
 studio;documents.version;Version
+studio;documents.version_kind_publish;Veröffentlicht
+studio;documents.version_kind_save;Entwurf gespeichert
+studio;documents.version_kind_unpublish;Depubliziert
+studio;documents.version_live;Live
+studio;documents.publish_version_confirm;Version {number} veröffentlichen?
+studio;documents.version_preview_loading;Vorschau wird geladen…
+studio;documents.version_preview_failed;Die Vorschau dieser Version konnte nicht geladen werden.
 studio;documents.version_history;Versionshistorie
 studio;documents.version_note;Notiz
 studio;documents.versions;Versionen

@@ -1139,32 +1139,12 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	if version == nil {
 		return 0, core.ErrNotFound
 	}
-	var snapshot map[string]any
-	if err := json.Unmarshal(version.Snapshot, &snapshot); err != nil {
-		return 0, fmt.Errorf("decode snapshot: %w", err)
-	}
-	raw, ok := snapshot["editables"]
-	if !ok {
-		return 0, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
-	}
-	editablesMap, ok := raw.(map[string]any)
-	if !ok {
-		return 0, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
-	}
-	editables := make([]core.DocumentEditable, 0, len(editablesMap))
-	for name, data := range editablesMap {
-		encoded, err := json.Marshal(data)
-		if err != nil {
-			return 0, fmt.Errorf("encode editable %s: %w", name, err)
-		}
-		editables = append(editables, core.DocumentEditable{Name: name, Data: encoded})
-	}
-	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+	// A restore writes a new save version; hooks veto it like a save.
+	// Snapshots predating the sanitizer are re-sanitized in decode.
+	editables, err := s.decodeVersionEditables(ctx, access, id, version)
+	if err != nil {
 		return 0, err
 	}
-	// A restore writes a new save version; hooks veto it like a save.
-	// Snapshots predating the sanitizer are re-sanitized here.
-	s.sanitizeEditables(editables)
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID); err != nil {
 		return 0, err
 	}
@@ -1192,6 +1172,87 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	}
 	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID)
 	return result.Number, nil
+}
+
+// decodeVersionEditables reads the editables of one snapshot version
+// (shared by preview and publish-version). Snapshot rows written
+// before the sanitizer existed are re-sanitized at use, exactly like
+// RestoreVersion.
+func (s *DocumentService) decodeVersionEditables(ctx context.Context, access core.UserAccess, id int64, version *versioning.Version) ([]core.DocumentEditable, error) {
+	var snapshot map[string]any
+	if err := json.Unmarshal(version.Snapshot, &snapshot); err != nil {
+		return nil, fmt.Errorf("decode snapshot: %w", err)
+	}
+	raw, ok := snapshot["editables"]
+	if !ok {
+		return nil, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
+	}
+	editablesMap, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
+	}
+	editables := make([]core.DocumentEditable, 0, len(editablesMap))
+	for name, data := range editablesMap {
+		encoded, err := json.Marshal(data)
+		if err != nil {
+			return nil, fmt.Errorf("encode editable %s: %w", name, err)
+		}
+		editables = append(editables, core.DocumentEditable{Name: name, Data: encoded})
+	}
+	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+		return nil, err
+	}
+	s.sanitizeEditables(editables)
+	return editables, nil
+}
+
+// VersionEditables returns the sanitized editables of one version for
+// the read-only version preview (can_view). Missing or malformed
+// snapshots are errors, never an empty list — a broken preview must
+// surface instead of silently showing the current state.
+func (s *DocumentService) VersionEditables(ctx context.Context, access core.UserAccess, id int64, number int) (*versioning.Version, []core.DocumentEditable, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if document == nil {
+		return nil, nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, nil, err
+	}
+	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
+		return nil, nil, fmt.Errorf("%w: nur Pages und Snippets haben Versionen mit Vorschau", core.ErrConflict)
+	}
+	version, err := s.versions.Get(ctx, core.ElementDocument, id, number)
+	if err != nil {
+		return nil, nil, err
+	}
+	if version == nil {
+		return nil, nil, core.ErrNotFound
+	}
+	editables, err := s.decodeVersionEditables(ctx, access, id, version)
+	if err != nil {
+		return nil, nil, err
+	}
+	return version, editables, nil
+}
+
+// PublishVersion publishes one old version directly (ReferenceCMS-style
+// "Veröffentlichen" on a version card): the snapshot becomes live in
+// one step. It reuses the regular publish path (rights, hooks,
+// validation, sanitizing) after restoring the snapshot into the
+// working draft, so a pre-publish hook veto aborts before anything
+// goes live.
+func (s *DocumentService) PublishVersion(ctx context.Context, access core.UserAccess, userID int64, id int64, number int) (int, error) {
+	if _, err := s.RestoreVersion(ctx, access, userID, id, number); err != nil {
+		return 0, err
+	}
+	editables, err := s.documents.ListEditablesDraft(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	return s.Publish(ctx, access, userID, id, editables)
 }
 
 // ListEditablesDraft exposes the working draft for the preview
