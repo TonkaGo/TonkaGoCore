@@ -125,7 +125,14 @@ ersetzt dabei alle tatsächlichen Empfänger. Bei unklarer SMTP-Bestätigung
 oder einem Logfehler nach SMTP-Annahme kann ein erneuter Versuch ein Duplikat
 erzeugen. Objektänderung und E-Mail-Versand bilden keine gemeinsame Transaktion.
 
-Weitere Objektänderungen und der Newsletter-Massenversand sind noch offen.
+Weitere Objektänderungen sind noch offen. Der Newsletter-Massenversand
+läuft über das TonkaGoNewsletter-Bundle (Empfängerauswahl, Kampagnen,
+Queue und Dispatcher in dessen Admin-Bereich).
+
+Area-Bricks können auch in kompilierten Bundles mitgeliefert werden
+(`bundle.BrickProvider`); ein Projekt-Ordner `bricks/<key>` in
+`TONKAGO_BRICKS_DIR` überschreibt den Bundle-Brick. Details in
+[`docs/bundles.md`](docs/bundles.md).
 Ein Controller wird im Projekt-Binary registriert; Änderungen erfordern
 einen Neubau. Konfiguration für Limits und vertrauenswürdige Proxys steht in
 `docs/deployment.md`.
@@ -139,9 +146,8 @@ Die Hauptdomain der Site muss eingerichtet sein. Einwilligungen sind pro
 Site und E-Mail-Adresse getrennt; die Bestätigungslinks gelten 48 Stunden.
 Bestätigung und Abmeldung erfolgen erst nach einem zusätzlichen Klick.
 Eine Debug-Umleitung auf eine andere Adresse wird für die Anmeldung
-abgewiesen, damit nur der tatsächliche Empfänger zustimmen kann. Getestete
-Grundlagen für Queue und Empfängerauswahl sind vorhanden, aber noch nicht
-mit der Bedienung und dem automatischen Newsletterversand verbunden.
+abgewiesen, damit nur der tatsächliche Empfänger zustimmen kann. Empfängerauswahl, Kampagnenstart und Versand laufen über das
+TonkaGoNewsletter-Bundle mit eigenem Studio-Arbeitsbereich.
 
 ## Tests
 
@@ -192,7 +198,8 @@ internal/store/      Repositories (sqlc/pgx), Migrator
 internal/service/    Use-Cases, Config, Rechteprüfungen
 internal/render/     Site-Templates (SSR)
 internal/admin/      JSON-API /admin/api/v1 + SPA-Auslieferung
-frontend/            TonkaGo-Studio (React + Vite + SCSS)
+studio/              TonkaGo-Studio (React + Vite + SCSS, Submodule)
+bundle/              Öffentliches Bundle-SDK für kompilierte Erweiterungen
 openapi/             API-Spezifikation (Source of Truth)
 migrations/          goose-Migrationen
 deploy/helm/         Kubernetes-Chart
