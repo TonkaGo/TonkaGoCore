@@ -31,8 +31,9 @@ func assetMap(asset core.Asset) map[string]any {
 		"checksum":   asset.Checksum,
 		"width":      asset.Width,
 		"height":     asset.Height,
-		"metadata":   metadata,
-		"updated_at": asset.UpdatedAt,
+		"metadata":    metadata,
+		"child_count": asset.ChildCount,
+		"updated_at":  asset.UpdatedAt,
 	}
 }
 

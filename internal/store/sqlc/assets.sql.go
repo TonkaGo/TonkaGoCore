@@ -32,6 +32,37 @@ func (q *Queries) AssetHasPublicReference(ctx context.Context, assetID int64) (b
 	return column_1, err
 }
 
+const countAssetChildCounts = `-- name: CountAssetChildCounts :many
+SELECT a.parent_id, count(*) AS count FROM assets a
+WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id = $1)
+GROUP BY a.parent_id
+`
+
+type CountAssetChildCountsRow struct {
+	ParentID *int64
+	Count    int64
+}
+
+func (q *Queries) CountAssetChildCounts(ctx context.Context, parentID *int64) ([]CountAssetChildCountsRow, error) {
+	rows, err := q.db.Query(ctx, countAssetChildCounts, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAssetChildCountsRow{}
+	for rows.Next() {
+		var i CountAssetChildCountsRow
+		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countAssetChildren = `-- name: CountAssetChildren :one
 SELECT count(*) FROM assets WHERE parent_id = $1
 `
@@ -59,6 +90,37 @@ func (q *Queries) CountAssetGrid(ctx context.Context, arg CountAssetGridParams) 
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countRootAssetChildCounts = `-- name: CountRootAssetChildCounts :many
+SELECT a.parent_id, count(*) AS count FROM assets a
+WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id IS NULL)
+GROUP BY a.parent_id
+`
+
+type CountRootAssetChildCountsRow struct {
+	ParentID *int64
+	Count    int64
+}
+
+func (q *Queries) CountRootAssetChildCounts(ctx context.Context) ([]CountRootAssetChildCountsRow, error) {
+	rows, err := q.db.Query(ctx, countRootAssetChildCounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountRootAssetChildCountsRow{}
+	for rows.Next() {
+		var i CountRootAssetChildCountsRow
+		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteAsset = `-- name: DeleteAsset :execrows

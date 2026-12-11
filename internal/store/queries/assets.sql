@@ -17,6 +17,16 @@ ORDER BY type DESC, filename;
 SELECT * FROM assets WHERE parent_id IS NULL
 ORDER BY type DESC, filename;
 
+-- name: CountAssetChildCounts :many
+SELECT a.parent_id, count(*) AS count FROM assets a
+WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id = $1)
+GROUP BY a.parent_id;
+
+-- name: CountRootAssetChildCounts :many
+SELECT a.parent_id, count(*) AS count FROM assets a
+WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id IS NULL)
+GROUP BY a.parent_id;
+
 -- name: CountAssetChildren :one
 SELECT count(*) FROM assets WHERE parent_id = $1;
 

@@ -9,6 +9,37 @@ import (
 	"context"
 )
 
+const countObjectChildCounts = `-- name: CountObjectChildCounts :many
+SELECT o.parent_id, count(*) AS count FROM objects o
+WHERE o.parent_id IN (SELECT s.id FROM objects s WHERE s.parent_id = $1)
+GROUP BY o.parent_id
+`
+
+type CountObjectChildCountsRow struct {
+	ParentID *int64
+	Count    int64
+}
+
+func (q *Queries) CountObjectChildCounts(ctx context.Context, parentID *int64) ([]CountObjectChildCountsRow, error) {
+	rows, err := q.db.Query(ctx, countObjectChildCounts, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountObjectChildCountsRow{}
+	for rows.Next() {
+		var i CountObjectChildCountsRow
+		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countObjectChildren = `-- name: CountObjectChildren :one
 SELECT count(*) FROM objects WHERE parent_id = $1
 `
@@ -46,6 +77,37 @@ func (q *Queries) CountObjectsOfClass(ctx context.Context, classID *int64) (int6
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countRootObjectChildCounts = `-- name: CountRootObjectChildCounts :many
+SELECT o.parent_id, count(*) AS count FROM objects o
+WHERE o.parent_id IN (SELECT s.id FROM objects s WHERE s.parent_id IS NULL)
+GROUP BY o.parent_id
+`
+
+type CountRootObjectChildCountsRow struct {
+	ParentID *int64
+	Count    int64
+}
+
+func (q *Queries) CountRootObjectChildCounts(ctx context.Context) ([]CountRootObjectChildCountsRow, error) {
+	rows, err := q.db.Query(ctx, countRootObjectChildCounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountRootObjectChildCountsRow{}
+	for rows.Next() {
+		var i CountRootObjectChildCountsRow
+		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const createObjectClass = `-- name: CreateObjectClass :one
