@@ -104,6 +104,8 @@ studio;common.actions;Actions
 studio;common.add;Ajouter
 studio;common.all;Tout
 studio;common.apply;Appliquer
+studio;common.previous_page;Page précédente
+studio;common.next_page;Page suivante
 studio;common.back;Retour
 studio;common.batch_failures;{count} sur {count2} non supprimés — {summary}
 studio;common.batch_more; (+{count} autres)
@@ -197,6 +199,9 @@ studio;documents.kind_email;E-mail
 studio;documents.kind_page;Page
 studio;documents.language;Langue
 studio;documents.link_drop_hint;Glissez une page/un asset ici ou sélectionnez-en un — l'ID est enregistré, le chemin est affiché.
+studio;documents.link_drop_failed;La cible n'a pas pu être appliquée.
+studio;documents.snippet_drop_failed;Le snippet n'a pas pu être appliqué.
+studio;documents.renderlet_drop_failed;L'élément n'a pas pu être appliqué.
 studio;documents.link_page;Lier une page …
 studio;documents.link_pick_asset;Cible du lien : choisir un asset
 studio;documents.link_pick_page;Cible du lien : choisir une page
@@ -677,6 +682,26 @@ studio;selector.pick_video;Sélectionner une vidéo
 studio;selector.remove_relation;Retirer la relation
 studio;selector.search_failed;Échec de la recherche
 studio;selector.search_placeholder;Rechercher (au moins 2 caractères) ou parcourir l'arborescence …
+studio;selector.search_assets_placeholder;Rechercher des assets par nom ou chemin …
+studio;selector.type_label;Type d'asset
+studio;selector.fixed_type_hint;Cet editable n'autorise que ce type.
+studio;rail.pin;Épingler à la barre latérale
+studio;rail.unpin;Désépingler de la barre latérale
+studio;rail.move_up;Déplacer vers le haut
+studio;rail.move_down;Déplacer vers le bas
+studio;selector.type_page;Pages
+studio;selector.type_snippet;Snippets
+studio;selector.type_link;Liens
+studio;selector.type_email;E-mails
+studio;selector.type_object;Objets
+studio;selector.type_folder;Dossiers
+studio;selector.preview_column;Aperçu
+studio;selector.name_column;Nom
+studio;selector.type_column;Type
+studio;selector.path_column;Chemin
+studio;selector.no_results;Aucun asset trouvé.
+studio;selector.page_of;Page {{page}} sur {{pages}} — {{total}} assets
+studio;selector.browse_tree;Parcourir l'arborescence
 studio;selector.unpublished;(non publié)
 studio;settings.autosave;Enregistrer automatiquement les documents
 studio;settings.autosave_hint;L'enregistrement automatique s'applique aux editables des pages et des snippets et crée actuellement des versions d'enregistrement.

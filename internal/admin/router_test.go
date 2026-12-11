@@ -58,7 +58,7 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 	if err != nil {
 		t.Fatalf("storage: %v", err)
 	}
-	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
+	assets := service.NewAssetService(store.NewAssets(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), binaryStore)
 	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(db.Queries()))
 	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets, documents, thumbnails)
 	state.Roles = store.NewRoles(db.Queries())
@@ -103,7 +103,7 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 		return user.Username, nil
 	}), loader)
 	state.FieldCollections = service.NewFieldCollectionService(store.NewFieldCollections(db.Queries()))
-	state.Dependencies = service.NewDependenciesService(store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), store.NewObjects(db.Pool, db.Queries())))
+	state.Dependencies = service.NewDependenciesService(store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), store.NewObjects(db.Pool, db.Queries())))
 	state.Dependencies.SetObjectService(objects)
 	state.Dependencies.SetTreeServices(documents, assets)
 	objects.SetCollectionStore(store.NewFieldCollections(db.Queries()))

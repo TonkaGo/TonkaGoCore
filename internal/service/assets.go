@@ -45,6 +45,7 @@ type AssetTreeStore interface {
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
 	Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error)
 	MoveAsset(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
+	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error)
 	Delete(ctx context.Context, id int64) error
 	// DeleteSubtree removes the whole subtree in one transaction
@@ -368,6 +369,13 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 	if err := requireRight(access, core.ElementAsset, parentPathOfAsset(parentID, path), core.RightCreate); err != nil {
 		return core.Asset{}, err
 	}
+	// Folder uploads recreate the tree per file: an already existing
+	// folder at this path is a conflict, never a raw DB error.
+	if existing, err := s.assets.GetByPath(ctx, path); err != nil {
+		return core.Asset{}, err
+	} else if existing != nil {
+		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, path)
+	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, 0, path, userID); err != nil {
 		return core.Asset{}, err
 	}
@@ -439,6 +447,9 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 	}
 	if strings.HasPrefix(mimeType, "text/html") {
 		return core.Asset{}, &ValidationError{Message: "HTML-Dateien dürfen nicht hochgeladen werden.", Fields: map[string][]string{"file": {"blocked_content"}}}
+	}
+	if err := validateUploadContent(buffered, mimeType); err != nil {
+		return core.Asset{}, err
 	}
 
 	ext := filenameExtension(filename)
@@ -565,6 +576,48 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 // Move moves an asset below a new parent folder; locked assets refuse
 // the move, cycles are refused and the subtree paths update in one
 // transaction.
+// Reorder writes the sibling order of one parent's children (drag &
+// drop sorting in the asset tree / gallery folders): ids in the new
+// order get sort_index 0..n in one transaction. Locked assets refuse;
+// every id must belong to the parent. Folders stay grouped above
+// files (the list queries order folders first, then sort_index), so
+// a gallery's image sequence is exactly the dragged order.
+func (s *AssetService) Reorder(ctx context.Context, access core.UserAccess, parentID *int64, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	path := "/"
+	if parentID != nil {
+		parent, err := s.assets.Get(ctx, *parentID)
+		if err != nil {
+			return err
+		}
+		if parent == nil {
+			return core.ErrNotFound
+		}
+		if parent.Type != core.AssetTypeFolder {
+			return fmt.Errorf("%w: Ziel ist für diese Aktion ungeeignet", core.ErrConflict)
+		}
+		path = parent.Path
+	}
+	if err := requireRight(access, core.ElementAsset, path, core.RightSave); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		asset, err := s.assets.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if asset == nil {
+			return core.ErrNotFound
+		}
+		if asset.Locked {
+			return fmt.Errorf("%w: Asset %s ist gesperrt", core.ErrConflict, asset.Filename)
+		}
+	}
+	return s.assets.Reorder(ctx, parentID, ids)
+}
+
 func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int64, parentID *int64) (core.Asset, error) {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
@@ -971,6 +1024,78 @@ func validateUploadExtension(filename string) error {
 		return &ValidationError{
 			Message: "Dateien mit ausführbarem Inhalt (.php, .js, .html, …) dürfen nicht hochgeladen werden.",
 			Fields:  map[string][]string{"file": {"blocked_extension"}},
+		}
+	}
+	// Double extensions (file.php.txt, file.txt.php) must not smuggle
+	// a blocked type past the final suffix check: any blocked segment
+	// anywhere in the name refuses the upload.
+	for _, segment := range strings.Split(strings.ToLower(filename), ".") {
+		if blockedUploadExtensions[segment] {
+			return &ValidationError{
+				Message: "Dateien mit ausführbarem Inhalt (.php, .js, .html, …) dürfen nicht hochgeladen werden.",
+				Fields:  map[string][]string{"file": {"blocked_extension"}},
+			}
+		}
+	}
+	return nil
+}
+
+// validateUploadContent refuses uploads whose bytes look like code or
+// markup, regardless of the filename: native executables (MZ/ELF/
+// Mach-O/zip-jar magic), shebang scripts, server-page markers
+// (ASP/JSP/PHP) and HTML documents. Runs on the buffered upload
+// before anything is stored; SVG is sanitized separately before this
+// check in the upload path and is exempt only when already clean.
+func validateUploadContent(buffered []byte, mimeType string) error {
+	blocked := func() error {
+		return &ValidationError{
+			Message: "Dateien mit ausführbarem Inhalt dürfen nicht hochgeladen werden.",
+			Fields:  map[string][]string{"file": {"blocked_content"}},
+		}
+	}
+	if len(buffered) >= 2 && buffered[0] == 'M' && buffered[1] == 'Z' {
+		return blocked()
+	}
+	if len(buffered) >= 4 && buffered[0] == 0x7f && buffered[1] == 'E' && buffered[2] == 'L' && buffered[3] == 'F' {
+		return blocked()
+	}
+	if len(buffered) >= 4 {
+		magic := buffered[:4]
+		// Mach-O 32/64-bit, both byte orders.
+		if (magic[0] == 0xfe && magic[1] == 0xed && magic[2] == 0xfa && (magic[3] == 0xce || magic[3] == 0xcf)) ||
+			(magic[3] == 0xfe && magic[2] == 0xed && magic[1] == 0xfa && (magic[0] == 0xce || magic[0] == 0xcf)) {
+			return blocked()
+		}
+		// ZIP containers (jar/apk are zip-based, office macro files
+		// too): only genuine Office Open XML documents pass, checked
+		// by their specific MIME type; generic zip / jar / apk payloads
+		// are refused regardless of the filename.
+		if magic[0] == 'P' && magic[1] == 'K' && magic[2] == 3 && magic[3] == 4 {
+			switch mimeType {
+			case "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+				"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				"application/vnd.openxmlformats-officedocument.presentationml.presentation":
+				// allowed below
+			default:
+				return blocked()
+			}
+		}
+	}
+	head := buffered
+	if len(head) > 8192 {
+		head = head[:8192]
+	}
+	text := strings.ToLower(string(head))
+	trimmed := strings.TrimLeft(string(head), " \t\r\n\ufeff")
+	if strings.HasPrefix(trimmed, "#!") {
+		return blocked()
+	}
+	if strings.HasPrefix(mimeType, "text/html") {
+		return blocked()
+	}
+	for _, marker := range []string{"<?php", "<%=", "<%@", "<script", "<html", "<!doctype html", "javascript:"} {
+		if strings.Contains(text, marker) {
+			return blocked()
 		}
 	}
 	return nil

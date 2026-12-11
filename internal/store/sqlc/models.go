@@ -25,6 +25,7 @@ type Asset struct {
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
 	Locked     bool
+	SortIndex  int32
 }
 
 type AssetVersion struct {
@@ -470,6 +471,7 @@ type User struct {
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
 	Perspective  string
+	RailPinned   []byte
 }
 
 type UserRole struct {

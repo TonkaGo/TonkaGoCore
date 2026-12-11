@@ -104,6 +104,8 @@ studio;common.actions;Actions
 studio;common.add;Add
 studio;common.all;All
 studio;common.apply;Apply
+studio;common.previous_page;Previous page
+studio;common.next_page;Next page
 studio;common.back;Back
 studio;common.batch_failures;{count} of {count2} not deleted — {summary}
 studio;common.batch_more; (+{count} more)
@@ -197,6 +199,9 @@ studio;documents.kind_email;E-mail
 studio;documents.kind_page;Page
 studio;documents.language;Language
 studio;documents.link_drop_hint;Drag a page/asset in here or select one — the ID is stored, the path is displayed.
+studio;documents.link_drop_failed;The target could not be applied.
+studio;documents.snippet_drop_failed;The snippet could not be applied.
+studio;documents.renderlet_drop_failed;The element could not be applied.
 studio;documents.link_page;Link page …
 studio;documents.link_pick_asset;Link target: select asset
 studio;documents.link_pick_page;Link target: select page
@@ -677,6 +682,26 @@ studio;selector.pick_video;Select video
 studio;selector.remove_relation;Remove relation
 studio;selector.search_failed;Search failed
 studio;selector.search_placeholder;Search (at least 2 characters) or browse the tree …
+studio;selector.search_assets_placeholder;Search assets by name or path …
+studio;selector.type_label;Asset type
+studio;selector.fixed_type_hint;This editable only allows this type.
+studio;rail.pin;Pin to sidebar
+studio;rail.unpin;Unpin from sidebar
+studio;rail.move_up;Move up
+studio;rail.move_down;Move down
+studio;selector.type_page;Pages
+studio;selector.type_snippet;Snippets
+studio;selector.type_link;Links
+studio;selector.type_email;E-mails
+studio;selector.type_object;Objects
+studio;selector.type_folder;Folders
+studio;selector.preview_column;Preview
+studio;selector.name_column;Name
+studio;selector.type_column;Type
+studio;selector.path_column;Path
+studio;selector.no_results;No assets found.
+studio;selector.page_of;Page {{page}} of {{pages}} — {{total}} assets
+studio;selector.browse_tree;Browse tree instead
 studio;selector.unpublished;(unpublished)
 studio;settings.autosave;Save documents automatically
 studio;settings.autosave_hint;Automatic saving applies to editables in pages and snippets and currently creates save versions.

@@ -43,7 +43,7 @@ func TestBrickElementSettingsValidationAndLifecycle(t *testing.T) {
 	classes := store.NewObjectClasses(db.Queries())
 	objects := NewObjectService(store.NewObjects(db.Pool, db.Queries()), store.NewVersions(db.Queries()), classes)
 	documents := NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
-	documents.SetBrickAssets(NewAssetService(store.NewAssets(db.Queries()), nil, nil))
+	documents.SetBrickAssets(NewAssetService(store.NewAssets(db.Pool, db.Queries()), nil, nil))
 	documents.SetBrickObjects(objects, NewClassService(classes))
 	field := core.BrickField{Name: "target", Type: "element", Allowed: []string{"asset", "object"},
 		AllowedAssetTypes: []string{"image"}, AllowedObjectTypes: []string{"object"}, AllowedClasses: []string{"selectorclass"}}

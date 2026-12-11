@@ -45,7 +45,7 @@ deskriptive Schicht** (JSON/Go-Descriptoren, wie `brick.json`).
 
 | Erweiterung | Mechanismus |
 |---|---|
-| Bundle (kompiliert, `WithBundle`) | Manifest + `AdminHandler`, optionale Interfaces: `HookProvider`, `WorkerProvider`, `PublicRouteProvider`, `MigrationProvider`, `HostAware` |
+| Bundle (kompiliert, `WithBundle`) | Manifest + `AdminHandler`, optionale Interfaces: `HookProvider`, `WorkerProvider`, `PublicRouteProvider`, `MigrationProvider`, `HostAware`, `BrickProvider` (eigene Bricks im Binary; Projekt-`bricks/<key>` überschreibt) |
 | Host-Zugriff | `bundle.Host` (öffentliches Paket `bundle`): rechte-scopedes Objekt-Lesen/Schreiben, `Can`, Klassen, Mails — kein `*AppState` |
 | Lebenszyklus-Hooks | `internal/hooks`-Registry; `WithHook(...)` und/oder `HookProvider`; Events `Kind×Action` (create/save/publish/unpublish/delete/move/rename) |
 | Objekt-Feldtypen | Öffentliche `tonkago.RegisterFieldType`-API; Deskriptor `{name, label, group, editor_kind, requires_options}` über `/admin/api/v1/fieldtypes` |
@@ -876,7 +876,7 @@ Request GET /de/ueber-uns
 - **Optional später:** TOTP-Zwei-Faktor-Authentifizierung.
 - **Rich-Text:** Beim **Speichern** mit `bluemonday` bereinigen (Erlaubnisliste von Tags/Attributen/Protokollen), nicht erst bei der Ausgabe.
 - **Template-Escaping:** `html/template` escaped kontextabhängig. Die Typen `template.HTML`, `template.JS`, `template.URL` usw. werden nur für bereits bereinigte Werte verwendet und in Code-Reviews gesondert geprüft.
-- **Uploads:** Inhaltsbasierte Typprüfung, Größenlimit, zufällige Storage-Keys, **keine** vom Benutzer kontrollierten Dateipfade im Dateisystem (Path-Traversal ausschließen, `filepath.Clean` allein reicht nicht).
+- **Uploads:** Inhaltsbasierte Typprüfung, Größenlimit, zufällige Storage-Keys, **keine** vom Benutzer kontrollierten Dateipfade im Dateisystem (Path-Traversal ausschließen, `filepath.Clean` allein reicht nicht). Schadcode-Schutz ist zweistufig und gilt für alle Upload-Wege (Einzel-, Chunk-, Replace- und Ordner-Upload): (1) Erweiterungs-Blockliste (inkl. Doppel-Endungen wie `job.php.txt`); (2) Inhaltsprüfung der gepufferten Bytes (`validateUploadContent`): native Executable-Magic (MZ/ELF/Mach-O), generische ZIP/JAR/APK-Container (nur echte Office-Open-XML-Typen passieren), Shebang-Skripte und Server-/HTML-Marker (`<?php`, `<%`, `<script`, `javascript:`) werden abgewiesen. SVG bleibt sanitisiert erlaubt.
 - **Auslieferung von Uploads:** `X-Content-Type-Options: nosniff`, passende `Content-Disposition` für nicht-darstellbare Typen.
 - **Header:** CSP (restriktiv, Editor-iframe ausgenommen und gesondert abgesichert), `X-Frame-Options`/`frame-ancestors` nur für die Admin-Origin erlaubt, HSTS (am Reverse Proxy), `Referrer-Policy`.
 - **SQL:** Ausschließlich parametrisierte Queries über `sqlc`/`pgx`. Kein String-Bauen mit Benutzereingaben (auch nicht für `ORDER BY`; dort Erlaubnisliste).

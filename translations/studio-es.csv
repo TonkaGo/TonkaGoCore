@@ -104,6 +104,8 @@ studio;common.actions;Acciones
 studio;common.add;Añadir
 studio;common.all;Todos
 studio;common.apply;Aplicar
+studio;common.previous_page;Página anterior
+studio;common.next_page;Página siguiente
 studio;common.back;Atrás
 studio;common.batch_failures;{count} de {count2} no eliminados — {summary}
 studio;common.batch_more; (+{count} más)
@@ -197,6 +199,9 @@ studio;documents.kind_email;Correo
 studio;documents.kind_page;Página
 studio;documents.language;Idioma
 studio;documents.link_drop_hint;Arrastra aquí una página/un asset o selecciónalo — se guarda el ID y se muestra la ruta.
+studio;documents.link_drop_failed;No se pudo aplicar el destino.
+studio;documents.snippet_drop_failed;No se pudo aplicar el snippet.
+studio;documents.renderlet_drop_failed;No se pudo aplicar el elemento.
 studio;documents.link_page;Vincular página …
 studio;documents.link_pick_asset;Destino del enlace: elegir asset
 studio;documents.link_pick_page;Destino del enlace: elegir página
@@ -677,6 +682,26 @@ studio;selector.pick_video;Seleccionar vídeo
 studio;selector.remove_relation;Quitar relación
 studio;selector.search_failed;Error en la búsqueda
 studio;selector.search_placeholder;Buscar (mínimo 2 caracteres) o explorar el árbol …
+studio;selector.search_assets_placeholder;Buscar assets por nombre o ruta …
+studio;selector.type_label;Tipo de asset
+studio;selector.fixed_type_hint;Este editable solo permite este tipo.
+studio;rail.pin;Fijar a la barra lateral
+studio;rail.unpin;Desfijar de la barra lateral
+studio;rail.move_up;Mover arriba
+studio;rail.move_down;Mover abajo
+studio;selector.type_page;Páginas
+studio;selector.type_snippet;Snippets
+studio;selector.type_link;Enlaces
+studio;selector.type_email;Correos
+studio;selector.type_object;Objetos
+studio;selector.type_folder;Carpetas
+studio;selector.preview_column;Vista previa
+studio;selector.name_column;Nombre
+studio;selector.type_column;Tipo
+studio;selector.path_column;Ruta
+studio;selector.no_results;No se encontraron assets.
+studio;selector.page_of;Página {{page}} de {{pages}} — {{total}} assets
+studio;selector.browse_tree;Explorar el árbol
 studio;selector.unpublished;(sin publicar)
 studio;settings.autosave;Guardar documentos automáticamente
 studio;settings.autosave_hint;El guardado automático se aplica a los editables de páginas y snippets y crea actualmente versiones de guardado.

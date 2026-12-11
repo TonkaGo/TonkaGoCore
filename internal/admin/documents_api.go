@@ -40,6 +40,38 @@ func documentMap(document core.Document) map[string]any {
 	}
 }
 
+// apiDocumentGrid serves the studio document grid: all documents
+// recursively, search (key/path/nav name) and type filter, ordered
+// by path, paginated. Backs the global element selector search.
+func apiDocumentGrid(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		query := r.URL.Query()
+		page, _ := strconv.Atoi(query.Get("page"))
+		perPage, _ := strconv.Atoi(query.Get("per_page"))
+		grid, err := state.Documents.Grid(r.Context(), access,
+			query.Get("q"), query.Get("type"), page, perPage)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(grid.Items))
+		for _, document := range grid.Items {
+			rows = append(rows, documentMap(document))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"items":    rows,
+			"page":     grid.Page,
+			"per_page": grid.PerPage,
+			"total":    grid.Total,
+			"pages":    grid.Pages,
+		})
+	}
+}
+
 func apiListDocuments(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)

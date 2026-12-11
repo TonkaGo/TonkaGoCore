@@ -30,7 +30,7 @@ func TestAPIDeleteWaitsForObjectReference(t *testing.T) {
 		VALUES ('source', '/source', 'object', '{}') RETURNING id`).Scan(&objectID); err != nil {
 		t.Fatal(err)
 	}
-	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Queries()), store.NewObjects(db.Pool, db.Queries()))
+	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), store.NewObjects(db.Pool, db.Queries()))
 	state.Dependencies = service.NewDependenciesService(dependencies)
 	tx, err := db.Pool.Begin(ctx)
 	if err != nil {

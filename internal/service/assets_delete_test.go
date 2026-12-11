@@ -18,7 +18,7 @@ func TestAssetDeleteRemovesWholeSubtree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("storage: %v", err)
 	}
-	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
+	assets := service.NewAssetService(store.NewAssets(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), binaryStore)
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
 	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true)
 	if err != nil {

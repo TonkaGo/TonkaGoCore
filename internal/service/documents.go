@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"net/url"
 	"regexp"
@@ -27,6 +28,8 @@ type DocumentTreeStore interface {
 	ListChildren(ctx context.Context, parentID int64) ([]core.Document, error)
 	ListRoots(ctx context.Context) ([]core.Document, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
+	SearchGrid(ctx context.Context, term, typeFilter string, limit, offset int32) ([]core.Document, error)
+	CountGrid(ctx context.Context, term, typeFilter string) (int64, error)
 	UpdateSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error)
 	Rename(ctx context.Context, id int64, key, path string) (core.Document, error)
 	MoveDocument(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
@@ -212,6 +215,59 @@ func (s *DocumentService) emitEvent(event events.Event) {
 // ListSites returns the configured sites (multi-site).
 func (s *DocumentService) ListSites(ctx context.Context) ([]core.Site, error) {
 	return s.documents.ListSites(ctx)
+}
+
+// DocumentGrid is one page of the studio document grid with
+// pagination metadata.
+type DocumentGrid struct {
+	Items   []core.Document
+	Page    int
+	PerPage int
+	Total   int64
+	Pages   int
+}
+
+// Grid returns the studio document grid: all documents (recursively),
+// search and type filter, ordered by path, paginated. Rows outside
+// the caller's view rights are dropped before pagination. Requires
+// can_list at the root.
+func (s *DocumentService) Grid(ctx context.Context, access core.UserAccess, term, typeFilter string, page, perPage int) (DocumentGrid, error) {
+	if err := requireRight(access, core.ElementDocument, "/", core.RightList); err != nil {
+		return DocumentGrid{}, err
+	}
+	if perPage < 1 {
+		perPage = 25
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	if page < 1 {
+		page = 1
+	}
+	matched, err := s.documents.SearchGrid(ctx, term, typeFilter, math.MaxInt32, 0)
+	if err != nil {
+		return DocumentGrid{}, err
+	}
+	allowed := make([]core.Document, 0, len(matched))
+	for _, item := range matched {
+		if access.Allows(core.ElementDocument, item.Path, core.RightView) {
+			allowed = append(allowed, item)
+		}
+	}
+	total := len(allowed)
+	start := (page - 1) * perPage
+	if start > total {
+		start = total
+	}
+	end := start + perPage
+	if end > total {
+		end = total
+	}
+	pages := total / perPage
+	if total%perPage > 0 {
+		pages++
+	}
+	return DocumentGrid{Items: allowed[start:end], Page: page, PerPage: perPage, Total: int64(total), Pages: pages}, nil
 }
 
 // ListRoots returns the root documents.
@@ -2067,6 +2123,15 @@ func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess
 	}
 	if site == nil {
 		return core.Site{}, core.ErrNotFound
+	}
+	// The topmost home (path "/" of the effective default site) is
+	// protected: its home status cannot be removed via the API.
+	if update.ClearRootDocument && site.RootDocumentID != nil {
+		if def, err := s.DefaultSite(ctx); err == nil && def != nil && def.ID == site.ID && site.IsDefault {
+			if root, err := s.documents.Get(ctx, *site.RootDocumentID); err == nil && root != nil && root.Path == "/" {
+				return core.Site{}, fmt.Errorf("%w: die oberste Startseite kann nicht entfernt werden", core.ErrConflict)
+			}
+		}
 	}
 	if update.RootDocumentID != nil {
 		document, err := s.Get(ctx, access, *update.RootDocumentID)

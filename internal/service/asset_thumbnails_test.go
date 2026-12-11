@@ -57,7 +57,7 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("storage: %v", err)
 	}
-	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
+	assets := service.NewAssetService(store.NewAssets(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), binaryStore)
 
 	// Assets carry a created_by FK, so a real user is needed.
 	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
@@ -209,7 +209,7 @@ func TestSVGUploadStoresSanitizedImageAsset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assets := service.NewAssetService(store.NewAssets(db.Queries()), store.NewAssets(db.Queries()), binaryStore)
+	assets := service.NewAssetService(store.NewAssets(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), binaryStore)
 	input := `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24" onload="alert(1)"><script>alert(2)</script><rect width="32" height="24"/></svg>`
 	uploaded, err := assets.Upload(db.Ctx, adminAccess(), user.ID, nil, "safe.svg", strings.NewReader(input))
 	if err != nil {

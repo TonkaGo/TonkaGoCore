@@ -52,7 +52,7 @@ func newFixtures(t *testing.T) fixtures {
 	}
 	objectService := service.NewObjectService(objects, versions, classes)
 	objectService.SetDefaultLanguageProvider(languages)
-	objectService.SetRelationTargets(store.NewAssets(queries), store.NewDocuments(db.Pool, queries))
+	objectService.SetRelationTargets(store.NewAssets(db.Pool, queries), store.NewDocuments(db.Pool, queries))
 	return fixtures{
 		db:       db,
 		classes:  service.NewClassServiceWithMigration(classes, objects),
@@ -521,7 +521,7 @@ func TestMixedRelationsValidateAndMirror(t *testing.T) {
 		{"name":"image","type":"asset","allowed":["image"]},
 		{"name":"images","type":"assets","allowed":["image"]}
 	]}`)
-	assets := store.NewAssets(f.db.Queries())
+	assets := store.NewAssets(f.db.Pool, f.db.Queries())
 	image, err := assets.Create(ctx, core.NewAsset{Filename: "image", Path: "/image", Type: core.AssetTypeImage, Metadata: json.RawMessage(`{}`)})
 	if err != nil {
 		t.Fatal(err)

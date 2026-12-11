@@ -37,7 +37,7 @@ func TestBrickFolderImagesDirectAndAuthorized(t *testing.T) {
 		VALUES ($1, 'file.pdf', '/gallery/file.pdf', 'document')`, folderID); err != nil {
 		t.Fatal(err)
 	}
-	assets := NewAssetService(store.NewAssets(db.Queries()), nil, nil)
+	assets := NewAssetService(store.NewAssets(db.Pool, db.Queries()), nil, nil)
 	access := core.UserAccess{Workspaces: []core.WorkspaceGrant{
 		{RoleID: 1, ElementType: core.ElementAsset, PathPrefix: "/gallery", Rights: core.PathRights{View: true, List: true}},
 		{RoleID: 1, ElementType: core.ElementAsset, PathPrefix: "/gallery/hidden.jpg", Rights: core.PathRights{}},

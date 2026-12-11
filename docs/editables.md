@@ -29,7 +29,70 @@ Variable wie `{{ $asset := .Doc.Asset }}` vor der Schleife.
 Checkbox, Multiselect, Table, Numeric, Date, PDF, Video, Snippet, Renderlet,
 Block und ScheduledBlock sind in diesem Core-Stand keine bereitgestellten
 Editable-Methoden. Vorhandene Studio-Bausteine dafür bedeuten noch keine
-vollständige Core-Unterstützung.
+vollständige Core-Unterstützung. Werden passende Custom-Typen mit den
+Schlüsseln `core/checkbox`, `core/multiselect`, `core/table`, `core/numeric`,
+`core/date`, `core/pdf`, `core/video`, `core/snippet`, `core/renderlet`,
+`core/relation`, `core/relations` und `core/block` registriert (siehe
+„Eigene Editable-Typen“), platziert `{{ .Doc.Editable.Custom "core/video" "name" }}`
+und das Studio bindet das jeweilige Widget an den Marker (das Studio
+erkennt die Typen an `data-tonkago-type="core/…"`).
+
+## Darstellung im Studio (ReferenceCMS-Abgleich)
+
+Im Editmode folgen die Felder der ruhigen ReferenceCMS-Darstellung:
+
+- Text-, Textarea- und WYSIWYG-Felder stehen in der Seitentypografie
+  ohne sichtbaren Kasten; eine dezente gestrichelte Umrandung und das
+  Feldname-Label erscheinen erst bei Hover/Fokus. Mit dem Auge-Schalter
+  („Editables anzeigen“) gilt dasselbe Verhalten in der Vorschau.
+- Leere Bild-, Video- und PDF-Felder sind helle, gestrichelte
+  Drop-Zonen (Icon über einer Textzeile: „Hochladen, hinzufügen oder
+  Bild direkt hier ablegen“, „Klicken, um ein Video hinzuzufügen“,
+  „Dokument-Asset hier ablegen“). Ein Klick öffnet die
+  Elementauswahl, Ziehen und Ablegen aus dem Asset-Baum füllt das
+  Feld; das •••-Menü oben rechts bietet Suche, Upload (nur Bild),
+  Crop/Marker (nur Bild), Öffnen/Im Baum (nur Bild) und Leeren.
+  Ein leeres Video zeigt **keinen** leeren Player – der Player mit
+  Standbild (`preload="metadata"`) erscheint erst mit gesetztem Video.
+- Snippet- und Renderlet-Zonen („Snippet hier ablegen“,
+  „Element hier ablegen“) öffnen per Klick die Auswahl; gefüllt
+  zeigen sie Statuszeile plus •••-Menü (Suche/Leeren). Beide
+  Zonen nehmen Elemente auch per Drag-and-Drop aus den Bäumen
+  entgegen: Snippet nur Snippet-Dokumente (als `document_id`
+  gespeichert, wie die Auswahl), Renderlet Dokumente und Objekte
+  (Ordner werden abgewiesen) – jeweils mit derselben Validierung
+  wie die Auswahl.
+- Das Bildmenü (•••) bietet bei gesetztem Bild Zuschneiden und
+  Marker/Hotspots als Dialoge mit Bildvorschau (Ziehen zum
+  Zuschneiden bzw. Marker setzen/Hotspot zeichnen, Name/Titel/
+  Link je Overlay, Entfernen, Übernehmen speichert `crop`/
+  `hotspots`/`marker` im Editable), Öffnen (Asset-Tab) und
+  „Im Baum“ – das wechselt die Sidebar in den Asset-Baum,
+  klappt den Pfad auf und hebt das Asset hervor.
+- Link-Felder nehmen interne Elemente per Drag-and-Drop aus den
+  Bäumen entgegen (Dokument/Asset): Das Ziel wird mit derselben
+  internen URL gefüllt und validiert wie bei der Auswahl im Dialog
+  (`/_tonkago/document/<id>` bzw. `/asset/<id>`). Externe
+  `https://`-Ziele werden weiterhin im Bearbeitungsdialog getippt;
+  die bestehende Eingabe- und Auswahlfunktion bleibt unverändert.
+  Die Drop-Handler der übrigen Felder (Bilder, Bricks, Areas,
+  ReferenceInput) sind davon nicht betroffen.
+- Das Auswahlfenster ist global für Seiten, Assets und Objekte
+  aufgebaut (eine Tabelle mit Vorschau/Icon, Name, Typ und Pfad,
+  Suche, Typ-Select und Pagination über die Grid-Endpunkte
+  `/documents/grid`, `/assets/grid`, `/objects/grid`; der Baum
+  bleibt als Navigation darunter). Die Typ-Filter der einzelnen
+  Editables sind fest gesetzt und lassen sich im Auswahlfenster
+  nicht aufweichen: Video-Editable nur `video`, Bild-Editable nur
+  `image`, PDF-Editable nur `document`, Snippet-Editable nur
+  `snippet`, Link-Ziel bei Dokumenten nur `page`/`link`. Ist ein
+  Picker auf genau einen Typ beschränkt, zeigt der Typ-Select nur
+  diese Option und ist gesperrt; die Auswahl-Validierung (Typ und
+  Rechte) greift beim Übernehmen wie bisher.
+- Der Auge-Schalter („Editables anzeigen“) umrandet bei aktivem
+  Zustand alle Editables gestrichelt und zeigt ihre Namen; ohne
+  aktiven Schalter bleiben die Felder ruhig und reagieren nur auf
+  Hover/Fokus. Das gilt im Editor wie in der Vorschau.
 
 ## Platzierung
 
@@ -152,7 +215,9 @@ und `Title` und können ausdrücklich an `.Doc.Asset.Thumbnail` übergeben werde
 Der Editmode zeigt den Link und einen Bearbeitungsdialog. Der Dialog
 unterstützt Text, Zielpfad, Fensterziel, Parameter, Anker, Titel,
 Zugriffstaste, Relation, Tabindex und Klasse. Dokumente und Assets können
-intern ausgewählt werden. Die Template-Option `class` ergänzt die Klasse.
+intern ausgewählt werden – oder per Drag-and-Drop aus dem Baum auf das
+Link-Feld gezogen werden (siehe „Darstellung im Studio“). Die
+Template-Option `class` ergänzt die Klasse.
 Für `_blank` wird ohne explizite Relation `rel="noopener"` gesetzt.
 
 ## Select
@@ -174,3 +239,22 @@ Zusätzliche Typen liegen unter `TONKAGO_EDITABLES_DIR` und werden mit
 `input`, `textarea`, `wysiwyg`, `image` und `link` sind geschützt.
 Ein unbekannter Typ rendert öffentlich nichts. Weitere Informationen zur
 Erweiterung stehen in [bundles.md](bundles.md).
+
+Beispiel – die Studio-Widgets für Video/PDF/Snippet zuständig machen
+(Ordnername beliebig, der Manifest-Schlüssel steuert den Marker-Typ):
+
+```text
+<editables>/core_video/brick.json   →  "key": "core/video"
+<editables>/core_video/render.html  →  {{ if .asset_id }}<video …>{{ end }}
+```
+
+```html
+{{ .Doc.Editable.Custom "core/video" "trailer" }}
+{{ .Doc.Editable.Custom "core/pdf" "broschuere" }}
+{{ .Doc.Editable.Custom "core/snippet" "teaser_snippet" }}
+{{ .Doc.Editable.Custom "core/renderlet" "produkt_teaser" }}
+```
+
+Multiselect und Checkbox brauchen im Editmode die Widgets, die das
+Studio erwartet: `<select multiple data-tonkago-values="[…]">` bzw.
+das `<input type="checkbox">` als Marker selbst.

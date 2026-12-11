@@ -237,7 +237,7 @@ func validPropertyKey(key string) bool {
 			return false
 		}
 	}
-	return !(key[0] >= '0' && key[0] <= '9')
+	return key[0] < '0' || key[0] > '9'
 }
 
 func (s *ElementExtrasService) validatePredefined(definition core.NewPredefinedProperty) (core.PredefinedProperty, error) {

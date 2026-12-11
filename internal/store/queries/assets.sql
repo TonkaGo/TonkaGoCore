@@ -11,11 +11,15 @@ SELECT * FROM assets WHERE path = $1;
 
 -- name: ListAssetChildren :many
 SELECT * FROM assets WHERE parent_id = $1
-ORDER BY type DESC, filename;
+ORDER BY (type = 'folder') DESC, sort_index, filename;
 
 -- name: ListRootAssets :many
 SELECT * FROM assets WHERE parent_id IS NULL
-ORDER BY type DESC, filename;
+ORDER BY (type = 'folder') DESC, sort_index, filename;
+
+-- name: ReorderAsset :execrows
+UPDATE assets SET sort_index = $2, updated_at = now()
+WHERE id = $1 AND parent_id IS NOT DISTINCT FROM sqlc.narg('parent_id');
 
 -- name: CountAssetChildCounts :many
 SELECT a.parent_id, count(*) AS count FROM assets a

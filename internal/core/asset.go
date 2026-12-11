@@ -26,6 +26,9 @@ type Asset struct {
 	Width      *int32
 	Height     *int32
 	Locked     bool
+	// SortIndex is the free drag & drop position among siblings
+	// (folders are still grouped first by the list queries).
+	SortIndex int32
 	// ChildCount is the number of direct children; list queries fill
 	// it so the studio tree only shows an expand toggle when there
 	// is something below (0 for single Get).

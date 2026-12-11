@@ -31,7 +31,7 @@ func TestBrickSettingsSavePublishAndRestore(t *testing.T) {
 		VALUES ($1, 'one.jpg', '/gallery/one.jpg', 'image')`, folderID); err != nil {
 		t.Fatal(err)
 	}
-	assets := NewAssetService(store.NewAssets(db.Queries()), nil, nil)
+	assets := NewAssetService(store.NewAssets(db.Pool, db.Queries()), nil, nil)
 	documents := NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
 	documents.SetBrickAssets(assets)
 	documents.SetBricks(testBrickSettingsRegistry{})

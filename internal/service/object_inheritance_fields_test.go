@@ -16,7 +16,7 @@ func TestInheritedObjectFieldTypes(t *testing.T) {
 	ctx := t.Context()
 	classes := store.NewObjectClasses(db.Queries())
 	objects := store.NewObjects(db.Pool, db.Queries())
-	assets := store.NewAssets(db.Queries())
+	assets := store.NewAssets(db.Pool, db.Queries())
 	collections := store.NewFieldCollections(db.Queries())
 	service := NewObjectService(objects, store.NewVersions(db.Queries()), classes)
 	service.SetRelationTargets(assets, store.NewDocuments(db.Pool, db.Queries()))

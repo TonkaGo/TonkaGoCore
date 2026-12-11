@@ -436,6 +436,30 @@ func apiCopyObject(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiReorderAssets writes the sibling order of one folder's children
+// (drag & drop sorting; gallery sequence).
+func apiReorderAssets(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			ParentID *int64  `json:"parent_id"`
+			IDs      []int64 `json:"ids"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Assets.Reorder(r.Context(), access, request.ParentID, request.IDs); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 func apiMoveAsset(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)

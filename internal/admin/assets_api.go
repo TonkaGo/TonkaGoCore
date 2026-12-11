@@ -33,6 +33,7 @@ func assetMap(asset core.Asset) map[string]any {
 		"height":      asset.Height,
 		"metadata":    metadata,
 		"child_count": asset.ChildCount,
+		"sort_index":  asset.SortIndex,
 		"updated_at":  asset.UpdatedAt,
 	}
 }

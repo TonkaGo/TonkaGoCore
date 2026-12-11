@@ -52,6 +52,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.WorkerProvider` | Hintergrund-Worker (`Start(ctx)`/`Stop(ctx)`; Start mit Server-Kontext, Stop beim Shutdown) |
 | `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session) |
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen (Versionen teilen den Core-Versionraum) |
+| `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 
 ## Host-API (`bundle.Host`)
 
@@ -101,6 +102,32 @@ Der Deskriptor erscheint über `/admin/api/v1/fieldtypes`
 (`{name, label, group, editor_kind, requires_options}`); das Studio
 wählt das generische Widget nach `editor_kind` (unbekannte Arten
 erhalten das Text-Widget und die Gruppe „Weitere").
+
+## Bundle-Bricks (im Binary) und Projekt-Override
+
+Ein Bundle kann seine Area-Bricks **im kompilierten Binary** mitliefern
+(`bundle.BrickProvider`): `Bricks()` gibt ein FS zurück, das als
+`<Root>/<key>/brick.json` + `render.html` aufgebaut ist (Root `"."` =
+FS-Wurzel ist der Bricks-Ordner). Deklarierte `css`/`scripts` liegen als
+Dateien daneben und werden über `/brick-assets/<key>/<file>` aus dem FS
+ausgeliefert, solange kein Disk-Ordner den Brick überschreibt.
+
+Die Lade-Reihenfolge beim Start (und beim Studio-Reload) ist:
+
+1. Bundle-Bricks aller registrierten Bundles (Registrierungsreihenfolge).
+2. Projekt-Bricks aus `TONKAGO_BRICKS_DIR` — ein Ordner mit demselben
+   Schlüssel **überschreibt** den Bundle-Brick vollständig (Manifest,
+   Template und Assets). So kann ein Projekt einen Bundle-Brick
+   umgestalten oder ersetzen, ohne das Bundle zu forken; löscht man den
+   Ordner, greift wieder der Bundle-Brick.
+
+Jeder Override wird ins Log geschrieben (`brick type overridden by a
+later source`). Die `BrickKeys` des Bundle-Manifests deklarieren die
+mitgelieferten Schlüssel; die Studio-Palette zeigt die effektive
+Registry (Disk gewinnt). Beispiel: Der Shop liefert
+`shop-product-list`, `shop-cart` und `shop-add-to-cart` im Binary mit;
+die TonkaGoBricks-Starter (`image`, `headline`, …) bleiben reine
+Disk-Erweiterungen des Projekts.
 
 ## Bricks mit eigenem CSS/JS
 
