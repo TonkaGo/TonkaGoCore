@@ -5,11 +5,27 @@ package admin_test
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
+
+	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/core/versioning"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 func TestAPIDocumentVersions(t *testing.T) {
-	handler, auth, db := testHandler(t)
+	// testHandler builds an empty template engine; the version
+	// preview renders real HTML, so rebuild the handler with the
+	// shipped templates like the multisite tests do.
+	_, auth, db, state := testState(t)
+	templates, err := render.LoadTemplateEngine(os.DirFS("../../templates"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := admin.Router(state, templates)
 	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "s3cret-password", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
@@ -97,5 +113,72 @@ func TestAPIDocumentVersions(t *testing.T) {
 	code, body = apiRequest(t, handler, cookies, http.MethodPost, idPath+"/restore", token, map[string]any{"version": 0})
 	if code != http.StatusBadRequest {
 		t.Fatalf("restore zero = %d, %v", code, body)
+	}
+
+	// --- version preview + publish-version (Pimcore-style) ---
+	previewVersion := func(number int) (int, string) {
+		request := httptest.NewRequest(http.MethodGet, idPath+"/versions/"+itoa(number)+"/preview", nil)
+		request.Header.Set("Cookie", cookies)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder.Code, recorder.Body.String()
+	}
+	// Version 1 renders its own snapshot ("Version eins"), not the
+	// live state ("Version zwei").
+	code1, html1 := previewVersion(1)
+	if code1 != http.StatusOK || !strings.Contains(html1, "Version eins") {
+		t.Fatalf("version 1 preview = %d: %s", code1, html1)
+	}
+	if strings.Contains(html1, "Version zwei") {
+		t.Fatalf("version 1 preview shows live content: %s", html1)
+	}
+	code2, html2 := previewVersion(2)
+	if code2 != http.StatusOK || !strings.Contains(html2, "Version zwei") {
+		t.Fatalf("version 2 preview = %d: %s", code2, html2)
+	}
+	// Missing version is an error, never a silent fallback.
+	if code99, _ := previewVersion(99); code99 != http.StatusNotFound {
+		t.Fatalf("missing version preview = %d, want 404", code99)
+	}
+	// A malformed snapshot errors instead of rendering live content.
+	if _, err := store.NewVersions(db.Queries()).Insert(db.Ctx, versioning.Version{
+		ElementType: "document", ElementID: int64(documentID), Number: 90,
+		Kind: versioning.KindSave, SchemaVersion: versioning.SchemaVersion,
+		ContentHash: "broken", Snapshot: []byte(`{"editables":"kaputt"}`),
+	}); err != nil {
+		t.Fatalf("insert broken version: %v", err)
+	}
+	codeBroken, brokenBody := previewVersion(90)
+	if codeBroken == http.StatusOK || strings.Contains(brokenBody, "Version zwei") {
+		t.Fatalf("broken version preview = %d: %s", codeBroken, brokenBody)
+	}
+
+	// Publish version 1 directly: it becomes live.
+	code, published = apiRequest(t, handler, cookies, http.MethodPost, idPath+"/versions/1/publish", token, nil)
+	if code != http.StatusOK {
+		t.Fatalf("publish version = %d, %v", code, published)
+	}
+	code, detail = apiRequest(t, handler, cookies, http.MethodGet, idPath, "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("detail after publish-version = %d", code)
+	}
+	liveEditables := apiMap(t, detail)["editables"].([]any)
+	found := false
+	for _, editable := range liveEditables {
+		entry := editable.(map[string]any)
+		if entry["name"] == "headline" {
+			data := entry["data"].(map[string]any)
+			if data["text"] == "Version eins" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("live editables after publish-version = %v", liveEditables)
+	}
+	// Publishing a missing version is a 404.
+	code, _ = apiRequest(t, handler, cookies, http.MethodPost, idPath+"/versions/99/publish", token, nil)
+	if code != http.StatusNotFound {
+		t.Fatalf("publish missing version = %d, want 404", code)
 	}
 }

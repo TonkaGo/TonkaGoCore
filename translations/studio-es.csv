@@ -273,6 +273,13 @@ studio;documents.this_document;este documento
 studio;documents.translations_section;Traducciones
 studio;documents.unlink;Quitar vínculo
 studio;documents.version;Versión
+studio;documents.version_kind_publish;Publicado
+studio;documents.version_kind_save;Borrador guardado
+studio;documents.version_kind_unpublish;Despublicado
+studio;documents.version_live;En vivo
+studio;documents.publish_version_confirm;¿Publicar la versión {number}?
+studio;documents.version_preview_loading;Cargando vista previa…
+studio;documents.version_preview_failed;No se pudo cargar la vista previa de esta versión.
 studio;documents.version_history;Historial de versiones
 studio;documents.version_note;Nota
 studio;documents.versions;Versiones

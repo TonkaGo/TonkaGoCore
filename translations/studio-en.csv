@@ -273,6 +273,13 @@ studio;documents.this_document;this document
 studio;documents.translations_section;Translations
 studio;documents.unlink;Unlink
 studio;documents.version;Version
+studio;documents.version_kind_publish;Published
+studio;documents.version_kind_save;Draft saved
+studio;documents.version_kind_unpublish;Unpublished
+studio;documents.version_live;Live
+studio;documents.publish_version_confirm;Publish version {number}?
+studio;documents.version_preview_loading;Loading preview…
+studio;documents.version_preview_failed;Preview of this version could not be loaded.
 studio;documents.version_history;Version history
 studio;documents.version_note;Note
 studio;documents.versions;Versions

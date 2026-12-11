@@ -846,6 +846,51 @@ paths:
                 $ref: "#/components/schemas/VersionResult"
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /documents/{id}/versions/{version}/preview:
+    get:
+      summary: Render one snapshot version read-only (HTML)
+      operationId: previewDocumentVersion
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Rendered version HTML (noindex, no-store)
+          content:
+            text/html:
+              schema: { type: string }
+        "401": { description: Authentication required }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /documents/{id}/versions/{version}/publish:
+    post:
+      summary: Publish one old version directly
+      operationId: publishDocumentVersion
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "200":
+          description: Published (new publish version)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResult"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /bricks:
     get:
       summary: Registered brick types (disk extensions)

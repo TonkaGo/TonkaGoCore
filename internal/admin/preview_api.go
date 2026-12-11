@@ -122,6 +122,92 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 	}
 }
 
+// apiDocumentVersionPreview renders one snapshot version read-only
+// (can_view), like the editor preview but with the version's
+// sanitized editables and live=false. A missing or malformed
+// snapshot answers with an error instead of falling back to the
+// current document state (the Pimcore version preview must never
+// silently show the wrong content).
+func apiDocumentVersionPreview(state *service.AppState, templates *render.TemplateEngine) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		number, ok := apiVersionNumber(w, r)
+		if !ok {
+			return
+		}
+		document, err := state.Documents.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if document == nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			return
+		}
+		_, editables, err := state.Documents.VersionEditables(r.Context(), access, id, number)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		templateName := document.Template
+		if templateName == "" {
+			templateName = "site/pages/default.html"
+		}
+		layoutName := "site/layout.html"
+		view := previewDocumentView(r.Context(), state, access, document.Language, editables)
+		data := map[string]any{
+			"Document": map[string]any{
+				"ID":        document.ID,
+				"Path":      document.Path,
+				"Title":     document.SeoTitle,
+				"NavName":   document.NavName,
+				"Published": false,
+			},
+			"Doc":        view,
+			"Navigation": state.Documents.Navigation(r.Context(), document),
+			"Subject":    document.EmailSubject,
+			"Data":       map[string]any{},
+			"Form": map[string]any{"Token": "", "Preview": true,
+				"Values": url.Values{}, "Errors": map[string]string{}},
+			"SiteName": state.Settings.ValueOf(r.Context(), "site_name"),
+		}
+		if document.Type == core.DocumentTypePage {
+			controllerData, controllerErr := state.PageControllers.Execute(r.Context(), templateName, site.PageRequest{
+				DocumentID: document.ID, Path: document.Path, Language: document.Language, Preview: true,
+				Objects: service.NewPageObjectReader(state.Objects, document.Language),
+			})
+			if controllerErr != nil {
+				respondError(w, r, controllerErr)
+				return
+			}
+			data["Controller"] = controllerData
+		}
+		var html string
+		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
+			html, err = templates.Render(templateName, data)
+		} else {
+			html, err = templates.RenderLayout(layoutName, templateName, data)
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("X-Robots-Tag", "noindex")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(html))
+	}
+}
+
 func previewDocumentView(ctx context.Context, state *service.AppState, access core.UserAccess, language string, rows []core.DocumentEditable) *render.DocumentView {
 	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, true, state.Objects)
 	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))

@@ -586,6 +586,42 @@ func apiDocumentVersions(state *service.AppState) http.HandlerFunc {
 
 // apiRestoreDocumentVersion loads an old version into the working draft
 // (can_save): body {version: number}.
+// apiVersionNumber parses the {version} path parameter; garbage
+// answers 404 like apiID.
+func apiVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
+	number, err := strconv.Atoi(chi.URLParam(r, "version"))
+	if err != nil || number < 1 {
+		writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+		return 0, false
+	}
+	return number, true
+}
+
+// apiPublishDocumentVersion publishes one old version directly
+// (can_publish): the snapshot becomes live in one step.
+func apiPublishDocumentVersion(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		number, ok := apiVersionNumber(w, r)
+		if !ok {
+			return
+		}
+		version, err := state.Documents.PublishVersion(r.Context(), access, userID, id, number)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"version": version})
+	}
+}
+
 func apiRestoreDocumentVersion(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID, access, ok := apiUser(state, w, r)

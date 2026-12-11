@@ -273,6 +273,13 @@ studio;documents.this_document;questo documento
 studio;documents.translations_section;Traduzioni
 studio;documents.unlink;Rimuovi collegamento
 studio;documents.version;Versione
+studio;documents.version_kind_publish;Pubblicato
+studio;documents.version_kind_save;Bozza salvata
+studio;documents.version_kind_unpublish;Depubblicato
+studio;documents.version_live;Online
+studio;documents.publish_version_confirm;Pubblicare la versione {number}?
+studio;documents.version_preview_loading;Caricamento anteprima…
+studio;documents.version_preview_failed;L’anteprima di questa versione non è stata caricata.
 studio;documents.version_history;Cronologia versioni
 studio;documents.version_note;Nota
 studio;documents.versions;Versioni
