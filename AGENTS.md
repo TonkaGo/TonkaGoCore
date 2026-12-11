@@ -1366,6 +1366,17 @@ erhalten. Benutzer können die Backend-Sprache im Profil ändern.
 
 ## Build/Test-Befehle
 
+> **Parallele Agenten (Test-DB-Logs):** Jeder Agent legt sein
+> eigenes Log an — `/tmp/testdb.log` (also **nicht** alle denselben
+> Pfad teilen). Hintergrund: `scripts/test-db.sh` nutzt feste
+> Container-/Portnamen (`tonkago-test-pg`, Port 5433); parallele
+> Läufe blockieren sich sonst gegenseitig. Wer die DB-Suite
+> parallel fährt, gibt dem Lauf einen eigenen Container- und
+> Portnamen (Skript kopieren/umgebungsparametrisieren) und schreibt
+> die Ausgabe nach `/tmp/testdb.log` (pro Agent eigener Pfad, z. B.
+> mit Suffix). So bleiben die Logs getrennt lesbar und verpassen
+> keine Fehler des anderen Laufs.
+
 ```bash
 # Go (Pfad je nach Installation, kein gcc auf dem Host):
 export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"
@@ -1375,7 +1386,8 @@ go vet ./...
 ./scripts/test.sh          # gofmt + vet + tests (race, wenn Compiler da)
 golangci-lint run
 sqlc generate              # nach Query-/Schema-Änderungen
-./scripts/test-db.sh       # wie test.sh + Throwaway-Postgres für DB-Tests
+./scripts/test-db.sh > /tmp/testdb.log 2>&1   # wie test.sh + Throwaway-Postgres für DB-Tests,
+                                              # Ausgabe ins eigene /tmp/testdb.log schreiben
 
 # TonkaGo-Studio:
 cd studio && bun install && bun run dev   # http://localhost:5173
