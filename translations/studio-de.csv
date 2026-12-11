@@ -224,6 +224,7 @@ studio;documents.translation_link_existing;Bestehendes Dokument verknüpfen
 studio;documents.translation_open;Übersetzung öffnen
 studio;documents.translation_unlink;Bestehendes Dokument trennen
 studio;documents.translation_new;Neues Dokument
+studio;documents.translation_none_linked;Keine verknüpfte Übersetzung
 studio;documents.translation_new_empty;Leer
 studio;documents.translation_action_failed;Aktion für Übersetzung fehlgeschlagen
 studio;documents.translation_create_failed;Übersetzung konnte nicht angelegt werden
