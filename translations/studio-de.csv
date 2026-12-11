@@ -216,6 +216,16 @@ studio;documents.pdf_preview_aria;PDF-Vorschau {name}
 studio;documents.pick_asset;Asset wählen
 studio;documents.pick_page;Seite wählen
 studio;documents.preview_size;Vorschaugröße
+studio;documents.more;Mehr
+studio;documents.open_new_window;In neuem Fenster öffnen
+studio;documents.preview_new_window;Vorschau in neuem Fenster öffnen
+studio;documents.translation;Übersetzung
+studio;documents.translation_link_existing;Bestehendes Dokument verknüpfen
+studio;documents.translation_open;Übersetzung öffnen
+studio;documents.translation_unlink;Bestehendes Dokument trennen
+studio;documents.translation_new;Neues Dokument
+studio;documents.translation_new_empty;Leer
+studio;documents.translation_new_inherit;Vererbung verwenden
 studio;documents.preview_title;Vorschau: {path}
 studio;documents.jump_to_id;Zu ID springen
 studio;documents.locate_in_tree;Im Baum anzeigen

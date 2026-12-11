@@ -216,6 +216,16 @@ studio;documents.pdf_preview_aria;Anteprima PDF {name}
 studio;documents.pick_asset;Scegli asset
 studio;documents.pick_page;Scegli pagina
 studio;documents.preview_size;Dimensione anteprima
+studio;documents.more;Altro
+studio;documents.open_new_window;Apri in una nuova finestra
+studio;documents.preview_new_window;Apri anteprima in una nuova finestra
+studio;documents.translation;Traduzione
+studio;documents.translation_link_existing;Collega documento esistente
+studio;documents.translation_open;Apri traduzione
+studio;documents.translation_unlink;Scollega documento esistente
+studio;documents.translation_new;Nuovo documento
+studio;documents.translation_new_empty;Vuoto
+studio;documents.translation_new_inherit;Eredita da questo documento
 studio;documents.preview_title;Anteprima: {path}
 studio;documents.jump_to_id;Vai all’ID
 studio;documents.locate_in_tree;Mostra nell’albero

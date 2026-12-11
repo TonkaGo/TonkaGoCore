@@ -216,6 +216,16 @@ studio;documents.pdf_preview_aria;PDF preview {name}
 studio;documents.pick_asset;Select asset
 studio;documents.pick_page;Select page
 studio;documents.preview_size;Preview size
+studio;documents.more;More
+studio;documents.open_new_window;Open in new window
+studio;documents.preview_new_window;Preview in new window
+studio;documents.translation;Translation
+studio;documents.translation_link_existing;Link existing document
+studio;documents.translation_open;Open translation
+studio;documents.translation_unlink;Unlink existing document
+studio;documents.translation_new;New document
+studio;documents.translation_new_empty;Empty
+studio;documents.translation_new_inherit;Inherit from this document
 studio;documents.preview_title;Preview: {path}
 studio;documents.jump_to_id;Go to ID
 studio;documents.locate_in_tree;Locate in tree
