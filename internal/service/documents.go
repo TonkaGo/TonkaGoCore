@@ -457,7 +457,12 @@ func (s *DocumentService) documentURLForSite(ctx context.Context, path string, c
 		if root == nil {
 			continue
 		}
+		// A "/" root sits above every path but only matches when no
+		// longer (more specific) site root does.
 		rootCandidate := strings.TrimSuffix(root.Path, "/")
+		if rootCandidate == "" {
+			rootCandidate = "/"
+		}
 		if (path == rootCandidate || strings.HasPrefix(path, rootCandidate+"/")) && len(rootCandidate) > len(rootPath) {
 			selected = &sites[i]
 			rootPath = rootCandidate
@@ -466,7 +471,10 @@ func (s *DocumentService) documentURLForSite(ctx context.Context, path string, c
 	if selected == nil {
 		return path, nil
 	}
-	relative := strings.TrimPrefix(path, rootPath)
+	relative := path
+	if rootPath != "/" {
+		relative = strings.TrimPrefix(path, rootPath)
+	}
 	if relative == "" {
 		relative = "/"
 	}
@@ -1239,7 +1247,12 @@ func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id
 	if err := validateKey(newKey); err != nil {
 		return core.Document{}, err
 	}
-	newPath := document.Path[:len(document.Path)-len(document.Key)] + newKey
+	// The root document lives at "/" (it has no key segment of its
+	// own); renaming it only changes its (display) key.
+	newPath := document.Path
+	if document.Path != "/" {
+		newPath = document.Path[:len(document.Path)-len(document.Key)] + newKey
+	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionRename, id, document.Path, access.UserID); err != nil {
 		return core.Document{}, err
 	}
@@ -1327,7 +1340,17 @@ func (s *DocumentService) buildPath(ctx context.Context, parentID *int64, key st
 	if parent == nil {
 		return "", nil, core.ErrNotFound
 	}
-	return parent.Path + "/" + key, parent, nil
+	return joinDocumentPath(parent.Path, key), parent, nil
+}
+
+// joinDocumentPath appends a key to a parent path. The site root lives
+// at "/" (Pimcore-style), so its children are "/key" rather than
+// "//key".
+func joinDocumentPath(parentPath, key string) string {
+	if parentPath == "/" {
+		return "/" + key
+	}
+	return parentPath + "/" + key
 }
 
 // Navigation returns the navigation entries of the site a document
@@ -1393,9 +1416,9 @@ func (s *DocumentService) NavigationForSite(ctx context.Context, document *core.
 					return err
 				}
 				rows[i].URL = target
-			} else if rows[i].URL == root.Path {
+			} else if root.Path != "/" && rows[i].URL == root.Path {
 				rows[i].URL = "/"
-			} else if strings.HasPrefix(rows[i].URL, root.Path+"/") {
+			} else if root.Path != "/" && strings.HasPrefix(rows[i].URL, root.Path+"/") {
 				rows[i].URL = strings.TrimPrefix(rows[i].URL, root.Path)
 			}
 			if err := makeRelative(rows[i].Children); err != nil {
@@ -1462,7 +1485,7 @@ func (s *DocumentService) navEntry(ctx context.Context, document *core.Document,
 		entry.Active = document.Path == activePath
 		entry.Children = s.navChildren(ctx, document, activePath)
 		// Ancestors of the open page count as active.
-		if !entry.Active && strings.HasPrefix(activePath, document.Path+"/") {
+		if !entry.Active && document.Path != "/" && strings.HasPrefix(activePath, document.Path+"/") {
 			entry.Active = true
 		}
 	}
@@ -1715,14 +1738,15 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	if err := requireRight(access, core.ElementDocument, newParentPath, core.RightCreate); err != nil {
 		return core.Document{}, err
 	}
-	// A document cannot move into its own subtree.
+	// A document cannot move into its own subtree. The "/" root
+	// contains every path, so it cannot move anywhere either.
+	if document.Path == "/" {
+		return core.Document{}, fmt.Errorf("%w: Die Startseite kann nicht verschoben werden", core.ErrConflict)
+	}
 	if parent != nil && (parent.ID == document.ID || strings.HasPrefix(parent.Path, document.Path+"/")) {
 		return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
 	}
-	newPath := newParentPath + "/" + document.Key
-	if newParentPath == "/" {
-		newPath = "/" + document.Key
-	}
+	newPath := joinDocumentPath(newParentPath, document.Key)
 	if document.Path == newPath {
 		return *document, nil
 	}

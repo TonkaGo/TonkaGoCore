@@ -85,7 +85,10 @@ func (s *SiteRenderer) sitemap(w http.ResponseWriter, r *http.Request) {
 			}
 			// Folders are no pages: walk their children, no URL entry.
 			if document.Type != core.DocumentTypeFolder {
-				relative := strings.TrimPrefix(document.Path, strings.TrimSuffix(rootPath, "/"))
+				relative := document.Path
+				if rootPath != "/" {
+					relative = strings.TrimPrefix(document.Path, strings.TrimSuffix(rootPath, "/"))
+				}
 				urls = append(urls, sitemapURL{
 					Loc:     "https://" + baseHost + relative,
 					LastMod: document.UpdatedAt.Format("2006-01-02"),

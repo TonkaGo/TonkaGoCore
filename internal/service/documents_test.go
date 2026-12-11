@@ -248,6 +248,103 @@ func TestNavigationIncludesSubpagesFoldersAndLinks(t *testing.T) {
 	}
 }
 
+// TestSlashRootNavigation: a site root stored at path "/" (Pimcore-
+// style home at the URL root) produces children at "/key" and
+// navigation URLs without a prefix, active marking keeps working.
+func TestSlashRootNavigation(t *testing.T) {
+	db := dbtest.New(t)
+	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
+	user, err := auth.CreateUser(db.Ctx, "editor", "editor@example.com", "s3cret-password", "Editor", false)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
+	sites, err := documents.ListSites(db.Ctx)
+	if err != nil || len(sites) == 0 {
+		t.Fatalf("list sites: %v", err)
+	}
+	siteID := sites[0].ID
+	root := mustDocument(t, documents, siteID, user.ID, nil, "start", core.DocumentTypePage)
+	if _, err := documents.UpdateSiteRoot(db.Ctx, adminAccess(), siteID, &root.ID, []string{}, nil); err != nil {
+		t.Fatalf("set site root: %v", err)
+	}
+	about := mustDocument(t, documents, siteID, user.ID, &root.ID, "ueber-uns", core.DocumentTypePage)
+
+	// Rewrite the subtree to the slash root, as the data conversion
+	// does for existing installs.
+	if _, err := db.Pool.Exec(db.Ctx,
+		`UPDATE documents SET path = CASE WHEN path = '/start' THEN '/' ELSE substr(path, length('/start') + 1) END
+		 WHERE id = $1 OR path LIKE '/start/%'`, root.ID); err != nil {
+		t.Fatalf("rewrite to slash root: %v", err)
+	}
+	loadedRoot, err := documents.Get(db.Ctx, adminAccess(), root.ID)
+	if err != nil || loadedRoot == nil || loadedRoot.Path != "/" {
+		t.Fatalf("root after rewrite: %+v err=%v", loadedRoot, err)
+	}
+	loadedAbout, err := documents.Get(db.Ctx, adminAccess(), about.ID)
+	if err != nil || loadedAbout == nil || loadedAbout.Path != "/ueber-uns" {
+		t.Fatalf("about after rewrite: %+v err=%v", loadedAbout, err)
+	}
+
+	// New children of the slash root join without a double slash.
+	team := mustDocument(t, documents, siteID, user.ID, &about.ID, "team", core.DocumentTypePage)
+	if team.Path != "/ueber-uns/team" {
+		t.Fatalf("grandchild path = %q, want /ueber-uns/team", team.Path)
+	}
+	contact := mustDocument(t, documents, siteID, user.ID, &root.ID, "kontakt", core.DocumentTypePage)
+	if contact.Path != "/kontakt" {
+		t.Fatalf("child of slash root = %q, want /kontakt", contact.Path)
+	}
+
+	for _, id := range []int64{root.ID, about.ID, team.ID, contact.ID} {
+		if _, err := documents.Publish(db.Ctx, adminAccess(), user.ID, id, nil); err != nil {
+			t.Fatalf("publish %d: %v", id, err)
+		}
+	}
+	loadedTeam, err := documents.Get(db.Ctx, adminAccess(), team.ID)
+	if err != nil || loadedTeam == nil {
+		t.Fatalf("load team: %v", err)
+	}
+	entries, err := documents.NavigationForSite(db.Ctx, loadedTeam, &core.Site{RootDocumentID: &root.ID})
+	if err != nil {
+		t.Fatalf("navigation for site: %v", err)
+	}
+	var aboutEntry, contactEntry *core.NavEntry
+	for i := range entries {
+		switch entries[i].URL {
+		case "/ueber-uns":
+			aboutEntry = &entries[i]
+		case "/kontakt":
+			contactEntry = &entries[i]
+		}
+	}
+	if aboutEntry == nil || contactEntry == nil {
+		t.Fatalf("entries = %+v, want /ueber-uns and /kontakt", entries)
+	}
+	if !aboutEntry.Active {
+		t.Fatalf("ancestor of /ueber-uns/team should be active")
+	}
+	if len(aboutEntry.Children) != 1 || aboutEntry.Children[0].URL != "/ueber-uns/team" || !aboutEntry.Children[0].Active {
+		t.Fatalf("about children = %+v, want active /ueber-uns/team", aboutEntry.Children)
+	}
+	if contactEntry.Active {
+		t.Fatalf("/kontakt must not be active on /ueber-uns/team")
+	}
+
+	// Renaming the slash root keeps its path at "/".
+	renamed, err := documents.Rename(db.Ctx, adminAccess(), root.ID, "home")
+	if err != nil {
+		t.Fatalf("rename slash root: %v", err)
+	}
+	if renamed.Path != "/" {
+		t.Fatalf("renamed slash root path = %q, want /", renamed.Path)
+	}
+	// Moving the slash root is refused.
+	if _, err := documents.MoveDocument(db.Ctx, adminAccess(), root.ID, nil); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("move slash root = %v, want ErrConflict", err)
+	}
+}
+
 func TestPublishLinkAndFolderDocuments(t *testing.T) {
 	documents, siteID, userID := newDocumentFixtures(t)
 	ctx := t.Context()
