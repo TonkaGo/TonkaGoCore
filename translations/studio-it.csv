@@ -819,10 +819,17 @@ studio;translations.text;Testo
 studio;translations.title;Traduzioni
 studio;translations.toggle_languages;Mostra/nascondi lingue
 studio;tree.additional_domains;Domini aggiuntivi (uno per riga)
+studio;tree.advanced;Avanzate
 studio;tree.asset_not_found;L'asset non è stato trovato nella struttura.
 studio;tree.asset_not_found_title;Asset non trovato
 studio;tree.collapse;comprimi
 studio;tree.convert_home;Converti in pagina iniziale
+studio;tree.edit_home;Modifica pagina iniziale
+studio;tree.remove_home;Rimuovi pagina iniziale
+studio;tree.remove_home_confirm;Rimuovere lo stato di pagina iniziale da “{path}”? La pagina stessa resta invariata.
+studio;tree.remove_home_failed;Rimozione della pagina iniziale non riuscita
+studio;tree.home_removed;“{path}” non è più una pagina iniziale.
+studio;tree.top_home_protected;La pagina iniziale più in alto non può essere rimossa.
 studio;tree.convert_home_title;Converti “{key}” in pagina iniziale
 studio;tree.create_and_open;OK — crea e apri
 studio;tree.create_failed;Creazione non riuscita
@@ -833,6 +840,10 @@ studio;tree.default_errordoc;Documento di errore predefinito
 studio;tree.default_home_hint;Senza selezione, la pagina iniziale più in alto nella struttura funge da predefinita.
 studio;tree.delete_confirm;Eliminare “{path}”?
 studio;tree.delete_confirm_with_children;Eliminare “{path}” e tutto ciò che contiene?
+studio;tree.copy;Copia
+studio;tree.copied;“{name}” copiato.
+studio;tree.cut;Taglia
+studio;tree.cut_done;“{name}” tagliato — incollalo per inserirlo.
 studio;tree.delete_children_one;Anche tutti i contenuti verranno eliminati.
 studio;tree.delete_children_many;Anche {count} elementi figli diretti verranno eliminati.
 studio;tree.delete_failed;Eliminazione non riuscita
@@ -874,6 +885,10 @@ studio;tree.objects_section;Struttura oggetti
 studio;tree.objects_title;Oggetti
 studio;tree.open_asset_grid;Apri griglia asset
 studio;tree.open_object_grid;Apri griglia oggetti
+studio;tree.paste;Incolla
+studio;tree.moved_pasted;“{name}” spostato qui.
+studio;tree.pasted;Inserito come {path}.
+studio;tree.paste_failed;Incolla non riuscito
 studio;tree.pages_section;Pagine
 studio;tree.redirect_domains;Reindirizza i domini aggiuntivi al dominio principale
 studio;tree.rename_failed;Rinomina non riuscita

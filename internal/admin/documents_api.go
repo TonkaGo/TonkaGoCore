@@ -120,6 +120,8 @@ func apiCreateDocument(state *service.AppState) http.HandlerFunc {
 			Template  string `json:"template"`
 			Language  string `json:"language"`
 			SortIndex int    `json:"sort_index"`
+			SeoTitle  string `json:"seo_title"`
+			NavName   string `json:"nav_name"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -133,6 +135,8 @@ func apiCreateDocument(state *service.AppState) http.HandlerFunc {
 			Template:  request.Template,
 			Language:  request.Language,
 			SortIndex: request.SortIndex,
+			SeoTitle:  request.SeoTitle,
+			NavName:   request.NavName,
 		})
 		if err != nil {
 			respondError(w, r, err)

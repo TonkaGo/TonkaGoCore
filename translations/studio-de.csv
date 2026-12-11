@@ -825,10 +825,17 @@ studio;translations.text;Text
 studio;translations.title;Übersetzungen
 studio;translations.toggle_languages;Sprachen ein-/ausblenden
 studio;tree.additional_domains;Zusätzliche Domains (eine pro Zeile)
+studio;tree.advanced;Erweitert
 studio;tree.asset_not_found;Asset konnte im Baum nicht gefunden werden.
 studio;tree.asset_not_found_title;Asset nicht gefunden
 studio;tree.collapse;einklappen
 studio;tree.convert_home;Zur Startseite umwandeln
+studio;tree.edit_home;Startseite bearbeiten
+studio;tree.remove_home;Startseite entfernen
+studio;tree.remove_home_confirm;Startseiten-Status von „{path}“ entfernen? Die Seite selbst bleibt unverändert.
+studio;tree.remove_home_failed;Startseite entfernen fehlgeschlagen
+studio;tree.home_removed;„{path}“ ist keine Startseite mehr.
+studio;tree.top_home_protected;Die oberste Startseite kann nicht entfernt werden.
 studio;tree.convert_home_title;„{key}“ zur Startseite umwandeln
 studio;tree.create_and_open;OK — anlegen und öffnen
 studio;tree.create_failed;Anlegen fehlgeschlagen
@@ -839,6 +846,10 @@ studio;tree.default_errordoc;Standard-Fehlerdokument
 studio;tree.default_home_hint;Ohne Auswahl dient die oberste Startseite im Baum als Standard.
 studio;tree.delete_confirm;„{path}“ löschen?
 studio;tree.delete_confirm_with_children;„{path}“ und alles darin löschen?
+studio;tree.copy;Kopieren
+studio;tree.copied;„{name}“ wurde kopiert.
+studio;tree.cut;Ausschneiden
+studio;tree.cut_done;„{name}“ wurde ausgeschnitten — mit Einfügen wieder einsetzen.
 studio;tree.delete_children_one;Alle Inhalte werden dabei ebenfalls gelöscht.
 studio;tree.delete_children_many;{count} direkte Kinder werden ebenfalls gelöscht.
 studio;tree.delete_failed;Löschen fehlgeschlagen
@@ -880,6 +891,10 @@ studio;tree.objects_section;Objektbaum
 studio;tree.objects_title;Objekte
 studio;tree.open_asset_grid;Asset-Übersicht öffnen
 studio;tree.open_object_grid;Objekt-Übersicht öffnen
+studio;tree.paste;Einfügen
+studio;tree.moved_pasted;„{name}“ wurde hierher verschoben.
+studio;tree.pasted;Eingefügt als {path}.
+studio;tree.paste_failed;Einfügen fehlgeschlagen
 studio;tree.pages_section;Seiten
 studio;tree.redirect_domains;Zusätzliche Domains zur Hauptdomain umleiten
 studio;tree.rename_failed;Umbenennen fehlgeschlagen

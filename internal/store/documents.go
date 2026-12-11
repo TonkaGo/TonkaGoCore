@@ -40,6 +40,8 @@ func (r *Documents) Create(ctx context.Context, document core.NewDocument) (core
 		Language:  language,
 		SortIndex: int32(document.SortIndex),
 		CreatedBy: document.CreatedBy,
+		SeoTitle:  optionalPtr(document.SeoTitle),
+		NavName:   optionalPtr(document.NavName),
 	})
 	if err != nil {
 		return core.Document{}, mapError(err)

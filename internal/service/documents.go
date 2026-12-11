@@ -291,6 +291,8 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 		Language:  document.Language,
 		SortIndex: document.SortIndex,
 		CreatedBy: &userID,
+		SeoTitle:  document.SeoTitle,
+		NavName:   document.NavName,
 	})
 	if err != nil {
 		return core.Document{}, err
@@ -1586,6 +1588,178 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 		runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, access.UserID)
 	}
 	return nil
+}
+
+// Copy duplicates a document (including the whole subtree below a
+// folder) under targetParentID (nil = root). The copy keeps type,
+// template, language, settings and working-draft editables; a
+// published source is republished, an unpublished one stays a draft.
+// Key collisions get a numeric suffix instead of a raw unique
+// violation - including collisions below copied folders, where every
+// copied child resolves its own free key under its copied parent.
+// Translation groups are never joined: a copy stands alone.
+func (s *DocumentService) Copy(ctx context.Context, access core.UserAccess, userID, sourceID int64, targetParentID *int64) (core.Document, error) {
+	source, err := s.documents.Get(ctx, sourceID)
+	if err != nil {
+		return core.Document{}, err
+	}
+	if source == nil {
+		return core.Document{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, source.Path, core.RightView); err != nil {
+		return core.Document{}, err
+	}
+	if source.Path == "/" {
+		return core.Document{}, fmt.Errorf("%w: Die Startseite kann nicht kopiert werden", core.ErrConflict)
+	}
+	subtree, err := s.documentSubtree(ctx, *source)
+	if err != nil {
+		return core.Document{}, err
+	}
+	// Subtree is deepest-first (children before parents, root last);
+	// iterate it backwards so parents are created before children.
+	// parentFor must hand out a FRESH pointer per call: a shared
+	// loop variable would alias every child's parent to the last
+	// copied id.
+	copied := make(map[int64]int64, len(subtree))
+	parentFor := func(oldParentID int64) *int64 {
+		newID := copied[oldParentID]
+		return &newID
+	}
+	var rootCopy core.Document
+	for i := len(subtree) - 1; i >= 0; i-- {
+		node := subtree[i]
+		if err := requireRight(access, core.ElementDocument, node.Path, core.RightView); err != nil {
+			return core.Document{}, err
+		}
+		parentID := targetParentID
+		var parentPath string
+		if node.ID == source.ID {
+			parentPath, err = s.parentPathOf(ctx, targetParentID)
+			if err != nil {
+				return core.Document{}, err
+			}
+			if parentPath == source.Path || strings.HasPrefix(parentPath, source.Path+"/") {
+				return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+			}
+		} else {
+			parentID = parentFor(*node.ParentID)
+			parentPath = ""
+			if parentID != nil {
+				parent, err := s.documents.Get(ctx, *parentID)
+				if err != nil {
+					return core.Document{}, err
+				}
+				if parent == nil {
+					return core.Document{}, core.ErrNotFound
+				}
+				parentPath = parent.Path
+			}
+		}
+		key, err := s.uniqueDocumentKey(ctx, parentPath, node.Key)
+		if err != nil {
+			return core.Document{}, err
+		}
+		created, err := s.Create(ctx, access, userID, core.NewDocument{
+			SiteID:    node.SiteID,
+			ParentID:  parentID,
+			Key:       key,
+			Type:      node.Type,
+			Template:  node.Template,
+			Language:  node.Language,
+			SortIndex: node.SortIndex,
+		})
+		if err != nil {
+			return core.Document{}, err
+		}
+		copied[node.ID] = created.ID
+		// Settings ride along (SEO/nav/link/email fields); the
+		// translation group is deliberately dropped.
+		settings := node
+		settings.TranslationGroupID = nil
+		if _, err := s.UpdateSettings(ctx, access, created.ID, settings); err != nil {
+			return core.Document{}, err
+		}
+		switch node.Type {
+		case core.DocumentTypePage, core.DocumentTypeSnippet, core.DocumentTypeEmail:
+			editables, listErr := s.documents.ListEditablesDraft(ctx, node.ID)
+			if listErr != nil {
+				return core.Document{}, listErr
+			}
+			if len(editables) == 0 {
+				editables, listErr = s.documents.ListEditablesLive(ctx, node.ID)
+				if listErr != nil {
+					return core.Document{}, listErr
+				}
+			}
+			if len(editables) > 0 {
+				if _, saveErr := s.SaveEditables(ctx, access, userID, created.ID, editables); saveErr != nil {
+					return core.Document{}, saveErr
+				}
+			}
+			if node.Published {
+				if _, pubErr := s.Publish(ctx, access, userID, created.ID, editables); pubErr != nil {
+					return core.Document{}, pubErr
+				}
+			}
+		default:
+			// Link and folder documents publish without a snapshot body.
+			if node.Published {
+				if _, pubErr := s.Publish(ctx, access, userID, created.ID, nil); pubErr != nil {
+					return core.Document{}, pubErr
+				}
+			}
+		}
+		if node.ID == source.ID {
+			rootCopy = created
+		}
+	}
+	// Load the finished root so callers see the final state
+	// (published flag included).
+	final, err := s.documents.Get(ctx, rootCopy.ID)
+	if err != nil || final == nil {
+		return rootCopy, err
+	}
+	return *final, nil
+}
+
+// parentPathOf resolves a parent id to its path ("/" for the root).
+func (s *DocumentService) parentPathOf(ctx context.Context, parentID *int64) (string, error) {
+	if parentID == nil {
+		return "/", nil
+	}
+	parent, err := s.documents.Get(ctx, *parentID)
+	if err != nil {
+		return "", err
+	}
+	if parent == nil {
+		return "", core.ErrNotFound
+	}
+	if parent.Type == core.DocumentTypeLink {
+		return "", fmt.Errorf("%w: unter Links ist nichts ablegbar", core.ErrConflict)
+	}
+	return parent.Path, nil
+}
+
+// uniqueDocumentKey returns key, or key-2, key-3 ... while a document
+// already sits at that path under parentPath.
+func (s *DocumentService) uniqueDocumentKey(ctx context.Context, parentPath, key string) (string, error) {
+	for suffix := 1; ; suffix++ {
+		candidate := key
+		if suffix > 1 {
+			candidate = fmt.Sprintf("%s-%d", key, suffix)
+		}
+		existing, err := s.documents.GetByPath(ctx, joinDocumentPath(parentPath, candidate))
+		if err != nil {
+			return "", err
+		}
+		if existing == nil {
+			return candidate, nil
+		}
+		if suffix > 100 {
+			return "", fmt.Errorf("%w: kein freier Key unter %s", core.ErrConflict, parentPath)
+		}
+	}
 }
 
 // documentSubtree returns root plus all descendants, descendants

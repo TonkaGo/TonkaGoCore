@@ -270,8 +270,8 @@ func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
 }
 
 const insertDocument = `-- name: InsertDocument :one
-INSERT INTO documents (site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO documents (site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by, seo_title, nav_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to
 `
 
@@ -286,6 +286,8 @@ type InsertDocumentParams struct {
 	TranslationGroupID *int64
 	SortIndex          int32
 	CreatedBy          *int64
+	SeoTitle           *string
+	NavName            *string
 }
 
 func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) (Document, error) {
@@ -300,6 +302,8 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 		arg.TranslationGroupID,
 		arg.SortIndex,
 		arg.CreatedBy,
+		arg.SeoTitle,
+		arg.NavName,
 	)
 	var i Document
 	err := row.Scan(

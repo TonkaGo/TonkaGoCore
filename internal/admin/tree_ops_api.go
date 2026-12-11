@@ -343,6 +343,99 @@ func apiLockAsset(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiCopyDocument duplicates a document (with its subtree) below
+// the given parent; the clipboard paste target in the studio.
+func apiCopyDocument(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			ParentID *int64 `json:"parent_id"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		document, err := state.Documents.Copy(r.Context(), access, userID, id, request.ParentID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"id":   document.ID,
+			"path": document.Path,
+		})
+	}
+}
+
+// apiCopyAsset duplicates an asset (with its subtree) below the
+// given parent.
+func apiCopyAsset(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			ParentID *int64 `json:"parent_id"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		asset, err := state.Assets.Copy(r.Context(), access, userID, id, request.ParentID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"id":   asset.ID,
+			"path": asset.Path,
+		})
+	}
+}
+
+// apiCopyObject duplicates an object (with its subtree) below the
+// given parent.
+func apiCopyObject(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			ParentID *int64 `json:"parent_id"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		object, err := state.Objects.Copy(r.Context(), access, userID, id, request.ParentID)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"id":   object.ID,
+			"path": object.Path,
+		})
+	}
+}
+
 func apiMoveAsset(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
