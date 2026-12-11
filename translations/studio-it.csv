@@ -217,6 +217,8 @@ studio;documents.pick_asset;Scegli asset
 studio;documents.pick_page;Scegli pagina
 studio;documents.preview_size;Dimensione anteprima
 studio;documents.preview_title;Anteprima: {path}
+studio;documents.jump_to_id;Vai all’ID
+studio;documents.locate_in_tree;Mostra nell’albero
 studio;documents.reload_preview;Ricarica anteprima
 studio;documents.show_editables;Mostra elementi modificabili
 studio;documents.publish;Pubblica
@@ -881,9 +883,9 @@ studio;translations.delete_blocked;“Le chiavi di catalogo non possono essere e
 studio;translations.catalogs_update;“Aggiorna cataloghi”
 studio;translations.catalogs_overwrite_confirm;“Sovrascrivere i testi di catalogo forniti? Le modifiche esistenti alle chiavi di catalogo andranno perdute.”
 studio;translations.catalogs_reinstalled;“Cataloghi reinstallati: {count} voci.”
-studio;assets.path_not_folder;"„{segment}“ non è una cartella di asset."
-studio;assets.folder_unresolved;"La cartella di asset non è stata determinata."
-studio;tree.search_in;"Cerca in {name}"
+studio;assets.path_not_folder;„{segment}“ non è una cartella di asset.
+studio;assets.folder_unresolved;La cartella di asset non è stata determinata.
+studio;tree.search_in;Cerca in {name}
 studio;tree.show_links;Mostra collegamenti
 studio;objects.grid_in_folder;Cartella: {path}
 studio;objects.grid_folder_clear;Mostra tutti gli oggetti

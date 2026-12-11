@@ -217,6 +217,8 @@ studio;documents.pick_asset;Elegir asset
 studio;documents.pick_page;Elegir página
 studio;documents.preview_size;Tamaño de vista previa
 studio;documents.preview_title;Vista previa: {path}
+studio;documents.jump_to_id;Ir al ID
+studio;documents.locate_in_tree;Localizar en el ?rbol
 studio;documents.reload_preview;Recargar vista previa
 studio;documents.show_editables;Mostrar elementos editables
 studio;documents.publish;Publicar
@@ -881,9 +883,9 @@ studio;translations.delete_blocked;«Las claves de catálogo no se pueden elimin
 studio;translations.catalogs_update;«Actualizar catálogos»
 studio;translations.catalogs_overwrite_confirm;«¿Sobrescribir los textos de catálogo incluidos? Los cambios existentes en las claves de catálogo se perderán.»
 studio;translations.catalogs_reinstalled;«Catálogos reinstalados: {count} entradas.»
-studio;assets.path_not_folder;"„{segment}“ no es una carpeta de assets."
-studio;assets.folder_unresolved;"No se pudo determinar la carpeta de assets."
-studio;tree.search_in;"Buscar en {name}"
+studio;assets.path_not_folder;„{segment}“ no es una carpeta de assets.
+studio;assets.folder_unresolved;No se pudo determinar la carpeta de assets.
+studio;tree.search_in;Buscar en {name}
 studio;tree.show_links;Mostrar vínculos
 studio;objects.grid_in_folder;Carpeta: {path}
 studio;objects.grid_folder_clear;Mostrar todos los objetos
