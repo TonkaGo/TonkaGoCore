@@ -7,8 +7,10 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // DependenciesStore is the persistence the service needs.
@@ -16,6 +18,15 @@ type DependenciesStore interface {
 	Requires(ctx context.Context, kind string, id int64) ([]core.DependencyEdge, error)
 	RequiredBy(ctx context.Context, kind string, id int64) ([]core.DependencyEdge, error)
 	WithPaths(ctx context.Context, edges []core.DependencyEdge) []core.DependencyEdge
+}
+
+// subtreeChildrenStore optionally exposes the direct children of an
+// element. The real store implements it, so the delete guard can
+// walk the whole subtree even when the tree services are not wired
+// (tests that replace the dependencies service). It mirrors
+// store.SubtreeChild to avoid an import cycle.
+type subtreeChildrenStore interface {
+	ListSubtreeChildren(ctx context.Context, kind string, parentID int64) ([]store.SubtreeChild, error)
 }
 
 // WithTargetLock holds the relation-target lock for a guarded deletion.
@@ -31,8 +42,10 @@ func (s *DependenciesService) WithTargetLock(ctx context.Context, kind string, i
 
 // DependenciesService computes the dependency graph.
 type DependenciesService struct {
-	store   DependenciesStore
-	objects *ObjectService
+	store     DependenciesStore
+	objects   *ObjectService
+	documents *DocumentService
+	assets    *AssetService
 }
 
 // NewDependenciesService wires the service.
@@ -46,17 +59,180 @@ func (s *DependenciesService) SetObjectService(objects *ObjectService) {
 	objects.dependencies = s
 }
 
+// SetTreeServices wires the document and asset services so delete
+// guards can walk the whole subtree that is about to disappear.
+func (s *DependenciesService) SetTreeServices(documents *DocumentService, assets *AssetService) {
+	s.documents = documents
+	s.assets = assets
+}
+
 func (s *DependenciesService) guardDeletion(ctx context.Context, kind string, id int64, path string, action func() error) error {
 	return s.WithTargetLock(ctx, kind, id, func() error {
-		edges, err := s.RequiredBy(ctx, core.UserAccess{IsAdmin: true}, kind, id, path)
+		members, err := s.subtreeMembers(ctx, kind, id, path)
 		if err != nil {
 			return err
 		}
-		if len(edges) > 0 {
-			return fmt.Errorf("%w: Element wird von anderen Elementen verwendet", core.ErrConflict)
+		for _, member := range members {
+			memberKind, memberID, memberPath := member.kind, member.id, member.path
+			edges, err := s.RequiredBy(ctx, core.UserAccess{IsAdmin: true}, memberKind, memberID, memberPath)
+			if err != nil {
+				return err
+			}
+			for _, edge := range edges {
+				// Edges from inside the doomed subtree die with it;
+				// edges from outside block the deletion.
+				if s.edgeFromInside(ctx, memberKind, edge, members) {
+					continue
+				}
+				return fmt.Errorf("%w: Element wird von anderen Elementen verwendet", core.ErrConflict)
+			}
 		}
 		return action()
 	})
+}
+
+type subtreeMember struct {
+	kind string
+	id   int64
+	path string
+}
+
+// subtreeMembers returns the root plus every descendant of the
+// deletion target - the set whose outgoing references die with the
+// subtree. The walk prefers the wired tree services and falls back
+// to the store's own child listing, so unwired services (tests that
+// replace the dependencies service) still cover the subtree.
+func (s *DependenciesService) subtreeMembers(ctx context.Context, kind string, id int64, path string) ([]subtreeMember, error) {
+	members := []subtreeMember{{kind: kind, id: id, path: path}}
+	admin := core.UserAccess{IsAdmin: true}
+	var walk func(parentID int64) error
+	switch kind {
+	case core.ElementKindDocument:
+		if s.documents != nil {
+			walk = func(parentID int64) error {
+				children, err := s.documents.ListChildren(ctx, admin, parentID)
+				if err != nil {
+					return err
+				}
+				for i := range children {
+					members = append(members, subtreeMember{kind: kind, id: children[i].ID, path: children[i].Path})
+					if err := walk(children[i].ID); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+		}
+	case core.ElementKindAsset:
+		if s.assets != nil {
+			walk = func(parentID int64) error {
+				children, err := s.assets.ListChildren(ctx, admin, parentID)
+				if err != nil {
+					return err
+				}
+				for i := range children {
+					members = append(members, subtreeMember{kind: kind, id: children[i].ID, path: children[i].Path})
+					if err := walk(children[i].ID); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+		}
+	case core.ElementKindObject:
+		if s.objects != nil {
+			walk = func(parentID int64) error {
+				children, err := s.objects.ListChildren(ctx, admin, parentID)
+				if err != nil {
+					return err
+				}
+				for i := range children {
+					members = append(members, subtreeMember{kind: kind, id: children[i].ID, path: children[i].Path})
+					if err := walk(children[i].ID); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+		}
+	}
+	if walk == nil {
+		if store, ok := s.store.(subtreeChildrenStore); ok {
+			walk = func(parentID int64) error {
+				children, err := store.ListSubtreeChildren(ctx, kind, parentID)
+				if err != nil {
+					return err
+				}
+				for i := range children {
+					members = append(members, subtreeMember{kind: children[i].Kind, id: children[i].ID, path: children[i].Path})
+					if err := walk(children[i].ID); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+		} else {
+			return members, nil
+		}
+	}
+	if err := walk(id); err != nil {
+		return nil, err
+	}
+	return members, nil
+}
+
+// edgeFromInside reports whether the referencing element itself is
+// part of the doomed subtree (references inside the subtree do not
+// block its deletion). The source path is resolved per kind; object
+// edges carry no path, so they are resolved through the object
+// service when wired.
+func (s *DependenciesService) edgeFromInside(ctx context.Context, memberKind string, edge core.DependencyEdge, members []subtreeMember) bool {
+	if members == nil {
+		return false
+	}
+	sourceKind := edge.TargetKind
+	if sourceKind == "" {
+		sourceKind = memberKind
+	}
+	for _, member := range members {
+		if member.kind == sourceKind && member.id == edge.TargetID {
+			return true
+		}
+	}
+	// Document and asset edges carry TargetPath; a path under the
+	// subtree root belongs to a member we may have missed.
+	if edge.TargetPath != "" {
+		for _, member := range members {
+			if member.kind != sourceKind {
+				continue
+			}
+			if edge.TargetPath == member.path || strings.HasPrefix(edge.TargetPath, member.path+"/") {
+				return true
+			}
+		}
+	}
+	// Object edges carry no path: resolve the source object and
+	// check whether it sits below a member.
+	if sourceKind == core.ElementKindObject && s.objects != nil {
+		object, err := s.objects.Get(ctx, core.UserAccess{IsAdmin: true}, edge.TargetID)
+		if err == nil && object != nil && object.ParentID != nil {
+			parentPath := dependencyParentPathOf(object.Path)
+			for _, member := range members {
+				if member.kind == core.ElementKindObject && (parentPath == member.path || strings.HasPrefix(parentPath, member.path+"/")) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func dependencyParentPathOf(path string) string {
+	idx := strings.LastIndex(path, "/")
+	if idx <= 0 {
+		return "/"
+	}
+	return path[:idx]
 }
 
 // Requires lists the elements this element points to.
@@ -98,6 +274,34 @@ func (s *DependenciesService) Requires(ctx context.Context, access core.UserAcce
 		edges = []core.DependencyEdge{}
 	}
 	return s.store.WithPaths(ctx, edges), nil
+}
+
+// RequiredBySubtree lists the edges from OUTSIDE the subtree rooted
+// at the element into any of its members - exactly the references
+// that block a recursive deletion. References from inside the
+// subtree are omitted (they die with it).
+func (s *DependenciesService) RequiredBySubtree(ctx context.Context, access core.UserAccess, kind string, id int64, path string) ([]core.DependencyEdge, error) {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightView); err != nil {
+		return nil, err
+	}
+	members, err := s.subtreeMembers(ctx, kind, id, path)
+	if err != nil {
+		return nil, err
+	}
+	out := []core.DependencyEdge{}
+	for _, member := range members {
+		edges, err := s.store.RequiredBy(ctx, member.kind, member.id)
+		if err != nil {
+			return nil, err
+		}
+		for _, edge := range edges {
+			if s.edgeFromInside(ctx, member.kind, edge, members) {
+				continue
+			}
+			out = append(out, edge)
+		}
+	}
+	return s.store.WithPaths(ctx, out), nil
 }
 
 // RequiredBy lists the elements referencing this element.

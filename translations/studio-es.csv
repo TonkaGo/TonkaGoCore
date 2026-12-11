@@ -832,6 +832,9 @@ studio;tree.create_title;Crear {kind}
 studio;tree.default_errordoc;Documento de error predeterminado
 studio;tree.default_home_hint;Sin selección, la página de inicio más alta del árbol sirve como predeterminada.
 studio;tree.delete_confirm;¿Eliminar «{path}»?
+studio;tree.delete_confirm_with_children;¿Eliminar «{path}» y todo su contenido?
+studio;tree.delete_children_one;También se eliminará todo el contenido.
+studio;tree.delete_children_many;También se eliminarán {count} elementos hijos directos.
 studio;tree.delete_failed;Error al eliminar
 studio;tree.domain_conflict;El dominio ya está asignado o el sitio se modificó mientras tanto. Compruébalo e inténtalo de nuevo.
 studio;tree.drop_page_here;Soltar una página aquí

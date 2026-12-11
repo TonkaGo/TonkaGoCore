@@ -832,6 +832,9 @@ studio;tree.create_title;Crea {kind}
 studio;tree.default_errordoc;Documento di errore predefinito
 studio;tree.default_home_hint;Senza selezione, la pagina iniziale più in alto nella struttura funge da predefinita.
 studio;tree.delete_confirm;Eliminare “{path}”?
+studio;tree.delete_confirm_with_children;Eliminare “{path}” e tutto ciò che contiene?
+studio;tree.delete_children_one;Anche tutti i contenuti verranno eliminati.
+studio;tree.delete_children_many;Anche {count} elementi figli diretti verranno eliminati.
 studio;tree.delete_failed;Eliminazione non riuscita
 studio;tree.domain_conflict;Il dominio è già assegnato o il sito è stato modificato nel frattempo. Verifica e riprova.
 studio;tree.drop_page_here;Rilascia una pagina qui

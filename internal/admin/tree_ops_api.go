@@ -189,7 +189,7 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			RootDocumentID         *int64            `json:"root_document_id"`
+			RootDocumentID         json.RawMessage   `json:"root_document_id"`
 			Domains                []string          `json:"domains"`
 			ErrorDocumentID        json.RawMessage   `json:"error_document_id"`
 			RedirectToMainDomain   *bool             `json:"redirect_to_main_domain"`
@@ -208,8 +208,16 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 				return
 			}
 		}
+		var rootDocumentID *int64
+		if len(request.RootDocumentID) > 0 && string(request.RootDocumentID) != "null" {
+			if err := json.Unmarshal(request.RootDocumentID, &rootDocumentID); err != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige root_document_id.", nil)
+				return
+			}
+		}
 		update := service.SiteUpdate{
-			RootDocumentID:         request.RootDocumentID,
+			RootDocumentID:         rootDocumentID,
+			ClearRootDocument:      string(request.RootDocumentID) == "null",
 			ErrorDocumentID:        errorDocumentID,
 			ClearErrorDocument:     string(request.ErrorDocumentID) == "null",
 			RedirectToMainDomain:   request.RedirectToMainDomain,

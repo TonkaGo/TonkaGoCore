@@ -295,6 +295,33 @@ func (r *Documents) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+// DeleteSubtree removes documents in one transaction: the relations
+// mirror rows sourced by them, then the rows themselves. FK
+// SET NULL / CASCADE dependents (sites, editables, email log) follow
+// their constraints; referenced assets and objects are never touched.
+func (r *Documents) DeleteSubtree(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	for _, id := range ids {
+		if _, err := queries.DeleteRelationsForSource(ctx, sqlc.DeleteRelationsForSourceParams{
+			SourceType: core.RelationTargetDocument, SourceID: id,
+		}); err != nil {
+			return mapError(err)
+		}
+	}
+	if _, err := queries.DeleteDocumentsByIDs(ctx, ids); err != nil {
+		return mapError(err)
+	}
+	return mapError(tx.Commit(ctx))
+}
+
 // ReplaceEditablesLive writes the published editable set in one clear +
 // batch of upserts.
 func (r *Documents) ReplaceEditablesLive(ctx context.Context, documentID int64, editables []core.DocumentEditable) error {

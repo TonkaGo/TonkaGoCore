@@ -297,6 +297,61 @@ func (r *Dependencies) RequiredBy(ctx context.Context, kind string, id int64) ([
 	return edges, nil
 }
 
+// SubtreeChild is one direct child as the dependencies store reports
+// it for the delete guard's subtree walk.
+type SubtreeChild struct {
+	Kind string
+	ID   int64
+	Path string
+}
+
+// ListSubtreeChildren returns the direct children of an element for
+// the delete guard's subtree walk.
+func (r *Dependencies) ListSubtreeChildren(ctx context.Context, kind string, parentID int64) ([]SubtreeChild, error) {
+	switch kind {
+	case core.ElementKindDocument:
+		if r.documents == nil {
+			return nil, nil
+		}
+		children, err := r.documents.ListChildren(ctx, parentID)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]SubtreeChild, 0, len(children))
+		for _, child := range children {
+			out = append(out, SubtreeChild{Kind: kind, ID: child.ID, Path: child.Path})
+		}
+		return out, nil
+	case core.ElementKindAsset:
+		if r.assets == nil {
+			return nil, nil
+		}
+		children, err := r.assets.ListChildren(ctx, parentID)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]SubtreeChild, 0, len(children))
+		for _, child := range children {
+			out = append(out, SubtreeChild{Kind: kind, ID: child.ID, Path: child.Path})
+		}
+		return out, nil
+	case core.ElementKindObject:
+		if r.objects == nil {
+			return nil, nil
+		}
+		children, err := r.objects.ListChildren(ctx, parentID)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]SubtreeChild, 0, len(children))
+		for _, child := range children {
+			out = append(out, SubtreeChild{Kind: kind, ID: child.ID, Path: child.Path})
+		}
+		return out, nil
+	}
+	return nil, nil
+}
+
 // pathOf resolves one element path for the edge listing.
 func (r *Dependencies) pathOf(ctx context.Context, kind string, id int64) string {
 	switch kind {

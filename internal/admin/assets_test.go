@@ -98,20 +98,17 @@ func TestAPIAssetsLifecycle(t *testing.T) {
 		t.Fatalf("metadata = %d, %v", code, updated)
 	}
 
-	// Folder with children refuses deletion.
+	// Deleting a folder removes the uploaded child subtree too
+	// (recursive delete; the uploaded asset is re-fetched below).
 	code, _ = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/assets/1", token, nil)
-	if code != http.StatusConflict {
-		t.Fatalf("delete folder = %d, want 409", code)
+	if code != http.StatusNoContent {
+		t.Fatalf("delete folder subtree = %d, want 204", code)
 	}
 
-	// Delete the asset.
-	code, _ = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/assets/"+itoa(assetID), token, nil)
-	if code != http.StatusNoContent {
-		t.Fatalf("delete = %d", code)
-	}
+	// The asset went with the folder subtree.
 	code, _ = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/assets/"+itoa(assetID), "", nil)
 	if code != http.StatusNotFound {
-		t.Fatalf("after delete = %d, want 404", code)
+		t.Fatalf("after subtree delete = %d, want 404", code)
 	}
 
 	// Anonymous access is refused.

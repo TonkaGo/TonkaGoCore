@@ -53,6 +53,9 @@ RETURNING *;
 -- name: DeleteDocument :execrows
 DELETE FROM documents WHERE id = $1;
 
+-- name: DeleteDocumentsByIDs :execrows
+DELETE FROM documents WHERE id = ANY(sqlc.arg('ids')::bigint[]);
+
 -- name: UpsertDocumentEditableLive :exec
 INSERT INTO document_editables (document_id, name, type, data) VALUES ($1, $2, $3, $4)
 ON CONFLICT (document_id, name) DO UPDATE SET type = EXCLUDED.type, data = EXCLUDED.data;

@@ -759,17 +759,24 @@ func TestDeleteObjectRemovesVersions(t *testing.T) {
 		t.Fatalf("save: %v", err)
 	}
 
-	// A folder blocks the deletion of its child.
+	// Deleting a folder removes the whole subtree.
 	folder, err := f.objects.CreateFolder(ctx, adminAccess(), f.userID, nil, "root", 0)
 	if err != nil {
 		t.Fatalf("create folder: %v", err)
 	}
-	if _, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, &folder.ID, "child", "NewsArticle",
-		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 0); err != nil {
+	child, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, &folder.ID, "child", "NewsArticle",
+		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 0)
+	if err != nil {
 		t.Fatalf("create child: %v", err)
 	}
-	if err := f.objects.Delete(ctx, adminAccess(), folder.ID); err == nil {
-		t.Fatal("deleting a folder with children must conflict")
+	if err := f.objects.Delete(ctx, adminAccess(), folder.ID); err != nil {
+		t.Fatalf("delete folder subtree: %v", err)
+	}
+	if found, err := f.objects.Get(ctx, adminAccess(), child.ID); err != nil || found != nil {
+		t.Fatalf("child after subtree delete = %v, %v", found, err)
+	}
+	if _, err := f.objects.History(ctx, adminAccess(), child.ID); err != core.ErrNotFound {
+		t.Fatalf("child history after subtree delete = %v, want ErrNotFound", err)
 	}
 
 	if err := f.objects.Delete(ctx, adminAccess(), object.ID); err != nil {

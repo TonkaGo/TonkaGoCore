@@ -35,6 +35,10 @@ type ObjectTreeStore interface {
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Object, error)
 	Delete(ctx context.Context, id int64) error
+	// DeleteSubtree removes the whole subtree in one transaction
+	// (relations mirror rows sourced by the deleted objects go
+	// with them; referenced documents/assets are never touched).
+	DeleteSubtree(ctx context.Context, ids []int64) error
 	// Template listings (render-time reads, published-only).
 	ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error)
 	ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error)
@@ -1281,30 +1285,69 @@ func (s *ObjectService) deleteObjectGuarded(ctx context.Context, object *core.Ob
 }
 
 func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, userID int64) error {
-	children, err := s.objects.CountChildren(ctx, object.ID)
+	// Deleting a folder deletes the whole subtree (objects with
+	// their versions, drafts and extras). Referenced documents and
+	// assets are never deleted with it; external references to
+	// elements inside the subtree are refused by the dependency
+	// guard. Inheriting descendants die with the subtree, so no
+	// survivor can lose its inheritance parent.
+	subtree, err := s.objectSubtree(ctx, *object)
 	if err != nil {
 		return err
 	}
-	if children > 0 {
-		return core.ErrConflict
+	for i := range subtree {
+		if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, userID); err != nil {
+			return err
+		}
 	}
-	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionDelete, object.ID, object.Path, userID); err != nil {
+	for i := range subtree {
+		s.recycleSnapshot(ctx, &subtree[i], userID)
+	}
+	ids := make([]int64, len(subtree))
+	for i := range subtree {
+		ids[i] = subtree[i].ID
+	}
+	if err := s.objects.DeleteSubtree(ctx, ids); err != nil {
 		return err
 	}
-	s.recycleSnapshot(ctx, object, userID)
-	if err := s.objects.Delete(ctx, object.ID); err != nil {
-		return err
+	for i := range subtree {
+		if _, err := s.versions.DeleteAll(ctx, core.ElementObject, subtree[i].ID); err != nil {
+			return err
+		}
+		if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementObject, subtree[i].ID); err != nil {
+			return err
+		}
+		s.cleanupExtras(ctx, subtree[i].ID)
 	}
-	if _, err := s.versions.DeleteAll(ctx, core.ElementObject, object.ID); err != nil {
-		return err
+	for i := range subtree {
+		s.emitEvent(events.Event{Type: events.TypeObjectDeleted, Kind: events.KindObject, ID: subtree[i].ID})
+		runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, userID)
 	}
-	if _, err := s.versions.DeleteDraftsForElement(ctx, core.ElementObject, object.ID); err != nil {
-		return err
-	}
-	s.cleanupExtras(ctx, object.ID)
-	s.emitEvent(events.Event{Type: events.TypeObjectDeleted, Kind: events.KindObject, ID: object.ID})
-	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionDelete, object.ID, object.Path, userID)
 	return nil
+}
+
+// objectSubtree returns root plus all descendants, descendants
+// first (deepest first) so parents never outlive their children.
+func (s *ObjectService) objectSubtree(ctx context.Context, root core.Object) ([]core.Object, error) {
+	var out []core.Object
+	var walk func(parent core.Object) error
+	walk = func(parent core.Object) error {
+		children, err := s.objects.ListChildren(ctx, parent.ID)
+		if err != nil {
+			return err
+		}
+		for i := range children {
+			if err := walk(children[i]); err != nil {
+				return err
+			}
+		}
+		out = append(out, parent)
+		return nil
+	}
+	if err := walk(root); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func requireSupportedObjectWrite(object *core.Object) error {

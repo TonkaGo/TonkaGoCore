@@ -113,6 +113,18 @@ func (q *Queries) DeleteDocument(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteDocumentsByIDs = `-- name: DeleteDocumentsByIDs :execrows
+DELETE FROM documents WHERE id = ANY($1::bigint[])
+`
+
+func (q *Queries) DeleteDocumentsByIDs(ctx context.Context, ids []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDocumentsByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteSiteDomains = `-- name: DeleteSiteDomains :exec
 DELETE FROM site_domains WHERE site_id = $1
 `
