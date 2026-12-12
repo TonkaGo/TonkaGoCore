@@ -15,6 +15,35 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Video-Thumbnails wie Pimcore fertig (diese Sitzung):**
+  Separate Einstellungsseite für Video-Ausspielungen (Studio,
+  weniger Optionen als Bilder: Breite/Höhe, Modus
+  fit/focus/stretch, Ausgabeformat MP4/WebM/Auto,
+  Vorschaubild-Format + Zeitpunkt, Qualität, High-Res,
+  responsive Varianten je Media-Query für
+  Mobil/Tablet/Desktop). Das Video wird **im Hintergrund**
+  transkodiert (jobs.Manager, lokaler Worker als Fallback —
+  große Videos blockieren nie einen Request); je Ausspielung
+  liegen transkodiertes Video + Poster-Frame im Storage,
+  Status (`queued/rendering/done/error`) in
+  `video_renditions` (Migrationen `0053`/`0054`). Auslieferung
+  geschützt über die Admin-API und öffentlich über
+  `/video-thumb/{config}/{asset}` mit derselben
+  Public-Reference-Regel wie Bild-Thumbnails; Template-Helper
+  `.Doc.Asset.VideoThumbnail` rendert responsives
+  `<video>` mit `<source media=…>` + Poster (Fallback auf das
+  Original, solange nicht gerendert). `ffmpeg`/`ffprobe` sind
+  Voraussetzung (Runtime-Image enthält ffmpeg). KI bleibt im
+  **TonkaGoAI-Bundle** gebündelt: Einstellungen mit
+  Tab-Leiste (Übersicht, Anbieter, Übersetzung, Seitenbau,
+  Seitenprüfung, Automatisierungen) wie Shop/Newsletter.
+  Verifiziert: komplette DB-Suite EXIT 0 (inkl. neuem
+  Store-Roundtrip + Legacy-Zähler 22), Service-/Render-Tests,
+  Lint 0 neue Befunde (1 vorbestehend in
+  `field_language.go`), 133 Studio-Tests + Typecheck/Build,
+  AI-Bundle-Tests grün. Commits: Core `2bc0aac`, `f227805`,
+  `abd8f7b`; Studio `45c2d11`.
+
 - **Shop-Bestellungen als aufklappbare Warenkorb-Gruppen
   (diese Sitzung):** Die Bestellliste im Shop-Admin ist keine
   flache Tabelle mehr, sondern eine Gruppe pro Bestellung
