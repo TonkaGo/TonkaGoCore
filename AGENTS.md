@@ -1776,3 +1776,31 @@ TONKAGO_BASE=http://127.0.0.1:8080 TONKAGO_USER=admin \
     Dateien wie `/tmp/testdb.log` sind nur für den Hauptagenten
     vorgesehen; Hilfs- und Testläufe umleiten ihre Ausgabe in die
     agenteneigene Datei.
+13. **Anti-Endlosschleife (verbindlich):** Am 2026-12-12 geriet die
+    TonkaGoAI-Sitzung mehrfach in Endlosschleifen (Turn 15: 3008
+    Tool-Aufrufe, Turn 17: 624, Turn 18: 324× reine Signatur-`grep`s
+    ohne eine geschriebene Datei) — Muster: erst den ganzen Core
+    per Einzel-`grep`/`sed` inventarisieren, leere Treffer endlos
+    umformulieren, hängende Befehle im `read_powershell`/
+    `stop_powershell`-Kreis. Regeln:
+    - **2-Versuche-Regel:** Gleichen Befehl/dieselbe Suche maximal
+      2×; danach Ansatz wechseln oder kurz melden – nie umformulieren
+      und wiederholen.
+    - **Keine Voll-Inventur vor dem Bauen:** Signaturen gezielt
+      suchen (grep-/view-Tool, UNC-Pfad), Ergebnis notieren, dann
+      bauen. Fehlende Details punktuell nachschlagen (max. ~3 Suchen
+      pro Fragestellung), keine seitenweisen Datei-Reads.
+    - **Schreiben vor dem nächsten grossen Suchlauf:** Nach der
+      Orientierung (max. ~20 Suchen) erste Datei erstellen; wer nur
+      sucht, ohne zu schreiben, ist auf dem falschen Weg.
+    - **Hängende Befehle:** PowerShell >30 s ohne Ausgabe → einmal
+      `stop_powershell`, danach anderer Weg; max. 3× `read_powershell`
+      pro Befehl.
+    - **Kleine Scheiben:** Ein TODO-Punkt pro Auftrag, Ergebnis
+      melden, dann Freigabe abwarten – keine Sammelaufträge über
+      mehrere Punkte (Betriebsbefehle wie „PC in Standby" nur bei
+      expliziter Anweisung im selben Auftrag UND nach grünen Tests
+      und Commit).
+    - **STOP-Signal:** Bei Verdacht auf Schleife sofort anhalten,
+      letzten erfolgreichen Schritt und nächsten Schritt in Text
+      melden, dann genau eine kleine Aktion ausführen.
