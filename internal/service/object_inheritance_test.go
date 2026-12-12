@@ -287,6 +287,19 @@ func TestClassUpdateWithInheritedObjects(t *testing.T) {
 	if len(updated.Definition) == 0 {
 		t.Fatal("layout update returned no definition")
 	}
+	// Purely additive: a brand-new optional field is safe — the
+	// stored overrides stay untouched and the child inherits the
+	// new field as empty.
+	if _, err := classService.Update(ctx, access, class.ID,
+		json.RawMessage(`{"allow_inheritance":true,"fields":[{"name":"title","type":"input"},{"name":"subtitle","type":"input"}]}`), false); err != nil {
+		t.Fatalf("additive class update: %v", err)
+	}
+	// Changing an existing field (here: making it required) still
+	// touches it and stays rejected while inheriting objects exist.
+	if _, err := classService.Update(ctx, access, class.ID,
+		json.RawMessage(`{"allow_inheritance":true,"fields":[{"name":"title","type":"input","required":true},{"name":"subtitle","type":"input"}]}`), true); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("required change on existing field = %v", err)
+	}
 }
 
 func TestClassUpdateRequiresTransactionalMigrator(t *testing.T) {

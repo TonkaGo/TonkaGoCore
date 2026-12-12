@@ -189,8 +189,44 @@ func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id in
 		}
 		return s.classes.Update(ctx, id, definition)
 	}
-	restrictInherited := !parsed.AllowInheritance || !reflect.DeepEqual(previous.Fields, parsed.Fields)
+	// Purely additive changes (brand-new fields, layout-only edits)
+	// are safe for inheriting objects: stored overrides stay
+	// untouched and missing fields simply inherit as empty. Any
+	// change to an existing field (removed, renamed, type/localized
+	// change, required/options change) or disabling inheritance
+	// still serializes against inheriting writes and is rejected
+	// while inheriting objects exist.
+	restrictInherited := !parsed.AllowInheritance || fieldsTouchExisting(previous, parsed)
 	return s.dataMigrator.UpdateClassDefinition(ctx, id, existing.Definition, definition, operations, restrictInherited)
+}
+
+// fieldsTouchExisting reports whether the update alters any
+// pre-existing field of the class (by name): removal, rename, type
+// or localized change, or any other definition change on a field
+// that already exists. Brand-new fields and pure reordering do not
+// count — they cannot invalidate stored overrides.
+func fieldsTouchExisting(previous, parsed fields.ClassDefinition) bool {
+	byName := make(map[string]fields.FieldDefinition, len(previous.Fields))
+	for _, field := range previous.Fields {
+		byName[field.Name] = field
+	}
+	seen := make(map[string]bool, len(parsed.Fields))
+	for _, field := range parsed.Fields {
+		seen[field.Name] = true
+		old, existed := byName[field.Name]
+		if !existed {
+			continue
+		}
+		if !reflect.DeepEqual(old, field) {
+			return true
+		}
+	}
+	for _, field := range previous.Fields {
+		if !seen[field.Name] {
+			return true
+		}
+	}
+	return false
 }
 
 // UpdateIdentity changes the display name and group of a class
