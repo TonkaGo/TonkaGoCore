@@ -29,6 +29,8 @@ const (
 	EditorKindNumber     = "number"
 	EditorKindReference  = "reference"
 	EditorKindCollection = "collection"
+	EditorKindCountry    = "country"
+	EditorKindCountries  = "countries"
 )
 
 // FieldTypeDefinition describes one field type for the registry.
@@ -66,6 +68,8 @@ var (
 		FieldTime:                {Type: FieldTime, Validate: validateTimeField, Label: "Zeit", Group: "Standard", EditorKind: EditorKindDate},
 		FieldSelect:              {Type: FieldSelect, Validate: validateSelectField, RequiresOptions: true, Label: "Auswahl", Group: "Standard", EditorKind: EditorKindSelect},
 		FieldMultiselect:         {Type: FieldMultiselect, Validate: validateMultiselectField, RequiresOptions: true, Label: "Mehrfachauswahl", Group: "Standard", EditorKind: EditorKindSelect},
+		FieldCountry:             {Type: FieldCountry, Validate: validateCountryField, Label: "Land", Group: "Standard", EditorKind: EditorKindCountry},
+		FieldCountries:           {Type: FieldCountries, Validate: validateCountriesField, Label: "Länder", Group: "Standard", EditorKind: EditorKindCountries},
 		FieldAsset:               {Type: FieldAsset, Validate: validateAssetField, Label: "Asset", Group: "Standard", EditorKind: EditorKindReference},
 		FieldAssets:              {Type: FieldAssets, Validate: validateAssetsField, Label: "Assets", Group: "Standard", EditorKind: EditorKindReference},
 		FieldRelation:            {Type: FieldRelation, Validate: validateRelationField, Label: "Referenz", Group: "Standard", EditorKind: EditorKindReference},
