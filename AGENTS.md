@@ -1317,7 +1317,22 @@ Nächstes kommt, welche Entscheidungen gelten.
   jede Listen-Zeile hat ein `↗`-Icon „Objekt im Studio öffnen"
   (`/admin/objects/<id>`, neuer Tab). Live-Klassen migriert
   (`shop_payment` neu, Ziel-/Gruppen-Felder ergänzt), Shop-Commit
-  `740f7fd`, Skeleton `673ed68`. Newsletter
+  `740f7fd`, Skeleton `673ed68`. **Länder-Selector + Versandpreise
+  pro Land (Folgesitzung):** Core-Feldtypen `country`/`countries`
+  (ISO-3166-1-alpha-2-Registry + Validierung,
+  `internal/core/fields/countries.go`) mit Studio-**CountryPicker**
+  (durchsuchbares Modal, Flaggen-Chips, lokalisierte Namen via
+  `Intl.DisplayNames`; als Formularelement wiederverwendbar).
+  Shop: `shop_shipping.countries` + `country_prices` (Länderpreis
+  gewinnt gegen Grundpreis/Staffel), Checkout-Zielland (`country`
+  an `shop_order` eingefroren), Shop-Admin mit Länder-Preiszeilen.
+  **Ausbau-Leiter klein→gross** (in `FUNKTIONEN.md`): 1 Länder/
+  Versand (gebaut), 2 Währungen (Produktpreis je Währung oder
+  Auto-Umrechnung mit gespeicherten Kursen + Default-Währung),
+  3 MwSt je Land mit B2B-Befreiung (Firma/Gruppe 0 %), 4 Sichtbarkeit/
+  Filter pro Land/Gruppe/Kunde, 5 Versand-Kategorien
+  (Brief/Post/Spedition/Abholung), 6 Feature-Schalter (Module
+  an/aus). Empfehlung: 2 → 4 → 5 → 3 → 6. Newsletter
   behält die Mechanik vorerst im Core (Consent, Empfänger, Queue);
   die Übersiedlung in das Bundle folgt mit dem Bundle-SDK
   (Host-Injection, Worker-Lebenszyklus, eigene Migrationen,
