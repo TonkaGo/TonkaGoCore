@@ -1294,7 +1294,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Studio-Modul hat fünf neue Tabs — Versand (`shop_shipping`, CRUD
   mit lokalisiertem Titel, Gewichte-Staffel, Abholung), Rabatte
   (`shop_discount`, CRUD), Kunden (`shop_customer`, Bearbeiten),
-  Zahlungen (Statusseite, lesend) und Einlösungen
+  Zahlungen (`shop_payment`, CRUD) und Einlösungen
   (`shopredemption`-Ledger, lesend). Alle Schreibpfade laufen über
   die Core-Objekt-API; lokalisierte Felder werden als Sprach-Map
   gesendet (Core-Validierung sonst `type`-Fehler). Bricks
@@ -1303,7 +1303,21 @@ Nächstes kommt, welche Entscheidungen gelten.
   Agent-Übersicht aller Funktionen und offenen Wünsche:
   `TonkaGoShop/docs/FUNKTIONEN.md`. Verifiziert: Go-Tests,
   `bun build`-Syntaxcheck, Live-Roundtrip auf 8080 (Seiten 200,
-  Objekt-API Anlegen/Validieren/Löschen). Newsletter
+  Objekt-API Anlegen/Validieren/Löschen). **Zielgerichtete Regeln
+  + Studio-Modal (Folgesitzung):** Rabatte und Zahlungsarten
+  (`shop_discount`/`shop_payment` mit `target`/`customer_email`/
+  `group`; `shop_customer.group`) gelten für alle / einen Kunden /
+  eine Kundengruppe — Checkout-Identität ist die eingegebene
+  E-Mail, die Gruppe kommt vom gespeicherten Kundenobjekt.
+  Zahlungsanbieter eingebaut: Rechnung, Vorauskasse, Ratenzahlung
+  (Registry in `shop/payments.go`); ohne `shop_payment`-Objekte
+  Fallback Rechnung für alle. Checkout mit Zahlungsart-Auswahl
+  (Skeleton-Template). Alle Shop-Dialoge sind als Studio-Modal
+  nachgebaut (Header mit Schließen, Footer-Leiste, ESC/Backdrop);
+  jede Listen-Zeile hat ein `↗`-Icon „Objekt im Studio öffnen"
+  (`/admin/objects/<id>`, neuer Tab). Live-Klassen migriert
+  (`shop_payment` neu, Ziel-/Gruppen-Felder ergänzt), Shop-Commit
+  `740f7fd`, Skeleton `673ed68`. Newsletter
   behält die Mechanik vorerst im Core (Consent, Empfänger, Queue);
   die Übersiedlung in das Bundle folgt mit dem Bundle-SDK
   (Host-Injection, Worker-Lebenszyklus, eigene Migrationen,
