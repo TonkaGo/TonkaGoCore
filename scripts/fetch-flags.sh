@@ -1,33 +1,52 @@
 #!/usr/bin/env bash
-# Download the self-hosted country flag SVGs (lipis/flag-icons, MIT,
-# https://github.com/lipis/flag-icons) for every ISO 3166-1 alpha-2
-# code the studio registries know (core + studio lists), into
-# studio/src/studio/ui/flags/<cc>.svg. Run this script and commit
-# the generated files; the studio serves them locally (no CDN).
-# Codes without an upstream file are skipped and reported.
+# Download the self-hosted flag SVGs (lipis/flag-icons, MIT,
+# https://github.com/lipis/flag-icons) for the FULL upstream set —
+# all 278 codes of country.json (249 ISO + organisations and
+# subdivisions like gb-eng, pt-20, eu, xk) — into both serving
+# locations so LanguagePicker and CountryPicker always resolve a
+# crest:
+#   studio/src/studio/ui/flags/<code>.svg   (bundled import)
+#   studio/public/flags/<code>.svg         (served at /admin/flags/)
+# Run this script and commit the generated files; the studio
+# serves them locally (no CDN). Codes without an upstream file
+# are skipped and reported.
+#
+# The code list mirrors lipis/flag-icons country.json (keep in
+# sync when upstream adds codes; regenerate from the JSON with:
+#   jq -r '.[].code' country.json | tr '\n' ' ')
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-OUT="studio/src/studio/ui/flags"
-mkdir -p "$OUT"
+OUTS=("studio/src/studio/ui/flags" "studio/public/flags")
+for out in "${OUTS[@]}"; do
+  mkdir -p "$out"
+done
 
-# Keep in sync with internal/core/fields/countries.go.
-CODES="AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW"
+CODES="af ad afu ax al dz as ao ai aq ag ar am aw sh-ac asean au at az pt-20 bs bh bd bb es-pv by be bz bj bm bt bo bq-bo bq ba bw bv br io bn bg bf bi cv kh cm ca ic es-ct ky cf cefta td cl cn cx cp cc co km ck cr hr cu cw cy cz ci cd dk dg dj dm do eac ec eg sv gb-eng gq er ee sz et eu fk fo fm fj fi fr gf pf tf ga es-ga gm ge de gh gi gr gl gd gp gu gt gg gn gw gy ht hm va hn hk hu is in id ir iq ie im il it jm jp je jo kz ke ki xk iq-kr kw kg la lv arab lb ls lr ly li lt lu mo mg pt-30 mw my mv ml mt mh mq mr mu yt mx md mc mn me ms ma mz mm na nr np nl nc nz ni ne ng nu nf nato kp mk gb-nir mp no om pc pk pw pa pg py pe ph pn pl pt pr qa cg ro ru rw re bl sh-hl sh kn lc mf pm vc ws sm st sa gb-sct sn rs sc sl sg bq-se sx sk si sb so za gs kr ss es lk ps sd sr sj se ch sy tw tj tz th tl tg tk to tt sh-ta tn tm tc tv tr ug ua ae gb un um us xx uy uz vu ve vn vg vi gb-wls wf eh ye zm zw"
 
 BASE="https://cdn.jsdelivr.net/gh/lipis/flag-icons@main/flags/4x3"
 missing=""
 count=0
 for code in $CODES; do
-  lower=$(echo "$code" | tr '[:upper:]' '[:lower:]')
-  if curl -fsSL -o "$OUT/$lower.svg" "$BASE/$lower.svg" 2>/dev/null; then
+  ok=1
+  for out in "${OUTS[@]}"; do
+    if ! curl -fsSL -o "$out/$code.svg" "$BASE/$code.svg" 2>/dev/null; then
+      ok=0
+    fi
+  done
+  if [ "$ok" = "1" ]; then
     count=$((count + 1))
   else
     missing="$missing $code"
-    rm -f "$OUT/$lower.svg"
+    for out in "${OUTS[@]}"; do
+      rm -f "$out/$code.svg"
+    done
   fi
 done
-echo "flags: $count downloaded to $OUT"
+echo "flags: $count downloaded to ${OUTS[*]}"
 if [ -n "$missing" ]; then
   echo "missing upstream (skipped):$missing"
 fi
-du -sh "$OUT" | cut -f1
+for out in "${OUTS[@]}"; do
+  du -sh "$out" | cut -f1
+done
