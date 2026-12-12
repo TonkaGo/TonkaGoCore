@@ -408,6 +408,14 @@ type RoleWorkspace struct {
 	CanDelete   bool
 }
 
+type SelectOption struct {
+	Key       string
+	Title     string
+	Options   []byte
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type Session struct {
 	Token  string
 	Data   []byte

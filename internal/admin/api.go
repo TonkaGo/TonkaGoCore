@@ -188,6 +188,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	registerSearchRoutes(api, state)
 	registerClassIORoutes(api, state)
 	registerFieldCollectionRoutes(api, state)
+	registerSelectOptionRoutes(api, state)
 	registerElementExtrasRoutes(api, state)
 	registerTemplateRoutes(api, state, templates)
 	registerRecycleRoutes(api, state)

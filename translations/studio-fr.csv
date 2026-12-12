@@ -363,8 +363,12 @@ studio;extras.value_yesno;Oui/Non
 studio;fields.countries;Pays
 studio;fields.country;Pays
 studio;fields.group_dates;Date
+studio;fields.group_dates_times;Dates et heures
+studio;fields.group_geo;Géographie
+studio;fields.group_languages;Langues
 studio;fields.group_media;Médias
 studio;fields.group_numbers;Nombres
+studio;fields.group_numbers_q;Nombres et quantités
 studio;fields.group_other;Autres
 studio;fields.group_relations;Relations
 studio;fields.group_select;Sélection
@@ -376,6 +380,38 @@ studio;fields.preset_gender;Sexe
 studio;fields.preset_lastname;Nom
 studio;fields.preset_newsletter_active;Newsletter actif
 studio;fields.preset_newsletter_confirmed;Newsletter confirmé
+studio;fields.type_asset;Asset (unique)
+studio;fields.type_assets;Assets (multiples)
+studio;fields.type_checkbox;Case à cocher
+studio;fields.type_color;Couleur (RVBA)
+studio;fields.type_countries;Pays (multiples)
+studio;fields.type_country;Pays
+studio;fields.type_date;Date
+studio;fields.type_daterange;Plage de dates
+studio;fields.type_datetime;Date et heure
+studio;fields.type_email;Adresse e-mail
+studio;fields.type_fieldcollection;Collection de champs
+studio;fields.type_firstname;Prénom
+studio;fields.type_gender;Civilité / genre
+studio;fields.type_input;Saisie sur une ligne
+studio;fields.type_language;Langue
+studio;fields.type_languages;Langues
+studio;fields.type_lastname;Nom de famille
+studio;fields.type_link;Lien
+studio;fields.type_multiselect;Sélection multiple
+studio;fields.type_newsletteractive;Abonné à la newsletter
+studio;fields.type_newsletterconfirmed;Newsletter confirmé
+studio;fields.type_number;Nombre
+studio;fields.type_password;Mot de passe
+studio;fields.type_quantityvalue;Valeur avec unité
+studio;fields.type_relation;Relation (unique)
+studio;fields.type_relations;Relations (multiples)
+studio;fields.type_select;Sélection unique
+studio;fields.type_slider;Curseur
+studio;fields.type_textarea;Texte multiligne
+studio;fields.type_time;Heure
+studio;fields.type_urlslug;Slug d'URL
+studio;fields.type_wysiwyg;Éditeur WYSIWYG
 studio;image.crop_hint;Faites glisser le recadrage souhaité directement dans l'image.
 studio;image.crop_missing_dimensions;Les dimensions de l'image manquent pour le recadrage.
 studio;image.crop_outside;Le recadrage se trouve en dehors de l'image.
@@ -485,7 +521,10 @@ studio;objects.choose_columns;Choisir les colonnes
 studio;objects.class_column;Classe
 studio;objects.class_gone;La classe sélectionnée n'est plus disponible. Veuillez en choisir une autre.
 studio;objects.class_label;Classe
+studio;objects.color_rgba;Texte RVBA
 studio;objects.columns;Colonnes
+studio;objects.daterange_from;Du
+studio;objects.daterange_to;Au
 studio;objects.fallback_title;Objet
 studio;objects.gender_female;Féminin
 studio;objects.gender_male;Masculin
@@ -502,6 +541,8 @@ studio;objects.key;Clé
 studio;objects.key_example;p. ex. homepage-banner
 studio;objects.language_selector;Langue de l'objet
 studio;objects.layout_unknown_field;La mise en page référence un champ inconnu :
+studio;objects.link_internal_hint;ou choisissez une cible interne :
+studio;objects.link_placeholder;https://… ou cible interne
 studio;objects.localized_fields;Champs localisés
 studio;objects.new;Nouvel objet
 studio;objects.new_node;Nouveau nœud
@@ -514,12 +555,15 @@ studio;objects.publish;Publier
 studio;objects.published_column;Publié
 studio;objects.published_suffix;· Publié
 studio;objects.published_version;Publié (version {version}).
+studio;objects.quantity_unit;Unité
+studio;objects.quantity_value;Valeur
 studio;objects.reset_inheritance;Restaurer l'héritage
 studio;objects.root_option;– Racine –
 studio;objects.save_first;Veuillez d'abord enregistrer les modifications.
 studio;objects.search_placeholder;Rechercher (clé/chemin/contenu) …
 studio;objects.sections;Sections d'objets
 studio;objects.select_row;Sélectionner {key}
+studio;objects.slider_value;Valeur
 studio;objects.tab_title;Objet {second}
 studio;objects.translations_load_failed;Les traductions n'ont pas pu être chargées :
 studio;objects.type_folder;Dossier
@@ -885,6 +929,8 @@ studio;translations.catalogs_overwrite_confirm;« Remplacer les textes de catalo
 studio;translations.catalogs_reinstalled;« Catalogues réinstallés : {count} entrées. »
 studio;translations.catalogs_update;« Mettre à jour les catalogues »
 studio;translations.choose_domain;Choisir le domaine
+studio;translations.cleanup;Nettoyer
+studio;translations.cleanup_hint;Utilisez l?ic?ne corbeille d?une ligne pour supprimer ses traductions.
 studio;translations.delete_all_confirm;Supprimer « {key} » et toutes ses versions de langue ?
 studio;translations.delete_blocked;« Les clés de catalogue ne peuvent pas être supprimées. »
 studio;translations.delete_cell;Supprimer {key}
@@ -895,18 +941,24 @@ studio;translations.domain_bundle;Domaine de bundle
 studio;translations.domain_new;Nouveau domaine de traduction
 studio;translations.domain_select;Domaine de traduction
 studio;translations.duplicate_confirm;La clé « {key} » existe déjà dans cette langue. Remplacer le texte ?
+studio;translations.duplicate_key;La cl? ? {key} ? existe d?j? dans cette port?e.
 studio;translations.edit_cell;Modifier {key} — {language}
+studio;translations.entries_total;Total {count} entr?es
 studio;translations.export_csv;Export CSV
 studio;translations.export_xliff;Export XLIFF ({language})
+studio;translations.exported;Export t?l?charg?.
 studio;translations.import_csv_xliff;Importer CSV / XLIFF
 studio;translations.import_result;Import : {imported} appliquées, {skipped} ignorées.
 studio;translations.key;Clé
 studio;translations.language_aria;Langue pour la nouvelle traduction
+studio;translations.more_actions;Plus d?actions
 studio;translations.nav;Traductions
 studio;translations.new_entry;Nouvelle traduction
 studio;translations.new_key_aria;Nouvelle clé
+studio;translations.new_row_hint;Ligne cr??e ? cliquez sur une cellule de langue pour modifier
 studio;translations.new_text_aria;Nouveau texte de traduction
 studio;translations.none_found;Aucune traduction trouvée.
+studio;translations.per_page;/ page
 studio;translations.pick_language;Choisir une langue
 studio;translations.replace_title;Remplacer la traduction
 studio;translations.saved;Traduction enregistrée.
@@ -915,6 +967,8 @@ studio;translations.search_key;Rechercher la clé
 studio;translations.text;Texte
 studio;translations.title;Traductions
 studio;translations.toggle_languages;Afficher/masquer les langues
+studio;translations.type;Type
+studio;translations.type_simple;Texte simple
 studio;tree.additional_domains;Domaines supplémentaires (un par ligne)
 studio;tree.advanced;Avancé
 studio;tree.asset_not_found;L'asset est introuvable dans l'arborescence.
@@ -1031,47 +1085,21 @@ studio;wysiwyg.heading3;Titre 3
 studio;wysiwyg.heading4;Titre 4
 studio;wysiwyg.styles_load_failed;Les feuilles de style du projet n'ont pas pu être chargées :
 studio;wysiwyg.toolbar_invalid;La barre d'outils WYSIWYG doit contenir une liste de fonctions valides.
-studio;objects.slider_value;Valeur
-studio;objects.daterange_from;Du
-studio;objects.daterange_to;Au
-studio;objects.quantity_value;Valeur
-studio;objects.quantity_unit;Unité
-studio;objects.link_placeholder;https://… ou cible interne
-studio;objects.color_rgba;Texte RVBA
-studio;fields.group_dates_times;Dates et heures
-studio;fields.group_numbers_q;Nombres et quantités
-studio;objects.link_internal_hint;ou choisissez une cible interne :
-studio;fields.type_input;Saisie sur une ligne
-studio;fields.type_textarea;Texte multiligne
-studio;fields.type_wysiwyg;Éditeur WYSIWYG
-studio;fields.type_password;Mot de passe
-studio;fields.type_urlslug;Slug d'URL
-studio;fields.type_number;Nombre
-studio;fields.type_slider;Curseur
-studio;fields.type_quantityvalue;Valeur avec unité
-studio;fields.type_date;Date
-studio;fields.type_datetime;Date et heure
-studio;fields.type_time;Heure
-studio;fields.type_daterange;Plage de dates
-studio;fields.type_checkbox;Case à cocher
-studio;fields.type_select;Sélection unique
-studio;fields.type_multiselect;Sélection multiple
-studio;fields.type_relation;Relation (unique)
-studio;fields.type_relations;Relations (multiples)
-studio;fields.type_link;Lien
-studio;fields.type_asset;Asset (unique)
-studio;fields.type_assets;Assets (multiples)
-studio;fields.type_fieldcollection;Collection de champs
-studio;fields.type_country;Pays
-studio;fields.type_countries;Pays (multiples)
-studio;fields.type_language;Langue
-studio;fields.type_languages;Langues
-studio;fields.type_color;Couleur (RVBA)
-studio;fields.type_firstname;Prénom
-studio;fields.type_lastname;Nom de famille
-studio;fields.type_email;Adresse e-mail
-studio;fields.type_gender;Civilité / genre
-studio;fields.type_newsletteractive;Abonné à la newsletter
-studio;fields.type_newsletterconfirmed;Newsletter confirmé
-studio;fields.group_geo;Géographie
-studio;fields.group_languages;Langues
+studio;selectoptions.nav;Options de sélection
+studio;selectoptions.title;Options de sélection
+studio;selectoptions.new;Nouvelle liste d'options
+studio;selectoptions.key;Clé
+studio;selectoptions.tab_title;Liste d'options {second}
+studio;selectoptions.edit_title;Modifier la liste {target}
+studio;selectoptions.entries;Entrées
+studio;selectoptions.entry_value;Valeur
+studio;selectoptions.entry_label;Libellé
+studio;selectoptions.entry_add;Ajouter une entrée
+studio;selectoptions.entries_hint;"Référencé par les champs de sélection via options_provider ; les libellés s'affichent dans les éditeurs."
+studio;selectoptions.created;Liste « {name} » créée.
+studio;selectoptions.saved;Liste enregistrée.
+studio;selectoptions.delete_confirm;Supprimer la liste « {name} » ? Les champs qui la référencent rejetteront ensuite toute valeur.
+studio;schema.options_provider;Liste d'options
+studio;schema.options_provider_hint;Facultatif : utiliser une liste nommée au lieu des options ci-dessus.
+studio;objects.provider_missing;La liste d'options « {key} » n'est pas définie.
+studio;schema.options_provider_static;options statiques

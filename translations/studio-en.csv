@@ -363,8 +363,12 @@ studio;extras.value_yesno;Yes/No
 studio;fields.countries;Countries
 studio;fields.country;Country
 studio;fields.group_dates;Date
+studio;fields.group_dates_times;Dates & times
+studio;fields.group_geo;Geography
+studio;fields.group_languages;Languages
 studio;fields.group_media;Media
 studio;fields.group_numbers;Numbers
+studio;fields.group_numbers_q;Numbers & quantities
 studio;fields.group_other;Other
 studio;fields.group_relations;Relations
 studio;fields.group_select;Selection
@@ -376,6 +380,38 @@ studio;fields.preset_gender;Gender
 studio;fields.preset_lastname;Last name
 studio;fields.preset_newsletter_active;Newsletter active
 studio;fields.preset_newsletter_confirmed;Newsletter confirmed
+studio;fields.type_asset;Asset (single)
+studio;fields.type_assets;Assets (multiple)
+studio;fields.type_checkbox;Checkbox
+studio;fields.type_color;Colour (RGBA)
+studio;fields.type_countries;Countries
+studio;fields.type_country;Country
+studio;fields.type_date;Date
+studio;fields.type_daterange;Date range
+studio;fields.type_datetime;Date & time
+studio;fields.type_email;E-mail address
+studio;fields.type_fieldcollection;Field collection
+studio;fields.type_firstname;First name
+studio;fields.type_gender;Gender / salutation
+studio;fields.type_input;Single-line input
+studio;fields.type_language;Language
+studio;fields.type_languages;Languages
+studio;fields.type_lastname;Last name
+studio;fields.type_link;Link
+studio;fields.type_multiselect;Multiple select
+studio;fields.type_newsletteractive;Newsletter subscriber
+studio;fields.type_newsletterconfirmed;Newsletter confirmed
+studio;fields.type_number;Number
+studio;fields.type_password;Password
+studio;fields.type_quantityvalue;Value with unit
+studio;fields.type_relation;Relation (single)
+studio;fields.type_relations;Relations (multiple)
+studio;fields.type_select;Single select
+studio;fields.type_slider;Slider
+studio;fields.type_textarea;Multi-line text
+studio;fields.type_time;Time
+studio;fields.type_urlslug;URL slug
+studio;fields.type_wysiwyg;WYSIWYG editor
 studio;image.crop_hint;Drag the desired crop directly in the image.
 studio;image.crop_missing_dimensions;The image dimensions are missing for the crop.
 studio;image.crop_outside;The crop lies outside the image.
@@ -485,7 +521,10 @@ studio;objects.choose_columns;Choose columns
 studio;objects.class_column;Class
 studio;objects.class_gone;The selected class is no longer available. Please choose another class.
 studio;objects.class_label;Class
+studio;objects.color_rgba;RGBA text
 studio;objects.columns;Columns
+studio;objects.daterange_from;From
+studio;objects.daterange_to;To
 studio;objects.fallback_title;Object
 studio;objects.gender_female;Female
 studio;objects.gender_male;Male
@@ -502,6 +541,8 @@ studio;objects.key;Key
 studio;objects.key_example;e.g. homepage-banner
 studio;objects.language_selector;Object language
 studio;objects.layout_unknown_field;The layout references an unknown field:
+studio;objects.link_internal_hint;or pick an internal target:
+studio;objects.link_placeholder;https://… or internal target
 studio;objects.localized_fields;Localized fields
 studio;objects.new;New object
 studio;objects.new_node;New node
@@ -514,12 +555,15 @@ studio;objects.publish;Publish
 studio;objects.published_column;Published
 studio;objects.published_suffix;· Published
 studio;objects.published_version;Published (version {version}).
+studio;objects.quantity_unit;Unit
+studio;objects.quantity_value;Value
 studio;objects.reset_inheritance;Restore inheritance
 studio;objects.root_option;– Root –
 studio;objects.save_first;Please save the changes first.
 studio;objects.search_placeholder;Search (key/path/content) …
 studio;objects.sections;Object sections
 studio;objects.select_row;Select {key}
+studio;objects.slider_value;Value
 studio;objects.tab_title;Object {second}
 studio;objects.translations_load_failed;The translations could not be loaded:
 studio;objects.type_folder;Folder
@@ -885,6 +929,8 @@ studio;translations.catalogs_overwrite_confirm;“Overwrite delivered catalog te
 studio;translations.catalogs_reinstalled;“Catalogs reinstalled: {count} entries.”
 studio;translations.catalogs_update;“Update catalogs”
 studio;translations.choose_domain;Choose scope
+studio;translations.cleanup;Cleanup
+studio;translations.cleanup_hint;Use the delete icon on a row to remove its translations.
 studio;translations.delete_all_confirm;Delete “{key}” and all its language versions?
 studio;translations.delete_blocked;“Catalog keys cannot be deleted.”
 studio;translations.delete_cell;Delete {key}
@@ -895,18 +941,24 @@ studio;translations.domain_bundle;Bundle scope
 studio;translations.domain_new;New translation scope
 studio;translations.domain_select;Translation scope
 studio;translations.duplicate_confirm;The key “{key}” already exists in this language. Replace the text?
+studio;translations.duplicate_key;Key ?{key}? already exists in this scope.
 studio;translations.edit_cell;Edit {key} — {language}
+studio;translations.entries_total;Total {count} entries
 studio;translations.export_csv;CSV export
 studio;translations.export_xliff;XLIFF export ({language})
+studio;translations.exported;Export downloaded.
 studio;translations.import_csv_xliff;Import CSV / XLIFF
 studio;translations.import_result;Import: {imported} applied, {skipped} skipped.
 studio;translations.key;Key
 studio;translations.language_aria;Language for new translation
+studio;translations.more_actions;More actions
 studio;translations.nav;Translations
 studio;translations.new_entry;New translation
 studio;translations.new_key_aria;New key
+studio;translations.new_row_hint;Row created ? click a language cell to edit
 studio;translations.new_text_aria;New translation text
 studio;translations.none_found;No translations found.
+studio;translations.per_page;per page
 studio;translations.pick_language;Select language
 studio;translations.replace_title;Replace translation
 studio;translations.saved;Translation saved.
@@ -915,6 +967,8 @@ studio;translations.search_key;Search key
 studio;translations.text;Text
 studio;translations.title;Translations
 studio;translations.toggle_languages;Show/hide languages
+studio;translations.type;Type
+studio;translations.type_simple;Plain text
 studio;tree.additional_domains;Additional domains (one per line)
 studio;tree.advanced;Advanced
 studio;tree.asset_not_found;The asset could not be found in the tree.
@@ -1031,47 +1085,21 @@ studio;wysiwyg.heading3;Heading 3
 studio;wysiwyg.heading4;Heading 4
 studio;wysiwyg.styles_load_failed;The project style sheets could not be loaded:
 studio;wysiwyg.toolbar_invalid;The WYSIWYG toolbar must contain a list of valid functions.
-studio;objects.slider_value;Value
-studio;objects.daterange_from;From
-studio;objects.daterange_to;To
-studio;objects.quantity_value;Value
-studio;objects.quantity_unit;Unit
-studio;objects.link_placeholder;https://… or internal target
-studio;objects.color_rgba;RGBA text
-studio;fields.group_dates_times;Dates & times
-studio;fields.group_numbers_q;Numbers & quantities
-studio;objects.link_internal_hint;or pick an internal target:
-studio;fields.type_input;Single-line input
-studio;fields.type_textarea;Multi-line text
-studio;fields.type_wysiwyg;WYSIWYG editor
-studio;fields.type_password;Password
-studio;fields.type_urlslug;URL slug
-studio;fields.type_number;Number
-studio;fields.type_slider;Slider
-studio;fields.type_quantityvalue;Value with unit
-studio;fields.type_date;Date
-studio;fields.type_datetime;Date & time
-studio;fields.type_time;Time
-studio;fields.type_daterange;Date range
-studio;fields.type_checkbox;Checkbox
-studio;fields.type_select;Single select
-studio;fields.type_multiselect;Multiple select
-studio;fields.type_relation;Relation (single)
-studio;fields.type_relations;Relations (multiple)
-studio;fields.type_link;Link
-studio;fields.type_asset;Asset (single)
-studio;fields.type_assets;Assets (multiple)
-studio;fields.type_fieldcollection;Field collection
-studio;fields.type_country;Country
-studio;fields.type_countries;Countries
-studio;fields.type_language;Language
-studio;fields.type_languages;Languages
-studio;fields.type_color;Colour (RGBA)
-studio;fields.type_firstname;First name
-studio;fields.type_lastname;Last name
-studio;fields.type_email;E-mail address
-studio;fields.type_gender;Gender / salutation
-studio;fields.type_newsletteractive;Newsletter subscriber
-studio;fields.type_newsletterconfirmed;Newsletter confirmed
-studio;fields.group_geo;Geography
-studio;fields.group_languages;Languages
+studio;selectoptions.nav;Select options
+studio;selectoptions.title;Select options
+studio;selectoptions.new;New select option list
+studio;selectoptions.key;Key
+studio;selectoptions.tab_title;Select option list {second}
+studio;selectoptions.edit_title;Edit select option list {target}
+studio;selectoptions.entries;Entries
+studio;selectoptions.entry_value;Value
+studio;selectoptions.entry_label;Label
+studio;selectoptions.entry_add;Add entry
+studio;selectoptions.entries_hint;"Referenced by select/multiselect fields via options_provider; labels are shown in the editors."
+studio;selectoptions.created;Select option list “{name}” created.
+studio;selectoptions.saved;Select option list saved.
+studio;selectoptions.delete_confirm;Delete select option list “{name}”? Fields referencing it will reject every value afterwards.
+studio;schema.options_provider;Select option list
+studio;schema.options_provider_hint;Optional: use a named list instead of static options above.
+studio;objects.provider_missing;The select option list “{key}” is not defined.
+studio;schema.options_provider_static;static options

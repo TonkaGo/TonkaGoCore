@@ -555,8 +555,10 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	// Field collections: definitions plus the deep validation lookup of
 	// the object service.
 	fieldCollections := service.NewFieldCollectionService(store.NewFieldCollections(queries))
+	state.SelectOptions = service.NewSelectOptionService(store.NewSelectOptions(queries))
 	state.FieldCollections = fieldCollections
 	objects.SetCollectionStore(store.NewFieldCollections(queries))
+	objects.SetSelectOptions(state.SelectOptions)
 	objects.EnableInheritanceWrites()
 	// Mail sending: SMTP config from the environment, the log in the
 	// database, the body rendered through the site email theme.

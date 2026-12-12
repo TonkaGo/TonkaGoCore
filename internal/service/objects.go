@@ -74,6 +74,7 @@ type ObjectService struct {
 	languages                DefaultLanguageProvider
 	mandatory                MandatoryLanguagesProvider
 	collections              CollectionDefinitionLookup
+	selectOptions            SelectOptionsLookup
 	emit                     func(events.Event)
 	extras                   extrasCleaner
 	workflows                extrasCleaner
@@ -119,6 +120,51 @@ type CollectionDefinitionLookup interface {
 // disables the deep collection validation).
 func (s *ObjectService) SetCollectionStore(lookup CollectionDefinitionLookup) {
 	s.collections = lookup
+}
+
+// SelectOptionsLookup resolves a named select option list to its
+// values for validation (options_provider fields).
+type SelectOptionsLookup interface {
+	ValuesFor(ctx context.Context, key string) []string
+}
+
+// SetSelectOptions wires the select option list lookup (optional;
+// without it provider fields validate against an empty list).
+func (s *ObjectService) SetSelectOptions(lookup SelectOptionsLookup) {
+	s.selectOptions = lookup
+}
+
+// resolveOptionsProviders fills Options from the named select
+// option lists before validation (fail-closed: a missing list
+// resolves to no values, so every submitted value is rejected).
+// The resolved definition is a copy; stored class definitions keep
+// the provider reference.
+func (s *ObjectService) resolveOptionsProviders(ctx context.Context, definition fields.ClassDefinition) fields.ClassDefinition {
+	needs := false
+	for _, field := range definition.Fields {
+		if field.OptionsProvider != "" {
+			needs = true
+			break
+		}
+	}
+	if !needs {
+		return definition
+	}
+	resolved := definition
+	resolved.Fields = make([]fields.FieldDefinition, len(definition.Fields))
+	copy(resolved.Fields, definition.Fields)
+	for i := range resolved.Fields {
+		field := &resolved.Fields[i]
+		if field.OptionsProvider == "" {
+			continue
+		}
+		if s.selectOptions != nil {
+			field.Options = s.selectOptions.ValuesFor(ctx, field.OptionsProvider)
+		} else {
+			field.Options = nil
+		}
+	}
+	return resolved
 }
 
 func NewObjectService(objects ObjectTreeStore, versions ObjectVersionStore, classes ObjectClassStore) *ObjectService {
@@ -1498,16 +1544,16 @@ func (s *ObjectService) prepareCommand(ctx context.Context, access core.UserAcce
 	if data == nil {
 		data = map[string]any{}
 	}
-	normalized, err := fields.ValidateObjectData(class, data, nil)
+	normalized, err := fields.ValidateObjectData(s.resolveOptionsProviders(ctx, class), data, nil)
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
 	values := normalized.(map[string]any)
-	return s.prepareNormalizedCommand(ctx, access, class, values, values, command)
+	return s.prepareNormalizedCommand(ctx, access, s.resolveOptionsProviders(ctx, class), values, values, command)
 }
 
 func (s *ObjectService) prepareInheritedCommand(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, parent, overrides map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
-	effective, own, err := fields.ValidateInheritedObjectData(class, parent, overrides, nil)
+	effective, own, err := fields.ValidateInheritedObjectData(s.resolveOptionsProviders(ctx, class), parent, overrides, nil)
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
@@ -1528,7 +1574,7 @@ func (s *ObjectService) inheritanceOwnRelations(ctx context.Context, access core
 	for i := range optional.Fields {
 		optional.Fields[i].Required = false
 	}
-	normalized, err := fields.ValidateObjectData(optional, own, nil)
+	normalized, err := fields.ValidateObjectData(s.resolveOptionsProviders(ctx, optional), own, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1682,7 +1728,7 @@ func (s *ObjectService) validateCollectionValues(ctx context.Context, entries []
 		if !ok {
 			entryData = map[string]any{}
 		}
-		normalizedEntry, err := fields.ValidateObjectData(definition, entryData, nil)
+		normalizedEntry, err := fields.ValidateObjectData(s.resolveOptionsProviders(ctx, definition), entryData, nil)
 		if err != nil {
 			return fmt.Errorf("%w: Feldsammlung %q: %v", core.ErrInvalid, entryType, err)
 		}

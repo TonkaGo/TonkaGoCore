@@ -84,6 +84,9 @@ type AppState struct {
 	// FieldCollections administers the reusable field set definitions;
 	// nil in tests without wiring.
 	FieldCollections *FieldCollectionService
+	// SelectOptions administers the named select option lists;
+	// class fields reference them via options_provider.
+	SelectOptions *SelectOptionService
 	// Mails sends email documents over SMTP and keeps the log; nil in
 	// tests without wiring.
 	Mails *MailService

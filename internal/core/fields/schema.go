@@ -59,15 +59,21 @@ func (e *SchemaError) Error() string {
 
 // FieldDefinition is one field of a class definition.
 type FieldDefinition struct {
-	Name                 string    `json:"name"`
-	FieldType            FieldType `json:"type"`
-	Required             bool      `json:"required,omitempty"`
-	Localized            bool      `json:"localized,omitempty"`
-	Options              []string  `json:"options,omitempty"`
-	AllowedClasses       []string  `json:"allowed_classes,omitempty"`
-	Allowed              []string  `json:"allowed,omitempty"`
-	AllowedAssetTypes    []string  `json:"allowed_asset_types,omitempty"`
-	AllowedDocumentTypes []string  `json:"allowed_document_types,omitempty"`
+	Name      string    `json:"name"`
+	FieldType FieldType `json:"type"`
+	Required  bool      `json:"required,omitempty"`
+	Localized bool      `json:"localized,omitempty"`
+	Options   []string  `json:"options,omitempty"`
+	// OptionsProvider names a select option list (ReferenceCMS Select
+	// Options); when set, the object service resolves the list
+	// values into Options before validation and the studio loads
+	// value/label pairs for the editor. Static Options win when
+	// both are set is not allowed by the parser (provider only).
+	OptionsProvider      string   `json:"options_provider,omitempty"`
+	AllowedClasses       []string `json:"allowed_classes,omitempty"`
+	Allowed              []string `json:"allowed,omitempty"`
+	AllowedAssetTypes    []string `json:"allowed_asset_types,omitempty"`
+	AllowedDocumentTypes []string `json:"allowed_document_types,omitempty"`
 	// Presentation metadata for the class and object editors.
 	Title      string `json:"title,omitempty"`       // display label, defaults to the name
 	TitleKey   string `json:"title_key,omitempty"`   // optional translations-table key
@@ -331,7 +337,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		return FieldDefinition{}, &SchemaError{Kind: KindNotAnObject}
 	}
 	if err := ensureKnownKeys(object, []string{
-		"name", "type", "required", "localized", "options", "allowed_classes", "allowed",
+		"name", "type", "required", "localized", "options", "options_provider", "allowed_classes", "allowed",
 		"allowed_asset_types", "allowed_document_types",
 		"title", "title_key", "tooltip", "tooltip_key", "width",
 	}, context); err != nil {
@@ -432,7 +438,23 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		}
 	}
 
-	if definition, ok := lookupFieldType(fieldType); ok && definition.RequiresOptions && len(options) == 0 {
+	optionsProvider := ""
+	if value, present := object["options_provider"]; present {
+		text, ok := value.(string)
+		if !ok || !isIdentifier(strings.TrimSpace(text)) {
+			return FieldDefinition{}, invalidProperty(context+".options_provider", "must be an identifier")
+		}
+		optionsProvider = strings.TrimSpace(text)
+	}
+	if optionsProvider != "" && len(options) > 0 {
+		return FieldDefinition{}, invalidProperty(context+".options_provider", "cannot combine with static options")
+	}
+	if optionsProvider != "" && fieldType != FieldSelect && fieldType != FieldMultiselect {
+		return FieldDefinition{}, invalidProperty(context+".options_provider", "only select/multiselect fields can reference a list")
+	}
+	// A provider reference satisfies RequiresOptions: the values
+	// come from the named list at validation time.
+	if definition, ok := lookupFieldType(fieldType); ok && definition.RequiresOptions && len(options) == 0 && optionsProvider == "" {
 		return FieldDefinition{}, &SchemaError{Kind: KindMissingOptions, Value: string(fieldType)}
 	}
 
@@ -480,6 +502,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		Required:             required,
 		Localized:            localized,
 		Options:              options,
+		OptionsProvider:      optionsProvider,
 		AllowedClasses:       allowedClasses,
 		Allowed:              allowed,
 		AllowedAssetTypes:    allowedAssetTypes,
