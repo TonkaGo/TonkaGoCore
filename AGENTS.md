@@ -1327,8 +1327,10 @@ Nächstes kommt, welche Entscheidungen gelten.
   gewinnt gegen Grundpreis/Staffel), Checkout-Zielland (`country`
   an `shop_order` eingefroren), Shop-Admin mit Länder-Preiszeilen.
   **Ausbau-Leiter klein→gross** (in `FUNKTIONEN.md`): 1 Länder/
-  Versand (gebaut), 2 Währungen (Produktpreis je Währung oder
-  Auto-Umrechnung mit gespeicherten Kursen + Default-Währung),
+  Versand (gebaut), 2 Währungen **(gebaut: `shop_currency`-Kurse
+  + Produktpreise je Währung + Auto-Umrechnung, Fallback
+  Feld→Kurs→Fehler; nur veröffentlichte Kurse wirken; Checkout-
+  Auswahl `currency`, eingefroren auf der Bestellung)**,
   3 MwSt je Land mit B2B-Befreiung (Firma/Gruppe 0 %), 4 Sichtbarkeit/
   Filter pro Land/Gruppe/Kunde, 5 Versand-Kategorien
   (Brief/Post/Spedition/Abholung), 6 Feature-Schalter (Module
