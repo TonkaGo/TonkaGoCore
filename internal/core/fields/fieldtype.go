@@ -31,6 +31,14 @@ const (
 	EditorKindCollection = "collection"
 	EditorKindCountry    = "country"
 	EditorKindCountries  = "countries"
+	EditorKindPassword   = "password"
+	EditorKindSlider     = "slider"
+	EditorKindColor      = "color"
+	EditorKindLanguage   = "language"
+	EditorKindLanguages  = "languages"
+	EditorKindDateRange  = "daterange"
+	EditorKindQuantity   = "quantityvalue"
+	EditorKindLink       = "link"
 )
 
 // FieldTypeDefinition describes one field type for the registry.
@@ -75,6 +83,15 @@ var (
 		FieldRelation:            {Type: FieldRelation, Validate: validateRelationField, Label: "Referenz", Group: "Standard", EditorKind: EditorKindReference},
 		FieldRelations:           {Type: FieldRelations, Validate: validateRelationsField, Label: "Referenzen", Group: "Standard", EditorKind: EditorKindReference},
 		FieldCollection:          {Type: FieldCollection, Validate: validateCollectionField, RequiresOptions: true, Label: "Feldsammlung", Group: "Standard", EditorKind: EditorKindCollection},
+		FieldPassword:            {Type: FieldPassword, Validate: validatePasswordField, Label: "Passwort", Group: "Standard", EditorKind: EditorKindPassword},
+		FieldSlider:              {Type: FieldSlider, Validate: validateSliderField, Label: "Regler", Group: "Zahlen", EditorKind: EditorKindSlider},
+		FieldColor:               {Type: FieldColor, Validate: validateColorField, Label: "Farbe (RGBA)", Group: "Standard", EditorKind: EditorKindColor},
+		FieldURLSlug:             {Type: FieldURLSlug, Validate: validateURLSlugField, Label: "URL-Slug", Group: "Standard", EditorKind: EditorKindText},
+		FieldLanguage:            {Type: FieldLanguage, Validate: validateLanguageField, Label: "Sprache", Group: "Standard", EditorKind: EditorKindLanguage},
+		FieldLanguages:           {Type: FieldLanguages, Validate: validateLanguagesField, Label: "Sprachen", Group: "Standard", EditorKind: EditorKindLanguages},
+		FieldDateRange:           {Type: FieldDateRange, Validate: validateDateRangeField, Label: "Datumsbereich", Group: "Datum", EditorKind: EditorKindDateRange},
+		FieldQuantityValue:       {Type: FieldQuantityValue, Validate: validateQuantityValueField, Label: "Messwert mit Einheit", Group: "Zahlen", EditorKind: EditorKindQuantity},
+		FieldLink:                {Type: FieldLink, Validate: validateLinkField, Label: "Link", Group: "Standard", EditorKind: EditorKindLink},
 	}
 )
 

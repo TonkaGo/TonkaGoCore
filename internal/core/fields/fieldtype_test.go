@@ -65,6 +65,8 @@ func TestBuiltinFieldTypesAreRegistered(t *testing.T) {
 		FieldNumber, FieldCheckbox, FieldNewsletterActive, FieldNewsletterConfirmed, FieldGender,
 		FieldDate, FieldDateTime, FieldTime, FieldSelect, FieldMultiselect,
 		FieldAsset, FieldAssets, FieldRelation, FieldRelations,
+		FieldCountry, FieldCountries, FieldPassword, FieldSlider, FieldColor,
+		FieldURLSlug, FieldLanguage, FieldLanguages, FieldDateRange, FieldQuantityValue, FieldLink,
 	}
 	for _, fieldType := range want {
 		if _, err := ParseFieldType(string(fieldType)); err != nil {
