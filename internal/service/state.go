@@ -42,6 +42,7 @@ type AppState struct {
 	Assets        *AssetService
 	Documents     *DocumentService
 	Thumbnails    *ThumbnailConfigService
+	VideoThumbnails *VideoThumbnailService
 	WysiwygStyles []WysiwygStyle
 	Bricks        *editables.Registry
 	Editables     *editables.Registry
@@ -114,6 +115,17 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 		Config: config, Pool: pool, Auth: auth, Sessions: sessions,
 		Classes: classes, Objects: objects, Languages: languages, Users: users,
 		Settings: settings, Assets: assets, Documents: documents, Thumbnails: thumbnails,
+	}
+	// Video thumbnails need the asset lookup + binary store; wire them
+	// when a pool is present (tests without a pool stay nil-safe).
+	if pool != nil && assets != nil {
+		state.VideoThumbnails = NewVideoThumbnailService(
+			store.NewVideoThumbnailConfigs(sqlc.New(pool)),
+			assets.binary,
+			assets.assets,
+			nil,
+			config.DataDir,
+		)
 	}
 	state.Bricks, _ = editables.LoadAreaBricks("")
 	state.Editables, _ = editables.LoadEditables("")

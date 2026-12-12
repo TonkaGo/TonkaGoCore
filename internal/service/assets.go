@@ -25,6 +25,7 @@ const PermissionAssetsUpload = "assets.upload"
 type AssetBinaryStore interface {
 	Save(ctx context.Context, r io.Reader, ext string) (checksum string, size int64, err error)
 	SaveKey(ctx context.Context, key string, r io.Reader) error
+	SaveKeyWithChecksum(ctx context.Context, key string, r io.Reader) (string, int64, error)
 	Open(ctx context.Context, key string) (io.ReadCloser, error)
 }
 

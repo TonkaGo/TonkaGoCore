@@ -124,6 +124,10 @@ func (a DocumentAssets) Thumbnail(assetID any, name string) (Thumbnail, error) {
 	return a.v.thumbnail(assetID, name)
 }
 
+func (a DocumentAssets) VideoThumbnail(assetID any, name string) (VideoThumbnail, error) {
+	return a.v.videoThumbnail(assetID, name)
+}
+
 func (a DocumentAssets) Children(folder any, types ...string) ([]TemplateAsset, error) {
 	return a.v.assetChildren(folder, types...)
 }
@@ -143,6 +147,10 @@ type BrickAssets struct{ b *BrickDocumentView }
 
 func (a BrickAssets) Thumbnail(assetID any, name string) (Thumbnail, error) {
 	return a.b.thumbnail(assetID, name)
+}
+
+func (a BrickAssets) VideoThumbnail(assetID any, name string) (VideoThumbnail, error) {
+	return a.b.view.videoThumbnail(assetID, name)
 }
 
 func (a BrickAssets) Children(folder any, types ...string) ([]TemplateAsset, error) {

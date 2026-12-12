@@ -125,6 +125,38 @@ func (s *Local) SaveKey(_ context.Context, key string, r io.Reader) error {
 	return nil
 }
 
+// SaveKeyWithChecksum stores the content under key and additionally
+// returns its SHA-256 checksum and size (video renditions).
+func (s *Local) SaveKeyWithChecksum(_ context.Context, key string, r io.Reader) (string, int64, error) {
+	if strings.Contains(key, "..") || key == "" {
+		return "", 0, fmt.Errorf("invalid key %q", key)
+	}
+	temp, err := os.CreateTemp(s.root, "upload-*")
+	if err != nil {
+		return "", 0, fmt.Errorf("create temp file: %w", err)
+	}
+	tempPath := temp.Name()
+	defer func() { _ = os.Remove(tempPath) }()
+
+	hash := sha256.New()
+	size, err := io.Copy(io.MultiWriter(temp, hash), r)
+	if err != nil {
+		_ = temp.Close()
+		return "", 0, fmt.Errorf("write content: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		return "", 0, fmt.Errorf("write content: %w", err)
+	}
+	fullPath := filepath.Join(s.root, filepath.FromSlash(key))
+	if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
+		return "", 0, fmt.Errorf("create storage dir: %w", err)
+	}
+	if err := os.Rename(tempPath, fullPath); err != nil {
+		return "", 0, fmt.Errorf("store content: %w", err)
+	}
+	return hex.EncodeToString(hash.Sum(nil)), size, nil
+}
+
 // Open returns the stored content.
 func (s *Local) Open(_ context.Context, key string) (io.ReadCloser, error) {
 	if strings.Contains(key, "..") {
