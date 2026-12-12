@@ -341,3 +341,42 @@ func apiAssetVideoRendition(state *service.AppState) http.HandlerFunc {
 		_, _ = copyReader(w, reader)
 	}
 }
+
+// apiAssetVideoPoster delivers the poster frame of one rendition.
+func apiAssetVideoPoster(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.VideoThumbnails == nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		configName := chi.URLParam(r, "config")
+		variant := -1
+		if raw := r.URL.Query().Get("variant"); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Variante.", nil)
+				return
+			}
+			variant = value
+		}
+		mimeType, reader, err := state.VideoThumbnails.OpenPoster(r.Context(), access, id, configName, variant)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		defer func() { _ = reader.Close() }()
+		w.Header().Set("Content-Type", mimeType)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.WriteHeader(http.StatusOK)
+		_, _ = copyReader(w, reader)
+	}
+}

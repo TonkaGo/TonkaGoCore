@@ -512,7 +512,9 @@ func (s *VideoThumbnailService) renderVariant(ctx context.Context, req renderReq
 		height = int(float64(info.Height) * scale)
 	}
 
-	tmpOut, err := os.CreateTemp(s.tempRoot(), "video-*.out")
+	// ffmpeg derives the output format from the file extension, so
+	// the temp file must carry the rendition extension.
+	tmpOut, err := os.CreateTemp(s.tempRoot(), "video-*."+videoExt(format))
 	if err != nil {
 		return fail(err)
 	}
