@@ -1041,3 +1041,37 @@ studio;objects.color_rgba;Texte RVBA
 studio;fields.group_dates_times;Dates et heures
 studio;fields.group_numbers_q;Nombres et quantités
 studio;objects.link_internal_hint;ou choisissez une cible interne :
+studio;fields.type_input;Saisie sur une ligne
+studio;fields.type_textarea;Texte multiligne
+studio;fields.type_wysiwyg;Éditeur WYSIWYG
+studio;fields.type_password;Mot de passe
+studio;fields.type_urlslug;Slug d'URL
+studio;fields.type_number;Nombre
+studio;fields.type_slider;Curseur
+studio;fields.type_quantityvalue;Valeur avec unité
+studio;fields.type_date;Date
+studio;fields.type_datetime;Date et heure
+studio;fields.type_time;Heure
+studio;fields.type_daterange;Plage de dates
+studio;fields.type_checkbox;Case à cocher
+studio;fields.type_select;Sélection unique
+studio;fields.type_multiselect;Sélection multiple
+studio;fields.type_relation;Relation (unique)
+studio;fields.type_relations;Relations (multiples)
+studio;fields.type_link;Lien
+studio;fields.type_asset;Asset (unique)
+studio;fields.type_assets;Assets (multiples)
+studio;fields.type_fieldcollection;Collection de champs
+studio;fields.type_country;Pays
+studio;fields.type_countries;Pays (multiples)
+studio;fields.type_language;Langue
+studio;fields.type_languages;Langues
+studio;fields.type_color;Couleur (RVBA)
+studio;fields.type_firstname;Prénom
+studio;fields.type_lastname;Nom de famille
+studio;fields.type_email;Adresse e-mail
+studio;fields.type_gender;Civilité / genre
+studio;fields.type_newsletteractive;Abonné à la newsletter
+studio;fields.type_newsletterconfirmed;Newsletter confirmé
+studio;fields.group_geo;Géographie
+studio;fields.group_languages;Langues
