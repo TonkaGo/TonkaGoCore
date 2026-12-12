@@ -1041,3 +1041,37 @@ studio;objects.color_rgba;RGBA text
 studio;fields.group_dates_times;Dates & times
 studio;fields.group_numbers_q;Numbers & quantities
 studio;objects.link_internal_hint;or pick an internal target:
+studio;fields.type_input;Single-line input
+studio;fields.type_textarea;Multi-line text
+studio;fields.type_wysiwyg;WYSIWYG editor
+studio;fields.type_password;Password
+studio;fields.type_urlslug;URL slug
+studio;fields.type_number;Number
+studio;fields.type_slider;Slider
+studio;fields.type_quantityvalue;Value with unit
+studio;fields.type_date;Date
+studio;fields.type_datetime;Date & time
+studio;fields.type_time;Time
+studio;fields.type_daterange;Date range
+studio;fields.type_checkbox;Checkbox
+studio;fields.type_select;Single select
+studio;fields.type_multiselect;Multiple select
+studio;fields.type_relation;Relation (single)
+studio;fields.type_relations;Relations (multiple)
+studio;fields.type_link;Link
+studio;fields.type_asset;Asset (single)
+studio;fields.type_assets;Assets (multiple)
+studio;fields.type_fieldcollection;Field collection
+studio;fields.type_country;Country
+studio;fields.type_countries;Countries
+studio;fields.type_language;Language
+studio;fields.type_languages;Languages
+studio;fields.type_color;Colour (RGBA)
+studio;fields.type_firstname;First name
+studio;fields.type_lastname;Last name
+studio;fields.type_email;E-mail address
+studio;fields.type_gender;Gender / salutation
+studio;fields.type_newsletteractive;Newsletter subscriber
+studio;fields.type_newsletterconfirmed;Newsletter confirmed
+studio;fields.group_geo;Geography
+studio;fields.group_languages;Languages

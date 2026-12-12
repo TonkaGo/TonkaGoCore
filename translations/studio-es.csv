@@ -1041,3 +1041,37 @@ studio;objects.color_rgba;Texto RGBA
 studio;fields.group_dates_times;Fechas y horas
 studio;fields.group_numbers_q;Números y cantidades
 studio;objects.link_internal_hint;o elige un destino interno:
+studio;fields.type_input;Entrada de una línea
+studio;fields.type_textarea;Texto de varias líneas
+studio;fields.type_wysiwyg;Editor WYSIWYG
+studio;fields.type_password;Contraseña
+studio;fields.type_urlslug;Slug de URL
+studio;fields.type_number;Número
+studio;fields.type_slider;Deslizador
+studio;fields.type_quantityvalue;Valor con unidad
+studio;fields.type_date;Fecha
+studio;fields.type_datetime;Fecha y hora
+studio;fields.type_time;Hora
+studio;fields.type_daterange;Rango de fechas
+studio;fields.type_checkbox;Casilla de verificación
+studio;fields.type_select;Selección única
+studio;fields.type_multiselect;Selección múltiple
+studio;fields.type_relation;Relación (única)
+studio;fields.type_relations;Relaciones (múltiples)
+studio;fields.type_link;Enlace
+studio;fields.type_asset;Asset (único)
+studio;fields.type_assets;Assets (múltiples)
+studio;fields.type_fieldcollection;Colección de campos
+studio;fields.type_country;País
+studio;fields.type_countries;Países
+studio;fields.type_language;Idioma
+studio;fields.type_languages;Idiomas
+studio;fields.type_color;Color (RGBA)
+studio;fields.type_firstname;Nombre
+studio;fields.type_lastname;Apellido
+studio;fields.type_email;Correo electrónico
+studio;fields.type_gender;Tratamiento / género
+studio;fields.type_newsletteractive;Suscriptor al boletín
+studio;fields.type_newsletterconfirmed;Boletín confirmado
+studio;fields.group_geo;Geografía
+studio;fields.group_languages;Idiomas
