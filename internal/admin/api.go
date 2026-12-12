@@ -275,6 +275,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/assets/{id}/video-renditions/{config}", apiListAssetVideoRenditions(state))
 	api.Post("/assets/{id}/video-renditions/{config}/render", apiWithCSRF(state, apiRenderAssetVideo(state)))
 	api.Get("/assets/{id}/video/{config}", apiAssetVideoRendition(state))
+	api.Get("/assets/{id}/video-poster/{config}", apiAssetVideoPoster(state))
 	api.Post("/assets/{id}/rename", apiWithCSRF(state, apiRenameAsset(state)))
 	api.Post("/assets/{id}/lock", apiWithCSRF(state, apiLockAsset(state)))
 	api.Post("/assets/{id}/move", apiWithCSRF(state, apiMoveAsset(state)))
