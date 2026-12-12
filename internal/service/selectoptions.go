@@ -21,8 +21,8 @@ import (
 type SelectOptionStore interface {
 	List(ctx context.Context) ([]store.SelectOption, error)
 	Get(ctx context.Context, key string) (*store.SelectOption, error)
-	Create(ctx context.Context, key, title string, optionsJSON json.RawMessage) (store.SelectOption, error)
-	Update(ctx context.Context, key, title string, optionsJSON json.RawMessage) (store.SelectOption, error)
+	Create(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error)
+	Update(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error)
 	Delete(ctx context.Context, key string) error
 }
 
@@ -32,14 +32,75 @@ type OptionEntry struct {
 	Label string `json:"label"`
 }
 
+// SelectOptionUsage is one class field referencing a list.
+type SelectOptionUsage struct {
+	ClassKey   string `json:"class_key"`
+	ClassName  string `json:"class_name"`
+	ClassID    int64  `json:"class_id"`
+	FieldName  string `json:"field_name"`
+	FieldType  string `json:"field_type"`
+	Collection string `json:"collection,omitempty"`
+}
+
+// SelectOptionClassLister lists class definitions for usage
+// searches; the class store implements it.
+type SelectOptionClassLister interface {
+	List(ctx context.Context) ([]core.ObjectClass, error)
+}
+
 // SelectOptionService manages the named lists.
 type SelectOptionService struct {
-	store SelectOptionStore
+	store   SelectOptionStore
+	classes SelectOptionClassLister
 }
 
 // NewSelectOptionService wires the service.
 func NewSelectOptionService(store SelectOptionStore) *SelectOptionService {
 	return &SelectOptionService{store: store}
+}
+
+// SetClassLister wires the usage lookup (optional; without it
+// Usage returns an empty list).
+func (s *SelectOptionService) SetClassLister(lister SelectOptionClassLister) {
+	s.classes = lister
+}
+
+// Usage lists every class field whose options_provider points at
+// the given list key (the "Verwendungen" section of the editor).
+func (s *SelectOptionService) Usage(ctx context.Context, access core.UserAccess, key string) ([]SelectOptionUsage, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return nil, core.ErrForbidden
+	}
+	if s.classes == nil {
+		return []SelectOptionUsage{}, nil
+	}
+	classes, err := s.classes.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	key = strings.ToLower(strings.TrimSpace(key))
+	usage := []SelectOptionUsage{}
+	for _, class := range classes {
+		var definition struct {
+			Fields []struct {
+				Name            string `json:"name"`
+				Type            string `json:"type"`
+				OptionsProvider string `json:"options_provider"`
+			} `json:"fields"`
+		}
+		if err := json.Unmarshal(class.Definition, &definition); err != nil {
+			continue
+		}
+		for _, field := range definition.Fields {
+			if strings.EqualFold(field.OptionsProvider, key) {
+				usage = append(usage, SelectOptionUsage{
+					ClassKey: class.Key, ClassName: class.Name, ClassID: class.ID,
+					FieldName: field.Name, FieldType: field.Type,
+				})
+			}
+		}
+	}
+	return usage, nil
 }
 
 // List returns all lists (login required; the studio uses them for
@@ -79,19 +140,19 @@ func (s *SelectOptionService) ValuesFor(ctx context.Context, key string) []strin
 }
 
 // Create validates and stores a list.
-func (s *SelectOptionService) Create(ctx context.Context, access core.UserAccess, key, title string, optionsJSON json.RawMessage) (store.SelectOption, error) {
+func (s *SelectOptionService) Create(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return store.SelectOption{}, core.ErrForbidden
 	}
-	normalized, err := normalizeSelectOption(key, title, optionsJSON)
+	normalized, err := normalizeSelectOption(key, title, groupName, adminOnly, optionsJSON)
 	if err != nil {
 		return store.SelectOption{}, err
 	}
-	return s.store.Create(ctx, normalized.key, normalized.title, normalized.options)
+	return s.store.Create(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options)
 }
 
 // Update replaces title and options (the key is immutable).
-func (s *SelectOptionService) Update(ctx context.Context, access core.UserAccess, key, title string, optionsJSON json.RawMessage) (store.SelectOption, error) {
+func (s *SelectOptionService) Update(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return store.SelectOption{}, core.ErrForbidden
 	}
@@ -102,11 +163,11 @@ func (s *SelectOptionService) Update(ctx context.Context, access core.UserAccess
 	if existing == nil {
 		return store.SelectOption{}, core.ErrNotFound
 	}
-	normalized, err := normalizeSelectOption(key, title, optionsJSON)
+	normalized, err := normalizeSelectOption(key, title, groupName, adminOnly, optionsJSON)
 	if err != nil {
 		return store.SelectOption{}, err
 	}
-	return s.store.Update(ctx, normalized.key, normalized.title, normalized.options)
+	return s.store.Update(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options)
 }
 
 // Delete removes a list; fields may still reference the key — the
@@ -132,14 +193,16 @@ func ParseOptionEntries(raw json.RawMessage) ([]OptionEntry, error) {
 
 // normalizedOptions is the validated create/update payload.
 type normalizedOptions struct {
-	key     string
-	title   string
-	options json.RawMessage
+	key       string
+	title     string
+	groupName string
+	adminOnly bool
+	options   json.RawMessage
 }
 
 // normalizeSelectOption validates the key and every entry: values
 // unique and non-empty, labels non-empty, at least one entry.
-func normalizeSelectOption(key, title string, optionsJSON json.RawMessage) (normalizedOptions, error) {
+func normalizeSelectOption(key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (normalizedOptions, error) {
 	key = strings.ToLower(strings.TrimSpace(key))
 	if !fields.IsIdentifier(key) {
 		return normalizedOptions{}, &ValidationError{
@@ -164,5 +227,5 @@ func normalizeSelectOption(key, title string, optionsJSON json.RawMessage) (norm
 		}
 		seen[entry.Value] = true
 	}
-	return normalizedOptions{key: key, title: strings.TrimSpace(title), options: optionsJSON}, nil
+	return normalizedOptions{key: key, title: strings.TrimSpace(title), groupName: strings.TrimSpace(groupName), adminOnly: adminOnly, options: optionsJSON}, nil
 }

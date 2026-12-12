@@ -19,6 +19,8 @@ func selectOptionMap(collection store.SelectOption) map[string]any {
 	return map[string]any{
 		"key":        collection.Key,
 		"title":      collection.Title,
+		"group_name": collection.GroupName,
+		"admin_only": collection.AdminOnly,
 		"options":    json.RawMessage(collection.Options),
 		"updated_at": collection.UpdatedAt,
 	}
@@ -61,16 +63,18 @@ func apiSaveSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Key     string          `json:"key"`
-			Title   string          `json:"title"`
-			Options json.RawMessage `json:"options"`
+			Key       string          `json:"key"`
+			Title     string          `json:"title"`
+			GroupName string          `json:"group_name"`
+			AdminOnly bool            `json:"admin_only"`
+			Options   json.RawMessage `json:"options"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		if r.Method == http.MethodPost {
-			collection, err := state.SelectOptions.Create(r.Context(), access, request.Key, request.Title, request.Options)
+			collection, err := state.SelectOptions.Create(r.Context(), access, request.Key, request.Title, request.GroupName, request.AdminOnly, request.Options)
 			if err != nil {
 				respondError(w, r, err)
 				return
@@ -83,7 +87,7 @@ func apiSaveSelectOption(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "key fehlt.", nil)
 			return
 		}
-		collection, err := state.SelectOptions.Update(r.Context(), access, key, request.Title, request.Options)
+		collection, err := state.SelectOptions.Update(r.Context(), access, key, request.Title, request.GroupName, request.AdminOnly, request.Options)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -116,9 +120,34 @@ func apiDeleteSelectOption(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiListSelectOptionUsage lists the class fields referencing a list.
+func apiListSelectOptionUsage(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.SelectOptions == nil {
+			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Auswahllisten nicht aktiv.", nil)
+			return
+		}
+		key := chi.URLParam(r, "key")
+		usage, err := state.SelectOptions.Usage(r.Context(), access, key)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if usage == nil {
+			usage = []service.SelectOptionUsage{}
+		}
+		writeJSON(w, http.StatusOK, usage)
+	}
+}
+
 // registerSelectOptionRoutes adds the endpoints.
 func registerSelectOptionRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/select-options", apiListSelectOptions(state))
+	api.Get("/select-options/{key}/usage", apiListSelectOptionUsage(state))
 	api.Post("/select-options", apiWithCSRF(state, apiSaveSelectOption(state)))
 	api.Put("/select-options/{key}", apiWithCSRF(state, apiSaveSelectOption(state)))
 	api.Delete("/select-options/{key}", apiWithCSRF(state, apiDeleteSelectOption(state)))

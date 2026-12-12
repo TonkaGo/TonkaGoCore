@@ -1373,6 +1373,19 @@ Nächstes kommt, welche Entscheidungen gelten.
   → Liste `shop_providers` (Live migriert), E2E grün. Offen aus
   dem ReferenceCMS-Menü: Object Bricks, Classification Store,
   Bulk-Import/-Export (als nächste Slices geplant).
+  **Select-Options-Seite + Mengenwerte nach ReferenceCMS-Vorlage
+  (Folgesitzung):** Auswahllisten-Editor als Master/Detail wie
+  ReferenceCMS (Allgemein mit Gruppe/`admin_only`-Migration `0051`,
+  Optionen-Tabelle inline editierbar, Verwendungen via
+  `/select-options/{key}/usage` — Klassen/Felder, Klick öffnet
+  die Klasse); neue Grid-Seite **Mengenwerte** (Migration
+  `0052_quantity_values`, API CRUD + CSV-Export/Import,
+  Umrechnung `ConvertToBase`, Grid mit Suche/Sortierung/
+  Pagination/20er-Seiten + Edit-Modal). Nur vorhandene
+  Studio-Bausteine verwendet/erweitert (`Modal`, `grid-table`,
+  `ActionFooter`, settings-check). 25 neue Schlüssel × 5
+  Sprachen (1134 gesamt), live installiert. Offen: Object
+  Bricks, Classification Store, Bulk-Import/-Export (Objekte).
   **Ausbau-Leiter klein→gross** (in `FUNKTIONEN.md`): 1 Länder/
   Versand (gebaut), 2 Währungen **(gebaut: `shop_currency`-Kurse
   + Produktpreise je Währung + Auto-Umrechnung, Fallback

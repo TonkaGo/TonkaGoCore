@@ -1103,3 +1103,33 @@ studio;schema.options_provider;Select option list
 studio;schema.options_provider_hint;Optional: use a named list instead of static options above.
 studio;objects.provider_missing;The select option list “{key}” is not defined.
 studio;schema.options_provider_static;static options
+studio;selectoptions.general;General
+studio;selectoptions.group;Group
+studio;selectoptions.admin_only;Administrators only
+studio;selectoptions.usages;Usages
+studio;selectoptions.usages_none;Not used by any class field yet.
+studio;common.new;New
+studio;common.search;Search
+studio;common.export;Export
+studio;common.import;Import
+studio;common.reload;Reload
+studio;common.per_page;Entries per page
+studio;quantityvalues.nav;Quantity values
+studio;quantityvalues.title;Quantity values
+studio;quantityvalues.new;New quantity value
+studio;quantityvalues.id;ID
+studio;quantityvalues.abbreviation;Abbreviation
+studio;quantityvalues.name;Long name
+studio;quantityvalues.base_unit;Base unit
+studio;quantityvalues.factor;Conversion factor
+studio;quantityvalues.offset;Conversion offset
+studio;quantityvalues.converter;Converter service
+studio;quantityvalues.converter_hint;Optional service name for custom conversions (display only).
+studio;quantityvalues.factor_hint;Must not be 0. Base value = value × factor + offset.
+studio;quantityvalues.entries;Entries
+studio;quantityvalues.none;No quantity values yet — create the first one or import a CSV.
+studio;quantityvalues.saved;Quantity value saved.
+studio;quantityvalues.deleted;Quantity value deleted.
+studio;quantityvalues.imported;{count} quantity value(s) imported.
+studio;quantityvalues.edit_title;Edit quantity value {target}
+studio;quantityvalues.delete_confirm;Delete quantity value “{name}”? Objects already store the unit abbreviation, so conversion will fail afterwards.

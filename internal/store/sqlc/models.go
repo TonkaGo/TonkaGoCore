@@ -351,6 +351,18 @@ type PredefinedProperty struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type QuantityValue struct {
+	ID           string
+	Abbreviation string
+	Name         string
+	BaseUnit     string
+	Factor       float64
+	Offset       float64
+	Converter    string
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+}
+
 type RecycleBin struct {
 	ID          int64
 	ElementKind string
@@ -414,6 +426,8 @@ type SelectOption struct {
 	Options   []byte
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
+	GroupName string
+	AdminOnly bool
 }
 
 type Session struct {

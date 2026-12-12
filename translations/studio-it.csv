@@ -1103,3 +1103,33 @@ studio;schema.options_provider;Elenco di opzioni
 studio;schema.options_provider_hint;Facoltativo: usa un elenco denominato invece delle opzioni sopra.
 studio;objects.provider_missing;L'elenco «{key}» non è definito.
 studio;schema.options_provider_static;opzioni statiche
+studio;selectoptions.general;Generale
+studio;selectoptions.group;Gruppo
+studio;selectoptions.admin_only;Solo amministratori
+studio;selectoptions.usages;Utilizzi
+studio;selectoptions.usages_none;Non ancora usato da nessun campo di classe.
+studio;common.new;Nuovo
+studio;common.search;Cerca
+studio;common.export;Esporta
+studio;common.import;Importa
+studio;common.reload;Ricarica
+studio;common.per_page;Voci per pagina
+studio;quantityvalues.nav;Valori quantitativi
+studio;quantityvalues.title;Valori quantitativi
+studio;quantityvalues.new;Nuovo valore quantitativo
+studio;quantityvalues.id;ID
+studio;quantityvalues.abbreviation;Abbreviazione
+studio;quantityvalues.name;Nome completo
+studio;quantityvalues.base_unit;Unità di base
+studio;quantityvalues.factor;Fattore di conversione
+studio;quantityvalues.offset;Offset di conversione
+studio;quantityvalues.converter;Servizio di conversione
+studio;quantityvalues.converter_hint;Nome di servizio facoltativo per conversioni personalizzate (solo visualizzazione).
+studio;quantityvalues.factor_hint;Non deve essere 0. Valore base = valore × fattore + offset.
+studio;quantityvalues.entries;Voci
+studio;quantityvalues.none;Nessun valore quantitativo — crea il primo o importa un CSV.
+studio;quantityvalues.saved;Valore salvato.
+studio;quantityvalues.deleted;Valore eliminato.
+studio;quantityvalues.imported;{count} valore(i) importato(i).
+studio;quantityvalues.edit_title;Modifica valore {target}
+studio;quantityvalues.delete_confirm;Eliminare il valore «{name}»? Gli oggetti mantengono l'abbreviazione, la conversione fallirà.

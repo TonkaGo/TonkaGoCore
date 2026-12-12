@@ -556,6 +556,8 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	// the object service.
 	fieldCollections := service.NewFieldCollectionService(store.NewFieldCollections(queries))
 	state.SelectOptions = service.NewSelectOptionService(store.NewSelectOptions(queries))
+	state.SelectOptions.SetClassLister(store.NewObjectClasses(queries))
+	state.QuantityValues = service.NewQuantityValueService(store.NewQuantityValues(queries))
 	state.FieldCollections = fieldCollections
 	objects.SetCollectionStore(store.NewFieldCollections(queries))
 	objects.SetSelectOptions(state.SelectOptions)

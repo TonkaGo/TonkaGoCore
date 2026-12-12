@@ -16,6 +16,8 @@ import (
 type SelectOption struct {
 	Key       string          `json:"key"`
 	Title     string          `json:"title"`
+	GroupName string          `json:"group_name"`
+	AdminOnly bool            `json:"admin_only"`
 	Options   json.RawMessage `json:"options"`
 	UpdatedAt time.Time       `json:"updated_at"`
 }
@@ -56,9 +58,9 @@ func (r *SelectOptions) Get(ctx context.Context, key string) (*SelectOption, err
 }
 
 // Create stores a new list; ConflictError on a duplicate key.
-func (r *SelectOptions) Create(ctx context.Context, key, title string, optionsJSON json.RawMessage) (SelectOption, error) {
+func (r *SelectOptions) Create(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (SelectOption, error) {
 	row, err := r.queries.InsertSelectOption(ctx, sqlc.InsertSelectOptionParams{
-		Key: key, Title: title, Options: optionsJSON,
+		Key: key, Title: title, Options: optionsJSON, GroupName: groupName, AdminOnly: adminOnly,
 	})
 	if err != nil {
 		return SelectOption{}, mapError(err)
@@ -67,9 +69,9 @@ func (r *SelectOptions) Create(ctx context.Context, key, title string, optionsJS
 }
 
 // Update replaces title and options; ErrNotFound when missing.
-func (r *SelectOptions) Update(ctx context.Context, key, title string, optionsJSON json.RawMessage) (SelectOption, error) {
+func (r *SelectOptions) Update(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (SelectOption, error) {
 	row, err := r.queries.UpdateSelectOption(ctx, sqlc.UpdateSelectOptionParams{
-		Key: key, Title: title, Options: optionsJSON,
+		Key: key, Title: title, Options: optionsJSON, GroupName: groupName, AdminOnly: adminOnly,
 	})
 	if err != nil {
 		return SelectOption{}, mapError(err)
@@ -93,6 +95,8 @@ func mapSelectOption(row sqlc.SelectOption) SelectOption {
 	return SelectOption{
 		Key:       row.Key,
 		Title:     row.Title,
+		GroupName: row.GroupName,
+		AdminOnly: row.AdminOnly,
 		Options:   row.Options,
 		UpdatedAt: row.UpdatedAt.Time,
 	}

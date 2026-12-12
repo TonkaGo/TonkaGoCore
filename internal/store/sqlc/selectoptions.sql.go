@@ -22,7 +22,7 @@ func (q *Queries) DeleteSelectOption(ctx context.Context, key string) (int64, er
 }
 
 const getSelectOption = `-- name: GetSelectOption :one
-SELECT key, title, options, created_at, updated_at FROM select_options WHERE key = $1
+SELECT key, title, options, created_at, updated_at, group_name, admin_only FROM select_options WHERE key = $1
 `
 
 func (q *Queries) GetSelectOption(ctx context.Context, key string) (SelectOption, error) {
@@ -34,24 +34,34 @@ func (q *Queries) GetSelectOption(ctx context.Context, key string) (SelectOption
 		&i.Options,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupName,
+		&i.AdminOnly,
 	)
 	return i, err
 }
 
 const insertSelectOption = `-- name: InsertSelectOption :one
-INSERT INTO select_options (key, title, options)
-VALUES ($1, $2, $3)
-RETURNING key, title, options, created_at, updated_at
+INSERT INTO select_options (key, title, options, group_name, admin_only)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING key, title, options, created_at, updated_at, group_name, admin_only
 `
 
 type InsertSelectOptionParams struct {
-	Key     string
-	Title   string
-	Options []byte
+	Key       string
+	Title     string
+	Options   []byte
+	GroupName string
+	AdminOnly bool
 }
 
 func (q *Queries) InsertSelectOption(ctx context.Context, arg InsertSelectOptionParams) (SelectOption, error) {
-	row := q.db.QueryRow(ctx, insertSelectOption, arg.Key, arg.Title, arg.Options)
+	row := q.db.QueryRow(ctx, insertSelectOption,
+		arg.Key,
+		arg.Title,
+		arg.Options,
+		arg.GroupName,
+		arg.AdminOnly,
+	)
 	var i SelectOption
 	err := row.Scan(
 		&i.Key,
@@ -59,12 +69,14 @@ func (q *Queries) InsertSelectOption(ctx context.Context, arg InsertSelectOption
 		&i.Options,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupName,
+		&i.AdminOnly,
 	)
 	return i, err
 }
 
 const listSelectOptions = `-- name: ListSelectOptions :many
-SELECT key, title, options, created_at, updated_at FROM select_options ORDER BY key
+SELECT key, title, options, created_at, updated_at, group_name, admin_only FROM select_options ORDER BY key
 `
 
 func (q *Queries) ListSelectOptions(ctx context.Context) ([]SelectOption, error) {
@@ -82,6 +94,8 @@ func (q *Queries) ListSelectOptions(ctx context.Context) ([]SelectOption, error)
 			&i.Options,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.GroupName,
+			&i.AdminOnly,
 		); err != nil {
 			return nil, err
 		}
@@ -95,19 +109,27 @@ func (q *Queries) ListSelectOptions(ctx context.Context) ([]SelectOption, error)
 
 const updateSelectOption = `-- name: UpdateSelectOption :one
 UPDATE select_options
-SET title = $2, options = $3, updated_at = now()
+SET title = $2, options = $3, group_name = $4, admin_only = $5, updated_at = now()
 WHERE key = $1
-RETURNING key, title, options, created_at, updated_at
+RETURNING key, title, options, created_at, updated_at, group_name, admin_only
 `
 
 type UpdateSelectOptionParams struct {
-	Key     string
-	Title   string
-	Options []byte
+	Key       string
+	Title     string
+	Options   []byte
+	GroupName string
+	AdminOnly bool
 }
 
 func (q *Queries) UpdateSelectOption(ctx context.Context, arg UpdateSelectOptionParams) (SelectOption, error) {
-	row := q.db.QueryRow(ctx, updateSelectOption, arg.Key, arg.Title, arg.Options)
+	row := q.db.QueryRow(ctx, updateSelectOption,
+		arg.Key,
+		arg.Title,
+		arg.Options,
+		arg.GroupName,
+		arg.AdminOnly,
+	)
 	var i SelectOption
 	err := row.Scan(
 		&i.Key,
@@ -115,6 +137,8 @@ func (q *Queries) UpdateSelectOption(ctx context.Context, arg UpdateSelectOption
 		&i.Options,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupName,
+		&i.AdminOnly,
 	)
 	return i, err
 }
