@@ -1,4 +1,12 @@
 domain;key;de
+studio;address.billing;Rechnungsadresse (optional, falls abweichend)
+studio;address.city;Ort
+studio;address.country;Land
+studio;address.delivery;Lieferadresse
+studio;address.house_number;Hausnummer
+studio;address.postal_box;Postfach (optional)
+studio;address.street;Strasse
+studio;address.zip;PLZ
 studio;assets.actions;Assetaktionen
 studio;assets.alt_text_de;Alt-Text (de)
 studio;assets.batch_delete_confirm;{count} Asset(s) löschen? Gesperrte oder Elemente mit Abhängigkeiten werden abgewiesen.
@@ -8,11 +16,13 @@ studio;assets.edit_image;Bild bearbeiten
 studio;assets.edit_saved_version;Bearbeitung als neue Version gespeichert.
 studio;assets.empty_folder_hint;Dieser Ordner ist leer. Dateien über den Baum hochladen oder hierher ziehen.
 studio;assets.focus_hint;Fokuspunkt: Klick setzt den Punkt, auf den Thumbnails (Modus „focus“) zentriert zuschneiden.
+studio;assets.folder_unresolved;Der Asset-Ordner konnte nicht bestimmt werden.
 studio;assets.invalid_folder_path;"""Der Asset-Ordnerpfad ist ungültig."""
 studio;assets.linked_objects;Objekte
 studio;assets.meta_saved;Metadaten gespeichert.
 studio;assets.metadata_tab;Metadaten
 studio;assets.none_found;Keine Assets gefunden.
+studio;assets.path_not_folder;„{segment}“ ist kein Asset-Ordner.
 studio;assets.save_new_version;Als neue Version speichern
 studio;assets.search_placeholder;Suchen (Name/Pfad) …
 studio;assets.sections;Assetbereiche
@@ -104,8 +114,6 @@ studio;common.actions;Aktionen
 studio;common.add;Hinzufügen
 studio;common.all;Alle
 studio;common.apply;Übernehmen
-studio;common.previous_page;Vorherige Seite
-studio;common.next_page;Nächste Seite
 studio;common.back;Zurück
 studio;common.batch_failures;{count} von {count2} nicht gelöscht — {summary}
 studio;common.batch_more;(+{count} weitere)
@@ -120,6 +128,7 @@ studio;common.delete_busy;Löschen …
 studio;common.delete_count;Löschen ({count})
 studio;common.discard;Verwerfen
 studio;common.discard_title;Änderungen verwerfen
+studio;common.done;Fertig
 studio;common.edit;Bearbeiten
 studio;common.error;Fehler
 studio;common.export_csv_page;CSV exportieren (Seite)
@@ -128,11 +137,13 @@ studio;common.kind;Art
 studio;common.modified;Geändert
 studio;common.name;Name
 studio;common.next;Weiter
+studio;common.next_page;Nächste Seite
 studio;common.number;Nr.
 studio;common.page;Seite
 studio;common.paste;Einfügen
 studio;common.path;Pfad
 studio;common.preview;Vorschau
+studio;common.previous_page;Vorherige Seite
 studio;common.refresh;Aktualisieren
 studio;common.remove;Entfernen
 studio;common.rename;Umbenennen
@@ -144,6 +155,12 @@ studio;common.select_placeholder;– bitte wählen –
 studio;common.status;Status
 studio;common.type;Typ
 studio;common.unsaved;Ungespeicherte Änderungen
+studio;countries.none;Keine Länder gefunden.
+studio;countries.pick;Land auswählen
+studio;countries.search;Länder suchen
+studio;countries.search_placeholder;Suche nach Name oder Code (z. B. Schweiz, CH)?
+studio;countries.title_multi;Länder auswählen
+studio;countries.title_single;Land auswählen
 studio;dashboard.classes_count;Klassen definiert
 studio;dashboard.classes_title;Klassen
 studio;dashboard.create_class;Klasse anlegen
@@ -193,15 +210,14 @@ studio;documents.internal_link_hint;Interne Link-Ziele folgen Verschiebungen und
 studio;documents.invalid_blocks;Ungültige Block-Einträge.
 studio;documents.invalid_multiselect_values;Multiselect enthält ungültige Auswahlwerte.
 studio;documents.invalid_value;Ungültiger Wert in „{name}“.
+studio;documents.jump_to_id;Zu ID springen
 studio;documents.keep_current_body;Bisheriger E-Mail-Body
 studio;documents.keep_draft;Behalten
 studio;documents.kind_email;E-Mail
 studio;documents.kind_page;Seite
 studio;documents.language;Sprache
-studio;documents.link_drop_hint;Seite/Asset hier hineinziehen oder auswählen — gespeichert wird die ID, angezeigt der Pfad.
 studio;documents.link_drop_failed;Ziel konnte nicht übernommen werden.
-studio;documents.snippet_drop_failed;Das Snippet konnte nicht übernommen werden.
-studio;documents.renderlet_drop_failed;Das Element konnte nicht übernommen werden.
+studio;documents.link_drop_hint;Seite/Asset hier hineinziehen oder auswählen — gespeichert wird die ID, angezeigt der Pfad.
 studio;documents.link_page;Seite verknüpfen …
 studio;documents.link_pick_asset;Link-Ziel Asset wählen
 studio;documents.link_pick_page;Link-Ziel Seite wählen
@@ -209,7 +225,9 @@ studio;documents.link_target;Link-Ziel
 studio;documents.link_target_saved;Link-Ziel gespeichert.
 studio;documents.link_translation;Übersetzung verknüpfen
 studio;documents.linked_by_id;— verknüpft über ID #
+studio;documents.locate_in_tree;Im Baum anzeigen
 studio;documents.mail_body;Mail-Body
+studio;documents.more;Mehr
 studio;documents.multiselect_array;Multiselect benötigt ein Array von Zeichenketten.
 studio;documents.nav_name;Navigationsname
 studio;documents.nav_title;Navigationstitel
@@ -217,33 +235,20 @@ studio;documents.navigation;Navigation
 studio;documents.new;Neue Seite
 studio;documents.no_bricks;Keine Blöcke verfügbar.
 studio;documents.no_versions;Noch keine Versionen gespeichert.
+studio;documents.open_new_window;In neuem Fenster öffnen
 studio;documents.pdf_preview_aria;PDF-Vorschau {name}
 studio;documents.pick_asset;Asset wählen
 studio;documents.pick_page;Seite wählen
-studio;documents.preview_size;Vorschaugröße
-studio;documents.more;Mehr
-studio;documents.open_new_window;In neuem Fenster öffnen
 studio;documents.preview_new_window;Vorschau in neuem Fenster öffnen
-studio;documents.translation;Übersetzung
-studio;documents.translation_link_existing;Bestehendes Dokument verknüpfen
-studio;documents.translation_open;Übersetzung öffnen
-studio;documents.translation_unlink;Bestehendes Dokument trennen
-studio;documents.translation_new;Neues Dokument
-studio;documents.translation_none_linked;Keine verknüpfte Übersetzung
-studio;documents.translation_new_empty;Leer
-studio;documents.translation_action_failed;Aktion für Übersetzung fehlgeschlagen
-studio;documents.translation_create_failed;Übersetzung konnte nicht angelegt werden
-studio;documents.translation_created;Übersetzung angelegt: {path}
-studio;documents.translation_new_inherit;Vererbung verwenden
+studio;documents.preview_size;Vorschaugröße
 studio;documents.preview_title;Vorschau: {path}
-studio;documents.jump_to_id;Zu ID springen
-studio;documents.locate_in_tree;Im Baum anzeigen
-studio;documents.reload_preview;Vorschau neu laden
-studio;documents.show_editables;Editables anzeigen
 studio;documents.publish;Veröffentlichen
+studio;documents.publish_version_confirm;Version {number} veröffentlichen?
 studio;documents.published_badge;Veröffentlicht
 studio;documents.queue_unavailable;Dokument-Speicherwarteschlange ist nicht verfügbar.
+studio;documents.reload_preview;Vorschau neu laden
 studio;documents.remove_relation;{type} #{id} entfernen
+studio;documents.renderlet_drop_failed;Das Element konnte nicht übernommen werden.
 studio;documents.required_missing;Das Pflichtfeld „{name}“ muss ausgefüllt werden.
 studio;documents.restore_version_confirm;Version {number} ({kind}) als Arbeitsentwurf wiederherstellen?
 studio;documents.restored_draft_updated;Version {version} wiederhergestellt – Entwurf aktualisiert.
@@ -265,7 +270,9 @@ studio;documents.settings_aria;Dokumenteinstellungen
 studio;documents.settings_collapse;Dokumenteinstellungen einklappen
 studio;documents.settings_expand;Dokumenteinstellungen öffnen
 studio;documents.settings_saved_email_body;Einstellungen gespeichert. Der geänderte E-Mail-Body wird erst beim Veröffentlichen übernommen.
+studio;documents.show_editables;Editables anzeigen
 studio;documents.show_translations;Übersetzungen anzeigen
+studio;documents.snippet_drop_failed;Das Snippet konnte nicht übernommen werden.
 studio;documents.tab_title;Seite {second}
 studio;documents.table_cell_aria;Zeile {rowIndex}, Spalte {col}
 studio;documents.table_col_delete;Spalte {col} löschen
@@ -279,32 +286,50 @@ studio;documents.target_fallback;Dokument #{id}
 studio;documents.template_save_hint;Template-Wechsel mit „Speichern“ übernehmen.
 studio;documents.test_recipient_prompt;Test-Empfänger (E-Mail):
 studio;documents.this_document;dieses Dokument
+studio;documents.translation;Übersetzung
+studio;documents.translation_action_failed;Aktion für Übersetzung fehlgeschlagen
+studio;documents.translation_create_failed;Übersetzung konnte nicht angelegt werden
+studio;documents.translation_created;Übersetzung angelegt: {path}
+studio;documents.translation_link_existing;Bestehendes Dokument verknüpfen
+studio;documents.translation_new;Neues Dokument
+studio;documents.translation_new_empty;Leer
+studio;documents.translation_new_inherit;Vererbung verwenden
+studio;documents.translation_none_linked;Keine verknüpfte Übersetzung
+studio;documents.translation_open;Übersetzung öffnen
+studio;documents.translation_unlink;Bestehendes Dokument trennen
 studio;documents.translations_section;Übersetzungen
 studio;documents.unlink;Verknüpfung aufheben
 studio;documents.version;Version
+studio;documents.version_history;Versionshistorie
 studio;documents.version_kind_publish;Veröffentlicht
 studio;documents.version_kind_save;Entwurf gespeichert
 studio;documents.version_kind_unpublish;Depubliziert
 studio;documents.version_live;Live
-studio;documents.publish_version_confirm;Version {number} veröffentlichen?
-studio;documents.version_preview_loading;Vorschau wird geladen…
-studio;documents.version_preview_failed;Die Vorschau dieser Version konnte nicht geladen werden.
-studio;documents.version_history;Versionshistorie
 studio;documents.version_note;Notiz
+studio;documents.version_preview_failed;Die Vorschau dieser Version konnte nicht geladen werden.
+studio;documents.version_preview_loading;Vorschau wird geladen…
 studio;documents.versions;Versionen
 studio;editlock.edited_suffix;bearbeitet.
-studio;errors.log_clear;Log leeren
-studio;errors.log_empty;Noch keine Fehler in dieser Sitzung.
-studio;errors.log_hint;Fehler bleiben hier für diese Studio-Sitzung gespeichert, damit sie nach dem Verschwinden des Toasts nachgelesen werden können.
-studio;errors.log_title;Fehlerlog
 studio;editlock.locked_prefix;Das Element wird gerade von
 studio;editlock.takeover;Sperre übernehmen
+studio;elements.copied_to_clipboard;In Zwischenablage kopiert
+studio;elements.copy_deeplink;Deeplink kopieren
+studio;elements.copy_failed;Zwischenablage blockiert ? bitte manuell kopieren
+studio;elements.copy_id;ID kopieren
+studio;elements.copy_menu;ID / Pfad / Deeplink kopieren
+studio;elements.copy_path;Vollst?ndigen Pfad kopieren
+studio;elements.jump_to_id;Zu ID springen
+studio;elements.locate_in_tree;Im Baum anzeigen
 studio;emaillog.document;Dokument
 studio;emaillog.document_ref;Seite
 studio;emaillog.none_yet;Noch keine Versendungen.
 studio;emaillog.recipient;Empfänger
 studio;emaillog.sent;Gesendet
 studio;emaillog.title;E-Mail-Log
+studio;errors.log_clear;Log leeren
+studio;errors.log_empty;Noch keine Fehler in dieser Sitzung.
+studio;errors.log_hint;Fehler bleiben hier für diese Studio-Sitzung gespeichert, damit sie nach dem Verschwinden des Toasts nachgelesen werden können.
+studio;errors.log_title;Fehlerlog
 studio;extras.dependencies;Abhängigkeiten
 studio;extras.details_aria;Elementdetails
 studio;extras.inherit_children;Vererbt an Unterordner
@@ -322,19 +347,21 @@ studio;extras.properties;Eigenschaften
 studio;extras.property_add;Hinzufügen
 studio;extras.property_add_defined;Vordefinierte Property hinzufügen
 studio;extras.property_added;Property {key} hinzugefügt.
+studio;extras.property_drop_wrong_kind;Bitte eine {kind} hierher ziehen.
 studio;extras.property_key;Schlüssel
 studio;extras.property_reference_id;{kind}-ID
 studio;extras.property_remove;{key} entfernen
 studio;extras.property_value;Wert
-studio;extras.property_drop_wrong_kind;Bitte eine {kind} hierher ziehen.
 studio;extras.property_value_empty;Leer
-studio;extras.value_no;Nein
-studio;extras.value_yes;Ja
 studio;extras.schedule;Zeitplan
 studio;extras.tags;Tags
+studio;extras.value_no;Nein
 studio;extras.value_number;Zahl
 studio;extras.value_text;Text
+studio;extras.value_yes;Ja
 studio;extras.value_yesno;Ja/Nein
+studio;fields.countries;Länder
+studio;fields.country;Land
 studio;fields.group_dates;Datum
 studio;fields.group_media;Medien
 studio;fields.group_numbers;Zahlen
@@ -381,9 +408,16 @@ studio;languages.default;Standardsprache
 studio;languages.default_delete_denied;Die Standardsprache kann nicht gelöscht werden.
 studio;languages.description;Verwalte die im Studio verfügbaren Sprachen und ihre Standards.
 studio;languages.edit_title;Sprache: {target}
+studio;languages.inactive_badge;inaktiv
 studio;languages.new;Neue Sprache
+studio;languages.none;Keine Sprachen gefunden.
 studio;languages.pick_language;Sprache wählen
+studio;languages.preset_badge;Vorlage
 studio;languages.saved;Sprache gespeichert.
+studio;languages.search;Sprachen suchen
+studio;languages.search_placeholder;Suche nach Name oder Code (z. B. Deutsch, de_CH)?
+studio;languages.show_all;Alle Sprachen anzeigen (inkl. Vorlagen zum Anlegen)
+studio;languages.show_all_hint;Aus = nur aktive, eingerichtete Sprachen.
 studio;languages.tab_title;Sprache {second}
 studio;languages.title;Sprachen
 studio;layout.admin_extensions;Verwaltung und Erweiterungen
@@ -425,11 +459,17 @@ studio;link.target_standard;Standard
 studio;link.target_top;Oberstes Fenster (_top)
 studio;link.text;Text
 studio;link.title;Titel
+studio;login.back;Zurück zur Anmeldung
+studio;login.email_code;E-Mail-Code
 studio;login.failed;Anmeldung fehlgeschlagen.
 studio;login.loading;Lade …
 studio;login.logout_csrf_missing;Abmelden nicht möglich: CSRF-Token fehlt.
 studio;login.password;Passwort
+studio;login.two_factor_hint;Zweiter Faktor erforderlich. Geben Sie den Code aus Ihrer E-Mail ein oder nutzen Sie Ihren Passkey.
 studio;login.username;Benutzername
+studio;login.verify;Bestätigen
+studio;login.with_passkey;Mit Passkey anmelden
+studio;login.with_sso;Mit SSO anmelden
 studio;notifications.mark_read;Als gelesen markieren
 studio;notifications.none;Keine Einträge.
 studio;notifications.title;Benachrichtigungen
@@ -451,6 +491,8 @@ studio;objects.gender_female;Weiblich
 studio;objects.gender_male;Männlich
 studio;objects.gender_other;Andere
 studio;objects.gender_unknown;Unbekannt
+studio;objects.grid_folder_clear;Alle Objekte zeigen
+studio;objects.grid_in_folder;Ordner: {path}
 studio;objects.grid_title;Objekte
 studio;objects.inherited_from;Geerbt von Objekt {origin}
 studio;objects.inherits_hint;Erbt leere Felder vom übergeordneten Objekt. Eigene Eingaben überschreiben die geerbten Werte.
@@ -491,6 +533,7 @@ studio;objects.withdrawn_version;Zurückgezogen (Version {version}).
 studio;plugins.landing_hint;Wähle einen Eintrag in der linken Spalte oder lege dort einen neuen an.
 studio;plugins.module_not_loaded;Modul nicht geladen.
 studio;plugins.pick_target;Ziel für das Bundle auswählen
+studio;profile.add_passkey;Passkey hinzufügen
 studio;profile.change_password;Passwort ändern
 studio;profile.current_password;Aktuelles Passwort
 studio;profile.display_name;Anzeigename
@@ -500,12 +543,35 @@ studio;profile.language;Sprache
 studio;profile.logout;Abmelden
 studio;profile.modal_title;Mein Profil
 studio;profile.new_password;Neues Passwort
+studio;profile.passkey_added;Passkey registriert.
+studio;profile.passkey_default_name;Passkey
+studio;profile.passkeys_empty;Noch keine Passkeys registriert.
+studio;profile.passkeys_title;Passkeys
 studio;profile.password_changed;Passwort geändert.
+studio;profile.password_check_account;Kein Benutzername/E-Mail enthalten
+studio;profile.password_check_classes;Drei Zeichenarten gemischt
+studio;profile.password_check_common;Kein verbreitetes Passwort
+studio;profile.password_check_length;Mindestens {min} Zeichen
+studio;profile.password_check_pattern;Keine Reihenfolge oder Wiederholung
+studio;profile.password_check_symbol;Sonderzeichen enthalten
+studio;profile.password_hide;Passwort ausblenden
 studio;profile.password_mismatch;Die neuen Passwörter stimmen nicht überein.
+studio;profile.password_policy_hint;Mindestens 12 Zeichen, drei Zeichenarten gemischt, kein verbreitetes Passwort.
+studio;profile.password_show;Passwort anzeigen
+studio;profile.password_strength_good;Gut
+studio;profile.password_strength_medium;Mittel
+studio;profile.password_strength_strong;Stark
+studio;profile.password_strength_very_weak;Sehr schwach
+studio;profile.password_strength_weak;Schwach
 studio;profile.repeat_password;Neues Passwort wiederholen
 studio;profile.save;Profil speichern
 studio;profile.saved;Profil gespeichert.
+studio;profile.security_title;Zwei-Faktor-Anmeldung
 studio;profile.title;Profil
+studio;profile.twofa_email;E-Mail-Code bei der Anmeldung
+studio;profile.twofa_email_hint;Nach dem Passwort senden wir Ihnen einen Code an Ihre Profil-E-Mail. Passkey geht immer auch.
+studio;profile.twofa_off;E-Mail-Code deaktiviert.
+studio;profile.twofa_on;E-Mail-Code aktiviert.
 studio;profile.username;Benutzername
 studio;properties.created;Definition angelegt.
 studio;properties.default_value;Standardwert
@@ -514,8 +580,8 @@ studio;properties.delete_row;Definition {name} löschen
 studio;properties.deleted;Definition „{name}“ gelöscht.
 studio;properties.description;Beschreibung
 studio;properties.edit_definition;Definition bearbeiten
-studio;properties.for_assets;Assets
 studio;properties.for_all_elements;Alle Elemente
+studio;properties.for_assets;Assets
 studio;properties.for_documents;Dokumente
 studio;properties.for_elements;Elemente
 studio;properties.for_objects;Objekte
@@ -537,6 +603,10 @@ studio;properties.type_select;Auswahl
 studio;properties.type_text;Text
 studio;properties.type_yesno;Ja/Nein
 studio;properties.value;Wert
+studio;rail.move_down;Nach unten verschieben
+studio;rail.move_up;Nach oben verschieben
+studio;rail.pin;An Sidebar anheften
+studio;rail.unpin;Von Sidebar lösen
 studio;recyclebin.delete_forever;Endgültig löschen
 studio;recyclebin.deleted_by;Gelöscht von
 studio;recyclebin.deleted_on;Am
@@ -661,16 +731,22 @@ studio;selector.already_selected;Dieses Element ist bereits ausgewählt.
 studio;selector.asset_folder_unavailable;Asset-Ordner können nicht ausgewählt werden.
 studio;selector.asset_type_not_allowed;Dieser Asset-Typ ist nicht erlaubt.
 studio;selector.assets_only_field;Dieses Feld erlaubt nur Assets.
+studio;selector.browse_tree;Stattdessen Baum durchsuchen
 studio;selector.class_not_allowed;Diese Objektklasse ist nicht erlaubt.
 studio;selector.document_folder_unavailable;Dokumentordner können nicht ausgewählt werden.
 studio;selector.document_type_not_allowed;Dieser Dokumenttyp ist nicht erlaubt.
 studio;selector.drag_hint;Oder ein Element aus dem Baum hierher ziehen.
 studio;selector.drop_hint;Bitte ein Element aus einem TonkaGo-Baum ziehen.
+studio;selector.fixed_type_hint;Dieses Editable erlaubt nur diesen Typ.
 studio;selector.invalid_element_id;Ungültige Element-ID.
 studio;selector.invalid_saved_relation;Ungültige gespeicherte Relation.
 studio;selector.kind_not_allowed;Diese Elementart ist nicht erlaubt.
 studio;selector.load_failed;Laden fehlgeschlagen
+studio;selector.name_column;Name
+studio;selector.no_results;Keine Assets gefunden.
 studio;selector.object_folder_unavailable;Objektordner können nicht ausgewählt werden.
+studio;selector.page_of;Seite {{page}} von {{pages}} — {{total}} Assets
+studio;selector.path_column;Pfad
 studio;selector.pick_asset;Asset auswählen
 studio;selector.pick_element;Element auswählen
 studio;selector.pick_failed;Element konnte nicht ausgewählt werden.
@@ -679,29 +755,19 @@ studio;selector.pick_pdf;PDF auswählen
 studio;selector.pick_relation;Relation auswählen
 studio;selector.pick_snippet;Snippet auswählen
 studio;selector.pick_video;Video auswählen
+studio;selector.preview_column;Vorschau
 studio;selector.remove_relation;Relation entfernen
+studio;selector.search_assets_placeholder;Assets nach Name oder Pfad suchen …
 studio;selector.search_failed;Suche fehlgeschlagen
 studio;selector.search_placeholder;Suchen (mind. 2 Zeichen) oder Baum durchsuchen …
-studio;selector.search_assets_placeholder;Assets nach Name oder Pfad suchen …
+studio;selector.type_column;Typ
+studio;selector.type_email;E-Mails
+studio;selector.type_folder;Ordner
 studio;selector.type_label;Asset-Typ
-studio;selector.fixed_type_hint;Dieses Editable erlaubt nur diesen Typ.
-studio;rail.pin;An Sidebar anheften
-studio;rail.unpin;Von Sidebar lösen
-studio;rail.move_up;Nach oben verschieben
-studio;rail.move_down;Nach unten verschieben
+studio;selector.type_link;Links
+studio;selector.type_object;Objekte
 studio;selector.type_page;Seiten
 studio;selector.type_snippet;Snippets
-studio;selector.type_link;Links
-studio;selector.type_email;E-Mails
-studio;selector.type_object;Objekte
-studio;selector.type_folder;Ordner
-studio;selector.preview_column;Vorschau
-studio;selector.name_column;Name
-studio;selector.type_column;Typ
-studio;selector.path_column;Pfad
-studio;selector.no_results;Keine Assets gefunden.
-studio;selector.page_of;Seite {{page}} von {{pages}} — {{total}} Assets
-studio;selector.browse_tree;Stattdessen Baum durchsuchen
 studio;selector.unpublished;(unveröffentlicht)
 studio;settings.autosave;Dokumente automatisch speichern
 studio;settings.autosave_hint;Automatisches Speichern legt Änderungen in Ihrem privaten Entwurf ab. Entwurf speichern oder Veröffentlichen erzeugt die Version.
@@ -855,32 +921,27 @@ studio;tree.asset_not_found;Asset konnte im Baum nicht gefunden werden.
 studio;tree.asset_not_found_title;Asset nicht gefunden
 studio;tree.collapse;einklappen
 studio;tree.convert_home;Zur Startseite umwandeln
-studio;tree.edit_home;Startseite bearbeiten
-studio;tree.remove_home;Startseite entfernen
-studio;tree.remove_home_confirm;Startseiten-Status von „{path}“ entfernen? Die Seite selbst bleibt unverändert.
-studio;tree.remove_home_failed;Startseite entfernen fehlgeschlagen
-studio;tree.home_removed;„{path}“ ist keine Startseite mehr.
-studio;tree.top_home_protected;Die oberste Startseite kann nicht entfernt werden.
 studio;tree.convert_home_title;„{key}“ zur Startseite umwandeln
+studio;tree.copied;„{name}“ wurde kopiert.
+studio;tree.copy;Kopieren
 studio;tree.create_and_open;OK — anlegen und öffnen
 studio;tree.create_failed;Anlegen fehlgeschlagen
 studio;tree.create_inherited;Vererbendes Objekt anlegen
 studio;tree.create_object;Objekt anlegen
 studio;tree.create_title;{kind} anlegen
-studio;tree.default_errordoc;Standard-Fehlerdokument
-studio;tree.default_home_hint;Ohne Auswahl dient die oberste Startseite im Baum als Standard.
-studio;tree.delete_confirm;„{path}“ löschen?
-studio;tree.delete_confirm_with_children;„{path}“ und alles darin löschen?
-studio;tree.copy;Kopieren
-studio;tree.copied;„{name}“ wurde kopiert.
 studio;tree.cut;Ausschneiden
 studio;tree.cut_done;„{name}“ wurde ausgeschnitten — mit Einfügen wieder einsetzen.
-studio;tree.delete_children_one;Alle Inhalte werden dabei ebenfalls gelöscht.
+studio;tree.default_errordoc;Standard-Fehlerdokument
+studio;tree.default_home_hint;Ohne Auswahl dient die oberste Startseite im Baum als Standard.
 studio;tree.delete_children_many;{count} direkte Kinder werden ebenfalls gelöscht.
+studio;tree.delete_children_one;Alle Inhalte werden dabei ebenfalls gelöscht.
+studio;tree.delete_confirm;„{path}“ löschen?
+studio;tree.delete_confirm_with_children;„{path}“ und alles darin löschen?
 studio;tree.delete_failed;Löschen fehlgeschlagen
 studio;tree.domain_conflict;Die Domain ist bereits zugeordnet oder die Site wurde zwischenzeitlich geändert. Bitte prüfen und erneut versuchen.
 studio;tree.drop_page_here;Seite hier ablegen
 studio;tree.drop_page_hint;Bitte eine Seite aus dem Dokumentbaum ziehen.
+studio;tree.edit_home;Startseite bearbeiten
 studio;tree.empty;Baum ist leer
 studio;tree.errordoc_load_failed;Fehlerdokument konnte nicht geladen werden.
 studio;tree.errordoc_must_be_page;Bitte eine Seite als Fehlerdokument auswählen.
@@ -892,6 +953,7 @@ studio;tree.expand;ausklappen
 studio;tree.folder_name_prompt;Ordnername
 studio;tree.home;Startseite
 studio;tree.home_edit_title;Startseite „{key}“ bearbeiten
+studio;tree.home_removed;„{path}“ ist keine Startseite mehr.
 studio;tree.inherit_hint;Vererbendes Objekt – bleibt beim Elternobjekt
 studio;tree.invalid_document_id;Ungültige Dokument-ID.
 studio;tree.key_example;z. B. ueber-uns
@@ -904,6 +966,7 @@ studio;tree.locked;Gesperrt
 studio;tree.main_domain;Hauptdomain
 studio;tree.main_domain_required;Bitte eine Hauptdomain für die zusätzlichen Domains eingeben.
 studio;tree.move_failed;Verschieben fehlgeschlagen
+studio;tree.moved_pasted;„{name}“ wurde hierher verschoben.
 studio;tree.name_key;Name (Schlüssel)
 studio;tree.name_required;Bitte einen Namen eingeben.
 studio;tree.new_folder;Neuer Ordner
@@ -916,19 +979,24 @@ studio;tree.objects_section;Objektbaum
 studio;tree.objects_title;Objekte
 studio;tree.open_asset_grid;Asset-Übersicht öffnen
 studio;tree.open_object_grid;Objekt-Übersicht öffnen
-studio;tree.paste;Einfügen
-studio;tree.moved_pasted;„{name}“ wurde hierher verschoben.
-studio;tree.pasted;Eingefügt als {path}.
-studio;tree.paste_failed;Einfügen fehlgeschlagen
 studio;tree.pages_section;Seiten
+studio;tree.paste;Einfügen
+studio;tree.paste_failed;Einfügen fehlgeschlagen
+studio;tree.pasted;Eingefügt als {path}.
 studio;tree.redirect_domains;Zusätzliche Domains zur Hauptdomain umleiten
+studio;tree.remove_home;Startseite entfernen
+studio;tree.remove_home_confirm;Startseiten-Status von „{path}“ entfernen? Die Seite selbst bleibt unverändert.
+studio;tree.remove_home_failed;Startseite entfernen fehlgeschlagen
 studio;tree.rename_failed;Umbenennen fehlgeschlagen
 studio;tree.rename_prompt;Neuer Schlüssel
 studio;tree.reorder_down;In der Sortierung nach unten
 studio;tree.reorder_failed;Sortieren fehlgeschlagen
 studio;tree.reorder_up;In der Sortierung nach oben
+studio;tree.search_in;Suchen in {name}
 studio;tree.set_home;Startseite festlegen
+studio;tree.show_links;Verknüpfungen anzeigen
 studio;tree.sites_load_failed;Sites konnten nicht geladen werden.
+studio;tree.top_home_protected;Die oberste Startseite kann nicht entfernt werden.
 studio;tree.upload_files;Dateien hochladen
 studio;tree.upload_folder;Ganzen Ordner hochladen
 studio;tree.use_default_home;Als Standard-Startseite verwenden
@@ -963,55 +1031,13 @@ studio;wysiwyg.heading3;Überschrift 3
 studio;wysiwyg.heading4;Überschrift 4
 studio;wysiwyg.styles_load_failed;Projekt-Formatvorlagen konnten nicht geladen werden:
 studio;wysiwyg.toolbar_invalid;Die WYSIWYG-Toolbar muss eine Liste gültiger Funktionen enthalten.
-studio;assets.path_not_folder;„{segment}“ ist kein Asset-Ordner.
-studio;assets.folder_unresolved;Der Asset-Ordner konnte nicht bestimmt werden.
-studio;tree.search_in;Suchen in {name}
-studio;tree.show_links;Verknüpfungen anzeigen
-studio;objects.grid_in_folder;Ordner: {path}
-studio;objects.grid_folder_clear;Alle Objekte zeigen
-studio;login.two_factor_hint;Zweiter Faktor erforderlich. Geben Sie den Code aus Ihrer E-Mail ein oder nutzen Sie Ihren Passkey.
-studio;login.email_code;E-Mail-Code
-studio;login.verify;Bestätigen
-studio;login.with_passkey;Mit Passkey anmelden
-studio;login.with_sso;Mit SSO anmelden
-studio;login.back;Zurück zur Anmeldung
-studio;profile.password_policy_hint;Mindestens 12 Zeichen, drei Zeichenarten gemischt, kein verbreitetes Passwort.
-studio;profile.security_title;Zwei-Faktor-Anmeldung
-studio;profile.twofa_email;E-Mail-Code bei der Anmeldung
-studio;profile.twofa_email_hint;Nach dem Passwort senden wir Ihnen einen Code an Ihre Profil-E-Mail. Passkey geht immer auch.
-studio;profile.twofa_on;E-Mail-Code aktiviert.
-studio;profile.twofa_off;E-Mail-Code deaktiviert.
-studio;profile.passkeys_title;Passkeys
-studio;profile.passkeys_empty;Noch keine Passkeys registriert.
-studio;profile.passkey_default_name;Passkey
-studio;profile.add_passkey;Passkey hinzufügen
-studio;profile.passkey_added;Passkey registriert.
-studio;profile.password_strength_very_weak;Sehr schwach
-studio;profile.password_strength_weak;Schwach
-studio;profile.password_strength_medium;Mittel
-studio;profile.password_strength_good;Gut
-studio;profile.password_strength_strong;Stark
-studio;profile.password_check_length;Mindestens {min} Zeichen
-studio;profile.password_check_symbol;Sonderzeichen enthalten
-studio;profile.password_check_classes;Drei Zeichenarten gemischt
-studio;profile.password_check_common;Kein verbreitetes Passwort
-studio;profile.password_check_pattern;Keine Reihenfolge oder Wiederholung
-studio;profile.password_check_account;Kein Benutzername/E-Mail enthalten
-studio;profile.password_show;Passwort anzeigen
-studio;profile.password_hide;Passwort ausblenden
-studio;countries.pick;Land auswählen
-studio;countries.title_single;Land auswählen
-studio;countries.title_multi;Länder auswählen
-studio;countries.search;Länder suchen
-studio;countries.search_placeholder;Suche nach Name oder Code (z. B. Schweiz, CH)…
-studio;countries.none;Keine Länder gefunden.
-studio;common.done;Fertig
-studio;fields.country;Land
-studio;fields.countries;Länder
-studio;languages.search;Sprachen suchen
-studio;languages.search_placeholder;Suche nach Name oder Code (z. B. Deutsch, de_CH)…
-studio;languages.show_all;Alle Sprachen anzeigen (inkl. Vorlagen zum Anlegen)
-studio;languages.show_all_hint;Aus = nur aktive, eingerichtete Sprachen.
-studio;languages.preset_badge;Vorlage
-studio;languages.inactive_badge;inaktiv
-studio;languages.none;Keine Sprachen gefunden.
+studio;objects.slider_value;Wert
+studio;objects.daterange_from;Von
+studio;objects.daterange_to;Bis
+studio;objects.quantity_value;Wert
+studio;objects.quantity_unit;Einheit
+studio;objects.link_placeholder;https://… oder internes Ziel
+studio;objects.color_rgba;RGBA-Text
+studio;fields.group_dates_times;Datum & Zeit
+studio;fields.group_numbers_q;Zahlen & Mengen
+studio;objects.link_internal_hint;oder internes Ziel wählen:

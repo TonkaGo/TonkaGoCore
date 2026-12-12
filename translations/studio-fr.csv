@@ -1,4 +1,12 @@
 domain;key;fr
+studio;address.billing;Adresse de facturation (optionnel, si différente)
+studio;address.city;Ville
+studio;address.country;Pays
+studio;address.delivery;Adresse de livraison
+studio;address.house_number;N°
+studio;address.postal_box;Case postale (optionnel)
+studio;address.street;Rue
+studio;address.zip;Code postal
 studio;assets.actions;Actions d'asset
 studio;assets.alt_text_de;Texte alt (de)
 studio;assets.batch_delete_confirm;Supprimer {count} asset(s) ? Les éléments verrouillés ou avec des dépendances sont refusés.
@@ -8,11 +16,13 @@ studio;assets.edit_image;Modifier l'image
 studio;assets.edit_saved_version;Modification enregistrée comme nouvelle version.
 studio;assets.empty_folder_hint;Ce dossier est vide. Téléversez des fichiers via l'arborescence ou déposez-les ici.
 studio;assets.focus_hint;« Point focal : un clic définit le point vers lequel les vignettes (mode “ focus ”) sont recadrées de façon centrée. »
+studio;assets.folder_unresolved;Le dossier d'assets n'a pas pu être déterminé.
 studio;assets.invalid_folder_path;« Le chemin du dossier d'asset est invalide. »
 studio;assets.linked_objects;Objets
 studio;assets.meta_saved;Métadonnées enregistrées.
 studio;assets.metadata_tab;Métadonnées
 studio;assets.none_found;Aucun asset trouvé.
+studio;assets.path_not_folder;« {segment} » n'est pas un dossier d'assets.
 studio;assets.save_new_version;Enregistrer comme nouvelle version
 studio;assets.search_placeholder;Rechercher (nom/chemin) …
 studio;assets.sections;Sections d'assets
@@ -104,8 +114,6 @@ studio;common.actions;Actions
 studio;common.add;Ajouter
 studio;common.all;Tout
 studio;common.apply;Appliquer
-studio;common.previous_page;Page précédente
-studio;common.next_page;Page suivante
 studio;common.back;Retour
 studio;common.batch_failures;{count} sur {count2} non supprimés — {summary}
 studio;common.batch_more; (+{count} autres)
@@ -120,6 +128,7 @@ studio;common.delete_busy;Suppression …
 studio;common.delete_count;Supprimer ({count})
 studio;common.discard;Abandonner
 studio;common.discard_title;Abandonner les modifications
+studio;common.done;Terminé
 studio;common.edit;Modifier
 studio;common.error;Erreur
 studio;common.export_csv_page;Exporter en CSV (page)
@@ -128,11 +137,13 @@ studio;common.kind;Nature
 studio;common.modified;Modifié
 studio;common.name;Nom
 studio;common.next;Suivant
+studio;common.next_page;Page suivante
 studio;common.number;No
 studio;common.page;Page
 studio;common.paste;Coller
 studio;common.path;Chemin
 studio;common.preview;Aperçu
+studio;common.previous_page;Page précédente
 studio;common.refresh;Actualiser
 studio;common.remove;Retirer
 studio;common.rename;Renommer
@@ -144,6 +155,12 @@ studio;common.select_placeholder;– choisir –
 studio;common.status;Statut
 studio;common.type;Type
 studio;common.unsaved;Modifications non enregistrées
+studio;countries.none;Aucun pays trouvé.
+studio;countries.pick;Choisir un pays
+studio;countries.search;Rechercher des pays
+studio;countries.search_placeholder;Rechercher par nom ou code (p. ex. Suisse, CH)?
+studio;countries.title_multi;Choisir des pays
+studio;countries.title_single;Choisir un pays
 studio;dashboard.classes_count;Classes définies
 studio;dashboard.classes_title;Classes
 studio;dashboard.create_class;Créer une classe
@@ -193,15 +210,14 @@ studio;documents.internal_link_hint;Les cibles de liens internes suivent les dé
 studio;documents.invalid_blocks;Entrées de brick invalides.
 studio;documents.invalid_multiselect_values;Le multiselect contient des valeurs de sélection invalides.
 studio;documents.invalid_value;Valeur invalide dans « {name} ».
+studio;documents.jump_to_id;Aller à l’ID
 studio;documents.keep_current_body;Corps d'e-mail actuel
 studio;documents.keep_draft;Conserver
 studio;documents.kind_email;E-mail
 studio;documents.kind_page;Page
 studio;documents.language;Langue
-studio;documents.link_drop_hint;Glissez une page/un asset ici ou sélectionnez-en un — l'ID est enregistré, le chemin est affiché.
 studio;documents.link_drop_failed;La cible n'a pas pu être appliquée.
-studio;documents.snippet_drop_failed;Le snippet n'a pas pu être appliqué.
-studio;documents.renderlet_drop_failed;L'élément n'a pas pu être appliqué.
+studio;documents.link_drop_hint;Glissez une page/un asset ici ou sélectionnez-en un — l'ID est enregistré, le chemin est affiché.
 studio;documents.link_page;Lier une page …
 studio;documents.link_pick_asset;Cible du lien : choisir un asset
 studio;documents.link_pick_page;Cible du lien : choisir une page
@@ -209,7 +225,9 @@ studio;documents.link_target;Cible du lien
 studio;documents.link_target_saved;Cible du lien enregistrée.
 studio;documents.link_translation;Lier une traduction
 studio;documents.linked_by_id;— lié via l'ID #
+studio;documents.locate_in_tree;Localiser dans l’arborescence
 studio;documents.mail_body;Corps du mail
+studio;documents.more;Plus
 studio;documents.multiselect_array;Le multiselect nécessite un tableau de chaînes.
 studio;documents.nav_name;Nom de navigation
 studio;documents.nav_title;Titre de navigation
@@ -217,33 +235,20 @@ studio;documents.navigation;Navigation
 studio;documents.new;Nouvelle page
 studio;documents.no_bricks;Aucun brick disponible.
 studio;documents.no_versions;Aucune version enregistrée pour le moment.
+studio;documents.open_new_window;Ouvrir dans une nouvelle fenêtre
 studio;documents.pdf_preview_aria;Aperçu PDF {name}
 studio;documents.pick_asset;Choisir un asset
 studio;documents.pick_page;Choisir une page
-studio;documents.preview_size;Taille d'aperçu
-studio;documents.more;Plus
-studio;documents.open_new_window;Ouvrir dans une nouvelle fenêtre
 studio;documents.preview_new_window;Ouvrir l’aperçu dans une nouvelle fenêtre
-studio;documents.translation;Traduction
-studio;documents.translation_link_existing;Lier un document existant
-studio;documents.translation_open;Ouvrir la traduction
-studio;documents.translation_unlink;Délier le document existant
-studio;documents.translation_new;Nouveau document
-studio;documents.translation_none_linked;Aucune traduction liée
-studio;documents.translation_new_empty;Vide
-studio;documents.translation_action_failed;Échec de l’action de traduction
-studio;documents.translation_create_failed;Impossible de créer la traduction
-studio;documents.translation_created;Traduction créée : {path}
-studio;documents.translation_new_inherit;Hériter de ce document
+studio;documents.preview_size;Taille d'aperçu
 studio;documents.preview_title;Aperçu : {path}
-studio;documents.jump_to_id;Aller à l’ID
-studio;documents.locate_in_tree;Localiser dans l’arborescence
-studio;documents.reload_preview;Recharger l'aperçu
-studio;documents.show_editables;Afficher les éditables
 studio;documents.publish;Publier
+studio;documents.publish_version_confirm;Publier la version {number} ?
 studio;documents.published_badge;Publié
 studio;documents.queue_unavailable;La file d'attente d'enregistrement des documents est indisponible.
+studio;documents.reload_preview;Recharger l'aperçu
 studio;documents.remove_relation;Retirer {type} #{id}
+studio;documents.renderlet_drop_failed;L'élément n'a pas pu être appliqué.
 studio;documents.required_missing;Le champ obligatoire « {name} » doit être rempli.
 studio;documents.restore_version_confirm;Restaurer la version {number} ({kind}) comme brouillon de travail ?
 studio;documents.restored_draft_updated;Version {version} restaurée — brouillon mis à jour.
@@ -265,7 +270,9 @@ studio;documents.settings_aria;Paramètres du document
 studio;documents.settings_collapse;Replier les paramètres du document
 studio;documents.settings_expand;Déplier les paramètres du document
 studio;documents.settings_saved_email_body;Paramètres enregistrés. Le corps d'e-mail modifié n'est repris qu'à la publication.
+studio;documents.show_editables;Afficher les éditables
 studio;documents.show_translations;Afficher les traductions
+studio;documents.snippet_drop_failed;Le snippet n'a pas pu être appliqué.
 studio;documents.tab_title;Page {second}
 studio;documents.table_cell_aria;Ligne {rowIndex}, colonne {col}
 studio;documents.table_col_delete;Supprimer la colonne {col}
@@ -279,32 +286,50 @@ studio;documents.target_fallback;Document #{id}
 studio;documents.template_save_hint;Appliquez le changement de modèle avec « Enregistrer ».
 studio;documents.test_recipient_prompt;Destinataire du test (e-mail) :
 studio;documents.this_document;ce document
+studio;documents.translation;Traduction
+studio;documents.translation_action_failed;Échec de l’action de traduction
+studio;documents.translation_create_failed;Impossible de créer la traduction
+studio;documents.translation_created;Traduction créée : {path}
+studio;documents.translation_link_existing;Lier un document existant
+studio;documents.translation_new;Nouveau document
+studio;documents.translation_new_empty;Vide
+studio;documents.translation_new_inherit;Hériter de ce document
+studio;documents.translation_none_linked;Aucune traduction liée
+studio;documents.translation_open;Ouvrir la traduction
+studio;documents.translation_unlink;Délier le document existant
 studio;documents.translations_section;Traductions
 studio;documents.unlink;Supprimer le lien
 studio;documents.version;Version
+studio;documents.version_history;Historique des versions
 studio;documents.version_kind_publish;Publié
 studio;documents.version_kind_save;Brouillon enregistré
 studio;documents.version_kind_unpublish;Dépublié
 studio;documents.version_live;En ligne
-studio;documents.publish_version_confirm;Publier la version {number} ?
-studio;documents.version_preview_loading;Chargement de l’aperçu…
-studio;documents.version_preview_failed;L’aperçu de cette version n’a pas pu être chargé.
-studio;documents.version_history;Historique des versions
 studio;documents.version_note;Note
+studio;documents.version_preview_failed;L’aperçu de cette version n’a pas pu être chargé.
+studio;documents.version_preview_loading;Chargement de l’aperçu…
 studio;documents.versions;Versions
 studio;editlock.edited_suffix;.
 studio;editlock.locked_prefix;L'élément est en cours de modification par
 studio;editlock.takeover;Prendre le verrou
-studio;errors.log_clear;Vider le journal
-studio;errors.log_empty;Aucune erreur dans cette session pour le moment.
-studio;errors.log_hint;Les erreurs restent ici pour cette session du studio afin de pouvoir les relire après la disparition de la notification.
-studio;errors.log_title;Journal des erreurs
+studio;elements.copied_to_clipboard;Copi? dans le presse-papiers
+studio;elements.copy_deeplink;Copier le deeplink
+studio;elements.copy_failed;Presse-papiers bloqu? ? copiez manuellement
+studio;elements.copy_id;Copier l?ID
+studio;elements.copy_menu;Copier l?ID / le chemin / le deeplink
+studio;elements.copy_path;Copier le chemin complet
+studio;elements.jump_to_id;Aller ? l?ID
+studio;elements.locate_in_tree;Localiser dans l?arborescence
 studio;emaillog.document;Document
 studio;emaillog.document_ref;Page
 studio;emaillog.none_yet;Aucun envoi pour le moment.
 studio;emaillog.recipient;Destinataire
 studio;emaillog.sent;Envoyé
 studio;emaillog.title;Journal des e-mails
+studio;errors.log_clear;Vider le journal
+studio;errors.log_empty;Aucune erreur dans cette session pour le moment.
+studio;errors.log_hint;Les erreurs restent ici pour cette session du studio afin de pouvoir les relire après la disparition de la notification.
+studio;errors.log_title;Journal des erreurs
 studio;extras.dependencies;Dépendances
 studio;extras.details_aria;Détails de l'élément
 studio;extras.inherit_children;Hérité aux sous-dossiers
@@ -322,19 +347,21 @@ studio;extras.properties;Propriétés
 studio;extras.property_add;Ajouter
 studio;extras.property_add_defined;Ajouter une propriété prédéfinie
 studio;extras.property_added;Propriété {key} ajoutée.
+studio;extras.property_drop_wrong_kind;Veuillez glisser ici un élément de type {kind}.
 studio;extras.property_key;Clé
 studio;extras.property_reference_id;ID {kind}
 studio;extras.property_remove;Retirer {key}
 studio;extras.property_value;Valeur
-studio;extras.property_drop_wrong_kind;Veuillez glisser ici un élément de type {kind}.
 studio;extras.property_value_empty;Vide
-studio;extras.value_no;Non
-studio;extras.value_yes;Oui
 studio;extras.schedule;Planification
 studio;extras.tags;Tags
+studio;extras.value_no;Non
 studio;extras.value_number;Nombre
 studio;extras.value_text;Texte
+studio;extras.value_yes;Oui
 studio;extras.value_yesno;Oui/Non
+studio;fields.countries;Pays
+studio;fields.country;Pays
 studio;fields.group_dates;Date
 studio;fields.group_media;Médias
 studio;fields.group_numbers;Nombres
@@ -381,9 +408,16 @@ studio;languages.default;Langue par défaut
 studio;languages.default_delete_denied;La langue par défaut ne peut pas être supprimée.
 studio;languages.description;Gérez les langues disponibles dans le Studio et leurs valeurs par défaut.
 studio;languages.edit_title;Langue : {target}
+studio;languages.inactive_badge;inactive
 studio;languages.new;Nouvelle langue
+studio;languages.none;Aucune langue trouvée.
 studio;languages.pick_language;Choisir une langue
+studio;languages.preset_badge;modèle
 studio;languages.saved;Langue enregistrée.
+studio;languages.search;Rechercher des langues
+studio;languages.search_placeholder;Rechercher par nom ou code (p. ex. Allemand, de_CH)?
+studio;languages.show_all;Afficher toutes les langues (modèles inclus)
+studio;languages.show_all_hint;Désactivé = langues actives configurées uniquement.
 studio;languages.tab_title;Langue {second}
 studio;languages.title;Langues
 studio;layout.admin_extensions;Administration et extensions
@@ -425,11 +459,17 @@ studio;link.target_standard;Standard
 studio;link.target_top;Fenêtre supérieure (_top)
 studio;link.text;Texte
 studio;link.title;Titre
+studio;login.back;Retour à la connexion
+studio;login.email_code;Code e-mail
 studio;login.failed;Échec de la connexion.
 studio;login.loading;Chargement …
 studio;login.logout_csrf_missing;Impossible de se déconnecter : jeton CSRF manquant.
 studio;login.password;Mot de passe
+studio;login.two_factor_hint;Deuxième facteur requis. Saisissez le code reçu par e-mail ou utilisez votre passkey.
 studio;login.username;Nom d'utilisateur
+studio;login.verify;Vérifier
+studio;login.with_passkey;Se connecter avec la passkey
+studio;login.with_sso;Se connecter avec le SSO
 studio;notifications.mark_read;Marquer comme lu
 studio;notifications.none;Aucune entrée.
 studio;notifications.title;Notifications
@@ -451,6 +491,8 @@ studio;objects.gender_female;Féminin
 studio;objects.gender_male;Masculin
 studio;objects.gender_other;Autre
 studio;objects.gender_unknown;Inconnu
+studio;objects.grid_folder_clear;Afficher tous les objets
+studio;objects.grid_in_folder;Dossier : {path}
 studio;objects.grid_title;Objets
 studio;objects.inherited_from;Hérité de l'objet {origin}
 studio;objects.inherits_hint;Hérite des champs vides de l'objet parent. Les saisies propres remplacent les valeurs héritées.
@@ -491,6 +533,7 @@ studio;objects.withdrawn_version;Dépublié (version {version}).
 studio;plugins.landing_hint;Sélectionnez une entrée dans la colonne de gauche ou créez-en une nouvelle à cet endroit.
 studio;plugins.module_not_loaded;Module non chargé.
 studio;plugins.pick_target;Sélectionner la cible pour le bundle
+studio;profile.add_passkey;Ajouter une passkey
 studio;profile.change_password;Modifier le mot de passe
 studio;profile.current_password;Mot de passe actuel
 studio;profile.display_name;Nom affiché
@@ -500,12 +543,35 @@ studio;profile.language;Langue
 studio;profile.logout;Se déconnecter
 studio;profile.modal_title;Mon profil
 studio;profile.new_password;Nouveau mot de passe
+studio;profile.passkey_added;Passkey enregistrée.
+studio;profile.passkey_default_name;Passkey
+studio;profile.passkeys_empty;Aucune passkey enregistrée.
+studio;profile.passkeys_title;Passkeys
 studio;profile.password_changed;Mot de passe modifié.
+studio;profile.password_check_account;Ne contient pas le nom ou l'e-mail
+studio;profile.password_check_classes;Trois classes mélangées
+studio;profile.password_check_common;Pas un mot de passe courant
+studio;profile.password_check_length;Au moins {min} caractères
+studio;profile.password_check_pattern;Aucune séquence ni répétition
+studio;profile.password_check_symbol;Contient un symbole
+studio;profile.password_hide;Masquer le mot de passe
 studio;profile.password_mismatch;Les nouveaux mots de passe ne correspondent pas.
+studio;profile.password_policy_hint;Au moins 12 caractères, trois classes mélangées, aucun mot de passe courant.
+studio;profile.password_show;Afficher le mot de passe
+studio;profile.password_strength_good;Bon
+studio;profile.password_strength_medium;Moyen
+studio;profile.password_strength_strong;Fort
+studio;profile.password_strength_very_weak;Très faible
+studio;profile.password_strength_weak;Faible
 studio;profile.repeat_password;Répéter le nouveau mot de passe
 studio;profile.save;Enregistrer le profil
 studio;profile.saved;Profil enregistré.
+studio;profile.security_title;Connexion à deux facteurs
 studio;profile.title;Profil
+studio;profile.twofa_email;Code e-mail à la connexion
+studio;profile.twofa_email_hint;Après le mot de passe, nous envoyons un code à votre e-mail. La passkey fonctionne aussi.
+studio;profile.twofa_off;Code e-mail désactivé.
+studio;profile.twofa_on;Code e-mail activé.
 studio;profile.username;Nom d'utilisateur
 studio;properties.created;Définition créée.
 studio;properties.default_value;Valeur par défaut
@@ -514,8 +580,8 @@ studio;properties.delete_row;Supprimer la définition {name}
 studio;properties.deleted;Définition « {name} » supprimée.
 studio;properties.description;Description
 studio;properties.edit_definition;Modifier la définition
-studio;properties.for_assets;Assets
 studio;properties.for_all_elements;Tous les éléments
+studio;properties.for_assets;Assets
 studio;properties.for_documents;Documents
 studio;properties.for_elements;Éléments
 studio;properties.for_objects;Objets
@@ -537,6 +603,10 @@ studio;properties.type_select;Sélection
 studio;properties.type_text;Texte
 studio;properties.type_yesno;Oui/Non
 studio;properties.value;Valeur
+studio;rail.move_down;Déplacer vers le bas
+studio;rail.move_up;Déplacer vers le haut
+studio;rail.pin;Épingler à la barre latérale
+studio;rail.unpin;Désépingler de la barre latérale
 studio;recyclebin.delete_forever;Supprimer définitivement
 studio;recyclebin.deleted_by;Supprimé par
 studio;recyclebin.deleted_on;Le
@@ -661,16 +731,22 @@ studio;selector.already_selected;Cet élément est déjà sélectionné.
 studio;selector.asset_folder_unavailable;Les dossiers d'assets ne peuvent pas être sélectionnés.
 studio;selector.asset_type_not_allowed;Ce type d'asset n'est pas autorisé.
 studio;selector.assets_only_field;Ce champ n'autorise que des assets.
+studio;selector.browse_tree;Parcourir l'arborescence
 studio;selector.class_not_allowed;Cette classe d'objets n'est pas autorisée.
 studio;selector.document_folder_unavailable;Les dossiers de documents ne peuvent pas être sélectionnés.
 studio;selector.document_type_not_allowed;Ce type de document n'est pas autorisé.
 studio;selector.drag_hint;Ou faites glisser un élément de l'arborescence ici.
 studio;selector.drop_hint;Veuillez faire glisser un élément depuis une arborescence TonkaGo.
+studio;selector.fixed_type_hint;Cet editable n'autorise que ce type.
 studio;selector.invalid_element_id;ID d'élément invalide.
 studio;selector.invalid_saved_relation;Relation enregistrée invalide.
 studio;selector.kind_not_allowed;Ce type d'élément n'est pas autorisé.
 studio;selector.load_failed;Échec du chargement
+studio;selector.name_column;Nom
+studio;selector.no_results;Aucun asset trouvé.
 studio;selector.object_folder_unavailable;Les dossiers d'objets ne peuvent pas être sélectionnés.
+studio;selector.page_of;Page {{page}} sur {{pages}} — {{total}} assets
+studio;selector.path_column;Chemin
 studio;selector.pick_asset;Sélectionner un asset
 studio;selector.pick_element;Sélectionner un élément
 studio;selector.pick_failed;L'élément n'a pas pu être sélectionné.
@@ -679,29 +755,19 @@ studio;selector.pick_pdf;Sélectionner un PDF
 studio;selector.pick_relation;Sélectionner une relation
 studio;selector.pick_snippet;Sélectionner un snippet
 studio;selector.pick_video;Sélectionner une vidéo
+studio;selector.preview_column;Aperçu
 studio;selector.remove_relation;Retirer la relation
+studio;selector.search_assets_placeholder;Rechercher des assets par nom ou chemin …
 studio;selector.search_failed;Échec de la recherche
 studio;selector.search_placeholder;Rechercher (au moins 2 caractères) ou parcourir l'arborescence …
-studio;selector.search_assets_placeholder;Rechercher des assets par nom ou chemin …
+studio;selector.type_column;Type
+studio;selector.type_email;E-mails
+studio;selector.type_folder;Dossiers
 studio;selector.type_label;Type d'asset
-studio;selector.fixed_type_hint;Cet editable n'autorise que ce type.
-studio;rail.pin;Épingler à la barre latérale
-studio;rail.unpin;Désépingler de la barre latérale
-studio;rail.move_up;Déplacer vers le haut
-studio;rail.move_down;Déplacer vers le bas
+studio;selector.type_link;Liens
+studio;selector.type_object;Objets
 studio;selector.type_page;Pages
 studio;selector.type_snippet;Snippets
-studio;selector.type_link;Liens
-studio;selector.type_email;E-mails
-studio;selector.type_object;Objets
-studio;selector.type_folder;Dossiers
-studio;selector.preview_column;Aperçu
-studio;selector.name_column;Nom
-studio;selector.type_column;Type
-studio;selector.path_column;Chemin
-studio;selector.no_results;Aucun asset trouvé.
-studio;selector.page_of;Page {{page}} sur {{pages}} — {{total}} assets
-studio;selector.browse_tree;Parcourir l'arborescence
 studio;selector.unpublished;(non publié)
 studio;settings.autosave;Enregistrer automatiquement les documents
 studio;settings.autosave_hint;L'enregistrement automatique s'applique aux editables des pages et des snippets et crée actuellement des versions d'enregistrement.
@@ -813,8 +879,14 @@ studio;thumbnails.variant_transforms_title;Transformations de la variante
 studio;thumbnails.variant_up;Déplacer la variante vers le haut
 studio;thumbnails.width;Largeur
 studio;translations.add_button;Nouveau
+studio;translations.catalog_backup;« Texte de catalogue livré (restauré par Mettre à jour les catalogues) »
+studio;translations.catalog_badge;« Catalogue »
+studio;translations.catalogs_overwrite_confirm;« Remplacer les textes de catalogue livrés ? Les modifications existantes des clés de catalogue seront perdues. »
+studio;translations.catalogs_reinstalled;« Catalogues réinstallés : {count} entrées. »
+studio;translations.catalogs_update;« Mettre à jour les catalogues »
 studio;translations.choose_domain;Choisir le domaine
 studio;translations.delete_all_confirm;Supprimer « {key} » et toutes ses versions de langue ?
+studio;translations.delete_blocked;« Les clés de catalogue ne peuvent pas être supprimées. »
 studio;translations.delete_cell;Supprimer {key}
 studio;translations.delete_title;Supprimer la traduction
 studio;translations.deleted;Traduction « {key} » supprimée.
@@ -849,32 +921,27 @@ studio;tree.asset_not_found;L'asset est introuvable dans l'arborescence.
 studio;tree.asset_not_found_title;Asset introuvable
 studio;tree.collapse;replier
 studio;tree.convert_home;Convertir en page d'accueil
-studio;tree.edit_home;Modifier la page d'accueil
-studio;tree.remove_home;Retirer la page d'accueil
-studio;tree.remove_home_confirm;Retirer le statut de page d'accueil de « {path} » ? La page elle-même reste inchangée.
-studio;tree.remove_home_failed;Échec du retrait de la page d'accueil
-studio;tree.home_removed;« {path} » n'est plus une page d'accueil.
-studio;tree.top_home_protected;La page d'accueil supérieure ne peut pas être retirée.
 studio;tree.convert_home_title;Convertir « {key} » en page d'accueil
+studio;tree.copied;« {name} » copié.
+studio;tree.copy;Copier
 studio;tree.create_and_open;OK — créer et ouvrir
 studio;tree.create_failed;Échec de la création
 studio;tree.create_inherited;Créer un objet héritant
 studio;tree.create_object;Créer un objet
 studio;tree.create_title;Créer {kind}
-studio;tree.default_errordoc;Document d'erreur par défaut
-studio;tree.default_home_hint;Sans sélection, la page d'accueil la plus haute de l'arborescence sert de valeur par défaut.
-studio;tree.delete_confirm;Supprimer « {path} » ?
-studio;tree.delete_confirm_with_children;Supprimer « {path} » et tout son contenu ?
-studio;tree.copy;Copier
-studio;tree.copied;« {name} » copié.
 studio;tree.cut;Couper
 studio;tree.cut_done;« {name} » coupé — collez-le pour l'insérer.
-studio;tree.delete_children_one;Tout le contenu sera également supprimé.
+studio;tree.default_errordoc;Document d'erreur par défaut
+studio;tree.default_home_hint;Sans sélection, la page d'accueil la plus haute de l'arborescence sert de valeur par défaut.
 studio;tree.delete_children_many;{count} éléments enfants directs seront également supprimés.
+studio;tree.delete_children_one;Tout le contenu sera également supprimé.
+studio;tree.delete_confirm;Supprimer « {path} » ?
+studio;tree.delete_confirm_with_children;Supprimer « {path} » et tout son contenu ?
 studio;tree.delete_failed;Échec de la suppression
 studio;tree.domain_conflict;Le domaine est déjà attribué ou le site a été modifié entre-temps. Veuillez vérifier et réessayer.
 studio;tree.drop_page_here;Déposer une page ici
 studio;tree.drop_page_hint;Veuillez faire glisser une page depuis l'arborescence des documents.
+studio;tree.edit_home;Modifier la page d'accueil
 studio;tree.empty;L'arborescence est vide
 studio;tree.errordoc_load_failed;Le document d'erreur n'a pas pu être chargé.
 studio;tree.errordoc_must_be_page;Veuillez sélectionner une page comme document d'erreur.
@@ -886,6 +953,7 @@ studio;tree.expand;déplier
 studio;tree.folder_name_prompt;Nom du dossier
 studio;tree.home;Page d'accueil
 studio;tree.home_edit_title;Modifier la page d'accueil « {key} »
+studio;tree.home_removed;« {path} » n'est plus une page d'accueil.
 studio;tree.inherit_hint;Objet héritant — reste avec l'objet parent
 studio;tree.invalid_document_id;ID de document invalide.
 studio;tree.key_example;p. ex. a-propos
@@ -898,6 +966,7 @@ studio;tree.locked;Verrouillé
 studio;tree.main_domain;Domaine principal
 studio;tree.main_domain_required;Veuillez saisir un domaine principal pour les domaines supplémentaires.
 studio;tree.move_failed;Échec du déplacement
+studio;tree.moved_pasted;« {name} » déplacé ici.
 studio;tree.name_key;Nom (clé)
 studio;tree.name_required;Veuillez saisir un nom.
 studio;tree.new_folder;Nouveau dossier
@@ -910,19 +979,24 @@ studio;tree.objects_section;Arborescence des objets
 studio;tree.objects_title;Objets
 studio;tree.open_asset_grid;Ouvrir la grille d'assets
 studio;tree.open_object_grid;Ouvrir la grille d'objets
-studio;tree.paste;Coller
-studio;tree.moved_pasted;« {name} » déplacé ici.
-studio;tree.pasted;Inséré sous {path}.
-studio;tree.paste_failed;Échec du collage
 studio;tree.pages_section;Pages
+studio;tree.paste;Coller
+studio;tree.paste_failed;Échec du collage
+studio;tree.pasted;Inséré sous {path}.
 studio;tree.redirect_domains;Rediriger les domaines supplémentaires vers le domaine principal
+studio;tree.remove_home;Retirer la page d'accueil
+studio;tree.remove_home_confirm;Retirer le statut de page d'accueil de « {path} » ? La page elle-même reste inchangée.
+studio;tree.remove_home_failed;Échec du retrait de la page d'accueil
 studio;tree.rename_failed;Échec du renommage
 studio;tree.rename_prompt;Nouvelle clé
 studio;tree.reorder_down;Descendre dans le tri
 studio;tree.reorder_failed;Échec du tri
 studio;tree.reorder_up;Monter dans le tri
+studio;tree.search_in;Rechercher dans {name}
 studio;tree.set_home;Définir comme page d'accueil
+studio;tree.show_links;Afficher les liens
 studio;tree.sites_load_failed;Les sites n'ont pas pu être chargés.
+studio;tree.top_home_protected;La page d'accueil supérieure ne peut pas être retirée.
 studio;tree.upload_files;Téléverser des fichiers
 studio;tree.upload_folder;Téléverser tout le dossier
 studio;tree.use_default_home;Utiliser comme page d'accueil par défaut
@@ -957,61 +1031,13 @@ studio;wysiwyg.heading3;Titre 3
 studio;wysiwyg.heading4;Titre 4
 studio;wysiwyg.styles_load_failed;Les feuilles de style du projet n'ont pas pu être chargées :
 studio;wysiwyg.toolbar_invalid;La barre d'outils WYSIWYG doit contenir une liste de fonctions valides.
-studio;translations.catalog_badge;« Catalogue »
-studio;translations.catalog_backup;« Texte de catalogue livré (restauré par Mettre à jour les catalogues) »
-studio;translations.delete_blocked;« Les clés de catalogue ne peuvent pas être supprimées. »
-studio;translations.catalogs_update;« Mettre à jour les catalogues »
-studio;translations.catalogs_overwrite_confirm;« Remplacer les textes de catalogue livrés ? Les modifications existantes des clés de catalogue seront perdues. »
-studio;translations.catalogs_reinstalled;« Catalogues réinstallés : {count} entrées. »
-studio;assets.path_not_folder;« {segment} » n'est pas un dossier d'assets.
-studio;assets.folder_unresolved;Le dossier d'assets n'a pas pu être déterminé.
-studio;tree.search_in;Rechercher dans {name}
-studio;tree.show_links;Afficher les liens
-studio;objects.grid_in_folder;Dossier : {path}
-studio;objects.grid_folder_clear;Afficher tous les objets
-studio;login.two_factor_hint;Deuxième facteur requis. Saisissez le code reçu par e-mail ou utilisez votre passkey.
-studio;login.email_code;Code e-mail
-studio;login.verify;Vérifier
-studio;login.with_passkey;Se connecter avec la passkey
-studio;login.with_sso;Se connecter avec le SSO
-studio;login.back;Retour à la connexion
-studio;profile.password_policy_hint;Au moins 12 caractères, trois classes mélangées, aucun mot de passe courant.
-studio;profile.security_title;Connexion à deux facteurs
-studio;profile.twofa_email;Code e-mail à la connexion
-studio;profile.twofa_email_hint;Après le mot de passe, nous envoyons un code à votre e-mail. La passkey fonctionne aussi.
-studio;profile.twofa_on;Code e-mail activé.
-studio;profile.twofa_off;Code e-mail désactivé.
-studio;profile.passkeys_title;Passkeys
-studio;profile.passkeys_empty;Aucune passkey enregistrée.
-studio;profile.passkey_default_name;Passkey
-studio;profile.add_passkey;Ajouter une passkey
-studio;profile.passkey_added;Passkey enregistrée.
-studio;profile.password_strength_very_weak;Très faible
-studio;profile.password_strength_weak;Faible
-studio;profile.password_strength_medium;Moyen
-studio;profile.password_strength_good;Bon
-studio;profile.password_strength_strong;Fort
-studio;profile.password_check_length;Au moins {min} caractères
-studio;profile.password_check_symbol;Contient un symbole
-studio;profile.password_check_classes;Trois classes mélangées
-studio;profile.password_check_common;Pas un mot de passe courant
-studio;profile.password_check_pattern;Aucune séquence ni répétition
-studio;profile.password_check_account;Ne contient pas le nom ou l'e-mail
-studio;profile.password_show;Afficher le mot de passe
-studio;profile.password_hide;Masquer le mot de passe
-studio;countries.pick;Choisir un pays
-studio;countries.title_single;Choisir un pays
-studio;countries.title_multi;Choisir des pays
-studio;countries.search;Rechercher des pays
-studio;countries.search_placeholder;Rechercher par nom ou code (p. ex. Suisse, CH)…
-studio;countries.none;Aucun pays trouvé.
-studio;common.done;Terminé
-studio;fields.country;Pays
-studio;fields.countries;Pays
-studio;languages.search;Rechercher des langues
-studio;languages.search_placeholder;Rechercher par nom ou code (p. ex. Allemand, de_CH)…
-studio;languages.show_all;Afficher toutes les langues (modèles inclus)
-studio;languages.show_all_hint;Désactivé = langues actives configurées uniquement.
-studio;languages.preset_badge;modèle
-studio;languages.inactive_badge;inactive
-studio;languages.none;Aucune langue trouvée.
+studio;objects.slider_value;Valeur
+studio;objects.daterange_from;Du
+studio;objects.daterange_to;Au
+studio;objects.quantity_value;Valeur
+studio;objects.quantity_unit;Unité
+studio;objects.link_placeholder;https://… ou cible interne
+studio;objects.color_rgba;Texte RVBA
+studio;fields.group_dates_times;Dates et heures
+studio;fields.group_numbers_q;Nombres et quantités
+studio;objects.link_internal_hint;ou choisissez une cible interne :
