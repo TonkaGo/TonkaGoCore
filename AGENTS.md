@@ -15,6 +15,28 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Shop-Sichtbarkeit (Stufe 4) fertig + additive Klassenfelder
+  bei Vererbung (diese Sitzung):** `shop_product` trägt
+  `countries` + `visible_target/customer_email/group`,
+  `shop_payment` trägt `countries` (Rechnung nur CH & Co.).
+  `productVisibleFor` filtert Katalog, Produktdetail
+  (`?country=`), Related (beide Wege), Mietseite und das
+  Checkout-Repricing mit Zielland; Zahlungsarten filtern per
+  `availableForCountry` gegen das Checkout-Zielland. Live
+  verifiziert (CH-only-Probe: Katalog/Detail anonym + DE
+  versteckt, CH sichtbar, danach gelöscht). Core-Lockerung
+  dazu: rein additive Feld-Änderungen (neue Felder/Layout) sind
+  bei Klassen mit vererbenden Objekten erlaubt
+  (`fieldsTouchExisting` in `internal/service/classes.go`) —
+  Änderungen an bestehenden Feldern und das Abschalten der
+  Vererbung bleiben gesperrt. Shop-Admin: Länder-Feld im
+  Zahlungsarten-Dialog, Sichtbarkeits-Spalte in der
+  Produktliste. Hinweis: parallele AI-Arbeit
+  (`TonkaGoAI/actions_api.go` u. a.) bricht weiterhin den
+  Skeleton-Build; sie liegt gestasht + in
+  `/tmp/ai-quarantine` und wurde für diesen Rollout
+  zurückgestellt (Instanz läuft mit dem Build ohne sie).
+
 - **Pflichtfelder erst beim Veröffentlichen + Feldtypen-Template-Check
   + Shop-Warenkorb-Icon (diese Sitzung):** Objekt-Entwürfe dürfen
   unvollständig sein — `required`, Pflichtsprachen und
