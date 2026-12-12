@@ -337,8 +337,22 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionCreate, 0, path, userID); err != nil {
 		return core.Document{}, err
 	}
+	// SiteID 0 (system paths and bundles that don't pin a site) means
+	// the default site; otherwise the FK would reject the insert.
+	siteID := document.SiteID
+	if siteID == 0 {
+		if def, err := s.DefaultSite(ctx); err == nil && def != nil {
+			siteID = def.ID
+		}
+	}
+	// System creates (userID 0) have no user row: leave CreatedBy
+	// NULL instead of pointing at a non-existent user.
+	var createdBy *int64
+	if userID != 0 {
+		createdBy = &userID
+	}
 	created, err := s.documents.Create(ctx, core.NewDocument{
-		SiteID:    document.SiteID,
+		SiteID:    siteID,
 		ParentID:  document.ParentID,
 		Key:       document.Key,
 		Path:      path,
@@ -346,7 +360,7 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 		Template:  document.Template,
 		Language:  document.Language,
 		SortIndex: document.SortIndex,
-		CreatedBy: &userID,
+		CreatedBy: createdBy,
 		SeoTitle:  document.SeoTitle,
 		NavName:   document.NavName,
 	})
