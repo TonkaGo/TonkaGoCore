@@ -131,25 +131,31 @@ studio;common.discard_title;Discard changes
 studio;common.done;Done
 studio;common.edit;Edit
 studio;common.error;Error
+studio;common.export;Export
 studio;common.export_csv_page;Export CSV (page)
 studio;common.icon_invalid;Icon must have a name and a ligature
+studio;common.import;Import
 studio;common.kind;Kind
 studio;common.modified;Modified
 studio;common.name;Name
+studio;common.new;New
 studio;common.next;Next
 studio;common.next_page;Next page
 studio;common.number;No.
 studio;common.page;Page
 studio;common.paste;Paste
 studio;common.path;Path
+studio;common.per_page;Entries per page
 studio;common.preview;Preview
 studio;common.previous_page;Previous page
 studio;common.refresh;Refresh
+studio;common.reload;Reload
 studio;common.remove;Remove
 studio;common.rename;Rename
 studio;common.restore;Restore
 studio;common.save;Save
 studio;common.save_busy;Saving …
+studio;common.search;Search
 studio;common.select_all;Select all
 studio;common.select_placeholder;– please select –
 studio;common.status;Status
@@ -551,6 +557,7 @@ studio;objects.no_versions;No versions available.
 studio;objects.none_found;No objects found.
 studio;objects.own_value;Own value
 studio;objects.parent_folder;Parent folder
+studio;objects.provider_missing;The select option list “{key}” is not defined.
 studio;objects.publish;Publish
 studio;objects.published_column;Published
 studio;objects.published_suffix;· Published
@@ -647,6 +654,25 @@ studio;properties.type_select;Selection
 studio;properties.type_text;Text
 studio;properties.type_yesno;Yes/No
 studio;properties.value;Value
+studio;quantityvalues.abbreviation;Abbreviation
+studio;quantityvalues.base_unit;Base unit
+studio;quantityvalues.converter;Converter service
+studio;quantityvalues.converter_hint;Optional service name for custom conversions (display only).
+studio;quantityvalues.delete_confirm;Delete quantity value “{name}”? Objects already store the unit abbreviation, so conversion will fail afterwards.
+studio;quantityvalues.deleted;Quantity value deleted.
+studio;quantityvalues.edit_title;Edit quantity value {target}
+studio;quantityvalues.entries;Entries
+studio;quantityvalues.factor;Conversion factor
+studio;quantityvalues.factor_hint;Must not be 0. Base value = value × factor + offset.
+studio;quantityvalues.id;ID
+studio;quantityvalues.imported;{count} quantity value(s) imported.
+studio;quantityvalues.name;Long name
+studio;quantityvalues.nav;Quantity values
+studio;quantityvalues.new;New quantity value
+studio;quantityvalues.none;No quantity values yet — create the first one or import a CSV.
+studio;quantityvalues.offset;Conversion offset
+studio;quantityvalues.saved;Quantity value saved.
+studio;quantityvalues.title;Quantity values
 studio;rail.move_down;Move down
 studio;rail.move_up;Move up
 studio;rail.pin;Pin to sidebar
@@ -745,6 +771,9 @@ studio;schema.note;Note
 studio;schema.open_settings;Open settings
 studio;schema.optional_placeholder;Optional
 studio;schema.options_placeholder;Values, separated by commas
+studio;schema.options_provider;Select option list
+studio;schema.options_provider_hint;Optional: use a named list instead of static options above.
+studio;schema.options_provider_static;static options
 studio;schema.panel;Panel
 studio;schema.remove_layout_element;Remove layout element
 studio;schema.required;Required field
@@ -770,6 +799,25 @@ studio;search.open_hint;Global search (Ctrl+K)
 studio;search.placeholder;Search …
 studio;search.placeholder_long;Search documents, assets and objects … (at least 2 characters)
 studio;search.title;Global search
+studio;selectoptions.admin_only;Administrators only
+studio;selectoptions.created;Select option list “{name}” created.
+studio;selectoptions.delete_confirm;Delete select option list “{name}”? Fields referencing it will reject every value afterwards.
+studio;selectoptions.edit_title;Edit select option list {target}
+studio;selectoptions.entries;Entries
+studio;selectoptions.entries_hint;"Referenced by select/multiselect fields via options_provider; labels are shown in the editors."
+studio;selectoptions.entry_add;Add entry
+studio;selectoptions.entry_label;Label
+studio;selectoptions.entry_value;Value
+studio;selectoptions.general;General
+studio;selectoptions.group;Group
+studio;selectoptions.key;Key
+studio;selectoptions.nav;Select options
+studio;selectoptions.new;New select option list
+studio;selectoptions.saved;Select option list saved.
+studio;selectoptions.tab_title;Select option list {second}
+studio;selectoptions.title;Select options
+studio;selectoptions.usages;Usages
+studio;selectoptions.usages_none;Not used by any class field yet.
 studio;selector.add_element;Add element
 studio;selector.already_selected;This element is already selected.
 studio;selector.asset_folder_unavailable;Asset folders cannot be selected.
@@ -1085,51 +1133,3 @@ studio;wysiwyg.heading3;Heading 3
 studio;wysiwyg.heading4;Heading 4
 studio;wysiwyg.styles_load_failed;The project style sheets could not be loaded:
 studio;wysiwyg.toolbar_invalid;The WYSIWYG toolbar must contain a list of valid functions.
-studio;selectoptions.nav;Select options
-studio;selectoptions.title;Select options
-studio;selectoptions.new;New select option list
-studio;selectoptions.key;Key
-studio;selectoptions.tab_title;Select option list {second}
-studio;selectoptions.edit_title;Edit select option list {target}
-studio;selectoptions.entries;Entries
-studio;selectoptions.entry_value;Value
-studio;selectoptions.entry_label;Label
-studio;selectoptions.entry_add;Add entry
-studio;selectoptions.entries_hint;"Referenced by select/multiselect fields via options_provider; labels are shown in the editors."
-studio;selectoptions.created;Select option list “{name}” created.
-studio;selectoptions.saved;Select option list saved.
-studio;selectoptions.delete_confirm;Delete select option list “{name}”? Fields referencing it will reject every value afterwards.
-studio;schema.options_provider;Select option list
-studio;schema.options_provider_hint;Optional: use a named list instead of static options above.
-studio;objects.provider_missing;The select option list “{key}” is not defined.
-studio;schema.options_provider_static;static options
-studio;selectoptions.general;General
-studio;selectoptions.group;Group
-studio;selectoptions.admin_only;Administrators only
-studio;selectoptions.usages;Usages
-studio;selectoptions.usages_none;Not used by any class field yet.
-studio;common.new;New
-studio;common.search;Search
-studio;common.export;Export
-studio;common.import;Import
-studio;common.reload;Reload
-studio;common.per_page;Entries per page
-studio;quantityvalues.nav;Quantity values
-studio;quantityvalues.title;Quantity values
-studio;quantityvalues.new;New quantity value
-studio;quantityvalues.id;ID
-studio;quantityvalues.abbreviation;Abbreviation
-studio;quantityvalues.name;Long name
-studio;quantityvalues.base_unit;Base unit
-studio;quantityvalues.factor;Conversion factor
-studio;quantityvalues.offset;Conversion offset
-studio;quantityvalues.converter;Converter service
-studio;quantityvalues.converter_hint;Optional service name for custom conversions (display only).
-studio;quantityvalues.factor_hint;Must not be 0. Base value = value × factor + offset.
-studio;quantityvalues.entries;Entries
-studio;quantityvalues.none;No quantity values yet — create the first one or import a CSV.
-studio;quantityvalues.saved;Quantity value saved.
-studio;quantityvalues.deleted;Quantity value deleted.
-studio;quantityvalues.imported;{count} quantity value(s) imported.
-studio;quantityvalues.edit_title;Edit quantity value {target}
-studio;quantityvalues.delete_confirm;Delete quantity value “{name}”? Objects already store the unit abbreviation, so conversion will fail afterwards.

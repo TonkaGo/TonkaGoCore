@@ -131,25 +131,31 @@ studio;common.discard_title;Scarta le modifiche
 studio;common.done;Fatto
 studio;common.edit;Modifica
 studio;common.error;Errore
+studio;common.export;Esporta
 studio;common.export_csv_page;Esporta CSV (pagina)
 studio;common.icon_invalid;L'icona deve avere un nome e una legatura
+studio;common.import;Importa
 studio;common.kind;Genere
 studio;common.modified;Modificato
 studio;common.name;Nome
+studio;common.new;Nuovo
 studio;common.next;Avanti
 studio;common.next_page;Pagina successiva
 studio;common.number;N.
 studio;common.page;Pagina
 studio;common.paste;Incolla
 studio;common.path;Percorso
+studio;common.per_page;Voci per pagina
 studio;common.preview;Anteprima
 studio;common.previous_page;Pagina precedente
 studio;common.refresh;Aggiorna
+studio;common.reload;Ricarica
 studio;common.remove;Rimuovi
 studio;common.rename;Rinomina
 studio;common.restore;Ripristina
 studio;common.save;Salva
 studio;common.save_busy;Salvataggio …
+studio;common.search;Cerca
 studio;common.select_all;Seleziona tutto
 studio;common.select_placeholder;– seleziona –
 studio;common.status;Stato
@@ -551,6 +557,7 @@ studio;objects.no_versions;Nessuna versione disponibile.
 studio;objects.none_found;Nessun oggetto trovato.
 studio;objects.own_value;Valore proprio
 studio;objects.parent_folder;Cartella padre
+studio;objects.provider_missing;L'elenco «{key}» non è definito.
 studio;objects.publish;Pubblica
 studio;objects.published_column;Pubblicato
 studio;objects.published_suffix;· Pubblicato
@@ -647,6 +654,25 @@ studio;properties.type_select;Selezione
 studio;properties.type_text;Testo
 studio;properties.type_yesno;Sì/No
 studio;properties.value;Valore
+studio;quantityvalues.abbreviation;Abbreviazione
+studio;quantityvalues.base_unit;Unità di base
+studio;quantityvalues.converter;Servizio di conversione
+studio;quantityvalues.converter_hint;Nome di servizio facoltativo per conversioni personalizzate (solo visualizzazione).
+studio;quantityvalues.delete_confirm;Eliminare il valore «{name}»? Gli oggetti mantengono l'abbreviazione, la conversione fallirà.
+studio;quantityvalues.deleted;Valore eliminato.
+studio;quantityvalues.edit_title;Modifica valore {target}
+studio;quantityvalues.entries;Voci
+studio;quantityvalues.factor;Fattore di conversione
+studio;quantityvalues.factor_hint;Non deve essere 0. Valore base = valore × fattore + offset.
+studio;quantityvalues.id;ID
+studio;quantityvalues.imported;{count} valore(i) importato(i).
+studio;quantityvalues.name;Nome completo
+studio;quantityvalues.nav;Valori quantitativi
+studio;quantityvalues.new;Nuovo valore quantitativo
+studio;quantityvalues.none;Nessun valore quantitativo — crea il primo o importa un CSV.
+studio;quantityvalues.offset;Offset di conversione
+studio;quantityvalues.saved;Valore salvato.
+studio;quantityvalues.title;Valori quantitativi
 studio;rail.move_down;Sposta giù
 studio;rail.move_up;Sposta su
 studio;rail.pin;Fissa alla barra laterale
@@ -745,6 +771,9 @@ studio;schema.note;Nota
 studio;schema.open_settings;Apri impostazioni
 studio;schema.optional_placeholder;Facoltativo
 studio;schema.options_placeholder;Valori, separati da virgola
+studio;schema.options_provider;Elenco di opzioni
+studio;schema.options_provider_hint;Facoltativo: usa un elenco denominato invece delle opzioni sopra.
+studio;schema.options_provider_static;opzioni statiche
 studio;schema.panel;Pannello
 studio;schema.remove_layout_element;Rimuovi elemento di layout
 studio;schema.required;Campo obbligatorio
@@ -770,6 +799,25 @@ studio;search.open_hint;Ricerca globale (Ctrl+K)
 studio;search.placeholder;Cerca …
 studio;search.placeholder_long;Cerca documenti, asset e oggetti … (almeno 2 caratteri)
 studio;search.title;Ricerca globale
+studio;selectoptions.admin_only;Solo amministratori
+studio;selectoptions.created;Elenco «{name}» creato.
+studio;selectoptions.delete_confirm;Eliminare l'elenco «{name}»? I campi che lo riferiscono rifiuteranno ogni valore.
+studio;selectoptions.edit_title;Modifica elenco {target}
+studio;selectoptions.entries;Voci
+studio;selectoptions.entries_hint;"Riferito dai campi di selezione tramite options_provider; le etichette compaiono negli editor."
+studio;selectoptions.entry_add;Aggiungi voce
+studio;selectoptions.entry_label;Etichetta
+studio;selectoptions.entry_value;Valore
+studio;selectoptions.general;Generale
+studio;selectoptions.group;Gruppo
+studio;selectoptions.key;Chiave
+studio;selectoptions.nav;Opzioni di selezione
+studio;selectoptions.new;Nuovo elenco di opzioni
+studio;selectoptions.saved;Elenco salvato.
+studio;selectoptions.tab_title;Elenco opzioni {second}
+studio;selectoptions.title;Opzioni di selezione
+studio;selectoptions.usages;Utilizzi
+studio;selectoptions.usages_none;Non ancora usato da nessun campo di classe.
 studio;selector.add_element;Aggiungi elemento
 studio;selector.already_selected;Questo elemento è già selezionato.
 studio;selector.asset_folder_unavailable;Le cartelle asset non possono essere selezionate.
@@ -1085,51 +1133,3 @@ studio;wysiwyg.heading3;Intestazione 3
 studio;wysiwyg.heading4;Intestazione 4
 studio;wysiwyg.styles_load_failed;I fogli di stile del progetto non sono stati caricati:
 studio;wysiwyg.toolbar_invalid;La barra degli strumenti WYSIWYG deve contenere un elenco di funzioni valide.
-studio;selectoptions.nav;Opzioni di selezione
-studio;selectoptions.title;Opzioni di selezione
-studio;selectoptions.new;Nuovo elenco di opzioni
-studio;selectoptions.key;Chiave
-studio;selectoptions.tab_title;Elenco opzioni {second}
-studio;selectoptions.edit_title;Modifica elenco {target}
-studio;selectoptions.entries;Voci
-studio;selectoptions.entry_value;Valore
-studio;selectoptions.entry_label;Etichetta
-studio;selectoptions.entry_add;Aggiungi voce
-studio;selectoptions.entries_hint;"Riferito dai campi di selezione tramite options_provider; le etichette compaiono negli editor."
-studio;selectoptions.created;Elenco «{name}» creato.
-studio;selectoptions.saved;Elenco salvato.
-studio;selectoptions.delete_confirm;Eliminare l'elenco «{name}»? I campi che lo riferiscono rifiuteranno ogni valore.
-studio;schema.options_provider;Elenco di opzioni
-studio;schema.options_provider_hint;Facoltativo: usa un elenco denominato invece delle opzioni sopra.
-studio;objects.provider_missing;L'elenco «{key}» non è definito.
-studio;schema.options_provider_static;opzioni statiche
-studio;selectoptions.general;Generale
-studio;selectoptions.group;Gruppo
-studio;selectoptions.admin_only;Solo amministratori
-studio;selectoptions.usages;Utilizzi
-studio;selectoptions.usages_none;Non ancora usato da nessun campo di classe.
-studio;common.new;Nuovo
-studio;common.search;Cerca
-studio;common.export;Esporta
-studio;common.import;Importa
-studio;common.reload;Ricarica
-studio;common.per_page;Voci per pagina
-studio;quantityvalues.nav;Valori quantitativi
-studio;quantityvalues.title;Valori quantitativi
-studio;quantityvalues.new;Nuovo valore quantitativo
-studio;quantityvalues.id;ID
-studio;quantityvalues.abbreviation;Abbreviazione
-studio;quantityvalues.name;Nome completo
-studio;quantityvalues.base_unit;Unità di base
-studio;quantityvalues.factor;Fattore di conversione
-studio;quantityvalues.offset;Offset di conversione
-studio;quantityvalues.converter;Servizio di conversione
-studio;quantityvalues.converter_hint;Nome di servizio facoltativo per conversioni personalizzate (solo visualizzazione).
-studio;quantityvalues.factor_hint;Non deve essere 0. Valore base = valore × fattore + offset.
-studio;quantityvalues.entries;Voci
-studio;quantityvalues.none;Nessun valore quantitativo — crea il primo o importa un CSV.
-studio;quantityvalues.saved;Valore salvato.
-studio;quantityvalues.deleted;Valore eliminato.
-studio;quantityvalues.imported;{count} valore(i) importato(i).
-studio;quantityvalues.edit_title;Modifica valore {target}
-studio;quantityvalues.delete_confirm;Eliminare il valore «{name}»? Gli oggetti mantengono l'abbreviazione, la conversione fallirà.

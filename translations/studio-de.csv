@@ -131,25 +131,31 @@ studio;common.discard_title;Änderungen verwerfen
 studio;common.done;Fertig
 studio;common.edit;Bearbeiten
 studio;common.error;Fehler
+studio;common.export;Export
 studio;common.export_csv_page;CSV exportieren (Seite)
 studio;common.icon_invalid;Icon must have name and ligature
+studio;common.import;Import
 studio;common.kind;Art
 studio;common.modified;Geändert
 studio;common.name;Name
+studio;common.new;Neu
 studio;common.next;Weiter
 studio;common.next_page;Nächste Seite
 studio;common.number;Nr.
 studio;common.page;Seite
 studio;common.paste;Einfügen
 studio;common.path;Pfad
+studio;common.per_page;Einträge pro Seite
 studio;common.preview;Vorschau
 studio;common.previous_page;Vorherige Seite
 studio;common.refresh;Aktualisieren
+studio;common.reload;Neu laden
 studio;common.remove;Entfernen
 studio;common.rename;Umbenennen
 studio;common.restore;Wiederherstellen
 studio;common.save;Speichern
 studio;common.save_busy;Speichern …
+studio;common.search;Suchen
 studio;common.select_all;Alle auswählen
 studio;common.select_placeholder;– bitte wählen –
 studio;common.status;Status
@@ -551,6 +557,7 @@ studio;objects.no_versions;Keine Versionen vorhanden.
 studio;objects.none_found;Keine Objekte gefunden.
 studio;objects.own_value;Eigener Wert
 studio;objects.parent_folder;Übergeordneter Ordner
+studio;objects.provider_missing;Die Auswahlliste „{key}“ ist nicht definiert.
 studio;objects.publish;Veröffentlichen
 studio;objects.published_column;Veröffentlicht
 studio;objects.published_suffix;· Veröffentlicht
@@ -647,6 +654,25 @@ studio;properties.type_select;Auswahl
 studio;properties.type_text;Text
 studio;properties.type_yesno;Ja/Nein
 studio;properties.value;Wert
+studio;quantityvalues.abbreviation;Abkürzung
+studio;quantityvalues.base_unit;Basiseinheit
+studio;quantityvalues.converter;Konverter-Service
+studio;quantityvalues.converter_hint;Optionaler Service-Name für eigene Umrechnungen (nur Anzeige).
+studio;quantityvalues.delete_confirm;Mengenwert „{name}“ löschen? Objekte speichern die Abkürzung weiter, die Umrechnung schlägt danach fehl.
+studio;quantityvalues.deleted;Mengenwert gelöscht.
+studio;quantityvalues.edit_title;Mengenwert {target} bearbeiten
+studio;quantityvalues.entries;Einträge
+studio;quantityvalues.factor;Umrechnungsfaktor
+studio;quantityvalues.factor_hint;Darf nicht 0 sein. Basiswert = Wert × Faktor + Offset.
+studio;quantityvalues.id;ID
+studio;quantityvalues.imported;{count} Mengenwert(e) importiert.
+studio;quantityvalues.name;Langname
+studio;quantityvalues.nav;Mengenwerte
+studio;quantityvalues.new;Neuer Mengenwert
+studio;quantityvalues.none;Noch keine Mengenwerte — lege den ersten an oder importiere eine CSV.
+studio;quantityvalues.offset;Umrechnungsoffset
+studio;quantityvalues.saved;Mengenwert gespeichert.
+studio;quantityvalues.title;Mengenwerte
 studio;rail.move_down;Nach unten verschieben
 studio;rail.move_up;Nach oben verschieben
 studio;rail.pin;An Sidebar anheften
@@ -745,6 +771,9 @@ studio;schema.note;Hinweis
 studio;schema.open_settings;Einstellungen öffnen
 studio;schema.optional_placeholder;Optional
 studio;schema.options_placeholder;Werte, durch Komma getrennt
+studio;schema.options_provider;Auswahlliste
+studio;schema.options_provider_hint;Optional: stattdessen eine benannte Liste verwenden.
+studio;schema.options_provider_static;statische Optionen
 studio;schema.panel;Panel
 studio;schema.remove_layout_element;Layout-Element entfernen
 studio;schema.required;Pflichtfeld
@@ -770,6 +799,25 @@ studio;search.open_hint;Globale Suche (Strg+K)
 studio;search.placeholder;Suchen …
 studio;search.placeholder_long;Dokumente, Assets und Objekte durchsuchen … (mind. 2 Zeichen)
 studio;search.title;Globale Suche
+studio;selectoptions.admin_only;Nur für Administratoren
+studio;selectoptions.created;Auswahlliste „{name}“ erstellt.
+studio;selectoptions.delete_confirm;Auswahlliste „{name}“ löschen? Felder, die sie referenzieren, lehnen danach jeden Wert ab.
+studio;selectoptions.edit_title;Auswahlliste {target} bearbeiten
+studio;selectoptions.entries;Einträge
+studio;selectoptions.entries_hint;"Wird von Auswahl-Feldern per options_provider referenziert; Beschriftungen erscheinen in den Editoren."
+studio;selectoptions.entry_add;Eintrag hinzufügen
+studio;selectoptions.entry_label;Beschriftung
+studio;selectoptions.entry_value;Wert
+studio;selectoptions.general;Allgemein
+studio;selectoptions.group;Gruppe
+studio;selectoptions.key;Schlüssel
+studio;selectoptions.nav;Auswahllisten
+studio;selectoptions.new;Neue Auswahlliste
+studio;selectoptions.saved;Auswahlliste gespeichert.
+studio;selectoptions.tab_title;Auswahlliste {second}
+studio;selectoptions.title;Auswahllisten
+studio;selectoptions.usages;Verwendungen
+studio;selectoptions.usages_none;Wird noch von keinem Klassenfeld verwendet.
 studio;selector.add_element;Element hinzufügen
 studio;selector.already_selected;Dieses Element ist bereits ausgewählt.
 studio;selector.asset_folder_unavailable;Asset-Ordner können nicht ausgewählt werden.
@@ -1085,51 +1133,3 @@ studio;wysiwyg.heading3;Überschrift 3
 studio;wysiwyg.heading4;Überschrift 4
 studio;wysiwyg.styles_load_failed;Projekt-Formatvorlagen konnten nicht geladen werden:
 studio;wysiwyg.toolbar_invalid;Die WYSIWYG-Toolbar muss eine Liste gültiger Funktionen enthalten.
-studio;selectoptions.nav;Auswahllisten
-studio;selectoptions.title;Auswahllisten
-studio;selectoptions.new;Neue Auswahlliste
-studio;selectoptions.key;Schlüssel
-studio;selectoptions.tab_title;Auswahlliste {second}
-studio;selectoptions.edit_title;Auswahlliste {target} bearbeiten
-studio;selectoptions.entries;Einträge
-studio;selectoptions.entry_value;Wert
-studio;selectoptions.entry_label;Beschriftung
-studio;selectoptions.entry_add;Eintrag hinzufügen
-studio;selectoptions.entries_hint;"Wird von Auswahl-Feldern per options_provider referenziert; Beschriftungen erscheinen in den Editoren."
-studio;selectoptions.created;Auswahlliste „{name}“ erstellt.
-studio;selectoptions.saved;Auswahlliste gespeichert.
-studio;selectoptions.delete_confirm;Auswahlliste „{name}“ löschen? Felder, die sie referenzieren, lehnen danach jeden Wert ab.
-studio;schema.options_provider;Auswahlliste
-studio;schema.options_provider_hint;Optional: stattdessen eine benannte Liste verwenden.
-studio;objects.provider_missing;Die Auswahlliste „{key}“ ist nicht definiert.
-studio;schema.options_provider_static;statische Optionen
-studio;selectoptions.general;Allgemein
-studio;selectoptions.group;Gruppe
-studio;selectoptions.admin_only;Nur für Administratoren
-studio;selectoptions.usages;Verwendungen
-studio;selectoptions.usages_none;Wird noch von keinem Klassenfeld verwendet.
-studio;common.new;Neu
-studio;common.search;Suchen
-studio;common.export;Export
-studio;common.import;Import
-studio;common.reload;Neu laden
-studio;common.per_page;Einträge pro Seite
-studio;quantityvalues.nav;Mengenwerte
-studio;quantityvalues.title;Mengenwerte
-studio;quantityvalues.new;Neuer Mengenwert
-studio;quantityvalues.id;ID
-studio;quantityvalues.abbreviation;Abkürzung
-studio;quantityvalues.name;Langname
-studio;quantityvalues.base_unit;Basiseinheit
-studio;quantityvalues.factor;Umrechnungsfaktor
-studio;quantityvalues.offset;Umrechnungsoffset
-studio;quantityvalues.converter;Konverter-Service
-studio;quantityvalues.converter_hint;Optionaler Service-Name für eigene Umrechnungen (nur Anzeige).
-studio;quantityvalues.factor_hint;Darf nicht 0 sein. Basiswert = Wert × Faktor + Offset.
-studio;quantityvalues.entries;Einträge
-studio;quantityvalues.none;Noch keine Mengenwerte — lege den ersten an oder importiere eine CSV.
-studio;quantityvalues.saved;Mengenwert gespeichert.
-studio;quantityvalues.deleted;Mengenwert gelöscht.
-studio;quantityvalues.imported;{count} Mengenwert(e) importiert.
-studio;quantityvalues.edit_title;Mengenwert {target} bearbeiten
-studio;quantityvalues.delete_confirm;Mengenwert „{name}“ löschen? Objekte speichern die Abkürzung weiter, die Umrechnung schlägt danach fehl.
