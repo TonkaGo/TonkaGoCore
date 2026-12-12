@@ -15,6 +15,35 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Pflichtfelder erst beim Veröffentlichen + Feldtypen-Template-Check
+  + Shop-Warenkorb-Icon (diese Sitzung):** Objekt-Entwürfe dürfen
+  unvollständig sein — `required`, Pflichtsprachen und
+  Feldsammlungs-Pflichten greifen nur beim Publish (`KindPublish`);
+  Form/Typ/Optionen werden auch im Entwurf validiert
+  (`ValidateDraftObjectData`/`ValidateDraftInheritedObjectData`,
+  ARCHITECTURE §5.2/§7). Live verifiziert am `shop_customer`
+  (Anlegen `{}` → 201 unveröffentlicht, Publish → 400
+  `address/email/name: required`, ungültiges E-Mail-Format im
+  Entwurf weiter 400). Alle 32 Feldtypen + lokale Varianten +
+  `tpl_probe_coll` per Template-Probedokument (zwei veröffentlichte
+  Objekte) im Render nachgewiesen: Listen loopen (`range`), Maps
+  über `.from/.to` bzw. `.value/.unit`, lokalisierte Werte über
+  `.Localized` (mit `with`-Guard gegen leere Werte), Sammlungen
+  genestet. Null-Werte: `language` normalisiert auf Kleinschreibung
+  (`de_CH` → `de_ch`), WYSIWYG wird im Template escaped (bewusst).
+  Probe danach vollständig gelöscht (Objekte 1023/1024, Dok. 274,
+  Klasse 41, Sammlung, Template-Datei). Studio-Kataloge auf 1134
+  Schlüssel/Sprache vereinheitlicht (en/de/fr/it/es vollständig,
+  keine leeren Werte; fremdes kaputtes `wysiwyg.bundle_action_failed`
+  mit Mojibake entfernt). Shop-Icon auf `shopping_cart`
+  (Manifest + Icon-Subset-Skript); live in `/plugins` sichtbar,
+  Shop-E2E grün. Commits: Core `930ac7a` (Pflichtlogik + ARCH),
+  `ac147f5` (Kataloge), Shop `37b9e44` (Icon). Hinweis: parallele
+  Arbeit im Tree (Bundle-Integration/AI/WYSIWYG-Aktionen) ist nicht
+  Teil dieser Commits und bricht aktuell den Skeleton-Build
+  (`TonkaGoAI/actions_api.go`: `a.bundle.Host`, `documentEditable`)
+  — die laufende Instanz nutzt das vorher gebaute Binary.
+
 - **Sicherheitsausbau: Passwort-Policy, OIDC, E-Mail-2FA, Passkeys
   (diese Sitzung):** Audit des Ist-Zustands (Argon2id/Dummy-Hash/
   Rate-Limiter/gehashte Sessions/Password-Stamp/CSRF waren bereits
