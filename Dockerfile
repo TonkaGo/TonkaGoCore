@@ -24,7 +24,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl webp libavif-bin imagemagick libimage-exiftool-perl librsvg2-bin \
+    && apt-get install -y --no-install-recommends ca-certificates curl webp libavif-bin imagemagick libimage-exiftool-perl librsvg2-bin ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 tonkago \
     && useradd --system --uid 10001 --gid tonkago --home-dir /tmp --shell /usr/sbin/nologin tonkago \

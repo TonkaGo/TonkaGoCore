@@ -559,3 +559,43 @@ type VersionDraft struct {
 	Snapshot    []byte
 	UpdatedAt   pgtype.Timestamptz
 }
+
+type VideoRendition struct {
+	ID         int64
+	AssetID    int64
+	ConfigName string
+	Variant    int32
+	Media      string
+	Format     string
+	Width      int32
+	Height     int32
+	StorageKey string
+	PosterKey  string
+	Checksum   string
+	SizeBytes  int64
+	Status     string
+	Error      string
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type VideoThumbnailConfig struct {
+	ID                 int64
+	Name               string
+	GroupName          string
+	Description        string
+	Width              int32
+	Height             int32
+	Mode               string
+	Format             string
+	Quality            int32
+	HighResolution     float64
+	FrameTime          float64
+	PosterFormat       string
+	Responsive         bool
+	ResponsiveVariants []byte
+	PreserveColor      bool
+	PreserveMetadata   bool
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}

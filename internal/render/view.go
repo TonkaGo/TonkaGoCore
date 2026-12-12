@@ -85,6 +85,7 @@ type DocumentView struct {
 	assetFolderImages    func(context.Context, int64) ([]int64, error)
 	assetFolderAssets    func(context.Context, int64, bool, string) ([]core.Asset, error)
 	responsiveSources    func(context.Context, string, string) (AssetSources, error)
+	videoThumbSources    func(context.Context, int64, string) ([]VideoSource, string, error)
 	assetLookup          func(context.Context, int64) (*core.Asset, error)
 	assetCache           map[int64]*core.Asset
 	languageSupport      *LanguageSupport
@@ -158,6 +159,12 @@ func (v *DocumentView) BrickScripts() []string {
 type AssetSources struct {
 	SrcSet  string
 	Sources []editables.AssetSource
+}
+
+// SetVideoThumbnailSources provides the rendered video renditions
+// (base + responsive variants) and poster URL for a config.
+func (v *DocumentView) SetVideoThumbnailSources(lookup func(context.Context, int64, string) ([]VideoSource, string, error)) {
+	v.videoThumbSources = lookup
 }
 
 // SetResponsiveAssetSources provides authorized responsive thumbnail URLs.

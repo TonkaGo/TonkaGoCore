@@ -442,6 +442,9 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	state.Events = hub
 	state.Cache = appCache
 	state.Jobs = jobManager
+	if state.VideoThumbnails != nil {
+		state.VideoThumbnails.SetJobs(jobManager)
+	}
 	state.TranslationCatalogs = catalogRows
 
 	// Security services: second-factor state, passkeys, OIDC login.
@@ -769,13 +772,28 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		for _, route := range manifest.Routes {
 			routes = append(routes, admin.PluginRoute{Method: route.Method, Path: route.Path})
 		}
+		studioModule := manifest.StudioModule
+		integrationJS := ""
+		// Declarative integration (IntegrationProvider): unless the
+		// bundle ships its own native module, the host serves the
+		// generated one at the well-known path. A hand-written
+		// module (if any) still wins — declarations only fill the
+		// gap, they never override bundle code.
+		if provider, ok := bundleImpl.(IntegrationProvider); ok && studioModule == "" {
+			if err := provider.Integration().Validate(); err != nil {
+				return fmt.Errorf("bundle %s integration: %w", manifest.Key, err)
+			}
+			studioModule = integrationModulePath
+			integrationJS = StudioModuleJS(manifest.Key, provider.Integration())
+		}
 		pluginRegistrations = append(pluginRegistrations, admin.PluginRegistration{
 			Key: manifest.Key, Name: manifest.Name, Version: manifest.Version,
 			Description: manifest.Description, Navigation: navigation, Routes: routes,
 			ClassKeys: manifest.ClassKeys, BrickKeys: manifest.BrickKeys,
-			Permissions:  manifest.Permissions,
-			StudioModule: manifest.StudioModule,
-			Handler:      bundleImpl.AdminHandler(),
+			Permissions:   manifest.Permissions,
+			StudioModule:  studioModule,
+			IntegrationJS: integrationJS,
+			Handler:       bundleImpl.AdminHandler(),
 		})
 		if provider, ok := bundleImpl.(bundle.WorkerProvider); ok {
 			bundleWorkers = append(bundleWorkers, provider.Workers()...)

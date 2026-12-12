@@ -44,6 +44,7 @@ func Router(state *service.AppState, templates *render.TemplateEngine) http.Hand
 	mux.Get("/search", renderer.publicSearch)
 	mux.Get("/sitemap.xml", renderer.sitemap)
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
+	mux.Get("/video-thumb/{config}/{asset_id}", renderer.videoThumbnail)
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
 	mux.Get("/brick-assets/{brick_type}/{file}", renderer.brickAsset)
 	mux.Get("/_tonkago/document/{document_id}", renderer.documentReference)
@@ -691,6 +692,42 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		result.Sources = sources
 		return result, nil
 	})
+	view.SetVideoThumbnailSources(func(ctx context.Context, assetID int64, configName string) ([]render.VideoSource, string, error) {
+		if s.State.VideoThumbnails == nil {
+			return nil, "", fmt.Errorf("video thumbnail service unavailable")
+		}
+		config, err := s.State.VideoThumbnails.GetByName(ctx, configName)
+		if err != nil {
+			return nil, "", fmt.Errorf("get video thumbnail config %q: %w", configName, err)
+		}
+		if config == nil {
+			return nil, "", fmt.Errorf("video thumbnail config %q not found", configName)
+		}
+		renditions, err := s.State.VideoThumbnails.Renditions(ctx, assetID, configName)
+		if err != nil {
+			return nil, "", fmt.Errorf("list video renditions: %w", err)
+		}
+		base := "/video-thumb/" + configName + "/" + strconv.FormatInt(assetID, 10)
+		sources := make([]render.VideoSource, 0, len(renditions))
+		poster := ""
+		for _, rendition := range renditions {
+			if rendition.Status != "done" {
+				continue
+			}
+			url := base
+			if rendition.Variant >= 0 {
+				url = base + "?variant=" + strconv.Itoa(rendition.Variant)
+			}
+			sources = append(sources, render.VideoSource{
+				Media: rendition.Media, URL: url,
+				Type: videoMimeType(rendition.Format),
+			})
+			if rendition.Variant == -1 && rendition.PosterKey != "" {
+				poster = "/video-thumb/" + configName + "/" + strconv.FormatInt(assetID, 10) + "?poster=1"
+			}
+		}
+		return sources, poster, nil
+	})
 	view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
@@ -837,6 +874,62 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, reader)
+}
+
+// videoThumbnail serves one publicly rendered video rendition. Like
+// image thumbnails it only serves assets a published document
+// references; unpublished renditions stay behind the session.
+func (s *SiteRenderer) videoThumbnail(w http.ResponseWriter, r *http.Request) {
+	configName := chi.URLParam(r, "config")
+	assetID, err := strconv.ParseInt(chi.URLParam(r, "asset_id"), 10, 64)
+	if err != nil || assetID < 1 || s.State.VideoThumbnails == nil {
+		http.NotFound(w, r)
+		return
+	}
+	variant := -1
+	if raw := r.URL.Query().Get("variant"); raw != "" {
+		variant, err = strconv.Atoi(raw)
+		if err != nil || variant < 0 {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	// Same visibility rule as image thumbnails / public asset
+	// content: only assets a published document references.
+	_, content, err := s.State.Assets.OpenContentPublic(r.Context(), assetID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if content != nil {
+		_ = content.Close()
+	}
+	var mimeType string
+	var reader io.ReadCloser
+	var renderErr error
+	if r.URL.Query().Get("poster") == "1" {
+		mimeType = "image/jpeg"
+		reader, renderErr = s.State.VideoThumbnails.OpenPosterPublic(r.Context(), assetID, configName, variant)
+	} else {
+		mimeType, reader, renderErr = s.State.VideoThumbnails.OpenRenditionPublic(r.Context(), assetID, configName, variant)
+	}
+	if renderErr != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer func() { _ = reader.Close() }()
+	w.Header().Set("Content-Type", mimeType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.Copy(w, reader)
+}
+
+func videoMimeType(format string) string {
+	if format == "webm" {
+		return "video/webm"
+	}
+	return "video/mp4"
 }
 
 // publicAssetURL serves the cached thumbnail for the public site; the
