@@ -1223,6 +1223,9 @@ components:
         options:
           type: array
           items: { type: string }
+        options_provider:
+          type: string
+          description: Named select option list (Select Options); only for select/multiselect, mutually exclusive with static options.
         allowed_classes:
           type: array
           items: { type: string }

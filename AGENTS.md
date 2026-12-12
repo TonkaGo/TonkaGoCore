@@ -1362,6 +1362,17 @@ Nächstes kommt, welche Entscheidungen gelten.
   Bricks (TonkaGoBricks): `grid` (1-2/1-3-Layout, nach dem
   Pimcore-Grid-Areabrick), `slider`, `button`, `video` — live in
   der Bricks-API. Core `bf8fd86`, Studio `795122e`.
+  **Select Options (Pimcore-Abgleich, Folgesitzung):** Zentrale
+  Wert/Label-Listen (`select_options`, Migration `0050`, API
+  `/select-options`, Recht `classes.manage`); `select`/
+  `multiselect`-Felder referenzieren sie per `options_provider`
+  (Parser exklusiv zu statischen Optionen, nur diese zwei Typen),
+  der Object-Service löst die Werte vor jeder Validierung auf
+  (fail-closed), der Klassen-Editor bietet die Liste als Select,
+  der Objekt-Editor zeigt die Label. Shop: `shop_payment.provider`
+  → Liste `shop_providers` (Live migriert), E2E grün. Offen aus
+  dem Pimcore-Menü: Object Bricks, Classification Store,
+  Bulk-Import/-Export (als nächste Slices geplant).
   **Ausbau-Leiter klein→gross** (in `FUNKTIONEN.md`): 1 Länder/
   Versand (gebaut), 2 Währungen **(gebaut: `shop_currency`-Kurse
   + Produktpreise je Währung + Auto-Umrechnung, Fallback
