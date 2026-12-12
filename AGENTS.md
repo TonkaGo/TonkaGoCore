@@ -1346,6 +1346,22 @@ Nächstes kommt, welche Entscheidungen gelten.
   komplett grün (strukturierte Adresse eingefroren, Katalog/
   Varianten/Rabattcode/Warenkorb/Bestätigung/Vermietung/Versand/
   Tracking), Studio-Tests 124/124.
+  **ReferenceCMS-Feldtypen + Bricks aus Referenzprojekt (Folgesitzung):**
+  Abgleich gegen landscapehunter.ch-2026-studio (ReferenceCMS):
+  Referenz-Klassen nutzen nur Standardtypen (bereits vorhanden);
+  die echten Lücken waren ReferenceCMS-Datentypen ohne TonkaGo-Äquivalent.
+  Neu im Core (je eigene Datei + Validierung + Unit-Tests):
+  `password`, `slider` (Optionen min/max/step), `color` (RGBA),
+  `urlslug`, `language`/`languages`, `daterange`, `quantityvalue`,
+  `link` — Deskriptoren bei `/fieldtypes`; Live-Roundtrip
+  (Klasse+Objekt anlegen, ungültige Werte je Feld abgewiesen).
+  Studio: ObjectTab-Widgets für alle neuen Typen (Slider+Zahl,
+  Farb-Picker, URL+interner Hinweis, globaler LanguagePicker,
+  Von-Bis, Wert+Einheit; `LanguagePicker` mit `multiple`),
+  Serialisierung + 10 neue Katalogschlüssel × 5 Sprachen.
+  Bricks (TonkaGoBricks): `grid` (1-2/1-3-Layout, nach dem
+  ReferenceCMS-Grid-Areabrick), `slider`, `button`, `video` — live in
+  der Bricks-API. Core `bf8fd86`, Studio `795122e`.
   **Ausbau-Leiter klein→gross** (in `FUNKTIONEN.md`): 1 Länder/
   Versand (gebaut), 2 Währungen **(gebaut: `shop_currency`-Kurse
   + Produktpreise je Währung + Auto-Umrechnung, Fallback
