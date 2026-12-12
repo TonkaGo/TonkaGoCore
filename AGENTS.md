@@ -1326,6 +1326,26 @@ Nächstes kommt, welche Entscheidungen gelten.
   Shop: `shop_shipping.countries` + `country_prices` (Länderpreis
   gewinnt gegen Grundpreis/Staffel), Checkout-Zielland (`country`
   an `shop_order` eingefroren), Shop-Admin mit Länder-Preiszeilen.
+  **Strukturierte Adressen + globale Picker (Folgesitzung):**
+  Adressen an `shop_order`/`shop_customer` als
+  `<prefix>_street/_house_number/_postal_box/_zip/_city/_country`
+  (Prefixe `address`/`billing`, Live migriert, Legacy-Freitext
+  bleibt formatiert); Backend `shop/address.go` (Validierung,
+  `country` aus Lieferadresse, signierter Payload trägt die Teile).
+  Studio: `AddressFields` (Strasse/Hausnummer/Postfach/PLZ/Ort +
+  globaler `CountryPicker`), Picker öffnen nach oben wenn unten
+  kein Platz ist (`PickerPopover.opensUp`, Listen mit max-height),
+  echte Flaggen-SVGs (lipis/flag-icons, 278 Assets in
+  `public/flags/` + `ui/flags/`, `scripts/fetch-flags.sh` auf die
+  volle `country.json`-Liste umgestellt; `en` → GB; Sprach-Anlage
+  mit allen 190 ISO-639-1-Sprachen + Flaggen; Sprachen-Sidebar mit
+  Flagge statt Erdkugel). Shop-Admin: gleiche Combobox
+  (`buildCountryPicker` mit Suchliste + Flip) in Adressgruppen und
+  Länderpreis-Zeilen; alle Dialoge im Studio-Modal- +
+  `modal-form`-Layout mit Studio-Tokens. Verifiziert: Shop-E2E
+  komplett grün (strukturierte Adresse eingefroren, Katalog/
+  Varianten/Rabattcode/Warenkorb/Bestätigung/Vermietung/Versand/
+  Tracking), Studio-Tests 124/124.
   **Ausbau-Leiter klein→gross** (in `FUNKTIONEN.md`): 1 Länder/
   Versand (gebaut), 2 Währungen **(gebaut: `shop_currency`-Kurse
   + Produktpreise je Währung + Auto-Umrechnung, Fallback
