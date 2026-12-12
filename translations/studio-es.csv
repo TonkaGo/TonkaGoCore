@@ -1008,3 +1008,10 @@ studio;countries.none;No se encontraron países.
 studio;common.done;Listo
 studio;fields.country;País
 studio;fields.countries;Países
+studio;languages.search;Buscar idiomas
+studio;languages.search_placeholder;Buscar por nombre o código (ej. Alemán, de_CH)…
+studio;languages.show_all;Mostrar todos los idiomas (incl. plantillas)
+studio;languages.show_all_hint;Apagado = solo idiomas activos configurados.
+studio;languages.preset_badge;plantilla
+studio;languages.inactive_badge;inactivo
+studio;languages.none;No se encontraron idiomas.

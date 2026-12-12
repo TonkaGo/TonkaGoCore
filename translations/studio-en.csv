@@ -1008,3 +1008,10 @@ studio;countries.none;No countries found.
 studio;common.done;Done
 studio;fields.country;Country
 studio;fields.countries;Countries
+studio;languages.search;Search languages
+studio;languages.search_placeholder;Search by name or code (e.g. Deutsch, de_CH)…
+studio;languages.show_all;Show all languages (incl. presets to create)
+studio;languages.show_all_hint;Off = only active, configured languages.
+studio;languages.preset_badge;preset
+studio;languages.inactive_badge;inactive
+studio;languages.none;No languages found.
