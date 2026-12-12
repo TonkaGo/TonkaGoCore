@@ -15,7 +15,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **Video-Thumbnails wie ReferenceCMS fertig (diese Sitzung):**
+- **Studio-Crash (React #185) behoben + n8n-Automatisierungen
+  gehärtet (diese Sitzung):** `ObjectTab`/`DocumentMoreMenu`
+  filterten im zustand-Selektor (`state.editorActions.filter(...)`)
+  — neues Array bei jedem Zugriff = Endlos-Render, Editoren
+  blitzten nur auf. Jetzt stabiles Array selektieren + `useMemo`
+  (Studio `a06a509`). Im Browser live verifiziert (Objekt 49 +
+  Dokument 62 laden fehlerfrei, auch mit AI-Bundle). Neu: n8n-
+  Steps für Objekte/Seiten/HTTP/Webhook im TonkaGoAI-Bundle
+  (AI `5756cd8`, Core-Host `84fd9f9`/`150f2b4`) — nur Admin bzw.
+  Rolle `ai.manage`; User-/Login-/Passwort-/Rollen-Schritte sind
+  strikt verboten (Erstellungs-Blockliste + Laufzeit-Guard,
+  Unit-Tests). Webhook ist die einzige öffentliche Route:
+  `POST /b/ai/webhook/{token}`, Token ≥32 Zeichen.
+
   Separate Einstellungsseite für Video-Ausspielungen (Studio,
   weniger Optionen als Bilder: Breite/Höhe, Modus
   fit/focus/stretch, Ausgabeformat MP4/WebM/Auto,
