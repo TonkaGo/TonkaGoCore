@@ -15,6 +15,24 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Shop-Bestellungen als aufklappbare Warenkorb-Gruppen
+  (diese Sitzung):** Die Bestellliste im Shop-Admin ist keine
+  flache Tabelle mehr, sondern eine Gruppe pro Bestellung
+  (aufklappbar, Ein/Aus-Zustand pro Bestellung gemerkt): Kopf
+  mit Bestellschlüssel, Kunde, Hauptposition bzw.
+  Positionszahl, Status-Badge, Gesamtbetrag und Eingangsdatum;
+  aufgeklappt die eingefrorenen `cart_items` als
+  Positionen-Tabelle (Titel, Menge, Stückpreis, Betrag,
+  Rabatt-Hinweis, Versandzeile, Gesamt). Der Bearbeitungs-
+  Dialog zeigt dieselbe Tabelle statt des bisherigen
+  Einzeilers `Positionen: a ×2 = …, b ×1 = …` (der lief bei
+  Mehrprodukt-Bestellungen unlesbar über). `orderPositions()`
+  normalisiert den Snapshot und fällt für Altbestaende ohne
+  `cart_items` auf die Einzelprodukt-Felder zurück. Live
+  verifiziert: Zwei-Produkt-Checkout (Bohne-250g + E2E-Bohne)
+  erzeugt eine Bestellung mit 2 Positionen; die Gruppe rendert
+  beide. Suche trifft jetzt auch Positionstitel.
+
 - **Shop-Sichtbarkeit (Stufe 4) fertig + additive Klassenfelder
   bei Vererbung (diese Sitzung):** `shop_product` trägt
   `countries` + `visible_target/customer_email/group`,
