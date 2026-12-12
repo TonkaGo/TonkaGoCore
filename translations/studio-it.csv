@@ -1008,3 +1008,10 @@ studio;countries.none;Nessun paese trovato.
 studio;common.done;Fatto
 studio;fields.country;Paese
 studio;fields.countries;Paesi
+studio;languages.search;Cerca lingue
+studio;languages.search_placeholder;Cerca per nome o codice (es. Tedesco, de_CH)…
+studio;languages.show_all;Mostra tutte le lingue (incl. modelli)
+studio;languages.show_all_hint;Spento = solo lingue attive configurate.
+studio;languages.preset_badge;modello
+studio;languages.inactive_badge;inattiva
+studio;languages.none;Nessuna lingua trovata.

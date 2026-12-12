@@ -1008,3 +1008,10 @@ studio;countries.none;Keine Länder gefunden.
 studio;common.done;Fertig
 studio;fields.country;Land
 studio;fields.countries;Länder
+studio;languages.search;Sprachen suchen
+studio;languages.search_placeholder;Suche nach Name oder Code (z. B. Deutsch, de_CH)…
+studio;languages.show_all;Alle Sprachen anzeigen (inkl. Vorlagen zum Anlegen)
+studio;languages.show_all_hint;Aus = nur aktive, eingerichtete Sprachen.
+studio;languages.preset_badge;Vorlage
+studio;languages.inactive_badge;inaktiv
+studio;languages.none;Keine Sprachen gefunden.
