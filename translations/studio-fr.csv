@@ -131,25 +131,31 @@ studio;common.discard_title;Abandonner les modifications
 studio;common.done;Terminé
 studio;common.edit;Modifier
 studio;common.error;Erreur
+studio;common.export;Exporter
 studio;common.export_csv_page;Exporter en CSV (page)
 studio;common.icon_invalid;L'icône doit avoir un nom et une ligature
+studio;common.import;Importer
 studio;common.kind;Nature
 studio;common.modified;Modifié
 studio;common.name;Nom
+studio;common.new;Nouveau
 studio;common.next;Suivant
 studio;common.next_page;Page suivante
 studio;common.number;No
 studio;common.page;Page
 studio;common.paste;Coller
 studio;common.path;Chemin
+studio;common.per_page;Entrées par page
 studio;common.preview;Aperçu
 studio;common.previous_page;Page précédente
 studio;common.refresh;Actualiser
+studio;common.reload;Actualiser
 studio;common.remove;Retirer
 studio;common.rename;Renommer
 studio;common.restore;Restaurer
 studio;common.save;Enregistrer
 studio;common.save_busy;Enregistrement …
+studio;common.search;Rechercher
 studio;common.select_all;Tout sélectionner
 studio;common.select_placeholder;– choisir –
 studio;common.status;Statut
@@ -551,6 +557,7 @@ studio;objects.no_versions;Aucune version disponible.
 studio;objects.none_found;Aucun objet trouvé.
 studio;objects.own_value;Valeur propre
 studio;objects.parent_folder;Dossier parent
+studio;objects.provider_missing;La liste d'options « {key} » n'est pas définie.
 studio;objects.publish;Publier
 studio;objects.published_column;Publié
 studio;objects.published_suffix;· Publié
@@ -647,6 +654,25 @@ studio;properties.type_select;Sélection
 studio;properties.type_text;Texte
 studio;properties.type_yesno;Oui/Non
 studio;properties.value;Valeur
+studio;quantityvalues.abbreviation;Abréviation
+studio;quantityvalues.base_unit;Unité de base
+studio;quantityvalues.converter;Service de conversion
+studio;quantityvalues.converter_hint;Nom de service optionnel pour des conversions personnalisées (affichage).
+studio;quantityvalues.delete_confirm;Supprimer la valeur « {name} » ? Les objets conservent l'abréviation, la conversion échouera ensuite.
+studio;quantityvalues.deleted;Valeur supprimée.
+studio;quantityvalues.edit_title;Modifier la valeur {target}
+studio;quantityvalues.entries;Entrées
+studio;quantityvalues.factor;Facteur de conversion
+studio;quantityvalues.factor_hint;Ne doit pas être 0. Valeur de base = valeur × facteur + décalage.
+studio;quantityvalues.id;ID
+studio;quantityvalues.imported;{count} valeur(s) importée(s).
+studio;quantityvalues.name;Nom complet
+studio;quantityvalues.nav;Valeurs quantitatives
+studio;quantityvalues.new;Nouvelle valeur quantitative
+studio;quantityvalues.none;Aucune valeur quantitative — créez la première ou importez un CSV.
+studio;quantityvalues.offset;Décalage de conversion
+studio;quantityvalues.saved;Valeur enregistrée.
+studio;quantityvalues.title;Valeurs quantitatives
 studio;rail.move_down;Déplacer vers le bas
 studio;rail.move_up;Déplacer vers le haut
 studio;rail.pin;Épingler à la barre latérale
@@ -745,6 +771,9 @@ studio;schema.note;Note
 studio;schema.open_settings;Ouvrir les paramètres
 studio;schema.optional_placeholder;Facultatif
 studio;schema.options_placeholder;Valeurs, séparées par des virgules
+studio;schema.options_provider;Liste d'options
+studio;schema.options_provider_hint;Facultatif : utiliser une liste nommée au lieu des options ci-dessus.
+studio;schema.options_provider_static;options statiques
 studio;schema.panel;Panneau
 studio;schema.remove_layout_element;Retirer l'élément de mise en page
 studio;schema.required;Champ obligatoire
@@ -770,6 +799,25 @@ studio;search.open_hint;Recherche globale (Ctrl+K)
 studio;search.placeholder;Rechercher …
 studio;search.placeholder_long;Rechercher des documents, des assets et des objets … (au moins 2 caractères)
 studio;search.title;Recherche globale
+studio;selectoptions.admin_only;Réservé aux administrateurs
+studio;selectoptions.created;Liste « {name} » créée.
+studio;selectoptions.delete_confirm;Supprimer la liste « {name} » ? Les champs qui la référencent rejetteront ensuite toute valeur.
+studio;selectoptions.edit_title;Modifier la liste {target}
+studio;selectoptions.entries;Entrées
+studio;selectoptions.entries_hint;"Référencé par les champs de sélection via options_provider ; les libellés s'affichent dans les éditeurs."
+studio;selectoptions.entry_add;Ajouter une entrée
+studio;selectoptions.entry_label;Libellé
+studio;selectoptions.entry_value;Valeur
+studio;selectoptions.general;Général
+studio;selectoptions.group;Groupe
+studio;selectoptions.key;Clé
+studio;selectoptions.nav;Options de sélection
+studio;selectoptions.new;Nouvelle liste d'options
+studio;selectoptions.saved;Liste enregistrée.
+studio;selectoptions.tab_title;Liste d'options {second}
+studio;selectoptions.title;Options de sélection
+studio;selectoptions.usages;Utilisations
+studio;selectoptions.usages_none;Pas encore utilisé par un champ de classe.
 studio;selector.add_element;Ajouter un élément
 studio;selector.already_selected;Cet élément est déjà sélectionné.
 studio;selector.asset_folder_unavailable;Les dossiers d'assets ne peuvent pas être sélectionnés.
@@ -1085,51 +1133,3 @@ studio;wysiwyg.heading3;Titre 3
 studio;wysiwyg.heading4;Titre 4
 studio;wysiwyg.styles_load_failed;Les feuilles de style du projet n'ont pas pu être chargées :
 studio;wysiwyg.toolbar_invalid;La barre d'outils WYSIWYG doit contenir une liste de fonctions valides.
-studio;selectoptions.nav;Options de sélection
-studio;selectoptions.title;Options de sélection
-studio;selectoptions.new;Nouvelle liste d'options
-studio;selectoptions.key;Clé
-studio;selectoptions.tab_title;Liste d'options {second}
-studio;selectoptions.edit_title;Modifier la liste {target}
-studio;selectoptions.entries;Entrées
-studio;selectoptions.entry_value;Valeur
-studio;selectoptions.entry_label;Libellé
-studio;selectoptions.entry_add;Ajouter une entrée
-studio;selectoptions.entries_hint;"Référencé par les champs de sélection via options_provider ; les libellés s'affichent dans les éditeurs."
-studio;selectoptions.created;Liste « {name} » créée.
-studio;selectoptions.saved;Liste enregistrée.
-studio;selectoptions.delete_confirm;Supprimer la liste « {name} » ? Les champs qui la référencent rejetteront ensuite toute valeur.
-studio;schema.options_provider;Liste d'options
-studio;schema.options_provider_hint;Facultatif : utiliser une liste nommée au lieu des options ci-dessus.
-studio;objects.provider_missing;La liste d'options « {key} » n'est pas définie.
-studio;schema.options_provider_static;options statiques
-studio;selectoptions.general;Général
-studio;selectoptions.group;Groupe
-studio;selectoptions.admin_only;Réservé aux administrateurs
-studio;selectoptions.usages;Utilisations
-studio;selectoptions.usages_none;Pas encore utilisé par un champ de classe.
-studio;common.new;Nouveau
-studio;common.search;Rechercher
-studio;common.export;Exporter
-studio;common.import;Importer
-studio;common.reload;Actualiser
-studio;common.per_page;Entrées par page
-studio;quantityvalues.nav;Valeurs quantitatives
-studio;quantityvalues.title;Valeurs quantitatives
-studio;quantityvalues.new;Nouvelle valeur quantitative
-studio;quantityvalues.id;ID
-studio;quantityvalues.abbreviation;Abréviation
-studio;quantityvalues.name;Nom complet
-studio;quantityvalues.base_unit;Unité de base
-studio;quantityvalues.factor;Facteur de conversion
-studio;quantityvalues.offset;Décalage de conversion
-studio;quantityvalues.converter;Service de conversion
-studio;quantityvalues.converter_hint;Nom de service optionnel pour des conversions personnalisées (affichage).
-studio;quantityvalues.factor_hint;Ne doit pas être 0. Valeur de base = valeur × facteur + décalage.
-studio;quantityvalues.entries;Entrées
-studio;quantityvalues.none;Aucune valeur quantitative — créez la première ou importez un CSV.
-studio;quantityvalues.saved;Valeur enregistrée.
-studio;quantityvalues.deleted;Valeur supprimée.
-studio;quantityvalues.imported;{count} valeur(s) importée(s).
-studio;quantityvalues.edit_title;Modifier la valeur {target}
-studio;quantityvalues.delete_confirm;Supprimer la valeur « {name} » ? Les objets conservent l'abréviation, la conversion échouera ensuite.
