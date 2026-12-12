@@ -1377,6 +1377,25 @@ Nächstes kommt, welche Entscheidungen gelten.
   Studio-Artefakten erstellt, nicht über das Core-Dockerfile. Ein normaler
   Aufruf von `scripts/dev.sh` baut weiterhin das Core-Binary und stellt das
   Projekt-Image nicht automatisch wieder her.
+- **Docker-Start-Falle (behoben 2026-12-12):** Ein nacktes
+  `docker compose up -d` startet `tonkago:test` (2 Tage altes Image mit
+  Einzel-Migrationen 0001–0042, ohne Shop-Bundles). Gegen die auf
+  Version 49 migrierte DB (Squash `0001_init.sql` + 47/48/49, Registry
+  mit Lücke bei Version 3 aus dem Legacy-Import) scheitert goose mit
+  „detected 1 missing (out-of-order) migration … version 3" und der
+  Container läuft in einer Restart-Schleife — der klassische
+  „jeden Morgen kaputt"-Fall. Fix: Dev-Instanz immer über
+  `scripts/dev.sh` (neu verdrahtet auf
+  `docker-compose.yml` + `docker-compose.local-build.yml`, Host-Binary
+  aus `/var/www/skeleton` + `studio/dist`) starten; `Migrate` nutzt
+  `goose.WithAllowOutofOrder(true)`, damit squashed Registry-Zeilen
+  den Start nie blockieren. Zusätzlich fehlte das `Document`-Schema
+  in `openapi/admin-v1.yaml` (`/documents/grid`) — damit brach der
+  Studio-Codegen im Docker-Build ab; Schema ergänzt, Codegen lokal
+  verifiziert. Offener Rest: `docker compose build` braucht Netz
+  (`proxy.golang.org` EOF am 2026-12-12) — das Image ist deshalb
+  noch das alte; für die Dev-Instanz irrelevant, solange sie über
+  `local-build` läuft.
 
 - **In Arbeit — Profil und Studio-Layout:** Profilmenü mit Abmelden und
   Self-Service für Name, E-Mail, Sprache und Passwort, kompaktere Tabs und

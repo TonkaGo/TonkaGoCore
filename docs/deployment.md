@@ -223,10 +223,15 @@ entries are not imported; if any exist, inspect them before migrating.
 The embedded migration set is consolidated (`migrations/0001_init.sql`,
 squash of the historical 0001-0046 files). A fresh database applies this
 single file. Databases already migrated past the frontier are skipped:
-the consolidated file's version sits below their registry version. A
-legacy sqlx database must therefore first be upgraded with the last
-release that still shipped the historical migration files (goose
-frontier 0046), and only afterwards to a consolidated release.
+the consolidated file's version sits below their registry version.
+`Migrate` runs goose with `WithAllowOutofOrder(true)`: registry rows
+from the pre-squash era (versions 2-46, possibly with gaps from the
+legacy import, e.g. a missing version 3) no longer have files, and
+goose must not refuse to start over them — it applies only genuinely
+new files (0047+) and treats the rest as squashed history. A legacy
+sqlx database must therefore first be upgraded with the last release
+that still shipped the historical migration files (goose frontier
+0046), and only afterwards to a consolidated release.
 Password hashes stay valid: Argon2id PHC hashes are read back with the
 parameters stored in the hash. If a session-store schema changed between
 releases, existing sessions become invalid and users log in once more.

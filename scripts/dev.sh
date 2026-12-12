@@ -20,7 +20,14 @@ if [[ ! -f "$ENV_FILE" ]]; then
 fi
 
 if [[ $# -eq 0 ]]; then
-  set -- up -d --build
+  # Default dev path: host-built skeleton binary + studio dist (the
+  # docker-compose.local-build.yml override). A bare `docker compose up`
+  # would recreate the container from the stale tonkago:test image
+  # (bundles and squash migration missing) and crash-loop on the
+  # out-of-order goose check. Rebuild the binary first if needed:
+  #   (cd /var/www/skeleton && go build -o ../tonkago/bin/tonkago ./cmd/tonkago)
+  #   (cd studio && bun run build)
+  set -- -f docker-compose.yml -f docker-compose.local-build.yml up -d
 fi
 
 exec docker compose --env-file "$ENV_FILE" "$@"

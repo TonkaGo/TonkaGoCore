@@ -1,8 +1,18 @@
 # Local dev override: run the freshly built project binary and the
 # current studio build from the host checkouts instead of the image
 # versions. Rebuild with:
-#   bash build-binary.sh && (cd studio && bun run build)
+#   (cd ../skeleton && go build -trimpath -ldflags="-s -w" -o ../tonkago/bin/tonkago ./cmd/tonkago)
+#   (cd studio && bun run build)
 # then: docker compose -f docker-compose.yml -f docker-compose.local-build.yml up -d tonkago
+# or simply: bash scripts/dev.sh
+#
+# WARNING: a bare `docker compose up -d` (only docker-compose.yml)
+# recreates the container from the tonkago:test image, whose binary
+# lags behind the host checkout (no squash migration 0001_init.sql,
+# no shop bundles). Against a database already at version 49 that
+# image crash-loops with goose "detected 1 missing (out-of-order)
+# migration ... version 3". Always start the dev instance through
+# this override (scripts/dev.sh does).
 services:
   tonkago:
     volumes:

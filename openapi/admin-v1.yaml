@@ -1075,6 +1075,40 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
+    Document:
+      type: object
+      required: [id, key, path, type, published]
+      properties:
+        id: { type: integer, format: int64 }
+        site_id: { type: integer, format: int64 }
+        parent_id: { type: integer, format: int64, nullable: true }
+        key: { type: string }
+        path: { type: string }
+        type: { type: string }
+        template: { type: string }
+        language: { type: string }
+        translation_group_id: { type: integer, format: int64, nullable: true }
+        published: { type: boolean }
+        locked: { type: boolean }
+        sort_index: { type: integer }
+        seo_title: { type: string }
+        seo_description: { type: string }
+        seo_canonical: { type: string }
+        seo_robots: { type: string }
+        og_image_asset_id: { type: integer, format: int64, nullable: true }
+        nav_name: { type: string }
+        nav_title: { type: string }
+        nav_hidden: { type: boolean }
+        nav_target: { type: string }
+        link_target: { type: string }
+        link_document_id: { type: integer, format: int64, nullable: true }
+        link_asset_id: { type: integer, format: int64, nullable: true }
+        email_subject: { type: string }
+        email_from: { type: string }
+        email_to: { type: string }
+        email_reply_to: { type: string }
+        child_count: { type: integer }
+        updated_at: { type: string, format: date-time }
     Translation:
       type: object
       required: [key, language, text]
