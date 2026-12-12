@@ -154,8 +154,19 @@ func TestSystemObjectCreationIsValidatedAndAttributed(t *testing.T) {
 	if err != nil || len(userHistory) != 1 || userHistory[0].UserID == nil || *userHistory[0].UserID != f.userID || userHistory[0].ActorKind != nil {
 		t.Fatalf("user history = %+v, error %v", userHistory, err)
 	}
-	if _, err := f.objects.CreateSystemObject(t.Context(), nil, "invalid", "NewsArticle", map[string]any{}, 0); err == nil {
-		t.Fatal("missing required fields accepted")
+	// Drafts may be incomplete: required fields only gate publishing.
+	draft, err := f.objects.CreateSystemObject(t.Context(), nil, "invalid", "NewsArticle", map[string]any{}, 0)
+	if err != nil {
+		t.Fatalf("incomplete draft rejected: %v", err)
+	}
+	if draft.Published {
+		t.Fatal("incomplete draft must stay unpublished")
+	}
+	if _, err := f.objects.PublishSystemObject(t.Context(), draft.ID); err == nil {
+		t.Fatal("publishing an incomplete draft accepted")
+	}
+	if _, err := f.objects.CreateSystemObject(t.Context(), nil, "invalid-shape", "NewsArticle", map[string]any{"date": "not-a-date"}, 0); err == nil {
+		t.Fatal("invalid field shape accepted for a draft")
 	}
 	if existing, err := f.objects.ObjectForTemplate(t.Context(), &object.ID, ""); err != nil || existing != nil {
 		t.Fatalf("unpublished object visible: %v, %v", existing, err)
@@ -309,6 +320,62 @@ func TestFoldersCarryNoVersions(t *testing.T) {
 	}
 	if child.Path != "/news/hallo" {
 		t.Fatalf("child path = %q", child.Path)
+	}
+}
+
+func TestDraftMayBeIncompleteUntilPublish(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	mustClass(t, f, "NewsArticle", newsClassDefinition)
+
+	// Create + save incomplete drafts: required fields must not block.
+	draft, err := f.objects.CreateObject(ctx, adminAccess(), f.userID, nil, "entwurf", "NewsArticle", map[string]any{}, 0)
+	if err != nil {
+		t.Fatalf("incomplete create rejected: %v", err)
+	}
+	if draft.Published {
+		t.Fatal("draft must start unpublished")
+	}
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, draft.ID, jsonMap(t, `{"title":{"de":"Nur Titel"}}`), 1, nil); err != nil {
+		t.Fatalf("incomplete save rejected: %v", err)
+	}
+	if _, err := f.objects.Patch(ctx, adminAccess(), f.userID, draft.ID, map[string]any{"title": map[string]any{"de": "Neu"}}, 2); err != nil {
+		t.Fatalf("incomplete patch rejected: %v", err)
+	}
+	// Publish enforces required fields (date still missing).
+	if _, err := f.objects.Publish(ctx, adminAccess(), f.userID, draft.ID, 3); err == nil {
+		t.Fatal("publish accepted missing required date")
+	}
+	// Shape/type errors still fail already on draft writes.
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, draft.ID, jsonMap(t, `{"title":{"de":"x"},"date":"kein-datum"}`), 3, nil); err == nil {
+		t.Fatal("invalid date accepted for draft")
+	}
+	// Complete + publish works.
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, draft.ID, jsonMap(t, `{"title":{"de":"Fertig"},"date":"2026-12-03"}`), 3, nil); err != nil {
+		t.Fatalf("complete save: %v", err)
+	}
+	published, err := f.objects.Publish(ctx, adminAccess(), f.userID, draft.ID, 4)
+	if err != nil {
+		t.Fatalf("complete publish: %v", err)
+	}
+	if published.Version != 5 {
+		t.Fatalf("publish version = %d, want 5", published.Version)
+	}
+	live, err := f.objects.Get(ctx, adminAccess(), draft.ID)
+	if err != nil || !live.Published {
+		t.Fatalf("object not published: %v %+v", err, live)
+	}
+	// Restore is a draft write too: restoring the incomplete v1 must work.
+	if _, err := f.objects.Restore(ctx, adminAccess(), f.userID, draft.ID, 1); err != nil {
+		t.Fatalf("restore incomplete snapshot rejected: %v", err)
+	}
+	// ... but publishing that restored incomplete state must fail again.
+	restored, err := f.objects.History(ctx, adminAccess(), draft.ID)
+	if err != nil || len(restored) == 0 {
+		t.Fatalf("history: %v", err)
+	}
+	if _, err := f.objects.Publish(ctx, adminAccess(), f.userID, draft.ID, restored[0].Number); err == nil {
+		t.Fatal("publish accepted restored incomplete snapshot")
 	}
 }
 

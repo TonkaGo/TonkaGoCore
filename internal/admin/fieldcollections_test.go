@@ -107,7 +107,8 @@ func TestAPIFieldCollections(t *testing.T) {
 		t.Fatalf("unknown collection = %d, %v", code, body)
 	}
 
-	// Required field inside the entry is rejected.
+	// Required fields inside entries only gate publishing: the draft
+	// save succeeds, the publish of that incomplete state fails.
 	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/objects/"+itoa(objectID), token, map[string]any{
 		"base_version": 1,
 		"data": map[string]any{
@@ -117,8 +118,29 @@ func TestAPIFieldCollections(t *testing.T) {
 			},
 		},
 	})
+	if code != http.StatusOK {
+		t.Fatalf("incomplete entry draft save = %d, %v", code, body)
+	}
+	draftVersion := int(apiMap(t, body)["version"].(float64))
+	code, body = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/objects/"+itoa(objectID)+"/publish", token, map[string]any{
+		"base_version": draftVersion,
+	})
 	if code != http.StatusBadRequest {
-		t.Fatalf("missing entry field = %d, %v", code, body)
+		t.Fatalf("publish with missing entry field = %d, %v", code, body)
+	}
+	// Restore the complete draft so later steps (unknown collection,
+	// delete) still run against version 1 semantics below.
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/objects/"+itoa(objectID), token, map[string]any{
+		"base_version": draftVersion,
+		"data": map[string]any{
+			"title": "Adressbuch",
+			"locations": []any{
+				map[string]any{"type": "address", "data": map[string]any{"street": "Hauptstrasse"}},
+			},
+		},
+	})
+	if code != http.StatusOK {
+		t.Fatalf("restore complete draft = %d, %v", code, body)
 	}
 
 	// The original entry survives (deep validation did not corrupt it).

@@ -49,11 +49,22 @@ func ResolveInheritedData(definition ClassDefinition, parent, overrides map[stri
 // the child's normalized overrides for storage. Explicit nulls remain
 // overrides even though ordinary object validation omits them.
 func ValidateInheritedObjectData(definition ClassDefinition, parent, overrides map[string]any, languages []string) (map[string]any, map[string]any, error) {
+	return validateInheritedObjectData(definition, parent, overrides, languages, true)
+}
+
+// ValidateDraftInheritedObjectData is ValidateInheritedObjectData without
+// the required-field checks: incomplete inheriting drafts may be saved;
+// publishing runs the required-enforcing variant.
+func ValidateDraftInheritedObjectData(definition ClassDefinition, parent, overrides map[string]any, languages []string) (map[string]any, map[string]any, error) {
+	return validateInheritedObjectData(definition, parent, overrides, languages, false)
+}
+
+func validateInheritedObjectData(definition ClassDefinition, parent, overrides map[string]any, languages []string, enforceRequired bool) (map[string]any, map[string]any, error) {
 	effective, err := ResolveInheritedData(definition, parent, overrides)
 	if err != nil {
 		return nil, nil, err
 	}
-	validated, err := ValidateObjectData(definition, effective, languages)
+	validated, err := validateObjectData(definition, effective, languages, enforceRequired)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
 )
@@ -137,9 +138,15 @@ func TestCreateInheritedObject(t *testing.T) {
 		t.Fatalf("stale patch = %v", err)
 	}
 	service.SetMandatoryLanguages(inheritanceMandatoryLanguages{"en"})
-	if _, err := service.saveInheritedObject(ctx, access, user.ID, child.ID,
-		map[string]any{"title": map[string]any{"en": ""}}, 6, nil); err == nil {
-		t.Fatal("empty mandatory inherited language must fail validation")
+	// Draft save with an emptied mandatory language is accepted...
+	incompleteSave, err := service.saveInheritedObject(ctx, access, user.ID, child.ID,
+		map[string]any{"title": map[string]any{"en": ""}}, 6, nil)
+	if err != nil {
+		t.Fatalf("incomplete inherited draft save rejected: %v", err)
+	}
+	// ...but publishing that effective state is rejected.
+	if _, err := service.publishInheritedObject(ctx, access, user.ID, child.ID, incompleteSave.Version); err == nil {
+		t.Fatal("empty mandatory inherited language accepted on publish")
 	}
 	if _, err := service.createInheritedObject(ctx, core.UserAccess{}, &user.ID, parent.ID, "denied", nil, 0); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("creation without access = %v", err)
@@ -153,8 +160,15 @@ func TestCreateInheritedObject(t *testing.T) {
 	if _, err := service.createInheritedObject(ctx, restricted, &user.ID, parent.ID, "wrong-class", nil, 0); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("creation with class restriction = %v", err)
 	}
-	if _, err := service.createInheritedObject(ctx, access, &user.ID, parent.ID, "invalid", map[string]any{"title": nil}, 0); err == nil {
-		t.Fatal("creation with a cleared required field must fail")
+	// Clearing a required field via an explicit null is a valid draft
+	// override; publishing that child must fail (the parent was
+	// unpublished above, so first republish the parent).
+	if child, err := service.createInheritedObject(ctx, access, &user.ID, parent.ID, "invalid", map[string]any{"title": nil}, 0); err != nil {
+		t.Fatalf("draft creation with cleared required field rejected: %v", err)
+	} else if _, err := service.Publish(ctx, access, user.ID, parent.ID, 5); err != nil {
+		t.Fatalf("republish parent: %v", err)
+	} else if _, err := service.publishInheritedObject(ctx, access, user.ID, child.ID, 1); err == nil {
+		t.Fatal("publish with cleared required field accepted")
 	}
 	otherClass, err := classes.Create(ctx, core.NewObjectClass{Key: "other", Name: "Other", Definition: json.RawMessage(`{"fields":[]}`)})
 	if err != nil {
@@ -621,8 +635,13 @@ func TestPrepareInheritedCommand(t *testing.T) {
 		t.Fatalf("parent-only change affected override snapshot: %v", err)
 	}
 	service.mandatory = inheritanceMandatoryLanguages{"de", "en"}
-	if _, err := service.prepareInheritedCommand(context.Background(), core.UserAccess{IsAdmin: true}, class, parent, overrides, core.ObjectVersionCommand{}); err == nil {
-		t.Fatal("empty overridden mandatory language was accepted")
+	// Drafts stay saveable while incomplete; only a publish command
+	// enforces required fields and mandatory languages.
+	if _, err := service.prepareInheritedCommand(context.Background(), core.UserAccess{IsAdmin: true}, class, parent, overrides, core.ObjectVersionCommand{}); err != nil {
+		t.Fatalf("draft with empty overridden mandatory language rejected: %v", err)
+	}
+	if _, err := service.prepareInheritedCommand(context.Background(), core.UserAccess{IsAdmin: true}, class, parent, overrides, core.ObjectVersionCommand{Kind: versioning.KindPublish}); err == nil {
+		t.Fatal("empty overridden mandatory language was accepted on publish")
 	}
 }
 
