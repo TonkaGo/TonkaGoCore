@@ -999,3 +999,12 @@ studio;profile.password_check_pattern;No sequence or repetition
 studio;profile.password_check_account;Does not contain username/email
 studio;profile.password_show;Show password
 studio;profile.password_hide;Hide password
+studio;countries.pick;Select country
+studio;countries.title_single;Select country
+studio;countries.title_multi;Select countries
+studio;countries.search;Search countries
+studio;countries.search_placeholder;Search by name or code (e.g. Schweiz, CH)…
+studio;countries.none;No countries found.
+studio;common.done;Done
+studio;fields.country;Country
+studio;fields.countries;Countries
