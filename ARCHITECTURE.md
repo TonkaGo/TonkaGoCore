@@ -742,7 +742,7 @@ Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
 }
 ```
 
-- **Feldtypen v1:** `input`, `textarea`, `wysiwyg`, `number`, `checkbox`, `date`, `select`, `multiselect`, `asset`, `assets`, `relation`, `relations`.
+- **Feldtypen v1:** `input`, `textarea`, `wysiwyg`, `number`, `checkbox`, `date`, `select`, `multiselect`, `asset`, `assets`, `relation`, `relations`. **Erweitert (Pimcore-Abgleich):** `firstname`, `lastname`, `email`, `gender`, `datetime`, `time`, `newsletteractive`, `newsletterconfirmed`, `fieldcollection`, `country`, `countries`, `password`, `slider` (Optionen `min`/`max`/`step`), `color` (RGBA), `urlslug`, `language`, `languages`, `daterange` (`{from,to}`), `quantityvalue` (`{value,unit}`), `link` (http(s)/site-relativ). Alle mit Registry-Deskriptor (`label`/`group`/`editor_kind`) und Studio-Widget.
 - **Lokalisierte Felder** werden in `objects.data` verschachtelt gespeichert: `{"title": {"de": "…", "en": "…"}}`.
 - **Klassenlayout:** `layout` ordnet Felder über Referenzen in Gruppen, Panels und Tabs an; Überschriften, Hinweise und Trenner sind ebenfalls möglich. Jedes Feld muss genau einmal vorkommen. Klassen ohne `layout` bleiben als flache Formulare darstellbar. Layoutänderungen verändern weder `objects.data` noch die Snapshot-Form.
 - **Lokalisierung der Darstellung:** Felder können ein statisches Fallback (`title`/`tooltip`) und Schlüssel (`title_key`/`tooltip_key`) aus der Tabelle `translations` verwenden. Der Objekteditor zeigt sprachabhängige Feldwerte nur für Felder mit `localized: true`; andere Werte bleiben sprachübergreifend gleich.
