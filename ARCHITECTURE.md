@@ -342,9 +342,9 @@ Fallback-Ketten dienen nur der **Anzeige** — fehlende lokalisierte
 Objektfeldwerte und Übersetzungstexte (`.T`) rendern aus den
 Ersatzsprachen, gespeicherte Werte bleiben unberührt; Selbstbezüge,
 fremde Codes und Zyklen lehnt der Service ab. Pflichtsprachen
-verlangen, dass lokalisierte Pflichtfelder beim Speichern, Wieder-
-herstellen und Veröffentlichen in jeder Pflichtsprache gefüllt sind
-(Fehler mit Feld und Sprache). Die Übersetzungs-Debug-Ausgabe
+verlangen, dass lokalisierte Pflichtfelder **beim Veröffentlichen**
+in jeder Pflichtsprache gefüllt sind (Fehler mit Feld und Sprache).
+Die Übersetzungs-Debug-Ausgabe
 (`translations.debug`) stellt `[schlüssel]` vor den Text. Fehlende
 Übersetzungsinfrastruktur im Studio wird nicht vorgetäuscht — der
 Schalter wirkt auf die Site-Übersetzungen.
@@ -781,7 +781,11 @@ Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
 - Effektive Werte werden konsistent bei Einzelabruf, Listen, Filtern und
 Sortierung aufgelöst. Validierung, Pflichtsprachen, Beziehungen,
 Löschschutz, Zugriffsrechte und Wiederherstellen berücksichtigen die
-Elternkette. Das Verschieben vererbender Objekte wird abgewiesen, da sich
+Elternkette. **Pflichtfelder und Pflichtsprachen werden nur beim
+Veröffentlichen geprüft** — Entwürfe (Anlegen, Speichern, Wieder-
+herstellen) dürfen unvollständig bleiben; Form und Typen (Shape,
+Optionen, Datumsformate) werden auch im Entwurf validiert, damit
+gültige Werte nicht versehentlich gespeichert werden. Das Verschieben vererbender Objekte wird abgewiesen, da sich
 ihr Elternbezug nicht durch einen Ordnerwechsel ändern darf. Ihre
 Sortierung kann ausschließlich innerhalb der vollständigen Geschwisterliste
 ihres festen Elternobjekts geändert werden; die Sortieroperation ändert

@@ -810,8 +810,22 @@ func validateScalar(field *FieldDefinition, value any) (any, string) {
 //
 // data must be a value decoded with json.Decoder.UseNumber. languages
 // restricts the accepted keys of localized fields; an empty slice accepts
-// any language key.
+// any language key. Required fields are enforced: use this for the
+// publish path.
 func ValidateObjectData(definition ClassDefinition, data any, languages []string) (any, error) {
+	return validateObjectData(definition, data, languages, true)
+}
+
+// ValidateDraftObjectData is ValidateObjectData without the required-field
+// checks: drafts may be incomplete and are only checked for shape and
+// field validity. Publishing runs ValidateObjectData, which enforces
+// every required field (including a non-empty value somewhere for
+// localized required fields).
+func ValidateDraftObjectData(definition ClassDefinition, data any, languages []string) (any, error) {
+	return validateObjectData(definition, data, languages, false)
+}
+
+func validateObjectData(definition ClassDefinition, data any, languages []string, enforceRequired bool) (any, error) {
 	errs := &ValidationErrors{}
 
 	source, ok := data.(map[string]any)
@@ -831,7 +845,7 @@ func ValidateObjectData(definition ClassDefinition, data any, languages []string
 		field := &definition.Fields[i]
 		raw, present := source[field.Name]
 		if !present || raw == nil {
-			if field.Required {
+			if enforceRequired && field.Required {
 				errs.Push(field.Name, "required")
 			}
 			continue
@@ -865,12 +879,12 @@ func ValidateObjectData(definition ClassDefinition, data any, languages []string
 				languageValues[language] = normalizedValue
 			}
 			if len(languageValues) > 0 {
-				if field.Required && !hasValue {
+				if enforceRequired && field.Required && !hasValue {
 					errs.Push(field.Name, "required")
 				} else {
 					normalized[field.Name] = languageValues
 				}
-			} else if field.Required {
+			} else if enforceRequired && field.Required {
 				errs.Push(field.Name, "required")
 			}
 			continue
@@ -881,7 +895,7 @@ func ValidateObjectData(definition ClassDefinition, data any, languages []string
 			errs.Push(field.Name, code)
 			continue
 		}
-		if field.Required && isEmptyValue(normalizedValue) {
+		if enforceRequired && field.Required && isEmptyValue(normalizedValue) {
 			errs.Push(field.Name, "required")
 		} else {
 			normalized[field.Name] = normalizedValue

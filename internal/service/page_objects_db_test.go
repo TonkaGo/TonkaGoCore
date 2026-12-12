@@ -178,10 +178,19 @@ func TestPageFormObjectsLifecycle(t *testing.T) {
 		t.Fatalf("publish did not go live: %v", changed.Data)
 	}
 
-	// Update validation: missing required field is rejected.
+	// Update validation: missing required field stays a draft write
+	// (accepted), but publishing that state is rejected.
 	if err := forms.Update(ctx, created.ID,
-		map[string]any{"score": "1"}); err == nil {
-		t.Fatalf("update without required field accepted")
+		map[string]any{"score": "1"}); err != nil {
+		t.Fatalf("update without required field rejected: %v", err)
+	}
+	if err := forms.Publish(ctx, created.ID); err == nil {
+		t.Fatalf("publish without required field accepted")
+	}
+	// Restore the complete working state for the steps below.
+	if err := forms.Update(ctx, created.ID,
+		map[string]any{"title": "Geändert"}); err != nil {
+		t.Fatalf("restore complete update: %v", err)
 	}
 	// Update validation: invalid select option is rejected.
 	if err := forms.Update(ctx, created.ID,

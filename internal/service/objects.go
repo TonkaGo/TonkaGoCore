@@ -1539,21 +1539,38 @@ func requireSupportedObjectWrite(object *core.Object) error {
 
 // prepareCommand validates data against the class, enforces the allowed
 // classes of relations, and fills the normalized data, content hash and
-// relation mirror of the command.
+// relation mirror of the command. Draft writes (create, save, patch,
+// restore) skip the required-field checks so incomplete objects can be
+// stored as drafts; only a publish command enforces them. Mandatory
+// languages likewise only gate publishing.
 func (s *ObjectService) prepareCommand(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, data map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
 	if data == nil {
 		data = map[string]any{}
 	}
-	normalized, err := fields.ValidateObjectData(s.resolveOptionsProviders(ctx, class), data, nil)
+	resolved := s.resolveOptionsProviders(ctx, class)
+	var normalized any
+	var err error
+	if command.Kind == versioning.KindPublish {
+		normalized, err = fields.ValidateObjectData(resolved, data, nil)
+	} else {
+		normalized, err = fields.ValidateDraftObjectData(resolved, data, nil)
+	}
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
 	values := normalized.(map[string]any)
-	return s.prepareNormalizedCommand(ctx, access, s.resolveOptionsProviders(ctx, class), values, values, command)
+	return s.prepareNormalizedCommand(ctx, access, resolved, values, values, command)
 }
 
 func (s *ObjectService) prepareInheritedCommand(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, parent, overrides map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
-	effective, own, err := fields.ValidateInheritedObjectData(s.resolveOptionsProviders(ctx, class), parent, overrides, nil)
+	resolved := s.resolveOptionsProviders(ctx, class)
+	var effective, own map[string]any
+	var err error
+	if command.Kind == versioning.KindPublish {
+		effective, own, err = fields.ValidateInheritedObjectData(resolved, parent, overrides, nil)
+	} else {
+		effective, own, err = fields.ValidateDraftInheritedObjectData(resolved, parent, overrides, nil)
+	}
 	if err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
@@ -1574,22 +1591,28 @@ func (s *ObjectService) inheritanceOwnRelations(ctx context.Context, access core
 	for i := range optional.Fields {
 		optional.Fields[i].Required = false
 	}
-	normalized, err := fields.ValidateObjectData(s.resolveOptionsProviders(ctx, optional), own, nil)
+	normalized, err := fields.ValidateDraftObjectData(s.resolveOptionsProviders(ctx, optional), own, nil)
 	if err != nil {
 		return nil, err
 	}
 	values := normalized.(map[string]any)
-	if err := s.validateCollectionEntries(ctx, optional, values); err != nil {
+	if err := s.validateCollectionEntries(ctx, optional, values, false); err != nil {
 		return nil, err
 	}
 	return s.checkRelations(ctx, access, optional, values)
 }
 
 func (s *ObjectService) prepareNormalizedCommand(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, effective, stored map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
-	if err := s.validateMandatoryLanguages(ctx, class, effective); err != nil {
-		return core.ObjectVersionCommand{}, err
+	// Mandatory languages are a publish gate (§5.2), like required
+	// fields: drafts stay saveable while incomplete.
+	if command.Kind == versioning.KindPublish {
+		if err := s.validateMandatoryLanguages(ctx, class, effective); err != nil {
+			return core.ObjectVersionCommand{}, err
+		}
 	}
-	if err := s.validateCollectionEntries(ctx, class, effective); err != nil {
+	// Collection entries follow the same split: shape is always
+	// validated, required fields inside entries only on publish.
+	if err := s.validateCollectionEntries(ctx, class, effective, command.Kind == versioning.KindPublish); err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
 	encoded, err := json.Marshal(stored)
@@ -1612,9 +1635,9 @@ func (s *ObjectService) prepareNormalizedCommand(ctx context.Context, access cor
 
 // validateMandatoryLanguages enforces the mandatory language rule
 // (§5.2): a localized field marked required in its class must carry a
-// non-empty value in every mandatory language. Save, restore and
-// publish all run through prepareCommand, so enforcement covers every
-// write path.
+// non-empty value in every mandatory language. Like required fields
+// it is a publish gate only (see prepareNormalizedCommand); drafts
+// stay saveable while incomplete.
 func (s *ObjectService) validateMandatoryLanguages(ctx context.Context, class fields.ClassDefinition, data map[string]any) error {
 	if s.mandatory == nil {
 		return nil
@@ -1676,7 +1699,7 @@ func isEmptyValue(value any) bool {
 // validateCollectionEntries validates the entry data of fieldcollection
 // fields against the referenced collection definitions (deep
 // validation; unknown fields inside entries are rejected).
-func (s *ObjectService) validateCollectionEntries(ctx context.Context, class fields.ClassDefinition, data map[string]any) error {
+func (s *ObjectService) validateCollectionEntries(ctx context.Context, class fields.ClassDefinition, data map[string]any, enforceRequired bool) error {
 	if s.collections == nil {
 		return nil
 	}
@@ -1698,7 +1721,7 @@ func (s *ObjectService) validateCollectionEntries(ctx context.Context, class fie
 		}
 		for _, collectionValue := range values {
 			entries := collectionValue.([]any)
-			if err := s.validateCollectionValues(ctx, entries); err != nil {
+			if err := s.validateCollectionValues(ctx, entries, enforceRequired); err != nil {
 				return err
 			}
 		}
@@ -1706,7 +1729,7 @@ func (s *ObjectService) validateCollectionEntries(ctx context.Context, class fie
 	return nil
 }
 
-func (s *ObjectService) validateCollectionValues(ctx context.Context, entries []any) error {
+func (s *ObjectService) validateCollectionValues(ctx context.Context, entries []any, enforceRequired bool) error {
 	for _, entryAny := range entries {
 		entry, ok := entryAny.(map[string]any)
 		if !ok {
@@ -1728,7 +1751,13 @@ func (s *ObjectService) validateCollectionValues(ctx context.Context, entries []
 		if !ok {
 			entryData = map[string]any{}
 		}
-		normalizedEntry, err := fields.ValidateObjectData(s.resolveOptionsProviders(ctx, definition), entryData, nil)
+		resolvedDefinition := s.resolveOptionsProviders(ctx, definition)
+		var normalizedEntry any
+		if enforceRequired {
+			normalizedEntry, err = fields.ValidateObjectData(resolvedDefinition, entryData, nil)
+		} else {
+			normalizedEntry, err = fields.ValidateDraftObjectData(resolvedDefinition, entryData, nil)
+		}
 		if err != nil {
 			return fmt.Errorf("%w: Feldsammlung %q: %v", core.ErrInvalid, entryType, err)
 		}

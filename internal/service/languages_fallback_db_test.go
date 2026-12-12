@@ -108,28 +108,34 @@ func TestMandatoryLanguageValidationBlocksObjectSave(t *testing.T) {
 		t.Fatalf("create class: %v", err)
 	}
 
-	// Missing mandatory language value: rejected with field and language.
-	_, err = objectService.CreateObject(db.Ctx, adminAccess(), user.ID, nil, "artikel", "NewsArticle",
+	// Missing mandatory language value: the draft is accepted, but
+	// publishing is rejected with the field/language error.
+	draft, err := objectService.CreateObject(db.Ctx, adminAccess(), user.ID, nil, "draft", "NewsArticle",
 		map[string]any{"title": map[string]any{"en": "Hello"}}, 0)
-	if err == nil {
-		t.Fatal("save without mandatory language value accepted")
+	if err != nil {
+		t.Fatalf("incomplete mandatory-language draft rejected: %v", err)
 	}
-	if _, ok := err.(*service.ValidationError); !ok {
+	if _, err = objectService.Publish(db.Ctx, adminAccess(), user.ID, draft.ID, 1); err == nil {
+		t.Fatal("publish without mandatory language value accepted")
+	} else if _, ok := err.(*service.ValidationError); !ok {
 		t.Fatalf("error type %T, want ValidationError", err)
 	}
 
-	// Both mandatory languages filled: accepted.
+	// Both mandatory languages filled: accepted and publishable.
 	object, err := objectService.CreateObject(db.Ctx, adminAccess(), user.ID, nil, "artikel", "NewsArticle",
 		map[string]any{"title": map[string]any{"de": "Hallo", "en": "Hello"}}, 0)
 	if err != nil {
 		t.Fatalf("save with both languages: %v", err)
 	}
 
-	// Restore into a state that violates the rule: rejected.
-	_, err = objectService.Save(db.Ctx, adminAccess(), user.ID, object.ID,
-		map[string]any{"title": map[string]any{"en": "Only english"}}, 1, nil)
-	if err == nil {
-		t.Fatal("save dropping mandatory language accepted")
+	// Dropping a mandatory language in a save is a draft again;
+	// publishing that state is rejected.
+	if _, err = objectService.Save(db.Ctx, adminAccess(), user.ID, object.ID,
+		map[string]any{"title": map[string]any{"en": "Only english"}}, 1, nil); err != nil {
+		t.Fatalf("draft dropping mandatory language rejected: %v", err)
+	}
+	if _, err = objectService.Publish(db.Ctx, adminAccess(), user.ID, object.ID, 2); err == nil {
+		t.Fatal("publish dropping mandatory language accepted")
 	}
 }
 
