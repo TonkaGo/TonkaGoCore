@@ -34,9 +34,13 @@ Nächstes kommt, welche Entscheidungen gelten.
   `<video>` mit `<source media=…>` + Poster (Fallback auf das
   Original, solange nicht gerendert). `ffmpeg`/`ffprobe` sind
   Voraussetzung (Runtime-Image enthält ffmpeg). KI bleibt im
-  **TonkaGoAI-Bundle** gebündelt: Einstellungen mit
-  Tab-Leiste (Übersicht, Anbieter, Übersetzung, Seitenbau,
-  Seitenprüfung, Automatisierungen) wie Shop/Newsletter.
+  **TonkaGoAI-Bundle** gebündelt: **ein** Eintrag „KI“ unter
+  Einstellungen/Erweiterungen; alle Funktionen (Übersicht,
+  Anbieter, Übersetzung, Seitenbau, Seitenprüfung,
+  Automatisierungen) als Tab-Leiste **innerhalb** der Bundle-
+  Seite wie Shop/Newsletter — nicht als einzelne Menüzeilen
+  (AI-Commit `35284b3`; live per `/plugins` + generiertem
+  Studio-Modul verifiziert).
   Verifiziert: komplette DB-Suite EXIT 0 (inkl. neuem
   Store-Roundtrip + Legacy-Zähler 22), Service-/Render-Tests,
   Lint 0 neue Befunde (1 vorbestehend in
