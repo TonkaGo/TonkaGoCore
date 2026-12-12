@@ -1133,3 +1133,30 @@ studio;wysiwyg.heading3;Titre 3
 studio;wysiwyg.heading4;Titre 4
 studio;wysiwyg.styles_load_failed;Les feuilles de style du projet n'ont pas pu être chargées :
 studio;wysiwyg.toolbar_invalid;La barre d'outils WYSIWYG doit contenir une liste de fonctions valides.
+studio;video_thumbnails.title;Miniatures vidéo
+studio;video_thumbnails.nav;Configurations de miniatures vidéo
+studio;video_thumbnails.new;Nouvelle configuration de miniature vidéo
+studio;video_thumbnails.created;"Configuration ""{name}"" créée."
+studio;video_thumbnails.saved;"Configuration ""{name}"" enregistrée."
+studio;video_thumbnails.select_hint;Sélectionnez une configuration à gauche ou créez-en une nouvelle.
+studio;video_thumbnails.general_settings;Paramètres généraux
+studio;video_thumbnails.renditions;Versions (base + responsive)
+studio;video_thumbnails.hint;"La vidéo est transcodée en arrière-plan aux tailles ci-dessous ; le navigateur choisit la version adaptée à chaque media query."
+studio;video_thumbnails.output_format;Format de sortie
+studio;video_thumbnails.format_auto;Auto (MP4)
+studio;video_thumbnails.width;Largeur
+studio;video_thumbnails.height;Hauteur
+studio;video_thumbnails.mode;Mode
+studio;video_thumbnails.mode_fit;Adapter (conserver les proportions)
+studio;video_thumbnails.mode_focus;Focus (recadrer)
+studio;video_thumbnails.mode_stretch;Étirer
+studio;video_thumbnails.quality;Qualité
+studio;video_thumbnails.high_resolution;Haute résolution (densité)
+studio;video_thumbnails.poster_format;Format de l'affiche
+studio;video_thumbnails.frame_time;Image de couverture (secondes)
+studio;video_thumbnails.responsive;Variantes responsive
+studio;video_thumbnails.preserve_color;Conserver le profil couleur
+studio;video_thumbnails.preserve_metadata;Conserver les métadonnées
+studio;video_thumbnails.media;Media query
+studio;video_thumbnails.inherit_format;Hériter ({format})
+studio;video_thumbnails.preset_desktop;Bureau

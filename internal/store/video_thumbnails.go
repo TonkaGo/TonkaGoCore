@@ -262,7 +262,7 @@ func (r *VideoThumbnailConfigs) ListRenditions(ctx context.Context, assetID int6
 func (r *VideoThumbnailConfigs) UpdateRenditionStatus(ctx context.Context, assetID int64, configName string, variant int, status, errorText, storageKey, posterKey, checksum string, sizeBytes int64, width, height int) error {
 	params := sqlc.UpdateVideoRenditionStatusParams{
 		AssetID: assetID, ConfigName: configName, Variant: int32(variant),
-		Status: status, Error: errorText,
+		Column4: status, Column5: errorText,
 	}
 	if storageKey != "" {
 		params.StorageKey = &storageKey
