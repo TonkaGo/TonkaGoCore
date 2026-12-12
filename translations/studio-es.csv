@@ -1103,3 +1103,33 @@ studio;schema.options_provider;Lista de opciones
 studio;schema.options_provider_hint;Opcional: usa una lista con nombre en lugar de las opciones anteriores.
 studio;objects.provider_missing;La lista «{key}» no está definida.
 studio;schema.options_provider_static;opciones estáticas
+studio;selectoptions.general;General
+studio;selectoptions.group;Grupo
+studio;selectoptions.admin_only;Solo administradores
+studio;selectoptions.usages;Usos
+studio;selectoptions.usages_none;Aún no lo usa ningún campo de clase.
+studio;common.new;Nuevo
+studio;common.search;Buscar
+studio;common.export;Exportar
+studio;common.import;Importar
+studio;common.reload;Recargar
+studio;common.per_page;Entradas por página
+studio;quantityvalues.nav;Valores de cantidad
+studio;quantityvalues.title;Valores de cantidad
+studio;quantityvalues.new;Nuevo valor de cantidad
+studio;quantityvalues.id;ID
+studio;quantityvalues.abbreviation;Abreviatura
+studio;quantityvalues.name;Nombre completo
+studio;quantityvalues.base_unit;Unidad base
+studio;quantityvalues.factor;Factor de conversión
+studio;quantityvalues.offset;Desviación de conversión
+studio;quantityvalues.converter;Servicio de conversión
+studio;quantityvalues.converter_hint;Nombre de servicio opcional para conversiones propias (solo visualización).
+studio;quantityvalues.factor_hint;No debe ser 0. Valor base = valor × factor + desviación.
+studio;quantityvalues.entries;Entradas
+studio;quantityvalues.none;Aún no hay valores de cantidad — crea el primero o importa un CSV.
+studio;quantityvalues.saved;Valor guardado.
+studio;quantityvalues.deleted;Valor eliminado.
+studio;quantityvalues.imported;{count} valor(es) importado(s).
+studio;quantityvalues.edit_title;Editar valor {target}
+studio;quantityvalues.delete_confirm;¿Eliminar el valor «{name}»? Los objetos conservan la abreviatura, la conversión fallará después.

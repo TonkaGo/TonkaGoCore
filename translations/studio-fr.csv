@@ -1103,3 +1103,33 @@ studio;schema.options_provider;Liste d'options
 studio;schema.options_provider_hint;Facultatif : utiliser une liste nommée au lieu des options ci-dessus.
 studio;objects.provider_missing;La liste d'options « {key} » n'est pas définie.
 studio;schema.options_provider_static;options statiques
+studio;selectoptions.general;Général
+studio;selectoptions.group;Groupe
+studio;selectoptions.admin_only;Réservé aux administrateurs
+studio;selectoptions.usages;Utilisations
+studio;selectoptions.usages_none;Pas encore utilisé par un champ de classe.
+studio;common.new;Nouveau
+studio;common.search;Rechercher
+studio;common.export;Exporter
+studio;common.import;Importer
+studio;common.reload;Actualiser
+studio;common.per_page;Entrées par page
+studio;quantityvalues.nav;Valeurs quantitatives
+studio;quantityvalues.title;Valeurs quantitatives
+studio;quantityvalues.new;Nouvelle valeur quantitative
+studio;quantityvalues.id;ID
+studio;quantityvalues.abbreviation;Abréviation
+studio;quantityvalues.name;Nom complet
+studio;quantityvalues.base_unit;Unité de base
+studio;quantityvalues.factor;Facteur de conversion
+studio;quantityvalues.offset;Décalage de conversion
+studio;quantityvalues.converter;Service de conversion
+studio;quantityvalues.converter_hint;Nom de service optionnel pour des conversions personnalisées (affichage).
+studio;quantityvalues.factor_hint;Ne doit pas être 0. Valeur de base = valeur × facteur + décalage.
+studio;quantityvalues.entries;Entrées
+studio;quantityvalues.none;Aucune valeur quantitative — créez la première ou importez un CSV.
+studio;quantityvalues.saved;Valeur enregistrée.
+studio;quantityvalues.deleted;Valeur supprimée.
+studio;quantityvalues.imported;{count} valeur(s) importée(s).
+studio;quantityvalues.edit_title;Modifier la valeur {target}
+studio;quantityvalues.delete_confirm;Supprimer la valeur « {name} » ? Les objets conservent l'abréviation, la conversion échouera ensuite.

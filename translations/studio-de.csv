@@ -1103,3 +1103,33 @@ studio;schema.options_provider;Auswahlliste
 studio;schema.options_provider_hint;Optional: stattdessen eine benannte Liste verwenden.
 studio;objects.provider_missing;Die Auswahlliste „{key}“ ist nicht definiert.
 studio;schema.options_provider_static;statische Optionen
+studio;selectoptions.general;Allgemein
+studio;selectoptions.group;Gruppe
+studio;selectoptions.admin_only;Nur für Administratoren
+studio;selectoptions.usages;Verwendungen
+studio;selectoptions.usages_none;Wird noch von keinem Klassenfeld verwendet.
+studio;common.new;Neu
+studio;common.search;Suchen
+studio;common.export;Export
+studio;common.import;Import
+studio;common.reload;Neu laden
+studio;common.per_page;Einträge pro Seite
+studio;quantityvalues.nav;Mengenwerte
+studio;quantityvalues.title;Mengenwerte
+studio;quantityvalues.new;Neuer Mengenwert
+studio;quantityvalues.id;ID
+studio;quantityvalues.abbreviation;Abkürzung
+studio;quantityvalues.name;Langname
+studio;quantityvalues.base_unit;Basiseinheit
+studio;quantityvalues.factor;Umrechnungsfaktor
+studio;quantityvalues.offset;Umrechnungsoffset
+studio;quantityvalues.converter;Konverter-Service
+studio;quantityvalues.converter_hint;Optionaler Service-Name für eigene Umrechnungen (nur Anzeige).
+studio;quantityvalues.factor_hint;Darf nicht 0 sein. Basiswert = Wert × Faktor + Offset.
+studio;quantityvalues.entries;Einträge
+studio;quantityvalues.none;Noch keine Mengenwerte — lege den ersten an oder importiere eine CSV.
+studio;quantityvalues.saved;Mengenwert gespeichert.
+studio;quantityvalues.deleted;Mengenwert gelöscht.
+studio;quantityvalues.imported;{count} Mengenwert(e) importiert.
+studio;quantityvalues.edit_title;Mengenwert {target} bearbeiten
+studio;quantityvalues.delete_confirm;Mengenwert „{name}“ löschen? Objekte speichern die Abkürzung weiter, die Umrechnung schlägt danach fehl.
