@@ -16,9 +16,10 @@ import (
 // rights-scoped reads, validated writes, class lookup and mail sending
 // (ARCHITECTURE.md §Erweiterbarkeit).
 type bundleHost struct {
-	objects *service.ObjectService
-	classes *service.ClassService
-	mails   *service.MailService
+	objects   *service.ObjectService
+	classes   *service.ClassService
+	mails     *service.MailService
+	documents *service.DocumentService
 }
 
 func (h *bundleHost) toCoreAccess(access bundle.Access) core.UserAccess {
@@ -244,6 +245,116 @@ func (h *bundleHost) SendMail(ctx context.Context, message site.EmailMessage) (s
 		return site.EmailReceipt{}, err
 	}
 	return site.EmailReceipt{LogID: entry.ID}, nil
+}
+
+func (h *bundleHost) GetDocument(ctx context.Context, access bundle.Access, id int64) (*bundle.Document, error) {
+	if h.documents == nil {
+		return nil, core.ErrNotFound
+	}
+	document, err := h.documents.Get(ctx, h.toCoreAccess(access), id)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, nil
+	}
+	return &bundle.Document{
+		ID: document.ID, Key: document.Key, Path: document.Path, Type: document.Type,
+		Template: document.Template, Language: document.Language, Published: document.Published,
+		SeoTitle: document.SeoTitle, NavName: document.NavName,
+	}, nil
+}
+
+func (h *bundleHost) CreateDocument(ctx context.Context, access bundle.Access, newDocument bundle.NewDocument) (bundle.CreatedDocument, error) {
+	if h.documents == nil {
+		return bundle.CreatedDocument{}, core.ErrNotFound
+	}
+	coreDoc := core.NewDocument{
+		ParentID: newDocument.ParentID, Key: newDocument.Key, Type: newDocument.Type,
+		Template: newDocument.Template, Language: newDocument.Language,
+		SortIndex: newDocument.SortIndex, SeoTitle: newDocument.SeoTitle, NavName: newDocument.NavName,
+	}
+	var created core.Document
+	var err error
+	if access.UserID == 0 {
+		created, err = h.documents.CreateSystemDocument(ctx, coreDoc)
+	} else {
+		created, err = h.documents.Create(ctx, h.toCoreAccess(access), access.UserID, coreDoc)
+	}
+	if err != nil {
+		return bundle.CreatedDocument{}, err
+	}
+	return bundle.CreatedDocument{ID: created.ID, Key: created.Key, Path: created.Path}, nil
+}
+
+func editableDataJSON(editables []bundle.Editable) []core.DocumentEditable {
+	out := make([]core.DocumentEditable, 0, len(editables))
+	for _, editable := range editables {
+		raw, _ := json.Marshal(editable.Data)
+		out = append(out, core.DocumentEditable{Name: editable.Name, Type: editable.Type, Data: raw})
+	}
+	return out
+}
+
+func (h *bundleHost) SaveDocumentEditables(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) error {
+	if h.documents == nil {
+		return core.ErrNotFound
+	}
+	coreEditables := editableDataJSON(editables)
+	if access.UserID == 0 {
+		_, err := h.documents.SaveSystemEditables(ctx, id, coreEditables)
+		return err
+	}
+	_, err := h.documents.SaveEditables(ctx, h.toCoreAccess(access), access.UserID, id, coreEditables)
+	return err
+}
+
+func (h *bundleHost) PublishDocument(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) error {
+	if h.documents == nil {
+		return core.ErrNotFound
+	}
+	coreEditables := editableDataJSON(editables)
+	if access.UserID == 0 {
+		_, err := h.documents.PublishSystemDocument(ctx, id, coreEditables)
+		return err
+	}
+	_, err := h.documents.Publish(ctx, h.toCoreAccess(access), access.UserID, id, coreEditables)
+	return err
+}
+
+func (h *bundleHost) UnpublishDocument(ctx context.Context, access bundle.Access, id int64) error {
+	if h.documents == nil {
+		return core.ErrNotFound
+	}
+	if access.UserID == 0 {
+		_, err := h.documents.UnpublishSystemDocument(ctx, id)
+		return err
+	}
+	_, err := h.documents.Unpublish(ctx, h.toCoreAccess(access), access.UserID, id)
+	return err
+}
+
+func (h *bundleHost) UpdateDocumentSettings(ctx context.Context, access bundle.Access, id int64, seoTitle, navName string) error {
+	if h.documents == nil {
+		return core.ErrNotFound
+	}
+	settings := core.Document{SeoTitle: seoTitle, NavName: navName}
+	if access.UserID == 0 {
+		_, err := h.documents.UpdateSystemDocumentSettings(ctx, id, settings)
+		return err
+	}
+	_, err := h.documents.UpdateSettings(ctx, h.toCoreAccess(access), id, settings)
+	return err
+}
+
+func (h *bundleHost) DeleteDocument(ctx context.Context, access bundle.Access, id int64) error {
+	if h.documents == nil {
+		return core.ErrNotFound
+	}
+	if access.UserID == 0 {
+		return h.documents.DeleteSystemDocument(ctx, id)
+	}
+	return h.documents.Delete(ctx, h.toCoreAccess(access), id)
 }
 
 func (h *bundleHost) classKeyOf(ctx context.Context, object core.Object) (string, error) {

@@ -98,6 +98,45 @@ type ClassInfo struct {
 	Name string
 }
 
+// Document is the public shape of one document.
+type Document struct {
+	ID        int64
+	Key       string
+	Path      string
+	Type      string
+	Template  string
+	Language  string
+	Published bool
+	SeoTitle  string
+	NavName   string
+}
+
+// NewDocument describes a document a bundle creates.
+type NewDocument struct {
+	ParentID  *int64
+	Key       string
+	Type      string // page | snippet | link | folder | email
+	Template  string
+	Language  string
+	SeoTitle  string
+	NavName   string
+	SortIndex int
+}
+
+// Editable is one named document editable (JSON data).
+type Editable struct {
+	Name string
+	Type string
+	Data map[string]any
+}
+
+// CreatedDocument is the result of a bundle document creation.
+type CreatedDocument struct {
+	ID   int64
+	Key  string
+	Path string
+}
+
 // Host is the service surface a bundle may use. Reads are
 // rights-scoped with the supplied Access, writes are validated against
 // the class definitions; system-attributed mutations happen when
@@ -116,6 +155,17 @@ type Host interface {
 	UnpublishObject(ctx context.Context, access Access, id int64) error
 	DeleteObject(ctx context.Context, access Access, id int64) error
 	EnsureFolder(ctx context.Context, access Access, path string) (int64, error)
+
+	// Document management (n8n-style automations: create, edit and
+	// publish pages from flows). Editables are validated and
+	// sanitized like a studio save.
+	GetDocument(ctx context.Context, access Access, id int64) (*Document, error)
+	CreateDocument(ctx context.Context, access Access, newDocument NewDocument) (CreatedDocument, error)
+	SaveDocumentEditables(ctx context.Context, access Access, id int64, editables []Editable) error
+	PublishDocument(ctx context.Context, access Access, id int64, editables []Editable) error
+	UnpublishDocument(ctx context.Context, access Access, id int64) error
+	UpdateDocumentSettings(ctx context.Context, access Access, id int64, seoTitle, navName string) error
+	DeleteDocument(ctx context.Context, access Access, id int64) error
 
 	// Classes lists the object classes (key and name).
 	Classes(ctx context.Context) ([]ClassInfo, error)

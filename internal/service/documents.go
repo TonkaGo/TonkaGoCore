@@ -2448,6 +2448,44 @@ func (s *DocumentService) sanitizeEditables(editables []core.DocumentEditable) {
 	}
 }
 
+// --- System identity (bundle automations, ARCHITECTURE §Erweiterbarkeit)
+// Mirrors the object system paths: bundles acting with Access.UserID 0
+// (system) create, save, publish and delete documents through the same
+// validation, hooks and recycle-bin machinery as the studio, without a
+// user account.
+
+// CreateSystemDocument creates a document with the system identity.
+func (s *DocumentService) CreateSystemDocument(ctx context.Context, document core.NewDocument) (core.Document, error) {
+	return s.Create(ctx, core.UserAccess{IsAdmin: true}, 0, document)
+}
+
+// SaveSystemEditables saves the working draft of a document as the
+// system (validated + sanitized like a studio save).
+func (s *DocumentService) SaveSystemEditables(ctx context.Context, id int64, editables []core.DocumentEditable) (int, error) {
+	return s.SaveEditables(ctx, core.UserAccess{IsAdmin: true}, 0, id, editables)
+}
+
+// PublishSystemDocument publishes a document as the system.
+func (s *DocumentService) PublishSystemDocument(ctx context.Context, id int64, editables []core.DocumentEditable) (int, error) {
+	return s.Publish(ctx, core.UserAccess{IsAdmin: true}, 0, id, editables)
+}
+
+// UnpublishSystemDocument unpublishes a document as the system.
+func (s *DocumentService) UnpublishSystemDocument(ctx context.Context, id int64) (int, error) {
+	return s.Unpublish(ctx, core.UserAccess{IsAdmin: true}, 0, id)
+}
+
+// DeleteSystemDocument deletes a document subtree as the system
+// (recycle-bin snapshot included).
+func (s *DocumentService) DeleteSystemDocument(ctx context.Context, id int64) error {
+	return s.Delete(ctx, core.UserAccess{IsAdmin: true}, id)
+}
+
+// UpdateSystemDocumentSettings replaces SEO/navigation fields as the system.
+func (s *DocumentService) UpdateSystemDocumentSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error) {
+	return s.UpdateSettings(ctx, core.UserAccess{IsAdmin: true}, id, settings)
+}
+
 // sanitizeWysiwygText sanitizes the {"text": "<html>"} payload of one
 // flat wysiwyg editable.
 func sanitizeWysiwygText(data json.RawMessage) json.RawMessage {

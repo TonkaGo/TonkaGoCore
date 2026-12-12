@@ -651,7 +651,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 
 	// Bundle host: the public service surface bundles may call. Injected
 	// into HostAware bundles before any handler runs.
-	host := &bundleHost{objects: objects, classes: classes, mails: state.Mails}
+	host := &bundleHost{objects: objects, classes: classes, mails: state.Mails, documents: documents}
 	for _, bundleImpl := range bundles {
 		if aware, ok := bundleImpl.(bundle.HostAware); ok {
 			aware.BindHost(host)
