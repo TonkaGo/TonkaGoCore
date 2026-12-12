@@ -324,14 +324,14 @@ func (q *Queries) ListVideoThumbnailConfigs(ctx context.Context) ([]VideoThumbna
 
 const updateVideoRenditionStatus = `-- name: UpdateVideoRenditionStatus :execrows
 UPDATE video_renditions SET
-    status = $4,
-    error = $5,
-    storage_key = CASE WHEN $6 IS NOT NULL AND $6 <> '' THEN $6 ELSE storage_key END,
-    poster_key = CASE WHEN $7 IS NOT NULL AND $7 <> '' THEN $7 ELSE poster_key END,
-    checksum = CASE WHEN $8 IS NOT NULL AND $8 <> '' THEN $8 ELSE checksum END,
-    size_bytes = COALESCE($9, size_bytes),
-    width = COALESCE($10, width),
-    height = COALESCE($11, height),
+    status = $4::text,
+    error = $5::text,
+    storage_key = CASE WHEN $6::text IS NOT NULL AND $6::text <> '' THEN $6::text ELSE storage_key END,
+    poster_key = CASE WHEN $7::text IS NOT NULL AND $7::text <> '' THEN $7::text ELSE poster_key END,
+    checksum = CASE WHEN $8::text IS NOT NULL AND $8::text <> '' THEN $8::text ELSE checksum END,
+    size_bytes = COALESCE($9::bigint, size_bytes),
+    width = COALESCE($10::integer, width),
+    height = COALESCE($11::integer, height),
     updated_at = now()
 WHERE asset_id = $1 AND config_name = $2 AND variant = $3
 `
@@ -340,8 +340,8 @@ type UpdateVideoRenditionStatusParams struct {
 	AssetID    int64
 	ConfigName string
 	Variant    int32
-	Status     string
-	Error      string
+	Column4    string
+	Column5    string
 	StorageKey *string
 	PosterKey  *string
 	Checksum   *string
@@ -355,8 +355,8 @@ func (q *Queries) UpdateVideoRenditionStatus(ctx context.Context, arg UpdateVide
 		arg.AssetID,
 		arg.ConfigName,
 		arg.Variant,
-		arg.Status,
-		arg.Error,
+		arg.Column4,
+		arg.Column5,
 		arg.StorageKey,
 		arg.PosterKey,
 		arg.Checksum,

@@ -1133,3 +1133,30 @@ studio;wysiwyg.heading3;Encabezado 3
 studio;wysiwyg.heading4;Encabezado 4
 studio;wysiwyg.styles_load_failed;No se pudieron cargar las hojas de estilo del proyecto:
 studio;wysiwyg.toolbar_invalid;La barra de herramientas WYSIWYG debe contener una lista de funciones válidas.
+studio;video_thumbnails.title;Miniaturas de vídeo
+studio;video_thumbnails.nav;Configuraciones de miniaturas de vídeo
+studio;video_thumbnails.new;Nueva configuración de miniatura de vídeo
+studio;video_thumbnails.created;"Configuración ""{name}"" creada."
+studio;video_thumbnails.saved;"Configuración ""{name}"" guardada."
+studio;video_thumbnails.select_hint;Selecciona una configuración a la izquierda o crea una nueva.
+studio;video_thumbnails.general_settings;Ajustes generales
+studio;video_thumbnails.renditions;Versiones (base + responsive)
+studio;video_thumbnails.hint;"El vídeo se transcodifica en segundo plano a los tamaños siguientes; el navegador elige la versión por media query."
+studio;video_thumbnails.output_format;Formato de salida
+studio;video_thumbnails.format_auto;Automático (MP4)
+studio;video_thumbnails.width;Ancho
+studio;video_thumbnails.height;Alto
+studio;video_thumbnails.mode;Modo
+studio;video_thumbnails.mode_fit;Ajustar (mantener proporción)
+studio;video_thumbnails.mode_focus;Enfoque (recortar)
+studio;video_thumbnails.mode_stretch;Estirar
+studio;video_thumbnails.quality;Calidad
+studio;video_thumbnails.high_resolution;Alta resolución (densidad)
+studio;video_thumbnails.poster_format;Formato del póster
+studio;video_thumbnails.frame_time;Fotograma del póster (segundos)
+studio;video_thumbnails.responsive;Variantes responsive
+studio;video_thumbnails.preserve_color;Conservar perfil de color
+studio;video_thumbnails.preserve_metadata;Conservar metadatos
+studio;video_thumbnails.media;Media query
+studio;video_thumbnails.inherit_format;Heredar ({format})
+studio;video_thumbnails.preset_desktop;Escritorio

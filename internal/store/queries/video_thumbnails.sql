@@ -103,14 +103,14 @@ ORDER BY variant;
 
 -- name: UpdateVideoRenditionStatus :execrows
 UPDATE video_renditions SET
-    status = $4,
-    error = $5,
-    storage_key = CASE WHEN sqlc.narg('storage_key') IS NOT NULL AND sqlc.narg('storage_key') <> '' THEN sqlc.narg('storage_key') ELSE storage_key END,
-    poster_key = CASE WHEN sqlc.narg('poster_key') IS NOT NULL AND sqlc.narg('poster_key') <> '' THEN sqlc.narg('poster_key') ELSE poster_key END,
-    checksum = CASE WHEN sqlc.narg('checksum') IS NOT NULL AND sqlc.narg('checksum') <> '' THEN sqlc.narg('checksum') ELSE checksum END,
-    size_bytes = COALESCE(sqlc.narg('size_bytes'), size_bytes),
-    width = COALESCE(sqlc.narg('width'), width),
-    height = COALESCE(sqlc.narg('height'), height),
+    status = $4::text,
+    error = $5::text,
+    storage_key = CASE WHEN sqlc.narg('storage_key')::text IS NOT NULL AND sqlc.narg('storage_key')::text <> '' THEN sqlc.narg('storage_key')::text ELSE storage_key END,
+    poster_key = CASE WHEN sqlc.narg('poster_key')::text IS NOT NULL AND sqlc.narg('poster_key')::text <> '' THEN sqlc.narg('poster_key')::text ELSE poster_key END,
+    checksum = CASE WHEN sqlc.narg('checksum')::text IS NOT NULL AND sqlc.narg('checksum')::text <> '' THEN sqlc.narg('checksum')::text ELSE checksum END,
+    size_bytes = COALESCE(sqlc.narg('size_bytes')::bigint, size_bytes),
+    width = COALESCE(sqlc.narg('width')::integer, width),
+    height = COALESCE(sqlc.narg('height')::integer, height),
     updated_at = now()
 WHERE asset_id = $1 AND config_name = $2 AND variant = $3;
 

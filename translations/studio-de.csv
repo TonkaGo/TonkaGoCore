@@ -1133,3 +1133,30 @@ studio;wysiwyg.heading3;Überschrift 3
 studio;wysiwyg.heading4;Überschrift 4
 studio;wysiwyg.styles_load_failed;Projekt-Formatvorlagen konnten nicht geladen werden:
 studio;wysiwyg.toolbar_invalid;Die WYSIWYG-Toolbar muss eine Liste gültiger Funktionen enthalten.
+studio;video_thumbnails.title;Video-Thumbnails
+studio;video_thumbnails.nav;Video-Thumbnail-Konfigurationen
+studio;video_thumbnails.new;Neue Video-Thumbnail-Konfiguration
+studio;video_thumbnails.created;"Konfiguration ""{name}"" angelegt."
+studio;video_thumbnails.saved;"Konfiguration ""{name}"" gespeichert."
+studio;video_thumbnails.select_hint;Links eine Konfiguration wählen oder eine neue anlegen.
+studio;video_thumbnails.general_settings;Allgemeine Einstellungen
+studio;video_thumbnails.renditions;Ausspielungen (Basis + responsiv)
+studio;video_thumbnails.hint;"Das Video wird im Hintergrund in den unten stehenden Grössen transkodiert; der Browser wählt je Media-Query die passende Ausspielung."
+studio;video_thumbnails.output_format;Ausgabeformat
+studio;video_thumbnails.format_auto;Auto (MP4)
+studio;video_thumbnails.width;Breite
+studio;video_thumbnails.height;Höhe
+studio;video_thumbnails.mode;Modus
+studio;video_thumbnails.mode_fit;Einpassen (Seitenverhältnis, Balken)
+studio;video_thumbnails.mode_focus;Fokus (zuschneiden)
+studio;video_thumbnails.mode_stretch;Strecken
+studio;video_thumbnails.quality;Qualität
+studio;video_thumbnails.high_resolution;Hohe Auflösung (Dichte)
+studio;video_thumbnails.poster_format;Vorschaubild-Format
+studio;video_thumbnails.frame_time;Vorschaubild-Zeitpunkt (Sekunden)
+studio;video_thumbnails.responsive;Responsive Varianten
+studio;video_thumbnails.preserve_color;Farbprofil erhalten
+studio;video_thumbnails.preserve_metadata;Metadaten erhalten
+studio;video_thumbnails.media;Media Query
+studio;video_thumbnails.inherit_format;Erben ({format})
+studio;video_thumbnails.preset_desktop;Desktop
