@@ -32,6 +32,15 @@ const transferLockKey = 7240503447931858010
 // directory). If the database still has a legacy sqlx migration history
 // (`_sqlx_migrations`), its successful rows are imported into the goose
 // registry first and the old table is dropped; see docs/deployment.md.
+//
+// The embedded set is consolidated: migrations/0001_init.sql squashes the
+// historical 0001-0046 files, so an existing database past the frontier has
+// registry rows (2..46, with possible gaps from the legacy import) that no
+// longer correspond to files. WithAllowOutofOrder(true) lets goose apply
+// only genuinely new files (e.g. 0047+) instead of failing with
+// "detected N missing (out-of-order) migration" on every start. A truly
+// missing file below the frontier is indistinguishable from a squashed one
+// here, which is exactly why the check must not block startup.
 func Migrate(ctx context.Context, databaseURL string, fsys fs.FS) error {
 	sqlDB, err := openSQLDB(databaseURL)
 	if err != nil {
@@ -43,7 +52,7 @@ func Migrate(ctx context.Context, databaseURL string, fsys fs.FS) error {
 		return fmt.Errorf("import legacy sqlx migrations: %w", err)
 	}
 
-	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, fsys)
+	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, fsys, goose.WithAllowOutofOrder(true))
 	if err != nil {
 		return fmt.Errorf("create migration provider: %w", err)
 	}
