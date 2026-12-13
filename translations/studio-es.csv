@@ -1172,3 +1172,5 @@ studio;extras.properties_editable;Propiedades editables
 studio;extras.properties_all;Todas las propiedades
 studio;extras.predefined_properties;Propiedades predefinidas
 studio;extras.new_custom_property;Nueva propiedad personalizada
+studio;extras.properties_saved;Propiedades guardadas.
+studio;extras.properties_staged_hint;{count} cambio(s) sin guardar — Guardar los aplica, Descartar restaura el estado.

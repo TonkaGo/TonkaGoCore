@@ -1172,3 +1172,5 @@ studio;extras.properties_editable;Proprietà modificabili
 studio;extras.properties_all;Tutte le proprietà
 studio;extras.predefined_properties;Proprietà predefinite
 studio;extras.new_custom_property;Nuova proprietà personalizzata
+studio;extras.properties_saved;Proprietà salvate.
+studio;extras.properties_staged_hint;{count} modifica(e) non ancora salvata(e) — Salva le applica, Annulla ripristina lo stato.
