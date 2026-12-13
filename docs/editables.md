@@ -34,6 +34,32 @@ Drag&Drop oder Picker in die Eigenschaft ziehbar), ist
 {{ end }}
 ```
 
+Für optimierte Bilder (Thumbnail-Presets mit `srcset`/`<picture>`)
+die `.Doc.Asset.Thumbnail`-Funktion mit der Kinder-ID nutzen —
+`URL` allein genügt für ein simples `<img>`, `.HTML` rendert das
+vollständige responsive Markup:
+
+```html
+{{ with .Doc.Property "gallery" }}
+  {{ if .IsFolder }}
+    {{ range .Children }}
+      {{ with $.Doc.Asset.Thumbnail .ID "teaser" }}
+        {{ .HTML }}
+      {{ end }}
+    {{ end }}
+  {{ end }}
+{{ end }}
+```
+
+Alternativ direkt die URL (ohne `<picture>`):
+
+```html
+{{ range .Children }}<img src="{{ ($.Doc.Asset.Thumbnail .ID "teaser").URL }}" alt="">{{ end }}
+```
+
+Der Preset-Name (`"teaser"`) muss einer definierten Thumbnail-
+Konfiguration entsprechen.
+
 Auch in Brick-Templates verfügbar (``{{ .Doc.Property "key" }}``,
 gleicher Resolver wie auf Seiten).
 
