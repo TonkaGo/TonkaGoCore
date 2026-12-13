@@ -27,7 +27,14 @@ Nächstes kommt, welche Entscheidungen gelten.
   als Entwicklungs-Checkouts liegen (nicht mehr verdrahtet).
   Projekt-Binary neu gebaut, Dev-Instanz auf 8080 neu gestartet:
   healthz 200, `/plugins` antwortet 401 ohne Session (Guard aktiv) —
-  die Instanz läuft jetzt ohne Shop/Newsletter/AI. Verifiziert:
+  die Instanz läuft jetzt ohne Shop/Newsletter/AI. **Wichtig:**
+  Gebaut wird auf `bin/tonkago` im Core-Repo (Mount auf
+  `/app/tonkago`, siehe `docker-compose.local-build.yml`) — ein
+  Build nach `skeleton/cmd/tonkago/tonkago` wird von der Instanz
+  NICHT verwendet (dort lief weiter das alte Binary mit Bundles,
+  bis der Build auf `bin/tonkago` korrigiert + Container
+  `--force-recreate` gestartet wurde; verifiziert per
+  Strings-Check: keine TonkaGoShop/Newsletter/AI im Binary). Verifiziert:
   Skeleton build/vet/tests grün. Offen (Entscheidung des
   Benutzers): lokale Bundle-Ordner löschen oder behalten.
 
