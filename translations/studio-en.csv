@@ -1162,3 +1162,6 @@ studio;video_thumbnails.inherit_format;Inherit ({format})
 studio;video_thumbnails.preset_desktop;Desktop
 studio;objects.path_column;Path
 studio;objects.folder_no_versions;Folders have no versions. The contained objects are listed above.
+studio;documents.folder_children;children
+studio;documents.type_column;Type
+studio;documents.folder_empty;No documents in this folder yet.

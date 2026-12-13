@@ -1162,3 +1162,6 @@ studio;video_thumbnails.inherit_format;Erben ({format})
 studio;video_thumbnails.preset_desktop;Desktop
 studio;objects.path_column;Pfad
 studio;objects.folder_no_versions;Ordner haben keine Versionen. Die enthaltenen Objekte stehen oben.
+studio;documents.folder_children;Unterdokumente
+studio;documents.type_column;Typ
+studio;documents.folder_empty;Noch keine Dokumente in diesem Ordner.
