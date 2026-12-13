@@ -1160,3 +1160,5 @@ studio;video_thumbnails.preserve_metadata;Conserver les métadonnées
 studio;video_thumbnails.media;Media query
 studio;video_thumbnails.inherit_format;Hériter ({format})
 studio;video_thumbnails.preset_desktop;Bureau
+studio;objects.path_column;Chemin
+studio;objects.folder_no_versions;Les dossiers n'ont pas de versions. Les objets contenus sont listés ci-dessus.

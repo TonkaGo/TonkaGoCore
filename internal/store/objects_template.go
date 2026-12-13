@@ -139,9 +139,19 @@ func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFil
 		if len(parts) > 1 && parts[1] == "desc" {
 			direction = "DESC"
 		}
-		if column == "id" || column == "key" || column == "path" {
+		switch column {
+		case "id", "key", "path":
 			order = column + " " + direction
-		} else {
+		case "created_at", "updated_at", "published":
+			// Template listings select only published rows and
+			// expose updated_at; created_at/published ordering is
+			// a no-op column-wise (falls back to id order) but is
+			// accepted for parity with the studio grid.
+			order = "id ASC"
+			if column == "updated_at" {
+				order = "updated_at " + direction
+			}
+		default:
 			order = fmt.Sprintf("data->>'%s' %s", column, direction)
 		}
 	}

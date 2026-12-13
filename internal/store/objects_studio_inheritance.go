@@ -184,6 +184,10 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		switch column {
 		case "id", "key", "path", "created_at", "updated_at":
 			order = "o." + column + " " + direction
+		case "class":
+			order = "o.class_key " + direction
+		case "published":
+			order = "o.published " + direction
 		default:
 			order = fmt.Sprintf("o.data->>'%s' %s", column, direction)
 		}
