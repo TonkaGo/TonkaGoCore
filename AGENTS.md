@@ -15,6 +15,50 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Globale Form-Elemente + Schedule-Versionen (diese Sitzung):**
+  Alle Form-Elemente als globale Studio-Komponenten
+  **ohne Funktionsverlust** (gleiche Props/Attribute wie nativ):
+  `StudioSelect` (eigenes Dropdown mit Label+Beschreibung,
+  optionaler Suche, voller Tastaturnavigation, Type-Ahead,
+  hidden-input für `name`, required/disabled), `StudioInput`/
+  `StudioCheckbox` (dünne Wrapper, alle Attribute durchgereicht),
+  `StudioSwitch` (ReferenceCMS-Toggle) und `StudioField` — plus der
+  `DateTimePicker` aus der Vor-Sitzung. **Zeitplan-Versionen**
+  wie im ReferenceCMS-Bild: Spalte „Version“ mit StudioSelect
+  (`16 | manuelkleinert` + Datum als Beschreibung, „Neueste
+  Version“ = bisheriges Verhalten). Backend: Migration `0055`
+  (`element_schedules.version_number` nullable), sqlc, Service-
+  `Add(versionNumber)`, Dispatcher veröffentlicht die gepinnte
+  Version (`PublishVersion` für Dokumente, Pin als Basis-Version
+  für Objekte), NULL = bisheriges „latest“. Migration live
+  angewendet, Kataloge installiert (6035 Zeilen, 1199 je
+  Sprache). Verifiziert: gofmt/vet + volle Core-Suite + Studio-
+  Typecheck/133 Tests/Build grün, healthz 200. Commits: Studio
+  `0713248`, Core `b35d792`. Offen (Folge-Slices, ohne
+  Funktionsverlust): übrige native Selects (Objektfelder,
+  Property-Editoren, Toolbar-Dropdowns) sukzessive auf
+  `StudioSelect` migrieren.
+
+- **Zeitplan im ReferenceCMS-Stil + globaler DateTimePicker (diese
+  Sitzung):** Neue Komponente `ui/DateTimePicker.tsx` (Modi
+  `date`/`datetime`, Kalender-Popover mit Monatsnavigation,
+  Stunden-/Minuten-Spalten, Now/OK, Esc/Außenklick schließt) —
+  **ein** Element für alle Datumsfelder: Objektfelder `date`,
+  `datetime`, `daterange` (Von/Bis) und der Zeitplan nutzen ihn
+  jetzt; native `<input type=date/datetime-local>` sind aus dem
+  Studio entfernt (Iframe-Editable `core/date` bleibt nativ, da
+  es im gerenderten Seiten-iframe lebt). Der **Zeitplan** wurde
+  nach den Screenshots neu aufgebaut: Toolbar mit „+ Neu“ +
+  „Geplante Aufgaben speichern“ (primär), Segment
+  **Bevorstehend | Alle geplant**, Schalter **Nur aktive**
+  (rechte Seite) und Tabelle **Datum & Uhrzeit | Aktion |
+  Version | Aktiv | Löschen**; neue Zeilen werden gestaged
+  (wie Properties) und erst per Speichern angelegt/gelöscht.
+  22 neue Schlüssel (`datetime.*`, `schedule.*`) in fünf
+  Sprachen (1198 Zeilen, DB installiert: 6030 Zeilen).
+  Verifiziert: Typecheck + 133 Tests + Build grün, healthz 200.
+  Commits: Studio `703d300`, Core `08904d4`.
+
 - **Property-Änderungen erst beim Speichern (diese Sitzung):**
   Wie in ReferenceCMS wirken Anlegen, Ändern und Löschen von
   Eigenschaften **nicht sofort**, sondern erst beim Speichern:
