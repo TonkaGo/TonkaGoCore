@@ -15,6 +15,21 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Alle vier Zeitplan-Aktionen wie Pimcore (diese Sitzung):**
+  Das Aktions-Select kennt jetzt **Veröffentlichen ·
+  Veröffentlichung aufheben · Löschen · Version
+  veröffentlichen**. Backend: Konstanten `delete`/
+  `publish_version`, Validierung (publish_version braucht eine
+  gepinnte Version), Dispatcher (delete → Element löschen;
+  publish_version → `PublishVersion` bzw. Pin als Basis),
+  Migration `0056` (CHECK erweitert, live angewendet).
+  Studio: Version-Spalte wird bei „Version veröffentlichen“
+  Pflicht; Speichern ohne Version zeigt einen Alert statt
+  zu speichern. Drei neue Schlüssel in fünf Sprachen (1206
+  Zeilen, DB installiert: 6070). Verifiziert: gofmt/vet +
+  volle Core-Suite + Studio-Typecheck/133 Tests/Build grün,
+  healthz 200. Commits: Studio `66dfaac`, Core `f68cc34`.
+
 - **Gespeicherte Zeitpläne editierbar (diese Sitzung):** Wie in
   Pimcore lassen sich gespeicherte (ausstehende) Zeitplan-
   Einträge direkt in der Tabelle anpassen — Datum & Uhrzeit
