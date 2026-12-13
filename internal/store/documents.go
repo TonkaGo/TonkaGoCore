@@ -62,6 +62,22 @@ func (r *Documents) Get(ctx context.Context, id int64) (*core.Document, error) {
 	return &mapped, nil
 }
 
+// SiteRoot returns the home document (site root) of the site the
+// given document belongs to, or nil when the document is missing or
+// its site has no root. Used as the final inheritance anchor for
+// top-level pages of a site.
+func (r *Documents) SiteRoot(ctx context.Context, documentID int64) (*core.Document, error) {
+	document, err := r.Get(ctx, documentID)
+	if err != nil || document == nil {
+		return nil, err
+	}
+	site, err := r.GetSite(ctx, document.SiteID)
+	if err != nil || site == nil || site.RootDocumentID == nil {
+		return nil, err
+	}
+	return r.Get(ctx, *site.RootDocumentID)
+}
+
 // GetByPath returns nil when no document sits at that path.
 func (r *Documents) GetByPath(ctx context.Context, path string) (*core.Document, error) {
 	row, err := r.queries.GetDocumentByPath(ctx, path)
