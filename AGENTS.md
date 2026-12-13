@@ -15,6 +15,19 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Startseiten-Knoten als Referenz-Quelle (diese Sitzung):**
+  Der virtuelle Hauptknoten „Startseite“ im Dokumenten-Baum war
+  `draggable={false}` — er konnte nicht in Einstellungsfelder
+  (Properties, Link-Ziele, Bricks) gezogen werden. Jetzt ist er
+  als **Drag-Quelle** aktiviert (setzt die Home-ID,
+  `effectAllowed=copyMove`), **ohne** im Baum verschiebbar zu
+  sein (der Hauptknoten bleibt unverrückbar; Baum-Moves von
+  Home-Dokumenten lehnen die bestehenden Handler weiterhin ab).
+  Echte Home-Dokumente im Baum waren schon ziehbar und werden
+  von Referenzfeldern angenommen. Verifiziert: Typecheck +
+  136 Tests + Build grün, `index-Dsrlehxq.js` live. Commits:
+  Studio `5778881`, Core `f89709e`.
+
 - **Reference-Drag&Drop final gefixt (diese Sitzung):** Zwei
   Ursachen, warum Baum-Drops in properties (`document`/
   `asset`/`object`) nicht übernommen wurden bzw. „Verboten“
