@@ -13,6 +13,7 @@ import (
 type videoStoreStub struct {
 	inserted  *core.VideoThumbnailConfig
 	rendition *core.VideoRendition
+	upserts   []core.VideoRendition
 }
 
 func (s *videoStoreStub) List(context.Context) ([]core.VideoThumbnailConfig, error) {
@@ -36,6 +37,7 @@ func (s *videoStoreStub) Update(_ context.Context, config core.VideoThumbnailCon
 }
 func (s *videoStoreStub) Delete(context.Context, int64) error { return nil }
 func (s *videoStoreStub) UpsertRendition(_ context.Context, rendition core.VideoRendition) (core.VideoRendition, error) {
+	s.upserts = append(s.upserts, rendition)
 	return rendition, nil
 }
 func (s *videoStoreStub) GetRendition(context.Context, int64, string, int) (*core.VideoRendition, error) {
@@ -86,6 +88,58 @@ func (s *videoAssetStub) Get(context.Context, int64) (*core.Asset, error) { retu
 func testVideoService(store *videoStoreStub) *VideoThumbnailService {
 	assets := &videoAssetStub{asset: &core.Asset{ID: 5, Type: core.AssetTypeVideo, Path: "/video.mp4", MimeType: "video/mp4", StorageKey: "src.mp4", Checksum: "sum"}}
 	return NewVideoThumbnailService(store, &videoBinaryStub{data: map[string]string{"src.mp4": "fake"}}, assets, nil, "")
+}
+
+func TestOpenPosterAutoEnqueuesWhenMissing(t *testing.T) {
+	store := &videoStoreStub{inserted: &core.VideoThumbnailConfig{Name: "hero", Width: 1280, Height: 720}}
+	svc := testVideoService(store)
+	// No rendition row: delivery fails but the background render is
+	// triggered automatically (queued row + local worker pick-up).
+	if _, _, err := svc.OpenPoster(context.Background(), core.UserAccess{IsAdmin: true}, 5, "hero", -1); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+	if len(store.upserts) != 1 || store.upserts[0].Status != core.VideoRenditionQueued || store.upserts[0].Variant != -1 {
+		t.Fatalf("upserts = %+v, want one queued base rendition", store.upserts)
+	}
+}
+
+func TestOpenPosterDoesNotEnqueueWhenDone(t *testing.T) {
+	store := &videoStoreStub{
+		inserted: &core.VideoThumbnailConfig{Name: "hero", Width: 1280, Height: 720},
+		rendition: &core.VideoRendition{
+			AssetID: 5, ConfigName: "hero", Variant: -1,
+			Status: core.VideoRenditionDone, StorageKey: "v.mp4", PosterKey: "p.jpg",
+		},
+	}
+	svc := testVideoService(store)
+	svc.binary.(*videoBinaryStub).data["p.jpg"] = "poster-bytes"
+	mime, reader, err := svc.OpenPoster(context.Background(), core.UserAccess{IsAdmin: true}, 5, "hero", -1)
+	if err != nil || mime != "image/jpeg" || reader == nil {
+		t.Fatalf("mime=%q reader=%v err=%v", mime, reader != nil, err)
+	}
+	if len(store.upserts) != 0 {
+		t.Fatalf("upserts = %+v, want none for a done rendition", store.upserts)
+	}
+}
+
+func TestEnsureQueuedKeepsDoneVariant(t *testing.T) {
+	// A done base rendition must not be reset to queued when a
+	// *different* variant is missing payload.
+	store := &videoStoreStub{
+		inserted: &core.VideoThumbnailConfig{Name: "hero", Width: 1280, Height: 720},
+		rendition: &core.VideoRendition{
+			AssetID: 5, ConfigName: "hero", Variant: -1,
+			Status: core.VideoRenditionDone, StorageKey: "v.mp4", PosterKey: "p.jpg",
+		},
+	}
+	svc := testVideoService(store)
+	asset := &core.Asset{ID: 5, Type: core.AssetTypeVideo, Path: "/video.mp4", MimeType: "video/mp4"}
+	svc.ensureQueued(context.Background(), core.UserAccess{IsAdmin: true}, 0, asset, "hero", 0)
+	for _, upsert := range store.upserts {
+		if upsert.Variant == -1 {
+			t.Fatalf("done base variant was re-queued: %+v", upsert)
+		}
+	}
 }
 
 func TestVideoConfigCreateRequiresPermission(t *testing.T) {
