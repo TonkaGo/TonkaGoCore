@@ -292,6 +292,88 @@ func (s *VideoThumbnailService) Renditions(ctx context.Context, assetID int64, c
 	return s.store.ListRenditions(ctx, assetID, configName)
 }
 
+// ensureQueued starts the background rendering of one asset/config
+// when the delivery path finds nothing usable: no rendition row,
+// an errored rendition, or a done row without the requested payload
+// (poster/video). It is the automatic trigger behind OpenPoster and
+// OpenRendition so a poster request alone starts the render — the
+// studio polls and the poster appears once the rendition is done.
+// Dedup: a queued/rendering row or an already running local job
+// suppresses a new enqueue; errors retry on the next request.
+// access/userID are only used for the manual enqueue's rights check
+// and job ownership; the automatic path needs no save right because
+// delivery already required the view right.
+func (s *VideoThumbnailService) ensureQueued(ctx context.Context, access core.UserAccess, userID int64, asset *core.Asset, configName string, variant int) {
+	if asset == nil || asset.Type != core.AssetTypeVideo {
+		return
+	}
+	rendition, err := s.store.GetRendition(ctx, asset.ID, configName, variant)
+	if err != nil {
+		return
+	}
+	if rendition != nil {
+		switch rendition.Status {
+		case core.VideoRenditionDone:
+			// Done but payload missing (poster or video key empty):
+			// fall through and re-render.
+			if rendition.PosterKey != "" && rendition.StorageKey != "" {
+				return
+			}
+		case core.VideoRenditionQueued, core.VideoRenditionRendering:
+			return
+		case core.VideoRenditionError:
+			// Retry on request.
+		default:
+			return
+		}
+	}
+	s.enqueueAuto(ctx, access, userID, asset, configName, variant)
+}
+
+// enqueueAuto schedules rendering without the manual save-right
+// check. A whole-config render (-1) is enqueued as renderAll; a
+// single variant only renders that variant. Job ownership uses
+// userID 0 (system) when called from a delivery request without a
+// session user, which the jobs manager accepts.
+func (s *VideoThumbnailService) enqueueAuto(ctx context.Context, access core.UserAccess, userID int64, asset *core.Asset, configName string, variant int) {
+	config, err := s.store.GetByName(ctx, configName)
+	if err != nil || config == nil {
+		return
+	}
+	for _, spec := range specsFor(*config) {
+		// Never reset a finished rendition: UpsertRendition replaces
+		// the whole row, so a done variant would lose its payload.
+		// Only missing/errored rows become queued (retry).
+		if existing, err := s.store.GetRendition(ctx, asset.ID, configName, spec.variant); err == nil && existing != nil {
+			switch existing.Status {
+			case core.VideoRenditionDone, core.VideoRenditionQueued, core.VideoRenditionRendering:
+				continue
+			}
+		}
+		if _, err := s.store.UpsertRendition(ctx, core.VideoRendition{
+			AssetID: asset.ID, ConfigName: configName, Variant: spec.variant,
+			Media: spec.media, Format: resolveVideoFormat(spec.format, asset.MimeType),
+			Width: spec.width, Height: spec.height, Status: core.VideoRenditionQueued,
+		}); err != nil {
+			return
+		}
+	}
+	req := renderRequest{access: access, userID: userID, assetID: asset.ID, configName: configName, variant: variant}
+	if s.jobs != nil {
+		if variant < 0 {
+			_, _ = s.jobs.StartOwned(userID, "video-render:"+configName, func(ctx context.Context, report jobs.Reporter) error {
+				return s.renderAll(ctx, req, report)
+			})
+		} else {
+			_, _ = s.jobs.StartOwned(userID, fmt.Sprintf("video-render:%s:%d", configName, variant), func(ctx context.Context, report jobs.Reporter) error {
+				return s.renderVariant(ctx, req)
+			})
+		}
+		return
+	}
+	s.enqueueLocal(req)
+}
+
 // EnqueueRendered schedules the background rendering of all renditions
 // of one asset under one config and returns the job id ("" when the
 // local worker picked it up without a manager).
@@ -622,6 +704,7 @@ func (s *VideoThumbnailService) OpenRendition(ctx context.Context, access core.U
 		return "", "", nil, err
 	}
 	if rendition == nil || rendition.Status != core.VideoRenditionDone || rendition.StorageKey == "" {
+		s.ensureQueued(ctx, access, 0, asset, configName, variant)
 		return "", "", nil, core.ErrNotFound
 	}
 	reader, err := s.binary.Open(ctx, rendition.StorageKey)
@@ -648,6 +731,7 @@ func (s *VideoThumbnailService) OpenPoster(ctx context.Context, access core.User
 		return "", nil, err
 	}
 	if rendition == nil || rendition.PosterKey == "" {
+		s.ensureQueued(ctx, access, 0, asset, configName, variant)
 		return "", nil, core.ErrNotFound
 	}
 	reader, err := s.binary.Open(ctx, rendition.PosterKey)
