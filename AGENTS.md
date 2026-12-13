@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Property-Änderungen erst beim Speichern (diese Sitzung):**
+  Wie in ReferenceCMS wirken Anlegen, Ändern und Löschen von
+  Eigenschaften **nicht sofort**, sondern erst beim Speichern:
+  `PropertyList` hält einen lokalen Entwurf (`draft` +
+  `removedKeys`); Wert-/Vererbbar-Edits, Vordefinierte-Dropdown
+  und „Neue benutzerdefinierte Eigenschaft“ stagen nur lokal.
+  Bei offenen Änderungen erscheint eine Leiste („N Änderung(en)
+  noch nicht gespeichert — Speichern übernimmt sie, Verwerfen
+  stellt den Stand wieder her“) mit **Verwerfen** und
+  **Speichern**; Speichern schreibt den Diff (Removes zuerst,
+  dann dirty Upserts). Versehentliches Löschen ist damit
+  verwerfbar. Katalogschlüssel `extras.properties_saved`/
+  `extras.properties_staged_hint` in fünf Sprachen (1176 Zeilen,
+  in DB installiert). Verifiziert: Typecheck + 133 Tests + Build
+  grün, healthz 200. Commits: Studio `a78a134`, Core `ac1b787`.
+
 - **Fehler als Alerts statt Inline-Text (diese Sitzung):** Alle
   Fehler in den Element-Panels (Eigenschaften/Extras, Referenz-
   Felder mit Drag&Drop/Picker, Objekt-/Dokument-/Asset-Tab)
