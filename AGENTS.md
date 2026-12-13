@@ -15,21 +15,27 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **Reference-Drag&Drop final gefixt (diese Sitzung):** Ursache,
-  warum Baum-Drops in properties (`document`/`asset`/`object`)
-  nicht übernommen wurden: Der Window-Listener rief die
-  **veraltete `choose`-Closure** vom Mount auf (`references`/
-  `emit` eingefroren) — der Drop verpuffte. Jetzt hält
-  `chooseRef` immer die frischeste Closure; `dragover` meldet
-  innerhalb der Host-Zelle (`closest("td")`) auch bei
-  Typ-Mismatch `preventDefault` + `dropEffect`, sodass der
-  Drop sicher ankommt (Mismatch → Toast). Neuer
-  Vertragstest `tests/reference-drop.test.tsx` (136 Tests).
-  Verifiziert: Typecheck + 136 Tests + Build grün. Commits:
-  Studio `a3078d8`, Core `ba10e6f`. Live-Klick-Test im
-  geteilten Browser nicht möglich (Login ohne Session) —
-  bitte im Studio gegenprüfen (Seite in `document`-Property
-  ziehen → Chip + Staging-Leiste, dann Speichern).
+- **Reference-Drag&Drop final gefixt (diese Sitzung):** Zwei
+  Ursachen, warum Baum-Drops in properties (`document`/
+  `asset`/`object`) nicht übernommen wurden bzw. „Verboten“
+  zeigten: (1) Der Window-Listener rief die **veraltete
+  `choose`-Closure** vom Mount auf (`references`/`emit`
+  eingefroren) — der Drop verpuffte; jetzt hält `chooseRef`
+  immer die frischeste Closure. (2) **Effekt-Konflikt**: Bäume
+  deklarierten `effectAllowed="move"`, das Feld antwortete
+  `dropEffect="link"` → Browser `none` (Verboten-Zeichen trotz
+  passendem Typ). Jetzt einheitlich `copyMove` (Quelle) /
+  `copy` (Ziel) in allen drei Bäumen + ReferenceInput;
+  `dragover` meldet in der Host-Zelle (`closest("td")`) auch bei
+  Typ-Mismatch `preventDefault`, sodass der Drop sicher ankommt
+  (Mismatch → Toast). Neuer Vertragstest
+  `tests/reference-drop.test.tsx` (136 Tests). Verifiziert:
+  Typecheck + 136 Tests + Build grün, `index-fZ74b9jw.js`
+  live. Commits: Studio `a3078d8`/`75d739a`, Core
+  `ba10e6f`/`7ce48e0`. Live-Klick-Test im geteilten Browser
+  nicht möglich (Login ohne Session) — bitte im Studio
+  gegenprüfen (Seite in `document`-Property ziehen → Chip +
+  Staging-Leiste, dann Speichern).
 
 - **Abhängigkeiten im ReferenceCMS-Stil (diese Sitzung):** Die
   Abhängigkeits-Ansicht ist jetzt zweispaltig wie im
