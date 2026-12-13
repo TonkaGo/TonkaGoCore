@@ -15,6 +15,21 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Properties über die Seite speichern (diese Sitzung):** Der
+  separate „Speichern“-Button in der Eigenschaften-Ansicht ist
+  **entfernt**. Property-Änderungen (Anlegen/Ändern/Löschen)
+  sind jetzt Teil des **Seiten-Dirty-State**: sie setzen das
+  Tab-`*` und die Schließen-Warnung wie Editables, und der
+  **Seiten-Save/Publish** flusht den gestageten Diff im selben
+  Save mit (versioniert wie Editables — keine neue Funktion,
+  die Seiten-Funktionen werden erweitert). Verdrahtung:
+  `ElementExtras` meldet Dirty (`onPropertiesDirtyChange`) und
+  registriert einen Flush (`propertiesSaveRef`); Document-,
+  Object- und Asset-Tab setzen/flushen an ihren bestehenden
+  Save-Stellen. Verifiziert: Typecheck + 136 Tests + Build
+  grün, `index-BzfhIplK.js` live. Commits: Studio `c1a0c8a`,
+  Core `1a439e8`.
+
 - **Ordner als Referenz-Werte + `.Doc.Property` (diese
   Sitzung):** Ordner (Seiten-/Asset-/Objekt-Ordner) lassen sich
   jetzt in **alle** Referenz-Properties ziehen/wählen
