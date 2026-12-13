@@ -1204,3 +1204,9 @@ studio;schedule.archive_cleared;Archives effacées.
 studio;schedule.delete_action;Supprimer
 studio;schedule.publish_version;Publier la version
 studio;schedule.version_required;Veuillez choisir une version pour « Publier la version ».
+studio;dependencies.subtype_column;Sous-type
+studio;dependencies.path_column;Chemin
+studio;dependencies.open_column;Ouvrir
+studio;dependencies.open_element;Ouvrir {path}
+studio;dependencies.total_entries;Total : {count} entrées
+studio;dependencies.per_page;par page

@@ -1204,3 +1204,9 @@ studio;schedule.archive_cleared;Archiv bereinigt.
 studio;schedule.delete_action;Löschen
 studio;schedule.publish_version;Version veröffentlichen
 studio;schedule.version_required;Bitte eine Version für „Version veröffentlichen“ auswählen.
+studio;dependencies.subtype_column;Untertyp
+studio;dependencies.path_column;Pfad
+studio;dependencies.open_column;Öffnen
+studio;dependencies.open_element;{path} öffnen
+studio;dependencies.total_entries;Insgesamt {count} Einträge
+studio;dependencies.per_page;/ Seite

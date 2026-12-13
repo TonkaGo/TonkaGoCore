@@ -1204,3 +1204,9 @@ studio;schedule.archive_cleared;Archivo borrado.
 studio;schedule.delete_action;Eliminar
 studio;schedule.publish_version;Publicar versión
 studio;schedule.version_required;Elige una versión para “Publicar versión”.
+studio;dependencies.subtype_column;Subtipo
+studio;dependencies.path_column;Ruta
+studio;dependencies.open_column;Abrir
+studio;dependencies.open_element;Abrir {path}
+studio;dependencies.total_entries;Total {count} entradas
+studio;dependencies.per_page;por página
