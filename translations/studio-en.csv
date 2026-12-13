@@ -1240,3 +1240,7 @@ studio;tags.none_assigned;No tags assigned yet.
 studio;tags.apply_children;Apply tags to children …
 studio;tags.applied_children;Tags applied to children ({count}).
 studio;tags.new_child;New child tag
+studio;tags.rename;Rename
+studio;tags.rename_title;Rename tag
+studio;tags.new_title;New tag under “{name}”
+studio;tags.delete_title;Delete this tag

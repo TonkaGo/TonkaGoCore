@@ -1240,3 +1240,7 @@ studio;tags.none_assigned;Aún no hay etiquetas asignadas.
 studio;tags.apply_children;Aplicar etiquetas a los hijos …
 studio;tags.applied_children;Etiquetas aplicadas a los hijos ({count}).
 studio;tags.new_child;Nueva subetiqueta
+studio;tags.rename;Renombrar
+studio;tags.rename_title;Renombrar etiqueta
+studio;tags.new_title;Nueva etiqueta bajo «{name}»
+studio;tags.delete_title;Eliminar esta etiqueta
