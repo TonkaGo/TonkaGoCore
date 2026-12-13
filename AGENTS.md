@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Bundles im Skeleton deaktiviert (diese Sitzung):** Nach dem
+  Speichern/Pushen aller Repos die Bundles im Skeleton-Binary
+  deaktiviert: keine `WithBundle`-Registrierungen und keine
+  Shop-Seiten-Controller mehr in
+  [cmd/tonkago/main.go](/var/www/skeleton/cmd/tonkago/main.go),
+  `replace`-Direktiven + Bundle-Requirements aus dem Skeleton-`go.mod`
+  entfernt (Skeleton `c02adf7`, gepusht). Die Bundle-Repos
+  (TonkaGoShop/TonkaGoNewsletter/TonkaGoAI auf GitHub) sind die
+  Quelle; die lokalen Ordner `/var/www/TonkaGo*` bleiben vorerst
+  als Entwicklungs-Checkouts liegen (nicht mehr verdrahtet).
+  Projekt-Binary neu gebaut, Dev-Instanz auf 8080 neu gestartet:
+  healthz 200, `/plugins` antwortet 401 ohne Session (Guard aktiv) —
+  die Instanz läuft jetzt ohne Shop/Newsletter/AI. Verifiziert:
+  Skeleton build/vet/tests grün. Offen (Entscheidung des
+  Benutzers): lokale Bundle-Ordner löschen oder behalten.
+
 - **Alles in die korrekten Repos gespeichert + gepusht (diese
   Sitzung):** Uncommittete Arbeiten waren in Core, Studio und
   Newsletter verstreut; dazu lagen in allen sechs TonkaGo-
