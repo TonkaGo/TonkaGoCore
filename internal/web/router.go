@@ -740,6 +740,94 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		}
 		return s.State.Assets.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
 	})
+	view.SetPropertyResolver(func(ctx context.Context, key string) (*render.PropertyValue, error) {
+		if s.State.ElementExtras == nil {
+			return nil, fmt.Errorf("element extras unavailable")
+		}
+		admin := core.UserAccess{IsAdmin: true}
+		props, err := s.State.ElementExtras.ListProperties(ctx, admin, "document", document.ID, document.Path)
+		if err != nil {
+			return nil, err
+		}
+		var found *core.ElementProperty
+		for i := range props {
+			if props[i].Key == key {
+				found = &props[i]
+				break
+			}
+		}
+		if found == nil {
+			return nil, nil
+		}
+		value := &render.PropertyValue{
+			Key: found.Key, Type: found.Type, Data: found.Data, Inheritable: found.Inheritable,
+		}
+		id, ok := render.ParsePropertyID(found.Data)
+		if !ok {
+			return value, nil
+		}
+		value.ID = id
+		switch found.Type {
+		case "document":
+			target, err := s.State.Documents.Get(ctx, admin, id)
+			if err != nil || target == nil {
+				return value, nil
+			}
+			value.Path = target.Path
+			value.IsFolder = target.Type == core.DocumentTypeFolder
+			if value.IsFolder {
+				children, err := s.State.Documents.ListChildren(ctx, admin, id)
+				if err == nil {
+					for _, child := range children {
+						value.Children = append(value.Children, render.PropertyChild{
+							ID: child.ID, Key: child.Key, Path: child.Path, Type: child.Type, Published: child.Published,
+						})
+					}
+				}
+			}
+		case "asset":
+			if s.State.Assets == nil {
+				return value, nil
+			}
+			target, err := s.State.Assets.Get(ctx, admin, id)
+			if err != nil || target == nil {
+				return value, nil
+			}
+			value.Path = target.Path
+			value.IsFolder = target.Type == core.AssetTypeFolder
+			if value.IsFolder {
+				children, err := s.State.Assets.ListChildren(ctx, admin, id)
+				if err == nil {
+					for _, child := range children {
+						value.Children = append(value.Children, render.PropertyChild{
+							ID: child.ID, Key: child.Filename, Path: child.Path, Type: child.Type,
+						})
+					}
+				}
+			}
+		case "object":
+			if s.State.Objects == nil {
+				return value, nil
+			}
+			target, err := s.State.Objects.Get(ctx, admin, id)
+			if err != nil || target == nil {
+				return value, nil
+			}
+			value.Path = target.Path
+			value.IsFolder = target.Type == core.ObjectTypeFolder
+			if value.IsFolder {
+				children, err := s.State.Objects.ListChildren(ctx, admin, id)
+				if err == nil {
+					for _, child := range children {
+						value.Children = append(value.Children, render.PropertyChild{
+							ID: child.ID, Key: child.Key, Path: child.Path, Type: child.Type, Published: child.Published,
+						})
+					}
+				}
+			}
+		}
+		return value, nil
+	})
 	data := map[string]any{
 		"Document": map[string]any{
 			"ID":        document.ID,

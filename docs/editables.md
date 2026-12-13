@@ -10,6 +10,32 @@ Alle sind nach Zweck in Namensräumen am Dokument gruppiert:
 | `.Doc.Asset.*` | Assets: `Thumbnail`, `Children`, `Descendants`, `List`, `Images` |
 | `.Doc.Object.*` | Objekte: `List`, `ByID`, `ByPath` |
 | `.Doc.Translation.*` | Übersetzungen: `Translate`, `T` (siehe `translations.md`) |
+| `.Doc.Property` | Aufgelöste Element-Eigenschaft (inkl. Vererbung): `{{ .Doc.Property "key" }}` |
+
+## Properties im Template
+
+`{{ .Doc.Property "key" }}` gibt die aufgelöste Eigenschaft des
+Dokuments zurück (eigene + geerbte, nächster Vorfahre gewinnt;
+fehlend → `nil`). Felder: `Key`, `Type`, `Data`, `Inheritable`.
+Bei Referenz-Typen (`document`, `asset`, `object`) ist zusätzlich
+`ID` und der aufgelöste `Path` gesetzt. Zeigt eine Referenz auf
+einen **Ordner** (Seiten-/Asset-/Objekt-Ordner — im Studio per
+Drag&Drop oder Picker in die Eigenschaft ziehbar), ist
+`IsFolder` wahr und `Children` enthält die direkten Kinder
+(`ID`, `Key`, `Path`, `Type`, `Published`) zum Durchloopen:
+
+```html
+{{ with .Doc.Property "gallery" }}
+  {{ if .IsFolder }}
+    {{ range .Children }}<img src="{{ .Path }}" alt="{{ .Key }}">{{ end }}
+  {{ else if .Path }}
+    <a href="{{ .Path }}">{{ .Path }}</a>
+  {{ end }}
+{{ end }}
+```
+
+Auch in Brick-Templates verfügbar (``{{ .Doc.Property "key" }}``,
+gleicher Resolver wie auf Seiten).
 
 Für Editables, Assets, Objekte und Übersetzungen gibt es keine flachen Aufrufe am Dokument; sie
 werden ausschließlich über ihren Namensraum angesprochen. Innerhalb von

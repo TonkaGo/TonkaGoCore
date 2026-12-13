@@ -84,6 +84,7 @@ type DocumentView struct {
 	ctx                  context.Context
 	assetFolderImages    func(context.Context, int64) ([]int64, error)
 	assetFolderAssets    func(context.Context, int64, bool, string) ([]core.Asset, error)
+	propertyResolver     propertyResolver
 	responsiveSources    func(context.Context, string, string) (AssetSources, error)
 	videoThumbSources    func(context.Context, int64, string) ([]VideoSource, string, error)
 	assetLookup          func(context.Context, int64) (*core.Asset, error)
