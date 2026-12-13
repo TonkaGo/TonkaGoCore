@@ -1167,3 +1167,8 @@ studio;documents.type_column;Tipo
 studio;documents.folder_empty;Nessun documento in questa cartella.
 studio;extras.inherited_properties;Proprietà ereditate
 studio;extras.properties_own;Proprietà
+studio;extras.properties_view;Vista proprietà
+studio;extras.properties_editable;Proprietà modificabili
+studio;extras.properties_all;Tutte le proprietà
+studio;extras.predefined_properties;Proprietà predefinite
+studio;extras.new_custom_property;Nuova proprietà personalizzata
