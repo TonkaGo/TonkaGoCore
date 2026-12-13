@@ -15,6 +15,10 @@
 # this override (scripts/dev.sh does).
 services:
   tonkago:
+    # Local AI (Colibri) runs on the host; reach it via the docker
+    # host gateway (dev only, not in the production compose).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./bin/tonkago:/app/tonkago:ro
       - ./studio/dist:/app/admin-dist:ro
