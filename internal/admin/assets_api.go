@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 )
@@ -290,6 +292,71 @@ func apiAssetVersions(state *service.AppState) http.HandlerFunc {
 			})
 		}
 		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+// apiAssetVersionContent serves one version's binary for the
+// history preview (authenticated; view right via the service).
+func apiAssetVersionContent(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		number, err := strconv.Atoi(chi.URLParam(r, "version"))
+		if err != nil || number < 0 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Version.", nil)
+			return
+		}
+		asset, err := state.Assets.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		version, reader, err := state.Assets.OpenVersionContent(r.Context(), access, id, number)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		defer func() { _ = reader.Close() }()
+		if asset != nil && asset.MimeType != "" {
+			w.Header().Set("Content-Type", asset.MimeType)
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("ETag", `"`+version.Checksum+`"`)
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.Copy(w, reader)
+	}
+}
+
+// apiRestoreAssetVersion writes one old version back as a new
+// current version (the restore itself stays undoable).
+func apiRestoreAssetVersion(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		number, err := strconv.Atoi(chi.URLParam(r, "version"))
+		if err != nil || number < 0 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Version.", nil)
+			return
+		}
+		asset, err := state.Assets.RestoreVersion(r.Context(), access, userID, id, number)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"id": asset.ID, "path": asset.Path})
 	}
 }
 

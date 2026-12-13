@@ -261,6 +261,8 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/assets/{id}", apiGetAsset(state))
 	api.Get("/assets/{id}/content", apiAssetContent(state))
 	api.Get("/assets/{id}/versions", apiAssetVersions(state))
+	api.Get("/assets/{id}/versions/{version}/content", apiAssetVersionContent(state))
+	api.Post("/assets/{id}/versions/{version}/restore", apiWithCSRF(state, apiRestoreAssetVersion(state)))
 	api.Put("/assets/{id}/metadata", apiWithCSRF(state, apiUpdateAssetMetadata(state)))
 	api.Delete("/assets/{id}", apiWithCSRF(state, apiDeleteAsset(state)))
 	api.Get("/assets/{id}/thumb/{config}", apiAssetThumb(state))
