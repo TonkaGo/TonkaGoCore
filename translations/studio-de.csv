@@ -1271,3 +1271,9 @@ studio;assets.focus_hint_short;Klicken Sie auf das Bild, um den Fokuspunkt zu se
 studio;assets.restore_version;Diese Version wiederherstellen
 studio;assets.version_restored;Version als neue Version wiederhergestellt.
 studio;assets.no_versions;Noch keine Versionen.
+studio;assets.version_kind_upload;Upload
+studio;assets.version_kind_edit;Bildbearbeitung
+studio;assets.version_kind_restore;Wiederherstellung
+studio;assets.version_kind_replace;Ersetzung
+studio;assets.version_kind_copy;Kopie
+studio;assets.restore_version_confirm;Version {number} als neue aktuelle Version wiederherstellen?
