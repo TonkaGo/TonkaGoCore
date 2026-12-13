@@ -71,7 +71,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		}
 		layoutName := "site/layout.html"
 
-		view := previewDocumentView(r.Context(), state, access, document.Language, editables)
+		view := previewDocumentView(r.Context(), state, access, document.Language, editables, document)
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID":        document.ID,
@@ -195,7 +195,7 @@ func apiDocumentVersionPreview(state *service.AppState, templates *render.Templa
 			templateName = "site/pages/default.html"
 		}
 		layoutName := "site/layout.html"
-		view := previewDocumentView(r.Context(), state, access, document.Language, editables)
+		view := previewDocumentView(r.Context(), state, access, document.Language, editables, document)
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID":        document.ID,
@@ -287,7 +287,7 @@ func apiPreviewVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool)
 	return number, true
 }
 
-func previewDocumentView(ctx context.Context, state *service.AppState, access core.UserAccess, language string, rows []core.DocumentEditable) *render.DocumentView {
+func previewDocumentView(ctx context.Context, state *service.AppState, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document) *render.DocumentView {
 	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, true, state.Objects)
 	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))
 	view.SetTranslationRecorder(state.Settings.RecordTranslation)
@@ -308,6 +308,97 @@ func previewDocumentView(ctx context.Context, state *service.AppState, access co
 			return nil, fmt.Errorf("asset service unavailable")
 		}
 		return state.Assets.FolderAssets(ctx, access, id, recursive, kind)
+	})
+	view.SetPropertyResolver(func(ctx context.Context, key string) (*render.PropertyValue, error) {
+		if state.ElementExtras == nil {
+			return nil, fmt.Errorf("element extras unavailable")
+		}
+		if document == nil {
+			return nil, nil
+		}
+		admin := core.UserAccess{IsAdmin: true}
+		props, err := state.ElementExtras.ListProperties(ctx, admin, "document", document.ID, document.Path)
+		if err != nil {
+			return nil, err
+		}
+		var found *core.ElementProperty
+		for i := range props {
+			if props[i].Key == key {
+				found = &props[i]
+				break
+			}
+		}
+		if found == nil {
+			return nil, nil
+		}
+		value := &render.PropertyValue{
+			Key: found.Key, Type: found.Type, Data: found.Data, Inheritable: found.Inheritable,
+		}
+		id, ok := render.ParsePropertyID(found.Data)
+		if !ok {
+			return value, nil
+		}
+		value.ID = id
+		switch found.Type {
+		case "document":
+			target, err := state.Documents.Get(ctx, admin, id)
+			if err != nil || target == nil {
+				return value, nil
+			}
+			value.Path = target.Path
+			value.IsFolder = target.Type == core.DocumentTypeFolder
+			if value.IsFolder {
+				children, err := state.Documents.ListChildren(ctx, admin, id)
+				if err == nil {
+					for _, child := range children {
+						value.Children = append(value.Children, render.PropertyChild{
+							ID: child.ID, Key: child.Key, Path: child.Path, Type: child.Type, Published: child.Published,
+						})
+					}
+				}
+			}
+		case "asset":
+			if state.Assets == nil {
+				return value, nil
+			}
+			target, err := state.Assets.Get(ctx, admin, id)
+			if err != nil || target == nil {
+				return value, nil
+			}
+			value.Path = target.Path
+			value.IsFolder = target.Type == core.AssetTypeFolder
+			if value.IsFolder {
+				children, err := state.Assets.ListChildren(ctx, admin, id)
+				if err == nil {
+					for _, child := range children {
+						value.Children = append(value.Children, render.PropertyChild{
+							ID: child.ID, Key: child.Filename, Path: child.Path, Type: child.Type,
+						})
+					}
+				}
+			}
+		case "object":
+			if state.Objects == nil {
+				return value, nil
+			}
+			target, err := state.Objects.Get(ctx, admin, id)
+			if err != nil || target == nil {
+				return value, nil
+			}
+			value.Path = target.Path
+			value.IsFolder = target.Type == core.ObjectTypeFolder
+			if value.IsFolder {
+				children, err := state.Objects.ListChildren(ctx, admin, id)
+				if err == nil {
+					for _, child := range children {
+						value.Children = append(value.Children, render.PropertyChild{
+							ID: child.ID, Key: child.Key, Path: child.Path, Type: child.Type, Published: child.Published,
+						})
+					}
+				}
+			}
+		}
+		return value, nil
 	})
 	return view
 }
@@ -355,7 +446,7 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Brick-Typ nicht gefunden.", nil)
 			return
 		}
-		view := previewDocumentView(r.Context(), state, access, document.Language, nil)
+		view := previewDocumentView(r.Context(), state, access, document.Language, nil, document)
 		result, err := view.Editable().Brick(kind, request.Data)
 		if err != nil {
 			respondError(w, r, err)

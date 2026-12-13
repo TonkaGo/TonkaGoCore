@@ -22,6 +22,13 @@ func (v *DocumentView) Object() DocumentObjects { return DocumentObjects{v: v} }
 // Translation returns the translation namespace of the page view.
 func (v *DocumentView) Translation() DocumentTranslations { return DocumentTranslations{v: v} }
 
+// Property returns the resolved element property of the page view
+// ({{ .Doc.Property "key" }}), with reference targets and folder
+// children resolved for looping.
+func (v *DocumentView) Property(key string) (*PropertyValue, error) {
+	return v.property(key)
+}
+
 // Editable returns the editable namespace of a brick view.
 func (b *BrickDocumentView) Editable() BrickEditables { return BrickEditables{b: b} }
 
@@ -30,6 +37,12 @@ func (b *BrickDocumentView) Asset() BrickAssets { return BrickAssets{b: b} }
 
 // Object returns the object namespace of a brick view.
 func (b *BrickDocumentView) Object() DocumentObjects { return DocumentObjects{v: b.view} }
+
+// Property returns the resolved element property (brick view
+// shares the owning document's resolver).
+func (b *BrickDocumentView) Property(key string) (*PropertyValue, error) {
+	return b.view.property(key)
+}
 
 // Translation returns the translation namespace of a brick view.
 func (b *BrickDocumentView) Translation() DocumentTranslations {
