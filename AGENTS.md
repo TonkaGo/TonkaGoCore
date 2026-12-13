@@ -15,6 +15,16 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **DateTimePicker im Feld + Flip-Up (diese Sitzung):** Der
+  Picker öffnet jetzt **aus dem Eingabefeld selbst** (Klick/
+  Fokus aufs Feld, Kalender-Icon rechts *im* Feld wie bei
+  ReferenceCMS) — der separate Toggle-Button ist entfernt. Fehlt
+  unten Platz (< 340 px bis zum Viewport-Rand), klappt das
+  Popover nach **oben** auf, statt abgeschnitten zu werden
+  (`.opens-up`). Gilt für alle Einsatzorte (Zeitplan,
+  Objekt-Datumsfelder). Verifiziert: Typecheck + 133 Tests +
+  Build grün. Commits: Studio `f04f1f6`, Core `fdeb42e`.
+
 - **Globale Form-Elemente + Schedule-Versionen (diese Sitzung):**
   Alle Form-Elemente als globale Studio-Komponenten
   **ohne Funktionsverlust** (gleiche Props/Attribute wie nativ):
