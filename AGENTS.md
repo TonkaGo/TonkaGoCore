@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Reference-Drag&Drop final gefixt (diese Sitzung):** Ursache,
+  warum Baum-Drops in properties (`document`/`asset`/`object`)
+  nicht übernommen wurden: Der Window-Listener rief die
+  **veraltete `choose`-Closure** vom Mount auf (`references`/
+  `emit` eingefroren) — der Drop verpuffte. Jetzt hält
+  `chooseRef` immer die frischeste Closure; `dragover` meldet
+  innerhalb der Host-Zelle (`closest("td")`) auch bei
+  Typ-Mismatch `preventDefault` + `dropEffect`, sodass der
+  Drop sicher ankommt (Mismatch → Toast). Neuer
+  Vertragstest `tests/reference-drop.test.tsx` (136 Tests).
+  Verifiziert: Typecheck + 136 Tests + Build grün. Commits:
+  Studio `a3078d8`, Core `ba10e6f`. Live-Klick-Test im
+  geteilten Browser nicht möglich (Login ohne Session) —
+  bitte im Studio gegenprüfen (Seite in `document`-Property
+  ziehen → Chip + Staging-Leiste, dann Speichern).
+
 - **Abhängigkeiten im Pimcore-Stil (diese Sitzung):** Die
   Abhängigkeits-Ansicht ist jetzt zweispaltig wie im
   Referenzbild: links **Benötigt** (was das Element verwendet),
