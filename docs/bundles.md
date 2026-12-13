@@ -9,6 +9,12 @@ wiederverwendbare Funktionalität gehört in eigene Repos
 Core-/Studio-Änderung**: alles läuft über die öffentliche API des
 Root-Pakets `tonkago` und des Pakets `github.com/tonkago/tonkago/bundle`.
 
+> **Bundle-Integration ins Studio:** Wie ein Bundle seine Funktionen
+> deklarativ ins Studio einhängt (Tabs, Menüs, Aktionen, Widgets) —
+> inklusive Endpunkt-Vertrag, Beispielen und Sicherheitsregeln —
+> beschreibt die Entwickler-Anleitung
+> [bundle-integration.md](bundle-integration.md).
+
 ## Registrierung
 
 ```go
@@ -53,6 +59,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session) |
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen (Versionen teilen den Core-Versionraum) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
+| `tonkago.IntegrationProvider` | Deklarative Studio-Integration (`Integration()`): Tabs, Navigation, Kontextmenüs, Editor-/WYSIWYG-Aktionen, Feld-Widgets — der Host generiert das Studio-Modul (siehe Abschnitt unten) |
 
 **Sicherheit der Bundles:** Bundles laufen ausschliesslich über die permission-gescopeten Host-APIs (Manifest-`Permissions` werden im Studio und an den Routen geprüft); sie importieren keine Core-Interna (`internal/store`, `internal/service`, `internal/admin`) und erhalten keine Session-, Passwort- oder Store-Zugriffe. Neue Login-Methoden (OIDC, Passkeys, E-Mail-Code) stehen Bundles nicht offen — Auth bleibt Kernverantwortung; Bundles dürfen sich per `bundle.Host.Can` auf Rechte prüfen, aber keine eigenen Auth-Flows bauen.
 
@@ -82,6 +89,66 @@ gemeldet — die API antwortet dann mit 409 und der Hook-Nachricht.
 `Observe: true` macht einen Hook zum `After`-Hook: best-effort, Fehler
 werden nur geloggt. Versions-Wiederherstellung zählt als `save`,
 Papierkorb-Restore als `create`, Systemaktionen tragen `UserID 0`.
+
+## Deklarative Studio-Integration (`tonkago.Integration`)
+
+Statt ein eigenes Studio-JS zu schreiben, deklariert ein Bundle in
+Go, wie es im Studio erscheinen soll. Der Host generiert daraus das
+native Studio-Modul (`StudioModuleJS`, vom Host unter
+`/admin/plugins/<key>/integration-module.js` ausgeliefert — hinter
+derselben Plugin-Guard-Pipeline) und lädt es wie jedes Bundle-Modul.
+Ein handgeschriebenes `StudioModule` gewinnt weiterhin; beides darf
+kombiniert werden.
+
+```go
+func (b *bundle) Integration() tonkago.Integration {
+	return tonkago.Integration{
+		Tabs: []tonkago.TabSpec{{
+			Kind: "ai-translate", Title: "Übersetzung", Route: "/translate",
+		}},
+		ContextMenus: []tonkago.ElementActionSpec{{
+			Key: "translate-page", Label: "Seite übersetzen",
+			Icon: "translate", OnlyKinds: []string{tonkago.IntegrationKindDocument},
+			ActionEndpoint: "/actions/translate-page",
+		}},
+		EditorActions: []tonkago.ElementActionSpec{{
+			Key: "ai-check", Label: "KI-Prüfung",
+			ActionEndpoint: "/actions/check",
+		}},
+		WysiwygActions: []tonkago.WysiwygActionSpec{{
+			Key: "rewrite", Label: "Umschreiben", Icon: "auto_awesome",
+			ActionEndpoint: "/actions/rewrite",
+		}},
+		FieldWidgets: []tonkago.FieldWidgetSpec{{
+			FieldType: "demo_color", Widget: "select",
+		}},
+	}
+}
+```
+
+Vertrag aller Aktionen: Das generierte Modul POSTet JSON an
+`ActionEndpoint` (relativ zum Plugin-Prefix, also
+`/admin/plugins/<key><endpoint>`) — mit Session-Cookie und
+`X-CSRF-Token` wie die Studio-API. Kontextmenü/Editor erhalten
+`{kind, id, key, path, type}`, die WYSIWYG-Leiste
+`{text, selection, field}`. Geantwortet wird JSON:
+`{message}` zeigt einen Toast (reiner Text, gekürzt), `{text}` ist
+der WYSIWYG-Ersatz. Die Plugin-Guard prüft vor jedem Aufruf Session,
+Passwort-Stempel, CSRF und Manifest-Permissions.
+
+**Sicherheit der Schnittstelle:** `Integration.Validate()` läuft beim
+Start und lehnt ungültige Deklarationen ab — Schlüssel nur als
+Bezeichner, Endpunkte nur als same-origin relative Pfade innerhalb
+des Plugin-Prefixes (keine fremden Hosts, keine `..`-Traversals),
+Labels als begrenzter Klartext. Das generierte JS escapt
+HTML-Zeichen im Payload (`</script>`-Ausbruch unmöglich), Feld-
+Widgets sind eine geschlossene Menge (`select/text/textarea/
+checkbox/number`), und WYSIWYG-Rückgaben des Bundles durchlaufen
+vor dem Einfügen den serverseitigen Allowlist-Sanitizer
+(`tonkago.SanitizeIntegrationHTML`) — Skripte, Event-Handler und
+`javascript:`-URLs werden entfernt, auch wenn ein Bundle sie
+liefert. Der Studio-Loader importiert zudem nur Module, deren Pfad
+same-origin im Plugin-Prefix bleibt.
 
 ## Eigene Objekt-Feldtypen
 

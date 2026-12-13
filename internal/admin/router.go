@@ -43,6 +43,11 @@ type PluginRegistration struct {
 	Permissions  []string               `json:"permissions,omitempty"`
 	StudioModule string                 `json:"studio_module,omitempty"`
 	Handler      http.Handler           `json:"-"`
+	// IntegrationJS, when set, is served by the host itself at
+	// StudioModule (generated declarative module, tonkago
+	// IntegrationProvider) instead of delegating to the bundle
+	// handler — bundle code never supplies this text.
+	IntegrationJS string `json:"-"`
 }
 
 // Session keys used by the handlers.
@@ -103,6 +108,16 @@ func Router(state *service.AppState, templates *render.TemplateEngine, plugins .
 			// Plugin pages render HTML inside the studio: same-origin
 			// framing only.
 			w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+			// Generated declarative integration module: served by
+			// the host behind the same guard (session + stamp +
+			// CSRF for writes + manifest permissions), never by
+			// bundle handler code.
+			if plugin.IntegrationJS != "" && plugin.StudioModule != "" && r.URL.Path == prefix+plugin.StudioModule {
+				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+				w.Header().Set("Cache-Control", "no-store")
+				_, _ = w.Write([]byte(plugin.IntegrationJS))
+				return
+			}
 			plugin.Handler.ServeHTTP(w, r)
 		})
 		mux.Handle(prefix, protected)
