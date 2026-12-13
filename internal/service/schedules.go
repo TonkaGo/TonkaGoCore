@@ -19,8 +19,13 @@ const (
 	ScheduleKindDocument = "document"
 	ScheduleKindObject   = "object"
 
-	ScheduleActionPublish   = "publish"
-	ScheduleActionUnpublish = "unpublish"
+	// ReferenceCMS-style schedule actions: publish/unpublish the latest
+	// working state, delete the element, or publish a pinned
+	// version (version_number required).
+	ScheduleActionPublish        = "publish"
+	ScheduleActionUnpublish      = "unpublish"
+	ScheduleActionDelete         = "delete"
+	ScheduleActionPublishVersion = "publish_version"
 )
 
 // ScheduleStore is the persistence the service needs.
@@ -53,7 +58,11 @@ func validScheduleKind(kind string) bool {
 
 // validScheduleAction reports whether the action is known.
 func validScheduleAction(action string) bool {
-	return action == ScheduleActionPublish || action == ScheduleActionUnpublish
+	switch action {
+	case ScheduleActionPublish, ScheduleActionUnpublish, ScheduleActionDelete, ScheduleActionPublishVersion:
+		return true
+	}
+	return false
 }
 
 // List returns the schedules of an element (view right required).
@@ -86,6 +95,9 @@ func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userI
 	if versionNumber != nil && *versionNumber < 1 {
 		return store.Schedule{}, fmt.Errorf("%w: Versionsnummer muss positiv sein", core.ErrInvalid)
 	}
+	if action == ScheduleActionPublishVersion && versionNumber == nil {
+		return store.Schedule{}, fmt.Errorf("%w: Aktion publish_version braucht eine Versionsnummer", core.ErrInvalid)
+	}
 	return s.store.Insert(ctx, kind, id, action, scheduledAt, &userID, versionNumber)
 }
 
@@ -103,6 +115,9 @@ func (s *ScheduleService) Update(ctx context.Context, access core.UserAccess, ki
 	}
 	if versionNumber != nil && *versionNumber < 1 {
 		return store.Schedule{}, fmt.Errorf("%w: Versionsnummer muss positiv sein", core.ErrInvalid)
+	}
+	if action == ScheduleActionPublishVersion && versionNumber == nil {
+		return store.Schedule{}, fmt.Errorf("%w: Aktion publish_version braucht eine Versionsnummer", core.ErrInvalid)
 	}
 	if err := s.requireElementRight(ctx, access, kind, id, core.RightSave); err != nil {
 		return store.Schedule{}, err
@@ -176,6 +191,14 @@ func (s *ScheduleService) execute(ctx context.Context, access core.UserAccess, s
 // draft editables preferred with live fallback) or unpublishes.
 func (s *ScheduleService) executeDocument(ctx context.Context, access core.UserAccess, userID int64, schedule store.Schedule) error {
 	switch schedule.Action {
+	case ScheduleActionDelete:
+		return s.documents.Delete(ctx, access, schedule.ElementID)
+	case ScheduleActionPublishVersion:
+		if schedule.VersionNumber == nil {
+			return fmt.Errorf("publish_version ohne Versionsnummer")
+		}
+		_, err := s.documents.PublishVersion(ctx, access, userID, schedule.ElementID, int(*schedule.VersionNumber))
+		return err
 	case ScheduleActionPublish:
 		if schedule.VersionNumber != nil {
 			_, err := s.documents.PublishVersion(ctx, access, userID, schedule.ElementID, int(*schedule.VersionNumber))
@@ -223,6 +246,17 @@ func (s *ScheduleService) executeObject(ctx context.Context, access core.UserAcc
 		baseVersion = int(*schedule.VersionNumber)
 	}
 	switch schedule.Action {
+	case ScheduleActionDelete:
+		return s.objects.Delete(ctx, access, schedule.ElementID)
+	case ScheduleActionPublishVersion:
+		if schedule.VersionNumber == nil {
+			return fmt.Errorf("publish_version ohne Versionsnummer")
+		}
+		if object.Published {
+			return nil // already in the target state
+		}
+		_, err = s.objects.Publish(ctx, access, userID, schedule.ElementID, baseVersion)
+		return err
 	case ScheduleActionPublish:
 		if object.Published {
 			return nil // already in the target state

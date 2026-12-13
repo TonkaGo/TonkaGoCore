@@ -1201,3 +1201,6 @@ studio;schedule.archived;Archiviert
 studio;schedule.clear_archive;Alle bereinigen
 studio;schedule.archive_empty;Noch keine archivierten Einträge.
 studio;schedule.archive_cleared;Archiv bereinigt.
+studio;schedule.delete_action;Löschen
+studio;schedule.publish_version;Version veröffentlichen
+studio;schedule.version_required;Bitte eine Version für „Version veröffentlichen“ auswählen.
