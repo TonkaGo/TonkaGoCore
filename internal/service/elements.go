@@ -492,10 +492,14 @@ func (s *ElementExtrasService) AddNote(ctx context.Context, access core.UserAcce
 	}
 	noteType := strings.TrimSpace(note.Type)
 	if noteType == "" {
-		noteType = "note"
+		noteType = "notice"
 	}
-	if noteType != "note" && noteType != "event" {
-		return core.ElementNote{}, &ValidationError{Message: "Notiz-Typ muss note oder event sein.", Fields: map[string][]string{"type": {noteType}}}
+	// ReferenceCMS-style note types plus the legacy values (note/event
+	// still accepted so existing clients keep working).
+	switch noteType {
+	case "content", "seo", "warning", "notice", "event", "note", "source":
+	default:
+		return core.ElementNote{}, &ValidationError{Message: "Notiz-Typ muss content, seo, warning, notice oder event sein.", Fields: map[string][]string{"type": {noteType}}}
 	}
 	if strings.TrimSpace(note.Title) == "" && strings.TrimSpace(note.Description) == "" {
 		return core.ElementNote{}, &ValidationError{Message: "Titel oder Beschreibung fehlt.", Fields: map[string][]string{"title": {"required"}}}

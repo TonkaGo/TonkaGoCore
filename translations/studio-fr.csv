@@ -1210,3 +1210,11 @@ studio;dependencies.open_column;Ouvrir
 studio;dependencies.open_element;Ouvrir {path}
 studio;dependencies.total_entries;Total : {count} entrées
 studio;dependencies.per_page;par page
+studio;notes.title;Notes et événements
+studio;notes.new_note;Nouvelle note
+studio;notes.type;Type
+studio;notes.type_select;Sélection
+studio;notes.note_title;Titre
+studio;notes.description;Description
+studio;notes.delete;Supprimer la note
+studio;notes.none;Aucune note pour le moment.
