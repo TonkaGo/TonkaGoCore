@@ -1,0 +1,84 @@
+package tonkago
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestIntegrationValidateAcceptsSameOriginDeclaration(t *testing.T) {
+	in := Integration{
+		Tabs:           []TabSpec{{Kind: "ai-translate", Title: "Translate", Route: "/translate"}},
+		ContextMenus:   []ElementActionSpec{{Key: "translate-page", Label: "Seite übersetzen", ActionEndpoint: "/actions/translate-page", OnlyKinds: []string{IntegrationKindDocument}}},
+		WysiwygActions: []WysiwygActionSpec{{Key: "rewrite", Label: "Umschreiben", ActionEndpoint: "/actions/rewrite"}},
+		FieldWidgets:   []FieldWidgetSpec{{FieldType: "demo_color", Widget: "select"}},
+	}
+	if err := in.Validate(); err != nil {
+		t.Fatalf("valid integration rejected: %v", err)
+	}
+}
+
+func TestIntegrationValidateRejectsForeignEndpoints(t *testing.T) {
+	cases := []Integration{
+		{Tabs: []TabSpec{{Kind: "x", Title: "X", Route: "https://evil.example/x"}}},
+		{Tabs: []TabSpec{{Kind: "x", Title: "X", Route: "//evil.example/x"}}},
+		{ContextMenus: []ElementActionSpec{{Key: "a", Label: "A", ActionEndpoint: "/../admin/users"}}},
+		{WysiwygActions: []WysiwygActionSpec{{Key: "a", Label: "A", ActionEndpoint: "javascript:alert(1)"}}},
+		{EditorActions: []ElementActionSpec{{Key: "a", Label: "A", ActionEndpoint: "/x#frag"}}},
+	}
+	for i, in := range cases {
+		if err := in.Validate(); err == nil {
+			t.Fatalf("case %d: foreign endpoint accepted", i)
+		}
+	}
+}
+
+func TestIntegrationValidateRejectsDuplicateKeysAndBadKinds(t *testing.T) {
+	dup := Integration{ContextMenus: []ElementActionSpec{
+		{Key: "a", Label: "A", ActionEndpoint: "/a"},
+		{Key: "a", Label: "B", ActionEndpoint: "/b"},
+	}}
+	if err := dup.Validate(); err == nil {
+		t.Fatal("duplicate action keys accepted")
+	}
+	badKind := Integration{ContextMenus: []ElementActionSpec{{Key: "a", Label: "A", ActionEndpoint: "/a", Kind: "user"}}}
+	if err := badKind.Validate(); err == nil {
+		t.Fatal("invalid element kind accepted")
+	}
+	badWidget := Integration{FieldWidgets: []FieldWidgetSpec{{FieldType: "x", Widget: "script"}}}
+	if err := badWidget.Validate(); err == nil {
+		t.Fatal("unknown widget kind accepted")
+	}
+}
+
+func TestStudioModuleJSEscapesBundleKey(t *testing.T) {
+	js := StudioModuleJS("ai</script><script>alert(1)", Integration{})
+	if strings.Contains(js, "</script>") {
+		t.Fatal("bundle key broke out of the script context")
+	}
+	if !strings.Contains(js, "invalid integration") {
+		t.Fatalf("invalid key not refused: %q", js)
+	}
+}
+
+func TestStudioModuleJSEscapesPayload(t *testing.T) {
+	in := Integration{
+		ContextMenus: []ElementActionSpec{{Key: "x", Label: "A </script>", ActionEndpoint: "/a"}},
+	}
+	js := StudioModuleJS("ai", in)
+	if strings.Contains(js, "</script>") {
+		t.Fatal("label broke out of the script context")
+	}
+	if !strings.Contains(js, "\\u003c/script\\u003e") {
+		t.Fatalf("expected escaped payload, got: %s", js[:400])
+	}
+}
+
+func TestSanitizeIntegrationHTMLStripsScripts(t *testing.T) {
+	out := SanitizeIntegrationHTML(`<p onclick="alert(1)">Hi</p><script>alert(2)</script><a href="javascript:alert(3)">x</a>`)
+	if strings.Contains(out, "script") || strings.Contains(out, "onclick") || strings.Contains(out, "javascript:") {
+		t.Fatalf("unsafe HTML survived: %s", out)
+	}
+	if !strings.Contains(out, "<p>Hi</p>") {
+		t.Fatalf("safe markup lost: %s", out)
+	}
+}

@@ -1,0 +1,454 @@
+package tonkago
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/tonkago/tonkago/internal/core/htmlsan"
+)
+
+// This file is the flexible bundle-to-studio integration interface
+// (ARCHITECTURE.md §Erweiterbarkeit): a bundle declares, in Go, how
+// it wants to appear inside the studio — navigation, native tabs,
+// tree context-menu entries, field widgets, editor-toolbar and
+// WYSIWYG actions, and API-backed element actions. Everything stays
+// in the bundle: the host derives the studio module JS from the
+// declaration (StudioModuleJS) and serves it, so bundles never
+// hand-write SDK wiring again, and several bundles can register
+// side by side through the same contract.
+//
+// Two registration styles compose freely:
+//   - Declarative (this file): Integration() on the manifest; the
+//     host generates the module. Actions call the bundle's own admin
+//     endpoints with the studio session (same-origin, CSRF token
+//     from /auth/me), so all logic remains in bundle Go code.
+//   - Native module (BundleManifest.StudioModule): a bundle that
+//     needs full custom React (sdk.registerTab etc.) keeps its own
+//     JS. Both may be used by one bundle; generated code runs first.
+
+// IntegrationKind values for ElementActionSpec.Kind.
+const (
+	IntegrationKindDocument = "document"
+	IntegrationKindObject   = "object"
+	IntegrationKindAsset    = "asset"
+)
+
+// Integration is the declarative studio integration of one bundle.
+type Integration struct {
+	// Tabs are native workspace tabs. Each tab renders an iframe of
+	// the bundle's own admin page (TabSpec.Route, relative to the
+	// plugin prefix) inside a studio tab — no custom JS needed.
+	Tabs []TabSpec `json:"tabs,omitempty"`
+	// Nav mirrors native tabs into the extensions navigation.
+	// Entries with Module set open the named tab.
+	Nav []NavSpec `json:"nav,omitempty"`
+	// ContextMenus add right-click entries to the three trees.
+	// ActionEndpoint (relative to the plugin prefix, e.g.
+	// "/actions/translate-page") is POSTed JSON
+	// {kind,id,key,path,type} with the session + CSRF header; the
+	// bundle answers and the studio shows toast feedback.
+	ContextMenus []ElementActionSpec `json:"context_menus,omitempty"`
+	// EditorActions appear in the document/object editor header
+	// ("Mehr" area of the action footer). Same endpoint contract.
+	EditorActions []ElementActionSpec `json:"editor_actions,omitempty"`
+	// WysiwygActions appear in the shared rich-text toolbar of the
+	// studio object/document editors. The endpoint receives
+	// {text,selection,field} and answers {text} (replacement).
+	WysiwygActions []WysiwygActionSpec `json:"wysiwyg_actions,omitempty"`
+	// FieldWidgets override the editor widget of one field type
+	// (kind = field type name). Widget is a small declarative
+	// renderer: "select" (options from the field), "text",
+	// "textarea", "checkbox", "number". Rich custom widgets stay
+	// available through the native studio module.
+	FieldWidgets []FieldWidgetSpec `json:"field_widgets,omitempty"`
+}
+
+// TabSpec is one native studio tab backed by a bundle admin page.
+type TabSpec struct {
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+	// Route is the bundle admin path rendered in an iframe,
+	// relative to the plugin prefix (e.g. "/translate").
+	Route string `json:"route"`
+	Icon  string `json:"icon,omitempty"`
+}
+
+// NavSpec mirrors a tab (or external route) into studio navigation.
+type NavSpec struct {
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Icon    string `json:"icon,omitempty"`
+	Module  string `json:"module,omitempty"`
+	Route   string `json:"route,omitempty"`
+	Parent  string `json:"parent,omitempty"`
+	Sidebar bool   `json:"sidebar,omitempty"`
+	// ReplacesPlugin hides the bundle's iframe navigation entries
+	// while this entry is registered — the bundle shows one native
+	// entry instead of duplicating its manifest menu.
+	ReplacesPlugin string `json:"replaces_plugin,omitempty"`
+}
+
+// ElementActionSpec is one API-backed action on a tree node or in an
+// editor header. OnlyKinds restricts it to element kinds
+// ("document"/"object"/"asset"); empty means all three.
+type ElementActionSpec struct {
+	Key            string   `json:"key"`
+	Label          string   `json:"label"`
+	Icon           string   `json:"icon,omitempty"`
+	Kind           string   `json:"kind,omitempty"`
+	OnlyKinds      []string `json:"only_kinds,omitempty"`
+	ActionEndpoint string   `json:"action_endpoint"`
+}
+
+// WysiwygActionSpec is one rich-text toolbar action.
+type WysiwygActionSpec struct {
+	Key            string `json:"key"`
+	Label          string `json:"label"`
+	Icon           string `json:"icon,omitempty"`
+	ActionEndpoint string `json:"action_endpoint"`
+}
+
+// FieldWidgetSpec declares the widget of one field type.
+type FieldWidgetSpec struct {
+	FieldType string `json:"field_type"`
+	Widget    string `json:"widget"`
+}
+
+// IntegrationProvider is an optional Bundle extension point: bundles
+// implementing it contribute their declarative studio integration.
+type IntegrationProvider interface {
+	Integration() Integration
+}
+
+// integrationModulePath is the well-known studio module path the host
+// serves for declarative integrations (see app.go).
+const integrationModulePath = "/integration-module.js"
+
+// Allowed integration field-widget kinds (closed set; anything else
+// is refused so a bundle cannot inject arbitrary renderers).
+var integrationFieldWidgets = map[string]bool{
+	"select": true, "text": true, "textarea": true, "checkbox": true, "number": true,
+}
+
+func validIntegrationKey(key string) bool {
+	if key == "" || len(key) > 64 {
+		return false
+	}
+	for _, r := range key {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '-' || r == '_' || r == '.':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// validRelativeEndpoint reports whether an action/tab endpoint stays
+// inside the bundle plugin prefix: it must be a same-origin relative
+// path without scheme, host, fragment or traversal. This prevents a
+// declarative integration from pointing the studio (and its session
+// cookies) at an attacker-controlled origin.
+func validRelativeEndpoint(endpoint string) bool {
+	if endpoint == "" || len(endpoint) > 256 {
+		return false
+	}
+	if !strings.HasPrefix(endpoint, "/") || strings.HasPrefix(endpoint, "//") {
+		return false
+	}
+	if strings.Contains(endpoint, "#") || strings.Contains(endpoint, "\\") || strings.Contains(endpoint, "..") {
+		return false
+	}
+	if strings.Contains(endpoint, "://") {
+		return false
+	}
+	for _, r := range endpoint {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+func validIntegrationLabel(label string) bool {
+	if label == "" || !utf8.ValidString(label) || len(label) > 120 {
+		return false
+	}
+	for _, r := range label {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// Validate checks one integration declaration. The host refuses an
+// invalid declaration at startup rather than breaking the studio.
+// Security invariants: keys are plain identifiers, endpoints are
+// same-origin relative paths inside the plugin prefix, labels are
+// bounded plain text (the studio renders them as text, never HTML).
+func (in Integration) Validate() error {
+	kinds := map[string]bool{}
+	for _, tab := range in.Tabs {
+		if !validIntegrationKey(tab.Kind) || !validIntegrationLabel(tab.Title) || !validRelativeEndpoint(tab.Route) {
+			return fmt.Errorf("integration: tab needs a valid kind, label and same-origin route")
+		}
+		if kinds[tab.Kind] {
+			return fmt.Errorf("integration: duplicate tab kind %q", tab.Kind)
+		}
+		kinds[tab.Kind] = true
+	}
+	for _, nav := range in.Nav {
+		if !validIntegrationKey(nav.Key) || !validIntegrationLabel(nav.Label) {
+			return fmt.Errorf("integration: nav entry needs a valid key and label")
+		}
+		if nav.Module == "" && nav.Route == "" {
+			return fmt.Errorf("integration: nav %q needs module or route", nav.Key)
+		}
+		if nav.Route != "" && !validRelativeEndpoint(nav.Route) {
+			return fmt.Errorf("integration: nav %q route must be a same-origin relative path", nav.Key)
+		}
+		if nav.Module != "" && !validIntegrationKey(nav.Module) {
+			return fmt.Errorf("integration: nav %q module must be a plain identifier", nav.Key)
+		}
+	}
+	actionKeys := map[string]bool{}
+	for _, group := range [][]ElementActionSpec{in.ContextMenus, in.EditorActions} {
+		for _, action := range group {
+			if !validIntegrationKey(action.Key) || !validIntegrationLabel(action.Label) || !validRelativeEndpoint(action.ActionEndpoint) {
+				return fmt.Errorf("integration: element action needs a valid key, label and same-origin endpoint")
+			}
+			if actionKeys[action.Key] {
+				return fmt.Errorf("integration: duplicate element action key %q", action.Key)
+			}
+			actionKeys[action.Key] = true
+			kindOK := func(k string) bool {
+				return k == IntegrationKindDocument || k == IntegrationKindObject || k == IntegrationKindAsset
+			}
+			if action.Kind != "" && !kindOK(action.Kind) {
+				return fmt.Errorf("integration: element action %q has invalid kind %q", action.Key, action.Kind)
+			}
+			for _, k := range action.OnlyKinds {
+				if !kindOK(k) {
+					return fmt.Errorf("integration: element action %q has invalid only_kinds entry %q", action.Key, k)
+				}
+			}
+		}
+	}
+	for _, action := range in.WysiwygActions {
+		if !validIntegrationKey(action.Key) || !validIntegrationLabel(action.Label) || !validRelativeEndpoint(action.ActionEndpoint) {
+			return fmt.Errorf("integration: wysiwyg action needs a valid key, label and same-origin endpoint")
+		}
+	}
+	for _, widget := range in.FieldWidgets {
+		if !validIntegrationKey(widget.FieldType) || !integrationFieldWidgets[widget.Widget] {
+			return fmt.Errorf("integration: field widget needs a valid field_type and an allowed widget kind")
+		}
+	}
+	return nil
+}
+
+// SanitizeIntegrationHTML runs a bundle-returned WYSIWYG replacement
+// through the same allowlist sanitizer as user rich text before the
+// studio inserts it into the editor. Bundle answers never reach the
+// DOM unsanitized (scripts, handlers and unsafe URLs are stripped
+// server-side, where the bundle cannot bypass it).
+func SanitizeIntegrationHTML(raw string) string {
+	return htmlsan.Sanitize(raw)
+}
+
+// StudioModuleJS renders the declarative integration as the bundle's
+// native studio module (init(sdk)). Generated code is stable and
+// minimal: it only calls sdk registration + fetch helpers defined
+// here, so every bundle behaves identically and stays debuggable.
+//
+// Security: the bundle key is validated as a plain identifier and
+// the payload is JSON-encoded with HTML-sensitive characters escaped
+// (see jsonHTMLEscape), so a declaration can never break out of the
+// script context (no `</script>`, no line-terminator injection).
+// Endpoints were validated to stay inside the plugin prefix; the
+// generated fetches are same-origin POSTs carrying the studio
+// session cookie and the CSRF token — the plugin guard (session,
+// password stamp, CSRF, manifest permissions) still applies to
+// every bundle endpoint.
+func StudioModuleJS(key string, in Integration) string {
+	if !validIntegrationKey(key) {
+		return "// invalid integration: invalid bundle key\n"
+	}
+	if err := in.Validate(); err != nil {
+		return "// invalid integration: " + strings.ReplaceAll(err.Error(), "\n", " ") + "\n"
+	}
+	payload, err := json.Marshal(in)
+	if err != nil {
+		return "// invalid integration: " + strings.ReplaceAll(err.Error(), "\n", " ") + "\n"
+	}
+	var b strings.Builder
+	b.WriteString("// Generated by tonkago StudioModuleJS for bundle " + key + ".\n")
+	b.WriteString("const INTEGRATION_KEY = " + strconv.Quote(key) + ";\n")
+	b.WriteString("// Declarative integration (integration.go): tabs/nav/context menus/\n")
+	b.WriteString("// editor + wysiwyg actions/field widgets. Logic stays in the bundle.\n")
+	b.WriteString("const INTEGRATION = ")
+	b.WriteString(jsonHTMLEscape(payload))
+	b.WriteString(";\n")
+	b.WriteString(generatedModuleJS)
+	return b.String()
+}
+
+// jsonHTMLEscape escapes the characters that could terminate a
+// script element or a JS line: <, >, & and the JS line separators
+// U+2028/U+2029. The result stays valid JSON.
+func jsonHTMLEscape(payload []byte) string {
+	var b strings.Builder
+	for _, r := range string(payload) {
+		switch r {
+		case '<':
+			b.WriteString("\\u003c")
+		case '>':
+			b.WriteString("\\u003e")
+		case '&':
+			b.WriteString("\\u0026")
+		case ' ':
+			b.WriteString("\\u2028")
+		case ' ':
+			b.WriteString("\\u2029")
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+const generatedModuleJS = `
+function base() {
+  return "/admin/plugins/" + INTEGRATION_KEY;
+}
+async function csrf() {
+  try {
+    const res = await fetch("/admin/api/v1/auth/me", { credentials: "same-origin" });
+    const body = await res.json();
+    return body.csrf_token || body.csrfToken || "";
+  } catch { return ""; }
+}
+function toastText(sdk, value, kind) {
+  // Bundle text is always shown as plain text (never HTML) and
+  // bounded, so a compromised bundle answer cannot inject markup
+  // into the studio or flood it with huge messages.
+  const raw = typeof value === "string" ? value : "";
+  const text = raw.slice(0, 300).replace(/[<>"'&]/g, "");
+  sdk.toast(text || "OK", kind);
+}
+async function postJSON(path, payload) {
+  const token = await csrf();
+  const res = await fetch(base() + path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(token ? { "X-CSRF-Token": token } : {}) },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = typeof body.message === "string" ? body.message
+      : typeof body.error === "string" ? body.error
+      : ("HTTP " + res.status);
+    throw new Error(message.slice(0, 300));
+  }
+  return body;
+}
+function kindOf(spec) { return spec.kind || (spec.only_kinds && spec.only_kinds[0]) || ""; }
+export function init(sdk) {
+  const h = sdk.h;
+  for (const tab of INTEGRATION.tabs || []) {
+    sdk.registerTab({
+      kind: tab.kind,
+      title: tab.title,
+      render() {
+        return h("iframe", {
+          src: base() + tab.route,
+          title: tab.title,
+          style: { width: "100%", height: "100%", minHeight: "70vh", border: 0, background: "#fff" },
+        });
+      },
+    });
+  }
+  for (const nav of INTEGRATION.nav || []) {
+    const entry = { key: nav.key, label: nav.label, parent: nav.parent || "extensions" };
+    if (nav.icon) entry.icon = nav.icon;
+    if (nav.sidebar) entry.sidebar = true;
+    if (nav.replaces_plugin) entry.replacesPlugin = nav.replaces_plugin;
+    if (nav.module) entry.module = nav.module;
+    else if (nav.route) entry.module = ""; // route-only entries use manifest nav
+    if (entry.module) sdk.registerNav(entry);
+  }
+  for (const action of INTEGRATION.context_menus || []) {
+    const kinds = action.only_kinds && action.only_kinds.length
+      ? action.only_kinds
+      : (action.kind ? [action.kind] : ["document", "object", "asset"]);
+    for (const kind of kinds) {
+      sdk.registerContextMenu({
+        kind,
+        label: action.label,
+        action(node) {
+          postJSON(action.action_endpoint, { kind: node.type || kind, id: node.id, key: node.key, path: node.path, type: node.type })
+            .then((res) => toastText(sdk, res.message || res.error || action.label + " erledigt", res.error ? "error" : "success"))
+            .catch((err) => toastText(sdk, String(err.message || err), "error"));
+        },
+      });
+    }
+  }
+  for (const action of INTEGRATION.editor_actions || []) {
+    const kinds = action.only_kinds && action.only_kinds.length
+      ? action.only_kinds
+      : (action.kind ? [action.kind] : ["document", "object"]);
+    for (const kind of kinds) {
+      sdk.registerEditorAction({
+        kind,
+        key: action.key,
+        label: action.label,
+        icon: action.icon,
+        action(node) {
+          return postJSON(action.action_endpoint, { kind: node.type || kind, id: node.id, key: node.key, path: node.path })
+            .then((res) => toastText(sdk, res.message || res.error || action.label + " erledigt", res.error ? "error" : "success"))
+            .catch((err) => toastText(sdk, String(err.message || err), "error"));
+        },
+      });
+    }
+  }
+  for (const action of INTEGRATION.wysiwyg_actions || []) {
+    sdk.registerWysiwygAction({
+      key: action.key,
+      label: action.label,
+      icon: action.icon || "auto_awesome",
+      run(input) {
+        return postJSON(action.action_endpoint, input).then((res) => res.text);
+      },
+    });
+  }
+  const widgets = {
+    select(field, value, onChange) {
+      const options = [""].concat((field && field.options) || []);
+      return h("select", { value: value ?? "", onChange: (e) => onChange(e.target.value) },
+        options.map((option) => h("option", { key: option, value: option }, option || "–")));
+    },
+    text(field, value, onChange) {
+      return h("input", { type: "text", value: value ?? "", onChange: (e) => onChange(e.target.value) });
+    },
+    textarea(field, value, onChange) {
+      return h("textarea", { value: value ?? "", onChange: (e) => onChange(e.target.value) });
+    },
+    checkbox(field, value, onChange) {
+      return h("input", { type: "checkbox", checked: value === "true" || value === true, onChange: (e) => onChange(e.target.checked ? "true" : "") });
+    },
+    number(field, value, onChange) {
+      return h("input", { type: "number", value: value ?? "", onChange: (e) => onChange(e.target.value) });
+    },
+  };
+  for (const spec of INTEGRATION.field_widgets || []) {
+    const widget = widgets[spec.widget];
+    if (widget) sdk.registerFieldWidget(spec.field_type, widget);
+  }
+}
+`
