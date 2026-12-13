@@ -1271,3 +1271,9 @@ studio;assets.focus_hint_short;Click on the image to place the focus point.
 studio;assets.restore_version;Restore this version
 studio;assets.version_restored;Version restored as a new version.
 studio;assets.no_versions;No versions yet.
+studio;assets.version_kind_upload;Upload
+studio;assets.version_kind_edit;Image edit
+studio;assets.version_kind_restore;Restore
+studio;assets.version_kind_replace;Replacement
+studio;assets.version_kind_copy;Copy
+studio;assets.restore_version_confirm;Restore version {number} as the new current version?

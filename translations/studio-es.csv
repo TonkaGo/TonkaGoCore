@@ -1271,3 +1271,9 @@ studio;assets.focus_hint_short;Haz clic en la imagen para colocar el punto focal
 studio;assets.restore_version;Restaurar esta versión
 studio;assets.version_restored;Versión restaurada como nueva versión.
 studio;assets.no_versions;Aún no hay versiones.
+studio;assets.version_kind_upload;Subida
+studio;assets.version_kind_edit;Edición de imagen
+studio;assets.version_kind_restore;Restauración
+studio;assets.version_kind_replace;Reemplazo
+studio;assets.version_kind_copy;Copia
+studio;assets.restore_version_confirm;¿Restaurar la versión {number} como nueva versión actual?

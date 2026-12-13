@@ -1271,3 +1271,9 @@ studio;assets.focus_hint_short;Fai clic sull’immagine per posizionare il punto
 studio;assets.restore_version;Ripristina questa versione
 studio;assets.version_restored;Versione ripristinata come nuova versione.
 studio;assets.no_versions;Nessuna versione ancora.
+studio;assets.version_kind_upload;Caricamento
+studio;assets.version_kind_edit;Modifica immagine
+studio;assets.version_kind_restore;Ripristino
+studio;assets.version_kind_replace;Sostituzione
+studio;assets.version_kind_copy;Copia
+studio;assets.restore_version_confirm;Ripristinare la versione {number} come nuova versione corrente?
