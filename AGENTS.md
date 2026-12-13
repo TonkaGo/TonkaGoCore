@@ -15,6 +15,54 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Baum-Kontextmenüs wie Pimcore + Copy/Cut/Paste +
+  Anlege-Dialoge (diese Sitzung):** Alle drei Bäume haben
+  strukturierte Menüs mit Gruppen, Trennlinien, Icons und
+  „Erweitert"-Untermenü (`SidebarSection.MenuItem`:
+  icon/disabled/separator). Kopieren/Ausschneiden/Einfügen
+  über eine gemeinsame Clipboard-Ablage
+  (`tree/clipboardStore.ts` + `clipboardActions.ts`); Cut =
+  move über die bestehenden Move-Endpunkte, Copy über neue
+  rekursive `/copy`-Endpunkte (Dokumente/Assets/Objekte,
+  Eltern zuerst, eindeutige Schlüssel mit `-2/-3`-Suffix,
+  eigene Teilbäume und Site-Roots werden abgewiesen,
+  referenzierte Assets/Objekte werden nie mitkopiert oder
+  -gelöscht). Anlege-Dialoge folgen Pimcore: Typ/Klasse wird
+  im Menü gewählt, der Dialog fragt nur noch Name — bei
+  Dokumenten zusätzlich Titel (`seo_title`) und Navigation
+  (`nav_name`), Schlüssel wird live als Pfad angezeigt;
+  `core.NewDocument` trägt `SeoTitle`/`NavName` bis in den
+  Insert. Dokumentmenü: „Startseite bearbeiten" statt „Zur
+  Startseite umwandeln", wenn das Dokument schon eine
+  Startseite ist, plus „Startseite entfernen" (Root wird
+  geleert, Seite bleibt; die oberste Startseite `/` der
+  effektiven Standard-Site ist geschützt). Folgeslice
+  (Dokument-Kontextmenü wie Pimcore, siehe Eintrag unten)
+  ist enthalten. Verifiziert: komplette Go-DB-Suite
+  (service/store/admin auf Throwaway-Postgres), 89
+  Studio-Tests, Typecheck/Build (`index-CzYui4bN.js`);
+  Live-Roundtrip auf 8080: Ordner kopieren (`-2`/`-3` mit
+  Kind), Seite mit Titel/Navigation anlegen, zur
+  Startseite umwandeln und wieder entfernen — alles sauber
+  aufgeräumt. Commits: Studio `b0a10e2`, Core `ac308a5`
+  (inkl. Submodule-Zeiger), gepusht.
+- **Dokument-Kontextmenü im Pimcore-Stil (diese Sitzung):**
+  Das Rechtsklick-Menü der Seiten folgt jetzt dem
+  Referenzbild: oben die Anlage-Einträge direkt (**Neuer
+  Ordner · Neue Seite (Untermenü Seite/Snippet/E-Mail) ·
+  Neuer Link · Neuer Hardlink**), dann **Umbenennen, Kopieren,
+  Ausschneiden, Einfügen, Veröffentlichung zurücknehmen
+  (neu: `POST /documents/{id}/unpublish`), Löschen, In neuem
+  Fenster öffnen**, **Erweitert**-Untermenü (**Konvertieren zu**
+  (Snippet/E-Mail/Link), **Sperren** (einzeln oder *und auf
+  Kinder übertragen* — neu: `SetLockedSubtree` + `subtree`-
+  Flag, Rechte pro Knoten), **Als Site verwenden /
+  Startseite bearbeiten**), und **Aktualisieren** ganz unten.
+  Zwölf neue Schlüssel in fünf Sprachen (1232 Zeilen, DB:
+  6200). Verifiziert: gofmt/vet + volle Core-Suite +
+  Studio-Typecheck/136 Tests/Build grün, healthz 200.
+  Commits: Studio `bc9ee5b`, Core `90c833c`.
+
 - **Properties über die Seite speichern (diese Sitzung):** Der
   separate „Speichern“-Button in der Eigenschaften-Ansicht ist
   **entfernt**. Property-Änderungen (Anlegen/Ändern/Löschen)
