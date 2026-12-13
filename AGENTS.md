@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Ordner als Referenz-Werte + `.Doc.Property` (diese
+  Sitzung):** Ordner (Seiten-/Asset-/Objekt-Ordner) lassen sich
+  jetzt in **alle** Referenz-Properties ziehen/wählen
+  (`document`/`asset`/`object`) — vorher lehnte das Studio sie
+  ab; im Template neu: **`.Doc.Property "key"`** gibt die
+  aufgelöste Property zurück (eigene + geerbte), bei
+  Ordner-Referenzen mit `IsFolder` + `Children` (ID/Key/Path/
+  Type/Published) zum Durchloopen — z. B.
+  `{{ range .Children }}…{{ end }}`, auch in Bricks. Resolver
+  in Web + Admin-Vorschau verdrahtet, Doku in
+  [docs/editables.md](docs/editables.md). Verifiziert:
+  gofmt/vet + volle Core-Suite (inkl. neuem Render-Test
+  `TestPropertyFolderChildren`) + Studio-Typecheck/136
+  Tests/Build grün, healthz 200. Commits: Studio `e7f11a0`,
+  Core `6431c1c`.
+
 - **Notizen & Ereignisse im Pimcore-Stil (diese Sitzung):** Die
   Notizen-Ansicht folgt jetzt exakt den Referenzbildern:
   Kopfzeile **„Notizen & Ereignisse“ + „+ Neu“**, jede Notiz als
