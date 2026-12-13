@@ -1231,3 +1231,12 @@ studio;tree.unlock;Unlock
 studio;tree.lock_subtree;Lock and propagate to children
 studio;tree.unlock_subtree;Unlock subtree
 studio;tree.refresh;Refresh
+studio;tags.all_tags;All Tags
+studio;tags.assigned_title;Assigned Tags
+studio;tags.path_column;Path
+studio;tags.remove_column;Remove
+studio;tags.remove_tag;Remove tag {name}
+studio;tags.none_assigned;No tags assigned yet.
+studio;tags.apply_children;Apply tags to children …
+studio;tags.applied_children;Tags applied to children ({count}).
+studio;tags.new_child;New child tag

@@ -376,6 +376,42 @@ func apiAssignElementTag(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiAssignTagsToChildren assigns the given tags to every
+// descendant of the element (ReferenceCMS "Tags auf Kinder anwenden").
+func apiAssignTagsToChildren(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		kind, ok := resolveElementKind(w, r)
+		if !ok {
+			return
+		}
+		id, ok := resolveElementIDNamed(w, r, "id")
+		if !ok {
+			return
+		}
+		path, ok := resolveElementPath(state, w, r, kind, id)
+		if !ok {
+			return
+		}
+		var request struct {
+			TagIDs []int64 `json:"tag_ids"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		count, err := state.ElementExtras.AssignTagsToChildren(r.Context(), access, kind, id, path, request.TagIDs)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"count": count})
+	}
+}
+
 // apiElementNotes lists the notes of an element.
 func apiElementNotes(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -484,6 +520,7 @@ func registerElementExtrasRoutes(api chi.Router, state *service.AppState) {
 	api.Post("/elements/{kind}/{id}/properties", apiWithCSRF(state, apiSetElementProperty(state)))
 	api.Delete("/elements/{kind}/{id}/properties/{key}", apiWithCSRF(state, apiDeleteElementProperty(state)))
 	api.Post("/elements/{kind}/{id}/tags/{tagId}", apiWithCSRF(state, apiAssignElementTag(state)))
+	api.Post("/elements/{kind}/{id}/tags-children", apiWithCSRF(state, apiAssignTagsToChildren(state)))
 	api.Delete("/elements/{kind}/{id}/tags/{tagId}", apiWithCSRF(state, apiAssignElementTag(state)))
 	api.Get("/elements/{kind}/{id}/notes", apiElementNotes(state))
 	api.Post("/elements/{kind}/{id}/notes", apiWithCSRF(state, apiAddElementNote(state)))
