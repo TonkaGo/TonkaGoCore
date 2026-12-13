@@ -15,6 +15,13 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Objekt-Ordner öffnen als Grid + alle Grid-Spalten sortierbar
+  (diese Sitzung):** `/admin/objects/<folderId>` zeigte bisher das
+  leere Objekt-Formular (Ordner haben keine Klasse). Jetzt rendert
+  der ObjectTab für `type=folder` das **eingebettete,\n  parent-gescopte Grid** (`ObjectGridTab` mit `folderId`-Prop +
+  `embedded`, Backend-Filter `parent` → `ParentPath` existierte
+  bereits inkl. Test). Panels Eigenschaften/Tags/Notizen/\n  Abhängigkeiten/Zeitplan/Workflow bleiben nutzbar, „Versionen\"\n  zeigt einen Hinweis. Zusätzlich **Sortierung für alle\n  Spalten**: Pfad, Klasse und Veröffentlicht sind jetzt klickbare\n  Header (Backend: `class` → `class_key`, `published` →\n  `o.published`; Template-Listing akzeptiert `created_at`/\n  `updated_at`/`published` paritätisch). Spalte Pfad wurde ins\n  Grid aufgenommen. Zwei neue Katalogschlüssel\n  (`objects.path_column`, `objects.folder_no_versions`) in allen\n  fünf Sprachen (1164 Zeilen). Verifiziert: gofmt/vet grün,\n  Studio-Typecheck + 133 Tests + Build grün, Instanz mit neuem\n  Binary/Build (`index-CNYhUzs6.js`) healthz/admin 200, Grid-\n  Guard 401 ohne Session. Commits: Core `c37b557`, Studio\n  `3549d20`.
+
 - **Video-Poster: Auto-Render im Hintergrund + Studio-Vorschau
   (diese Sitzung):** Ursache, warum
   `/Demo Gallery/test video/16828739_2160_3840_60fps.mp4` (Asset 35)
