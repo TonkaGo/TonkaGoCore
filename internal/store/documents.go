@@ -268,6 +268,29 @@ func (r *Documents) Reorder(ctx context.Context, parentID *int64, ids []int64) e
 }
 
 // SetLocked toggles the write protection of a document.
+// Subtree returns the document and all its descendants (preorder).
+func (r *Documents) Subtree(ctx context.Context, id int64) ([]core.Document, error) {
+	root, err := r.Get(ctx, id)
+	if err != nil || root == nil {
+		return nil, err
+	}
+	result := []core.Document{*root}
+	queue := []int64{id}
+	for len(queue) > 0 {
+		parentID := queue[0]
+		queue = queue[1:]
+		children, err := r.ListChildren(ctx, parentID)
+		if err != nil {
+			return nil, err
+		}
+		for _, child := range children {
+			result = append(result, child)
+			queue = append(queue, child.ID)
+		}
+	}
+	return result, nil
+}
+
 func (r *Documents) SetLocked(ctx context.Context, id int64, locked bool) (core.Document, error) {
 	row, err := r.queries.SetDocumentLocked(ctx, sqlc.SetDocumentLockedParams{ID: id, Locked: locked})
 	if err != nil {

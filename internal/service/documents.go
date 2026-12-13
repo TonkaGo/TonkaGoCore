@@ -35,6 +35,7 @@ type DocumentTreeStore interface {
 	MoveDocument(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Document, error)
+	Subtree(ctx context.Context, id int64) ([]core.Document, error)
 	SetPublished(ctx context.Context, id int64, published bool) (core.Document, error)
 	UpdateType(ctx context.Context, id int64, newType string) (core.Document, error)
 	Delete(ctx context.Context, id int64) error
@@ -1600,6 +1601,38 @@ func (s *DocumentService) SetLocked(ctx context.Context, access core.UserAccess,
 		s.emitEvent(events.Event{Type: events.TypeDocumentLocked, Kind: events.KindDocument, ID: id})
 	}
 	return lockedDocument, err
+}
+
+// SetLockedSubtree locks (or unlocks) a document and all its
+// descendants (Pimcore "Sperren und auf Kinder übertragen"). The
+// caller needs the save right on every affected node; the first
+// node without the right fails the whole operation.
+func (s *DocumentService) SetLockedSubtree(ctx context.Context, access core.UserAccess, id int64, locked bool) (int, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if document == nil {
+		return 0, core.ErrNotFound
+	}
+	subtree, err := s.documents.Subtree(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	for _, node := range subtree {
+		if err := requireRight(access, core.ElementDocument, node.Path, core.RightSave); err != nil {
+			return 0, err
+		}
+	}
+	count := 0
+	for _, node := range subtree {
+		if _, err := s.documents.SetLocked(ctx, node.ID, locked); err != nil {
+			return count, err
+		}
+		s.emitEvent(events.Event{Type: events.TypeDocumentLocked, Kind: events.KindDocument, ID: node.ID})
+		count++
+	}
+	return count, nil
 }
 
 // Delete removes a document together with its whole subtree (pages,
