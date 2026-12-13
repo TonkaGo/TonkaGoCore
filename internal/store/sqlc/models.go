@@ -144,6 +144,8 @@ type ElementSchedule struct {
 	ExecutedAt  pgtype.Timestamptz
 	Error       *string
 	CreatedAt   pgtype.Timestamptz
+	// Optional pinned version to publish at execution time; NULL = latest working state.
+	VersionNumber *int32
 }
 
 type ElementTag struct {

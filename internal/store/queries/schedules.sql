@@ -4,8 +4,8 @@ WHERE element_kind = $1 AND element_id = $2
 ORDER BY scheduled_at;
 
 -- name: InsertElementSchedule :one
-INSERT INTO element_schedules (element_kind, element_id, action, scheduled_at, user_id)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO element_schedules (element_kind, element_id, action, scheduled_at, user_id, version_number)
+VALUES ($1, $2, $3, $4, $5, sqlc.narg('version_number'))
 RETURNING *;
 
 -- name: DeleteElementSchedule :execrows

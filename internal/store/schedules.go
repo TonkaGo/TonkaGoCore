@@ -12,17 +12,20 @@ import (
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
-// Schedule is one planned element action.
+// Schedule is one planned element action. VersionNumber optionally
+// pins the version to publish at execution time (nil = latest
+// working state, the previous behaviour).
 type Schedule struct {
-	ID          int64      `json:"id"`
-	ElementKind string     `json:"element_kind"`
-	ElementID   int64      `json:"element_id"`
-	Action      string     `json:"action"`
-	ScheduledAt time.Time  `json:"scheduled_at"`
-	UserID      *int64     `json:"user_id"`
-	ExecutedAt  *time.Time `json:"executed_at"`
-	Error       *string    `json:"error"`
-	CreatedAt   time.Time  `json:"created_at"`
+	ID            int64      `json:"id"`
+	ElementKind   string     `json:"element_kind"`
+	ElementID     int64      `json:"element_id"`
+	Action        string     `json:"action"`
+	ScheduledAt   time.Time  `json:"scheduled_at"`
+	UserID        *int64     `json:"user_id"`
+	VersionNumber *int32     `json:"version_number,omitempty"`
+	ExecutedAt    *time.Time `json:"executed_at"`
+	Error         *string    `json:"error"`
+	CreatedAt     time.Time  `json:"created_at"`
 }
 
 // Schedules provides the schedule persistence.
@@ -50,14 +53,15 @@ func (r *Schedules) ListForElement(ctx context.Context, kind string, id int64) (
 	return schedules, nil
 }
 
-// Insert plans one action.
-func (r *Schedules) Insert(ctx context.Context, kind string, id int64, action string, scheduledAt time.Time, userID *int64) (Schedule, error) {
+// Insert plans one action (versionNumber nil = latest at due time).
+func (r *Schedules) Insert(ctx context.Context, kind string, id int64, action string, scheduledAt time.Time, userID *int64, versionNumber *int32) (Schedule, error) {
 	row, err := r.queries.InsertElementSchedule(ctx, sqlc.InsertElementScheduleParams{
-		ElementKind: kind,
-		ElementID:   id,
-		Action:      action,
-		ScheduledAt: pgtype.Timestamptz{Time: scheduledAt, Valid: true},
-		UserID:      userID,
+		ElementKind:   kind,
+		ElementID:     id,
+		Action:        action,
+		ScheduledAt:   pgtype.Timestamptz{Time: scheduledAt, Valid: true},
+		UserID:        userID,
+		VersionNumber: versionNumber,
 	})
 	if err != nil {
 		return Schedule{}, mapError(err)
@@ -111,15 +115,16 @@ func (r *Schedules) MarkExecuted(ctx context.Context, scheduleID int64, message 
 
 func mapSchedule(row sqlc.ElementSchedule) Schedule {
 	return Schedule{
-		ID:          row.ID,
-		ElementKind: row.ElementKind,
-		ElementID:   row.ElementID,
-		Action:      row.Action,
-		ScheduledAt: row.ScheduledAt.Time,
-		UserID:      row.UserID,
-		ExecutedAt:  pgTimePtr(row.ExecutedAt),
-		Error:       row.Error,
-		CreatedAt:   row.CreatedAt.Time,
+		ID:            row.ID,
+		ElementKind:   row.ElementKind,
+		ElementID:     row.ElementID,
+		Action:        row.Action,
+		ScheduledAt:   row.ScheduledAt.Time,
+		UserID:        row.UserID,
+		VersionNumber: row.VersionNumber,
+		ExecutedAt:    pgTimePtr(row.ExecutedAt),
+		Error:         row.Error,
+		CreatedAt:     row.CreatedAt.Time,
 	}
 }
 

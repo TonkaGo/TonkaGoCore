@@ -26,7 +26,7 @@ const (
 // ScheduleStore is the persistence the service needs.
 type ScheduleStore interface {
 	ListForElement(ctx context.Context, kind string, id int64) ([]store.Schedule, error)
-	Insert(ctx context.Context, kind string, id int64, action string, scheduledAt time.Time, userID *int64) (store.Schedule, error)
+	Insert(ctx context.Context, kind string, id int64, action string, scheduledAt time.Time, userID *int64, versionNumber *int32) (store.Schedule, error)
 	Delete(ctx context.Context, scheduleID int64, kind string, id int64) error
 	DeleteForElement(ctx context.Context, kind string, id int64) error
 	Due(ctx context.Context, limit int32) ([]store.Schedule, error)
@@ -66,8 +66,10 @@ func (s *ScheduleService) List(ctx context.Context, access core.UserAccess, kind
 	return s.store.ListForElement(ctx, kind, id)
 }
 
-// Add plans one action (save right required).
-func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userID int64, kind string, id int64, action string, scheduledAt time.Time) (store.Schedule, error) {
+// Add plans one action (save right required). versionNumber pins
+// the version to publish at execution time; nil keeps the previous
+// behaviour (latest working state).
+func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userID int64, kind string, id int64, action string, scheduledAt time.Time, versionNumber *int32) (store.Schedule, error) {
 	if !validScheduleKind(kind) {
 		return store.Schedule{}, fmt.Errorf("%w: Schedules gibt es nur für Dokumente und Objekte", core.ErrInvalid)
 	}
@@ -80,7 +82,10 @@ func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userI
 	if err := s.requireElementRight(ctx, access, kind, id, core.RightSave); err != nil {
 		return store.Schedule{}, err
 	}
-	return s.store.Insert(ctx, kind, id, action, scheduledAt, &userID)
+	if versionNumber != nil && *versionNumber < 1 {
+		return store.Schedule{}, fmt.Errorf("%w: Versionsnummer muss positiv sein", core.ErrInvalid)
+	}
+	return s.store.Insert(ctx, kind, id, action, scheduledAt, &userID, versionNumber)
 }
 
 // Delete removes one pending schedule (save right required).
@@ -145,11 +150,15 @@ func (s *ScheduleService) execute(ctx context.Context, access core.UserAccess, s
 	}
 }
 
-// executeDocument publishes (draft editables preferred, live fallback)
-// or unpublishes a document.
+// executeDocument publishes (pinned version when set, otherwise
+// draft editables preferred with live fallback) or unpublishes.
 func (s *ScheduleService) executeDocument(ctx context.Context, access core.UserAccess, userID int64, schedule store.Schedule) error {
 	switch schedule.Action {
 	case ScheduleActionPublish:
+		if schedule.VersionNumber != nil {
+			_, err := s.documents.PublishVersion(ctx, access, userID, schedule.ElementID, int(*schedule.VersionNumber))
+			return err
+		}
 		editables, err := s.documents.ListEditablesDraft(ctx, access, schedule.ElementID)
 		if err != nil {
 			return err
@@ -170,8 +179,8 @@ func (s *ScheduleService) executeDocument(ctx context.Context, access core.UserA
 	}
 }
 
-// executeObject publishes or unpublishes an object at its latest
-// version (the optimistic-lock base).
+// executeObject publishes (pinned version when set, otherwise the
+// latest working version as optimistic-lock base) or unpublishes.
 func (s *ScheduleService) executeObject(ctx context.Context, access core.UserAccess, userID int64, schedule store.Schedule) error {
 	object, err := s.objects.Get(ctx, access, schedule.ElementID)
 	if err != nil {
@@ -187,6 +196,9 @@ func (s *ScheduleService) executeObject(ctx context.Context, access core.UserAcc
 	baseVersion := 0
 	if len(history) > 0 {
 		baseVersion = history[0].Number
+	}
+	if schedule.VersionNumber != nil {
+		baseVersion = int(*schedule.VersionNumber)
 	}
 	switch schedule.Action {
 	case ScheduleActionPublish:
