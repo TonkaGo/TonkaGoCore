@@ -1240,3 +1240,7 @@ studio;tags.none_assigned;Noch keine Tags zugewiesen.
 studio;tags.apply_children;Tags auf Kinder anwenden …
 studio;tags.applied_children;Tags auf Kinder angewendet ({count}).
 studio;tags.new_child;Neuer Unter-Tag
+studio;tags.rename;Umbenennen
+studio;tags.rename_title;Tag umbenennen
+studio;tags.new_title;Neuer Tag unter „{name}“
+studio;tags.delete_title;Diesen Tag löschen
