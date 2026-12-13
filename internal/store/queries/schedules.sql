@@ -10,7 +10,7 @@ RETURNING *;
 
 -- name: DeleteElementSchedule :execrows
 DELETE FROM element_schedules
-WHERE id = $1 AND element_kind = $2 AND element_id = $3 AND executed_at IS NULL;
+WHERE id = $1 AND element_kind = $2 AND element_id = $3;
 
 -- name: DeleteSchedulesForElement :execrows
 DELETE FROM element_schedules
