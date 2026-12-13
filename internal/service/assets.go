@@ -538,6 +538,71 @@ func (s *AssetService) History(ctx context.Context, access core.UserAccess, id i
 	return s.versions.ListAssetVersions(ctx, id)
 }
 
+// OpenVersionContent returns the binary of one asset version
+// (authenticated preview in the version history; view right).
+func (s *AssetService) OpenVersionContent(ctx context.Context, access core.UserAccess, id int64, number int) (core.AssetVersion, io.ReadCloser, error) {
+	versions, err := s.History(ctx, access, id)
+	if err != nil {
+		return core.AssetVersion{}, nil, err
+	}
+	for _, version := range versions {
+		if version.Version == number {
+			reader, err := s.binary.Open(ctx, version.StorageKey)
+			if err != nil {
+				return core.AssetVersion{}, nil, err
+			}
+			return version, reader, nil
+		}
+	}
+	return core.AssetVersion{}, nil, core.ErrNotFound
+}
+
+// RestoreVersion makes an old asset version the current one by
+// writing its bytes as a NEW version (history stays intact, the
+// restore itself can be undone). Requires the save right; locked
+// assets refuse.
+func (s *AssetService) RestoreVersion(ctx context.Context, access core.UserAccess, userID int64, id int64, number int) (core.Asset, error) {
+	asset, err := s.Get(ctx, access, id)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if asset == nil {
+		return core.Asset{}, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
+		return core.Asset{}, err
+	}
+	if asset.Locked {
+		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+	}
+	version, reader, err := s.OpenVersionContent(ctx, access, id, number)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	defer func() { _ = reader.Close() }()
+	content, err := io.ReadAll(reader)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	ext := ""
+	if idx := strings.LastIndex(asset.Filename, "."); idx >= 0 {
+		ext = asset.Filename[idx:]
+	}
+	checksum, size, err := s.binary.Save(ctx, strings.NewReader(string(content)), ext)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	storageKey := storageKeyFor(checksum, ext)
+	updated, err := s.assets.UpdateFile(ctx, id, checksum, storageKey, size, version.Width, version.Height)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "restore", checksum, storageKey, size, version.Width, version.Height, &userID, asset.Metadata); err != nil {
+		return core.Asset{}, err
+	}
+	return updated, nil
+}
+
 // Rename changes the filename and path of an asset; locked assets
 // refuse renames.
 func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id int64, newFilename string) (core.Asset, error) {
