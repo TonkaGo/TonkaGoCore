@@ -24,6 +24,8 @@ import (
 
 // Operation describes one image edit.
 type Operation struct {
+	// Rotate degrees clockwise (0/90/180/270); applied before crop.
+	Rotate int
 	// Crop rectangle in source pixels; empty keeps the full image.
 	CropX, CropY, CropW, CropH int
 	// Target size after the crop (0 keeps the cropped size).
@@ -89,6 +91,15 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 	source, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("decode image: %w", err)
+	}
+	// Rotation first (ReferenceCMS editor order): crop and focus
+	// coordinates below address the rotated image.
+	if op.Rotate != 0 {
+		rotated, err := rotateImage(source, op.Rotate)
+		if err != nil {
+			return nil, err
+		}
+		source = rotated
 	}
 	target := source
 	if (op.CropW > 0 || op.CropH > 0) && (len(op.Transformations) > 0 || op.PipelineOnly) {
@@ -256,6 +267,42 @@ func focusOffset(sourceSize, cropSize int, focusPercent float64) int {
 	focus := focusPercent / 100 * float64(sourceSize)
 	offset := int(focus - float64(cropSize)/2)
 	return clamp(offset, 0, sourceSize-cropSize)
+}
+
+// rotateImage rotates by quarter turns clockwise (90/180/270; other
+// multiples of 90 are normalized). Lossless pixel remapping.
+func rotateImage(source image.Image, degrees int) (image.Image, error) {
+	turns := ((degrees % 360) + 360) % 360
+	bounds := source.Bounds()
+	w, h := bounds.Dx(), bounds.Dy()
+	if turns == 0 {
+		return source, nil
+	}
+	var dstW, dstH int
+	switch turns {
+	case 90, 270:
+		dstW, dstH = h, w
+	case 180:
+		dstW, dstH = w, h
+	default:
+		return nil, fmt.Errorf("rotation must be a multiple of 90 degrees")
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, dstW, dstH))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			var dx, dy int
+			switch turns {
+			case 90: // clockwise: (x,y) -> (h-1-y, x)
+				dx, dy = h-1-y, x
+			case 180:
+				dx, dy = w-1-x, h-1-y
+			case 270:
+				dx, dy = y, w-1-x
+			}
+			dst.Set(dx, dy, source.At(bounds.Min.X+x, bounds.Min.Y+y))
+		}
+	}
+	return dst, nil
 }
 
 func cropImage(source image.Image, x, y, w, h int) image.Image {

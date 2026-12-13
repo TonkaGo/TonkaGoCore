@@ -73,9 +73,11 @@ type ThumbnailResponsiveOptions struct {
 }
 
 // ImageEditOperation describes an image edit for the asset editor: an
-// optional crop rectangle (source pixels), optional target size and the
-// focus point in percent.
+// optional rotation (degrees clockwise, 0/90/180/270), an optional crop
+// rectangle (source pixels; applied AFTER rotation, in rotated
+// coordinates), optional target size and the focus point in percent.
 type ImageEditOperation struct {
+	Rotate int     `json:"rotate"`
 	CropX  int     `json:"crop_x"`
 	CropY  int     `json:"crop_y"`
 	CropW  int     `json:"crop_w"`
