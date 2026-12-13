@@ -49,17 +49,18 @@ func (q *Queries) DeleteSchedulesForElement(ctx context.Context, arg DeleteSched
 }
 
 const insertElementSchedule = `-- name: InsertElementSchedule :one
-INSERT INTO element_schedules (element_kind, element_id, action, scheduled_at, user_id)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, element_kind, element_id, action, scheduled_at, user_id, executed_at, error, created_at
+INSERT INTO element_schedules (element_kind, element_id, action, scheduled_at, user_id, version_number)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, element_kind, element_id, action, scheduled_at, user_id, executed_at, error, created_at, version_number
 `
 
 type InsertElementScheduleParams struct {
-	ElementKind string
-	ElementID   int64
-	Action      string
-	ScheduledAt pgtype.Timestamptz
-	UserID      *int64
+	ElementKind   string
+	ElementID     int64
+	Action        string
+	ScheduledAt   pgtype.Timestamptz
+	UserID        *int64
+	VersionNumber *int32
 }
 
 func (q *Queries) InsertElementSchedule(ctx context.Context, arg InsertElementScheduleParams) (ElementSchedule, error) {
@@ -69,6 +70,7 @@ func (q *Queries) InsertElementSchedule(ctx context.Context, arg InsertElementSc
 		arg.Action,
 		arg.ScheduledAt,
 		arg.UserID,
+		arg.VersionNumber,
 	)
 	var i ElementSchedule
 	err := row.Scan(
@@ -81,12 +83,13 @@ func (q *Queries) InsertElementSchedule(ctx context.Context, arg InsertElementSc
 		&i.ExecutedAt,
 		&i.Error,
 		&i.CreatedAt,
+		&i.VersionNumber,
 	)
 	return i, err
 }
 
 const listDueSchedules = `-- name: ListDueSchedules :many
-SELECT id, element_kind, element_id, action, scheduled_at, user_id, executed_at, error, created_at FROM element_schedules
+SELECT id, element_kind, element_id, action, scheduled_at, user_id, executed_at, error, created_at, version_number FROM element_schedules
 WHERE executed_at IS NULL AND scheduled_at <= now()
 ORDER BY scheduled_at
 LIMIT $1::int
@@ -111,6 +114,7 @@ func (q *Queries) ListDueSchedules(ctx context.Context, maxRows int32) ([]Elemen
 			&i.ExecutedAt,
 			&i.Error,
 			&i.CreatedAt,
+			&i.VersionNumber,
 		); err != nil {
 			return nil, err
 		}
@@ -123,7 +127,7 @@ func (q *Queries) ListDueSchedules(ctx context.Context, maxRows int32) ([]Elemen
 }
 
 const listElementSchedules = `-- name: ListElementSchedules :many
-SELECT id, element_kind, element_id, action, scheduled_at, user_id, executed_at, error, created_at FROM element_schedules
+SELECT id, element_kind, element_id, action, scheduled_at, user_id, executed_at, error, created_at, version_number FROM element_schedules
 WHERE element_kind = $1 AND element_id = $2
 ORDER BY scheduled_at
 `
@@ -152,6 +156,7 @@ func (q *Queries) ListElementSchedules(ctx context.Context, arg ListElementSched
 			&i.ExecutedAt,
 			&i.Error,
 			&i.CreatedAt,
+			&i.VersionNumber,
 		); err != nil {
 			return nil, err
 		}

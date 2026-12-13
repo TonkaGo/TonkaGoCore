@@ -59,6 +59,9 @@ func scheduleMap(schedule store.Schedule) map[string]any {
 	if schedule.UserID != nil {
 		row["user_id"] = *schedule.UserID
 	}
+	if schedule.VersionNumber != nil {
+		row["version_number"] = *schedule.VersionNumber
+	}
 	if schedule.ExecutedAt != nil {
 		row["executed_at"] = *schedule.ExecutedAt
 	}
@@ -88,8 +91,9 @@ func apiAddElementSchedule(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Action      string `json:"action"`
-			ScheduledAt string `json:"scheduled_at"`
+			Action        string `json:"action"`
+			ScheduledAt   string `json:"scheduled_at"`
+			VersionNumber *int32 `json:"version_number,omitempty"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -100,7 +104,7 @@ func apiAddElementSchedule(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "scheduled_at muss RFC3339 sein.", nil)
 			return
 		}
-		schedule, err := state.Schedules.Add(r.Context(), access, userID, kind, id, request.Action, scheduledAt)
+		schedule, err := state.Schedules.Add(r.Context(), access, userID, kind, id, request.Action, scheduledAt, request.VersionNumber)
 		if err != nil {
 			respondError(w, r, err)
 			return

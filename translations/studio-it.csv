@@ -1196,3 +1196,4 @@ studio;schedule.version_column;Versione
 studio;schedule.active_column;Attivo
 studio;schedule.delete_column;Elimina
 studio;schedule.version_system;Sistema
+studio;schedule.latest_version;Ultima versione
