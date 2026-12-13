@@ -14,6 +14,25 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Bild-Editor komplett (diese Sitzung):** Der Asset-Tab hat
+  jetzt den Pimcore-artigen **Bild-bearbeiten**-Bereich: Drehen
+  (90° links/rechts, 180°, Reset; CSS-Vorschau), per Ziehen
+  aufgezeichneter **Zuschnitt** im rotierten Bild, Zielmaß
+  (Breite/Höhe). „Als neue Version speichern“ im Footer ruft
+  `POST /assets/{id}/edit` ( inkl. `rotate` ) — jede Bearbeitung
+  legt eine **neue Version** an; das Original bleibt in der
+  Historie. Der **Fokuspunkt** sitzt in der Vorschau: Dot-Button
+  toggelt den Setz-Modus, Klick aufs Bild verschiebt den Punkt,
+  übernommen wird er erst mit dem Metadaten-Speichern im Footer.
+  **Versionen wie bei Dokumenten:** Vorschau-Thumb links
+  (`GET /assets/{id}/versions/{version}/content`), Restore als
+  neue Version (`POST .../restore`). Backend: Rotation in
+  Imaging/Core/Service (vor dem Crop), `OpenVersionContent` +
+  `RestoreVersion` im Service. Live auf 8080 verifiziert
+  (Asset 11: Drehen + Speichern → Version 2 „edit“, Liste mit
+  beiden Versionen + Vorschau + Restore; Test-Version danach
+  wieder entfernt). Commits: Studio `f9177ad`, Core `992b007`.
+
 - **Footer- + Layout-Vereinheitlichung (diese Sitzung):** Alle
   drei Editoren nutzen jetzt dieselbe `ActionFooter`-Komponente
   (Objekte: eigener `object-action-footer` ersetzt, Sprach-Picker
