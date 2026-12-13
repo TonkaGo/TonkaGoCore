@@ -396,7 +396,12 @@ func (s *AssetService) EditImage(ctx context.Context, access core.UserAccess, us
 	}
 	_ = reader.Close()
 
+	rotate := ((op.Rotate % 360) + 360) % 360
+	if rotate%90 != 0 {
+		return core.Asset{}, fmt.Errorf("%w: Drehung muss ein Vielfaches von 90 Grad sein", core.ErrInvalid)
+	}
 	out, err := imaging.Process(source, imaging.Operation{
+		Rotate:  rotate,
 		CropX:   op.CropX,
 		CropY:   op.CropY,
 		CropW:   op.CropW,
