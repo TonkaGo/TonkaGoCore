@@ -1258,3 +1258,4 @@ studio;assets.download_format;Formato
 studio;assets.download_quality;Calidad
 studio;assets.download_button;Descargar
 studio;assets.download_hint;"El ancho y el alto definen el tamaño destino; vacíos conservan la proporción original."
+studio;tree.assets_section;Assets
