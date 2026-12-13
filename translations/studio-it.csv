@@ -1174,3 +1174,25 @@ studio;extras.predefined_properties;Proprietà predefinite
 studio;extras.new_custom_property;Nuova proprietà personalizzata
 studio;extras.properties_saved;Proprietà salvate.
 studio;extras.properties_staged_hint;{count} modifica(e) non ancora salvata(e) — Salva le applica, Annulla ripristina lo stato.
+studio;datetime.placeholder_date;Seleziona data
+studio;datetime.placeholder_datetime;Seleziona data e ora
+studio;datetime.open_calendar;Apri calendario
+studio;datetime.calendar;Calendario
+studio;datetime.previous_year;Anno precedente
+studio;datetime.previous_month;Mese precedente
+studio;datetime.next_month;Mese successivo
+studio;datetime.next_year;Anno successivo
+studio;datetime.hour;Ora
+studio;datetime.minute;Minuto
+studio;datetime.now;Ora
+studio;schedule.title;Pianificazione
+studio;schedule.save_tasks;Salva attività pianificate
+studio;schedule.saved;Pianificazione salvata.
+studio;schedule.only_active;Solo attivi
+studio;schedule.all_planned;Tutto pianificato (in arrivo e archivio)
+studio;schedule.datetime_column;Data e ora
+studio;schedule.action_column;Azione
+studio;schedule.version_column;Versione
+studio;schedule.active_column;Attivo
+studio;schedule.delete_column;Elimina
+studio;schedule.version_system;Sistema
