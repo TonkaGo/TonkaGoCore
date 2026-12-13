@@ -1165,3 +1165,5 @@ studio;objects.folder_no_versions;Folders have no versions. The contained object
 studio;documents.folder_children;children
 studio;documents.type_column;Type
 studio;documents.folder_empty;No documents in this folder yet.
+studio;extras.inherited_properties;Inherited properties
+studio;extras.properties_own;Properties

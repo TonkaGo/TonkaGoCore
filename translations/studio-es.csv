@@ -1165,3 +1165,5 @@ studio;objects.folder_no_versions;Las carpetas no tienen versiones. Los objetos 
 studio;documents.folder_children;subdocumentos
 studio;documents.type_column;Tipo
 studio;documents.folder_empty;Aún no hay documentos en esta carpeta.
+studio;extras.inherited_properties;Propiedades heredadas
+studio;extras.properties_own;Propiedades

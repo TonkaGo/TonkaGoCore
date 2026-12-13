@@ -1165,3 +1165,5 @@ studio;objects.folder_no_versions;Ordner haben keine Versionen. Die enthaltenen 
 studio;documents.folder_children;Unterdokumente
 studio;documents.type_column;Typ
 studio;documents.folder_empty;Noch keine Dokumente in diesem Ordner.
+studio;extras.inherited_properties;Geerbte Eigenschaften
+studio;extras.properties_own;Eigenschaften
