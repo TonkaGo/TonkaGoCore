@@ -246,10 +246,15 @@ func apiAssetContent(state *service.AppState) http.HandlerFunc {
 			w.Header().Set("Content-Type", asset.MimeType)
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if strings.HasPrefix(asset.MimeType, "text/html") {
+		if strings.HasPrefix(asset.MimeType, "text/html") || r.URL.Query().Get("download") == "1" {
 			// Legacy rows with a stale HTML declaration render as a
-			// download, never inline.
-			w.Header().Set("Content-Disposition", "attachment")
+			// download, never inline; the download panel's original
+			// download asks for an attachment explicitly.
+			name := asset.Filename
+			if name == "" {
+				name = "download"
+			}
+			w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(name, `"`, "")+`"`)
 		}
 		w.Header().Set("ETag", `"`+asset.Checksum+`"`)
 		w.Header().Set("Cache-Control", "private, max-age=3600")

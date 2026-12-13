@@ -198,6 +198,69 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 	}
 }
 
+func TestDownloadVariantCustomSize(t *testing.T) {
+	db := dbtest.New(t)
+	binaryStore, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatalf("storage: %v", err)
+	}
+	assets := service.NewAssetService(store.NewAssets(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), binaryStore)
+	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
+	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
+	if err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	var buf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	for y := 0; y < 8; y++ {
+		for x := 0; x < 8; x++ {
+			img.Set(x, y, color.RGBA{R: 10, G: 20, B: 30, A: 255})
+		}
+	}
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	uploaded, err := assets.Upload(db.Ctx, adminAccess(), user.ID, nil, "photo.png", bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+
+	// Custom download at an exact size in a chosen format.
+	_, mimeType, reader, err := assets.DownloadVariant(db.Ctx, adminAccess(), uploaded.ID, 4, 6, "stretch", "png", 90)
+	if err != nil {
+		t.Fatalf("download variant: %v", err)
+	}
+	if mimeType != "image/png" {
+		t.Fatalf("mime = %s, want image/png", mimeType)
+	}
+	content, err := readAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil || cfg.Width != 4 || cfg.Height != 6 {
+		t.Fatalf("download dimensions = %+v, %v; want 4x6", cfg, err)
+	}
+
+	// Invalid parameters are rejected before any rendering.
+	for _, tc := range []struct {
+		width, height, quality int
+		mode, format           string
+	}{
+		{0, 10, 82, "fit", "jpeg"},
+		{10, 0, 82, "fit", "jpeg"},
+		{9000, 10, 82, "fit", "jpeg"},
+		{10, 10, 0, "fit", "jpeg"},
+		{10, 10, 101, "fit", "jpeg"},
+		{10, 10, 82, "bogus", "jpeg"},
+		{10, 10, 82, "fit", "bmp"},
+	} {
+		if _, _, _, err := assets.DownloadVariant(db.Ctx, adminAccess(), uploaded.ID, tc.width, tc.height, tc.mode, tc.format, tc.quality); err == nil {
+			t.Fatalf("accepted invalid download params: %+v", tc)
+		}
+	}
+}
+
 func TestSVGUploadStoresSanitizedImageAsset(t *testing.T) {
 	db := dbtest.New(t)
 	binaryStore, err := storage.NewLocal(t.TempDir())

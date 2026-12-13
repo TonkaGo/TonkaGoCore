@@ -1244,3 +1244,17 @@ studio;tags.rename;Renommer
 studio;tags.rename_title;Renommer le tag
 studio;tags.new_title;Nouveau tag sous « {name} »
 studio;tags.delete_title;Supprimer ce tag
+studio;assets.download_details;Détails
+studio;assets.download_width;Largeur
+studio;assets.download_height;Hauteur
+studio;assets.download;Télécharger
+studio;assets.download_original;Fichier original
+studio;assets.download_custom;Téléchargement personnalisé
+studio;assets.download_mode;Mode
+studio;assets.download_mode_fit;Adapter (conserver les proportions)
+studio;assets.download_mode_focus;Focus (recadrer)
+studio;assets.download_mode_stretch;Étirer
+studio;assets.download_format;Format
+studio;assets.download_quality;Qualité
+studio;assets.download_button;Télécharger
+studio;assets.download_hint;"La largeur et la hauteur définissent la taille cible ; vides, elles conservent le ratio d’origine."

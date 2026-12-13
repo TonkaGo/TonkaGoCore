@@ -30,6 +30,32 @@ func (s *AssetService) ThumbnailVariant(ctx context.Context, access core.UserAcc
 	return s.thumbnailVariant(ctx, access, id, config, variantIndex, 0)
 }
 
+// DownloadVariant renders a one-off custom variant for the studio
+// download panel (Pimcore-style "Benutzerdefinierter Download"):
+// width/height/mode/format/quality from the request, rendered
+// through the same pipeline (and cache) as named thumbnails. The
+// synthesized config carries no transformations, so the legacy
+// size/mode path applies; results are cached per asset+parameters.
+func (s *AssetService) DownloadVariant(ctx context.Context, access core.UserAccess, id int64, width, height int, mode, format string, quality int) (string, string, io.ReadCloser, error) {
+	if width < 1 || width > 8192 || height < 1 || height > 8192 {
+		return "", "", nil, fmt.Errorf("%w: invalid download size", core.ErrInvalid)
+	}
+	if mode != core.ThumbnailModeFocus && mode != core.ThumbnailModeFit && mode != core.ThumbnailModeStretch {
+		return "", "", nil, fmt.Errorf("%w: invalid download mode", core.ErrInvalid)
+	}
+	if !validThumbnailFormat(format) {
+		return "", "", nil, fmt.Errorf("%w: invalid download format", core.ErrInvalid)
+	}
+	if quality < 1 || quality > 100 {
+		return "", "", nil, fmt.Errorf("%w: invalid download quality", core.ErrInvalid)
+	}
+	return s.Thumbnail(ctx, access, id, core.ThumbnailConfig{
+		Name: "custom-download", Width: width, Height: height,
+		Mode: mode, Format: format, Quality: quality, HighResolution: 1,
+		PreserveAnimation: true,
+	})
+}
+
 func thumbnailVariantConfig(config core.ThumbnailConfig, variantIndex int) (core.ThumbnailConfig, error) {
 	if variantIndex >= 0 {
 		if variantIndex >= len(config.Responsive) {

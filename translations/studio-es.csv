@@ -1244,3 +1244,17 @@ studio;tags.rename;Renombrar
 studio;tags.rename_title;Renombrar etiqueta
 studio;tags.new_title;Nueva etiqueta bajo «{name}»
 studio;tags.delete_title;Eliminar esta etiqueta
+studio;assets.download_details;Detalles
+studio;assets.download_width;Ancho
+studio;assets.download_height;Alto
+studio;assets.download;Descargar
+studio;assets.download_original;Archivo original
+studio;assets.download_custom;Descarga personalizada
+studio;assets.download_mode;Modo
+studio;assets.download_mode_fit;Ajustar (mantener proporción)
+studio;assets.download_mode_focus;Enfoque (recortar)
+studio;assets.download_mode_stretch;Estirar
+studio;assets.download_format;Formato
+studio;assets.download_quality;Calidad
+studio;assets.download_button;Descargar
+studio;assets.download_hint;"El ancho y el alto definen el tamaño destino; vacíos conservan la proporción original."

@@ -1244,3 +1244,17 @@ studio;tags.rename;Rename
 studio;tags.rename_title;Rename tag
 studio;tags.new_title;New tag under “{name}”
 studio;tags.delete_title;Delete this tag
+studio;assets.download_details;Details
+studio;assets.download_width;Width
+studio;assets.download_height;Height
+studio;assets.download;Download
+studio;assets.download_original;Original file
+studio;assets.download_custom;Custom download
+studio;assets.download_mode;Mode
+studio;assets.download_mode_fit;Scale to fit (keep aspect)
+studio;assets.download_mode_focus;Focus (crop to fill)
+studio;assets.download_mode_stretch;Stretch
+studio;assets.download_format;Format
+studio;assets.download_quality;Quality
+studio;assets.download_button;Download
+studio;assets.download_hint;"Width and height define the target size; empty dimensions keep the original ratio."

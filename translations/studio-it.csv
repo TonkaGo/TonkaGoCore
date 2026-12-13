@@ -1244,3 +1244,17 @@ studio;tags.rename;Rinomina
 studio;tags.rename_title;Rinomina tag
 studio;tags.new_title;Nuovo tag sotto “{name}”
 studio;tags.delete_title;Elimina questo tag
+studio;assets.download_details;Dettagli
+studio;assets.download_width;Larghezza
+studio;assets.download_height;Altezza
+studio;assets.download;Scarica
+studio;assets.download_original;File originale
+studio;assets.download_custom;Download personalizzato
+studio;assets.download_mode;Modalità
+studio;assets.download_mode_fit;Adatta (mantieni proporzioni)
+studio;assets.download_mode_focus;Fuoco (ritaglia)
+studio;assets.download_mode_stretch;Allunga
+studio;assets.download_format;Formato
+studio;assets.download_quality;Qualità
+studio;assets.download_button;Scarica
+studio;assets.download_hint;"Larghezza e altezza definiscono la dimensione di destinazione; vuote mantengono il rapporto originale."
