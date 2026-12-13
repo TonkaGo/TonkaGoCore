@@ -15,6 +15,31 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Alles in die korrekten Repos gespeichert + gepusht (diese
+  Sitzung):** Uncommittete Arbeiten waren in Core, Studio und
+  Newsletter verstreut; dazu lagen in allen sechs TonkaGo-
+  Repos lokale Commits ohne Push. Jetzt: Studio `fd7b9b8`
+  (SDK Editor-/WYSIWYG-Aktionen + Same-Origin-Modul-Guard),
+  `d9d5d04` (geteilter `ElementIdJump` mit Kopier-Menü),
+  `c619357` (Admin-Thumbnail-Endpunkt in Grid/Selektor),
+  `32dd31b` (Übersetzungs-Grid mit Inline-Bearbeitung); Core
+  `fa5db26` (deklarative Bundle-Integration
+  `tonkago.Integration` + [docs/bundle-integration.md](docs/bundle-integration.md)),
+  `36d12a2` (host.docker.internal für lokales Colibri),
+  `7e35ea9` (Studio-Submodul-Bump); Skeleton `d84369f`/`625c116`
+  (.gitignore: lokale Binary + reparierte Zeilen). Verifiziert
+  vor dem Commit: Core gofmt/vet/Integration-Tests grün, Studio
+  Typecheck + 133 Tests grün. Alle Repos synchron zu GitHub
+  (Core/Studio/Shop/AI/Bricks/Skeleton/Newsletter), Arbeits-
+  bäume sauber. Die 34-MB-Skeleton-Binary `cmd/tonkago/tonkago`
+  bleibt als Build-Artefakt lokal und ist jetzt gitignored.
+  Hinweis: [TonkaGoStudio](/var/www/TonkaGoStudio) ist ein
+  veralteter Klon (86 hinter origin/main) — aktuell ist das
+  Submodul [studio/](/var/www/tonkago/studio). Das
+  Newsletter-Skript-Exec-Bit wird unter Windows/UNC als
+  Modus-Änderung angezeigt (Linux: sauber); `core.fileMode=false`
+  lokal gesetzt.
+
 - **Studio-Crash (React #185) behoben + n8n-Automatisierungen
   gehärtet (diese Sitzung):** `ObjectTab`/`DocumentMoreMenu`
   filterten im zustand-Selektor (`state.editorActions.filter(...)`)
