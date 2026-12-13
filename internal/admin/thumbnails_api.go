@@ -3,7 +3,11 @@ package admin
 // Thumbnail and image edit API (ARCHITECTURE.md §8, Phase 3).
 
 import (
+	"fmt"
 	"net/http"
+	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -42,6 +46,95 @@ func apiAssetThumb(state *service.AppState) http.HandlerFunc {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.WriteHeader(http.StatusOK)
 		_, _ = copyReader(w, reader)
+	}
+}
+
+// apiAssetDownloadVariant renders a one-off custom download variant
+// (ReferenceCMS-style download panel): width/height/mode/format/quality
+// come from the query, the result is delivered as an attachment
+// named after the asset. Images only (non-images render the
+// original through the content endpoint instead).
+func apiAssetDownloadVariant(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		query := r.URL.Query()
+		width, err := strconv.Atoi(query.Get("width"))
+		if err != nil || width < 1 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Download-Breite.", nil)
+			return
+		}
+		height, err := strconv.Atoi(query.Get("height"))
+		if err != nil || height < 1 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Download-Höhe.", nil)
+			return
+		}
+		mode := query.Get("mode")
+		if mode == "" {
+			mode = core.ThumbnailModeFit
+		}
+		format := query.Get("format")
+		if format == "" {
+			format = core.ThumbnailFormatAuto
+		}
+		quality := 82
+		if raw := query.Get("quality"); raw != "" {
+			quality, err = strconv.Atoi(raw)
+			if err != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Download-Qualität.", nil)
+				return
+			}
+		}
+		asset, err := state.Assets.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if asset == nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Asset nicht gefunden.", nil)
+			return
+		}
+		if asset.Type != core.AssetTypeImage {
+			writeAPIError(w, http.StatusConflict, "conflict", "Nur Bilder haben Varianten-Downloads; für andere Dateien das Original herunterladen.", nil)
+			return
+		}
+		_, mimeType, reader, err := state.Assets.DownloadVariant(r.Context(), access, id, width, height, mode, format, quality)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		defer func() { _ = reader.Close() }()
+		stem := strings.TrimSuffix(asset.Filename, filepath.Ext(asset.Filename))
+		filename := fmt.Sprintf("%s-%dx%d%s", stem, width, height, downloadExtension(mimeType))
+		w.Header().Set("Content-Type", mimeType)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.WriteHeader(http.StatusOK)
+		_, _ = copyReader(w, reader)
+	}
+}
+
+func downloadExtension(mimeType string) string {
+	switch mimeType {
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	case "image/gif":
+		return ".gif"
+	case "image/tiff":
+		return ".tiff"
+	case "image/avif":
+		return ".avif"
+	default:
+		return ".jpg"
 	}
 }
 

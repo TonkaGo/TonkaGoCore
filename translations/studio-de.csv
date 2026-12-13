@@ -1244,3 +1244,17 @@ studio;tags.rename;Umbenennen
 studio;tags.rename_title;Tag umbenennen
 studio;tags.new_title;Neuer Tag unter „{name}“
 studio;tags.delete_title;Diesen Tag löschen
+studio;assets.download_details;Details
+studio;assets.download_width;Breite
+studio;assets.download_height;Höhe
+studio;assets.download;Herunterladen
+studio;assets.download_original;Originaldatei
+studio;assets.download_custom;Benutzerdefinierter Download
+studio;assets.download_mode;Modus
+studio;assets.download_mode_fit;Skalierung nach Breite (Seitenverhältnis)
+studio;assets.download_mode_focus;Fokus (zuschneiden)
+studio;assets.download_mode_stretch;Strecken
+studio;assets.download_format;Format
+studio;assets.download_quality;Qualität
+studio;assets.download_button;Herunterladen
+studio;assets.download_hint;"Breite und Höhe bestimmen die Zielgrösse; leere Masse behalten das ursprüngliche Verhältnis."
