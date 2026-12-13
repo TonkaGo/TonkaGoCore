@@ -15,6 +15,25 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Eigenschaften-Ansicht exakt nach ReferenceCMS-Bild (diese Sitzung):**
+  Toolbar über den Tabellen: Segmentsteuerung **Bearbeitbare
+  Eigenschaften | Alle Eigenschaften** (filtert geerbte Zeilen
+  aus/ein), Dropdown **Vordefinierte Eigenschaften** (fügt die
+  Definition direkt hinzu), Button **Neue benutzerdefinierte
+  Eigenschaft**, der sich an gleicher Stelle in ein Formular
+  (Schlüssel + Typ + Wert + Vererbbar, ✓/✕) verwandelt. Tabellen-
+  Spalten exakt wie im Bild: **Typ (Icon) | Schlüssel | Name |
+  Beschreibung | Wert | Vererbbar | Aktionen**; Name/Beschreibung
+  kommen aus der Vordefinierten-Definition (`definitionByKey`),
+  geerbte Referenzwerte als Pfad-Chips (blau hinterlegt, wie
+  `/background/DSC_4349.jpg`), bool als Ja/Nein. Footer-Picker +
+  Draft-Zeile entfernt (in der Toolbar aufgegangen). Neue
+  Schlüssel `extras.properties_view`/`_editable`/`_all`,
+  `extras.predefined_properties`, `extras.new_custom_property`
+  in fünf Sprachen (1174 Zeilen). Verifiziert: Typecheck + 133
+  Tests + Build grün, `index-Brxs79qU.js` live. Commits: Studio
+  `e0d02e6`, Core `74cc8d7`.
+
 - **Eigenschaften: volle Breite + Zellen-Drag&Drop (diese
   Sitzung):** `.extras-properties` hatte `max-width: 60rem` —
   jetzt volle Breite (`max-width: none; width: 100%`). Drag&Drop
