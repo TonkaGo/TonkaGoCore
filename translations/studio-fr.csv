@@ -1172,3 +1172,5 @@ studio;extras.properties_editable;Propriétés modifiables
 studio;extras.properties_all;Toutes les propriétés
 studio;extras.predefined_properties;Propriétés prédéfinies
 studio;extras.new_custom_property;Nouvelle propriété personnalisée
+studio;extras.properties_saved;Propriétés enregistrées.
+studio;extras.properties_staged_hint;{count} modification(s) non enregistrée(s) — Enregistrer les applique, Annuler restaure l'état.

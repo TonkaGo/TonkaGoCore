@@ -1172,3 +1172,5 @@ studio;extras.properties_editable;Bearbeitbare Eigenschaften
 studio;extras.properties_all;Alle Eigenschaften
 studio;extras.predefined_properties;Vordefinierte Eigenschaften
 studio;extras.new_custom_property;Neue benutzerdefinierte Eigenschaft
+studio;extras.properties_saved;Eigenschaften gespeichert.
+studio;extras.properties_staged_hint;{count} Änderung(en) noch nicht gespeichert — Speichern übernimmt sie, Verwerfen stellt den Stand wieder her.
