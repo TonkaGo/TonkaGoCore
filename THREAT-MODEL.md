@@ -1,0 +1,309 @@
+# Threat model: TonkaGo CMS
+<!-- threat-model-format: 1 -->
+
+## System
+TonkaGo is a self-hosted CMS: a Go binary (`cmd/tonkago`) serving a public
+website (SSR via `html/template`), a JSON admin API under `/admin/api/v1`,
+and a React SPA studio under `/admin`. PostgreSQL (JSONB data model, sqlc),
+session auth (Argon2id, CSRF header, OIDC, WebAuthn passkeys, email 2FA),
+asset uploads with content validation, and compiled-in bundles/plugins.
+Single-tenant per instance, multi-site (domains) inside one instance.
+Operated by the project owner; TLS terminates at a reverse proxy (assumed).
+Not shipped: `studio/tests/`, `scripts/`, `backups/`, `tmp_renderprobe/`,
+test fixtures, `docs/`.
+
+## Principals
+- P1 Anonymous visitor: HTTP requests to the public site, forms, newsletter
+  links, login. Controls: URL path, query, headers, form bodies, tokens in
+  links. Trusted for: nothing.
+- P2 Authenticated studio user (editor role): every `/admin/api/v1` request
+  with a session. Controls: request bodies, IDs, paths, upload content.
+  Trusted for: content edits within granted rights.
+- P3 Administrator: P2 plus `settings.manage`, user/role management, plugin
+  permissions. Trusted for: configuration and all rights.
+- P4 Bundle/plugin developer: code compiled into the binary via `WithBundle`
+  (manifest, handlers, studio modules, bricks, migrations). Trusted for:
+  running code inside the process; scoped by the bundle Host API.
+- P5 Operator: environment config, theme templates and bricks on disk
+  (`TONKAGO_THEMES_DIR`, `TONKAGO_BRICKS_DIR`), database, reverse proxy.
+  Trusted for: deployment shape; template/brick content is operator code.
+- P6 OIDC provider (when configured): identity assertions returned to the
+  callback. Trusted for: subject/email claims only after ID-token
+  verification.
+- P7 Reverse proxy: sets `X-Forwarded-For`. Trusted for: client IP only when
+  listed in `TONKAGO_TRUSTED_PROXIES` (assumed: one trusted proxy in front).
+
+## Assets
+- A1 Unpublished content: drafts, autosave drafts, unpublished documents/
+  objects/assets must not reach P1.
+- A2 Content integrity of the public site (no stored XSS, no template
+  injection into rendered pages or the studio).
+- A3 Server filesystem: no arbitrary write/read beyond content-addressed
+  storage and declared brick assets; no executable content served.
+- A4 Credentials and sessions: password hashes, 2FA challenges, session
+  tokens, CSRF tokens, passkey/OIDC state.
+- A5 Rights model: per-path view/save/publish rights and global permissions.
+- A6 Newsletter PII: consent emails, unsubscribe tokens, recipient lists.
+- A7 Availability of the admin API and public site (rate limits, body caps).
+
+## Wanted
+- W1 An anonymous visitor reads unpublished documents, drafts, or asset
+  content that has no published reference. Where: S1, S2, S4. Why: core
+  publishing boundary. (assumed)
+- W2 A non-admin studio user gains a right they lack (settings, users,
+  another path's view/save) or reads grid/search/event data of paths they
+  cannot view. Where: S4, S9. Why: default-deny model. (assumed)
+- W3 Stored XSS: an editor stores markup that executes on the public site
+  or in the studio. Where: S1, S4, S6. Why: sanitization is the only layer.
+  (assumed)
+- W4 Malicious or executable content is uploaded and later served or
+  executed. Where: S5. Why: upload validation is the only gate. (assumed)
+- W5 Authentication bypass: login, 2FA, OIDC or passkey flow completes
+  without the second factor or for the wrong user. Where: S3. (assumed)
+- W6 CSRF: a state-changing admin request succeeds without a valid
+  `X-CSRF-Token`. Where: S4. (assumed)
+- W7 Path traversal or arbitrary file access via asset keys, brick asset
+  names, template names, or chunk uploads. Where: S5, S7. (assumed)
+- W8 SQL injection through any parameter reaching sqlc queries. Where: S9.
+  (assumed)
+
+## Not wanted
+(empty — owners fill in classes previously closed as not actionable)
+
+## Validation
+- V1 Every finding names the principal, the concrete request or input, the
+  handler path to the sink, and the invariant ID (I*/G*) it breaks.
+- V2 Authorization findings are checked against the existing test suite:
+  each endpoint is expected to have 401/403 tests (`./scripts/test.sh`,
+  DB-backed: `./scripts/test-db.sh > /tmp/testdb-<agent>.log 2>&1`).
+- V3 An XSS finding shows the stored value, the sink that emits it without
+  sanitization, and why `internal/core/htmlsan` does not neutralize it.
+- V4 An upload finding shows bytes that pass `validateUploadContent` and an
+  extension not on the blocklist, plus how the content is later served.
+- V5 A DoS counts only if one unauthenticated (or single-session) request
+  causes it; body limits and rate limits are assumed in place.
+
+## Surfaces
+### S1 Public site rendering
+- paths: `internal/web/router.go`, `internal/web/sitemap.go`, `internal/render/**`
+- reached by: P1
+- input: request path, Host header, Accept-Language, query (search)
+- invariants:
+  - I1 Only published documents are rendered; drafts and unpublished
+    documents are never served. Enforced: `internal/service/documents.go`
+    `GetPublishedByPath` (Published check), `ListEditablesPublished`.
+  - I2 The SSR output cache is keyed only for known sites or localhost and
+    only for parameter-less GETs. Enforced: `internal/web/router.go`
+    `ssrCacheKey`.
+  - I3 `/brick-assets` serves only declared `css`/`js` files of registered
+    brick types (name pattern + manifest whitelist). Enforced:
+    `internal/web/router.go` `brickAsset`, `brickAssetFilePattern`.
+  - I4 Page HTML is produced by `html/template` context escaping;
+    `template.HTML` is used only for already-sanitized values. Enforced:
+    `internal/render/engine.go` `RenderLayout`, `internal/core/htmlsan`.
+- sinks: template rendering, redirect targets (`documentReference`,
+  site redirects), cache writes.
+
+### S2 Public forms and newsletter actions
+- paths: `internal/web/forms.go`, `internal/web/newsletter.go`,
+  `internal/service/form_security.go`, `internal/service/newsletter_consent.go`,
+  `site/**`
+- reached by: P1 (form values), P5 (controller code in `site/`, trusted)
+- input: POST form bodies, `_csrf` field, token query params, email addresses
+- invariants:
+  - I5 Form POST requires an HMAC-SHA256 token bound to nonce + host +
+    document ID, verified with `hmac.Equal`. Enforced:
+    `internal/service/form_security.go` `VerifyToken`; called from
+    `internal/web/forms.go` `submitForm`.
+  - I6 Form and newsletter POSTs are rate-limited per client IP, with
+    `X-Forwarded-For` honored only from configured trusted proxies.
+    Enforced: `internal/web/forms.go` `submitForm`,
+    `internal/service/form_security.go` `RateKey`,
+    `internal/service` `FormClientIP`.
+  - I7 Newsletter confirm/unsubscribe: GET shows a form, the state change
+    requires POST; tokens are 32 random bytes stored only as SHA-256
+    digests and are single-use. Enforced: `internal/web/newsletter.go`
+    `newsletterAction`, `internal/service/newsletter_consent.go`
+    `newNewsletterToken`/`Confirm`/`Unsubscribe`.
+  - I8 Form bodies are capped (64 KiB forms, 1 KiB newsletter) and
+    `application/x-www-form-urlencoded` only. Enforced: `internal/web/forms.go`
+    `formBodyLimit`, `internal/web/newsletter.go`.
+- sinks: object creation via system identity (`site/objects.go`), mail
+  sending, consent rows.
+
+### S3 Authentication and sessions
+- paths: `internal/admin/api.go`, `internal/admin/security_api.go`,
+  `internal/service/auth.go`, `internal/service/password.go`,
+  `internal/service/session.go`, `internal/service/security.go`,
+  `internal/service/oidc.go`, `internal/service/webauthn.go`,
+  `internal/service/ratelimit.go`
+- reached by: P1 (login, 2FA, OIDC, passkey), P2/P3 (profile, passkeys)
+- input: username/password, email OTP codes, OIDC code/state, WebAuthn
+  assertions, profile fields
+- invariants:
+  - I9 Password verification uses Argon2id and compares a dummy hash for
+    unknown usernames; login is rate-limited per IP and username with
+    generic errors. Enforced: `internal/service/auth.go` `Login`,
+    `internal/service/ratelimit.go` `LoginRateLimiter`.
+  - I10 Every completed login renews the session token, stamps the current
+    password hash and issues a fresh CSRF token; a stale stamp or
+    deactivated user ends the session. Enforced:
+    `internal/admin/security_api.go` `issueSession`,
+    `internal/admin/api.go` `apiUser`.
+  - I11 Session tokens are stored hashed; cookie is HttpOnly/Secure/
+    SameSite=Lax. Enforced: `internal/service/session.go`
+    `NewSessionManager` (`HashTokenInStore = true`).
+  - I12 Mid-login (first factor done, second pending) parks only
+    `pending_user_id`; `sessionUserID` stays empty so no protected route is
+    reachable. Enforced: `internal/admin/security_api.go` `pendingLogin`.
+  - I13 Email OTP: hashed payload, 10-minute TTL, 5 attempts, single-use,
+    constant-time compare. Enforced: `internal/service/security.go`
+    `BeginEmailOTP`/verify path.
+  - I14 OIDC uses state + PKCE S256 and verifies ID-token signature,
+    issuer, audience, expiry and nonce; JIT provisioning only via verified
+    email. Enforced: `internal/service/oidc.go` `AuthCodeURL`/`Exchange`.
+  - I15 Password policy (length, classes, common/pattern lists, score) is
+    enforced server-side on every create/reset/change path. Enforced:
+    `internal/service/password.go` `DefaultPasswordPolicy`,
+    `AssessPasswordStrength`.
+- sinks: session store writes, user rows, mail sending (OTP).
+
+### S4 Admin API (studio JSON)
+- paths: `internal/admin/*_api.go`, `internal/admin/router.go`,
+  `internal/admin/api.go`, `internal/admin/spa.go`
+- reached by: P2, P3
+- input: JSON bodies, URL params, upload metadata, SSE subscription
+- invariants:
+  - I16 Every handler resolves the session user through `apiUser` (401 when
+    missing, inactive, or password stamp stale). Enforced:
+    `internal/admin/api.go` `apiUser`.
+  - I17 Every state-changing route is wrapped in `apiWithCSRF`
+    (constant-time compare of `X-CSRF-Token`). Enforced:
+    `internal/admin/api.go` `apiWithCSRF`, route table in `apiRouter`.
+  - I18 Rights are checked in the service layer, default-deny, per path and
+    kind. Enforced: `internal/core/permission.go` `HasPermission`,
+    `internal/service/*.go` (e.g. `documents.go`, `objects.go`, `assets.go`).
+  - I19 Grid, search, quick-search and SSE event streams filter results by
+    the caller's view rights; non-admins get emptied event `data` and only
+    their own jobs. Enforced: `internal/admin/search_api.go`,
+    `internal/admin/events_api.go` `apiEvents`,
+    `internal/admin/objects_grid_api.go`.
+  - I20 Preview/editmode responses are session + can_view gated, `noindex`,
+    `no-store`, `frame-ancestors 'self'`. Enforced:
+    `internal/admin/preview_api.go` `apiDocumentPreview`.
+- sinks: database writes, cache invalidation, mail sending, file storage,
+  job queue.
+
+### S5 Asset upload and delivery
+- paths: `internal/admin/assets_api.go`, `internal/admin/chunk_api.go`,
+  `internal/admin/replace_api.go`, `internal/service/assets.go`,
+  `internal/service/asset_replace.go`, `internal/storage/**`,
+  `internal/imaging/**`
+- reached by: P2, P3
+- input: uploaded bytes, filenames, chunk indices, replace payloads
+- invariants:
+  - I21 All upload paths (single, chunk, replace) pass the extension
+    blocklist (incl. double extensions) and `validateUploadContent`
+    (executable magic, containers, shebangs, script markers). Enforced:
+    `internal/service/assets.go` `validateFilename`, `validateUploadContent`.
+  - I22 Request bodies are capped (64 MiB single/replace, 65 MiB per chunk
+    with a total cap). Enforced: `internal/admin/assets_api.go`,
+    `internal/admin/chunk_api.go`, `internal/admin/replace_api.go`.
+  - I23 Storage keys are content-addressed (`ab/cd/<sha256>.<ext>`); no
+    user-controlled filesystem path is used. Enforced:
+    `internal/storage/storage.go` `Key`, `Save`.
+  - I24 Public delivery sends `nosniff` and `attachment` for `text/html`;
+    public access requires a published reference. Enforced:
+    `internal/web/router.go` `assetDownload`,
+    `internal/service/assets.go` `OpenContentPublic`/`HasPublicReference`.
+- sinks: filesystem writes, image/video transcoding (ffmpeg, librsvg),
+  thumbnail cache.
+
+### S6 Studio SPA
+- paths: `studio/src/**`
+- reached by: P2, P3 (their browsers)
+- input: API responses, editor input, plugin bridge messages, URL fragments
+- invariants:
+  - I25 All API access goes through `studio/src/api/client.ts` (no raw
+    `fetch`), and the iframe bridge accepts only same-origin
+    `postMessage` envelopes. Enforced: `studio/src/api/client.ts`,
+    `studio/src/studio/pluginBridge.ts` `PluginBridgeHost`.
+  - I26 HTML sinks (`innerHTML`, `dangerouslySetInnerHTML`) receive only
+    WYSIWYG values that were sanitized server-side on save. Enforced:
+    `studio/src/studio/wysiwyg.ts`, `internal/core/htmlsan/sanitize.go`
+    `Sanitize` (applied in `internal/service/documents.go` save/publish).
+- sinks: DOM injection, iframe `src` assignment, dynamic module import of
+  bundle studio modules.
+
+### S7 Bundles and plugins
+- paths: `bundle/bundle.go`, `bundlehost.go`, `integration.go`,
+  `fieldtype.go`, `hooks.go`, `internal/admin/router.go` (plugin guard),
+  `internal/editables/**`
+- reached by: P4 (code), P2/P3 (requests to plugin routes)
+- input: manifest declarations, plugin HTTP handlers, studio module JS,
+  brick manifests/assets, hook callbacks
+- invariants:
+  - I27 Every `/admin/plugins/<key>` route requires a session, the
+    password-stamp check, CSRF for non-GET/HEAD/OPTIONS, and all manifest
+    permissions. Enforced: `internal/admin/router.go` `Router` (protected
+    handler).
+  - I28 Bundles reach the host only through the rights-scoped `bundle.Host`
+    interface (no `*AppState`); `Access.UserID == 0` marks system actions.
+    Enforced: `bundle/bundle.go` `Host`.
+  - I29 Plugin HTML is framed same-origin only; generated integration JS is
+    served by the host, never by bundle handler code. Enforced:
+    `internal/admin/router.go` (CSP `frame-ancestors 'self'`,
+    `IntegrationJS` branch).
+  - I30 Brick field manifests are validated at load; unknown field types
+    are skipped, disk bricks override bundle bricks by key only. Enforced:
+    `internal/editables/editables.go` `LoadAreaBricks`.
+- sinks: in-process code execution, database via Host, mail via Host,
+  public routes registered by bundles.
+
+### S8 Configuration and deployment
+- paths: `internal/service/config.go`, `cmd/tonkago/main.go`,
+  `migrations/**`, `Dockerfile`, `docker-compose*.yml`
+- reached by: P5
+- input: `TONKAGO_*` environment variables, migration files, compose files
+- invariants:
+  - I31 `serve` requires `TONKAGO_SESSION_SECRET` (>= 64 chars); secrets
+    come only from the environment, never from the repository or logs.
+    Enforced: `internal/service/config.go` `requiredEnv`,
+    documented in `docs/deployment.md`.
+  - I32 `X-Forwarded-*` is honored only from `TONKAGO_TRUSTED_PROXIES`
+    prefixes. Enforced: `internal/service/config.go` (proxy parsing),
+    `internal/service` `FormClientIP`.
+  - I33 Migrations are forward-only, embedded, and applied with
+    out-of-order allowed so the squashed registry never blocks startup.
+    Enforced: `embed.go` `MigrationsFS`, migration runner in
+    `internal/store`.
+- sinks: process configuration, database schema.
+
+### S9 Data layer
+- paths: `internal/store/**`
+- reached by: P2, P3 (via services), P1 (via public read paths)
+- input: all persisted values (JSONB object data, paths, keys, tokens)
+- invariants:
+  - I34 All SQL is parameterized sqlc-generated code; no string-built
+    queries with user input, `ORDER BY` via allowlists. Enforced:
+    `internal/store/queries/*.sql` + generated `internal/store/*.go`
+    (project rule, ARCHITECTURE.md §13).
+  - I35 Subtree path rewrites (move/rename) use ESCAPE-secured LIKE
+    patterns so `%`/`_` in keys cannot rewrite foreign subtrees. Enforced:
+    `internal/store/queries/move.sql`, `internal/store/queries/tree_ops.sql`.
+- sinks: PostgreSQL.
+
+## Global invariants
+- G1 Authorization is default-deny and enforced in the service layer;
+  handlers contain no business logic. Enforced: `internal/core/permission.go`,
+  `internal/service/*.go` (ARCHITECTURE.md §13).
+- G2 Rich-text/WYSIWYG values are sanitized with an allowlist on save
+  (and again on the render path for wysiwyg-shaped values). Enforced:
+  `internal/core/htmlsan/sanitize.go` `Sanitize`,
+  `internal/service/documents.go`, `internal/core/fields/field_wysiwyg.go`.
+- G3 Every endpoint has at least one 401 (no session) and 403 (no right)
+  test. Enforced: `internal/admin/*_test.go`, `scripts/test.sh`,
+  `scripts/test-db.sh` (ARCHITECTURE.md §16).
+- G4 No secrets in code, tests, logs, or examples; audit log covers login,
+  failed attempts, publish, delete, rights changes. Enforced: project rule
+  (ARCHITECTURE.md §13), `internal/service` audit paths.
