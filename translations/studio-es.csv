@@ -1162,3 +1162,6 @@ studio;video_thumbnails.inherit_format;Heredar ({format})
 studio;video_thumbnails.preset_desktop;Escritorio
 studio;objects.path_column;Ruta
 studio;objects.folder_no_versions;Las carpetas no tienen versiones. Los objetos contenidos se listan arriba.
+studio;documents.folder_children;subdocumentos
+studio;documents.type_column;Tipo
+studio;documents.folder_empty;Aún no hay documentos en esta carpeta.

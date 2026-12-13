@@ -1162,3 +1162,6 @@ studio;video_thumbnails.inherit_format;Hériter ({format})
 studio;video_thumbnails.preset_desktop;Bureau
 studio;objects.path_column;Chemin
 studio;objects.folder_no_versions;Les dossiers n'ont pas de versions. Les objets contenus sont listés ci-dessus.
+studio;documents.folder_children;sous-documents
+studio;documents.type_column;Type
+studio;documents.folder_empty;Aucun document dans ce dossier pour le moment.
