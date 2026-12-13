@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Eigenschaften-Ansicht im Pimcore-Stil poliert (diese Sitzung):**
+  `PropertiesTable` (Element-Modus) trennt jetzt wie im
+  Referenz-Screenshot **eigene** und **geerbte** Eigenschaften in
+  zwei Tabellen mit Überschriften („Eigenschaften“ /
+  „Geerbte Eigenschaften“); die Typ-Spalte zeigt **Icons**
+  (`propertyTypeIcon`: Text/Zahl/Ja-Nein/Auswahl/Dokument/Asset/
+  Objekt) statt Text-Badges, mit übersetztem Label im Tooltip.
+  Inline-Editoren sind im Ruhezustand rahmenlos und bekommen erst
+  bei Hover/Fokus einen Rahmen (Pimcore-Anmutung, ruhigere
+  Tabelle); geerbte Zeilen bleiben schreibgeschützt mit
+  Herkunfts-Pfad und Häkchen in der Vererbbar-Spalte. Neue
+  Schlüssel `extras.inherited_properties`/`extras.properties_own`
+  in fünf Sprachen (1169 Zeilen). Verifiziert: Typecheck + 133
+  Tests + Build grün, `index-PMcM3XLq.js` live. Commits: Studio
+  `acce1c5`, Core `6b33b92`.
+
 - **Seiten-Ordner: Übersicht (Kinder) + Eigenschaften wie Pimcore
   (diese Sitzung):** Nach Vorbild des Pimcore-Screenshots
   (Eigenschaften-Tabs mit eigenen/geerbten Properties,
