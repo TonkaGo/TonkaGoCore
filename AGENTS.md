@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Gespeicherte Zeitpläne editierbar (diese Sitzung):** Wie in
+  ReferenceCMS lassen sich gespeicherte (ausstehende) Zeitplan-
+  Einträge direkt in der Tabelle anpassen — Datum & Uhrzeit
+  (globaler DateTimePicker), Aktion (StudioSelect) und Version
+  (StudioSelect) sind inline editierbar, Änderungen werden wie
+  Properties gestaged („Geplante Aufgaben speichern“ /
+  Verwerfen). Backend: `UpdateElementSchedule` (sqlc) +
+  Service-`Update` + `PUT /elements/{kind}/{id}/schedules/{id}`
+  (save-Recht, validiert Aktion/Zeit/Version; ausgeführte
+  Einträge bleiben unveränderlich → 404, Archiv-Löschen bleibt
+  erlaubt). API-Test erweitert (Update + Persistenz +
+  Executed-Update 404 + Archiv-Delete weiterhin OK). Verifiziert:
+  gofmt/vet + volle Core-Suite + Studio-Typecheck/133 Tests/
+  Build grün, healthz/admin 200. Commits: Studio `4c1f551`,
+  Core `0dafde5`.
+
 - **Picker-Portal + zentrierter Switch (diese Sitzung):** Das
   Kalender-Popover wird jetzt per **Portal direkt an `<body>`**
   gerendert (`position: fixed`, Position aus dem Feld-Rect,
