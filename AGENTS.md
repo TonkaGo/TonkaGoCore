@@ -15,6 +15,30 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Video-Poster: Auto-Render im Hintergrund + Studio-Vorschau
+  (diese Sitzung):** Ursache, warum
+  `/Demo Gallery/test video/16828739_2160_3840_60fps.mp4` (Asset 35)
+  kein Vorschau-Bild zeigte: `video_renditions` war leer — das
+  Rendern wurde nie angestoßen (nur manueller POST). Jetzt:
+  `OpenPoster`/`OpenRendition` lösen bei fehlender/fehlerhafter
+  Rendition automatisch das Hintergrund-Rendern aus
+  (`ensureQueued`/`enqueueAuto`, Dedup über Queue + DB-Status,
+  `done`-Varianten werden nie zurückgesetzt; der öffentliche
+  `/video-thumb`-Endpunkt triggert bewusst NICHT). Studio:
+  `VideoAssetThumb` pollt den Poster-Endpunkt (404 = rendert noch),
+  Asset-Grid + Asset-Tab zeigen Poster für Videos (erste
+  Video-Config). Bild-Thumbnails bleiben synchron im Request
+  (gecacht, Semaphor-Gate in `asset_thumbnails.go`) — getrennt
+  beantwortet: **Bilder = synchron gecacht, Videos = Hintergrund**
+  (große Videos blockieren nie einen Request). Verifiziert:
+  Service-Tests (Auto-Enqueue, kein Enqueue bei done, done-Schutz)
+  + volle `test.sh`-Suite + Studio-Typecheck/133 Tests/Build grün;
+  `ffmpeg`/`ffprobe` im Container geprüft (Frame-Extraktion ok).
+  Commits: Core `86a168f`, Studio `cd70ab2`. Live-Poster für
+  Asset 35 entsteht beim nächsten Studio-Grid-Aufruf automatisch
+  (Admin-Login im Terminal nicht verfügbar — kein Passwort-Reset
+  durchgeführt).
+
 - **Bundles im Skeleton deaktiviert (diese Sitzung):** Nach dem
   Speichern/Pushen aller Repos die Bundles im Skeleton-Binary
   deaktiviert: keine `WithBundle`-Registrierungen und keine
