@@ -15,6 +15,23 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Property-Vererbung vom Site-Root + Grid-Feinschliff (diese
+  Sitzung):** Ursache, warum die Einstellungen von Dokument 1
+  (`/`, `test_prop=hallo`, `navigation_home_point`, beide
+  vererbbar) auf Unter-Seiten fehlten: Die Ancestors-Kette folgte
+  nur `parent_id`; `/produkt` (62) und `/bestellung` (63) sind
+  Top-Level ohne Elternkette. Jetzt wird der **Site-Root**
+  (`sites.root_document_id`, Site 1 → Dokument 1) als letzter
+  Anker angehängt (`Documents.SiteRoot` im Store, `Ancestors` in
+  `elements.go`); nähere Vorfahren gewinnen weiterhin. Zudem
+  Grid-Feinschliff nach Screenshot: Überschrift „Eigenschaften“
+  über der eigenen Tabelle, sichtbarer Typ-Kopf (Icon-Spalte),
+  großzügigeres Zeilen-Padding + Hover-Zeilenton. Verifiziert:
+  gofmt/vet grün, Service-Tests grün (DB-Tests übersprungen ohne
+  Throwaway-DB), Studio-Typecheck/133 Tests/Build grün, Instanz
+  neu gestartet (healthz/admin 200), Site-Root per SQL bestätigt
+  (Site 1 → `/`). Commits: Core `ac69094`, Studio `8b3606a`.
+
 - **Eigenschaften-Ansicht im Pimcore-Stil poliert (diese Sitzung):**
   `PropertiesTable` (Element-Modus) trennt jetzt wie im
   Referenz-Screenshot **eigene** und **geerbte** Eigenschaften in
