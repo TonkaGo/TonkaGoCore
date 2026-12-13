@@ -1231,3 +1231,12 @@ studio;tree.unlock;Sperre aufheben
 studio;tree.lock_subtree;Sperren und auf Kinder übertragen
 studio;tree.unlock_subtree;Sperre für Kinder aufheben
 studio;tree.refresh;Aktualisieren
+studio;tags.all_tags;Alle Tags
+studio;tags.assigned_title;Zugewiesene Tags
+studio;tags.path_column;Pfad
+studio;tags.remove_column;Entfernen
+studio;tags.remove_tag;Tag {name} entfernen
+studio;tags.none_assigned;Noch keine Tags zugewiesen.
+studio;tags.apply_children;Tags auf Kinder anwenden …
+studio;tags.applied_children;Tags auf Kinder angewendet ({count}).
+studio;tags.new_child;Neuer Unter-Tag

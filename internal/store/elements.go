@@ -323,6 +323,62 @@ func (r *ElementExtras) DeleteTag(ctx context.Context, id int64) error {
 }
 
 // ListElementTags returns the tags assigned to an element.
+// ElementDescendants returns every descendant element id below
+// parentID (direct children first, then deeper), for tag
+// propagation ("Tags auf Kinder anwenden").
+func (r *ElementExtras) ElementDescendants(ctx context.Context, kind string, parentID int64) ([]int64, error) {
+	var ids []int64
+	queue := []int64{parentID}
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		children, err := r.listChildIDs(ctx, kind, current)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, children...)
+		queue = append(queue, children...)
+	}
+	return ids, nil
+}
+
+func (r *ElementExtras) listChildIDs(ctx context.Context, kind string, parentID int64) ([]int64, error) {
+	switch kind {
+	case core.ElementKindDocument:
+		rows, err := r.documents.ListChildren(ctx, parentID)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		return ids, nil
+	case core.ElementKindAsset:
+		rows, err := r.assets.ListChildren(ctx, parentID)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		return ids, nil
+	case core.ElementKindObject:
+		rows, err := r.objects.ListChildren(ctx, parentID)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		return ids, nil
+	default:
+		return nil, core.ErrInvalid
+	}
+}
+
 func (r *ElementExtras) ListElementTags(ctx context.Context, kind string, id int64) ([]core.Tag, error) {
 	rows, err := r.queries.ListElementTagIDs(ctx, sqlc.ListElementTagIDsParams{
 		ElementKind: kind,

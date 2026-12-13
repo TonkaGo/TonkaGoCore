@@ -37,6 +37,8 @@ type ElementExtrasStore interface {
 	InsertNote(ctx context.Context, kind string, id int64, note core.NewElementNote, userID *int64) (core.ElementNote, error)
 	DeleteNote(ctx context.Context, noteID int64) error
 	CleanupElement(ctx context.Context, kind string, id int64) error
+
+	ElementDescendants(ctx context.Context, kind string, parentID int64) ([]int64, error)
 }
 
 // propertyRelationValidator checks relation property targets (the id
@@ -465,6 +467,29 @@ func (s *ElementExtrasService) AssignTag(ctx context.Context, access core.UserAc
 		return fmt.Errorf("assign tag: %w", err)
 	}
 	return nil
+}
+
+// AssignTagsToChildren assigns the given tags to every descendant
+// of the element (Pimcore "Tags auf Kinder anwenden"); returns
+// how many descendant links were created/ensured.
+func (s *ElementExtrasService) AssignTagsToChildren(ctx context.Context, access core.UserAccess, kind string, id int64, path string, tagIDs []int64) (int, error) {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
+		return 0, err
+	}
+	descendants, err := s.store.ElementDescendants(ctx, kind, id)
+	if err != nil {
+		return 0, err
+	}
+	count := 0
+	for _, descendantID := range descendants {
+		for _, tagID := range tagIDs {
+			if err := s.store.AssignTag(ctx, kind, descendantID, tagID); err != nil {
+				return count, fmt.Errorf("assign tag to child: %w", err)
+			}
+			count++
+		}
+	}
+	return count, nil
 }
 
 // UnassignTag removes the link.

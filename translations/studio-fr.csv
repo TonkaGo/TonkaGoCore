@@ -1231,3 +1231,12 @@ studio;tree.unlock;Déverrouiller
 studio;tree.lock_subtree;Verrouiller et propager aux enfants
 studio;tree.unlock_subtree;Déverrouiller la sous-arborescence
 studio;tree.refresh;Actualiser
+studio;tags.all_tags;Tous les tags
+studio;tags.assigned_title;Tags attribués
+studio;tags.path_column;Chemin
+studio;tags.remove_column;Retirer
+studio;tags.remove_tag;Retirer le tag {name}
+studio;tags.none_assigned;Aucun tag attribué.
+studio;tags.apply_children;Appliquer les tags aux enfants …
+studio;tags.applied_children;Tags appliqués aux enfants ({count}).
+studio;tags.new_child;Nouveau sous-tag

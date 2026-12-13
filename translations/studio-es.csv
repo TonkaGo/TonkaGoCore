@@ -1231,3 +1231,12 @@ studio;tree.unlock;Desbloquear
 studio;tree.lock_subtree;Bloquear y propagar a hijos
 studio;tree.unlock_subtree;Desbloquear subárbol
 studio;tree.refresh;Actualizar
+studio;tags.all_tags;Todas las etiquetas
+studio;tags.assigned_title;Etiquetas asignadas
+studio;tags.path_column;Ruta
+studio;tags.remove_column;Quitar
+studio;tags.remove_tag;Quitar etiqueta {name}
+studio;tags.none_assigned;Aún no hay etiquetas asignadas.
+studio;tags.apply_children;Aplicar etiquetas a los hijos …
+studio;tags.applied_children;Etiquetas aplicadas a los hijos ({count}).
+studio;tags.new_child;Nueva subetiqueta
