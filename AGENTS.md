@@ -15,6 +15,18 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Einheitliche Panel-Abstände (diese Sitzung):** Alle
+  Einstellungs-Panels im Dokumenten-Tab (Eigenschaften, Versionen,
+  Abhängigkeiten, Zeitplan, Notizen, Tags, Workflow) teilen jetzt
+  denselben seitlichen Innenabstand (`--tonkago-space-3` links +
+  rechts an `.document-panel-content > :not(edit/preview)`).
+  Vorschau und Bearbeiten bleiben randlos (full-bleed, wie
+  gefordert). `ElementExtras` controlled ohne Doppel-Abstand,
+  Versionen-Padding auf vertikal reduziert (Inset kommt vom
+  Panel). Verifiziert: Typecheck + 133 Tests + Build grün,
+  `index-DFa5aUyg.js` live. Commits: Studio `85564b0`, Core
+  `cbc415b`.
+
 - **Neues Property-Formular schlank + Kataloge in DB installiert
   (diese Sitzung):** Das Formular hinter „Neue benutzerdefinierte
   Eigenschaft“ zeigt jetzt nur **Schlüssel + Typ** (+ ✓/✕) — Wert
