@@ -104,10 +104,53 @@ func TestAPISchedules(t *testing.T) {
 		t.Fatalf("invalid action = %d, %v", code, body)
 	}
 
-	// Executed schedules cannot be deleted anymore.
-	code, body = apiRequest(t, handler, cookies, http.MethodDelete, base+"/schedules/"+itoa(scheduleID), token, nil)
+	// Executed schedules can be cleaned up (archive) but not edited.
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, base+"/schedules/"+itoa(scheduleID), token, map[string]any{
+		"action": "unpublish", "scheduled_at": due,
+	})
 	if code != http.StatusNotFound {
-		t.Fatalf("delete executed = %d, %v", code, body)
+		t.Fatalf("update executed = %d, %v", code, body)
+	}
+	code, _ = apiRequest(t, handler, cookies, http.MethodDelete, base+"/schedules/"+itoa(scheduleID), token, nil)
+	if code != http.StatusOK {
+		t.Fatalf("delete executed (archive cleanup) = %d, %v", code, body)
+	}
+
+	// Pending schedules can be edited (action, time, pinned version).
+	code, body = apiRequest(t, handler, cookies, http.MethodPost, base+"/schedules", token, map[string]any{
+		"action": "publish", "scheduled_at": due,
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("add editable schedule = %d, %v", code, body)
+	}
+	editableID := int(apiMap(t, body)["id"].(float64))
+	later := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, base+"/schedules/"+itoa(editableID), token, map[string]any{
+		"action": "unpublish", "scheduled_at": later, "version_number": 2,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("update pending = %d, %v", code, body)
+	}
+	updated := apiMap(t, body)
+	if updated["action"] != "unpublish" || updated["version_number"] != float64(2) {
+		t.Fatalf("updated schedule = %v", updated)
+	}
+	code, body = apiRequest(t, handler, cookies, http.MethodGet, base+"/schedules", "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list after update = %d, %v", code, body)
+	}
+	found := false
+	for _, row := range body.([]any) {
+		entry := row.(map[string]any)
+		if int(entry["id"].(float64)) == editableID {
+			found = true
+			if entry["action"] != "unpublish" || entry["version_number"] != float64(2) {
+				t.Fatalf("persisted update = %v", entry)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("updated schedule missing in list: %v", body)
 	}
 
 	// Assets are not schedulable.
