@@ -320,12 +320,12 @@ studio;editlock.locked_prefix;L'elemento è in fase di modifica da
 studio;editlock.takeover;Assumi il blocco
 studio;elements.copied_to_clipboard;Copiato negli appunti
 studio;elements.copy_deeplink;Copia deeplink
-studio;elements.copy_failed;Appunti bloccati ? copia manualmente
+studio;elements.copy_failed;Appunti bloccati – copia manualmente
 studio;elements.copy_id;Copia ID
 studio;elements.copy_menu;Copia ID / percorso / deeplink
 studio;elements.copy_path;Copia percorso completo
-studio;elements.jump_to_id;Vai all?ID
-studio;elements.locate_in_tree;Mostra nell?albero
+studio;elements.jump_to_id;Vai all’ID
+studio;elements.locate_in_tree;Mostra nell’albero
 studio;emaillog.document;Documento
 studio;emaillog.document_ref;Pagina
 studio;emaillog.none_yet;Nessun invio finora.
@@ -978,7 +978,7 @@ studio;translations.catalogs_reinstalled;“Cataloghi reinstallati: {count} voci
 studio;translations.catalogs_update;“Aggiorna cataloghi”
 studio;translations.choose_domain;Scegli l'area
 studio;translations.cleanup;Pulisci
-studio;translations.cleanup_hint;Usa l?icona cestino di una riga per eliminare le sue traduzioni.
+studio;translations.cleanup_hint;Usa l’icona cestino di una riga per eliminare le sue traduzioni.
 studio;translations.delete_all_confirm;Eliminare “{key}” e tutte le sue versioni di lingua?
 studio;translations.delete_blocked;“Le chiavi di catalogo non possono essere eliminate.”
 studio;translations.delete_cell;Elimina {key}
@@ -989,7 +989,7 @@ studio;translations.domain_bundle;Area del bundle
 studio;translations.domain_new;Nuova area di traduzione
 studio;translations.domain_select;Area di traduzione
 studio;translations.duplicate_confirm;La chiave “{key}” esiste già in questa lingua. Sostituire il testo?
-studio;translations.duplicate_key;La chiave ?{key}? esiste gi? in questo ambito.
+studio;translations.duplicate_key;La chiave “{key}” esiste già in questo ambito.
 studio;translations.edit_cell;Modifica {key} — {language}
 studio;translations.entries_total;Totale {count} voci
 studio;translations.export_csv;Esporta CSV
@@ -1003,7 +1003,7 @@ studio;translations.more_actions;Altre azioni
 studio;translations.nav;Traduzioni
 studio;translations.new_entry;Nuova traduzione
 studio;translations.new_key_aria;Nuova chiave
-studio;translations.new_row_hint;Riga creata ? fai clic su una cella lingua per modificare
+studio;translations.new_row_hint;Riga creata – fai clic su una cella lingua per modificare
 studio;translations.new_text_aria;Nuovo testo di traduzione
 studio;translations.none_found;Nessuna traduzione trovata.
 studio;translations.per_page;/ pagina
@@ -1268,3 +1268,6 @@ studio;assets.crop_reset;Reimposta ritaglio
 studio;assets.crop_hint_drag;Trascina sull’immagine per scegliere il ritaglio.
 studio;assets.focus_toggle;Imposta punto focale
 studio;assets.focus_hint_short;Fai clic sull’immagine per posizionare il punto focale.
+studio;assets.restore_version;Ripristina questa versione
+studio;assets.version_restored;Versione ripristinata come nuova versione.
+studio;assets.no_versions;Nessuna versione ancora.

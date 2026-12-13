@@ -320,7 +320,7 @@ studio;editlock.locked_prefix;The element is currently being edited by
 studio;editlock.takeover;Take over lock
 studio;elements.copied_to_clipboard;Copied to clipboard
 studio;elements.copy_deeplink;Copy deeplink
-studio;elements.copy_failed;Clipboard blocked ? please copy manually
+studio;elements.copy_failed;Clipboard blocked – please copy manually
 studio;elements.copy_id;Copy ID
 studio;elements.copy_menu;Copy ID / path / deeplink
 studio;elements.copy_path;Copy full path
@@ -989,7 +989,7 @@ studio;translations.domain_bundle;Bundle scope
 studio;translations.domain_new;New translation scope
 studio;translations.domain_select;Translation scope
 studio;translations.duplicate_confirm;The key “{key}” already exists in this language. Replace the text?
-studio;translations.duplicate_key;Key ?{key}? already exists in this scope.
+studio;translations.duplicate_key;Key “{key}” already exists in this scope.
 studio;translations.edit_cell;Edit {key} — {language}
 studio;translations.entries_total;Total {count} entries
 studio;translations.export_csv;CSV export
@@ -1003,7 +1003,7 @@ studio;translations.more_actions;More actions
 studio;translations.nav;Translations
 studio;translations.new_entry;New translation
 studio;translations.new_key_aria;New key
-studio;translations.new_row_hint;Row created ? click a language cell to edit
+studio;translations.new_row_hint;Row created – click a language cell to edit
 studio;translations.new_text_aria;New translation text
 studio;translations.none_found;No translations found.
 studio;translations.per_page;per page
@@ -1268,3 +1268,6 @@ studio;assets.crop_reset;Reset crop
 studio;assets.crop_hint_drag;Drag over the image to select the crop area.
 studio;assets.focus_toggle;Set focus point
 studio;assets.focus_hint_short;Click on the image to place the focus point.
+studio;assets.restore_version;Restore this version
+studio;assets.version_restored;Version restored as a new version.
+studio;assets.no_versions;No versions yet.
