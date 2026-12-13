@@ -15,6 +15,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Picker-Portal + zentrierter Switch (diese Sitzung):** Das
+  Kalender-Popover wird jetzt per **Portal direkt an `<body>`**
+  gerendert (`position: fixed`, Position aus dem Feld-Rect,
+  folgt bei Scroll/Resize, klappt nach oben wenn unten kein
+  Platz) — kein `overflow`-Container (Tabelle/Panel) kann es
+  mehr abschneiden. Zusätzlich: Schedule-**Archiv** wie in
+  ReferenceCMS (Sektion „Archiviert“ + „Alle bereinigen“ unter der
+  Tabelle, sichtbar bei „Alle geplant“; Backend erlaubt jetzt
+  das Löschen ausgeführter Einträge) und der **Aktiv-Switch**
+  ist per Flex mittig zentriert (Pill + Zelle). Verifiziert:
+  Typecheck + 133 Tests + Build grün, `index-DiPt_i7v.js` live,
+  healthz 200. Commits: Studio `25b282a`/`4b5ca02`, Core
+  `e3bdfc3`/`955846b`.
+
 - **DateTimePicker im Feld + Flip-Up (diese Sitzung):** Der
   Picker öffnet jetzt **aus dem Eingabefeld selbst** (Klick/
   Fokus aufs Feld, Kalender-Icon rechts *im* Feld wie bei
