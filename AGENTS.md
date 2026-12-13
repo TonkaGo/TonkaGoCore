@@ -15,6 +15,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Notizen & Ereignisse im Pimcore-Stil (diese Sitzung):** Die
+  Notizen-Ansicht folgt jetzt exakt den Referenzbildern:
+  Kopfzeile **„Notizen & Ereignisse“ + „+ Neu“**, jede Notiz als
+  aufklappbare Karte (**Titel | Autor** mit Chevron, rechts
+  **Typ-Badge** (z. B. `notice`), Datum und Löschen, darunter
+  der Beschreibungstext). Anlegen über ein Modal **„Neue
+  Notiz“** mit **Typ** (globales StudioSelect: content, seo,
+  warning, notice, event), **Titel \*** und **Beschreibung**,
+  Footer Cancel/Speichern. Backend akzeptiert die
+  Pimcore-Typen (content/seo/warning/notice + event; `note`
+  bleibt als Alias gültig — kein Funktionsverlust). Acht neue
+  Schlüssel in fünf Sprachen (1220 Zeilen, DB installiert:
+  6140). Verifiziert: gofmt/vet + volle Core-Suite +
+  Studio-Typecheck/136 Tests/Build grün, healthz 200.
+  Commits: Studio `16d8d05`, Core `48364db`.
+
 - **Startseiten-Knoten als Referenz-Quelle (diese Sitzung):**
   Der virtuelle Hauptknoten „Startseite“ im Dokumenten-Baum war
   `draggable={false}` — er konnte nicht in Einstellungsfelder
