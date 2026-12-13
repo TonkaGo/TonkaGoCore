@@ -149,6 +149,7 @@ func apiEditAssetImage(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
+			Rotate int     `json:"rotate"`
 			CropX  int     `json:"crop_x"`
 			CropY  int     `json:"crop_y"`
 			CropW  int     `json:"crop_w"`
@@ -163,6 +164,7 @@ func apiEditAssetImage(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		asset, err := state.Assets.EditImage(r.Context(), access, userID, id, core.ImageEditOperation{
+			Rotate: request.Rotate,
 			CropX:  request.CropX,
 			CropY:  request.CropY,
 			CropW:  request.CropW,
