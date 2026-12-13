@@ -1174,3 +1174,25 @@ studio;extras.predefined_properties;Propriétés prédéfinies
 studio;extras.new_custom_property;Nouvelle propriété personnalisée
 studio;extras.properties_saved;Propriétés enregistrées.
 studio;extras.properties_staged_hint;{count} modification(s) non enregistrée(s) — Enregistrer les applique, Annuler restaure l'état.
+studio;datetime.placeholder_date;Choisir une date
+studio;datetime.placeholder_datetime;Choisir date et heure
+studio;datetime.open_calendar;Ouvrir le calendrier
+studio;datetime.calendar;Calendrier
+studio;datetime.previous_year;Année précédente
+studio;datetime.previous_month;Mois précédent
+studio;datetime.next_month;Mois suivant
+studio;datetime.next_year;Année suivante
+studio;datetime.hour;Heure
+studio;datetime.minute;Minute
+studio;datetime.now;Maintenant
+studio;schedule.title;Planification
+studio;schedule.save_tasks;Enregistrer les tâches planifiées
+studio;schedule.saved;Planification enregistrée.
+studio;schedule.only_active;Actifs uniquement
+studio;schedule.all_planned;Tout planifié (à venir et archives)
+studio;schedule.datetime_column;Date et heure
+studio;schedule.action_column;Action
+studio;schedule.version_column;Version
+studio;schedule.active_column;Actif
+studio;schedule.delete_column;Supprimer
+studio;schedule.version_system;Système

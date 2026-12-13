@@ -1174,3 +1174,25 @@ studio;extras.predefined_properties;Predefined properties
 studio;extras.new_custom_property;New custom property
 studio;extras.properties_saved;Properties saved.
 studio;extras.properties_staged_hint;{count} change(s) not saved yet — saving applies them, discarding reverts.
+studio;datetime.placeholder_date;Select date
+studio;datetime.placeholder_datetime;Select date & time
+studio;datetime.open_calendar;Open calendar
+studio;datetime.calendar;Calendar
+studio;datetime.previous_year;Previous year
+studio;datetime.previous_month;Previous month
+studio;datetime.next_month;Next month
+studio;datetime.next_year;Next year
+studio;datetime.hour;Hour
+studio;datetime.minute;Minute
+studio;datetime.now;Now
+studio;schedule.title;Schedule
+studio;schedule.save_tasks;Save planned tasks
+studio;schedule.saved;Schedule saved.
+studio;schedule.only_active;Only active
+studio;schedule.all_planned;All planned (pending & archive)
+studio;schedule.datetime_column;Date & time
+studio;schedule.action_column;Action
+studio;schedule.version_column;Version
+studio;schedule.active_column;Active
+studio;schedule.delete_column;Delete
+studio;schedule.version_system;System

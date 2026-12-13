@@ -1174,3 +1174,25 @@ studio;extras.predefined_properties;Vordefinierte Eigenschaften
 studio;extras.new_custom_property;Neue benutzerdefinierte Eigenschaft
 studio;extras.properties_saved;Eigenschaften gespeichert.
 studio;extras.properties_staged_hint;{count} Änderung(en) noch nicht gespeichert — Speichern übernimmt sie, Verwerfen stellt den Stand wieder her.
+studio;datetime.placeholder_date;Datum auswählen
+studio;datetime.placeholder_datetime;Datum & Uhrzeit auswählen
+studio;datetime.open_calendar;Kalender öffnen
+studio;datetime.calendar;Kalender
+studio;datetime.previous_year;Vorheriges Jahr
+studio;datetime.previous_month;Vorheriger Monat
+studio;datetime.next_month;Nächster Monat
+studio;datetime.next_year;Nächstes Jahr
+studio;datetime.hour;Stunde
+studio;datetime.minute;Minute
+studio;datetime.now;Jetzt
+studio;schedule.title;Zeitplan
+studio;schedule.save_tasks;Geplante Aufgaben speichern
+studio;schedule.saved;Zeitplan gespeichert.
+studio;schedule.only_active;Nur aktive
+studio;schedule.all_planned;Alle geplant (bevorstehend & Archiv)
+studio;schedule.datetime_column;Datum & Uhrzeit
+studio;schedule.action_column;Aktion
+studio;schedule.version_column;Version
+studio;schedule.active_column;Aktiv
+studio;schedule.delete_column;Löschen
+studio;schedule.version_system;System

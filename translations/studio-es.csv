@@ -1174,3 +1174,25 @@ studio;extras.predefined_properties;Propiedades predefinidas
 studio;extras.new_custom_property;Nueva propiedad personalizada
 studio;extras.properties_saved;Propiedades guardadas.
 studio;extras.properties_staged_hint;{count} cambio(s) sin guardar — Guardar los aplica, Descartar restaura el estado.
+studio;datetime.placeholder_date;Seleccionar fecha
+studio;datetime.placeholder_datetime;Seleccionar fecha y hora
+studio;datetime.open_calendar;Abrir calendario
+studio;datetime.calendar;Calendario
+studio;datetime.previous_year;Año anterior
+studio;datetime.previous_month;Mes anterior
+studio;datetime.next_month;Mes siguiente
+studio;datetime.next_year;Año siguiente
+studio;datetime.hour;Hora
+studio;datetime.minute;Minuto
+studio;datetime.now;Ahora
+studio;schedule.title;Planificación
+studio;schedule.save_tasks;Guardar tareas planificadas
+studio;schedule.saved;Planificación guardada.
+studio;schedule.only_active;Solo activos
+studio;schedule.all_planned;Todo planificado (próximos y archivo)
+studio;schedule.datetime_column;Fecha y hora
+studio;schedule.action_column;Acción
+studio;schedule.version_column;Versión
+studio;schedule.active_column;Activo
+studio;schedule.delete_column;Eliminar
+studio;schedule.version_system;Sistema
