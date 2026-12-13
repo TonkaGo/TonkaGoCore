@@ -27,6 +27,7 @@ const (
 type ScheduleStore interface {
 	ListForElement(ctx context.Context, kind string, id int64) ([]store.Schedule, error)
 	Insert(ctx context.Context, kind string, id int64, action string, scheduledAt time.Time, userID *int64, versionNumber *int32) (store.Schedule, error)
+	Update(ctx context.Context, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32) (store.Schedule, error)
 	Delete(ctx context.Context, scheduleID int64, kind string, id int64) error
 	DeleteForElement(ctx context.Context, kind string, id int64) error
 	Due(ctx context.Context, limit int32) ([]store.Schedule, error)
@@ -86,6 +87,27 @@ func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userI
 		return store.Schedule{}, fmt.Errorf("%w: Versionsnummer muss positiv sein", core.ErrInvalid)
 	}
 	return s.store.Insert(ctx, kind, id, action, scheduledAt, &userID, versionNumber)
+}
+
+// Update changes one pending schedule (save right required);
+// executed rows are immutable.
+func (s *ScheduleService) Update(ctx context.Context, access core.UserAccess, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32) (store.Schedule, error) {
+	if !validScheduleKind(kind) {
+		return store.Schedule{}, fmt.Errorf("%w: Schedules gibt es nur für Dokumente und Objekte", core.ErrInvalid)
+	}
+	if !validScheduleAction(action) {
+		return store.Schedule{}, fmt.Errorf("%w: Aktion muss publish oder unpublish sein", core.ErrInvalid)
+	}
+	if scheduledAt.IsZero() {
+		return store.Schedule{}, fmt.Errorf("%w: Zeitpunkt fehlt", core.ErrInvalid)
+	}
+	if versionNumber != nil && *versionNumber < 1 {
+		return store.Schedule{}, fmt.Errorf("%w: Versionsnummer muss positiv sein", core.ErrInvalid)
+	}
+	if err := s.requireElementRight(ctx, access, kind, id, core.RightSave); err != nil {
+		return store.Schedule{}, err
+	}
+	return s.store.Update(ctx, kind, id, scheduleID, action, scheduledAt, versionNumber)
 }
 
 // Delete removes one pending schedule (save right required).

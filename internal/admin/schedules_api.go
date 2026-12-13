@@ -145,9 +145,58 @@ func apiDeleteElementSchedule(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiUpdateElementSchedule changes one pending schedule (save right).
+func apiUpdateElementSchedule(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		_ = userID
+		if state.Schedules == nil {
+			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Schedules nicht aktiv.", nil)
+			return
+		}
+		kind, ok := resolveElementKind(w, r)
+		if !ok {
+			return
+		}
+		id, ok := resolveElementIDNamed(w, r, "id")
+		if !ok {
+			return
+		}
+		scheduleID, err := strconv.ParseInt(chi.URLParam(r, "scheduleId"), 10, 64)
+		if err != nil || scheduleID < 1 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "scheduleId muss eine positive Zahl sein.", nil)
+			return
+		}
+		var request struct {
+			Action        string `json:"action"`
+			ScheduledAt   string `json:"scheduled_at"`
+			VersionNumber *int32 `json:"version_number,omitempty"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		scheduledAt, err := time.Parse(time.RFC3339, request.ScheduledAt)
+		if err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "scheduled_at muss RFC3339 sein.", nil)
+			return
+		}
+		schedule, err := state.Schedules.Update(r.Context(), access, kind, id, scheduleID, request.Action, scheduledAt, request.VersionNumber)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, scheduleMap(schedule))
+	}
+}
+
 // registerScheduleRoutes adds the schedule endpoints.
 func registerScheduleRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/elements/{kind}/{id}/schedules", apiListElementSchedules(state))
 	api.Post("/elements/{kind}/{id}/schedules", apiWithCSRF(state, apiAddElementSchedule(state)))
+	api.Put("/elements/{kind}/{id}/schedules/{scheduleId}", apiWithCSRF(state, apiUpdateElementSchedule(state)))
 	api.Delete("/elements/{kind}/{id}/schedules/{scheduleId}", apiWithCSRF(state, apiDeleteElementSchedule(state)))
 }

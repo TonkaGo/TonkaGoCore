@@ -183,3 +183,46 @@ func (q *Queries) MarkScheduleExecuted(ctx context.Context, arg MarkScheduleExec
 	_, err := q.db.Exec(ctx, markScheduleExecuted, arg.ID, arg.Error)
 	return err
 }
+
+const updateElementSchedule = `-- name: UpdateElementSchedule :one
+UPDATE element_schedules SET
+    action = $4::text,
+    scheduled_at = $5::timestamptz,
+    version_number = $6
+WHERE id = $1 AND element_kind = $2 AND element_id = $3 AND executed_at IS NULL
+RETURNING id, element_kind, element_id, action, scheduled_at, user_id, executed_at, error, created_at, version_number
+`
+
+type UpdateElementScheduleParams struct {
+	ID            int64
+	ElementKind   string
+	ElementID     int64
+	Column4       string
+	Column5       pgtype.Timestamptz
+	VersionNumber *int32
+}
+
+func (q *Queries) UpdateElementSchedule(ctx context.Context, arg UpdateElementScheduleParams) (ElementSchedule, error) {
+	row := q.db.QueryRow(ctx, updateElementSchedule,
+		arg.ID,
+		arg.ElementKind,
+		arg.ElementID,
+		arg.Column4,
+		arg.Column5,
+		arg.VersionNumber,
+	)
+	var i ElementSchedule
+	err := row.Scan(
+		&i.ID,
+		&i.ElementKind,
+		&i.ElementID,
+		&i.Action,
+		&i.ScheduledAt,
+		&i.UserID,
+		&i.ExecutedAt,
+		&i.Error,
+		&i.CreatedAt,
+		&i.VersionNumber,
+	)
+	return i, err
+}

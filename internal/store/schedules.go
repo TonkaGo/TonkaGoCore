@@ -69,8 +69,25 @@ func (r *Schedules) Insert(ctx context.Context, kind string, id int64, action st
 	return mapSchedule(row), nil
 }
 
-// Delete removes one pending schedule; ErrNotFound when missing or
-// already executed.
+// Update changes one pending schedule (action, time, pinned
+// version). Executed rows are immutable: ErrNotFound when missing
+// or already executed.
+func (r *Schedules) Update(ctx context.Context, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32) (Schedule, error) {
+	row, err := r.queries.UpdateElementSchedule(ctx, sqlc.UpdateElementScheduleParams{
+		ID:            scheduleID,
+		ElementKind:   kind,
+		ElementID:     id,
+		Column4:       action,
+		Column5:       pgtype.Timestamptz{Time: scheduledAt, Valid: true},
+		VersionNumber: versionNumber,
+	})
+	if err != nil {
+		return Schedule{}, mapError(err)
+	}
+	return mapSchedule(row), nil
+}
+
+// Delete removes one schedule; ErrNotFound when missing.
 func (r *Schedules) Delete(ctx context.Context, scheduleID int64, kind string, id int64) error {
 	affected, err := r.queries.DeleteElementSchedule(ctx, sqlc.DeleteElementScheduleParams{
 		ID: scheduleID, ElementKind: kind, ElementID: id,

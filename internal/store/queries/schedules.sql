@@ -8,6 +8,14 @@ INSERT INTO element_schedules (element_kind, element_id, action, scheduled_at, u
 VALUES ($1, $2, $3, $4, $5, sqlc.narg('version_number'))
 RETURNING *;
 
+-- name: UpdateElementSchedule :one
+UPDATE element_schedules SET
+    action = $4::text,
+    scheduled_at = $5::timestamptz,
+    version_number = sqlc.narg('version_number')
+WHERE id = $1 AND element_kind = $2 AND element_id = $3 AND executed_at IS NULL
+RETURNING *;
+
 -- name: DeleteElementSchedule :execrows
 DELETE FROM element_schedules
 WHERE id = $1 AND element_kind = $2 AND element_id = $3;
