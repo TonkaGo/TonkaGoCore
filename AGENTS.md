@@ -15,7 +15,18 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
-- **Objekt-Ordner öffnen als Grid + alle Grid-Spalten sortierbar
+- **Seiten-Ordner: Übersicht (Kinder) + Eigenschaften wie ReferenceCMS
+  (diese Sitzung):** Nach Vorbild des ReferenceCMS-Screenshots
+  (Eigenschaften-Tabs mit eigenen/geerbten Properties,
+  `hidden_nav`/`background`-Beispiele): Dokument-Ordner zeigen im
+  Panel „Bearbeiten“ jetzt die **Kinder-Übersicht**
+  (`DocumentFolderView`: direkte Unterdokumente als Tabelle mit
+  Icon, Schlüssel+Pfad, Typ, Veröffentlicht, Geändert; Ordner
+  zuerst; Klick öffnet das Kind). Die Eigenschaften-Ansicht
+  (`ElementExtras`/`PropertiesTable`: eigene + geerbte Zeilen,
+  Vordefinierte-Picker, Inline-Bearbeitung, Vererbbar-Schalter)
+  war für Ordner bereits verdrahtet und wird unverändert genutzt.
+  Neue Katalogschlüssel `documents.folder_children`/\n  `documents.type_column`/`documents.folder_empty` in fünf\n  Sprachen (1167 Zeilen). Die Referenzinstanz localhost:8081 ist\n  aus dem Sandbox-APIsichtbar blockiert; geprüft wurde der\n  Screenshot + der lokale ReferenceCMS-Checkout\n  (`/var/www/landscapehunter.ch-2026-studio`). Verifiziert:\n  Typecheck + 133 Studio-Tests + Build grün, neuer Build\n  (`index-Cdtux6RC.js`) live. Commits: Studio `6b9f2b9`, Core\n  `629e1fe`.\n\n- **Objekt-Ordner öffnen als Grid + alle Grid-Spalten sortierbar
   (diese Sitzung):** `/admin/objects/<folderId>` zeigte bisher das
   leere Objekt-Formular (Ordner haben keine Klasse). Jetzt rendert
   der ObjectTab für `type=folder` das **eingebettete,\n  parent-gescopte Grid** (`ObjectGridTab` mit `folderId`-Prop +
