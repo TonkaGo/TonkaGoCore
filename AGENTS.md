@@ -15,6 +15,21 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Neues Property-Formular schlank + Kataloge in DB installiert
+  (diese Sitzung):** Das Formular hinter „Neue benutzerdefinierte
+  Eigenschaft“ zeigt jetzt nur **Schlüssel + Typ** (+ ✓/✕) — Wert
+  und Vererbbar werden in der Tabelle gesetzt (wie Pimcore); neue
+  Zeilen entstehen leer (`data: ""`, `inheritable: false`).
+ cell-wide Drag&Drop in `ReferenceInput` (Delegation auf die
+  Host-Zelle) ist im selben Commit. **Übersetzungen:** Die neuen
+  Schlüssel fehlten in `studio_translations` (DB) — die CSVs allein
+  genügen nicht. Binary neu gebaut (CSV-Embed) und
+  `tonkago translations install --overwrite` im Container
+  ausgeführt: 5910 Zeilen, alle 10 neuen Schlüssel in 5 Sprachen
+  vorhanden (1174+ je Sprache). Verifiziert: Typecheck + 133
+  Tests + Build grün, healthz 200. Commits: Studio `7fd61b4`,
+  Core `f37cc3e`.
+
 - **Eigenschaften-Ansicht exakt nach Pimcore-Bild (diese Sitzung):**
   Toolbar über den Tabellen: Segmentsteuerung **Bearbeitbare
   Eigenschaften | Alle Eigenschaften** (filtert geerbte Zeilen
