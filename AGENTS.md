@@ -15,6 +15,21 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Abhängigkeiten im ReferenceCMS-Stil (diese Sitzung):** Die
+  Abhängigkeits-Ansicht ist jetzt zweispaltig wie im
+  Referenzbild: links **Benötigt** (was das Element verwendet),
+  rechts **Benötigt von** (wer das Element verwendet), je als
+  Tabelle **Untertyp (Icon) | Pfad | Öffnen** mit Öffnungs-Icon
+  pro Zeile (Klick öffnet den Ziel-Tab; Feldname als Hinweis).
+  Jede Seite paginiert unabhängig (Standard 20/Seite per
+  StudioSelect „Insgesamt N Einträge · 20 / Seite“ wie im Bild).
+  Leerzustände wie bisher („Noch keine Daten verfügbar.“).
+  Sechs neue Schlüssel (`dependencies.subtype/path/open_column`,
+  `open_element`, `total_entries`, `per_page`) in fünf Sprachen
+  (1212 Zeilen, DB installiert: 6100). Verifiziert: Typecheck +
+  133 Tests + Build grün, healthz 200. Commits: Studio
+  `2eb2e98`, Core `9c6663e`.
+
 - **Alle vier Zeitplan-Aktionen wie ReferenceCMS (diese Sitzung):**
   Das Aktions-Select kennt jetzt **Veröffentlichen ·
   Veröffentlichung aufheben · Löschen · Version
