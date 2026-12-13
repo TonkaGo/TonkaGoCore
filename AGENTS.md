@@ -15,6 +15,18 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Fehler als Alerts statt Inline-Text (diese Sitzung):** Alle
+  Fehler in den Element-Panels (Eigenschaften/Extras, Referenz-
+  Felder mit Drag&Drop/Picker, Objekt-/Dokument-/Asset-Tab)
+  erscheinen jetzt als **Toast-Alert** (`pushErrorToast`: Titel +
+  optional Detailzeile, 8 s sichtbar, wird ins Fehlerprotokoll
+  gespiegelt) statt als roter Inline-Text im Panel. Inline bleibt
+  nur der Feld-Hinweis für defekte gespeicherte Relationen
+  (`parseError`). Betroffen: `ElementExtras`, `ReferenceInput`,
+  `ObjectTab`, `DocumentTab`, `AssetTab`. Verifiziert: Typecheck
+  + 133 Tests + Build grün, `index-B_i3UB2O.js` live. Commits:
+  Studio `a774456`, Core `76d7fd6`.
+
 - **Einheitliche Panel-Abstände (diese Sitzung):** Alle
   Einstellungs-Panels im Dokumenten-Tab (Eigenschaften, Versionen,
   Abhängigkeiten, Zeitplan, Notizen, Tags, Workflow) teilen jetzt
