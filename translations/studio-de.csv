@@ -1197,3 +1197,7 @@ studio;schedule.active_column;Aktiv
 studio;schedule.delete_column;Löschen
 studio;schedule.version_system;System
 studio;schedule.latest_version;Neueste Version
+studio;schedule.archived;Archiviert
+studio;schedule.clear_archive;Alle bereinigen
+studio;schedule.archive_empty;Noch keine archivierten Einträge.
+studio;schedule.archive_cleared;Archiv bereinigt.
