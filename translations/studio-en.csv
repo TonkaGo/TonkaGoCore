@@ -1230,3 +1230,4 @@ studio;tree.lock;Lock
 studio;tree.unlock;Unlock
 studio;tree.lock_subtree;Lock and propagate to children
 studio;tree.unlock_subtree;Unlock subtree
+studio;tree.refresh;Refresh

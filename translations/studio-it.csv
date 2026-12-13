@@ -1230,3 +1230,4 @@ studio;tree.lock;Blocca
 studio;tree.unlock;Sblocca
 studio;tree.lock_subtree;Blocca e propaga ai figli
 studio;tree.unlock_subtree;Sblocca sottoalbero
+studio;tree.refresh;Aggiorna

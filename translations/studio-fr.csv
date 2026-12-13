@@ -1230,3 +1230,4 @@ studio;tree.lock;Verrouiller
 studio;tree.unlock;Déverrouiller
 studio;tree.lock_subtree;Verrouiller et propager aux enfants
 studio;tree.unlock_subtree;Déverrouiller la sous-arborescence
+studio;tree.refresh;Actualiser

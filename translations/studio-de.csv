@@ -1230,3 +1230,4 @@ studio;tree.lock;Sperren
 studio;tree.unlock;Sperre aufheben
 studio;tree.lock_subtree;Sperren und auf Kinder übertragen
 studio;tree.unlock_subtree;Sperre für Kinder aufheben
+studio;tree.refresh;Aktualisieren
