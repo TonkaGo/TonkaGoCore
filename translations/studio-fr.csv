@@ -1258,3 +1258,4 @@ studio;assets.download_format;Format
 studio;assets.download_quality;Qualité
 studio;assets.download_button;Télécharger
 studio;assets.download_hint;"La largeur et la hauteur définissent la taille cible ; vides, elles conservent le ratio d’origine."
+studio;tree.assets_section;Assets

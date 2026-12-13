@@ -1258,3 +1258,4 @@ studio;assets.download_format;Format
 studio;assets.download_quality;Quality
 studio;assets.download_button;Download
 studio;assets.download_hint;"Width and height define the target size; empty dimensions keep the original ratio."
+studio;tree.assets_section;Assets

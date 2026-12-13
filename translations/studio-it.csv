@@ -1258,3 +1258,4 @@ studio;assets.download_format;Formato
 studio;assets.download_quality;Qualità
 studio;assets.download_button;Scarica
 studio;assets.download_hint;"Larghezza e altezza definiscono la dimensione di destinazione; vuote mantengono il rapporto originale."
+studio;tree.assets_section;Assets

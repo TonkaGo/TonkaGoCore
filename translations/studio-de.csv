@@ -1258,3 +1258,4 @@ studio;assets.download_format;Format
 studio;assets.download_quality;Qualität
 studio;assets.download_button;Herunterladen
 studio;assets.download_hint;"Breite und Höhe bestimmen die Zielgrösse; leere Masse behalten das ursprüngliche Verhältnis."
+studio;tree.assets_section;Assets
