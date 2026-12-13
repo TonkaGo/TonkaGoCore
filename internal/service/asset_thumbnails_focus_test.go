@@ -12,8 +12,8 @@ func TestFocusFromMetadata(t *testing.T) {
 		input string
 		x, y  float64
 	}{
-		{input: `{}`, x: 50, y: 50},
-		{input: `{"description":"test"}`, x: 50, y: 50},
+		{input: `{}`, x: 0, y: 0},
+		{input: `{"description":"test"}`, x: 0, y: 0},
 		{input: `{"focus_x":0,"focus_y":0}`, x: 0, y: 0},
 		{input: `{"focus_x":25}`, x: 25, y: 50},
 	} {

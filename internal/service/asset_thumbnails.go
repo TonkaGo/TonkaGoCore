@@ -482,17 +482,25 @@ func (s *AssetService) ThumbnailPublicDensityVariant(ctx context.Context, id int
 	return mimeType, reader, nil
 }
 
-// focusFromMetadata reads the focus point (percent) from the metadata.
+// focusFromMetadata reads the focus point (percent) from the
+// metadata. Unset means "no focus point": (0, 0), which the
+// imaging pipeline treats as no focus crop (center/fit rules
+// still apply for explicit focus-mode configs). An explicitly
+// stored 0 stays 0 for that axis; a missing axis defaults to
+// the centre (50) only when the other axis is set.
 func focusFromMetadata(metadata json.RawMessage) (float64, float64) {
 	if len(metadata) == 0 {
-		return 50, 50
+		return 0, 0
 	}
 	var parsed struct {
 		FocusX *float64 `json:"focus_x"`
 		FocusY *float64 `json:"focus_y"`
 	}
 	if err := json.Unmarshal(metadata, &parsed); err != nil {
-		return 50, 50
+		return 0, 0
+	}
+	if parsed.FocusX == nil && parsed.FocusY == nil {
+		return 0, 0
 	}
 	x, y := 50.0, 50.0
 	if parsed.FocusX != nil {
