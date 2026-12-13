@@ -14,6 +14,23 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Footer- + Layout-Vereinheitlichung (diese Sitzung):** Alle
+  drei Editoren nutzen jetzt dieselbe `ActionFooter`-Komponente
+  (Objekte: eigener `object-action-footer` ersetzt, Sprach-Picker
+  in der Info-Zeile, alte Styles entfernt) und dieselbe
+  Seiten-Struktur: Subnav-Kopfzeile über die volle Breite mit
+  `ElementIdJump` rechts, darunter Content links + einklappbare
+  `SettingsSidebar` rechts (bei Assets: Download), Footer
+  darunter. Asset-Layout: `asset-tab-head`/`asset-panel-content`/
+  `asset-edit-layout` analog Dokumenten; ID-Sprung öffnet
+  Asset-Tab, Locate über `tonkago:show-section` + `tonkago:locate-asset`.
+  Backend dazu: `rotate` im Image-Edit-DTO verdrahtet,
+  `OpenVersionContent` + `RestoreVersion` im Asset-Service
+  (neue Version, Historie bleibt). Verifiziert: Typecheck,
+  136 Tests, Build grün; live auf 8080: Asset 11 (Subnav +
+  ID-Feld + Sidebar + Footer), Objekt 44 (neuer Footer),
+  Dokument 62 unverändert.
+
 - **Tags wie Pimcore: Konfigurator + Zuweisung (diese Sitzung):**
   Unter Einstellungen gibt es jetzt die **Tag Konfiguration**
   (Baum mit Wurzel „Alle Tags“, Suche oben rechts, + Neu,

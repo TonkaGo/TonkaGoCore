@@ -1259,3 +1259,12 @@ studio;assets.download_quality;Qualità
 studio;assets.download_button;Scarica
 studio;assets.download_hint;"Larghezza e altezza definiscono la dimensione di destinazione; vuote mantengono il rapporto originale."
 studio;tree.assets_section;Assets
+studio;assets.rotate_left;Ruota di 90° a sinistra
+studio;assets.rotate_right;Ruota di 90° a destra
+studio;assets.rotate_180;Ruota di 180°
+studio;assets.rotate_reset;Reimposta rotazione
+studio;assets.crop;Ritaglia
+studio;assets.crop_reset;Reimposta ritaglio
+studio;assets.crop_hint_drag;Trascina sull’immagine per scegliere il ritaglio.
+studio;assets.focus_toggle;Imposta punto focale
+studio;assets.focus_hint_short;Fai clic sull’immagine per posizionare il punto focale.
