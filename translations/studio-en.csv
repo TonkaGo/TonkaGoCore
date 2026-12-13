@@ -1259,3 +1259,12 @@ studio;assets.download_quality;Quality
 studio;assets.download_button;Download
 studio;assets.download_hint;"Width and height define the target size; empty dimensions keep the original ratio."
 studio;tree.assets_section;Assets
+studio;assets.rotate_left;Rotate left 90°
+studio;assets.rotate_right;Rotate right 90°
+studio;assets.rotate_180;Rotate 180°
+studio;assets.rotate_reset;Reset rotation
+studio;assets.crop;Crop
+studio;assets.crop_reset;Reset crop
+studio;assets.crop_hint_drag;Drag over the image to select the crop area.
+studio;assets.focus_toggle;Set focus point
+studio;assets.focus_hint_short;Click on the image to place the focus point.

@@ -1259,3 +1259,12 @@ studio;assets.download_quality;Calidad
 studio;assets.download_button;Descargar
 studio;assets.download_hint;"El ancho y el alto definen el tamaño destino; vacíos conservan la proporción original."
 studio;tree.assets_section;Assets
+studio;assets.rotate_left;Girar 90° a la izquierda
+studio;assets.rotate_right;Girar 90° a la derecha
+studio;assets.rotate_180;Girar 180°
+studio;assets.rotate_reset;Restablecer giro
+studio;assets.crop;Recortar
+studio;assets.crop_reset;Restablecer recorte
+studio;assets.crop_hint_drag;Arrastra sobre la imagen para elegir el recorte.
+studio;assets.focus_toggle;Definir punto focal
+studio;assets.focus_hint_short;Haz clic en la imagen para colocar el punto focal.

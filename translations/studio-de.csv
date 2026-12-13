@@ -1259,3 +1259,12 @@ studio;assets.download_quality;Qualität
 studio;assets.download_button;Herunterladen
 studio;assets.download_hint;"Breite und Höhe bestimmen die Zielgrösse; leere Masse behalten das ursprüngliche Verhältnis."
 studio;tree.assets_section;Assets
+studio;assets.rotate_left;90° nach links drehen
+studio;assets.rotate_right;90° nach rechts drehen
+studio;assets.rotate_180;180° drehen
+studio;assets.rotate_reset;Drehung zurücksetzen
+studio;assets.crop;Zuschneiden
+studio;assets.crop_reset;Zuschnitt zurücksetzen
+studio;assets.crop_hint_drag;Ziehen Sie über das Bild, um den Zuschnitt zu wählen.
+studio;assets.focus_toggle;Fokuspunkt setzen
+studio;assets.focus_hint_short;Klicken Sie auf das Bild, um den Fokuspunkt zu setzen.
