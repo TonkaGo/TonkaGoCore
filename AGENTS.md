@@ -14,6 +14,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Tags wie ReferenceCMS: Konfigurator + Zuweisung (diese Sitzung):**
+  Unter Einstellungen gibt es jetzt die **Tag Konfiguration**
+  (Baum mit Wurzel „Alle Tags“, Suche oben rechts, + Neu,
+  Rechtsklick-/Zeilenaktionen Unter-Tag/Bearbeiten/Löschen,
+  Inline-Edit wie im Bild). Die Element-Ansicht (Dokument/
+  Asset/Objekt) folgt dem zweiten Bild: links Tag-Baum mit
+  Checkboxen + Suche, rechts **Zugewiesene Tags** (Pfad |
+  Entfernen), oben **„Tags auf Kinder anwenden …“** — Backend
+  `AssignTagsToChildren` (BFS über `ListChildren`, Save-Recht
+  am Element) + `POST /elements/{kind}/{id}/tags-children`.
+  13 neue Schlüssel in fünf Sprachen (1249 je Sprache, DB:
+  6250 Zeilen). Commits: Studio `3b1e031`, Core `04a223c`.
+
+
 
 - **Baum-Kontextmenüs wie ReferenceCMS + Copy/Cut/Paste +
   Anlege-Dialoge (diese Sitzung):** Alle drei Bäume haben
