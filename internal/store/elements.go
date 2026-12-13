@@ -30,7 +30,12 @@ func NewElementExtras(queries *sqlc.Queries, documents *Documents, assets *Asset
 
 // Ancestors returns the ancestor chain of an element, nearest first,
 // bounded at 32 levels (cycle safe). The paths belong to the
-// ancestors, not to the starting element.
+// ancestors, not to the starting element. For documents the site's
+// home document (the site root) is appended as the final anchor when
+// it is not already in the tree chain: top-level pages of a site
+// therefore inherit the root's inheritable properties (ReferenceCMS
+// behaviour, where the homepage carries site-wide defaults) while
+// nearer ancestors still win.
 func (r *ElementExtras) Ancestors(ctx context.Context, kind string, id int64) ([]ElementAncestor, error) {
 	result := make([]ElementAncestor, 0, 4)
 	visited := map[int64]struct{}{id: {}}
@@ -56,6 +61,13 @@ func (r *ElementExtras) Ancestors(ctx context.Context, kind string, id int64) ([
 		}
 		result = append(result, ElementAncestor{ID: *parentID, Path: path})
 		currentID = *parentID
+	}
+	if kind == core.ElementKindDocument && r.documents != nil {
+		if root, err := r.documents.SiteRoot(ctx, id); err == nil && root != nil {
+			if _, seen := visited[root.ID]; !seen {
+				result = append(result, ElementAncestor{ID: root.ID, Path: root.Path})
+			}
+		}
 	}
 	return result, nil
 }
