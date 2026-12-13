@@ -15,6 +15,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 ## Projektstatus
 
+- **Eigenschaften: volle Breite + Zellen-Drag&Drop (diese
+  Sitzung):** `.extras-properties` hatte `max-width: 60rem` —
+  jetzt volle Breite (`max-width: none; width: 100%`). Drag&Drop
+  in `document`-Properties (`test_123` auf Dokument 1): Der
+  Drop-Handler hing nur am kleinen Feld (`ReferenceInput`-div);
+  jetzt wird zusätzlich von der **host-Zelle** (`closest("td")`)
+  delegiert — Loslassen irgendwo in der Zelle funktioniert,
+  mit `is-drag-over`-Highlight und klarer Ablehnungs-Meldung
+  bei falscher Elementart. Ordner-Drops werden weiterhin
+  bewusst abgelehnt (`document_folder_unavailable`, wie in
+  Pimcore nur Dokumente als Referenz). Verifiziert: Typecheck +
+  133 Tests + Build grün, `index-0uj_IcxC.js` live. Commits:
+  Studio `ad99e4b`, Core `ec05d5b`.
+
 - **Property-Vererbung vom Site-Root + Grid-Feinschliff (diese
   Sitzung):** Ursache, warum die Einstellungen von Dokument 1
   (`/`, `test_prop=hallo`, `navigation_home_point`, beide
