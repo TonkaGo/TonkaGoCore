@@ -1218,3 +1218,15 @@ studio;notes.note_title;Titolo
 studio;notes.description;Descrizione
 studio;notes.delete;Elimina nota
 studio;notes.none;Nessuna nota.
+studio;tree.new_page;Nuova pagina
+studio;tree.new_link;Nuovo collegamento
+studio;tree.new_hardlink;Nuovo hardlink
+studio;tree.unpublish;Annulla pubblicazione
+studio;tree.unpublish_failed;Annullamento pubblicazione non riuscito
+studio;tree.open_new_window;Apri in nuova finestra
+studio;tree.convert_to;Converti in
+studio;tree.convert_failed;Conversione non riuscita
+studio;tree.lock;Blocca
+studio;tree.unlock;Sblocca
+studio;tree.lock_subtree;Blocca e propaga ai figli
+studio;tree.unlock_subtree;Sblocca sottoalbero

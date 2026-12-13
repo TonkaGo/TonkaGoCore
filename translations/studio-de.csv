@@ -1218,3 +1218,15 @@ studio;notes.note_title;Titel
 studio;notes.description;Beschreibung
 studio;notes.delete;Notiz löschen
 studio;notes.none;Noch keine Notizen.
+studio;tree.new_page;Neue Seite
+studio;tree.new_link;Neuer Link
+studio;tree.new_hardlink;Neuer Hardlink
+studio;tree.unpublish;Veröffentlichung zurücknehmen
+studio;tree.unpublish_failed;Zurücknehmen fehlgeschlagen
+studio;tree.open_new_window;In neuem Fenster öffnen
+studio;tree.convert_to;Konvertieren zu
+studio;tree.convert_failed;Konvertieren fehlgeschlagen
+studio;tree.lock;Sperren
+studio;tree.unlock;Sperre aufheben
+studio;tree.lock_subtree;Sperren und auf Kinder übertragen
+studio;tree.unlock_subtree;Sperre für Kinder aufheben

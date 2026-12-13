@@ -785,6 +785,26 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiUnpublishDocument withdraws the publication of a document.
+func apiUnpublishDocument(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		version, err := state.Documents.Unpublish(r.Context(), access, userID, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"version": version})
+	}
+}
+
 func apiPublishDocument(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID, access, ok := apiUser(state, w, r)
@@ -864,10 +884,20 @@ func apiLockDocument(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Locked bool `json:"locked"`
+			Locked  bool `json:"locked"`
+			Subtree bool `json:"subtree,omitempty"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if request.Subtree {
+			count, err := state.Documents.SetLockedSubtree(r.Context(), access, id, request.Locked)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"locked": request.Locked, "subtree": true, "count": count})
 			return
 		}
 		document, err := state.Documents.SetLocked(r.Context(), access, id, request.Locked)

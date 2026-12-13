@@ -230,6 +230,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/documents/{id}/brick-preview", apiWithCSRF(state, apiBrickPreview(state)))
 	api.Put("/documents/{id}/settings", apiWithCSRF(state, apiUpdateDocumentSettings(state)))
 	api.Post("/documents/{id}/publish", apiWithCSRF(state, apiPublishDocument(state)))
+	api.Post("/documents/{id}/unpublish", apiWithCSRF(state, apiUnpublishDocument(state)))
 	api.Post("/documents/{id}/save", apiWithCSRF(state, apiSaveDocument(state)))
 	api.Put("/documents/{id}/draft", apiWithCSRF(state, apiPutDocumentDraft(state)))
 	api.Get("/documents/{id}/draft", apiGetDocumentDraft(state))
