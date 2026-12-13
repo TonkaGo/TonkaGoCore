@@ -9,7 +9,7 @@ studio;address.street;Rue
 studio;address.zip;Code postal
 studio;assets.actions;Actions d'asset
 studio;assets.alt_text_de;Texte alt (de)
-studio;assets.batch_delete_confirm;Supprimer {count} asset(s) ? Les éléments verrouillés ou avec des dépendances sont refusés.
+studio;assets.batch_delete_confirm;Supprimer {count} asset(s) – Les éléments verrouillés ou avec des dépendances sont refusés.
 studio;assets.batch_deleted;{count} asset(s) supprimé(s).
 studio;assets.crop_hint;« Sans réglages de recadrage, l'image est recadrée autour du point focal à la taille cible. Le recadrage peut être coupé et collé entre les zones. »
 studio;assets.edit_image;Modifier l'image
@@ -93,7 +93,7 @@ studio;classes.save_anyway;Enregistrer quand même
 studio;classes.saved;Classe enregistrée.
 studio;classes.tab_title;Classe {second}
 studio;collections.actions;Actions de collection de champs
-studio;collections.delete_confirm;Supprimer la collection de champs « {collectionKey} » ? Les objets avec des entrées de ce type ne pourront alors plus être enregistrés.
+studio;collections.delete_confirm;Supprimer la collection de champs « {collectionKey} » – Les objets avec des entrées de ce type ne pourront alors plus être enregistrés.
 studio;collections.delete_title;Supprimer la collection de champs
 studio;collections.entry_add;Entrée
 studio;collections.entry_remove;Retirer l'entrée
@@ -265,7 +265,7 @@ studio;documents.save_settings_first;Veuillez d'abord enregistrer les paramètre
 studio;documents.saved_version;Enregistré (version {version}).
 studio;documents.sections_aria;Zones de la page
 studio;documents.send;Envoyer
-studio;documents.send_confirm;Envoyer l'e-mail aux destinataires du document ? ({recipients})
+studio;documents.send_confirm;Envoyer l’e-mail aux destinataires du document ? ({recipients})
 studio;documents.send_email;Envoyer l'e-mail
 studio;documents.send_test;Envoyer un test
 studio;documents.send_test_hint;Envoie à une adresse de test plutôt qu'aux destinataires
@@ -318,14 +318,14 @@ studio;documents.versions;Versions
 studio;editlock.edited_suffix;.
 studio;editlock.locked_prefix;L'élément est en cours de modification par
 studio;editlock.takeover;Prendre le verrou
-studio;elements.copied_to_clipboard;Copi? dans le presse-papiers
+studio;elements.copied_to_clipboard;Copié dans le presse-papiers
 studio;elements.copy_deeplink;Copier le deeplink
-studio;elements.copy_failed;Presse-papiers bloqu? ? copiez manuellement
-studio;elements.copy_id;Copier l?ID
-studio;elements.copy_menu;Copier l?ID / le chemin / le deeplink
+studio;elements.copy_failed;Presse-papiers bloqué – copiez manuellement
+studio;elements.copy_id;Copier l’ID
+studio;elements.copy_menu;Copier l’ID / le chemin / le deeplink
 studio;elements.copy_path;Copier le chemin complet
-studio;elements.jump_to_id;Aller ? l?ID
-studio;elements.locate_in_tree;Localiser dans l?arborescence
+studio;elements.jump_to_id;Aller à l’ID
+studio;elements.locate_in_tree;Localiser dans l’arborescence
 studio;emaillog.document;Document
 studio;emaillog.document_ref;Page
 studio;emaillog.none_yet;Aucun envoi pour le moment.
@@ -978,7 +978,7 @@ studio;translations.catalogs_reinstalled;« Catalogues réinstallés : {count} e
 studio;translations.catalogs_update;« Mettre à jour les catalogues »
 studio;translations.choose_domain;Choisir le domaine
 studio;translations.cleanup;Nettoyer
-studio;translations.cleanup_hint;Utilisez l?ic?ne corbeille d?une ligne pour supprimer ses traductions.
+studio;translations.cleanup_hint;Utilisez l’icône corbeille d’une ligne pour supprimer ses traductions.
 studio;translations.delete_all_confirm;Supprimer « {key} » et toutes ses versions de langue ?
 studio;translations.delete_blocked;« Les clés de catalogue ne peuvent pas être supprimées. »
 studio;translations.delete_cell;Supprimer {key}
@@ -989,21 +989,21 @@ studio;translations.domain_bundle;Domaine de bundle
 studio;translations.domain_new;Nouveau domaine de traduction
 studio;translations.domain_select;Domaine de traduction
 studio;translations.duplicate_confirm;La clé « {key} » existe déjà dans cette langue. Remplacer le texte ?
-studio;translations.duplicate_key;La cl? ? {key} ? existe d?j? dans cette port?e.
+studio;translations.duplicate_key;La clé « {key} » existe déjà dans cette portée.
 studio;translations.edit_cell;Modifier {key} — {language}
-studio;translations.entries_total;Total {count} entr?es
+studio;translations.entries_total;Total {count} entrées
 studio;translations.export_csv;Export CSV
 studio;translations.export_xliff;Export XLIFF ({language})
-studio;translations.exported;Export t?l?charg?.
+studio;translations.exported;Export téléchargé.
 studio;translations.import_csv_xliff;Importer CSV / XLIFF
 studio;translations.import_result;Import : {imported} appliquées, {skipped} ignorées.
 studio;translations.key;Clé
 studio;translations.language_aria;Langue pour la nouvelle traduction
-studio;translations.more_actions;Plus d?actions
+studio;translations.more_actions;Plus d’actions
 studio;translations.nav;Traductions
 studio;translations.new_entry;Nouvelle traduction
 studio;translations.new_key_aria;Nouvelle clé
-studio;translations.new_row_hint;Ligne cr??e ? cliquez sur une cellule de langue pour modifier
+studio;translations.new_row_hint;Ligne créée – cliquez sur une cellule de langue pour modifier
 studio;translations.new_text_aria;Nouveau texte de traduction
 studio;translations.none_found;Aucune traduction trouvée.
 studio;translations.per_page;/ page
@@ -1268,3 +1268,6 @@ studio;assets.crop_reset;Réinitialiser le recadrage
 studio;assets.crop_hint_drag;Glissez sur l’image pour choisir le recadrage.
 studio;assets.focus_toggle;Définir le point focal
 studio;assets.focus_hint_short;Cliquez sur l’image pour placer le point focal.
+studio;assets.restore_version;Restaurer cette version
+studio;assets.version_restored;Version restaurée comme nouvelle version.
+studio;assets.no_versions;Aucune version pour le moment.

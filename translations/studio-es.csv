@@ -164,7 +164,7 @@ studio;common.unsaved;Cambios sin guardar
 studio;countries.none;No se encontraron países.
 studio;countries.pick;Seleccionar país
 studio;countries.search;Buscar países
-studio;countries.search_placeholder;Buscar por nombre o c?digo (p. ej. Suiza, CH)?
+studio;countries.search_placeholder;Buscar por nombre o código (p. ej. Suiza, CH)?
 studio;countries.title_multi;Seleccionar países
 studio;countries.title_single;Seleccionar país
 studio;dashboard.classes_count;Clases definidas
@@ -320,12 +320,12 @@ studio;editlock.locked_prefix;El elemento está siendo editado por
 studio;editlock.takeover;Tomar el bloqueo
 studio;elements.copied_to_clipboard;Copiado al portapapeles
 studio;elements.copy_deeplink;Copiar deeplink
-studio;elements.copy_failed;Portapapeles bloqueado ? copia manualmente
+studio;elements.copy_failed;Portapapeles bloqueado – copia manualmente
 studio;elements.copy_id;Copiar ID
 studio;elements.copy_menu;Copiar ID / ruta / deeplink
 studio;elements.copy_path;Copiar ruta completa
 studio;elements.jump_to_id;Ir al ID
-studio;elements.locate_in_tree;Localizar en el ?rbol
+studio;elements.locate_in_tree;Localizar en el árbol
 studio;emaillog.document;Documento
 studio;emaillog.document_ref;Página
 studio;emaillog.none_yet;Todavía no hay envíos.
@@ -457,7 +457,7 @@ studio;languages.pick_language;Elegir idioma
 studio;languages.preset_badge;plantilla
 studio;languages.saved;Idioma guardado.
 studio;languages.search;Buscar idiomas
-studio;languages.search_placeholder;Buscar por nombre o c?digo (p. ej. Alem?n, de_CH)?
+studio;languages.search_placeholder;Buscar por nombre o código (p. ej. Alemán, de_CH)?
 studio;languages.show_all;Mostrar todos los idiomas (incl. plantillas)
 studio;languages.show_all_hint;Apagado = solo idiomas activos configurados.
 studio;languages.tab_title;Idioma {second}
@@ -989,24 +989,24 @@ studio;translations.domain_bundle;Ámbito de bundle
 studio;translations.domain_new;Nuevo ámbito de traducción
 studio;translations.domain_select;Ámbito de traducción
 studio;translations.duplicate_confirm;La clave «{key}» ya existe en este idioma. ¿Reemplazar el texto?
-studio;translations.duplicate_key;La clave ?{key}? ya existe en este ?mbito.
+studio;translations.duplicate_key;La clave «{key}» ya existe en este ámbito.
 studio;translations.edit_cell;Editar {key} — {language}
 studio;translations.entries_total;Total {count} entradas
 studio;translations.export_csv;Exportación CSV
 studio;translations.export_xliff;Exportación XLIFF ({language})
-studio;translations.exported;Exportaci?n descargada.
+studio;translations.exported;Exportación descargada.
 studio;translations.import_csv_xliff;Importar CSV / XLIFF
 studio;translations.import_result;Importación: {imported} aplicadas, {skipped} omitidas.
 studio;translations.key;Clave
 studio;translations.language_aria;Idioma para la nueva traducción
-studio;translations.more_actions;M?s acciones
+studio;translations.more_actions;Más acciones
 studio;translations.nav;Traducciones
 studio;translations.new_entry;Nueva traducción
 studio;translations.new_key_aria;Nueva clave
-studio;translations.new_row_hint;Fila creada ? haz clic en una celda de idioma para editar
+studio;translations.new_row_hint;Fila creada – haz clic en una celda de idioma para editar
 studio;translations.new_text_aria;Nuevo texto de traducción
 studio;translations.none_found;No se encontraron traducciones.
-studio;translations.per_page;/ p?gina
+studio;translations.per_page;/ página
 studio;translations.pick_language;Elegir idioma
 studio;translations.replace_title;Reemplazar traducción
 studio;translations.saved;Traducción guardada.
@@ -1268,3 +1268,6 @@ studio;assets.crop_reset;Restablecer recorte
 studio;assets.crop_hint_drag;Arrastra sobre la imagen para elegir el recorte.
 studio;assets.focus_toggle;Definir punto focal
 studio;assets.focus_hint_short;Haz clic en la imagen para colocar el punto focal.
+studio;assets.restore_version;Restaurar esta versión
+studio;assets.version_restored;Versión restaurada como nueva versión.
+studio;assets.no_versions;Aún no hay versiones.

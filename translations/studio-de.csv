@@ -320,10 +320,10 @@ studio;editlock.locked_prefix;Das Element wird gerade von
 studio;editlock.takeover;Sperre übernehmen
 studio;elements.copied_to_clipboard;In Zwischenablage kopiert
 studio;elements.copy_deeplink;Deeplink kopieren
-studio;elements.copy_failed;Zwischenablage blockiert ? bitte manuell kopieren
+studio;elements.copy_failed;Zwischenablage blockiert – bitte manuell kopieren
 studio;elements.copy_id;ID kopieren
 studio;elements.copy_menu;ID / Pfad / Deeplink kopieren
-studio;elements.copy_path;Vollst?ndigen Pfad kopieren
+studio;elements.copy_path;Vollständigen Pfad kopieren
 studio;elements.jump_to_id;Zu ID springen
 studio;elements.locate_in_tree;Im Baum anzeigen
 studio;emaillog.document;Dokument
@@ -978,7 +978,7 @@ studio;translations.catalogs_reinstalled;Kataloge neu installiert: {count} Eintr
 studio;translations.catalogs_update;Kataloge aktualisieren
 studio;translations.choose_domain;Bereich wählen
 studio;translations.cleanup;Bereinigen
-studio;translations.cleanup_hint;Zum L?schen das Papierkorb-Symbol in einer Zeile verwenden.
+studio;translations.cleanup_hint;Zum Löschen das Papierkorb-Symbol in einer Zeile verwenden.
 studio;translations.delete_all_confirm;„{key}“ und alle zugehörigen Sprachversionen löschen?
 studio;translations.delete_blocked;Katalogschlüssel können nicht gelöscht werden.
 studio;translations.delete_cell;{key} löschen
@@ -989,9 +989,9 @@ studio;translations.domain_bundle;Bundle-Bereich
 studio;translations.domain_new;Neuer Übersetzungsbereich
 studio;translations.domain_select;Übersetzungsbereich
 studio;translations.duplicate_confirm;Der Schlüssel „{key}“ ist in dieser Sprache bereits vorhanden. Text ersetzen?
-studio;translations.duplicate_key;Schl?ssel ?{key}? existiert in diesem Bereich bereits.
+studio;translations.duplicate_key;Schlüssel „{key}“ existiert in diesem Bereich bereits.
 studio;translations.edit_cell;{key} – {language} bearbeiten
-studio;translations.entries_total;Insgesamt {count} Eintr?ge
+studio;translations.entries_total;Insgesamt {count} Einträge
 studio;translations.export_csv;CSV-Export
 studio;translations.export_xliff;XLIFF-Export ({language})
 studio;translations.exported;Export heruntergeladen.
@@ -1003,7 +1003,7 @@ studio;translations.more_actions;Weitere Aktionen
 studio;translations.nav;Übersetzungen
 studio;translations.new_entry;Neue Übersetzung
 studio;translations.new_key_aria;Neuer Schlüssel
-studio;translations.new_row_hint;Zeile erstellt ? zum Bearbeiten eine Sprachzelle anklicken
+studio;translations.new_row_hint;Zeile erstellt – zum Bearbeiten eine Sprachzelle anklicken
 studio;translations.new_text_aria;Neuer Übersetzungstext
 studio;translations.none_found;Keine Übersetzungen gefunden.
 studio;translations.per_page;/ Seite
@@ -1268,3 +1268,6 @@ studio;assets.crop_reset;Zuschnitt zurücksetzen
 studio;assets.crop_hint_drag;Ziehen Sie über das Bild, um den Zuschnitt zu wählen.
 studio;assets.focus_toggle;Fokuspunkt setzen
 studio;assets.focus_hint_short;Klicken Sie auf das Bild, um den Fokuspunkt zu setzen.
+studio;assets.restore_version;Diese Version wiederherstellen
+studio;assets.version_restored;Version als neue Version wiederhergestellt.
+studio;assets.no_versions;Noch keine Versionen.
