@@ -1160,3 +1160,5 @@ studio;video_thumbnails.preserve_metadata;Preserve metadata
 studio;video_thumbnails.media;Media query
 studio;video_thumbnails.inherit_format;Inherit ({format})
 studio;video_thumbnails.preset_desktop;Desktop
+studio;objects.path_column;Path
+studio;objects.folder_no_versions;Folders have no versions. The contained objects are listed above.
