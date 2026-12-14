@@ -264,6 +264,12 @@ func TestSlashRootNavigation(t *testing.T) {
 		t.Fatalf("list sites: %v", err)
 	}
 	siteID := sites[0].ID
+	// The consolidated seed already creates the "/" homepage; this
+	// test simulates a legacy install whose root still lives at
+	// "/start", so clear the seeded root first (throwaway test DB).
+	if _, err := db.Pool.Exec(db.Ctx, `DELETE FROM documents WHERE path = '/' AND site_id = $1`, siteID); err != nil {
+		t.Fatalf("clear seeded slash root: %v", err)
+	}
 	root := mustDocument(t, documents, siteID, user.ID, nil, "start", core.DocumentTypePage)
 	if _, err := documents.UpdateSiteRoot(db.Ctx, adminAccess(), siteID, &root.ID, []string{}, nil); err != nil {
 		t.Fatalf("set site root: %v", err)

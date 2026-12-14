@@ -160,9 +160,10 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	// now in the FS (0047 rail_pinned, 0048 asset_sort_index, 0049
 	// security_auth, 0050 select_options, 0051 select_options_meta,
 	// 0052 quantity_values, 0053 video_thumbnails, 0054
-	// video_renditions).
-	if applied != 22 {
-		t.Fatalf("applied migrations = %d, want 22 (imported history; the consolidated file is below the frontier)", applied)
+	// video_renditions, 0055 schedule_version, 0056 schedule_actions,
+	// 0057 video_default_config).
+	if applied != 25 {
+		t.Fatalf("applied migrations = %d, want 25 (imported history; the consolidated file is below the frontier)", applied)
 	}
 	var copies int
 	if err := pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM translations WHERE key = $1 AND language = $2 AND text = $3 AND domain = 'messages') + (SELECT count(*) FROM studio_translations WHERE key = $1 AND language = $2 AND text = $3)", "legacy.label", "de", "Alt").Scan(&copies); err != nil || copies != 1 {
