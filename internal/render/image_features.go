@@ -37,6 +37,14 @@ func (v *DocumentView) decorateImageMarkup(markup template.HTML, assetID string,
 	if !hasCrop && len(hotspots) == 0 && len(markers) == 0 {
 		return markup, nil
 	}
+	// Missing asset (stale reference): the markup is already the
+	// placeholder from imageHTML — decoration (crop math needs the
+	// asset dimensions) must not fail the page over it.
+	if _, _, missing, err := v.assetPresentation(assetID); err != nil {
+		return "", err
+	} else if missing {
+		return markup, nil
+	}
 
 	var style strings.Builder
 	style.WriteString("position:relative;display:inline-block;overflow:hidden;max-width:100%;")

@@ -3,6 +3,7 @@ package render
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -34,7 +35,7 @@ func (v *DocumentView) templateAsset(asset core.Asset) (TemplateAsset, error) {
 			v.assetCache = make(map[int64]*core.Asset)
 		}
 		v.assetCache[asset.ID] = &asset
-		alt, title, err := v.assetPresentation(strconv.FormatInt(asset.ID, 10))
+		alt, title, _, err := v.assetPresentation(strconv.FormatInt(asset.ID, 10))
 		if err != nil {
 			return TemplateAsset{}, err
 		}
@@ -127,10 +128,15 @@ func (v *DocumentView) assets(value any) ([]TemplateAsset, error) {
 		}
 		asset, err := v.assetLookup(v.ctx, id)
 		if err != nil {
+			if errors.Is(err, core.ErrNotFound) {
+				// Stale list entry (asset deleted): skip it instead
+				// of failing the whole page render.
+				continue
+			}
 			return nil, fmt.Errorf("load asset %d: %w", id, err)
 		}
 		if asset == nil {
-			return nil, fmt.Errorf("asset %d not found", id)
+			continue
 		}
 		item, err := v.templateAsset(*asset)
 		if err != nil {
