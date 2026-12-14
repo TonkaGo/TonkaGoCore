@@ -4,8 +4,9 @@ package admin
 // Reads need any authenticated user, writes settings.manage.
 
 import (
-	"encoding/json"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -54,11 +55,30 @@ type redirectBody struct {
 	StatusCode int    `json:"status_code"`
 }
 
+// isLocalRedirectTarget reports whether a redirect target stays on
+// this site: an absolute local path only — no scheme, no host, no
+// protocol-relative "//", no backslash/control trickery. Anything
+// else would turn the public redirect into an open redirect.
+func isLocalRedirectTarget(target string) bool {
+	if target == "" || target[0] != '/' || strings.HasPrefix(target, "//") {
+		return false
+	}
+	if strings.ContainsAny(target, "\\\r\n") {
+		return false
+	}
+	parsed, err := url.Parse(target)
+	return err == nil && parsed.Scheme == "" && parsed.Host == ""
+}
+
 // validRedirectBody validates source/target/status; answers with a
 // writeAPIError and false when invalid.
 func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite bool) bool {
 	if body.Source == "" || body.Target == "" {
 		writeAPIError(w, http.StatusBadRequest, "bad_request", "source und target sind erforderlich.", nil)
+		return false
+	}
+	if !isLocalRedirectTarget(body.Target) {
+		writeAPIError(w, http.StatusBadRequest, "bad_request", "target muss ein lokaler Pfad sein (beginnend mit /).", nil)
 		return false
 	}
 	if requireSite || body.Source[0] != '/' {
@@ -87,7 +107,7 @@ func apiCreateRedirect(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var body redirectBody
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if err := decodeJSON(r, &body); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
@@ -119,7 +139,7 @@ func apiUpdateRedirect(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var body redirectBody
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if err := decodeJSON(r, &body); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}

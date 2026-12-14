@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -141,9 +142,12 @@ func respondDataLoss(w http.ResponseWriter, r *http.Request, warning *service.Da
 }
 
 // decodeJSON reads the request body with UseNumber so object data keeps
-// the project-wide JSON convention (integer/float distinction).
+// the project-wide JSON convention (integer/float distinction). The
+// body is capped (16 MiB) so oversized payloads cannot exhaust
+// memory; handlers needing a tighter limit wrap the body themselves
+// before calling decodeJSON (login uses 64 KiB).
 func decodeJSON(r *http.Request, target any) error {
-	decoder := json.NewDecoder(r.Body)
+	decoder := json.NewDecoder(io.LimitReader(r.Body, 16<<20))
 	decoder.UseNumber()
 	return decoder.Decode(target)
 }
@@ -256,7 +260,9 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/assets/grid", apiAssetGrid(state))
 	api.Post("/assets", apiWithCSRF(state, apiCreateAsset(state)))
 	api.Post("/assets/upload", apiWithCSRF(state, apiUploadAsset(state)))
+	api.Get("/assets/chunks", apiAssetChunkStatus(state))
 	api.Post("/assets/chunks", apiWithCSRF(state, apiAssetChunkUpload(state)))
+	api.Delete("/assets/chunks", apiWithCSRF(state, apiAssetChunkDelete(state)))
 	api.Post("/assets/{id}/replace", apiWithCSRF(state, apiReplaceAsset(state)))
 	api.Get("/assets/{id}", apiGetAsset(state))
 	api.Get("/assets/{id}/content", apiAssetContent(state))
@@ -266,6 +272,8 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Put("/assets/{id}/metadata", apiWithCSRF(state, apiUpdateAssetMetadata(state)))
 	api.Delete("/assets/{id}", apiWithCSRF(state, apiDeleteAsset(state)))
 	api.Get("/assets/{id}/thumb/{config}", apiAssetThumb(state))
+	api.Delete("/assets/{id}/thumbnails", apiWithCSRF(state, apiClearAssetThumbnails(state)))
+	api.Post("/assets/{id}/share", apiWithCSRF(state, apiShareAsset(state)))
 	api.Get("/assets/{id}/download", apiAssetDownloadVariant(state))
 	api.Post("/assets/{id}/edit", apiWithCSRF(state, apiEditAssetImage(state)))
 	api.Get("/thumbnails", apiListThumbnailConfigs(state))
