@@ -1,0 +1,7 @@
+{
+  "key": "core/video",
+  "label": "Video",
+  "fields": [
+    { "name": "asset_id", "type": "asset", "label": "Video" }
+  ]
+}

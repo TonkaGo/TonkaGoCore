@@ -71,8 +71,11 @@ type Registry struct {
 //go:embed all:embedded
 var embedded embed.FS
 
-// keyPattern constrains keys to filesystem- and CSS-safe ids.
-var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+// keyPattern constrains keys to filesystem- and CSS-safe ids;
+// segmented keys (core/video) allow one or more /-separated
+// segments so the built-in media/element types can nest under
+// their core/ namespace.
+var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*(/[a-z][a-z0-9_-]*)*$`)
 
 // assetFilePattern constrains brick asset file names to simple
 // lowercase css/js file names (no directories, no dotfiles).
@@ -107,6 +110,12 @@ func LoadEditables(dir string) (*Registry, error) {
 	}
 	r := newRegistry(protected)
 	r.loadFS(editablesRoot{embedded}, "embedded/editables", false, nil)
+	// Protection is by manifest key, not folder name: embedded
+	// slash-keyed types (core/video from folder core_video) must be
+	// protected under their registered key as well.
+	for key := range r.types {
+		protected[key] = true
+	}
 	if err := r.loadDir(dir); err != nil {
 		return r, err
 	}

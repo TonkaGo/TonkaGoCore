@@ -1,0 +1,7 @@
+{
+  "key": "core/snippet",
+  "label": "Snippet",
+  "fields": [
+    { "name": "document_id", "type": "relation", "label": "Snippet" }
+  ]
+}

@@ -130,6 +130,81 @@ func TestEmptyImageEditableRendersDropPlaceholderInEditmode(t *testing.T) {
 	}
 }
 
+func TestMissingImageAssetBehavesLikeEmpty(t *testing.T) {
+	newView := func(editmode bool) *DocumentView {
+		view := testView(t, editableRows(row("hero", "image", map[string]any{"asset_id": "9"})), editmode)
+		view.SetAssetLookup(func(_ context.Context, id int64) (*core.Asset, error) {
+			return nil, core.ErrNotFound
+		})
+		return view
+	}
+	// Public: exactly like an empty editable — no error, no hint
+	// text, and not even a broken <img> for the gone asset.
+	pub, err := newView(false).image("hero")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(pub), "tonkago-missing-asset") || strings.Contains(string(pub), "Datei nicht mehr vorhanden") {
+		t.Fatalf("public missing image must render empty, got %q", pub)
+	}
+	if strings.Contains(string(pub), "<img") {
+		t.Fatalf("public missing image rendered a broken img: %q", pub)
+	}
+	// Editmode: the usual empty dropzone plus the missing-file hint,
+	// and the marker carries no stale asset id, so the existing
+	// empty-editable flows (search/upload/drop) refill it directly.
+	edit, err := newView(true).image("hero")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`class="tonkago-image-placeholder tonkago-media-dropzone"`,
+		"Datei nicht mehr vorhanden (ID 9)",
+	} {
+		if !strings.Contains(string(edit), want) {
+			t.Errorf("editmode missing image missing %q: %s", want, edit)
+		}
+	}
+	if strings.Contains(string(edit), "data-tonkago-value=") {
+		t.Fatalf("editmode marker must not carry the gone asset id: %s", edit)
+	}
+}
+
+func TestCustomDateEditableCarriesValueAttribute(t *testing.T) {
+	view := testView(t, editableRows(row("d", "core/date", map[string]any{"value": "2026-01-15"})), true)
+	markup := string(view.custom("core/date", "d"))
+	if !strings.Contains(markup, `data-tonkago-value="2026-01-15"`) {
+		t.Fatalf("date marker missing value attribute: %s", markup)
+	}
+}
+
+func TestCustomSnippetRenderletCarryIDAttribute(t *testing.T) {
+	view := testView(t, editableRows(
+		row("s", "core/snippet", map[string]any{"document_id": "42"}),
+		row("r", "core/renderlet", map[string]any{"object_id": "7"}),
+	), true)
+	if markup := string(view.custom("core/snippet", "s")); !strings.Contains(markup, `data-tonkago-value="42"`) {
+		t.Fatalf("snippet marker missing document id: %s", markup)
+	}
+	if markup := string(view.custom("core/renderlet", "r")); !strings.Contains(markup, `data-tonkago-value="7"`) {
+		t.Fatalf("renderlet marker missing object id: %s", markup)
+	}
+}
+
+func TestCustomVideoRelationSeedEditorAttributes(t *testing.T) {
+	view := testView(t, editableRows(
+		row("v", "core/video", map[string]any{"asset_id": "9"}),
+		row("r", "core/relation", map[string]any{"value": map[string]any{"type": "document", "id": 5}}),
+	), true)
+	if markup := string(view.custom("core/video", "v")); !strings.Contains(markup, `data-tonkago-value="9"`) {
+		t.Fatalf("video marker missing asset id: %s", markup)
+	}
+	markup := string(view.custom("core/relation", "r"))
+	if !strings.Contains(markup, `data-tonkago-data="`) || !strings.Contains(markup, "document") {
+		t.Fatalf("relation marker missing data attribute: %s", markup)
+	}
+}
+
 func TestAreaImageBrickRendersSharedEditableMarkerAndUploadFolder(t *testing.T) {
 	registry, err := editablesLoader.LoadAreaBricks("../../bricks")
 	if err != nil {

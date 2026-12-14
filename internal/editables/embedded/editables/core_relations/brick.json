@@ -1,0 +1,7 @@
+{
+  "key": "core/relations",
+  "label": "Relationen",
+  "fields": [
+    { "name": "values", "type": "relations", "label": "Elemente" }
+  ]
+}

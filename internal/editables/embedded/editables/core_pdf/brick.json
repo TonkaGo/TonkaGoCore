@@ -1,0 +1,7 @@
+{
+  "key": "core/pdf",
+  "label": "PDF",
+  "fields": [
+    { "name": "asset_id", "type": "asset", "label": "PDF" }
+  ]
+}

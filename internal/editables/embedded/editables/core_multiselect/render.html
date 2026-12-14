@@ -1,0 +1,1 @@
+<select multiple data-tonkago-values="[{{ range $i, $v := .values }}{{ if $i }},{{ end }}{{ printf "%q" $v }}{{ end }}]">{{ range slice "eins" "zwei" "drei" }}<option value="{{ . }}"{{ if contains (printf "%v" $.values) . }} selected{{ end }}>{{ . }}</option>{{ end }}</select>

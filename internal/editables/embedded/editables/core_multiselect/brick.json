@@ -1,0 +1,7 @@
+{
+  "key": "core/multiselect",
+  "label": "Mehrfachauswahl",
+  "fields": [
+    { "name": "values", "type": "select", "label": "Auswahl" }
+  ]
+}
