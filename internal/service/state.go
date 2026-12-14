@@ -126,6 +126,7 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 			nil,
 			config.DataDir,
 		)
+		assets.SetRenditionCleaner(state.VideoThumbnails)
 	}
 	state.Bricks, _ = editables.LoadAreaBricks("")
 	state.Editables, _ = editables.LoadEditables("")

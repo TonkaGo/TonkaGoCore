@@ -287,6 +287,13 @@ func videoExt(format string) string {
 	return "mp4"
 }
 
+// DeleteRenditionsForAsset removes every rendition of one asset
+// (all configs/variants) so previews regenerate from the current
+// file content on the next request.
+func (s *VideoThumbnailService) DeleteRenditionsForAsset(ctx context.Context, assetID int64) error {
+	return s.store.DeleteRenditionsForAsset(ctx, assetID)
+}
+
 // Renditions returns the stored renditions of one asset under a config.
 func (s *VideoThumbnailService) Renditions(ctx context.Context, assetID int64, configName string) ([]core.VideoRendition, error) {
 	return s.store.ListRenditions(ctx, assetID, configName)

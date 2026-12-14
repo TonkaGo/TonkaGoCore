@@ -341,6 +341,30 @@ func (q *Queries) ListAssetChildren(ctx context.Context, parentID *int64) ([]Ass
 	return items, nil
 }
 
+const listAssetIDs = `-- name: ListAssetIDs :many
+SELECT id FROM assets ORDER BY id
+`
+
+func (q *Queries) ListAssetIDs(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listAssetIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAssetVersions = `-- name: ListAssetVersions :many
 SELECT id, asset_id, version, kind, user_id, storage_key, checksum, size_bytes, width, height, metadata, created_at
 FROM asset_versions WHERE asset_id = $1
@@ -373,6 +397,36 @@ func (q *Queries) ListAssetVersions(ctx context.Context, assetID int64) ([]Asset
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReferencedStorageKeys = `-- name: ListReferencedStorageKeys :many
+SELECT storage_key FROM assets WHERE storage_key <> ''
+UNION ALL SELECT storage_key FROM asset_versions WHERE storage_key <> ''
+UNION ALL SELECT storage_key FROM video_renditions WHERE storage_key <> ''
+UNION ALL SELECT poster_key FROM video_renditions WHERE poster_key <> ''
+`
+
+// Every storage key still referenced by the CMS (assets, their
+// versions, video renditions and posters) — the complement on disk
+// is orphaned and removable by the manual cleanup command.
+func (q *Queries) ListReferencedStorageKeys(ctx context.Context) ([]*string, error) {
+	rows, err := q.db.Query(ctx, listReferencedStorageKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*string{}
+	for rows.Next() {
+		var storage_key *string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

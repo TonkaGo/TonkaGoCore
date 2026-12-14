@@ -410,3 +410,60 @@ func apiDeleteAsset(state *service.AppState) http.HandlerFunc {
 		})
 	}
 }
+
+// apiClearAssetThumbnails deletes the generated preview images of
+// an asset (image thumbnails or video renditions/posters) so they
+// regenerate from the current file on the next request.
+func apiClearAssetThumbnails(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		if err := state.Assets.ClearThumbnails(r.Context(), access, id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// apiShareAsset sends inbox notifications about an asset to the
+// named users (share via notification).
+func apiShareAsset(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Usernames []string `json:"usernames"`
+			Message   string   `json:"message"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if len(request.Usernames) == 0 || len(request.Usernames) > 50 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "usernames sind erforderlich (max. 50).", nil)
+			return
+		}
+		sent, missing, err := state.Assets.ShareAsset(r.Context(), access, id, request.Usernames, request.Message)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if missing == nil {
+			missing = []string{}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"sent": sent, "missing": missing})
+	}
+}

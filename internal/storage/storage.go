@@ -31,6 +31,9 @@ type Storage interface {
 	SaveKey(ctx context.Context, key string, r io.Reader) error
 	// Open returns a reader for the stored content.
 	Open(ctx context.Context, key string) (io.ReadCloser, error)
+	// DeletePrefix removes every stored file under prefix (a directory
+	// prefix like "thumbs/42/"); a missing prefix is not an error.
+	DeletePrefix(ctx context.Context, prefix string) error
 	// Size returns the stored size of one key.
 	Size(ctx context.Context, key string) (int64, error)
 	// Delete removes the content (garbage collection uses it with a
@@ -170,6 +173,19 @@ func (s *Local) Open(_ context.Context, key string) (io.ReadCloser, error) {
 		return nil, err
 	}
 	return file, nil
+}
+
+// DeletePrefix removes every stored file under prefix (a directory
+// prefix like "thumbs/42/"); a missing prefix is not an error.
+func (s *Local) DeletePrefix(_ context.Context, prefix string) error {
+	if strings.Contains(prefix, "..") {
+		return ErrNotFound
+	}
+	fullPath := filepath.Join(s.root, filepath.FromSlash(prefix))
+	if err := os.RemoveAll(fullPath); err != nil {
+		return fmt.Errorf("delete prefix: %w", err)
+	}
+	return nil
 }
 
 // Size returns the stored size of one key.

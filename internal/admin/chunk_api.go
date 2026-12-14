@@ -6,6 +6,9 @@ package admin
 // normal upload path (content-based type detection, limits).
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,8 +18,19 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
+)
+
+// maxChunkedUploadBytes caps one assembled chunked upload (the
+// direct multipart endpoint stays at 64 MiB).
+const maxChunkedUploadBytes int64 = 10 << 30
+
+var (
+	errChunkChecksumMismatch = errors.New("Chunk-Prüfsumme stimmt nicht überein")
+	errChunkGap              = errors.New("Fehlende Chunks")
 )
 
 // chunkSessionPattern guards the temp dir name.
@@ -57,6 +71,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		complete := r.URL.Query().Get("complete") == "1"
 
 		if !complete {
+			sweepStaleChunkSessions(state.Config.DataDir, session)
 			r.Body = http.MaxBytesReader(w, r.Body, 65<<20)
 			if err := r.ParseMultipartForm(8 << 20); err != nil {
 				writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
@@ -82,7 +97,11 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 				respondError(w, r, err)
 				return
 			}
-			if err := saveChunk(dir, index, file); err != nil {
+			if err := saveChunk(dir, index, file, r.FormValue("checksum")); err != nil {
+				if errors.Is(err, errChunkChecksumMismatch) {
+					writeAPIError(w, http.StatusBadRequest, "bad_request", err.Error(), nil)
+					return
+				}
 				respondError(w, r, err)
 				return
 			}
@@ -92,24 +111,69 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 
 		// Finalize: assemble the chunks in order and upload as one file.
 		filename := filepath.Base(r.FormValue("filename"))
-		assembled, size, err := assembleChunks(dir)
+		declaredSize := int64(-1)
+		if raw := r.FormValue("size"); raw != "" {
+			parsed, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || parsed < 0 {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Größe.", nil)
+				return
+			}
+			declaredSize = parsed
+		}
+		assembledPath, size, err := assembleChunks(state.Config.DataDir, dir)
+		if err != nil {
+			// Gaps/checksum mismatches keep the session so the
+			// client can resend the missing/corrupt chunks and
+			// finalize again.
+			if errors.Is(err, errChunkGap) || errors.Is(err, errChunkChecksumMismatch) {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", err.Error(), nil)
+				return
+			}
+			respondError(w, r, err)
+			return
+		}
+		// Size problems keep the session (only the assembled temp
+		// file goes away) so the client can correct its declaration
+		// and finalize again; the session is discarded together with
+		// the assembled file only once the upload itself runs.
+		if size == 0 {
+			_ = os.Remove(assembledPath)
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Keine Chunks empfangen.", nil)
+			return
+		}
+		if size > maxChunkedUploadBytes {
+			_ = os.Remove(assembledPath)
+			writeAPIError(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("Die hochgeladene Datei ist zu groß (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
+			return
+		}
+		if declaredSize >= 0 && size != declaredSize {
+			_ = os.Remove(assembledPath)
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Größe stimmt nicht mit den Chunks überein.", nil)
+			return
+		}
+		defer func() {
+			_ = os.Remove(assembledPath)
+			_ = os.RemoveAll(dir)
+		}()
+		assembled, err := os.Open(assembledPath)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
-		defer func() {
-			_ = assembled.Close()
-			_ = os.RemoveAll(dir)
-		}()
-		if size == 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Keine Chunks empfangen.", nil)
-			return
+		defer func() { _ = assembled.Close() }()
+		// replace_id turns the finalize into a file replacement of
+		// an existing asset (same chunk stream as a fresh upload).
+		var asset core.Asset
+		if raw := r.FormValue("replace_id"); raw != "" {
+			replaceID, parseErr := parseIDString(raw)
+			if parseErr != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige replace_id.", nil)
+				return
+			}
+			asset, err = state.Assets.ReplaceFile(r.Context(), access, userID, replaceID, filename, assembled)
+		} else {
+			asset, err = state.Assets.Upload(r.Context(), access, userID, parentID, filename, assembled)
 		}
-		if size > 256<<20 {
-			writeAPIError(w, http.StatusRequestEntityTooLarge, "too_large", "Die hochgeladene Datei ist zu groß (max. 256 MiB).", nil)
-			return
-		}
-		asset, err := state.Assets.Upload(r.Context(), access, userID, parentID, filename, assembled)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -118,60 +182,192 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 	}
 }
 
-// saveChunk streams one chunk to its temp file.
-func saveChunk(dir, index string, file io.Reader) error {
-	target, err := os.Create(filepath.Join(dir, "chunk-"+index))
+// apiAssetChunkDelete discards an unfinished chunk session (the
+// studio cancels an upload): the staged chunks are removed so an
+// aborted upload leaves no remnants behind. Idempotent — deleting
+// an already-gone session succeeds.
+func apiAssetChunkDelete(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.HasPermission(service.PermissionAssetsUpload) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung für Uploads.", nil)
+			return
+		}
+		session := r.URL.Query().Get("session")
+		if !chunkSessionPattern.MatchString(session) {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
+			return
+		}
+		if err := os.RemoveAll(chunkDir(state.Config.DataDir, session)); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// sweepStaleChunkSessions removes session directories older than 24h
+// that were never finalized (client vanished mid-upload). Runs
+// opportunistically on every chunk POST; the current session is
+// always kept.
+func sweepStaleChunkSessions(dataDir, keep string) {
+	root := filepath.Join(dataDir, "cache", "chunks")
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-24 * time.Hour)
+	for _, entry := range entries {
+		if !entry.IsDir() || entry.Name() == keep {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if info.ModTime().Before(cutoff) {
+			_ = os.RemoveAll(filepath.Join(root, entry.Name()))
+		}
+	}
+}
+
+// saveChunk streams one chunk to its temp file, hashing it on the
+// way. When the client sent the chunk's SHA-256 (field "checksum"),
+// a mismatch rejects the chunk (it is removed so a retry starts
+// clean); the computed checksum is always stored as a sidecar for
+// the finalize verification.
+func saveChunk(dir, index string, file io.Reader, expectedChecksum string) error {
+	targetPath := filepath.Join(dir, "chunk-"+index)
+	target, err := os.Create(targetPath)
 	if err != nil {
 		return fmt.Errorf("create chunk: %w", err)
 	}
-	defer func() { _ = target.Close() }()
-	if _, err := io.Copy(target, file); err != nil {
+	hasher := sha256.New()
+	if _, err := io.Copy(io.MultiWriter(target, hasher), file); err != nil {
+		_ = target.Close()
+		_ = os.Remove(targetPath)
 		return fmt.Errorf("write chunk: %w", err)
+	}
+	if err := target.Close(); err != nil {
+		_ = os.Remove(targetPath)
+		return fmt.Errorf("close chunk: %w", err)
+	}
+	checksum := hex.EncodeToString(hasher.Sum(nil))
+	if expectedChecksum != "" && !strings.EqualFold(expectedChecksum, checksum) {
+		_ = os.Remove(targetPath)
+		return errChunkChecksumMismatch
+	}
+	if err := os.WriteFile(targetPath+".sha256", []byte(checksum), 0o644); err != nil {
+		return fmt.Errorf("write chunk checksum: %w", err)
 	}
 	return nil
 }
 
-// assembleChunks concatenates chunk-<index> files into one temp file.
-func assembleChunks(dir string) (*os.File, int64, error) {
+// chunkIndices lists the received chunk indices of a session in
+// numeric order (sidecar .sha256 files are not chunks).
+func chunkIndices(dir string) ([]int, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, 0, fmt.Errorf("chunks: %w", err)
+		return nil, err
 	}
-	assembled, err := os.CreateTemp("", "assemble-*")
-	if err != nil {
-		return nil, 0, fmt.Errorf("assemble: %w", err)
-	}
-	// Numeric order: os.ReadDir sorts lexicographically, so chunk-10
-	// would come before chunk-2 and corrupt the assembled file.
-	names := make([]string, 0, len(entries))
+	indices := []int{}
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), "chunk-") {
-			names = append(names, strings.TrimPrefix(entry.Name(), "chunk-"))
+		name := entry.Name()
+		if !strings.HasPrefix(name, "chunk-") || strings.HasSuffix(name, ".sha256") {
+			continue
+		}
+		if n, err := strconv.Atoi(strings.TrimPrefix(name, "chunk-")); err == nil {
+			indices = append(indices, n)
 		}
 	}
-	sort.Slice(names, func(i, j int) bool {
-		left, leftErr := strconv.Atoi(names[i])
-		right, rightErr := strconv.Atoi(names[j])
-		if leftErr != nil || rightErr != nil {
-			return names[i] < names[j]
+	sort.Ints(indices)
+	return indices, nil
+}
+
+// apiAssetChunkStatus reports which chunk indices the server already
+// holds for a session, so an interrupted upload can resume instead
+// of starting over. A missing session simply reports no chunks.
+func apiAssetChunkStatus(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
 		}
-		return left < right
-	})
+		if !access.HasPermission(service.PermissionAssetsUpload) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung für Uploads.", nil)
+			return
+		}
+		session := r.URL.Query().Get("session")
+		if !chunkSessionPattern.MatchString(session) {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
+			return
+		}
+		received, err := chunkIndices(chunkDir(state.Config.DataDir, session))
+		if err != nil {
+			received = []int{}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"received": received})
+	}
+}
+
+// assembleChunks concatenates chunk-<index> files into one temp file
+// under dataDir/cache and returns its path (the caller removes it).
+// The indices must be contiguous from 0 (a gap means the client
+// never finished — the session stays for resume), and every chunk
+// with a stored sidecar checksum is re-hashed while copying.
+func assembleChunks(dataDir, dir string) (string, int64, error) {
+	indices, err := chunkIndices(dir)
+	if err != nil {
+		return "", 0, fmt.Errorf("chunks: %w", err)
+	}
+	if len(indices) == 0 {
+		return "", 0, errChunkGap
+	}
+	for position, index := range indices {
+		if index != position {
+			return "", 0, fmt.Errorf("%w: Chunk %d fehlt", errChunkGap, position)
+		}
+	}
+	cacheDir := filepath.Join(dataDir, "cache")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return "", 0, fmt.Errorf("create assemble dir: %w", err)
+	}
+	assembled, err := os.CreateTemp(cacheDir, "assemble-*")
+	if err != nil {
+		return "", 0, fmt.Errorf("assemble: %w", err)
+	}
+	assembledPath := assembled.Name()
+	fail := func(err error) (string, int64, error) {
+		_ = assembled.Close()
+		_ = os.Remove(assembledPath)
+		return "", 0, err
+	}
 	var size int64
-	for _, index := range names {
-		chunk, err := os.Open(filepath.Join(dir, "chunk-"+index))
+	for _, index := range indices {
+		chunkPath := filepath.Join(dir, "chunk-"+strconv.Itoa(index))
+		chunk, err := os.Open(chunkPath)
 		if err != nil {
-			_ = assembled.Close()
-			return nil, 0, fmt.Errorf("open chunk: %w", err)
+			return fail(fmt.Errorf("open chunk: %w", err))
 		}
-		written, err := io.Copy(assembled, chunk)
+		hasher := sha256.New()
+		written, copyErr := io.Copy(io.MultiWriter(assembled, hasher), chunk)
 		_ = chunk.Close()
-		if err != nil {
-			_ = assembled.Close()
-			return nil, 0, fmt.Errorf("append chunk: %w", err)
+		if copyErr != nil {
+			return fail(fmt.Errorf("append chunk: %w", copyErr))
 		}
 		size += written
+		if sidecar, err := os.ReadFile(chunkPath + ".sha256"); err == nil {
+			if !strings.EqualFold(strings.TrimSpace(string(sidecar)), hex.EncodeToString(hasher.Sum(nil))) {
+				return fail(errChunkChecksumMismatch)
+			}
+		}
 	}
-	_, _ = assembled.Seek(0, 0)
-	return assembled, size, nil
+	if err := assembled.Close(); err != nil {
+		_ = os.Remove(assembledPath)
+		return "", 0, fmt.Errorf("close assembled: %w", err)
+	}
+	return assembledPath, size, nil
 }

@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/http"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -41,29 +40,26 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 	if err := validateUploadExtension(filename); err != nil {
 		return core.Asset{}, err
 	}
-	buffered, err := io.ReadAll(content)
+	ext := filenameExtension(filename)
+	stream, head, mimeType, svgWidth, svgHeight, err := prepareUploadStream(content, ext)
 	if err != nil {
-		return core.Asset{}, fmt.Errorf("read upload: %w", err)
-	}
-	if len(buffered) == 0 {
-		return core.Asset{}, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
-	}
-	mimeType := http.DetectContentType(buffered)
-	if err := validateUploadContent(buffered, mimeType); err != nil {
 		return core.Asset{}, err
 	}
 	if !sameTypeFamily(mimeType, asset.MimeType) {
 		return core.Asset{}, fmt.Errorf("%w: Typ wechselt (%s → %s) — neues Asset anlegen", core.ErrConflict, asset.MimeType, mimeType)
 	}
-	ext := filenameExtension(filename)
-	checksum, size, err := s.binary.Save(ctx, strings.NewReader(string(buffered)), ext)
+	checksum, size, err := s.binary.Save(ctx, stream, ext)
 	if err != nil {
 		return core.Asset{}, err
 	}
 	storageKey := storageKeyFor(checksum, ext)
 	var width, height *int32
 	if asset.Type == core.AssetTypeImage {
-		width, height = imageSize(buffered)
+		if svgWidth != nil {
+			width, height = svgWidth, svgHeight
+		} else {
+			width, height = imageSize(head)
+		}
 	}
 	updated, err := s.assets.UpdateFile(ctx, id, checksum, storageKey, size, width, height)
 	if err != nil {
@@ -72,6 +68,7 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "replace", checksum, storageKey, size, width, height, &userID, asset.Metadata); err != nil {
 		return core.Asset{}, err
 	}
+	s.clearRenditions(ctx, id)
 	s.emitEvent(events.Event{Type: events.TypeAssetUploaded, Kind: events.KindAsset, ID: id})
 	return updated, nil
 }
