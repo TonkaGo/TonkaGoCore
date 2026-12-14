@@ -1277,3 +1277,22 @@ studio;assets.version_kind_restore;Wiederherstellung
 studio;assets.version_kind_replace;Ersetzung
 studio;assets.version_kind_copy;Kopie
 studio;assets.restore_version_confirm;Version {number} als neue aktuelle Version wiederherstellen?
+studio;error_boundary.title;Ein Fehler ist aufgetreten
+studio;error_boundary.message;Entschuldigung, etwas ist schiefgelaufen. Bitte versuche es erneut.
+studio;error_boundary.retry;Erneut versuchen
+studio;assets.upload_all_done;{count} Dateien hochgeladen
+studio;assets.upload_some_failed;{count} von {total} Uploads fehlgeschlagen
+studio;assets.upload_cancelled;Upload abgebrochen
+studio;assets.upload_background_hint;Der Upload läuft im Hintergrund weiter – du kannst weiterarbeiten. Der Fortschritt bleibt über der Asset-Navigation sichtbar.
+studio;assets.upload_background_close;Im Hintergrund fortfahren
+studio;assets.delete_force_hint;Dieses Asset (oder ein Element im Ordner) wird noch von anderen Elementen verwendet. Trotzdem löschen? Bestehende Verknüpfungen werden entfernt (wiederherstellbar aus dem Papierkorb).
+studio;assets.upload_new_version;Neue Version hochladen
+studio;assets.version_uploaded;Neue Version hochgeladen
+studio;assets.clear_thumbnails;Vorschaubilder löschen
+studio;assets.thumbnails_cleared;Vorschaubilder gelöscht
+studio;assets.share_via_notification;Über Benachrichtigungen teilen
+studio;assets.share_recipients_hint;Benutzernamen, kommagetrennt
+studio;assets.share_message;Nachricht (optional)
+studio;assets.share_send;Senden
+studio;assets.share_sent;{count} Benachrichtigungen gesendet
+studio;assets.reload;Neu laden

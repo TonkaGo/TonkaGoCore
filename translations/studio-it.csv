@@ -1277,3 +1277,22 @@ studio;assets.version_kind_restore;Ripristino
 studio;assets.version_kind_replace;Sostituzione
 studio;assets.version_kind_copy;Copia
 studio;assets.restore_version_confirm;Ripristinare la versione {number} come nuova versione corrente?
+studio;error_boundary.title;Si è verificato un errore
+studio;error_boundary.message;Spiacenti, qualcosa è andato storto. Riprova.
+studio;error_boundary.retry;Riprova
+studio;assets.upload_all_done;{count} file caricati
+studio;assets.upload_some_failed;{count} caricamenti su {total} non sono riusciti
+studio;assets.upload_cancelled;Caricamento annullato
+studio;assets.upload_background_hint;Il caricamento continua in background — puoi continuare a lavorare. L'avanzamento resta visibile sopra la navigazione dei file.
+studio;assets.upload_background_close;Continua in background
+studio;assets.delete_force_hint;Questo asset (o un elemento nella cartella) è ancora referenziato da altri elementi. Eliminare comunque? I riferimenti esistenti verranno rimossi (ripristinabile dal cestino).
+studio;assets.upload_new_version;Carica nuova versione
+studio;assets.version_uploaded;Nuova versione caricata
+studio;assets.clear_thumbnails;Cancella miniature
+studio;assets.thumbnails_cleared;Miniature cancellate
+studio;assets.share_via_notification;Condividi tramite notifica
+studio;assets.share_recipients_hint;Nomi utente separati da virgole
+studio;assets.share_message;Messaggio (opzionale)
+studio;assets.share_send;Invia
+studio;assets.share_sent;{count} notifiche inviate
+studio;assets.reload;Ricarica

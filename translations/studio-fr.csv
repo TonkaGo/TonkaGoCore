@@ -1277,3 +1277,22 @@ studio;assets.version_kind_restore;Restauration
 studio;assets.version_kind_replace;Remplacement
 studio;assets.version_kind_copy;Copie
 studio;assets.restore_version_confirm;Restaurer la version {number} comme nouvelle version actuelle ?
+studio;error_boundary.title;Une erreur est survenue
+studio;error_boundary.message;Désolé, quelque chose s'est mal passé. Veuillez réessayer.
+studio;error_boundary.retry;Réessayer
+studio;assets.upload_all_done;{count} fichiers téléversés
+studio;assets.upload_some_failed;{count} sur {total} téléversements ont échoué
+studio;assets.upload_cancelled;Téléversement annulé
+studio;assets.upload_background_hint;Le téléversement continue en arrière-plan — vous pouvez continuer à travailler. La progression reste visible au-dessus de la navigation des ressources.
+studio;assets.upload_background_close;Continuer en arrière-plan
+studio;assets.delete_force_hint;Cet asset (ou un élément du dossier) est encore référencé par d'autres éléments. Supprimer quand même ? Les références existantes seront supprimées (restaurable depuis la corbeille).
+studio;assets.upload_new_version;Téléverser une nouvelle version
+studio;assets.version_uploaded;Nouvelle version téléversée
+studio;assets.clear_thumbnails;Supprimer les vignettes
+studio;assets.thumbnails_cleared;Vignettes supprimées
+studio;assets.share_via_notification;Partager par notification
+studio;assets.share_recipients_hint;Noms d'utilisateur séparés par des virgules
+studio;assets.share_message;Message (optionnel)
+studio;assets.share_send;Envoyer
+studio;assets.share_sent;{count} notifications envoyées
+studio;assets.reload;Recharger

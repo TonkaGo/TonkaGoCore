@@ -1277,3 +1277,22 @@ studio;assets.version_kind_restore;Restauración
 studio;assets.version_kind_replace;Reemplazo
 studio;assets.version_kind_copy;Copia
 studio;assets.restore_version_confirm;¿Restaurar la versión {number} como nueva versión actual?
+studio;error_boundary.title;Algo salió mal
+studio;error_boundary.message;Lo sentimos, algo salió mal. Inténtalo de nuevo.
+studio;error_boundary.retry;Reintentar
+studio;assets.upload_all_done;{count} archivos subidos
+studio;assets.upload_some_failed;{count} de {total} subidas fallaron
+studio;assets.upload_cancelled;Subida cancelada
+studio;assets.upload_background_hint;La subida continúa en segundo plano: puedes seguir trabajando. El progreso permanece visible sobre la navegación de recursos.
+studio;assets.upload_background_close;Continuar en segundo plano
+studio;assets.delete_force_hint;Este asset (o un elemento de la carpeta) sigue referenciado por otros elementos. ¿Eliminarlo de todos modos? Se eliminarán las referencias existentes (restaurable desde la papelera).
+studio;assets.upload_new_version;Subir nueva versión
+studio;assets.version_uploaded;Nueva versión subida
+studio;assets.clear_thumbnails;Borrar miniaturas
+studio;assets.thumbnails_cleared;Miniaturas borradas
+studio;assets.share_via_notification;Compartir por notificación
+studio;assets.share_recipients_hint;Nombres de usuario separados por comas
+studio;assets.share_message;Mensaje (opcional)
+studio;assets.share_send;Enviar
+studio;assets.share_sent;{count} notificaciones enviadas
+studio;assets.reload;Recargar
