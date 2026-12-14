@@ -91,7 +91,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   ID-Seeding für Snippet/Renderlet im Renderpfad nachgezogen. Live
   verifiziert: Vorschau Dokument 3 mit allen 10 Typ-Markern, öffentlich
   ohne Dropzones; Go-Tests (editables/render), Studio-Typecheck/144
-  Tests/Build grün (Core `1f2fa90`, Studio `a6270d6`, beide gepusht; Multiselect-`data-tonkago-values` + Relation-`data-tonkago-data`-Seeding nachgezogen; übriger Sitzungsstand ebenfalls committed+gepusht, Arbeitsregel 15 gegen Container-only-Artefakte ergänzt). Ersetzen läuft über denselben Chunk-Stream
+  Tests/Build grün (Core `1f2fa90`, Studio `a6270d6`, beide gepusht; Multiselect-`data-tonkago-values` + Relation-`data-tonkago-data`-Seeding nachgezogen; übriger Sitzungsstand ebenfalls committed+gepusht, Arbeitsregel 15 gegen Container-only-Artefakte ergänzt; Original-Templates aus Copilot-Session `21adb03d` (`.copilot/session-store.db` + `events.jsonl`) wiederhergestellt inkl. `core/table|block`, Editmode-Flag an Templates + gehärtete Injektion nachgezogen). Ersetzen läuft über denselben Chunk-Stream
   (`replace_id` im Finalize, Resume inklusive; `ReplaceFile`
   gestreamt wie `Upload`, SVG-Sanitisierung auch beim Ersetzen).
   **Video-Poster:** Default-Config `poster` per
