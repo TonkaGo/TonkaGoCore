@@ -77,16 +77,31 @@ func (s *AuthService) DeleteExpiredLoginAttempts(ctx context.Context) (int64, er
 	return s.rateLimiter.DeleteExpired(ctx)
 }
 
-// Login verifies credentials, rejects inactive users, and records the
-// login. Repeated failures lock the key (rate limiter, optional).
+// Login verifies credentials without a client-IP rate-limit key
+// (internal callers/tests); LoginWithSource is the handler entry
+// point that also bounds attempts per source address.
 func (s *AuthService) Login(ctx context.Context, username, password string) (core.User, error) {
+	return s.LoginWithSource(ctx, "", username, password)
+}
+
+// LoginWithSource verifies credentials, rejects inactive users, and
+// records the login. Repeated failures lock the per-username key and,
+// when clientIP is known, also the per-source key (rate limiter,
+// optional).
+func (s *AuthService) LoginWithSource(ctx context.Context, clientIP, username, password string) (core.User, error) {
+	keys := []string{"user:" + username}
+	if clientIP != "" {
+		keys = append(keys, "ip:"+clientIP)
+	}
 	if s.rateLimiter != nil {
-		locked, until, err := s.rateLimiter.Locked(ctx, "user:"+username)
-		if err != nil {
-			return core.User{}, err
-		}
-		if locked {
-			return core.User{}, ErrRateLocked(until)
+		for _, key := range keys {
+			locked, until, err := s.rateLimiter.Locked(ctx, key)
+			if err != nil {
+				return core.User{}, err
+			}
+			if locked {
+				return core.User{}, ErrRateLocked(until)
+			}
 		}
 	}
 	user, err := s.users.FindByUsername(ctx, username)
@@ -100,8 +115,10 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 			return core.User{}, err
 		}
 		if s.rateLimiter != nil {
-			if _, limiterErr := s.rateLimiter.RecordFailure(ctx, "user:"+username); limiterErr != nil {
-				return core.User{}, limiterErr
+			for _, key := range keys {
+				if _, limiterErr := s.rateLimiter.RecordFailure(ctx, key); limiterErr != nil {
+					return core.User{}, limiterErr
+				}
 			}
 		}
 		return core.User{}, ErrInvalidCredentials
@@ -113,8 +130,16 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 		return core.User{}, ErrInactiveUser
 	}
 	if s.passwordLoginDisabled || user.PasswordLoginDisabled {
+		// Generic error + recorded failure: the disabled state must
+		// stay invisible to unauthenticated probing (the SSO hint is
+		// shown from login-options, not from a distinct error here).
 		_, _ = VerifyPassword(password, s.dummyHash)
-		return core.User{}, ErrPasswordLoginDisabled
+		if s.rateLimiter != nil {
+			for _, key := range keys {
+				_, _ = s.rateLimiter.RecordFailure(ctx, key)
+			}
+		}
+		return core.User{}, ErrInvalidCredentials
 	}
 	valid, err := VerifyPassword(password, user.PasswordHash)
 	if err != nil {
@@ -122,14 +147,18 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 	}
 	if !valid {
 		if s.rateLimiter != nil {
-			if _, limiterErr := s.rateLimiter.RecordFailure(ctx, "user:"+username); limiterErr != nil {
-				return core.User{}, limiterErr
+			for _, key := range keys {
+				if _, limiterErr := s.rateLimiter.RecordFailure(ctx, key); limiterErr != nil {
+					return core.User{}, limiterErr
+				}
 			}
 		}
 		return core.User{}, ErrInvalidCredentials
 	}
 	if s.rateLimiter != nil {
-		s.rateLimiter.Clear(ctx, "user:"+username)
+		for _, key := range keys {
+			s.rateLimiter.Clear(ctx, key)
+		}
 	}
 	if err := s.users.RecordLogin(ctx, user.ID); err != nil {
 		return core.User{}, err

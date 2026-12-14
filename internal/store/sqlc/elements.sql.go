@@ -78,11 +78,17 @@ func (q *Queries) CleanupElementTagAssignments(ctx context.Context, arg CleanupE
 }
 
 const deleteElementNote = `-- name: DeleteElementNote :execrows
-DELETE FROM element_notes WHERE id = $1
+DELETE FROM element_notes WHERE id = $1 AND element_kind = $2 AND element_id = $3
 `
 
-func (q *Queries) DeleteElementNote(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteElementNote, id)
+type DeleteElementNoteParams struct {
+	ID          int64
+	ElementKind string
+	ElementID   int64
+}
+
+func (q *Queries) DeleteElementNote(ctx context.Context, arg DeleteElementNoteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteElementNote, arg.ID, arg.ElementKind, arg.ElementID)
 	if err != nil {
 		return 0, err
 	}

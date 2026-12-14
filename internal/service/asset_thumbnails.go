@@ -313,6 +313,12 @@ func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAcc
 	if err != nil {
 		return "", "", nil, err
 	}
+	if config.Name == "custom-download" {
+		// Ad-hoc download variants are rendered on the fly and never
+		// persisted: the caller-chosen parameter space is unbounded
+		// and would fill shared storage without a quota.
+		return "", thumbnailMime(format), io.NopCloser(bytes.NewReader(out)), nil
+	}
 	if err := s.binary.SaveKey(ctx, cacheKey, bytes.NewReader(out)); err != nil {
 		return "", "", nil, err
 	}

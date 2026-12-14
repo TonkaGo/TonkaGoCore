@@ -538,7 +538,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	// Element extras (properties/tags/notes) shared by all element kinds;
 	// relation properties are validated against the three trees.
 	extrasStore := store.NewElementExtras(queries, store.NewDocuments(pool, queries), assetVersions, store.NewObjects(pool, queries))
-	extraValidator := func(ctx context.Context, propertyType, data string) error {
+	extraValidator := func(ctx context.Context, access core.UserAccess, propertyType, data string) error {
 		switch propertyType {
 		case core.ElementKindDocument, core.ElementKindAsset, core.ElementKindObject:
 		default:
@@ -548,17 +548,18 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		if parseErr != nil || id < 1 {
 			return &service.ValidationError{Message: "Relation-Property erwartet eine Element-ID.", Fields: map[string][]string{"data": {data}}}
 		}
-		adminAccess := core.UserAccess{IsAdmin: true}
+		// Existence is probed under the caller's access: targets
+		// outside their view rights read as missing (no oracle).
 		var exists bool
 		switch propertyType {
 		case core.ElementKindDocument:
-			document, err := documents.Get(ctx, adminAccess, id)
+			document, err := documents.Get(ctx, access, id)
 			exists = err == nil && document != nil
 		case core.ElementKindAsset:
-			asset, err := assets.Get(ctx, adminAccess, id)
+			asset, err := assets.Get(ctx, access, id)
 			exists = err == nil && asset != nil
 		case core.ElementKindObject:
-			object, err := objects.Get(ctx, adminAccess, id)
+			object, err := objects.Get(ctx, access, id)
 			exists = err == nil && object != nil
 		}
 		if !exists {

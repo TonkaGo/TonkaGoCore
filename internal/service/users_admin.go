@@ -49,6 +49,9 @@ func (s *UserService) Create(ctx context.Context, access core.UserAccess, userna
 	if !access.HasPermission(PermissionUsersManage) {
 		return core.User{}, core.ErrForbidden
 	}
+	if isAdmin && !access.IsAdmin {
+		return core.User{}, core.ErrForbidden
+	}
 	if err := DefaultPasswordPolicy.Validate(password, username, email); err != nil {
 		if policyErr, ok := err.(*PasswordPolicyError); ok {
 			return core.User{}, &ValidationError{Message: policyErr.Message, Fields: map[string][]string{"password": {policyErr.Code}}}
@@ -149,7 +152,17 @@ func (s *UserService) ResetPassword(ctx context.Context, access core.UserAccess,
 	if !access.HasPermission(PermissionUsersManage) {
 		return core.ErrForbidden
 	}
-	if err := DefaultPasswordPolicy.Validate(password, "", ""); err != nil {
+	target, err := s.users.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if target == nil {
+		return core.ErrNotFound
+	}
+	if target.IsAdmin && !access.IsAdmin {
+		return core.ErrForbidden
+	}
+	if err := DefaultPasswordPolicy.Validate(password, target.Username, target.Email); err != nil {
 		if policyErr, ok := err.(*PasswordPolicyError); ok {
 			return &ValidationError{Message: policyErr.Message, Fields: map[string][]string{"password": {policyErr.Code}}}
 		}

@@ -15,6 +15,8 @@ WITH consent AS (
         updated_at = now()
     WHERE newsletter_consents.status <> 'confirmed'
     RETURNING *
+), cleanup AS (
+    DELETE FROM newsletter_unsubscribe_tokens WHERE consent_id IN (SELECT id FROM consent) RETURNING consent_id
 ), event AS (
     INSERT INTO newsletter_consent_events (consent_id, event, consent_text)
     SELECT id, 'requested', consent_text FROM consent
@@ -30,6 +32,8 @@ WITH consent AS (
     WHERE confirmation_digest = sqlc.arg(digest)
       AND status = 'pending' AND confirmation_expires_at > now()
     RETURNING *
+), cleanup AS (
+    DELETE FROM newsletter_unsubscribe_tokens WHERE consent_id IN (SELECT id FROM consent) RETURNING consent_id
 ), event AS (
     INSERT INTO newsletter_consent_events (consent_id, event, consent_text)
     SELECT id, 'confirmed', consent_text FROM consent
@@ -47,9 +51,11 @@ WITH consent AS (
     UPDATE newsletter_consents SET
         status = 'unsubscribed', confirmation_digest = NULL,
         confirmation_expires_at = NULL, updated_at = now()
-    WHERE id = (SELECT consent_id FROM newsletter_unsubscribe_tokens WHERE digest = sqlc.arg(digest))
+    WHERE id = (SELECT consent_id FROM newsletter_unsubscribe_tokens WHERE newsletter_unsubscribe_tokens.digest = sqlc.arg(token_digest))
       AND status <> 'unsubscribed'
     RETURNING *
+), cleanup AS (
+    DELETE FROM newsletter_unsubscribe_tokens WHERE consent_id IN (SELECT id FROM consent) RETURNING consent_id
 ), event AS (
     INSERT INTO newsletter_consent_events (consent_id, event, consent_text)
     SELECT id, 'unsubscribed', consent_text FROM consent

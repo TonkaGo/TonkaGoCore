@@ -205,6 +205,9 @@ func (s *ObjectService) publishInheritedObjectActor(ctx context.Context, access 
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightPublish); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+	}
 	if !object.InheritParent || !working.Definition.AllowInheritance || len(working.chain) < 2 {
 		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist nicht aktiviert", core.ErrConflict)
 	}
@@ -263,6 +266,9 @@ func (s *ObjectService) unpublishInheritedObjectActor(ctx context.Context, acces
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightPublish); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+	}
 	if !object.InheritParent || !working.Definition.AllowInheritance || !object.Published {
 		return core.ObjectVersionResult{}, core.ErrConflict
 	}
@@ -294,6 +300,9 @@ func (s *ObjectService) restoreInheritedObject(ctx context.Context, access core.
 	object := &working.Object
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightSave); err != nil {
 		return core.ObjectVersionResult{}, err
+	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
 	}
 	if !object.InheritParent || !working.Definition.AllowInheritance {
 		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist nicht aktiviert", core.ErrConflict)

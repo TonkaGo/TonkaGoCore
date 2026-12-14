@@ -28,7 +28,8 @@ SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_u
 FROM passkeys WHERE user_id = $1 ORDER BY created_at;
 
 -- name: UpdatePasskeyUse :execrows
-UPDATE passkeys SET sign_count = $2, last_used_at = now() WHERE id = $1;
+UPDATE passkeys SET sign_count = $2, last_used_at = now()
+WHERE id = $1 AND (sign_count = 0 OR sign_count < $2);
 
 -- name: DeletePasskey :execrows
 DELETE FROM passkeys WHERE id = $1 AND user_id = $2;
@@ -44,8 +45,10 @@ FROM login_challenges
 WHERE user_id = $1 AND kind = $2 AND expires_at > now()
 ORDER BY created_at DESC LIMIT 1;
 
--- name: IncLoginChallengeAttempts :execrows
-UPDATE login_challenges SET attempts = attempts + 1 WHERE id = $1;
+-- name: IncLoginChallengeAttempts :one
+UPDATE login_challenges SET attempts = attempts + 1
+WHERE id = $1 AND attempts < 5 AND expires_at > now()
+RETURNING attempts;
 
 -- name: DeleteLoginChallenge :execrows
 DELETE FROM login_challenges WHERE id = $1;

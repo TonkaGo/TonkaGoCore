@@ -22,7 +22,7 @@ func (q *Queries) CountUnreadNotifications(ctx context.Context, userID *int64) (
 }
 
 const deleteNotification = `-- name: DeleteNotification :execrows
-DELETE FROM notifications WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)
+DELETE FROM notifications WHERE id = $1 AND user_id = $2
 `
 
 type DeleteNotificationParams struct {
@@ -148,7 +148,7 @@ func (q *Queries) ListNotifications(ctx context.Context, userID *int64) ([]Notif
 
 const markNotificationRead = `-- name: MarkNotificationRead :execrows
 UPDATE notifications SET read_at = now()
-WHERE id = $1 AND read_at IS NULL AND (user_id = $2 OR user_id IS NULL)
+WHERE id = $1 AND read_at IS NULL AND user_id = $2
 `
 
 type MarkNotificationReadParams struct {
@@ -156,7 +156,8 @@ type MarkNotificationReadParams struct {
 	UserID *int64
 }
 
-// Own entries and broadcasts only: another user's inbox stays closed.
+// Own entries only: broadcast rows (user_id IS NULL) carry no
+// per-user read state and stay immutable through user endpoints.
 func (q *Queries) MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markNotificationRead, arg.ID, arg.UserID)
 	if err != nil {

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"math"
 	"net"
 	"net/url"
 	"regexp"
@@ -245,30 +244,39 @@ func (s *DocumentService) Grid(ctx context.Context, access core.UserAccess, term
 	if page < 1 {
 		page = 1
 	}
-	matched, err := s.documents.SearchGrid(ctx, term, typeFilter, math.MaxInt32, 0)
-	if err != nil {
-		return DocumentGrid{}, err
-	}
-	allowed := make([]core.Document, 0, len(matched))
-	for _, item := range matched {
-		if access.Allows(core.ElementDocument, item.Path, core.RightView) {
-			allowed = append(allowed, item)
-		}
-	}
-	total := len(allowed)
+	// Stream the matches in bounded batches: rights filtering and
+	// pagination stay in Go (grants are path-prefix based), but at
+	// most one batch plus the requested page sits in memory.
+	const batchSize = 500
 	start := (page - 1) * perPage
-	if start > total {
-		start = total
-	}
-	end := start + perPage
-	if end > total {
-		end = total
+	items := []core.Document{}
+	total := 0
+	for offset := int32(0); ; offset += batchSize {
+		matched, err := s.documents.SearchGrid(ctx, term, typeFilter, batchSize, offset)
+		if err != nil {
+			return DocumentGrid{}, err
+		}
+		if len(matched) == 0 {
+			break
+		}
+		for _, item := range matched {
+			if !access.Allows(core.ElementDocument, item.Path, core.RightView) {
+				continue
+			}
+			if total >= start && len(items) < perPage {
+				items = append(items, item)
+			}
+			total++
+		}
+		if len(matched) < batchSize {
+			break
+		}
 	}
 	pages := total / perPage
 	if total%perPage > 0 {
 		pages++
 	}
-	return DocumentGrid{Items: allowed[start:end], Page: page, PerPage: perPage, Total: int64(total), Pages: pages}, nil
+	return DocumentGrid{Items: items, Page: page, PerPage: perPage, Total: int64(total), Pages: pages}, nil
 }
 
 // ListRoots returns the root documents.
@@ -328,6 +336,9 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 	if err := validateKey(document.Key); err != nil {
 		return core.Document{}, err
 	}
+	if !core.ValidDocumentType(document.Type) {
+		return core.Document{}, fmt.Errorf("%w: unbekannter Dokumenttyp %q", core.ErrInvalid, document.Type)
+	}
 	path, parent, err := s.buildPath(ctx, document.ParentID, document.Key)
 	if err != nil {
 		return core.Document{}, err
@@ -335,12 +346,21 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 	if err := requireRight(access, core.ElementDocument, documentParentPath(parent), core.RightCreate); err != nil {
 		return core.Document{}, err
 	}
+	if parent != nil && parent.Type == core.DocumentTypeLink {
+		return core.Document{}, fmt.Errorf("%w: unter Links ist nichts ablegbar", core.ErrConflict)
+	}
+	if parent != nil && document.SiteID != 0 && document.SiteID != parent.SiteID {
+		return core.Document{}, fmt.Errorf("%w: Site passt nicht zum übergeordneten Dokument", core.ErrInvalid)
+	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionCreate, 0, path, userID); err != nil {
 		return core.Document{}, err
 	}
 	// SiteID 0 (system paths and bundles that don't pin a site) means
 	// the default site; otherwise the FK would reject the insert.
 	siteID := document.SiteID
+	if siteID == 0 && parent != nil {
+		siteID = parent.SiteID
+	}
 	if siteID == 0 {
 		if def, err := s.DefaultSite(ctx); err == nil && def != nil {
 			siteID = def.ID
@@ -391,6 +411,9 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 		if err := validateLinkDocument(settings); err != nil {
 			return core.Document{}, err
 		}
+		if err := s.authorizeLinkTarget(ctx, access, id, settings); err != nil {
+			return core.Document{}, err
+		}
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, access.UserID); err != nil {
 		return core.Document{}, err
@@ -425,6 +448,43 @@ func validateLinkDocument(document core.Document) error {
 	}
 	if document.LinkTarget != "" {
 		if err := validateLinkTarget(document.LinkTarget); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// authorizeLinkTarget loads the internal target of a link document
+// and requires view rights on it, so an editor cannot publish links
+// to restricted assets/documents (which would make them public).
+func (s *DocumentService) authorizeLinkTarget(ctx context.Context, access core.UserAccess, selfID int64, settings core.Document) error {
+	if settings.LinkAssetID != nil {
+		if s.brickAssets == nil {
+			return core.ErrForbidden
+		}
+		asset, err := s.brickAssets.Get(ctx, access, *settings.LinkAssetID)
+		if err != nil {
+			return err
+		}
+		if asset == nil {
+			return fmt.Errorf("%w: Link-Asset existiert nicht", core.ErrInvalid)
+		}
+		if asset.Type == core.AssetTypeFolder {
+			return fmt.Errorf("%w: Link-Ziel ist ein Ordner", core.ErrInvalid)
+		}
+	}
+	if settings.LinkDocumentID != nil {
+		target, err := s.documents.Get(ctx, *settings.LinkDocumentID)
+		if err != nil {
+			return err
+		}
+		if target == nil {
+			return fmt.Errorf("%w: Link-Seite existiert nicht", core.ErrInvalid)
+		}
+		if target.Type == core.DocumentTypeFolder || target.Type == core.DocumentTypeEmail || target.Type == core.DocumentTypeSnippet {
+			return fmt.Errorf("%w: Link-Zieltyp ist nicht erlaubt", core.ErrInvalid)
+		}
+		if err := requireRight(access, core.ElementDocument, target.Path, core.RightView); err != nil {
 			return err
 		}
 	}
@@ -786,6 +846,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 			if err := validateLinkDocument(*document); err != nil {
 				return 0, err
 			}
+			if err := s.authorizeLinkTarget(ctx, access, id, *document); err != nil {
+				return 0, err
+			}
 		}
 		var emailContent map[string]any
 		if document.Type == core.DocumentTypeEmail {
@@ -1018,6 +1081,9 @@ func (s *DocumentService) Convert(ctx context.Context, access core.UserAccess, u
 	if document.ParentID == nil {
 		return core.Document{}, fmt.Errorf("%w: Startseiten können nicht umgebaut werden", core.ErrConflict)
 	}
+	if err := s.rejectSiteRootInSubtree(ctx, []core.Document{*document}); err != nil {
+		return core.Document{}, err
+	}
 	if document.Locked {
 		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
@@ -1094,7 +1160,17 @@ func (s *DocumentService) Translations(ctx context.Context, access core.UserAcce
 	if document.TranslationGroupID == nil {
 		return []core.Document{*document}, nil
 	}
-	return s.documents.ListByTranslationGroup(ctx, *document.TranslationGroupID)
+	members, err := s.documents.ListByTranslationGroup(ctx, *document.TranslationGroupID)
+	if err != nil {
+		return nil, err
+	}
+	filtered := make([]core.Document, 0, len(members))
+	for _, member := range members {
+		if access.Allows(core.ElementDocument, member.Path, core.RightView) {
+			filtered = append(filtered, member)
+		}
+	}
+	return filtered, nil
 }
 
 // CreateTranslation creates the translation of a document in another
@@ -2325,6 +2401,9 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	}
 	if document.Locked {
 		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightRename); err != nil {
+		return core.Document{}, err
 	}
 	var parent *core.Document
 	if parentID != nil {

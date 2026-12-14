@@ -89,6 +89,14 @@ func (s *SiteRenderer) documentReference(w http.ResponseWriter, r *http.Request)
 		http.NotFound(w, r)
 		return
 	}
+	// Only genuine link documents resolve here: resolving any
+	// published document would turn this endpoint into a path oracle
+	// for pages (including email/folder documents) that are not
+	// public link targets.
+	if document, err := s.State.Documents.Get(r.Context(), core.UserAccess{IsAdmin: true}, id); err != nil || document == nil || (document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypePage) {
+		http.NotFound(w, r)
+		return
+	}
 	if r.URL.RawQuery != "" {
 		separator := "?"
 		if strings.Contains(target, "?") {
@@ -119,9 +127,18 @@ func (s *SiteRenderer) publicSearch(w http.ResponseWriter, r *http.Request) {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset := (page - 1) * limit
+	kinds := make([]string, 0)
+	for _, kind := range search.KindsFromParam(r.URL.Query().Get("kinds")) {
+		// Assets are indexed published:true unconditionally, so the
+		// published filter cannot gate them: never enumerate assets
+		// in the public search (their bytes stay reference-gated).
+		if string(kind) != "asset" {
+			kinds = append(kinds, kind)
+		}
+	}
 	result, err := s.State.Search.Search(r.Context(), search.Query{
 		Term:          r.URL.Query().Get("q"),
-		Kinds:         search.KindsFromParam(r.URL.Query().Get("kinds")),
+		Kinds:         kinds,
 		PublishedOnly: true,
 		Limit:         limit,
 		Offset:        offset,

@@ -108,10 +108,15 @@ func (r *Security) ListPasskeys(ctx context.Context, userID int64) ([]core.Passk
 }
 
 // UpdatePasskeyUse persists the new signature counter after a login.
+// The conditional update refuses regressions, so a raced clone
+// assertion surfaces as a conflict instead of rewinding the counter.
 func (r *Security) UpdatePasskeyUse(ctx context.Context, id []byte, signCount uint64) error {
-	_, err := r.queries.UpdatePasskeyUse(ctx, sqlc.UpdatePasskeyUseParams{ID: id, SignCount: int64(signCount)})
+	affected, err := r.queries.UpdatePasskeyUse(ctx, sqlc.UpdatePasskeyUseParams{ID: id, SignCount: int64(signCount)})
 	if err != nil {
 		return mapError(err)
+	}
+	if affected == 0 {
+		return core.ErrConflict
 	}
 	return nil
 }
@@ -155,13 +160,15 @@ func (r *Security) LatestChallenge(ctx context.Context, userID int64, kind strin
 	return &mapped, nil
 }
 
-// IncChallengeAttempts counts a failed verification.
-func (r *Security) IncChallengeAttempts(ctx context.Context, id int64) error {
-	_, err := r.queries.IncLoginChallengeAttempts(ctx, id)
+// IncChallengeAttempts atomically consumes one attempt and returns
+// the new count; ErrNotFound when the challenge is burned (attempts
+// exhausted) or expired.
+func (r *Security) IncChallengeAttempts(ctx context.Context, id int64) (int64, error) {
+	attempts, err := r.queries.IncLoginChallengeAttempts(ctx, id)
 	if err != nil {
-		return mapError(err)
+		return 0, mapError(err)
 	}
-	return nil
+	return int64(attempts), nil
 }
 
 // DeleteChallenge removes one challenge.

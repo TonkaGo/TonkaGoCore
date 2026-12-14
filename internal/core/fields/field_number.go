@@ -13,7 +13,15 @@ const FieldNumber FieldType = "number"
 func validateNumberField(_ *FieldDefinition, value any) (any, string) {
 	switch typed := value.(type) {
 	case json.Number:
-		return typed, ""
+		text := typed.String()
+		if parsed, err := strconv.ParseInt(text, 10, 64); err == nil {
+			return parsed, ""
+		}
+		parsed, err := strconv.ParseFloat(text, 64)
+		if err != nil || math.IsInf(parsed, 0) || math.IsNaN(parsed) {
+			return nil, "type"
+		}
+		return parsed, ""
 	case string:
 		trimmed := strings.TrimSpace(typed)
 		if parsed, err := strconv.ParseInt(trimmed, 10, 64); err == nil {

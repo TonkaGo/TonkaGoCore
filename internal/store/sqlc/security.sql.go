@@ -224,16 +224,17 @@ func (q *Queries) FindPasskey(ctx context.Context, id []byte) (Passkey, error) {
 	return i, err
 }
 
-const incLoginChallengeAttempts = `-- name: IncLoginChallengeAttempts :execrows
-UPDATE login_challenges SET attempts = attempts + 1 WHERE id = $1
+const incLoginChallengeAttempts = `-- name: IncLoginChallengeAttempts :one
+UPDATE login_challenges SET attempts = attempts + 1
+WHERE id = $1 AND attempts < 5 AND expires_at > now()
+RETURNING attempts
 `
 
-func (q *Queries) IncLoginChallengeAttempts(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, incLoginChallengeAttempts, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) IncLoginChallengeAttempts(ctx context.Context, id int64) (int32, error) {
+	row := q.db.QueryRow(ctx, incLoginChallengeAttempts, id)
+	var attempts int32
+	err := row.Scan(&attempts)
+	return attempts, err
 }
 
 const latestLoginChallenge = `-- name: LatestLoginChallenge :one
@@ -365,7 +366,8 @@ func (q *Queries) SetUserTwoFAEmail(ctx context.Context, arg SetUserTwoFAEmailPa
 }
 
 const updatePasskeyUse = `-- name: UpdatePasskeyUse :execrows
-UPDATE passkeys SET sign_count = $2, last_used_at = now() WHERE id = $1
+UPDATE passkeys SET sign_count = $2, last_used_at = now()
+WHERE id = $1 AND (sign_count = 0 OR sign_count < $2)
 `
 
 type UpdatePasskeyUseParams struct {

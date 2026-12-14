@@ -105,6 +105,7 @@ INSERT INTO element_locks (element_kind, element_id, user_id, locked_at, expires
 VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4::int))
 ON CONFLICT (element_kind, element_id)
 DO UPDATE SET user_id = $3, locked_at = now(), expires_at = now() + make_interval(mins => $4::int)
+WHERE element_locks.user_id = $3 OR element_locks.expires_at < now()
 RETURNING element_kind, element_id, user_id, locked_at, expires_at
 `
 

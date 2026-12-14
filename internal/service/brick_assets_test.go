@@ -25,7 +25,7 @@ func TestValidateBrickAssetField(t *testing.T) {
 		{"legacy csv", core.BrickField{Name: "images", Type: "assetlist"}, `"2, 2"`, nil},
 		{"folder", core.BrickField{Name: "photo", Type: "asset"}, `"1"`, core.ErrInvalid},
 		{"wrong subtype", core.BrickField{Name: "photo", Type: "asset", AllowedAssetTypes: []string{"video"}}, `"2"`, core.ErrInvalid},
-		{"missing", core.BrickField{Name: "photo", Type: "asset"}, `"99"`, core.ErrInvalid},
+		{"missing", core.BrickField{Name: "photo", Type: "asset"}, `"99"`, nil}, // deleted assets degrade like flat editables instead of blocking saves
 		{"invalid list", core.BrickField{Name: "images", Type: "assetlist"}, `{"asset_id":"2"}`, core.ErrInvalid},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

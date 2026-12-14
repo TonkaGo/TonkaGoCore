@@ -152,25 +152,38 @@ func decodeJSON(r *http.Request, target any) error {
 	return decoder.Decode(target)
 }
 
+// accessAllowsClass reports whether the caller may see a class
+// definition: admins and classes.manage holders see all classes,
+// everyone else only classes in their AllowedClasses whitelist
+// (empty whitelist = no restriction, mirroring object creation).
+func accessAllowsClass(access core.UserAccess, class core.ObjectClass) bool {
+	if access.IsAdmin || access.HasPermission(service.PermissionClassesManage) {
+		return true
+	}
+	if len(access.AllowedClasses) == 0 {
+		return true
+	}
+	for _, allowed := range access.AllowedClasses {
+		if allowed == class.Key || allowed == class.Name {
+			return true
+		}
+	}
+	return false
+}
+
 // Router builds the JSON API routes under /admin/api/v1. They share the
 // session middleware with the legacy HTML routes until the studio pages
 // are retired.
 func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugins ...PluginRegistration) chi.Router {
 	api := chi.NewRouter()
 	api.Get("/plugins", func(w http.ResponseWriter, r *http.Request) {
-		userID := state.Sessions.GetInt64(r.Context(), sessionUserID)
-		if userID == 0 {
-			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Authentication required.", nil)
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		// Plugins with manifest permissions are only visible to users
 		// who hold them (admins see everything); the route guard applies
 		// the same check at request time.
-		access, err := state.Auth.Access(r.Context(), userID)
-		if err != nil {
-			respondError(w, r, err)
-			return
-		}
 		payload := make([]PluginRegistration, 0, len(plugins))
 		for _, plugin := range plugins {
 			if !access.HasAllPermissions(plugin.Permissions) {
@@ -218,6 +231,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/objects/grid", apiObjectGrid(state))
 	api.Post("/objects", apiWithCSRF(state, apiCreateObject(state)))
 	api.Get("/objects/{id}", apiGetObject(state))
+	api.Get("/objects/{id}/versions/{version}", apiObjectVersionData(state))
 	api.Get("/search", apiSearch(state))
 	api.Get("/documents", apiListDocuments(state))
 	api.Get("/documents/grid", apiDocumentGrid(state))
@@ -440,7 +454,11 @@ func apiLogin(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
-		user, err := state.Auth.Login(r.Context(), request.Username, request.Password)
+		clientIP := ""
+		if addr, ipErr := service.FormClientIP(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), state.Config.TrustedProxies); ipErr == nil {
+			clientIP = addr.String()
+		}
+		user, err := state.Auth.LoginWithSource(r.Context(), clientIP, request.Username, request.Password)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -606,7 +624,8 @@ func classResponse(w http.ResponseWriter, r *http.Request, state *service.AppSta
 
 func apiListClasses(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		classes, err := state.Classes.List(r.Context())
@@ -616,6 +635,9 @@ func apiListClasses(state *service.AppState) http.HandlerFunc {
 		}
 		rows := make([]map[string]any, 0, len(classes))
 		for _, class := range classes {
+			if !accessAllowsClass(access, class) {
+				continue
+			}
 			definition, err := service.ParsedDefinition(class)
 			if err != nil {
 				respondError(w, r, err)
@@ -674,7 +696,8 @@ func apiCreateClass(state *service.AppState) http.HandlerFunc {
 
 func apiGetClass(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		id, ok := apiID(w, r)
@@ -686,7 +709,7 @@ func apiGetClass(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		if class == nil {
+		if class == nil || !accessAllowsClass(access, *class) {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
 			return
 		}
@@ -954,13 +977,26 @@ func apiDeleteLanguage(state *service.AppState) http.HandlerFunc {
 
 func apiSettingsCatalog(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		catalog, err := state.Settings.Catalog(r.Context())
 		if err != nil {
 			respondError(w, r, err)
 			return
+		}
+		// The debug-mail redirect addresses are reserved to settings
+		// managers; other catalog values stay readable for the studio.
+		if !access.IsAdmin && !access.HasPermission(service.PermissionSettingsManage) {
+			rows := make([]map[string]any, 0, len(catalog))
+			for _, row := range catalog {
+				if row["key"] == "mail.debug_to" {
+					continue
+				}
+				rows = append(rows, row)
+			}
+			catalog = rows
 		}
 		// The debug mail redirect shows its effective source (ENV wins
 		// over the studio value); nil-safe for test states without a
@@ -1267,6 +1303,7 @@ func apiResetUserPassword(state *service.AppState) http.HandlerFunc {
 // objectMap serializes an object with snake_case API fields.
 func objectMap(state *service.AppState, r *http.Request, object core.Object) (map[string]any, error) {
 	className := any(nil)
+	var passwordFields map[string]bool
 	if object.ClassID != nil {
 		class, err := state.Classes.Get(r.Context(), *object.ClassID)
 		if err != nil {
@@ -1274,6 +1311,16 @@ func objectMap(state *service.AppState, r *http.Request, object core.Object) (ma
 		}
 		if class != nil {
 			className = class.Name
+			if definition, err := service.ParsedDefinition(*class); err == nil {
+				for _, field := range definition.Fields {
+					if field.FieldType == fields.FieldPassword {
+						if passwordFields == nil {
+							passwordFields = map[string]bool{}
+						}
+						passwordFields[field.Name] = true
+					}
+				}
+			}
 		}
 	}
 	var data json.RawMessage
@@ -1281,6 +1328,21 @@ func objectMap(state *service.AppState, r *http.Request, object core.Object) (ma
 		data = object.Data
 	} else {
 		data = json.RawMessage("{}")
+	}
+	if len(passwordFields) > 0 {
+		// Password-typed fields are write-only: never expose the
+		// stored hash (or a legacy plaintext value) on reads.
+		decoder := json.NewDecoder(strings.NewReader(string(data)))
+		decoder.UseNumber()
+		var decoded map[string]any
+		if err := decoder.Decode(&decoded); err == nil {
+			for name := range passwordFields {
+				delete(decoded, name)
+			}
+			if marshaled, err := json.Marshal(decoded); err == nil {
+				data = marshaled
+			}
+		}
 	}
 	return map[string]any{
 		"id":             object.ID,
@@ -1517,6 +1579,31 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 		}
 		detail["versions"] = versions
 		writeJSON(w, http.StatusOK, detail)
+	}
+}
+
+// apiObjectVersionData returns one version's snapshot data for the
+// version-history field preview (view right enforced by the service).
+func apiObjectVersionData(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		number, ok := apiVersionNumber(w, r)
+		if !ok {
+			return
+		}
+		data, err := state.Objects.VersionData(r.Context(), access, id, number)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"number": number, "data": data})
 	}
 }
 

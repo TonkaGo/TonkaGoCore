@@ -676,34 +676,25 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 	}
 }
 
-func TestRealGalleryBrickListsDescendantImages(t *testing.T) {
+func TestRealGalleryBrickRendersAssetList(t *testing.T) {
 	registry, err := editablesLoader.LoadAreaBricks("../../bricks")
 	if err != nil {
 		t.Fatal(err)
 	}
 	data := row("areas:content", "block", map[string]any{"bricks": []any{
-		map[string]any{"id": "g", "type": "gallery", "data": map[string]any{"folder_id": "10", "thumbnail": "hero"}},
+		map[string]any{"id": "g", "type": "gallery", "data": map[string]any{"asset_ids": []any{"21", "22"}}},
 	}})
 	view := NewDocumentView(context.Background(), []core.DocumentEditable{data}, registry, nil, func(id, preset string) string {
 		return "/thumb/" + preset + "/" + id
 	}, false, nil)
-	var recursive bool
-	var kind string
-	view.SetAssetFolderAssets(func(_ context.Context, id int64, rec bool, typ string) ([]core.Asset, error) {
-		recursive, kind = rec, typ
-		return []core.Asset{
-			{ID: 21, Type: core.AssetTypeImage, Filename: "nested.jpg"},
-			{ID: 22, Type: core.AssetTypeDocument, Filename: "skip.pdf"},
-		}, nil
+	view.SetAssetLookup(func(_ context.Context, id int64) (*core.Asset, error) {
+		return &core.Asset{ID: id}, nil
 	})
 	output, err := view.area("content")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !recursive || kind != "image" {
-		t.Fatalf("lookup recursive=%v type=%q", recursive, kind)
-	}
-	if !strings.Contains(string(output), `/thumb/hero/21`) || strings.Contains(string(output), `/thumb/hero/22`) {
+	if !strings.Contains(string(output), "/21") || !strings.Contains(string(output), "/22") {
 		t.Fatalf("gallery output = %q", output)
 	}
 }

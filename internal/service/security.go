@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -27,7 +28,7 @@ type SecurityStore interface {
 	DeletePasskey(ctx context.Context, userID int64, id []byte) error
 	CreateChallenge(ctx context.Context, challenge core.LoginChallenge) (core.LoginChallenge, error)
 	LatestChallenge(ctx context.Context, userID int64, kind string) (*core.LoginChallenge, error)
-	IncChallengeAttempts(ctx context.Context, id int64) error
+	IncChallengeAttempts(ctx context.Context, id int64) (int64, error)
 	DeleteChallenge(ctx context.Context, id int64) error
 	ClearChallenges(ctx context.Context, userID int64, kind string) error
 	SetTwoFAEmail(ctx context.Context, userID int64, enabled bool) error
@@ -130,14 +131,20 @@ func (s *SecurityService) VerifyEmailOTP(ctx context.Context, userID int64, code
 	if challenge == nil {
 		return ErrInvalidCredentials
 	}
-	if challenge.Attempts >= emailOTPMaxTries {
-		_ = s.store.DeleteChallenge(ctx, challenge.ID)
-		return ErrInvalidCredentials
+	// Consume one attempt atomically BEFORE comparing: concurrent
+	// guesses can then never exceed the attempt budget.
+	attempts, err := s.store.IncChallengeAttempts(ctx, challenge.ID)
+	if err != nil {
+		if errors.Is(err, core.ErrNotFound) {
+			_ = s.store.DeleteChallenge(ctx, challenge.ID)
+			return ErrInvalidCredentials
+		}
+		return err
 	}
 	candidate := hashOTP(strings.ToUpper(strings.TrimSpace(code)))
 	if subtle.ConstantTimeCompare([]byte(candidate), []byte(challenge.Payload)) != 1 {
-		if err := s.store.IncChallengeAttempts(ctx, challenge.ID); err != nil {
-			return err
+		if attempts >= emailOTPMaxTries {
+			_ = s.store.DeleteChallenge(ctx, challenge.ID)
 		}
 		return ErrInvalidCredentials
 	}

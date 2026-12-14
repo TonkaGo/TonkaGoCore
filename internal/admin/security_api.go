@@ -1,7 +1,10 @@
 package admin
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -203,16 +206,16 @@ func apiPasskeyLoginBegin(state *service.AppState) http.HandlerFunc {
 		}
 		// Body optional (username-less flow): ignore decode errors.
 		_ = decodeJSON(r, &request)
+		// Unknown or inactive usernames fall through to userID 0,
+		// which BeginLogin answers with a synthetic discoverable
+		// ceremony: the response never reveals whether the account
+		// exists. A verified first factor (pending session) still
+		// binds the ceremony to that user.
 		var userID int64
 		if pending := state.Sessions.GetInt64(r.Context(), sessionPendingUserID); pending > 0 {
 			userID = pending
 		} else if request.Username != "" {
-			user, err := state.Auth.FindUserByUsername(r.Context(), request.Username)
-			if err != nil {
-				respondError(w, r, err)
-				return
-			}
-			if user != nil {
+			if user, err := state.Auth.FindUserByUsername(r.Context(), request.Username); err == nil && user != nil && user.Active {
 				userID = user.ID
 			}
 		}
@@ -241,6 +244,7 @@ func apiPasskeyLoginBegin(state *service.AppState) http.HandlerFunc {
 
 func apiPasskeyLoginFinish(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		if state.Passkeys == nil || !state.Passkeys.Enabled() {
 			writeAPIError(w, http.StatusBadRequest, "passkeys_disabled", "Passkeys sind nicht konfiguriert.", nil)
 			return
@@ -425,6 +429,15 @@ const (
 	oidcStateTTL    = 10 * time.Minute
 )
 
+// oidcStateSignature integrity-protects the state payload so a
+// party that can merely set cookies (e.g. a sibling subdomain)
+// cannot forge state/verifier/nonce/expiry values.
+func oidcStateSignature(secret, payload string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(payload))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
 func apiOIDCLogin(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if state.OIDC == nil || !state.OIDC.Enabled() {
@@ -443,7 +456,7 @@ func apiOIDCLogin(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		nonce := hex.EncodeToString(nonceRaw)
-		authURL, verifier, err := state.OIDC.AuthCodeURL(stateValue)
+		authURL, verifier, err := state.OIDC.AuthCodeURL(stateValue, nonce)
 		if err != nil {
 			internalError(w, r, err)
 			return
@@ -452,8 +465,9 @@ func apiOIDCLogin(state *service.AppState) http.HandlerFunc {
 		// HttpOnly, SameSite=Lax cookie (Lax survives the top-level
 		// cross-site GET back from the provider).
 		payload := stateValue + "." + verifier + "." + nonce + "." + fmt.Sprint(time.Now().Add(oidcStateTTL).Unix())
+		signedPayload := payload + "." + oidcStateSignature(state.Config.SessionSecret, payload)
 		http.SetCookie(w, &http.Cookie{
-			Name: oidcStateCookie, Value: base64.RawURLEncoding.EncodeToString([]byte(payload)),
+			Name: oidcStateCookie, Value: base64.RawURLEncoding.EncodeToString([]byte(signedPayload)),
 			Path: "/admin/api/v1/auth/oidc", MaxAge: int(oidcStateTTL.Seconds()),
 			HttpOnly: true, Secure: state.Config.CookieSecure, SameSite: http.SameSiteLaxMode,
 		})
@@ -493,8 +507,13 @@ func apiOIDCCallback(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		parts := strings.Split(string(decoded), ".")
-		if len(parts) != 4 {
+		if len(parts) != 5 {
 			fail(errors.New("malformed oidc state"))
+			return
+		}
+		signed := strings.Join(parts[:4], ".")
+		if subtle.ConstantTimeCompare([]byte(parts[4]), []byte(oidcStateSignature(state.Config.SessionSecret, signed))) != 1 {
+			fail(errors.New("oidc state signature mismatch"))
 			return
 		}
 		if parts[0] != r.URL.Query().Get("state") {

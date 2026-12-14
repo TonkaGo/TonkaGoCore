@@ -19,6 +19,8 @@ WITH consent AS (
     WHERE confirmation_digest = $1
       AND status = 'pending' AND confirmation_expires_at > now()
     RETURNING id, site_id, email, status, consent_text, confirmation_digest, confirmation_expires_at, confirmed_at, updated_at
+), cleanup AS (
+    DELETE FROM newsletter_unsubscribe_tokens WHERE consent_id IN (SELECT id FROM consent) RETURNING consent_id
 ), event AS (
     INSERT INTO newsletter_consent_events (consent_id, event, consent_text)
     SELECT id, 'confirmed', consent_text FROM consent
@@ -118,6 +120,8 @@ WITH consent AS (
         updated_at = now()
     WHERE newsletter_consents.status <> 'confirmed'
     RETURNING id, site_id, email, status, consent_text, confirmation_digest, confirmation_expires_at, confirmed_at, updated_at
+), cleanup AS (
+    DELETE FROM newsletter_unsubscribe_tokens WHERE consent_id IN (SELECT id FROM consent) RETURNING consent_id
 ), event AS (
     INSERT INTO newsletter_consent_events (consent_id, event, consent_text)
     SELECT id, 'requested', consent_text FROM consent
@@ -174,9 +178,11 @@ WITH consent AS (
     UPDATE newsletter_consents SET
         status = 'unsubscribed', confirmation_digest = NULL,
         confirmation_expires_at = NULL, updated_at = now()
-    WHERE id = (SELECT consent_id FROM newsletter_unsubscribe_tokens WHERE digest = $1)
+    WHERE id = (SELECT consent_id FROM newsletter_unsubscribe_tokens WHERE newsletter_unsubscribe_tokens.digest = $1)
       AND status <> 'unsubscribed'
     RETURNING id, site_id, email, status, consent_text, confirmation_digest, confirmation_expires_at, confirmed_at, updated_at
+), cleanup AS (
+    DELETE FROM newsletter_unsubscribe_tokens WHERE consent_id IN (SELECT id FROM consent) RETURNING consent_id
 ), event AS (
     INSERT INTO newsletter_consent_events (consent_id, event, consent_text)
     SELECT id, 'unsubscribed', consent_text FROM consent
@@ -197,8 +203,8 @@ type UnsubscribeNewsletterRow struct {
 	UpdatedAt             pgtype.Timestamptz
 }
 
-func (q *Queries) UnsubscribeNewsletter(ctx context.Context, digest []byte) (UnsubscribeNewsletterRow, error) {
-	row := q.db.QueryRow(ctx, unsubscribeNewsletter, digest)
+func (q *Queries) UnsubscribeNewsletter(ctx context.Context, tokenDigest []byte) (UnsubscribeNewsletterRow, error) {
+	row := q.db.QueryRow(ctx, unsubscribeNewsletter, tokenDigest)
 	var i UnsubscribeNewsletterRow
 	err := row.Scan(
 		&i.ID,

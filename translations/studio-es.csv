@@ -837,7 +837,7 @@ studio;selector.load_failed;Error al cargar
 studio;selector.name_column;Nombre
 studio;selector.no_results;No se encontraron assets.
 studio;selector.object_folder_unavailable;Las carpetas de objetos no se pueden seleccionar.
-studio;selector.page_of;Página {{page}} de {{pages}} — {{total}} assets
+studio;selector.page_of;Página {page} de {pages} — {total} assets
 studio;selector.path_column;Ruta
 studio;selector.pick_asset;Seleccionar asset
 studio;selector.pick_element;Seleccionar elemento
@@ -1296,3 +1296,33 @@ studio;assets.share_message;Mensaje (opcional)
 studio;assets.share_send;Enviar
 studio;assets.share_sent;{count} notificaciones enviadas
 studio;assets.reload;Recargar
+studio;versions.current;Actual
+studio;versions.field;Campo
+studio;versions.size;Tamaño
+studio;versions.dimensions;Dimensiones
+studio;versions.checksum;Suma de verificación
+studio;objects.version_restored;Versión {number} restaurada (versión {version}).
+studio;documents.editor_unavailable;El editor de documentos no está disponible.
+studio;documents.target_area_unavailable;El área de destino no está disponible en la vista previa.
+studio;documents.link_open_failed;No se pudo abrir el destino del enlace.
+studio;documents.link_select_failed;No se pudo seleccionar el destino del enlace.
+studio;documents.image_select_failed;No se pudo seleccionar la imagen.
+studio;documents.pdf_select_failed;No se pudo seleccionar el PDF.
+studio;documents.video_select_failed;No se pudo seleccionar el video.
+studio;documents.snippet_select_failed;No se pudo seleccionar el snippet.
+studio;documents.element_select_failed;No se pudo seleccionar el elemento.
+studio;documents.invalid_relation_value;Relación guardada no válida.
+studio;documents.schedule_invalid_times;Introduce fechas válidas.
+studio;documents.schedule_end_before_start;La fecha de fin debe ser posterior a la fecha de inicio.
+studio;assets.file_too_large;Archivo demasiado grande ({size} MB, máx. {max} MB).
+studio;workspace.invalid_plugin_route;Ruta de plugin no válida.
+studio;assets.export_id;ID
+studio;assets.export_name;Nombre
+studio;assets.export_path;Ruta
+studio;assets.export_type;Tipo
+studio;assets.export_size;Tamaño (bytes)
+studio;assets.export_changed;Modificado
+studio;objects.export_id;ID
+studio;objects.export_key;Clave
+studio;objects.export_class;Clase
+studio;objects.export_published;Publicado

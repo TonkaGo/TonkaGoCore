@@ -381,8 +381,13 @@ func (q *Queries) DependencyDocumentEditableAssetRefs(ctx context.Context, docum
 
 const dependencyDocumentLinks = `-- name: DependencyDocumentLinks :many
 SELECT id, path, link_document_id, link_asset_id FROM documents
-WHERE link_document_id IS NOT NULL OR link_asset_id IS NOT NULL
+WHERE link_document_id = $1 OR link_asset_id = $2
 `
+
+type DependencyDocumentLinksParams struct {
+	DocumentID *int64
+	AssetID    *int64
+}
 
 type DependencyDocumentLinksRow struct {
 	ID             int64
@@ -391,8 +396,8 @@ type DependencyDocumentLinksRow struct {
 	LinkAssetID    *int64
 }
 
-func (q *Queries) DependencyDocumentLinks(ctx context.Context) ([]DependencyDocumentLinksRow, error) {
-	rows, err := q.db.Query(ctx, dependencyDocumentLinks)
+func (q *Queries) DependencyDocumentLinks(ctx context.Context, arg DependencyDocumentLinksParams) ([]DependencyDocumentLinksRow, error) {
+	rows, err := q.db.Query(ctx, dependencyDocumentLinks, arg.DocumentID, arg.AssetID)
 	if err != nil {
 		return nil, err
 	}

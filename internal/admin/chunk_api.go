@@ -51,11 +51,29 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		if !access.HasPermission(service.PermissionAssetsUpload) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			return
+		}
 		session := r.URL.Query().Get("session")
 		if !chunkSessionPattern.MatchString(session) {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
 			return
 		}
+		complete := r.URL.Query().Get("complete") == "1"
+		// Body limits are installed BEFORE any form parsing: chunk
+		// parts may carry up to 65 MiB, the finalize call only small
+		// form fields.
+		bodyLimit := int64(65 << 20)
+		if complete {
+			bodyLimit = 1 << 20
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
+		if err := r.ParseMultipartForm(8 << 20); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
+			return
+		}
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
 		// The parent goes with every chunk (the final call performs the
 		// upload).
 		var parentID *int64
@@ -68,15 +86,9 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 			parentID = &parsed
 		}
 		dir := chunkDir(state.Config.DataDir, session)
-		complete := r.URL.Query().Get("complete") == "1"
 
 		if !complete {
 			sweepStaleChunkSessions(state.Config.DataDir, session)
-			r.Body = http.MaxBytesReader(w, r.Body, 65<<20)
-			if err := r.ParseMultipartForm(8 << 20); err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
-				return
-			}
 			file, _, err := r.FormFile("file")
 			if err != nil {
 				writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld file fehlt.", nil)

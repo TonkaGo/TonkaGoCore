@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"strings"
 
@@ -379,32 +378,39 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 	if sortDirection == "desc" {
 		direction = "desc"
 	}
-	// Load the matching rows unbounded, drop rows outside the caller's
-	// view rights and paginate in Go (parity with the object grid).
-	matched, err := s.assets.SearchGrid(ctx, term, typeFilter, column, direction, math.MaxInt32, 0)
-	if err != nil {
-		return AssetGrid{}, err
-	}
-	allowed := make([]core.Asset, 0, len(matched))
-	for _, item := range matched {
-		if access.Allows(core.ElementAsset, item.Path, core.RightView) {
-			allowed = append(allowed, item)
-		}
-	}
-	total := len(allowed)
+	// Stream the matching rows in bounded batches, drop rows outside
+	// the caller's view rights and paginate while streaming (parity
+	// with the document grid).
+	const batchSize = 500
 	start := (page - 1) * perPage
-	if start > total {
-		start = total
-	}
-	end := start + perPage
-	if end > total {
-		end = total
+	items := []core.Asset{}
+	total := 0
+	for offset := int32(0); ; offset += batchSize {
+		matched, err := s.assets.SearchGrid(ctx, term, typeFilter, column, direction, batchSize, offset)
+		if err != nil {
+			return AssetGrid{}, err
+		}
+		if len(matched) == 0 {
+			break
+		}
+		for _, item := range matched {
+			if !access.Allows(core.ElementAsset, item.Path, core.RightView) {
+				continue
+			}
+			if total >= start && len(items) < perPage {
+				items = append(items, item)
+			}
+			total++
+		}
+		if len(matched) < batchSize {
+			break
+		}
 	}
 	pages := total / perPage
 	if total%perPage > 0 {
 		pages++
 	}
-	return AssetGrid{Items: allowed[start:end], Page: page, PerPage: perPage, Total: int64(total), Pages: pages}, nil
+	return AssetGrid{Items: items, Page: page, PerPage: perPage, Total: int64(total), Pages: pages}, nil
 }
 
 // CreateFolder adds a folder node.
@@ -455,13 +461,21 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 // guard. head carries the bytes the checks ran on (image
 // dimensions for raster images).
 func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head []byte, mimeType string, svgWidth, svgHeight *int32, err error) {
-	if strings.EqualFold(ext, "svg") {
-		buffered, err := io.ReadAll(io.LimitReader(content, 64<<20+1))
+	headBuf, err := io.ReadAll(io.LimitReader(content, 1<<20))
+	if err != nil {
+		return nil, nil, "", nil, nil, fmt.Errorf("read upload: %w", err)
+	}
+	if len(headBuf) == 0 {
+		return nil, nil, "", nil, nil, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
+	}
+	mimeType = http.DetectContentType(headBuf)
+	// SVG content is sanitized based on the sniffed content, not the
+	// filename extension: an SVG document uploaded as .xml (or any
+	// other extension) must never reach storage unsanitized.
+	if strings.EqualFold(ext, "svg") || isSVGContent(headBuf, mimeType) {
+		buffered, err := io.ReadAll(io.LimitReader(io.MultiReader(bytes.NewReader(headBuf), content), 64<<20+1))
 		if err != nil {
 			return nil, nil, "", nil, nil, fmt.Errorf("read upload: %w", err)
-		}
-		if len(buffered) == 0 {
-			return nil, nil, "", nil, nil, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
 		}
 		if len(buffered) > 64<<20 {
 			return nil, nil, "", nil, nil, &ValidationError{Message: "SVG-Datei zu groß (max. 64 MiB).", Fields: map[string][]string{"file": {"too_large"}}}
@@ -476,14 +490,6 @@ func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head 
 		}
 		return bytes.NewReader(sanitized), sanitized, mimeType, &width, &height, nil
 	}
-	headBuf, err := io.ReadAll(io.LimitReader(content, 1<<20))
-	if err != nil {
-		return nil, nil, "", nil, nil, fmt.Errorf("read upload: %w", err)
-	}
-	if len(headBuf) == 0 {
-		return nil, nil, "", nil, nil, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
-	}
-	mimeType = http.DetectContentType(headBuf)
 	if strings.HasPrefix(mimeType, "text/html") {
 		return nil, nil, "", nil, nil, &ValidationError{Message: "HTML-Dateien dürfen nicht hochgeladen werden.", Fields: map[string][]string{"file": {"blocked_content"}}}
 	}
@@ -491,6 +497,21 @@ func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head 
 		return nil, nil, "", nil, nil, err
 	}
 	return io.MultiReader(bytes.NewReader(headBuf), content), headBuf, mimeType, nil, nil, nil
+}
+
+// isSVGContent reports whether the sniffed head looks like an SVG or
+// XML document (XML prolog, <svg root, or an XML MIME type whose head
+// contains an <svg element).
+func isSVGContent(head []byte, mimeType string) bool {
+	lower := strings.ToLower(string(head))
+	trimmed := strings.TrimSpace(strings.TrimPrefix(lower, "\xef\xbb\xbf"))
+	if strings.HasPrefix(trimmed, "<?xml") || strings.HasPrefix(trimmed, "<svg") {
+		return true
+	}
+	if mimeType == "text/xml" || mimeType == "image/svg+xml" {
+		return strings.Contains(lower, "<svg")
+	}
+	return false
 }
 
 func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userID int64, parentID *int64, filename string, content io.Reader) (core.Asset, error) {
@@ -660,15 +681,11 @@ func (s *AssetService) RestoreVersion(ctx context.Context, access core.UserAcces
 		return core.Asset{}, err
 	}
 	defer func() { _ = reader.Close() }()
-	content, err := io.ReadAll(reader)
-	if err != nil {
-		return core.Asset{}, err
-	}
 	ext := ""
 	if idx := strings.LastIndex(asset.Filename, "."); idx >= 0 {
 		ext = asset.Filename[idx:]
 	}
-	checksum, size, err := s.binary.Save(ctx, strings.NewReader(string(content)), ext)
+	checksum, size, err := s.binary.Save(ctx, reader, ext)
 	if err != nil {
 		return core.Asset{}, err
 	}
@@ -985,6 +1002,23 @@ func (s *AssetService) Copy(ctx context.Context, access core.UserAccess, userID,
 		return core.Asset{}, core.ErrNotFound
 	}
 	if err := requireRight(access, core.ElementAsset, source.Path, core.RightView); err != nil {
+		return core.Asset{}, err
+	}
+	if !access.HasPermission(PermissionAssetsUpload) {
+		return core.Asset{}, core.ErrForbidden
+	}
+	targetParentPath := "/"
+	if targetParentID != nil {
+		parent, err := s.assets.Get(ctx, *targetParentID)
+		if err != nil {
+			return core.Asset{}, err
+		}
+		if parent == nil {
+			return core.Asset{}, core.ErrNotFound
+		}
+		targetParentPath = parent.Path
+	}
+	if err := requireRight(access, core.ElementAsset, targetParentPath, core.RightCreate); err != nil {
 		return core.Asset{}, err
 	}
 	subtree, err := s.assetSubtree(ctx, *source)

@@ -84,7 +84,8 @@ func apiEvents(state *service.AppState) http.HandlerFunc {
 }
 
 // eventVisible resolves the element path of an event and checks the
-// subscriber's view right; unresolvable (deleted) events pass through.
+// subscriber's view right; unresolvable (deleted) events pass only
+// to admins (fail closed for other subscribers).
 func eventVisible(state *service.AppState, access core.UserAccess, event events.Event) bool {
 	switch event.Kind {
 	case events.KindDocument, events.KindObject, events.KindAsset:
@@ -114,7 +115,7 @@ func eventVisible(state *service.AppState, access core.UserAccess, event events.
 		}
 	}
 	if err != nil || path == "" {
-		return true
+		return access.IsAdmin
 	}
 	elementType, parseErr := core.ParseElementType(event.Kind)
 	if parseErr != nil {

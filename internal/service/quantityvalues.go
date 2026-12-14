@@ -130,14 +130,28 @@ func (s *QuantityValueService) ExportCSV(ctx context.Context, access core.UserAc
 	_ = w.Write([]string{"id", "abbreviation", "name", "base_unit", "factor", "offset", "converter"})
 	for _, unit := range units {
 		_ = w.Write([]string{
-			unit.ID, unit.Abbreviation, unit.Name, unit.BaseUnit,
+			csvCell(unit.ID), csvCell(unit.Abbreviation), csvCell(unit.Name), csvCell(unit.BaseUnit),
 			strconv.FormatFloat(unit.Factor, 'g', -1, 64),
 			strconv.FormatFloat(unit.Offset, 'g', -1, 64),
-			unit.Converter,
+			csvCell(unit.Converter),
 		})
 	}
 	w.Flush()
 	return b.String(), w.Error()
+}
+
+// csvCell neutralizes spreadsheet formula injection in exported
+// cells: a leading =, +, -, @, tab or CR would otherwise execute
+// as a formula when the CSV is opened.
+func csvCell(value string) string {
+	if value == "" {
+		return value
+	}
+	switch value[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + value
+	}
+	return value
 }
 
 // ImportCSV upserts units from the export format (create when the

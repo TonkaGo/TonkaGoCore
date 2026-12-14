@@ -68,7 +68,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: DeleteElementNote :execrows
-DELETE FROM element_notes WHERE id = $1;
+DELETE FROM element_notes WHERE id = $1 AND element_kind = $2 AND element_id = $3;
 
 -- name: CleanupElementExtras :execrows
 DELETE FROM element_properties WHERE element_kind = $1 AND element_id = $2;

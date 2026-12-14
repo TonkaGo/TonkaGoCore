@@ -14,7 +14,7 @@ WHERE l.target_type = $1 AND l.target_id = $2;
 
 -- name: DependencyDocumentLinks :many
 SELECT id, path, link_document_id, link_asset_id FROM documents
-WHERE link_document_id IS NOT NULL OR link_asset_id IS NOT NULL;
+WHERE link_document_id = sqlc.arg(document_id) OR link_asset_id = sqlc.arg(asset_id);
 
 -- Editable references: image editables and gallery brick payloads
 -- (live rows and working drafts) that point at one asset.

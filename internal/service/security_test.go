@@ -136,13 +136,17 @@ func (f *fakeSecurityStore) LatestChallenge(_ context.Context, userID int64, kin
 	return latest, nil
 }
 
-func (f *fakeSecurityStore) IncChallengeAttempts(_ context.Context, id int64) error {
+func (f *fakeSecurityStore) IncChallengeAttempts(_ context.Context, id int64) (int64, error) {
 	for i := range f.challenges {
 		if f.challenges[i].ID == id {
+			if f.challenges[i].Attempts >= 5 {
+				return 0, core.ErrNotFound
+			}
 			f.challenges[i].Attempts++
+			return int64(f.challenges[i].Attempts), nil
 		}
 	}
-	return nil
+	return 0, core.ErrNotFound
 }
 
 func (f *fakeSecurityStore) DeleteChallenge(_ context.Context, id int64) error {

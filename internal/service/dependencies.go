@@ -235,6 +235,25 @@ func dependencyParentPathOf(path string) string {
 	return path[:idx]
 }
 
+// filterDependencyEdges drops edges whose other element sits
+// outside the caller's view rights (admins see everything, so the
+// internal delete guard is unaffected).
+func filterDependencyEdges(access core.UserAccess, edges []core.DependencyEdge) []core.DependencyEdge {
+	if access.IsAdmin {
+		return edges
+	}
+	filtered := make([]core.DependencyEdge, 0, len(edges))
+	for _, edge := range edges {
+		if edge.TargetPath == "" {
+			continue
+		}
+		if access.Allows(elementCoreKind(edge.TargetKind), edge.TargetPath, core.RightView) {
+			filtered = append(filtered, edge)
+		}
+	}
+	return filtered
+}
+
 // Requires lists the elements this element points to.
 func (s *DependenciesService) Requires(ctx context.Context, access core.UserAccess, kind string, id int64, path string) ([]core.DependencyEdge, error) {
 	if err := requireRight(access, elementCoreKind(kind), path, core.RightView); err != nil {
@@ -263,7 +282,7 @@ func (s *DependenciesService) Requires(ctx context.Context, access core.UserAcce
 					Kind: "requires", TargetKind: relation.TargetType, TargetID: relation.TargetID, FieldName: relation.FieldName,
 				})
 			}
-			return s.store.WithPaths(ctx, edges), nil
+			return filterDependencyEdges(access, s.store.WithPaths(ctx, edges)), nil
 		}
 	}
 	edges, err := s.store.Requires(ctx, kind, id)
@@ -273,7 +292,7 @@ func (s *DependenciesService) Requires(ctx context.Context, access core.UserAcce
 	if edges == nil {
 		edges = []core.DependencyEdge{}
 	}
-	return s.store.WithPaths(ctx, edges), nil
+	return filterDependencyEdges(access, s.store.WithPaths(ctx, edges)), nil
 }
 
 // RequiredBySubtree lists the edges from OUTSIDE the subtree rooted
@@ -301,7 +320,7 @@ func (s *DependenciesService) RequiredBySubtree(ctx context.Context, access core
 			out = append(out, edge)
 		}
 	}
-	return s.store.WithPaths(ctx, out), nil
+	return filterDependencyEdges(access, s.store.WithPaths(ctx, out)), nil
 }
 
 // RequiredBy lists the elements referencing this element.
@@ -316,5 +335,5 @@ func (s *DependenciesService) RequiredBy(ctx context.Context, access core.UserAc
 	if edges == nil {
 		edges = []core.DependencyEdge{}
 	}
-	return s.store.WithPaths(ctx, edges), nil
+	return filterDependencyEdges(access, s.store.WithPaths(ctx, edges)), nil
 }

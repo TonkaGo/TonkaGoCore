@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -149,6 +150,16 @@ func appendCanonical(out *strings.Builder, value any) error {
 func normalizeNumber(raw string) (string, error) {
 	if parsed, err := strconv.ParseInt(raw, 10, 64); err == nil {
 		return strconv.FormatInt(parsed, 10), nil
+	}
+	// Exact rational canonicalization: distinct integers beyond int64
+	// (including exponent forms like 1e25) must not collide through
+	// float64 rounding.
+	if rat, ok := new(big.Rat).SetString(raw); ok {
+		if rat.IsInt() {
+			return rat.Num().String(), nil
+		}
+		parsed, _ := rat.Float64()
+		return canonicalFloat(parsed), nil
 	}
 	parsed, err := strconv.ParseFloat(raw, 64)
 	if err != nil {
