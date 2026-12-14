@@ -17,7 +17,7 @@ func TestEmbeddedCoreTypesRegistered(t *testing.T) {
 		"image", "input", "link", "textarea", "wysiwyg",
 		"core/video", "core/pdf", "core/snippet", "core/renderlet",
 		"core/checkbox", "core/date", "core/numeric", "core/multiselect",
-		"core/relation", "core/relations", "core/table", "core/block",
+		"core/relation", "core/relations", "core/table", "core/block", "core/embed",
 	} {
 		if _, ok := registry.Type(key); !ok {
 			t.Errorf("core type %q not registered", key)
@@ -89,5 +89,18 @@ func TestEmbeddedCoreTypesRegistered(t *testing.T) {
 	}
 	if out := registry.RenderWithSources("core/checkbox", map[string]any{"checked": true}, assets, nil, true); strings.Contains(out, "disabled") {
 		t.Errorf("checkbox editmode = %q, want enabled input", out)
+	}
+
+	if out := registry.RenderWithSources("core/embed", map[string]any{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}, assets, nil, false); !strings.Contains(out, "youtube-nocookie.com/embed/dQw4w9WgXcQ") {
+		t.Errorf("embed youtube = %q, want nocookie iframe", out)
+	}
+	if out := registry.RenderWithSources("core/embed", map[string]any{"url": "https://vimeo.com/123456789"}, assets, nil, false); !strings.Contains(out, "player.vimeo.com/video/123456789") {
+		t.Errorf("embed vimeo = %q, want vimeo iframe", out)
+	}
+	if out := registry.RenderWithSources("core/embed", map[string]any{"url": "https://www.dailymotion.com/video/x8abc12"}, assets, nil, false); !strings.Contains(out, "dailymotion.com/embed/video/x8abc12") {
+		t.Errorf("embed dailymotion = %q, want dailymotion iframe", out)
+	}
+	if out := registry.RenderWithSources("core/embed", map[string]any{"url": "https://example.com/video"}, assets, nil, false); strings.Contains(out, "<iframe") {
+		t.Errorf("embed unknown = %q, want empty", out)
 	}
 }
