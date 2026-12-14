@@ -3,8 +3,8 @@
 -- database applies this single file; existing databases are already
 -- past version 46 and skip it. The seed rows below replicate the
 -- install defaults of the original migrations (default language,
--- settings, default site, thumbnails, newsletter throttle, studio
--- languages).
+-- settings, default site, homepage, thumbnails, newsletter throttle,
+-- studio languages).
 
 
 
@@ -1704,6 +1704,30 @@ INSERT INTO public.settings (key, value) VALUES
   ('site_name', '"TonkaGo"');
 
 INSERT INTO public.sites (key, name, default_language) VALUES ('default', 'Standard', 'de');
+
+-- Default homepage (root page of the default site): created firmly
+-- at first installation with fixed ID 1, published and locked, so a
+-- fresh database always starts with a usable "/" document.
+-- Existing databases are already past this migration and unaffected.
+INSERT INTO public.documents (id, site_id, key, path, type, language, published, locked, sort_index)
+OVERRIDING SYSTEM VALUE
+VALUES (
+    1,
+    (SELECT id FROM public.sites WHERE key = 'default'),
+    'start',
+    '/',
+    'page',
+    'de',
+    true,
+    true,
+    0
+);
+
+UPDATE public.sites
+SET root_document_id = 1
+WHERE key = 'default';
+
+SELECT setval(pg_get_serial_sequence('public.documents', 'id'), 1, true);
 
 INSERT INTO public.thumbnail_configs (name, width, height, mode, format, quality) VALUES
   ('thumb', 400, 300, 'focus', 'jpeg', 82),
