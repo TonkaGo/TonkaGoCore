@@ -1,0 +1,7 @@
+{
+  "key": "core/block",
+  "label": "Block",
+  "fields": [
+    { "name": "items", "type": "input", "label": "Einträge" }
+  ]
+}

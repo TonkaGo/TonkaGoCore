@@ -1,0 +1,7 @@
+{
+  "key": "core/table",
+  "label": "Tabelle",
+  "fields": [
+    { "name": "rows", "type": "textarea", "label": "Zeilen" }
+  ]
+}

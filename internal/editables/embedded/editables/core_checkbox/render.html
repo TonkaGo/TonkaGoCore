@@ -1,1 +1,1 @@
-<input type="checkbox"{{ if .checked }} checked{{ end }}>
+{{ if .editmode }}<input type="checkbox"{{ if .checked }} checked{{ end }}>{{ else }}<input type="checkbox"{{ if .checked }} checked{{ end }} disabled>{{ end }}

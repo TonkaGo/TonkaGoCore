@@ -17,7 +17,7 @@ func TestEmbeddedCoreTypesRegistered(t *testing.T) {
 		"image", "input", "link", "textarea", "wysiwyg",
 		"core/video", "core/pdf", "core/snippet", "core/renderlet",
 		"core/checkbox", "core/date", "core/numeric", "core/multiselect",
-		"core/relation", "core/relations",
+		"core/relation", "core/relations", "core/table", "core/block",
 	} {
 		if _, ok := registry.Type(key); !ok {
 			t.Errorf("core type %q not registered", key)
@@ -62,5 +62,32 @@ func TestEmbeddedCoreTypesRegistered(t *testing.T) {
 	emptyValues := registry.RenderWithSources("core/multiselect", map[string]any{}, assets, nil, true)
 	if !strings.Contains(emptyValues, `data-tonkago-values="[]"`) {
 		t.Errorf("empty multiselect = %q, want empty values attribute", emptyValues)
+	}
+
+	// Public shapes follow the original demo types recovered from the
+	// Copilot session: numeric/date/snippet/renderlet render as text,
+	// multiselect as text outside editmode and as select inside it.
+	if out := registry.RenderWithSources("core/numeric", map[string]any{"value": float64(42)}, assets, nil, false); strings.TrimSpace(out) != "42" {
+		t.Errorf("numeric public = %q, want %q", out, "42")
+	}
+	if out := registry.RenderWithSources("core/date", map[string]any{"value": "2026-01-15"}, assets, nil, false); strings.TrimSpace(out) != "2026-01-15" {
+		t.Errorf("date public = %q, want date text", out)
+	}
+	if out := registry.RenderWithSources("core/snippet", map[string]any{"document_id": "42"}, assets, nil, false); !strings.Contains(out, "Snippet #42") {
+		t.Errorf("snippet public = %q, want snippet text", out)
+	}
+	if out := registry.RenderWithSources("core/renderlet", map[string]any{"document_id": "7"}, assets, nil, false); !strings.Contains(out, "Element #7") {
+		t.Errorf("renderlet public = %q, want element text", out)
+	}
+	multiPublic := registry.RenderWithSources("core/multiselect", map[string]any{"values": []any{"zwei"}}, assets, nil, false)
+	if strings.Contains(multiPublic, "<select") || !strings.Contains(multiPublic, "zwei") {
+		t.Errorf("multiselect public = %q, want value text without select", multiPublic)
+	}
+	// Public checkbox is disabled; editmode checkbox is not.
+	if out := registry.RenderWithSources("core/checkbox", map[string]any{"checked": true}, assets, nil, false); !strings.Contains(out, "disabled") {
+		t.Errorf("checkbox public = %q, want disabled input", out)
+	}
+	if out := registry.RenderWithSources("core/checkbox", map[string]any{"checked": true}, assets, nil, true); strings.Contains(out, "disabled") {
+		t.Errorf("checkbox editmode = %q, want enabled input", out)
 	}
 }
