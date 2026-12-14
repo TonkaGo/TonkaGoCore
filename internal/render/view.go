@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -548,12 +549,46 @@ func (v *DocumentView) renderLink(name string, stored map[string]any, options ..
 	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
 }
 
+// isSafeLinkTarget mirrors the studio-side link validation: only
+// site-relative paths, http(s) absolute URLs and mailto/tel render
+// as hrefs; anything else (javascript:, data:, whitespace) renders
+// empty so stored payloads cannot smuggle script URLs into pages.
+func isSafeLinkTarget(text string) bool {
+	text = strings.TrimSpace(text)
+	if text == "" || len(text) > 2048 {
+		return false
+	}
+	for _, r := range text {
+		if r <= 32 || r == 127 {
+			return false
+		}
+	}
+	if strings.HasPrefix(text, "/") {
+		parsed, err := url.Parse(text)
+		return err == nil && parsed.Scheme == ""
+	}
+	parsed, err := url.Parse(text)
+	if err != nil {
+		return false
+	}
+	switch parsed.Scheme {
+	case "mailto", "tel":
+		return parsed.Path != ""
+	case "http", "https":
+		return parsed.Host != ""
+	}
+	return false
+}
+
 // linkAttributes copies the stored link data and keeps only valid values
 // for the optional anchor attributes.
 func linkAttributes(stored map[string]any) map[string]any {
 	data := make(map[string]any, len(stored))
 	for key, value := range stored {
 		data[key] = value
+	}
+	if target := stringOf(data["target"]); target != "" && !isSafeLinkTarget(target) {
+		delete(data, "target")
 	}
 	if window := stringOf(data["window"]); window != "_blank" && window != "_self" && window != "_parent" && window != "_top" {
 		delete(data, "window")
