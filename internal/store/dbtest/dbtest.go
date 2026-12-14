@@ -72,6 +72,9 @@ func New(t *testing.T) *DB {
 	if err != nil {
 		t.Fatalf("parse TEST_DATABASE_URL: %v", err)
 	}
+	// The admin pool only creates/drops databases; one connection
+	// keeps parallel test packages well below server limits.
+	adminConfig.MaxConns = 1
 	databaseName := fmt.Sprintf("tonkago_test_%d_%d", time.Now().UnixNano(), testCounter)
 
 	adminPool, err := pgxpool.NewWithConfig(ctx, adminConfig)

@@ -50,8 +50,13 @@ jobs:
         run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
       - name: Generated SQL code is up to date
         run: sqlc diff
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Build studio (smoke test serves the SPA)
+        run: cd studio && bun install --frozen-lockfile && bun run build
       - name: Tests
-        run: go test -race ./...
+        run: go test -race -p 2 ./...
 
   docker:
     name: Docker build
@@ -80,9 +85,9 @@ jobs:
         with:
           version: v3.14.4
       - name: Lint chart
-        run: helm lint deploy/helm/tonkago
+        run: helm lint deploy/helm/tonkago --set secrets.databaseUrl=postgres://tonkago:tonkago@db:5432/tonkago
       - name: Render chart
-        run: helm template deploy/helm/tonkago > /dev/null
+        run: helm template deploy/helm/tonkago --set secrets.databaseUrl=postgres://tonkago:tonkago@db:5432/tonkago > /dev/null
 
   studio:
     name: TonkaGo-Studio (bun)
