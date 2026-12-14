@@ -233,16 +233,24 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			siteID = &site.ID
 		}
 		if redirect, err := s.State.Redirects.Find(r.Context(), siteID, requestPath); err == nil && redirect != nil {
-			if r.Method == http.MethodPost {
-				http.NotFound(w, r)
+			// Defense in depth: the admin API only stores local
+			// targets, but a legacy/manual row must never turn into
+			// an open redirect — invalid targets fall through to
+			// normal routing instead of redirecting.
+			if !strings.HasPrefix(redirect.Target, "/") || strings.HasPrefix(redirect.Target, "//") || strings.ContainsAny(redirect.Target, "\\\r\n") {
+				slog.WarnContext(r.Context(), "redirect with invalid target ignored", "source", redirect.Source, "target", redirect.Target)
+			} else {
+				if r.Method == http.MethodPost {
+					http.NotFound(w, r)
+					return
+				}
+				status := int(redirect.StatusCode)
+				if status != 301 && status != 302 {
+					status = 301
+				}
+				http.Redirect(w, r, redirect.Target, status)
 				return
 			}
-			status := int(redirect.StatusCode)
-			if status != 301 && status != 302 {
-				status = 301
-			}
-			http.Redirect(w, r, redirect.Target, status)
-			return
 		}
 	}
 	// Multi-site: on a site domain the path resolves below the site
