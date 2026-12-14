@@ -84,7 +84,7 @@ func (s *OIDCService) ProviderKey() string { return s.providerKey }
 
 // AuthCodeURL starts a login: state (CSRF-grade, single use, stored
 // by the caller in a short-lived signed cookie) + PKCE S256.
-func (s *OIDCService) AuthCodeURL(state string) (authURL, codeVerifier string, err error) {
+func (s *OIDCService) AuthCodeURL(state, nonce string) (authURL, codeVerifier string, err error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", "", fmt.Errorf("generate pkce verifier: %w", err)
@@ -92,11 +92,15 @@ func (s *OIDCService) AuthCodeURL(state string) (authURL, codeVerifier string, e
 	codeVerifier = base64.RawURLEncoding.EncodeToString(raw)
 	challengeSum := sha256.Sum256([]byte(codeVerifier))
 	challenge := base64.RawURLEncoding.EncodeToString(challengeSum[:])
-	url := s.oauth2.AuthCodeURL(state,
+	options := []oauth2.AuthCodeOption{
 		oauth2.SetAuthURLParam("code_challenge", challenge),
 		oauth2.SetAuthURLParam("code_challenge_method", "S256"),
 		oauth2.AccessTypeOffline,
-	)
+	}
+	if nonce != "" {
+		options = append(options, oauth2.SetAuthURLParam("nonce", nonce))
+	}
+	url := s.oauth2.AuthCodeURL(state, options...)
 	return url, codeVerifier, nil
 }
 
@@ -116,7 +120,7 @@ func (s *OIDCService) Exchange(ctx context.Context, code, codeVerifier, nonce st
 	if err != nil {
 		return core.User{}, fmt.Errorf("oidc verify: %w", err)
 	}
-	if nonce != "" && idToken.Nonce != nonce {
+	if idToken.Nonce != nonce {
 		return core.User{}, errors.New("oidc verify: nonce mismatch")
 	}
 	var claims struct {

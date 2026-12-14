@@ -73,12 +73,12 @@ func Router(state *service.AppState, templates *render.TemplateEngine, plugins .
 				http.Redirect(w, r, "/admin/login", http.StatusTemporaryRedirect)
 				return
 			}
-			if stamp := state.Sessions.GetString(r.Context(), sessionPasswordStamp); stamp != "" {
-				if current, hashErr := state.Auth.PasswordHashOf(r.Context(), userID); hashErr != nil || current != stamp {
-					_ = state.Sessions.Destroy(r.Context())
-					http.Redirect(w, r, "/admin/login", http.StatusTemporaryRedirect)
-					return
-				}
+			stamp := state.Sessions.GetString(r.Context(), sessionPasswordStamp)
+			current, hashErr := state.Auth.PasswordHashOf(r.Context(), userID)
+			if stamp == "" || hashErr != nil || current != stamp {
+				_ = state.Sessions.Destroy(r.Context())
+				http.Redirect(w, r, "/admin/login", http.StatusTemporaryRedirect)
+				return
 			}
 			// State-changing plugin requests need the CSRF header, the
 			// same way the JSON API enforces it.
@@ -94,16 +94,14 @@ func Router(state *service.AppState, templates *render.TemplateEngine, plugins .
 			// Manifest permissions: every listed global permission key
 			// must be granted to the session user (empty list = open to
 			// every logged-in user).
-			if len(plugin.Permissions) > 0 {
-				access, err := state.Auth.Access(r.Context(), userID)
-				if err != nil {
-					http.Error(w, "forbidden", http.StatusForbidden)
-					return
-				}
-				if !access.HasAllPermissions(plugin.Permissions) {
-					http.Error(w, "forbidden", http.StatusForbidden)
-					return
-				}
+			access, err := state.Auth.Access(r.Context(), userID)
+			if err != nil {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			if len(plugin.Permissions) > 0 && !access.HasAllPermissions(plugin.Permissions) {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
 			}
 			// Plugin pages render HTML inside the studio: same-origin
 			// framing only.

@@ -23,6 +23,7 @@ func NewSessionManagerWithStore(store scs.CtxStore, cookieSecure bool) *scs.Sess
 	manager := scs.New()
 	manager.Store = store
 	manager.IdleTimeout = 8 * time.Hour
+	manager.Lifetime = 24 * time.Hour
 	manager.Cookie.HttpOnly = true
 	manager.Cookie.Secure = cookieSecure
 	manager.Cookie.SameSite = http.SameSiteLaxMode

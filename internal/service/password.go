@@ -184,22 +184,19 @@ func hasRepeatedRun(password string, minRep int) bool {
 			count = 1
 		}
 	}
-	// Short unit repeated immediately (abcabc, 121212).
+	// Short unit repeated immediately (abcabc, 121212), at any offset.
 	for unit := 2; unit <= 4; unit++ {
-		reps := 0
-		for i := 0; i+unit <= len(runes); i += unit {
-			same := true
-			for j := 0; j < unit; j++ {
-				if runes[i+j] != runes[j] {
-					same = false
-					break
+		for start := 0; start+3*unit <= len(runes); start++ {
+			repeated := true
+			for rep := 1; rep < 3 && repeated; rep++ {
+				for j := 0; j < unit; j++ {
+					if runes[start+rep*unit+j] != runes[start+j] {
+						repeated = false
+						break
+					}
 				}
 			}
-			if !same {
-				break
-			}
-			reps++
-			if reps >= 3 {
+			if repeated {
 				return true
 			}
 		}

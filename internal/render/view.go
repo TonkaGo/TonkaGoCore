@@ -1033,6 +1033,32 @@ func (v *DocumentView) brick(brickType string, source map[string]any) (template.
 		data["tonkago_payload"] = string(payload)
 	}
 	data["Doc"] = &BrickDocumentView{view: v, data: sourceData}
+	// Derived asset keys (mirrors editables.enrich): gallery/slider
+	// templates range .asset_urls, asset bricks read .asset_url.
+	assetExists := func(id string) bool {
+		if v.assetLookup == nil {
+			return true
+		}
+		numericID, err := strconv.ParseInt(id, 10, 64)
+		if err != nil {
+			return false
+		}
+		asset, err := v.assetLookup(v.ctx, numericID)
+		return err == nil && asset != nil
+	}
+	if id := strings.TrimSpace(stringOf(sourceData["asset_id"])); id != "" && assetExists(id) {
+		data["asset_url"] = v.assetFor(id, "")
+	}
+	if ids := editables.AssetIDs(sourceData["asset_ids"]); len(ids) > 0 {
+		urls := make([]string, 0, len(ids))
+		for _, id := range ids {
+			if id = strings.TrimSpace(id); id != "" && assetExists(id) {
+				urls = append(urls, v.assetFor(id, ""))
+			}
+		}
+		data["asset_urls"] = urls
+		data["asset_ids_csv"] = strings.Join(ids, ",")
+	}
 	rendered, err := v.bricks.RenderBrick(brickType, data, v.editmode)
 	if err != nil {
 		return "", fmt.Errorf("render brick %s: %w", brickType, err)

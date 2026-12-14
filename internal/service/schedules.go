@@ -288,7 +288,7 @@ func (s *ScheduleService) requireElementRight(ctx context.Context, access core.U
 		if document == nil {
 			return core.ErrNotFound
 		}
-		return nil // Get already enforced the right on the path
+		return requireRight(access, core.ElementDocument, document.Path, right)
 	}
 	object, err := s.objects.Get(ctx, access, id)
 	if err != nil {

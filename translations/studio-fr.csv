@@ -837,7 +837,7 @@ studio;selector.load_failed;Échec du chargement
 studio;selector.name_column;Nom
 studio;selector.no_results;Aucun asset trouvé.
 studio;selector.object_folder_unavailable;Les dossiers d'objets ne peuvent pas être sélectionnés.
-studio;selector.page_of;Page {{page}} sur {{pages}} — {{total}} assets
+studio;selector.page_of;Page {page} sur {pages} — {total} assets
 studio;selector.path_column;Chemin
 studio;selector.pick_asset;Sélectionner un asset
 studio;selector.pick_element;Sélectionner un élément
@@ -1296,3 +1296,33 @@ studio;assets.share_message;Message (optionnel)
 studio;assets.share_send;Envoyer
 studio;assets.share_sent;{count} notifications envoyées
 studio;assets.reload;Recharger
+studio;versions.current;Actuel
+studio;versions.field;Champ
+studio;versions.size;Taille
+studio;versions.dimensions;Dimensions
+studio;versions.checksum;Somme de contrôle
+studio;objects.version_restored;Version {number} restaurée (nouvelle version {version}).
+studio;documents.editor_unavailable;L'éditeur de document n'est pas disponible.
+studio;documents.target_area_unavailable;La zone cible n'est pas disponible dans l'aperçu.
+studio;documents.link_open_failed;La cible du lien n'a pas pu être ouverte.
+studio;documents.link_select_failed;La cible du lien n'a pas pu être sélectionnée.
+studio;documents.image_select_failed;L'image n'a pas pu être sélectionnée.
+studio;documents.pdf_select_failed;Le PDF n'a pas pu être sélectionné.
+studio;documents.video_select_failed;La vidéo n'a pas pu être sélectionnée.
+studio;documents.snippet_select_failed;Le snippet n'a pas pu être sélectionné.
+studio;documents.element_select_failed;L'élément n'a pas pu être sélectionné.
+studio;documents.invalid_relation_value;Relation enregistrée invalide.
+studio;documents.schedule_invalid_times;Veuillez saisir des dates valides.
+studio;documents.schedule_end_before_start;La date de fin doit être postérieure à la date de début.
+studio;assets.file_too_large;Fichier trop volumineux ({size} Mo, max. {max} Mo).
+studio;workspace.invalid_plugin_route;Route du plugin invalide.
+studio;assets.export_id;ID
+studio;assets.export_name;Nom
+studio;assets.export_path;Chemin
+studio;assets.export_type;Type
+studio;assets.export_size;Taille (octets)
+studio;assets.export_changed;Modifié
+studio;objects.export_id;ID
+studio;objects.export_key;Clé
+studio;objects.export_class;Classe
+studio;objects.export_published;Publié

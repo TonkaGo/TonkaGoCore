@@ -50,13 +50,9 @@ func (r *EditLocks) Get(ctx context.Context, kind string, id int64) (*ElementLoc
 // Acquire takes or renews the lock for a user; core.ErrConflict when
 // another user holds it.
 func (r *EditLocks) Acquire(ctx context.Context, kind string, id int64, userID int64, ttlMinutes int) (*ElementLock, error) {
-	existing, err := r.Get(ctx, kind, id)
-	if err != nil {
-		return nil, err
-	}
-	if existing != nil && existing.UserID != userID {
-		return nil, &ConflictError{Message: "Element wird gerade von einem anderen Benutzer bearbeitet."}
-	}
+	// Single conditional upsert: insert, or update only when the
+	// row is ours or expired. A concurrent holder therefore cannot
+	// be overwritten between check and write.
 	row, err := r.queries.UpsertElementLock(ctx, sqlc.UpsertElementLockParams{
 		ElementKind: kind,
 		ElementID:   id,
@@ -64,6 +60,9 @@ func (r *EditLocks) Acquire(ctx context.Context, kind string, id int64, userID i
 		Column4:     int32(ttlMinutes),
 	})
 	if err != nil {
+		if mapError(err) == core.ErrNotFound {
+			return nil, &ConflictError{Message: "Element wird gerade von einem anderen Benutzer bearbeitet."}
+		}
 		return nil, mapError(err)
 	}
 	lock := mapLock(row)

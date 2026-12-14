@@ -326,8 +326,8 @@ func (r *ElementExtras) DeleteTag(ctx context.Context, id int64) error {
 // ElementDescendants returns every descendant element id below
 // parentID (direct children first, then deeper), for tag
 // propagation ("Tags auf Kinder anwenden").
-func (r *ElementExtras) ElementDescendants(ctx context.Context, kind string, parentID int64) ([]int64, error) {
-	var ids []int64
+func (r *ElementExtras) ElementDescendants(ctx context.Context, kind string, parentID int64) ([]core.ElementDescendant, error) {
+	var descendants []core.ElementDescendant
 	queue := []int64{parentID}
 	for len(queue) > 0 {
 		current := queue[0]
@@ -336,44 +336,46 @@ func (r *ElementExtras) ElementDescendants(ctx context.Context, kind string, par
 		if err != nil {
 			return nil, err
 		}
-		ids = append(ids, children...)
-		queue = append(queue, children...)
+		descendants = append(descendants, children...)
+		for _, child := range children {
+			queue = append(queue, child.ID)
+		}
 	}
-	return ids, nil
+	return descendants, nil
 }
 
-func (r *ElementExtras) listChildIDs(ctx context.Context, kind string, parentID int64) ([]int64, error) {
+func (r *ElementExtras) listChildIDs(ctx context.Context, kind string, parentID int64) ([]core.ElementDescendant, error) {
 	switch kind {
 	case core.ElementKindDocument:
 		rows, err := r.documents.ListChildren(ctx, parentID)
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]int64, 0, len(rows))
+		descendants := make([]core.ElementDescendant, 0, len(rows))
 		for _, row := range rows {
-			ids = append(ids, row.ID)
+			descendants = append(descendants, core.ElementDescendant{ID: row.ID, Path: row.Path})
 		}
-		return ids, nil
+		return descendants, nil
 	case core.ElementKindAsset:
 		rows, err := r.assets.ListChildren(ctx, parentID)
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]int64, 0, len(rows))
+		descendants := make([]core.ElementDescendant, 0, len(rows))
 		for _, row := range rows {
-			ids = append(ids, row.ID)
+			descendants = append(descendants, core.ElementDescendant{ID: row.ID, Path: row.Path})
 		}
-		return ids, nil
+		return descendants, nil
 	case core.ElementKindObject:
 		rows, err := r.objects.ListChildren(ctx, parentID)
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]int64, 0, len(rows))
+		descendants := make([]core.ElementDescendant, 0, len(rows))
 		for _, row := range rows {
-			ids = append(ids, row.ID)
+			descendants = append(descendants, core.ElementDescendant{ID: row.ID, Path: row.Path})
 		}
-		return ids, nil
+		return descendants, nil
 	default:
 		return nil, core.ErrInvalid
 	}
@@ -481,9 +483,10 @@ func (r *ElementExtras) InsertNote(ctx context.Context, kind string, id int64, n
 	return core.ElementNote{ID: row.ID, ElementKind: kind, ElementID: id, Type: row.Type, Title: row.Title, Description: row.Description, CreatedAt: row.CreatedAt.Time}, nil
 }
 
-// DeleteNote removes one note; ErrNotFound when missing.
-func (r *ElementExtras) DeleteNote(ctx context.Context, noteID int64) error {
-	affected, err := r.queries.DeleteElementNote(ctx, noteID)
+// DeleteNote removes one note of the given element; ErrNotFound
+// when missing (the element scope binds the rights check).
+func (r *ElementExtras) DeleteNote(ctx context.Context, kind string, id int64, noteID int64) error {
+	affected, err := r.queries.DeleteElementNote(ctx, sqlc.DeleteElementNoteParams{ID: noteID, ElementKind: kind, ElementID: id})
 	if err != nil {
 		return mapError(err)
 	}

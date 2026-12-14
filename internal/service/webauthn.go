@@ -137,13 +137,23 @@ func (s *PasskeyService) BeginLogin(ctx context.Context, userID int64) (json.Raw
 		return nil, nil, ErrPasskeysDisabled
 	}
 	if userID <= 0 {
-		return nil, nil, ErrInvalidCredentials
+		// Anonymous ceremony for unknown/inactive usernames: a
+		// synthetic user with no credentials yields the same options
+		// shape as a discoverable login, and finishing it can never
+		// resolve to a real account (synthetic ID 0).
+		assertion, sessionData, err := s.web.BeginLogin(&WebAuthnUser{},
+			webauthn.WithUserVerification(protocol.VerificationRequired),
+		)
+		if err != nil {
+			return nil, nil, err
+		}
+		return optionsToJSON(assertion), sessionData, nil
 	}
 	user, err := s.security.users.FindByID(ctx, userID)
 	if err != nil {
 		return nil, nil, err
 	}
-	if user == nil {
+	if user == nil || !user.Active {
 		return nil, nil, ErrInvalidCredentials
 	}
 	webUser, err := s.webUser(ctx, *user)
@@ -191,6 +201,10 @@ func (s *PasskeyService) FinishLogin(ctx context.Context, sessionData *webauthn.
 		return core.User{}, core.Passkey{}, ErrInvalidCredentials
 	}
 	newCount := uint64(credential.Authenticator.SignCount)
+	if stored.SignCount != 0 && newCount <= stored.SignCount {
+		// Clone signal: counter regressed or repeated.
+		return core.User{}, core.Passkey{}, ErrInvalidCredentials
+	}
 	if newCount != stored.SignCount {
 		if err := s.security.store.UpdatePasskeyUse(ctx, credential.ID, newCount); err != nil {
 			return core.User{}, core.Passkey{}, err
@@ -212,9 +226,10 @@ func (s *PasskeyService) webUser(ctx context.Context, user core.User) (*WebAuthn
 	credentials := make([]webauthn.Credential, 0, len(keys))
 	for _, key := range keys {
 		credentials = append(credentials, webauthn.Credential{
-			ID:        key.ID,
-			PublicKey: key.PublicKey,
-			Transport: transportEnums(key.Transports),
+			ID:            key.ID,
+			PublicKey:     key.PublicKey,
+			Transport:     transportEnums(key.Transports),
+			Authenticator: webauthn.Authenticator{SignCount: uint32(key.SignCount)},
 		})
 	}
 	return &WebAuthnUser{User: user, Credentials: credentials}, nil

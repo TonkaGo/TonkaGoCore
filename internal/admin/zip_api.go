@@ -6,14 +6,13 @@ package admin
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"time"
 
@@ -61,12 +60,16 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var body zipRequest
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if err := decodeJSON(r, &body); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
 			return
 		}
 		if body.FolderID == nil && len(body.IDs) == 0 {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "folder_id oder ids erwartet.", nil)
+			return
+		}
+		if len(body.IDs) > 10000 {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Zu viele IDs (max. 10000).", nil)
 			return
 		}
 		zipID, err := newZipID()
@@ -126,15 +129,32 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 	if len(files) == 0 {
 		return core.ErrNotFound
 	}
+	if len(files) > 10000 {
+		return fmt.Errorf("%w: zu viele Dateien (max. 10000)", core.ErrInvalid)
+	}
+	var totalBytes int64
+	for _, asset := range files {
+		totalBytes += asset.SizeBytes
+	}
+	if totalBytes > 1<<30 {
+		return fmt.Errorf("%w: Auswahl zu groß (max. 1 GiB)", core.ErrInvalid)
+	}
 
 	report(40, "Dateien lesen")
-	buffer := &bytes.Buffer{}
-	zipWriter := zip.NewWriter(buffer)
+	// Stream to a temp file instead of buffering the whole archive
+	// in memory (selections are size-capped above).
+	tmpFile, err := os.CreateTemp("", "tonkago-zip-*.zip")
+	if err != nil {
+		return fmt.Errorf("zip temp file: %w", err)
+	}
+	defer func() { _ = os.Remove(tmpFile.Name()) }()
+	zipWriter := zip.NewWriter(tmpFile)
 	for index, asset := range files {
 		report(40+(70*index)/len(files), asset.Filename)
 		_, content, err := state.Assets.OpenContent(ctx, access, asset.ID)
 		if err != nil {
 			_ = zipWriter.Close()
+			_ = tmpFile.Close()
 			return err
 		}
 		entry, err := zipWriter.Create(filepathBase(asset.Path))
@@ -144,15 +164,26 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 		_ = content.Close()
 		if err != nil {
 			_ = zipWriter.Close()
+			_ = tmpFile.Close()
 			return err
 		}
 	}
 	if err := zipWriter.Close(); err != nil {
+		_ = tmpFile.Close()
 		return fmt.Errorf("zip close: %w", err)
+	}
+	if _, err := tmpFile.Seek(0, io.SeekStart); err != nil {
+		_ = tmpFile.Close()
+		return err
+	}
+	content, err := io.ReadAll(tmpFile)
+	_ = tmpFile.Close()
+	if err != nil {
+		return err
 	}
 
 	report(90, "Ablage")
-	if err := state.Cache.Set(ctx, zipKey(zipID), buffer.String(), 30*time.Minute, "zips"); err != nil {
+	if err := state.Cache.Set(ctx, zipKey(zipID), string(content), 30*time.Minute, "zips"); err != nil {
 		return err
 	}
 	report(100, "Fertig")

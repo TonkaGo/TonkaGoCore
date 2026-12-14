@@ -6,7 +6,6 @@ package admin
 // they are admin-only).
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -103,7 +102,7 @@ func apiSaveRole(state *service.AppState, plugins ...PluginRegistration) http.Ha
 			return
 		}
 		var body roleState
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if err := decodeJSON(r, &body); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
 			return
 		}

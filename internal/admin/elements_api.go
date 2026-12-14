@@ -6,7 +6,6 @@ package admin
 // definitions (Verwaltung).
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -125,7 +124,7 @@ func apiSetElementProperty(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var property core.ElementProperty
-		if err := json.NewDecoder(r.Body).Decode(&property); err != nil {
+		if err := decodeJSON(r, &property); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
 			return
 		}
@@ -223,7 +222,7 @@ func apiSavePredefinedProperty(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var definition core.NewPredefinedProperty
-		if err := json.NewDecoder(r.Body).Decode(&definition); err != nil {
+		if err := decodeJSON(r, &definition); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
 			return
 		}
@@ -293,7 +292,7 @@ func apiSaveTag(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var tag core.NewTag
-		if err := json.NewDecoder(r.Body).Decode(&tag); err != nil {
+		if err := decodeJSON(r, &tag); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
 			return
 		}
@@ -460,7 +459,7 @@ func apiAddElementNote(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var note core.NewElementNote
-		if err := json.NewDecoder(r.Body).Decode(&note); err != nil {
+		if err := decodeJSON(r, &note); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
 			return
 		}

@@ -7,7 +7,6 @@ package admin
 // POST .../transitions/{to} (move, rights of the element apply).
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -168,7 +167,7 @@ func apiWorkflowTransition(state *service.AppState) http.HandlerFunc {
 		var body struct {
 			To string `json:"to"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.To == "" {
+		if err := decodeJSON(r, &body); err != nil || body.To == "" {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld to erwartet.", nil)
 			return
 		}

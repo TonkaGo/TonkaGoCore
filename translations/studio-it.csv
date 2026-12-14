@@ -837,7 +837,7 @@ studio;selector.load_failed;Caricamento non riuscito
 studio;selector.name_column;Nome
 studio;selector.no_results;Nessun asset trovato.
 studio;selector.object_folder_unavailable;Le cartelle oggetti non possono essere selezionate.
-studio;selector.page_of;Pagina {{page}} di {{pages}} — {{total}} asset
+studio;selector.page_of;Pagina {page} di {pages} — {total} asset
 studio;selector.path_column;Ruta
 studio;selector.pick_asset;Seleziona asset
 studio;selector.pick_element;Seleziona elemento
@@ -1296,3 +1296,33 @@ studio;assets.share_message;Messaggio (opzionale)
 studio;assets.share_send;Invia
 studio;assets.share_sent;{count} notifiche inviate
 studio;assets.reload;Ricarica
+studio;versions.current;Corrente
+studio;versions.field;Campo
+studio;versions.size;Dimensione
+studio;versions.dimensions;Dimensioni
+studio;versions.checksum;Checksum
+studio;objects.version_restored;Versione {number} ripristinata (versione {version}).
+studio;documents.editor_unavailable;L'editor del documento non è disponibile.
+studio;documents.target_area_unavailable;L'area di destinazione non è disponibile nell'anteprima.
+studio;documents.link_open_failed;La destinazione del collegamento non è potuta essere aperta.
+studio;documents.link_select_failed;La destinazione del collegamento non è potuta essere selezionata.
+studio;documents.image_select_failed;L'immagine non è potuta essere selezionata.
+studio;documents.pdf_select_failed;Il PDF non è potuto essere selezionato.
+studio;documents.video_select_failed;Il video non è potuto essere selezionato.
+studio;documents.snippet_select_failed;Lo snippet non è potuto essere selezionato.
+studio;documents.element_select_failed;L'elemento non è potuto essere selezionato.
+studio;documents.invalid_relation_value;Relazione salvata non valida.
+studio;documents.schedule_invalid_times;Inserire orari validi.
+studio;documents.schedule_end_before_start;La data di fine deve essere successiva alla data di inizio.
+studio;assets.file_too_large;File troppo grande ({size} MB, max. {max} MB).
+studio;workspace.invalid_plugin_route;Percorso del plugin non valido.
+studio;assets.export_id;ID
+studio;assets.export_name;Nome
+studio;assets.export_path;Percorso
+studio;assets.export_type;Tipo
+studio;assets.export_size;Dimensione (byte)
+studio;assets.export_changed;Modificato
+studio;objects.export_id;ID
+studio;objects.export_key;Chiave
+studio;objects.export_class;Classe
+studio;objects.export_published;Pubblicato

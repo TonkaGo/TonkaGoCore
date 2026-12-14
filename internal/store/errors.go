@@ -48,7 +48,8 @@ func mapError(err error) error {
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
 		case "23505":
-			return &ConflictError{Message: pgErr.Message}
+			// Never surface raw schema/constraint details to editors.
+			return &ConflictError{Message: "duplicate entry"}
 		}
 	}
 	return fmt.Errorf("sql: %w", err)

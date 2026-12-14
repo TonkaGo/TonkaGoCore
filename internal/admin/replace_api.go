@@ -27,6 +27,7 @@ func apiReplaceAsset(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
 			return
 		}
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
 		file, header, err := r.FormFile("file")
 		if err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld file fehlt.", nil)

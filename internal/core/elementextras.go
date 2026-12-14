@@ -7,6 +7,7 @@ package core
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -137,6 +138,13 @@ func ValidPropertyType(t string) bool {
 	return false
 }
 
+// ElementDescendant is one descendant element with its path (for
+// per-descendant rights checks during tag propagation).
+type ElementDescendant struct {
+	ID   int64
+	Path string
+}
+
 // ValidatePropertyData checks the stored data against the type: bool
 // must be true/false, int must be numeric, relation types must carry
 // an id (links stay ID-based so path changes keep them working),
@@ -153,8 +161,7 @@ func ValidatePropertyData(propertyType, data string) error {
 		if data == "" {
 			return nil
 		}
-		var number int64
-		if _, err := fmt.Sscanf(data, "%d", &number); err != nil {
+		if _, err := strconv.ParseInt(strings.TrimSpace(data), 10, 64); err != nil {
 			return fmt.Errorf("%w: int-Property erwartet eine Zahl", ErrInvalid)
 		}
 		return nil
@@ -167,8 +174,8 @@ func ValidatePropertyData(propertyType, data string) error {
 		if data == "" {
 			return nil
 		}
-		var id int64
-		if _, err := fmt.Sscanf(data, "%d", &id); err != nil || id < 1 {
+		id, err := strconv.ParseInt(strings.TrimSpace(data), 10, 64)
+		if err != nil || id < 1 {
 			return fmt.Errorf("%w: Relation-Property erwartet eine Element-ID", ErrInvalid)
 		}
 		return nil

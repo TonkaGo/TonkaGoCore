@@ -14,6 +14,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/hooks"
 )
 
 // Patch merges the given field patches into the object's working state
@@ -78,6 +79,9 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID); err != nil {
+		return core.ObjectVersionResult{}, err
+	}
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -86,5 +90,6 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 		return core.ObjectVersionResult{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID)
 	return result, nil
 }

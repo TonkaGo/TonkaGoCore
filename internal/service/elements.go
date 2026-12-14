@@ -35,15 +35,15 @@ type ElementExtrasStore interface {
 	UnassignTag(ctx context.Context, kind string, id int64, tagID int64) error
 	ListElementNotes(ctx context.Context, kind string, id int64) ([]core.ElementNote, error)
 	InsertNote(ctx context.Context, kind string, id int64, note core.NewElementNote, userID *int64) (core.ElementNote, error)
-	DeleteNote(ctx context.Context, noteID int64) error
+	DeleteNote(ctx context.Context, kind string, id int64, noteID int64) error
 	CleanupElement(ctx context.Context, kind string, id int64) error
 
-	ElementDescendants(ctx context.Context, kind string, parentID int64) ([]int64, error)
+	ElementDescendants(ctx context.Context, kind string, parentID int64) ([]core.ElementDescendant, error)
 }
 
 // propertyRelationValidator checks relation property targets (the id
 // exists in the right tree); empty data is always valid.
-type propertyRelationValidator func(ctx context.Context, propertyType, data string) error
+type propertyRelationValidator func(ctx context.Context, access core.UserAccess, propertyType, data string) error
 
 // ElementExtrasService provides the extras use cases.
 type ElementExtrasService struct {
@@ -338,7 +338,7 @@ func (s *ElementExtrasService) SetProperty(ctx context.Context, access core.User
 		return &ValidationError{Message: stripSentinelPrefix(err), Fields: map[string][]string{"data": {property.Data}}}
 	}
 	if s.validate != nil && property.Data != "" {
-		if err := s.validate(ctx, property.Type, property.Data); err != nil {
+		if err := s.validate(ctx, access, property.Type, property.Data); err != nil {
 			return err
 		}
 	}
@@ -481,9 +481,14 @@ func (s *ElementExtrasService) AssignTagsToChildren(ctx context.Context, access 
 		return 0, err
 	}
 	count := 0
-	for _, descendantID := range descendants {
+	for _, descendant := range descendants {
+		// Propagation must not write to descendants outside the
+		// caller's save rights (grants are longest-prefix).
+		if err := requireRight(access, elementCoreKind(kind), descendant.Path, core.RightSave); err != nil {
+			continue
+		}
 		for _, tagID := range tagIDs {
-			if err := s.store.AssignTag(ctx, kind, descendantID, tagID); err != nil {
+			if err := s.store.AssignTag(ctx, kind, descendant.ID, tagID); err != nil {
 				return count, fmt.Errorf("assign tag to child: %w", err)
 			}
 			count++
@@ -543,7 +548,7 @@ func (s *ElementExtrasService) DeleteNote(ctx context.Context, access core.UserA
 	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
 		return err
 	}
-	return s.store.DeleteNote(ctx, noteID)
+	return s.store.DeleteNote(ctx, kind, id, noteID)
 }
 
 // CleanupElement removes all extras of a deleted element (wired into

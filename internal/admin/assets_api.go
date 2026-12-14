@@ -3,6 +3,7 @@ package admin
 // JSON API of the assets (ARCHITECTURE.md §8, Phase 3).
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"io"
@@ -143,6 +144,7 @@ func apiUploadAsset(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
 			return
 		}
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
 		file, header, err := r.FormFile("file")
 		if err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld „file“ fehlt.", nil)
@@ -287,6 +289,8 @@ func apiAssetVersions(state *service.AppState) http.HandlerFunc {
 				"kind":       version.Kind,
 				"checksum":   version.Checksum,
 				"size_bytes": version.SizeBytes,
+				"width":      version.Width,
+				"height":     version.Height,
 				"created_at": version.CreatedAt,
 				"user_id":    version.UserID,
 			})
@@ -323,14 +327,33 @@ func apiAssetVersionContent(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		defer func() { _ = reader.Close() }()
-		if asset != nil && asset.MimeType != "" {
-			w.Header().Set("Content-Type", asset.MimeType)
+		// Content-Type from the version bytes themselves: after a
+		// replace the current asset MIME may not match this version.
+		buffered := bufio.NewReader(reader)
+		head, _ := buffered.Peek(512)
+		mimeType := http.DetectContentType(head)
+		if mimeType == "" || mimeType == "application/octet-stream" {
+			if asset != nil {
+				mimeType = asset.MimeType
+			}
+		}
+		if mimeType != "" {
+			w.Header().Set("Content-Type", mimeType)
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if strings.HasPrefix(mimeType, "text/html") {
+			// Same guard as apiAssetContent: legacy HTML rows render
+			// as a download, never inline in the admin origin.
+			name := "download"
+			if asset != nil && asset.Filename != "" {
+				name = asset.Filename
+			}
+			w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(name, `"`, "")+`"`)
+		}
 		w.Header().Set("ETag", `"`+version.Checksum+`"`)
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.WriteHeader(http.StatusOK)
-		_, _ = io.Copy(w, reader)
+		_, _ = io.Copy(w, buffered)
 	}
 }
 

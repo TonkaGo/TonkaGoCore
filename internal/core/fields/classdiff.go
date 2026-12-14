@@ -94,7 +94,7 @@ func DiffClassDefinition(old, new ClassDefinition) []FieldChange {
 			continue
 		}
 		// Renamed? Same type and flags in the new definition.
-		if newIndex, found := findRenameCandidate(new, oldField, usedNew); found {
+		if newIndex, found := findRenameCandidate(old, new, oldField, usedNew); found {
 			newField := new.Fields[newIndex]
 			usedNew[newIndex] = true
 			changes = append(changes, FieldChange{
@@ -183,12 +183,18 @@ func findField(definition ClassDefinition, name string) (int, bool) {
 	return 0, false
 }
 
-func findRenameCandidate(new ClassDefinition, oldField FieldDefinition, used map[int]bool) (int, bool) {
+func findRenameCandidate(old, new ClassDefinition, oldField FieldDefinition, used map[int]bool) (int, bool) {
 	for i := range new.Fields {
 		if used[i] {
 			continue
 		}
 		candidate := new.Fields[i]
+		// A field that already exists in the old definition keeps its
+		// own values; pairing a removal with it would overwrite them
+		// via the rename migration without a data-loss warning.
+		if _, exists := findField(old, candidate.Name); exists {
+			continue
+		}
 		if candidate.FieldType == oldField.FieldType && candidate.Localized == oldField.Localized && candidate.Required == oldField.Required {
 			return i, true
 		}

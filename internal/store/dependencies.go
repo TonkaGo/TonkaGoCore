@@ -219,18 +219,23 @@ func (r *Dependencies) RequiredBy(ctx context.Context, kind string, id int64) ([
 			FieldName:  row.FieldName,
 		})
 	}
-	// Documents linking to this element by ID.
-	linkRows, err := r.queries.DependencyDocumentLinks(ctx)
+	// Documents linking to this element by ID (filtered in SQL).
+	var linkDocumentID, linkAssetID *int64
+	if kind == core.ElementKindDocument {
+		linkDocumentID = &id
+	}
+	if kind == core.ElementKindAsset {
+		linkAssetID = &id
+	}
+	linkRows, err := r.queries.DependencyDocumentLinks(ctx, sqlc.DependencyDocumentLinksParams{
+		DocumentID: linkDocumentID,
+		AssetID:    linkAssetID,
+	})
 	if err != nil {
 		return nil, mapError(err)
 	}
 	for _, row := range linkRows {
-		if kind == core.ElementKindDocument && row.LinkDocumentID != nil && *row.LinkDocumentID == id {
-			edges = append(edges, core.DependencyEdge{Kind: "required_by", TargetKind: core.ElementKindDocument, TargetID: row.ID, TargetPath: row.Path})
-		}
-		if kind == core.ElementKindAsset && row.LinkAssetID != nil && *row.LinkAssetID == id {
-			edges = append(edges, core.DependencyEdge{Kind: "required_by", TargetKind: core.ElementKindDocument, TargetID: row.ID, TargetPath: row.Path})
-		}
+		edges = append(edges, core.DependencyEdge{Kind: "required_by", TargetKind: core.ElementKindDocument, TargetID: row.ID, TargetPath: row.Path})
 	}
 	// Document editables referencing this asset (image editable and
 	// gallery brick payloads, live and working draft).

@@ -8,16 +8,17 @@ VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: MarkNotificationRead :execrows
--- Own entries and broadcasts only: another user's inbox stays closed.
+-- Own entries only: broadcast rows (user_id IS NULL) carry no
+-- per-user read state and stay immutable through user endpoints.
 UPDATE notifications SET read_at = now()
-WHERE id = $1 AND read_at IS NULL AND (user_id = $2 OR user_id IS NULL);
+WHERE id = $1 AND read_at IS NULL AND user_id = $2;
 
 -- name: CountUnreadNotifications :one
 SELECT count(*) FROM notifications
 WHERE (user_id = $1 OR user_id IS NULL) AND read_at IS NULL;
 
 -- name: DeleteNotification :execrows
-DELETE FROM notifications WHERE id = $1 AND (user_id = $2 OR user_id IS NULL);
+DELETE FROM notifications WHERE id = $1 AND user_id = $2;
 
 -- name: GetWorkflowState :one
 SELECT * FROM element_workflow_states

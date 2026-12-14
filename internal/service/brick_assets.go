@@ -63,7 +63,13 @@ func (s *DocumentService) validateBrickAssetField(ctx context.Context, access co
 		if err != nil {
 			return fmt.Errorf("load brick asset %d: %w", id, err)
 		}
-		if asset == nil || asset.Type == core.AssetTypeFolder || (len(field.AllowedAssetTypes) > 0 && !slices.Contains(field.AllowedAssetTypes, asset.Type)) {
+		if asset == nil {
+			// Deleted asset: degrade like flat image editables
+			// (placeholder/hint in the studio, nothing publicly)
+			// instead of blocking every save of the document.
+			continue
+		}
+		if asset.Type == core.AssetTypeFolder || (len(field.AllowedAssetTypes) > 0 && !slices.Contains(field.AllowedAssetTypes, asset.Type)) {
 			return fmt.Errorf("%w: Asset %d in %s ist nicht erlaubt", core.ErrInvalid, id, field.Name)
 		}
 	}

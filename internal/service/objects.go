@@ -323,7 +323,10 @@ func (s *ObjectService) CreateFolder(ctx context.Context, access core.UserAccess
 	if err := requireRight(access, core.ElementObject, parentPathOf(parent), core.RightCreate); err != nil {
 		return core.Object{}, err
 	}
-	return s.objects.Create(ctx, core.Object{
+	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionCreate, 0, path, userID); err != nil {
+		return core.Object{}, err
+	}
+	created, err := s.objects.Create(ctx, core.Object{
 		ParentID:  parentID,
 		Key:       key,
 		Path:      path,
@@ -332,6 +335,11 @@ func (s *ObjectService) CreateFolder(ctx context.Context, access core.UserAccess
 		CreatedBy: &userID,
 		Data:      json.RawMessage("{}"),
 	}, core.ObjectVersionCommand{})
+	if err != nil {
+		return core.Object{}, err
+	}
+	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionCreate, created.ID, created.Path, userID)
+	return created, nil
 }
 
 // CreateObject validates the data against the class definition and stores
@@ -556,6 +564,9 @@ func (s *ObjectService) PublishSystemObject(ctx context.Context, objectID int64)
 	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+	}
 	snapshot, err := s.workingState(ctx, object)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -601,6 +612,9 @@ func (s *ObjectService) UnpublishSystemObject(ctx context.Context, objectID int6
 	}
 	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.ObjectVersionResult{}, err
+	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
 	}
 	if !object.Published {
 		return core.ObjectVersionResult{}, core.ErrConflict
@@ -738,6 +752,9 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+	}
 	snapshot, err := s.workingState(ctx, object)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -793,6 +810,9 @@ func (s *ObjectService) Unpublish(ctx context.Context, access core.UserAccess, u
 	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+	}
 	if !object.Published {
 		return core.ObjectVersionResult{}, core.ErrConflict
 	}
@@ -840,6 +860,9 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	}
 	if err := requireSupportedObjectWrite(object); err != nil {
 		return core.ObjectVersionResult{}, err
+	}
+	if object.Locked {
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
 	}
 	version, err := s.versions.Get(ctx, core.ElementObject, object.ID, number)
 	if err != nil {
@@ -1304,7 +1327,7 @@ func (s *ObjectService) deleteWithAccess(ctx context.Context, access core.UserAc
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightDelete); err != nil {
 		return err
 	}
-	return s.deleteObjectGuarded(ctx, object, access.UserID, force)
+	return s.deleteObjectGuarded(ctx, object, access, access.UserID, force)
 }
 
 // DeleteSystemObject removes an object with the system identity. The
@@ -1318,19 +1341,19 @@ func (s *ObjectService) DeleteSystemObject(ctx context.Context, objectID int64) 
 	if object == nil {
 		return core.ErrNotFound
 	}
-	return s.deleteObjectGuarded(ctx, object, 0, false)
+	return s.deleteObjectGuarded(ctx, object, core.UserAccess{IsAdmin: true}, 0, false)
 }
 
-func (s *ObjectService) deleteObjectGuarded(ctx context.Context, object *core.Object, userID int64, force bool) error {
+func (s *ObjectService) deleteObjectGuarded(ctx context.Context, object *core.Object, access core.UserAccess, userID int64, force bool) error {
 	if !force && s.dependencies != nil {
 		return s.dependencies.guardDeletion(ctx, core.ElementKindObject, object.ID, object.Path, func() error {
-			return s.deleteObject(ctx, object, userID)
+			return s.deleteObject(ctx, object, access, userID)
 		})
 	}
-	return s.deleteObject(ctx, object, userID)
+	return s.deleteObject(ctx, object, access, userID)
 }
 
-func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, userID int64) error {
+func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, access core.UserAccess, userID int64) error {
 	// Deleting a folder deletes the whole subtree (objects with
 	// their versions, drafts and extras). Referenced documents and
 	// assets are never deleted with it; external references to
@@ -1340,6 +1363,11 @@ func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, u
 	subtree, err := s.objectSubtree(ctx, *object)
 	if err != nil {
 		return err
+	}
+	for i := range subtree {
+		if err := requireRight(access, core.ElementObject, subtree[i].Path, core.RightDelete); err != nil {
+			return err
+		}
 	}
 	for i := range subtree {
 		if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, userID); err != nil {
@@ -1543,6 +1571,116 @@ func requireSupportedObjectWrite(object *core.Object) error {
 // restore) skip the required-field checks so incomplete objects can be
 // stored as drafts; only a publish command enforces them. Mandatory
 // languages likewise only gate publishing.
+// hashPasswordFields hashes password-field values with Argon2id
+// before storage (idempotent for already-hashed values) and, on
+// updates, preserves the stored hash when the client sends an empty
+// value (reads redact password fields, so editors re-save them empty).
+func (s *ObjectService) hashPasswordFields(ctx context.Context, class fields.ClassDefinition, values map[string]any, objectID int64) error {
+	var existing map[string]any
+	loadExisting := func() error {
+		if existing != nil || objectID <= 0 {
+			return nil
+		}
+		object, err := s.objects.Get(ctx, objectID)
+		if err != nil {
+			return err
+		}
+		if object == nil {
+			return nil
+		}
+		working, err := s.workingState(ctx, object)
+		if err != nil {
+			return err
+		}
+		decoded, ok := decodeWithNumbers(working).(map[string]any)
+		if !ok {
+			return nil
+		}
+		existing = decoded
+		return nil
+	}
+	for _, field := range class.Fields {
+		if field.FieldType != fields.FieldPassword {
+			continue
+		}
+		value, present := values[field.Name]
+		if !present {
+			continue
+		}
+		var existingValue any
+		if objectID > 0 {
+			if err := loadExisting(); err != nil {
+				return err
+			}
+			if existing != nil {
+				existingValue = existing[field.Name]
+			}
+		}
+		processed, err := hashPasswordValue(value, existingValue)
+		if err != nil {
+			return err
+		}
+		values[field.Name] = processed
+	}
+	return nil
+}
+
+func hashPasswordValue(value, existing any) (any, error) {
+	switch typed := value.(type) {
+	case string:
+		if typed == "" {
+			if old, ok := existing.(string); ok && old != "" {
+				return old, nil
+			}
+			return typed, nil
+		}
+		if strings.HasPrefix(typed, "$argon2id$") {
+			return typed, nil
+		}
+		return HashPassword(typed)
+	case map[string]any:
+		existingMap, _ := existing.(map[string]any)
+		for language, entry := range typed {
+			var old any
+			if existingMap != nil {
+				old = existingMap[language]
+			}
+			processed, err := hashPasswordValue(entry, old)
+			if err != nil {
+				return nil, err
+			}
+			typed[language] = processed
+		}
+		return typed, nil
+	default:
+		return value, nil
+	}
+}
+
+// VersionData returns one version's stored snapshot data (the
+// version-history field preview); view right on the object required.
+func (s *ObjectService) VersionData(ctx context.Context, access core.UserAccess, objectID int64, number int) (map[string]any, error) {
+	object, _, err := s.mustObjectWithClass(ctx, objectID)
+	if err != nil {
+		return nil, err
+	}
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	version, err := s.versions.Get(ctx, core.ElementObject, objectID, number)
+	if err != nil {
+		return nil, err
+	}
+	if version == nil {
+		return nil, core.ErrNotFound
+	}
+	data, ok := decodeWithNumbers(version.Snapshot).(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("version snapshot is not an object")
+	}
+	return data, nil
+}
+
 func (s *ObjectService) prepareCommand(ctx context.Context, access core.UserAccess, class fields.ClassDefinition, data map[string]any, command core.ObjectVersionCommand) (core.ObjectVersionCommand, error) {
 	if data == nil {
 		data = map[string]any{}
@@ -1559,6 +1697,9 @@ func (s *ObjectService) prepareCommand(ctx context.Context, access core.UserAcce
 		return core.ObjectVersionCommand{}, err
 	}
 	values := normalized.(map[string]any)
+	if err := s.hashPasswordFields(ctx, resolved, values, command.ObjectID); err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
 	return s.prepareNormalizedCommand(ctx, access, resolved, values, values, command)
 }
 
@@ -1572,6 +1713,9 @@ func (s *ObjectService) prepareInheritedCommand(ctx context.Context, access core
 		effective, own, err = fields.ValidateDraftInheritedObjectData(resolved, parent, overrides, nil)
 	}
 	if err != nil {
+		return core.ObjectVersionCommand{}, err
+	}
+	if err := s.hashPasswordFields(ctx, resolved, own, 0); err != nil {
 		return core.ObjectVersionCommand{}, err
 	}
 	command, err = s.prepareNormalizedCommand(ctx, access, class, effective, own, command)
@@ -1912,6 +2056,9 @@ func (s *ObjectService) relationFieldChecks(ctx context.Context, access core.Use
 
 func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAccess, field *fields.FieldDefinition, ids []any) ([]core.Relation, error) {
 	var relations []core.Relation
+	// Each distinct target is loaded/checked once, however often it
+	// appears in the list (positions stay intact for the mirror).
+	checked := map[string]bool{}
 	for position, id := range ids {
 		targetType := core.RelationTargetObject
 		if field.FieldType == fields.FieldAsset || field.FieldType == fields.FieldAssets {
@@ -1925,6 +2072,9 @@ func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAcce
 		if !ok {
 			return nil, fmt.Errorf("%w: ungültige Relation in Feld %q", core.ErrInvalid, field.Name)
 		}
+		dedupeKey := targetType + "/" + fmt.Sprintf("%d", targetID)
+		alreadyChecked := checked[dedupeKey]
+		checked[dedupeKey] = true
 		relation := core.Relation{
 			FieldName:  field.Name,
 			TargetType: targetType,
@@ -1935,15 +2085,19 @@ func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAcce
 			return nil, fmt.Errorf("%w: Elementtyp %q in Feld %q ist nicht erlaubt", core.ErrInvalid, targetType, field.Name)
 		}
 		if targetType == core.RelationTargetAsset {
-			if err := s.checkAssetRelation(ctx, access, field, targetID); err != nil {
-				return nil, err
+			if !alreadyChecked {
+				if err := s.checkAssetRelation(ctx, access, field, targetID); err != nil {
+					return nil, err
+				}
 			}
 			relations = append(relations, relation)
 			continue
 		}
 		if targetType == core.RelationTargetDocument {
-			if err := s.checkDocumentRelation(ctx, access, field, targetID); err != nil {
-				return nil, err
+			if !alreadyChecked {
+				if err := s.checkDocumentRelation(ctx, access, field, targetID); err != nil {
+					return nil, err
+				}
 			}
 			relations = append(relations, relation)
 			continue
@@ -1951,24 +2105,26 @@ func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAcce
 		if targetType != core.RelationTargetObject {
 			return nil, fmt.Errorf("%w: ungültiger Relationstyp %q", core.ErrInvalid, targetType)
 		}
-		target, err := s.objects.Get(ctx, targetID)
-		if err != nil {
-			return nil, fmt.Errorf("load relation target %d in field %q: %w", targetID, field.Name, err)
-		}
-		if target == nil || target.Type != core.ObjectTypeObject || target.ClassID == nil {
-			return nil, fmt.Errorf("%w: Objekt %d in Feld %q existiert nicht", core.ErrInvalid, targetID, field.Name)
-		}
-		if err := requireRight(access, core.ElementObject, target.Path, core.RightView); err != nil {
-			return nil, err
-		}
-		if len(field.AllowedClasses) > 0 {
-			class, err := s.classes.Get(ctx, *target.ClassID)
+		if !alreadyChecked {
+			target, err := s.objects.Get(ctx, targetID)
 			if err != nil {
-				return nil, fmt.Errorf("load class of relation target %d: %w", targetID, err)
+				return nil, fmt.Errorf("load relation target %d in field %q: %w", targetID, field.Name, err)
 			}
+			if target == nil || target.Type != core.ObjectTypeObject || target.ClassID == nil {
+				return nil, fmt.Errorf("%w: Objekt %d in Feld %q existiert nicht", core.ErrInvalid, targetID, field.Name)
+			}
+			if err := requireRight(access, core.ElementObject, target.Path, core.RightView); err != nil {
+				return nil, err
+			}
+			if len(field.AllowedClasses) > 0 {
+				class, err := s.classes.Get(ctx, *target.ClassID)
+				if err != nil {
+					return nil, fmt.Errorf("load class of relation target %d: %w", targetID, err)
+				}
 
-			if class == nil || (!containsString(field.AllowedClasses, class.Name) && !containsString(field.AllowedClasses, class.Key)) {
-				return nil, fmt.Errorf("%w: Objekt %d in Feld %q hat keine erlaubte Klasse", core.ErrInvalid, targetID, field.Name)
+				if class == nil || (!containsString(field.AllowedClasses, class.Name) && !containsString(field.AllowedClasses, class.Key)) {
+					return nil, fmt.Errorf("%w: Objekt %d in Feld %q hat keine erlaubte Klasse", core.ErrInvalid, targetID, field.Name)
+				}
 			}
 		}
 		relations = append(relations, relation)
@@ -2123,6 +2279,9 @@ func parentPathOf(parent *core.Object) string {
 func validateKey(key string) error {
 	if key == "" || len(key) > 255 {
 		return fmt.Errorf("%w: object key must be 1 to 255 characters", core.ErrConflict)
+	}
+	if key == "." || key == ".." {
+		return fmt.Errorf("%w: object key must not be '.' or '..'", core.ErrConflict)
 	}
 	for i := 0; i < len(key); i++ {
 		if key[i] == '/' {

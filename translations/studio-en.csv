@@ -837,7 +837,7 @@ studio;selector.load_failed;Loading failed
 studio;selector.name_column;Name
 studio;selector.no_results;No assets found.
 studio;selector.object_folder_unavailable;Object folders cannot be selected.
-studio;selector.page_of;Page {{page}} of {{pages}} — {{total}} assets
+studio;selector.page_of;Page {page} of {pages} — {total} assets
 studio;selector.path_column;Path
 studio;selector.pick_asset;Select asset
 studio;selector.pick_element;Select element
@@ -1296,3 +1296,33 @@ studio;assets.share_message;Message (optional)
 studio;assets.share_send;Send
 studio;assets.share_sent;{count} notifications sent
 studio;assets.reload;Reload
+studio;versions.current;Current
+studio;versions.field;Field
+studio;versions.size;Size
+studio;versions.dimensions;Dimensions
+studio;versions.checksum;Checksum
+studio;objects.version_restored;Version {number} restored (new version {version}).
+studio;documents.editor_unavailable;Document editor is not available.
+studio;documents.target_area_unavailable;The target area is not available in the preview.
+studio;documents.link_open_failed;The link target could not be opened.
+studio;documents.link_select_failed;The link target could not be selected.
+studio;documents.image_select_failed;The image could not be selected.
+studio;documents.pdf_select_failed;The PDF could not be selected.
+studio;documents.video_select_failed;The video could not be selected.
+studio;documents.snippet_select_failed;The snippet could not be selected.
+studio;documents.element_select_failed;The element could not be selected.
+studio;documents.invalid_relation_value;Invalid stored relation.
+studio;documents.schedule_invalid_times;Please enter valid times.
+studio;documents.schedule_end_before_start;The end date must be after the start date.
+studio;assets.file_too_large;File too large ({size} MB, max. {max} MB).
+studio;workspace.invalid_plugin_route;Invalid plugin route.
+studio;assets.export_id;ID
+studio;assets.export_name;Name
+studio;assets.export_path;Path
+studio;assets.export_type;Type
+studio;assets.export_size;Size (bytes)
+studio;assets.export_changed;Modified
+studio;objects.export_id;ID
+studio;objects.export_key;Key
+studio;objects.export_class;Class
+studio;objects.export_published;Published
