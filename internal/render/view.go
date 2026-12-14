@@ -452,7 +452,13 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	if placeholder := v.optionString(options, "placeholder"); placeholder != "" {
 		attrs += ` data-tonkago-placeholder="` + template.HTMLEscapeString(placeholder) + `"`
 	}
-	rendered := v.types.Render(typeOf(kind), data, func(assetID string) string {
+	render := v.types.Render
+	if v.editmode {
+		// Templates branch on .editmode (e.g. multiselect select only
+		// in editmode, text publicly; checkbox enabled only there).
+		render = v.types.RenderEditable
+	}
+	rendered := render(typeOf(kind), data, func(assetID string) string {
 		return v.assetFor(assetID, "")
 	})
 	if !v.editmode {

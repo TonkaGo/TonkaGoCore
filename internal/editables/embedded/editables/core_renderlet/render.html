@@ -1,1 +1,1 @@
-{{ if or .document_id .object_id }}<div class="tonkago-renderlet" data-document-id="{{ .document_id }}" data-object-id="{{ .object_id }}"></div>{{ end }}
+{{ if .document_id }}Element #{{ .document_id }}{{ else if .object_id }}Element #{{ .object_id }}{{ end }}
