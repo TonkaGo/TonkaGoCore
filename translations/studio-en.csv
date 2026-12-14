@@ -1277,3 +1277,22 @@ studio;assets.version_kind_restore;Restore
 studio;assets.version_kind_replace;Replacement
 studio;assets.version_kind_copy;Copy
 studio;assets.restore_version_confirm;Restore version {number} as the new current version?
+studio;error_boundary.title;Something went wrong
+studio;error_boundary.message;Sorry, something went wrong. Please try again.
+studio;error_boundary.retry;Try again
+studio;assets.upload_all_done;{count} files uploaded
+studio;assets.upload_some_failed;{count} of {total} uploads failed
+studio;assets.upload_cancelled;Upload cancelled
+studio;assets.upload_background_hint;The upload continues in the background — you can keep working. Progress stays visible above the asset navigation.
+studio;assets.upload_background_close;Continue in background
+studio;assets.delete_force_hint;This asset (or something in the folder) is still referenced by other elements. Delete anyway? Existing references will be removed (restorable from the recycle bin).
+studio;assets.upload_new_version;Upload new version
+studio;assets.version_uploaded;New version uploaded
+studio;assets.clear_thumbnails;Clear preview images
+studio;assets.thumbnails_cleared;Preview images cleared
+studio;assets.share_via_notification;Share via notification
+studio;assets.share_recipients_hint;Usernames separated by commas
+studio;assets.share_message;Message (optional)
+studio;assets.share_send;Send
+studio;assets.share_sent;{count} notifications sent
+studio;assets.reload;Reload
