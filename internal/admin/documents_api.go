@@ -307,9 +307,18 @@ func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
 		if template == "" {
 			template = "site/pages/default.html"
 		}
+		areas := service.TemplateAreas(template)
+		if !service.TemplateAreasRegistered(template) {
+			// Templates outside the hardcoded registry (custom
+			// project templates) derive their areas from their
+			// .Editable.Area placements, like ReferenceCMS templates do.
+			if parsed := service.TemplateAreasFromDirs([]string{state.Config.ThemesDir}, template); len(parsed) > 0 {
+				areas = parsed
+			}
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"template": template,
-			"areas":    service.TemplateAreas(template),
+			"areas":    areas,
 		})
 	}
 }
