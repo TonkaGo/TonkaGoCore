@@ -14,6 +14,125 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Vorfall 14.12.2026: DB-Verlust durch fremde KI, Wiederherstellung,
+  Schutzschichten + Root-ID 1 (diese Sitzung):** Eine parallele KI
+  hat heute beim Testen neuer Setup-Skripte die Dev-Volumes gelöscht
+  (Volumen 10:28 CET neu erstellt; Dev-DB mit 270+ Dokumenten/
+  1000+ Objekten und die Asset-Dateien verloren). Wiederherstellung
+  aus `var/backups/pre-site-restructure.sql` (11.12.: 38 Dokumente,
+  416 Objekte, 4 User; danach Goose 47–56 angewendet); die heutige
+  Frisch-DB ist als `backups/pre-repair-fresh-20261214_121006.sql`
+  gesichert. **Schutz:** Compose-Volumes sind `external`
+  (`docker-compose.yml`; `scripts/dev.sh` legt sie idempotent an) —
+  `down -v` löscht sie nicht mehr; `opencode.json` verbietet
+  `down -v`/`volume rm`/`DROP DATABASE` u. ä. für KI-Sitzungen
+  (nach OpenCode-Neustart wirksam); Arbeitsregel 14. Repariert:
+  Baum-Filter auf Startseiten entfernt (Startseiten bleiben
+  Baumknoten mit Home-Icon, Sperren/Entsperren vorhanden, Löschen
+  deaktiviert + Server-Guard), Publish-Label auf den vorhandenen
+  Katalogschlüssel zurück, ErrorBoundary gehärtet (`error_boundary.*`
+  in 5 Katalogen, keine Fehlerdetails im UI), Asset-Fehler-Platzhalter
+  `AssetErrorPlaceholder` (`error`-Icon aus dem Subset) in
+  Thumb/Video/Vorschau/Crop/Versionen/Bild-Dialog mit Tests (144
+  Studio-Tests); Lade-Platzhalter (pulsierend) überbrücken jetzt
+  die Zeit bis Thumbnail/Poster fertig ist. Heutige Junk-Dateien
+  entfernt (Setup-Skripte,
+  `0057_create_homepage.sql` mit `setval`-Reset, Doku-Duplikate,
+  `temp_editables.sql`); `.gitignore` ohne `*.sql` (nur `/backups/`).
+  **Root-ID-Tausch:** Im Restore war die Root ID 11, `/home/de`
+  ID 1 — auf User-Entscheidung getauscht (Root jetzt ID 1,
+  `/home/de` ID 11; Transaktion über FK-/polymorphe-/Relations-
+  Tabellen mit Temp-ID, Backup
+  `backups/pre-id-swap-20261214_123126.sql`, Sequenz 256, Zählungen
+  gespiegelt verifiziert, `/` und `/home/de` 200). Admin-Passwort
+  auf User-Wunsch neu gesetzt und Login verifiziert (nach 5
+  Fehlversuchen greift die 5-Minuten-Lock-Sperre des Rate-Limiters).
+  Offen/verloren: Asset-Dateien vom 11.12. (13 Assets nur als
+  DB-Zeilen vorhanden, Platzhalter greift jetzt) und der DB-Stand
+  12.–14.12. (nur Dumps vom 10./11.12. vorhanden). Suchindex per
+  Admin-API neu aufgebaut (482 Elemente). **Root-Struktur final:**
+  ID 1 (Schlüssel `start`, gesperrt) ist die alleinige Standard-Root
+  und zugleich der aufklappbare `tree-main-node` (Kinder darunter,
+  keine doppelte Knotenzeile; nur diese eine Root wird aus der
+  Wurzelliste gefiltert); Site 2 („home“, test.ch, Root `/home`) als
+  separate Home-Website wiederhergestellt — „Startseite bearbeiten“
+  (Domains/404) steht am Hauptknoten und am Dokumentknoten.
+  **Erstinstallation:** Der `0001`-Seed legt die Root-Seite jetzt
+  fix mit ID 1 an (expliziter Insert + `setval`, an Wegwerf-DB
+  verifiziert: nächste Dokument-ID ist 2). **Uploads:** Ordner-
+  Lookup an der Wurzel gefixt (`listRootAssets` statt
+  `parent_id=0`-400 — das war der „Demo Gallery konnte nicht
+  angelegt werden“-Abbruch beim ersten Unterordner-Datei), Segment-
+  Cache je Pfadpräfix, Hintergrund-Upload mit Sidebar-Panel +
+  minimierbarem Modal + Abschluss-Toast + Abbrechen
+  (AbortController), Chunk-Upload 64–256 MiB (DELETE-Session-
+  Endpoint + 24h-Sweep gegen Reste, Kompensation beim
+  Version-Insert), Refresh pro fertiger Datei; E2E direkt/gechunkt/
+  cancel verifiziert. **GB-Uploads/Resume:** Chunk-Protokoll mit
+  Status-Endpoint, Per-Chunk-SHA-256 + Sidecar-Verifikation,
+  Lücken-/Größenprüfung beim Finalize (Session bleibt für Resume
+  erhalten), Assemble-Temp unter `data/cache` (wird immer entfernt,
+  vorher Leak im OS-Temp), Kappe 10 GiB, Streaming im
+  `Upload`-Service statt RAM-Puffer (SVG-Ausnahme 64 MiB); Frontend
+  mit Retry/Backoff je Chunk, localStorage-Session (Resume nach
+  Abbruch/Neustart, 24h-Server-Sweep), Abbrechen = Session-DELETE —
+  E2E mit 70-MiB-Datei (Abbruch→Resume→Hash-Abgleich) verifiziert;
+  das Video aus dem gemeldeten Ordner-Fehler danach erfolgreich
+  hochgeladen. Demo-Editable-Typen (`core/video|pdf|snippet|renderlet|
+  checkbox|date|numeric|multiselect|relation|relations`) sind jetzt als
+  eingebettete Core-Typen im Binary (`internal/editables/embedded/editables/`;
+  Loader-Key-Pattern erlaubt Slash-Segmente) — vorher nur Volume-Kopien
+  unter `/data/editables`, beim Volume-Verlust am 14.12. unwiederbringlich
+  verloren, weil sie in keinem Repo (Core/Studio/Skeleton) je committet
+  waren (Git-Historie: 0 Treffer; das Test-Template im Skeleton und die
+  Editor-Branches im Studio sind committet und existieren weiter). Die
+  Templates rendern nur Inhalt (ohne Inline-CSS/Dropzone-HTML); Dropzones,
+  Menüs und Widgets baut das Studio selbst (`IframeLayoutEditor`), das
+  ID-Seeding für Snippet/Renderlet im Renderpfad nachgezogen. Live
+  verifiziert: Vorschau Dokument 3 mit allen 10 Typ-Markern, öffentlich
+  ohne Dropzones; Go-Tests (editables/render), Studio-Typecheck/144
+  Tests/Build grün (Core `1f2fa90`, Studio `a6270d6`, beide gepusht; Multiselect-`data-tonkago-values` + Relation-`data-tonkago-data`-Seeding nachgezogen). Ersetzen läuft über denselben Chunk-Stream
+  (`replace_id` im Finalize, Resume inklusive; `ReplaceFile`
+  gestreamt wie `Upload`, SVG-Sanitisierung auch beim Ersetzen).
+  **Video-Poster:** Default-Config `poster` per
+  Migration 0057 geseedet (vorher 0 Configs — nie gerendert),
+  Replace/RestoreVersion invalidiert Renditionen (E2E verifiziert);
+  **Downloads:** Configs je Asset-Typ gefiltert (Bild→Image-Thumbs,
+  Video→Renditions, sonst nur Original); **Löschen:** Force-
+  Rückfrage bei referenzierten Assets in Baum/Tab/Grid
+  (`delete_force_hint` ×5), fehlende Datei blockiert Löschen nie
+  (Content jetzt 404 statt 500); **Orphan-Cleanup:**
+  `tonkago assets cleanup-orphans` (Dry-Run default, `--apply`
+  löscht Blob-/Rendition-/Thumb-Leichen + Chunk-Sessions; einmal
+  angewendet: 16 Dateien, 73,7 MB). **Sicherheit
+  (Audit-Nachprüfung):** Redirect-Ziele nur lokal (Open-Redirect-
+  Fix + Runtime-Guard im Web-Router), JSON-Body-Limit 16 MiB in
+  `decodeJSON`, Dev-Secrets rotiert (Session/DB/Shop, Login
+  verifiziert). **Studio-Feinschliff:** Asset-Grid mit Baum-
+  Kontextmenü, Fehlerlog-Icon nur bei Fehlern, Profil-Speichern
+  schließt Modal + Toast, letzter nativer `window.prompt` durch
+  `uiPrompt` ersetzt; Toasts landen im sichtbaren Editor-Host
+  (versteckte Tabs übersprungen, über Modalen) — tote Inline-
+  Error-States (AutoSave/Brick) auf Toasts umgestellt. Mehr-Punkt
+  (⋯) an allen Baumzeilen + Grid
+  mit denselben Menüs (`TreeContextMenu`); neue Asset-Punkte: Neue
+  Version hochladen, Vorschaubilder löschen (`DELETE
+  /assets/{id}/thumbnails`), Über Benachrichtigungen teilen (`POST
+  /assets/{id}/share`); Asset-Grid mit ID-Spalte; Asset-Footer mit
+  Reload-Button (wie Dokumente) + `AssetMoreMenu` (gleiche
+  `document-more-*`-Klassen wie `DocumentMoreMenu`, Popover öffnet
+  nach oben) mit Umbenennen/Löschen/Neue Version hochladen/
+  Herunterladen/Vorschaubilder löschen/Teilen.
+  **Render-Degradierung:** Fehlende Asset-Referenzen verhalten
+  sich wie leere Editables (öffentlich leer ohne Fehlertext, im
+  Studio Dropzone + Hinweis „Datei nicht mehr vorhanden“ zum
+  Wiederbefüllen; VideoThumbnail degradiert ebenfalls leer statt
+  500; Doc 2 `/home/en` danach öffentlich 200). DB-Suite wieder grün (Seed-Anpassung im
+  Slash-Root-Test, Legacy-Zähler 25 mit 0057).
+  Verifiziert: gofmt/vet, Go-Tests (DB-Suite EXIT 0),
+  Studio-Typecheck/144 Tests/Build, Skeleton-Binary gebaut,
+  Instanz via `scripts/dev.sh` auf 8080 (healthz/admin/root 200).
+
 - **Bild-Editor komplett (diese Sitzung):** Der Asset-Tab hat
   jetzt den ReferenceCMS-artigen **Bild-bearbeiten**-Bereich: Drehen
   (90° links/rechts, 180°, Reset; CSS-Vorschau), per Ziehen
@@ -2484,3 +2603,14 @@ TONKAGO_BASE=http://127.0.0.1:8080 TONKAGO_USER=admin \
     - **STOP-Signal:** Bei Verdacht auf Schleife sofort anhalten,
       letzten erfolgreichen Schritt und nächsten Schritt in Text
       melden, dann genau eine kleine Aktion ausführen.
+14. **Kein Datenverlust durch KI-Befehle (verbindlich, Vorfall
+    14.12.2026):** Niemals `docker compose down -v`,
+    `docker volume rm`/prune, `docker system prune`,
+    `DROP DATABASE`/`DROP TABLE` oder `pg_restore --clean`
+    ausführen — auch nicht „zum Testen“ von Setup-Skripten. Die
+    Compose-Volumes sind external und bleiben es. Vor jedem
+    DB-Eingriff (Restore, ID-Umbau, Datenmigration) liegt ein
+    frischer `pg_dump` in `backups/`; danach Zählung/Sequenzen
+    gegen den Ausgangszustand abgleichen. Setup-/Installations-
+    flows werden an einer Wegwerf-DB (Throwaway-Postgres) getestet,
+    nie an der Dev-Instanz.
