@@ -137,6 +137,32 @@ func (r *Assets) ListRoots(ctx context.Context) ([]core.Asset, error) {
 	return assets, nil
 }
 
+// ReferencedStorageKeys lists every storage key still referenced
+// by assets, their versions, video renditions and posters (the
+// complement on disk is orphaned — see the cleanup-orphans command).
+func (r *Assets) ReferencedStorageKeys(ctx context.Context) ([]string, error) {
+	rows, err := r.queries.ListReferencedStorageKeys(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	keys := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row != nil && *row != "" {
+			keys = append(keys, *row)
+		}
+	}
+	return keys, nil
+}
+
+// AllAssetIDs lists the ids of all asset rows (roots and children).
+func (r *Assets) AllAssetIDs(ctx context.Context) ([]int64, error) {
+	ids, err := r.queries.ListAssetIDs(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return ids, nil
+}
+
 // applyAssetChildCounts fills the ChildCount of the listed assets.
 func applyAssetChildCounts(assets []core.Asset, counts map[int64]int) {
 	for i := range assets {

@@ -107,3 +107,15 @@ SELECT (
     WHERE d.link_asset_id = sqlc.arg('asset_id')::bigint AND d.published
   )
 )::boolean;
+
+-- name: ListReferencedStorageKeys :many
+-- Every storage key still referenced by the CMS (assets, their
+-- versions, video renditions and posters) — the complement on disk
+-- is orphaned and removable by the manual cleanup command.
+SELECT storage_key FROM assets WHERE storage_key <> ''
+UNION ALL SELECT storage_key FROM asset_versions WHERE storage_key <> ''
+UNION ALL SELECT storage_key FROM video_renditions WHERE storage_key <> ''
+UNION ALL SELECT poster_key FROM video_renditions WHERE poster_key <> '';
+
+-- name: ListAssetIDs :many
+SELECT id FROM assets ORDER BY id;

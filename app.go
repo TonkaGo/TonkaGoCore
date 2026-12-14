@@ -16,6 +16,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -56,6 +58,7 @@ Usage:
   tonkago user list
   tonkago cache clear
   tonkago translations install [--overwrite]
+  tonkago assets cleanup-orphans [--apply]
 
 Passwords are read from TONKAGO_USER_PASSWORD, never from arguments.`
 
@@ -88,6 +91,11 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		return migrate(context.Background(), stdout)
 	case "user":
 		return userCommand(context.Background(), args[1:], stdout)
+	case "assets":
+		if len(args) > 1 && args[1] == "cleanup-orphans" {
+			return assetsCleanupOrphans(context.Background(), args[2:], stdout)
+		}
+		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	case "cache":
 		if len(args) > 1 && args[1] == "clear" {
 			return cacheClear(context.Background(), stdout)
@@ -121,6 +129,196 @@ func cacheClear(ctx context.Context, stdout io.Writer) error {
 		return err
 	}
 	_, _ = fmt.Fprintln(stdout, "cache cleared")
+	return nil
+}
+
+// assetsCleanupOrphans removes files on disk that no asset references
+// any more (orphaned storage blobs, stale video renditions and
+// thumbnails of deleted assets, abandoned chunk-upload sessions and
+// assemble temp files). It is a MANUAL maintenance command: without
+// --apply it only lists what would be deleted (dry-run), so nothing
+// disappears automatically. Files that match no known layout are
+// counted as unclassified and never touched.
+func assetsCleanupOrphans(ctx context.Context, args []string, stdout io.Writer) error {
+	apply := false
+	for _, arg := range args {
+		switch arg {
+		case "--apply":
+			apply = true
+		default:
+			return fmt.Errorf("unknown flag: %s\n\n%s", arg, helpText)
+		}
+	}
+	dbConfig, err := service.LoadDatabaseConfig()
+	if err != nil {
+		return err
+	}
+	pool, err := store.Connect(ctx, dbConfig.URL, int32(dbConfig.MaxConnections))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	dataDir := os.Getenv("TONKAGO_DATA_DIR")
+	if dataDir == "" {
+		dataDir = "./var"
+	}
+	assets := store.NewAssets(pool, sqlc.New(pool))
+	keys, err := assets.ReferencedStorageKeys(ctx)
+	if err != nil {
+		return err
+	}
+	referenced := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		referenced[key] = true
+	}
+	ids, err := assets.AllAssetIDs(ctx)
+	if err != nil {
+		return err
+	}
+	assetIDs := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		assetIDs[id] = true
+	}
+
+	type orphan struct {
+		path  string
+		size  int64
+		group string
+	}
+	var orphans []orphan
+	unclassified := 0
+	blobPattern := regexp.MustCompile(`^[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{64}\.[a-z0-9]+$`)
+
+	storageRoot := filepath.Join(dataDir, "storage")
+	walkErr := filepath.WalkDir(storageRoot, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			if path == storageRoot {
+				return err
+			}
+			return nil
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(storageRoot, path)
+		if err != nil {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		var size int64
+		if info, err := entry.Info(); err == nil {
+			size = info.Size()
+		}
+		switch {
+		case referenced[rel]:
+			// Still in use.
+		case strings.HasPrefix(rel, "video-thumbs/"):
+			orphans = append(orphans, orphan{path: path, size: size, group: "video-renditions"})
+		case strings.HasPrefix(rel, "thumbs/"):
+			parts := strings.Split(rel, "/")
+			owner, parseErr := strconv.ParseInt(parts[1], 10, 64)
+			if parseErr == nil && !assetIDs[owner] {
+				orphans = append(orphans, orphan{path: path, size: size, group: "thumbs-of-deleted-assets"})
+			} else if parseErr != nil {
+				unclassified++
+			}
+		case blobPattern.MatchString(rel):
+			orphans = append(orphans, orphan{path: path, size: size, group: "storage-blobs"})
+		default:
+			unclassified++
+		}
+		return nil
+	})
+	if walkErr != nil {
+		return fmt.Errorf("walk storage: %w", walkErr)
+	}
+
+	// Abandoned chunk sessions and assemble temp files under cache/.
+	cacheDir := filepath.Join(dataDir, "cache")
+	if sessions, err := os.ReadDir(filepath.Join(cacheDir, "chunks")); err == nil {
+		for _, session := range sessions {
+			if !session.IsDir() {
+				continue
+			}
+			dirPath := filepath.Join(cacheDir, "chunks", session.Name())
+			var size int64
+			_ = filepath.WalkDir(dirPath, func(path string, entry fs.DirEntry, err error) error {
+				if err == nil && !entry.IsDir() {
+					if info, err := entry.Info(); err == nil {
+						size += info.Size()
+					}
+				}
+				return nil
+			})
+			orphans = append(orphans, orphan{path: dirPath, size: size, group: "chunk-sessions"})
+		}
+	}
+	if entries, err := os.ReadDir(cacheDir); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasPrefix(entry.Name(), "assemble-") {
+				continue
+			}
+			var size int64
+			if info, err := entry.Info(); err == nil {
+				size = info.Size()
+			}
+			orphans = append(orphans, orphan{path: filepath.Join(cacheDir, entry.Name()), size: size, group: "assemble-temps"})
+		}
+	}
+
+	groups := []string{"storage-blobs", "video-renditions", "thumbs-of-deleted-assets", "chunk-sessions", "assemble-temps"}
+	mode := "dry-run (nichts gelöscht, mit --apply ausführen)"
+	if apply {
+		mode = "apply"
+	}
+	_, _ = fmt.Fprintf(stdout, "orphan cleanup [%s] data=%s\n", mode, dataDir)
+	var totalBytes int64
+	for _, group := range groups {
+		count := 0
+		var bytes int64
+		for _, entry := range orphans {
+			if entry.group == group {
+				count++
+				bytes += entry.size
+			}
+		}
+		if count > 0 {
+			_, _ = fmt.Fprintf(stdout, "  %s: %d, %d bytes\n", group, count, bytes)
+			totalBytes += bytes
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "  unclassified (never deleted): %d files\n", unclassified)
+	shown := 0
+	for _, entry := range orphans {
+		if shown >= 20 {
+			_, _ = fmt.Fprintf(stdout, "  ... und %d weitere\n", len(orphans)-shown)
+			break
+		}
+		_, _ = fmt.Fprintf(stdout, "  %s (%s, %d bytes)\n", entry.path, entry.group, entry.size)
+		shown++
+	}
+	if !apply {
+		_, _ = fmt.Fprintln(stdout, "Dry-Run: nichts gelöscht. Mit --apply werden die oben gelisteten Dateien entfernt.")
+		return nil
+	}
+	failures := 0
+	for _, entry := range orphans {
+		var err error
+		if entry.group == "chunk-sessions" {
+			err = os.RemoveAll(entry.path)
+		} else {
+			err = os.Remove(entry.path)
+		}
+		if err != nil {
+			failures++
+			_, _ = fmt.Fprintf(stdout, "failed to remove %s: %v\n", entry.path, err)
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "cleanup done: %d removed (%d bytes), %d failures\n", len(orphans)-failures, totalBytes, failures)
+	if failures > 0 {
+		return fmt.Errorf("cleanup-orphans: %d removals failed", failures)
+	}
 	return nil
 }
 
@@ -547,6 +745,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	state.Roles = store.NewRoles(queries)
 	auth.SetRateLimiter(service.NewLoginRateLimiter(queries))
 	state.Notifications = service.NewNotificationsService(store.NewNotifications(queries))
+	assets.SetSharing(state.Notifications, store.NewUsers(queries))
 	workflowDefinitions, err := service.LoadWorkflowDefinitions(config.WorkflowsFile)
 	if err != nil {
 		return fmt.Errorf("loading workflows: %w", err)

@@ -1,8 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -27,6 +29,7 @@ type AssetBinaryStore interface {
 	SaveKey(ctx context.Context, key string, r io.Reader) error
 	SaveKeyWithChecksum(ctx context.Context, key string, r io.Reader) (string, int64, error)
 	Open(ctx context.Context, key string) (io.ReadCloser, error)
+	DeletePrefix(ctx context.Context, prefix string) error
 }
 
 // AssetTreeStore is the asset persistence the service needs.
@@ -68,14 +71,54 @@ type AssetVersionsStore interface {
 // new versions, restore from the recycle bin and deletion with usage
 // check.
 type AssetService struct {
-	assets    AssetTreeStore
-	versions  AssetVersionsStore
-	binary    AssetBinaryStore
-	emit      func(events.Event)
-	extras    extrasCleaner
-	workflows extrasCleaner
-	recycle   recycleBinWriter
-	hooks     hookRunner
+	assets     AssetTreeStore
+	versions   AssetVersionsStore
+	binary     AssetBinaryStore
+	emit       func(events.Event)
+	extras     extrasCleaner
+	workflows  extrasCleaner
+	recycle    recycleBinWriter
+	hooks      hookRunner
+	renditions renditionCleaner
+	notifier   assetNotifier
+	userLookup assetUserLookup
+}
+
+// renditionCleaner drops the derived renditions (poster frames and
+// transcodes) of an asset whose file content changed.
+type renditionCleaner interface {
+	DeleteRenditionsForAsset(ctx context.Context, assetID int64) error
+}
+
+// SetRenditionCleaner wires the video-rendition cleanup (optional).
+func (s *AssetService) SetRenditionCleaner(clean renditionCleaner) {
+	s.renditions = clean
+}
+
+// assetNotifier inserts an inbox notification for one user (the
+// notifications service in production wiring).
+type assetNotifier interface {
+	Notify(ctx context.Context, userID int64, title, body, kind string) (core.Notification, error)
+}
+
+// assetUserLookup resolves a username to its user row (sharing).
+type assetUserLookup interface {
+	FindByUsername(ctx context.Context, username string) (*core.User, error)
+}
+
+// SetSharing wires the notification sharing dependencies (optional;
+// without them ShareAsset reports unavailable).
+func (s *AssetService) SetSharing(notifier assetNotifier, lookup assetUserLookup) {
+	s.notifier = notifier
+	s.userLookup = lookup
+}
+
+// clearRenditions removes stale video renditions after a file
+// replace/restore; previews regenerate lazily on next request.
+func (s *AssetService) clearRenditions(ctx context.Context, assetID int64) {
+	if s.renditions != nil {
+		_ = s.renditions.DeleteRenditionsForAsset(ctx, assetID)
+	}
 }
 
 // SetHooks wires the lifecycle hook registry (optional).
@@ -263,6 +306,9 @@ func (s *AssetService) OpenContent(ctx context.Context, access core.UserAccess, 
 	}
 	reader, err := s.binary.Open(ctx, asset.StorageKey)
 	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			return core.Asset{}, nil, core.ErrNotFound
+		}
 		return core.Asset{}, nil, err
 	}
 	return *asset, reader, nil
@@ -290,6 +336,9 @@ func (s *AssetService) OpenContentPublic(ctx context.Context, id int64) (core.As
 	}
 	reader, err := s.binary.Open(ctx, asset.StorageKey)
 	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			return core.Asset{}, nil, core.ErrNotFound
+		}
 		return core.Asset{}, nil, err
 	}
 	return *asset, reader, nil
@@ -397,6 +446,53 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 // Upload stores a file and creates the asset with its first version. The
 // MIME type is detected from the content, not from the filename.
 // Executable and script files are refused to prevent code injection.
+// prepareUploadStream validates upload content and returns the
+// stream to persist. Type detection and the content checks only
+// need the head of the file (magic bytes + the first 8 KiB of
+// text); everything else streams straight to storage, so chunked
+// multi-GB uploads never sit in memory. SVG is the exception:
+// sanitizing needs the whole document, buffered with a 64 MiB
+// guard. head carries the bytes the checks ran on (image
+// dimensions for raster images).
+func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head []byte, mimeType string, svgWidth, svgHeight *int32, err error) {
+	if strings.EqualFold(ext, "svg") {
+		buffered, err := io.ReadAll(io.LimitReader(content, 64<<20+1))
+		if err != nil {
+			return nil, nil, "", nil, nil, fmt.Errorf("read upload: %w", err)
+		}
+		if len(buffered) == 0 {
+			return nil, nil, "", nil, nil, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
+		}
+		if len(buffered) > 64<<20 {
+			return nil, nil, "", nil, nil, &ValidationError{Message: "SVG-Datei zu groß (max. 64 MiB).", Fields: map[string][]string{"file": {"too_large"}}}
+		}
+		sanitized, width, height, err := imaging.SanitizeSVG(buffered)
+		if err != nil {
+			return nil, nil, "", nil, nil, &ValidationError{Message: "Ungültige oder unsichere SVG-Datei.", Fields: map[string][]string{"file": {"invalid_svg"}}}
+		}
+		mimeType = "image/svg+xml"
+		if err := validateUploadContent(sanitized, mimeType); err != nil {
+			return nil, nil, "", nil, nil, err
+		}
+		return bytes.NewReader(sanitized), sanitized, mimeType, &width, &height, nil
+	}
+	headBuf, err := io.ReadAll(io.LimitReader(content, 1<<20))
+	if err != nil {
+		return nil, nil, "", nil, nil, fmt.Errorf("read upload: %w", err)
+	}
+	if len(headBuf) == 0 {
+		return nil, nil, "", nil, nil, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
+	}
+	mimeType = http.DetectContentType(headBuf)
+	if strings.HasPrefix(mimeType, "text/html") {
+		return nil, nil, "", nil, nil, &ValidationError{Message: "HTML-Dateien dürfen nicht hochgeladen werden.", Fields: map[string][]string{"file": {"blocked_content"}}}
+	}
+	if err := validateUploadContent(headBuf, mimeType); err != nil {
+		return nil, nil, "", nil, nil, err
+	}
+	return io.MultiReader(bytes.NewReader(headBuf), content), headBuf, mimeType, nil, nil, nil
+}
+
 func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userID int64, parentID *int64, filename string, content io.Reader) (core.Asset, error) {
 	if !access.HasPermission(PermissionAssetsUpload) {
 		return core.Asset{}, core.ErrForbidden
@@ -426,44 +522,23 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 		return core.Asset{}, err
 	}
 
-	// Buffer the content to detect the type before writing; uploads are
-	// limited by the handler (multipart memory + max bytes).
-	buffered, err := io.ReadAll(content)
+	ext := filenameExtension(filename)
+	stream, head, mimeType, svgWidth, svgHeight, err := prepareUploadStream(content, ext)
 	if err != nil {
-		return core.Asset{}, fmt.Errorf("read upload: %w", err)
-	}
-	mimeType := http.DetectContentType(buffered)
-	if len(buffered) == 0 {
-		return core.Asset{}, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
-	}
-	var svgWidth, svgHeight *int32
-	if strings.EqualFold(filenameExtension(filename), "svg") {
-		sanitized, width, height, err := imaging.SanitizeSVG(buffered)
-		if err != nil {
-			return core.Asset{}, &ValidationError{Message: "Ungültige oder unsichere SVG-Datei.", Fields: map[string][]string{"file": {"invalid_svg"}}}
-		}
-		buffered = sanitized
-		mimeType = "image/svg+xml"
-		svgWidth, svgHeight = &width, &height
-	}
-	if strings.HasPrefix(mimeType, "text/html") {
-		return core.Asset{}, &ValidationError{Message: "HTML-Dateien dürfen nicht hochgeladen werden.", Fields: map[string][]string{"file": {"blocked_content"}}}
-	}
-	if err := validateUploadContent(buffered, mimeType); err != nil {
 		return core.Asset{}, err
 	}
 
-	ext := filenameExtension(filename)
-	checksum, size, err := s.binary.Save(ctx, strings.NewReader(string(buffered)), ext)
+	checksum, size, err := s.binary.Save(ctx, stream, ext)
 	if err != nil {
 		return core.Asset{}, err
 	}
 	assetType := classifyAsset(mimeType, filename)
 	var width, height *int32
 	if assetType == core.AssetTypeImage {
-		width, height = imageSize(buffered)
 		if svgWidth != nil {
 			width, height = svgWidth, svgHeight
+		} else {
+			width, height = imageSize(head)
 		}
 	}
 	storageKey := storageKeyFor(checksum, ext)
@@ -486,6 +561,11 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 		return core.Asset{}, err
 	}
 	if err := s.versions.InsertAssetVersion(ctx, asset.ID, 1, "upload", checksum, storageKey, size, width, height, &userID, asset.Metadata); err != nil {
+		// No remnant: an asset row without its initial version is
+		// broken, so remove the just-created row again. The
+		// content-addressed blob stays (other assets may share the
+		// checksum).
+		_ = s.assets.Delete(ctx, asset.ID)
 		return core.Asset{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeAssetUploaded, Kind: events.KindAsset, ID: asset.ID})
@@ -600,6 +680,7 @@ func (s *AssetService) RestoreVersion(ctx context.Context, access core.UserAcces
 	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "restore", checksum, storageKey, size, version.Width, version.Height, &userID, asset.Metadata); err != nil {
 		return core.Asset{}, err
 	}
+	s.clearRenditions(ctx, id)
 	return updated, nil
 }
 
@@ -817,6 +898,76 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 		runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, access.UserID)
 	}
 	return nil
+}
+
+// ClearThumbnails deletes the generated preview images of an asset
+// (image thumbnail cache, or video renditions + posters) so they
+// regenerate from the current file on the next request. Needs the
+// save right; folders and other types have no thumbnails.
+func (s *AssetService) ClearThumbnails(ctx context.Context, access core.UserAccess, id int64) error {
+	asset, err := s.Get(ctx, access, id)
+	if err != nil {
+		return err
+	}
+	if asset == nil {
+		return core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
+		return err
+	}
+	switch asset.Type {
+	case core.AssetTypeImage:
+		return s.binary.DeletePrefix(ctx, fmt.Sprintf("thumbs/%d/", id))
+	case core.AssetTypeVideo:
+		s.clearRenditions(ctx, id)
+		return s.binary.DeletePrefix(ctx, fmt.Sprintf("video-thumbs/%d/", id))
+	default:
+		return fmt.Errorf("%w: nur Bilder und Videos haben Vorschaubilder", core.ErrConflict)
+	}
+}
+
+// ShareAsset sends inbox notifications about an asset to the named
+// users (editor-style "share via notification"). The caller needs
+// the view right on the asset (enforced by Get); recipients still
+// need their own rights to open it. Unknown usernames are reported
+// as missing instead of failing the whole share.
+func (s *AssetService) ShareAsset(ctx context.Context, access core.UserAccess, assetID int64, usernames []string, message string) (sent int, missing []string, err error) {
+	if s.notifier == nil || s.userLookup == nil {
+		return 0, nil, fmt.Errorf("sharing unavailable")
+	}
+	asset, err := s.Get(ctx, access, assetID)
+	if err != nil {
+		return 0, nil, err
+	}
+	if asset == nil {
+		return 0, nil, core.ErrNotFound
+	}
+	body := asset.Path
+	if trimmed := strings.TrimSpace(message); trimmed != "" {
+		if runes := []rune(trimmed); len(runes) > 2000 {
+			trimmed = string(runes[:2000])
+		}
+		body += "\n\n" + trimmed
+	}
+	for _, username := range usernames {
+		username = strings.TrimSpace(username)
+		if username == "" {
+			continue
+		}
+		user, lookupErr := s.userLookup.FindByUsername(ctx, username)
+		if lookupErr != nil || user == nil {
+			missing = append(missing, username)
+			continue
+		}
+		if user.ID == access.UserID {
+			continue
+		}
+		if _, notifyErr := s.notifier.Notify(ctx, user.ID, asset.Filename, body, "asset_shared"); notifyErr != nil {
+			return sent, missing, notifyErr
+		}
+		sent++
+	}
+	return sent, missing, nil
 }
 
 // Copy duplicates an asset (including the whole subtree below a

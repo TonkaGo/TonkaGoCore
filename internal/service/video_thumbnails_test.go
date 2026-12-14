@@ -74,6 +74,7 @@ func (s *videoBinaryStub) SaveKeyWithChecksum(_ context.Context, key string, r i
 	s.data[key] = string(b)
 	return "abc", int64(len(b)), nil
 }
+func (s *videoBinaryStub) DeletePrefix(_ context.Context, _ string) error { return nil }
 func (s *videoBinaryStub) Open(_ context.Context, key string) (io.ReadCloser, error) {
 	if v, ok := s.data[key]; ok {
 		return io.NopCloser(strings.NewReader(v)), nil
