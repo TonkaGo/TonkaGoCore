@@ -1,0 +1,18 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "bash": {
+      "*": "allow",
+      "*down -v*": "deny",
+      "*down --volumes*": "deny",
+      "*volume rm*": "deny",
+      "*volume prune*": "deny",
+      "*system prune*": "deny",
+      "*DROP DATABASE*": "deny",
+      "*drop database*": "deny",
+      "*DROP TABLE*": "deny",
+      "*drop table*": "deny",
+      "*pg_restore*--clean*": "deny"
+    }
+  }
+}

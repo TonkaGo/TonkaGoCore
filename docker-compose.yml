@@ -1,5 +1,9 @@
 name: tonkago
 
+# WARNING: Never use 'docker compose down -v' as it deletes all data!
+# Use 'docker compose down' to stop services while keeping data.
+# Backup/restore: see docs/deployment.md (pg_dump pg_restore).
+
 services:
   postgres:
     image: postgres:16-bookworm
@@ -108,9 +112,24 @@ services:
       retries: 5
       start_period: 15s
     restart: unless-stopped
+    # Note: on a fresh database, install the studio catalogs once:
+    # docker compose exec tonkago /app/tonkago translations install
 
 volumes:
+  # External volumes are NOT removed by `docker compose down -v`
+  # (lesson from 2026-12-14: one batch `down -v` recreated all volumes
+  # and wiped the dev database + storage). Create once with
+  # `docker volume create tonkago_<name>`; scripts/dev.sh does this
+  # idempotently (existing volumes are untouched) before `up`.
   postgres-data:
+    external: true
+    name: tonkago_postgres-data
   tonkago-data:
+    external: true
+    name: tonkago_tonkago-data
   redis-data:
+    external: true
+    name: tonkago_redis-data
   opensearch-data:
+    external: true
+    name: tonkago_opensearch-data
