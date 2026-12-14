@@ -62,7 +62,10 @@ func (v *DocumentView) videoThumbnail(assetID any, name string) (VideoThumbnail,
 	if v.videoThumbSources != nil {
 		sources, poster, err := v.videoThumbSources(v.ctx, id, name)
 		if err != nil {
-			return VideoThumbnail{}, fmt.Errorf("resolve video thumbnail %q: %w", name, err)
+			// Missing asset/config references (stale template data)
+			// degrade to an empty rendition set instead of failing
+			// the whole page render.
+			return VideoThumbnail{}, nil
 		}
 		result.Sources = sources
 		result.Poster = poster

@@ -2,6 +2,7 @@ package render
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -64,5 +65,21 @@ func TestVideoThumbnailFallbackAndErrors(t *testing.T) {
 	}
 	if _, err := thumb.HTML(Options{"bogus": map[string]any{}}); err == nil {
 		t.Fatal("unknown option accepted")
+	}
+}
+
+func TestVideoThumbnailMissingAssetDegradesToEmpty(t *testing.T) {
+	view := NewDocumentView(context.Background(), nil, nil, nil, func(assetID, thumbnail string) string {
+		return "/asset/" + assetID
+	}, false, nil)
+	view.SetVideoThumbnailSources(func(_ context.Context, id int64, config string) ([]VideoSource, string, error) {
+		return nil, "", fmt.Errorf("video thumbnail config %q not found", config)
+	})
+	thumb, err := view.videoThumbnail(9, "gone")
+	if err != nil {
+		t.Fatalf("missing video asset must degrade instead of failing the page: %v", err)
+	}
+	if thumb.URL != "" || len(thumb.Sources) != 0 || thumb.Poster != "" {
+		t.Fatalf("thumb = %+v, want empty", thumb)
 	}
 }
