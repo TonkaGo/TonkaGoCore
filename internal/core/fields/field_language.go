@@ -21,7 +21,7 @@ func validateLanguageCode(value any) (any, string) {
 		return nil, "type"
 	}
 	for _, r := range code {
-		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' && r != '-' {
 			return nil, "type"
 		}
 	}
