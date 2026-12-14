@@ -1,1 +1,1 @@
-{{ if .asset_url }}<video controls preload="metadata" src="{{ .asset_url }}"></video>{{ end }}
+{{ if .asset_url }}<video controls preload="metadata"{{ if .poster_url }} poster="{{ .poster_url }}"{{ end }}>{{ range .video_sources }}<source src="{{ .URL }}"{{ if .Media }} media="{{ .Media }}"{{ end }}{{ if .Type }} type="{{ .Type }}"{{ end }}>{{ end }}<source src="{{ .asset_url }}"></video>{{ end }}

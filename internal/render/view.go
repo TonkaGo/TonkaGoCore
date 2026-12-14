@@ -459,6 +459,22 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 		// in editmode, text publicly; checkbox enabled only there).
 		render = v.types.RenderEditable
 	}
+	if typeOf(kind) == "core/video" && v.videoThumbSources != nil {
+		// Responsive renditions + poster for the seeded "poster"
+		// config, like the VideoThumbnail helper: <source media>
+		// per device class, falling back to the original file.
+		if id, err := strconv.ParseInt(stringOf(data["asset_id"]), 10, 64); err == nil && id >= 1 {
+			if sources, poster, serr := v.videoThumbSources(v.ctx, id, "poster"); serr == nil && (len(sources) > 0 || poster != "") {
+				enriched := make(map[string]any, len(data)+2)
+				for key, value := range data {
+					enriched[key] = value
+				}
+				enriched["video_sources"] = sources
+				enriched["poster_url"] = poster
+				data = enriched
+			}
+		}
+	}
 	rendered := render(typeOf(kind), data, func(assetID string) string {
 		return v.assetFor(assetID, "")
 	})
