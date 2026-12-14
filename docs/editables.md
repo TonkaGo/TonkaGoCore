@@ -78,16 +78,21 @@ Variable wie `{{ $asset := .Doc.Asset }}` vor der Schleife.
 | Select | `.Doc.Editable.Select` | Auswahl für Template- oder Layouteinstellungen |
 | Custom | `.Doc.Editable.Custom` | Registrierter zusätzlicher Editable-Typ |
 
-Checkbox, Multiselect, Table, Numeric, Date, PDF, Video, Snippet, Renderlet,
-Block und ScheduledBlock sind in diesem Core-Stand keine bereitgestellten
-Editable-Methoden. Vorhandene Studio-Bausteine dafür bedeuten noch keine
-vollständige Core-Unterstützung. Werden passende Custom-Typen mit den
-Schlüsseln `core/checkbox`, `core/multiselect`, `core/table`, `core/numeric`,
-`core/date`, `core/pdf`, `core/video`, `core/snippet`, `core/renderlet`,
-`core/relation`, `core/relations` und `core/block` registriert (siehe
-„Eigene Editable-Typen“), platziert `{{ .Doc.Editable.Custom "core/video" "name" }}`
-und das Studio bindet das jeweilige Widget an den Marker (das Studio
-erkennt die Typen an `data-tonkago-type="core/…"`).
+Checkbox, Multiselect, Table, Numeric, Date, PDF, Video, Snippet, Renderlet
+und Block sind keine eigenen Template-Methoden, sondern als eingebettete
+Core-Typen im Binary registriert (`internal/editables/embedded/editables/core_*`
+mit Slash-Schlüsseln `core/checkbox`, `core/multiselect`, `core/table`,
+`core/numeric`, `core/date`, `core/pdf`, `core/video`, `core/snippet`,
+`core/renderlet`, `core/relation`, `core/relations`, `core/block`) — sie
+stehen auf jeder frischen Installation zur Verfügung und überleben
+Volume-Verluste. Platzierung via `{{ .Doc.Editable.Custom "core/video" "name" }}`;
+das Studio bindet das jeweilige Widget an den Marker (das Studio erkennt
+die Typen an `data-tonkago-type="core/…"`). Die Templates rendern nur Inhalt
+(öffentlich z. B. Text/Zahlen, Multiselect-Werte als Text, PDF-Objekt);
+Dropzones, Menüs und Widgets baut der Studio-Editor selbst (Bild/Video/PDF/
+Snippet/Renderlet als gestrichelte Zonen mit ⋯-Menü oben rechts, Drag&Drop
+aus den Bäumen, Crop/Marker als nicht-destruktive Prozentdaten).
+ScheduledBlock ist weiterhin keine Core-Methode.
 
 ## Darstellung im Studio (ReferenceCMS-Abgleich)
 

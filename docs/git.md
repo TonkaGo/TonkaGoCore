@@ -26,11 +26,16 @@ Workflows, neue Konventionen und entfernte Altlasten sofort nachziehen
 | **Studio** | `/var/www/tonkago/studio` | `github.com/TonkaGo/TonkaGoStudio` | React-SPA (eigene Repo-Historie, als Gitlink in den Core eingebettet) |
 | **Bricks** | `/var/www/tonkago/bricks` | `github.com/TonkaGo/TonkaGoBricks` | Mitgelieferte Brick-Seeds (Submodule) |
 | **Skeleton** | `/var/www/skeleton` | `github.com/TonkaGo/skeleton` | Kundenprojekt-Vorlage: eigenes Theme (`templates/site/`), `cmd`-Main, Demo-Setup — **getrennt vom Core** |
+| **Dev-Meta** | `/var/www/tonkago-dev` | `github.com/TonkaGo/TonkaGoDev` | Meta-Repo: pinnt Core/Studio/Skeleton/Bricks als Submodule (Übersicht/Demo an einem Ort, keine Duplikate) |
 
 - Der Core bettet Studio und Bricks als **Submodule** ein: der Core-Commit
   referenziert nur den Gitlink (`git add studio` nach einem Studio-Commit).
 - Das Skeleton ist ein **eigenständiges Repo** außerhalb des Cores; seine
   Tests dürfen den Core über die `replace ../tonkago`-Direktive nutzen.
+- **Dev-Meta (`TonkaGoDev`)** pinnt nur die Gitlinks der Einzelrepos
+  (`git submodule update --remote` + Bump-Commit nach jedem Push in den
+  Einzelrepos). Die Quelle der Wahrheit bleiben die Einzelrepos selbst;
+  im Meta-Repo wird nie Code dupliziert (Arbeitsregel 15 in `AGENTS.md`).
 
 ## 2. Branches
 

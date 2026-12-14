@@ -14,6 +14,39 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Abschluss-Sicherung + Gesamttest + Sperre (diese Sitzung, Ende):**
+  Editable-Rettung abgeschlossen: Original-Templates aus Copilot-Session
+  `21adb03d` (Windows `.copilot/session-store.db` + `events.jsonl`)
+  wiederhergestellt inkl. `core/table|block`; Editmode-Flag erreicht die
+  Templates (`RenderEditable`); Icon-Registry-Throw (`more_horiz` fehlte)
+  war die Image-Todesursache — behoben inkl. toleranter Fallback-Funktion;
+  Menü-Buttons (`•••`) oben rechts im Editable (Marker als Block,
+  Figure-Margins genullt); Drag&Drop für Image/Video/PDF mit
+  `dropEffect`-Verhandlung gegen die Cross-(document-Verweigerung),
+  Platzhalter via `[hidden]`-CSS gegen `display:flex` ausgeblendet
+  (kein leerer Player, keine stehenden Zonen); Crop/Marker-Crash behoben
+  (`currentTarget` wurde im State-Updater gelesen — React gibt ihn nach
+  dem Handler frei; `null.getBoundingClientRect` riss das Studio in die
+  ErrorBoundary). Crop bleibt nicht-destruktiv (nur Prozent-Daten im
+  ReferenceCMS-`CropSettings`-Format, Originaldatei unverändert). Im echten
+  Chrome (CDP) bewiesen: Menüs öffnen, Bild/Video laden über
+  Admin-Routen (aktives Laden statt öffentlicher Thumb-404),
+  Drop wechselt Werte, Crop/Marker zeichnen + speichern ohne Crash.
+  Gesamttest grün: Go fmt/vet/lint 0 Funde (2 STYLE-Funde behoben),
+  Unit-Tests (20 Pakete ok) + volle DB-Suite EXIT 0, Studio
+  Typecheck/144 Tests/Build, Skeleton Build/Vet/Tests, Live-Instance
+  200er; Security-Probes: Unauth 401, CSRF 403, generisches
+  `invalid_credentials`, kein Open-Redirect (Ziel bleibt lokal),
+  Exe-/PHP-Marker-/Doppel-Endungs-Uploads 400, harmloser Upload 201,
+  SQLi-Probe 200 ohne 500, `X-Frame-Options: DENY`, Session-Cookie
+  HttpOnly+SameSite=Lax. `opencode.json` verschärft: zusätzlich
+  `docker rm`, `container rm`, `compose down/rm`, `docker rmi`,
+  Container-/Image-/Builder-`prune`, `DROP SCHEMA`, `TRUNCATE`,
+  `dropdb` verboten (wirksam nach OpenCode-Neustart; `scripts/dev.sh`
+  nutzt keines davon — nur `up --force-recreate` + `volume create`).
+  Commits der Sitzung: Studio `a6270d6`–`4105d6b`, Core `1f2fa90`–
+  `c20acab` (inkl. Lint-Fixes), Meta `fdf9735`–`ec81ea0` — alle gepusht,
+  alle Repos sauber, nichts mehr nur im Container.
 - **Vorfall 14.12.2026: DB-Verlust durch fremde KI, Wiederherstellung,
   Schutzschichten + Root-ID 1 (diese Sitzung):** Eine parallele KI
   hat heute beim Testen neuer Setup-Skripte die Dev-Volumes gelöscht
