@@ -6,7 +6,13 @@ package service
 // only the area registry lives here because areas belong to the site
 // templates.
 
-import "sync"
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+)
 
 // areaRegistry maps a template name to its editable areas.
 var (
@@ -34,4 +40,71 @@ func TemplateAreas(template string) []string {
 		return append([]string(nil), areas...)
 	}
 	return []string{"content"}
+}
+
+// TemplateAreasRegistered reports whether the registry holds an
+// explicit area list for the template.
+func TemplateAreasRegistered(template string) bool {
+	areaMu.RLock()
+	defer areaMu.RUnlock()
+	_, ok := areaRegistry[template]
+	return ok
+}
+
+var templateAreaPattern = regexp.MustCompile(`\.Editable\.Area\s+"([^"]+)"`)
+
+// ParseTemplateAreas extracts the editable area names a template
+// places, in first-use order, duplicates dropped. Names that are
+// not plain identifiers are ignored.
+func ParseTemplateAreas(content []byte) []string {
+	var areas []string
+	seen := map[string]bool{}
+	for _, match := range templateAreaPattern.FindAllSubmatch(content, -1) {
+		name := string(match[1])
+		if seen[name] || !validAreaName(name) {
+			continue
+		}
+		seen[name] = true
+		areas = append(areas, name)
+	}
+	return areas
+}
+
+func validAreaName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' && r != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+// TemplateAreasFromDirs derives a template's areas by scanning its
+// source for .Editable.Area placements (first dir containing the
+// file wins). Paths escaping the roots are rejected.
+func TemplateAreasFromDirs(dirs []string, template string) []string {
+	if template == "" || strings.Contains(template, "..") {
+		return nil
+	}
+	clean := filepath.Clean("/" + template)
+	for _, dir := range dirs {
+		if dir == "" {
+			continue
+		}
+		root := filepath.Clean(dir)
+		full := filepath.Join(root, clean)
+		rel, err := filepath.Rel(root, full)
+		if err != nil || strings.HasPrefix(rel, "..") {
+			continue
+		}
+		content, err := os.ReadFile(full)
+		if err != nil {
+			continue
+		}
+		return ParseTemplateAreas(content)
+	}
+	return nil
 }
