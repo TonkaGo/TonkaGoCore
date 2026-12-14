@@ -191,6 +191,32 @@ func TestCustomSnippetRenderletCarryIDAttribute(t *testing.T) {
 	}
 }
 
+func TestCoreVideoUsesRenditionsAndPoster(t *testing.T) {
+	view := testView(t, editableRows(row("v", "core/video", map[string]any{"asset_id": "16"})), false)
+	view.videoThumbSources = func(_ context.Context, id int64, name string) ([]VideoSource, string, error) {
+		if name != "poster" {
+			t.Fatalf("config = %q, want poster", name)
+		}
+		return []VideoSource{
+			{Media: "(max-width: 600px)", URL: "/video-thumb/small/16", Type: "video/mp4"},
+			{Media: "(min-width: 601px)", URL: "/video-thumb/large/16", Type: "video/mp4"},
+		}, "/video-thumb/poster/16.jpg", nil
+	}
+	markup := string(view.custom("core/video", "v"))
+	for _, want := range []string{`poster="/video-thumb/poster/16.jpg"`, `media="(max-width: 600px)"`, `/video-thumb/small/16`, `/video-thumb/large/16`} {
+		if !strings.Contains(markup, want) {
+			t.Fatalf("core/video markup missing %q: %s", want, markup)
+		}
+	}
+	view.videoThumbSources = func(context.Context, int64, string) ([]VideoSource, string, error) {
+		return nil, "", nil
+	}
+	fallback := string(view.custom("core/video", "v"))
+	if strings.Contains(fallback, "poster=") || !strings.Contains(fallback, "<video") {
+		t.Fatalf("core/video without renditions = %q, want plain video fallback", fallback)
+	}
+}
+
 func TestCustomVideoRelationSeedEditorAttributes(t *testing.T) {
 	view := testView(t, editableRows(
 		row("v", "core/video", map[string]any{"asset_id": "9"}),
