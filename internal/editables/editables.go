@@ -24,6 +24,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -309,6 +310,13 @@ func enrich(data map[string]any, assets assetURL) map[string]any {
 	if ids := AssetIDs(enriched["asset_ids"]); len(ids) > 0 {
 		enriched["asset_ids_csv"] = strings.Join(ids, ",")
 	}
+	if rawURL := strings.TrimSpace(stringOf(enriched["url"])); rawURL != "" {
+		if kind, id, src := parseEmbedURL(rawURL); src != "" {
+			enriched["embed_type"] = kind
+			enriched["embed_id"] = id
+			enriched["embed_src"] = src
+		}
+	}
 	if assets == nil {
 		return enriched
 	}
@@ -325,6 +333,93 @@ func enrich(data map[string]any, assets assetURL) map[string]any {
 		enriched["asset_urls"] = urls
 	}
 	return enriched
+}
+
+// parseEmbedURL recognizes the providers the embed editable
+// supports (YouTube, Vimeo, Dailymotion) and derives the
+// privacy-enhanced player URL, like ReferenceCMS's Embera-based embed
+// rendering. Stored data stays {url} only; type/id/src are derived
+// here at render time.
+func parseEmbedURL(raw string) (kind, id, src string) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		return "", "", ""
+	}
+	host := strings.ToLower(u.Hostname())
+	host = strings.TrimPrefix(host, "www.")
+	host = strings.TrimPrefix(host, "m.")
+	var seg []string
+	for _, s := range strings.Split(u.Path, "/") {
+		if s != "" {
+			seg = append(seg, s)
+		}
+	}
+	embed := func(k, v string) (string, string, string) {
+		return k, v, embedSrc(k, v)
+	}
+	switch host {
+	case "youtu.be":
+		if len(seg) > 0 {
+			return embed("youtube", seg[0])
+		}
+	case "youtube.com", "youtube-nocookie.com", "music.youtube.com":
+		if u.Path == "/watch" {
+			if v := u.Query().Get("v"); v != "" {
+				return embed("youtube", v)
+			}
+		}
+		if len(seg) >= 2 && (seg[0] == "shorts" || seg[0] == "embed" || seg[0] == "live") {
+			return embed("youtube", seg[1])
+		}
+	case "vimeo.com":
+		for i := len(seg) - 1; i >= 0; i-- {
+			if isNumeric(seg[i]) {
+				return embed("vimeo", seg[i])
+			}
+		}
+	case "player.vimeo.com":
+		if len(seg) >= 2 && seg[0] == "video" {
+			return embed("vimeo", seg[1])
+		}
+	case "dailymotion.com", "dai.ly":
+		var vid string
+		switch {
+		case len(seg) >= 3 && seg[0] == "embed":
+			vid = seg[2]
+		case len(seg) >= 2 && seg[0] == "video":
+			vid = seg[1]
+		case len(seg) >= 1:
+			vid = seg[0]
+		}
+		if vid = strings.SplitN(vid, "_", 2)[0]; vid != "" {
+			return embed("dailymotion", vid)
+		}
+	}
+	return "", "", ""
+}
+
+func isNumeric(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func embedSrc(kind, id string) string {
+	switch kind {
+	case "youtube":
+		return "https://www.youtube-nocookie.com/embed/" + id
+	case "vimeo":
+		return "https://player.vimeo.com/video/" + id
+	case "dailymotion":
+		return "https://www.dailymotion.com/embed/video/" + id
+	}
+	return ""
 }
 
 func stringOf(value any) string {

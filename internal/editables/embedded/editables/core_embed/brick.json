@@ -1,0 +1,7 @@
+{
+  "key": "core/embed",
+  "label": "Embed",
+  "fields": [
+    { "name": "url", "type": "input", "label": "URL" }
+  ]
+}
