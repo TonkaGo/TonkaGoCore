@@ -55,6 +55,8 @@ jobs:
           bun-version: latest
       - name: Build studio (smoke test serves the SPA)
         run: cd studio && bun install --frozen-lockfile && bun run build
+      - name: Raise Postgres client limit for parallel test pools
+        run: docker run --rm --network host -e PGPASSWORD=tonkago postgres:16-bookworm psql -h localhost -U tonkago -d tonkago -c "ALTER SYSTEM SET max_connections = '500';" -c "SELECT pg_reload_conf();"
       - name: Tests
         run: go test -race -p 2 ./...
 
@@ -85,9 +87,9 @@ jobs:
         with:
           version: v3.14.4
       - name: Lint chart
-        run: helm lint deploy/helm/tonkago --set secrets.databaseUrl=postgres://tonkago:tonkago@db:5432/tonkago
+        run: helm lint deploy/helm/tonkago --set secrets.databaseUrl=postgres://tonkago:tonkago@db:5432/tonkago --set secrets.sessionSecret=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       - name: Render chart
-        run: helm template deploy/helm/tonkago --set secrets.databaseUrl=postgres://tonkago:tonkago@db:5432/tonkago > /dev/null
+        run: helm template deploy/helm/tonkago --set secrets.databaseUrl=postgres://tonkago:tonkago@db:5432/tonkago --set secrets.sessionSecret=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef > /dev/null
 
   studio:
     name: TonkaGo-Studio (bun)
