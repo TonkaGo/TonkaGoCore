@@ -29,8 +29,8 @@ import (
 const maxChunkedUploadBytes int64 = 10 << 30
 
 var (
-	errChunkChecksumMismatch = errors.New("Chunk-Prüfsumme stimmt nicht überein")
-	errChunkGap              = errors.New("Fehlende Chunks")
+	errChunkChecksumMismatch = errors.New("chunk-Prüfsumme stimmt nicht überein")
+	errChunkGap              = errors.New("fehlende Chunks")
 )
 
 // chunkSessionPattern guards the temp dir name.
