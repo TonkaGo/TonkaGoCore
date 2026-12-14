@@ -1,0 +1,7 @@
+{
+  "key": "core/date",
+  "label": "Datum",
+  "fields": [
+    { "name": "value", "type": "input", "label": "Datum" }
+  ]
+}

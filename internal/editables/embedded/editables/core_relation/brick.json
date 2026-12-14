@@ -1,0 +1,7 @@
+{
+  "key": "core/relation",
+  "label": "Relation",
+  "fields": [
+    { "name": "value", "type": "relation", "label": "Element" }
+  ]
+}

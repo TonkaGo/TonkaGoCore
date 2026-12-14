@@ -1,0 +1,8 @@
+{
+  "key": "core/renderlet",
+  "label": "Renderlet",
+  "fields": [
+    { "name": "document_id", "type": "relation", "label": "Dokument" },
+    { "name": "object_id", "type": "relation", "label": "Objekt" }
+  ]
+}

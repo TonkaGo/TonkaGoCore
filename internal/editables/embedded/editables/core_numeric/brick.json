@@ -1,0 +1,7 @@
+{
+  "key": "core/numeric",
+  "label": "Numerisch",
+  "fields": [
+    { "name": "value", "type": "number", "label": "Wert" }
+  ]
+}

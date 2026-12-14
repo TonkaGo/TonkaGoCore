@@ -1,0 +1,7 @@
+{
+  "key": "core/checkbox",
+  "label": "Checkbox",
+  "fields": [
+    { "name": "checked", "type": "checkbox", "label": "Aktiv" }
+  ]
+}

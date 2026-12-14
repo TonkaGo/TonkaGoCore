@@ -10,6 +10,7 @@ package render
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"sort"
@@ -179,13 +180,18 @@ func (v *DocumentView) SetAssetLookup(lookup func(context.Context, int64) (*core
 	v.assetLookup = lookup
 }
 
-func (v *DocumentView) assetPresentation(assetID string) (string, string, error) {
+// assetPresentation resolves alt/title for an asset reference. A
+// reference to a deleted or unknown asset is reported as missing
+// (not an error): a stale editable/brick reference must degrade to
+// a placeholder instead of failing the whole page render. Genuine
+// lookup failures still propagate.
+func (v *DocumentView) assetPresentation(assetID string) (string, string, bool, error) {
 	id, err := strconv.ParseInt(assetID, 10, 64)
 	if err != nil || id < 1 {
-		return "", "", fmt.Errorf("invalid image asset ID %q", assetID)
+		return "", "", true, nil
 	}
 	if v.assetLookup == nil {
-		return "", "", nil
+		return "", "", false, nil
 	}
 	if v.assetCache == nil {
 		v.assetCache = make(map[int64]*core.Asset)
@@ -194,12 +200,19 @@ func (v *DocumentView) assetPresentation(assetID string) (string, string, error)
 	if !ok {
 		asset, err = v.assetLookup(v.ctx, id)
 		if err != nil {
-			return "", "", fmt.Errorf("load image asset %d metadata: %w", id, err)
-		}
-		if asset == nil {
-			return "", "", fmt.Errorf("load image asset %d metadata: asset not found", id)
+			if errors.Is(err, core.ErrNotFound) {
+				v.assetCache[id] = nil
+				return "", "", true, nil
+			}
+			return "", "", false, fmt.Errorf("load image asset %d metadata: %w", id, err)
 		}
 		v.assetCache[id] = asset
+		if asset == nil {
+			return "", "", true, nil
+		}
+	}
+	if asset == nil {
+		return "", "", true, nil
 	}
 	var metadata struct {
 		Alt   map[string]string `json:"alt"`
@@ -207,7 +220,7 @@ func (v *DocumentView) assetPresentation(assetID string) (string, string, error)
 	}
 	if len(asset.Metadata) > 0 {
 		if err := json.Unmarshal(asset.Metadata, &metadata); err != nil {
-			return "", "", fmt.Errorf("decode image asset %d metadata: %w", id, err)
+			return "", "", false, fmt.Errorf("decode image asset %d metadata: %w", id, err)
 		}
 	}
 	alt := ""
@@ -231,7 +244,7 @@ func (v *DocumentView) assetPresentation(assetID string) (string, string, error)
 			}
 		}
 	}
-	return alt, metadata.Title, nil
+	return alt, metadata.Title, false, nil
 }
 
 func (v *DocumentView) assetLanguageChain() []string {
@@ -242,9 +255,22 @@ func (v *DocumentView) assetLanguageChain() []string {
 }
 
 func (v *DocumentView) imageHTML(assetID, thumbnail, altOverride, altFallback string, options ...Options) (template.HTML, string, string, error) {
-	assetAlt, assetTitle, err := v.assetPresentation(assetID)
+	assetAlt, assetTitle, missing, err := v.assetPresentation(assetID)
 	if err != nil {
 		return "", "", "", err
+	}
+	if missing {
+		// Stale reference (asset deleted or never existed) behaves
+		// like an empty editable: publicly it renders nothing at
+		// all; in editmode it shows the usual empty dropzone plus
+		// a hint, so the reference can be refilled like a new
+		// editable instead of failing the whole page.
+		if !v.editmode {
+			return "", "", "", nil
+		}
+		escaped := template.HTMLEscapeString(assetID)
+		hint := `<span class="tonkago-missing-asset-hint" style="display:block;font:12px/1.4 system-ui,sans-serif;color:#b00020;margin-top:4px;">Datei nicht mehr vorhanden (ID ` + escaped + `) – bitte neu wählen</span>`
+		return template.HTML(string(imagePlaceholderHTML) + hint), "", "", nil
 	}
 	alt := strings.TrimSpace(altOverride)
 	if alt == "" {
@@ -391,6 +417,37 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	if value, ok := data["text"]; ok {
 		text, _ := value.(string)
 		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(text) + `"`
+	} else if value, ok := data["value"]; ok && value != nil {
+		// Numeric/date widgets seed their initial value from the
+		// marker attribute (their stored shape is {value: ...}).
+		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(fmt.Sprint(value)) + `"`
+	} else if strings.EqualFold(kind, "core/video") || strings.EqualFold(kind, "core/pdf") {
+		// Video/pdf widgets seed their initial asset id from the
+		// marker attribute (stored shape is {asset_id: ...}).
+		if value := data["asset_id"]; value != nil {
+			attrs += ` data-tonkago-value="` + template.HTMLEscapeString(fmt.Sprint(value)) + `"`
+		}
+	} else if strings.EqualFold(kind, "core/snippet") {
+		// The snippet widget seeds its initial document id from the
+		// marker attribute (stored shape is {document_id: ...}).
+		if value := data["document_id"]; value != nil {
+			attrs += ` data-tonkago-value="` + template.HTMLEscapeString(fmt.Sprint(value)) + `"`
+		}
+	} else if strings.EqualFold(kind, "core/renderlet") {
+		// The renderlet widget seeds its initial element id from the
+		// marker attribute ({document_id: ...} or {object_id: ...}).
+		if value := data["document_id"]; value != nil {
+			attrs += ` data-tonkago-value="` + template.HTMLEscapeString(fmt.Sprint(value)) + `"`
+		} else if value := data["object_id"]; value != nil {
+			attrs += ` data-tonkago-value="` + template.HTMLEscapeString(fmt.Sprint(value)) + `"`
+		}
+	}
+	if len(data) > 0 {
+		// Relation/block widgets seed their initial state from the
+		// whole stored object in this attribute.
+		if raw, err := json.Marshal(data); err == nil {
+			attrs += ` data-tonkago-data="` + template.HTMLEscapeString(string(raw)) + `"`
+		}
 	}
 	if placeholder := v.optionString(options, "placeholder"); placeholder != "" {
 		attrs += ` data-tonkago-placeholder="` + template.HTMLEscapeString(placeholder) + `"`
@@ -551,11 +608,32 @@ func (v *DocumentView) renderImage(name string, data map[string]any, options ...
 		renderData[key] = value
 	}
 	assetID := stringOf(data["asset_id"])
-	if v.editmode && assetID == "" {
-		renderData["asset_placeholder"] = imagePlaceholderHTML
+	// A reference to a deleted/unknown asset behaves exactly like
+	// an empty editable: publicly it renders nothing at all, and
+	// in editmode the marker/payload below carry no asset id, so
+	// the existing empty-editable flows (search, upload, drag &
+	// drop) refill it without ever loading the gone asset.
+	missing := false
+	if assetID != "" {
+		if _, _, isMissing, err := v.assetPresentation(assetID); err == nil && isMissing {
+			missing = true
+		}
+	}
+	effectiveAssetID := assetID
+	if missing {
+		effectiveAssetID = ""
+		delete(renderData, "asset_id")
+	}
+	if v.editmode && effectiveAssetID == "" {
+		placeholder := string(imagePlaceholderHTML)
+		if missing {
+			escaped := template.HTMLEscapeString(assetID)
+			placeholder += `<span class="tonkago-missing-asset-hint" style="display:block;font:12px/1.4 system-ui,sans-serif;color:#b00020;margin-top:4px;">Datei nicht mehr vorhanden (ID ` + escaped + `) – bitte neu wählen</span>`
+		}
+		renderData["asset_placeholder"] = template.HTML(placeholder)
 	}
 	assetAlt := ""
-	if assetID != "" {
+	if effectiveAssetID != "" {
 		markup, resolvedAssetAlt, assetTitle, err := v.imageHTML(assetID, thumbnail,
 			stringOf(data["alt"]), stringOf(data["caption"]), htmlOptions)
 		if err != nil {
@@ -575,8 +653,8 @@ func (v *DocumentView) renderImage(name string, data map[string]any, options ...
 		return template.HTML(rendered), nil
 	}
 	attrs := `data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="image" ` + hints
-	if assetID := stringOf(data["asset_id"]); assetID != "" {
-		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(assetID) + `"`
+	if effectiveAssetID != "" {
+		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(effectiveAssetID) + `"`
 		if assetAlt != "" {
 			attrs += ` data-tonkago-asset-alt="` + template.HTMLEscapeString(assetAlt) + `"`
 		}
@@ -585,8 +663,20 @@ func (v *DocumentView) renderImage(name string, data map[string]any, options ...
 		attrs += ` data-tonkago-languages="` + template.HTMLEscapeString(strings.Join(languages, ",")) + `"`
 	}
 	// Preserve the stored editable payload while rendering derived asset
-	// metadata separately.
-	if payload, err := json.Marshal(data); err == nil {
+	// metadata separately. A missing asset is stripped from the
+	// payload so the editor treats the editable as empty (the
+	// stored data itself stays untouched until a refill patches it).
+	payloadData := data
+	if missing {
+		cleaned := make(map[string]any, len(data))
+		for key, value := range data {
+			if key != "asset_id" {
+				cleaned[key] = value
+			}
+		}
+		payloadData = cleaned
+	}
+	if payload, err := json.Marshal(payloadData); err == nil {
 		attrs += ` data-tonkago-data="` + template.HTMLEscapeString(string(payload)) + `"`
 	}
 	return template.HTML("<span " + attrs + ">" + rendered + "</span>"), nil
