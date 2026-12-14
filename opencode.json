@@ -12,7 +12,20 @@
       "*drop database*": "deny",
       "*DROP TABLE*": "deny",
       "*drop table*": "deny",
-      "*pg_restore*--clean*": "deny"
+      "*pg_restore*--clean*": "deny",
+      "*docker rm*": "deny",
+      "*container rm*": "deny",
+      "*compose down*": "deny",
+      "*compose rm*": "deny",
+      "*docker rmi*": "deny",
+      "*container prune*": "deny",
+      "*image prune*": "deny",
+      "*builder prune*": "deny",
+      "*DROP SCHEMA*": "deny",
+      "*drop schema*": "deny",
+      "*TRUNCATE*": "deny",
+      "*truncate*": "deny",
+      "*dropdb*": "deny"
     }
   }
 }
