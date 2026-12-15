@@ -1416,3 +1416,4 @@ studio;objects.export_run;Esporta
 studio;objects.export_done;Esportazione creata.
 studio;objects.export_hint;Esporta tutti gli oggetti corrispondenti (filtri attuali) con le colonne selezionate.
 studio;objects.import_updated;Aggiornati
+studio;errors.network;Connessione non riuscita. Riprova.
