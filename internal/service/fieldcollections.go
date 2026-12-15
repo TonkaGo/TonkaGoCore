@@ -91,6 +91,44 @@ func (s *FieldCollectionService) Delete(ctx context.Context, access core.UserAcc
 	return s.store.Delete(ctx, key)
 }
 
+// FieldCollectionExport is the portable document of one collection.
+type FieldCollectionExport struct {
+	Key    string          `json:"key"`
+	Title  string          `json:"title"`
+	Fields json.RawMessage `json:"fields"`
+}
+
+// Export returns the portable document of one collection.
+func (s *FieldCollectionService) Export(ctx context.Context, access core.UserAccess, key string) (FieldCollectionExport, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return FieldCollectionExport{}, core.ErrForbidden
+	}
+	collection, err := s.store.Get(ctx, key)
+	if err != nil {
+		return FieldCollectionExport{}, err
+	}
+	if collection == nil {
+		return FieldCollectionExport{}, core.ErrNotFound
+	}
+	return FieldCollectionExport{Key: collection.Key, Title: collection.Title, Fields: collection.Fields}, nil
+}
+
+// ImportCollection creates or updates a collection from a portable
+// document (create-or-update by key, like the class import).
+func (s *FieldCollectionService) ImportCollection(ctx context.Context, access core.UserAccess, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return store.FieldCollection{}, core.ErrForbidden
+	}
+	existing, err := s.store.Get(ctx, key)
+	if err != nil {
+		return store.FieldCollection{}, err
+	}
+	if existing == nil {
+		return s.Create(ctx, access, key, title, fieldsJSON)
+	}
+	return s.Update(ctx, access, key, title, fieldsJSON)
+}
+
 // normalizedCollection is the validated create/update payload.
 type normalizedCollection struct {
 	key    string

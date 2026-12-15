@@ -1414,3 +1414,11 @@ studio;classes.select_hint;Select a class from the list.
 studio;thumbnails.delete_confirm;{name} will be permanently deleted. Continue?
 studio;classes.icon;Icon
 studio;classes.icon_none;No icon
+studio;classes.delete_confirm;{name} will be permanently deleted. Continue?
+studio;classes.deleted;Class {name} deleted.
+studio;collections.export;Export
+studio;collections.import;Import
+studio;collections.import_done;Collection {name} imported.
+studio;collections.import_invalid;Invalid collection file.
+studio;collections.reload_confirm;Unsaved changes will be lost. Reload anyway?
+studio;collections.deleted;Collection {name} deleted.
