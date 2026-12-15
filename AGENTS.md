@@ -14,6 +14,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Größen-Analyse + Flaggen-Duplikat entfernt (diese Sitzung):**
+  Analyse (nichts gelöscht): getrackte Repos sind klein (Core 5,3 MB,
+  Studio 6,7 MB, Skeleton 0,2 MB) — das Gewicht liegt in den
+  Artefakten (Dev-Binary 48,8 MB un-stripped, Docker-Image ~241 MB
+  v. a. Runtime-Tools ffmpeg/ExifTool/ImageMagick/librsvg/libavif,
+  Studio-dist 3,5 MB). Gefunden: die 279 Flaggen-SVGs lagen zweimal
+  im Studio-Repo (`public/flags/` und `src/studio/ui/flags/`,
+  byte-identisch) — Laufzeit nutzt nur `public/flags/` per URL
+  (FlagIcon), daher `src/studio/ui/flags/` entfernt (−279 Dateien,
+  −2,2 MB tracked) und der veraltete Kommentar in `CountryPicker.tsx`
+  korrigiert. Verifiziert: Typecheck, 170 Studio-Tests, Build grün.
+  Offen (nur als Analyse notiert, nicht umgesetzt): optionale
+  Image-Tools als Profil (Image evtl. ~140 MB), Lazy-Code-Splitting
+  des Studio-JS, `-ldflags "-s -w"` im Dev-Build.
 - **Papierkorb-Bereinigung (diese Sitzung):** Automatische
   Endlöschung gelöschter Elemente per Cron-Job
   `core:recyclebin-cleanup` (stündlich), konfigurierbar in den
