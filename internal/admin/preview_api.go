@@ -322,6 +322,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			entryData := map[string]any{}
 			_ = json.Unmarshal(summary.Data, &entryData)
 			subView := render.NewDocumentView(ctx, nil, state.Bricks, state.Editables, previewAssetURL, false, state.Objects)
+			subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 			wirePreviewLookups(subView, state, access)
 			subView.SetSnippetResolver(resolver)
 			html, err := templates.Render("objects/"+summary.ClassKey+".html", map[string]any{"Object": entryData, "Data": entryData, "Doc": subView})
@@ -354,6 +355,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			editables = overlayDraftEditables(editables, own)
 		}
 		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, previewAssetURL, false, state.Objects)
+		subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 		wirePreviewLookups(subView, state, access)
 		subView.SetSnippetResolver(resolver)
 		subView.SetLanguageSupport(languageSupportForPreview(ctx, state, document.Language))
@@ -431,6 +433,7 @@ func wirePreviewLookups(view *render.DocumentView, state *service.AppState, acce
 
 func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
 	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, editmode, state.Objects)
+	view.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 	view.SetSnippetResolver(snippetResolverFor(state, templates, access))
 	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))
 	view.SetTranslationRecorder(state.Settings.RecordTranslation)

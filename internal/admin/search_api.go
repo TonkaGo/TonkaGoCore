@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -75,7 +76,9 @@ func apiReindexSearch(state *service.AppState) http.HandlerFunc {
 		}
 		jobID, err := state.Jobs.StartOwned(userID, "Suchindex neu aufbauen", func(ctx context.Context, report jobs.Reporter) error {
 			report(10, "Index leeren")
-			indexed, indexErr := state.Search.ReindexAll(ctx)
+			runCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+			indexed, indexErr := state.Search.ReindexAll(runCtx)
+			cancel()
 			if state.Notifications != nil {
 				title := "Suchindex neu aufgebaut"
 				message := strconv.FormatInt(indexed, 10) + " Elemente indexiert"

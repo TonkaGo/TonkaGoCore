@@ -97,11 +97,23 @@ type DocumentView struct {
 	snippetResolver      SnippetResolver
 	assetCache           map[int64]*core.Asset
 	languageSupport      *LanguageSupport
+	sourcedSelects       SourcedSelectResolver
 	recordTranslation    func(context.Context, string, string, string) error
 	recordedTranslations map[string]bool
 	usedBricks           []string
 	seenBricks           map[string]bool
 	brickAssets          map[string]*core.BrickType
+}
+
+// SourcedSelectResolver replaces class-sourced select values
+// (stored object IDs) with their resolved object summaries
+// before the entry is built (one level deep).
+type SourcedSelectResolver func(ctx context.Context, summary core.ObjectSummary, data map[string]any) map[string]any
+
+// SetSourcedSelectResolver wires the sourced-select resolution
+// (optional; without it stored IDs pass through unchanged).
+func (v *DocumentView) SetSourcedSelectResolver(resolver SourcedSelectResolver) {
+	v.sourcedSelects = resolver
 }
 
 // SetLanguageSupport wires the language fallback and translation
@@ -1526,9 +1538,18 @@ type ObjectList struct {
 }
 
 // entryOf maps a summary into the template shape.
-func entryOf(summary core.ObjectSummary, support *LanguageSupport) ObjectEntry {
+func entryOf(ctx context.Context, summary core.ObjectSummary, support *LanguageSupport, resolver SourcedSelectResolver, depth int) ObjectEntry {
 	data := map[string]any{}
 	_ = json.Unmarshal(summary.Data, &data)
+	if resolver != nil && depth == 0 {
+		data = resolver(ctx, summary, data)
+		for name, value := range data {
+			if nested, ok := value.(*core.ObjectSummary); ok && nested != nil {
+				entry := entryOf(ctx, *nested, support, resolver, depth+1)
+				data[name] = &entry
+			}
+		}
+	}
 	return ObjectEntry{
 		ID:        summary.ID,
 		Key:       summary.Key,
@@ -1743,7 +1764,7 @@ func (v *DocumentView) objectList(classKey string, options ...Options) *ObjectLi
 		Pages:   page.Pages,
 	}
 	for _, summary := range page.Items {
-		list.Items = append(list.Items, entryOf(summary, v.languageSupport))
+		list.Items = append(list.Items, entryOf(v.ctx, summary, v.languageSupport, v.sourcedSelects, 0))
 	}
 	return list
 }
@@ -1762,7 +1783,7 @@ func (v *DocumentView) objectByID(id any) *ObjectEntry {
 	if err != nil || summary == nil {
 		return nil
 	}
-	entry := entryOf(*summary, v.languageSupport)
+	entry := entryOf(v.ctx, *summary, v.languageSupport, v.sourcedSelects, 0)
 	return &entry
 }
 
@@ -1776,6 +1797,6 @@ func (v *DocumentView) objectByPath(path string) *ObjectEntry {
 	if err != nil || summary == nil {
 		return nil
 	}
-	entry := entryOf(*summary, v.languageSupport)
+	entry := entryOf(v.ctx, *summary, v.languageSupport, v.sourcedSelects, 0)
 	return &entry
 }
