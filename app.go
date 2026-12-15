@@ -916,21 +916,19 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		}
 		return locksCleanup(ctx, kind, id)
 	})
-	// Lock janitor: expired locks vanish within a minute.
-	go func() {
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if _, err := state.EditLocks.CleanupExpired(ctx); err != nil {
-					slog.Warn("edit lock janitor failed", "error", err)
-				}
+	// Lock janitor: expired locks vanish within a minute (cron job).
+	if err := scheduler.Register(jobs.CronJob{
+		Name: "core:editlock-janitor", Bundle: "core", Every: time.Minute,
+		Run: func(ctx context.Context) error {
+			if _, err := state.EditLocks.CleanupExpired(ctx); err != nil {
+				slog.Warn("edit lock janitor failed", "error", err)
+				return err
 			}
-		}
-	}()
+			return nil
+		},
+	}); err != nil {
+		return fmt.Errorf("register editlock janitor job: %w", err)
+	}
 	documents.SetWorkflowCleanup(state.Workflows.CleanupElement)
 	objects.SetWorkflowCleanup(state.Workflows.CleanupElement)
 	assets.SetWorkflowCleanup(state.Workflows.CleanupElement)
@@ -994,15 +992,48 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 			return fmt.Errorf("register newsletter dispatch job: %w", err)
 		}
 	}
-	// Version cleanup: hourly, advisory-locked, first run reports only.
+	// Version cleanup: hourly cron job, advisory-locked; the first
+	// run only reports (the marker inside decides).
 	if state.Versions != nil {
-		go runVersionCleanup(ctx, state, queries)
+		if err := scheduler.Register(jobs.CronJob{
+			Name: "core:version-cleanup", Bundle: "core", Every: time.Hour,
+			Run: func(ctx context.Context) error {
+				runVersionCleanupOnce(ctx, state, queries)
+				return nil
+			},
+		}); err != nil {
+			return fmt.Errorf("register version cleanup job: %w", err)
+		}
 	}
 	if state.FormLimits != nil {
-		cleanupCtx, stopCleanup := context.WithCancel(ctx)
-		defer stopCleanup()
-		go runFormLimitCleanup(cleanupCtx, state.FormLimits)
-		go runLoginAttemptCleanup(cleanupCtx, state.Auth)
+		if err := scheduler.Register(jobs.CronJob{
+			Name: "core:formlimit-cleanup", Bundle: "core", Every: time.Hour,
+			Run: func(ctx context.Context) error {
+				cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				defer cancel()
+				if _, err := state.FormLimits.DeleteExpired(cleanupCtx); err != nil {
+					slog.ErrorContext(ctx, "form rate limit cleanup failed", "error", err)
+					return err
+				}
+				return nil
+			},
+		}); err != nil {
+			return fmt.Errorf("register formlimit cleanup job: %w", err)
+		}
+		if err := scheduler.Register(jobs.CronJob{
+			Name: "core:loginattempt-cleanup", Bundle: "core", Every: time.Hour,
+			Run: func(ctx context.Context) error {
+				cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				defer cancel()
+				if _, err := state.Auth.DeleteExpiredLoginAttempts(cleanupCtx); err != nil {
+					slog.ErrorContext(ctx, "login attempt cleanup failed", "error", err)
+					return err
+				}
+				return nil
+			},
+		}); err != nil {
+			return fmt.Errorf("register login attempt cleanup job: %w", err)
+		}
 	}
 
 	root := http.NewServeMux()
@@ -1165,19 +1196,9 @@ const versionCleanupLockID = 190305602
 // runVersionCleanup executes the retention cleanup hourly (system
 // settings). The first run after startup reports the candidates only;
 // a marker then enables the deletion.
-func runVersionCleanup(ctx context.Context, state *service.AppState, queries *sqlc.Queries) {
-	delay := time.Minute
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(delay):
-			runVersionCleanupOnce(ctx, state, queries)
-		}
-		delay = time.Hour
-	}
-}
-
+// runVersionCleanupOnce runs one advisory-locked cleanup pass; the
+// core:version-cleanup cron job calls it hourly (first pass reports
+// only, decided by the versions.cleanup_state marker).
 func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries *sqlc.Queries) {
 	if !state.Settings.BoolWithDefault(ctx, "versions.cleanup_enabled", true) {
 		return
@@ -1234,42 +1255,8 @@ func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries
 	}
 }
 
-func runFormLimitCleanup(ctx context.Context, limits *store.FormRateLimits) {
-	ticker := time.NewTicker(time.Hour)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			_, err := limits.DeleteExpired(cleanupCtx)
-			cancel()
-			if err != nil && ctx.Err() == nil {
-				slog.ErrorContext(ctx, "form rate limit cleanup failed", "error", err)
-			}
-		}
-	}
-}
-
-// runLoginAttemptCleanup removes stale login rate-limit rows hourly.
-func runLoginAttemptCleanup(ctx context.Context, auth *service.AuthService) {
-	ticker := time.NewTicker(time.Hour)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			_, err := auth.DeleteExpiredLoginAttempts(cleanupCtx)
-			cancel()
-			if err != nil && ctx.Err() == nil {
-				slog.ErrorContext(ctx, "login attempt cleanup failed", "error", err)
-			}
-		}
-	}
-}
+// The form-limit and login-attempt cleanups run as the
+// core:formlimit-cleanup and core:loginattempt-cleanup cron jobs.
 
 func userCommand(ctx context.Context, args []string, stdout io.Writer) error {
 	if len(args) == 0 {

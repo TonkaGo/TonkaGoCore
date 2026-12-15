@@ -63,6 +63,38 @@ reicht aber den **vollen Request-Pfad** durch
 
 **Sicherheit der Bundles:** Bundles laufen ausschliesslich über die permission-gescopeten Host-APIs (Manifest-`Permissions` werden im Studio und an den Routen geprüft); sie importieren keine Core-Interna (`internal/store`, `internal/service`, `internal/admin`) und erhalten keine Session-, Passwort- oder Store-Zugriffe. Neue Login-Methoden (OIDC, Passkeys, E-Mail-Code) stehen Bundles nicht offen — Auth bleibt Kernverantwortung; Bundles dürfen sich per `bundle.Host.Can` auf Rechte prüfen, aber keine eigenen Auth-Flows bauen.
 
+## Datenbankzugriff (über den Core)
+
+Bundles haben **keinen direkten Zugriff auf Core-Tabellen** — und
+das ist gewollt: Der Core bleibt die einzige Schreibstelle für
+Dokumente, Objekte, Klassen, Nutzer, Mail und Jobs. Die
+`internal/`-Pakete des Cores sind für Bundle-Module nicht
+importierbar (Go-Internal-Regel), es gibt keinen Pool und kein
+sqlc im Bundle.
+
+- **Kerndaten über die Host-API:** `bundle.Host` bietet
+  rechte-gescopede Objekt- und Dokumentverwaltung (lesen,
+  erstellen, aktualisieren, veröffentlichen, löschen),
+  Klassenliste, `Can`-Rechteprüfungen, Mailversand sowie
+  `Scheduler()`/`Jobs()` für Hintergrundaufgaben und deren
+  Monitoring. Bundle-Adminseiten rufen zusätzlich die Core-
+  Admin-API mit der Studio-Session auf (wie die
+  Newsletter-UI). Zur Laufzeit laufen Bundle-Assets über den
+  system-attributed Pfad (`Access.UserID == 0`).
+- **Eigene Tabellen nur für eigenen Zustand:** Braucht ein Bundle
+  transaktionale oder relationale Eigendaten, deklariert es sie
+  per `MigrationProvider` (eigene Goose-Dateien, Versionen z. B.
+  im 910xxx-Bereich) und greift mit einem **eigenen pgx-Pool**
+  darauf zu (Verbindungs-URL aus `TONKAGO_DATABASE_URL`) —
+  Muster: TonkaGoAI (`ai_providers`, `ai_flows`,
+  `ai_translation_cache`). Core-Tabellen werden dabei niemals
+  direkt gelesen oder geschrieben; schon gar nicht mit
+  fremden Credentials-Umgehungstricks.
+- **Hintergrundaufgaben** laufen über `CronJobProvider` bzw.
+  `Host.Scheduler()` statt eigener Goroutinen/Worker-Loops,
+  damit sie im Scheduler-Status (`GET /jobs/schedules`,
+  Studio → Systemeinstellungen → Cron-Jobs) sichtbar sind.
+
 ## Host-API (`bundle.Host`)
 
 Der Host stellt rechte-gescopede Objektzugriffe bereit (lesend mit dem
