@@ -469,7 +469,7 @@ func (r *Registry) loadFS(source fs.FS, root string, checkProtected bool, origin
 		return
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		manifestData, err := fs.ReadFile(source, prefix+entry.Name()+"/brick.json")
@@ -496,7 +496,7 @@ func (r *Registry) loadDir(dir string) error {
 		return fmt.Errorf("read extension directory: %w", err)
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		manifestData, err := os.ReadFile(filepath.Join(dir, entry.Name(), "brick.json"))
