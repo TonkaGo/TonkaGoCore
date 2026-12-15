@@ -1429,3 +1429,5 @@ studio;languages.select_hint;Select a language from the list.
 studio;selectoptions.deleted;List {name} deleted.
 studio;selectoptions.import_done;List {name} imported.
 studio;selectoptions.select_hint;Select a list from the list.
+studio;users.select_hint;Select a user from the list.
+studio;quantityvalues.select_hint;Select a unit from the list.
