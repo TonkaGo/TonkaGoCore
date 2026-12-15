@@ -83,7 +83,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		if err != nil {
 			return err
 		}
-		return serve(context.Background(), controllers, runConfig.hooks, runConfig.bundles...)
+		return serve(context.Background(), controllers, runConfig.hooks, runConfig.templateFuncs, runConfig.bundles...)
 	case "migrate":
 		if len(args) > 1 && args[1] == "status" {
 			return migrateStatus(context.Background(), stdout)
@@ -425,7 +425,7 @@ func migrateStatus(ctx context.Context, stdout io.Writer) error {
 	return nil
 }
 
-func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []HookRegistration, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -479,7 +479,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		}
 	}
 
-	templates, err := render.LoadTemplateEngine(nil, config.ThemesDir)
+	templates, err := render.LoadTemplateEngine(nil, config.ThemesDir, render.WithFuncs(templateFuncs))
 	if err != nil {
 		return fmt.Errorf("loading templates: %w", err)
 	}

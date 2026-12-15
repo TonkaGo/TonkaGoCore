@@ -42,6 +42,30 @@ var ErrTemplateMissing = fmt.Errorf("template missing")
 type TemplateEngine struct {
 	templates map[string]*template.Template
 	sources   map[string]string
+	extras    template.FuncMap
+}
+
+// Option customizes a TemplateEngine at load time.
+type Option func(*TemplateEngine)
+
+// WithFuncs registers additional template functions/filters for
+// project templates (developer-owned helpers live outside the core:
+// the project passes them at engine construction). Custom entries
+// win over the built-in defaults on name collisions.
+func WithFuncs(funcs template.FuncMap) Option {
+	return func(e *TemplateEngine) {
+		e.extras = funcs
+	}
+}
+
+// funcs returns the effective function map: built-in defaults plus
+// project-registered extras.
+func (e *TemplateEngine) funcs() template.FuncMap {
+	merged := templateFuncs()
+	for name, fn := range e.extras {
+		merged[name] = fn
+	}
+	return merged
 }
 
 // templateFuncs are available to every template in the engine: dict
@@ -58,13 +82,41 @@ func templateFuncs() template.FuncMap {
 		"contains": func(haystack, needle string) bool {
 			return strings.Contains(haystack, needle)
 		},
+		"upper": strings.ToUpper,
+		"lower": strings.ToLower,
+		"trim":  strings.TrimSpace,
+		"default": func(def, given any) any {
+			if given == nil {
+				return def
+			}
+			if s, ok := given.(string); ok && s == "" {
+				return def
+			}
+			return given
+		},
+		"join": func(sep string, values any) string {
+			switch typed := values.(type) {
+			case []string:
+				return strings.Join(typed, sep)
+			case []any:
+				parts := make([]string, 0, len(typed))
+				for _, entry := range typed {
+					parts = append(parts, fmt.Sprint(entry))
+				}
+				return strings.Join(parts, sep)
+			default:
+				return fmt.Sprint(values)
+			}
+		},
+		"add": func(a, b int64) int64 { return a + b },
+		"sub": func(a, b int64) int64 { return a - b },
 	}
 }
 
 // LoadTemplateEngine loads built-in templates from builtinFS (for example
 // the embedded filesystem) and applies user overrides: files under
 // overrideDir with the same relative name win. Both may be empty.
-func LoadTemplateEngine(builtinFS fs.FS, overrideDir string) (*TemplateEngine, error) {
+func LoadTemplateEngine(builtinFS fs.FS, overrideDir string, opts ...Option) (*TemplateEngine, error) {
 	sources := make(map[string]string)
 	if err := collectTemplatesFS(builtinFS, sources); err != nil {
 		return nil, err
@@ -73,15 +125,18 @@ func LoadTemplateEngine(builtinFS fs.FS, overrideDir string) (*TemplateEngine, e
 		return nil, err
 	}
 
-	templates := make(map[string]*template.Template, len(sources))
+	engine := &TemplateEngine{templates: make(map[string]*template.Template, len(sources)), sources: sources}
+	for _, opt := range opts {
+		opt(engine)
+	}
 	for _, name := range sortedKeys(sources) {
-		parsed, err := template.New(name).Funcs(templateFuncs()).Parse(sources[name])
+		parsed, err := template.New(name).Funcs(engine.funcs()).Parse(sources[name])
 		if err != nil {
 			return nil, &Error{Message: "template error", Err: fmt.Errorf("%s: %w", name, err)}
 		}
-		templates[name] = parsed
+		engine.templates[name] = parsed
 	}
-	return &TemplateEngine{templates: templates, sources: sources}, nil
+	return engine, nil
 }
 
 // Render executes a template with the given data.
@@ -110,11 +165,11 @@ func (e *TemplateEngine) RenderLayout(layoutName, pageName string, data any) (st
 	if !ok {
 		return "", &Error{Message: fmt.Sprintf("template error: unknown page %q", pageName), Err: ErrTemplateMissing}
 	}
-	set, err := template.New("layout").Funcs(templateFuncs()).Parse(layoutSource)
+	set, err := template.New("layout").Funcs(e.funcs()).Parse(layoutSource)
 	if err != nil {
 		return "", &Error{Message: "template error", Err: fmt.Errorf("%s: %w", layoutName, err)}
 	}
-	if _, err := set.New("page").Funcs(templateFuncs()).Parse(pageSource); err != nil {
+	if _, err := set.New("page").Funcs(e.funcs()).Parse(pageSource); err != nil {
 		return "", &Error{Message: "template error", Err: fmt.Errorf("%s: %w", pageName, err)}
 	}
 	var output bytes.Buffer
