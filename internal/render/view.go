@@ -964,6 +964,97 @@ func linkAttributes(stored map[string]any) map[string]any {
 	return data
 }
 
+// LinkData is the resolved link payload for custom template markup
+// (buttons, linked images): templates build their own anchor from
+// URL/Text/Title/Target instead of using the backend-rendered link.
+// Empty is true when no usable target is stored.
+type LinkData struct {
+	URL       string `json:"url"`
+	Text      string `json:"text"`
+	Title     string `json:"title"`
+	Target    string `json:"target"`
+	Blank     bool   `json:"blank"`
+	Rel       string `json:"rel"`
+	Params    string `json:"parameters,omitempty"`
+	Anchor    string `json:"anchor,omitempty"`
+	AccessKey string `json:"accesskey,omitempty"`
+	TabIndex  string `json:"tabindex,omitempty"`
+	Class     string `json:"class,omitempty"`
+	Empty     bool   `json:"empty"`
+}
+
+func linkDataFromStored(stored map[string]any) LinkData {
+	data := linkAttributes(stored)
+	window := stringOf(data["window"])
+	rel := stringOf(data["rel"])
+	if window == "_blank" && rel == "" {
+		rel = "noopener"
+	}
+	href := stringOf(data["href"])
+	return LinkData{
+		URL:       href,
+		Text:      stringOf(data["label"]),
+		Title:     stringOf(data["title"]),
+		Target:    window,
+		Blank:     window == "_blank",
+		Rel:       rel,
+		Params:    stringOf(data["parameters"]),
+		Anchor:    stringOf(data["anchor"]),
+		AccessKey: stringOf(data["accesskey"]),
+		TabIndex:  stringOf(data["tabindex"]),
+		Class:     stringOf(data["class"]),
+		Empty:     href == "",
+	}
+}
+
+func (v *DocumentView) linkData(name string) LinkData {
+	return linkDataFromStored(v.stored(name))
+}
+
+func (b *BrickDocumentView) linkData(name string) LinkData {
+	stored, _ := b.data[name].(map[string]any)
+	if stored == nil {
+		stored = b.data
+	}
+	return linkDataFromStored(stored)
+}
+
+func wrapLinkedImage(image template.HTML, editmode bool, data LinkData) template.HTML {
+	if editmode || data.Empty {
+		return image
+	}
+	attrs := ` href="` + template.HTMLEscapeString(data.URL) + `"`
+	if data.Target != "" {
+		attrs += ` target="` + template.HTMLEscapeString(data.Target) + `"`
+	}
+	if data.Rel != "" {
+		attrs += ` rel="` + template.HTMLEscapeString(data.Rel) + `"`
+	}
+	if data.Title != "" {
+		attrs += ` title="` + template.HTMLEscapeString(data.Title) + `"`
+	}
+	return template.HTML("<a" + attrs + ">" + string(image) + "</a>")
+}
+
+// linkedImage renders an image editable wrapped in its link editable
+// (public); in editmode the plain image marker renders so the image
+// stays editable inline.
+func (v *DocumentView) linkedImage(imageName, linkName string, options ...Options) (template.HTML, error) {
+	image, err := v.image(imageName, options...)
+	if err != nil {
+		return image, err
+	}
+	return wrapLinkedImage(image, v.editmode, v.linkData(linkName)), nil
+}
+
+func (b *BrickDocumentView) linkedImage(imageName, linkName string, options ...Options) (template.HTML, error) {
+	image, err := b.image(imageName, options...)
+	if err != nil {
+		return image, err
+	}
+	return wrapLinkedImage(image, b.view.editmode, b.linkData(linkName)), nil
+}
+
 // Image places an image editable; the "thumbnail" option picks a
 // thumbnail config for the public render, "title" is the drop hint.
 func (v *DocumentView) image(name string, options ...Options) (template.HTML, error) {

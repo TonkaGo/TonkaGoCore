@@ -168,6 +168,29 @@ accepts `page`/`per_page`/`order` and field conditions,
 `.Doc.Document.Children/Descendants` and `.Doc.Asset.Children/
 Descendants` take type filters (results are capped).
 
+## Custom link markup (LinkData)
+
+`.Doc.Editable.Link` renders the whole anchor. When templates need
+their own markup — a button, an image wrapped in a link, custom
+classes — read the resolved link data instead and build the element
+in the template (editmode keeps using the standard link placement,
+so editors keep editing there; use `LinkData` in the public branch):
+
+```gotemplate
+{{ $link := .Doc.Editable.LinkData "cta" }}
+{{ if not $link.Empty }}
+  <a href="{{ $link.URL }}"{{ if $link.Blank }} target="_blank" rel="noopener"{{ end }} class="btn">{{ $link.Text }}</a>
+{{ end }}
+```
+
+`LinkData` carries `URL` (built incl. parameters/anchor, unsafe
+targets dropped), `Text`, `Title`, `Target` (the link window, e.g.
+`_blank`), `Blank`, `Rel`, `Params`, `Anchor`, `AccessKey`,
+`TabIndex`, `Class` and `Empty`. The common image-as-link case is
+`{{ .Doc.Editable.LinkedImage "hero" "cta" }}` (publicly the image
+wrapped in the resolved anchor; in editmode the plain image
+marker). Both are available on brick views as well.
+
 ## Page controllers (project-owned)
 
 Controllers provide data and protected form handling per page
