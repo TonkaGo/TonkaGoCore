@@ -65,7 +65,7 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 	}
 	records = dropEmptyRecords(records)
 	if len(records) == 0 {
-		return nil, fmt.Errorf("%w: Die CSV-Datei ist leer.", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: Die CSV-Datei ist leer", core.ErrInvalid)
 	}
 	header := make([]string, len(records[0]))
 	for i, name := range records[0] {
@@ -73,7 +73,7 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 	}
 	keyColumn := columnIndex(header, "key")
 	if keyColumn < 0 {
-		return nil, fmt.Errorf("%w: Die Spalte \"key\" fehlt.", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: Die Spalte \"key\" fehlt", core.ErrInvalid)
 	}
 	rows := make([]ObjectImportRow, 0, len(records)-1)
 	for _, record := range records[1:] {
@@ -117,7 +117,7 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAccess, userID int64, classKey string, parentID *int64, rows []ObjectImportRow) ([]ObjectImportResult, error) {
 	classKey = strings.ToLower(strings.TrimSpace(classKey))
 	if classKey == "" {
-		return nil, fmt.Errorf("%w: class fehlt.", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: class fehlt", core.ErrInvalid)
 	}
 	if len(rows) > maxObjectImportRows {
 		return nil, core.NewCodedError(413, "too_large", fmt.Sprintf("Die Importdatei hat mehr als %d Zeilen.", maxObjectImportRows))
