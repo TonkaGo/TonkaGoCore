@@ -205,6 +205,23 @@ this override in production or with real recipients. To return to the
 normal Compose configuration, recreate TonkaGo without the override; its
 normal SMTP configuration must then be supplied separately.
 
+## Updates via docker pull
+
+Published project images are available as
+`ghcr.io/tonkago/tonkago` (built by the skeleton repository's
+publish workflow: `latest`, `sha-<commit>`, semver tags). A
+server with the skeleton compose file updates with:
+
+```bash
+docker compose pull
+docker compose up -d   # migrations run automatically on startup
+```
+
+Pin `TONKAGO_IMAGE_TAG=sha-xxxx` in `.env` for reproducible
+deploys, and take a `pg_dump` backup before pulling a new major
+version (see “Backups” below). Local builds remain possible via
+`docker compose up -d --build` from a sibling checkout layout.
+
 ## Updating and rolling back (Docker)
 
 Migrations are embedded in the binary and run when `tonkago serve` starts (and
