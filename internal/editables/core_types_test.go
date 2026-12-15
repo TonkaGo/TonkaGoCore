@@ -65,19 +65,21 @@ func TestEmbeddedCoreTypesRegistered(t *testing.T) {
 	}
 
 	// Public shapes follow the original demo types recovered from the
-	// Copilot session: numeric/date/snippet/renderlet render as text,
-	// multiselect as text outside editmode and as select inside it.
+	// Copilot session: numeric/date render as text (snippet/renderlet
+	// resolve through the view's snippet resolver and degrade to
+	// nothing without one), multiselect as text outside editmode and
+	// as select inside it.
 	if out := registry.RenderWithSources("core/numeric", map[string]any{"value": float64(42)}, assets, nil, false); strings.TrimSpace(out) != "42" {
 		t.Errorf("numeric public = %q, want %q", out, "42")
 	}
 	if out := registry.RenderWithSources("core/date", map[string]any{"value": "2026-01-15"}, assets, nil, false); strings.TrimSpace(out) != "2026-01-15" {
 		t.Errorf("date public = %q, want date text", out)
 	}
-	if out := registry.RenderWithSources("core/snippet", map[string]any{"document_id": "42"}, assets, nil, false); !strings.Contains(out, "Snippet #42") {
-		t.Errorf("snippet public = %q, want snippet text", out)
+	if out := registry.RenderWithSources("core/snippet", map[string]any{"document_id": "42"}, assets, nil, false); strings.TrimSpace(out) != "" {
+		t.Errorf("snippet public = %q, want empty", out)
 	}
-	if out := registry.RenderWithSources("core/renderlet", map[string]any{"document_id": "7"}, assets, nil, false); !strings.Contains(out, "Element #7") {
-		t.Errorf("renderlet public = %q, want element text", out)
+	if out := registry.RenderWithSources("core/renderlet", map[string]any{"document_id": "7"}, assets, nil, false); strings.TrimSpace(out) != "" {
+		t.Errorf("renderlet public = %q, want empty", out)
 	}
 	multiPublic := registry.RenderWithSources("core/multiselect", map[string]any{"values": []any{"zwei"}}, assets, nil, false)
 	if strings.Contains(multiPublic, "<select") || !strings.Contains(multiPublic, "zwei") {

@@ -1326,3 +1326,6 @@ studio;objects.export_id;ID
 studio;objects.export_key;Clave
 studio;objects.export_class;Clase
 studio;objects.export_published;Publicado
+studio;documents.relation_add;Añadir elemento
+studio;documents.relation_move_up;Subir
+studio;documents.relation_move_down;Bajar

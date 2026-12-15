@@ -93,6 +93,7 @@ type DocumentView struct {
 	documentLookup       func(context.Context, int64) (*core.Document, error)
 	documentByPath       func(context.Context, string) (*core.Document, error)
 	documentChildren     func(context.Context, int64) ([]core.Document, error)
+	snippetResolver      SnippetResolver
 	assetCache           map[int64]*core.Asset
 	languageSupport      *LanguageSupport
 	recordTranslation    func(context.Context, string, string, string) error
@@ -199,6 +200,18 @@ func (v *DocumentView) SetDocumentByPath(lookup func(context.Context, string) (*
 // .Doc.Document.Children/Descendants.
 func (v *DocumentView) SetDocumentChildren(lookup func(context.Context, int64) ([]core.Document, error)) {
 	v.documentChildren = lookup
+}
+
+// SnippetResolver renders a referenced document/object (snippet and
+// renderlet editables) to HTML. It reports found=false for missing
+// or invisible targets so the editable degrades instead of failing
+// the page; genuine lookup failures are returned as errors.
+type SnippetResolver func(ctx context.Context, kind string, id int64) (html string, found bool, err error)
+
+// SetSnippetResolver supplies the snippet/renderlet renderer used by
+// the core/snippet and core/renderlet editables.
+func (v *DocumentView) SetSnippetResolver(resolver SnippetResolver) {
+	v.snippetResolver = resolver
 }
 
 // assetPresentation resolves alt/title for an asset reference. A
@@ -495,6 +508,34 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 			}
 		}
 	}
+	if (typeOf(kind) == "core/snippet" || typeOf(kind) == "core/renderlet") && v.snippetResolver != nil {
+		resolvedKind, resolvedID := "", int64(-1)
+		if docID := stringOf(data["document_id"]); docID != "" {
+			if parsed, err := strconv.ParseInt(docID, 10, 64); err == nil {
+				resolvedKind, resolvedID = "document", parsed
+			}
+		} else if objID := stringOf(data["object_id"]); objID != "" {
+			if parsed, err := strconv.ParseInt(objID, 10, 64); err == nil {
+				resolvedKind, resolvedID = "object", parsed
+			}
+		}
+		if resolvedID >= 1 {
+			if html, found, err := v.snippetResolver(v.ctx, resolvedKind, resolvedID); err == nil && found {
+				if !v.editmode {
+					return template.HTML(html)
+				}
+				return template.HTML("<span " + attrs + ">" + html + "</span>")
+			}
+		}
+	}
+	if typeOf(kind) == "core/relation" || typeOf(kind) == "core/relations" {
+		if html, handled := v.relationLinkHTML(typeOf(kind), data); handled {
+			if !v.editmode {
+				return template.HTML(html)
+			}
+			return template.HTML("<span " + attrs + ">" + string(html) + "</span>")
+		}
+	}
 	rendered := render(typeOf(kind), data, func(assetID string) string {
 		return v.assetFor(assetID, "")
 	})
@@ -502,6 +543,109 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 		return template.HTML(rendered)
 	}
 	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
+}
+
+// parseRelationTarget reads one {type,id} reference from stored data.
+func parseRelationTarget(raw any) (string, int64, bool) {
+	target, ok := raw.(map[string]any)
+	if !ok {
+		return "", 0, false
+	}
+	targetType := stringOf(target["type"])
+	var id int64
+	switch typed := target["id"].(type) {
+	case json.Number:
+		parsed, err := typed.Int64()
+		if err != nil {
+			return "", 0, false
+		}
+		id = parsed
+	case float64:
+		id = int64(typed)
+	case int64:
+		id = typed
+	case string:
+		parsed, err := strconv.ParseInt(strings.TrimSpace(typed), 10, 64)
+		if err != nil {
+			return "", 0, false
+		}
+		id = parsed
+	default:
+		return "", 0, false
+	}
+	if targetType == "" || id < 1 {
+		return "", 0, false
+	}
+	return targetType, id, true
+}
+
+// relationLinkHTML renders relation editables as links to the
+// resolved element paths (missing targets render nothing).
+func (v *DocumentView) relationLinkHTML(kind string, data map[string]any) (template.HTML, bool) {
+	linkFor := func(targetType string, id int64) (string, string, bool) {
+		switch targetType {
+		case core.RelationTargetDocument:
+			if v.documentLookup == nil {
+				return "", "", false
+			}
+			document, err := v.documentLookup(v.ctx, id)
+			if err != nil || document == nil {
+				return "", "", false
+			}
+			label := document.SeoTitle
+			if label == "" {
+				label = document.NavName
+			}
+			if label == "" {
+				label = document.Path
+			}
+			return document.Path, label, true
+		case core.RelationTargetAsset:
+			href := v.assetFor(strconv.FormatInt(id, 10), "")
+			label := href
+			if v.assetLookup != nil {
+				if asset, err := v.assetLookup(v.ctx, id); err == nil && asset != nil && asset.Path != "" {
+					label = asset.Path
+				}
+			}
+			return href, label, true
+		case core.RelationTargetObject:
+			entry := v.objectByID(id)
+			if entry == nil {
+				return "", "", false
+			}
+			return entry.Path, entry.Path, true
+		}
+		return "", "", false
+	}
+	anchor := func(targetType string, id int64) string {
+		href, label, ok := linkFor(targetType, id)
+		if !ok {
+			return ""
+		}
+		return `<a href="` + template.HTMLEscapeString(href) + `" data-relation-type="` + template.HTMLEscapeString(targetType) + `" data-relation-id="` + strconv.FormatInt(id, 10) + `">` + template.HTMLEscapeString(label) + `</a>`
+	}
+	if kind == "core/relation" {
+		targetType, id, ok := parseRelationTarget(data["value"])
+		if !ok {
+			return "", true
+		}
+		return template.HTML(anchor(targetType, id)), true
+	}
+	rawValues, _ := data["values"].([]any)
+	var builder strings.Builder
+	builder.WriteString("<ul>")
+	for _, raw := range rawValues {
+		targetType, id, ok := parseRelationTarget(raw)
+		if !ok {
+			continue
+		}
+		if link := anchor(targetType, id); link != "" {
+			builder.WriteString("<li>" + link + "</li>")
+		}
+	}
+	builder.WriteString("</ul>")
+	return template.HTML(builder.String()), true
 }
 
 // typeOf maps the template call to the registry type key.
