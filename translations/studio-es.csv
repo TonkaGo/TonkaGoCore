@@ -1417,3 +1417,7 @@ studio;objects.export_done;Exportación creada.
 studio;objects.export_hint;Exporta todos los objetos coincidentes (filtros actuales) con las columnas elegidas.
 studio;objects.import_updated;Actualizados
 studio;errors.network;Conexión fallida. Inténtalo de nuevo.
+studio;settings.section_recyclebin;Papelera
+studio;settings.recyclebin_cleanup_enabled;Limpieza automática de la papelera
+studio;settings.recyclebin_keep_days;Papelera: días de conservación
+studio;settings.recyclebin_hint;Los elementos eliminados permanecen restaurables en la papelera durante este período y luego la limpieza horaria los elimina definitivamente. 0 = eliminar en la próxima pasada.

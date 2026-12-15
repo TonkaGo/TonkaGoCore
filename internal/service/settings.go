@@ -59,6 +59,8 @@ var systemSettingCatalog = []SystemSetting{
 	{Key: "versions.keep_steps_objects", Label: "Objekte: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
 	{Key: "versions.keep_days_objects", Label: "Objekte: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
 	{Key: "versions.cleanup_enabled", Label: "Automatische Versionsbereinigung", Kind: "checkbox"},
+	{Key: "recyclebin.cleanup_enabled", Label: "Automatische Papierkorb-Bereinigung", Kind: "checkbox", Default: true},
+	{Key: "recyclebin.keep_days", Label: "Papierkorb: Tage behalten", Kind: "number", Min: intPointer(0), Max: intPointer(3650), Default: 30},
 	{Key: "tree.page_size", Label: "Einträge pro Baumseite", Kind: "number", Min: intPointer(10), Max: intPointer(100)},
 }
 

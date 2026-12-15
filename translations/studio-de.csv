@@ -1417,3 +1417,7 @@ studio;objects.export_done;Export erstellt.
 studio;objects.export_hint;Exportiert alle passenden Objekte (aktuelle Filter) mit den gewählten Spalten.
 studio;objects.import_updated;Aktualisiert
 studio;errors.network;Verbindung fehlgeschlagen. Bitte erneut versuchen.
+studio;settings.section_recyclebin;Papierkorb
+studio;settings.recyclebin_cleanup_enabled;Papierkorb automatisch bereinigen
+studio;settings.recyclebin_keep_days;Papierkorb: Tage behalten
+studio;settings.recyclebin_hint;Gelöschte Elemente bleiben für diese Zeit wiederherstellbar im Papierkorb und werden danach stündlich endgültig gelöscht. 0 = beim nächsten Lauf sofort löschen.

@@ -1417,3 +1417,7 @@ studio;objects.export_done;Export created.
 studio;objects.export_hint;Exports all matching objects (current filters) with the selected columns.
 studio;objects.import_updated;Updated
 studio;errors.network;Connection failed. Please try again.
+studio;settings.section_recyclebin;Recycle bin
+studio;settings.recyclebin_cleanup_enabled;Automatically purge recycle bin
+studio;settings.recyclebin_keep_days;Recycle bin: days to keep
+studio;settings.recyclebin_hint;Deleted elements stay restorable in the recycle bin for this period, then the hourly cleanup deletes them for good. 0 = purge at the next run.

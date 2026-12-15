@@ -4,6 +4,9 @@ package store
 
 import (
 	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
@@ -110,4 +113,26 @@ func (r *RecycleBin) PathOccupied(ctx context.Context, kind, path string) (bool,
 		return len(rows) > 0, mapError(err)
 	}
 	return false, core.ErrInvalid
+}
+
+// ListExpired returns entries deleted before cutoff (oldest first).
+func (r *RecycleBin) ListExpired(ctx context.Context, cutoff time.Time) ([]core.RecycleBinEntry, error) {
+	rows, err := r.queries.ListRecycleBinExpired(ctx, pgtype.Timestamptz{Time: cutoff, Valid: true})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	result := make([]core.RecycleBinEntry, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, core.RecycleBinEntry{
+			ID:          row.ID,
+			ElementKind: row.ElementKind,
+			ElementID:   row.ElementID,
+			Path:        row.Path,
+			KeyName:     row.KeyName,
+			ElementType: row.ElementType,
+			DeletedBy:   derefString(row.Username),
+			DeletedAt:   row.DeletedAt.Time,
+		})
+	}
+	return result, nil
 }

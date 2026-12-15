@@ -141,6 +141,56 @@ func (q *Queries) ListRecycleBin(ctx context.Context) ([]ListRecycleBinRow, erro
 	return items, nil
 }
 
+const listRecycleBinExpired = `-- name: ListRecycleBinExpired :many
+SELECT rb.id, rb.element_kind, rb.element_id, rb.path, rb.key_name, rb.element_type, rb.payload, rb.deleted_by, rb.deleted_at, u.username FROM recycle_bin rb LEFT JOIN users u ON u.id = rb.deleted_by
+WHERE rb.deleted_at < $1
+ORDER BY rb.deleted_at ASC LIMIT 500
+`
+
+type ListRecycleBinExpiredRow struct {
+	ID          int64
+	ElementKind string
+	ElementID   int64
+	Path        string
+	KeyName     string
+	ElementType string
+	Payload     []byte
+	DeletedBy   *int64
+	DeletedAt   pgtype.Timestamptz
+	Username    *string
+}
+
+func (q *Queries) ListRecycleBinExpired(ctx context.Context, deletedAt pgtype.Timestamptz) ([]ListRecycleBinExpiredRow, error) {
+	rows, err := q.db.Query(ctx, listRecycleBinExpired, deletedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecycleBinExpiredRow{}
+	for rows.Next() {
+		var i ListRecycleBinExpiredRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ElementKind,
+			&i.ElementID,
+			&i.Path,
+			&i.KeyName,
+			&i.ElementType,
+			&i.Payload,
+			&i.DeletedBy,
+			&i.DeletedAt,
+			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pathOccupiedAssets = `-- name: PathOccupiedAssets :many
 SELECT id FROM assets WHERE path = $1
 `

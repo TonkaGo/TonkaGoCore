@@ -25,3 +25,8 @@ SELECT id FROM assets WHERE path = $1;
 
 -- name: PathOccupiedObjects :many
 SELECT id FROM objects WHERE path = $1;
+
+-- name: ListRecycleBinExpired :many
+SELECT rb.*, u.username FROM recycle_bin rb LEFT JOIN users u ON u.id = rb.deleted_by
+WHERE rb.deleted_at < $1
+ORDER BY rb.deleted_at ASC LIMIT 500;
