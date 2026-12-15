@@ -963,7 +963,7 @@ studio;thumbnails.step_down;Déplacer la transformation vers le bas
 studio;thumbnails.step_remove;Retirer la transformation
 studio;thumbnails.step_up;Déplacer la transformation vers le haut
 studio;thumbnails.steps_hint;Les étapes sont appliquées de haut en bas. Sans étapes, la taille d'origine est conservée à 1×.
-studio;thumbnails.title;Vignettes
+studio;thumbnails.title;Vignettes image
 studio;thumbnails.use_cropbox;Utiliser la cropbox de l'asset
 studio;thumbnails.variant_down;Déplacer la variante vers le bas
 studio;thumbnails.variant_number;Variante {number}
