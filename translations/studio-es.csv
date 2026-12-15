@@ -1349,3 +1349,4 @@ studio;settings.cronjobs_resume;Reanudar
 studio;selector.max_items_reached;Máximo de {max} entradas alcanzado.
 studio;schema.max_items;Máx. entradas
 studio;schema.max_items_hint;0 = ilimitado
+studio;collections.no_collections;Aún no hay colecciones de campos definidas.
