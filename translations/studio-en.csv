@@ -1404,3 +1404,8 @@ studio;fields.option;Invalid option
 studio;fields.invalid;Invalid value
 studio;video_thumbnails.create;Create
 studio;video_thumbnails.delete_confirm;{name} will be permanently deleted. Continue?
+studio;classes.more;More
+studio;classes.export;Export
+studio;classes.import;Import
+studio;classes.import_done;Class {name} imported.
+studio;classes.import_invalid;Invalid class file.

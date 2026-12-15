@@ -1404,3 +1404,8 @@ studio;fields.option;Ungültige Option
 studio;fields.invalid;Ungültiger Wert
 studio;video_thumbnails.create;Anlegen
 studio;video_thumbnails.delete_confirm;{name} wird endgültig gelöscht. Fortfahren?
+studio;classes.more;Mehr
+studio;classes.export;Export
+studio;classes.import;Import
+studio;classes.import_done;Klasse {name} importiert.
+studio;classes.import_invalid;Ungültige Klassendatei.

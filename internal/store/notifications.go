@@ -30,14 +30,16 @@ func int64OrNull(value int64) *int64 {
 
 // List returns the newest entries for a user (broadcasts included).
 func (r *Notifications) List(ctx context.Context, userID int64) ([]core.Notification, error) {
-	rows, err := r.queries.ListNotifications(ctx, int64OrNull(userID))
+	rows, err := r.queries.ListNotifications(ctx, userID)
 	if err != nil {
 		return nil, mapError(err)
 	}
 	result := make([]core.Notification, 0, len(rows))
 	for _, row := range rows {
 		var readAt *time.Time
-		if row.ReadAt.Valid {
+		if row.UserReadAt.Valid {
+			readAt = &row.UserReadAt.Time
+		} else if row.ReadAt.Valid {
 			readAt = &row.ReadAt.Time
 		}
 		result = append(result, core.Notification{
@@ -59,10 +61,10 @@ func (r *Notifications) Insert(ctx context.Context, userID int64, title, body, k
 	return core.Notification{ID: row.ID, UserID: row.UserID, Title: row.Title, Body: row.Body, Kind: row.Kind, CreatedAt: row.CreatedAt.Time}, nil
 }
 
-// MarkRead marks one of the user's entries (or a broadcast) read;
-// ErrNotFound when missing or foreign.
+// MarkRead marks one entry read for this user (per-user state, so
+// broadcasts work too); ErrNotFound when missing or foreign.
 func (r *Notifications) MarkRead(ctx context.Context, userID int64, id int64) error {
-	affected, err := r.queries.MarkNotificationRead(ctx, sqlc.MarkNotificationReadParams{ID: id, UserID: int64OrNull(userID)})
+	affected, err := r.queries.MarkNotificationRead(ctx, sqlc.MarkNotificationReadParams{ID: id, UserID: userID})
 	if err != nil {
 		return mapError(err)
 	}
@@ -74,18 +76,26 @@ func (r *Notifications) MarkRead(ctx context.Context, userID int64, id int64) er
 
 // UnreadCount counts unread entries (broadcasts included).
 func (r *Notifications) UnreadCount(ctx context.Context, userID int64) (int64, error) {
-	count, err := r.queries.CountUnreadNotifications(ctx, int64OrNull(userID))
+	count, err := r.queries.CountUnreadNotifications(ctx, userID)
 	return count, mapError(err)
 }
 
-// Delete removes one of the user's entries (or a broadcast);
-// ErrNotFound when missing or foreign.
+// Delete removes one of the user's own entries; broadcasts are
+// dismissed per user instead (the shared row stays for everyone
+// else). ErrNotFound when missing or foreign.
 func (r *Notifications) Delete(ctx context.Context, userID int64, id int64) error {
 	affected, err := r.queries.DeleteNotification(ctx, sqlc.DeleteNotificationParams{ID: id, UserID: int64OrNull(userID)})
 	if err != nil {
 		return mapError(err)
 	}
-	if affected == 0 {
+	if affected > 0 {
+		return nil
+	}
+	dismissed, err := r.queries.DismissNotification(ctx, sqlc.DismissNotificationParams{ID: id, UserID: userID})
+	if err != nil {
+		return mapError(err)
+	}
+	if dismissed == 0 {
 		return core.ErrNotFound
 	}
 	return nil
