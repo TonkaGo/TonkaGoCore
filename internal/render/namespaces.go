@@ -1,6 +1,10 @@
 package render
 
-import "html/template"
+import (
+	"html/template"
+
+	"github.com/tonkago/tonkago/internal/core"
+)
 
 // Template namespaces group the document view by purpose; there are no
 // flat aliases:
@@ -8,6 +12,7 @@ import "html/template"
 //	.Doc.Editable.*  editable placement (Input, Image, Link, ...)
 //	.Doc.Asset.*     asset lookups and thumbnails
 //	.Doc.Object.*    object lookups
+//	.Doc.Document.*  document lookups and listings
 //	.Doc.Translation.* translation lookup and registration
 
 // Editable returns the editable namespace of the page view.
@@ -18,6 +23,9 @@ func (v *DocumentView) Asset() DocumentAssets { return DocumentAssets{v: v} }
 
 // Object returns the object namespace of the page view.
 func (v *DocumentView) Object() DocumentObjects { return DocumentObjects{v: v} }
+
+// Document resolves other documents for templates (loops, listings).
+func (v *DocumentView) Document() DocumentDocuments { return DocumentDocuments{v: v} }
 
 // Translation returns the translation namespace of the page view.
 func (v *DocumentView) Translation() DocumentTranslations { return DocumentTranslations{v: v} }
@@ -190,3 +198,103 @@ func (o DocumentObjects) List(classKey string, options ...Options) *ObjectList {
 func (o DocumentObjects) ByID(id any) *ObjectEntry { return o.v.objectByID(id) }
 
 func (o DocumentObjects) ByPath(path string) *ObjectEntry { return o.v.objectByPath(path) }
+
+// TemplateDocument is the safe, template-facing subset of a document.
+type TemplateDocument struct {
+	ID        int64
+	Key       string
+	Path      string
+	Type      string
+	Title     string
+	NavName   string
+	Language  string
+	Published bool
+	Template  string
+}
+
+func (v *DocumentView) templateDocument(document *core.Document) TemplateDocument {
+	return TemplateDocument{
+		ID: document.ID, Key: document.Key, Path: document.Path, Type: document.Type,
+		Title: document.SeoTitle, NavName: document.NavName, Language: document.Language,
+		Published: document.Published, Template: document.Template,
+	}
+}
+
+// DocumentDocuments looks up documents for templates.
+type DocumentDocuments struct{ v *DocumentView }
+
+// ByID resolves one document by ID (nil when missing or not visible).
+func (d DocumentDocuments) ByID(id any) *TemplateDocument {
+	numericID, err := assetTreeID(id)
+	if err != nil || d.v.documentLookup == nil {
+		return nil
+	}
+	document, err := d.v.documentLookup(d.v.ctx, numericID)
+	if err != nil || document == nil {
+		return nil
+	}
+	result := d.v.templateDocument(document)
+	return &result
+}
+
+// ByPath resolves one document by its path (nil when missing).
+func (d DocumentDocuments) ByPath(path string) *TemplateDocument {
+	if d.v.documentByPath == nil {
+		return nil
+	}
+	document, err := d.v.documentByPath(d.v.ctx, path)
+	if err != nil || document == nil {
+		return nil
+	}
+	result := d.v.templateDocument(document)
+	return &result
+}
+
+// Children lists the direct children of a document or folder.
+func (d DocumentDocuments) Children(parent any) []TemplateDocument {
+	id, err := assetTreeID(parent)
+	if err != nil || d.v.documentChildren == nil {
+		return nil
+	}
+	children, err := d.v.documentChildren(d.v.ctx, id)
+	if err != nil {
+		return nil
+	}
+	result := make([]TemplateDocument, 0, len(children))
+	for i := range children {
+		result = append(result, d.v.templateDocument(&children[i]))
+	}
+	return result
+}
+
+// Descendants lists a whole subtree breadth-first (capped).
+func (d DocumentDocuments) Descendants(parent any) []TemplateDocument {
+	rootID, err := assetTreeID(parent)
+	if err != nil || d.v.documentChildren == nil {
+		return nil
+	}
+	seen := map[int64]bool{rootID: true}
+	queue := []int64{rootID}
+	var result []TemplateDocument
+	for len(queue) > 0 && len(result) < 1000 {
+		current := queue[0]
+		queue = queue[1:]
+		children, err := d.v.documentChildren(d.v.ctx, current)
+		if err != nil {
+			continue
+		}
+		for i := range children {
+			child := children[i]
+			if seen[child.ID] {
+				continue
+			}
+			seen[child.ID] = true
+			queue = append(queue, child.ID)
+			result = append(result, d.v.templateDocument(&child))
+			if len(result) >= 1000 {
+				break
+			}
+		}
+	}
+	return result
+}

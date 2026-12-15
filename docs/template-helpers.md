@@ -1,0 +1,149 @@
+# Template helpers and page controllers
+
+Everything a project template needs is reachable through the document
+view (`.Doc`), the template root data and a small set of global
+functions. Project-owned helpers (custom functions/filters and page
+controllers) are registered by the **project** binary — they never
+live in the core or the studio.
+
+## Template root data
+
+| Key | Content |
+| --- | --- |
+| `.Document` | Current document (`ID`, `Path`, `Title`, `NavName`, `Published`) |
+| `.Doc` | The document view (namespaces below) |
+| `.Navigation` | Site navigation tree for the current site (loopable, nested `Children`) |
+| `.Controller` | Result map of the template's page controller (if registered) |
+| `.Form` | Form state (`Token`, `Values`, `Errors`, `Flash`, `Preview`) |
+| `.Data` | Free-form map filled by controllers |
+| `.Subject` | E-mail subject for e-mail documents |
+| `.SiteName` | Configured site name |
+
+## Document view namespaces (`.Doc.*`)
+
+### `.Doc.Editable.*` — placed editables
+
+`Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `Select`, `Custom`
+and `Value` place editables on pages; `Area` places an area (bricks),
+`Brick` renders one brick directly. In the editor preview every
+placement is an editable marker; publicly only content renders.
+See [editables.md](editables.md) for options and data shapes.
+
+### `.Doc.Asset.*` — asset lookups and thumbnails
+
+- `Thumbnail <id> "<config>"` → thumbnail URL/srcset/sources for a
+  named thumbnail configuration.
+- `VideoThumbnail <id> "<config>"` → responsive `<video>` sources
+  plus poster for a video rendition configuration.
+- `Children <folder-id or path> ["<type>"]` → direct children.
+- `Descendants <folder-id or path> ["<type>"]` → the whole subtree.
+- `List <ids>` → assets for an ID list.
+- `Images <ids or folder>` → rendered `<picture>` markup per asset;
+  with `dict "folderID" <id>` all images directly inside the folder
+  are used instead.
+
+Assets are returned as `TemplateAsset` (`ID`, `Filename`, `Path`,
+`Type`, `Alt`, `Title`). Deleted assets degrade to empty results —
+they never fail a page render.
+
+### `.Doc.Object.*` — published object listings
+
+- `List "<classKey>" (dict ...)` → an `ObjectList` with `Items`,
+  `Page`, `PerPage`, `Total` and `Pages` (pagination is done by the
+  template: loop `Items`, render pager links from `Page`/`Pages`).
+  Options: `id`, `parent_id`, `path`, `order`, `page`, `per_page`,
+  plus arbitrary field conditions (`status` value equality,
+  `title__like` substring search).
+- `ByID <id>` / `ByPath "<path>"` → one published object or nil
+  (guard with `{{ if . }}`).
+
+Example (products with pager):
+
+```
+{{ $list := .Doc.Object.List "shop_product" (dict "page" <current> "per_page" 12) }}
+{{ range $list.Items }}<a href="/produkt/{{ .Key }}">{{ .Data.title }}</a>{{ end }}
+{{ if gt $list.Pages 1 }}Seite {{ $list.Page }} von {{ $list.Pages }}{{ end }}
+```
+
+`ObjectEntry.Data` carries the field values; localized fields
+resolve through the language support (`.Localized` on the entry).
+
+### `.Doc.Document.*` — other documents (loops and listings)
+
+- `ByID <id>` / `ByPath "<path>"` → one `TemplateDocument` or nil.
+- `Children <parent-id>` → direct child documents.
+- `Descendants <parent-id>` → the whole subtree (breadth-first,
+  capped at 1000 entries).
+
+`TemplateDocument` fields: `ID`, `Key`, `Path`, `Type`, `Title`,
+`NavName`, `Language`, `Published`, `Template`. Missing or
+invisible documents resolve to nil (listings return empty), never
+an error — the same degradation rule as assets.
+
+### `.Doc.Translation.*` and `.Doc.Property`
+
+- `Translation.Translate "<key>"` / `Translation.T` resolve texts
+  from the `messages` catalog with the configured fallback chain.
+- `Property "<key>"` returns the resolved element property (own and
+  inherited). Reference properties carry `ID`, `Path`, `IsFolder`
+  and, for folders, `Children` to loop over.
+
+### `.Doc.BrickCSS()` / `.Doc.BrickScripts()`
+
+Collect CSS/JS of the brick types used on the page (declared in the
+brick manifests) for the layout head.
+
+## Global template functions
+
+Built in: `dict`, `slice`, `contains`, `upper`, `lower`, `trim`,
+`default` (fallback for nil/empty values), `join` (list joins with a
+separator) and `add`/`sub` for integer arithmetic (e.g. pager math),
+plus Go's built-in functions (`len`, `index`, `printf`, ...).
+
+## Custom project helpers (outside core/studio)
+
+Projects register their own functions/filters at startup — Twig-style,
+usable as filters via pipelines because Go template pipelines pass the
+piped value as the last argument:
+
+```go
+// in the project main (e.g. skeleton/cmd/tonkago/main.go)
+tonkago.Run(os.Args[1:], os.Stdout,
+    tonkago.WithTemplateFuncs(template.FuncMap{
+        "shout": func(s string) string { return strings.ToUpper(s) + "!" },
+        "price": func(cents int64) string { return fmt.Sprintf("%.2f", float64(cents)/100) },
+    }),
+)
+```
+
+Custom entries win over built-in helpers on name collisions. Helpers
+are plain Go functions in the project repository; keep them free of
+studio/core internals and unit-test them in the project.
+
+## Page controllers (project-owned)
+
+Controllers provide data and protected form handling per page
+template, registered in the project binary:
+
+```go
+tonkago.Run(os.Args[1:], os.Stdout,
+    tonkago.WithPageController("site/pages/home.html",
+        func(ctx context.Context, req site.PageRequest) (map[string]any, error) {
+            return map[string]any{"Teaser": "..."}, nil
+        }),
+    tonkago.WithPageFormController("site/pages/contact.html",
+        pageController, formController),
+)
+```
+
+- `PageController` runs read-only (also in previews) and its result
+  map is available under `.Controller`.
+- `FormController` runs only after the public POST protections
+  (CSRF, rate limit) succeeded and receives a `FormRequest` with the
+  submitted values plus system-identity object/e-mail/newsletter
+  helpers (create/publish objects, send mail, manage consents —
+  see the `site` package contract). It returns field errors for
+  redisplay or a local redirect with a one-time flash message.
+
+The skeleton ships working examples (contact form, newsletter signup,
+shop pages) — copy their wiring instead of re-inventing it.

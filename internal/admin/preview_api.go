@@ -310,6 +310,15 @@ func previewDocumentView(ctx context.Context, state *service.AppState, access co
 		}
 		return state.Assets.FolderAssets(ctx, access, id, recursive, kind)
 	})
+	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
+		return state.Documents.Get(ctx, access, id)
+	})
+	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
+		return state.Documents.GetByPath(ctx, access, path)
+	})
+	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
+		return state.Documents.ListChildren(ctx, access, parentID)
+	})
 	view.SetPropertyResolver(func(ctx context.Context, key string) (*render.PropertyValue, error) {
 		if state.ElementExtras == nil {
 			return nil, fmt.Errorf("element extras unavailable")

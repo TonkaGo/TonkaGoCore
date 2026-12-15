@@ -288,6 +288,22 @@ func (s *DocumentService) ListRoots(ctx context.Context, access core.UserAccess)
 }
 
 // ListChildren returns the children of a node.
+// GetByPath resolves one document by its path (template helper
+// lookup); missing paths read as (nil, nil) like other lookups.
+func (s *DocumentService) GetByPath(ctx context.Context, access core.UserAccess, path string) (*core.Document, error) {
+	document, err := s.documents.GetByPath(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, nil
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return document, nil
+}
+
 func (s *DocumentService) ListChildren(ctx context.Context, access core.UserAccess, parentID int64) ([]core.Document, error) {
 	parent, err := s.documents.Get(ctx, parentID)
 	if err != nil {

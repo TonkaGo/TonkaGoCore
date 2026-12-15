@@ -90,9 +90,10 @@ func ParseCatalogCSV(data []byte) ([]TranslationRow, error) {
 }
 
 type runOptions struct {
-	bundles     []Bundle
-	controllers []site.Registration
-	hooks       []HookRegistration
+	bundles       []Bundle
+	controllers   []site.Registration
+	hooks         []HookRegistration
+	templateFuncs template.FuncMap
 }
 
 // RunOption configures the public TonkaGo CLI host.
@@ -121,6 +122,18 @@ func WithPageFormController(template string, controller site.PageController, for
 	}
 }
 
-// TemplateFuncs exposes the site template helper functions (dict,
-// slice, contains) for project-owned template previews and tests.
+// WithTemplateFuncs registers project-owned template functions and
+// filters for the site templates (used like Twig helpers:
+// {{ .Title | shout }} or {{ shout .Title }}). Custom entries win
+// over the built-in helpers on name collisions; the helpers live in
+// the project, not in the core or studio.
+func WithTemplateFuncs(funcs template.FuncMap) RunOption {
+	return func(options *runOptions) {
+		options.templateFuncs = funcs
+	}
+}
+
+// TemplateFuncs exposes the built-in site template helper functions
+// for project-owned template previews and tests. Projects register
+// their own helpers with WithTemplateFuncs at Run time.
 func TemplateFuncs() template.FuncMap { return render.TemplateFuncs() }

@@ -90,6 +90,9 @@ type DocumentView struct {
 	responsiveSources    func(context.Context, string, string) (AssetSources, error)
 	videoThumbSources    func(context.Context, int64, string) ([]VideoSource, string, error)
 	assetLookup          func(context.Context, int64) (*core.Asset, error)
+	documentLookup       func(context.Context, int64) (*core.Document, error)
+	documentByPath       func(context.Context, string) (*core.Document, error)
+	documentChildren     func(context.Context, int64) ([]core.Document, error)
 	assetCache           map[int64]*core.Asset
 	languageSupport      *LanguageSupport
 	recordTranslation    func(context.Context, string, string, string) error
@@ -179,6 +182,23 @@ func (v *DocumentView) SetResponsiveAssetSources(lookup func(context.Context, st
 // editables and bricks.
 func (v *DocumentView) SetAssetLookup(lookup func(context.Context, int64) (*core.Asset, error)) {
 	v.assetLookup = lookup
+}
+
+// SetDocumentLookup supplies the authorized document lookup for the
+// .Doc.Document template namespace.
+func (v *DocumentView) SetDocumentLookup(lookup func(context.Context, int64) (*core.Document, error)) {
+	v.documentLookup = lookup
+}
+
+// SetDocumentByPath supplies the path lookup for .Doc.Document.ByPath.
+func (v *DocumentView) SetDocumentByPath(lookup func(context.Context, string) (*core.Document, error)) {
+	v.documentByPath = lookup
+}
+
+// SetDocumentChildren supplies the direct-children lookup for
+// .Doc.Document.Children/Descendants.
+func (v *DocumentView) SetDocumentChildren(lookup func(context.Context, int64) ([]core.Document, error)) {
+	v.documentChildren = lookup
 }
 
 // assetPresentation resolves alt/title for an asset reference. A

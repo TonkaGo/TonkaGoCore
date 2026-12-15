@@ -668,6 +668,15 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		}
 		return s.State.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
 	})
+	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
+		return s.State.Documents.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+	})
+	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
+		return s.State.Documents.GetByPath(ctx, core.UserAccess{IsAdmin: true}, path)
+	})
+	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
+		return s.State.Documents.ListChildren(ctx, core.UserAccess{IsAdmin: true}, parentID)
+	})
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
 		if thumbnail == "" {
 			thumbnail = "thumb"
