@@ -92,6 +92,14 @@ die Typen an `data-tonkago-type="core/…"`). Die Templates rendern nur Inhalt
 Dropzones, Menüs und Widgets baut der Studio-Editor selbst (Bild/Video/PDF/
 Snippet/Renderlet als gestrichelte Zonen mit ⋯-Menü oben rechts, Drag&Drop
 aus den Bäumen, Crop/Marker als nicht-destruktive Prozentdaten).
+Relation und Relationen rendern öffentlich **kein Markup mehr**
+(keine Backend-Linkliste): Templates lösen die Ziele selbst über
+`.Doc.Editable.Relation "name"` (einzeln, direkter Zugriff ohne
+Loop) bzw. `.Doc.Editable.Relations "name"` (Liste zum Loopen,
+`TemplateReference` mit `Type`/`ID`/`Key`/`Path`/`Label`/
+`Published` sowie `Document`/`Asset`/`Object`-Payload) auf —
+Details in `docs/template-helpers.md`. Im Editmode bleibt die
+Platzhalter-Zone wie bisher.
 ScheduledBlock ist weiterhin keine Core-Methode.
 
 ## Darstellung im Studio (ReferenceCMS-Abgleich)
