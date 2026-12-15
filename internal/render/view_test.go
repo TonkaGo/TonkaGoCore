@@ -697,6 +697,30 @@ func TestRealGalleryBrickRendersAssetList(t *testing.T) {
 	if !strings.Contains(string(output), "/21") || !strings.Contains(string(output), "/22") {
 		t.Fatalf("gallery output = %q", output)
 	}
+
+	// Folder mode: all images directly inside the configured folder.
+	data = row("areas:content", "block", map[string]any{"bricks": []any{
+		map[string]any{"id": "g", "type": "gallery", "data": map[string]any{"folder_id": "10"}},
+	}})
+	view = NewDocumentView(context.Background(), []core.DocumentEditable{data}, registry, nil, func(id, preset string) string {
+		return "/thumb/" + preset + "/" + id
+	}, false, nil)
+	view.SetAssetLookup(func(_ context.Context, id int64) (*core.Asset, error) {
+		return &core.Asset{ID: id}, nil
+	})
+	view.SetAssetFolderImages(func(_ context.Context, id int64) ([]int64, error) {
+		if id != 10 {
+			t.Fatalf("folder ID = %d", id)
+		}
+		return []int64{21, 22}, nil
+	})
+	output, err = view.area("content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(output), "/21") || !strings.Contains(string(output), "/22") {
+		t.Fatalf("folder gallery output = %q", output)
+	}
 }
 
 func TestAreaUsesBrickThumbnailSetting(t *testing.T) {
