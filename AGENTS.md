@@ -182,7 +182,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   (`currentTarget` wurde im State-Updater gelesen — React gibt ihn nach
   dem Handler frei; `null.getBoundingClientRect` riss das Studio in die
   ErrorBoundary). Crop bleibt nicht-destruktiv (nur Prozent-Daten im
-  ReferenceCMS-`CropSettings`-Format, Originaldatei unverändert). Im echten
+ Editor-`CropSettings`-Format, Originaldatei unverändert). Im echten
   Chrome (CDP) bewiesen: Menüs öffnen, Bild/Video laden über
   Admin-Routen (aktives Laden statt öffentlicher Thumb-404),
   Drop wechselt Werte, Crop/Marker zeichnen + speichern ohne Crash.
@@ -321,7 +321,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Instanz via `scripts/dev.sh` auf 8080 (healthz/admin/root 200).
 
 - **Bild-Editor komplett (diese Sitzung):** Der Asset-Tab hat
-  jetzt den ReferenceCMS-artigen **Bild-bearbeiten**-Bereich: Drehen
+ jetzt den editor-typischen **Bild-bearbeiten**-Bereich: Drehen
   (90° links/rechts, 180°, Reset; CSS-Vorschau), per Ziehen
   aufgezeichneter **Zuschnitt** im rotierten Bild, Zielmaß
   (Breite/Höhe). „Als neue Version speichern“ im Footer ruft
@@ -356,7 +356,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   ID-Feld + Sidebar + Footer), Objekt 44 (neuer Footer),
   Dokument 62 unverändert.
 
-- **Tags wie ReferenceCMS: Konfigurator + Zuweisung (diese Sitzung):**
+- **Tags wie andere Editoren: Konfigurator + Zuweisung (diese Sitzung):**
   Unter Einstellungen gibt es jetzt die **Tag Konfiguration**
   (Baum mit Wurzel „Alle Tags“, Suche oben rechts, + Neu,
   Rechtsklick-/Zeilenaktionen Unter-Tag/Bearbeiten/Löschen,
@@ -371,7 +371,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 
 
 
-- **Baum-Kontextmenüs wie ReferenceCMS + Copy/Cut/Paste +
+- **Baum-Kontextmenüs wie andere Editoren + Copy/Cut/Paste +
   Anlege-Dialoge (diese Sitzung):** Alle drei Bäume haben
   strukturierte Menüs mit Gruppen, Trennlinien, Icons und
   „Erweitert"-Untermenü (`SidebarSection.MenuItem`:
@@ -383,7 +383,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Eltern zuerst, eindeutige Schlüssel mit `-2/-3`-Suffix,
   eigene Teilbäume und Site-Roots werden abgewiesen,
   referenzierte Assets/Objekte werden nie mitkopiert oder
-  -gelöscht). Anlege-Dialoge folgen ReferenceCMS: Typ/Klasse wird
+ -gelöscht). Anlege-Dialoge folgen Editor: Typ/Klasse wird
   im Menü gewählt, der Dialog fragt nur noch Name — bei
   Dokumenten zusätzlich Titel (`seo_title`) und Navigation
   (`nav_name`), Schlüssel wird live als Pfad angezeigt;
@@ -393,7 +393,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Startseite ist, plus „Startseite entfernen" (Root wird
   geleert, Seite bleibt; die oberste Startseite `/` der
   effektiven Standard-Site ist geschützt). Folgeslice
-  (Dokument-Kontextmenü wie ReferenceCMS, siehe Eintrag unten)
+ (Dokument-Kontextmenü wie andere Editoren, siehe Eintrag unten)
   ist enthalten. Verifiziert: komplette Go-DB-Suite
   (service/store/admin auf Throwaway-Postgres), 89
   Studio-Tests, Typecheck/Build (`index-CzYui4bN.js`);
@@ -402,7 +402,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Startseite umwandeln und wieder entfernen — alles sauber
   aufgeräumt. Commits: Studio `b0a10e2`, Core `ac308a5`
   (inkl. Submodule-Zeiger), gepusht.
-- **Dokument-Kontextmenü im ReferenceCMS-Stil (diese Sitzung):**
+- **Dokument-Kontextmenü im Editor-Stil (diese Sitzung):**
   Das Rechtsklick-Menü der Seiten folgt jetzt dem
   Referenzbild: oben die Anlage-Einträge direkt (**Neuer
   Ordner · Neue Seite (Untermenü Seite/Snippet/E-Mail) ·
@@ -450,7 +450,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Tests/Build grün, healthz 200. Commits: Studio `e7f11a0`,
   Core `6431c1c`.
 
-- **Notizen & Ereignisse im ReferenceCMS-Stil (diese Sitzung):** Die
+- **Notizen & Ereignisse im Editor-Stil (diese Sitzung):** Die
   Notizen-Ansicht folgt jetzt exakt den Referenzbildern:
   Kopfzeile **„Notizen & Ereignisse“ + „+ Neu“**, jede Notiz als
   aufklappbare Karte (**Titel | Autor** mit Chevron, rechts
@@ -459,7 +459,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Notiz“** mit **Typ** (globales StudioSelect: content, seo,
   warning, notice, event), **Titel \*** und **Beschreibung**,
   Footer Cancel/Speichern. Backend akzeptiert die
-  ReferenceCMS-Typen (content/seo/warning/notice + event; `note`
+ Editor-Typen (content/seo/warning/notice + event; `note`
   bleibt als Alias gültig — kein Funktionsverlust). Acht neue
   Schlüssel in fünf Sprachen (1220 Zeilen, DB installiert:
   6140). Verifiziert: gofmt/vet + volle Core-Suite +
@@ -501,7 +501,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   gegenprüfen (Seite in `document`-Property ziehen → Chip +
   Staging-Leiste, dann Speichern).
 
-- **Abhängigkeiten im ReferenceCMS-Stil (diese Sitzung):** Die
+- **Abhängigkeiten im Editor-Stil (diese Sitzung):** Die
   Abhängigkeits-Ansicht ist jetzt zweispaltig wie im
   Referenzbild: links **Benötigt** (was das Element verwendet),
   rechts **Benötigt von** (wer das Element verwendet), je als
@@ -516,7 +516,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   133 Tests + Build grün, healthz 200. Commits: Studio
   `2eb2e98`, Core `9c6663e`.
 
-- **Alle vier Zeitplan-Aktionen wie ReferenceCMS (diese Sitzung):**
+- **Alle vier Zeitplan-Aktionen wie andere Editoren (diese Sitzung):**
   Das Aktions-Select kennt jetzt **Veröffentlichen ·
   Veröffentlichung aufheben · Löschen · Version
   veröffentlichen**. Backend: Konstanten `delete`/
@@ -532,7 +532,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   healthz 200. Commits: Studio `66dfaac`, Core `f68cc34`.
 
 - **Gespeicherte Zeitpläne editierbar (diese Sitzung):** Wie in
-  ReferenceCMS lassen sich gespeicherte (ausstehende) Zeitplan-
+ Editor lassen sich gespeicherte (ausstehende) Zeitplan-
   Einträge direkt in der Tabelle anpassen — Datum & Uhrzeit
   (globaler DateTimePicker), Aktion (StudioSelect) und Version
   (StudioSelect) sind inline editierbar, Änderungen werden wie
@@ -553,7 +553,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   folgt bei Scroll/Resize, klappt nach oben wenn unten kein
   Platz) — kein `overflow`-Container (Tabelle/Panel) kann es
   mehr abschneiden. Zusätzlich: Schedule-**Archiv** wie in
-  ReferenceCMS (Sektion „Archiviert“ + „Alle bereinigen“ unter der
+ Editor (Sektion „Archiviert“ + „Alle bereinigen“ unter der
   Tabelle, sichtbar bei „Alle geplant“; Backend erlaubt jetzt
   das Löschen ausgeführter Einträge) und der **Aktiv-Switch**
   ist per Flex mittig zentriert (Pill + Zelle). Verifiziert:
@@ -564,7 +564,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 - **DateTimePicker im Feld + Flip-Up (diese Sitzung):** Der
   Picker öffnet jetzt **aus dem Eingabefeld selbst** (Klick/
   Fokus aufs Feld, Kalender-Icon rechts *im* Feld wie bei
-  ReferenceCMS) — der separate Toggle-Button ist entfernt. Fehlt
+ Editor) — der separate Toggle-Button ist entfernt. Fehlt
   unten Platz (< 340 px bis zum Viewport-Rand), klappt das
   Popover nach **oben** auf, statt abgeschnitten zu werden
   (`.opens-up`). Gilt für alle Einsatzorte (Zeitplan,
@@ -578,9 +578,9 @@ Nächstes kommt, welche Entscheidungen gelten.
   optionaler Suche, voller Tastaturnavigation, Type-Ahead,
   hidden-input für `name`, required/disabled), `StudioInput`/
   `StudioCheckbox` (dünne Wrapper, alle Attribute durchgereicht),
-  `StudioSwitch` (ReferenceCMS-Toggle) und `StudioField` — plus der
+ `StudioSwitch` (Editor-Toggle) und `StudioField` — plus der
   `DateTimePicker` aus der Vor-Sitzung. **Zeitplan-Versionen**
-  wie im ReferenceCMS-Bild: Spalte „Version“ mit StudioSelect
+ wie im Editor-Bild: Spalte „Version“ mit StudioSelect
   (`16 | manuelkleinert` + Datum als Beschreibung, „Neueste
   Version“ = bisheriges Verhalten). Backend: Migration `0055`
   (`element_schedules.version_number` nullable), sqlc, Service-
@@ -595,7 +595,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Property-Editoren, Toolbar-Dropdowns) sukzessive auf
   `StudioSelect` migrieren.
 
-- **Zeitplan im ReferenceCMS-Stil + globaler DateTimePicker (diese
+- **Zeitplan im Editor-Stil + globaler DateTimePicker (diese
   Sitzung):** Neue Komponente `ui/DateTimePicker.tsx` (Modi
   `date`/`datetime`, Kalender-Popover mit Monatsnavigation,
   Stunden-/Minuten-Spalten, Now/OK, Esc/Außenklick schließt) —
@@ -616,7 +616,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Commits: Studio `703d300`, Core `08904d4`.
 
 - **Property-Änderungen erst beim Speichern (diese Sitzung):**
-  Wie in ReferenceCMS wirken Anlegen, Ändern und Löschen von
+ Wie in Editor wirken Anlegen, Ändern und Löschen von
   Eigenschaften **nicht sofort**, sondern erst beim Speichern:
   `PropertyList` hält einen lokalen Entwurf (`draft` +
   `removedKeys`); Wert-/Vererbbar-Edits, Vordefinierte-Dropdown
@@ -658,7 +658,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 - **Neues Property-Formular schlank + Kataloge in DB installiert
   (diese Sitzung):** Das Formular hinter „Neue benutzerdefinierte
   Eigenschaft“ zeigt jetzt nur **Schlüssel + Typ** (+ ✓/✕) — Wert
-  und Vererbbar werden in der Tabelle gesetzt; neue
+ und Vererbbar werden in der Tabelle gesetzt (wie andere Editoren); neue
   Zeilen entstehen leer (`data: ""`, `inheritable: false`).
  cell-wide Drag&Drop in `ReferenceInput` (Delegation auf die
   Host-Zelle) ist im selben Commit. **Übersetzungen:** Die neuen
@@ -670,7 +670,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Tests + Build grün, healthz 200. Commits: Studio `7fd61b4`,
   Core `f37cc3e`.
 
-- **Eigenschaften-Ansicht exakt nach ReferenceCMS-Bild (diese Sitzung):**
+- **Eigenschaften-Ansicht exakt nach Editor-Bild (diese Sitzung):**
   Toolbar über den Tabellen: Segmentsteuerung **Bearbeitbare
   Eigenschaften | Alle Eigenschaften** (filtert geerbte Zeilen
   aus/ein), Dropdown **Vordefinierte Eigenschaften** (fügt die
@@ -699,7 +699,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   mit `is-drag-over`-Highlight und klarer Ablehnungs-Meldung
   bei falscher Elementart. Ordner-Drops werden weiterhin
   bewusst abgelehnt (`document_folder_unavailable`, wie in
-  ReferenceCMS nur Dokumente als Referenz). Verifiziert: Typecheck +
+ Editor nur Dokumente als Referenz). Verifiziert: Typecheck +
   133 Tests + Build grün, `index-0uj_IcxC.js` live. Commits:
   Studio `ad99e4b`, Core `ec05d5b`.
 
@@ -720,7 +720,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   neu gestartet (healthz/admin 200), Site-Root per SQL bestätigt
   (Site 1 → `/`). Commits: Core `ac69094`, Studio `8b3606a`.
 
-- **Eigenschaften-Ansicht im ReferenceCMS-Stil poliert (diese Sitzung):**
+- **Eigenschaften-Ansicht im Editor-Stil poliert (diese Sitzung):**
   `PropertiesTable` (Element-Modus) trennt jetzt wie im
   Referenz-Screenshot **eigene** und **geerbte** Eigenschaften in
   zwei Tabellen mit Überschriften („Eigenschaften“ /
@@ -728,7 +728,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   (`propertyTypeIcon`: Text/Zahl/Ja-Nein/Auswahl/Dokument/Asset/
   Objekt) statt Text-Badges, mit übersetztem Label im Tooltip.
   Inline-Editoren sind im Ruhezustand rahmenlos und bekommen erst
-  bei Hover/Fokus einen Rahmen (ReferenceCMS-Anmutung, ruhigere
+ bei Hover/Fokus einen Rahmen (Editor-Anmutung, ruhigere
   Tabelle); geerbte Zeilen bleiben schreibgeschützt mit
   Herkunfts-Pfad und Häkchen in der Vererbbar-Spalte. Neue
   Schlüssel `extras.inherited_properties`/`extras.properties_own`
@@ -736,8 +736,8 @@ Nächstes kommt, welche Entscheidungen gelten.
   Tests + Build grün, `index-PMcM3XLq.js` live. Commits: Studio
   `acce1c5`, Core `6b33b92`.
 
-- **Seiten-Ordner: Übersicht (Kinder) + Eigenschaften wie ReferenceCMS
-  (diese Sitzung):** Nach Vorbild des ReferenceCMS-Screenshots
+- **Seiten-Ordner: Übersicht (Kinder) + Eigenschaften wie andere Editoren
+ (diese Sitzung):** Nach Vorbild des Editor-Screenshots
   (Eigenschaften-Tabs mit eigenen/geerbten Properties,
   `hidden_nav`/`background`-Beispiele): Dokument-Ordner zeigen im
   Panel „Bearbeiten“ jetzt die **Kinder-Übersicht**
@@ -747,7 +747,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   (`ElementExtras`/`PropertiesTable`: eigene + geerbte Zeilen,
   Vordefinierte-Picker, Inline-Bearbeitung, Vererbbar-Schalter)
   war für Ordner bereits verdrahtet und wird unverändert genutzt.
-  Neue Katalogschlüssel `documents.folder_children`/\n  `documents.type_column`/`documents.folder_empty` in fünf\n  Sprachen (1167 Zeilen). Die Referenzinstanz localhost:8081 ist\n  aus dem Sandbox-APIsichtbar blockiert; geprüft wurde der\n  Screenshot + der lokale ReferenceCMS-Checkout\n  (`/var/www/landscapehunter.ch-2026-studio`). Verifiziert:\n  Typecheck + 133 Studio-Tests + Build grün, neuer Build\n  (`index-Cdtux6RC.js`) live. Commits: Studio `6b9f2b9`, Core\n  `629e1fe`.\n\n- **Objekt-Ordner öffnen als Grid + alle Grid-Spalten sortierbar
+ Neue Katalogschlüssel `documents.folder_children`/\n `documents.type_column`/`documents.folder_empty` in fünf\n Sprachen (1167 Zeilen). Die Referenzinstanz localhost:8081 ist\n aus dem Sandbox-APIsichtbar blockiert; geprüft wurde der\n Screenshot + der lokale Editor-Checkout\n (`/var/www/landscapehunter.ch-2026-studio`). Verifiziert:\n Typecheck + 133 Studio-Tests + Build grün, neuer Build\n (`index-Cdtux6RC.js`) live. Commits: Studio `6b9f2b9`, Core\n `629e1fe`.\n\n- **Objekt-Ordner öffnen als Grid + alle Grid-Spalten sortierbar
   (diese Sitzung):** `/admin/objects/<folderId>` zeigte bisher das
   leere Objekt-Formular (Ordner haben keine Klasse). Jetzt rendert
   der ObjectTab für `type=folder` das **eingebettete,\n  parent-gescopte Grid** (`ObjectGridTab` mit `folderId`-Prop +
@@ -1060,7 +1060,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   (`index-THDjwUe5.js` live auf 8080), komplette DB-Suite inkl.
   Migration.
 
-- **Editables an ReferenceCMS angeglichen (diese Sitzung):** Feldname-Labels
+- **Editables an Editor angeglichen (diese Sitzung):** Feldname-Labels
   und Umrandungen erscheinen im Ruhezustand nur noch bei
   Hover/Fokus (dezent grau statt pink) – im Iframe-Editor wie in der
   Vorschau (`DocumentTab.PreviewFrame`); Inline-Text steht ohne
@@ -1111,7 +1111,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   `/asset/<id>`); `https://`-Eingabe im Link-Modal bleibt
   unverändert, übrige Drop-Handler sind unberührt. Backend:
   Bild-Platzhalter auf dieselbe Zonengestalt umgestellt
-  (`image_placeholder` mit Icon + ReferenceCMS-Text). Die `core/*`-Widgets
+ (`image_placeholder` mit Icon + Editor-Text). Die `core/*`-Widgets
   (Checkbox/Multiselect/Table/Numeric/Date/PDF/Video/Snippet/
   Renderlet/Relation/Block) werden über Custom-Typen mit
   Slash-Schlüsseln (`core/video` usw.) aktiviert –
@@ -1131,9 +1131,9 @@ Nächstes kommt, welche Entscheidungen gelten.
   (bohne.png), HTTPS-Link im Modal gespeichert, Seite 269 mit allen
   Feldern angelegt, neuer Bundle-Hash live ausgeliefert. Doku:
   [docs/editables.md](docs/editables.md) (Abschnitt „Darstellung im
-  Studio (ReferenceCMS-Abgleich)“).
+ Studio (Editor-Abgleich)“).
 
-- **Baum-Kontextmenüs wie ReferenceCMS + Copy/Cut/Paste + Anlege-Dialoge
+- **Baum-Kontextmenüs wie andere Editoren + Copy/Cut/Paste + Anlege-Dialoge
   (diese Sitzung):** Alle drei Bäume haben strukturierte Menüs mit
   Gruppen, Trennlinien, Icons und „Erweitert"-Untermenü
   (`SidebarSection.MenuItem`: icon/disabled/separator). Kopieren/
@@ -1144,7 +1144,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   eindeutige Schlüssel mit `-2/-3`-Suffix, eigene Teilbäume und
   Site-Roots werden abgewiesen, referenzierte Assets/Objekte
   werden nie mitkopiert oder -gelöscht). Anlege-Dialoge folgen
-  ReferenceCMS: Typ/Klasse wird im Menü gewählt, der Dialog fragt nur
+ Editor: Typ/Klasse wird im Menü gewählt, der Dialog fragt nur
   noch Name — bei Dokumenten zusätzlich Titel (`seo_title`) und
   Navigation (`nav_name`), der Schlüssel ist Pflicht (`*`,
   Create-Button bleibt bis zum Schlüssel gesperrt) und wird live
@@ -1270,7 +1270,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   identische Kopie des Squashes, von einem parallelen Agenten
   erzeugt) wurde entfernt — er ließ alle DB-Tests scheitern.
 
-- **Studio — Eigenschaften wie ReferenceCMS, Toasts global, SCSS gruppiert:**
+- **Studio — Eigenschaften wie andere Editoren, Toasts global, SCSS gruppiert:**
   Element-Eigenschaften und Vordefinierte Properties teilen sich die
   `PropertiesTable` (`studio/src/studio/features/elements/`) mit
   Inline-Bearbeitung pro Zelle (Typ, Wert, Vererbung, Beschreibung,
@@ -1440,7 +1440,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Suchfeld), Ordner-Grid (250 Objekte des Teilbaums), Feldlayout
   `calc(50% - 8px)`, Fußleiste ohne Löschen, WYSIWYG-Editor gerendert.
 
-- **In Arbeit — Objektvererbung wie ReferenceCMS (Baumautomatik):** Auf
+- **In Arbeit — Objektvererbung wie andere Editoren (Baumautomatik):** Auf
   Rückfrage ist die Vererbung nun rein baumbasiert und ohne jeden
   Verknüpfungsschritt: Das Anlegen eines Objekts einer Klasse mit
   `allow_inheritance` unter einem Objekt-Elternknoten derselben Klasse
@@ -1502,7 +1502,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Kataloge in `translations/studio-*.csv` (EN/DE/FR/IT/ES) sind
   vollständig: 880 Schlüssel je Sprache, strenge CSV-Prüfung ohne
   Defekte. Englisch ist Fallback über den generierten `catalog.ts`
-  (Build-Schritt). Übersetzungsgrid im ReferenceCMS-Stil: Zeilenbearbeitung
+ (Build-Schritt). Übersetzungsgrid im Editor-Stil: Zeilenbearbeitung
   mit Speichern/Verwerfen unter der Zeile, Hervorhebung der aktiven
   Spalte, Katalog-Badge und Katalogtext als Backup für leere Zellen;
   Löschschutz für Katalogschlüssel (API 409). Mitgelieferte Kataloge
@@ -1825,7 +1825,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Beziehungen und deren Löschschutz, Filter und Listen, Rechte,
   Verschieben sowie Draft/Publish/Restore. Die Klassengruppe ist
   bereits vorhanden; ein Klassenicon und weitere sinnvolle
-  Grundeinstellungen nach ReferenceCMS-Vorlage sind ebenfalls gewünscht.
+ Grundeinstellungen nach Editor-Vorlage sind ebenfalls gewünscht.
   `ARCHITECTURE.md` §7 beschreibt die vereinbarten Anforderungen;
   die bisherigen Nicht-Ziele schließen allgemeine Objektvererbung
   nicht mehr aus.
@@ -1999,7 +1999,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Buttons in der linken Icon-Leiste (PluginRail) und öffnen dort direkt
   ihren Arbeitsbereich.
 
-- **In Arbeit — Systemeinstellungen nach ReferenceCMS-Vorlage:** Die
+- **In Arbeit — Systemeinstellungen nach Editor-Vorlage:** Die
   Systemeinstellungen sind als einheitlicher Tab mit aufklappbaren
   Abschnitten umgesetzt (Lokalisierung, Debug, Website, Dokumente,
   Navigation). Migration 0042 ergänzt die Sprachspalten
@@ -2168,10 +2168,10 @@ Nächstes kommt, welche Entscheidungen gelten.
   Die Auswahl der Übersetzungsbereiche
   bleibt offen; vorhandene Übersetzungen sollen Studio zugeordnet werden.
 - **Stand:** 2026-12-10, 08:35 UTC (Bild-Editables mit Crop/Hotspots aktualisiert und ausgerollt)
-- **In Arbeit — ReferenceCMS-artiges Form-SDK (getestet, im
+- **In Arbeit — editor-typisches Form-SDK (getestet, im
   Core/Skeleton committet):** Das `site`-Contract gibt geschützten
   Formularen die volle Objektverwaltung mit Systemidentität:
-  `EnsureFolder` (Ordnerpfad inkl. Anlage, ReferenceCMS-
+ `EnsureFolder` (Ordnerpfad inkl. Anlage, Editor-
   createFolderByPath), `UniqueKey` (Bereinigung + -2/-3-Suffixe gegen
   alle Geschwister-Keys), `Publish`/`Unpublish`, `Update`
   (validierte neue Version; veröffentliche Objekte bleiben live
@@ -2184,7 +2184,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   `contains`) sind über `tonkago.TemplateFuncs()` exportiert. Tests
   mit isoliertem PostgreSQL und ohne DB sind grün. Das Skeleton hat
   die Formular-Bibliothek `forms/` (Feldtypen in Go, Parse/Bind,
-  ReferenceCMS-artiges Save, Aktions-Dispatcher für Buttons), das
+ editor-typisches Save, Aktions-Dispatcher für Buttons), das
   Umfrage-Demo (Anlegen/Bearbeiten/Löschen/Publish + Bestätigungsmail
   mit BCC) und das Kontakt-Demo auf die Bibliothek umgestellt; die
   Demo-Klassen kommen aus `scripts/demo-setup.sh`.
@@ -2272,10 +2272,10 @@ Nächstes kommt, welche Entscheidungen gelten.
   komplett grün (strukturierte Adresse eingefroren, Katalog/
   Varianten/Rabattcode/Warenkorb/Bestätigung/Vermietung/Versand/
   Tracking), Studio-Tests 124/124.
-  **ReferenceCMS-Feldtypen + Bricks aus Referenzprojekt (Folgesitzung):**
-  Abgleich gegen landscapehunter.ch-2026-studio (ReferenceCMS):
+ **Editor-Feldtypen + Bricks aus Referenzprojekt (Folgesitzung):**
+ Abgleich gegen landscapehunter.ch-2026-studio:
   Referenz-Klassen nutzen nur Standardtypen (bereits vorhanden);
-  die echten Lücken waren ReferenceCMS-Datentypen ohne TonkaGo-Äquivalent.
+ die echten Lücken waren Editor-Datentypen ohne TonkaGo-Äquivalent.
   Neu im Core (je eigene Datei + Validierung + Unit-Tests):
   `password`, `slider` (Optionen min/max/step), `color` (RGBA),
   `urlslug`, `language`/`languages`, `daterange`, `quantityvalue`,
@@ -2286,9 +2286,9 @@ Nächstes kommt, welche Entscheidungen gelten.
   Von-Bis, Wert+Einheit; `LanguagePicker` mit `multiple`),
   Serialisierung + 10 neue Katalogschlüssel × 5 Sprachen.
   Bricks (TonkaGoBricks): `grid` (1-2/1-3-Layout, nach dem
-  ReferenceCMS-Grid-Areabrick), `slider`, `button`, `video` — live in
+ Editor-Grid-Areabrick), `slider`, `button`, `video` — live in
   der Bricks-API. Core `bf8fd86`, Studio `795122e`.
-  **Select Options (ReferenceCMS-Abgleich, Folgesitzung):** Zentrale
+ **Select Options (Editor-Abgleich, Folgesitzung):** Zentrale
   Wert/Label-Listen (`select_options`, Migration `0050`, API
   `/select-options`, Recht `classes.manage`); `select`/
   `multiselect`-Felder referenzieren sie per `options_provider`
@@ -2297,11 +2297,11 @@ Nächstes kommt, welche Entscheidungen gelten.
   (fail-closed), der Klassen-Editor bietet die Liste als Select,
   der Objekt-Editor zeigt die Label. Shop: `shop_payment.provider`
   → Liste `shop_providers` (Live migriert), E2E grün. Offen aus
-  dem ReferenceCMS-Menü: Object Bricks, Classification Store,
+ dem Editor-Menü: Object Bricks, Classification Store,
   Bulk-Import/-Export (als nächste Slices geplant).
-  **Select-Options-Seite + Mengenwerte nach ReferenceCMS-Vorlage
+ **Select-Options-Seite + Mengenwerte nach Editor-Vorlage
   (Folgesitzung):** Auswahllisten-Editor als Master/Detail wie
-  ReferenceCMS (Allgemein mit Gruppe/`admin_only`-Migration `0051`,
+ Editor (Allgemein mit Gruppe/`admin_only`-Migration `0051`,
   Optionen-Tabelle inline editierbar, Verwendungen via
   `/select-options/{key}/usage` — Klassen/Felder, Klick öffnet
   die Klasse); neue Grid-Seite **Mengenwerte** (Migration
@@ -2617,7 +2617,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   Sidebar bietet installierte Sprachen an (getestet und lokal ausgerollt);
   Übersetzungs- und Benutzerverwaltung sollen sich an den gezeigten
   Vorlagen orientieren. Nach diesen Optimierungen den Klasseneditor anhand
-  der ReferenceCMS-Vorlagen prüfen und testen: allgemeine Klasseneinstellungen,
+ der Editor-Vorlagen prüfen und testen: allgemeine Klasseneinstellungen,
   Feldoptionen einschließlich Select, Panel-Layout und Darstellung der
   definierten Felder im Objekteditor.
   Im Studio-Arbeitsverzeichnis hat der Dokumenteditor eine einklappbare

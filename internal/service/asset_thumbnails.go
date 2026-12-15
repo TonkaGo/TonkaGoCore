@@ -31,7 +31,7 @@ func (s *AssetService) ThumbnailVariant(ctx context.Context, access core.UserAcc
 }
 
 // DownloadVariant renders a one-off custom variant for the studio
-// download panel (ReferenceCMS-style "Benutzerdefinierter Download"):
+// download panel (editor-style "Benutzerdefinierter Download"):
 // width/height/mode/format/quality from the request, rendered
 // through the same pipeline (and cache) as named thumbnails. The
 // synthesized config carries no transformations, so the legacy

@@ -19,7 +19,7 @@ const (
 	ScheduleKindDocument = "document"
 	ScheduleKindObject   = "object"
 
-	// ReferenceCMS-style schedule actions: publish/unpublish the latest
+	// editor-style schedule actions: publish/unpublish the latest
 	// working state, delete the element, or publish a pinned
 	// version (version_number required).
 	ScheduleActionPublish        = "publish"

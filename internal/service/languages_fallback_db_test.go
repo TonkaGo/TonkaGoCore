@@ -2,7 +2,7 @@ package service_test
 
 // Language fallback rules (unknown codes, duplicates, self-references,
 // cycles) and the mandatory language rule for required localized fields
-// (ARCHITECTURE.md §5.2, ReferenceCMS-style system settings).
+// (ARCHITECTURE.md §5.2, editor-style system settings).
 
 import (
 	"testing"

@@ -248,7 +248,7 @@ func TestNavigationIncludesSubpagesFoldersAndLinks(t *testing.T) {
 	}
 }
 
-// TestSlashRootNavigation: a site root stored at path "/" (ReferenceCMS-
+// TestSlashRootNavigation: a site root stored at path "/" (Editor-
 // style home at the URL root) produces children at "/key" and
 // navigation URLs without a prefix, active marking keeps working.
 func TestSlashRootNavigation(t *testing.T) {

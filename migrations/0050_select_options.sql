@@ -1,5 +1,5 @@
 -- +goose Up
--- Named select option lists (ReferenceCMS Select Options): reusable
+-- Named select option lists (Select Options): reusable
 -- value/label lists that class fields of type select/multiselect
 -- can reference via options_provider instead of carrying static
 -- options per field.

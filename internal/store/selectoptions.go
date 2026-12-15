@@ -1,6 +1,6 @@
 package store
 
-// Select options persistence: named value/label lists (ReferenceCMS
+// Select options persistence: named value/label lists (Editor
 // Select Options) referenced by class fields via options_provider.
 
 import (

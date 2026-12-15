@@ -124,9 +124,9 @@ das Studio schreibt):
 
 ScheduledBlock ist weiterhin keine Core-Methode.
 
-## Darstellung im Studio (ReferenceCMS-Abgleich)
+## Darstellung im Studio (Editor-Abgleich)
 
-Im Editmode folgen die Felder der ruhigen ReferenceCMS-Darstellung:
+Im Editmode folgen die Felder der ruhigen Editor-Darstellung:
 
 - Text-, Textarea- und WYSIWYG-Felder stehen in der Seitentypografie
   ohne sichtbaren Kasten; eine dezente gestrichelte Umrandung und das

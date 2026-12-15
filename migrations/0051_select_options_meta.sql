@@ -1,5 +1,5 @@
 -- +goose Up
--- Select option list metadata (ReferenceCMS parity): an optional
+-- Select option list metadata (Editor parity): an optional
 -- grouping label and an administrators-only restriction. Lists
 -- marked admin_only are only offered to administrators in the
 -- studio editors; the API enforces it for reads of the list

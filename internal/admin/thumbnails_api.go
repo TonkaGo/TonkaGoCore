@@ -50,7 +50,7 @@ func apiAssetThumb(state *service.AppState) http.HandlerFunc {
 }
 
 // apiAssetDownloadVariant renders a one-off custom download variant
-// (ReferenceCMS-style download panel): width/height/mode/format/quality
+// (editor-style download panel): width/height/mode/format/quality
 // come from the query, the result is delivered as an attachment
 // named after the asset. Images only (non-images render the
 // original through the content endpoint instead).

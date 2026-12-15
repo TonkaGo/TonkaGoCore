@@ -115,7 +115,7 @@ func TestAPIDocumentVersions(t *testing.T) {
 		t.Fatalf("restore zero = %d, %v", code, body)
 	}
 
-	// --- version preview + publish-version (ReferenceCMS-style) ---
+	// --- version preview + publish-version (editor-style) ---
 	previewVersion := func(number int) (int, string) {
 		request := httptest.NewRequest(http.MethodGet, idPath+"/versions/"+itoa(number)+"/preview", nil)
 		request.Header.Set("Cookie", cookies)

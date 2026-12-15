@@ -1,5 +1,5 @@
 -- +goose Up
--- ReferenceCMS-style video thumbnail configs (separate from image
+-- editor-style video thumbnail configs (separate from image
 -- thumbnails, fewer options): a named config transcodes a video
 -- into renditions at several widths/formats; a poster frame is
 -- extracted at frame_time. Rendered renditions live in

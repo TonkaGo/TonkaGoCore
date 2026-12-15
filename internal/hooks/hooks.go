@@ -1,7 +1,7 @@
 // Package hooks runs ordered lifecycle hooks around element mutations
 // (ARCHITECTURE.md §Erweiterbarkeit). Before hooks are synchronous and
 // abort the mutation with the first error; After hooks are best-effort
-// and only log failures. This replaces ReferenceCMS's exception-based event
+// and only log failures. This replaces exception-based event
 // listeners with a plain error return.
 package hooks
 

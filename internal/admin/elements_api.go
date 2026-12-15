@@ -376,7 +376,7 @@ func apiAssignElementTag(state *service.AppState) http.HandlerFunc {
 }
 
 // apiAssignTagsToChildren assigns the given tags to every
-// descendant of the element (ReferenceCMS "Tags auf Kinder anwenden").
+// descendant of the element (Editor "Tags auf Kinder anwenden").
 func apiAssignTagsToChildren(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)

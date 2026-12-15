@@ -1,6 +1,6 @@
 package admin
 
-// Video thumbnail API (ReferenceCMS-style video renditions): configs are
+// Video thumbnail API (editor-style video renditions): configs are
 // administered like image thumbnails; renditions render in the
 // background and are delivered per asset.
 

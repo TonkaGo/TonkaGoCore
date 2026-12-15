@@ -55,7 +55,7 @@ func (c pageObjectCreator) Create(ctx context.Context, input site.NewObject) (si
 }
 
 // EnsureFolder resolves the path to a folder, creating missing levels
-// (ReferenceCMS-style createFolderByPath).
+// (editor-style createFolderByPath).
 func (c pageObjectCreator) EnsureFolder(ctx context.Context, path string) (int64, error) {
 	folder, err := c.objects.EnsureSystemFolderByPath(ctx, path)
 	if err != nil {
@@ -65,7 +65,7 @@ func (c pageObjectCreator) EnsureFolder(ctx context.Context, path string) (int64
 }
 
 // UniqueKey sanitizes a base key and appends -2, -3 ... until it is
-// free among the parent's children (ReferenceCMS-style getValidKey).
+// free among the parent's children (editor-style getValidKey).
 func (c pageObjectCreator) UniqueKey(ctx context.Context, parentID *int64, base string) (string, error) {
 	key, err := c.objects.UniqueSystemKey(ctx, parentID, base)
 	if err != nil {

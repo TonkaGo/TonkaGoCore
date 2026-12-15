@@ -1,5 +1,5 @@
 -- +goose Up
--- Quantity value units (ReferenceCMS Mengenwerte): named units with
+-- Quantity value units (Mengenwerte): named units with
 -- abbreviation, long name, base unit and conversion factor/offset
 -- to that base (base = value * factor + offset). The
 -- 'quantityvalue' field type stores {value, unit} where unit is

@@ -94,7 +94,7 @@ type AppState struct {
 	// SelectOptions administers the named select option lists;
 	// class fields reference them via options_provider.
 	SelectOptions *SelectOptionService
-	// QuantityValues administers the ReferenceCMS-style unit definitions.
+	// QuantityValues administers the editor-style unit definitions.
 	QuantityValues *QuantityValueService
 	// Mails sends email documents over SMTP and keeps the log; nil in
 	// tests without wiring.

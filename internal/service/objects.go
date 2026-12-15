@@ -408,7 +408,7 @@ func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess
 	if !access.IsAdmin && len(access.AllowedClasses) > 0 && !containsString(access.AllowedClasses, class.Key) && !containsString(access.AllowedClasses, class.Name) {
 		return core.Object{}, fmt.Errorf("%w: Klasse %q ist für diesen Benutzer nicht freigegeben", core.ErrForbidden, class.Name)
 	}
-	// ReferenceCMS-style tree inheritance: a new object of a class that allows
+	// editor-style tree inheritance: a new object of a class that allows
 	// inheritance under an object parent of the same class is always an
 	// inheriting child; its payload is stored as explicit overrides only.
 	if s.inheritanceWritesEnabled && parent != nil &&
@@ -476,7 +476,7 @@ func (s *ObjectService) CreateSystemFolder(ctx context.Context, parentID *int64,
 
 // EnsureSystemFolderByPath resolves an absolute object path to a folder,
 // creating missing folder levels with the system identity (the form
-// equivalent of ReferenceCMS's createFolderByPath). Existing segments must
+// equivalent of createFolderByPath). Existing segments must
 // be folders.
 func (s *ObjectService) EnsureSystemFolderByPath(ctx context.Context, path string) (core.Object, error) {
 	trimmed := strings.TrimSpace(path)
@@ -551,7 +551,7 @@ func sanitizeObjectKey(base string) string {
 
 // UniqueSystemKey sanitizes a base key and appends -2, -3 ... while the
 // key is taken among the parent's children (all states, unlike the
-// published-only template reads). ReferenceCMS-style getValidKey.
+// published-only template reads). editor-style getValidKey.
 func (s *ObjectService) UniqueSystemKey(ctx context.Context, parentID *int64, base string) (string, error) {
 	base = sanitizeObjectKey(base)
 	if base == "" {

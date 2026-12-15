@@ -1,6 +1,6 @@
 package service
 
-// Video thumbnail service (ReferenceCMS-style video thumbnails): named
+// Video thumbnail service (editor-style video thumbnails): named
 // configs transcode a video asset into one base rendition plus
 // optional responsive variants (mobile/tablet/desktop) and extract a
 // poster frame per rendition. Rendering runs in the background

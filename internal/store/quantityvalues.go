@@ -1,6 +1,6 @@
 package store
 
-// Quantity values persistence (ReferenceCMS Mengenwerte): named units
+// Quantity values persistence (Mengenwerte): named units
 // with conversion to a base unit.
 
 import (

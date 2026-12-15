@@ -13,7 +13,7 @@ import (
 )
 
 // VideoTranscodeOptions describes one transcoded rendition of a video
-// (ReferenceCMS-style video thumbnails): the output is scaled to the target
+// (editor-style video thumbnails): the output is scaled to the target
 // size and encoded as MP4 or WebM.
 type VideoTranscodeOptions struct {
 	Width          int

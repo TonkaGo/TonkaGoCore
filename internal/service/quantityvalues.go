@@ -1,6 +1,6 @@
 package service
 
-// QuantityValueService (ReferenceCMS Mengenwerte): named units with
+// QuantityValueService (Mengenwerte): named units with
 // abbreviation, base unit and conversion factor/offset. A unit
 // converts to its base as value * factor + offset. Administration
 // requires classes.manage.
