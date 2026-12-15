@@ -104,6 +104,24 @@ Bild im Link) gibt es `.Doc.Editable.LinkData "name"` (aufgelöste
 URL/Titel/Target/Blank/Rel/Parameter/Anker) und
 `.Doc.Editable.LinkedImage "bild" "link"` für den Standardfall —
 Details in `docs/template-helpers.md`.
+Die gespeicherten Datenformen der eingebauten Custom-Typen (wie sie
+das Studio schreibt):
+
+| Typ | Datenform | Öffentlich gerendert |
+|---|---|---|
+| `core/checkbox` | `{ "checked": bool }` | Checkbox-Input (deaktiviert) |
+| `core/date` | `{ "value": "YYYY-MM-DD" }` | Datumstext |
+| `core/numeric` | `{ "value": number }` | Zahlentext |
+| `core/multiselect` | `{ "values": [string] }` | Werte als Text |
+| `core/video` | `{ "asset_id": string }` | `<video>` mit Poster/Renditions |
+| `core/pdf` | `{ "asset_id": string }` | PDF-`<object>` |
+| `core/snippet` | `{ "document_id": string }` | gerendertes Snippet-Dokument |
+| `core/renderlet` | `{ "document_id": string }` oder `{ "object_id": string }` | gerendertes Dokument/Objekt |
+| `core/relation` | `{ "value": { "type", "id" } \| null }` | nichts (Ziele über `.Doc.Editable.Relation`) |
+| `core/relations` | `{ "values": [{ "type", "id" }] }` | nichts (Ziele über `.Doc.Editable.Relations`) |
+| `core/embed` | `{ "url": string }` | responsives 16:9-Iframe (YouTube/Vimeo/Dailymotion) |
+| `core/table`, `core/block` | siehe eingebettete Templates | Tabellen-/Block-HTML |
+
 ScheduledBlock ist weiterhin keine Core-Methode.
 
 ## Darstellung im Studio (Pimcore-Abgleich)
@@ -171,6 +189,8 @@ Im Editmode folgen die Felder der ruhigen Pimcore-Darstellung:
 {{ .Doc.Editable.Wysiwyg "body" }}
 {{ .Doc.Editable.Image "hero" (dict "thumbnail" "hero" "title" "Bild hierher ziehen") }}
 {{ .Doc.Editable.Link "cta" (dict "class" "button") }}
+{{ .Doc.Editable.Area "content" }}
+{{ .Doc.Editable.Brick "image" (dict "asset_id" "7") }}
 ```
 
 `dict` erzeugt die Optionen, `slice` Listen. Im Editmode markiert der Core

@@ -15,12 +15,14 @@ Bereiche können Bundles nutzen. Bereichsnamen dürfen Ziffern, Unterstriche
 und Punkte enthalten. Schlüssel sind groß-/kleinschreibungsabhängig.
 
 Die Dokumentsprache und ihre konfigurierte Fallback-Kette bestimmen die
-Ausgabe. Fehlt der Schlüssel vollständig, wird der übergebene Text in der
-Standardsprache automatisch angelegt und als Ausgabe verwendet. Dies gilt
-auch bei öffentlichen Aufrufen und bei der Vorschau. Bestehende
-Übersetzungen werden dabei nicht überschrieben; Fehler beim Speichern
-brechen das Rendern ab. Pro Render werden höchstens 128 fehlende Schlüssel
-angelegt.
+Ausgabe (siehe unten). Fehlt der Schlüssel vollständig, wird der
+übergebene Text als Ausgabe verwendet. Das automatische Anlegen
+fehlender Schlüssel in der Default-Sprache passiert **nur in der
+angemeldeten Studio-Vorschau** — bei öffentlichen Aufrufen wird nichts
+geschrieben (sonst könnten Besucher über Schlüsseltexte unbegrenzt
+Zeilen erzeugen). Bestehende Übersetzungen werden dabei nicht
+überschrieben; Fehler beim Speichern brechen das Rendern ab. Pro Render
+werden höchstens 128 fehlende Schlüssel angelegt.
 
 Nur ausdrücklich an `Translate` übergebene Texte werden erfasst. Da diese
 auch beim öffentlichen Aufruf dauerhaft gespeichert werden, dürfen keine
@@ -64,6 +66,34 @@ werden bei Bedarf angelegt.
 `bun scripts/extract-i18n.mjs > studio-keys.csv` (im Ordner `studio/`)
 listet alle verwendeten Schlüssel als CSV-Skelett; `bun run build`
 erzeugt den englischen Fallback neu.
+
+## Seiten-Sprachen und Fallback-Ketten
+
+Es gibt zwei getrennte Sprachbegriffe:
+
+- **Seiten-Sprachen** (Verwaltung → Sprachen; in den
+  Systemeinstellungen unter Lokalisierung dieselben Datensätze):
+  die Sprachen der Website (Codes wie `de`, `en`, `fr`, `de_CH`). Jede
+  Sprache hat Name, Aktiv-Flag, Default-Flag, Pflicht-Flag und eine
+  **geordnete Fallback-Kette** (z. B. `fr → de → en`). Der Code ist
+  nach dem Anlegen fest (Identität für Seiten, lokalisierte Felder und
+  Übersetzungszeilen) — änderbar sind Name, Aktiv/Default/Pflicht und
+  die Kette.
+- **Studio-Sprache**: die Oberflächensprache des angemeldeten Users
+  (Profil-Einstellung; fest die fünf Studio-Sprachen aus den
+  Katalogen) — unabhängig von den konfigurierten Seiten-Sprachen.
+
+Beim Rendern gilt für `Translate`/`T` und lokalisierte Objektfelder
+die Kette: **Sprache der Seite → ihre konfigurierten Fallbacks →
+Default-Sprache** (dedupliziert, Texte werden pro Request einmal
+vorgeladen). Fehlt ein Text in der ganzen Kette, greift der
+übergebene Schlüsseltext als Ausgabe.
+
+Neue Dokumente erben die Sprache automatisch: explizit gewählte
+Sprache gewinnt, sonst die des Eltern-Dokuments, sonst die
+Default-Sprache der Site. Es gibt dafür keine globale
+System-Auswahl — die Studio-Sprache bleibt eine reine
+Profil-Einstellung pro User.
 
 ## Kataloge
 
