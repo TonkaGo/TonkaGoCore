@@ -1412,3 +1412,5 @@ studio;classes.import_invalid;Ungültige Klassendatei.
 studio;classes.reload_confirm;Nicht gespeicherte Änderungen gehen verloren. Trotzdem neu laden?
 studio;classes.select_hint;Klasse aus der Liste wählen.
 studio;thumbnails.delete_confirm;{name} wird endgültig gelöscht. Fortfahren?
+studio;classes.icon;Icon
+studio;classes.icon_none;Kein Icon

@@ -1412,3 +1412,5 @@ studio;classes.import_invalid;Archivo de clase no válido.
 studio;classes.reload_confirm;Se perderán los cambios sin guardar. ¿Recargar de todas formas?
 studio;classes.select_hint;Elige una clase de la lista.
 studio;thumbnails.delete_confirm;{name} se eliminará definitivamente. ¿Continuar?
+studio;classes.icon;Icono
+studio;classes.icon_none;Sin icono

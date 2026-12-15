@@ -111,15 +111,16 @@ func (q *Queries) CountRootObjectChildCounts(ctx context.Context) ([]CountRootOb
 }
 
 const createObjectClass = `-- name: CreateObjectClass :one
-INSERT INTO object_classes (key, name, group_name, definition)
-VALUES ($1, $2, $3, $4)
-RETURNING id, name, definition, created_at, updated_at, key, group_name
+INSERT INTO object_classes (key, name, group_name, icon, definition)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, name, definition, created_at, updated_at, key, group_name, icon
 `
 
 type CreateObjectClassParams struct {
 	Key        string
 	Name       string
 	GroupName  string
+	Icon       string
 	Definition []byte
 }
 
@@ -128,6 +129,7 @@ func (q *Queries) CreateObjectClass(ctx context.Context, arg CreateObjectClassPa
 		arg.Key,
 		arg.Name,
 		arg.GroupName,
+		arg.Icon,
 		arg.Definition,
 	)
 	var i ObjectClass
@@ -139,6 +141,7 @@ func (q *Queries) CreateObjectClass(ctx context.Context, arg CreateObjectClassPa
 		&i.UpdatedAt,
 		&i.Key,
 		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }
@@ -232,7 +235,7 @@ func (q *Queries) GetObjectByPath(ctx context.Context, path string) (Object, err
 }
 
 const getObjectClass = `-- name: GetObjectClass :one
-SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes WHERE id = $1
+SELECT id, name, definition, created_at, updated_at, key, group_name, icon FROM object_classes WHERE id = $1
 `
 
 func (q *Queries) GetObjectClass(ctx context.Context, id int64) (ObjectClass, error) {
@@ -246,12 +249,13 @@ func (q *Queries) GetObjectClass(ctx context.Context, id int64) (ObjectClass, er
 		&i.UpdatedAt,
 		&i.Key,
 		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }
 
 const getObjectClassByKey = `-- name: GetObjectClassByKey :one
-SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes WHERE key = $1
+SELECT id, name, definition, created_at, updated_at, key, group_name, icon FROM object_classes WHERE key = $1
 `
 
 func (q *Queries) GetObjectClassByKey(ctx context.Context, key string) (ObjectClass, error) {
@@ -265,12 +269,13 @@ func (q *Queries) GetObjectClassByKey(ctx context.Context, key string) (ObjectCl
 		&i.UpdatedAt,
 		&i.Key,
 		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }
 
 const getObjectClassByName = `-- name: GetObjectClassByName :one
-SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes WHERE name = $1
+SELECT id, name, definition, created_at, updated_at, key, group_name, icon FROM object_classes WHERE name = $1
 `
 
 func (q *Queries) GetObjectClassByName(ctx context.Context, name string) (ObjectClass, error) {
@@ -284,6 +289,7 @@ func (q *Queries) GetObjectClassByName(ctx context.Context, name string) (Object
 		&i.UpdatedAt,
 		&i.Key,
 		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }
@@ -523,7 +529,7 @@ func (q *Queries) ListObjectChildren(ctx context.Context, parentID *int64) ([]Ob
 }
 
 const listObjectClasses = `-- name: ListObjectClasses :many
-SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes ORDER BY group_name, name
+SELECT id, name, definition, created_at, updated_at, key, group_name, icon FROM object_classes ORDER BY group_name, name
 `
 
 func (q *Queries) ListObjectClasses(ctx context.Context) ([]ObjectClass, error) {
@@ -543,6 +549,7 @@ func (q *Queries) ListObjectClasses(ctx context.Context) ([]ObjectClass, error) 
 			&i.UpdatedAt,
 			&i.Key,
 			&i.GroupName,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -839,7 +846,7 @@ func (q *Queries) ReorderObject(ctx context.Context, arg ReorderObjectParams) (i
 }
 
 const searchObjectClasses = `-- name: SearchObjectClasses :many
-SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes
+SELECT id, name, definition, created_at, updated_at, key, group_name, icon FROM object_classes
 WHERE name ILIKE $1
 ORDER BY name LIMIT 20
 `
@@ -861,6 +868,7 @@ func (q *Queries) SearchObjectClasses(ctx context.Context, name string) ([]Objec
 			&i.UpdatedAt,
 			&i.Key,
 			&i.GroupName,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -913,10 +921,37 @@ func (q *Queries) SearchObjects(ctx context.Context, key string) ([]Object, erro
 	return items, nil
 }
 
+const updateClassIcon = `-- name: UpdateClassIcon :one
+UPDATE object_classes SET icon = $2, updated_at = now()
+WHERE id = $1
+RETURNING id, name, definition, created_at, updated_at, key, group_name, icon
+`
+
+type UpdateClassIconParams struct {
+	ID   int64
+	Icon string
+}
+
+func (q *Queries) UpdateClassIcon(ctx context.Context, arg UpdateClassIconParams) (ObjectClass, error) {
+	row := q.db.QueryRow(ctx, updateClassIcon, arg.ID, arg.Icon)
+	var i ObjectClass
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Definition,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Key,
+		&i.GroupName,
+		&i.Icon,
+	)
+	return i, err
+}
+
 const updateObjectClass = `-- name: UpdateObjectClass :one
 UPDATE object_classes SET definition = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, name, definition, created_at, updated_at, key, group_name
+RETURNING id, name, definition, created_at, updated_at, key, group_name, icon
 `
 
 type UpdateObjectClassParams struct {
@@ -935,6 +970,7 @@ func (q *Queries) UpdateObjectClass(ctx context.Context, arg UpdateObjectClassPa
 		&i.UpdatedAt,
 		&i.Key,
 		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }

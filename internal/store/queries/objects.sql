@@ -1,6 +1,6 @@
 -- name: CreateObjectClass :one
-INSERT INTO object_classes (key, name, group_name, definition)
-VALUES ($1, $2, $3, $4)
+INSERT INTO object_classes (key, name, group_name, icon, definition)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: GetObjectClassByName :one
@@ -219,3 +219,8 @@ SET data = jsonb_set(
 )
 WHERE class_id = sqlc.arg('class_id')
   AND jsonb_typeof(data -> sqlc.arg('field_name')::text) = 'object';
+
+-- name: UpdateClassIcon :one
+UPDATE object_classes SET icon = $2, updated_at = now()
+WHERE id = $1
+RETURNING *;

@@ -23,6 +23,7 @@ type ObjectClassStore interface {
 	Search(ctx context.Context, term string) ([]core.ObjectClass, error)
 	Update(ctx context.Context, id int64, definition json.RawMessage) (core.ObjectClass, error)
 	UpdateIdentity(ctx context.Context, id int64, name, group string) (core.ObjectClass, error)
+	UpdateIcon(ctx context.Context, id int64, icon string) (core.ObjectClass, error)
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -227,6 +228,22 @@ func fieldsTouchExisting(previous, parsed fields.ClassDefinition) bool {
 		}
 	}
 	return false
+}
+
+// SetIcon sets the display icon of a class (material symbol
+// name; "" clears it). Requires classes.manage.
+func (s *ClassService) SetIcon(ctx context.Context, access core.UserAccess, id int64, icon string) (core.ObjectClass, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return core.ObjectClass{}, core.ErrForbidden
+	}
+	icon = strings.TrimSpace(icon)
+	if icon != "" && (len(icon) > 48 || !classificationKeyPattern.MatchString(icon)) {
+		return core.ObjectClass{}, &ValidationError{
+			Message: "Der Icon-Name ist ungültig.",
+			Fields:  map[string][]string{"icon": {"invalid"}},
+		}
+	}
+	return s.classes.UpdateIcon(ctx, id, icon)
 }
 
 // UpdateIdentity changes the display name and group of a class

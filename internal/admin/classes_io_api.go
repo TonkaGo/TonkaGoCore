@@ -46,6 +46,7 @@ func apiExportClass(state *service.AppState) http.HandlerFunc {
 			"key":        class.Key,
 			"name":       class.Name,
 			"group_name": class.GroupName,
+			"icon":       class.Icon,
 			"definition": json.RawMessage(class.Definition),
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -72,6 +73,7 @@ func apiImportClass(state *service.AppState) http.HandlerFunc {
 			Key             string          `json:"key"`
 			Name            string          `json:"name"`
 			GroupName       string          `json:"group_name"`
+			Icon            *string         `json:"icon"`
 			Definition      json.RawMessage `json:"definition"`
 			ConfirmDataLoss bool            `json:"confirm_data_loss"`
 		}
@@ -106,6 +108,12 @@ func apiImportClass(state *service.AppState) http.HandlerFunc {
 					return
 				}
 			}
+			if request.Icon != nil {
+				if _, err := state.Classes.SetIcon(r.Context(), access, class.ID, *request.Icon); err != nil {
+					respondError(w, r, err)
+					return
+				}
+			}
 			writeJSON(w, http.StatusCreated, map[string]any{"imported": true, "id": class.ID, "key": class.Key})
 			return
 		}
@@ -118,6 +126,12 @@ func apiImportClass(state *service.AppState) http.HandlerFunc {
 		}
 		if request.GroupName != "" && request.GroupName != existing.GroupName {
 			if _, err := state.Classes.UpdateIdentity(r.Context(), access, existing.ID, request.Name, request.GroupName); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
+		if request.Icon != nil {
+			if _, err := state.Classes.SetIcon(r.Context(), access, existing.ID, *request.Icon); err != nil {
 				respondError(w, r, err)
 				return
 			}
