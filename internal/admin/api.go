@@ -234,6 +234,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/classes/{id}", apiGetClass(state))
 	api.Put("/classes/{id}", apiWithCSRF(state, apiUpdateClass(state)))
 	api.Delete("/classes/{id}", apiWithCSRF(state, apiDeleteClass(state)))
+	api.Put("/classes/{id}/icon", apiWithCSRF(state, apiSetClassIcon(state)))
 	api.Get("/objects", apiListObjects(state))
 	api.Get("/objects/grid", apiObjectGrid(state))
 	api.Post("/objects", apiWithCSRF(state, apiCreateObject(state)))
@@ -666,6 +667,7 @@ func classResponse(w http.ResponseWriter, r *http.Request, state *service.AppSta
 		"key":        class.Key,
 		"name":       class.Name,
 		"group_name": class.GroupName,
+		"icon":       class.Icon,
 		"definition": definition,
 		"created_at": class.CreatedAt,
 		"updated_at": class.UpdatedAt,
@@ -698,6 +700,7 @@ func apiListClasses(state *service.AppState) http.HandlerFunc {
 				"key":        class.Key,
 				"name":       class.Name,
 				"group_name": class.GroupName,
+				"icon":       class.Icon,
 				"definition": definition,
 				"created_at": class.CreatedAt,
 				"updated_at": class.UpdatedAt,

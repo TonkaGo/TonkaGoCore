@@ -1412,3 +1412,5 @@ studio;classes.import_invalid;Invalid class file.
 studio;classes.reload_confirm;Unsaved changes will be lost. Reload anyway?
 studio;classes.select_hint;Select a class from the list.
 studio;thumbnails.delete_confirm;{name} will be permanently deleted. Continue?
+studio;classes.icon;Icon
+studio;classes.icon_none;No icon

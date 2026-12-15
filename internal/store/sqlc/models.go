@@ -341,6 +341,7 @@ type ObjectClass struct {
 	UpdatedAt  pgtype.Timestamptz
 	Key        string
 	GroupName  string
+	Icon       string
 }
 
 type ObjectLiveRelation struct {

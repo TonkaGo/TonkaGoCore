@@ -79,7 +79,7 @@ func (q *Queries) SetObjectLocked(ctx context.Context, arg SetObjectLockedParams
 const updateClassIdentity = `-- name: UpdateClassIdentity :one
 UPDATE object_classes SET name = $2, group_name = $3, updated_at = now()
 WHERE id = $1
-RETURNING id, name, definition, created_at, updated_at, key, group_name
+RETURNING id, name, definition, created_at, updated_at, key, group_name, icon
 `
 
 type UpdateClassIdentityParams struct {
@@ -99,6 +99,7 @@ func (q *Queries) UpdateClassIdentity(ctx context.Context, arg UpdateClassIdenti
 		&i.UpdatedAt,
 		&i.Key,
 		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }

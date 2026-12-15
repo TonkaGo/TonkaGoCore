@@ -26,6 +26,7 @@ type ObjectClass struct {
 	Key        string
 	Name       string
 	GroupName  string
+	Icon       string
 	Definition json.RawMessage
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -36,6 +37,7 @@ type NewObjectClass struct {
 	Key        string
 	Name       string
 	GroupName  string
+	Icon       string
 	Definition json.RawMessage
 }
 

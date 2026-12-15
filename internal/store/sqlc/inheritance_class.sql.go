@@ -23,7 +23,7 @@ func (q *Queries) HasInheritedObjectsOfClass(ctx context.Context, classID *int64
 }
 
 const lockClassForInheritanceUpdate = `-- name: LockClassForInheritanceUpdate :one
-SELECT id, name, definition, created_at, updated_at, key, group_name FROM object_classes WHERE id = $1 FOR UPDATE
+SELECT id, name, definition, created_at, updated_at, key, group_name, icon FROM object_classes WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockClassForInheritanceUpdate(ctx context.Context, id int64) (ObjectClass, error) {
@@ -37,6 +37,7 @@ func (q *Queries) LockClassForInheritanceUpdate(ctx context.Context, id int64) (
 		&i.UpdatedAt,
 		&i.Key,
 		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }

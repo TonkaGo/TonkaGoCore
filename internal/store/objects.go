@@ -34,6 +34,7 @@ func (r *ObjectClasses) Create(ctx context.Context, class core.NewObjectClass) (
 		Key:        class.Key,
 		Name:       class.Name,
 		GroupName:  class.GroupName,
+		Icon:       class.Icon,
 		Definition: class.Definition,
 	})
 	if err != nil {
@@ -119,6 +120,18 @@ func (r *ObjectClasses) Update(ctx context.Context, id int64, definition json.Ra
 	return mapObjectClass(row), nil
 }
 
+// UpdateIcon sets the display icon of a class.
+func (r *ObjectClasses) UpdateIcon(ctx context.Context, id int64, icon string) (core.ObjectClass, error) {
+	row, err := r.queries.UpdateClassIcon(ctx, sqlc.UpdateClassIconParams{
+		ID:   id,
+		Icon: icon,
+	})
+	if err != nil {
+		return core.ObjectClass{}, mapError(err)
+	}
+	return mapObjectClass(row), nil
+}
+
 // Delete removes a class; ErrNotFound when it does not exist. Deleting a
 // class that still has objects is refused with core.ErrConflict.
 func (r *ObjectClasses) Delete(ctx context.Context, id int64) error {
@@ -145,6 +158,7 @@ func mapObjectClass(row sqlc.ObjectClass) core.ObjectClass {
 		Key:        row.Key,
 		Name:       row.Name,
 		GroupName:  row.GroupName,
+		Icon:       row.Icon,
 		Definition: row.Definition,
 		CreatedAt:  row.CreatedAt.Time,
 		UpdatedAt:  row.UpdatedAt.Time,
