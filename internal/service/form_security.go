@@ -92,7 +92,7 @@ func (s *FormSecurity) RateKey(address netip.Addr, documentID int64) string {
 func FlashLifetime() time.Duration { return flashLifetime }
 
 // SignFlash turns a short one-shot success message into a signed,
-// expiring cookie value (the form equivalent of Pimcore's flash
+// expiring cookie value (the form equivalent of flash
 // messages).
 func (s *FormSecurity) SignFlash(message string, now time.Time) (string, error) {
 	runes := []rune(message)

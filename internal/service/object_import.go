@@ -1,6 +1,6 @@
 package service
 
-// CSV bulk import for objects (Pimcore-style): one class per
+// CSV bulk import for objects (editor-style): one class per
 // import; every row runs through the regular validated create
 // path (rights, hooks, relations, versioning), so imported
 // objects are indistinguishable from studio-created ones.

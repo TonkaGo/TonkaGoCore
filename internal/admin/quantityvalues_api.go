@@ -1,6 +1,6 @@
 package admin
 
-// Quantity value endpoints (Pimcore Mengenwerte):
+// Quantity value endpoints (Mengenwerte):
 // GET/POST/PUT/DELETE /quantity-values plus CSV export/import
 // for the bulk dialogs. Administration with classes.manage.
 

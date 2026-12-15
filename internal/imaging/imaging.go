@@ -92,7 +92,7 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 	if err != nil {
 		return nil, fmt.Errorf("decode image: %w", err)
 	}
-	// Rotation first (Pimcore editor order): crop and focus
+	// Rotation first (Editor editor order): crop and focus
 	// coordinates below address the rotated image.
 	if op.Rotate != 0 {
 		rotated, err := rotateImage(source, op.Rotate)

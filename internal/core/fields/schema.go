@@ -64,7 +64,7 @@ type FieldDefinition struct {
 	Required  bool      `json:"required,omitempty"`
 	Localized bool      `json:"localized,omitempty"`
 	Options   []string  `json:"options,omitempty"`
-	// OptionsProvider names a select option list (Pimcore Select
+	// OptionsProvider names a select option list (Editor Select
 	// Options); when set, the object service resolves the list
 	// values into Options before validation and the studio loads
 	// value/label pairs for the editor. Static Options win when

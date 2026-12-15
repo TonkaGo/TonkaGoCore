@@ -311,7 +311,7 @@ func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
 		if !service.TemplateAreasRegistered(template) {
 			// Templates outside the hardcoded registry (custom
 			// project templates) derive their areas from their
-			// .Editable.Area placements, like Pimcore templates do.
+			// .Editable.Area placements, like the editor templates do.
 			if parsed := service.TemplateAreasFromDirs([]string{state.Config.ThemesDir}, template); len(parsed) > 0 {
 				areas = parsed
 			}

@@ -164,7 +164,7 @@ func respondPreviewError(w http.ResponseWriter, r *http.Request, err error) {
 // (can_view), like the editor preview but with the version's
 // sanitized editables and live=false. A missing or malformed
 // snapshot answers with an HTML error page instead of falling back
-// to the current document state (the Pimcore version preview must
+// to the current document state (the editor version preview must
 // never silently show the wrong content).
 func apiDocumentVersionPreview(state *service.AppState, templates *render.TemplateEngine) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

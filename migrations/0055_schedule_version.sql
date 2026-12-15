@@ -1,5 +1,5 @@
 -- +goose Up
--- Optional version pin for element schedules (Pimcore-style planned
+-- Optional version pin for element schedules (editor-style planned
 -- publishing of a specific version). NULL keeps the previous
 -- behaviour: publish/unpublish the latest working state at due time.
 ALTER TABLE element_schedules

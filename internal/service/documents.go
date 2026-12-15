@@ -1601,7 +1601,7 @@ func (s *DocumentService) VersionEditables(ctx context.Context, access core.User
 	return version, editables, nil
 }
 
-// PublishVersion publishes one old version directly (Pimcore-style
+// PublishVersion publishes one old version directly (editor-style
 // "Veröffentlichen" on a version card): the snapshot becomes live in
 // one step. It reuses the regular publish path (rights, hooks,
 // validation, sanitizing) after restoring the snapshot into the
@@ -1708,7 +1708,7 @@ func (s *DocumentService) SetLocked(ctx context.Context, access core.UserAccess,
 }
 
 // SetLockedSubtree locks (or unlocks) a document and all its
-// descendants (Pimcore "Sperren und auf Kinder übertragen"). The
+// descendants (Editor "Sperren und auf Kinder übertragen"). The
 // caller needs the save right on every affected node; the first
 // node without the right fails the whole operation.
 func (s *DocumentService) SetLockedSubtree(ctx context.Context, access core.UserAccess, id int64, locked bool) (int, error) {
@@ -2041,7 +2041,7 @@ func (s *DocumentService) buildPath(ctx context.Context, parentID *int64, key st
 }
 
 // joinDocumentPath appends a key to a parent path. The site root lives
-// at "/" (Pimcore-style), so its children are "/key" rather than
+// at "/" (editor-style), so its children are "/key" rather than
 // "//key".
 func joinDocumentPath(parentPath, key string) string {
 	if parentPath == "/" {

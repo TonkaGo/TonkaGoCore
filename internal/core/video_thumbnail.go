@@ -1,7 +1,7 @@
 package core
 
 // Video thumbnail configuration mirrors the image thumbnail model
-// (Pimcore-style) with fewer options: a named config transcodes a
+// (editor-style) with fewer options: a named config transcodes a
 // video into one or more renditions (different widths/formats for
 // mobile/tablet/desktop) and extracts a poster frame. Renditions are
 // rendered in the background (service jobs) and cached per asset.

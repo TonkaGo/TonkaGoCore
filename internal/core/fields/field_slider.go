@@ -8,7 +8,7 @@ import (
 
 // FieldSlider is a numeric value chosen within a range defined by
 // the field options [min, max, step] (same option convention as
-// Pimcore). Missing option entries default to 0 / 100 / 1.
+// Editor). Missing option entries default to 0 / 100 / 1.
 const FieldSlider FieldType = "slider"
 
 func sliderBounds(field *FieldDefinition) (min, max, step float64) {

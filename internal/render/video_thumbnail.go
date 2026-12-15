@@ -10,7 +10,7 @@ import (
 )
 
 // VideoThumbnail is the template-facing representation of a named
-// video rendition set (Pimcore-style): a <video> element with
+// video rendition set (editor-style): a <video> element with
 // responsive <source> children per media query, analogous to the
 // picture markup for image thumbnails.
 type VideoThumbnail struct {

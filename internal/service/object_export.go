@@ -1,6 +1,6 @@
 package service
 
-// Mass CSV export of objects (Pimcore-style): all objects
+// Mass CSV export of objects (editor-style): all objects
 // matching the studio grid filter (class, search, folder,
 // published state) with selectable columns, generated
 // server-side through the rights-checked studio listing.

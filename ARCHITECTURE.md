@@ -36,7 +36,7 @@ Bewusst nicht Teil von v1, um den Scope klein zu halten:
 TonkaGo ist ohne Kern-Änderung erweiterbar. Core und Studio bauen einmal
 die Erweiterungsmaschinerien (Registries, Deskriptoren, Bridges); jede
 weitere Erweiterung braucht danach keinen Core- und keinen Studio-Change
-mehr — wie Pimcore-Plugins in dessen Registries, aber ohne deren vier
+mehr — wie andere Editoren-Plugins in dessen Registries, aber ohne deren vier
 Registrierungsschichten pro Feature (PHP-Klasse → Config-Map →
 Index-Adapter → React-Dynamic-Type). TonkaGo kürzt das auf **eine
 deskriptive Schicht** (JSON/Go-Descriptoren, wie `brick.json`).
@@ -54,7 +54,7 @@ deskriptive Schicht** (JSON/Go-Descriptoren, wie `brick.json`).
 
 **Hook-Semantik:** `Before*`-Hooks laufen synchron in Registrierungsreihen-
 folge; der erste Fehler bricht die Mutation ab (`func(ctx, Event) error` —
-kein Exception-Cancel wie in Pimcore). `After*`-Hooks sind best-effort;
+kein Exception-Cancel wie in Editor). `After*`-Hooks sind best-effort;
 Fehler werden geloggt und beeinflussen die abgeschlossene Mutation nicht.
 Die Reihenfolge ist deterministisch (Registrierungsreihenfolge,
 doppelte Namen abgelehnt). Der Studio-SSE-Hub (`internal/events`) bleibt
@@ -67,7 +67,7 @@ als `create`; Systemaktionen tragen `UserID 0`.
 jedem Handler-Aufruf.
 
 **Bewusst zurückgestellt:** native Studio-Module (SPA-seitiges
-Plugin-Loading à la Pimcore Registry) — erst wenn die iframe-Bridge plus
+Plugin-Loading à la Editor Registry) — erst wenn die iframe-Bridge plus
 Deskriptoren einen realen Bedarf nicht mehr decken. Kriterium für die
 Aufnahme: wiederkehrende Bundles, die Element-Selector, Nav-Einträge und
 Widgets im Studio nativ brauchen, ohne Iframe-Akzeptanz.
@@ -742,7 +742,7 @@ Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
 }
 ```
 
-- **Feldtypen v1:** `input`, `textarea`, `wysiwyg`, `number`, `checkbox`, `date`, `select`, `multiselect`, `asset`, `assets`, `relation`, `relations`. **Erweitert (Pimcore-Abgleich):** `firstname`, `lastname`, `email`, `gender`, `datetime`, `time`, `newsletteractive`, `newsletterconfirmed`, `fieldcollection`, `country`, `countries`, `password`, `slider` (Optionen `min`/`max`/`step`), `color` (RGBA), `urlslug`, `language`, `languages`, `daterange` (`{from,to}`), `quantityvalue` (`{value,unit}`), `link` (http(s)/site-relativ). Alle mit Registry-Deskriptor (`label`/`group`/`editor_kind`) und Studio-Widget.
+- **Feldtypen v1:** `input`, `textarea`, `wysiwyg`, `number`, `checkbox`, `date`, `select`, `multiselect`, `asset`, `assets`, `relation`, `relations`. **Erweitert (Editor-Abgleich):** `firstname`, `lastname`, `email`, `gender`, `datetime`, `time`, `newsletteractive`, `newsletterconfirmed`, `fieldcollection`, `country`, `countries`, `password`, `slider` (Optionen `min`/`max`/`step`), `color` (RGBA), `urlslug`, `language`, `languages`, `daterange` (`{from,to}`), `quantityvalue` (`{value,unit}`), `link` (http(s)/site-relativ). Alle mit Registry-Deskriptor (`label`/`group`/`editor_kind`) und Studio-Widget.
 - **Lokalisierte Felder** werden in `objects.data` verschachtelt gespeichert: `{"title": {"de": "…", "en": "…"}}`.
 - **Klassenlayout:** `layout` ordnet Felder über Referenzen in Gruppen, Panels und Tabs an; Überschriften, Hinweise und Trenner sind ebenfalls möglich. Jedes Feld muss genau einmal vorkommen. Klassen ohne `layout` bleiben als flache Formulare darstellbar. Layoutänderungen verändern weder `objects.data` noch die Snapshot-Form.
 - **Lokalisierung der Darstellung:** Felder können ein statisches Fallback (`title`/`tooltip`) und Schlüssel (`title_key`/`tooltip_key`) aus der Tabelle `translations` verwenden. Der Objekteditor zeigt sprachabhängige Feldwerte nur für Felder mit `localized: true`; andere Werte bleiben sprachübergreifend gleich.

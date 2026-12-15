@@ -337,7 +337,7 @@ func enrich(data map[string]any, assets assetURL) map[string]any {
 
 // parseEmbedURL recognizes the providers the embed editable
 // supports (YouTube, Vimeo, Dailymotion) and derives the
-// privacy-enhanced player URL, like Pimcore's Embera-based embed
+// privacy-enhanced player URL, like Embera-based embed
 // rendering. Stored data stays {url} only; type/id/src are derived
 // here at render time.
 func parseEmbedURL(raw string) (kind, id, src string) {

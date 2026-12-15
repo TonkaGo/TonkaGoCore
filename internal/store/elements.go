@@ -33,7 +33,7 @@ func NewElementExtras(queries *sqlc.Queries, documents *Documents, assets *Asset
 // ancestors, not to the starting element. For documents the site's
 // home document (the site root) is appended as the final anchor when
 // it is not already in the tree chain: top-level pages of a site
-// therefore inherit the root's inheritable properties (Pimcore
+// therefore inherit the root's inheritable properties (Editor
 // behaviour, where the homepage carries site-wide defaults) while
 // nearer ancestors still win.
 func (r *ElementExtras) Ancestors(ctx context.Context, kind string, id int64) ([]ElementAncestor, error) {

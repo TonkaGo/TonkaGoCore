@@ -1,7 +1,7 @@
 package fields
 
 // FieldQuantityValue is a measured value with a unit, stored as
-// {"value":<number>,"unit":"kg"} (Pimcore QuantityValue shape).
+// {"value":<number>,"unit":"kg"} (QuantityValue shape).
 // The unit is free text (max 50 chars); the value must be numeric.
 const FieldQuantityValue FieldType = "quantityvalue"
 

@@ -470,7 +470,7 @@ func (s *ElementExtrasService) AssignTag(ctx context.Context, access core.UserAc
 }
 
 // AssignTagsToChildren assigns the given tags to every descendant
-// of the element (Pimcore "Tags auf Kinder anwenden"); returns
+// of the element (Editor "Tags auf Kinder anwenden"); returns
 // how many descendant links were created/ensured.
 func (s *ElementExtrasService) AssignTagsToChildren(ctx context.Context, access core.UserAccess, kind string, id int64, path string, tagIDs []int64) (int, error) {
 	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
@@ -524,7 +524,7 @@ func (s *ElementExtrasService) AddNote(ctx context.Context, access core.UserAcce
 	if noteType == "" {
 		noteType = "notice"
 	}
-	// Pimcore-style note types plus the legacy values (note/event
+	// editor-style note types plus the legacy values (note/event
 	// still accepted so existing clients keep working).
 	switch noteType {
 	case "content", "seo", "warning", "notice", "event", "note", "source":
