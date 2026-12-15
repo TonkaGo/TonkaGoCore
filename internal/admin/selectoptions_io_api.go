@@ -76,7 +76,7 @@ func apiImportSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if len(request.Options) == 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "options sind erforderlich.", nil)
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "options sind erforderlich", nil)
 			return
 		}
 		list, err := state.SelectOptions.ImportList(r.Context(), access, request.Key, request.Title, request.GroupName, request.AdminOnly, request.Options, request.SourceClassKey, request.SourceField, request.SourceFilter)
