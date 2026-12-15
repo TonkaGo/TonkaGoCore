@@ -221,6 +221,7 @@ func (r *VideoThumbnailConfigs) UpsertRendition(ctx context.Context, rendition c
 		SizeBytes:  rendition.SizeBytes,
 		Status:     rendition.Status,
 		Error:      rendition.Error,
+		Attempts:   int32(rendition.Attempts),
 	})
 	if err != nil {
 		return core.VideoRendition{}, mapError(err)
@@ -285,6 +286,21 @@ func (r *VideoThumbnailConfigs) UpdateRenditionStatus(ctx context.Context, asset
 		params.Height = &v
 	}
 	affected, err := r.queries.UpdateVideoRenditionStatus(ctx, params)
+	if err != nil {
+		return mapError(err)
+	}
+	if affected == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
+// IncrementRenditionAttempts bumps the render attempt counter used
+// by the service-side automatic-retry cap.
+func (r *VideoThumbnailConfigs) IncrementRenditionAttempts(ctx context.Context, assetID int64, configName string, variant int) error {
+	affected, err := r.queries.IncrementVideoRenditionAttempts(ctx, sqlc.IncrementVideoRenditionAttemptsParams{
+		AssetID: assetID, ConfigName: configName, Variant: int32(variant),
+	})
 	if err != nil {
 		return mapError(err)
 	}
@@ -361,6 +377,7 @@ func mapVideoRendition(row sqlc.VideoRendition) core.VideoRendition {
 		Error:      row.Error,
 		CreatedAt:  formatTime(row.CreatedAt),
 		UpdatedAt:  formatTime(row.UpdatedAt),
+		Attempts:   int(row.Attempts),
 	}
 }
 

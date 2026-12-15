@@ -1355,3 +1355,11 @@ studio;profile.persist_tabs_hint;Restaurar las pestañas abiertas tras recargar
 studio;profile.persist_tabs_on;Las pestañas se restaurarán tras recargar.
 studio;profile.persist_tabs_off;Las pestañas no se restaurarán tras recargar.
 studio;documents.save_and_publish;Guardar y publicar
+studio;errors.unauthorized;Sesión caducada — inicia sesión de nuevo.
+studio;errors.bad_json;Datos de la solicitud no válidos.
+studio;errors.forbidden;Permisos insuficientes.
+studio;errors.not_found;No encontrado.
+studio;errors.conflict;Conflicto — inténtalo de nuevo.
+studio;errors.unavailable;No disponible.
+studio;errors.invalid_credentials;Credenciales no válidas.
+studio;errors.action_failed;Acción fallida.

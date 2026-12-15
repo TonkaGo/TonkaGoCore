@@ -62,7 +62,7 @@ WHERE id = $1;
 -- name: UpsertVideoRendition :one
 INSERT INTO video_renditions (
     asset_id, config_name, variant, media, format, width, height,
-    storage_key, poster_key, checksum, size_bytes, status, error
+    storage_key, poster_key, checksum, size_bytes, status, error, attempts
 ) VALUES (
     sqlc.arg('asset_id')::bigint,
     sqlc.arg('config_name')::text,
@@ -76,7 +76,8 @@ INSERT INTO video_renditions (
     sqlc.arg('checksum')::text,
     sqlc.arg('size_bytes')::bigint,
     sqlc.arg('status')::text,
-    sqlc.arg('error')::text
+    sqlc.arg('error')::text,
+    sqlc.arg('attempts')::integer
 )
 ON CONFLICT (asset_id, config_name, variant) DO UPDATE SET
     media = EXCLUDED.media,
@@ -89,6 +90,7 @@ ON CONFLICT (asset_id, config_name, variant) DO UPDATE SET
     size_bytes = EXCLUDED.size_bytes,
     status = EXCLUDED.status,
     error = EXCLUDED.error,
+    attempts = EXCLUDED.attempts,
     updated_at = now()
 RETURNING *;
 
@@ -121,3 +123,7 @@ WHERE asset_id = $1;
 -- name: DeleteVideoRenditionsForConfig :execrows
 DELETE FROM video_renditions
 WHERE config_name = $1;
+
+-- name: IncrementVideoRenditionAttempts :execrows
+UPDATE video_renditions SET attempts = attempts + 1, updated_at = now()
+WHERE asset_id = $1 AND config_name = $2 AND variant = $3;

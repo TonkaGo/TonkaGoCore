@@ -74,6 +74,9 @@ type VideoRendition struct {
 	Error      string `json:"error,omitempty"`
 	CreatedAt  string `json:"created_at,omitempty"`
 	UpdatedAt  string `json:"updated_at,omitempty"`
+	// Attempts counts render starts (automatic retries stop at the
+	// service cap; manual renders reset it via upsert).
+	Attempts int `json:"attempts"`
 }
 
 // Video rendition status values.

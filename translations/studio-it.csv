@@ -1355,3 +1355,11 @@ studio;profile.persist_tabs_hint;Ripristina le schede aperte dopo il ricaricamen
 studio;profile.persist_tabs_on;Le schede verranno ripristinate dopo il ricaricamento.
 studio;profile.persist_tabs_off;Le schede non verranno ripristinate dopo il ricaricamento.
 studio;documents.save_and_publish;Salva e pubblica
+studio;errors.unauthorized;Sessione scaduta — accedi di nuovo.
+studio;errors.bad_json;Dati della richiesta non validi.
+studio;errors.forbidden;Autorizzazione insufficiente.
+studio;errors.not_found;Non trovato.
+studio;errors.conflict;Conflitto — riprova.
+studio;errors.unavailable;Non disponibile.
+studio;errors.invalid_credentials;Credenziali non valide.
+studio;errors.action_failed;Azione non riuscita.

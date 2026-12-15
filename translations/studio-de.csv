@@ -1355,3 +1355,11 @@ studio;profile.persist_tabs_hint;Offene Tabs bleiben nach dem Neuladen erhalten
 studio;profile.persist_tabs_on;Tabs werden nach dem Neuladen wiederhergestellt.
 studio;profile.persist_tabs_off;Tabs werden nach dem Neuladen nicht wiederhergestellt.
 studio;documents.save_and_publish;Speichern & Veröffentlichen
+studio;errors.unauthorized;Sitzung abgelaufen — bitte erneut anmelden.
+studio;errors.bad_json;Ungültige Anfrage.
+studio;errors.forbidden;Keine Berechtigung.
+studio;errors.not_found;Nicht gefunden.
+studio;errors.conflict;Konflikt — bitte erneut versuchen.
+studio;errors.unavailable;Nicht verfügbar.
+studio;errors.invalid_credentials;Ungültige Zugangsdaten.
+studio;errors.action_failed;Aktion fehlgeschlagen.
