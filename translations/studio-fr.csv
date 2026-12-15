@@ -1410,3 +1410,5 @@ studio;classes.import;Importer
 studio;classes.import_done;Classe {name} importée.
 studio;classes.import_invalid;Fichier de classe invalide.
 studio;classes.reload_confirm;Les modifications non enregistrées seront perdues. Recharger quand même ?
+studio;classes.select_hint;Choisir une classe dans la liste.
+studio;thumbnails.delete_confirm;{name} sera définitivement supprimé. Continuer ?
