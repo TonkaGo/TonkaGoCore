@@ -147,8 +147,7 @@ var studioTabKinds = map[string]bool{
 	"object": true, "language": true, "users": true, "roles": true, "tags": true,
 	"predefined-properties": true, "fieldcollections": true, "selectoptions": true,
 	"quantityvalues": true, "emails": true, "settings": true, "cronjobs": true,
-	"classifications": true,
-	"translations":    true, "asset": true, "document": true, "asset-grid": true,
+	"translations": true, "asset": true, "document": true, "asset-grid": true,
 	"object-grid": true, "thumbnails": true, "video-thumbnails": true,
 	"recyclebin": true, "plugin": true, "module": true,
 }

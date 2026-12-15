@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -229,6 +230,10 @@ func fieldsTouchExisting(previous, parsed fields.ClassDefinition) bool {
 	}
 	return false
 }
+
+// classificationKeyPattern validates identifier-style keys and
+// icon names (lowercase letters, digits, underscores).
+var classificationKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // SetIcon sets the display icon of a class (material symbol
 // name; "" clears it). Requires classes.manage.
