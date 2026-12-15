@@ -555,6 +555,13 @@ type User struct {
 	PersistTabs           bool
 }
 
+type UserNotification struct {
+	UserID         int64
+	NotificationID int64
+	ReadAt         pgtype.Timestamptz
+	DismissedAt    pgtype.Timestamptz
+}
+
 type UserRole struct {
 	UserID int64
 	RoleID int64

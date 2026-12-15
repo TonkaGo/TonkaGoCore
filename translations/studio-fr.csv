@@ -1404,3 +1404,8 @@ studio;fields.option;Option invalide
 studio;fields.invalid;Valeur invalide
 studio;video_thumbnails.create;Créer
 studio;video_thumbnails.delete_confirm;{name} sera définitivement supprimé. Continuer ?
+studio;classes.more;Plus
+studio;classes.export;Exporter
+studio;classes.import;Importer
+studio;classes.import_done;Classe {name} importée.
+studio;classes.import_invalid;Fichier de classe invalide.

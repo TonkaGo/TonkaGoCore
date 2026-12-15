@@ -7,14 +7,19 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countUnreadNotifications = `-- name: CountUnreadNotifications :one
-SELECT count(*) FROM notifications
-WHERE (user_id = $1 OR user_id IS NULL) AND read_at IS NULL
+SELECT count(*) FROM notifications n
+LEFT JOIN user_notifications ur
+  ON ur.notification_id = n.id AND ur.user_id = $1::bigint
+WHERE (n.user_id = $1::bigint OR n.user_id IS NULL)
+  AND ur.dismissed_at IS NULL AND n.read_at IS NULL AND ur.read_at IS NULL
 `
 
-func (q *Queries) CountUnreadNotifications(ctx context.Context, userID *int64) (int64, error) {
+func (q *Queries) CountUnreadNotifications(ctx context.Context, userID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countUnreadNotifications, userID)
 	var count int64
 	err := row.Scan(&count)
@@ -49,6 +54,30 @@ type DeleteWorkflowStatesParams struct {
 
 func (q *Queries) DeleteWorkflowStates(ctx context.Context, arg DeleteWorkflowStatesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteWorkflowStates, arg.ElementKind, arg.ElementID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const dismissNotification = `-- name: DismissNotification :execrows
+INSERT INTO user_notifications (user_id, notification_id, dismissed_at)
+SELECT $1::bigint, $2::bigint, now()
+WHERE EXISTS (
+    SELECT 1 FROM notifications
+    WHERE id = $2::bigint
+      AND (user_id = $1::bigint OR user_id IS NULL)
+)
+ON CONFLICT (user_id, notification_id) DO UPDATE SET dismissed_at = now()
+`
+
+type DismissNotificationParams struct {
+	UserID int64
+	ID     int64
+}
+
+func (q *Queries) DismissNotification(ctx context.Context, arg DismissNotificationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, dismissNotification, arg.UserID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -114,19 +143,36 @@ func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotification
 }
 
 const listNotifications = `-- name: ListNotifications :many
-SELECT id, user_id, title, body, kind, read_at, created_at FROM notifications WHERE user_id = $1 OR user_id IS NULL
-ORDER BY created_at DESC LIMIT 100
+SELECT n.id, n.user_id, n.title, n.body, n.kind, n.read_at, n.created_at,
+       ur.read_at AS user_read_at
+FROM notifications n
+LEFT JOIN user_notifications ur
+  ON ur.notification_id = n.id AND ur.user_id = $1::bigint
+WHERE (n.user_id = $1::bigint OR n.user_id IS NULL)
+  AND ur.dismissed_at IS NULL
+ORDER BY n.created_at DESC LIMIT 100
 `
 
-func (q *Queries) ListNotifications(ctx context.Context, userID *int64) ([]Notification, error) {
+type ListNotificationsRow struct {
+	ID         int64
+	UserID     *int64
+	Title      string
+	Body       string
+	Kind       string
+	ReadAt     pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+	UserReadAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListNotifications(ctx context.Context, userID int64) ([]ListNotificationsRow, error) {
 	rows, err := q.db.Query(ctx, listNotifications, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Notification{}
+	items := []ListNotificationsRow{}
 	for rows.Next() {
-		var i Notification
+		var i ListNotificationsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
@@ -135,6 +181,7 @@ func (q *Queries) ListNotifications(ctx context.Context, userID *int64) ([]Notif
 			&i.Kind,
 			&i.ReadAt,
 			&i.CreatedAt,
+			&i.UserReadAt,
 		); err != nil {
 			return nil, err
 		}
@@ -147,19 +194,23 @@ func (q *Queries) ListNotifications(ctx context.Context, userID *int64) ([]Notif
 }
 
 const markNotificationRead = `-- name: MarkNotificationRead :execrows
-UPDATE notifications SET read_at = now()
-WHERE id = $1 AND read_at IS NULL AND user_id = $2
+INSERT INTO user_notifications (user_id, notification_id, read_at)
+SELECT $1::bigint, $2::bigint, now()
+WHERE EXISTS (
+    SELECT 1 FROM notifications
+    WHERE id = $2::bigint
+      AND (user_id = $1::bigint OR user_id IS NULL)
+)
+ON CONFLICT (user_id, notification_id) DO UPDATE SET read_at = now(), dismissed_at = NULL
 `
 
 type MarkNotificationReadParams struct {
+	UserID int64
 	ID     int64
-	UserID *int64
 }
 
-// Own entries only: broadcast rows (user_id IS NULL) carry no
-// per-user read state and stay immutable through user endpoints.
 func (q *Queries) MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markNotificationRead, arg.ID, arg.UserID)
+	result, err := q.db.Exec(ctx, markNotificationRead, arg.UserID, arg.ID)
 	if err != nil {
 		return 0, err
 	}

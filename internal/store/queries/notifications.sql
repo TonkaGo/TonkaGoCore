@@ -1,6 +1,12 @@
 -- name: ListNotifications :many
-SELECT * FROM notifications WHERE user_id = $1 OR user_id IS NULL
-ORDER BY created_at DESC LIMIT 100;
+SELECT n.id, n.user_id, n.title, n.body, n.kind, n.read_at, n.created_at,
+       ur.read_at AS user_read_at
+FROM notifications n
+LEFT JOIN user_notifications ur
+  ON ur.notification_id = n.id AND ur.user_id = sqlc.arg('user_id')::bigint
+WHERE (n.user_id = sqlc.arg('user_id')::bigint OR n.user_id IS NULL)
+  AND ur.dismissed_at IS NULL
+ORDER BY n.created_at DESC LIMIT 100;
 
 -- name: InsertNotification :one
 INSERT INTO notifications (user_id, title, body, kind)
@@ -8,14 +14,31 @@ VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: MarkNotificationRead :execrows
--- Own entries only: broadcast rows (user_id IS NULL) carry no
--- per-user read state and stay immutable through user endpoints.
-UPDATE notifications SET read_at = now()
-WHERE id = $1 AND read_at IS NULL AND user_id = $2;
+INSERT INTO user_notifications (user_id, notification_id, read_at)
+SELECT sqlc.arg('user_id')::bigint, sqlc.arg('id')::bigint, now()
+WHERE EXISTS (
+    SELECT 1 FROM notifications
+    WHERE id = sqlc.arg('id')::bigint
+      AND (user_id = sqlc.arg('user_id')::bigint OR user_id IS NULL)
+)
+ON CONFLICT (user_id, notification_id) DO UPDATE SET read_at = now(), dismissed_at = NULL;
+
+-- name: DismissNotification :execrows
+INSERT INTO user_notifications (user_id, notification_id, dismissed_at)
+SELECT sqlc.arg('user_id')::bigint, sqlc.arg('id')::bigint, now()
+WHERE EXISTS (
+    SELECT 1 FROM notifications
+    WHERE id = sqlc.arg('id')::bigint
+      AND (user_id = sqlc.arg('user_id')::bigint OR user_id IS NULL)
+)
+ON CONFLICT (user_id, notification_id) DO UPDATE SET dismissed_at = now();
 
 -- name: CountUnreadNotifications :one
-SELECT count(*) FROM notifications
-WHERE (user_id = $1 OR user_id IS NULL) AND read_at IS NULL;
+SELECT count(*) FROM notifications n
+LEFT JOIN user_notifications ur
+  ON ur.notification_id = n.id AND ur.user_id = sqlc.arg('user_id')::bigint
+WHERE (n.user_id = sqlc.arg('user_id')::bigint OR n.user_id IS NULL)
+  AND ur.dismissed_at IS NULL AND n.read_at IS NULL AND ur.read_at IS NULL;
 
 -- name: DeleteNotification :execrows
 DELETE FROM notifications WHERE id = $1 AND user_id = $2;

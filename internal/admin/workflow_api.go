@@ -58,7 +58,7 @@ func apiUnreadNotifications(state *service.AppState) http.HandlerFunc {
 // apiMarkNotificationRead marks one entry read.
 func apiMarkNotificationRead(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -66,7 +66,7 @@ func apiMarkNotificationRead(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if err := state.Notifications.MarkRead(r.Context(), access, id); err != nil {
+		if err := state.Notifications.MarkRead(r.Context(), access.WithUserID(userID), id); err != nil {
 			respondError(w, r, err)
 			return
 		}
@@ -77,7 +77,7 @@ func apiMarkNotificationRead(state *service.AppState) http.HandlerFunc {
 // apiDeleteNotification removes one entry.
 func apiDeleteNotification(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -85,7 +85,7 @@ func apiDeleteNotification(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if err := state.Notifications.Delete(r.Context(), access, id); err != nil {
+		if err := state.Notifications.Delete(r.Context(), access.WithUserID(userID), id); err != nil {
 			respondError(w, r, err)
 			return
 		}

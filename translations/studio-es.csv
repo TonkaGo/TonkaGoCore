@@ -1404,3 +1404,8 @@ studio;fields.option;Opción no válida
 studio;fields.invalid;Valor no válido
 studio;video_thumbnails.create;Crear
 studio;video_thumbnails.delete_confirm;{name} se eliminará definitivamente. ¿Continuar?
+studio;classes.more;Más
+studio;classes.export;Exportar
+studio;classes.import;Importar
+studio;classes.import_done;Clase {name} importada.
+studio;classes.import_invalid;Archivo de clase no válido.
