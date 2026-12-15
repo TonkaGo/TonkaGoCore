@@ -1349,3 +1349,4 @@ studio;settings.cronjobs_resume;Riprendi
 studio;selector.max_items_reached;Massimo di {max} voci raggiunto.
 studio;schema.max_items;Voci max.
 studio;schema.max_items_hint;0 = illimitato
+studio;collections.no_collections;Nessuna raccolta di campi definita.
