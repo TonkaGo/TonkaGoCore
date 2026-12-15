@@ -9,9 +9,9 @@ package service
 // from the rendition rows and the storage cache.
 
 import (
-	"errors"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
