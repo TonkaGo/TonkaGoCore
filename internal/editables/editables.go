@@ -589,7 +589,7 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 				}
 				values[option.Value] = true
 			}
-		case "asset_folder", "thumbnail", "element":
+		case "asset_folder", "thumbnail", "element", "assetlist":
 			if len(setting.Options) != 0 {
 				slog.Warn("extension setting has unexpected options, skipped", "type", key, "field", setting.Name)
 				return

@@ -221,6 +221,12 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 				if !exists || string(raw) == "null" {
 					continue
 				}
+				if setting.Type == "assetlist" {
+					if err := s.validateBrickAssetField(ctx, access, core.BrickField{Name: setting.Name, Type: "assetlist", AllowedAssetTypes: setting.AllowedAssetTypes}, raw); err != nil {
+						return err
+					}
+					continue
+				}
 				if setting.Type == "element" {
 					if err := s.validateBrickElementSetting(ctx, access, setting, raw); err != nil {
 						return err
