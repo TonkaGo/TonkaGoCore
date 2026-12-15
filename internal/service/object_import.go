@@ -32,14 +32,17 @@ type ObjectImportRow struct {
 	ParentPath string
 	Published  bool
 	Data       map[string]any
+	IDRaw      string
+	ID         *int64
 }
 
 // ObjectImportResult reports the outcome of one row.
 type ObjectImportResult struct {
-	Row   int    `json:"row"`
-	Key   string `json:"key"`
-	ID    int64  `json:"id,omitempty"`
-	Error string `json:"error,omitempty"`
+	Row    int    `json:"row"`
+	Key    string `json:"key"`
+	ID     int64  `json:"id,omitempty"`
+	Action string `json:"action,omitempty"`
+	Error  string `json:"error,omitempty"`
 }
 
 // ParseObjectImportCSV parses import content (comma or semicolon
@@ -72,7 +75,7 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 		header[i] = strings.ToLower(strings.TrimSpace(name))
 	}
 	keyColumn := columnIndex(header, "key")
-	if keyColumn < 0 {
+	if keyColumn < 0 && columnIndex(header, "id") < 0 {
 		return nil, fmt.Errorf("%w: Die Spalte \"key\" fehlt", core.ErrInvalid)
 	}
 	rows := make([]ObjectImportRow, 0, len(records)-1)
@@ -86,6 +89,8 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 			switch column {
 			case "key":
 				row.Key = value
+			case "id":
+				row.IDRaw = value
 			case "parent_path":
 				row.ParentPath = value
 			case "published":
@@ -141,6 +146,60 @@ func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAcces
 	uid := userID
 	for index, row := range rows {
 		result := ObjectImportResult{Row: index + 2, Key: row.Key}
+		if row.IDRaw != "" {
+			parsedID, parseErr := strconv.ParseInt(strings.TrimSpace(row.IDRaw), 10, 64)
+			if parseErr != nil || parsedID < 1 {
+				result.Error = fmt.Sprintf("ungültige id %q", row.IDRaw)
+				results = append(results, result)
+				continue
+			}
+			row.ID = &parsedID
+		}
+		if row.ID != nil {
+			existing, getErr := s.objects.Get(ctx, *row.ID)
+			if getErr != nil {
+				result.Error = getErr.Error()
+				results = append(results, result)
+				continue
+			}
+			if existing == nil {
+				result.Error = "Objekt nicht gefunden"
+				results = append(results, result)
+				continue
+			}
+			if existing.ClassID == nil {
+				result.Error = "Objekt ist kein Klassenobjekt"
+				results = append(results, result)
+				continue
+			}
+			existingClass, classErr := s.classes.Get(ctx, *existing.ClassID)
+			if classErr != nil {
+				result.Error = classErr.Error()
+				results = append(results, result)
+				continue
+			}
+			if existingClass == nil || existingClass.Key != classKey {
+				result.Error = fmt.Sprintf("Objekt gehört nicht zur Klasse %s", classKey)
+				results = append(results, result)
+				continue
+			}
+			result.Key = existing.Key
+			patchedResult, patchErr := s.Patch(ctx, access, userID, *row.ID, coerceImportData(row.Data, fieldTypes), -1)
+			if patchErr != nil {
+				result.Error = patchErr.Error()
+				results = append(results, result)
+				continue
+			}
+			result.ID = *row.ID
+			result.Action = "updated"
+			if row.Published {
+				if _, publishErr := s.Publish(ctx, access, userID, *row.ID, patchedResult.Version); publishErr != nil {
+					result.Error = "publish: " + publishErr.Error()
+				}
+			}
+			results = append(results, result)
+			continue
+		}
 		rowParentID := parentID
 		if row.ParentPath != "" {
 			parent, parentErr := s.objects.GetByPath(ctx, row.ParentPath)
@@ -163,6 +222,7 @@ func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAcces
 			continue
 		}
 		result.ID = created.ID
+		result.Action = "created"
 		if row.Published {
 			if _, publishErr := s.Publish(ctx, access, userID, created.ID, 1); publishErr != nil {
 				result.Error = "publish: " + publishErr.Error()

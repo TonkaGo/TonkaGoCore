@@ -1411,3 +1411,8 @@ studio;selectoptions.source_field_default;Chiave oggetto
 studio;selectoptions.source_filter_field;Campo filtro (facoltativo)
 studio;selectoptions.source_filter_contains;Filtro contiene (facoltativo)
 studio;selectoptions.source_hint;I valori provengono dalla classe selezionata; viene salvato l’ID dell’oggetto.
+studio;objects.export_title;Esporta oggetti (CSV)
+studio;objects.export_run;Esporta
+studio;objects.export_done;Esportazione creata.
+studio;objects.export_hint;Esporta tutti gli oggetti corrispondenti (filtri attuali) con le colonne selezionate.
+studio;objects.import_updated;Aggiornati
