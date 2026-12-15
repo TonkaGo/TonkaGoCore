@@ -110,6 +110,27 @@ limits the page lifetime. `tonkago cache clear` empties the Redis cache
 (prefixed keys only). For production set a Redis password
 (`redis://:password@host:6379`).
 
+## Quickstart (fresh server, Docker)
+
+For a first installation on a fresh server, the skeleton carries a
+one-command installer that prepares the sibling checkout layout
+(Core, bundles), writes a generated `.env` (secrets), builds Studio
++ project binary in Docker and starts the stack, then creates the
+first admin user:
+
+```bash
+git clone https://github.com/TonkaGo/skeleton.git
+cd skeleton
+bash scripts/quickstart.sh --dry-run   # preview
+bash scripts/quickstart.sh            # install + start
+```
+
+Requires Docker with Compose v2. `ADMIN_USER` / `ADMIN_PASSWORD`
+env vars override the defaults; generated passwords print once.
+For updates, pull the repositories and re-run the script (or
+`docker compose up -d --build`); migrations run automatically on
+startup. See “Updating / rollback” below for backups and rollback.
+
 ## Docker Compose
 
 ```bash
