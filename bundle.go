@@ -6,6 +6,7 @@ import (
 
 	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/site"
@@ -94,6 +95,7 @@ type runOptions struct {
 	controllers   []site.Registration
 	hooks         []HookRegistration
 	templateFuncs template.FuncMap
+	scheduler     *jobs.Scheduler
 }
 
 // RunOption configures the public TonkaGo CLI host.
@@ -131,6 +133,26 @@ func WithTemplateFuncs(funcs template.FuncMap) RunOption {
 	return func(options *runOptions) {
 		options.templateFuncs = funcs
 	}
+}
+
+// WithScheduler installs the project-owned cron scheduler: register
+// project jobs on it before Run, and read its Status (also from
+// template helpers closing over the same instance). Without this
+// option the core creates a scheduler for bundle jobs.
+func WithScheduler(scheduler *jobs.Scheduler) RunOption {
+	return func(options *runOptions) {
+		options.scheduler = scheduler
+	}
+}
+
+// SchedulerJob is a cron job registered directly on a Scheduler by
+// project code (bundles declare bundle.CronJob via CronJobProvider).
+type SchedulerJob = jobs.CronJob
+
+// NewScheduler creates a cron scheduler for project jobs (see
+// bundle.NewScheduler for the bundle-side constructor).
+func NewScheduler() *jobs.Scheduler {
+	return jobs.NewScheduler()
 }
 
 // TemplateFuncs exposes the built-in site template helper functions

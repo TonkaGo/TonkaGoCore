@@ -313,6 +313,12 @@ func (s *AssetService) OpenContent(ctx context.Context, access core.UserAccess, 
 	return *asset, reader, nil
 }
 
+// HasPublicReference reports whether published content references
+// the asset (used by public template lookups to gate metadata).
+func (s *AssetService) HasPublicReference(ctx context.Context, id int64) (bool, error) {
+	return s.assets.HasPublicReference(ctx, id)
+}
+
 // OpenContentPublic returns the binary content of an asset without a
 // rights check — for the public delivery of explicitly published asset
 // links (/asset/{id}). The caller is responsible for closing the reader.

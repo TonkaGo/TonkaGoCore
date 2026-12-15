@@ -89,9 +89,12 @@ func TestNewsletterCampaignPersistsAndSendsFrozenContent(t *testing.T) {
 	}
 	campaigns, err := manager.List(db.Ctx, access, documentID)
 	if err != nil || len(campaigns) != 1 || campaigns[0].Status != "completed" ||
-		len(campaigns[0].Deliveries) != 1 || campaigns[0].Deliveries[0].Recipient != "contact@example.test" ||
-		len(campaigns[0].Deliveries[0].Attempts) != 1 || campaigns[0].Deliveries[0].Attempts[0].Status != "sent" {
+		len(campaigns[0].Deliveries) != 1 || campaigns[0].Deliveries[0].Recipient != "contact@example.test" {
 		t.Fatalf("campaign history = %+v, %v", campaigns, err)
+	}
+	detail, err := manager.Campaign(db.Ctx, access, campaign, false)
+	if err != nil || len(detail.Deliveries) != 1 || len(detail.Deliveries[0].Attempts) != 1 || detail.Deliveries[0].Attempts[0].Status != "sent" {
+		t.Fatalf("campaign detail attempts = %+v, %v", detail, err)
 	}
 	editor := core.UserAccess{UserID: userID, GlobalPermissions: map[string]bool{PermissionNewslettersManage: true},
 		AllowedClasses: []string{"campaign_contacts"}, Workspaces: []core.WorkspaceGrant{

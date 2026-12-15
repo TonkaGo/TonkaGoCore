@@ -237,21 +237,19 @@ func displayName(name, given, family string) string {
 }
 
 func providerKeyFromIssuer(issuer string) string {
-	lowered := strings.ToLower(issuer)
-	lowered = strings.TrimPrefix(lowered, "https://")
-	lowered = strings.TrimPrefix(lowered, "http://")
-	host := lowered
-	if idx := strings.Index(host, "/"); idx >= 0 {
-		host = host[:idx]
-	}
-	if host == "" {
-		host = "oidc"
-	}
 	u, err := url.Parse(issuer)
-	if err == nil && u.Host != "" {
-		host = u.Host
+	if err != nil || u.Host == "" {
+		return "oidc"
 	}
-	return host
+	// Full normalized issuer (scheme, host and path/realm): two
+	// issuers on one host (different realms) must not share an
+	// identity namespace. Existing host-only identities stop
+	// matching and re-link through the verified-email path.
+	scheme := strings.ToLower(u.Scheme)
+	if scheme == "" {
+		scheme = "https"
+	}
+	return scheme + "://" + strings.ToLower(u.Host) + strings.TrimSuffix(strings.ToLower(u.Path), "/")
 }
 
 // OIDCStateTTL bounds the login round trip.

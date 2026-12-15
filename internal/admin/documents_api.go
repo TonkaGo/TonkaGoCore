@@ -940,7 +940,7 @@ func apiDeleteDocument(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, core.ErrNotFound)
 			return
 		}
-		deleteWithDependencies(state, w, r, core.ElementKindDocument, id, document.Path, func() error {
+		deleteWithDependencies(state, w, r, core.ElementKindDocument, id, document.Path, access, func() error {
 			return state.Documents.Delete(r.Context(), access, id)
 		})
 	}

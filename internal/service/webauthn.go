@@ -129,6 +129,12 @@ func (s *PasskeyService) FinishRegistration(ctx context.Context, userID int64, s
 	})
 }
 
+// dummyPasskeyCredentialID is the credential id of the synthetic
+// anonymous login user: the library rejects credential-less users, so
+// unknown/inactive usernames begin against this dummy instead. It is
+// not stored anywhere, so finishing such a ceremony always fails.
+var dummyPasskeyCredentialID = []byte("tonkago-anonymous-passkey-dummy")
+
 // BeginLogin starts an assertion ceremony for a known user (the
 // username-less discoverable flow needs a user record first, which
 // the library resolves through the session's user id at finish).
@@ -141,7 +147,8 @@ func (s *PasskeyService) BeginLogin(ctx context.Context, userID int64) (json.Raw
 		// synthetic user with no credentials yields the same options
 		// shape as a discoverable login, and finishing it can never
 		// resolve to a real account (synthetic ID 0).
-		assertion, sessionData, err := s.web.BeginLogin(&WebAuthnUser{},
+		synthetic := &WebAuthnUser{Credentials: []webauthn.Credential{{ID: dummyPasskeyCredentialID}}}
+		assertion, sessionData, err := s.web.BeginLogin(synthetic,
 			webauthn.WithUserVerification(protocol.VerificationRequired),
 		)
 		if err != nil {

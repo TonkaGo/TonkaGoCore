@@ -55,6 +55,12 @@ type AppState struct {
 	// Jobs runs asynchronous background jobs; nil in tests without a
 	// manager.
 	Jobs *jobs.Manager
+	// Scheduler runs registered cron jobs (bundles, project code and
+	// core dispatchers); nil in tests without wiring.
+	Scheduler *jobs.Scheduler
+	// BundlePermissions maps bundle keys to their manifest permission
+	// list (schedule visibility for non-admins); nil in tests.
+	BundlePermissions map[string][]string
 	// Search drives the element index (OpenSearch when configured);
 	// nil disables the index and the global search falls back to SQL.
 	Search *search.Service

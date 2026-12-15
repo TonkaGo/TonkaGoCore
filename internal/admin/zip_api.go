@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -176,14 +177,27 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 		_ = tmpFile.Close()
 		return err
 	}
-	content, err := io.ReadAll(tmpFile)
-	_ = tmpFile.Close()
-	if err != nil {
-		return err
+	// Stream the finished archive through a builder so the bytes are
+	// materialized once (no ReadAll + string copy pair).
+	var builder strings.Builder
+	buf := make([]byte, 1<<20)
+	for {
+		n, readErr := tmpFile.Read(buf)
+		if n > 0 {
+			builder.Write(buf[:n])
+		}
+		if readErr != nil {
+			_ = tmpFile.Close()
+			if readErr != io.EOF {
+				return readErr
+			}
+			break
+		}
 	}
+	_ = tmpFile.Close()
 
 	report(90, "Ablage")
-	if err := state.Cache.Set(ctx, zipKey(zipID), string(content), 30*time.Minute, "zips"); err != nil {
+	if err := state.Cache.Set(ctx, zipKey(zipID), builder.String(), 30*time.Minute, "zips"); err != nil {
 		return err
 	}
 	report(100, "Fertig")

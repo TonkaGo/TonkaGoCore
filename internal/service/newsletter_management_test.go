@@ -23,6 +23,10 @@ func (s *testNewsletterManagementStore) Campaign(_ context.Context, id int64) (*
 	return s.campaigns[id], nil
 }
 
+func (s *testNewsletterManagementStore) CampaignSummary(_ context.Context, id int64) (*store.NewsletterCampaignInfo, error) {
+	return s.campaigns[id], nil
+}
+
 func (s *testNewsletterManagementStore) Pause(context.Context, int64) (bool, error) {
 	s.action = "pause"
 	return true, nil

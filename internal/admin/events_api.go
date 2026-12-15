@@ -8,6 +8,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
@@ -122,6 +124,88 @@ func eventVisible(state *service.AppState, access core.UserAccess, event events.
 		return true
 	}
 	return access.Allows(elementType, path, core.RightView)
+}
+
+// apiListSchedules returns the registered cron jobs with their
+// last-run state (admins see all; others only jobs of bundles whose
+// manifest permissions they hold).
+func apiListSchedules(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.Scheduler == nil {
+			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Scheduler ist nicht aktiv.", nil)
+			return
+		}
+		status := state.Scheduler.Status()
+		if !access.IsAdmin {
+			visible := make([]jobs.ScheduledJob, 0, len(status))
+			for _, job := range status {
+				if scheduleVisible(state, access, job.Bundle) {
+					visible = append(visible, job)
+				}
+			}
+			status = visible
+		}
+		writeJSON(w, http.StatusOK, status)
+	}
+}
+
+// apiRunSchedule triggers one immediate run of a cron job.
+func apiRunSchedule(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.Scheduler == nil {
+			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Scheduler ist nicht aktiv.", nil)
+			return
+		}
+		name := chi.URLParam(r, "name")
+		var bundleKey string
+		found := false
+		for _, job := range state.Scheduler.Status() {
+			if job.Name == name {
+				bundleKey = job.Bundle
+				found = true
+				break
+			}
+		}
+		if !found || !scheduleVisible(state, access, bundleKey) {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Cron-Job nicht gefunden.", nil)
+			return
+		}
+		if err := state.Scheduler.RunNow(name); err != nil {
+			switch {
+			case errors.Is(err, jobs.ErrJobNotFound):
+				writeAPIError(w, http.StatusNotFound, "not_found", "Cron-Job nicht gefunden.", nil)
+			case errors.Is(err, jobs.ErrJobRunning):
+				writeAPIError(w, http.StatusConflict, "conflict", "Cron-Job läuft bereits.", nil)
+			default:
+				respondError(w, r, err)
+			}
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
+func scheduleVisible(state *service.AppState, access core.UserAccess, bundleKey string) bool {
+	if access.IsAdmin {
+		return true
+	}
+	if bundleKey == "" || bundleKey == "core" {
+		return false
+	}
+	for _, permission := range state.BundlePermissions[bundleKey] {
+		if !access.HasPermission(permission) {
+			return false
+		}
+	}
+	return true
 }
 
 // apiListJobs returns the current job list.

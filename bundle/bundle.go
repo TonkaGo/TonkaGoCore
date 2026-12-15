@@ -9,7 +9,9 @@ import (
 	"context"
 	"io/fs"
 	"net/http"
+	"time"
 
+	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/site"
 )
 
@@ -173,6 +175,14 @@ type Host interface {
 	// SendMail sends a published email document with .Data and explicit
 	// recipients through the configured SMTP transport (logged).
 	SendMail(ctx context.Context, message site.EmailMessage) (site.EmailReceipt, error)
+
+	// Scheduler returns the core cron scheduler for registering
+	// recurring jobs and reading their status (nil when the host
+	// runs without one, e.g. in tests).
+	Scheduler() *jobs.Scheduler
+
+	// Jobs returns the current background job list (monitoring).
+	Jobs() []jobs.Job
 }
 
 // Worker is a long-running background task of a bundle. Start receives
@@ -187,6 +197,36 @@ type Worker interface {
 // contributing background workers.
 type WorkerProvider interface {
 	Workers() []Worker
+}
+
+// CronJob is a recurring background task contributed by a bundle via
+// CronJobProvider (or registered directly on the Host scheduler):
+// an interval (Every) or a daily local time (DailyAt, "HH:MM").
+// Overlapping runs are skipped; the run context ends at shutdown.
+type CronJob struct {
+	Name    string
+	Every   time.Duration
+	DailyAt string
+	Run     func(ctx context.Context) error
+}
+
+// CronJobProvider is an optional Bundle extension point: bundles
+// contributing scheduled jobs. The core registers them on its
+// scheduler at startup (names are prefixed with the bundle key).
+type CronJobProvider interface {
+	CronJobs() []CronJob
+}
+
+// Scheduler is the core cron scheduler (registration, status and
+// manual triggers). Bundles usually only declare CronJobs; project
+// code can create one via NewScheduler and pass it to the host.
+type Scheduler = jobs.Scheduler
+
+// NewScheduler creates a cron scheduler for project-level use:
+// pass it to tonkago.WithScheduler and keep the reference to
+// register jobs and read their status (e.g. in template helpers).
+func NewScheduler() *Scheduler {
+	return jobs.NewScheduler()
 }
 
 // PublicRoute is one route mounted outside the admin session area

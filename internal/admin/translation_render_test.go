@@ -56,11 +56,14 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 		}
 		return recorder.Body.String()
 	}
+	// Public rendering no longer records missing keys (recording is
+	// an authenticated-preview feature): the page shows the key as
+	// fallback text, but no translation row is registered.
 	if got := renderPage(); !strings.Contains(got, "Keine Bilder gewählt.") {
 		t.Fatalf("initial = %q", got)
 	}
 	code, body = apiRequest(t, handler, cookie, http.MethodGet, "/admin/api/v1/translations?domain=shop", "", nil)
-	if code != http.StatusOK || len(body.([]any)) != 1 {
+	if code != http.StatusOK || len(body.([]any)) != 0 {
 		t.Fatalf("registered = %d: %v", code, body)
 	}
 	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/translations", token,

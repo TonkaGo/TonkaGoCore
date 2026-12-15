@@ -7,6 +7,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -72,23 +73,59 @@ func (s *DependenciesService) guardDeletion(ctx context.Context, kind string, id
 		if err != nil {
 			return err
 		}
-		for _, member := range members {
-			memberKind, memberID, memberPath := member.kind, member.id, member.path
-			edges, err := s.RequiredBy(ctx, core.UserAccess{IsAdmin: true}, memberKind, memberID, memberPath)
+		return s.withMemberTargetLocks(ctx, kind, id, members, func() error {
+			// Re-walk under the member locks: a concurrent create
+			// inside the subtree must not slip past the check.
+			fresh, err := s.subtreeMembers(ctx, kind, id, path)
 			if err != nil {
 				return err
 			}
-			for _, edge := range edges {
-				// Edges from inside the doomed subtree die with it;
-				// edges from outside block the deletion.
-				if s.edgeFromInside(ctx, memberKind, edge, members) {
-					continue
-				}
-				return fmt.Errorf("%w: Element wird von anderen Elementen verwendet", core.ErrConflict)
+			if len(fresh) != len(members) {
+				return fmt.Errorf("%w: Elementbaum hat sich geändert, bitte erneut löschen", core.ErrConflict)
 			}
-		}
-		return action()
+			for _, member := range fresh {
+				memberKind, memberID, memberPath := member.kind, member.id, member.path
+				edges, err := s.RequiredBy(ctx, core.UserAccess{IsAdmin: true}, memberKind, memberID, memberPath)
+				if err != nil {
+					return err
+				}
+				for _, edge := range edges {
+					// Edges from inside the doomed subtree die with it;
+					// edges from outside block the deletion.
+					if s.edgeFromInside(ctx, memberKind, edge, fresh) {
+						continue
+					}
+					return fmt.Errorf("%w: Element wird von anderen Elementen verwendet", core.ErrConflict)
+				}
+			}
+			return action()
+		})
 	})
+}
+
+// withMemberTargetLocks serializes the deletion check with relation
+// writes to every subtree member: locks are taken in lock-key order
+// (the root is already held by the caller) so concurrent guards
+// cannot deadlock each other.
+func (s *DependenciesService) withMemberTargetLocks(ctx context.Context, rootKind string, rootID int64, members []subtreeMember, action func() error) error {
+	sorted := append([]subtreeMember(nil), members...)
+	sort.Slice(sorted, func(i, j int) bool {
+		return core.RelationTargetLockKey(sorted[i].kind, sorted[i].id) < core.RelationTargetLockKey(sorted[j].kind, sorted[j].id)
+	})
+	var run func(index int) error
+	run = func(index int) error {
+		if index >= len(sorted) {
+			return action()
+		}
+		member := sorted[index]
+		if member.kind == rootKind && member.id == rootID {
+			return run(index + 1)
+		}
+		return s.WithTargetLock(ctx, member.kind, member.id, func() error {
+			return run(index + 1)
+		})
+	}
+	return run(0)
 }
 
 type subtreeMember struct {

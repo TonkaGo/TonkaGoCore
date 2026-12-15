@@ -28,6 +28,11 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return core.Asset{}, err
 	}
+	// Replacing content is an upload like any other: the direct
+	// endpoint and chunk finalize both funnel through here.
+	if !access.HasPermission(PermissionAssetsUpload) {
+		return core.Asset{}, core.ErrForbidden
+	}
 	if asset.Locked {
 		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
 	}

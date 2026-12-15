@@ -221,6 +221,8 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/cache/clear", apiWithCSRF(state, apiClearCache(state)))
 	api.Get("/jobs", apiListJobs(state))
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))
+	api.Get("/jobs/schedules", apiListSchedules(state))
+	api.Post("/jobs/schedules/{name}/run", apiWithCSRF(state, apiRunSchedule(state)))
 	api.Put("/users/{id}/perspective", apiWithCSRF(state, apiSetUserPerspective(state)))
 	api.Get("/classes", apiListClasses(state))
 	api.Post("/classes", apiWithCSRF(state, apiCreateClass(state)))
@@ -986,15 +988,16 @@ func apiSettingsCatalog(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		// The debug-mail redirect addresses are reserved to settings
-		// managers; other catalog values stay readable for the studio.
+		// Non-managers only receive the few catalog values the studio
+		// reads for everyone (tree pager, autosave); everything else,
+		// including mail.debug_to, stays reserved to settings managers.
 		if !access.IsAdmin && !access.HasPermission(service.PermissionSettingsManage) {
+			allowed := map[string]bool{"tree.page_size": true, "documents.autosave_enabled": true}
 			rows := make([]map[string]any, 0, len(catalog))
 			for _, row := range catalog {
-				if row["key"] == "mail.debug_to" {
-					continue
+				if key, _ := row["key"].(string); allowed[key] {
+					rows = append(rows, row)
 				}
-				rows = append(rows, row)
 			}
 			catalog = rows
 		}
@@ -1530,6 +1533,13 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 		}
 		detail := map[string]any{"object": objectDTO}
 		if inherited != nil {
+			for _, field := range inherited.Definition.Fields {
+				if field.FieldType == fields.FieldPassword {
+					delete(inherited.Overrides, field.Name)
+					delete(inherited.EffectiveData, field.Name)
+					delete(inherited.ParentData, field.Name)
+				}
+			}
 			detail["inheritance"] = map[string]any{
 				"overrides":      inherited.Overrides,
 				"effective_data": inherited.EffectiveData,
@@ -1748,7 +1758,7 @@ func apiDeleteObject(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, core.ErrNotFound)
 			return
 		}
-		deleteWithDependencies(state, w, r, core.ElementKindObject, id, object.Path, func() error {
+		deleteWithDependencies(state, w, r, core.ElementKindObject, id, object.Path, access, func() error {
 			return state.Objects.DeleteForced(r.Context(), access, id)
 		})
 	}

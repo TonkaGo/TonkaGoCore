@@ -15,8 +15,8 @@ type NewsletterProcessFunc func(ctx context.Context) (bool, error)
 // configurations.
 const newsletterRoundCap = 50
 
-// drainNewsletterRound sends back-to-back while work remains.
-func drainNewsletterRound(ctx context.Context, process NewsletterProcessFunc) (int, error) {
+// DrainNewsletterRound sends back-to-back while work remains.
+func DrainNewsletterRound(ctx context.Context, process NewsletterProcessFunc) (int, error) {
 	sent := 0
 	for sent < newsletterRoundCap {
 		processed, err := process(ctx)
@@ -47,7 +47,7 @@ func RunNewsletterDispatcher(ctx context.Context, process NewsletterProcessFunc,
 			// One delivery may take up to a minute (send timeout), so a
 			// round of up to the cap needs its own generous budget.
 			runCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-			sent, err := drainNewsletterRound(runCtx, process)
+			sent, err := DrainNewsletterRound(runCtx, process)
 			cancel()
 			if err != nil {
 				slog.Warn("newsletter dispatcher round failed", "error", err, "sent", sent)
