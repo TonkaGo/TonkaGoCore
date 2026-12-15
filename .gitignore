@@ -12,3 +12,5 @@ coverage.out
 /cookies.txt
 /bin/
 /backups/
+
+/internal/admin/data/
