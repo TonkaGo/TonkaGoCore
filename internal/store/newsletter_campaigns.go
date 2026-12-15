@@ -32,15 +32,16 @@ type NewsletterDeliveryInfo struct {
 }
 
 type NewsletterCampaignInfo struct {
-	ID          int64                    `json:"id"`
-	SiteID      int64                    `json:"site_id"`
-	DocumentID  *int64                   `json:"document_id"`
-	CreatedBy   *int64                   `json:"created_by"`
-	Status      string                   `json:"status"`
-	PauseReason string                   `json:"pause_reason"`
-	CreatedAt   time.Time                `json:"created_at"`
-	UpdatedAt   time.Time                `json:"updated_at"`
-	Deliveries  []NewsletterDeliveryInfo `json:"deliveries"`
+	ID             int64                    `json:"id"`
+	SiteID         int64                    `json:"site_id"`
+	DocumentID     *int64                   `json:"document_id"`
+	CreatedBy      *int64                   `json:"created_by"`
+	Status         string                   `json:"status"`
+	PauseReason    string                   `json:"pause_reason"`
+	CreatedAt      time.Time                `json:"created_at"`
+	UpdatedAt      time.Time                `json:"updated_at"`
+	MirrorObjectID *int64                   `json:"mirror_object_id,omitempty"`
+	Deliveries     []NewsletterDeliveryInfo `json:"deliveries"`
 }
 
 func (q *NewsletterQueue) CampaignIDs(ctx context.Context, documentID int64) ([]int64, error) {

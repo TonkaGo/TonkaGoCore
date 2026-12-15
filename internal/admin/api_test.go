@@ -259,6 +259,7 @@ func TestAPIClassesLifecycle(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d, %v", code, body)
 	}
+	createdClassID := int(apiMap(t, body)["id"].(float64))
 
 	// List contains it.
 	code, list := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/classes", "", nil)
@@ -266,12 +267,18 @@ func TestAPIClassesLifecycle(t *testing.T) {
 		t.Fatalf("list = %d", code)
 	}
 	items, _ := list.([]any)
-	if len(items) != 1 {
+	var classRow map[string]any
+	for _, item := range items {
+		if row, ok := item.(map[string]any); ok && row["key"] == "newsarticle" {
+			classRow = row
+			break
+		}
+	}
+	if classRow == nil {
 		t.Fatalf("list = %v", list)
 	}
-	classRow, ok := items[0].(map[string]any)
-	if !ok || classRow["group_name"] != "Content" {
-		t.Fatalf("created class group = %v", items[0])
+	if classRow["group_name"] != "Content" {
+		t.Fatalf("created class group = %v", classRow)
 	}
 
 	// Invalid definition → 400 validation_failed.
@@ -286,7 +293,7 @@ func TestAPIClassesLifecycle(t *testing.T) {
 
 	// Update without confirmation: dropping the date field is data loss
 	// → 422 with the analysis.
-	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/1", token, map[string]any{
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/"+itoa(createdClassID), token, map[string]any{
 		"definition": map[string]any{
 			"fields": []any{map[string]any{"name": "title", "type": "input"}},
 		},
@@ -300,7 +307,7 @@ func TestAPIClassesLifecycle(t *testing.T) {
 	}
 
 	// Update with confirmation migrates and succeeds.
-	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/1", token, map[string]any{
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/"+itoa(createdClassID), token, map[string]any{
 		"definition": map[string]any{
 			"fields": []any{map[string]any{"name": "title", "type": "input"}},
 		},
@@ -312,7 +319,7 @@ func TestAPIClassesLifecycle(t *testing.T) {
 
 	// Class identity can be edited with the definition, including clearing
 	// the optional group name.
-	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/1", token, map[string]any{
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/classes/"+itoa(createdClassID), token, map[string]any{
 		"name":       "ArticleNews",
 		"group_name": "",
 		"definition": map[string]any{
@@ -328,11 +335,11 @@ func TestAPIClassesLifecycle(t *testing.T) {
 	}
 
 	// Delete an unused class.
-	code, _ = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/classes/1", token, nil)
+	code, _ = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/classes/"+itoa(createdClassID), token, nil)
 	if code != http.StatusNoContent {
 		t.Fatalf("delete = %d", code)
 	}
-	code, _ = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/classes/1", "", nil)
+	code, _ = apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/classes/"+itoa(createdClassID), "", nil)
 	if code != http.StatusNotFound {
 		t.Fatalf("get after delete = %d, want 404", code)
 	}
@@ -518,10 +525,16 @@ func TestAPIObjectsLifecycle(t *testing.T) {
 		t.Fatalf("search result = %v", matched)
 	}
 	matchedClasses, _ := resultMap["classes"].([]any)
-	if len(matchedClasses) != 1 {
+	articleClasses := make([]any, 0, len(matchedClasses))
+	for _, matchedClass := range matchedClasses {
+		if apiMap(t, matchedClass)["name"] == "NewsArticle" {
+			articleClasses = append(articleClasses, matchedClass)
+		}
+	}
+	if len(articleClasses) != 1 {
 		t.Fatalf("search classes = %v", resultMap["classes"])
 	}
-	classMatch := apiMap(t, matchedClasses[0])
+	classMatch := apiMap(t, articleClasses[0])
 	if classMatch["name"] != "NewsArticle" {
 		t.Fatalf("search class = %v", classMatch)
 	}

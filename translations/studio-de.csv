@@ -1330,3 +1330,15 @@ studio;documents.relation_add;Element hinzufügen
 studio;documents.relation_move_up;Nach oben
 studio;documents.relation_move_down;Nach unten
 studio;selectoptions.key_hint;Kleinbuchstaben, Ziffern und Unterstriche, z. B. shop_providers.
+studio;settings.section_cronjobs;Cron-Jobs
+studio;settings.cronjob_started;Cron-Job gestartet.
+studio;settings.cronjobs_name;Name
+studio;settings.cronjobs_bundle;Bundle
+studio;settings.cronjobs_schedule;Zeitplan
+studio;settings.cronjobs_next_run;Nächster Lauf
+studio;settings.cronjobs_last_run;Letzter Lauf
+studio;settings.cronjobs_runs;Läufe
+studio;settings.cronjobs_run_now;Jetzt ausführen
+studio;settings.cronjobs_refresh;Aktualisieren
+studio;settings.cronjobs_empty;Keine Cron-Jobs registriert.
+studio;settings.cronjobs_running;Läuft

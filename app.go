@@ -851,6 +851,8 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 			state.NewsletterSelector, state.Mails, documentStore, newsletterQueue)
 		state.NewsletterManagement = service.NewNewsletterManagement(newsletterQueue, documents)
 		state.NewsletterWorker = service.NewNewsletterWorker(newsletterQueue, state.Mails)
+		state.NewsletterCampaigns.SetObjects(objects)
+		state.NewsletterManagement.SetObjects(objects)
 	}
 
 	// Bundle host: the public service surface bundles may call. Injected
@@ -942,10 +944,29 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	}
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(queries), state.Search)
 
-	// Schedule dispatcher: execute due publish/unpublish actions every
-	// 30 seconds (planned publishing; the shutdown context stops it).
+	// Schedule dispatcher (element schedules): one pass every 30
+	// seconds on the core scheduler, visible in the job status.
 	if state.Schedules != nil {
-		go runScheduleDispatcher(ctx, state)
+		if err := scheduler.Register(jobs.CronJob{
+			Name:   "core:schedule-dispatch",
+			Bundle: "core",
+			Every:  30 * time.Second,
+			Run: func(ctx context.Context) error {
+				runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+				defer cancel()
+				executed, err := state.Schedules.ExecuteDue(runCtx, 100)
+				if err != nil {
+					slog.Warn("schedule dispatcher failed", "error", err)
+					return err
+				}
+				if executed > 0 {
+					slog.Info("schedules executed", "count", executed)
+				}
+				return nil
+			},
+		}); err != nil {
+			return fmt.Errorf("register schedule dispatch job: %w", err)
+		}
 	}
 	// Newsletter dispatcher: drain the queue every 10 seconds while the
 	// hourly limit allows (0 disables the dispatcher entirely).
@@ -1692,27 +1713,8 @@ func restoreObject(ctx context.Context, state *service.AppState, payload string,
 	return created.Path, nil
 }
 
-// runScheduleDispatcher executes due publish/unpublish schedules in
-// regular intervals until the server shuts down.
-func runScheduleDispatcher(ctx context.Context, state *service.AppState) {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			executed, err := state.Schedules.ExecuteDue(runCtx, 100)
-			if err != nil {
-				slog.Warn("schedule dispatcher failed", "error", err)
-			} else if executed > 0 {
-				slog.Info("schedules executed", "count", executed)
-			}
-			cancel()
-		}
-	}
-}
+// The element-schedule dispatcher runs as the core:schedule-dispatch
+// cron job registered in serve (see jobs.Scheduler).
 
 // usernameLookup resolves lock holder names for the studio (admin
 // read; failures leave the name empty).
