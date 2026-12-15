@@ -223,6 +223,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))
 	api.Get("/jobs/schedules", apiListSchedules(state))
 	api.Post("/jobs/schedules/{name}/run", apiWithCSRF(state, apiRunSchedule(state)))
+	api.Get("/jobs/schedules/logs", apiListScheduleLogs(state))
 	api.Put("/users/{id}/perspective", apiWithCSRF(state, apiSetUserPerspective(state)))
 	api.Get("/classes", apiListClasses(state))
 	api.Post("/classes", apiWithCSRF(state, apiCreateClass(state)))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"sync"
 	"time"
@@ -63,13 +64,28 @@ type scheduledEntry struct {
 	last    *JobRun
 }
 
+// maxLogEntries bounds the in-memory debug log ring.
+const maxLogEntries = 200
+
+// LogEntry is one scheduler lifecycle record for the debugging
+// console (GET /jobs/schedules/logs): run starts, finishes, failures
+// (with the error text) and skipped overlaps.
+type LogEntry struct {
+	Time    time.Time `json:"time"`
+	Job     string    `json:"job"`
+	Bundle  string    `json:"bundle,omitempty"`
+	Level   string    `json:"level"` // info | warn | error
+	Message string    `json:"message"`
+}
+
 // Scheduler runs registered CronJobs in the background. Run state is
-// kept in memory (last run, counters, next run); job payloads that
-// must survive restarts belong in the database (queues, tables).
+// kept in memory (last run, counters, next run, recent log entries);
+// job payloads that must survive restarts belong in the database.
 type Scheduler struct {
 	mu      sync.Mutex
 	entries map[string]*scheduledEntry
 	order   []string
+	logs    []LogEntry
 	ctx     context.Context
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup
@@ -181,6 +197,7 @@ func (s *Scheduler) launch(ctx context.Context, entry *scheduledEntry, now time.
 		entry.last = &JobRun{StartedAt: now, FinishedAt: now, Skipped: true}
 		entry.next = nextAfter(entry.job, now)
 		s.mu.Unlock()
+		s.recordLog(LogEntry{Time: now, Job: entry.job.Name, Bundle: entry.job.Bundle, Level: "warn", Message: "skipped (previous run still active)"})
 		return false
 	}
 	entry.running = true
@@ -191,6 +208,7 @@ func (s *Scheduler) launch(ctx context.Context, entry *scheduledEntry, now time.
 	go func() {
 		defer s.wg.Done()
 		started := time.Now()
+		s.recordLog(LogEntry{Time: started, Job: job.Name, Bundle: job.Bundle, Level: "info", Message: "started"})
 		runErr := callCronRun(ctx, job)
 		s.mu.Lock()
 		entry.running = false
@@ -202,6 +220,12 @@ func (s *Scheduler) launch(ctx context.Context, entry *scheduledEntry, now time.
 			Error:      errText(runErr),
 		}
 		s.mu.Unlock()
+		if runErr != nil {
+			slog.Warn("cron job failed", "job", job.Name, "error", runErr)
+			s.recordLog(LogEntry{Time: time.Now(), Job: job.Name, Bundle: job.Bundle, Level: "error", Message: runErr.Error()})
+		} else {
+			s.recordLog(LogEntry{Time: time.Now(), Job: job.Name, Bundle: job.Bundle, Level: "info", Message: fmt.Sprintf("ok (%d ms)", time.Since(started).Milliseconds())})
+		}
 	}()
 	return true
 }
@@ -266,6 +290,32 @@ func (s *Scheduler) Status() []ScheduledJob {
 		result = append(result, job)
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
+	return result
+}
+
+func (s *Scheduler) recordLog(entry LogEntry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.logs = append(s.logs, entry)
+	if len(s.logs) > maxLogEntries {
+		s.logs = append([]LogEntry(nil), s.logs[len(s.logs)-maxLogEntries:]...)
+	}
+}
+
+// Logs returns the newest scheduler log entries first (max 200).
+func (s *Scheduler) Logs(limit int) []LogEntry {
+	if limit < 1 {
+		limit = 100
+	}
+	if limit > maxLogEntries {
+		limit = maxLogEntries
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	result := make([]LogEntry, 0, min(limit, len(s.logs)))
+	for i := len(s.logs) - 1; i >= 0 && len(result) < limit; i-- {
+		result = append(result, s.logs[i])
+	}
 	return result
 }
 
