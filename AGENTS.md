@@ -14,6 +14,30 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **E2E-Regression + Cron-Cleanups (diese Sitzung):** Alle
+  Hintergrund-Loops laufen jetzt als Core-Cron-Jobs
+  (`core:editlock-janitor` 1 min,
+  `core:version-cleanup`/`core:formlimit-cleanup`/
+  `core:loginattempt-cleanup` je 1 h; ereignisgetriebene Consumer
+  — Search-Indexierung, Cache-Invalidierung — bleiben
+  Goroutinen). Live-E2E über die API
+  (`scripts/e2e-regression.py`, im Core-Repo versioniert;
+  Test-Admin `e2e-runner` per CLI angelegt): Login,
+  Settings-Defaults (`keep_steps_*`=10 sichtbar),
+  Cron-Registrierung aller Core-Jobs, Tab-Persistenz an/aus,
+  Seitenanlage inkl. Sprachvererbung (Kind erbt `en`, Wurzel
+  erbt Site-Default) + Publish-Render, Objekt-Roundtrip
+  (`newsletter_campaign`), Asset-Ordner/Upload/Content,
+  Thumb-Gating (404 ohne Referenz, Admin-Thumb 200),
+  Relations-Sektion ohne Backend-Liste, Slider + Renderlet
+  intakt — alle Checks grün, Testdaten werden per API-Cleanup +
+  Orphan-Sweep entfernt. DB-Backup vor der Runde:
+  `backups/pre-e2e-regression-*.sql.gz` (Host, nicht Container);
+  Repo-Stände vor/nach der Runde sauber und gepusht (8 Repos),
+  nichts nur im Container. Offen unverändert: Objekt-Grid-
+  SQL-Pagination, Video-Retry-Attempts-Zähler,
+  Lifecycle-/Entry-Point-Audit-Pässe, Core-i18n-Error-Codes
+  (262 Meldungen).
 - **Template-Relations-API + Controller-Editables + `max_items` (diese Sitzung):**
   Backend-Linkliste für `core/relation(s)` entfernt (öffentlich
   rendern sie nichts mehr; Templates loopen selbst): neu
