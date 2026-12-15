@@ -1701,7 +1701,10 @@ INSERT INTO public.languages (code, name, is_default, active) VALUES ('de', 'Deu
 
 INSERT INTO public.settings (key, value) VALUES
   ('date_format', '"d.m.Y"'),
-  ('site_name', '"TonkaGo"');
+  ('site_name', '"TonkaGo"'),
+  ('versions.keep_steps_documents', '10'),
+  ('versions.keep_steps_assets', '10'),
+  ('versions.keep_steps_objects', '10');
 
 INSERT INTO public.sites (key, name, default_language) VALUES ('default', 'Standard', 'de');
 

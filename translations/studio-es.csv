@@ -888,7 +888,7 @@ studio;settings.redirect_unknown_domains;Redirigir los dominios desconocidos al 
 studio;settings.save_website;Guardar sitio web
 studio;settings.saved;Ajustes guardados.
 studio;settings.section_localization;Localización e internacionalización
-studio;settings.section_versions;Documentos — versiones
+studio;settings.section_versions;Versiones
 studio;settings.section_website;Sitio web — sitio predeterminado
 studio;settings.sites_hint;Los demás sitios conservan sus propios dominios y páginas de error. La página de error también se puede definir mediante la selección de documento en el árbol de páginas.
 studio;settings.source_env;Entorno (ENV)
@@ -1350,3 +1350,8 @@ studio;selector.max_items_reached;Máximo de {max} entradas alcanzado.
 studio;schema.max_items;Máx. entradas
 studio;schema.max_items_hint;0 = ilimitado
 studio;collections.no_collections;Aún no hay colecciones de campos definidas.
+studio;profile.persist_tabs;Guardar pestañas
+studio;profile.persist_tabs_hint;Restaurar las pestañas abiertas tras recargar
+studio;profile.persist_tabs_on;Las pestañas se restaurarán tras recargar.
+studio;profile.persist_tabs_off;Las pestañas no se restaurarán tras recargar.
+studio;documents.save_and_publish;Guardar y publicar

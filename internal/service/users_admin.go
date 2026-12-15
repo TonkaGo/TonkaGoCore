@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/mail"
 	"regexp"
@@ -22,6 +23,7 @@ type UserAdminStore interface {
 	UpdatePassword(ctx context.Context, id int64, passwordHash string) error
 	SetPerspective(ctx context.Context, id int64, perspective string) error
 	SetRailPinned(ctx context.Context, id int64, pinned []string) error
+	SetOpenTabs(ctx context.Context, id int64, tabs []core.StoredTab, active string, persist bool) error
 	UpdateOwnProfile(ctx context.Context, id int64, email, displayName, language string) (core.User, error)
 }
 
@@ -133,6 +135,75 @@ func (s *UserService) SetRailPinned(ctx context.Context, access core.UserAccess,
 		clean = append(clean, key)
 	}
 	return s.users.SetRailPinned(ctx, id, clean)
+}
+
+// MaxOpenTabs caps the per-user persisted tab list.
+const MaxOpenTabs = 64
+
+// studioTabKinds is the closed set of workspace tab kinds the
+// studio may persist (mirrors TabKind in the studio tabs store).
+var studioTabKinds = map[string]bool{
+	"dashboard": true, "class-list": true, "class": true, "language-list": true,
+	"object": true, "language": true, "users": true, "roles": true, "tags": true,
+	"predefined-properties": true, "fieldcollections": true, "selectoptions": true,
+	"quantityvalues": true, "emails": true, "settings": true, "cronjobs": true,
+	"translations": true, "asset": true, "document": true, "asset-grid": true,
+	"object-grid": true, "thumbnails": true, "video-thumbnails": true,
+	"recyclebin": true, "plugin": true, "module": true,
+}
+
+// SetOpenTabs stores the user's persisted studio tabs (ordered list
+// plus active key); users may set their own, admins any. With
+// persist=false the stored list is cleared so a reload starts fresh.
+func (s *UserService) SetOpenTabs(ctx context.Context, access core.UserAccess, id int64, tabs []core.StoredTab, active string, persist bool) error {
+	if access.UserID != id && !access.HasPermission(PermissionUsersManage) {
+		return core.ErrForbidden
+	}
+	if len(tabs) > MaxOpenTabs {
+		return fmt.Errorf("%w: höchstens %d offene Tabs", core.ErrInvalid, MaxOpenTabs)
+	}
+	clean := make([]core.StoredTab, 0, len(tabs))
+	seen := make(map[string]bool, len(tabs))
+	for _, tab := range tabs {
+		kind := strings.TrimSpace(tab.Kind)
+		if !studioTabKinds[kind] {
+			return fmt.Errorf("%w: unbekannter Tab-Typ %q", core.ErrInvalid, kind)
+		}
+		if len(tab.Ref) == 0 || len(tab.Ref) > 100 {
+			return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+		}
+		var refValue any
+		if err := json.Unmarshal(tab.Ref, &refValue); err != nil {
+			return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+		}
+		switch ref := refValue.(type) {
+		case float64:
+			if ref < 0 || ref != float64(int64(ref)) {
+				return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+			}
+		case string:
+			if strings.TrimSpace(ref) == "" {
+				return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+			}
+		default:
+			return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+		}
+		key := kind + ":" + string(tab.Ref)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		title := strings.TrimSpace(tab.Title)
+		if runes := []rune(title); len(runes) > 200 {
+			title = string(runes[:200])
+		}
+		clean = append(clean, core.StoredTab{Kind: kind, Ref: tab.Ref, Title: title})
+	}
+	if !persist {
+		clean = []core.StoredTab{}
+		active = ""
+	}
+	return s.users.SetOpenTabs(ctx, id, clean, active, persist)
 }
 
 // SetPerspective stores the user's default studio area

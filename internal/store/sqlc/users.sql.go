@@ -33,7 +33,7 @@ INSERT INTO users (username, email, password_hash, display_name, language, is_ad
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
 `
 
 type CreateUserParams struct {
@@ -71,6 +71,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.RailPinned,
 		&i.TwofaEmailEnabled,
 		&i.PasswordLoginDisabled,
+		&i.OpenTabs,
+		&i.PersistTabs,
 	)
 	return i, err
 }
@@ -78,7 +80,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 const findUserByID = `-- name: FindUserByID :one
 SELECT id, username, email, password_hash, display_name, language,
        is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
 FROM users WHERE id = $1
 `
 
@@ -101,6 +103,8 @@ func (q *Queries) FindUserByID(ctx context.Context, id int64) (User, error) {
 		&i.RailPinned,
 		&i.TwofaEmailEnabled,
 		&i.PasswordLoginDisabled,
+		&i.OpenTabs,
+		&i.PersistTabs,
 	)
 	return i, err
 }
@@ -108,7 +112,7 @@ func (q *Queries) FindUserByID(ctx context.Context, id int64) (User, error) {
 const findUserByUsername = `-- name: FindUserByUsername :one
 SELECT id, username, email, password_hash, display_name, language,
        is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
 FROM users WHERE username = $1
 `
 
@@ -131,6 +135,8 @@ func (q *Queries) FindUserByUsername(ctx context.Context, username string) (User
 		&i.RailPinned,
 		&i.TwofaEmailEnabled,
 		&i.PasswordLoginDisabled,
+		&i.OpenTabs,
+		&i.PersistTabs,
 	)
 	return i, err
 }
@@ -149,7 +155,7 @@ func (q *Queries) GetUserPasswordHash(ctx context.Context, id int64) (string, er
 const listUsers = `-- name: ListUsers :many
 SELECT id, username, email, password_hash, display_name, language,
        is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
 FROM users ORDER BY username
 `
 
@@ -178,6 +184,8 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.RailPinned,
 			&i.TwofaEmailEnabled,
 			&i.PasswordLoginDisabled,
+			&i.OpenTabs,
+			&i.PersistTabs,
 		); err != nil {
 			return nil, err
 		}
@@ -195,6 +203,24 @@ UPDATE users SET last_login_at = now(), updated_at = now() WHERE id = $1
 
 func (q *Queries) RecordUserLogin(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, recordUserLogin, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUserOpenTabs = `-- name: SetUserOpenTabs :execrows
+UPDATE users SET open_tabs = $2, persist_tabs = $3, updated_at = now() WHERE id = $1
+`
+
+type SetUserOpenTabsParams struct {
+	ID          int64
+	OpenTabs    []byte
+	PersistTabs bool
+}
+
+func (q *Queries) SetUserOpenTabs(ctx context.Context, arg SetUserOpenTabsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserOpenTabs, arg.ID, arg.OpenTabs, arg.PersistTabs)
 	if err != nil {
 		return 0, err
 	}
@@ -240,7 +266,7 @@ UPDATE users SET email = $2, display_name = $3, language = $4, updated_at = now(
 WHERE id = $1 AND active = true
 RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
 `
 
 type UpdateOwnUserProfileParams struct {
@@ -274,6 +300,8 @@ func (q *Queries) UpdateOwnUserProfile(ctx context.Context, arg UpdateOwnUserPro
 		&i.RailPinned,
 		&i.TwofaEmailEnabled,
 		&i.PasswordLoginDisabled,
+		&i.OpenTabs,
+		&i.PersistTabs,
 	)
 	return i, err
 }
@@ -300,7 +328,7 @@ UPDATE users SET email = $2, display_name = $3, language = $4, active = $5, upda
 WHERE id = $1
 RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
 `
 
 type UpdateUserProfileParams struct {
@@ -336,6 +364,8 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.RailPinned,
 		&i.TwofaEmailEnabled,
 		&i.PasswordLoginDisabled,
+		&i.OpenTabs,
+		&i.PersistTabs,
 	)
 	return i, err
 }

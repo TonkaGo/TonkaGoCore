@@ -201,6 +201,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Put("/auth/me", apiWithCSRF(state, apiUpdateOwnProfile(state)))
 	api.Post("/auth/me/password", apiWithCSRF(state, apiChangeOwnPassword(state)))
 	api.Put("/auth/me/rail", apiWithCSRF(state, apiSetRailPinned(state)))
+	api.Put("/auth/me/tabs", apiWithCSRF(state, apiSetOpenTabs(state)))
 	api.Get("/events", apiEvents(state))
 	registerSearchRoutes(api, state)
 	registerClassIORoutes(api, state)
@@ -414,6 +415,9 @@ func userJSON(user core.User) map[string]any {
 		"active":                  user.Active,
 		"perspective":             user.Perspective,
 		"rail_pinned":             pinned,
+		"open_tabs":               user.OpenTabs,
+		"active_tab":              user.ActiveTab,
+		"persist_tabs":            user.PersistTabs,
 		"twofa_email_enabled":     user.TwoFAEmailEnabled,
 		"password_login_disabled": user.PasswordLoginDisabled,
 	}
@@ -561,6 +565,36 @@ func apiSetRailPinned(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"pinned": request.Pinned})
+	}
+}
+
+// apiSetOpenTabs stores the caller's persisted studio tabs (the
+// workspace debounces writes; persist=false clears the stored list).
+func apiSetOpenTabs(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Tabs        []core.StoredTab `json:"tabs"`
+			Active      string           `json:"active"`
+			PersistTabs *bool            `json:"persist_tabs"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		persist := request.PersistTabs == nil || *request.PersistTabs
+		if err := state.Users.SetOpenTabs(r.Context(), access, userID, request.Tabs, request.Active, persist); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		tabs := request.Tabs
+		if tabs == nil {
+			tabs = []core.StoredTab{}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"open_tabs": tabs, "active_tab": request.Active, "persist_tabs": persist})
 	}
 }
 
