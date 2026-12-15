@@ -28,13 +28,16 @@ func apiExportSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		payload := map[string]any{
-			"kind":       "tonkago.selectoption",
-			"version":    1,
-			"key":        exported.Key,
-			"title":      exported.Title,
-			"group_name": exported.GroupName,
-			"admin_only": exported.AdminOnly,
-			"options":    json.RawMessage(exported.Options),
+			"kind":             "tonkago.selectoption",
+			"version":          1,
+			"key":              exported.Key,
+			"title":            exported.Title,
+			"group_name":       exported.GroupName,
+			"admin_only":       exported.AdminOnly,
+			"options":          json.RawMessage(exported.Options),
+			"source_class_key": exported.SourceClassKey,
+			"source_field":     exported.SourceField,
+			"source_filter":    json.RawMessage(exported.SourceFilter),
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Content-Disposition",
@@ -54,12 +57,15 @@ func apiImportSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Kind      string          `json:"kind"`
-			Key       string          `json:"key"`
-			Title     string          `json:"title"`
-			GroupName string          `json:"group_name"`
-			AdminOnly bool            `json:"admin_only"`
-			Options   json.RawMessage `json:"options"`
+			Kind           string          `json:"kind"`
+			Key            string          `json:"key"`
+			Title          string          `json:"title"`
+			GroupName      string          `json:"group_name"`
+			AdminOnly      bool            `json:"admin_only"`
+			Options        json.RawMessage `json:"options"`
+			SourceClassKey string          `json:"source_class_key"`
+			SourceField    string          `json:"source_field"`
+			SourceFilter   json.RawMessage `json:"source_filter"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -73,7 +79,7 @@ func apiImportSelectOption(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "options sind erforderlich.", nil)
 			return
 		}
-		list, err := state.SelectOptions.ImportList(r.Context(), access, request.Key, request.Title, request.GroupName, request.AdminOnly, request.Options)
+		list, err := state.SelectOptions.ImportList(r.Context(), access, request.Key, request.Title, request.GroupName, request.AdminOnly, request.Options, request.SourceClassKey, request.SourceField, request.SourceFilter)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -86,8 +92,28 @@ func apiImportSelectOption(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+func apiResolvedSelectOptions(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.SelectOptions == nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			return
+		}
+		options, err := state.SelectOptions.ResolvedOptions(r.Context(), access, chi.URLParam(r, "key"))
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"options": options})
+	}
+}
+
 // registerSelectOptionIORoutes adds the import/export endpoints.
 func registerSelectOptionIORoutes(api chi.Router, state *service.AppState) {
 	api.Get("/select-options/{key}/export", apiExportSelectOption(state))
+	api.Get("/select-options/{key}/resolved", apiResolvedSelectOptions(state))
 	api.Post("/select-options/import", apiWithCSRF(state, apiImportSelectOption(state)))
 }

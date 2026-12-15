@@ -14,7 +14,7 @@ func TestSelectOptionExportImportRoundTrip(t *testing.T) {
 	lists := service.NewSelectOptionService(store.NewSelectOptions(f.db.Queries()))
 	options := json.RawMessage(`[{"value":"a","label":"A"}]`)
 
-	created, err := lists.ImportList(ctx, adminAccess(), "probe", "Probe", "Grp", false, options)
+	created, err := lists.ImportList(ctx, adminAccess(), "probe", "Probe", "Grp", false, options, "", "", json.RawMessage("{}"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestSelectOptionExportImportRoundTrip(t *testing.T) {
 	if exported.Title != "Probe" || exported.GroupName != "Grp" {
 		t.Fatalf("exported = %+v", exported)
 	}
-	updated, err := lists.ImportList(ctx, adminAccess(), "probe", "Probe Neu", "Grp", true, options)
+	updated, err := lists.ImportList(ctx, adminAccess(), "probe", "Probe Neu", "Grp", true, options, "", "", json.RawMessage("{}"))
 	if err != nil {
 		t.Fatal(err)
 	}

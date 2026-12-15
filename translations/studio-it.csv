@@ -1431,3 +1431,10 @@ studio;selectoptions.import_done;Elenco {name} importato.
 studio;selectoptions.select_hint;Seleziona un elenco dall’elenco.
 studio;users.select_hint;Seleziona un utente dall’elenco.
 studio;quantityvalues.select_hint;Seleziona un’unità dall’elenco.
+studio;selectoptions.source;Fonte dei valori
+studio;selectoptions.source_fixed;Valori fissi
+studio;selectoptions.source_field;Campo visualizzato
+studio;selectoptions.source_field_default;Chiave oggetto
+studio;selectoptions.source_filter_field;Campo filtro (facoltativo)
+studio;selectoptions.source_filter_contains;Filtro contiene (facoltativo)
+studio;selectoptions.source_hint;I valori provengono dalla classe selezionata; viene salvato l’ID dell’oggetto.

@@ -31,11 +31,13 @@ func apiExportFieldCollection(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		payload := map[string]any{
-			"kind":    "tonkago.fieldcollection",
-			"version": 1,
-			"key":     exported.Key,
-			"title":   exported.Title,
-			"fields":  json.RawMessage(exported.Fields),
+			"kind":       "tonkago.fieldcollection",
+			"version":    1,
+			"key":        exported.Key,
+			"title":      exported.Title,
+			"group_name": exported.GroupName,
+			"icon":       exported.Icon,
+			"fields":     json.RawMessage(exported.Fields),
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Content-Disposition",
@@ -55,10 +57,12 @@ func apiImportFieldCollection(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Kind   string          `json:"kind"`
-			Key    string          `json:"key"`
-			Title  string          `json:"title"`
-			Fields json.RawMessage `json:"fields"`
+			Kind      string          `json:"kind"`
+			Key       string          `json:"key"`
+			Title     string          `json:"title"`
+			GroupName string          `json:"group_name"`
+			Icon      string          `json:"icon"`
+			Fields    json.RawMessage `json:"fields"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -72,7 +76,7 @@ func apiImportFieldCollection(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "fields sind erforderlich.", nil)
 			return
 		}
-		collection, err := state.FieldCollections.ImportCollection(r.Context(), access, request.Key, request.Title, request.Fields)
+		collection, err := state.FieldCollections.ImportCollection(r.Context(), access, request.Key, request.Title, request.GroupName, request.Icon, request.Fields)
 		if err != nil {
 			respondError(w, r, err)
 			return

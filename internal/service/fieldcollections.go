@@ -19,8 +19,8 @@ import (
 type FieldCollectionStore interface {
 	List(ctx context.Context) ([]store.FieldCollection, error)
 	Get(ctx context.Context, key string) (*store.FieldCollection, error)
-	Create(ctx context.Context, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error)
-	Update(ctx context.Context, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error)
+	Create(ctx context.Context, key, title, groupName, icon string, fieldsJSON json.RawMessage) (store.FieldCollection, error)
+	Update(ctx context.Context, key, title, groupName, icon string, fieldsJSON json.RawMessage) (store.FieldCollection, error)
 	Delete(ctx context.Context, key string) error
 }
 
@@ -52,19 +52,19 @@ func (s *FieldCollectionService) Get(ctx context.Context, access core.UserAccess
 }
 
 // Create validates and stores a collection.
-func (s *FieldCollectionService) Create(ctx context.Context, access core.UserAccess, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
+func (s *FieldCollectionService) Create(ctx context.Context, access core.UserAccess, key, title, groupName, icon string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return store.FieldCollection{}, core.ErrForbidden
 	}
-	normalized, err := normalizeFieldCollection(key, title, fieldsJSON)
+	normalized, err := normalizeFieldCollection(key, title, groupName, icon, fieldsJSON)
 	if err != nil {
 		return store.FieldCollection{}, err
 	}
-	return s.store.Create(ctx, normalized.key, normalized.title, normalized.fields)
+	return s.store.Create(ctx, normalized.key, normalized.title, normalized.groupName, normalized.icon, normalized.fields)
 }
 
 // Update replaces title and fields (the key is immutable).
-func (s *FieldCollectionService) Update(ctx context.Context, access core.UserAccess, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
+func (s *FieldCollectionService) Update(ctx context.Context, access core.UserAccess, key, title, groupName, icon string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return store.FieldCollection{}, core.ErrForbidden
 	}
@@ -75,11 +75,11 @@ func (s *FieldCollectionService) Update(ctx context.Context, access core.UserAcc
 	if existing == nil {
 		return store.FieldCollection{}, core.ErrNotFound
 	}
-	normalized, err := normalizeFieldCollection(key, title, fieldsJSON)
+	normalized, err := normalizeFieldCollection(key, title, groupName, icon, fieldsJSON)
 	if err != nil {
 		return store.FieldCollection{}, err
 	}
-	return s.store.Update(ctx, normalized.key, normalized.title, normalized.fields)
+	return s.store.Update(ctx, normalized.key, normalized.title, normalized.groupName, normalized.icon, normalized.fields)
 }
 
 // Delete removes a collection; classes may still reference the key —
@@ -93,9 +93,11 @@ func (s *FieldCollectionService) Delete(ctx context.Context, access core.UserAcc
 
 // FieldCollectionExport is the portable document of one collection.
 type FieldCollectionExport struct {
-	Key    string          `json:"key"`
-	Title  string          `json:"title"`
-	Fields json.RawMessage `json:"fields"`
+	Key       string          `json:"key"`
+	Title     string          `json:"title"`
+	GroupName string          `json:"group_name"`
+	Icon      string          `json:"icon"`
+	Fields    json.RawMessage `json:"fields"`
 }
 
 // Export returns the portable document of one collection.
@@ -110,12 +112,12 @@ func (s *FieldCollectionService) Export(ctx context.Context, access core.UserAcc
 	if collection == nil {
 		return FieldCollectionExport{}, core.ErrNotFound
 	}
-	return FieldCollectionExport{Key: collection.Key, Title: collection.Title, Fields: collection.Fields}, nil
+	return FieldCollectionExport{Key: collection.Key, Title: collection.Title, GroupName: collection.GroupName, Icon: collection.Icon, Fields: collection.Fields}, nil
 }
 
 // ImportCollection creates or updates a collection from a portable
 // document (create-or-update by key, like the class import).
-func (s *FieldCollectionService) ImportCollection(ctx context.Context, access core.UserAccess, key, title string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
+func (s *FieldCollectionService) ImportCollection(ctx context.Context, access core.UserAccess, key, title, groupName, icon string, fieldsJSON json.RawMessage) (store.FieldCollection, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return store.FieldCollection{}, core.ErrForbidden
 	}
@@ -124,22 +126,30 @@ func (s *FieldCollectionService) ImportCollection(ctx context.Context, access co
 		return store.FieldCollection{}, err
 	}
 	if existing == nil {
-		return s.Create(ctx, access, key, title, fieldsJSON)
+		return s.Create(ctx, access, key, title, groupName, icon, fieldsJSON)
 	}
-	return s.Update(ctx, access, key, title, fieldsJSON)
+	return s.Update(ctx, access, key, title, groupName, icon, fieldsJSON)
 }
 
 // normalizedCollection is the validated create/update payload.
 type normalizedCollection struct {
-	key    string
-	title  string
-	fields json.RawMessage
+	key       string
+	title     string
+	groupName string
+	icon      string
+	fields    json.RawMessage
 }
 
 // normalizeFieldCollection validates the key and the embedded field
 // definitions with the same registry as class definitions.
-func normalizeFieldCollection(key, title string, fieldsJSON json.RawMessage) (normalizedCollection, error) {
+func normalizeFieldCollection(key, title, groupName, icon string, fieldsJSON json.RawMessage) (normalizedCollection, error) {
 	key = strings.ToLower(strings.TrimSpace(key))
+	if icon = strings.TrimSpace(icon); icon != "" && (len(icon) > 48 || !classificationKeyPattern.MatchString(icon)) {
+		return normalizedCollection{}, &ValidationError{
+			Message: "Der Icon-Name ist ungültig.",
+			Fields:  map[string][]string{"icon": {"invalid"}},
+		}
+	}
 	if !fields.IsIdentifier(key) {
 		return normalizedCollection{}, &ValidationError{
 			Message: "Der Sammlungs-Key muss ein Identifier sein.",

@@ -28,20 +28,20 @@ func (f *fakeSelectOptionStore) Get(_ context.Context, key string) (*store.Selec
 	return nil, nil
 }
 
-func (f *fakeSelectOptionStore) Create(_ context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error) {
+func (f *fakeSelectOptionStore) Create(_ context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (store.SelectOption, error) {
 	if _, exists := f.lists[key]; exists {
 		return store.SelectOption{}, core.ErrConflict
 	}
-	list := store.SelectOption{Key: key, Title: title, GroupName: groupName, AdminOnly: adminOnly, Options: optionsJSON}
+	list := store.SelectOption{Key: key, Title: title, GroupName: groupName, AdminOnly: adminOnly, Options: optionsJSON, SourceClassKey: sourceClassKey, SourceField: sourceField, SourceFilter: sourceFilter}
 	f.lists[key] = list
 	return list, nil
 }
 
-func (f *fakeSelectOptionStore) Update(_ context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error) {
+func (f *fakeSelectOptionStore) Update(_ context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (store.SelectOption, error) {
 	if _, exists := f.lists[key]; !exists {
 		return store.SelectOption{}, core.ErrNotFound
 	}
-	list := store.SelectOption{Key: key, Title: title, GroupName: groupName, AdminOnly: adminOnly, Options: optionsJSON}
+	list := store.SelectOption{Key: key, Title: title, GroupName: groupName, AdminOnly: adminOnly, Options: optionsJSON, SourceClassKey: sourceClassKey, SourceField: sourceField, SourceFilter: sourceFilter}
 	f.lists[key] = list
 	return list, nil
 }
@@ -59,7 +59,7 @@ func TestSelectOptionServiceValidation(t *testing.T) {
 	access := core.UserAccess{GlobalPermissions: map[string]bool{PermissionClassesManage: true}}
 
 	valid := json.RawMessage(`[{"value":"invoice","label":"Rechnung"},{"value":"prepay","label":"Vorauskasse"}]`)
-	created, err := svc.Create(context.Background(), access, "Shop_Providers", "Zahlungsarten", "Shop", true, valid)
+	created, err := svc.Create(context.Background(), access, "Shop_Providers", "Zahlungsarten", "Shop", true, valid, "", "", json.RawMessage("{}"))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -79,22 +79,22 @@ func TestSelectOptionServiceValidation(t *testing.T) {
 	}
 
 	dup := json.RawMessage(`[{"value":"a","label":"A"},{"value":"a","label":"Again"}]`)
-	if _, err := svc.Create(context.Background(), access, "dupes", "", "", false, dup); err == nil {
+	if _, err := svc.Create(context.Background(), access, "dupes", "", "", false, dup, "", "", json.RawMessage("{}")); err == nil {
 		t.Fatal("duplicate values must be refused")
 	}
 	empty := json.RawMessage(`[]`)
-	if _, err := svc.Create(context.Background(), access, "empty_list", "", "", false, empty); err == nil {
+	if _, err := svc.Create(context.Background(), access, "empty_list", "", "", false, empty, "", "", json.RawMessage("{}")); err == nil {
 		t.Fatal("empty list must be refused")
 	}
 	blank := json.RawMessage(`[{"value":"","label":"X"}]`)
-	if _, err := svc.Create(context.Background(), access, "blank_value", "", "", false, blank); err == nil {
+	if _, err := svc.Create(context.Background(), access, "blank_value", "", "", false, blank, "", "", json.RawMessage("{}")); err == nil {
 		t.Fatal("blank value must be refused")
 	}
-	if _, err := svc.Create(context.Background(), access, "Bad Key!", "", "", false, valid); err == nil {
+	if _, err := svc.Create(context.Background(), access, "Bad Key!", "", "", false, valid, "", "", json.RawMessage("{}")); err == nil {
 		t.Fatal("invalid key must be refused")
 	}
 	noPerm := core.UserAccess{}
-	if _, err := svc.Create(context.Background(), noPerm, "x_list", "", "", false, valid); err != core.ErrForbidden {
+	if _, err := svc.Create(context.Background(), noPerm, "x_list", "", "", false, valid, "", "", json.RawMessage("{}")); err != core.ErrForbidden {
 		t.Fatalf("no-permission err = %v, want ErrForbidden", err)
 	}
 }

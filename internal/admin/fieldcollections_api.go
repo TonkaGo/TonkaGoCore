@@ -61,16 +61,18 @@ func apiSaveFieldCollection(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Key    string          `json:"key"`
-			Title  string          `json:"title"`
-			Fields json.RawMessage `json:"fields"`
+			Key       string          `json:"key"`
+			Title     string          `json:"title"`
+			GroupName string          `json:"group_name"`
+			Icon      string          `json:"icon"`
+			Fields    json.RawMessage `json:"fields"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		if r.Method == http.MethodPost {
-			collection, err := state.FieldCollections.Create(r.Context(), access, request.Key, request.Title, request.Fields)
+			collection, err := state.FieldCollections.Create(r.Context(), access, request.Key, request.Title, request.GroupName, request.Icon, request.Fields)
 			if err != nil {
 				respondError(w, r, err)
 				return
@@ -83,7 +85,7 @@ func apiSaveFieldCollection(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "key fehlt.", nil)
 			return
 		}
-		collection, err := state.FieldCollections.Update(r.Context(), access, key, request.Title, request.Fields)
+		collection, err := state.FieldCollections.Update(r.Context(), access, key, request.Title, request.GroupName, request.Icon, request.Fields)
 		if err != nil {
 			respondError(w, r, err)
 			return

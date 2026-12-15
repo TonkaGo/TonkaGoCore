@@ -15,7 +15,7 @@ func TestFieldCollectionExportImportRoundTrip(t *testing.T) {
 	collections := service.NewFieldCollectionService(store.NewFieldCollections(f.db.Queries()))
 	fields := []byte(`{"fields":[{"name":"probe","type":"input"}]}`)
 
-	created, err := collections.Create(ctx, adminAccess(), "probe", "Probe", fields)
+	created, err := collections.Create(ctx, adminAccess(), "probe", "Probe", "", "", fields)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,14 +30,14 @@ func TestFieldCollectionExportImportRoundTrip(t *testing.T) {
 		t.Fatalf("export without permission = %v, want forbidden", err)
 	}
 
-	imported, err := collections.ImportCollection(ctx, adminAccess(), "probe2", "Probe Zwei", exported.Fields)
+	imported, err := collections.ImportCollection(ctx, adminAccess(), "probe2", "Probe Zwei", "", "", exported.Fields)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if imported.Key != "probe2" || imported.Title != "Probe Zwei" {
 		t.Fatalf("imported = %+v", imported)
 	}
-	updated, err := collections.ImportCollection(ctx, adminAccess(), "probe2", "Probe Zwei Neu", exported.Fields)
+	updated, err := collections.ImportCollection(ctx, adminAccess(), "probe2", "Probe Zwei Neu", "", "", exported.Fields)
 	if err != nil {
 		t.Fatal(err)
 	}
