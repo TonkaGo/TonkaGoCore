@@ -14,6 +14,37 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Cross-Unit-Audit + Cron-Scheduler + Zeitplan-/Newsletter-Anbindung (diese Sitzung):**
+  Cloudflare-Audit zu Ende geführt: Cross-Unit-Pass (3 Prüfer, 126 Items,
+  20 neue Findings) + Second-Check auf finalem Stand (8 Prüfer);
+  bestätigte Punkte behoben (Delete-Guard-Mitgliedersperren + Rechte-Gate
+  vor Edge-Ausgabe, Chunk-Session-Owner-Bindung, Passwort-Stripping in
+  Grid/Versionsdaten/Inheritance, Published-/Public-Reference-Filter in
+  öffentlichen Lookups, flache Referenzen beim Speichern autorisiert,
+  Notizen + Workflow-Transitionen nur mit Save-Recht, Renditions-View-Recht,
+  Public-Search-Kind-Fallthrough geschlossen, Passkey-Dummy-Credential,
+  OIDC-Vollissuer-Bindung, Settings-Allowlist, Quicksearch-Scanlimit,
+  Video-Retry-Cooldown/-Dedup, ZIP-Einmalpufferung, Newsletter-Listen-Summary,
+  numerische asset_ids im Delete-Guard). Neuer Core-Cron-Scheduler
+  (`internal/jobs`): Bundles deklarieren `bundle.CronJob`
+  (CronJobProvider), Projekt-Jobs via `tonkago.NewScheduler` +
+  `WithScheduler`, Monitoring-API (`GET /jobs/schedules`,
+  `POST /jobs/schedules/{name}/run`), `Host.Scheduler()`/`Host.Jobs()`;
+  Newsletter-Dispatch (`core:newsletter-dispatch`, 10 s) und
+  Element-Zeitplan-Dispatcher (`core:schedule-dispatch`, 30 s) laufen
+  darüber, Studio zeigt die Cron-Jobs in den Systemeinstellungen
+  (Abschnitt Cron-Jobs mit Jetzt-Ausführen). Newsletter-Versände werden
+  als CMS-Objekte der Klasse `newsletter_campaign` (Migration 0058:
+  Kampagne-ID, Status, Betreff/Absender, E-Mail-Vorlage,
+  Empfänger-Relationen, Zähler) gespiegelt (Sync bei Start/Pause/Resume/
+  autorisierten Lesen, best-effort), die Bundle-Kampagnenseite verlinkt
+  das Objekt. Verifiziert: gofmt/vet, Unit-Tests (20 Pakete), DB-Suite
+  EXIT 0, Studio Typecheck/146 Tests/Build, Skeleton- und Bundle-Vets,
+  CI grün (u. a. Run 49499670313). Commits: Core `215121f`, `3f79a35`,
+  `4eeaac0`, `c397f18`, Studio `1120e9d`, `d20b1e1`, Newsletter `5041a07`,
+  Skeleton `9f423a8`, Meta `c25141c`, `ef9c2f2`. Offen: Objekt-Grid-
+  SQL-Pagination, Video-Retry-Attempts-Zähler, Lifecycle-/Entry-Point-
+  Audit-Pässe, Core-i18n-Error-Codes (262 Meldungen).
 - **Abschluss-Sicherung + Gesamttest + Sperre (diese Sitzung, Ende):**
   Editable-Rettung abgeschlossen: Original-Templates aus Copilot-Session
   `21adb03d` (Windows `.copilot/session-store.db` + `events.jsonl`)
