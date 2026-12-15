@@ -14,6 +14,17 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **DB-Init-Verifikation (diese Sitzung):** Frische Wegwerf-DB nur
+  aus den Repo-Migrationen (`0001_init.sql` + `0047`–`0068`,
+  23 Dateien) aufgebaut und das Schema katalogbasiert gegen die
+  laufende Dev-DB verglichen (Tabellen, Spalten, Indizes,
+  Constraints, Sequenzen, Extensions, Functions, Trigger, Enums,
+  Views — 854 Zeilen, Diff leer). Einzige Abweichungen sind die
+  bekannten Artefakte: `_sqlx_migrations` (Legacy-Importhistorie,
+  nur in Bestands-DBs) und `goose_db_version` (wird beim App-Start
+  per Goose auf frischen DBs identisch angelegt; in dieser Prüfung
+  per psql angewendet, daher dort absent). Live-Goose: 69
+  angewandte Zeilen, Max-Version 68 = Dateistand im Repo.
 - **Bundle-Kompatibilitäts-Audit (diese Sitzung):** Bundles gegen
   die neuen Core-/Studio-Funktionen geprüft (Notifications,
   SettingsWorkspace/EditorShell/TabStrip-Layouts, Objekt-Funktionen
