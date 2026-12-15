@@ -99,7 +99,11 @@ Loop) bzw. `.Doc.Editable.Relations "name"` (Liste zum Loopen,
 `TemplateReference` mit `Type`/`ID`/`Key`/`Path`/`Label`/
 `Published` sowie `Document`/`Asset`/`Object`-Payload) auf —
 Details in `docs/template-helpers.md`. Im Editmode bleibt die
-Platzhalter-Zone wie bisher.
+Platzhalter-Zone wie bisher. Für eigenes Markup am Link (Button,
+Bild im Link) gibt es `.Doc.Editable.LinkData "name"` (aufgelöste
+URL/Titel/Target/Blank/Rel/Parameter/Anker) und
+`.Doc.Editable.LinkedImage "bild" "link"` für den Standardfall —
+Details in `docs/template-helpers.md`.
 ScheduledBlock ist weiterhin keine Core-Methode.
 
 ## Darstellung im Studio (Pimcore-Abgleich)

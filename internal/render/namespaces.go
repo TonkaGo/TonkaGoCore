@@ -89,6 +89,20 @@ func (e DocumentEditables) Link(name string, options ...Options) template.HTML {
 	return e.v.link(name, options...)
 }
 
+// LinkData resolves a link editable's payload (URL, text, title,
+// target/blank, rel, params, anchor) for custom template markup
+// such as buttons or linked images.
+func (e DocumentEditables) LinkData(name string) LinkData {
+	return e.v.linkData(name)
+}
+
+// LinkedImage renders an image editable wrapped in the resolved
+// anchor of a link editable (public); editmode renders the plain
+// image marker.
+func (e DocumentEditables) LinkedImage(imageName, linkName string, options ...Options) (template.HTML, error) {
+	return e.v.linkedImage(imageName, linkName, options...)
+}
+
 func (e DocumentEditables) Select(name string, options ...Options) template.HTML {
 	return e.v.selectBox(name, options...)
 }
@@ -137,6 +151,16 @@ func (e BrickEditables) Image(name string, options ...Options) (template.HTML, e
 
 func (e BrickEditables) Link(name string, options ...Options) template.HTML {
 	return e.b.link(name, options...)
+}
+
+// LinkData resolves a brick link field's payload for custom markup.
+func (e BrickEditables) LinkData(name string) LinkData {
+	return e.b.linkData(name)
+}
+
+// LinkedImage renders a brick image field wrapped in its link field.
+func (e BrickEditables) LinkedImage(imageName, linkName string, options ...Options) (template.HTML, error) {
+	return e.b.linkedImage(imageName, linkName, options...)
 }
 
 func (e BrickEditables) Select(name string, options ...Options) (template.HTML, error) {
