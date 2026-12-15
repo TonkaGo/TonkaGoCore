@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/tonkago/tonkago/internal/jobs"
@@ -114,6 +115,16 @@ func registerCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 			},
 		})
 	}
+	if state.RecycleBin != nil {
+		recycleBin := state.RecycleBin
+		coreJobs = append(coreJobs, jobs.CronJob{
+			Name: "core:recyclebin-cleanup", Bundle: "core", Every: time.Hour,
+			Run: func(ctx context.Context) error {
+				runRecycleBinCleanupOnce(ctx, state, queries, recycleBin)
+				return nil
+			},
+		})
+	}
 	for _, job := range coreJobs {
 		if err := scheduler.Register(job); err != nil {
 			return fmt.Errorf("register cron job %s: %w", job.Name, err)
@@ -178,5 +189,50 @@ func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries
 	if report.VersionsDeleted > 0 || report.DraftsDeleted > 0 {
 		slog.Info("version cleanup executed", "versions_deleted", report.VersionsDeleted,
 			"drafts_deleted", report.DraftsDeleted, "elements", report.ElementsScanned)
+	}
+}
+
+// runRecycleBinCleanupOnce purges recycle-bin entries older
+// than recyclebin.keep_days (settings, default 30). The first
+// run only reports (marker recyclebin.cleanup_state), mirroring
+// the version cleanup safety pattern.
+func runRecycleBinCleanupOnce(ctx context.Context, state *service.AppState, queries *sqlc.Queries, recycleBin *service.RecycleBinService) {
+	if !state.Settings.BoolWithDefault(ctx, "recyclebin.cleanup_enabled", true) {
+		return
+	}
+	keepDays := 30
+	if raw := state.Settings.ValueOf(ctx, "recyclebin.keep_days"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			keepDays = parsed
+		}
+	}
+	if keepDays < 0 {
+		keepDays = 0
+	}
+	if keepDays > 3650 {
+		keepDays = 3650
+	}
+	cutoff := time.Now().AddDate(0, 0, -keepDays)
+	if _, markerErr := queries.GetSetting(ctx, "recyclebin.cleanup_state"); markerErr != nil {
+		count, err := recycleBin.CleanupExpired(ctx, cutoff, true)
+		if err != nil {
+			slog.Warn("recycle bin cleanup report failed", "error", err)
+			return
+		}
+		slog.Info("recycle bin cleanup report (first run, nothing deleted)", "candidates", count, "keep_days", keepDays)
+		if err := queries.UpsertSetting(ctx, sqlc.UpsertSettingParams{
+			Key: "recyclebin.cleanup_state", Value: []byte(`"reported"`),
+		}); err != nil {
+			slog.Warn("recycle bin cleanup marker failed", "error", err)
+		}
+		return
+	}
+	count, err := recycleBin.CleanupExpired(ctx, cutoff, false)
+	if err != nil {
+		slog.Warn("recycle bin cleanup failed", "error", err)
+		return
+	}
+	if count > 0 {
+		slog.Info("recycle bin cleanup executed", "purged", count, "keep_days", keepDays)
 	}
 }

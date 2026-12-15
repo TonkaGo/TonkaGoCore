@@ -14,6 +14,13 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Papierkorb-Bereinigung (diese Sitzung):** Automatische
+  Endlöschung gelöschter Elemente per Cron-Job
+  `core:recyclebin-cleanup` (stündlich), konfigurierbar in den
+  Systemeinstellungen (Abschnitt Papierkorb: aktiviert + Tage
+  behalten, Default 30, 0 = sofort). Erster Lauf nur Bericht
+  (Marker wie bei der Versionsbereinigung). Manuelles Löschen
+  im Papierkorb bleibt unverändert.
 - **Vollausbau-Runde (diese Sitzung):** Alle offenen Punkte als
   saubere Scheiben umgesetzt: Fehlercodes als Fundament
   (`core.CodedError` mit `CodeOf`, Admin-`mapServiceError` wertet

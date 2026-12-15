@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
 )
@@ -16,6 +17,7 @@ import (
 // RecycleBinStore is the persistence the service needs.
 type RecycleBinStore interface {
 	List(ctx context.Context) ([]core.RecycleBinEntry, error)
+	ListExpired(ctx context.Context, cutoff time.Time) ([]core.RecycleBinEntry, error)
 	Get(ctx context.Context, id int64) (*core.RecycleBinEntry, error)
 	Delete(ctx context.Context, id int64) error
 	PathOccupied(ctx context.Context, kind, path string) (bool, error)
@@ -112,4 +114,22 @@ func int64FromAny(value any) int64 {
 		return number
 	}
 	return 0
+}
+
+// CleanupExpired purges bin entries older than cutoff (dryRun
+// only counts them). Returns the number of purged entries.
+func (s *RecycleBinService) CleanupExpired(ctx context.Context, cutoff time.Time, dryRun bool) (int, error) {
+	entries, err := s.store.ListExpired(ctx, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	if dryRun {
+		return len(entries), nil
+	}
+	for _, entry := range entries {
+		if err := s.store.Delete(ctx, entry.ID); err != nil {
+			return 0, err
+		}
+	}
+	return len(entries), nil
 }
