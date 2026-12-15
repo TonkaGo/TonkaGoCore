@@ -90,6 +90,7 @@ type DocumentView struct {
 	responsiveSources    func(context.Context, string, string) (AssetSources, error)
 	videoThumbSources    func(context.Context, int64, string) ([]VideoSource, string, error)
 	assetLookup          func(context.Context, int64) (*core.Asset, error)
+	assetByPathLookup    func(context.Context, string) (*core.Asset, error)
 	documentLookup       func(context.Context, int64) (*core.Document, error)
 	documentByPath       func(context.Context, string) (*core.Document, error)
 	documentChildren     func(context.Context, int64) ([]core.Document, error)
@@ -183,6 +184,12 @@ func (v *DocumentView) SetResponsiveAssetSources(lookup func(context.Context, st
 // editables and bricks.
 func (v *DocumentView) SetAssetLookup(lookup func(context.Context, int64) (*core.Asset, error)) {
 	v.assetLookup = lookup
+}
+
+// SetAssetByPath supplies the authorized asset lookup by path for
+// template helpers (Asset.ByPath).
+func (v *DocumentView) SetAssetByPath(lookup func(context.Context, string) (*core.Asset, error)) {
+	v.assetByPathLookup = lookup
 }
 
 // SetDocumentLookup supplies the authorized document lookup for the
@@ -528,14 +535,9 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 			}
 		}
 	}
-	if typeOf(kind) == "core/relation" || typeOf(kind) == "core/relations" {
-		if html, handled := v.relationLinkHTML(typeOf(kind), data); handled {
-			if !v.editmode {
-				return template.HTML(html)
-			}
-			return template.HTML("<span " + attrs + ">" + string(html) + "</span>")
-		}
-	}
+	// Relation editables render only their editmode placeholder;
+	// templates loop the resolved targets themselves via
+	// .Doc.Editable.Relation(s) (no backend link list).
 	rendered := render(typeOf(kind), data, func(assetID string) string {
 		return v.assetFor(assetID, "")
 	})
@@ -579,73 +581,240 @@ func parseRelationTarget(raw any) (string, int64, bool) {
 	return targetType, id, true
 }
 
-// relationLinkHTML renders relation editables as links to the
-// resolved element paths (missing targets render nothing).
-func (v *DocumentView) relationLinkHTML(kind string, data map[string]any) (template.HTML, bool) {
-	linkFor := func(targetType string, id int64) (string, string, bool) {
-		switch targetType {
-		case core.RelationTargetDocument:
-			if v.documentLookup == nil {
-				return "", "", false
-			}
-			document, err := v.documentLookup(v.ctx, id)
-			if err != nil || document == nil {
-				return "", "", false
-			}
-			label := document.SeoTitle
-			if label == "" {
-				label = document.NavName
-			}
-			if label == "" {
-				label = document.Path
-			}
-			return document.Path, label, true
-		case core.RelationTargetAsset:
-			href := v.assetFor(strconv.FormatInt(id, 10), "")
-			label := href
-			if v.assetLookup != nil {
-				if asset, err := v.assetLookup(v.ctx, id); err == nil && asset != nil && asset.Path != "" {
-					label = asset.Path
-				}
-			}
-			return href, label, true
-		case core.RelationTargetObject:
-			entry := v.objectByID(id)
-			if entry == nil {
-				return "", "", false
-			}
-			return entry.Path, entry.Path, true
+// TemplateReference is one resolved relation target for templates:
+// a single relation is used directly ({{ $rel := .Doc.Editable.Relation "x" }}),
+// multiple relations loop ({{ range .Doc.Editable.Relations "x" }}).
+// The backend no longer renders relation link lists; templates own
+// the markup.
+type TemplateReference struct {
+	Type      string            `json:"type"`
+	ID        int64             `json:"id"`
+	Key       string            `json:"key"`
+	Path      string            `json:"path"`
+	Label     string            `json:"label"`
+	Published bool              `json:"published"`
+	Document  *TemplateDocument `json:"document,omitempty"`
+	Asset     *TemplateAsset    `json:"asset,omitempty"`
+	Object    *ObjectEntry      `json:"object,omitempty"`
+}
+
+func (v *DocumentView) resolveReference(targetType string, id int64) (*TemplateReference, bool) {
+	switch targetType {
+	case core.RelationTargetDocument:
+		if v.documentLookup == nil {
+			return nil, false
 		}
-		return "", "", false
-	}
-	anchor := func(targetType string, id int64) string {
-		href, label, ok := linkFor(targetType, id)
-		if !ok {
-			return ""
+		document, err := v.documentLookup(v.ctx, id)
+		if err != nil || document == nil || document.Type == core.DocumentTypeFolder {
+			return nil, false
 		}
-		return `<a href="` + template.HTMLEscapeString(href) + `" data-relation-type="` + template.HTMLEscapeString(targetType) + `" data-relation-id="` + strconv.FormatInt(id, 10) + `">` + template.HTMLEscapeString(label) + `</a>`
-	}
-	if kind == "core/relation" {
-		targetType, id, ok := parseRelationTarget(data["value"])
-		if !ok {
-			return "", true
+		label := document.SeoTitle
+		if label == "" {
+			label = document.NavName
 		}
-		return template.HTML(anchor(targetType, id)), true
+		if label == "" {
+			label = document.Path
+		}
+		resolved := v.templateDocument(document)
+		return &TemplateReference{Type: targetType, ID: id, Key: document.Key, Path: document.Path, Label: label, Published: document.Published, Document: &resolved}, true
+	case core.RelationTargetAsset:
+		if v.assetLookup == nil {
+			return nil, false
+		}
+		asset, err := v.assetLookup(v.ctx, id)
+		if err != nil || asset == nil || asset.Type == core.AssetTypeFolder {
+			return nil, false
+		}
+		item, err := v.templateAsset(*asset)
+		if err != nil {
+			return nil, false
+		}
+		return &TemplateReference{Type: targetType, ID: id, Key: asset.Filename, Path: asset.Path, Label: asset.Path, Asset: &item}, true
+	case core.RelationTargetObject:
+		entry := v.objectByID(id)
+		if entry == nil || entry.ClassKey == "" {
+			return nil, false
+		}
+		return &TemplateReference{Type: targetType, ID: id, Key: entry.Key, Path: entry.Path, Label: entry.Path, Published: entry.Published, Object: entry}, true
 	}
-	rawValues, _ := data["values"].([]any)
-	var builder strings.Builder
-	builder.WriteString("<ul>")
-	for _, raw := range rawValues {
+	return nil, false
+}
+
+func (v *DocumentView) referencesFromData(data map[string]any, multiple bool) []TemplateReference {
+	var raws []any
+	if multiple {
+		raws, _ = data["values"].([]any)
+	} else if value, ok := data["value"]; ok && value != nil {
+		raws = []any{value}
+	}
+	result := make([]TemplateReference, 0, len(raws))
+	for _, raw := range raws {
 		targetType, id, ok := parseRelationTarget(raw)
 		if !ok {
 			continue
 		}
-		if link := anchor(targetType, id); link != "" {
-			builder.WriteString("<li>" + link + "</li>")
+		if ref, resolved := v.resolveReference(targetType, id); resolved {
+			result = append(result, *ref)
 		}
 	}
-	builder.WriteString("</ul>")
-	return template.HTML(builder.String()), true
+	return result
+}
+
+// relationRefs resolves the targets of a relation(s) editable by name.
+func (v *DocumentView) relationRefs(name string) ([]TemplateReference, error) {
+	editable, ok := v.editables[name]
+	if !ok {
+		return nil, nil
+	}
+	data := decodeEditableJSON(editable.Data)
+	if data == nil {
+		return nil, nil
+	}
+	return v.referencesFromData(data, editable.Type == "core/relations"), nil
+}
+
+// relationRef resolves the first target of a single relation editable.
+func (v *DocumentView) relationRef(name string) (*TemplateReference, error) {
+	refs, err := v.relationRefs(name)
+	if err != nil || len(refs) == 0 {
+		return nil, err
+	}
+	return &refs[0], nil
+}
+
+// relationRefs resolves the targets of a brick relation/relations field.
+func (b *BrickDocumentView) relationRefs(name string) ([]TemplateReference, error) {
+	raw := b.data[name]
+	var raws []any
+	switch typed := raw.(type) {
+	case map[string]any:
+		if inner, ok := typed["value"].(map[string]any); ok {
+			raws = []any{inner}
+		} else {
+			raws = []any{typed}
+		}
+	case []any:
+		raws = typed
+	default:
+		return nil, nil
+	}
+	result := make([]TemplateReference, 0, len(raws))
+	for _, entry := range raws {
+		targetType, id, ok := parseRelationTarget(entry)
+		if !ok {
+			continue
+		}
+		if ref, resolved := b.view.resolveReference(targetType, id); resolved {
+			result = append(result, *ref)
+		}
+	}
+	return result, nil
+}
+
+func (b *BrickDocumentView) relationRef(name string) (*TemplateReference, error) {
+	refs, err := b.relationRefs(name)
+	if err != nil || len(refs) == 0 {
+		return nil, err
+	}
+	return &refs[0], nil
+}
+
+// BrickInstance is one placed area brick resolved for templates
+// ({{ .Doc.BrickByID "b123" }}, {{ range .Doc.Bricks "content" }}).
+type BrickInstance struct {
+	ID   string         `json:"id"`
+	Type string         `json:"type"`
+	Area string         `json:"area"`
+	Data map[string]any `json:"data"`
+}
+
+func (v *DocumentView) brickInstances(area string) []BrickInstance {
+	names := make([]string, 0, len(v.editables))
+	for name := range v.editables {
+		if strings.HasPrefix(name, "areas:") {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	var result []BrickInstance
+	for _, name := range names {
+		brickArea := strings.TrimPrefix(name, "areas:")
+		if area != "" && brickArea != area {
+			continue
+		}
+		data := decodeEditableJSON(v.editables[name].Data)
+		if data == nil {
+			continue
+		}
+		rawBricks, _ := data["bricks"].([]any)
+		for _, raw := range rawBricks {
+			brick, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			brickData, _ := brick["data"].(map[string]any)
+			if brickData == nil {
+				brickData = map[string]any{}
+			}
+			result = append(result, BrickInstance{
+				ID:   stringOf(brick["id"]),
+				Type: stringOf(brick["type"]),
+				Area: brickArea,
+				Data: brickData,
+			})
+		}
+	}
+	return result
+}
+
+// BrickByID returns the placed brick with the given id (any area) or nil.
+func (v *DocumentView) BrickByID(id string) (*BrickInstance, error) {
+	for _, brick := range v.brickInstances("") {
+		if brick.ID == id {
+			found := brick
+			return &found, nil
+		}
+	}
+	return nil, nil
+}
+
+// Bricks lists the placed bricks of one area ("" = all areas).
+func (v *DocumentView) Bricks(area string) ([]BrickInstance, error) {
+	return v.brickInstances(area), nil
+}
+
+func (v *DocumentView) assetByID(value any) (*TemplateAsset, error) {
+	id, err := assetTreeID(value)
+	if err != nil {
+		return nil, err
+	}
+	if v.assetLookup == nil {
+		return nil, fmt.Errorf("asset lookup unavailable")
+	}
+	asset, err := v.assetLookup(v.ctx, id)
+	if err != nil || asset == nil {
+		return nil, err
+	}
+	item, err := v.templateAsset(*asset)
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (v *DocumentView) assetByPath(path string) (*TemplateAsset, error) {
+	if v.assetByPathLookup == nil {
+		return nil, fmt.Errorf("asset path lookup unavailable")
+	}
+	asset, err := v.assetByPathLookup(v.ctx, path)
+	if err != nil || asset == nil {
+		return nil, err
+	}
+	item, err := v.templateAsset(*asset)
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
 }
 
 // typeOf maps the template call to the registry type key.

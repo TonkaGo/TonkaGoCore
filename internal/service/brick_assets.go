@@ -33,6 +33,9 @@ func (s *DocumentService) validateBrickAssetField(ctx context.Context, access co
 		default:
 			return fmt.Errorf("%w: ungültige Assetliste %s", core.ErrInvalid, field.Name)
 		}
+		if field.MaxItems > 0 && len(values) > field.MaxItems {
+			return fmt.Errorf("%w: Assetliste %s überschreitet das Maximum von %d Einträgen", core.ErrInvalid, field.Name, field.MaxItems)
+		}
 	} else {
 		if object, ok := value.(map[string]any); ok {
 			value = object["asset_id"]

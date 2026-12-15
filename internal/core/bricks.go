@@ -55,6 +55,9 @@ type BrickField struct {
 	AllowedObjectTypes   []string      `json:"allowed_object_types,omitempty"`
 	AllowedClasses       []string      `json:"allowed_classes,omitempty"`
 	Recursive            bool          `json:"recursive,omitempty"`
+	// MaxItems caps multi-value fields (assetlist/relations);
+	// 0 means unlimited.
+	MaxItems int `json:"max_items,omitempty"`
 }
 
 type BrickOption struct {

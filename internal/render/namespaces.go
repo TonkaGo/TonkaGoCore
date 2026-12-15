@@ -99,6 +99,17 @@ func (e DocumentEditables) Custom(kind, name string, options ...Options) templat
 
 func (e DocumentEditables) Value(name string) any { return e.v.value(name) }
 
+// Relation resolves the single target of a relation editable for
+// direct template use (no loop needed); nil when unset/unresolved.
+func (e DocumentEditables) Relation(name string) (*TemplateReference, error) {
+	return e.v.relationRef(name)
+}
+
+// Relations resolves all targets of a relations editable for looping.
+func (e DocumentEditables) Relations(name string) ([]TemplateReference, error) {
+	return e.v.relationRefs(name)
+}
+
 func (e DocumentEditables) Area(name string) (template.HTML, error) { return e.v.area(name) }
 
 func (e DocumentEditables) Brick(brickType string, source map[string]any) (template.HTML, error) {
@@ -138,6 +149,16 @@ func (e BrickEditables) Custom(kind, name string, options ...Options) (template.
 
 func (e BrickEditables) Value(name string) any { return e.b.value(name) }
 
+// Relation resolves the single target of a brick relation field.
+func (e BrickEditables) Relation(name string) (*TemplateReference, error) {
+	return e.b.relationRef(name)
+}
+
+// Relations resolves the targets of a brick relations field.
+func (e BrickEditables) Relations(name string) ([]TemplateReference, error) {
+	return e.b.relationRefs(name)
+}
+
 // DocumentAssets resolves assets for page templates.
 type DocumentAssets struct{ v *DocumentView }
 
@@ -147,6 +168,16 @@ func (a DocumentAssets) Thumbnail(assetID any, name string) (Thumbnail, error) {
 
 func (a DocumentAssets) VideoThumbnail(assetID any, name string) (VideoThumbnail, error) {
 	return a.v.videoThumbnail(assetID, name)
+}
+
+// ByID resolves one asset by id for templates (nil when missing).
+func (a DocumentAssets) ByID(value any) (*TemplateAsset, error) {
+	return a.v.assetByID(value)
+}
+
+// ByPath resolves one asset by its path for templates.
+func (a DocumentAssets) ByPath(path string) (*TemplateAsset, error) {
+	return a.v.assetByPath(path)
 }
 
 func (a DocumentAssets) Children(folder any, types ...string) ([]TemplateAsset, error) {
@@ -168,6 +199,16 @@ type BrickAssets struct{ b *BrickDocumentView }
 
 func (a BrickAssets) Thumbnail(assetID any, name string) (Thumbnail, error) {
 	return a.b.thumbnail(assetID, name)
+}
+
+// ByID resolves one asset by id for brick templates.
+func (a BrickAssets) ByID(value any) (*TemplateAsset, error) {
+	return a.b.view.assetByID(value)
+}
+
+// ByPath resolves one asset by path for brick templates.
+func (a BrickAssets) ByPath(path string) (*TemplateAsset, error) {
+	return a.b.view.assetByPath(path)
 }
 
 func (a BrickAssets) VideoThumbnail(assetID any, name string) (VideoThumbnail, error) {

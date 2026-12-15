@@ -1346,3 +1346,6 @@ studio;settings.cronjobs_logs;Log-Konsole
 studio;settings.cronjobs_logs_empty;Noch keine Log-Einträge.
 studio;settings.cronjobs_pause;Pause
 studio;settings.cronjobs_resume;Fortsetzen
+studio;selector.max_items_reached;Maximum von {max} Einträgen erreicht.
+studio;schema.max_items;Max. Einträge
+studio;schema.max_items_hint;0 = unbegrenzt

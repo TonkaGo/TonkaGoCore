@@ -95,9 +95,11 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 			"SiteName": state.Settings.ValueOf(r.Context(), "site_name"),
 		}
 		if document.Type == core.DocumentTypePage {
+			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			controllerData, controllerErr := state.PageControllers.Execute(r.Context(), templateName, site.PageRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, Preview: true,
-				Objects: service.NewPageObjectReader(state.Objects, document.Language),
+				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
+				Editables: controllerEditables, Bricks: controllerBricks,
 			})
 			if controllerErr != nil {
 				respondError(w, r, controllerErr)
@@ -216,9 +218,11 @@ func apiDocumentVersionPreview(state *service.AppState, templates *render.Templa
 			"SiteName": state.Settings.ValueOf(r.Context(), "site_name"),
 		}
 		if document.Type == core.DocumentTypePage {
+			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			controllerData, controllerErr := state.PageControllers.Execute(r.Context(), templateName, site.PageRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, Preview: true,
-				Objects: service.NewPageObjectReader(state.Objects, document.Language),
+				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
+				Editables: controllerEditables, Bricks: controllerBricks,
 			})
 			if controllerErr != nil {
 				respondPreviewError(w, r, controllerErr)
@@ -396,6 +400,12 @@ func wirePreviewLookups(view *render.DocumentView, state *service.AppState, acce
 		}
 		return state.Assets.Get(ctx, access, id)
 	})
+	view.SetAssetByPath(func(ctx context.Context, path string) (*core.Asset, error) {
+		if state.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return state.Assets.GetByPath(ctx, access, path)
+	})
 	view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 		if state.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
@@ -429,6 +439,12 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 			return nil, fmt.Errorf("asset service unavailable")
 		}
 		return state.Assets.Get(ctx, access, id)
+	})
+	view.SetAssetByPath(func(ctx context.Context, path string) (*core.Asset, error) {
+		if state.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return state.Assets.GetByPath(ctx, access, path)
 	})
 	view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
 		if state.Assets == nil {

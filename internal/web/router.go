@@ -793,6 +793,23 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		}
 		return s.State.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
 	})
+	view.SetAssetByPath(func(ctx context.Context, path string) (*core.Asset, error) {
+		if s.State.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		asset, err := s.State.Assets.GetByPath(ctx, core.UserAccess{IsAdmin: true}, path)
+		if err != nil || asset == nil || asset.Type == core.AssetTypeFolder {
+			return asset, err
+		}
+		public, err := s.State.Assets.HasPublicReference(ctx, asset.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !public {
+			return nil, nil
+		}
+		return asset, nil
+	})
 	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
 		document, err := s.State.Documents.Get(ctx, core.UserAccess{IsAdmin: true}, id)
 		if err != nil || document == nil || !document.Published {
@@ -1064,9 +1081,11 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		"Year":       time.Now().Format("2006"),
 	}
 	if document.Type == core.DocumentTypePage {
+		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 		controllerData, controllerErr := s.State.PageControllers.Execute(r.Context(), templateName, controllersite.PageRequest{
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, Query: r.URL.Query(),
-			Objects: service.NewPageObjectReader(s.State.Objects, document.Language),
+			Objects:   service.NewPageObjectReader(s.State.Objects, document.Language),
+			Editables: controllerEditables, Bricks: controllerBricks,
 		})
 		if controllerErr != nil {
 			return "", controllerErr

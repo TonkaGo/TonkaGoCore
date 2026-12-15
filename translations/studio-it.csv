@@ -1346,3 +1346,6 @@ studio;settings.cronjobs_logs;Console di log
 studio;settings.cronjobs_logs_empty;Nessuna voce di log.
 studio;settings.cronjobs_pause;Pausa
 studio;settings.cronjobs_resume;Riprendi
+studio;selector.max_items_reached;Massimo di {max} voci raggiunto.
+studio;schema.max_items;Voci max.
+studio;schema.max_items_hint;0 = illimitato

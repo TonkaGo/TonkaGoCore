@@ -293,6 +293,22 @@ func (s *AssetService) Get(ctx context.Context, access core.UserAccess, id int64
 	return asset, nil
 }
 
+// GetByPath resolves one asset by its path (template helper
+// lookup); missing paths read as (nil, nil) like other lookups.
+func (s *AssetService) GetByPath(ctx context.Context, access core.UserAccess, path string) (*core.Asset, error) {
+	asset, err := s.assets.GetByPath(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if asset == nil {
+		return nil, nil
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return asset, nil
+}
+
 // OpenContent returns the binary content of an asset; it requires
 // can_view. The caller is responsible for closing the reader.
 func (s *AssetService) OpenContent(ctx context.Context, access core.UserAccess, id int64) (core.Asset, io.ReadCloser, error) {
