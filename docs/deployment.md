@@ -222,6 +222,15 @@ deploys, and take a `pg_dump` backup before pulling a new major
 version (see “Backups” below). Local builds remain possible via
 `docker compose up -d --build` from a sibling checkout layout.
 
+For day-to-day updates on the server, the skeleton ships
+`scripts/update.sh`: `pg_dump` backup (newest 10 kept) → image
+pull → up → healthcheck → dangling-image prune. Pulling the
+private GHCR package and checking out the private sibling
+repositories in CI both need a token with package/repository
+read access (`GH_PAT` secret in the skeleton repository; the
+server runs `docker login ghcr.io` once with a
+`read:packages` token).
+
 ## Updating and rolling back (Docker)
 
 Migrations are embedded in the binary and run when `tonkago serve` starts (and
