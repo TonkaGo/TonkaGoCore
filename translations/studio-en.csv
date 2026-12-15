@@ -963,7 +963,7 @@ studio;thumbnails.step_down;Move transformation down
 studio;thumbnails.step_remove;Remove transformation
 studio;thumbnails.step_up;Move transformation up
 studio;thumbnails.steps_hint;Steps are applied from top to bottom. Without steps, the original size is kept at 1×.
-studio;thumbnails.title;Thumbnails
+studio;thumbnails.title;Image thumbnails
 studio;thumbnails.use_cropbox;Use asset crop box
 studio;thumbnails.variant_down;Move variant down
 studio;thumbnails.variant_number;Variant {number}

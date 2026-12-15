@@ -963,7 +963,7 @@ studio;thumbnails.step_down;Sposta trasformazione in basso
 studio;thumbnails.step_remove;Rimuovi trasformazione
 studio;thumbnails.step_up;Sposta trasformazione in alto
 studio;thumbnails.steps_hint;I passi vengono applicati dall'alto in basso. Senza passi, alla 1× resta la dimensione originale.
-studio;thumbnails.title;Miniature
+studio;thumbnails.title;Miniature immagine
 studio;thumbnails.use_cropbox;Usa cropbox dell'asset
 studio;thumbnails.variant_down;Sposta variante in basso
 studio;thumbnails.variant_number;Variante {number}
