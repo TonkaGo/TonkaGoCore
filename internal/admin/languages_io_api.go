@@ -72,7 +72,7 @@ func apiImportLanguage(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if request.Code == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "code ist erforderlich.", nil)
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "code ist erforderlich", nil)
 			return
 		}
 		language, err := state.Languages.ImportLanguage(r.Context(), access, core.Language{

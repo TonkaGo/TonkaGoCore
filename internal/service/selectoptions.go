@@ -428,7 +428,7 @@ func (s *SelectOptionService) ResolvedOptions(ctx context.Context, access core.U
 	}
 	resolved := make([]ResolvedOption, 0, len(entries))
 	for _, entry := range entries {
-		resolved = append(resolved, ResolvedOption{Value: entry.Value, Label: entry.Label})
+		resolved = append(resolved, ResolvedOption(entry))
 	}
 	return resolved, nil
 }

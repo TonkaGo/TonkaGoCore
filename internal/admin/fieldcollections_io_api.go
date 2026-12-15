@@ -73,7 +73,7 @@ func apiImportFieldCollection(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if len(request.Fields) == 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "fields sind erforderlich.", nil)
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "fields sind erforderlich", nil)
 			return
 		}
 		collection, err := state.FieldCollections.ImportCollection(r.Context(), access, request.Key, request.Title, request.GroupName, request.Icon, request.Fields)
