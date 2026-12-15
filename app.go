@@ -916,19 +916,8 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		}
 		return locksCleanup(ctx, kind, id)
 	})
-	// Lock janitor: expired locks vanish within a minute (cron job).
-	if err := scheduler.Register(jobs.CronJob{
-		Name: "core:editlock-janitor", Bundle: "core", Every: time.Minute,
-		Run: func(ctx context.Context) error {
-			if _, err := state.EditLocks.CleanupExpired(ctx); err != nil {
-				slog.Warn("edit lock janitor failed", "error", err)
-				return err
-			}
-			return nil
-		},
-	}); err != nil {
-		return fmt.Errorf("register editlock janitor job: %w", err)
-	}
+	// Lock janitor and the other core periodic jobs are registered
+	// centrally in registerCoreJobs (app_corejobs.go).
 	documents.SetWorkflowCleanup(state.Workflows.CleanupElement)
 	objects.SetWorkflowCleanup(state.Workflows.CleanupElement)
 	assets.SetWorkflowCleanup(state.Workflows.CleanupElement)
@@ -944,97 +933,12 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 
 	// Schedule dispatcher (element schedules): one pass every 30
 	// seconds on the core scheduler, visible in the job status.
-	if state.Schedules != nil {
-		if err := scheduler.Register(jobs.CronJob{
-			Name:   "core:schedule-dispatch",
-			Bundle: "core",
-			Every:  30 * time.Second,
-			Run: func(ctx context.Context) error {
-				runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-				defer cancel()
-				executed, err := state.Schedules.ExecuteDue(runCtx, 100)
-				if err != nil {
-					slog.Warn("schedule dispatcher failed", "error", err)
-					return err
-				}
-				if executed > 0 {
-					slog.Info("schedules executed", "count", executed)
-				}
-				return nil
-			},
-		}); err != nil {
-			return fmt.Errorf("register schedule dispatch job: %w", err)
-		}
-	}
+
 	// Newsletter dispatcher: drain the queue every 10 seconds while the
 	// hourly limit allows (0 disables the dispatcher entirely).
-	if state.NewsletterWorker != nil && config.NewsletterHourlyLimit > 0 {
-		if err := scheduler.Register(jobs.CronJob{
-			Name:   "core:newsletter-dispatch",
-			Bundle: "core",
-			Every:  10 * time.Second,
-			Run: func(ctx context.Context) error {
-				runCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-				defer cancel()
-				sent, err := service.DrainNewsletterRound(runCtx, func(ctx context.Context) (bool, error) {
-					return state.NewsletterWorker.ProcessOne(ctx, config.NewsletterHourlyLimit)
-				})
-				if err != nil {
-					slog.Warn("newsletter dispatcher round failed", "error", err, "sent", sent)
-					return err
-				}
-				if sent > 0 {
-					slog.Info("newsletter deliveries sent", "count", sent)
-				}
-				return nil
-			},
-		}); err != nil {
-			return fmt.Errorf("register newsletter dispatch job: %w", err)
-		}
-	}
-	// Version cleanup: hourly cron job, advisory-locked; the first
-	// run only reports (the marker inside decides).
-	if state.Versions != nil {
-		if err := scheduler.Register(jobs.CronJob{
-			Name: "core:version-cleanup", Bundle: "core", Every: time.Hour,
-			Run: func(ctx context.Context) error {
-				runVersionCleanupOnce(ctx, state, queries)
-				return nil
-			},
-		}); err != nil {
-			return fmt.Errorf("register version cleanup job: %w", err)
-		}
-	}
-	if state.FormLimits != nil {
-		if err := scheduler.Register(jobs.CronJob{
-			Name: "core:formlimit-cleanup", Bundle: "core", Every: time.Hour,
-			Run: func(ctx context.Context) error {
-				cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-				defer cancel()
-				if _, err := state.FormLimits.DeleteExpired(cleanupCtx); err != nil {
-					slog.ErrorContext(ctx, "form rate limit cleanup failed", "error", err)
-					return err
-				}
-				return nil
-			},
-		}); err != nil {
-			return fmt.Errorf("register formlimit cleanup job: %w", err)
-		}
-		if err := scheduler.Register(jobs.CronJob{
-			Name: "core:loginattempt-cleanup", Bundle: "core", Every: time.Hour,
-			Run: func(ctx context.Context) error {
-				cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-				defer cancel()
-				if _, err := state.Auth.DeleteExpiredLoginAttempts(cleanupCtx); err != nil {
-					slog.ErrorContext(ctx, "login attempt cleanup failed", "error", err)
-					return err
-				}
-				return nil
-			},
-		}); err != nil {
-			return fmt.Errorf("register login attempt cleanup job: %w", err)
-		}
-	}
+
+	// Core periodic jobs (dispatchers + cleanups) are registered
+	// centrally in registerCoreJobs (app_corejobs.go).
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)
@@ -1110,6 +1014,12 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	}
 	slog.Info("tonkago listening", "addr", config.BindAddr)
 
+	if err := registerCoreJobs(scheduler, state, queries); err != nil {
+		return err
+	}
+	leader := acquireCronLeader(ctx, state.Pool)
+	scheduler.SetLeaderProbe(leader.probe)
+	defer leader.release()
 	scheduler.Start(ctx)
 	defer scheduler.Stop()
 
@@ -1199,61 +1109,8 @@ const versionCleanupLockID = 190305602
 // runVersionCleanupOnce runs one advisory-locked cleanup pass; the
 // core:version-cleanup cron job calls it hourly (first pass reports
 // only, decided by the versions.cleanup_state marker).
-func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries *sqlc.Queries) {
-	if !state.Settings.BoolWithDefault(ctx, "versions.cleanup_enabled", true) {
-		return
-	}
-	conn, err := state.Pool.Acquire(ctx)
-	if err != nil {
-		slog.Warn("version cleanup lock failed", "error", err)
-		return
-	}
-	defer conn.Release()
-	var locked bool
-	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", versionCleanupLockID).Scan(&locked); err != nil {
-		slog.Warn("version cleanup lock failed", "error", err)
-		return
-	}
-	if !locked {
-		slog.Info("version cleanup skipped: another instance holds the lock")
-		return
-	}
-	defer func() {
-		if _, err := conn.Exec(ctx, "SELECT pg_advisory_unlock($1)", versionCleanupLockID); err != nil {
-			slog.Warn("version cleanup unlock failed", "error", err)
-		}
-	}()
-
-	// The first run reports the candidates without deleting anything.
-	var firstRun bool
-	if _, markerErr := queries.GetSetting(ctx, "versions.cleanup_state"); markerErr != nil {
-		firstRun = true
-	}
-	if firstRun {
-		report, cleanupErr := state.Versions.Cleanup(ctx, time.Now(), true)
-		if cleanupErr != nil {
-			slog.Warn("version cleanup report failed", "error", cleanupErr)
-			return
-		}
-		slog.Info("version cleanup report (first run, nothing deleted)", "elements", report.ElementsScanned,
-			"candidates", len(report.Deleted), "drafts", report.DraftsDeleted)
-		if err := queries.UpsertSetting(ctx, sqlc.UpsertSettingParams{
-			Key: "versions.cleanup_state", Value: []byte(`"reported"`),
-		}); err != nil {
-			slog.Warn("version cleanup marker failed", "error", err)
-		}
-		return
-	}
-	report, err := state.Versions.Cleanup(ctx, time.Now(), false)
-	if err != nil {
-		slog.Warn("version cleanup failed", "error", err)
-		return
-	}
-	if report.VersionsDeleted > 0 || report.DraftsDeleted > 0 {
-		slog.Info("version cleanup executed", "versions_deleted", report.VersionsDeleted,
-			"drafts_deleted", report.DraftsDeleted, "elements", report.ElementsScanned)
-	}
-}
+// runVersionCleanupOnce lives in app_corejobs.go (registered there
+// as the core:version-cleanup cron job).
 
 // The form-limit and login-attempt cleanups run as the
 // core:formlimit-cleanup and core:loginattempt-cleanup cron jobs.

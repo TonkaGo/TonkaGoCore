@@ -14,6 +14,27 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Struktur-Konsolidierung + Skalierung (diese Sitzung):** Keine
+  Flickschuster mehr: Core-Cron-Jobs zentral in `app_corejobs.go`
+  registriert (ein Aufruf vor Scheduler-Start statt verstreuter
+  Blöcke in `app.go`), Settings-Defaults einheitlich über
+  `SystemSetting.Default` (`any`, inkl. Autosave — kein Sonderfall
+  in `Catalog()`), Fehler-Lokalisierung im Studio code-basiert
+  (`BACKEND_CODE_KEYS` in `messages.ts`; deutsche Backend-Texte
+  bleiben Fallback, Deutsch zeigt weiter die Originaltexte),
+  Cron-Leader-Election für Multi-Instance (Session-Advisory-Lock
+  `cronLeaderLockID`, Follower überspringen fällige Läufe als
+  `skipped (not leader)`, manueller Start bleibt möglich),
+  Trigram-Suchindizes (Migration `0062`: Schlüssel/Pfade,
+  `data::text`, Objekt-Version-Snapshots) und Objekt-Grid-
+  Kandidaten-Vorfilterung in SQL (`StudioObjectCandidateIDs` als
+  Obermenge inkl. Vorfahren-Arbeitswerten aus Daten + neuester
+  Version, `ListStudioInheritanceNodesForIDs` mit rekursiver
+  Elternkette) — Rechte/Vererbung exakt wie bisher, nur der
+  geladene Graph schrumpft auf die Kandidatenketten. Offen als
+  nächste Scheiben: Bulk-Import (Objekte), Classification Store,
+  vollständige Backend-Error-Code-Migration (~262 Meldungen),
+  Lifecycle-/Entry-Point-Audit-Pässe.
 - **E2E-Regression + Cron-Cleanups (diese Sitzung):** Alle
   Hintergrund-Loops laufen jetzt als Core-Cron-Jobs
   (`core:editlock-janitor` 1 min,

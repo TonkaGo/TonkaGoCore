@@ -80,3 +80,128 @@ func (q *Queries) ListStudioInheritanceNodes(ctx context.Context, classKey strin
 	}
 	return items, nil
 }
+
+const listStudioInheritanceNodesForIDs = `-- name: ListStudioInheritanceNodesForIDs :many
+WITH RECURSIVE chain(id, parent_id) AS (
+    SELECT id, parent_id FROM objects WHERE id = ANY($2::bigint[])
+    UNION
+    SELECT o.id, o.parent_id FROM objects o JOIN chain c ON o.id = c.parent_id
+)
+SELECT o.id, o.parent_id, c.id AS class_id, o.path, o.inherit_parent
+FROM objects o
+JOIN object_classes c ON c.id = o.class_id
+JOIN chain ch ON ch.id = o.id
+WHERE o.type = 'object'
+  AND ($1::text = '' OR c.key = $1::text)
+`
+
+type ListStudioInheritanceNodesForIDsParams struct {
+	ClassKey  string
+	ObjectIds []int64
+}
+
+type ListStudioInheritanceNodesForIDsRow struct {
+	ID            int64
+	ParentID      *int64
+	ClassID       int64
+	Path          string
+	InheritParent bool
+}
+
+// Node graph restricted to the candidates and their parent chains
+// (recursive), so scoped listings never load the whole class.
+func (q *Queries) ListStudioInheritanceNodesForIDs(ctx context.Context, arg ListStudioInheritanceNodesForIDsParams) ([]ListStudioInheritanceNodesForIDsRow, error) {
+	rows, err := q.db.Query(ctx, listStudioInheritanceNodesForIDs, arg.ClassKey, arg.ObjectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStudioInheritanceNodesForIDsRow{}
+	for rows.Next() {
+		var i ListStudioInheritanceNodesForIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.ClassID,
+			&i.Path,
+			&i.InheritParent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const studioObjectCandidateIDs = `-- name: StudioObjectCandidateIDs :many
+WITH working AS (
+    SELECT o.id, o.key, o.path, o.data,
+           COALESCE(v.snapshot, o.data) AS work
+    FROM objects o
+    JOIN object_classes c ON c.id = o.class_id
+    LEFT JOIN LATERAL (
+        SELECT snapshot FROM versions
+        WHERE element_type = 'object' AND element_id = o.id
+        ORDER BY version_number DESC LIMIT 1
+    ) v ON true
+    WHERE o.type = 'object'
+      AND ($2::text = '' OR c.key = $2::text)
+      AND (NOT $3::boolean OR o.published = $4::boolean)
+      AND ($5::text = '' OR position($5::text || '/' IN o.path) = 1)
+)
+SELECT w.id FROM working w
+WHERE $1::text = ''
+   OR w.key ILIKE '%' || $1::text || '%'
+   OR w.path ILIKE '%' || $1::text || '%'
+   OR w.work::text ILIKE '%' || $1::text || '%'
+   OR EXISTS (
+       SELECT 1 FROM working a
+       WHERE position(a.path || '/' IN w.path) = 1
+         AND (a.key ILIKE '%' || $1::text || '%'
+           OR a.path ILIKE '%' || $1::text || '%'
+           OR a.work::text ILIKE '%' || $1::text || '%')
+   )
+`
+
+type StudioObjectCandidateIDsParams struct {
+	Query        string
+	ClassKey     string
+	HasPublished bool
+	Published    bool
+	ParentPath   string
+}
+
+// Superset of the final grid matches for scoped listings (search text
+// and/or parent folder): an object qualifies when its own key, path
+// or working data (latest version snapshot, else stored data)
+// matches, or any path ancestor's does — inherited values resolve
+// from ancestors, so their matches must enter the candidate set.
+// Rights, validity and exact filtering still run afterwards.
+func (q *Queries) StudioObjectCandidateIDs(ctx context.Context, arg StudioObjectCandidateIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, studioObjectCandidateIDs,
+		arg.Query,
+		arg.ClassKey,
+		arg.HasPublished,
+		arg.Published,
+		arg.ParentPath,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
