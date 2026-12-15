@@ -67,6 +67,10 @@ type scheduledEntry struct {
 // maxLogEntries bounds the in-memory debug log ring.
 const maxLogEntries = 200
 
+// leaderProbeInterval bounds how often the multi-instance leader
+// probe runs (followers take over within this window).
+const leaderProbeInterval = 2 * time.Second
+
 // LogEntry is one scheduler lifecycle record for the debugging
 // console (GET /jobs/schedules/logs): run starts, finishes, failures
 // (with the error text) and skipped overlaps.
@@ -90,6 +94,10 @@ type Scheduler struct {
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup
 	started bool
+
+	leaderProbe     func(ctx context.Context) bool
+	leader          bool
+	leaderCheckedAt time.Time
 }
 
 // NewScheduler creates an empty scheduler (not yet running).
@@ -182,10 +190,48 @@ func (s *Scheduler) tick(ctx context.Context, now time.Time) {
 			due = append(due, entry)
 		}
 	}
+	probe := s.leaderProbe
+	leader := s.leader
+	if probe != nil && now.Sub(s.leaderCheckedAt) > leaderProbeInterval {
+		s.leaderCheckedAt = now
+		s.mu.Unlock()
+		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		leader = probe(probeCtx)
+		cancel()
+		s.mu.Lock()
+		s.leader = leader
+	}
 	s.mu.Unlock()
+	if probe != nil && !leader {
+		for _, entry := range due {
+			s.skipNotLeader(entry, now)
+		}
+		return
+	}
 	for _, entry := range due {
 		s.launch(ctx, entry, now)
 	}
+}
+
+// SetLeaderProbe installs the multi-instance leader check: while it
+// reports false, due runs are dropped (counted as skipped) instead
+// of executed, so only one instance of a deployment runs the
+// periodic jobs. Manual RunNow stays available on every instance.
+func (s *Scheduler) SetLeaderProbe(probe func(ctx context.Context) bool) {
+	s.mu.Lock()
+	s.leaderProbe = probe
+	s.leader = probe == nil
+	s.mu.Unlock()
+}
+
+// skipNotLeader drops one due run because another instance leads.
+func (s *Scheduler) skipNotLeader(entry *scheduledEntry, now time.Time) {
+	s.mu.Lock()
+	entry.skipped++
+	entry.last = &JobRun{StartedAt: now, FinishedAt: now, Skipped: true}
+	entry.next = nextAfter(entry.job, now)
+	s.mu.Unlock()
+	s.recordLog(LogEntry{Time: now, Job: entry.job.Name, Bundle: entry.job.Bundle, Level: "warn", Message: "skipped (not leader)"})
 }
 
 // launch starts a run unless one is already active (then the tick is

@@ -1356,10 +1356,11 @@ studio;profile.persist_tabs_on;Les onglets seront restaurés après le rechargem
 studio;profile.persist_tabs_off;Les onglets ne seront pas restaurés après le rechargement.
 studio;documents.save_and_publish;Enregistrer et publier
 studio;errors.unauthorized;Session expirée — veuillez vous reconnecter.
-studio;errors.bad_json;Données de requête invalides.
+studio;errors.bad_request;Données de requête invalides.
 studio;errors.forbidden;Permissions insuffisantes.
 studio;errors.not_found;Introuvable.
 studio;errors.conflict;Conflit — veuillez réessayer.
 studio;errors.unavailable;Indisponible.
 studio;errors.invalid_credentials;Identifiants invalides.
 studio;errors.action_failed;Échec de l’action.
+studio;errors.validation_failed;Échec de la validation.

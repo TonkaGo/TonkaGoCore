@@ -41,12 +41,61 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	for _, class := range classes {
 		definitions[class.ID] = class.Definition
 	}
-	objectNodes, err := queries.ListStudioInheritanceNodes(ctx, filter.ClassKey)
+	// Scoped listings (search text and/or parent folder) first
+	// narrow to SQL candidates — a superset of the final matches
+	// that already accounts for inherited ancestor values — and
+	// load only the candidates' parent chains. Unscoped listings
+	// walk the full class graph (the grid's default view).
+	type inheritanceNodeRow struct {
+		ID            int64
+		ParentID      *int64
+		ClassID       int64
+		Path          string
+		InheritParent bool
+	}
+	var nodeRows []inheritanceNodeRow
+	if filter.Query != "" || filter.ParentPath != "" {
+		published := false
+		hasPublished := filter.Published != nil
+		if hasPublished {
+			published = *filter.Published
+		}
+		candidateIDs, candErr := queries.StudioObjectCandidateIDs(ctx, sqlc.StudioObjectCandidateIDsParams{
+			ClassKey:     filter.ClassKey,
+			HasPublished: hasPublished,
+			Published:    published,
+			ParentPath:   filter.ParentPath,
+			Query:        filter.Query,
+		})
+		if candErr != nil {
+			return result, fmt.Errorf("load studio object candidates: %w", candErr)
+		}
+		rows, loadErr := queries.ListStudioInheritanceNodesForIDs(ctx, sqlc.ListStudioInheritanceNodesForIDsParams{
+			ObjectIds: candidateIDs,
+			ClassKey:  filter.ClassKey,
+		})
+		if loadErr != nil {
+			err = loadErr
+		} else {
+			for _, row := range rows {
+				nodeRows = append(nodeRows, inheritanceNodeRow{ID: row.ID, ParentID: row.ParentID, ClassID: row.ClassID, Path: row.Path, InheritParent: row.InheritParent})
+			}
+		}
+	} else {
+		rows, loadErr := queries.ListStudioInheritanceNodes(ctx, filter.ClassKey)
+		if loadErr != nil {
+			err = loadErr
+		} else {
+			for _, row := range rows {
+				nodeRows = append(nodeRows, inheritanceNodeRow{ID: row.ID, ParentID: row.ParentID, ClassID: row.ClassID, Path: row.Path, InheritParent: row.InheritParent})
+			}
+		}
+	}
 	if err != nil {
 		return result, fmt.Errorf("load studio object paths: %w", err)
 	}
-	nodes := make(map[int64]*studioInheritanceNode, len(objectNodes))
-	for _, row := range objectNodes {
+	nodes := make(map[int64]*studioInheritanceNode, len(nodeRows))
+	for _, row := range nodeRows {
 		node := &studioInheritanceNode{
 			id: row.ID, parentID: row.ParentID, classID: row.ClassID, path: row.Path, inherits: row.InheritParent,
 		}

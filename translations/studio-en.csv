@@ -1356,10 +1356,11 @@ studio;profile.persist_tabs_on;Tabs will be restored after reload.
 studio;profile.persist_tabs_off;Tabs will not be restored after reload.
 studio;documents.save_and_publish;Save & Publish
 studio;errors.unauthorized;Session expired — please log in again.
-studio;errors.bad_json;Invalid request data.
+studio;errors.bad_request;Invalid request data.
 studio;errors.forbidden;Insufficient permissions.
 studio;errors.not_found;Not found.
 studio;errors.conflict;Conflict — please try again.
 studio;errors.unavailable;Not available.
 studio;errors.invalid_credentials;Invalid credentials.
 studio;errors.action_failed;Action failed.
+studio;errors.validation_failed;Validation failed.

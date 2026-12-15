@@ -38,7 +38,7 @@ type SystemSetting struct {
 	Max *int `json:"max,omitempty"`
 	// Default is shown (and applied by readers) when no stored
 	// value exists yet (nil = no default).
-	Default *int `json:"default,omitempty"`
+	Default any `json:"default,omitempty"`
 }
 
 // intPointer is a small helper for the catalog bounds.
@@ -50,13 +50,13 @@ var systemSettingCatalog = []SystemSetting{
 	{Key: "site_name", Label: "Name der Site", Kind: "text"},
 	{Key: "date_format", Label: "Datumsformat", Kind: "date_format"},
 	{Key: "translations.debug", Label: "Übersetzungen markieren (Debug)", Kind: "checkbox"},
-	{Key: "documents.autosave_enabled", Label: "Dokumente automatisch speichern", Kind: "checkbox"},
+	{Key: "documents.autosave_enabled", Label: "Dokumente automatisch speichern", Kind: "checkbox", Default: true},
 	{Key: "mail.debug_to", Label: "Debug-E-Mail-Adressen", Kind: "mail_list"},
-	{Key: "versions.keep_steps_documents", Label: "Dokumente: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: intPointer(10)},
+	{Key: "versions.keep_steps_documents", Label: "Dokumente: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
 	{Key: "versions.keep_days_documents", Label: "Dokumente: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
-	{Key: "versions.keep_steps_assets", Label: "Assets: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: intPointer(10)},
+	{Key: "versions.keep_steps_assets", Label: "Assets: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
 	{Key: "versions.keep_days_assets", Label: "Assets: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
-	{Key: "versions.keep_steps_objects", Label: "Objekte: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: intPointer(10)},
+	{Key: "versions.keep_steps_objects", Label: "Objekte: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
 	{Key: "versions.keep_days_objects", Label: "Objekte: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
 	{Key: "versions.cleanup_enabled", Label: "Automatische Versionsbereinigung", Kind: "checkbox"},
 	{Key: "tree.page_size", Label: "Einträge pro Baumseite", Kind: "number", Min: intPointer(10), Max: intPointer(100)},
@@ -109,11 +109,8 @@ func (s *SettingsService) Catalog(ctx context.Context) ([]map[string]any, error)
 	catalog := make([]map[string]any, 0, len(systemSettingCatalog))
 	for _, entry := range systemSettingCatalog {
 		value := any(nil)
-		if entry.Key == "documents.autosave_enabled" {
-			value = true
-		}
 		if entry.Default != nil {
-			value = *entry.Default
+			value = entry.Default
 		}
 		if raw, ok := values[entry.Key]; ok {
 			var decoded any
