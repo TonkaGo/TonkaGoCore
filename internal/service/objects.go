@@ -277,7 +277,34 @@ func (s *ObjectService) GridForStudio(ctx context.Context, access core.UserAcces
 		}
 		filter.ParentPath = parent.Path
 	}
-	return s.objects.ListForStudio(ctx, access, filter)
+	page, err := s.objects.ListForStudio(ctx, access, filter)
+	if err != nil {
+		return core.ObjectListPage{}, err
+	}
+	if classes, err := s.classes.List(ctx); err == nil {
+		definitions := make(map[string]fields.ClassDefinition, len(classes))
+		for _, class := range classes {
+			if parsed, err := ParsedDefinition(class); err == nil {
+				definitions[class.Key] = parsed
+			}
+		}
+		for i := range page.Items {
+			item := &page.Items[i]
+			definition, ok := definitions[item.ClassKey]
+			if !ok || len(item.Data) == 0 {
+				continue
+			}
+			var data map[string]any
+			if err := json.Unmarshal(item.Data, &data); err != nil {
+				continue
+			}
+			stripPasswordFields(definition, data)
+			if marshaled, err := json.Marshal(data); err == nil {
+				item.Data = marshaled
+			}
+		}
+	}
+	return page, nil
 }
 
 // ListForTemplate backs the template object listing: published objects// of one class with conditions and pagination. Per page is clamped to
@@ -1087,7 +1114,12 @@ func (s *ObjectService) Search(ctx context.Context, access core.UserAccess, term
 	if err != nil {
 		return result, err
 	}
-	result.Classes = matchedClasses
+	for _, class := range matchedClasses {
+		if access.IsAdmin || access.HasPermission(PermissionClassesManage) || len(access.AllowedClasses) == 0 ||
+			containsString(access.AllowedClasses, class.Key) || containsString(access.AllowedClasses, class.Name) {
+			result.Classes = append(result.Classes, class)
+		}
+	}
 	matchedObjects, err := s.objects.Search(ctx, term)
 	if err != nil {
 		return result, err
@@ -1575,6 +1607,17 @@ func requireSupportedObjectWrite(object *core.Object) error {
 // before storage (idempotent for already-hashed values) and, on
 // updates, preserves the stored hash when the client sends an empty
 // value (reads redact password fields, so editors re-save them empty).
+// stripPasswordFields removes password-typed fields from a data map
+// returned to readers (grid rows, version snapshots, inheritance
+// detail): stored hashes must never reach viewers.
+func stripPasswordFields(class fields.ClassDefinition, data map[string]any) {
+	for _, field := range class.Fields {
+		if field.FieldType == fields.FieldPassword {
+			delete(data, field.Name)
+		}
+	}
+}
+
 func (s *ObjectService) hashPasswordFields(ctx context.Context, class fields.ClassDefinition, values map[string]any, objectID int64) error {
 	var existing map[string]any
 	loadExisting := func() error {
@@ -1660,7 +1703,7 @@ func hashPasswordValue(value, existing any) (any, error) {
 // VersionData returns one version's stored snapshot data (the
 // version-history field preview); view right on the object required.
 func (s *ObjectService) VersionData(ctx context.Context, access core.UserAccess, objectID int64, number int) (map[string]any, error) {
-	object, _, err := s.mustObjectWithClass(ctx, objectID)
+	object, class, err := s.mustObjectWithClass(ctx, objectID)
 	if err != nil {
 		return nil, err
 	}
@@ -1678,6 +1721,7 @@ func (s *ObjectService) VersionData(ctx context.Context, access core.UserAccess,
 	if !ok {
 		return nil, fmt.Errorf("version snapshot is not an object")
 	}
+	stripPasswordFields(*class, data)
 	return data, nil
 }
 

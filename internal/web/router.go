@@ -137,6 +137,16 @@ func (s *SiteRenderer) publicSearch(w http.ResponseWriter, r *http.Request) {
 			kinds = append(kinds, kind)
 		}
 	}
+	if len(kinds) == 0 {
+		// Only assets were requested (dropped above): assets are
+		// never enumerated publicly, and an empty kind list would
+		// otherwise mean "all kinds" in the engine filter.
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=30")
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(search.Result{Hits: []search.Hit{}, Limit: limit, Offset: offset})
+		return
+	}
 	result, err := s.State.Search.Search(r.Context(), search.Query{
 		Term:          r.URL.Query().Get("q"),
 		Kinds:         kinds,
@@ -668,7 +678,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 			}
 			return "", false, err
 		}
-		if document == nil {
+		if document == nil || !document.Published {
 			return "", false, nil
 		}
 		editables, err := s.State.Documents.Editables(ctx, admin, id)
@@ -774,7 +784,9 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
-	view.SetTranslationRecorder(s.State.Settings.RecordTranslation)
+	// No translation recorder on the public path: recording missing
+	// keys from anonymous renders would let request-derived keys
+	// create unbounded translation rows (recording stays in previews).
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
@@ -782,13 +794,31 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		return s.State.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
 	})
 	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
-		return s.State.Documents.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+		document, err := s.State.Documents.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+		if err != nil || document == nil || !document.Published {
+			return nil, err
+		}
+		return document, nil
 	})
 	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
-		return s.State.Documents.GetByPath(ctx, core.UserAccess{IsAdmin: true}, path)
+		document, err := s.State.Documents.GetByPath(ctx, core.UserAccess{IsAdmin: true}, path)
+		if err != nil || document == nil || !document.Published {
+			return nil, err
+		}
+		return document, nil
 	})
 	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
-		return s.State.Documents.ListChildren(ctx, core.UserAccess{IsAdmin: true}, parentID)
+		children, err := s.State.Documents.ListChildren(ctx, core.UserAccess{IsAdmin: true}, parentID)
+		if err != nil {
+			return nil, err
+		}
+		published := make([]core.Document, 0, len(children))
+		for _, child := range children {
+			if child.Published {
+				published = append(published, child)
+			}
+		}
+		return published, nil
 	})
 	view.SetSnippetResolver(s.makeSnippetResolver(site))
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
@@ -851,7 +881,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		if config == nil {
 			return nil, "", fmt.Errorf("video thumbnail config %q not found", configName)
 		}
-		renditions, err := s.State.VideoThumbnails.Renditions(ctx, assetID, configName)
+		renditions, err := s.State.VideoThumbnails.Renditions(ctx, core.UserAccess{IsAdmin: true}, assetID, configName)
 		if err != nil {
 			return nil, "", fmt.Errorf("list video renditions: %w", err)
 		}
@@ -880,13 +910,37 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
 		}
-		return s.State.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
+		ids, err := s.State.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
+		if err != nil {
+			return nil, err
+		}
+		filtered := make([]int64, 0, len(ids))
+		for _, assetID := range ids {
+			if public, err := s.State.Assets.HasPublicReference(ctx, assetID); err == nil && public {
+				filtered = append(filtered, assetID)
+			}
+		}
+		return filtered, nil
 	})
 	view.SetAssetFolderAssets(func(ctx context.Context, id int64, recursive bool, kind string) ([]core.Asset, error) {
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
 		}
-		return s.State.Assets.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
+		assets, err := s.State.Assets.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
+		if err != nil {
+			return nil, err
+		}
+		filtered := make([]core.Asset, 0, len(assets))
+		for _, asset := range assets {
+			if asset.Type == core.AssetTypeFolder {
+				filtered = append(filtered, asset)
+				continue
+			}
+			if public, err := s.State.Assets.HasPublicReference(ctx, asset.ID); err == nil && public {
+				filtered = append(filtered, asset)
+			}
+		}
+		return filtered, nil
 	})
 	view.SetPropertyResolver(func(ctx context.Context, key string) (*render.PropertyValue, error) {
 		if s.State.ElementExtras == nil {
@@ -918,7 +972,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		switch found.Type {
 		case "document":
 			target, err := s.State.Documents.Get(ctx, admin, id)
-			if err != nil || target == nil {
+			if err != nil || target == nil || !target.Published {
 				return value, nil
 			}
 			value.Path = target.Path
@@ -927,6 +981,9 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 				children, err := s.State.Documents.ListChildren(ctx, admin, id)
 				if err == nil {
 					for _, child := range children {
+						if !child.Published {
+							continue
+						}
 						value.Children = append(value.Children, render.PropertyChild{
 							ID: child.ID, Key: child.Key, Path: child.Path, Type: child.Type, Published: child.Published,
 						})
@@ -941,12 +998,22 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 			if err != nil || target == nil {
 				return value, nil
 			}
+			if target.Type != core.AssetTypeFolder {
+				if public, _ := s.State.Assets.HasPublicReference(ctx, id); !public {
+					return value, nil
+				}
+			}
 			value.Path = target.Path
 			value.IsFolder = target.Type == core.AssetTypeFolder
 			if value.IsFolder {
 				children, err := s.State.Assets.ListChildren(ctx, admin, id)
 				if err == nil {
 					for _, child := range children {
+						if child.Type != core.AssetTypeFolder {
+							if public, _ := s.State.Assets.HasPublicReference(ctx, child.ID); !public {
+								continue
+							}
+						}
 						value.Children = append(value.Children, render.PropertyChild{
 							ID: child.ID, Key: child.Filename, Path: child.Path, Type: child.Type,
 						})
@@ -958,7 +1025,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 				return value, nil
 			}
 			target, err := s.State.Objects.Get(ctx, admin, id)
-			if err != nil || target == nil {
+			if err != nil || target == nil || !target.Published {
 				return value, nil
 			}
 			value.Path = target.Path
@@ -967,6 +1034,9 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 				children, err := s.State.Objects.ListChildren(ctx, admin, id)
 				if err == nil {
 					for _, child := range children {
+						if !child.Published {
+							continue
+						}
 						value.Children = append(value.Children, render.PropertyChild{
 							ID: child.ID, Key: child.Key, Path: child.Path, Type: child.Type, Published: child.Published,
 						})

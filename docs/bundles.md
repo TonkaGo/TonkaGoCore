@@ -332,6 +332,82 @@ verwalten ihre Tabs weiterhin selbst und können die React-Komponente nicht
 direkt verwenden. Native Module laufen als vertrauenswürdiger Code im Studio;
 serverseitige Rechteprüfungen bleiben erforderlich.
 
+## Cron-Jobs (geplante Hintergrundaufgaben)
+
+Der Core führt einen zentralen Scheduler (`jobs.Scheduler`), der
+wiederkehrende Aufgaben in eigenen Goroutinen ausführt. Bundles
+deklarieren ihre Jobs über das optionale Interface
+`bundle.CronJobProvider` (analog zu `WorkerProvider`); der Core
+registriert sie beim Start automatisch (Name wird mit dem
+Bundle-Key präfixiert, z. B. `shop:cleanup`), führt sie im
+Hintergrund aus und überwacht sie.
+
+```go
+type CronJob struct {
+    Name    string           // unique (bundle prefix is added by the core)
+    Every   time.Duration    // xor DailyAt
+    DailyAt string           // local time "HH:MM"
+    Run     func(ctx context.Context) error
+}
+
+func (b *Bundle) CronJobs() []bundle.CronJob {
+    return []bundle.CronJob{{
+        Name: "cleanup", Every: time.Hour,
+        Run: func(ctx context.Context) error { /* ... */ },
+    }}
+}
+```
+
+Semantik:
+
+- **Intervall** (`Every`): erster Lauf beim Start, danach im
+  Intervall. **Täglich** (`DailyAt`): nächster Zeitpunkt HH:MM
+  lokaler Serverzeit.
+- **Keine Überlappung**: Läuft ein Job noch, wird der Tick
+  übersprungen (Zähler `skipped`); **Panics** werden abgefangen
+  und als Fehler im Status vermerkt.
+- **Status im Speicher**: letzter Lauf (Start, Dauer, Fehler),
+  Lauf-Zähler und nächster Termin; nach einem Neustart zählt der
+  Scheduler neu (persistente Queue-Zustände wie der
+  Newsletters-Versand liegen weiterhin in der Datenbank).
+
+Überwachung:
+
+- **Admin-API**: `GET /admin/api/v1/jobs/schedules` (Admins sehen
+  alle Jobs; andere nur Jobs von Bundles, deren Manifest-Rechte
+  sie besitzen) und `POST /admin/api/v1/jobs/schedules/{name}/run`
+  (CSRF-pflichtig, sofortiger Lauf).
+- **Bundle-seitig**: `Host.Scheduler()` (Registrierung und
+  `Status()`/`RunNow(name)`) und `Host.Jobs()` (aktuelle
+  Hintergrund-Jobs des Job-Managers, z. B. Fortschritt einzelner
+  Versand-Läufe). Der Newsletter-Versandfortschritt selbst liegt
+  im Queue-Zustand der Datenbank und ist über die
+  Newsletter-API lesbar; sein Dispatcher läuft als Core-Cron-Job
+  `core:newsletter-dispatch` (alle 10 s) und ist im
+  Scheduler-Status sichtbar.
+
+Projekt-eigene Jobs registriert das Projekt-Binary direkt auf
+einem eigenen Scheduler (`tonkago.NewScheduler()` +
+`tonkago.WithScheduler(...)`); derselbe Instance-Zeiger kann in
+Template-Helfern (`tonkago.WithTemplateFuncs`) geschlossen und
+so der Status auf Seiten ausgegeben werden:
+
+```go
+scheduler := tonkago.NewScheduler()
+_ = scheduler.Register(tonkago.SchedulerJob{
+    Name: "project:heartbeat", Every: time.Hour,
+    Run: func(ctx context.Context) error { /* ... */ },
+})
+tonkago.Run(args, stdout,
+    tonkago.WithScheduler(scheduler),
+    tonkago.WithTemplateFuncs(template.FuncMap{
+        "cronJobs": func() any { return scheduler.Status() },
+    }), /* ... */)
+```
+
+Im Template: `{{ range cronJobs }}…{{ .Name }} {{ .Running }}
+{{ .Last.Error }}…{{ end }}`.
+
 ## End-to-End-Nachweis
 
 Das Skeleton enthält das Demo-Bundle

@@ -72,6 +72,11 @@ func (v *DocumentView) folderAssets(folder any, recursive bool, types []string) 
 	if err != nil {
 		return nil, fmt.Errorf("list assets in folder %d: %w", id, err)
 	}
+	// Templates enumerate folders for galleries/listings; cap the
+	// result so one page render cannot materialize a whole library.
+	if len(assets) > 1000 {
+		assets = assets[:1000]
+	}
 	result := make([]TemplateAsset, 0, len(assets))
 	for _, asset := range assets {
 		item, err := v.templateAsset(asset)
@@ -114,6 +119,9 @@ func (v *DocumentView) assets(value any) ([]TemplateAsset, error) {
 		return nil, fmt.Errorf("invalid asset list of type %T", value)
 	}
 	ids := editables.AssetIDs(value)
+	if len(ids) > 1000 {
+		ids = ids[:1000]
+	}
 	result := make([]TemplateAsset, 0, len(ids))
 	for _, raw := range ids {
 		if strings.TrimSpace(raw) == "" {

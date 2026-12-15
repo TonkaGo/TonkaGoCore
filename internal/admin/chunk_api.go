@@ -44,6 +44,34 @@ func chunkDir(dataDir, session string) string {
 	return filepath.Join(dataDir, "cache", "chunks", session)
 }
 
+// chunkSessionOwnerID reads the owner marker of a chunk session.
+func chunkSessionOwnerID(dir string) (int64, bool) {
+	raw, err := os.ReadFile(filepath.Join(dir, "owner"))
+	if err != nil {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+	if err != nil || id < 1 {
+		return 0, false
+	}
+	return id, true
+}
+
+// bindChunkSession records the uploading user on first contact and
+// rejects sessions owned by somebody else (core.ErrForbidden).
+func bindChunkSession(dir string, userID int64) error {
+	if ownerID, exists := chunkSessionOwnerID(dir); exists {
+		if ownerID != userID {
+			return core.ErrForbidden
+		}
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "owner"), []byte(strconv.FormatInt(userID, 10)), 0o600)
+}
+
 // apiAssetChunkUpload receives one chunk of a chunked upload.
 func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -58,6 +86,14 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		session := r.URL.Query().Get("session")
 		if !chunkSessionPattern.MatchString(session) {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
+			return
+		}
+		if err := bindChunkSession(chunkDir(state.Config.DataDir, session), userID); err != nil {
+			if errors.Is(err, core.ErrForbidden) {
+				writeAPIError(w, http.StatusForbidden, "forbidden", "Chunk-Session gehört zu einem anderen Benutzer.", nil)
+				return
+			}
+			respondError(w, r, err)
 			return
 		}
 		complete := r.URL.Query().Get("complete") == "1"
@@ -200,7 +236,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 // an already-gone session succeeds.
 func apiAssetChunkDelete(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -211,6 +247,10 @@ func apiAssetChunkDelete(state *service.AppState) http.HandlerFunc {
 		session := r.URL.Query().Get("session")
 		if !chunkSessionPattern.MatchString(session) {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
+			return
+		}
+		if ownerID, exists := chunkSessionOwnerID(chunkDir(state.Config.DataDir, session)); exists && ownerID != userID && !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Chunk-Session gehört zu einem anderen Benutzer.", nil)
 			return
 		}
 		if err := os.RemoveAll(chunkDir(state.Config.DataDir, session)); err != nil {
@@ -304,7 +344,7 @@ func chunkIndices(dir string) ([]int, error) {
 // of starting over. A missing session simply reports no chunks.
 func apiAssetChunkStatus(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -315,6 +355,10 @@ func apiAssetChunkStatus(state *service.AppState) http.HandlerFunc {
 		session := r.URL.Query().Get("session")
 		if !chunkSessionPattern.MatchString(session) {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
+			return
+		}
+		if ownerID, exists := chunkSessionOwnerID(chunkDir(state.Config.DataDir, session)); exists && ownerID != userID {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Chunk-Session gehört zu einem anderen Benutzer.", nil)
 			return
 		}
 		received, err := chunkIndices(chunkDir(state.Config.DataDir, session))

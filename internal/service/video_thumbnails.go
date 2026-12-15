@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/imaging"
@@ -295,7 +296,17 @@ func (s *VideoThumbnailService) DeleteRenditionsForAsset(ctx context.Context, as
 }
 
 // Renditions returns the stored renditions of one asset under a config.
-func (s *VideoThumbnailService) Renditions(ctx context.Context, assetID int64, configName string) ([]core.VideoRendition, error) {
+func (s *VideoThumbnailService) Renditions(ctx context.Context, access core.UserAccess, assetID int64, configName string) ([]core.VideoRendition, error) {
+	asset, err := s.assets.Get(ctx, assetID)
+	if err != nil {
+		return nil, err
+	}
+	if asset == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightView); err != nil {
+		return nil, err
+	}
 	return s.store.ListRenditions(ctx, assetID, configName)
 }
 
@@ -329,7 +340,11 @@ func (s *VideoThumbnailService) ensureQueued(ctx context.Context, access core.Us
 		case core.VideoRenditionQueued, core.VideoRenditionRendering:
 			return
 		case core.VideoRenditionError:
-			// Retry on request.
+			// Retry on request, but not in a tight loop: a permanently
+			// failing rendition must not re-transcode on every poll.
+			if updated, err := time.Parse(time.RFC3339, rendition.UpdatedAt); err == nil && time.Since(updated) < time.Minute {
+				return
+			}
 		default:
 			return
 		}
@@ -402,9 +417,18 @@ func (s *VideoThumbnailService) EnqueueRendered(ctx context.Context, access core
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return "", err
 	}
-	// Mark every rendition queued so the studio can show progress even
-	// before the worker starts.
+	// Mark only missing/errored renditions queued so the studio can
+	// show progress before the worker starts; done, queued and
+	// rendering variants keep their state and no duplicate job runs.
+	pending := false
 	for _, spec := range specsFor(*config) {
+		if existing, err := s.store.GetRendition(ctx, assetID, configName, spec.variant); err == nil && existing != nil {
+			switch existing.Status {
+			case core.VideoRenditionDone, core.VideoRenditionQueued, core.VideoRenditionRendering:
+				continue
+			}
+		}
+		pending = true
 		if _, err := s.store.UpsertRendition(ctx, core.VideoRendition{
 			AssetID: assetID, ConfigName: configName, Variant: spec.variant,
 			Media: spec.media, Format: resolveVideoFormat(spec.format, asset.MimeType),
@@ -412,6 +436,9 @@ func (s *VideoThumbnailService) EnqueueRendered(ctx context.Context, access core
 		}); err != nil {
 			return "", err
 		}
+	}
+	if !pending {
+		return "", nil
 	}
 	req := renderRequest{access: access, userID: userID, assetID: assetID, configName: configName, variant: -1}
 	if s.jobs != nil {
@@ -452,6 +479,12 @@ func (s *VideoThumbnailService) EnqueueOne(ctx context.Context, access core.User
 	}
 	if !found {
 		return "", core.ErrNotFound
+	}
+	if existing, err := s.store.GetRendition(ctx, assetID, configName, variant); err == nil && existing != nil {
+		switch existing.Status {
+		case core.VideoRenditionDone, core.VideoRenditionQueued, core.VideoRenditionRendering:
+			return "", nil
+		}
 	}
 	req := renderRequest{access: access, userID: userID, assetID: assetID, configName: configName, variant: variant}
 	if s.jobs != nil {

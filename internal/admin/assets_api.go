@@ -428,7 +428,7 @@ func apiDeleteAsset(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, core.ErrNotFound)
 			return
 		}
-		deleteWithDependencies(state, w, r, core.ElementKindAsset, id, asset.Path, func() error {
+		deleteWithDependencies(state, w, r, core.ElementKindAsset, id, asset.Path, access, func() error {
 			return state.Assets.Delete(r.Context(), access, id)
 		})
 	}

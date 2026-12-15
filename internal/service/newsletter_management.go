@@ -12,6 +12,7 @@ import (
 type newsletterManagementStore interface {
 	CampaignIDs(context.Context, int64) ([]int64, error)
 	Campaign(context.Context, int64) (*store.NewsletterCampaignInfo, error)
+	CampaignSummary(context.Context, int64) (*store.NewsletterCampaignInfo, error)
 	Pause(context.Context, int64) (bool, error)
 	Resume(context.Context, int64) (bool, error)
 	Retry(context.Context, int64) (bool, error)
@@ -29,13 +30,26 @@ func NewNewsletterManagement(queue newsletterManagementStore, documents newslett
 // Campaign authorizes every recipient before returning any campaign details.
 // Deleted documents or recipients are visible only to administrators.
 func (s *NewsletterManagement) Campaign(ctx context.Context, access core.UserAccess, id int64, modify bool) (*store.NewsletterCampaignInfo, error) {
+	return s.campaign(ctx, access, id, modify, false)
+}
+
+// campaignSummary is the list-view variant without attempt history.
+func (s *NewsletterManagement) campaignSummary(ctx context.Context, access core.UserAccess, id int64) (*store.NewsletterCampaignInfo, error) {
+	return s.campaign(ctx, access, id, false, true)
+}
+
+func (s *NewsletterManagement) campaign(ctx context.Context, access core.UserAccess, id int64, modify bool, summary bool) (*store.NewsletterCampaignInfo, error) {
 	if !access.HasPermission(PermissionNewslettersManage) {
 		return nil, core.ErrForbidden
 	}
 	if s.queue == nil || s.documents == nil || id < 1 {
 		return nil, fmt.Errorf("%w: invalid newsletter campaign", core.ErrInvalid)
 	}
-	campaign, err := s.queue.Campaign(ctx, id)
+	loader := s.queue.Campaign
+	if summary {
+		loader = s.queue.CampaignSummary
+	}
+	campaign, err := loader(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("load newsletter campaign: %w", err)
 	}
@@ -102,7 +116,7 @@ func (s *NewsletterManagement) List(ctx context.Context, access core.UserAccess,
 	}
 	result := make([]store.NewsletterCampaignInfo, 0, len(ids))
 	for _, id := range ids {
-		campaign, err := s.Campaign(ctx, access, id, false)
+		campaign, err := s.campaignSummary(ctx, access, id)
 		if errors.Is(err, core.ErrForbidden) || errors.Is(err, core.ErrNotFound) {
 			continue
 		}

@@ -58,6 +58,16 @@ func (q *NewsletterQueue) CampaignIDs(ctx context.Context, documentID int64) ([]
 // Campaign reads the campaign, delivery access metadata and attempt history
 // from one consistent snapshot; the caller must authorize before returning it.
 func (q *NewsletterQueue) Campaign(ctx context.Context, id int64) (*NewsletterCampaignInfo, error) {
+	return q.campaign(ctx, id, true)
+}
+
+// CampaignSummary is Campaign without the attempt history (list views
+// do not need per-delivery attempts; the detail read loads them).
+func (q *NewsletterQueue) CampaignSummary(ctx context.Context, id int64) (*NewsletterCampaignInfo, error) {
+	return q.campaign(ctx, id, false)
+}
+
+func (q *NewsletterQueue) campaign(ctx context.Context, id int64, includeAttempts bool) (*NewsletterCampaignInfo, error) {
 	tx, err := q.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return nil, fmt.Errorf("begin newsletter status: %w", err)
@@ -75,9 +85,12 @@ func (q *NewsletterQueue) Campaign(ctx context.Context, id int64) (*NewsletterCa
 	if err != nil {
 		return nil, fmt.Errorf("list newsletter deliveries: %w", err)
 	}
-	attempts, err := queries.ListNewsletterCampaignAttempts(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("list newsletter attempts: %w", err)
+	var attempts []sqlc.ListNewsletterCampaignAttemptsRow
+	if includeAttempts {
+		attempts, err = queries.ListNewsletterCampaignAttempts(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("list newsletter attempts: %w", err)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("finish newsletter status: %w", err)

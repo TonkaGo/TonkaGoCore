@@ -517,7 +517,7 @@ func (s *ElementExtrasService) ListElementNotes(ctx context.Context, access core
 
 // AddNote stores a note authored by the session user.
 func (s *ElementExtrasService) AddNote(ctx context.Context, access core.UserAccess, userID int64, kind string, id int64, path string, note core.NewElementNote) (core.ElementNote, error) {
-	if err := requireRight(access, elementCoreKind(kind), path, core.RightView); err != nil {
+	if err := requireRight(access, elementCoreKind(kind), path, core.RightSave); err != nil {
 		return core.ElementNote{}, err
 	}
 	noteType := strings.TrimSpace(note.Type)

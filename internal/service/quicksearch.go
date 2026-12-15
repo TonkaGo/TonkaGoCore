@@ -66,10 +66,16 @@ func (s *QuickSearchService) SearchSelector(ctx context.Context, access core.Use
 	}
 	pattern := "%" + strings.NewReplacer("%", "\\%", "_", "\\_").Replace(term) + "%"
 	const batchSize = 100
+	const maxScannedRows = 5000
+	scanned := 0
 	for offset := int32(0); ; offset += batchSize {
 		rows, err := s.quick.SearchSelector(ctx, kind, pattern, types, classes, batchSize, offset)
 		if err != nil {
 			return nil, fmt.Errorf("selector search: %w", err)
+		}
+		scanned += len(rows)
+		if scanned > maxScannedRows {
+			return hits, nil
 		}
 		for _, row := range rows {
 			if access.Allows(elementType, row.Path, core.RightView) {

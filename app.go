@@ -83,7 +83,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		if err != nil {
 			return err
 		}
-		return serve(context.Background(), controllers, runConfig.hooks, runConfig.templateFuncs, runConfig.bundles...)
+		return serve(context.Background(), controllers, runConfig.hooks, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
 	case "migrate":
 		if len(args) > 1 && args[1] == "status" {
 			return migrateStatus(context.Background(), stdout)
@@ -425,7 +425,7 @@ func migrateStatus(ctx context.Context, stdout io.Writer) error {
 	return nil
 }
 
-func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -641,6 +641,10 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	state.Events = hub
 	state.Cache = appCache
 	state.Jobs = jobManager
+	if scheduler == nil {
+		scheduler = jobs.NewScheduler()
+	}
+	state.Scheduler = scheduler
 	if state.VideoThumbnails != nil {
 		state.VideoThumbnails.SetJobs(jobManager)
 	}
@@ -851,7 +855,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 
 	// Bundle host: the public service surface bundles may call. Injected
 	// into HostAware bundles before any handler runs.
-	host := &bundleHost{objects: objects, classes: classes, mails: state.Mails, documents: documents}
+	host := &bundleHost{objects: objects, classes: classes, mails: state.Mails, documents: documents, scheduler: scheduler, jobs: jobManager}
 	for _, bundleImpl := range bundles {
 		if aware, ok := bundleImpl.(bundle.HostAware); ok {
 			aware.BindHost(host)
@@ -946,9 +950,28 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	// Newsletter dispatcher: drain the queue every 10 seconds while the
 	// hourly limit allows (0 disables the dispatcher entirely).
 	if state.NewsletterWorker != nil && config.NewsletterHourlyLimit > 0 {
-		go service.RunNewsletterDispatcher(ctx, func(ctx context.Context) (bool, error) {
-			return state.NewsletterWorker.ProcessOne(ctx, config.NewsletterHourlyLimit)
-		}, 10*time.Second)
+		if err := scheduler.Register(jobs.CronJob{
+			Name:   "core:newsletter-dispatch",
+			Bundle: "core",
+			Every:  10 * time.Second,
+			Run: func(ctx context.Context) error {
+				runCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+				defer cancel()
+				sent, err := service.DrainNewsletterRound(runCtx, func(ctx context.Context) (bool, error) {
+					return state.NewsletterWorker.ProcessOne(ctx, config.NewsletterHourlyLimit)
+				})
+				if err != nil {
+					slog.Warn("newsletter dispatcher round failed", "error", err, "sent", sent)
+					return err
+				}
+				if sent > 0 {
+					slog.Info("newsletter deliveries sent", "count", sent)
+				}
+				return nil
+			},
+		}); err != nil {
+			return fmt.Errorf("register newsletter dispatch job: %w", err)
+		}
 	}
 	// Version cleanup: hourly, advisory-locked, first run reports only.
 	if state.Versions != nil {
@@ -964,9 +987,11 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	root := http.NewServeMux()
 	webRouter := web.Router(state, templates)
 	pluginRegistrations := make([]admin.PluginRegistration, 0, len(bundles))
+	bundlePermissions := make(map[string][]string, len(bundles))
 	var bundleWorkers []bundle.Worker
 	for _, bundleImpl := range bundles {
 		manifest := bundleImpl.Manifest()
+		bundlePermissions[manifest.Key] = manifest.Permissions
 		navigation := pluginNavigation(manifest.Navigation)
 		routes := make([]admin.PluginRoute, 0, len(manifest.Routes))
 		for _, route := range manifest.Routes {
@@ -998,6 +1023,19 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		if provider, ok := bundleImpl.(bundle.WorkerProvider); ok {
 			bundleWorkers = append(bundleWorkers, provider.Workers()...)
 		}
+		if provider, ok := bundleImpl.(bundle.CronJobProvider); ok {
+			for _, cronJob := range provider.CronJobs() {
+				name := cronJob.Name
+				if !strings.HasPrefix(name, manifest.Key+":") {
+					name = manifest.Key + ":" + name
+				}
+				if err := scheduler.Register(jobs.CronJob{
+					Name: name, Bundle: manifest.Key, Every: cronJob.Every, DailyAt: cronJob.DailyAt, Run: cronJob.Run,
+				}); err != nil {
+					return fmt.Errorf("bundle %s cron job %s: %w", manifest.Key, cronJob.Name, err)
+				}
+			}
+		}
 		if provider, ok := bundleImpl.(bundle.PublicRouteProvider); ok {
 			for _, route := range provider.PublicRoutes() {
 				if route.Handler == nil || route.Path == "" {
@@ -1007,6 +1045,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 			}
 		}
 	}
+	state.BundlePermissions = bundlePermissions
 	adminRouter := admin.Router(state, templates, pluginRegistrations...)
 	root.Handle("/admin", adminRouter)
 	root.Handle("/admin/", adminRouter)
@@ -1018,6 +1057,9 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		return fmt.Errorf("binding %s: %w", config.BindAddr, err)
 	}
 	slog.Info("tonkago listening", "addr", config.BindAddr)
+
+	scheduler.Start(ctx)
+	defer scheduler.Stop()
 
 	// Bundle workers run with the server context; shutdown stops them
 	// after the HTTP server drained (graceful drain for in-flight work).

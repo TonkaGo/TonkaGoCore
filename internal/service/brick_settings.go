@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,9 +11,180 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 )
 
+// validateFlatReferences authorizes flat (non-area) references in
+// snippet/renderlet/relation/image/video/pdf editables under the
+// caller's access, like brick element settings do. Deleted targets
+// degrade silently (the editor shows its placeholder/hint); existing
+// targets outside the caller's view rights or of a wrong type are
+// rejected so published pages cannot embed restricted content.
+func (s *DocumentService) validateFlatReferences(ctx context.Context, access core.UserAccess, editables []core.DocumentEditable) error {
+	for _, editable := range editables {
+		switch editable.Type {
+		case "core/snippet":
+			id := editableReferenceID(editable.Data, "document_id")
+			if id < 1 {
+				continue
+			}
+			document, err := s.documents.Get(ctx, id)
+			if err != nil {
+				return err
+			}
+			if document == nil {
+				continue
+			}
+			if document.Type != core.DocumentTypeSnippet {
+				return fmt.Errorf("%w: Snippet-Ziel ist kein Snippet", core.ErrInvalid)
+			}
+			if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+				return err
+			}
+		case "core/renderlet":
+			if id := editableReferenceID(editable.Data, "document_id"); id >= 1 {
+				document, err := s.documents.Get(ctx, id)
+				if err != nil {
+					return err
+				}
+				if document != nil {
+					if document.Type == core.DocumentTypeFolder || document.Type == core.DocumentTypeEmail {
+						return fmt.Errorf("%w: Renderlet-Zieltyp ist nicht erlaubt", core.ErrInvalid)
+					}
+					if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+						return err
+					}
+				}
+			} else if id := editableReferenceID(editable.Data, "object_id"); id >= 1 && s.brickObjects != nil {
+				object, err := s.brickObjects.Get(ctx, access, id)
+				if err != nil {
+					return err
+				}
+				if object != nil && object.Type == core.ObjectTypeFolder {
+					return fmt.Errorf("%w: Renderlet-Zieltyp ist nicht erlaubt", core.ErrInvalid)
+				}
+			}
+		case "core/relation", "core/relations":
+			if err := s.validateRelationTargets(ctx, access, editable); err != nil {
+				return err
+			}
+		case "core/image", "core/video", "core/pdf":
+			id := editableReferenceID(editable.Data, "asset_id")
+			if id < 1 || s.brickAssets == nil {
+				continue
+			}
+			asset, err := s.brickAssets.Get(ctx, access, id)
+			if err != nil {
+				return err
+			}
+			if asset != nil && asset.Type == core.AssetTypeFolder {
+				return fmt.Errorf("%w: Asset %d ist ein Ordner", core.ErrInvalid, id)
+			}
+		}
+	}
+	return nil
+}
+
+func (s *DocumentService) validateRelationTargets(ctx context.Context, access core.UserAccess, editable core.DocumentEditable) error {
+	decoded := decodeEditableData(editable.Data)
+	var raws []any
+	if editable.Type == "core/relation" {
+		if value, ok := decoded["value"]; ok && value != nil {
+			raws = []any{value}
+		}
+	} else {
+		raws, _ = decoded["values"].([]any)
+	}
+	for _, raw := range raws {
+		target, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		targetType, _ := target["type"].(string)
+		id := referenceIDValue(target["id"])
+		if id < 1 {
+			continue
+		}
+		switch targetType {
+		case core.RelationTargetDocument:
+			document, err := s.documents.Get(ctx, id)
+			if err != nil {
+				return err
+			}
+			if document != nil {
+				if document.Type == core.DocumentTypeFolder {
+					return fmt.Errorf("%w: Relation-Ziel ist ein Ordner", core.ErrInvalid)
+				}
+				if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+					return err
+				}
+			}
+		case core.RelationTargetAsset:
+			if s.brickAssets == nil {
+				continue
+			}
+			asset, err := s.brickAssets.Get(ctx, access, id)
+			if err != nil {
+				return err
+			}
+			if asset != nil && asset.Type == core.AssetTypeFolder {
+				return fmt.Errorf("%w: Relation-Ziel ist ein Ordner", core.ErrInvalid)
+			}
+		case core.RelationTargetObject:
+			if s.brickObjects == nil {
+				continue
+			}
+			object, err := s.brickObjects.Get(ctx, access, id)
+			if err != nil {
+				return err
+			}
+			if object != nil && object.Type == core.ObjectTypeFolder {
+				return fmt.Errorf("%w: Relation-Ziel ist ein Ordner", core.ErrInvalid)
+			}
+		case "":
+			continue
+		default:
+			return fmt.Errorf("%w: unbekannter Relationstyp %q", core.ErrInvalid, targetType)
+		}
+	}
+	return nil
+}
+
+func decodeEditableData(data json.RawMessage) map[string]any {
+	decoded := map[string]any{}
+	decoder := json.NewDecoder(bytes.NewReader(normalizeEditableData(data)))
+	decoder.UseNumber()
+	if err := decoder.Decode(&decoded); err != nil {
+		return decoded
+	}
+	return decoded
+}
+
+func editableReferenceID(data json.RawMessage, key string) int64 {
+	return referenceIDValue(decodeEditableData(data)[key])
+}
+
+func referenceIDValue(raw any) int64 {
+	switch typed := raw.(type) {
+	case json.Number:
+		id, err := typed.Int64()
+		if err == nil {
+			return id
+		}
+	case float64:
+		return int64(typed)
+	case int64:
+		return typed
+	case string:
+		id, _ := strconv.ParseInt(strings.TrimSpace(typed), 10, 64)
+		return id
+	}
+	return 0
+}
+
 func (s *DocumentService) validateBrickSettings(ctx context.Context, access core.UserAccess, editables []core.DocumentEditable) error {
 	if s.bricks == nil {
 		return nil
+	}
+	if err := s.validateFlatReferences(ctx, access, editables); err != nil {
+		return err
 	}
 	for _, editable := range editables {
 		if !strings.HasPrefix(editable.Name, "areas:") {

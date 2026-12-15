@@ -424,13 +424,13 @@ func (q *Queries) DependencyDocumentLinks(ctx context.Context, arg DependencyDoc
 const dependencyRequiredByEditables = `-- name: DependencyRequiredByEditables :many
 SELECT DISTINCT d.id, d.path, e.name FROM documents d
 JOIN document_editables e ON e.document_id = d.id
-WHERE e.type = 'image' AND e.data ->> 'asset_id' = $1::text
-   OR (e.data ? 'asset_ids' AND e.data -> 'asset_ids' ? $1::text)
+WHERE e.type = 'image' AND (e.data ->> 'asset_id' = $1::text
+   OR (jsonb_typeof(e.data -> 'asset_ids') = 'array' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(e.data -> 'asset_ids') AS aid WHERE aid = $1::text)))
 UNION
 SELECT DISTINCT d.id, d.path, e.name FROM documents d
 JOIN document_editables_draft e ON e.document_id = d.id
-WHERE e.type = 'image' AND e.data ->> 'asset_id' = $1::text
-   OR (e.data ? 'asset_ids' AND e.data -> 'asset_ids' ? $1::text)
+WHERE e.type = 'image' AND (e.data ->> 'asset_id' = $1::text
+   OR (jsonb_typeof(e.data -> 'asset_ids') = 'array' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(e.data -> 'asset_ids') AS aid WHERE aid = $1::text)))
 `
 
 type DependencyRequiredByEditablesRow struct {

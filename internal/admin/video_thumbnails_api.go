@@ -231,8 +231,7 @@ func apiListAssetVideoRenditions(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		configName := chi.URLParam(r, "config")
-		renditions, err := state.VideoThumbnails.Renditions(r.Context(), id, configName)
-		_ = access
+		renditions, err := state.VideoThumbnails.Renditions(r.Context(), access, id, configName)
 		if err != nil {
 			respondError(w, r, err)
 			return

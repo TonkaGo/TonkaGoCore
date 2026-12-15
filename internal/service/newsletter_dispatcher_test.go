@@ -14,7 +14,7 @@ func TestDrainNewsletterRoundStopsOnEmptyQueue(t *testing.T) {
 		calls++
 		return calls < 3, nil
 	}
-	sent, err := drainNewsletterRound(context.Background(), process)
+	sent, err := DrainNewsletterRound(context.Background(), process)
 	if err != nil || sent != 2 || calls != 3 {
 		t.Fatalf("sent = %d, calls = %d, err = %v", sent, calls, err)
 	}
@@ -26,7 +26,7 @@ func TestDrainNewsletterRoundReportsFirstError(t *testing.T) {
 		calls++
 		return true, errors.New("smtp down")
 	}
-	sent, err := drainNewsletterRound(context.Background(), process)
+	sent, err := DrainNewsletterRound(context.Background(), process)
 	if err == nil || sent != 0 || calls != 1 {
 		t.Fatalf("sent = %d, calls = %d, err = %v", sent, calls, err)
 	}
@@ -38,7 +38,7 @@ func TestDrainNewsletterRoundHonorsCap(t *testing.T) {
 		calls++
 		return true, nil
 	}
-	sent, err := drainNewsletterRound(context.Background(), process)
+	sent, err := DrainNewsletterRound(context.Background(), process)
 	if err != nil || sent != newsletterRoundCap || calls != newsletterRoundCap {
 		t.Fatalf("sent = %d, calls = %d, err = %v", sent, calls, err)
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/site"
 )
@@ -20,6 +21,8 @@ type bundleHost struct {
 	classes   *service.ClassService
 	mails     *service.MailService
 	documents *service.DocumentService
+	scheduler *jobs.Scheduler
+	jobs      *jobs.Manager
 }
 
 func (h *bundleHost) toCoreAccess(access bundle.Access) core.UserAccess {
@@ -237,6 +240,17 @@ func (h *bundleHost) Classes(ctx context.Context) ([]bundle.ClassInfo, error) {
 		classes = append(classes, bundle.ClassInfo{Key: class.Key, Name: class.Name})
 	}
 	return classes, nil
+}
+
+func (h *bundleHost) Scheduler() *jobs.Scheduler {
+	return h.scheduler
+}
+
+func (h *bundleHost) Jobs() []jobs.Job {
+	if h.jobs == nil {
+		return nil
+	}
+	return h.jobs.List()
 }
 
 func (h *bundleHost) SendMail(ctx context.Context, message site.EmailMessage) (site.EmailReceipt, error) {

@@ -164,6 +164,12 @@ func apiWorkflowTransition(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		// Persisting a transition is a write: viewers may read the
+		// state but only save-right holders move the workflow.
+		if !access.IsAdmin && !access.Allows(core.ElementType(kind), path, core.RightSave) {
+			respondError(w, r, core.ErrForbidden)
+			return
+		}
 		var body struct {
 			To string `json:"to"`
 		}

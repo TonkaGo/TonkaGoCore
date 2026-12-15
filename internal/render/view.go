@@ -1364,7 +1364,10 @@ func (v *DocumentView) translate(key string, domains ...string) (string, error) 
 		}
 	}
 	if v.recordTranslation == nil {
-		return "", fmt.Errorf("translation recorder unavailable")
+		// No recorder wired (anonymous public rendering): fall back
+		// to the key text instead of failing the render; recording
+		// missing keys stays an authenticated-preview feature.
+		return v.markTranslation(key, key), nil
 	}
 	language := v.languageSupport.DefaultLanguage
 	if language == "" {
