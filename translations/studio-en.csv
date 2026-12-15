@@ -1342,3 +1342,7 @@ studio;settings.cronjobs_run_now;Run now
 studio;settings.cronjobs_refresh;Refresh
 studio;settings.cronjobs_empty;No cron jobs registered.
 studio;settings.cronjobs_running;Running
+studio;settings.cronjobs_logs;Log console
+studio;settings.cronjobs_logs_empty;No log entries yet.
+studio;settings.cronjobs_pause;Pause
+studio;settings.cronjobs_resume;Resume

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -206,6 +207,33 @@ func scheduleVisible(state *service.AppState, access core.UserAccess, bundleKey 
 		}
 	}
 	return true
+}
+
+// apiListScheduleLogs returns the scheduler debug log (newest first),
+// filtered by the same bundle visibility as the schedule list.
+func apiListScheduleLogs(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.Scheduler == nil {
+			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Scheduler ist nicht aktiv.", nil)
+			return
+		}
+		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		entries := state.Scheduler.Logs(limit)
+		if !access.IsAdmin {
+			visible := make([]jobs.LogEntry, 0, len(entries))
+			for _, entry := range entries {
+				if scheduleVisible(state, access, entry.Bundle) {
+					visible = append(visible, entry)
+				}
+			}
+			entries = visible
+		}
+		writeJSON(w, http.StatusOK, entries)
+	}
 }
 
 // apiListJobs returns the current job list.
