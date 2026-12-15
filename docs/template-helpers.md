@@ -120,6 +120,54 @@ Custom entries win over built-in helpers on name collisions. Helpers
 are plain Go functions in the project repository; keep them free of
 studio/core internals and unit-test them in the project.
 
+## Relations and placed bricks in templates
+
+Relation editables render **no markup of their own** (no backend
+link list — only the editmode placeholder). Templates resolve the
+targets themselves:
+
+```gotemplate
+{{/* single relation: direct access, no loop needed */}}
+{{ with .Doc.Editable.Relation "teaser" }}
+  <a href="{{ .Path }}">{{ .Label }}</a>
+{{ end }}
+
+{{/* multiple relations: loop the resolved targets */}}
+<ul>
+  {{ range .Doc.Editable.Relations "links" }}
+    <li><a href="{{ .Path }}">{{ .Label }}</a> ({{ .Type }} #{{ .ID }})</li>
+  {{ end }}
+</ul>
+```
+
+Each `TemplateReference` carries `Type`, `ID`, `Key`, `Path`,
+`Label`, `Published` plus the resolved payload of its kind
+(`Document`/`Asset`/`Object`, e.g. `.Document.SeoTitle`,
+`.Asset.Path`, `.Object.Data.title`). Missing or folder targets are
+skipped. The same access exists inside bricks via
+`.Doc.Editable.Relation(s)` on the brick field.
+
+Placed bricks are addressable by id or per area:
+
+```gotemplate
+{{ $brick := .Doc.BrickByID "b1797262746333607" }}
+{{ $brick.Type }} {{ $brick.Data.folder_id }}
+{{ range .Doc.Bricks "content" }}…{{ end }}
+```
+
+Assets resolve by id and path (same published/reference gating as
+thumbnails on the public path, caller rights in previews):
+
+```gotemplate
+{{ $asset := .Doc.Asset.ByID 42 }} {{ $asset.Path }}
+{{ $hero := .Doc.Asset.ByPath "/Demo Gallery/hero.jpg" }}
+```
+
+Listings paginate/filter where it matters: `.Doc.Object.List`
+accepts `page`/`per_page`/`order` and field conditions,
+`.Doc.Document.Children/Descendants` and `.Doc.Asset.Children/
+Descendants` take type filters (results are capped).
+
 ## Page controllers (project-owned)
 
 Controllers provide data and protected form handling per page
@@ -144,6 +192,12 @@ tonkago.Run(os.Args[1:], os.Stdout,
   helpers (create/publish objects, send mail, manage consents —
   see the `site` package contract). It returns field errors for
   redisplay or a local redirect with a one-time flash message.
+- Both requests carry the page's configured values: `Editables`
+  (decoded editable data by name) and `Bricks` (placed bricks with
+  area, type and data) — helpers `Editable(name)` / `Brick(id)`
+  included. Use them for redirects or custom logic driven by the
+  values editors configured in the page (settings, relations,
+  asset selections).
 
 The skeleton ships working examples (contact form, newsletter signup,
 shop pages) — copy their wiring instead of re-inventing it.

@@ -14,6 +14,39 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Template-Relations-API + Controller-Editables + `max_items` (diese Sitzung):**
+  Backend-Linkliste für `core/relation(s)` entfernt (öffentlich
+  rendern sie nichts mehr; Templates loopen selbst): neu
+  `.Doc.Editable.Relation(name)` (direkter Zugriff ohne Loop) und
+  `.Relations(name)` (aufgelöste `TemplateReference`-Liste mit
+  `Document`/`Asset`/`Object`-Payload), auch in Bricks. Neu
+  `.Doc.BrickByID(id)`/`.Doc.Bricks(area)` (platzierte Bricks mit
+  Daten für Custom-Logik/Weiterleitungen), `.Doc.Asset.ByID/.ByPath`
+  (Service `AssetService.GetByPath`, öffentlich publik-referenz-
+  gefiltert, Vorschau mit Caller-Rechten) — analog zu den
+  bestehenden `.Doc.Document.ByID/ByPath/Children/Descendants`,
+  `.Doc.Object.List` (Pagination/Filter/Order) und
+  `.Doc.Asset.Children/Descendants` (Cap 1000). Page-/Form-
+  Controller erhalten `Editables` (dekodierte Editable-Daten per
+  Name) und `Bricks` (`site.BrickInstance`) auf ihren Requests
+  (inkl. Helfern `Editable(name)`/`Brick(id)`; Verdrahtung in
+  Web-Render, Form-Endpoint und beiden Preview-Pfaden).
+  **`max_items`-Setting** für die Token-Listen-Komponente:
+  Feldschema (`max_items` nur für relations/assets,
+  Parser-Validierung), Validatoren (relations/assets +
+  Brick-`assetlist`) erzwingen das Limit serverseitig,
+  Klassen-Editor zeigt ein Zahlenfeld (nur relations/assets)
+  inkl. Feldsammlungs-Roundtrip; Studio-Komponente
+  `TokenListField` (Drag&Drop-Sortierung + Pfeile + Löschen +
+  „+ Hinzufügen“) wird von Assetlist-, Element-, Ordner- und
+  allen ReferenceInput-Feldern (einzeln per Cap 1) genutzt;
+  Relations-Editables im Seiten-Editor sortieren jetzt per
+  Drag&Drop (Chips). Live verifiziert: `/ssr-test` ohne
+  Backend-Relationsliste, Slider + Renderlet weiter intakt.
+  Commits: Core `efc66b5`, Studio `e6a15a6`, Meta `c903c9c`
+  (+ AGENTS-Folgecommit). Offen: Objekt-Grid-SQL-Pagination,
+  Video-Retry-Attempts-Zähler, Lifecycle-/Entry-Point-Audit-Pässe,
+  Core-i18n-Error-Codes (262 Meldungen).
 - **Slider als Settings-Brick + `assetlist`-Setting (diese Sitzung):**
   Der Slider konfiguriert sich jetzt über die Brick-Einstellungen
   (Zahnrad-Modal) statt über Inline-Felder: `folder_id`
