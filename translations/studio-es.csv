@@ -1346,3 +1346,6 @@ studio;settings.cronjobs_logs;Consola de logs
 studio;settings.cronjobs_logs_empty;Sin entradas de registro todavía.
 studio;settings.cronjobs_pause;Pausa
 studio;settings.cronjobs_resume;Reanudar
+studio;selector.max_items_reached;Máximo de {max} entradas alcanzado.
+studio;schema.max_items;Máx. entradas
+studio;schema.max_items_hint;0 = ilimitado

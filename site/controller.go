@@ -17,6 +17,38 @@ type PageRequest struct {
 	Preview    bool
 	Query      url.Values
 	Objects    ObjectReader
+	// Editables holds the decoded editable data of the rendered
+	// document by name (JSON numbers preserved; areas included as
+	// their decoded maps).
+	Editables map[string]any
+	// Bricks lists the placed area bricks in order (area, id, type
+	// and decoded data incl. settings) for custom logic such as
+	// redirects based on configured brick values.
+	Bricks []BrickInstance
+}
+
+// BrickInstance is one placed area brick of the rendered document.
+type BrickInstance struct {
+	ID   string
+	Type string
+	Area string
+	Data map[string]any
+}
+
+// Editable returns the decoded data of one editable by name.
+func (r PageRequest) Editable(name string) (any, bool) {
+	value, ok := r.Editables[name]
+	return value, ok
+}
+
+// Brick returns the placed brick with the given id.
+func (r PageRequest) Brick(id string) (BrickInstance, bool) {
+	for _, brick := range r.Bricks {
+		if brick.ID == id {
+			return brick, true
+		}
+	}
+	return BrickInstance{}, false
 }
 
 // PageController provides values under .Controller in the page template.
@@ -33,6 +65,26 @@ type FormRequest struct {
 	Objects     FormObjects
 	Email       EmailSender
 	Newsletter  NewsletterSubscriber
+	// Editables and Bricks carry the page's configured values (see
+	// PageRequest) so form logic can branch on them.
+	Editables map[string]any
+	Bricks    []BrickInstance
+}
+
+// Editable returns the decoded data of one editable by name.
+func (r FormRequest) Editable(name string) (any, bool) {
+	value, ok := r.Editables[name]
+	return value, ok
+}
+
+// Brick returns the placed brick with the given id.
+func (r FormRequest) Brick(id string) (BrickInstance, bool) {
+	for _, brick := range r.Bricks {
+		if brick.ID == id {
+			return brick, true
+		}
+	}
+	return BrickInstance{}, false
 }
 
 // FormResult either returns field errors for redisplay or a local redirect.

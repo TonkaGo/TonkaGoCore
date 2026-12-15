@@ -14,6 +14,12 @@ func validateSelectorFilters(field core.BrickField) error {
 	if field.Recursive && field.Type != "asset_folder" {
 		return fmt.Errorf("recursive requires an asset folder setting")
 	}
+	if field.MaxItems < 0 {
+		return fmt.Errorf("max_items must be >= 0")
+	}
+	if field.MaxItems > 0 && field.Type != "assetlist" && field.Type != "relations" {
+		return fmt.Errorf("max_items requires a multi-value field")
+	}
 	if !element && (len(field.Allowed) > 0 || len(field.AllowedDocumentTypes) > 0 || len(field.AllowedObjectTypes) > 0 || len(field.AllowedClasses) > 0) {
 		return fmt.Errorf("element filters require an element setting")
 	}

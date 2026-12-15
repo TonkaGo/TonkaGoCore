@@ -79,7 +79,10 @@ type FieldDefinition struct {
 	TitleKey   string `json:"title_key,omitempty"`   // optional translations-table key
 	Tooltip    string `json:"tooltip,omitempty"`     // hint text under the field
 	TooltipKey string `json:"tooltip_key,omitempty"` // optional translations-table key
-	Width      string `json:"width,omitempty"`       // "" | "half" | "third" (form layout)
+	// MaxItems caps multi-value reference fields (relations/assets);
+	// 0/unset means unlimited. Single fields are capped at 1 by shape.
+	MaxItems int    `json:"max_items,omitempty"`
+	Width    string `json:"width,omitempty"` // "" | "half" | "third" (form layout)
 }
 
 // LayoutNode arranges class fields in the object editor without nesting
@@ -339,7 +342,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 	if err := ensureKnownKeys(object, []string{
 		"name", "type", "required", "localized", "options", "options_provider", "allowed_classes", "allowed",
 		"allowed_asset_types", "allowed_document_types",
-		"title", "title_key", "tooltip", "tooltip_key", "width",
+		"title", "title_key", "tooltip", "tooltip_key", "width", "max_items",
 	}, context); err != nil {
 		return FieldDefinition{}, err
 	}
@@ -495,6 +498,28 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 			return FieldDefinition{}, invalidProperty(context+".width", "must be half or third")
 		}
 	}
+	maxItems := 0
+	if value, present := object["max_items"]; present {
+		var parsed int64
+		switch typed := value.(type) {
+		case json.Number:
+			parsed, err = typed.Int64()
+			if err != nil {
+				return FieldDefinition{}, invalidProperty(context+".max_items", "must be an integer")
+			}
+		case float64:
+			parsed = int64(typed)
+		default:
+			return FieldDefinition{}, invalidProperty(context+".max_items", "must be an integer")
+		}
+		if parsed < 0 {
+			return FieldDefinition{}, invalidProperty(context+".max_items", "must be >= 0")
+		}
+		if parsed > 0 && fieldType != FieldRelations && fieldType != FieldAssets {
+			return FieldDefinition{}, invalidProperty(context+".max_items", "only relations/assets fields can limit items")
+		}
+		maxItems = int(parsed)
+	}
 
 	return FieldDefinition{
 		Name:                 name,
@@ -512,6 +537,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		Tooltip:              tooltip,
 		TooltipKey:           tooltipKey,
 		Width:                width,
+		MaxItems:             maxItems,
 	}, nil
 }
 

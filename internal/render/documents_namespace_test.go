@@ -82,14 +82,25 @@ func TestSnippetResolverRendersTargetAndDegrades(t *testing.T) {
 	}
 }
 
-func TestRelationEditableRendersResolvedLink(t *testing.T) {
+func TestRelationEditableTemplateAccess(t *testing.T) {
 	types, err := editablesLoader.LoadEditables("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	view := NewDocumentView(context.Background(), editableRows(row("rel", "core/relation", map[string]any{
-		"value": map[string]any{"type": "document", "id": 2},
-	})), nil, types, func(id, preset string) string {
+	view := NewDocumentView(context.Background(), editableRows(
+		row("rel", "core/relation", map[string]any{
+			"value": map[string]any{"type": "document", "id": 2},
+		}),
+		row("rels", "core/relations", map[string]any{
+			"values": []any{
+				map[string]any{"type": "document", "id": 2},
+				map[string]any{"type": "asset", "id": 7},
+			},
+		}),
+		row("areas:content", "block", map[string]any{"bricks": []any{
+			map[string]any{"id": "b1", "type": "slider", "data": map[string]any{"folder_id": "15"}},
+		}}),
+	), nil, types, func(id, preset string) string {
 		return "/asset/" + id
 	}, false, nil)
 	view.SetDocumentLookup(func(_ context.Context, id int64) (*core.Document, error) {
@@ -98,8 +109,47 @@ func TestRelationEditableRendersResolvedLink(t *testing.T) {
 		}
 		return nil, nil
 	})
-	got := string(view.custom("core/relation", "rel"))
-	if !strings.Contains(got, `href="/about"`) || !strings.Contains(got, ">Über uns<") {
-		t.Fatalf("relation render = %q, want resolved document link", got)
+	view.SetAssetLookup(func(_ context.Context, id int64) (*core.Asset, error) {
+		if id == 7 {
+			return &core.Asset{ID: 7, Filename: "x.jpg", Path: "/x.jpg", Type: core.AssetTypeImage}, nil
+		}
+		return nil, nil
+	})
+	view.SetAssetByPath(func(_ context.Context, path string) (*core.Asset, error) {
+		if path == "/x.jpg" {
+			return &core.Asset{ID: 7, Filename: "x.jpg", Path: "/x.jpg", Type: core.AssetTypeImage}, nil
+		}
+		return nil, nil
+	})
+	// The backend no longer renders a relation link list publicly.
+	if got := strings.TrimSpace(string(view.custom("core/relation", "rel"))); got != "" {
+		t.Fatalf("relation public render = %q, want empty", got)
+	}
+	if got := strings.TrimSpace(string(view.custom("core/relations", "rels"))); got != "" {
+		t.Fatalf("relations public render = %q, want empty", got)
+	}
+	// Single relation: direct access without a loop.
+	ref, err := view.Editable().Relation("rel")
+	if err != nil || ref == nil || ref.Path != "/about" || ref.Label != "Über uns" || ref.Document == nil {
+		t.Fatalf("Relation() = %+v, %v", ref, err)
+	}
+	// Multiple relations: loopable resolved targets.
+	refs, err := view.Editable().Relations("rels")
+	if err != nil || len(refs) != 2 || refs[0].Type != "document" || refs[1].Type != "asset" || refs[1].Asset == nil {
+		t.Fatalf("Relations() = %+v, %v", refs, err)
+	}
+	// Placed bricks are addressable by id for custom logic.
+	brick, err := view.BrickByID("b1")
+	if err != nil || brick == nil || brick.Type != "slider" || brick.Area != "content" || brick.Data["folder_id"] != "15" {
+		t.Fatalf("BrickByID() = %+v, %v", brick, err)
+	}
+	// Assets resolve by id and by path.
+	asset, err := view.Asset().ByID(7)
+	if err != nil || asset == nil || asset.Path != "/x.jpg" {
+		t.Fatalf("Asset.ByID() = %+v, %v", asset, err)
+	}
+	byPath, err := view.Asset().ByPath("/x.jpg")
+	if err != nil || byPath == nil || byPath.ID != 7 {
+		t.Fatalf("Asset.ByPath() = %+v, %v", byPath, err)
 	}
 }
