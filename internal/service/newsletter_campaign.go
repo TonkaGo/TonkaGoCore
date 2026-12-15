@@ -28,10 +28,17 @@ type NewsletterCampaignService struct {
 	mails    *MailService
 	sites    newsletterSiteLookup
 	queue    newsletterCampaignQueue
+	objects  *ObjectService
 }
 
 func NewNewsletterCampaignService(selector *NewsletterRecipientSelector, mails *MailService, sites newsletterSiteLookup, queue newsletterCampaignQueue) *NewsletterCampaignService {
 	return &NewsletterCampaignService{selector: selector, mails: mails, sites: sites, queue: queue}
+}
+
+// SetObjects enables campaign mirror objects (newsletter_campaign
+// class); nil keeps mirroring disabled.
+func (s *NewsletterCampaignService) SetObjects(objects *ObjectService) {
+	s.objects = objects
 }
 
 // Start renders every selected recipient before atomically starting the queue.
@@ -147,6 +154,7 @@ func (s *NewsletterCampaignService) Start(ctx context.Context, access core.UserA
 	if err != nil {
 		return 0, preview, fmt.Errorf("start newsletter campaign: %w", err)
 	}
+	mirrorCampaignCreate(ctx, s.objects, campaign, document, from, snapshots)
 	return campaign, preview, nil
 }
 

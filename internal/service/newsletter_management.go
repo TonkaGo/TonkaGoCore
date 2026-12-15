@@ -21,10 +21,17 @@ type newsletterManagementStore interface {
 type NewsletterManagement struct {
 	queue     newsletterManagementStore
 	documents newsletterDocumentLookup
+	objects   *ObjectService
 }
 
 func NewNewsletterManagement(queue newsletterManagementStore, documents newsletterDocumentLookup) *NewsletterManagement {
 	return &NewsletterManagement{queue: queue, documents: documents}
+}
+
+// SetObjects enables campaign mirror objects (newsletter_campaign
+// class) and mirror id enrichment; nil keeps mirroring disabled.
+func (s *NewsletterManagement) SetObjects(objects *ObjectService) {
+	s.objects = objects
 }
 
 // Campaign authorizes every recipient before returning any campaign details.
@@ -57,6 +64,8 @@ func (s *NewsletterManagement) campaign(ctx context.Context, access core.UserAcc
 		return nil, core.ErrNotFound
 	}
 	if access.IsAdmin {
+		s.enrichMirrorID(ctx, access, campaign)
+		syncCampaignMirror(ctx, s.objects, access, access.UserID, campaign)
 		return campaign, nil
 	}
 	if campaign.DocumentID == nil || len(campaign.Deliveries) == 0 {
@@ -139,6 +148,9 @@ func (s *NewsletterManagement) Pause(ctx context.Context, access core.UserAccess
 	if !changed {
 		return fmt.Errorf("%w: newsletter campaign cannot be paused", core.ErrConflict)
 	}
+	if _, err := s.campaignSummary(ctx, access, id); err != nil {
+		return fmt.Errorf("reload paused campaign: %w", err)
+	}
 	return nil
 }
 
@@ -152,6 +164,9 @@ func (s *NewsletterManagement) Resume(ctx context.Context, access core.UserAcces
 	}
 	if !changed {
 		return fmt.Errorf("%w: newsletter campaign cannot be resumed", core.ErrConflict)
+	}
+	if _, err := s.campaignSummary(ctx, access, id); err != nil {
+		return fmt.Errorf("reload resumed campaign: %w", err)
 	}
 	return nil
 }
