@@ -1329,3 +1329,4 @@ studio;objects.export_published;Published
 studio;documents.relation_add;Add element
 studio;documents.relation_move_up;Move up
 studio;documents.relation_move_down;Move down
+studio;selectoptions.key_hint;Lowercase letters, digits and underscores, e.g. shop_providers.

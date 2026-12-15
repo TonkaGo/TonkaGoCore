@@ -1329,3 +1329,4 @@ studio;objects.export_published;Pubblicato
 studio;documents.relation_add;Aggiungi elemento
 studio;documents.relation_move_up;Su
 studio;documents.relation_move_down;Giù
+studio;selectoptions.key_hint;Lettere minuscole, cifre e trattini bassi, es. shop_providers.

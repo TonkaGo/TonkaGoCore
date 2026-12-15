@@ -1329,3 +1329,4 @@ studio;objects.export_published;Publicado
 studio;documents.relation_add;Añadir elemento
 studio;documents.relation_move_up;Subir
 studio;documents.relation_move_down;Bajar
+studio;selectoptions.key_hint;Minúsculas, dígitos y guiones bajos, ej. shop_providers.
