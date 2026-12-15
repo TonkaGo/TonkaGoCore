@@ -22,6 +22,14 @@ type User struct {
 	// plugin/module entries) this user pinned to the left icon rail,
 	// in display order. Visibility still follows the user's rights.
 	RailPinned []string
+	// OpenTabs is the user's persisted studio tab list (kind/ref/
+	// title in display order) restored after a reload when
+	// PersistTabs is on.
+	OpenTabs []StoredTab
+	// ActiveTab is the persisted active studio tab key.
+	ActiveTab string
+	// PersistTabs opts into restoring open studio tabs after reload.
+	PersistTabs bool
 	// TwoFAEmailEnabled opts the user into the email-code second
 	// factor at password login.
 	TwoFAEmailEnabled bool
@@ -43,6 +51,27 @@ func RailPinnedJSON(keys []string) json.RawMessage {
 	data, err := json.Marshal(keys)
 	if err != nil {
 		return json.RawMessage("[]")
+	}
+	return data
+}
+
+// StoredTab is one persisted studio tab (kind/ref/title as the
+// workspace tabs store serializes them; ref stays raw JSON).
+type StoredTab struct {
+	Kind  string          `json:"kind"`
+	Ref   json.RawMessage `json:"ref"`
+	Title string          `json:"title"`
+}
+
+// OpenTabsJSON renders the persisted tab state for storage
+// ({"tabs":[...],"active":"kind:ref"}).
+func OpenTabsJSON(tabs []StoredTab, active string) json.RawMessage {
+	if tabs == nil {
+		tabs = []StoredTab{}
+	}
+	data, err := json.Marshal(map[string]any{"tabs": tabs, "active": active})
+	if err != nil {
+		return json.RawMessage(`{"tabs":[],"active":""}`)
 	}
 	return data
 }

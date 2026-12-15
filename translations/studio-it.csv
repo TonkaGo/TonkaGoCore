@@ -888,7 +888,7 @@ studio;settings.redirect_unknown_domains;Reindirizza i domini sconosciuti al dom
 studio;settings.save_website;Salva sito web
 studio;settings.saved;Impostazioni salvate.
 studio;settings.section_localization;Localizzazione & internazionalizzazione
-studio;settings.section_versions;Documenti — versioni
+studio;settings.section_versions;Versioni
 studio;settings.section_website;Sito web — sito predefinito
 studio;settings.sites_hint;Gli altri siti conservano i propri domini e le proprie pagine di errore. La pagina di errore si può impostare anche tramite la selezione del documento nella struttura delle pagine.
 studio;settings.source_env;Ambiente (ENV)
@@ -1350,3 +1350,8 @@ studio;selector.max_items_reached;Massimo di {max} voci raggiunto.
 studio;schema.max_items;Voci max.
 studio;schema.max_items_hint;0 = illimitato
 studio;collections.no_collections;Nessuna raccolta di campi definita.
+studio;profile.persist_tabs;Salva schede
+studio;profile.persist_tabs_hint;Ripristina le schede aperte dopo il ricaricamento
+studio;profile.persist_tabs_on;Le schede verranno ripristinate dopo il ricaricamento.
+studio;profile.persist_tabs_off;Le schede non verranno ripristinate dopo il ricaricamento.
+studio;documents.save_and_publish;Salva e pubblica

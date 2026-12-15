@@ -165,6 +165,24 @@ func (r *Users) SetRailPinned(ctx context.Context, id int64, pinned []string) er
 	return nil
 }
 
+// SetOpenTabs stores the user's persisted studio tabs (ordered
+// list plus active key) and the persist switch; ErrNotFound when
+// the user is missing.
+func (r *Users) SetOpenTabs(ctx context.Context, id int64, tabs []core.StoredTab, active string, persist bool) error {
+	affected, err := r.queries.SetUserOpenTabs(ctx, sqlc.SetUserOpenTabsParams{
+		ID:          id,
+		OpenTabs:    core.OpenTabsJSON(tabs, active),
+		PersistTabs: persist,
+	})
+	if err != nil {
+		return mapError(err)
+	}
+	if affected == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
 // SetPerspective stores the user's default studio area;
 // ErrNotFound when the user is missing.
 func (r *Users) SetPerspective(ctx context.Context, id int64, perspective string) error {
@@ -194,6 +212,21 @@ func mapUser(row sqlc.User) core.User {
 	if railPinned == nil {
 		railPinned = []string{}
 	}
+	var openTabs []core.StoredTab
+	var activeTab string
+	if len(row.OpenTabs) > 0 {
+		var stored struct {
+			Tabs   []core.StoredTab `json:"tabs"`
+			Active string           `json:"active"`
+		}
+		if err := json.Unmarshal(row.OpenTabs, &stored); err == nil {
+			openTabs = stored.Tabs
+			activeTab = stored.Active
+		}
+	}
+	if openTabs == nil {
+		openTabs = []core.StoredTab{}
+	}
 	return core.User{
 		ID:                    row.ID,
 		Username:              row.Username,
@@ -205,6 +238,9 @@ func mapUser(row sqlc.User) core.User {
 		Active:                row.Active,
 		Perspective:           row.Perspective,
 		RailPinned:            railPinned,
+		OpenTabs:              openTabs,
+		ActiveTab:             activeTab,
+		PersistTabs:           row.PersistTabs,
 		TwoFAEmailEnabled:     row.TwofaEmailEnabled,
 		PasswordLoginDisabled: row.PasswordLoginDisabled,
 		LastLoginAt:           lastLogin,

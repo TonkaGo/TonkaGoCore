@@ -888,7 +888,7 @@ studio;settings.redirect_unknown_domains;Redirect unknown domains to the main do
 studio;settings.save_website;Save website
 studio;settings.saved;Settings saved.
 studio;settings.section_localization;Localization & internationalization
-studio;settings.section_versions;Documents — versions
+studio;settings.section_versions;Versions
 studio;settings.section_website;Website — default site
 studio;settings.sites_hint;The remaining sites keep their own domains and error pages. The error page can also be set via document selection in the page tree.
 studio;settings.source_env;Environment (ENV)
@@ -1350,3 +1350,8 @@ studio;selector.max_items_reached;Maximum of {max} entries reached.
 studio;schema.max_items;Max. entries
 studio;schema.max_items_hint;0 = unlimited
 studio;collections.no_collections;No field collections defined yet.
+studio;profile.persist_tabs;Save tabs
+studio;profile.persist_tabs_hint;Restore open tabs after reload
+studio;profile.persist_tabs_on;Tabs will be restored after reload.
+studio;profile.persist_tabs_off;Tabs will not be restored after reload.
+studio;documents.save_and_publish;Save & Publish

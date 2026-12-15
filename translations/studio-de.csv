@@ -888,7 +888,7 @@ studio;settings.redirect_unknown_domains;Unbekannte Domains auf die Hauptdomain 
 studio;settings.save_website;Website speichern
 studio;settings.saved;Einstellungen gespeichert.
 studio;settings.section_localization;Lokalisierung & Internationalisierung
-studio;settings.section_versions;Dokumente – Versionen
+studio;settings.section_versions;Versionen
 studio;settings.section_website;Website – Standard-Site
 studio;settings.sites_hint;Die übrigen Sites behalten ihre eigenen Domains und Fehlerseiten. Die Fehlerseite lässt sich auch per Dokumentauswahl im Seitenbaum setzen.
 studio;settings.source_env;Umgebung (ENV)
@@ -1350,3 +1350,8 @@ studio;selector.max_items_reached;Maximum von {max} Einträgen erreicht.
 studio;schema.max_items;Max. Einträge
 studio;schema.max_items_hint;0 = unbegrenzt
 studio;collections.no_collections;Noch keine Feldsammlungen definiert.
+studio;profile.persist_tabs;Tabs speichern
+studio;profile.persist_tabs_hint;Offene Tabs bleiben nach dem Neuladen erhalten
+studio;profile.persist_tabs_on;Tabs werden nach dem Neuladen wiederhergestellt.
+studio;profile.persist_tabs_off;Tabs werden nach dem Neuladen nicht wiederhergestellt.
+studio;documents.save_and_publish;Speichern & Veröffentlichen

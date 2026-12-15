@@ -529,6 +529,8 @@ type User struct {
 	RailPinned            []byte
 	TwofaEmailEnabled     bool
 	PasswordLoginDisabled bool
+	OpenTabs              []byte
+	PersistTabs           bool
 }
 
 type UserRole struct {
