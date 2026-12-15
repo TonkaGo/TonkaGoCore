@@ -132,14 +132,14 @@ func TestTranslationNamespaceInPageAndBrickTemplates(t *testing.T) {
 func TestObjectLocalizedFallsBackForDisplay(t *testing.T) {
 	view := testView(t, nil, false)
 	view.SetLanguageSupport(supportFixture(false))
-	entry := entryOf(core.ObjectSummary{
+	entry := entryOf(context.Background(), core.ObjectSummary{
 		ID: 7, Key: "artikel", Path: "/artikel", ClassKey: "news", Published: true,
 		Data: mustJSON(t, map[string]any{
 			"title":   map[string]any{"de": "Hallo"},
 			"summary": map[string]any{"en": "English only", "de": ""},
 			"count":   float64(5),
 		}),
-	}, view.languageSupport)
+	}, view.languageSupport, nil, 0)
 
 	if got := entry.Localized("title"); got != "Hallo" {
 		t.Fatalf("title = %v, want Hallo (fallback)", got)

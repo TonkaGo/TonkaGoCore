@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -2342,4 +2343,69 @@ func containsString(list []string, needle string) bool {
 		}
 	}
 	return false
+}
+
+// ResolveSourcedSelects replaces stored object IDs of
+// class-sourced select fields with the resolved object
+// summaries (published only, one level). Used by the render
+// layer so templates receive objects instead of bare IDs;
+// other values pass through unchanged.
+func (s *ObjectService) ResolveSourcedSelects(ctx context.Context, summary core.ObjectSummary, data map[string]any) map[string]any {
+	if s.classes == nil || s.selectOptions == nil {
+		return data
+	}
+	class, err := s.classes.GetByKey(ctx, summary.ClassKey)
+	if err != nil || class == nil {
+		return data
+	}
+	definition, err := ParsedDefinition(*class)
+	if err != nil {
+		return data
+	}
+	for _, field := range definition.Fields {
+		if field.OptionsProvider == "" {
+			continue
+		}
+		raw, ok := data[field.Name]
+		if !ok {
+			continue
+		}
+		svc, ok := s.selectOptions.(*SelectOptionService)
+		if !ok {
+			return data
+		}
+		list, err := svc.store.Get(ctx, field.OptionsProvider)
+		if err != nil || list == nil || list.SourceClassKey == "" {
+			continue
+		}
+		id, ok := sourcedSelectID(raw)
+		if !ok {
+			continue
+		}
+		resolved, err := s.ObjectForTemplate(ctx, &id, "")
+		if err != nil || resolved == nil {
+			continue
+		}
+		data[field.Name] = resolved
+	}
+	return data
+}
+
+func sourcedSelectID(value any) (int64, bool) {
+	switch v := value.(type) {
+	case float64:
+		id := int64(v)
+		return id, v == float64(id)
+	case json.Number:
+		id, err := v.Int64()
+		return id, err == nil
+	case string:
+		id, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		return id, err == nil
+	case int64:
+		return v, true
+	case int:
+		return int64(v), true
+	}
+	return 0, false
 }

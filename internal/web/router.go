@@ -660,6 +660,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 			entryData := map[string]any{}
 			_ = json.Unmarshal(summary.Data, &entryData)
 			subView := render.NewDocumentView(ctx, nil, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+			subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 			s.wirePublicLookups(subView)
 			subView.SetSnippetResolver(resolver)
 			html, err := s.Templates.Render("objects/"+summary.ClassKey+".html", map[string]any{"Object": entryData, "Data": entryData, "Doc": subView})
@@ -690,6 +691,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 			templateName = "site/pages/default.html"
 		}
 		subView := render.NewDocumentView(ctx, editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+		subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 		s.wirePublicLookups(subView)
 		subView.SetSnippetResolver(resolver)
 		subView.SetLanguageSupport(s.languageSupport(ctx, document.Language))
@@ -783,6 +785,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		return "", fmt.Errorf("site navigation: %w", err)
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
 	// No translation recorder on the public path: recording missing
 	// keys from anonymous renders would let request-derived keys
