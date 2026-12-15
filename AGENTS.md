@@ -14,6 +14,18 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Gesamttest-Runde (diese Sitzung):** Keine Fehler gefunden,
+  nichts zu beheben: Core gofmt leer, Unit-Tests + vet grün
+  (20 Pakete), golangci-lint 0 issues, volle DB-Suite auf
+  Throwaway-Postgres EXIT 0 (admin 121 s, service 155 s, store
+  65 s), Studio Typecheck + 170 Tests + Build grün (nur der
+  Chunk-Size-Hinweis >500 kB, kein Fehler), Skeleton Build/Vet/
+  Tests grün, Shop/Newsletter/AI vet+test grün, Live-Instanz auf
+  8080 healthz/admin/root 200, App-Container-Log (letzte 300
+  Zeilen) ohne ERROR/Panic. Einzige Reibung: `scripts/test-db.sh`
+  ohne Exec-Bit unter WSL/UNC → per `bash scripts/test-db.sh`
+  gestartet. Browser-Konsolenfehler sind von WSL aus nicht
+  prüfbar (CDP unerreichbar, s. u.).
 - **Größen-Analyse + Flaggen-Duplikat entfernt (diese Sitzung):**
   Analyse (nichts gelöscht): getrackte Repos sind klein (Core 5,3 MB,
   Studio 6,7 MB, Skeleton 0,2 MB) — das Gewicht liegt in den
