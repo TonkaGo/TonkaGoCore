@@ -22,7 +22,7 @@ func (q *Queries) DeleteFieldCollection(ctx context.Context, key string) (int64,
 }
 
 const getFieldCollection = `-- name: GetFieldCollection :one
-SELECT key, title, fields, updated_at FROM field_collections WHERE key = $1
+SELECT key, title, fields, updated_at, group_name, icon FROM field_collections WHERE key = $1
 `
 
 func (q *Queries) GetFieldCollection(ctx context.Context, key string) (FieldCollection, error) {
@@ -33,36 +33,48 @@ func (q *Queries) GetFieldCollection(ctx context.Context, key string) (FieldColl
 		&i.Title,
 		&i.Fields,
 		&i.UpdatedAt,
+		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }
 
 const insertFieldCollection = `-- name: InsertFieldCollection :one
-INSERT INTO field_collections (key, title, fields)
-VALUES ($1, $2, $3)
-RETURNING key, title, fields, updated_at
+INSERT INTO field_collections (key, title, fields, group_name, icon)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING key, title, fields, updated_at, group_name, icon
 `
 
 type InsertFieldCollectionParams struct {
-	Key    string
-	Title  string
-	Fields []byte
+	Key       string
+	Title     string
+	Fields    []byte
+	GroupName string
+	Icon      string
 }
 
 func (q *Queries) InsertFieldCollection(ctx context.Context, arg InsertFieldCollectionParams) (FieldCollection, error) {
-	row := q.db.QueryRow(ctx, insertFieldCollection, arg.Key, arg.Title, arg.Fields)
+	row := q.db.QueryRow(ctx, insertFieldCollection,
+		arg.Key,
+		arg.Title,
+		arg.Fields,
+		arg.GroupName,
+		arg.Icon,
+	)
 	var i FieldCollection
 	err := row.Scan(
 		&i.Key,
 		&i.Title,
 		&i.Fields,
 		&i.UpdatedAt,
+		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }
 
 const listFieldCollections = `-- name: ListFieldCollections :many
-SELECT key, title, fields, updated_at FROM field_collections ORDER BY key
+SELECT key, title, fields, updated_at, group_name, icon FROM field_collections ORDER BY key
 `
 
 func (q *Queries) ListFieldCollections(ctx context.Context) ([]FieldCollection, error) {
@@ -79,6 +91,8 @@ func (q *Queries) ListFieldCollections(ctx context.Context) ([]FieldCollection, 
 			&i.Title,
 			&i.Fields,
 			&i.UpdatedAt,
+			&i.GroupName,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -92,25 +106,35 @@ func (q *Queries) ListFieldCollections(ctx context.Context) ([]FieldCollection, 
 
 const updateFieldCollection = `-- name: UpdateFieldCollection :one
 UPDATE field_collections
-SET title = $2, fields = $3, updated_at = now()
+SET title = $2, fields = $3, group_name = $4, icon = $5, updated_at = now()
 WHERE key = $1
-RETURNING key, title, fields, updated_at
+RETURNING key, title, fields, updated_at, group_name, icon
 `
 
 type UpdateFieldCollectionParams struct {
-	Key    string
-	Title  string
-	Fields []byte
+	Key       string
+	Title     string
+	Fields    []byte
+	GroupName string
+	Icon      string
 }
 
 func (q *Queries) UpdateFieldCollection(ctx context.Context, arg UpdateFieldCollectionParams) (FieldCollection, error) {
-	row := q.db.QueryRow(ctx, updateFieldCollection, arg.Key, arg.Title, arg.Fields)
+	row := q.db.QueryRow(ctx, updateFieldCollection,
+		arg.Key,
+		arg.Title,
+		arg.Fields,
+		arg.GroupName,
+		arg.Icon,
+	)
 	var i FieldCollection
 	err := row.Scan(
 		&i.Key,
 		&i.Title,
 		&i.Fields,
 		&i.UpdatedAt,
+		&i.GroupName,
+		&i.Icon,
 	)
 	return i, err
 }

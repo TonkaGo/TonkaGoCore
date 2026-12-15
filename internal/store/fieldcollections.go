@@ -16,6 +16,8 @@ import (
 type FieldCollection struct {
 	Key       string          `json:"key"`
 	Title     string          `json:"title"`
+	GroupName string          `json:"group_name"`
+	Icon      string          `json:"icon"`
 	Fields    json.RawMessage `json:"fields"`
 	UpdatedAt time.Time       `json:"updated_at"`
 }
@@ -56,9 +58,9 @@ func (r *FieldCollections) Get(ctx context.Context, key string) (*FieldCollectio
 }
 
 // Create stores a new collection; ConflictError on a duplicate key.
-func (r *FieldCollections) Create(ctx context.Context, key, title string, fieldsJSON json.RawMessage) (FieldCollection, error) {
+func (r *FieldCollections) Create(ctx context.Context, key, title, groupName, icon string, fieldsJSON json.RawMessage) (FieldCollection, error) {
 	row, err := r.queries.InsertFieldCollection(ctx, sqlc.InsertFieldCollectionParams{
-		Key: key, Title: title, Fields: fieldsJSON,
+		Key: key, Title: title, Fields: fieldsJSON, GroupName: groupName, Icon: icon,
 	})
 	if err != nil {
 		return FieldCollection{}, mapError(err)
@@ -67,7 +69,7 @@ func (r *FieldCollections) Create(ctx context.Context, key, title string, fields
 }
 
 // Update replaces title and fields; ErrNotFound when missing.
-func (r *FieldCollections) Update(ctx context.Context, key, title string, fieldsJSON json.RawMessage) (FieldCollection, error) {
+func (r *FieldCollections) Update(ctx context.Context, key, title, groupName, icon string, fieldsJSON json.RawMessage) (FieldCollection, error) {
 	row, err := r.queries.UpdateFieldCollection(ctx, sqlc.UpdateFieldCollectionParams{
 		Key: key, Title: title, Fields: fieldsJSON,
 	})

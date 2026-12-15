@@ -10,6 +10,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -21,8 +23,8 @@ import (
 type SelectOptionStore interface {
 	List(ctx context.Context) ([]store.SelectOption, error)
 	Get(ctx context.Context, key string) (*store.SelectOption, error)
-	Create(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error)
-	Update(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error)
+	Create(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (store.SelectOption, error)
+	Update(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (store.SelectOption, error)
 	Delete(ctx context.Context, key string) error
 }
 
@@ -52,6 +54,7 @@ type SelectOptionClassLister interface {
 type SelectOptionService struct {
 	store   SelectOptionStore
 	classes SelectOptionClassLister
+	objects SelectOptionObjectLister
 }
 
 // NewSelectOptionService wires the service.
@@ -128,9 +131,17 @@ func (s *SelectOptionService) ValuesFor(ctx context.Context, key string) []strin
 	if err != nil || list == nil {
 		return nil
 	}
-	entries, err := ParseOptionEntries(list.Options)
-	if err != nil {
-		return nil
+	if list.SourceClassKey != "" {
+		resolved := s.resolvedForList(ctx, list)
+		values := make([]string, 0, len(resolved))
+		for _, entry := range resolved {
+			values = append(values, entry.Value)
+		}
+		return values
+	}
+	entries := []OptionEntry{}
+	if len(list.Options) > 0 {
+		_ = json.Unmarshal(list.Options, &entries)
 	}
 	values := make([]string, 0, len(entries))
 	for _, entry := range entries {
@@ -139,20 +150,19 @@ func (s *SelectOptionService) ValuesFor(ctx context.Context, key string) []strin
 	return values
 }
 
-// Create validates and stores a list.
-func (s *SelectOptionService) Create(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error) {
+func (s *SelectOptionService) Create(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (store.SelectOption, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return store.SelectOption{}, core.ErrForbidden
 	}
-	normalized, err := normalizeSelectOption(key, title, groupName, adminOnly, optionsJSON)
+	normalized, err := normalizeSelectOption(key, title, groupName, adminOnly, optionsJSON, sourceClassKey)
 	if err != nil {
 		return store.SelectOption{}, err
 	}
-	return s.store.Create(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options)
+	return s.store.Create(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options, strings.TrimSpace(sourceClassKey), strings.TrimSpace(sourceField), sourceFilter)
 }
 
 // Update replaces title and options (the key is immutable).
-func (s *SelectOptionService) Update(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error) {
+func (s *SelectOptionService) Update(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (store.SelectOption, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return store.SelectOption{}, core.ErrForbidden
 	}
@@ -163,11 +173,11 @@ func (s *SelectOptionService) Update(ctx context.Context, access core.UserAccess
 	if existing == nil {
 		return store.SelectOption{}, core.ErrNotFound
 	}
-	normalized, err := normalizeSelectOption(key, title, groupName, adminOnly, optionsJSON)
+	normalized, err := normalizeSelectOption(key, title, groupName, adminOnly, optionsJSON, sourceClassKey)
 	if err != nil {
 		return store.SelectOption{}, err
 	}
-	return s.store.Update(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options)
+	return s.store.Update(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options, strings.TrimSpace(sourceClassKey), strings.TrimSpace(sourceField), sourceFilter)
 }
 
 // Delete removes a list; fields may still reference the key — the
@@ -202,7 +212,7 @@ type normalizedOptions struct {
 
 // normalizeSelectOption validates the key and every entry: values
 // unique and non-empty, labels non-empty, at least one entry.
-func normalizeSelectOption(key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (normalizedOptions, error) {
+func normalizeSelectOption(key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey string) (normalizedOptions, error) {
 	key = strings.ToLower(strings.TrimSpace(key))
 	if !fields.IsIdentifier(key) {
 		return normalizedOptions{}, &ValidationError{
@@ -214,7 +224,7 @@ func normalizeSelectOption(key, title, groupName string, adminOnly bool, options
 	if err != nil {
 		return normalizedOptions{}, fmt.Errorf("%w: options müssen ein [{value,label}] Array sein", core.ErrInvalid)
 	}
-	if len(entries) == 0 {
+	if len(entries) == 0 && strings.TrimSpace(sourceClassKey) == "" {
 		return normalizedOptions{}, fmt.Errorf("%w: eine Auswahlliste braucht mindestens einen Eintrag", core.ErrInvalid)
 	}
 	seen := map[string]bool{}
@@ -232,11 +242,14 @@ func normalizeSelectOption(key, title, groupName string, adminOnly bool, options
 
 // SelectOptionExport is the portable document of one option list.
 type SelectOptionExport struct {
-	Key       string          `json:"key"`
-	Title     string          `json:"title"`
-	GroupName string          `json:"group_name"`
-	AdminOnly bool            `json:"admin_only"`
-	Options   json.RawMessage `json:"options"`
+	Key            string          `json:"key"`
+	Title          string          `json:"title"`
+	GroupName      string          `json:"group_name"`
+	AdminOnly      bool            `json:"admin_only"`
+	Options        json.RawMessage `json:"options"`
+	SourceClassKey string          `json:"source_class_key"`
+	SourceField    string          `json:"source_field"`
+	SourceFilter   json.RawMessage `json:"source_filter"`
 }
 
 // ExportList returns the portable document of one option list.
@@ -251,12 +264,13 @@ func (s *SelectOptionService) ExportList(ctx context.Context, access core.UserAc
 	return SelectOptionExport{
 		Key: list.Key, Title: list.Title, GroupName: list.GroupName,
 		AdminOnly: list.AdminOnly, Options: list.Options,
+		SourceClassKey: list.SourceClassKey, SourceField: list.SourceField, SourceFilter: list.SourceFilter,
 	}, nil
 }
 
 // ImportList creates or updates an option list from a portable
 // document (create-or-update by key).
-func (s *SelectOptionService) ImportList(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error) {
+func (s *SelectOptionService) ImportList(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (store.SelectOption, error) {
 	if !access.HasPermission(PermissionClassesManage) {
 		return store.SelectOption{}, core.ErrForbidden
 	}
@@ -265,7 +279,156 @@ func (s *SelectOptionService) ImportList(ctx context.Context, access core.UserAc
 		return store.SelectOption{}, err
 	}
 	if existing == nil {
-		return s.Create(ctx, access, key, title, groupName, adminOnly, optionsJSON)
+		return s.Create(ctx, access, key, title, groupName, adminOnly, optionsJSON, sourceClassKey, sourceField, sourceFilter)
 	}
-	return s.Update(ctx, access, key, title, groupName, adminOnly, optionsJSON)
+	return s.Update(ctx, access, key, title, groupName, adminOnly, optionsJSON, sourceClassKey, sourceField, sourceFilter)
+}
+
+// SelectOptionObjectLister lists published objects of a class
+// for class-sourced option resolution (the object service).
+type SelectOptionObjectLister interface {
+	ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error)
+}
+
+// SetObjectLister wires the class-source resolution (optional;
+// without it sourced lists resolve to no values, fail-closed).
+func (s *SelectOptionService) SetObjectLister(lister SelectOptionObjectLister) {
+	s.objects = lister
+}
+
+// ResolvedOption is one value/label pair of a resolved list.
+type ResolvedOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+// sourceFilterSpec is the optional contains-filter of a sourced
+// list ({field, contains} over the objects' working data).
+type sourceFilterSpec struct {
+	Field    string `json:"field"`
+	Contains string `json:"contains"`
+}
+
+func parseSourceFilter(raw json.RawMessage) sourceFilterSpec {
+	filter := sourceFilterSpec{}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &filter)
+	}
+	return filter
+}
+
+// sourceFieldString extracts a display string from stored data:
+// localized maps prefer "de", then the first sorted key.
+func sourceFieldString(data map[string]any, field string) string {
+	if field == "" || data == nil {
+		return ""
+	}
+	switch value := data[field].(type) {
+	case string:
+		return value
+	case map[string]any:
+		if text, ok := value["de"].(string); ok && text != "" {
+			return text
+		}
+		keys := make([]string, 0, len(value))
+		for key := range value {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if text, ok := value[key].(string); ok && text != "" {
+				return text
+			}
+		}
+		return ""
+	case nil:
+		return ""
+	default:
+		return fmt.Sprint(value)
+	}
+}
+
+// resolvedForList resolves a class-sourced list to object
+// options: value = object ID, label = the configured field
+// (falling back to the object key).
+func (s *SelectOptionService) resolvedForList(ctx context.Context, list *store.SelectOption) []ResolvedOption {
+	if s.objects == nil || list.SourceClassKey == "" {
+		return nil
+	}
+	filter := parseSourceFilter(list.SourceFilter)
+	results := []ResolvedOption{}
+	for page := 1; page <= 100; page++ {
+		result, err := s.objects.ListForTemplate(ctx, core.ObjectListFilter{
+			ClassKey: list.SourceClassKey, Page: page, PerPage: 100,
+		})
+		if err != nil {
+			break
+		}
+		for _, item := range result.Items {
+			var data map[string]any
+			_ = json.Unmarshal(item.Data, &data)
+			if filter.Field != "" && !strings.Contains(strings.ToLower(sourceFieldString(data, filter.Field)), strings.ToLower(filter.Contains)) {
+				continue
+			}
+			label := sourceFieldString(data, list.SourceField)
+			if label == "" {
+				label = item.Key
+			}
+			results = append(results, ResolvedOption{Value: strconv.FormatInt(item.ID, 10), Label: label})
+			if len(results) >= 10000 {
+				return results
+			}
+		}
+		if result.Pages == 0 || page >= result.Pages {
+			break
+		}
+	}
+	return results
+}
+
+// ResolvedOptions returns the effective options of a list for
+// the object editor: fixed entries as stored, or the resolved
+// class objects for sourced lists. Sourced lists additionally
+// require view access to the source class (classes.manage,
+// admin, or an AllowedClasses match).
+func (s *SelectOptionService) ResolvedOptions(ctx context.Context, access core.UserAccess, key string) ([]ResolvedOption, error) {
+	list, err := s.store.Get(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if list == nil {
+		return nil, core.ErrNotFound
+	}
+	if list.SourceClassKey != "" {
+		if !access.IsAdmin && !access.HasPermission(PermissionClassesManage) && len(access.AllowedClasses) > 0 {
+			allowed := false
+			if s.classes != nil {
+				if classes, listErr := s.classes.List(ctx); listErr == nil {
+					for _, class := range classes {
+						if class.Key != list.SourceClassKey {
+							continue
+						}
+						for _, allowedKey := range access.AllowedClasses {
+							if allowedKey == class.Key || allowedKey == class.Name {
+								allowed = true
+							}
+						}
+					}
+				}
+			}
+			if !allowed {
+				return nil, core.ErrForbidden
+			}
+		}
+		return s.resolvedForList(ctx, list), nil
+	}
+	entries := []OptionEntry{}
+	if len(list.Options) > 0 {
+		_ = json.Unmarshal(list.Options, &entries)
+	}
+	resolved := make([]ResolvedOption, 0, len(entries))
+	for _, entry := range entries {
+		resolved = append(resolved, ResolvedOption{Value: entry.Value, Label: entry.Label})
+	}
+	return resolved, nil
 }

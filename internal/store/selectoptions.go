@@ -14,12 +14,15 @@ import (
 
 // SelectOption is one named value/label list.
 type SelectOption struct {
-	Key       string          `json:"key"`
-	Title     string          `json:"title"`
-	GroupName string          `json:"group_name"`
-	AdminOnly bool            `json:"admin_only"`
-	Options   json.RawMessage `json:"options"`
-	UpdatedAt time.Time       `json:"updated_at"`
+	Key            string          `json:"key"`
+	Title          string          `json:"title"`
+	GroupName      string          `json:"group_name"`
+	AdminOnly      bool            `json:"admin_only"`
+	Options        json.RawMessage `json:"options"`
+	SourceClassKey string          `json:"source_class_key"`
+	SourceField    string          `json:"source_field"`
+	SourceFilter   json.RawMessage `json:"source_filter"`
+	UpdatedAt      time.Time       `json:"updated_at"`
 }
 
 // SelectOptions provides the persistence.
@@ -58,9 +61,10 @@ func (r *SelectOptions) Get(ctx context.Context, key string) (*SelectOption, err
 }
 
 // Create stores a new list; ConflictError on a duplicate key.
-func (r *SelectOptions) Create(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (SelectOption, error) {
+func (r *SelectOptions) Create(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (SelectOption, error) {
 	row, err := r.queries.InsertSelectOption(ctx, sqlc.InsertSelectOptionParams{
 		Key: key, Title: title, Options: optionsJSON, GroupName: groupName, AdminOnly: adminOnly,
+		SourceClassKey: sourceClassKey, SourceField: sourceField, SourceFilter: sourceFilter,
 	})
 	if err != nil {
 		return SelectOption{}, mapError(err)
@@ -69,9 +73,10 @@ func (r *SelectOptions) Create(ctx context.Context, key, title, groupName string
 }
 
 // Update replaces title and options; ErrNotFound when missing.
-func (r *SelectOptions) Update(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (SelectOption, error) {
+func (r *SelectOptions) Update(ctx context.Context, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage, sourceClassKey, sourceField string, sourceFilter json.RawMessage) (SelectOption, error) {
 	row, err := r.queries.UpdateSelectOption(ctx, sqlc.UpdateSelectOptionParams{
 		Key: key, Title: title, Options: optionsJSON, GroupName: groupName, AdminOnly: adminOnly,
+		SourceClassKey: sourceClassKey, SourceField: sourceField, SourceFilter: sourceFilter,
 	})
 	if err != nil {
 		return SelectOption{}, mapError(err)
@@ -93,11 +98,14 @@ func (r *SelectOptions) Delete(ctx context.Context, key string) error {
 
 func mapSelectOption(row sqlc.SelectOption) SelectOption {
 	return SelectOption{
-		Key:       row.Key,
-		Title:     row.Title,
-		GroupName: row.GroupName,
-		AdminOnly: row.AdminOnly,
-		Options:   row.Options,
-		UpdatedAt: row.UpdatedAt.Time,
+		Key:            row.Key,
+		Title:          row.Title,
+		GroupName:      row.GroupName,
+		AdminOnly:      row.AdminOnly,
+		Options:        row.Options,
+		SourceClassKey: row.SourceClassKey,
+		SourceField:    row.SourceField,
+		SourceFilter:   row.SourceFilter,
+		UpdatedAt:      row.UpdatedAt.Time,
 	}
 }

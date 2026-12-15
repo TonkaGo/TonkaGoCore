@@ -202,6 +202,8 @@ type FieldCollection struct {
 	Title     string
 	Fields    []byte
 	UpdatedAt pgtype.Timestamptz
+	GroupName string
+	Icon      string
 }
 
 type FormRateLimit struct {
@@ -446,13 +448,16 @@ type RoleWorkspace struct {
 }
 
 type SelectOption struct {
-	Key       string
-	Title     string
-	Options   []byte
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-	GroupName string
-	AdminOnly bool
+	Key            string
+	Title          string
+	Options        []byte
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	GroupName      string
+	AdminOnly      bool
+	SourceClassKey string
+	SourceField    string
+	SourceFilter   []byte
 }
 
 type Session struct {

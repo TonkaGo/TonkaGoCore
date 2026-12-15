@@ -63,18 +63,21 @@ func apiSaveSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Key       string          `json:"key"`
-			Title     string          `json:"title"`
-			GroupName string          `json:"group_name"`
-			AdminOnly bool            `json:"admin_only"`
-			Options   json.RawMessage `json:"options"`
+			Key            string          `json:"key"`
+			Title          string          `json:"title"`
+			GroupName      string          `json:"group_name"`
+			AdminOnly      bool            `json:"admin_only"`
+			Options        json.RawMessage `json:"options"`
+			SourceClassKey string          `json:"source_class_key"`
+			SourceField    string          `json:"source_field"`
+			SourceFilter   json.RawMessage `json:"source_filter"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		if r.Method == http.MethodPost {
-			collection, err := state.SelectOptions.Create(r.Context(), access, request.Key, request.Title, request.GroupName, request.AdminOnly, request.Options)
+			collection, err := state.SelectOptions.Create(r.Context(), access, request.Key, request.Title, request.GroupName, request.AdminOnly, request.Options, request.SourceClassKey, request.SourceField, request.SourceFilter)
 			if err != nil {
 				respondError(w, r, err)
 				return
@@ -87,7 +90,7 @@ func apiSaveSelectOption(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "key fehlt.", nil)
 			return
 		}
-		collection, err := state.SelectOptions.Update(r.Context(), access, key, request.Title, request.GroupName, request.AdminOnly, request.Options)
+		collection, err := state.SelectOptions.Update(r.Context(), access, key, request.Title, request.GroupName, request.AdminOnly, request.Options, request.SourceClassKey, request.SourceField, request.SourceFilter)
 		if err != nil {
 			respondError(w, r, err)
 			return

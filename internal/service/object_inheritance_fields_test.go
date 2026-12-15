@@ -29,7 +29,7 @@ func TestInheritedObjectFieldTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := collections.Create(ctx, "spec", "Specification",
+	if _, err := collections.Create(ctx, "spec", "Specification", "", "",
 		json.RawMessage(`{"fields":[{"name":"label","type":"input"}]}`)); err != nil {
 		t.Fatal(err)
 	}
