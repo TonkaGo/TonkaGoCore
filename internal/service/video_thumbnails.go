@@ -9,6 +9,7 @@ package service
 // from the rendition rows and the storage cache.
 
 import (
+	"errors"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -118,7 +119,11 @@ func (s *VideoThumbnailService) Create(ctx context.Context, access core.UserAcce
 	if err := validateVideoThumbnailConfig(config, true); err != nil {
 		return core.VideoThumbnailConfig{}, err
 	}
-	return s.store.Insert(ctx, config)
+	created, err := s.store.Insert(ctx, config)
+	if err != nil && errors.Is(err, core.ErrConflict) {
+		return core.VideoThumbnailConfig{}, core.NewCodedError(409, "conflict", "Eine Konfiguration mit diesem Namen existiert bereits.")
+	}
+	return created, err
 }
 
 // Update replaces a config.
@@ -129,7 +134,11 @@ func (s *VideoThumbnailService) Update(ctx context.Context, access core.UserAcce
 	if err := validateVideoThumbnailConfig(config, false); err != nil {
 		return core.VideoThumbnailConfig{}, err
 	}
-	return s.store.Update(ctx, config)
+	updated, err := s.store.Update(ctx, config)
+	if err != nil && errors.Is(err, core.ErrConflict) {
+		return core.VideoThumbnailConfig{}, core.NewCodedError(409, "conflict", "Eine Konfiguration mit diesem Namen existiert bereits.")
+	}
+	return updated, err
 }
 
 // Delete removes a config.

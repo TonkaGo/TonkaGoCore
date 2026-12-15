@@ -1402,3 +1402,5 @@ studio;fields.type;Invalid type
 studio;fields.too_many;Too many values
 studio;fields.option;Invalid option
 studio;fields.invalid;Invalid value
+studio;video_thumbnails.create;Create
+studio;video_thumbnails.delete_confirm;{name} will be permanently deleted. Continue?

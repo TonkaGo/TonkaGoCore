@@ -1402,3 +1402,5 @@ studio;fields.type;Ungültiger Typ
 studio;fields.too_many;Zu viele Werte
 studio;fields.option;Ungültige Option
 studio;fields.invalid;Ungültiger Wert
+studio;video_thumbnails.create;Anlegen
+studio;video_thumbnails.delete_confirm;{name} wird endgültig gelöscht. Fortfahren?
