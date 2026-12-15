@@ -1422,3 +1422,10 @@ studio;collections.import_done;Colección {name} importada.
 studio;collections.import_invalid;Archivo de colección no válido.
 studio;collections.reload_confirm;Se perderán los cambios sin guardar. ¿Recargar de todas formas?
 studio;collections.deleted;Colección {name} eliminada.
+studio;languages.delete_confirm;{name} se eliminará definitivamente. ¿Continuar?
+studio;languages.deleted;Idioma {name} eliminado.
+studio;languages.import_done;Idioma {name} importado.
+studio;languages.select_hint;Elige un idioma de la lista.
+studio;selectoptions.deleted;Lista {name} eliminada.
+studio;selectoptions.import_done;Lista {name} importada.
+studio;selectoptions.select_hint;Elige una lista de la lista.

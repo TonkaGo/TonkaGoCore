@@ -1422,3 +1422,10 @@ studio;collections.import_done;Collection {name} importée.
 studio;collections.import_invalid;Fichier de collection invalide.
 studio;collections.reload_confirm;Les modifications non enregistrées seront perdues. Recharger quand même ?
 studio;collections.deleted;Collection {name} supprimée.
+studio;languages.delete_confirm;{name} sera définitivement supprimé. Continuer ?
+studio;languages.deleted;Langue {name} supprimée.
+studio;languages.import_done;Langue {name} importée.
+studio;languages.select_hint;Choisir une langue dans la liste.
+studio;selectoptions.deleted;Liste {name} supprimée.
+studio;selectoptions.import_done;Liste {name} importée.
+studio;selectoptions.select_hint;Choisir une liste dans la liste.
