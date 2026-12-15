@@ -18,15 +18,18 @@ live in the core or the studio.
 | `.Data` | Free-form map filled by controllers |
 | `.Subject` | E-mail subject for e-mail documents |
 | `.SiteName` | Configured site name |
+| `.Year` | Current year (4-digit) |
 
 ## Document view namespaces (`.Doc.*`)
 
 ### `.Doc.Editable.*` — placed editables
 
-`Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `Select`, `Custom`
-and `Value` place editables on pages; `Area` places an area (bricks),
-`Brick` renders one brick directly. In the editor preview every
-placement is an editable marker; publicly only content renders.
+`Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `Select`, `Custom`,
+`Value`, `Relation`/`Relations` (resolved template references) and
+`LinkData`/`LinkedImage` (custom link markup) place editables on
+pages; `Area` places an area (bricks), `Brick` renders one brick
+directly. In the editor preview every placement is an editable
+marker; publicly only content renders.
 See [editables.md](editables.md) for options and data shapes.
 
 ### `.Doc.Asset.*` — asset lookups and thumbnails
@@ -38,6 +41,7 @@ See [editables.md](editables.md) for options and data shapes.
 - `Children <folder-id or path> ["<type>"]` → direct children.
 - `Descendants <folder-id or path> ["<type>"]` → the whole subtree.
 - `List <ids>` → assets for an ID list.
+- `ByID <id>` / `ByPath "<path>"` → one asset by id or path or nil.
 - `Images <ids or folder>` → rendered `<picture>` markup per asset;
   with `dict "folderID" <id>` all images directly inside the folder
   are used instead.
@@ -84,6 +88,9 @@ an error — the same degradation rule as assets.
 
 - `Translation.Translate "<key>"` / `Translation.T` resolve texts
   from the `messages` catalog with the configured fallback chain.
+  The chain is the page's language, its configured fallbacks
+  (see [translations.md](translations.md)) and finally the default
+  language; texts are preloaded once per request.
 - `Property "<key>"` returns the resolved element property (own and
   inherited). Reference properties carry `ID`, `Path`, `IsFolder`
   and, for folders, `Children` to loop over.

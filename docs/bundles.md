@@ -59,6 +59,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session) |
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen (Versionen teilen den Core-Versionraum) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
+| `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |
 | `tonkago.IntegrationProvider` | Deklarative Studio-Integration (`Integration()`): Tabs, Navigation, Kontextmenüs, Editor-/WYSIWYG-Aktionen, Feld-Widgets — der Host generiert das Studio-Modul (siehe Abschnitt unten) |
 
 **Sicherheit der Bundles:** Bundles laufen ausschliesslich über die permission-gescopeten Host-APIs (Manifest-`Permissions` werden im Studio und an den Routen geprüft); sie importieren keine Core-Interna (`internal/store`, `internal/service`, `internal/admin`) und erhalten keine Session-, Passwort- oder Store-Zugriffe. Neue Login-Methoden (OIDC, Passkeys, E-Mail-Code) stehen Bundles nicht offen — Auth bleibt Kernverantwortung; Bundles dürfen sich per `bundle.Host.Can` auf Rechte prüfen, aber keine eigenen Auth-Flows bauen.
@@ -93,7 +94,7 @@ sqlc im Bundle.
 - **Hintergrundaufgaben** laufen über `CronJobProvider` bzw.
   `Host.Scheduler()` statt eigener Goroutinen/Worker-Loops,
   damit sie im Scheduler-Status (`GET /jobs/schedules`,
-  Studio → Systemeinstellungen → Cron-Jobs) sichtbar sind.
+  Studio → Verwaltung → Wartung → Cron-Jobs) sichtbar sind.
 
 ## Host-API (`bundle.Host`)
 
@@ -101,11 +102,19 @@ Der Host stellt rechte-gescopede Objektzugriffe bereit (lesend mit dem
 übergebenen `bundle.Access`, schreibend validiert gegen die
 Klassendefinition; `Access.UserID == 0` führt Systemaktionen aus):
 
-- `Can`, `ListObjects`, `GetObject`, `CreateObject`, `UpdateObject`,
-  `PublishObject`, `UnpublishObject`, `DeleteObject`, `EnsureFolder`
+- Objekte: `Can`, `ListObjects`, `GetObject`, `CreateObject`,
+  `UpdateObject`, `PublishObject`, `UnpublishObject`, `DeleteObject`,
+  `EnsureFolder`
+- Dokumente: `GetDocument`, `CreateDocument`,
+  `SaveDocumentEditables`, `PublishDocument`, `UnpublishDocument`,
+  `UpdateDocumentSettings`, `DeleteDocument` (Editables werden wie
+  ein Studio-Save validiert und sanitisiert)
 - `Classes`
 - `SendMail` (veröffentlichtes E-Mail-Dokument mit `.Data` und
   expliziten Empfängern; Debug-Umleitung gilt)
+- Hintergrund: `Scheduler()` (Jobs registrieren, Status lesen,
+  Einzellauf auslösen) und `Jobs()` (aktuelle Hintergrund-Jobs für
+  Monitoring/Fortschritt)
 
 `DeleteObject` verweigert im regulären Host auch bei Systemaktionen das
 Löschen referenzierter Objekte. Im Admin ist erzwungenes Löschen weiterhin
