@@ -1402,3 +1402,5 @@ studio;fields.type;Type invalide
 studio;fields.too_many;Trop de valeurs
 studio;fields.option;Option invalide
 studio;fields.invalid;Valeur invalide
+studio;video_thumbnails.create;Créer
+studio;video_thumbnails.delete_confirm;{name} sera définitivement supprimé. Continuer ?

@@ -1402,3 +1402,5 @@ studio;fields.type;Tipo no válido
 studio;fields.too_many;Demasiados valores
 studio;fields.option;Opción no válida
 studio;fields.invalid;Valor no válido
+studio;video_thumbnails.create;Crear
+studio;video_thumbnails.delete_confirm;{name} se eliminará definitivamente. ¿Continuar?
