@@ -14,6 +14,29 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Vollausbau-Runde (diese Sitzung):** Alle offenen Punkte als
+  saubere Scheiben umgesetzt: Fehlercodes als Fundament
+  (`core.CodedError` mit `CodeOf`, Admin-`mapServiceError` wertet
+  Codes zuerst aus; Feldfehler-Codes im Studio lokalisiert über
+  `fields.required/type/too_many/option/invalid`), Bulk-Import
+  für Objekte (CSV → `ObjectService.ImportObjects` über den
+  regulären validierten Create-Pfad inkl. Publishing pro Zeile,
+  `POST /objects/import`, Studio-Button + Ergebnisliste im
+  Objekt-Grid), Classification Store (Migration `0063`, sqlc +
+  Service + API unter `/classifications/*` mit `classes.manage`,
+  Zuweisung materialisiert Schlüssel als
+  `cs_<gruppe>_<key>`-Felder über den regulären Klassen-Update-
+  Pfad, Studio-Seite in der Struktur-Navigation), Mega-Datei-
+  Splits (`app_search.go`/`app_restore.go`/`app_users.go`/
+  `app_bundles.go` aus `app.go` — 1637→1086 Zeilen;
+  `objectFieldValues.ts`/`iframeEditableHelpers.ts` aus
+  ObjectTab/IframeLayoutEditor inkl. Unit-Tests),
+  Lifecycle-/Entry-Point-Audit-Pass (einziger CSRF-freie
+  Mutations-Endpunkt ist der Pre-Auth-Login; übrige Pre-Auth-
+  Handler im Security-Modul mit eigenen Guards; neue Endpunkte
+  guardiert). Verifiziert: DB-Suite EXIT 0 inkl. neuer
+  Classification-/Import-Tests, Studio-Typecheck/Tests/Build,
+  E2E grün.
 - **Struktur-Konsolidierung + Skalierung (diese Sitzung):** Keine
   Flickschuster mehr: Core-Cron-Jobs zentral in `app_corejobs.go`
   registriert (ein Aufruf vor Scheduler-Start statt verstreuter

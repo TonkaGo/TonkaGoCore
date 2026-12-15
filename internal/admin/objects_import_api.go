@@ -1,0 +1,78 @@
+package admin
+
+// POST /objects/import: CSV bulk import (multipart file upload).
+// Each row runs through the validated object create path; the
+// response reports per-row outcomes.
+
+import (
+	"io"
+	"net/http"
+	"strconv"
+
+	"github.com/tonkago/tonkago/internal/service"
+)
+
+func apiImportObjects(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.Objects == nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			return
+		}
+		if err := r.ParseMultipartForm(32 << 20); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Formulardaten.", nil)
+			return
+		}
+		classKey := r.FormValue("class")
+		if classKey == "" {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "class fehlt.", nil)
+			return
+		}
+		file, _, err := r.FormFile("file")
+		if err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "file fehlt.", nil)
+			return
+		}
+		defer func() { _ = file.Close() }()
+		content, err := io.ReadAll(io.LimitReader(file, 16<<20))
+		if err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Datei.", nil)
+			return
+		}
+		var parentID *int64
+		if raw := r.FormValue("parent_id"); raw != "" {
+			parsed, parseErr := strconv.ParseInt(raw, 10, 64)
+			if parseErr != nil || parsed < 1 {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges parent_id.", nil)
+				return
+			}
+			parentID = &parsed
+		}
+		rows, err := service.ParseObjectImportCSV(content)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		results, err := state.Objects.ImportObjects(r.Context(), access, userID, classKey, parentID, rows)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		created, failed := 0, 0
+		for _, result := range results {
+			if result.Error != "" {
+				failed++
+			} else {
+				created++
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"results": results,
+			"created": created,
+			"failed":  failed,
+		})
+	}
+}
