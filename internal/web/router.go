@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -625,6 +626,118 @@ func mainDomainOf(site *core.Site) (string, bool) {
 	return mainHost, mainHost != ""
 }
 
+// makeSnippetResolver renders snippet/renderlet targets for public
+// pages: documents through their templates (live editables), objects
+// through objects/<class>.html when the theme provides one.
+func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolver {
+	admin := core.UserAccess{IsAdmin: true}
+	depth := 0
+	var resolver render.SnippetResolver
+	resolver = func(ctx context.Context, kind string, id int64) (string, bool, error) {
+		if depth >= 5 {
+			return "", false, nil
+		}
+		depth++
+		defer func() { depth-- }()
+		if kind == "object" {
+			summary, err := s.State.Objects.ObjectForTemplate(ctx, &id, "")
+			if err != nil {
+				return "", false, err
+			}
+			if summary == nil {
+				return "", false, nil
+			}
+			entryData := map[string]any{}
+			_ = json.Unmarshal(summary.Data, &entryData)
+			subView := render.NewDocumentView(ctx, nil, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+			s.wirePublicLookups(subView)
+			subView.SetSnippetResolver(resolver)
+			html, err := s.Templates.Render("objects/"+summary.ClassKey+".html", map[string]any{"Object": entryData, "Data": entryData, "Doc": subView})
+			if errors.Is(err, render.ErrTemplateMissing) {
+				return "", false, nil
+			}
+			if err != nil {
+				return "", false, err
+			}
+			return html, true, nil
+		}
+		document, err := s.State.Documents.Get(ctx, admin, id)
+		if err != nil {
+			if errors.Is(err, core.ErrNotFound) {
+				return "", false, nil
+			}
+			return "", false, err
+		}
+		if document == nil {
+			return "", false, nil
+		}
+		editables, err := s.State.Documents.Editables(ctx, admin, id)
+		if err != nil {
+			return "", false, err
+		}
+		templateName := document.Template
+		if templateName == "" {
+			templateName = "site/pages/default.html"
+		}
+		subView := render.NewDocumentView(ctx, editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+		s.wirePublicLookups(subView)
+		subView.SetSnippetResolver(resolver)
+		subView.SetLanguageSupport(s.languageSupport(ctx, document.Language))
+		subView.SetTranslationRecorder(s.State.Settings.RecordTranslation)
+		navigation, err := s.State.Documents.NavigationForSite(ctx, document, site)
+		if err != nil {
+			return "", false, err
+		}
+		data := map[string]any{
+			"Document": map[string]any{
+				"ID": document.ID, "Path": document.Path, "Title": document.SeoTitle,
+				"NavName": document.NavName, "Published": document.Published,
+			},
+			"Doc":        subView,
+			"Navigation": navigation,
+			"Subject":    document.EmailSubject,
+			"Data":       map[string]any{},
+			"Form":       map[string]any{"Token": "", "Preview": false, "Values": url.Values{}, "Errors": map[string]string{}},
+			"SiteName":   s.State.Settings.ValueOf(ctx, "site_name"),
+		}
+		var html string
+		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
+			html, err = s.Templates.Render(templateName, data)
+		} else {
+			html, err = s.Templates.RenderLayout("site/layout.html", templateName, data)
+		}
+		if errors.Is(err, render.ErrTemplateMissing) {
+			return "", false, nil
+		}
+		if err != nil {
+			return "", false, err
+		}
+		return html, true, nil
+	}
+	return resolver
+}
+
+// wirePublicLookups supplies the asset/document lookups for snippet
+// sub-views (admin access, like the public render lookups).
+func (s *SiteRenderer) wirePublicLookups(view *render.DocumentView) {
+	admin := core.UserAccess{IsAdmin: true}
+	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
+		if s.State.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return s.State.Assets.Get(ctx, admin, id)
+	})
+	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
+		return s.State.Documents.Get(ctx, admin, id)
+	})
+	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
+		return s.State.Documents.GetByPath(ctx, admin, path)
+	})
+	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
+		return s.State.Documents.ListChildren(ctx, admin, parentID)
+	})
+}
+
 // languageSupport assembles the render language resolution (§5.2):
 // fallback chains, translation texts of the chain and the debug flag.
 func (s *SiteRenderer) languageSupport(ctx context.Context, language string) render.LanguageSupport {
@@ -677,6 +790,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
 		return s.State.Documents.ListChildren(ctx, core.UserAccess{IsAdmin: true}, parentID)
 	})
+	view.SetSnippetResolver(s.makeSnippetResolver(site))
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
 		if thumbnail == "" {
 			thumbnail = "thumb"

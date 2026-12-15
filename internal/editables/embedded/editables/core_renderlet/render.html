@@ -1,1 +1,1 @@
-{{ if .document_id }}Element #{{ .document_id }}{{ else if .object_id }}Element #{{ .object_id }}{{ end }}
+{{ if .editmode }}{{ if .document_id }}Element #{{ .document_id }}{{ else if .object_id }}Element #{{ .object_id }}{{ end }}{{ end }}

@@ -7,6 +7,8 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"log/slog"
@@ -71,7 +73,7 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		}
 		layoutName := "site/layout.html"
 
-		view := previewDocumentView(r.Context(), state, access, document.Language, editables, document, true)
+		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, true)
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID":        document.ID,
@@ -196,7 +198,7 @@ func apiDocumentVersionPreview(state *service.AppState, templates *render.Templa
 		}
 		layoutName := "site/layout.html"
 		// Clean page preview (no editor markers), unlike the editor preview.
-		view := previewDocumentView(r.Context(), state, access, document.Language, editables, document, false)
+		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, false)
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID":        document.ID,
@@ -288,8 +290,138 @@ func apiPreviewVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool)
 	return number, true
 }
 
-func previewDocumentView(ctx context.Context, state *service.AppState, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
+// snippetResolverFor renders snippet/renderlet targets (documents
+// through their templates, objects through objects/<class>.html)
+// for the preview and version-preview views.
+func snippetResolverFor(state *service.AppState, templates *render.TemplateEngine, access core.UserAccess) render.SnippetResolver {
+	if templates == nil {
+		return func(context.Context, string, int64) (string, bool, error) {
+			return "", false, nil
+		}
+	}
+	depth := 0
+	var resolver render.SnippetResolver
+	resolver = func(ctx context.Context, kind string, id int64) (string, bool, error) {
+		if depth >= 5 {
+			return "", false, nil
+		}
+		depth++
+		defer func() { depth-- }()
+		if kind == "object" {
+			summary, err := state.Objects.ObjectForTemplate(ctx, &id, "")
+			if err != nil {
+				return "", false, err
+			}
+			if summary == nil {
+				return "", false, nil
+			}
+			entryData := map[string]any{}
+			_ = json.Unmarshal(summary.Data, &entryData)
+			subView := render.NewDocumentView(ctx, nil, state.Bricks, state.Editables, previewAssetURL, false, state.Objects)
+			wirePreviewLookups(subView, state, access)
+			subView.SetSnippetResolver(resolver)
+			html, err := templates.Render("objects/"+summary.ClassKey+".html", map[string]any{"Object": entryData, "Data": entryData, "Doc": subView})
+			if errors.Is(err, render.ErrTemplateMissing) {
+				return "", false, nil
+			}
+			if err != nil {
+				return "", false, err
+			}
+			return html, true, nil
+		}
+		document, err := state.Documents.Get(ctx, access, id)
+		if err != nil {
+			if errors.Is(err, core.ErrNotFound) {
+				return "", false, nil
+			}
+			return "", false, err
+		}
+		if document == nil {
+			return "", false, nil
+		}
+		editables, err := state.Documents.Editables(ctx, access, id)
+		if err != nil {
+			return "", false, err
+		}
+		if draft, err := state.Documents.ListEditablesDraft(ctx, access, id); err == nil && len(draft) > 0 {
+			editables = draft
+		}
+		if ownDraft, own, err := state.Documents.AutoSaveDraftEditables(ctx, access, access.UserID, id); err == nil && ownDraft != nil && len(own) > 0 {
+			editables = overlayDraftEditables(editables, own)
+		}
+		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, previewAssetURL, false, state.Objects)
+		wirePreviewLookups(subView, state, access)
+		subView.SetSnippetResolver(resolver)
+		subView.SetLanguageSupport(languageSupportForPreview(ctx, state, document.Language))
+		subView.SetTranslationRecorder(state.Settings.RecordTranslation)
+		templateName := document.Template
+		if templateName == "" {
+			templateName = "site/pages/default.html"
+		}
+		data := map[string]any{
+			"Document": map[string]any{
+				"ID": document.ID, "Path": document.Path, "Title": document.SeoTitle,
+				"NavName": document.NavName, "Published": false,
+			},
+			"Doc":        subView,
+			"Navigation": state.Documents.Navigation(ctx, document),
+			"Subject":    document.EmailSubject,
+			"Data":       map[string]any{},
+			"Form":       map[string]any{"Token": "", "Preview": true, "Values": url.Values{}, "Errors": map[string]string{}},
+			"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
+		}
+		var html string
+		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
+			html, err = templates.Render(templateName, data)
+		} else {
+			html, err = templates.RenderLayout("site/layout.html", templateName, data)
+		}
+		if errors.Is(err, render.ErrTemplateMissing) {
+			return "", false, nil
+		}
+		if err != nil {
+			return "", false, err
+		}
+		return html, true, nil
+	}
+	return resolver
+}
+
+// wirePreviewLookups mirrors the lookup wiring of previewDocumentView
+// for snippet/renderlet sub-views.
+func wirePreviewLookups(view *render.DocumentView, state *service.AppState, access core.UserAccess) {
+	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
+		if state.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return state.Assets.Get(ctx, access, id)
+	})
+	view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
+		if state.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return state.Assets.FolderImages(ctx, access, id)
+	})
+	view.SetAssetFolderAssets(func(ctx context.Context, id int64, recursive bool, kind string) ([]core.Asset, error) {
+		if state.Assets == nil {
+			return nil, fmt.Errorf("asset service unavailable")
+		}
+		return state.Assets.FolderAssets(ctx, access, id, recursive, kind)
+	})
+	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
+		return state.Documents.Get(ctx, access, id)
+	})
+	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
+		return state.Documents.GetByPath(ctx, access, path)
+	})
+	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
+		return state.Documents.ListChildren(ctx, access, parentID)
+	})
+}
+
+func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
 	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, editmode, state.Objects)
+	view.SetSnippetResolver(snippetResolverFor(state, templates, access))
 	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))
 	view.SetTranslationRecorder(state.Settings.RecordTranslation)
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
@@ -455,7 +587,7 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Brick-Typ nicht gefunden.", nil)
 			return
 		}
-		view := previewDocumentView(r.Context(), state, access, document.Language, nil, document, true)
+		view := previewDocumentView(r.Context(), state, nil, access, document.Language, nil, document, true)
 		result, err := view.Editable().Brick(kind, request.Data)
 		if err != nil {
 			respondError(w, r, err)
