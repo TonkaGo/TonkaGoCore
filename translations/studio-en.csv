@@ -1416,3 +1416,4 @@ studio;objects.export_run;Export
 studio;objects.export_done;Export created.
 studio;objects.export_hint;Exports all matching objects (current filters) with the selected columns.
 studio;objects.import_updated;Updated
+studio;errors.network;Connection failed. Please try again.

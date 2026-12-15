@@ -1416,3 +1416,4 @@ studio;objects.export_run;Exportieren
 studio;objects.export_done;Export erstellt.
 studio;objects.export_hint;Exportiert alle passenden Objekte (aktuelle Filter) mit den gewählten Spalten.
 studio;objects.import_updated;Aktualisiert
+studio;errors.network;Verbindung fehlgeschlagen. Bitte erneut versuchen.
