@@ -1411,3 +1411,8 @@ studio;selectoptions.source_field_default;Object key
 studio;selectoptions.source_filter_field;Filter field (optional)
 studio;selectoptions.source_filter_contains;Filter contains (optional)
 studio;selectoptions.source_hint;Values come from the selected class; the object ID is stored as the value.
+studio;objects.export_title;Export objects (CSV)
+studio;objects.export_run;Export
+studio;objects.export_done;Export created.
+studio;objects.export_hint;Exports all matching objects (current filters) with the selected columns.
+studio;objects.import_updated;Updated

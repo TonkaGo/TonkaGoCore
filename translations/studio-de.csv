@@ -1411,3 +1411,8 @@ studio;selectoptions.source_field_default;Objektschlüssel
 studio;selectoptions.source_filter_field;Filterfeld (optional)
 studio;selectoptions.source_filter_contains;Filter enthält (optional)
 studio;selectoptions.source_hint;Die Werte kommen aus der gewählten Klasse; gespeichert wird die Objekt-ID.
+studio;objects.export_title;Objekte exportieren (CSV)
+studio;objects.export_run;Exportieren
+studio;objects.export_done;Export erstellt.
+studio;objects.export_hint;Exportiert alle passenden Objekte (aktuelle Filter) mit den gewählten Spalten.
+studio;objects.import_updated;Aktualisiert

@@ -1411,3 +1411,8 @@ studio;selectoptions.source_field_default;Clé de l’objet
 studio;selectoptions.source_filter_field;Champ de filtre (optionnel)
 studio;selectoptions.source_filter_contains;Filtre contient (optionnel)
 studio;selectoptions.source_hint;Les valeurs viennent de la classe sélectionnée ; l’ID de l’objet est stocké.
+studio;objects.export_title;Exporter les objets (CSV)
+studio;objects.export_run;Exporter
+studio;objects.export_done;Export créé.
+studio;objects.export_hint;Exporte tous les objets correspondants (filtres actuels) avec les colonnes choisies.
+studio;objects.import_updated;Mis à jour

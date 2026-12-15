@@ -242,6 +242,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/objects/grid", apiObjectGrid(state))
 	api.Post("/objects", apiWithCSRF(state, apiCreateObject(state)))
 	api.Post("/objects/import", apiWithCSRF(state, apiImportObjects(state)))
+	api.Post("/objects/export", apiWithCSRF(state, apiExportObjects(state)))
 	api.Get("/objects/{id}", apiGetObject(state))
 	api.Get("/objects/{id}/versions/{version}", apiObjectVersionData(state))
 	api.Get("/search", apiSearch(state))

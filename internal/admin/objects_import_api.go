@@ -5,6 +5,7 @@ package admin
 // response reports per-row outcomes.
 
 import (
+	"github.com/tonkago/tonkago/internal/core"
 	"io"
 	"net/http"
 	"strconv"
@@ -61,10 +62,12 @@ func apiImportObjects(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		created, failed := 0, 0
+		created, updated, failed := 0, 0, 0
 		for _, result := range results {
 			if result.Error != "" {
 				failed++
+			} else if result.Action == "updated" {
+				updated++
 			} else {
 				created++
 			}
@@ -72,7 +75,44 @@ func apiImportObjects(state *service.AppState) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"results": results,
 			"created": created,
+			"updated": updated,
 			"failed":  failed,
 		})
+	}
+}
+
+func apiExportObjects(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if state.Objects == nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			return
+		}
+		var request struct {
+			Class     string   `json:"class"`
+			Query     string   `json:"q"`
+			Published *bool    `json:"published"`
+			ParentID  int64    `json:"parent_id"`
+			Columns   []string `json:"columns"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		filter := core.ObjectGridFilter{
+			ClassKey: request.Class, Query: request.Query,
+			Published: request.Published, ParentID: request.ParentID,
+		}
+		content, err := state.Objects.ExportObjectsCSV(r.Context(), access, filter, request.Columns)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="objekte-export.csv"`)
+		_, _ = w.Write([]byte(content))
 	}
 }
