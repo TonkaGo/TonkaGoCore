@@ -1422,3 +1422,10 @@ studio;collections.import_done;Sammlung {name} importiert.
 studio;collections.import_invalid;Ungültige Sammlungsdatei.
 studio;collections.reload_confirm;Nicht gespeicherte Änderungen gehen verloren. Trotzdem neu laden?
 studio;collections.deleted;Sammlung {name} gelöscht.
+studio;languages.delete_confirm;{name} wird endgültig gelöscht. Fortfahren?
+studio;languages.deleted;Sprache {name} gelöscht.
+studio;languages.import_done;Sprache {name} importiert.
+studio;languages.select_hint;Sprache aus der Liste wählen.
+studio;selectoptions.deleted;Liste {name} gelöscht.
+studio;selectoptions.import_done;Liste {name} importiert.
+studio;selectoptions.select_hint;Liste aus der Liste wählen.

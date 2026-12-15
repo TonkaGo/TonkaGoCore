@@ -209,3 +209,32 @@ func (s *LanguageService) MandatoryLanguages(ctx context.Context) ([]string, err
 	}
 	return mandatory, nil
 }
+
+// ExportLanguage returns one language by code for the portable
+// document (no permission check — reads already gate the caller).
+func (s *LanguageService) ExportLanguage(ctx context.Context, code string) (core.Language, error) {
+	language, err := s.Get(ctx, code)
+	if err != nil {
+		return core.Language{}, err
+	}
+	if language == nil {
+		return core.Language{}, core.ErrNotFound
+	}
+	return *language, nil
+}
+
+// ImportLanguage creates or updates a language from a portable
+// document (languages.manage).
+func (s *LanguageService) ImportLanguage(ctx context.Context, access core.UserAccess, language core.Language) (core.Language, error) {
+	if !access.HasPermission("languages.manage") {
+		return core.Language{}, core.ErrForbidden
+	}
+	existing, err := s.Get(ctx, language.Code)
+	if err != nil {
+		return core.Language{}, err
+	}
+	if existing == nil {
+		return s.Create(ctx, access, language)
+	}
+	return s.Update(ctx, access, language.Code, language)
+}

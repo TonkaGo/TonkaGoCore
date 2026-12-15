@@ -229,3 +229,43 @@ func normalizeSelectOption(key, title, groupName string, adminOnly bool, options
 	}
 	return normalizedOptions{key: key, title: strings.TrimSpace(title), groupName: strings.TrimSpace(groupName), adminOnly: adminOnly, options: optionsJSON}, nil
 }
+
+// SelectOptionExport is the portable document of one option list.
+type SelectOptionExport struct {
+	Key       string          `json:"key"`
+	Title     string          `json:"title"`
+	GroupName string          `json:"group_name"`
+	AdminOnly bool            `json:"admin_only"`
+	Options   json.RawMessage `json:"options"`
+}
+
+// ExportList returns the portable document of one option list.
+func (s *SelectOptionService) ExportList(ctx context.Context, access core.UserAccess, key string) (SelectOptionExport, error) {
+	list, err := s.Get(ctx, access, key)
+	if err != nil {
+		return SelectOptionExport{}, err
+	}
+	if list == nil {
+		return SelectOptionExport{}, core.ErrNotFound
+	}
+	return SelectOptionExport{
+		Key: list.Key, Title: list.Title, GroupName: list.GroupName,
+		AdminOnly: list.AdminOnly, Options: list.Options,
+	}, nil
+}
+
+// ImportList creates or updates an option list from a portable
+// document (create-or-update by key).
+func (s *SelectOptionService) ImportList(ctx context.Context, access core.UserAccess, key, title, groupName string, adminOnly bool, optionsJSON json.RawMessage) (store.SelectOption, error) {
+	if !access.HasPermission(PermissionClassesManage) {
+		return store.SelectOption{}, core.ErrForbidden
+	}
+	existing, err := s.store.Get(ctx, key)
+	if err != nil {
+		return store.SelectOption{}, err
+	}
+	if existing == nil {
+		return s.Create(ctx, access, key, title, groupName, adminOnly, optionsJSON)
+	}
+	return s.Update(ctx, access, key, title, groupName, adminOnly, optionsJSON)
+}

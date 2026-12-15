@@ -1422,3 +1422,10 @@ studio;collections.import_done;Collection {name} imported.
 studio;collections.import_invalid;Invalid collection file.
 studio;collections.reload_confirm;Unsaved changes will be lost. Reload anyway?
 studio;collections.deleted;Collection {name} deleted.
+studio;languages.delete_confirm;{name} will be permanently deleted. Continue?
+studio;languages.deleted;Language {name} deleted.
+studio;languages.import_done;Language {name} imported.
+studio;languages.select_hint;Select a language from the list.
+studio;selectoptions.deleted;List {name} deleted.
+studio;selectoptions.import_done;List {name} imported.
+studio;selectoptions.select_hint;Select a list from the list.
