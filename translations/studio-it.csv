@@ -1409,3 +1409,4 @@ studio;classes.export;Esporta
 studio;classes.import;Importa
 studio;classes.import_done;Classe {name} importata.
 studio;classes.import_invalid;File di classe non valido.
+studio;classes.reload_confirm;Le modifiche non salvate andranno perse. Ricaricare comunque?

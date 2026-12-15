@@ -1409,3 +1409,4 @@ studio;classes.export;Export
 studio;classes.import;Import
 studio;classes.import_done;Class {name} imported.
 studio;classes.import_invalid;Invalid class file.
+studio;classes.reload_confirm;Unsaved changes will be lost. Reload anyway?

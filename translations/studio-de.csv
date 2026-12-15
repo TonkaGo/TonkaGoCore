@@ -1409,3 +1409,4 @@ studio;classes.export;Export
 studio;classes.import;Import
 studio;classes.import_done;Klasse {name} importiert.
 studio;classes.import_invalid;Ungültige Klassendatei.
+studio;classes.reload_confirm;Nicht gespeicherte Änderungen gehen verloren. Trotzdem neu laden?
