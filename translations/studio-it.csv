@@ -1364,3 +1364,41 @@ studio;errors.unavailable;Non disponibile.
 studio;errors.invalid_credentials;Credenziali non valide.
 studio;errors.action_failed;Azione non riuscita.
 studio;errors.validation_failed;Validazione non riuscita.
+studio;classifications.title;Classification Store
+studio;classifications.groups;Gruppi
+studio;classifications.new_group;Nuovo gruppo
+studio;classifications.edit_group;Modifica gruppo
+studio;classifications.delete_group;Elimina gruppo
+studio;classifications.delete_group_confirm;Eliminare questo gruppo con tutte le chiavi?
+studio;classifications.keys;Chiavi
+studio;classifications.new_key;Nuova chiave
+studio;classifications.edit_key;Modifica chiave
+studio;classifications.delete_key;Elimina chiave
+studio;classifications.key_col;Chiave
+studio;classifications.name_col;Nome
+studio;classifications.type_col;Tipo
+studio;classifications.options_col;Opzioni
+studio;classifications.unit_col;Unità
+studio;classifications.description;Descrizione
+studio;classifications.assign;Assegna alla classe
+studio;classifications.unassign;Rimuovi dalla classe
+studio;classifications.class;Classe
+studio;classifications.empty;Nessun gruppo.
+studio;classifications.type_text;Testo
+studio;classifications.type_select;Selezione
+studio;classifications.type_number;Numero
+studio;classifications.type_boolean;Sì/No
+studio;classifications.options_hint;Un’opzione per riga
+studio;classifications.select_group;Seleziona un gruppo
+studio;classifications.saved;Salvato.
+studio;objects.import;Importa CSV
+studio;objects.import_busy;Importazione…
+studio;objects.import_class_required;Seleziona prima una classe
+studio;objects.import_done;Importazione completata
+studio;objects.import_created;Creati
+studio;objects.import_failed;Non riusciiti
+studio;fields.required;Campo obbligatorio
+studio;fields.type;Tipo non valido
+studio;fields.too_many;Troppi valori
+studio;fields.option;Opzione non valida
+studio;fields.invalid;Valore non valido

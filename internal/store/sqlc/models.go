@@ -53,6 +53,28 @@ type AuthIdentity struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type ClassificationGroup struct {
+	ID          int64
+	Key         string
+	Name        string
+	Description string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+type ClassificationKey struct {
+	ID          int64
+	GroupID     int64
+	Key         string
+	Name        string
+	Type        string
+	Options     []byte
+	Unit        string
+	Description string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type Document struct {
 	ID                 int64
 	SiteID             int64

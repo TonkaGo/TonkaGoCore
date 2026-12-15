@@ -1,0 +1,134 @@
+package tonkago
+
+// Bundle wiring helpers extracted from app.go (public
+// routes, workers, hooks, brick/catalog collection).
+
+import (
+	"context"
+	"fmt"
+	"github.com/tonkago/tonkago/bundle"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/hooks"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// publicRoutePattern builds the ServeMux pattern of one bundle public
+// route ("/b/<key><path>").
+func publicRoutePattern(bundleKey string, route bundle.PublicRoute) string {
+	return "/b/" + bundleKey + route.Path
+}
+
+// publicMethodGuard enforces the declared method of a bundle public
+// route (empty allows every method).
+
+// publicMethodGuard enforces the declared method of a bundle public
+// route (empty allows every method).
+func publicMethodGuard(method string, handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if method != "" && !strings.EqualFold(r.Method, method) {
+			w.Header().Set("Allow", strings.ToUpper(method))
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
+}
+
+// stopBundleWorkers stops the bundle workers with a bounded context.
+
+// stopBundleWorkers stops the bundle workers with a bounded context.
+func stopBundleWorkers(workers []bundle.Worker) {
+	if len(workers) == 0 {
+		return
+	}
+	timeout, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, worker := range workers {
+		if err := worker.Stop(timeout); err != nil {
+			slog.Warn("bundle worker stop failed", "error", err)
+		}
+	}
+}
+
+// registerHooks adds host/bundle hook registrations to the registry
+// (before by default, after with Observe); duplicate names abort the
+// startup.
+
+// registerHooks adds host/bundle hook registrations to the registry
+// (before by default, after with Observe); duplicate names abort the
+// startup.
+func registerHooks(registry *hooks.Registry, registrations []HookRegistration) error {
+	for _, registration := range registrations {
+		entry := hooks.Registration{Name: registration.Name, Hook: registration.Hook}
+		var err error
+		if registration.Observe {
+			err = registry.RegisterAfter(entry)
+		} else {
+			err = registry.RegisterBefore(entry)
+		}
+		if err != nil {
+			return fmt.Errorf("registering hook %s: %w", registration.Name, err)
+		}
+	}
+	return nil
+}
+
+// versionCleanupLockID keys the advisory lock of the cleanup job
+// (multi-instance: one instance cleans, the others skip the hour).
+
+// collectBundleBricks returns the brick FSs of bundle brick
+// providers, rooted at each bundle's bricks folder. They load before
+// the project bricks directory, so a disk folder with the same key
+// overrides the bundle brick.
+func collectBundleBricks(bundles []Bundle) []fs.FS {
+	sources := make([]fs.FS, 0, len(bundles))
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.BrickProvider)
+		if !ok {
+			continue
+		}
+		source := provider.Bricks()
+		if source.FS == nil {
+			continue
+		}
+		root := source.Root
+		if root == "" {
+			root = "."
+		}
+		sub, err := fs.Sub(source.FS, root)
+		if err != nil {
+			slog.Warn("bundle brick root invalid, skipped", "err", err)
+			continue
+		}
+		sources = append(sources, sub)
+	}
+	return sources
+}
+
+// collectBundleCatalogs flattens the translation catalog rows of bundle
+// translation providers.
+
+// collectBundleCatalogs flattens the translation catalog rows of bundle
+// translation providers.
+func collectBundleCatalogs(bundles []Bundle) []core.Translation {
+	rows := make([]core.Translation, 0)
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.TranslationProvider)
+		if !ok {
+			continue
+		}
+		for _, catalog := range provider.Translations() {
+			for _, row := range catalog.Rows {
+				rows = append(rows, core.Translation{
+					Domain: catalog.Domain, Key: row.Key,
+					Language: row.Language, Text: row.Text,
+				})
+			}
+		}
+	}
+	return rows
+}

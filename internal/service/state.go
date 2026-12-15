@@ -94,6 +94,9 @@ type AppState struct {
 	// SelectOptions administers the named select option lists;
 	// class fields reference them via options_provider.
 	SelectOptions *SelectOptionService
+	// Classifications administers the classification store groups
+	// and keys (assignable to classes as fields).
+	Classifications *ClassificationService
 	// QuantityValues administers the Pimcore-style unit definitions.
 	QuantityValues *QuantityValueService
 	// Mails sends email documents over SMTP and keeps the log; nil in
@@ -139,6 +142,7 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	if pool != nil {
 		state.FormLimits = store.NewFormRateLimits(sqlc.New(pool))
 		state.NewsletterConsents = NewNewsletterConsentService(store.NewNewsletterConsents(sqlc.New(pool)))
+		state.Classifications = NewClassificationService(store.NewClassifications(sqlc.New(pool)), classes)
 	}
 	return state
 }

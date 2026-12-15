@@ -62,6 +62,9 @@ func writeAPIError(w http.ResponseWriter, status int, code, message string, fiel
 
 // mapServiceError translates domain errors onto status, code and message.
 func mapServiceError(err error) (int, string, string, map[string][]string) {
+	if code, status, ok := core.CodeOf(err); ok {
+		return status, code, stripErrorPrefix(err), nil
+	}
 	switch {
 	case errors.Is(err, core.ErrForbidden):
 		return http.StatusForbidden, "forbidden", "Keine Berechtigung dafür.", nil
@@ -234,6 +237,16 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/objects", apiListObjects(state))
 	api.Get("/objects/grid", apiObjectGrid(state))
 	api.Post("/objects", apiWithCSRF(state, apiCreateObject(state)))
+	api.Post("/objects/import", apiWithCSRF(state, apiImportObjects(state)))
+	api.Get("/classifications", apiListClassifications(state))
+	api.Post("/classifications/groups", apiWithCSRF(state, apiCreateClassificationGroup(state)))
+	api.Put("/classifications/groups/{id}", apiWithCSRF(state, apiUpdateClassificationGroup(state)))
+	api.Delete("/classifications/groups/{id}", apiWithCSRF(state, apiDeleteClassificationGroup(state)))
+	api.Post("/classifications/groups/{id}/keys", apiWithCSRF(state, apiCreateClassificationKey(state)))
+	api.Put("/classifications/keys/{id}", apiWithCSRF(state, apiUpdateClassificationKey(state)))
+	api.Delete("/classifications/keys/{id}", apiWithCSRF(state, apiDeleteClassificationKey(state)))
+	api.Post("/classifications/groups/{id}/assign", apiWithCSRF(state, apiAssignClassification(state)))
+	api.Post("/classifications/groups/{id}/unassign", apiWithCSRF(state, apiUnassignClassification(state)))
 	api.Get("/objects/{id}", apiGetObject(state))
 	api.Get("/objects/{id}/versions/{version}", apiObjectVersionData(state))
 	api.Get("/search", apiSearch(state))

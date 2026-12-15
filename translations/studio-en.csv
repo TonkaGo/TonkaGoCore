@@ -1364,3 +1364,41 @@ studio;errors.unavailable;Not available.
 studio;errors.invalid_credentials;Invalid credentials.
 studio;errors.action_failed;Action failed.
 studio;errors.validation_failed;Validation failed.
+studio;classifications.title;Classification Store
+studio;classifications.groups;Groups
+studio;classifications.new_group;New group
+studio;classifications.edit_group;Edit group
+studio;classifications.delete_group;Delete group
+studio;classifications.delete_group_confirm;Delete this group with all keys?
+studio;classifications.keys;Keys
+studio;classifications.new_key;New key
+studio;classifications.edit_key;Edit key
+studio;classifications.delete_key;Delete key
+studio;classifications.key_col;Key
+studio;classifications.name_col;Name
+studio;classifications.type_col;Type
+studio;classifications.options_col;Options
+studio;classifications.unit_col;Unit
+studio;classifications.description;Description
+studio;classifications.assign;Assign to class
+studio;classifications.unassign;Remove from class
+studio;classifications.class;Class
+studio;classifications.empty;No groups yet.
+studio;classifications.type_text;Text
+studio;classifications.type_select;Select
+studio;classifications.type_number;Number
+studio;classifications.type_boolean;Boolean
+studio;classifications.options_hint;One option per line
+studio;classifications.select_group;Select a group
+studio;classifications.saved;Saved.
+studio;objects.import;Import CSV
+studio;objects.import_busy;Importing…
+studio;objects.import_class_required;Select a class first
+studio;objects.import_done;Import finished
+studio;objects.import_created;Created
+studio;objects.import_failed;Failed
+studio;fields.required;Required field
+studio;fields.type;Invalid type
+studio;fields.too_many;Too many values
+studio;fields.option;Invalid option
+studio;fields.invalid;Invalid value
