@@ -382,6 +382,18 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 			siteID = def.ID
 		}
 	}
+	// Language inheritance: an explicit language wins; otherwise
+	// the parent page's language carries down, then the default
+	// site's default language for new roots.
+	language := strings.ToLower(strings.TrimSpace(document.Language))
+	if language == "" && parent != nil {
+		language = parent.Language
+	}
+	if language == "" && siteID != 0 {
+		if def, err := s.DefaultSite(ctx); err == nil && def != nil && def.ID == siteID {
+			language = def.DefaultLanguage
+		}
+	}
 	// System creates (userID 0) have no user row: leave CreatedBy
 	// NULL instead of pointing at a non-existent user.
 	var createdBy *int64
@@ -395,7 +407,7 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 		Path:      path,
 		Type:      document.Type,
 		Template:  document.Template,
-		Language:  document.Language,
+		Language:  language,
 		SortIndex: document.SortIndex,
 		CreatedBy: createdBy,
 		SeoTitle:  document.SeoTitle,
