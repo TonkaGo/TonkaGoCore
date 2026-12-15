@@ -14,6 +14,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Bundle-Kompatibilitäts-Audit (diese Sitzung):** Bundles gegen
+  die neuen Core-/Studio-Funktionen geprüft (Notifications,
+  SettingsWorkspace/EditorShell/TabStrip-Layouts, Objekt-Funktionen
+  inkl. Import/Export + sourced selects, Selector/Bridge,
+  CodedError-Handling): keine strukturellen Anpassungen nötig —
+  Host-API stabil (kein Notify; Notifications bleiben Core-intern),
+  Studio-Module kompatibel (Shop/Newsletter via SDK-`init`,
+  AI generiert aus der deklarativen Integration), CSRF in allen
+  Bundle-UIs korrekt aus `/auth/me`, Shop nutzt die Bridge
+  (`open`). Einziger Befund war das Fehler-Parsing: Shop zeigte
+  bei Core-Fehlern `[object Object]`, AI rohes JSON — beide parsen
+  jetzt das Envelope-Format (`error.message`, wie der Newsletter
+  es schon tat). Layout-Komponenten (SettingsWorkspace & Co.) sind
+  Studio-intern; eine SDK-Erweiterung wäre optional, kein Muss.
 - **Gesamttest-Runde (diese Sitzung):** Keine Fehler gefunden,
   nichts zu beheben: Core gofmt leer, Unit-Tests + vet grün
   (20 Pakete), golangci-lint 0 issues, volle DB-Suite auf
