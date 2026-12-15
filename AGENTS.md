@@ -14,6 +14,21 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Slider als Settings-Brick + `assetlist`-Setting (diese Sitzung):**
+  Der Slider konfiguriert sich jetzt über die Brick-Einstellungen
+  (Zahnrad-Modal) statt über Inline-Felder: `folder_id`
+  (`asset_folder`), `asset_ids` (`assetlist`, nur Bilder),
+  `thumbnail` — Render wie die Gallery über `.Doc.Asset.Images`
+  (Ordner-Modus gewinnt). Neuer Setting-Typ `assetlist` in Loader
+  (`internal/editables`), Server-Validierung
+  (`validateBrickSettings` → `validateBrickAssetField`) und
+  `BrickSettingsModal` (Chips mit Pfaden, Mehrfachauswahl, Ordner
+  ausgeschlossen); Render-Test `slider_brick_test.go` gegen das
+  echte Bricks-Verzeichnis (-env-gated wie der Gallery-Test).
+  Live auf `/ssr-test` verifiziert (Slider in Area `testmain` —
+  das Template rendert diese Area, nicht `areas:content`;
+  öffentlich nur publik referenzierte Bilder). Commits: Bricks
+  `4cf0538`, Core `9235b26`, Studio `40d65b2`, Meta `7195666`.
 - **Cross-Unit-Audit + Cron-Scheduler + Zeitplan-/Newsletter-Anbindung (diese Sitzung):**
   Cloudflare-Audit zu Ende geführt: Cross-Unit-Pass (3 Prüfer, 126 Items,
   20 neue Findings) + Second-Check auf finalem Stand (8 Prüfer);
