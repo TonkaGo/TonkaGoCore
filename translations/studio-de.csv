@@ -1414,3 +1414,11 @@ studio;classes.select_hint;Klasse aus der Liste wählen.
 studio;thumbnails.delete_confirm;{name} wird endgültig gelöscht. Fortfahren?
 studio;classes.icon;Icon
 studio;classes.icon_none;Kein Icon
+studio;classes.delete_confirm;{name} wird endgültig gelöscht. Fortfahren?
+studio;classes.deleted;Klasse {name} gelöscht.
+studio;collections.export;Export
+studio;collections.import;Import
+studio;collections.import_done;Sammlung {name} importiert.
+studio;collections.import_invalid;Ungültige Sammlungsdatei.
+studio;collections.reload_confirm;Nicht gespeicherte Änderungen gehen verloren. Trotzdem neu laden?
+studio;collections.deleted;Sammlung {name} gelöscht.

@@ -1414,3 +1414,11 @@ studio;classes.select_hint;Seleziona una classe dall’elenco.
 studio;thumbnails.delete_confirm;{name} verrà eliminato definitivamente. Continuare?
 studio;classes.icon;Icona
 studio;classes.icon_none;Nessuna icona
+studio;classes.delete_confirm;{name} verrà eliminato definitivamente. Continuare?
+studio;classes.deleted;Classe {name} eliminata.
+studio;collections.export;Esporta
+studio;collections.import;Importa
+studio;collections.import_done;Collezione {name} importata.
+studio;collections.import_invalid;File di collezione non valido.
+studio;collections.reload_confirm;Le modifiche non salvate andranno perse. Ricaricare comunque?
+studio;collections.deleted;Collezione {name} eliminata.
