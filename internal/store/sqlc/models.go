@@ -581,6 +581,7 @@ type VideoRendition struct {
 	Error      string
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
+	Attempts   int32
 }
 
 type VideoThumbnailConfig struct {

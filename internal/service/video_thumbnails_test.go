@@ -52,6 +52,10 @@ func (s *videoStoreStub) ListRenditions(context.Context, int64, string) ([]core.
 func (s *videoStoreStub) UpdateRenditionStatus(context.Context, int64, string, int, string, string, string, string, string, int64, int, int) error {
 	return nil
 }
+func (s *videoStoreStub) IncrementRenditionAttempts(context.Context, int64, string, int) error {
+	return nil
+}
+
 func (s *videoStoreStub) DeleteRenditionsForAsset(context.Context, int64) error { return nil }
 
 type videoBinaryStub struct {

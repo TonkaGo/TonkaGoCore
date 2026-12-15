@@ -49,7 +49,7 @@ func (q *Queries) DeleteVideoThumbnailConfig(ctx context.Context, id int64) (int
 }
 
 const getVideoRendition = `-- name: GetVideoRendition :one
-SELECT id, asset_id, config_name, variant, media, format, width, height, storage_key, poster_key, checksum, size_bytes, status, error, created_at, updated_at FROM video_renditions
+SELECT id, asset_id, config_name, variant, media, format, width, height, storage_key, poster_key, checksum, size_bytes, status, error, created_at, updated_at, attempts FROM video_renditions
 WHERE asset_id = $1 AND config_name = $2 AND variant = $3
 `
 
@@ -79,6 +79,7 @@ func (q *Queries) GetVideoRendition(ctx context.Context, arg GetVideoRenditionPa
 		&i.Error,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Attempts,
 	)
 	return i, err
 }
@@ -143,6 +144,25 @@ func (q *Queries) GetVideoThumbnailConfigByName(ctx context.Context, dollar_1 st
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const incrementVideoRenditionAttempts = `-- name: IncrementVideoRenditionAttempts :execrows
+UPDATE video_renditions SET attempts = attempts + 1, updated_at = now()
+WHERE asset_id = $1 AND config_name = $2 AND variant = $3
+`
+
+type IncrementVideoRenditionAttemptsParams struct {
+	AssetID    int64
+	ConfigName string
+	Variant    int32
+}
+
+func (q *Queries) IncrementVideoRenditionAttempts(ctx context.Context, arg IncrementVideoRenditionAttemptsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, incrementVideoRenditionAttempts, arg.AssetID, arg.ConfigName, arg.Variant)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertVideoThumbnailConfig = `-- name: InsertVideoThumbnailConfig :one
@@ -231,7 +251,7 @@ func (q *Queries) InsertVideoThumbnailConfig(ctx context.Context, arg InsertVide
 }
 
 const listVideoRenditions = `-- name: ListVideoRenditions :many
-SELECT id, asset_id, config_name, variant, media, format, width, height, storage_key, poster_key, checksum, size_bytes, status, error, created_at, updated_at FROM video_renditions
+SELECT id, asset_id, config_name, variant, media, format, width, height, storage_key, poster_key, checksum, size_bytes, status, error, created_at, updated_at, attempts FROM video_renditions
 WHERE asset_id = $1 AND config_name = $2
 ORDER BY variant
 `
@@ -267,6 +287,7 @@ func (q *Queries) ListVideoRenditions(ctx context.Context, arg ListVideoRenditio
 			&i.Error,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Attempts,
 		); err != nil {
 			return nil, err
 		}
@@ -457,7 +478,7 @@ func (q *Queries) UpdateVideoThumbnailConfig(ctx context.Context, arg UpdateVide
 const upsertVideoRendition = `-- name: UpsertVideoRendition :one
 INSERT INTO video_renditions (
     asset_id, config_name, variant, media, format, width, height,
-    storage_key, poster_key, checksum, size_bytes, status, error
+    storage_key, poster_key, checksum, size_bytes, status, error, attempts
 ) VALUES (
     $1::bigint,
     $2::text,
@@ -471,7 +492,8 @@ INSERT INTO video_renditions (
     $10::text,
     $11::bigint,
     $12::text,
-    $13::text
+    $13::text,
+    $14::integer
 )
 ON CONFLICT (asset_id, config_name, variant) DO UPDATE SET
     media = EXCLUDED.media,
@@ -484,8 +506,9 @@ ON CONFLICT (asset_id, config_name, variant) DO UPDATE SET
     size_bytes = EXCLUDED.size_bytes,
     status = EXCLUDED.status,
     error = EXCLUDED.error,
+    attempts = EXCLUDED.attempts,
     updated_at = now()
-RETURNING id, asset_id, config_name, variant, media, format, width, height, storage_key, poster_key, checksum, size_bytes, status, error, created_at, updated_at
+RETURNING id, asset_id, config_name, variant, media, format, width, height, storage_key, poster_key, checksum, size_bytes, status, error, created_at, updated_at, attempts
 `
 
 type UpsertVideoRenditionParams struct {
@@ -502,6 +525,7 @@ type UpsertVideoRenditionParams struct {
 	SizeBytes  int64
 	Status     string
 	Error      string
+	Attempts   int32
 }
 
 func (q *Queries) UpsertVideoRendition(ctx context.Context, arg UpsertVideoRenditionParams) (VideoRendition, error) {
@@ -519,6 +543,7 @@ func (q *Queries) UpsertVideoRendition(ctx context.Context, arg UpsertVideoRendi
 		arg.SizeBytes,
 		arg.Status,
 		arg.Error,
+		arg.Attempts,
 	)
 	var i VideoRendition
 	err := row.Scan(
@@ -538,6 +563,7 @@ func (q *Queries) UpsertVideoRendition(ctx context.Context, arg UpsertVideoRendi
 		&i.Error,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Attempts,
 	)
 	return i, err
 }

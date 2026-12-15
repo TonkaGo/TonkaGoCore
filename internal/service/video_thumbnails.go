@@ -36,6 +36,7 @@ type VideoThumbnailStore interface {
 	GetRendition(ctx context.Context, assetID int64, configName string, variant int) (*core.VideoRendition, error)
 	ListRenditions(ctx context.Context, assetID int64, configName string) ([]core.VideoRendition, error)
 	UpdateRenditionStatus(ctx context.Context, assetID int64, configName string, variant int, status, errorText, storageKey, posterKey, checksum string, sizeBytes int64, width, height int) error
+	IncrementRenditionAttempts(ctx context.Context, assetID int64, configName string, variant int) error
 	DeleteRenditionsForAsset(ctx context.Context, assetID int64) error
 }
 
@@ -310,6 +311,10 @@ func (s *VideoThumbnailService) Renditions(ctx context.Context, access core.User
 	return s.store.ListRenditions(ctx, assetID, configName)
 }
 
+// maxAutoRenditionAttempts caps automatic re-renders of a failed
+// rendition (manual renders reset the counter via upsert).
+const maxAutoRenditionAttempts = 3
+
 // ensureQueued starts the background rendering of one asset/config
 // when the delivery path finds nothing usable: no rendition row,
 // an errored rendition, or a done row without the requested payload
@@ -340,6 +345,9 @@ func (s *VideoThumbnailService) ensureQueued(ctx context.Context, access core.Us
 		case core.VideoRenditionQueued, core.VideoRenditionRendering:
 			return
 		case core.VideoRenditionError:
+			if rendition.Attempts >= maxAutoRenditionAttempts {
+				return
+			}
 			// Retry on request, but not in a tight loop: a permanently
 			// failing rendition must not re-transcode on every poll.
 			if updated, err := time.Parse(time.RFC3339, rendition.UpdatedAt); err == nil && time.Since(updated) < time.Minute {
@@ -366,7 +374,9 @@ func (s *VideoThumbnailService) enqueueAuto(ctx context.Context, access core.Use
 		// Never reset a finished rendition: UpsertRendition replaces
 		// the whole row, so a done variant would lose its payload.
 		// Only missing/errored rows become queued (retry).
+		attempts := 0
 		if existing, err := s.store.GetRendition(ctx, asset.ID, configName, spec.variant); err == nil && existing != nil {
+			attempts = existing.Attempts
 			switch existing.Status {
 			case core.VideoRenditionDone, core.VideoRenditionQueued, core.VideoRenditionRendering:
 				continue
@@ -375,7 +385,7 @@ func (s *VideoThumbnailService) enqueueAuto(ctx context.Context, access core.Use
 		if _, err := s.store.UpsertRendition(ctx, core.VideoRendition{
 			AssetID: asset.ID, ConfigName: configName, Variant: spec.variant,
 			Media: spec.media, Format: resolveVideoFormat(spec.format, asset.MimeType),
-			Width: spec.width, Height: spec.height, Status: core.VideoRenditionQueued,
+			Width: spec.width, Height: spec.height, Status: core.VideoRenditionQueued, Attempts: attempts,
 		}); err != nil {
 			return
 		}
@@ -588,6 +598,7 @@ func (s *VideoThumbnailService) renderVariant(ctx context.Context, req renderReq
 	if spec == nil {
 		return core.ErrNotFound
 	}
+	_ = s.store.IncrementRenditionAttempts(ctx, req.assetID, req.configName, spec.variant)
 	_ = s.store.UpdateRenditionStatus(ctx, req.assetID, req.configName, spec.variant,
 		core.VideoRenditionRendering, "", "", "", "", 0, 0, 0)
 
