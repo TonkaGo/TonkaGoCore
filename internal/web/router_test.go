@@ -27,7 +27,7 @@ func testState(t *testing.T, databaseURL string) *service.AppState {
 		BindAddr:       "127.0.0.1:0",
 		MaxConnections: 1,
 		SessionSecret:  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		DataDir:        "./data",
+		DataDir:        t.TempDir(),
 	}
 	// auth and sessions are nil here: the health routes do not use them.
 	pool, err := store.Connect(context.Background(), databaseURL, 1)
