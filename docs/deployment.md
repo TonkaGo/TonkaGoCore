@@ -110,7 +110,12 @@ installs) use the default theme unchanged. Page/form controllers can
 be scoped to one site the same way (`tonkago.WithSitePageController` /
 `tonkago.WithSitePageFormController` in project code, keyed by the
 site key from the sites table); unscoped registrations serve every
-site. The template listing endpoints (`/document-templates`,
+site. Project code usually groups registrations per template area in
+its own controller folders (`controllers/<area>/`, multisite projects
+under `controllers/sites/<site-key>/<area>/`) and wires them with
+`tonkago.WithControllers` / `tonkago.WithSiteControllers` — page and
+form controllers may also register separately (form-only is allowed;
+the registry merges per site + template). The template listing endpoints (`/document-templates`,
 `/email-templates`, document areas) accept an optional `?site_id=` to
 resolve against that site's theme.
 
