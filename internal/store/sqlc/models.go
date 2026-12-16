@@ -85,6 +85,7 @@ type Document struct {
 	EmailFrom          string
 	EmailTo            string
 	EmailReplyTo       string
+	Controller         string
 }
 
 type DocumentEditable struct {

@@ -26,13 +26,16 @@ func ValidDocumentType(value string) bool {
 
 // Document is one node of the document tree of a site.
 type Document struct {
-	ID                 int64
-	SiteID             int64
-	ParentID           *int64
-	Key                string
-	Path               string
-	Type               string
-	Template           string
+	ID       int64
+	SiteID   int64
+	ParentID *int64
+	Key      string
+	Path     string
+	Type     string
+	Template string
+	// Controller is the document-level controller key selected in
+	// the page settings ("" = the template's own registration).
+	Controller         string
 	Language           string
 	TranslationGroupID *int64
 	Published          bool
@@ -105,15 +108,16 @@ type Site struct {
 
 // NewDocument holds the fields to create a document.
 type NewDocument struct {
-	SiteID    int64
-	ParentID  *int64
-	Key       string
-	Path      string
-	Type      string
-	Template  string
-	Language  string
-	SortIndex int
-	CreatedBy *int64
+	SiteID     int64
+	ParentID   *int64
+	Key        string
+	Path       string
+	Type       string
+	Template   string
+	Controller string
+	Language   string
+	SortIndex  int
+	CreatedBy  *int64
 	// SeoTitle and NavName seed the document settings at creation
 	// (the create dialog asks for title and navigation right away).
 	SeoTitle string

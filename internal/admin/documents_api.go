@@ -24,6 +24,7 @@ func documentMap(document core.Document) map[string]any {
 		"path":             document.Path,
 		"type":             document.Type,
 		"template":         document.Template,
+		"controller":       document.Controller,
 		"language":         document.Language,
 		"published":        document.Published,
 		"locked":           document.Locked,
@@ -146,30 +147,32 @@ func apiCreateDocument(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			SiteID    int64  `json:"site_id"`
-			ParentID  *int64 `json:"parent_id"`
-			Key       string `json:"key"`
-			Type      string `json:"type"`
-			Template  string `json:"template"`
-			Language  string `json:"language"`
-			SortIndex int    `json:"sort_index"`
-			SeoTitle  string `json:"seo_title"`
-			NavName   string `json:"nav_name"`
+			SiteID     int64  `json:"site_id"`
+			ParentID   *int64 `json:"parent_id"`
+			Key        string `json:"key"`
+			Type       string `json:"type"`
+			Template   string `json:"template"`
+			Controller string `json:"controller"`
+			Language   string `json:"language"`
+			SortIndex  int    `json:"sort_index"`
+			SeoTitle   string `json:"seo_title"`
+			NavName    string `json:"nav_name"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		document, err := state.Documents.Create(r.Context(), access, userID, core.NewDocument{
-			SiteID:    request.SiteID,
-			ParentID:  request.ParentID,
-			Key:       request.Key,
-			Type:      request.Type,
-			Template:  request.Template,
-			Language:  request.Language,
-			SortIndex: request.SortIndex,
-			SeoTitle:  request.SeoTitle,
-			NavName:   request.NavName,
+			SiteID:     request.SiteID,
+			ParentID:   request.ParentID,
+			Key:        request.Key,
+			Type:       request.Type,
+			Template:   request.Template,
+			Controller: request.Controller,
+			Language:   request.Language,
+			SortIndex:  request.SortIndex,
+			SeoTitle:   request.SeoTitle,
+			NavName:    request.NavName,
 		})
 		if err != nil {
 			respondError(w, r, err)
@@ -758,6 +761,7 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 		}
 		var request struct {
 			Template       string `json:"template"`
+			Controller     string `json:"controller"`
 			Language       string `json:"language"`
 			SeoTitle       string `json:"seo_title"`
 			SeoDescription string `json:"seo_description"`
@@ -780,6 +784,7 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 		}
 		document, err := state.Documents.UpdateSettings(r.Context(), access, id, core.Document{
 			Template:       request.Template,
+			Controller:     request.Controller,
 			Language:       request.Language,
 			SeoTitle:       request.SeoTitle,
 			SeoDescription: request.SeoDescription,

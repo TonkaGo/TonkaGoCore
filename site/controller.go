@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"sort"
 	"strings"
 )
 
@@ -21,10 +22,13 @@ type PageRequest struct {
 	// Params carries the fixed parameters of the resolved
 	// registration (site scope merged over global); runtime values
 	// stay in Query, Editables and Bricks.
-	Params  map[string]any
-	Preview bool
-	Query   url.Values
-	Objects ObjectReader
+	Params map[string]any
+	// ControllerKey is the effective controller key of the render
+	// (the document's selected key, or its template).
+	ControllerKey string
+	Preview       bool
+	Query         url.Values
+	Objects       ObjectReader
 	// Editables holds the decoded editable data of the rendered
 	// document by name (JSON numbers preserved; areas included as
 	// their decoded maps).
@@ -74,11 +78,12 @@ type FormRequest struct {
 	// Params carries the fixed parameters of the resolved
 	// registration (see PageRequest.Params); submitted form values
 	// stay in Values.
-	Params     map[string]any
-	Values     url.Values
-	Objects    FormObjects
-	Email      EmailSender
-	Newsletter NewsletterSubscriber
+	Params        map[string]any
+	ControllerKey string
+	Values        url.Values
+	Objects       FormObjects
+	Email         EmailSender
+	Newsletter    NewsletterSubscriber
 	// Editables and Bricks carry the page's configured values (see
 	// PageRequest) so form logic can branch on them.
 	Editables map[string]any
@@ -114,7 +119,10 @@ type FormController func(context.Context, FormRequest) (FormResult, error)
 
 type Registration struct {
 	// SiteKey scopes the registration to one site ("" = all sites).
-	SiteKey    string
+	SiteKey string
+	// Key names the controller for document-level selection in the
+	// page settings ("" = the template name is the key).
+	Key        string
 	Template   string
 	Controller PageController
 	Form       FormController
@@ -130,33 +138,41 @@ type Registration struct {
 }
 
 // registryKey identifies one registration scope: a site key (""
-// for the global registration) plus a page template.
+// for the global registration) plus a controller key (the
+// registration's Key, or its template when no key is set).
 type registryKey struct {
-	site     string
-	template string
+	site string
+	key  string
 }
 
-// Registry is an immutable mapping from page templates (optionally
-// scoped per site) to controllers. Site-scoped registrations win
-// over the global registration for the same template.
+// registryEntry is the merged registration for one scope + key:
+// page/form slots, fixed view/layout and fixed parameters.
+type registryEntry struct {
+	template string
+	page     PageController
+	form     FormController
+	view     string
+	layout   string
+	params   map[string]any
+}
+
+// Registry is an immutable mapping from controller keys (by default
+// the page template) to controllers, optionally scoped per site.
+// Site-scoped registrations win over the global ones.
 type Registry struct {
-	controllers map[registryKey]PageController
-	forms       map[registryKey]FormController
-	views       map[registryKey]string
-	layouts     map[registryKey]string
-	params      map[registryKey]map[string]any
+	entries map[registryKey]registryEntry
 }
 
 func NewRegistry(registrations []Registration) (*Registry, error) {
-	controllers := make(map[registryKey]PageController, len(registrations))
-	forms := make(map[registryKey]FormController)
-	views := make(map[registryKey]string)
-	layouts := make(map[registryKey]string)
-	params := make(map[registryKey]map[string]any)
+	entries := make(map[registryKey]registryEntry, len(registrations))
 	for _, entry := range registrations {
 		siteKey := strings.TrimSpace(entry.SiteKey)
 		if !validRegistrationSiteKey(siteKey) {
 			return nil, fmt.Errorf("invalid page controller site key %q", entry.SiteKey)
+		}
+		controllerKey := strings.TrimSpace(entry.Key)
+		if controllerKey != "" && !validRegistrationSiteKey(controllerKey) {
+			return nil, fmt.Errorf("invalid page controller key %q", entry.Key)
 		}
 		if !strings.HasPrefix(entry.Template, "site/pages/") ||
 			path.Clean(entry.Template) != entry.Template ||
@@ -169,46 +185,54 @@ func NewRegistry(registrations []Registration) (*Registry, error) {
 		if !validViewPath(entry.Layout) {
 			return nil, fmt.Errorf("invalid page controller layout %q", entry.Layout)
 		}
-		key := registryKey{site: siteKey, template: entry.Template}
-		// Page and form controllers merge per (site, template): a
+		if controllerKey == "" {
+			controllerKey = entry.Template
+		}
+		key := registryKey{site: siteKey, key: controllerKey}
+		merged := entries[key]
+		if merged.template == "" {
+			merged.template = entry.Template
+		} else if merged.template != entry.Template {
+			return nil, fmt.Errorf("conflicting templates for controller key %q (site %q): %q vs %q", controllerKey, siteKey, merged.template, entry.Template)
+		}
+		// Page and form controllers merge per (site, key): a
 		// form-only registration next to a page-only one is valid,
 		// two registrations for the same slot are not.
 		if entry.Controller != nil {
-			if _, exists := controllers[key]; exists {
-				return nil, fmt.Errorf("duplicate page controller registration for site %q template %q", siteKey, entry.Template)
+			if merged.page != nil {
+				return nil, fmt.Errorf("duplicate page controller registration for site %q key %q", siteKey, controllerKey)
 			}
-			controllers[key] = entry.Controller
+			merged.page = entry.Controller
 		}
 		if entry.Form != nil {
-			if _, exists := forms[key]; exists {
-				return nil, fmt.Errorf("duplicate form controller registration for site %q template %q", siteKey, entry.Template)
+			if merged.form != nil {
+				return nil, fmt.Errorf("duplicate form controller registration for site %q key %q", siteKey, controllerKey)
 			}
-			forms[key] = entry.Form
+			merged.form = entry.Form
 		}
 		if entry.View != "" {
-			if existing, exists := views[key]; exists && existing != entry.View {
-				return nil, fmt.Errorf("conflicting page controller views for site %q template %q", siteKey, entry.Template)
+			if merged.view != "" && merged.view != entry.View {
+				return nil, fmt.Errorf("conflicting page controller views for site %q key %q", siteKey, controllerKey)
 			}
-			views[key] = entry.View
+			merged.view = entry.View
 		}
 		if entry.Layout != "" {
-			if existing, exists := layouts[key]; exists && existing != entry.Layout {
-				return nil, fmt.Errorf("conflicting page controller layouts for site %q template %q", siteKey, entry.Template)
+			if merged.layout != "" && merged.layout != entry.Layout {
+				return nil, fmt.Errorf("conflicting page controller layouts for site %q key %q", siteKey, controllerKey)
 			}
-			layouts[key] = entry.Layout
+			merged.layout = entry.Layout
 		}
 		if len(entry.Params) > 0 {
-			merged := params[key]
-			if merged == nil {
-				merged = make(map[string]any, len(entry.Params))
-				params[key] = merged
+			if merged.params == nil {
+				merged.params = make(map[string]any, len(entry.Params))
 			}
 			for name, value := range entry.Params {
-				merged[name] = value
+				merged.params[name] = value
 			}
 		}
+		entries[key] = merged
 	}
-	return &Registry{controllers: controllers, forms: forms, views: views, layouts: layouts, params: params}, nil
+	return &Registry{entries: entries}, nil
 }
 
 // validRegistrationSiteKey reports whether a registration site key
@@ -224,7 +248,15 @@ func validRegistrationSiteKey(key string) bool {
 }
 
 func (r *Registry) HasControllers() bool {
-	return r != nil && len(r.controllers) > 0
+	if r == nil {
+		return false
+	}
+	for _, entry := range r.entries {
+		if entry.page != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *Registry) HasForm(template string) bool {
@@ -235,26 +267,49 @@ func (r *Registry) HasForm(template string) bool {
 // template on the site (site-scoped registration first, then the
 // global one).
 func (r *Registry) HasFormFor(siteKey, template string) bool {
-	return r.formFor(siteKey, template) != nil
+	return r.HasFormResolved(siteKey, template, "")
+}
+
+// HasFormResolved is HasFormFor for a document-level controller key
+// (strict: only registrations under that key count).
+func (r *Registry) HasFormResolved(siteKey, template, controllerKey string) bool {
+	entry, _ := r.resolveEntry(siteKey, template, controllerKey)
+	return entry.form != nil
 }
 
 func (r *Registry) HasForms() bool {
-	return r != nil && len(r.forms) > 0
+	if r == nil {
+		return false
+	}
+	for _, entry := range r.entries {
+		if entry.form != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *Registry) ExecuteForm(ctx context.Context, template string, request FormRequest) (FormResult, error) {
 	return r.ExecuteFormFor(ctx, "", template, request)
 }
 
-// ExecuteFormFor runs the form controller for the site (falling back
-// to the global registration).
+// ExecuteFormFor runs the form controller for the site's template
+// registration (falling back to the global one).
 func (r *Registry) ExecuteFormFor(ctx context.Context, siteKey, template string, request FormRequest) (FormResult, error) {
-	form := r.formFor(siteKey, template)
-	if form == nil {
+	return r.ExecuteFormResolved(ctx, siteKey, template, "", request)
+}
+
+// ExecuteFormResolved runs the form controller of the resolved
+// registration: with a controller key set, only registrations under
+// that key apply.
+func (r *Registry) ExecuteFormResolved(ctx context.Context, siteKey, template, controllerKey string, request FormRequest) (FormResult, error) {
+	entry, _ := r.resolveEntry(siteKey, template, controllerKey)
+	if entry.form == nil {
 		return FormResult{}, fmt.Errorf("no form controller for %s", template)
 	}
-	request.Params = mergeRequestParams(r.paramsFor(siteKey, template), request.Params)
-	result, err := form(ctx, request)
+	request.ControllerKey = effectiveControllerKey(controllerKey, template)
+	request.Params = mergeRequestParams(entry.params, request.Params)
+	result, err := entry.form(ctx, request)
 	if err != nil {
 		return FormResult{}, fmt.Errorf("form controller %s: %w", template, err)
 	}
@@ -265,46 +320,109 @@ func (r *Registry) Execute(ctx context.Context, template string, request PageReq
 	return r.ExecuteFor(ctx, "", template, request)
 }
 
-// ExecuteFor runs the page controller for the site (falling back to
-// the global registration). Without any registration it returns nil
-// data without an error, like Execute.
+// ExecuteFor runs the page controller for the site's template
+// registration (falling back to the global one). Without any
+// registration it returns nil data without an error, like Execute.
 func (r *Registry) ExecuteFor(ctx context.Context, siteKey, template string, request PageRequest) (map[string]any, error) {
-	controller := r.controllerFor(siteKey, template)
-	if controller == nil {
+	return r.ExecuteResolved(ctx, siteKey, template, "", request)
+}
+
+// ExecuteResolved runs the page controller of the resolved
+// registration: with a controller key set, only registrations under
+// that key apply.
+func (r *Registry) ExecuteResolved(ctx context.Context, siteKey, template, controllerKey string, request PageRequest) (map[string]any, error) {
+	entry, _ := r.resolveEntry(siteKey, template, controllerKey)
+	if entry.page == nil {
 		return nil, nil
 	}
-	request.Params = mergeRequestParams(r.paramsFor(siteKey, template), request.Params)
-	result, err := controller(ctx, request)
+	request.ControllerKey = effectiveControllerKey(controllerKey, template)
+	request.Params = mergeRequestParams(entry.params, request.Params)
+	result, err := entry.page(ctx, request)
 	if err != nil {
 		return nil, fmt.Errorf("page controller %s: %w", template, err)
 	}
 	return result, nil
 }
 
-func (r *Registry) controllerFor(siteKey, template string) PageController {
+// resolveEntry merges the site-scoped and global entries for the
+// effective controller key (the document's selected key, strict, or
+// the template name). Site values win per slot; params merge global
+// under site.
+func (r *Registry) resolveEntry(siteKey, template, controllerKey string) (registryEntry, bool) {
 	if r == nil {
-		return nil
+		return registryEntry{}, false
 	}
-	if controller := r.controllers[registryKey{site: strings.TrimSpace(siteKey), template: template}]; controller != nil {
-		return controller
+	siteKey = strings.TrimSpace(siteKey)
+	key := strings.TrimSpace(controllerKey)
+	strict := key != ""
+	if !strict {
+		key = template
 	}
-	if strings.TrimSpace(siteKey) != "" {
-		return r.controllers[registryKey{template: template}]
+	var siteEntry, globalEntry registryEntry
+	var siteOK, globalOK bool
+	if siteKey != "" {
+		siteEntry, siteOK = r.entries[registryKey{site: siteKey, key: key}]
 	}
-	return nil
+	globalEntry, globalOK = r.entries[registryKey{key: key}]
+	if strict && !siteOK && !globalOK {
+		return registryEntry{}, false
+	}
+	merged := registryEntry{template: template}
+	if siteOK {
+		merged.template = siteEntry.template
+	} else if globalOK {
+		merged.template = globalEntry.template
+	}
+	merged.page = firstPage(siteEntry.page, globalEntry.page)
+	merged.form = firstForm(siteEntry.form, globalEntry.form)
+	merged.view = firstString(siteEntry.view, globalEntry.view)
+	merged.layout = firstString(siteEntry.layout, globalEntry.layout)
+	merged.params = mergeParams(globalEntry.params, siteEntry.params)
+	return merged, siteOK || globalOK
 }
 
-func (r *Registry) formFor(siteKey, template string) FormController {
-	if r == nil {
+func firstPage(a, b PageController) PageController {
+	if a != nil {
+		return a
+	}
+	return b
+}
+
+func firstForm(a, b FormController) FormController {
+	if a != nil {
+		return a
+	}
+	return b
+}
+
+func firstString(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func mergeParams(global, site map[string]any) map[string]any {
+	if len(global) == 0 && len(site) == 0 {
 		return nil
 	}
-	if form := r.forms[registryKey{site: strings.TrimSpace(siteKey), template: template}]; form != nil {
-		return form
+	merged := make(map[string]any, len(global)+len(site))
+	for name, value := range global {
+		merged[name] = value
 	}
-	if strings.TrimSpace(siteKey) != "" {
-		return r.forms[registryKey{template: template}]
+	for name, value := range site {
+		merged[name] = value
 	}
-	return nil
+	return merged
+}
+
+// effectiveControllerKey is the key a render runs under: the
+// document's selected key, or its template.
+func effectiveControllerKey(controllerKey, template string) string {
+	if key := strings.TrimSpace(controllerKey); key != "" {
+		return key
+	}
+	return template
 }
 
 // Resolution is the effective registration settings for one site and
@@ -317,52 +435,82 @@ type Resolution struct {
 }
 
 // Resolve returns the fixed view, layout and parameters for the
-// site (falling back to the global registration). A zero Resolution
-// means the document's own template and layout apply.
+// site's template registration (falling back to the global one). A
+// zero Resolution means the document's own template and layout
+// apply.
 func (r *Registry) Resolve(siteKey, template string) Resolution {
-	if r == nil {
-		return Resolution{}
-	}
-	return Resolution{
-		View:   r.stringFor(siteKey, template, r.views),
-		Layout: r.stringFor(siteKey, template, r.layouts),
-		Params: r.paramsFor(siteKey, template),
-	}
+	return r.ResolveFor(siteKey, template, "")
 }
 
-func (r *Registry) stringFor(siteKey, template string, values map[registryKey]string) string {
-	siteKey = strings.TrimSpace(siteKey)
-	if value := values[registryKey{site: siteKey, template: template}]; value != "" {
-		return value
-	}
-	if siteKey != "" {
-		return values[registryKey{template: template}]
-	}
-	return ""
+// ResolveFor is Resolve for a document-level controller key: with a
+// key set, only registrations under that key apply (strict — no
+// fallback to the template registration). An unknown key resolves
+// to the zero value.
+func (r *Registry) ResolveFor(siteKey, template, controllerKey string) Resolution {
+	entry, _ := r.resolveEntry(siteKey, template, controllerKey)
+	return Resolution{View: entry.view, Layout: entry.layout, Params: entry.params}
 }
 
-func (r *Registry) paramsFor(siteKey, template string) map[string]any {
+// HasControllerKey reports whether a controller key is registered
+// for the site + template (used to validate document settings).
+func (r *Registry) HasControllerKey(siteKey, template, key string) bool {
+	if strings.TrimSpace(key) == "" {
+		return false
+	}
+	entry, found := r.resolveEntry(siteKey, template, key)
+	return found && entry.template == template
+}
+
+// ControllerInfo describes one selectable controller registration
+// for the studio's document settings.
+type ControllerInfo struct {
+	Key      string `json:"key"`
+	Template string `json:"template"`
+	SiteKey  string `json:"site_key,omitempty"`
+	HasPage  bool   `json:"has_page"`
+	HasForm  bool   `json:"has_form"`
+	// Default marks the registration keyed by its template name
+	// (the standard template-based resolution).
+	Default bool `json:"default"`
+}
+
+// ControllersFor lists the controller registrations applicable to a
+// site (and template, when set): site-scoped entries replace global
+// ones with the same key. The result is sorted by key.
+func (r *Registry) ControllersFor(siteKey, template string) []ControllerInfo {
+	result := []ControllerInfo{}
 	if r == nil {
-		return nil
+		return result
 	}
 	siteKey = strings.TrimSpace(siteKey)
-	var merged map[string]any
-	merge := func(from map[string]any) {
-		if len(from) == 0 {
-			return
-		}
-		if merged == nil {
-			merged = make(map[string]any, len(from))
-		}
-		for name, value := range from {
-			merged[name] = value
-		}
-	}
-	merge(r.params[registryKey{template: template}])
+	byKey := make(map[string]ControllerInfo)
+	scopes := []string{""}
 	if siteKey != "" {
-		merge(r.params[registryKey{site: siteKey, template: template}])
+		scopes = append(scopes, siteKey)
 	}
-	return merged
+	for _, scope := range scopes {
+		for key, entry := range r.entries {
+			if key.site != scope {
+				continue
+			}
+			if template != "" && entry.template != template {
+				continue
+			}
+			byKey[key.key] = ControllerInfo{
+				Key:      key.key,
+				Template: entry.template,
+				SiteKey:  scope,
+				HasPage:  entry.page != nil,
+				HasForm:  entry.form != nil,
+				Default:  key.key == entry.template,
+			}
+		}
+	}
+	for _, info := range byKey {
+		result = append(result, info)
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].Key < result[j].Key })
+	return result
 }
 
 // mergeRequestParams layers runtime-provided parameters over the

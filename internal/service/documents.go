@@ -87,11 +87,26 @@ type DocumentService struct {
 	brickThumbnails brickThumbnailLookup
 	brickObjects    brickObjectLookup
 	brickClasses    brickClassLookup
+	controllerKeys  ControllerKeyValidator
 }
 
 // SetHooks wires the lifecycle hook registry (optional).
 func (s *DocumentService) SetHooks(runner hookRunner) {
 	s.hooks = runner
+}
+
+// ControllerKeyValidator reports whether a controller key is
+// registered for a site + template (document-level controller
+// selection); wired from the page controller registry. Without it,
+// documents cannot pin a controller key.
+type ControllerKeyValidator interface {
+	HasControllerKey(siteKey, template, key string) bool
+}
+
+// SetControllerKeyValidator wires the controller key validator
+// (optional; without it pinned controller keys are rejected).
+func (s *DocumentService) SetControllerKeyValidator(validator ControllerKeyValidator) {
+	s.controllerKeys = validator
 }
 
 type brickAssetLookup interface {
@@ -394,6 +409,9 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 			language = def.DefaultLanguage
 		}
 	}
+	if err := s.validateControllerKey(ctx, siteID, document.Type, document.Template, document.Controller); err != nil {
+		return core.Document{}, err
+	}
 	// System creates (userID 0) have no user row: leave CreatedBy
 	// NULL instead of pointing at a non-existent user.
 	var createdBy *int64
@@ -401,17 +419,18 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 		createdBy = &userID
 	}
 	created, err := s.documents.Create(ctx, core.NewDocument{
-		SiteID:    siteID,
-		ParentID:  document.ParentID,
-		Key:       document.Key,
-		Path:      path,
-		Type:      document.Type,
-		Template:  document.Template,
-		Language:  language,
-		SortIndex: document.SortIndex,
-		CreatedBy: createdBy,
-		SeoTitle:  document.SeoTitle,
-		NavName:   document.NavName,
+		SiteID:     siteID,
+		ParentID:   document.ParentID,
+		Key:        document.Key,
+		Path:       path,
+		Type:       document.Type,
+		Template:   document.Template,
+		Controller: document.Controller,
+		Language:   language,
+		SortIndex:  document.SortIndex,
+		CreatedBy:  createdBy,
+		SeoTitle:   document.SeoTitle,
+		NavName:    document.NavName,
 	})
 	if err != nil {
 		return core.Document{}, err
@@ -434,6 +453,9 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	}
 	if document.Locked {
 		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+	}
+	if err := s.validateControllerKey(ctx, document.SiteID, document.Type, settings.Template, settings.Controller); err != nil {
+		return core.Document{}, err
 	}
 	if document.Type == core.DocumentTypeLink {
 		if err := validateLinkDocument(settings); err != nil {
@@ -1262,13 +1284,14 @@ func (s *DocumentService) CreateTranslation(ctx context.Context, access core.Use
 		}
 	}
 	created, err := s.Create(ctx, access, userID, core.NewDocument{
-		SiteID:    source.SiteID,
-		ParentID:  parentID,
-		Key:       key,
-		Type:      source.Type,
-		Template:  source.Template,
-		Language:  language,
-		SortIndex: source.SortIndex,
+		SiteID:     source.SiteID,
+		ParentID:   parentID,
+		Key:        key,
+		Type:       source.Type,
+		Template:   source.Template,
+		Controller: source.Controller,
+		Language:   language,
+		SortIndex:  source.SortIndex,
 	})
 	if err != nil {
 		return core.Document{}, err
@@ -1868,13 +1891,14 @@ func (s *DocumentService) Copy(ctx context.Context, access core.UserAccess, user
 			return core.Document{}, err
 		}
 		created, err := s.Create(ctx, access, userID, core.NewDocument{
-			SiteID:    node.SiteID,
-			ParentID:  parentID,
-			Key:       key,
-			Type:      node.Type,
-			Template:  node.Template,
-			Language:  node.Language,
-			SortIndex: node.SortIndex,
+			SiteID:     node.SiteID,
+			ParentID:   parentID,
+			Key:        key,
+			Type:       node.Type,
+			Template:   node.Template,
+			Controller: node.Controller,
+			Language:   node.Language,
+			SortIndex:  node.SortIndex,
 		})
 		if err != nil {
 			return core.Document{}, err
@@ -2397,6 +2421,26 @@ func (s *DocumentService) SiteKey(ctx context.Context, id int64) (string, error)
 		return "", err
 	}
 	return site.Key, nil
+}
+
+// validateControllerKey enforces document-level controller
+// selection: pages only, and the key must be registered for the
+// document's site + template.
+func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int64, docType, template, key string) error {
+	if key == "" {
+		return nil
+	}
+	if docType != core.DocumentTypePage {
+		return fmt.Errorf("%w: Template-Controller nur für Seiten", core.ErrInvalid)
+	}
+	if s.controllerKeys == nil {
+		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
+	}
+	site, err := s.documents.GetSite(ctx, siteID)
+	if err != nil || site == nil || !s.controllerKeys.HasControllerKey(site.Key, template, key) {
+		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
+	}
+	return nil
 }
 
 // DocumentPath returns the path of one document for the public root
