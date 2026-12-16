@@ -390,7 +390,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if flash, ok := s.readFlash(w, r); ok {
 		form.Flash = flash
 	}
-	if live.Document.Type == core.DocumentTypePage && s.State.DocumentControllers.HasFormFor(themeSiteKey(site), documentTemplate(live.Document)) {
+	if live.Document.Type == core.DocumentTypePage && s.State.DocumentControllers.HasFormResolved(themeSiteKey(site), documentTemplate(live.Document), live.Document.Controller) {
 		form, err = s.issueForm(w, r, live.Document)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "form token creation failed", "error", err)
@@ -727,7 +727,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 		}
 		pageName := templateName
 		layoutName := "site/layout.html"
-		if resolution := s.State.DocumentControllers.Resolve(themeSiteKey(site), templateName); resolution.View != "" || resolution.Layout != "" {
+		if resolution := s.State.DocumentControllers.ResolveFor(themeSiteKey(site), templateName, document.Controller); resolution.View != "" || resolution.Layout != "" {
 			if resolution.View != "" {
 				pageName = resolution.View
 			}
@@ -799,7 +799,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 
 	page := templateName
 	layout := "site/layout.html"
-	if resolution := s.State.DocumentControllers.Resolve(themeSiteKey(site), templateName); resolution.View != "" || resolution.Layout != "" {
+	if resolution := s.State.DocumentControllers.ResolveFor(themeSiteKey(site), templateName, document.Controller); resolution.View != "" || resolution.Layout != "" {
 		if resolution.View != "" {
 			page = resolution.View
 		}
@@ -1116,7 +1116,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	}
 	if document.Type == core.DocumentTypePage {
 		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-		controllerData, controllerErr := s.State.DocumentControllers.ExecuteFor(r.Context(), themeSiteKey(site), templateName, controllersite.DocumentRequest{
+		controllerData, controllerErr := s.State.DocumentControllers.ExecuteResolved(r.Context(), themeSiteKey(site), templateName, document.Controller, controllersite.DocumentRequest{
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: themeSiteKey(site), Query: r.URL.Query(),
 			Objects:   service.NewPageObjectReader(s.State.Objects, document.Language),
 			Editables: controllerEditables, Bricks: controllerBricks,
