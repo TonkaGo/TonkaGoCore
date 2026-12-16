@@ -64,7 +64,7 @@ func spaState(t *testing.T, db *dbtest.DB, distDir string) *service.AppState {
 		MaxConnections: 1,
 		SessionSecret:  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 		CookieSecure:   false,
-		DataDir:        "./data",
+		DataDir:        t.TempDir(),
 		AllowedOrigins: []string{"http://localhost:5173"},
 		AdminDistDir:   distDir,
 	}

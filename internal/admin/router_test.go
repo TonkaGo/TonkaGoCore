@@ -38,7 +38,7 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 		MaxConnections: 1,
 		SessionSecret:  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 		CookieSecure:   false,
-		DataDir:        "./data",
+		DataDir:        t.TempDir(),
 		LogFilter:      "info",
 	}
 	templates, err := render.LoadTemplateEngine(nil, "./does-not-exist")
