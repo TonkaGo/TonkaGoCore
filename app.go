@@ -815,6 +815,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	state.Workflows = service.NewWorkflowService(workflowStates, workflowDefinitions)
 	state.Redirects = store.NewRedirects(queries)
 	state.WebsiteSettings = service.NewWebsiteSettingsService(store.NewWebsiteSettings(queries))
+	state.WebsiteSettings.SetLanguageCheck(languages.IsActive)
 	// URL building (path()/url() template equivalents, sitemap,
 	// cross-site redirects): one source for scheme and domain rules.
 	state.URLs = service.NewURLService(
