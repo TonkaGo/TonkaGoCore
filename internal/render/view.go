@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"html/template"
 	"net/url"
 	"sort"
@@ -1019,6 +1020,7 @@ func (v *DocumentView) renderLink(name string, stored map[string]any, options ..
 	if class := v.optionString(options, "class"); class != "" {
 		data["class"] = strings.TrimSpace(class + " " + stringOf(data["class"]))
 	}
+	data["class"] = dedupeClasses(stringOf(data["class"]))
 	rendered := v.types.Render("link", data, func(assetID string) string {
 		return v.assetFor(assetID, "")
 	})
@@ -1574,29 +1576,72 @@ func (v *DocumentView) area(name string) (template.HTML, error) {
 	var builder strings.Builder
 	if v.editmode {
 		builder.WriteString(`<div class="tonkago-area" data-area="` + template.HTMLEscapeString(name) + `">`)
-	} else {
-		builder.WriteString(`<div class="tonkago-area-plain">`)
 	}
 	if len(content.Bricks) == 0 && v.editmode {
 		builder.WriteString(`<p class="tonkago-empty">Leer — im Studio Bricks hinzufügen.</p>`)
 	}
+	shown := 0
 	for _, brick := range content.Bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
-		if v.editmode {
-			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
-		} else {
-			builder.WriteString(`<div class="tonkago-brick-plain">`)
-		}
 		rendered, err := v.brick(brickType, data)
 		if err != nil {
 			return "", err
 		}
+		if v.editmode {
+			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
+			builder.WriteString(string(rendered))
+			builder.WriteString(`</div>`)
+			continue
+		}
+		// Readers get only bricks with visible content: an empty button,
+		// an unfilled image or a blank text leaves no wrapper behind.
+		if !hasVisibleMarkup(string(rendered)) {
+			continue
+		}
+		shown++
+		builder.WriteString(`<div class="tonkago-brick-plain">`)
 		builder.WriteString(string(rendered))
 		builder.WriteString(`</div>`)
 	}
+	if !v.editmode {
+		if shown == 0 {
+			return "", nil
+		}
+		return template.HTML(`<div class="tonkago-area-plain">` + builder.String() + `</div>`), nil
+	}
 	builder.WriteString(`</div>`)
 	return template.HTML(builder.String()), nil
+}
+
+var (
+	styleBlockPattern = regexp.MustCompile(`(?is)<style\b.*?</style>`)
+	markupTagPattern  = regexp.MustCompile(`<[^>]*>`)
+	mediaTagPattern   = regexp.MustCompile(`(?i)<(img|picture|video|audio|iframe|svg|embed|object|canvas|hr)\b`)
+)
+
+// hasVisibleMarkup reports whether rendered brick markup shows anything:
+// text after the tags are removed, or a media element. Style blocks alone
+// do not count.
+func hasVisibleMarkup(markup string) bool {
+	if mediaTagPattern.MatchString(markup) {
+		return true
+	}
+	text := markupTagPattern.ReplaceAllString(styleBlockPattern.ReplaceAllString(markup, ""), "")
+	return strings.TrimSpace(strings.ReplaceAll(text, "&nbsp;", " ")) != ""
+}
+
+// dedupeClasses keeps the first occurrence of each class name.
+func dedupeClasses(classes string) string {
+	seen := make(map[string]bool)
+	var kept []string
+	for _, name := range strings.Fields(classes) {
+		if !seen[name] {
+			seen[name] = true
+			kept = append(kept, name)
+		}
+	}
+	return strings.Join(kept, " ")
 }
 
 // Brick renders one brick using the same view as an area placement.

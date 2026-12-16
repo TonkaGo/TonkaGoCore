@@ -100,6 +100,14 @@ func ExtractContentReferences(editables []DocumentEditable) []ContentReference {
 				add(editable.Name, m[1])
 			}
 		})
+		// Image, gallery and video editables carry asset ids as data keys.
+		for _, id := range EditableAssetIDs([]DocumentEditable{editable}) {
+			ref := ContentReference{FieldName: editable.Name, TargetType: RefAsset, TargetID: id}
+			if _, dup := seen[ref]; !dup {
+				seen[ref] = struct{}{}
+				out = append(out, ref)
+			}
+		}
 	}
 	return out
 }
@@ -202,6 +210,21 @@ func rewriteEditables(editables []DocumentEditable, fn func(string) string) ([]D
 func mapStrings(value any, fn func(string) string) any {
 	switch typed := value.(type) {
 	case string:
+		// Brick payloads can be JSON stored inside a string (doubly
+		// encoded); the references inside it are rewritten too.
+		if trimmed := strings.TrimSpace(typed); strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
+			decoder := json.NewDecoder(strings.NewReader(trimmed))
+			decoder.UseNumber()
+			var inner any
+			if decoder.Decode(&inner) == nil && decoder.More() == false {
+				var buffer strings.Builder
+				encoder := json.NewEncoder(&buffer)
+				encoder.SetEscapeHTML(false)
+				if encoder.Encode(mapStrings(inner, fn)) == nil {
+					return strings.TrimSuffix(buffer.String(), "\n")
+				}
+			}
+		}
 		return fn(typed)
 	case []any:
 		for index, child := range typed {
@@ -218,10 +241,103 @@ func mapStrings(value any, fn func(string) string) any {
 	}
 }
 
-// visitStrings calls fn for every string value in a decoded JSON tree.
+// EditableAssetIDs returns the assets the editables use: image and video
+// editables (asset_id), galleries (asset_ids) and canonical asset
+// references. Used to render their thumbnails ahead of time.
+func EditableAssetIDs(editables []DocumentEditable) []int64 {
+	seen := make(map[int64]struct{})
+	var out []int64
+	add := func(value any) {
+		var id int64
+		switch typed := value.(type) {
+		case json.Number:
+			id, _ = typed.Int64()
+		case float64:
+			id = int64(typed)
+		case string:
+			if kind, parsed, ok := ParseReference(typed); ok && kind == RefAsset {
+				id = parsed
+			} else {
+				id, _ = strconv.ParseInt(strings.TrimSpace(typed), 10, 64)
+			}
+		}
+		if id > 0 {
+			if _, dup := seen[id]; !dup {
+				seen[id] = struct{}{}
+				out = append(out, id)
+			}
+		}
+	}
+	var visit func(any)
+	visit = func(value any) {
+		switch typed := value.(type) {
+		case map[string]any:
+			for key, child := range typed {
+				switch key {
+				case "asset_id":
+					add(child)
+				case "asset_ids":
+					if list, ok := child.([]any); ok {
+						for _, item := range list {
+							add(item)
+						}
+					} else {
+						add(child)
+					}
+				}
+				visit(child)
+			}
+		case []any:
+			for _, child := range typed {
+				visit(child)
+			}
+		case string:
+			if inner, ok := jsonInString(typed); ok {
+				visit(inner)
+				return
+			}
+			if kind, _, ok := ParseReference(typed); ok && kind == RefAsset {
+				add(typed)
+			}
+		}
+	}
+	for _, editable := range editables {
+		decoder := json.NewDecoder(strings.NewReader(string(editable.Data)))
+		decoder.UseNumber()
+		var value any
+		if err := decoder.Decode(&value); err != nil {
+			continue
+		}
+		visit(value)
+	}
+	return out
+}
+
+// jsonInString decodes a string that holds a JSON object or array (brick
+// payloads are stored doubly encoded). ok is false for ordinary text.
+func jsonInString(text string) (any, bool) {
+	trimmed := strings.TrimSpace(text)
+	if !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "[") {
+		return nil, false
+	}
+	decoder := json.NewDecoder(strings.NewReader(trimmed))
+	decoder.UseNumber()
+	var inner any
+	if err := decoder.Decode(&inner); err != nil || decoder.More() {
+		return nil, false
+	}
+	return inner, true
+}
+
+// visitStrings calls fn for every string value in a decoded JSON tree,
+// including the strings inside doubly encoded JSON.
 func visitStrings(value any, fn func(string)) {
 	switch typed := value.(type) {
 	case string:
+		if inner, ok := jsonInString(typed); ok {
+			visitStrings(inner, fn)
+			return
+		}
 		fn(typed)
 	case []any:
 		for _, child := range typed {

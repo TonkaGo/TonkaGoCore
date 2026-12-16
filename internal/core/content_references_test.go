@@ -22,6 +22,9 @@ func TestExtractContentReferences(t *testing.T) {
 		{FieldName: "legacy", TargetType: "document", TargetID: 12},
 		{FieldName: "text", TargetType: "document", TargetID: 33},
 		{FieldName: "text", TargetType: "asset", TargetID: 9},
+		// gallery asset_ids are indexed too (image/gallery/video editables)
+		{FieldName: "gallery", TargetType: "asset", TargetID: 4},
+		{FieldName: "gallery", TargetType: "asset", TargetID: 5},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d refs %+v, want %d", len(got), got, len(want))
@@ -87,6 +90,61 @@ func TestNormalizeEditablesIsIdempotent(t *testing.T) {
 	}
 	if changed || string(second[0].Data) != string(first[0].Data) {
 		t.Fatalf("second pass changed: %s -> %s", first[0].Data, second[0].Data)
+	}
+}
+
+func TestNormalizeRewritesAnchorsInsideEncodedBrickPayloads(t *testing.T) {
+	resolve := resolverFor(map[string]string{"document:6": "/ziel"})
+	inner := `{"text":"<p><a href=\"/_tonkago/document/6\">x</a></p>"}`
+	outer, _ := json.Marshal(inner)
+	out, changed, err := NormalizeEditables([]DocumentEditable{{Name: "areas:content", Type: "block", Data: outer}}, resolve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changed {
+		t.Fatal("expected the nested anchor to be rewritten")
+	}
+	var decoded string
+	if err := json.Unmarshal(out[0].Data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(decoded, `data-ref=\"document:6\"`) || !strings.Contains(decoded, `href=\"/ziel\"`) {
+		t.Fatalf("nested anchor not normalized: %s", decoded)
+	}
+}
+
+func TestExtractContentReferencesIncludesImageAssets(t *testing.T) {
+	refs := ExtractContentReferences([]DocumentEditable{
+		{Name: "demo_image", Type: "image", Data: json.RawMessage(`{"asset_id":3}`)},
+		{Name: "gallery", Type: "gallery", Data: json.RawMessage(`{"asset_ids":[4,5]}`)},
+	})
+	want := map[int64]bool{3: true, 4: true, 5: true}
+	for _, ref := range refs {
+		if ref.TargetType == RefAsset {
+			delete(want, ref.TargetID)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("asset references missing: %v (got %+v)", want, refs)
+	}
+}
+
+func TestAssetIDsFromDoublyEncodedBrickPayload(t *testing.T) {
+	inner := `{"bricks":[{"type":"image","data":{"asset_id":2}},{"type":"video","data":{"asset_id":7}}]}`
+	outer, _ := json.Marshal(inner)
+	ids := EditableAssetIDs([]DocumentEditable{{Name: "areas:content", Type: "block", Data: outer}})
+	if len(ids) != 2 || ids[0] != 2 || ids[1] != 7 {
+		t.Fatalf("asset ids = %v, want [2 7]", ids)
+	}
+	refs := ExtractContentReferences([]DocumentEditable{{Name: "areas:content", Type: "block", Data: outer}})
+	found := 0
+	for _, ref := range refs {
+		if ref.TargetType == RefAsset {
+			found++
+		}
+	}
+	if found != 2 {
+		t.Fatalf("asset references indexed = %d, want 2 (%+v)", found, refs)
 	}
 }
 

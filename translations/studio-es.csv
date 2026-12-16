@@ -1460,3 +1460,6 @@ studio;editor.drop_video_url;Introduzca aquí la URL del vídeo
 studio;editor.click_add_video;Haga clic para añadir un vídeo
 studio;editor.image_options;Opciones de imagen
 studio;editor.missing_asset;El archivo ya no existe (ID {id}): elija otro
+studio;api_error.root_copy_forbidden;La página de inicio no se puede copiar.
+studio;api_error.root_remove_forbidden;La página de inicio superior no se puede eliminar.
+studio;api_error.root_move_forbidden;La página de inicio no se puede mover.
