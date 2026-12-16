@@ -53,6 +53,14 @@ type AuthIdentity struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type ContentReference struct {
+	DocumentID int64
+	Scope      string
+	FieldName  string
+	TargetType string
+	TargetID   int64
+}
+
 type Document struct {
 	ID                    int64
 	SiteID                int64
