@@ -1431,3 +1431,4 @@ studio;documents.static_enabled;Activar renderizado estático del lado del servi
 studio;documents.static_lifetime_minutes;Vida útil de la página estática (en minutos)
 studio;documents.static_last_generated;Última generación
 studio;documents.static_never;nunca
+studio;documents.template_missing;ausente
