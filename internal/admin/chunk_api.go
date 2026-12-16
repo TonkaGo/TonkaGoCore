@@ -226,6 +226,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followVideoThumbnails(r.Context(), state, userID, asset.ID)
 		followThumbnails(r.Context(), state, asset.ID)
 		writeJSON(w, http.StatusCreated, assetMap(asset))
 	}
