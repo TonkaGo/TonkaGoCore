@@ -14,6 +14,23 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Controller-Trennung (diese Sitzung):** Page- und
+  Form-Controller sind jetzt unabhängig registrierbar (form-only
+  möglich; Merge pro Scope statt Duplicate-Fehler,
+  `site/controller.go`) und als Paket-Sets verdrahtbar
+  (`tonkago.WithControllers` / `WithSiteControllers(siteKey, …)` in
+  `bundle.go`, stempelt leere SiteKeys). Das Skeleton führt die
+  Konvention vor: ein Ordner pro Template-Bereich unter
+  `controllers/<area>/` (demo/contact/newsletter/survey, je
+  `Registrations()` mit Page+Form zusammen, Tests inkl. gemeinsamem
+  `controllerstest`-Fake mitgezogen); Site-Scope als
+  `controllers/sites/<key>/<area>/` (`controllers/README.md` mit den
+  Regeln, `controllers/sites/README.md` als Platzhalter);
+  `main.go` verdrahtet nur noch. Bundles liefern wie bisher
+  `Registrations()` (Shop-Muster) und können sie per
+  `WithSiteControllers` pro Site verdrahten. Tests:
+  `controller_merge_test.go`, Skeleton Build/Vet/Tests + Core
+  DB-Suite/Lint grün.
 - **Multisite-Templates + Controller-Scope (diese Sitzung):**
   Templates und Page-/Form-Controller sind jetzt multisite-fähig:
   `render.ThemeResolver` serviert pro Site-Key eine Engine, die
