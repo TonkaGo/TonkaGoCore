@@ -1,0 +1,348 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/tonkago/tonkago/internal/core"
+)
+
+// ListSites returns the configured sites (multi-site).
+func (s *DocumentService) ListSites(ctx context.Context) ([]core.Site, error) {
+	return s.documents.ListSites(ctx)
+}
+
+// DocumentGrid is one page of the studio document grid with
+// pagination metadata.
+type DocumentGrid struct {
+	Items   []core.Document
+	Page    int
+	PerPage int
+	Total   int64
+	Pages   int
+}
+
+// Grid returns the studio document grid: all documents (recursively),
+// search and type filter, ordered by path, paginated. Rows outside
+// the caller's view rights are dropped before pagination. Requires
+// can_list at the root.
+func (s *DocumentService) Grid(ctx context.Context, access core.UserAccess, term, typeFilter string, page, perPage int) (DocumentGrid, error) {
+	if err := requireRight(access, core.ElementDocument, "/", core.RightList); err != nil {
+		return DocumentGrid{}, err
+	}
+	if perPage < 1 {
+		perPage = 25
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	if page < 1 {
+		page = 1
+	}
+	// Stream the matches in bounded batches: rights filtering and
+	// pagination stay in Go (grants are path-prefix based), but at
+	// most one batch plus the requested page sits in memory.
+	const batchSize = 500
+	start := (page - 1) * perPage
+	items := []core.Document{}
+	total := 0
+	for offset := int32(0); ; offset += batchSize {
+		matched, err := s.documents.SearchGrid(ctx, term, typeFilter, batchSize, offset)
+		if err != nil {
+			return DocumentGrid{}, err
+		}
+		if len(matched) == 0 {
+			break
+		}
+		for _, item := range matched {
+			if !access.Allows(core.ElementDocument, item.Path, core.RightView) {
+				continue
+			}
+			if total >= start && len(items) < perPage {
+				items = append(items, item)
+			}
+			total++
+		}
+		if len(matched) < batchSize {
+			break
+		}
+	}
+	pages := total / perPage
+	if total%perPage > 0 {
+		pages++
+	}
+	return DocumentGrid{Items: items, Page: page, PerPage: perPage, Total: int64(total), Pages: pages}, nil
+}
+
+// ListRoots returns the root documents.
+func (s *DocumentService) ListRoots(ctx context.Context, access core.UserAccess) ([]core.Document, error) {
+	if err := requireRight(access, core.ElementDocument, "/", core.RightList); err != nil {
+		return nil, err
+	}
+	return s.documents.ListRoots(ctx)
+}
+
+// ListChildren returns the children of a node.
+// GetByPath resolves one document by its path (template helper
+// lookup); missing paths read as (nil, nil) like other lookups.
+func (s *DocumentService) GetByPath(ctx context.Context, access core.UserAccess, path string) (*core.Document, error) {
+	document, err := s.documents.GetByPath(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, nil
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return document, nil
+}
+
+func (s *DocumentService) ListChildren(ctx context.Context, access core.UserAccess, parentID int64) ([]core.Document, error) {
+	parent, err := s.documents.Get(ctx, parentID)
+	if err != nil {
+		return nil, err
+	}
+	if parent == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, parent.Path, core.RightList); err != nil {
+		return nil, err
+	}
+	return s.documents.ListChildren(ctx, parentID)
+}
+
+// Get returns a document; it requires can_view.
+func (s *DocumentService) Get(ctx context.Context, access core.UserAccess, id int64) (*core.Document, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if document != nil {
+		if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+			return nil, err
+		}
+	}
+	return document, nil
+}
+
+// Editables returns the published editables of a document.
+func (s *DocumentService) Editables(ctx context.Context, access core.UserAccess, id int64) ([]core.DocumentEditable, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return s.documents.ListEditablesLive(ctx, id)
+}
+
+// ListEditablesDraft exposes the working draft for the preview
+// (edit-mode rendering).
+func (s *DocumentService) ListEditablesDraft(ctx context.Context, access core.UserAccess, id int64) ([]core.DocumentEditable, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil {
+		return nil, core.ErrNotFound
+	}
+	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
+		return nil, err
+	}
+	return s.documents.ListEditablesDraft(ctx, id)
+}
+
+// GetPublishedByPath loads a published document by path for the public
+// delivery (no rights check — the published state is public).
+func (s *DocumentService) GetPublishedByPath(ctx context.Context, path string) (*core.Document, error) {
+	document, err := s.documents.GetByPath(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if document == nil || !document.Published {
+		return nil, nil
+	}
+	return document, nil
+}
+
+// ListEditablesPublished returns the live editables for the public
+// delivery.
+func (s *DocumentService) ListEditablesPublished(ctx context.Context, id int64) ([]core.DocumentEditable, error) {
+	return s.documents.ListEditablesLive(ctx, id)
+}
+
+// Navigation returns the navigation entries of the site a document
+// belongs to: published, non-hidden pages of the site's root document
+// (Startseite), recursively and unbounded — subpages become nested
+// children, folders render as group entries with their children, link
+// documents resolve their target at read time. The active entry
+// matches the path and its ancestors. (The tree is acyclic via the
+// parent_id foreign key, so the recursion is finite.)
+func (s *DocumentService) Navigation(ctx context.Context, document *core.Document) []core.NavEntry {
+	entries := []core.NavEntry{}
+
+	// editor-style multi-site: the navigation starts below the site's
+	// root document (Startseite) when one is configured.
+	site, err := s.documents.GetSite(ctx, document.SiteID)
+	if err == nil && site != nil && site.RootDocumentID != nil {
+		root, rootErr := s.documents.Get(ctx, *site.RootDocumentID)
+		if rootErr == nil && root != nil {
+			entries = s.navChildren(ctx, root, document.Path)
+		}
+		if len(entries) > 0 || root != nil && root.Published && !root.NavHidden {
+			return entries
+		}
+		// Root not published or none configured → fall through to the
+		// legacy roots listing.
+	}
+
+	roots, err := s.documents.ListRoots(ctx)
+	if err != nil {
+		return entries
+	}
+	for _, root := range roots {
+		if root.SiteID != document.SiteID || !root.Published || root.NavHidden {
+			continue
+		}
+		if entry, ok := s.navEntry(ctx, &root, document.Path); ok {
+			entries = append(entries, entry)
+		}
+	}
+	return entries
+}
+
+// NavigationForSite resolves navigation against the domain's site rather
+// than the document's original site assignment.
+func (s *DocumentService) NavigationForSite(ctx context.Context, document *core.Document, site *core.Site) ([]core.NavEntry, error) {
+	if site == nil || site.RootDocumentID == nil {
+		return s.Navigation(ctx, document), nil
+	}
+	root, err := s.documents.Get(ctx, *site.RootDocumentID)
+	if err != nil {
+		return nil, err
+	}
+	if root == nil {
+		return nil, core.ErrNotFound
+	}
+	entries := s.navChildren(ctx, root, document.Path)
+	var makeRelative func([]core.NavEntry) error
+	makeRelative = func(rows []core.NavEntry) error {
+		for i := range rows {
+			if rows[i].TargetDocumentID != nil {
+				target, err := s.LinkTargetForSite(ctx, &core.Document{LinkDocumentID: rows[i].TargetDocumentID}, site)
+				if err != nil {
+					return err
+				}
+				rows[i].URL = target
+			} else if root.Path != "/" && rows[i].URL == root.Path {
+				rows[i].URL = "/"
+			} else if root.Path != "/" && strings.HasPrefix(rows[i].URL, root.Path+"/") {
+				rows[i].URL = strings.TrimPrefix(rows[i].URL, root.Path)
+			}
+			if err := makeRelative(rows[i].Children); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := makeRelative(entries); err != nil {
+		return nil, fmt.Errorf("resolve navigation links: %w", err)
+	}
+	return entries, nil
+}
+
+// navChildren builds the navigation entries of a node's children.
+func (s *DocumentService) navChildren(ctx context.Context, parent *core.Document, activePath string) []core.NavEntry {
+	children, err := s.documents.ListChildren(ctx, parent.ID)
+	if err != nil {
+		return nil
+	}
+	entries := make([]core.NavEntry, 0, len(children))
+	for _, child := range children {
+		if entry, ok := s.navEntry(ctx, &child, activePath); ok {
+			entries = append(entries, entry)
+		}
+	}
+	return entries
+}
+
+// navEntry builds one navigation entry: pages nest their subpages,
+// folders act as groups (label only, hidden without published
+// children), links resolve their target; anything unpublished or
+// hidden is skipped.
+func (s *DocumentService) navEntry(ctx context.Context, document *core.Document, activePath string) (core.NavEntry, bool) {
+	if !document.Published || document.NavHidden {
+		return core.NavEntry{}, false
+	}
+	// Email documents are no public pages: never in the navigation.
+	if document.Type == core.DocumentTypeEmail {
+		return core.NavEntry{}, false
+	}
+	label := document.NavName
+	if label == "" {
+		label = document.Key
+	}
+	entry := core.NavEntry{Label: label}
+	switch document.Type {
+	case core.DocumentTypeLink:
+		entry.URL = s.LinkTargetOf(ctx, document)
+		entry.TargetDocumentID = document.LinkDocumentID
+		entry.Active = false
+		if entry.URL == "" {
+			return core.NavEntry{}, false
+		}
+	case core.DocumentTypeFolder:
+		entry.Children = s.navChildren(ctx, document, activePath)
+		if len(entry.Children) == 0 {
+			return core.NavEntry{}, false
+		}
+		// A folder itself is not clickable.
+		entry.URL = ""
+	default:
+		entry.URL = document.Path
+		entry.Active = document.Path == activePath
+		entry.Children = s.navChildren(ctx, document, activePath)
+		// Ancestors of the open page count as active.
+		if !entry.Active && document.Path != "/" && strings.HasPrefix(activePath, document.Path+"/") {
+			entry.Active = true
+		}
+	}
+	return entry, true
+}
+
+// DocumentPath returns the path of one document for the public root
+// resolution (no rights check, no content).
+func (s *DocumentService) DocumentPath(ctx context.Context, id int64) (string, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if document == nil {
+		return "", core.ErrNotFound
+	}
+	return document.Path, nil
+}
+
+// PublishedDocumentWithEditables loads one published document with its
+// live editables for the public error page (no rights check, no draft).
+func (s *DocumentService) PublishedDocumentWithEditables(ctx context.Context, id int64) (*core.Document, []core.DocumentEditable, error) {
+	document, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if document == nil || !document.Published {
+		return nil, nil, core.ErrNotFound
+	}
+	editables, err := s.documents.ListEditablesLive(ctx, document.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return document, editables, nil
+}
