@@ -1,3 +1,4 @@
+-- +goose Up
 -- Content references: internal links found in document editables
 -- (link fields and rich-text hrefs), indexed per document and scope so
 -- that moving a target can find and update every source.
@@ -11,3 +12,6 @@ CREATE TABLE public.content_references (
 );
 
 CREATE INDEX content_references_target ON public.content_references (target_type, target_id);
+
+-- +goose Down
+DROP TABLE IF EXISTS public.content_references;
