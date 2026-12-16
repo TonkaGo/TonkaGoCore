@@ -14,6 +14,20 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Skeleton-Minimum (diese Sitzung):** Das Skeleton ist nur noch
+  das Erstinstallations-Gerüst, das die Struktur liefert, die das
+  CMS braucht: `cmd/main.go` minimal (ohne Controller-Verdrahtung),
+  Theme mit Layout + `default.html`-Fallback +
+  `editables-test.html` als einzige Beispielseite (ohne Bricks
+  lauffähig), Installations-/Update-Skripte. Entfernt wurden die
+  Demo-Pakete (`defaults/`/`sites/ca/`/`contact/`/`helpers/`/`forms/`
+  inkl. Tests + Test-Templates A/B, Video/Gallery/Linktree-Platzhalter);
+  `controllers/` enthält nur noch die README-Konvention — eigene
+  Controller-Pakete legt der Entwickler im geklonten Projekt an.
+  Die Newsletter-Mailvorlage bleibt als normale E-Mail-Vorlage im
+  Skeleton-Theme (E-Mail-Dokumente und ihr Layout legt der
+  Entwickler selbst an; kein festes Bundle-Template). Smoke-Test
+  `editables_template_test.go` bleibt (grün auch gegen frische DB).
 - **Skeleton aufgeräumt (diese Sitzung):** Keine Demo-Daten mehr im
   Skeleton — `scripts/demo-setup.sh`, Demo-Templates
   (controller-demo/demo/demo-form/newsletter-demo/survey-demo/Shop-Kopien)
