@@ -116,7 +116,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 				Editables: controllerEditables, Bricks: controllerBricks,
 			})
 			if controllerErr != nil {
-				respondError(w, r, controllerErr)
+				respondPreviewError(w, r, controllerErr)
 				return
 			}
 			data["Controller"] = controllerData
@@ -129,7 +129,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			html, err = templates.RenderLayout(layoutName, viewName, data)
 		}
 		if err != nil {
-			respondError(w, r, err)
+			respondPreviewError(w, r, err)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -146,6 +146,10 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 // version preview iframe. The iframe only ever receives HTML — never
 // the JSON error envelope of the API.
 func writePreviewError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, render.ErrTemplateMissing) {
+		writePreviewErrorPage(w, http.StatusNotFound, "Das Template dieser Seite wurde nicht gefunden. Prüfe die Vorlage in den Dokument-Einstellungen (Dokumentkonfiguration).")
+		return
+	}
 	status, _, message, _ := mapServiceError(err)
 	if status == http.StatusInternalServerError {
 		slog.ErrorContext(r.Context(), "admin request failed", "error", err)
