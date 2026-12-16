@@ -13,6 +13,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/versioning"
+	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
@@ -287,8 +288,9 @@ func apiEditableTypes(state *service.AppState) http.HandlerFunc {
 }
 
 // apiReloadExtensions rescans the extension folders on disk (settings.
-// manage): new brick/editable folders are picked up without restart.
-func apiReloadExtensions(state *service.AppState) http.HandlerFunc {
+// manage): new brick/editable folders and templates are picked up
+// without restart.
+func apiReloadExtensions(state *service.AppState, themes *render.ThemeResolver) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
 		if !ok {
@@ -306,9 +308,16 @@ func apiReloadExtensions(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		themes.Reload()
+		templates, err := themes.Default()
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"bricks":    len(state.Bricks.Types()),
 			"editables": len(state.Editables.Types()),
+			"templates": len(templates.DocumentTemplates()) + len(templates.EmailTemplates()),
 		})
 	}
 }

@@ -14,6 +14,15 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Template-Reload über Cache-Aktion (diese Sitzung):**
+  „Cache leeren“ (und Extensions-Reload) lädt jetzt auch die
+  Templates neu (`ThemeResolver.Reload` + Default-Rebuild mit
+  Fehlerantwort, Antwort zählt Templates) — die Template-Liste
+  entspricht danach exakt dem Disk-Stand, wie bei Bricks/Editables,
+  ganz ohne Neustart. Gespeicherte Alt-Werte in Dokumenten zeigt
+  das Studio weiterhin als Rückfall-Option (Rendern liefert dann
+  die freundliche 404). DB-Test `reload_templates_test.go`
+  (neue Vorlage erscheint nach Reload ohne Neustart).
 - **Fehlerseiten + Standalone-Start (diese Sitzung):** Öffentliche
   Fehler (u. a. fehlendes Template) zeigen jetzt eine gestylte
   Fehlerseite statt rohem „internal server error“-Text (404 mit
