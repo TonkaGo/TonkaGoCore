@@ -10,8 +10,8 @@ import (
 	"strings"
 )
 
-// PageRequest describes a page render. Preview requests must not modify data.
-type PageRequest struct {
+// DocumentRequest describes a page render. Preview requests must not modify data.
+type DocumentRequest struct {
 	DocumentID int64
 	Path       string
 	Language   string
@@ -39,6 +39,9 @@ type PageRequest struct {
 	Bricks []BrickInstance
 }
 
+// PageRequest is the former name of DocumentRequest.
+type PageRequest = DocumentRequest
+
 // BrickInstance is one placed area brick of the rendered document.
 type BrickInstance struct {
 	ID   string
@@ -48,13 +51,13 @@ type BrickInstance struct {
 }
 
 // Editable returns the decoded data of one editable by name.
-func (r PageRequest) Editable(name string) (any, bool) {
+func (r DocumentRequest) Editable(name string) (any, bool) {
 	value, ok := r.Editables[name]
 	return value, ok
 }
 
 // Brick returns the placed brick with the given id.
-func (r PageRequest) Brick(id string) (BrickInstance, bool) {
+func (r DocumentRequest) Brick(id string) (BrickInstance, bool) {
 	for _, brick := range r.Bricks {
 		if brick.ID == id {
 			return brick, true
@@ -63,20 +66,23 @@ func (r PageRequest) Brick(id string) (BrickInstance, bool) {
 	return BrickInstance{}, false
 }
 
-// PageController provides values under .Controller in the page template.
+// DocumentController provides values under .Controller in the page template.
 // It must only read data, including during preview.
-type PageController func(context.Context, PageRequest) (map[string]any, error)
+type DocumentController func(context.Context, DocumentRequest) (map[string]any, error)
 
-// FormRequest is supplied only after the public POST protections succeed.
-type FormRequest struct {
+// PageController is the former name of DocumentController.
+type PageController = DocumentController
+
+// DocumentFormRequest is supplied only after the public POST protections succeed.
+type DocumentFormRequest struct {
 	DocumentID  int64
 	Path        string
 	RequestPath string
 	Language    string
-	// SiteKey mirrors PageRequest.SiteKey.
+	// SiteKey mirrors DocumentRequest.SiteKey.
 	SiteKey string
 	// Params carries the fixed parameters of the resolved
-	// registration (see PageRequest.Params); submitted form values
+	// registration (see DocumentRequest.Params); submitted form values
 	// stay in Values.
 	Params        map[string]any
 	ControllerKey string
@@ -85,19 +91,19 @@ type FormRequest struct {
 	Email         EmailSender
 	Newsletter    NewsletterSubscriber
 	// Editables and Bricks carry the page's configured values (see
-	// PageRequest) so form logic can branch on them.
+	// DocumentRequest) so form logic can branch on them.
 	Editables map[string]any
 	Bricks    []BrickInstance
 }
 
 // Editable returns the decoded data of one editable by name.
-func (r FormRequest) Editable(name string) (any, bool) {
+func (r DocumentFormRequest) Editable(name string) (any, bool) {
 	value, ok := r.Editables[name]
 	return value, ok
 }
 
 // Brick returns the placed brick with the given id.
-func (r FormRequest) Brick(id string) (BrickInstance, bool) {
+func (r DocumentFormRequest) Brick(id string) (BrickInstance, bool) {
 	for _, brick := range r.Bricks {
 		if brick.ID == id {
 			return brick, true
@@ -115,7 +121,13 @@ type FormResult struct {
 	Flash    string
 }
 
-type FormController func(context.Context, FormRequest) (FormResult, error)
+type DocumentFormController func(context.Context, DocumentFormRequest) (FormResult, error)
+
+// FormController is the former name of DocumentFormController.
+type FormController = DocumentFormController
+
+// FormRequest is the former name of DocumentFormRequest.
+type FormRequest = DocumentFormRequest
 
 type Registration struct {
 	// SiteKey scopes the registration to one site ("" = all sites).
@@ -124,8 +136,8 @@ type Registration struct {
 	// page settings ("" = the template name is the key).
 	Key        string
 	Template   string
-	Controller PageController
-	Form       FormController
+	Controller DocumentController
+	Form       DocumentFormController
 	// View fixes the page template rendered for this registration
 	// instead of the document's own template ("" = document's).
 	View string
@@ -133,7 +145,7 @@ type Registration struct {
 	// ("" = site/layout.html).
 	Layout string
 	// Params are fixed parameters handed to the controller as
-	// PageRequest.Params / FormRequest.Params.
+	// DocumentRequest.Params / DocumentFormRequest.Params.
 	Params map[string]any
 }
 
@@ -149,8 +161,8 @@ type registryKey struct {
 // page/form slots, fixed view/layout and fixed parameters.
 type registryEntry struct {
 	template string
-	page     PageController
-	form     FormController
+	page     DocumentController
+	form     DocumentFormController
 	view     string
 	layout   string
 	params   map[string]any
@@ -289,20 +301,20 @@ func (r *Registry) HasForms() bool {
 	return false
 }
 
-func (r *Registry) ExecuteForm(ctx context.Context, template string, request FormRequest) (FormResult, error) {
+func (r *Registry) ExecuteForm(ctx context.Context, template string, request DocumentFormRequest) (FormResult, error) {
 	return r.ExecuteFormFor(ctx, "", template, request)
 }
 
 // ExecuteFormFor runs the form controller for the site's template
 // registration (falling back to the global one).
-func (r *Registry) ExecuteFormFor(ctx context.Context, siteKey, template string, request FormRequest) (FormResult, error) {
+func (r *Registry) ExecuteFormFor(ctx context.Context, siteKey, template string, request DocumentFormRequest) (FormResult, error) {
 	return r.ExecuteFormResolved(ctx, siteKey, template, "", request)
 }
 
 // ExecuteFormResolved runs the form controller of the resolved
 // registration: with a controller key set, only registrations under
 // that key apply.
-func (r *Registry) ExecuteFormResolved(ctx context.Context, siteKey, template, controllerKey string, request FormRequest) (FormResult, error) {
+func (r *Registry) ExecuteFormResolved(ctx context.Context, siteKey, template, controllerKey string, request DocumentFormRequest) (FormResult, error) {
 	entry, _ := r.resolveEntry(siteKey, template, controllerKey)
 	if entry.form == nil {
 		return FormResult{}, fmt.Errorf("no form controller for %s", template)
@@ -316,21 +328,21 @@ func (r *Registry) ExecuteFormResolved(ctx context.Context, siteKey, template, c
 	return result, nil
 }
 
-func (r *Registry) Execute(ctx context.Context, template string, request PageRequest) (map[string]any, error) {
+func (r *Registry) Execute(ctx context.Context, template string, request DocumentRequest) (map[string]any, error) {
 	return r.ExecuteFor(ctx, "", template, request)
 }
 
 // ExecuteFor runs the page controller for the site's template
 // registration (falling back to the global one). Without any
 // registration it returns nil data without an error, like Execute.
-func (r *Registry) ExecuteFor(ctx context.Context, siteKey, template string, request PageRequest) (map[string]any, error) {
+func (r *Registry) ExecuteFor(ctx context.Context, siteKey, template string, request DocumentRequest) (map[string]any, error) {
 	return r.ExecuteResolved(ctx, siteKey, template, "", request)
 }
 
 // ExecuteResolved runs the page controller of the resolved
 // registration: with a controller key set, only registrations under
 // that key apply.
-func (r *Registry) ExecuteResolved(ctx context.Context, siteKey, template, controllerKey string, request PageRequest) (map[string]any, error) {
+func (r *Registry) ExecuteResolved(ctx context.Context, siteKey, template, controllerKey string, request DocumentRequest) (map[string]any, error) {
 	entry, _ := r.resolveEntry(siteKey, template, controllerKey)
 	if entry.page == nil {
 		return nil, nil
@@ -381,14 +393,14 @@ func (r *Registry) resolveEntry(siteKey, template, controllerKey string) (regist
 	return merged, siteOK || globalOK
 }
 
-func firstPage(a, b PageController) PageController {
+func firstPage(a, b DocumentController) DocumentController {
 	if a != nil {
 		return a
 	}
 	return b
 }
 
-func firstForm(a, b FormController) FormController {
+func firstForm(a, b DocumentFormController) DocumentFormController {
 	if a != nil {
 		return a
 	}

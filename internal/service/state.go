@@ -19,9 +19,9 @@ import (
 // AppState bundles everything handlers need. Dependencies are wired in
 // cmd/tonkago; there is no mutable global state.
 type AppState struct {
-	PageControllers    *site.Registry
-	FormLimits         *store.FormRateLimits
-	NewsletterConsents *NewsletterConsentService
+	DocumentControllers *site.Registry
+	FormLimits          *store.FormRateLimits
+	NewsletterConsents  *NewsletterConsentService
 	// NewsletterWorker drains the newsletter queue (dispatcher); nil
 	// without SMTP or a database.
 	NewsletterWorker     *NewsletterWorker

@@ -184,7 +184,7 @@ func readiness(state *service.AppState) http.HandlerFunc {
 // page renders are cached in the shared cache (tag "ssr") and served
 // from there; every document event invalidates the tag.
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
-	if s.State.PageControllers.HasControllers() {
+	if s.State.DocumentControllers.HasControllers() {
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
@@ -309,7 +309,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// only for parameter-less GETs so attacker-controlled hosts cannot
 	// fill the cache and query variants do not collide).
 	cacheKey := ""
-	if matchedDomain && !s.State.PageControllers.HasControllers() {
+	if matchedDomain && !s.State.DocumentControllers.HasControllers() {
 		cacheKey = s.ssrCacheKey(r, site, requestPath)
 	}
 	if cacheKey != "" {
@@ -390,7 +390,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if flash, ok := s.readFlash(w, r); ok {
 		form.Flash = flash
 	}
-	if live.Document.Type == core.DocumentTypePage && s.State.PageControllers.HasFormFor(themeSiteKey(site), pageTemplate(live.Document)) {
+	if live.Document.Type == core.DocumentTypePage && s.State.DocumentControllers.HasFormFor(themeSiteKey(site), documentTemplate(live.Document)) {
 		form, err = s.issueForm(w, r, live.Document)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "form token creation failed", "error", err)
@@ -414,7 +414,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if !s.State.PageControllers.HasControllers() {
+	if !s.State.DocumentControllers.HasControllers() {
 		w.Header().Set("Cache-Control", "public, max-age=60")
 	}
 	w.WriteHeader(http.StatusOK)
@@ -727,7 +727,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 		}
 		pageName := templateName
 		layoutName := "site/layout.html"
-		if resolution := s.State.PageControllers.Resolve(themeSiteKey(site), templateName); resolution.View != "" || resolution.Layout != "" {
+		if resolution := s.State.DocumentControllers.Resolve(themeSiteKey(site), templateName); resolution.View != "" || resolution.Layout != "" {
 			if resolution.View != "" {
 				pageName = resolution.View
 			}
@@ -799,7 +799,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 
 	page := templateName
 	layout := "site/layout.html"
-	if resolution := s.State.PageControllers.Resolve(themeSiteKey(site), templateName); resolution.View != "" || resolution.Layout != "" {
+	if resolution := s.State.DocumentControllers.Resolve(themeSiteKey(site), templateName); resolution.View != "" || resolution.Layout != "" {
 		if resolution.View != "" {
 			page = resolution.View
 		}
@@ -1116,7 +1116,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	}
 	if document.Type == core.DocumentTypePage {
 		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-		controllerData, controllerErr := s.State.PageControllers.ExecuteFor(r.Context(), themeSiteKey(site), templateName, controllersite.PageRequest{
+		controllerData, controllerErr := s.State.DocumentControllers.ExecuteFor(r.Context(), themeSiteKey(site), templateName, controllersite.DocumentRequest{
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: themeSiteKey(site), Query: r.URL.Query(),
 			Objects:   service.NewPageObjectReader(s.State.Objects, document.Language),
 			Editables: controllerEditables, Bricks: controllerBricks,

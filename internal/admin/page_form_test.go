@@ -29,7 +29,7 @@ func TestProtectedPageForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	executions := 0
-	state.PageControllers, err = site.NewRegistry([]site.Registration{{
+	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
 		Template: "site/pages/default.html",
 		Controller: func(context.Context, site.PageRequest) (map[string]any, error) {
 			return nil, nil

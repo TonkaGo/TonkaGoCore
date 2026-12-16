@@ -28,7 +28,7 @@ func TestPageControllerPublicAndPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	var requests []site.PageRequest
-	state.PageControllers, err = site.NewRegistry([]site.Registration{{
+	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
 		Template: "site/pages/default.html",
 		Controller: func(ctx context.Context, request site.PageRequest) (map[string]any, error) {
 			requests = append(requests, request)
