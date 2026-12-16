@@ -1,0 +1,97 @@
+package admin_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/web"
+	"github.com/tonkago/tonkago/site"
+)
+
+func TestDocumentControllerKeySelection(t *testing.T) {
+	_, auth, db, state := testState(t)
+	templates, err := render.LoadTemplateEngine(fstest.MapFS{
+		"site/layout.html":        &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/pages/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}TMPL:{{ .Controller.Value }}{{ end }}`)},
+		"site/pages/keyed.html":   &fstest.MapFile{Data: []byte(`{{ define "content" }}KEYED:{{ .Controller.Value }}{{ end }}`)},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.DocumentControllers, err = site.NewRegistry([]site.Registration{
+		{Template: "site/pages/default.html", Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
+			return map[string]any{"Value": "template"}, nil
+		}},
+		{Template: "site/pages/default.html", Key: "variant", Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
+			return map[string]any{"Value": "keyed"}, nil
+		}, View: "site/pages/keyed.html"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := http.NewServeMux()
+	handler.Handle("/admin/", admin.Router(state, render.NewThemeResolverFromEngine(templates)))
+	handler.Handle("/", web.Router(state, render.NewThemeResolverFromEngine(templates)))
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
+		t.Fatal(err)
+	}
+	cookie, token := loggedInAPISession(t, handler)
+	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
+		map[string]any{"site_id": 1, "key": "keyed-page", "type": "page", "language": "de"})
+	if code != http.StatusCreated {
+		t.Fatalf("create = %d: %v", code, body)
+	}
+	id := int(apiMap(t, body)["id"].(float64))
+	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/"+itoa(id)+"/publish", token,
+		map[string]any{"editables": []any{}})
+	if code != http.StatusOK {
+		t.Fatalf("publish = %d: %v", code, body)
+	}
+	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/sites/1", token,
+		map[string]any{"root_document_id": id, "domains": []string{"keyed.example"}})
+	if code != http.StatusOK {
+		t.Fatalf("site = %d: %v", code, body)
+	}
+
+	get := func() (int, string) {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://keyed.example/", nil))
+		return rec.Code, rec.Body.String()
+	}
+	if code, body := get(); code != http.StatusOK || body != "TMPL:template" {
+		t.Fatalf("default render = %d, %q; want TMPL:template", code, body)
+	}
+
+	// Unknown controller keys are rejected at save time.
+	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/documents/"+itoa(id)+"/settings", token,
+		map[string]any{"template": "site/pages/default.html", "language": "de", "controller": "nope"})
+	if code != http.StatusBadRequest {
+		t.Fatalf("unknown controller settings = %d: %v, want 400", code, body)
+	}
+
+	// Pin the variant controller: render and preview switch data and view.
+	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/documents/"+itoa(id)+"/settings", token,
+		map[string]any{"template": "site/pages/default.html", "language": "de", "controller": "variant"})
+	if code != http.StatusOK {
+		t.Fatalf("settings = %d: %v", code, body)
+	}
+	if got := apiMap(t, body)["controller"]; got != "variant" {
+		t.Fatalf("controller in response = %v, want variant", got)
+	}
+	if code, body := get(); code != http.StatusOK || body != "KEYED:keyed" {
+		t.Fatalf("keyed render = %d, %q; want KEYED:keyed", code, body)
+	}
+	preview := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/admin/api/v1/documents/"+itoa(id)+"/preview", nil)
+	req.Header.Set("Cookie", cookie)
+	handler.ServeHTTP(preview, req)
+	if preview.Code != http.StatusOK || !strings.Contains(preview.Body.String(), "KEYED:keyed") {
+		t.Fatalf("preview = %d, %q; want keyed view + data", preview.Code, preview.Body.String())
+	}
+}
