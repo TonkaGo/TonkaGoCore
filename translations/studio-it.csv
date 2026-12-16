@@ -1460,3 +1460,6 @@ studio;editor.drop_video_url;Inserisci qui l’URL del video
 studio;editor.click_add_video;Clicca per aggiungere un video
 studio;editor.image_options;Opzioni immagine
 studio;editor.missing_asset;File non più presente (ID {id}): sceglierne un altro
+studio;api_error.root_copy_forbidden;La pagina iniziale non può essere copiata.
+studio;api_error.root_remove_forbidden;La pagina iniziale superiore non può essere rimossa.
+studio;api_error.root_move_forbidden;La pagina iniziale non può essere spostata.

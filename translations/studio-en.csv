@@ -1509,3 +1509,6 @@ studio;editor.drop_video_url;Insert video URL here
 studio;editor.click_add_video;Click to add a video
 studio;editor.image_options;Image options
 studio;editor.missing_asset;File no longer exists (ID {id}) – please choose again
+studio;api_error.root_copy_forbidden;The start page cannot be copied.
+studio;api_error.root_remove_forbidden;The top start page cannot be removed.
+studio;api_error.root_move_forbidden;The start page cannot be moved.

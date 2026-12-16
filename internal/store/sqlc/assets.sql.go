@@ -12,9 +12,9 @@ import (
 const assetHasPublicReference = `-- name: AssetHasPublicReference :one
 SELECT (
   EXISTS (
-    SELECT 1 FROM relations r JOIN documents d ON d.id = r.source_id
-    WHERE r.source_type = 'document' AND r.target_type = 'asset'
-      AND r.target_id = $1::bigint AND d.published
+    SELECT 1 FROM content_references c JOIN documents d ON d.id = c.document_id
+    WHERE c.scope = 'live' AND c.target_type = 'asset'
+      AND c.target_id = $1::bigint AND d.published
   )
   OR EXISTS (
     SELECT 1 FROM documents d
@@ -24,7 +24,9 @@ SELECT (
 `
 
 // An asset is publicly downloadable when a published document
-// references it (editable relations or a published asset link).
+// references it: a live editable (image, gallery, video, link or rich
+// text, nested bricks included) listed in the content reference index,
+// or a published asset link.
 func (q *Queries) AssetHasPublicReference(ctx context.Context, assetID int64) (bool, error) {
 	row := q.db.QueryRow(ctx, assetHasPublicReference, assetID)
 	var column_1 bool

@@ -1460,3 +1460,6 @@ studio;editor.drop_video_url;Saisir l’URL de la vidéo ici
 studio;editor.click_add_video;Cliquer pour ajouter une vidéo
 studio;editor.image_options;Options de l’image
 studio;editor.missing_asset;Fichier introuvable (ID {id}) – veuillez en choisir un autre
+studio;api_error.root_copy_forbidden;La page d’accueil ne peut pas être copiée.
+studio;api_error.root_remove_forbidden;La page d’accueil de niveau supérieur ne peut pas être supprimée.
+studio;api_error.root_move_forbidden;La page d’accueil ne peut pas être déplacée.

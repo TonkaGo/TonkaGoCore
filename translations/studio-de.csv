@@ -1509,3 +1509,6 @@ studio;editor.drop_video_url;Video-URL hier einfügen
 studio;editor.click_add_video;Klicken, um ein Video hinzuzufügen
 studio;editor.image_options;Bildoptionen
 studio;editor.missing_asset;Datei nicht mehr vorhanden (ID {id}) – bitte neu wählen
+studio;api_error.root_copy_forbidden;Die Startseite kann nicht kopiert werden.
+studio;api_error.root_remove_forbidden;Die oberste Startseite kann nicht entfernt werden.
+studio;api_error.root_move_forbidden;Die Startseite kann nicht verschoben werden.

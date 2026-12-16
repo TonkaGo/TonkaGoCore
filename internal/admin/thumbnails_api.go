@@ -178,6 +178,7 @@ func apiEditAssetImage(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followThumbnails(r.Context(), state, id)
 		writeJSON(w, http.StatusOK, assetMap(asset))
 	}
 }
@@ -277,6 +278,7 @@ func apiCreateThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followAllThumbnails(r.Context(), state)
 		writeJSON(w, http.StatusCreated, map[string]any{"id": config.ID, "name": config.Name})
 	}
 }
@@ -340,6 +342,7 @@ func apiUpdateThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followAllThumbnails(r.Context(), state)
 		writeJSON(w, http.StatusOK, map[string]any{"id": config.ID, "name": config.Name})
 	}
 }
@@ -358,6 +361,7 @@ func apiDeleteThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followAllThumbnails(r.Context(), state)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

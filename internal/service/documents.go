@@ -1875,7 +1875,7 @@ func (s *DocumentService) Copy(ctx context.Context, access core.UserAccess, user
 		return core.Document{}, err
 	}
 	if source.Path == "/" {
-		return core.Document{}, fmt.Errorf("%w: Die Startseite kann nicht kopiert werden", core.ErrConflict)
+		return core.Document{}, core.NewCodedConflict("root_copy_forbidden", "Die Startseite kann nicht kopiert werden")
 	}
 	subtree, err := s.documentSubtree(ctx, *source)
 	if err != nil {
@@ -2339,7 +2339,7 @@ func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess
 	if update.ClearRootDocument && site.RootDocumentID != nil {
 		if def, err := s.DefaultSite(ctx); err == nil && def != nil && def.ID == site.ID && site.IsDefault {
 			if root, err := s.documents.Get(ctx, *site.RootDocumentID); err == nil && root != nil && root.Path == "/" {
-				return core.Site{}, fmt.Errorf("%w: die oberste Startseite kann nicht entfernt werden", core.ErrConflict)
+				return core.Site{}, core.NewCodedConflict("root_remove_forbidden", "Die oberste Startseite kann nicht entfernt werden")
 			}
 		}
 	}
@@ -2556,7 +2556,7 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	// A document cannot move into its own subtree. The "/" root
 	// contains every path, so it cannot move anywhere either.
 	if document.Path == "/" {
-		return core.Document{}, fmt.Errorf("%w: Die Startseite kann nicht verschoben werden", core.ErrConflict)
+		return core.Document{}, core.NewCodedConflict("root_move_forbidden", "Die Startseite kann nicht verschoben werden")
 	}
 	if parent != nil && (parent.ID == document.ID || strings.HasPrefix(parent.Path, document.Path+"/")) {
 		return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)

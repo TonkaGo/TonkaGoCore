@@ -17,7 +17,6 @@ import (
 	"github.com/tonkago/tonkago/internal/storage"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
 	"github.com/tonkago/tonkago/internal/web"
 )
 
@@ -114,17 +113,11 @@ func TestPublicThumbnailResponsiveVariantAndDownloadHeader(t *testing.T) {
 	if _, err := documents.SaveEditables(db.Ctx, core.UserAccess{IsAdmin: true}, user.ID, page.ID, editables); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := documents.Publish(db.Ctx, core.UserAccess{IsAdmin: true}, user.ID, page.ID, nil); err != nil {
+	if _, err := documents.Publish(db.Ctx, core.UserAccess{IsAdmin: true}, user.ID, page.ID, editables); err != nil {
 		t.Fatal(err)
 	}
-	// Mirror the published editable reference the way the store does
-	// on publish (relations source=document → target=asset).
-	if err := db.Queries().InsertRelation(db.Ctx, sqlc.InsertRelationParams{
-		SourceType: core.RelationTargetDocument, SourceID: page.ID, FieldName: "hero",
-		TargetType: core.RelationTargetAsset, TargetID: asset.ID, Position: 0,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	// The publish indexed the asset reference (content_references, live):
+	// that index is what the public thumbnail check reads.
 	state.Documents = documents
 
 	recorder := httptest.NewRecorder()

@@ -1326,6 +1326,7 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 	// content stays behind the session.
 	mimeType, reader, renderErr := s.State.Assets.ThumbnailPublicDensityVariant(r.Context(), assetID, *config, variantIndex, density)
 	if renderErr != nil {
+		slog.WarnContext(r.Context(), "public thumbnail not served", "asset_id", assetID, "config", configName, "variant", variantIndex, "error", renderErr)
 		http.NotFound(w, r)
 		return
 	}

@@ -442,6 +442,7 @@ func apiSaveDocument(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followThumbnails(r.Context(), state, core.EditableAssetIDs(editables)...)
 		writeJSON(w, http.StatusOK, map[string]any{"version": version})
 	}
 }
@@ -940,6 +941,7 @@ func apiPublishDocument(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followThumbnails(r.Context(), state, core.EditableAssetIDs(editables)...)
 		followReferences(r.Context(), state, id, false)
 		writeJSON(w, http.StatusOK, map[string]any{"version": version})
 	}

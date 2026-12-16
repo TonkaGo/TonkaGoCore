@@ -33,6 +33,8 @@ type AssetBinaryStore interface {
 
 // AssetTreeStore is the asset persistence the service needs.
 type AssetTreeStore interface {
+	// AllAssetIDs lists the ids of all asset rows (thumbnail refresh).
+	AllAssetIDs(ctx context.Context) ([]int64, error)
 	Create(ctx context.Context, asset core.NewAsset) (core.Asset, error)
 	CreateFolder(ctx context.Context, asset core.NewAsset) (core.Asset, error)
 	Get(ctx context.Context, id int64) (*core.Asset, error)

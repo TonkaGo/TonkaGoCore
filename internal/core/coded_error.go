@@ -13,9 +13,20 @@ type CodedError struct {
 	Code    string
 	Status  int
 	Message string
+	// Sentinel is the category error (for example ErrConflict) the coded
+	// error belongs to, so errors.Is keeps working for callers.
+	Sentinel error
 }
 
 func (e *CodedError) Error() string { return e.Message }
+
+// Unwrap exposes the category sentinel, if any.
+func (e *CodedError) Unwrap() error { return e.Sentinel }
+
+// NewCodedConflict builds a 409 CodedError that is also ErrConflict.
+func NewCodedConflict(code, message string) error {
+	return &CodedError{Code: code, Status: 409, Message: message, Sentinel: ErrConflict}
+}
 
 // NewCodedError builds a CodedError.
 func NewCodedError(status int, code, message string) error {
