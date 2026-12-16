@@ -49,3 +49,62 @@ func (q *Queries) InsertContentReference(ctx context.Context, arg InsertContentR
 	)
 	return err
 }
+
+const listAllDocumentIDs = `-- name: ListAllDocumentIDs :many
+SELECT id FROM documents ORDER BY id
+`
+
+func (q *Queries) ListAllDocumentIDs(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listAllDocumentIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listContentReferenceSources = `-- name: ListContentReferenceSources :many
+SELECT DISTINCT document_id, scope FROM content_references
+WHERE target_type = $1 AND target_id = $2
+`
+
+type ListContentReferenceSourcesParams struct {
+	TargetType string
+	TargetID   int64
+}
+
+type ListContentReferenceSourcesRow struct {
+	DocumentID int64
+	Scope      string
+}
+
+func (q *Queries) ListContentReferenceSources(ctx context.Context, arg ListContentReferenceSourcesParams) ([]ListContentReferenceSourcesRow, error) {
+	rows, err := q.db.Query(ctx, listContentReferenceSources, arg.TargetType, arg.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListContentReferenceSourcesRow{}
+	for rows.Next() {
+		var i ListContentReferenceSourcesRow
+		if err := rows.Scan(&i.DocumentID, &i.Scope); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

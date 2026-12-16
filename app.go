@@ -110,6 +110,11 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 			return translationsInstall(context.Background(), args[2:], runConfig.bundles, stdout)
 		}
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
+	case "references":
+		if len(args) > 1 && args[1] == "migrate" {
+			return referencesMigrate(context.Background(), stdout)
+		}
+		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	default:
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	}
@@ -139,6 +144,30 @@ func extensionsReload(_ context.Context, stdout io.Writer, bundles []Bundle) err
 // cacheClear empties the cache; with Redis configured the shared cache
 // is flushed (only tonkago-prefixed keys), the in-process memory cache
 // resets with the next server restart.
+// referencesMigrate is the one-time rewrite of stored internal links
+// (/document/<id>, /_tonkago/document/<id>, /asset/<id> and their
+// rich-text anchors) into the canonical reference form with current
+// URLs, then it clears the page cache that carries the old URLs.
+func referencesMigrate(ctx context.Context, stdout io.Writer) error {
+	config, err := service.LoadDatabaseConfig()
+	if err != nil {
+		return err
+	}
+	pool, err := store.Connect(ctx, config.URL, int32(config.MaxConnections))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	queries := sqlc.New(pool)
+	documents := service.NewDocumentService(store.NewDocuments(pool, queries), store.NewVersions(queries))
+	changed, err := documents.MigrateReferences(ctx)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(stdout, "references: %d document scopes rewritten\n", changed)
+	return cacheClear(ctx, stdout)
+}
+
 func cacheClear(ctx context.Context, stdout io.Writer) error {
 	cacheURL := os.Getenv("TONKAGO_CACHE_URL")
 	if cacheURL == "" {

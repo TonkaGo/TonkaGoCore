@@ -27,7 +27,9 @@ var allowedTags = map[string]map[string]bool{
 	"td": {"colspan": true, "rowspan": true}, "th": {"colspan": true, "rowspan": true},
 	"caption": {},
 	"figure":  {"class": true}, "figcaption": {},
-	"a":   {"href": true, "title": true},
+	// data-ref carries the canonical internal reference (document:<id>,
+	// asset:<id>); the href is rewritten from it on every save.
+	"a":   {"href": true, "title": true, "data-ref": true},
 	"img": {"src": true, "alt": true, "title": true, "width": true, "height": true},
 }
 
@@ -38,7 +40,7 @@ func allowedURL(raw string) bool {
 	if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "/") {
 		return true
 	}
-	for _, scheme := range []string{"http://", "https://", "mailto:"} {
+	for _, scheme := range []string{"http://", "https://", "mailto:", "tel:"} {
 		if strings.HasPrefix(trimmed, scheme) {
 			return true
 		}

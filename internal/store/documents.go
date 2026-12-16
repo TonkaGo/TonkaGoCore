@@ -436,6 +436,29 @@ const (
 	contentScopeDraft = "draft"
 )
 
+// ContentReferenceSources lists the documents (per scope) whose stored
+// content links to the target.
+func (r *Documents) ContentReferenceSources(ctx context.Context, targetType string, targetID int64) ([]core.ContentReferenceSource, error) {
+	rows, err := r.queries.ListContentReferenceSources(ctx, sqlc.ListContentReferenceSourcesParams{
+		TargetType: targetType,
+		TargetID:   targetID,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := make([]core.ContentReferenceSource, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, core.ContentReferenceSource{DocumentID: row.DocumentID, Scope: row.Scope})
+	}
+	return out, nil
+}
+
+// ListAllDocumentIDs returns the id of every document.
+func (r *Documents) ListAllDocumentIDs(ctx context.Context) ([]int64, error) {
+	ids, err := r.queries.ListAllDocumentIDs(ctx)
+	return ids, mapError(err)
+}
+
 // replaceContentReferences re-indexes the internal links of one scope
 // of a document (see core.ExtractContentReferences).
 func replaceContentReferences(ctx context.Context, queries *sqlc.Queries, documentID int64, scope string, editables []core.DocumentEditable) error {

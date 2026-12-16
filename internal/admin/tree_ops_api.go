@@ -174,6 +174,7 @@ func apiMoveDocument(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		createAutoRedirect(r.Context(), state, before, &document)
+		followReferences(r.Context(), state, document.ID, true)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id":   document.ID,
 			"path": document.Path,
