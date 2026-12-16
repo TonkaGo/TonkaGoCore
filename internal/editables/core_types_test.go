@@ -27,8 +27,9 @@ func TestEmbeddedCoreTypesRegistered(t *testing.T) {
 	assets := func(id string) string { return "/assets/" + id }
 
 	filled := registry.RenderWithSources("core/video", map[string]any{"asset_id": "7"}, assets, nil, false)
-	if !strings.Contains(filled, "<video") || !strings.Contains(filled, `/assets/7`) {
-		t.Errorf("filled video = %q, want video element with asset url", filled)
+	// The fallback source is the asset URL of the caller (the original file).
+	if !strings.Contains(filled, "<video") || !strings.Contains(filled, `<source src="/assets/7">`) {
+		t.Errorf("filled video = %q, want video element with the original file", filled)
 	}
 	// Empty editmode renders no server markup at all: the studio
 	// editor builds the dropzones itself (attachVideoEditable etc.).

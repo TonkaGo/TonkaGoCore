@@ -728,6 +728,9 @@ func sanitizePreviewData(value any) any {
 
 // previewAssetURL uses the protected thumbnail endpoint for named presets.
 func previewAssetURL(assetID, thumbnail string) string {
+	if thumbnail == render.AssetContentURL {
+		return "/admin/api/v1/assets/" + assetID + "/content"
+	}
 	if thumbnail != "" {
 		return "/admin/api/v1/assets/" + assetID + "/thumb/" + url.PathEscape(thumbnail)
 	}

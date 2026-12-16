@@ -1413,6 +1413,9 @@ func videoMimeType(format string) string {
 // publicAssetURL serves the cached thumbnail for the public site; the
 // named thumbnail config is respected when the template asks for one.
 func publicAssetURL(assetID, thumbnail string) string {
+	if thumbnail == render.AssetContentURL {
+		return "/asset/" + assetID
+	}
 	if thumbnail == "" {
 		thumbnail = "thumb"
 	}
