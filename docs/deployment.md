@@ -115,7 +115,13 @@ its own controller folders (`controllers/<area>/`, multisite projects
 under `controllers/sites/<site-key>/<area>/`) and wires them with
 `tonkago.WithControllers` / `tonkago.WithSiteControllers` — page and
 form controllers may also register separately (form-only is allowed;
-the registry merges per site + template). The template listing endpoints (`/document-templates`,
+the registry merges per site + template). A registration can also fix
+the rendered view and layout (`tonkago.WithView(...)` /
+`tonkago.WithLayout(...)` options, or the `View`/`Layout` fields of
+`site.Registration`) and fixed parameters (`tonkago.WithParams(...)`,
+handed to the controller as `PageRequest.Params` /
+`FormRequest.Params`); site-scoped values win over global ones, while
+runtime query/form values stay separate. The template listing endpoints (`/document-templates`,
 `/email-templates`, document areas) accept an optional `?site_id=` to
 resolve against that site's theme.
 
