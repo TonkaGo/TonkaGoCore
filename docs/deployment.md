@@ -129,6 +129,16 @@ runtime query/form values stay separate. The former `WithPage…` /
 `/email-templates`, document areas) accept an optional `?site_id=` to
 resolve against that site's theme.
 
+### Static page generation
+
+A document can opt into static rendering in its settings (toggle +
+lifetime in minutes; 0 = regenerate only on publish). The first
+public request after a publish renders the page, stores it under
+`static-pages/<document-id>.html` in the asset storage and stamps
+`static_generated_at`; fresh requests serve the stored file. Pages
+with a form controller always render dynamically (per-request CSRF
+tokens must never be baked into a shared file).
+
 ## Cache (Redis)
 
 The public SSR output is cached in a shared cache with tag based

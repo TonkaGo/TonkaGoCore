@@ -14,6 +14,17 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Statischer Seitengenerator (diese Sitzung):** Dokumente können
+  serverseitiges statisches Rendering aktivieren (Toggle +
+  Lebensdauer in Minuten, 0 = nur bei Publish neu; Migration
+  `0071`). Lazy-Erzeugung: erster Public-Request nach Publish
+  rendert, speichert unter `static-pages/<id>.html` im
+  Asset-Storage und stempelt `static_generated_at`; frische
+  Requests liefern die Datei direkt. Publish/Unpublish +
+  Toggle-/Lebensdauer-Änderung invalidieren den Stempel; Dokumente
+  mit Formular-Controller bleiben immer dynamisch (CSRF-Tokens).
+  Studio-Abschnitt wie im Referenzprojekt (Toggle, Minuten-Feld,
+  „Zuletzt generiert“). DB-Test `static_generation_test.go`.
 - **Dokumentkonfiguration wie im Referenzprojekt (diese
   Sitzung):** Die Inhalts-Einstellungen heißen jetzt
   „Dokumentkonfiguration“ mit Controller **über** Vorlage (wie im

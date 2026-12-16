@@ -1426,3 +1426,8 @@ studio;documents.controller_default;Clear selection
 studio;documents.controller_hint;Optional: which registered controller handles this document. Empty uses the template's controller.
 studio;documents.configuration;Document configuration
 studio;documents.template;Template
+studio;documents.static_generator;Static page generator
+studio;documents.static_enabled;Enable server-side static rendering
+studio;documents.static_lifetime_minutes;Lifetime for static page (in minutes)
+studio;documents.static_last_generated;Last generated
+studio;documents.static_never;never

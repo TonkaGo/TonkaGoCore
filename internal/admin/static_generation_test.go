@@ -1,0 +1,117 @@
+package admin_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"testing/fstest"
+
+	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/storage"
+	"github.com/tonkago/tonkago/internal/web"
+)
+
+func TestStaticPageGeneration(t *testing.T) {
+	_, auth, db, state := testState(t)
+	templates, err := render.LoadTemplateEngine(fstest.MapFS{
+		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}STATICOK{{ end }}`)},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	staticStore, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.StaticPages = staticStore
+	handler := http.NewServeMux()
+	handler.Handle("/admin/", admin.Router(state, render.NewThemeResolverFromEngine(templates)))
+	handler.Handle("/", web.Router(state, render.NewThemeResolverFromEngine(templates)))
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
+		t.Fatal(err)
+	}
+	cookie, token := loggedInAPISession(t, handler)
+	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
+		map[string]any{"site_id": 1, "key": "static-page", "type": "document", "language": "de"})
+	if code != http.StatusCreated {
+		t.Fatalf("create = %d: %v", code, body)
+	}
+	id := int(apiMap(t, body)["id"].(float64))
+
+	settings := func(extra map[string]any) (int, map[string]any) {
+		payload := map[string]any{"template": "site/documents/default.html", "language": "de"}
+		for k, v := range extra {
+			payload[k] = v
+		}
+		code, body := apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/documents/"+itoa(id)+"/settings", token, payload)
+		return code, apiMap(t, body)
+	}
+	// Negative lifetime is rejected.
+	if code, body := settings(map[string]any{"static_enabled": true, "static_lifetime_minutes": -5}); code != http.StatusBadRequest {
+		t.Fatalf("negative lifetime = %d: %v, want 400", code, body)
+	}
+	// Enable static generation, then publish.
+	if code, body := settings(map[string]any{"static_enabled": true, "static_lifetime_minutes": 60}); code != http.StatusOK {
+		t.Fatalf("enable static = %d: %v", code, body)
+	}
+	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/"+itoa(id)+"/publish", token,
+		map[string]any{"editables": []any{}})
+	if code != http.StatusOK {
+		t.Fatalf("publish = %d: %v", code, body)
+	}
+	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/sites/1", token,
+		map[string]any{"root_document_id": id, "domains": []string{"static.example"}})
+	if code != http.StatusOK {
+		t.Fatalf("site = %d: %v", code, body)
+	}
+
+	getPublic := func() (int, string) {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://static.example/", nil))
+		return rec.Code, rec.Body.String()
+	}
+	stamp := func() any {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/admin/api/v1/documents/"+itoa(id), nil)
+		req.Header.Set("Cookie", cookie)
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("get document = %d: %s", rec.Code, rec.Body.String())
+		}
+		var payload map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+			t.Fatalf("decode document: %v", err)
+		}
+		return payload["static_generated_at"]
+	}
+
+	// First public request renders dynamically and stores the static file.
+	if code, body := getPublic(); code != http.StatusOK || body != "STATICOK" {
+		t.Fatalf("first render = %d, %q; want STATICOK", code, body)
+	}
+	if stamp() == nil {
+		t.Fatal("static_generated_at must be set after first render")
+	}
+	// Second request serves the stored rendering (still 200 + content).
+	if code, body := getPublic(); code != http.StatusOK || body != "STATICOK" {
+		t.Fatalf("static render = %d, %q; want STATICOK", code, body)
+	}
+	// Re-publishing invalidates the stamp; the next request regenerates.
+	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/"+itoa(id)+"/publish", token,
+		map[string]any{"editables": []any{}})
+	if code != http.StatusOK {
+		t.Fatalf("republish = %d: %v", code, body)
+	}
+	if stamp() != nil {
+		t.Fatal("static_generated_at must be cleared by publish")
+	}
+	if code, body := getPublic(); code != http.StatusOK || body != "STATICOK" {
+		t.Fatalf("regenerated render = %d, %q; want STATICOK", code, body)
+	}
+	if stamp() == nil {
+		t.Fatal("static_generated_at must be set again after regeneration")
+	}
+}

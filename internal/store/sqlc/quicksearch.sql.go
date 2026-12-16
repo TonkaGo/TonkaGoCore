@@ -60,7 +60,7 @@ func (q *Queries) QuickSearchAssets(ctx context.Context, arg QuickSearchAssetsPa
 }
 
 const quickSearchDocuments = `-- name: QuickSearchDocuments :many
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller FROM documents
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at FROM documents
 WHERE key ILIKE $1::text
    OR path ILIKE $1::text
    OR seo_title ILIKE $1::text
@@ -114,6 +114,9 @@ func (q *Queries) QuickSearchDocuments(ctx context.Context, arg QuickSearchDocum
 			&i.EmailTo,
 			&i.EmailReplyTo,
 			&i.Controller,
+			&i.StaticEnabled,
+			&i.StaticLifetimeMinutes,
+			&i.StaticGeneratedAt,
 		); err != nil {
 			return nil, err
 		}

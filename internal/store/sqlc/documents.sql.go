@@ -7,6 +7,8 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const clearDefaultSite = `-- name: ClearDefaultSite :exec
@@ -26,6 +28,54 @@ DELETE FROM document_editables_draft WHERE document_id = $1
 func (q *Queries) ClearDocumentEditablesDraft(ctx context.Context, documentID int64) error {
 	_, err := q.db.Exec(ctx, clearDocumentEditablesDraft, documentID)
 	return err
+}
+
+const clearStaticGenerated = `-- name: ClearStaticGenerated :one
+UPDATE documents SET static_generated_at = NULL WHERE id = $1
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at
+`
+
+func (q *Queries) ClearStaticGenerated(ctx context.Context, id int64) (Document, error) {
+	row := q.db.QueryRow(ctx, clearStaticGenerated, id)
+	var i Document
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.ParentID,
+		&i.Key,
+		&i.Path,
+		&i.Type,
+		&i.Template,
+		&i.Language,
+		&i.TranslationGroupID,
+		&i.Published,
+		&i.Locked,
+		&i.SortIndex,
+		&i.SeoTitle,
+		&i.SeoDescription,
+		&i.SeoCanonical,
+		&i.SeoRobots,
+		&i.OgImageAssetID,
+		&i.NavName,
+		&i.NavTitle,
+		&i.NavHidden,
+		&i.NavTarget,
+		&i.LinkTarget,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LinkDocumentID,
+		&i.LinkAssetID,
+		&i.EmailSubject,
+		&i.EmailFrom,
+		&i.EmailTo,
+		&i.EmailReplyTo,
+		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
+	)
+	return i, err
 }
 
 const countDocumentChildCounts = `-- name: CountDocumentChildCounts :many
@@ -178,7 +228,7 @@ func (q *Queries) FindSiteByDomain(ctx context.Context, host string) (Site, erro
 }
 
 const getDocumentByID = `-- name: GetDocumentByID :one
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller FROM documents WHERE id = $1
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at FROM documents WHERE id = $1
 `
 
 func (q *Queries) GetDocumentByID(ctx context.Context, id int64) (Document, error) {
@@ -217,12 +267,15 @@ func (q *Queries) GetDocumentByID(ctx context.Context, id int64) (Document, erro
 		&i.EmailTo,
 		&i.EmailReplyTo,
 		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
 	)
 	return i, err
 }
 
 const getDocumentByPath = `-- name: GetDocumentByPath :one
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller FROM documents WHERE path = $1
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at FROM documents WHERE path = $1
 `
 
 func (q *Queries) GetDocumentByPath(ctx context.Context, path string) (Document, error) {
@@ -261,6 +314,9 @@ func (q *Queries) GetDocumentByPath(ctx context.Context, path string) (Document,
 		&i.EmailTo,
 		&i.EmailReplyTo,
 		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
 	)
 	return i, err
 }
@@ -292,7 +348,7 @@ func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
 const insertDocument = `-- name: InsertDocument :one
 INSERT INTO documents (site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by, seo_title, nav_name, controller)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at
 `
 
 type InsertDocumentParams struct {
@@ -361,6 +417,9 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 		&i.EmailTo,
 		&i.EmailReplyTo,
 		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
 	)
 	return i, err
 }
@@ -435,7 +494,7 @@ func (q *Queries) InsertSiteDomain(ctx context.Context, arg InsertSiteDomainPara
 }
 
 const listDocumentChildren = `-- name: ListDocumentChildren :many
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller FROM documents WHERE parent_id = $1
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at FROM documents WHERE parent_id = $1
 ORDER BY sort_index, key
 `
 
@@ -481,6 +540,9 @@ func (q *Queries) ListDocumentChildren(ctx context.Context, parentID *int64) ([]
 			&i.EmailTo,
 			&i.EmailReplyTo,
 			&i.Controller,
+			&i.StaticEnabled,
+			&i.StaticLifetimeMinutes,
+			&i.StaticGeneratedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -553,7 +615,7 @@ func (q *Queries) ListDocumentEditablesLive(ctx context.Context, documentID int6
 }
 
 const listRootDocuments = `-- name: ListRootDocuments :many
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller FROM documents WHERE parent_id IS NULL
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at FROM documents WHERE parent_id IS NULL
 ORDER BY sort_index, key
 `
 
@@ -599,6 +661,9 @@ func (q *Queries) ListRootDocuments(ctx context.Context) ([]Document, error) {
 			&i.EmailTo,
 			&i.EmailReplyTo,
 			&i.Controller,
+			&i.StaticEnabled,
+			&i.StaticLifetimeMinutes,
+			&i.StaticGeneratedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -656,10 +721,63 @@ func (q *Queries) LockSiteSettings(ctx context.Context) error {
 	return err
 }
 
+const markStaticGenerated = `-- name: MarkStaticGenerated :one
+UPDATE documents SET static_generated_at = $2 WHERE id = $1
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at
+`
+
+type MarkStaticGeneratedParams struct {
+	ID                int64
+	StaticGeneratedAt pgtype.Timestamptz
+}
+
+func (q *Queries) MarkStaticGenerated(ctx context.Context, arg MarkStaticGeneratedParams) (Document, error) {
+	row := q.db.QueryRow(ctx, markStaticGenerated, arg.ID, arg.StaticGeneratedAt)
+	var i Document
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.ParentID,
+		&i.Key,
+		&i.Path,
+		&i.Type,
+		&i.Template,
+		&i.Language,
+		&i.TranslationGroupID,
+		&i.Published,
+		&i.Locked,
+		&i.SortIndex,
+		&i.SeoTitle,
+		&i.SeoDescription,
+		&i.SeoCanonical,
+		&i.SeoRobots,
+		&i.OgImageAssetID,
+		&i.NavName,
+		&i.NavTitle,
+		&i.NavHidden,
+		&i.NavTarget,
+		&i.LinkTarget,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LinkDocumentID,
+		&i.LinkAssetID,
+		&i.EmailSubject,
+		&i.EmailFrom,
+		&i.EmailTo,
+		&i.EmailReplyTo,
+		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
+	)
+	return i, err
+}
+
 const renameDocument = `-- name: RenameDocument :one
 UPDATE documents SET key = $2, path = $3, updated_at = now()
 WHERE id = $1
-RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at
 `
 
 type RenameDocumentParams struct {
@@ -704,6 +822,9 @@ func (q *Queries) RenameDocument(ctx context.Context, arg RenameDocumentParams) 
 		&i.EmailTo,
 		&i.EmailReplyTo,
 		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
 	)
 	return i, err
 }
@@ -746,7 +867,7 @@ func (q *Queries) ReplaceDocumentEditablesLive(ctx context.Context, documentID i
 }
 
 const searchDocumentGrid = `-- name: SearchDocumentGrid :many
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller FROM documents
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at FROM documents
 WHERE ($1 = '' OR key ILIKE $1 OR path ILIKE $1 OR nav_name ILIKE $1)
   AND ($2 = '' OR type = $2)
 ORDER BY path ASC
@@ -807,6 +928,9 @@ func (q *Queries) SearchDocumentGrid(ctx context.Context, arg SearchDocumentGrid
 			&i.EmailTo,
 			&i.EmailReplyTo,
 			&i.Controller,
+			&i.StaticEnabled,
+			&i.StaticLifetimeMinutes,
+			&i.StaticGeneratedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -821,7 +945,7 @@ func (q *Queries) SearchDocumentGrid(ctx context.Context, arg SearchDocumentGrid
 const setDocumentLocked = `-- name: SetDocumentLocked :one
 UPDATE documents SET locked = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at
 `
 
 type SetDocumentLockedParams struct {
@@ -865,13 +989,16 @@ func (q *Queries) SetDocumentLocked(ctx context.Context, arg SetDocumentLockedPa
 		&i.EmailTo,
 		&i.EmailReplyTo,
 		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
 	)
 	return i, err
 }
 
 const setDocumentPublished = `-- name: SetDocumentPublished :one
 UPDATE documents SET published = $2, updated_at = now() WHERE id = $1
-RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at
 `
 
 type SetDocumentPublishedParams struct {
@@ -915,6 +1042,9 @@ func (q *Queries) SetDocumentPublished(ctx context.Context, arg SetDocumentPubli
 		&i.EmailTo,
 		&i.EmailReplyTo,
 		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
 	)
 	return i, err
 }
@@ -926,31 +1056,34 @@ UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_descripti
        translation_group_id = $14,
        email_subject = $15, email_from = $16, email_to = $17, email_reply_to = $18,
        controller = $19,
+       static_enabled = $20, static_lifetime_minutes = $21,
        updated_at = now()
 WHERE id = $1
-RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at
 `
 
 type UpdateDocumentSettingsParams struct {
-	ID                 int64
-	Template           *string
-	Language           *string
-	SeoTitle           *string
-	SeoDescription     *string
-	SeoCanonical       *string
-	SeoRobots          *string
-	NavName            *string
-	NavTitle           *string
-	NavHidden          bool
-	LinkTarget         *string
-	LinkDocumentID     *int64
-	LinkAssetID        *int64
-	TranslationGroupID *int64
-	EmailSubject       string
-	EmailFrom          string
-	EmailTo            string
-	EmailReplyTo       string
-	Controller         string
+	ID                    int64
+	Template              *string
+	Language              *string
+	SeoTitle              *string
+	SeoDescription        *string
+	SeoCanonical          *string
+	SeoRobots             *string
+	NavName               *string
+	NavTitle              *string
+	NavHidden             bool
+	LinkTarget            *string
+	LinkDocumentID        *int64
+	LinkAssetID           *int64
+	TranslationGroupID    *int64
+	EmailSubject          string
+	EmailFrom             string
+	EmailTo               string
+	EmailReplyTo          string
+	Controller            string
+	StaticEnabled         bool
+	StaticLifetimeMinutes int32
 }
 
 func (q *Queries) UpdateDocumentSettings(ctx context.Context, arg UpdateDocumentSettingsParams) (Document, error) {
@@ -974,6 +1107,8 @@ func (q *Queries) UpdateDocumentSettings(ctx context.Context, arg UpdateDocument
 		arg.EmailTo,
 		arg.EmailReplyTo,
 		arg.Controller,
+		arg.StaticEnabled,
+		arg.StaticLifetimeMinutes,
 	)
 	var i Document
 	err := row.Scan(
@@ -1009,13 +1144,16 @@ func (q *Queries) UpdateDocumentSettings(ctx context.Context, arg UpdateDocument
 		&i.EmailTo,
 		&i.EmailReplyTo,
 		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
 	)
 	return i, err
 }
 
 const updateDocumentType = `-- name: UpdateDocumentType :one
 UPDATE documents SET type = $2, updated_at = now() WHERE id = $1
-RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at
 `
 
 type UpdateDocumentTypeParams struct {
@@ -1059,6 +1197,9 @@ func (q *Queries) UpdateDocumentType(ctx context.Context, arg UpdateDocumentType
 		&i.EmailTo,
 		&i.EmailReplyTo,
 		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
 	)
 	return i, err
 }

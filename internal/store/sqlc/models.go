@@ -54,38 +54,41 @@ type AuthIdentity struct {
 }
 
 type Document struct {
-	ID                 int64
-	SiteID             int64
-	ParentID           *int64
-	Key                string
-	Path               string
-	Type               string
-	Template           *string
-	Language           *string
-	TranslationGroupID *int64
-	Published          bool
-	Locked             bool
-	SortIndex          int32
-	SeoTitle           *string
-	SeoDescription     *string
-	SeoCanonical       *string
-	SeoRobots          *string
-	OgImageAssetID     *int64
-	NavName            *string
-	NavTitle           *string
-	NavHidden          bool
-	NavTarget          *string
-	LinkTarget         *string
-	CreatedBy          *int64
-	CreatedAt          pgtype.Timestamptz
-	UpdatedAt          pgtype.Timestamptz
-	LinkDocumentID     *int64
-	LinkAssetID        *int64
-	EmailSubject       string
-	EmailFrom          string
-	EmailTo            string
-	EmailReplyTo       string
-	Controller         string
+	ID                    int64
+	SiteID                int64
+	ParentID              *int64
+	Key                   string
+	Path                  string
+	Type                  string
+	Template              *string
+	Language              *string
+	TranslationGroupID    *int64
+	Published             bool
+	Locked                bool
+	SortIndex             int32
+	SeoTitle              *string
+	SeoDescription        *string
+	SeoCanonical          *string
+	SeoRobots             *string
+	OgImageAssetID        *int64
+	NavName               *string
+	NavTitle              *string
+	NavHidden             bool
+	NavTarget             *string
+	LinkTarget            *string
+	CreatedBy             *int64
+	CreatedAt             pgtype.Timestamptz
+	UpdatedAt             pgtype.Timestamptz
+	LinkDocumentID        *int64
+	LinkAssetID           *int64
+	EmailSubject          string
+	EmailFrom             string
+	EmailTo               string
+	EmailReplyTo          string
+	Controller            string
+	StaticEnabled         bool
+	StaticLifetimeMinutes int32
+	StaticGeneratedAt     pgtype.Timestamptz
 }
 
 type DocumentEditable struct {

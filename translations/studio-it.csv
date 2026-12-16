@@ -1426,3 +1426,8 @@ studio;documents.controller_default;Cancella selezione
 studio;documents.controller_hint;Facoltativo: quale controller registrato gestisce questo documento. Vuoto usa il controller del modello.
 studio;documents.configuration;Configurazione del documento
 studio;documents.template;Modello
+studio;documents.static_generator;Generatore di pagine statiche
+studio;documents.static_enabled;Attiva il rendering statico lato server
+studio;documents.static_lifetime_minutes;Durata della pagina statica (in minuti)
+studio;documents.static_last_generated;Ultima generazione
+studio;documents.static_never;mai
