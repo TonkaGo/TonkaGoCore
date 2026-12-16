@@ -272,6 +272,30 @@ paths:
                       type: string
         "401":
           description: Authentication required
+  /controllers:
+    get:
+      summary: List template controllers applicable to a template and site
+      operationId: listControllers
+      parameters:
+        - name: template
+          in: query
+          schema: { type: string }
+        - name: site_id
+          in: query
+          schema: { type: integer, format: int64 }
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Applicable controller registrations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ControllerInfo"
+        "401":
+          description: Authentication required
   /auth/login:
     post:
       summary: Log in with credentials
@@ -1110,6 +1134,16 @@ components:
         email_reply_to: { type: string }
         child_count: { type: integer }
         updated_at: { type: string, format: date-time }
+    ControllerInfo:
+      type: object
+      required: [key, template]
+      properties:
+        key: { type: string }
+        template: { type: string }
+        site_key: { type: string }
+        has_page: { type: boolean }
+        has_form: { type: boolean }
+        default: { type: boolean }
     Translation:
       type: object
       required: [key, language, text]

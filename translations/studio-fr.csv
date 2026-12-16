@@ -1421,3 +1421,6 @@ studio;settings.section_recyclebin;Corbeille
 studio;settings.recyclebin_cleanup_enabled;Purges automatiques de la corbeille
 studio;settings.recyclebin_keep_days;Corbeille : jours de conservation
 studio;settings.recyclebin_hint;Les éléments supprimés restent restaurables dans la corbeille pendant cette durée, puis le nettoyage horaire les supprime définitivement. 0 = suppression au prochain passage.
+studio;documents.controller;Contrôleur de modèle
+studio;documents.controller_default;Standard (depuis le modèle)
+studio;documents.controller_hint;Optionnel : quel contrôleur enregistré traite ce document. Vide utilise le contrôleur du modèle.
