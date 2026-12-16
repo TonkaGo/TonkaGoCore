@@ -2445,8 +2445,8 @@ func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int6
 	if key == "" {
 		return nil
 	}
-	if docType != core.DocumentTypeDocument {
-		return fmt.Errorf("%w: Template-Controller nur für Seiten", core.ErrInvalid)
+	if docType != core.DocumentTypeDocument && docType != core.DocumentTypeEmail {
+		return fmt.Errorf("%w: Template-Controller nur für Seiten und E-Mails", core.ErrInvalid)
 	}
 	if s.controllerKeys == nil {
 		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
