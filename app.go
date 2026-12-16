@@ -782,6 +782,16 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 			if themeErr != nil {
 				return "", themeErr
 			}
+			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
+			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(ctx, siteKey, document.Template, document.Controller, site.DocumentRequest{
+				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey,
+				Params:    data,
+				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
+				Editables: controllerEditables, Bricks: controllerBricks,
+			})
+			if controllerErr != nil {
+				return "", controllerErr
+			}
 			if strings.HasPrefix(document.Template, "site/emails/") {
 				view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables,
 					func(id, _ string) string { return "/asset/" + id }, false, state.Objects)
@@ -812,21 +822,30 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 					}
 					return state.Assets.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
 				})
-				return templates.Render(document.Template, map[string]any{
-					"Subject":  document.EmailSubject,
-					"Data":     data,
-					"SiteName": state.Settings.ValueOf(ctx, "site_name"),
-					"Doc":      view,
+				rendered, err := templates.Render(document.Template, map[string]any{
+					"Subject":    document.EmailSubject,
+					"Data":       data,
+					"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
+					"Controller": controllerData,
+					"Doc":        view,
 				})
+				if err != nil {
+					return "", err
+				}
+				return render.MaybeConvertInky(rendered), nil
 			}
 			output, err := templates.Render("site/email.html", map[string]any{
-				"Subject":  document.EmailSubject,
-				"Body":     template.HTML(bodyHTML),
-				"SiteName": state.Settings.ValueOf(ctx, "site_name"),
+				"Subject":    document.EmailSubject,
+				"Body":       template.HTML(bodyHTML),
+				"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
+				"Controller": controllerData,
 			})
 			if errors.Is(err, render.ErrTemplateMissing) {
 				slog.WarnContext(ctx, "legacy email template missing; using default wrapper")
 				return fmt.Sprintf("<html><body><h1>%s</h1>\n%s\n</body></html>", template.HTMLEscapeString(document.EmailSubject), bodyHTML), nil
+			}
+			if err == nil {
+				output = render.MaybeConvertInky(output)
 			}
 			return output, err
 		}, documents)

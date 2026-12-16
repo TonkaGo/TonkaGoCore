@@ -198,6 +198,20 @@ targets dropped), `Text`, `Title`, `Target` (the link window, e.g.
 wrapped in the resolved anchor; in editmode the plain image
 marker). Both are available on brick views as well.
 
+## Inky email markup (optional)
+
+Email templates may use [Inky](https://foundation.zurb.com/emails/docs/inky.html)
+tags (`<container>`, `<row>`, `<columns>`, `<spacer>`, `<button>`,
+`<callout>`, `<center>`, `<menu>`/`<item>`, `<wrapper>`). When a
+rendered email contains such tags, TonkaGo converts them to
+table-based HTML automatically at send and preview time; templates
+without Inky tags render unchanged, so switching a layout to or
+from Inky is just editing the template. Partial conversion is also
+available in any template via `{{ inky .Body }}` (function `inky`).
+The converter is intentionally minimal (grid widths from
+`large`/`small`, spacer heights, button/menu/callout basics) — add
+your own `<style>` block in the template for responsive behavior.
+
 ## Document controllers (project-owned)
 
 Controllers provide data and protected form handling per page

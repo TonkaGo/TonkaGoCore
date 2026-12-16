@@ -110,6 +110,9 @@ func templateFuncs() template.FuncMap {
 		},
 		"add": func(a, b int64) int64 { return a + b },
 		"sub": func(a, b int64) int64 { return a - b },
+		"inky": func(s string) template.HTML {
+			return template.HTML(ConvertInky(s))
+		},
 	}
 }
 
