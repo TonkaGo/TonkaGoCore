@@ -361,7 +361,7 @@ func TestAPIEmailSend(t *testing.T) {
 	state.Mails = newTestMailService(t, state, listener.Addr().String(), "newsletter@example.com", "")
 
 	// An email document with body and envelope.
-	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1, 
+	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1,
 		"site_id": 1, "key": "newsletter", "type": "email",
 	})
 	if code != http.StatusCreated {

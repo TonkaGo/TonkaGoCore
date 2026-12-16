@@ -41,7 +41,7 @@ type AppState struct {
 	Languages            *LanguageService
 	// URLs is the shared URL builder (path()/url() equivalents for
 	// templates, sitemap, cross-site redirects); nil in bare tests.
-	URLs             *URLService
+	URLs *URLService
 	// Versions runs the retention cleanup (nil-safe job wiring).
 	Versions        *VersionService
 	Users           *UserService

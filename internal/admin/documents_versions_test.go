@@ -32,7 +32,7 @@ func TestAPIDocumentVersions(t *testing.T) {
 	cookies, token := loggedInAPISession(t, handler)
 
 	// Create a page document (the default site from migration 0013).
-	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1, 
+	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1,
 		"site_id": 1, "key": "home", "type": "document", "template": "site/documents/default.html",
 	})
 	if code != http.StatusCreated {

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/tonkago/tonkago/internal/httpsec"
 
 	"github.com/tonkago/tonkago/internal/core"
 	editabletypes "github.com/tonkago/tonkago/internal/editables"
@@ -55,7 +56,9 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux.Get("/*", renderer.document)
 	mux.Head("/*", renderer.document)
 	mux.Post("/*", renderer.document)
-	return mux
+	// Baseline headers for every public response; a handler that sets its
+	// own value keeps it.
+	return httpsec.Headers("SAMEORIGIN")(mux)
 }
 
 func healthz(w http.ResponseWriter, _ *http.Request) {
