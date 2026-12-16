@@ -113,14 +113,14 @@ func apiExportSchemaBundle(state *service.AppState) http.HandlerFunc {
 				_ = json.Unmarshal(option.SourceFilter, &sourceFilter)
 			}
 			optionRows = append(optionRows, map[string]any{
-				"key":             option.Key,
-				"title":           option.Title,
-				"group_name":      option.GroupName,
-				"admin_only":      option.AdminOnly,
-				"options":         options,
+				"key":              option.Key,
+				"title":            option.Title,
+				"group_name":       option.GroupName,
+				"admin_only":       option.AdminOnly,
+				"options":          options,
 				"source_class_key": option.SourceClassKey,
-				"source_field":    option.SourceField,
-				"source_filter":   sourceFilter,
+				"source_field":     option.SourceField,
+				"source_filter":    sourceFilter,
 			})
 		}
 		bundle["selectoptions"] = optionRows
@@ -169,12 +169,12 @@ func apiImportSchemaBundle(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Kind              string             `json:"kind"`
-			ConfirmDataLoss   bool               `json:"confirm_data_loss"`
-			Classes           []classBundleEntry  `json:"classes"`
-			FieldCollections  []collectionBundleEntry `json:"fieldcollections"`
-			SelectOptions     []optionBundleEntry `json:"selectoptions"`
-			QuantityValues    []quantityBundleEntry   `json:"quantityvalues"`
+			Kind             string                  `json:"kind"`
+			ConfirmDataLoss  bool                    `json:"confirm_data_loss"`
+			Classes          []classBundleEntry      `json:"classes"`
+			FieldCollections []collectionBundleEntry `json:"fieldcollections"`
+			SelectOptions    []optionBundleEntry     `json:"selectoptions"`
+			QuantityValues   []quantityBundleEntry   `json:"quantityvalues"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -320,19 +320,19 @@ func apiImportSchemaBundle(state *service.AppState) http.HandlerFunc {
 }
 
 type classBundleEntry struct {
-	Key        string          `json:"key"`
-	Name       string          `json:"name"`
-	GroupName  string          `json:"group_name"`
-	Icon       *string         `json:"icon"`
-	Definition any             `json:"definition"`
+	Key        string  `json:"key"`
+	Name       string  `json:"name"`
+	GroupName  string  `json:"group_name"`
+	Icon       *string `json:"icon"`
+	Definition any     `json:"definition"`
 }
 
 type collectionBundleEntry struct {
-	Key       string          `json:"key"`
-	Title     string          `json:"title"`
-	GroupName string          `json:"group_name"`
-	Icon      string          `json:"icon"`
-	Fields    any             `json:"fields"`
+	Key       string `json:"key"`
+	Title     string `json:"title"`
+	GroupName string `json:"group_name"`
+	Icon      string `json:"icon"`
+	Fields    any    `json:"fields"`
 }
 
 type optionBundleEntry struct {

@@ -924,9 +924,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 				editables[i].Data = normalizeEditableData(editables[i].Data)
 			}
 			s.sanitizeEditables(editables)
-	if err := s.normalizeReferences(ctx, id, editables); err != nil {
-		return 0, err
-	}
+			if err := s.normalizeReferences(ctx, id, editables); err != nil {
+				return 0, err
+			}
 			emailContent = make(map[string]any, len(editables))
 			for _, editable := range editables {
 				var value any

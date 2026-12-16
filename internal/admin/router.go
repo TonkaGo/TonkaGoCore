@@ -12,6 +12,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/tonkago/tonkago/internal/httpsec"
 
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
@@ -125,7 +126,9 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 	// Every /admin path serves the built TonkaGo-Studio (history fallback).
 	mux.Get("/admin", spa)
 	mux.NotFound(spa)
-	return state.Sessions.LoadAndSave(mux)
+	// Baseline headers; the studio preview frames same-origin pages, so the
+	// frame policy stays with the handlers (no default here).
+	return httpsec.Headers("")(state.Sessions.LoadAndSave(mux))
 }
 
 func internalError(w http.ResponseWriter, r *http.Request, err error) {

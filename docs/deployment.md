@@ -373,6 +373,32 @@ helm rollback tonkago 1 -n tonkago
 The application image tag is part of the release, so `helm rollback` also
 restores the previous image.
 
+## Media tools and derived files
+
+Video assets need `ffmpeg` and `ffprobe` in the image (the official image
+carries them). They read width, height and duration after an upload, a
+replaced file or a restored version, and render the video renditions and
+posters from the configured thumbnail sizes (never upscaled). Image
+thumbnails and video renditions are generated ahead of time after saves and
+edits; `POST /admin/api/v1/thumbnails/rebuild` (settings right) regenerates
+all of them and backfills missing video metadata. Derived files live under
+`TONKAGO_DATA_DIR` (`thumbs/`, `video-thumbs/`) and are removed with their
+asset.
+
+## Translations after an update
+
+The studio catalog and the translation tables are installed from the image
+on the first start, and again after a catalog change:
+
+```bash
+docker compose exec tonkago /app/tonkago translations install
+docker compose exec tonkago /app/tonkago cache clear
+```
+
+`cache clear` drops the rendered pages; `references migrate` rewrites stored
+internal links once after upgrading from versions before the reference
+format (`document:<id>` / `asset:<id>`).
+
 ## Backups
 
 Back up both persistent pieces:
@@ -387,6 +413,10 @@ newer image is not supported; restore the matching image tag as well.
 ## Security checklist
 
 - Terminate TLS outside TonkaGo; keep `TONKAGO_COOKIE_SECURE=true`.
+- TonkaGo sets the baseline headers on every response (`X-Content-Type-Options:
+  nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and on the
+  public site `X-Frame-Options: SAMEORIGIN`). `Strict-Transport-Security` is
+  the TLS terminator's job: add it there.
 - Use a random `TONKAGO_SESSION_SECRET` of at least 64 characters and rotate it
   by logging everyone out.
 - Keep database URLs and session secrets in a Secret, not in values or the
