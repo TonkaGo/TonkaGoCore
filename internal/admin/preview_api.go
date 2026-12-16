@@ -121,10 +121,26 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			}
 			data["Controller"] = controllerData
 		}
+		if document.Type == core.DocumentTypeEmail {
+			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
+			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
+				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
+				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
+				Editables: controllerEditables, Bricks: controllerBricks,
+			})
+			if controllerErr != nil {
+				respondPreviewError(w, r, controllerErr)
+				return
+			}
+			data["Controller"] = controllerData
+		}
 
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
 			html, err = templates.Render(templateName, data)
+			if err == nil {
+				html = render.MaybeConvertInky(html)
+			}
 		} else {
 			html, err = templates.RenderLayout(layoutName, viewName, data)
 		}
@@ -265,6 +281,9 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
 			html, err = templates.Render(templateName, data)
+			if err == nil {
+				html = render.MaybeConvertInky(html)
+			}
 		} else {
 			html, err = templates.RenderLayout(layoutName, viewName, data)
 		}
@@ -423,6 +442,9 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
 			html, err = templates.Render(templateName, data)
+			if err == nil {
+				html = render.MaybeConvertInky(html)
+			}
 		} else {
 			html, err = templates.RenderLayout(layoutName, pageName, data)
 		}

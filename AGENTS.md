@@ -14,6 +14,16 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Inky-E-Mail-Markup optional (diese Sitzung):** E-Mail-Templates
+  können optional Inky-Tags (`<container>`, `<row>`, `<columns>`,
+  `<spacer>`, `<button>`, …) verwenden — `render.ConvertInky`
+  (x/net/html-Tokenizer, keine neue Dependency) wandelt sie beim
+  Mailversand und in der Vorschau in Tabellen-HTML um, sobald Tags
+  vorhanden sind; ohne Tags unverändert (Layout-Umschaltung =
+  Tag-Nutzung im Template). Zusätzlich Template-Funktion
+  `{{ inky … }}` für Teilstücke. Skeleton-`newsletter.html` auf
+  Inky umgestellt (gleiche Optik). Tests `inky_test.go`
+  (Grid-Breiten/Spacer/Button/Passthrough), DB-Suite grün.
 - **Fehlende Vorlage kennzeichnen (diese Sitzung):** Gespeicherte,
   aber nicht (mehr) existierende Template-/Controller-Werte zeigt
   das Studio jetzt als deaktivierte, durchgestrichene
