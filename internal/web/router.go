@@ -725,11 +725,21 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 			"Form":       map[string]any{"Token": "", "Preview": false, "Values": url.Values{}, "Errors": map[string]string{}},
 			"SiteName":   s.State.Settings.ValueOf(ctx, "site_name"),
 		}
+		pageName := templateName
+		layoutName := "site/layout.html"
+		if resolution := s.State.PageControllers.Resolve(themeSiteKey(site), templateName); resolution.View != "" || resolution.Layout != "" {
+			if resolution.View != "" {
+				pageName = resolution.View
+			}
+			if resolution.Layout != "" {
+				layoutName = resolution.Layout
+			}
+		}
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
 			html, err = templates.Render(templateName, data)
 		} else {
-			html, err = templates.RenderLayout("site/layout.html", templateName, data)
+			html, err = templates.RenderLayout(layoutName, pageName, data)
 		}
 		if errors.Is(err, render.ErrTemplateMissing) {
 			return "", false, nil
@@ -789,6 +799,14 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 
 	page := templateName
 	layout := "site/layout.html"
+	if resolution := s.State.PageControllers.Resolve(themeSiteKey(site), templateName); resolution.View != "" || resolution.Layout != "" {
+		if resolution.View != "" {
+			page = resolution.View
+		}
+		if resolution.Layout != "" {
+			layout = resolution.Layout
+		}
+	}
 	siteName := s.State.Settings.ValueOf(r.Context(), "site_name")
 	if site != nil && site.Name != "" {
 		siteName = site.Name
