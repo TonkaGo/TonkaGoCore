@@ -165,6 +165,19 @@ func (s *AssetService) recycleSnapshot(ctx context.Context, asset *core.Asset, u
 	})
 }
 
+// removeDerived deletes the generated files of a removed asset: image
+// thumbnails (thumbs/<id>/), video renditions and posters. They are derived
+// from the original, so a restored asset renders them again on demand.
+func (s *AssetService) removeDerived(ctx context.Context, asset core.Asset) {
+	switch asset.Type {
+	case core.AssetTypeImage:
+		_ = s.binary.DeletePrefix(ctx, fmt.Sprintf("thumbs/%d/", asset.ID))
+	case core.AssetTypeVideo:
+		s.clearRenditions(ctx, asset.ID)
+		_ = s.binary.DeletePrefix(ctx, fmt.Sprintf("video-thumbs/%d/", asset.ID))
+	}
+}
+
 func (s *AssetService) cleanupExtras(ctx context.Context, id int64) {
 	if s.extras != nil {
 		_ = s.extras(ctx, core.ElementKindAsset, id)
@@ -933,6 +946,7 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	}
 	for i := range subtree {
 		s.cleanupExtras(ctx, subtree[i].ID)
+		s.removeDerived(ctx, subtree[i])
 	}
 	for i := range subtree {
 		s.emitEvent(events.Event{Type: events.TypeAssetDeleted, Kind: events.KindAsset, ID: subtree[i].ID})

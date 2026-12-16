@@ -307,6 +307,7 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	api.Post("/thumbnails", apiWithCSRF(state, apiCreateThumbnailConfig(state)))
 	api.Put("/thumbnails/{id}", apiWithCSRF(state, apiUpdateThumbnailConfig(state)))
 	api.Delete("/thumbnails/{id}", apiWithCSRF(state, apiDeleteThumbnailConfig(state)))
+	api.Post("/thumbnails/rebuild", apiWithCSRF(state, apiRebuildThumbnails(state)))
 	api.Get("/video-thumbnails", apiListVideoThumbnailConfigs(state))
 	api.Post("/video-thumbnails", apiWithCSRF(state, apiCreateVideoThumbnailConfig(state)))
 	api.Put("/video-thumbnails/{id}", apiWithCSRF(state, apiUpdateVideoThumbnailConfig(state)))

@@ -115,6 +115,7 @@ func apiCreateVideoThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followAllVideoThumbnails(r.Context(), state, access.UserID)
 		writeJSON(w, http.StatusCreated, videoConfigPayload(config))
 	}
 }
@@ -188,6 +189,7 @@ func apiUpdateVideoThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followAllVideoThumbnails(r.Context(), state, access.UserID)
 		writeJSON(w, http.StatusOK, videoConfigPayload(updated))
 	}
 }
@@ -236,6 +238,7 @@ func apiListAssetVideoRenditions(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followAllVideoThumbnails(r.Context(), state, access.UserID)
 		rows := make([]map[string]any, 0, len(renditions))
 		for _, rendition := range renditions {
 			rows = append(rows, map[string]any{

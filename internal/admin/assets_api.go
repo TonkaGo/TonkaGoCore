@@ -379,6 +379,8 @@ func apiRestoreAssetVersion(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followVideoThumbnails(r.Context(), state, userID, id)
+		followThumbnails(r.Context(), state, id)
 		writeJSON(w, http.StatusOK, map[string]any{"id": asset.ID, "path": asset.Path})
 	}
 }
