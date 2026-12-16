@@ -132,6 +132,13 @@ func WithParams(params map[string]any) PageControllerOption {
 	return func(registration *site.Registration) { registration.Params = params }
 }
 
+// WithControllerKey names the registration's controller key — the
+// value a document selects in its settings; without it the template
+// name is the key.
+func WithControllerKey(key string) PageControllerOption {
+	return func(registration *site.Registration) { registration.Key = key }
+}
+
 func applyPageControllerOptions(registration *site.Registration, opts []PageControllerOption) {
 	for _, opt := range opts {
 		if opt != nil {

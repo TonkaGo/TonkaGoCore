@@ -31,17 +31,18 @@ func (r *Documents) Create(ctx context.Context, document core.NewDocument) (core
 	template := optionalPtr(document.Template)
 	language := optionalPtr(document.Language)
 	row, err := r.queries.InsertDocument(ctx, sqlc.InsertDocumentParams{
-		SiteID:    document.SiteID,
-		ParentID:  document.ParentID,
-		Key:       document.Key,
-		Path:      document.Path,
-		Type:      document.Type,
-		Template:  template,
-		Language:  language,
-		SortIndex: int32(document.SortIndex),
-		CreatedBy: document.CreatedBy,
-		SeoTitle:  optionalPtr(document.SeoTitle),
-		NavName:   optionalPtr(document.NavName),
+		SiteID:     document.SiteID,
+		ParentID:   document.ParentID,
+		Key:        document.Key,
+		Path:       document.Path,
+		Type:       document.Type,
+		Template:   template,
+		Controller: document.Controller,
+		Language:   language,
+		SortIndex:  int32(document.SortIndex),
+		CreatedBy:  document.CreatedBy,
+		SeoTitle:   optionalPtr(document.SeoTitle),
+		NavName:    optionalPtr(document.NavName),
 	})
 	if err != nil {
 		return core.Document{}, mapError(err)
@@ -197,6 +198,7 @@ func (r *Documents) UpdateSettings(ctx context.Context, id int64, settings core.
 		EmailFrom:      settings.EmailFrom,
 		EmailTo:        settings.EmailTo,
 		EmailReplyTo:   settings.EmailReplyTo,
+		Controller:     settings.Controller,
 	})
 	if err != nil {
 		return core.Document{}, mapError(err)
@@ -734,6 +736,7 @@ func mapDocument(row sqlc.Document) core.Document {
 		Path:               row.Path,
 		Type:               row.Type,
 		Template:           derefString(row.Template),
+		Controller:         row.Controller,
 		Language:           derefString(row.Language),
 		TranslationGroupID: row.TranslationGroupID,
 		Published:          row.Published,

@@ -75,7 +75,7 @@ func (q *Queries) MoveAssetSubtree(ctx context.Context, arg MoveAssetSubtreePara
 const moveDocument = `-- name: MoveDocument :one
 UPDATE documents SET parent_id = $1, path = $2, updated_at = now()
 WHERE id = $3
-RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller
 `
 
 type MoveDocumentParams struct {
@@ -119,6 +119,7 @@ func (q *Queries) MoveDocument(ctx context.Context, arg MoveDocumentParams) (Doc
 		&i.EmailFrom,
 		&i.EmailTo,
 		&i.EmailReplyTo,
+		&i.Controller,
 	)
 	return i, err
 }

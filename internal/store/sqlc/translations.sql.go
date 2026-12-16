@@ -25,7 +25,7 @@ func (q *Queries) LinkDocumentTranslation(ctx context.Context, arg LinkDocumentT
 }
 
 const listDocumentsByTranslationGroup = `-- name: ListDocumentsByTranslationGroup :many
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to FROM documents
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller FROM documents
 WHERE translation_group_id = $1
 ORDER BY language
 `
@@ -71,6 +71,7 @@ func (q *Queries) ListDocumentsByTranslationGroup(ctx context.Context, translati
 			&i.EmailFrom,
 			&i.EmailTo,
 			&i.EmailReplyTo,
+			&i.Controller,
 		); err != nil {
 			return nil, err
 		}

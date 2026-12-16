@@ -1,6 +1,6 @@
 -- name: InsertDocument :one
-INSERT INTO documents (site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by, seo_title, nav_name)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO documents (site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by, seo_title, nav_name, controller)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 RETURNING *;
 
 -- name: GetDocumentByID :one
@@ -48,6 +48,7 @@ UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_descripti
        link_target = $11, link_document_id = $12, link_asset_id = $13,
        translation_group_id = $14,
        email_subject = $15, email_from = $16, email_to = $17, email_reply_to = $18,
+       controller = $19,
        updated_at = now()
 WHERE id = $1
 RETURNING *;
