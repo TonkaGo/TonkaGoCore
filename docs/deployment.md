@@ -99,6 +99,21 @@ theme, bricks and data while the CMS core is a Go dependency):
 Templates from the image are loaded first, then the theme directory overrides files
 with the same name. An update never overwrites user templates.
 
+### Multisite themes
+
+With multiple sites, a site can override individual templates of the
+default theme: put files under `templates/sites/<site-key>/` using the
+same relative paths (e.g. `sites/shop/site/layout.html`). Resolution
+per site is: the site theme file wins, otherwise the default theme
+file applies. Sites without a `sites/<key>` directory (and single-site
+installs) use the default theme unchanged. Page/form controllers can
+be scoped to one site the same way (`tonkago.WithSitePageController` /
+`tonkago.WithSitePageFormController` in project code, keyed by the
+site key from the sites table); unscoped registrations serve every
+site. The template listing endpoints (`/document-templates`,
+`/email-templates`, document areas) accept an optional `?site_id=` to
+resolve against that site's theme.
+
 ## Cache (Redis)
 
 The public SSR output is cached in a shared cache with tag based
