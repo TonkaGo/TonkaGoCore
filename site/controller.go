@@ -1,4 +1,10 @@
-// Package site defines project-provided page controllers.
+// Package site defines the contract for project-provided document
+// controllers: request/response types, registrations and the
+// registry that resolves them. Concrete controllers (page logic,
+// form handling, fixed views) are implemented by the developer in
+// the project binary or in bundles and registered through the
+// tonkago.With…Controller options — this package contains no
+// template-specific controllers itself.
 package site
 
 import (
