@@ -122,7 +122,7 @@ func (s *SiteRenderer) issueForm(w http.ResponseWriter, r *http.Request, documen
 
 func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *publishedDocument, currentSite *core.Site) {
 	w.Header().Set("Cache-Control", "no-store")
-	if live.Document.Type != core.DocumentTypePage || !s.State.PageControllers.HasForm(pageTemplate(live.Document)) {
+	if live.Document.Type != core.DocumentTypePage || !s.State.PageControllers.HasFormFor(themeSiteKey(currentSite), pageTemplate(live.Document)) {
 		w.Header().Set("Allow", "GET")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -183,8 +183,8 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		return
 	}
 	formEditables, formBricks := service.ControllerEditableData(live.Editables)
-	result, err := s.State.PageControllers.ExecuteForm(r.Context(), pageTemplate(live.Document), site.FormRequest{
-		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language,
+	result, err := s.State.PageControllers.ExecuteFormFor(r.Context(), themeSiteKey(currentSite), pageTemplate(live.Document), site.FormRequest{
+		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language, SiteKey: themeSiteKey(currentSite),
 		RequestPath: r.URL.EscapedPath(), Values: values, Objects: service.NewPageObjectCreator(s.State.Objects, live.Document.Language),
 		Email:      service.NewPageEmailSender(s.State.Mails),
 		Newsletter: service.NewPageNewsletterSubscriber(s.State.NewsletterConsents, s.State.Mails, currentSite, s.State.Config.CookieSecure),

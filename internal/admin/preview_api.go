@@ -42,7 +42,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
 			return
 		}
-		templates, err := previewEngine(r.Context(), state, themes, document)
+		templates, siteKey, err := previewEngine(r.Context(), state, themes, document)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -101,8 +101,8 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 		}
 		if document.Type == core.DocumentTypePage {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-			controllerData, controllerErr := state.PageControllers.Execute(r.Context(), templateName, site.PageRequest{
-				DocumentID: document.ID, Path: document.Path, Language: document.Language, Preview: true,
+			controllerData, controllerErr := state.PageControllers.ExecuteFor(r.Context(), siteKey, templateName, site.PageRequest{
+				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
 				Editables: controllerEditables, Bricks: controllerBricks,
 			})
@@ -204,7 +204,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			templateName = "site/pages/default.html"
 		}
 		layoutName := "site/layout.html"
-		templates, err := previewEngine(r.Context(), state, themes, document)
+		templates, siteKey, err := previewEngine(r.Context(), state, themes, document)
 		if err != nil {
 			respondPreviewError(w, r, err)
 			return
@@ -229,8 +229,8 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 		}
 		if document.Type == core.DocumentTypePage {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-			controllerData, controllerErr := state.PageControllers.Execute(r.Context(), templateName, site.PageRequest{
-				DocumentID: document.ID, Path: document.Path, Language: document.Language, Preview: true,
+			controllerData, controllerErr := state.PageControllers.ExecuteFor(r.Context(), siteKey, templateName, site.PageRequest{
+				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
 				Editables: controllerEditables, Bricks: controllerBricks,
 			})
@@ -441,17 +441,19 @@ func wirePreviewLookups(view *render.DocumentView, state *service.AppState, acce
 	})
 }
 
-// previewEngine resolves the template engine for a document's site
-// (default theme for documents without a site).
-func previewEngine(ctx context.Context, state *service.AppState, themes *render.ThemeResolver, document *core.Document) (*render.TemplateEngine, error) {
+// previewEngine resolves the template engine and site key for a
+// document (default theme and "" for documents without a site).
+func previewEngine(ctx context.Context, state *service.AppState, themes *render.ThemeResolver, document *core.Document) (*render.TemplateEngine, string, error) {
 	if document == nil || document.SiteID <= 0 {
-		return themes.Default()
+		engine, err := themes.Default()
+		return engine, "", err
 	}
 	key, err := state.Documents.SiteKey(ctx, document.SiteID)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return themes.Engine(key)
+	engine, err := themes.Engine(key)
+	return engine, key, err
 }
 
 func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
