@@ -220,7 +220,7 @@ studio;documents.jump_to_id;Go to ID
 studio;documents.keep_current_body;Previous e-mail body
 studio;documents.keep_draft;Keep
 studio;documents.kind_email;E-mail
-studio;documents.kind_page;Page
+studio;documents.kind_page;Document
 studio;documents.language;Language
 studio;documents.link_drop_failed;The target could not be applied.
 studio;documents.link_drop_hint;Drag a page/asset in here or select one — the ID is stored, the path is displayed.
@@ -263,7 +263,7 @@ studio;documents.save_draft;Save draft
 studio;documents.save_link;Save link
 studio;documents.save_settings_first;Please save the changed document settings first.
 studio;documents.saved_version;Saved (version {version}).
-studio;documents.sections_aria;Page areas
+studio;documents.sections_aria;Document areas
 studio;documents.send;Send
 studio;documents.send_confirm;Send the e-mail to the document's recipients? ({recipients})
 studio;documents.send_email;Send e-mail
@@ -279,7 +279,7 @@ studio;documents.settings_saved_email_body;Settings saved. The changed e-mail bo
 studio;documents.show_editables;Show editables
 studio;documents.show_translations;Show translations
 studio;documents.snippet_drop_failed;The snippet could not be applied.
-studio;documents.tab_title;Page {second}
+studio;documents.tab_title;Document {second}
 studio;documents.table_cell_aria;Row {rowIndex}, column {col}
 studio;documents.table_col_delete;Delete column {col}
 studio;documents.table_col_left;Move column {col} left
@@ -327,7 +327,7 @@ studio;elements.copy_path;Copy full path
 studio;elements.jump_to_id;Go to ID
 studio;elements.locate_in_tree;Locate in tree
 studio;emaillog.document;Document
-studio;emaillog.document_ref;Page
+studio;emaillog.document_ref;Document
 studio;emaillog.none_yet;No deliveries yet.
 studio;emaillog.recipient;Recipient
 studio;emaillog.sent;Sent
@@ -479,7 +479,7 @@ studio;layout.group_structure;Structure
 studio;layout.group_users_rights;Users & rights
 studio;layout.nav_aria;Studio navigation
 studio;layout.nav_objects;Objects
-studio;layout.nav_pages;Pages
+studio;layout.nav_pages;Documents
 studio;layout.no_extensions;No extensions installed
 studio;layout.sidebar_empty;No entries yet.
 studio;link.accesskey;Access key
@@ -782,7 +782,7 @@ studio;schema.structure;Class structure
 studio;schema.subtype_documents;Documents
 studio;schema.subtype_emails;E-mails
 studio;schema.subtype_other_files;Other files
-studio;schema.subtype_pages;Pages
+studio;schema.subtype_pages;Documents
 studio;schema.tab;Tab
 studio;schema.tabgroup;Tab group
 studio;schema.title_key_example;e.g. article.title
@@ -858,7 +858,7 @@ studio;selector.type_folder;Folders
 studio;selector.type_label;Asset type
 studio;selector.type_link;Links
 studio;selector.type_object;Objects
-studio;selector.type_page;Pages
+studio;selector.type_page;Documents
 studio;selector.type_snippet;Snippets
 studio;selector.unpublished;(unpublished)
 studio;settings.autosave;Save documents automatically
@@ -1061,7 +1061,7 @@ studio;tree.invalid_document_id;Invalid document ID.
 studio;tree.key_example;e.g. about-us
 studio;tree.kind_email;E-mail
 studio;tree.kind_folder;Folder
-studio;tree.kind_page;Page
+studio;tree.kind_page;Document
 studio;tree.language_errordoc;Error document {name} ({code})
 studio;tree.languages_load_failed;The languages could not be loaded.
 studio;tree.locked;Locked
@@ -1081,7 +1081,7 @@ studio;tree.objects_section;Object tree
 studio;tree.objects_title;Objects
 studio;tree.open_asset_grid;Open asset grid
 studio;tree.open_object_grid;Open object grid
-studio;tree.pages_section;Pages
+studio;tree.pages_section;Documents
 studio;tree.paste;Paste
 studio;tree.paste_failed;Paste failed
 studio;tree.pasted;Inserted as {path}.
