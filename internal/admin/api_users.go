@@ -1,0 +1,125 @@
+package admin
+
+import (
+	"net/http"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
+)
+
+// --- users ---
+
+// userDTO serializes the safe user fields for the administration.
+func userDTO(user core.User) map[string]any {
+	return map[string]any{
+		"id":           user.ID,
+		"username":     user.Username,
+		"email":        user.Email,
+		"display_name": user.DisplayName,
+		"language":     user.Language,
+		"is_admin":     user.IsAdmin,
+		"active":       user.Active,
+		"last_login":   user.LastLoginAt,
+		"created_at":   user.CreatedAt,
+	}
+}
+
+func apiListUsers(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		users, err := state.Users.List(r.Context(), access)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		rows := make([]map[string]any, 0, len(users))
+		for _, user := range users {
+			rows = append(rows, userDTO(user))
+		}
+		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+func apiCreateUser(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Username    string `json:"username"`
+			Email       string `json:"email"`
+			DisplayName string `json:"display_name"`
+			Password    string `json:"password"`
+			Language    string `json:"language"`
+			IsAdmin     bool   `json:"is_admin"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		user, err := state.Users.Create(r.Context(), access, request.Username, request.Email, request.DisplayName, request.Password, request.Language, request.IsAdmin)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, userDTO(user))
+	}
+}
+
+func apiUpdateUser(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Email       string `json:"email"`
+			DisplayName string `json:"display_name"`
+			Language    string `json:"language"`
+			Active      bool   `json:"active"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		user, err := state.Users.Update(r.Context(), access, id, request.Email, request.DisplayName, request.Language, request.Active)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, userDTO(user))
+	}
+}
+
+func apiResetUserPassword(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Password string `json:"password"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Users.ResetPassword(r.Context(), access, id, request.Password); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
