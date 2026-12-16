@@ -120,6 +120,9 @@ func (s *AssetService) clearRenditions(ctx context.Context, assetID int64) {
 	if s.renditions != nil {
 		_ = s.renditions.DeleteRenditionsForAsset(ctx, assetID)
 	}
+	// The stored files of the old state (renditions, posters) go with the rows;
+	// the new state is rendered again by the queue.
+	_ = s.binary.DeletePrefix(ctx, fmt.Sprintf("video-thumbs/%d/", assetID))
 }
 
 // SetHooks wires the lifecycle hook registry (optional).
