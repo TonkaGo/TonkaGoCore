@@ -132,7 +132,7 @@ CREATE TABLE public.documents (
     email_from text DEFAULT ''::text NOT NULL,
     email_to text DEFAULT ''::text NOT NULL,
     email_reply_to text DEFAULT ''::text NOT NULL,
-    CONSTRAINT documents_type_check CHECK ((type = ANY (ARRAY['page'::text, 'snippet'::text, 'link'::text, 'folder'::text, 'email'::text])))
+    CONSTRAINT documents_type_check CHECK ((type = ANY (ARRAY['document'::text, 'snippet'::text, 'link'::text, 'folder'::text, 'email'::text])))
 );
 
 
@@ -1719,7 +1719,7 @@ VALUES (
     (SELECT id FROM public.sites WHERE key = 'default'),
     'start',
     '/',
-    'page',
+    'document',
     'de',
     true,
     true,

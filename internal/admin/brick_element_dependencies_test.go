@@ -16,8 +16,8 @@ func TestBrickElementDependenciesAllKinds(t *testing.T) {
 		query string
 		id    *int64
 	}{
-		{`INSERT INTO documents (site_id,key,path,type) VALUES (1,'source','/source','page') RETURNING id`, &sourceID},
-		{`INSERT INTO documents (site_id,key,path,type) VALUES (1,'target','/target','page') RETURNING id`, &documentID},
+		{`INSERT INTO documents (site_id,key,path,type) VALUES (1,'source','/source','document') RETURNING id`, &sourceID},
+		{`INSERT INTO documents (site_id,key,path,type) VALUES (1,'target','/target','document') RETURNING id`, &documentID},
 		{`INSERT INTO assets (filename,path,type) VALUES ('target','/target','folder') RETURNING id`, &assetID},
 		{`INSERT INTO objects (key,path,type) VALUES ('target','/target','folder') RETURNING id`, &objectID},
 	} {

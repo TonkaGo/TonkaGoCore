@@ -31,7 +31,7 @@ func TestMultipleHomesAndDomainFallback(t *testing.T) {
 		t.Fatalf("anonymous create = %d", code)
 	}
 	page := func(key string, parent *int) int {
-		payload := map[string]any{"site_id": 1, "key": key, "type": "page", "language": "de"}
+		payload := map[string]any{"site_id": 1, "key": key, "type": "document", "language": "de"}
 		if parent != nil {
 			payload["parent_id"] = *parent
 		}

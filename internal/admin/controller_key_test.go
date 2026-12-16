@@ -17,24 +17,25 @@ import (
 func TestDocumentControllerKeySelection(t *testing.T) {
 	_, auth, db, state := testState(t)
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/layout.html":        &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
-		"site/pages/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}TMPL:{{ .Controller.Value }}{{ end }}`)},
-		"site/pages/keyed.html":   &fstest.MapFile{Data: []byte(`{{ define "content" }}KEYED:{{ .Controller.Value }}{{ end }}`)},
+		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}TMPL:{{ .Controller.Value }}{{ end }}`)},
+		"site/documents/keyed.html":   &fstest.MapFile{Data: []byte(`{{ define "content" }}KEYED:{{ .Controller.Value }}{{ end }}`)},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	state.DocumentControllers, err = site.NewRegistry([]site.Registration{
-		{Template: "site/pages/default.html", Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
+		{Template: "site/documents/default.html", Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
 			return map[string]any{"Value": "template"}, nil
 		}},
-		{Template: "site/pages/default.html", Key: "variant", Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
+		{Template: "site/documents/default.html", Key: "variant", Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
 			return map[string]any{"Value": "keyed"}, nil
-		}, View: "site/pages/keyed.html"},
+		}, View: "site/documents/keyed.html"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	state.Documents.SetControllerKeyValidator(state.DocumentControllers)
 	handler := http.NewServeMux()
 	handler.Handle("/admin/", admin.Router(state, render.NewThemeResolverFromEngine(templates)))
 	handler.Handle("/", web.Router(state, render.NewThemeResolverFromEngine(templates)))
@@ -43,7 +44,7 @@ func TestDocumentControllerKeySelection(t *testing.T) {
 	}
 	cookie, token := loggedInAPISession(t, handler)
 	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-		map[string]any{"site_id": 1, "key": "keyed-page", "type": "page", "language": "de"})
+		map[string]any{"site_id": 1, "key": "keyed-page", "type": "document", "language": "de"})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d: %v", code, body)
 	}
@@ -70,14 +71,14 @@ func TestDocumentControllerKeySelection(t *testing.T) {
 
 	// Unknown controller keys are rejected at save time.
 	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/documents/"+itoa(id)+"/settings", token,
-		map[string]any{"template": "site/pages/default.html", "language": "de", "controller": "nope"})
+		map[string]any{"template": "site/documents/default.html", "language": "de", "controller": "nope"})
 	if code != http.StatusBadRequest {
 		t.Fatalf("unknown controller settings = %d: %v, want 400", code, body)
 	}
 
 	// Pin the variant controller: render and preview switch data and view.
 	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/documents/"+itoa(id)+"/settings", token,
-		map[string]any{"template": "site/pages/default.html", "language": "de", "controller": "variant"})
+		map[string]any{"template": "site/documents/default.html", "language": "de", "controller": "variant"})
 	if code != http.StatusOK {
 		t.Fatalf("settings = %d: %v", code, body)
 	}

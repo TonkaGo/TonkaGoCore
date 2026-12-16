@@ -16,8 +16,8 @@ import (
 func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 	_, auth, _, state := testState(t)
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/layout.html":        &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
-		"site/pages/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}{{ .Doc.Translation.Translate "Keine Bilder gewählt." "shop" }}{{ end }}`)},
+		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}{{ .Doc.Translation.Translate "Keine Bilder gewählt." "shop" }}{{ end }}`)},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 	}
 	cookie, token := loggedInAPISession(t, handler)
 	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-		map[string]any{"site_id": 1, "key": "translation-page", "type": "page", "language": "de"})
+		map[string]any{"site_id": 1, "key": "translation-page", "type": "document", "language": "de"})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d: %v", code, body)
 	}

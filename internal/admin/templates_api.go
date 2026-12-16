@@ -2,7 +2,7 @@ package admin
 
 // Theme template listing for the editor-style template selection:
 // GET /admin/api/v1/document-templates returns the page templates the
-// active theme provides (site/pages/*.html). With ?site_id=<id> the
+// active theme provides (site/documents/*.html). With ?site_id=<id> the
 // listing comes from that site's theme (site override over default).
 
 import (
@@ -44,7 +44,7 @@ func apiListDocumentTemplates(state *service.AppState, themes *render.ThemeResol
 			respondError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, templates.PageTemplates())
+		writeJSON(w, http.StatusOK, templates.DocumentTemplates())
 	}
 }
 

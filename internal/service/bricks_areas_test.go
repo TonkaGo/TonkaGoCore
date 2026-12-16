@@ -24,7 +24,7 @@ func TestParseTemplateAreas(t *testing.T) {
 func TestTemplateAreasFromDirs(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "themes")
-	page := filepath.Join(dir, "site", "pages")
+	page := filepath.Join(dir, "site", "documents")
 	if err := os.MkdirAll(page, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -34,13 +34,13 @@ func TestTemplateAreasFromDirs(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "secret.html"), []byte(`{{ .Doc.Editable.Area "secret" }}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := TemplateAreasFromDirs([]string{dir}, "site/pages/x.html"); !reflect.DeepEqual(got, []string{"testmain"}) {
+	if got := TemplateAreasFromDirs([]string{dir}, "site/documents/x.html"); !reflect.DeepEqual(got, []string{"testmain"}) {
 		t.Fatalf("TemplateAreasFromDirs = %v, want [testmain]", got)
 	}
 	if got := TemplateAreasFromDirs([]string{dir}, "../secret.html"); got != nil {
 		t.Fatalf("TemplateAreasFromDirs traversal = %v, want nil", got)
 	}
-	if got := TemplateAreasFromDirs([]string{dir}, "site/pages/missing.html"); got != nil {
+	if got := TemplateAreasFromDirs([]string{dir}, "site/documents/missing.html"); got != nil {
 		t.Fatalf("TemplateAreasFromDirs missing = %v, want nil", got)
 	}
 }

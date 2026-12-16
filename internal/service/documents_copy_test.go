@@ -15,7 +15,7 @@ func TestDocumentCopyDuplicatesSubtree(t *testing.T) {
 	ctx := t.Context()
 
 	folder := mustDocument(t, documents, siteID, userID, nil, "quelle", core.DocumentTypeFolder)
-	page := mustDocument(t, documents, siteID, userID, &folder.ID, "seite", core.DocumentTypePage)
+	page := mustDocument(t, documents, siteID, userID, &folder.ID, "seite", core.DocumentTypeDocument)
 	if _, err := documents.SaveEditables(ctx, adminAccess(), userID, page.ID, []core.DocumentEditable{
 		{Name: "headline", Type: "input", Data: []byte(`{"text":"Hallo"}`)},
 	}); err != nil {

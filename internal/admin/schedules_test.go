@@ -19,7 +19,7 @@ func TestAPISchedules(t *testing.T) {
 	// Create a page and save editables (the scheduled publish uses the
 	// draft editables).
 	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "scheduled", "type": "page",
+		"site_id": 1, "key": "scheduled", "type": "document",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create document = %d, %v", code, created)

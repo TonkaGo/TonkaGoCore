@@ -102,7 +102,7 @@ func TestPublicThumbnailResponsiveVariantAndDownloadHeader(t *testing.T) {
 	}
 	page, err := documents.Create(db.Ctx, core.UserAccess{IsAdmin: true}, user.ID, core.NewDocument{
 		SiteID: sites[0].ID,
-		Key:    "thumb-page", Type: core.DocumentTypePage, Template: "site/pages/default.html", Language: "de",
+		Key:    "thumb-page", Type: core.DocumentTypeDocument, Template: "site/documents/default.html", Language: "de",
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -20,7 +20,7 @@ func TestBrickSettingsSavePublishAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id, key, path, type)
-		VALUES (1, 'brick-page', '/brick-page', 'page') RETURNING id`).Scan(&documentID); err != nil {
+		VALUES (1, 'brick-page', '/brick-page', 'document') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO assets (filename, path, type)

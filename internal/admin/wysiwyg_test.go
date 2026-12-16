@@ -18,7 +18,7 @@ func TestAPIWysiwygSanitizing(t *testing.T) {
 	cookies, token := loggedInAPISession(t, handler)
 
 	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "wysiwyg-doc", "type": "page",
+		"site_id": 1, "key": "wysiwyg-doc", "type": "document",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d, %v", code, created)

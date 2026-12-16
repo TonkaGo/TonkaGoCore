@@ -17,9 +17,9 @@ func TestDocumentDeleteRemovesWholeSubtree(t *testing.T) {
 
 	folder := mustDocument(t, documents, siteID, userID, nil, "ordner", core.DocumentTypeFolder)
 	sub := mustDocument(t, documents, siteID, userID, &folder.ID, "unter", core.DocumentTypeFolder)
-	page := mustDocument(t, documents, siteID, userID, &sub.ID, "seite", core.DocumentTypePage)
+	page := mustDocument(t, documents, siteID, userID, &sub.ID, "seite", core.DocumentTypeDocument)
 	siblingFolder := mustDocument(t, documents, siteID, userID, nil, "nebenan", core.DocumentTypeFolder)
-	siblingPage := mustDocument(t, documents, siteID, userID, &siblingFolder.ID, "bleibt", core.DocumentTypePage)
+	siblingPage := mustDocument(t, documents, siteID, userID, &siblingFolder.ID, "bleibt", core.DocumentTypeDocument)
 
 	if err := documents.Delete(ctx, adminAccess(), folder.ID); err != nil {
 		t.Fatalf("delete subtree: %v", err)

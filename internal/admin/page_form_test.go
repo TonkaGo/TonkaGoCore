@@ -22,19 +22,19 @@ func TestProtectedPageForm(t *testing.T) {
 	state.Config.FormRateLimit = 20
 	state.Config.FormRateWindow = 60
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/layout.html":        {Data: []byte(`{{template "content" .}}`)},
-		"site/pages/default.html": {Data: []byte(`{{define "content"}}{{if .Form.Preview}}preview{{else}}<input name="_csrf" value="{{.Form.Token}}">{{index .Form.Errors "title"}} {{.Form.Values.Get "title"}}{{end}}{{end}}`)},
+		"site/layout.html":            {Data: []byte(`{{template "content" .}}`)},
+		"site/documents/default.html": {Data: []byte(`{{define "content"}}{{if .Form.Preview}}preview{{else}}<input name="_csrf" value="{{.Form.Token}}">{{index .Form.Errors "title"}} {{.Form.Values.Get "title"}}{{end}}{{end}}`)},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	executions := 0
 	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
-		Template: "site/pages/default.html",
-		Controller: func(context.Context, site.PageRequest) (map[string]any, error) {
+		Template: "site/documents/default.html",
+		Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
 			return nil, nil
 		},
-		Form: func(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
+		Form: func(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 			executions++
 			if request.Values.Get("title") != "valid" {
 				return site.FormResult{Errors: map[string]string{"title": "Ungültig"}}, nil
@@ -63,7 +63,7 @@ func TestProtectedPageForm(t *testing.T) {
 		t.Fatalf("class = %d, %v", code, body)
 	}
 	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-		map[string]any{"site_id": 1, "key": "form-page", "type": "page"})
+		map[string]any{"site_id": 1, "key": "form-page", "type": "document"})
 	if code != http.StatusCreated {
 		t.Fatalf("document = %d, %v", code, body)
 	}

@@ -18,8 +18,8 @@ import (
 var (
 	areaMu       sync.RWMutex
 	areaRegistry = map[string][]string{
-		"site/pages/default.html": {"content", "sidebar"},
-		"site/pages/home.html":    {"hero", "content", "sidebar"},
+		"site/documents/default.html": {"content", "sidebar"},
+		"site/documents/home.html":    {"hero", "content", "sidebar"},
 	}
 )
 

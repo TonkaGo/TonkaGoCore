@@ -19,7 +19,7 @@ func TestListPredefinedForElement(t *testing.T) {
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO users (username,email,password_hash,display_name) VALUES ('prop-editor','prop@example.test','test','Editor') RETURNING id`).Scan(&userID); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id,key,path,type) VALUES (1,'prop-page','/prop-page','page') RETURNING id`).Scan(&pageID); err != nil {
+	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id,key,path,type) VALUES (1,'prop-page','/prop-page','document') RETURNING id`).Scan(&pageID); err != nil {
 		t.Fatal(err)
 	}
 	extras := NewElementExtrasService(store.NewElementExtras(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), store.NewObjects(db.Pool, db.Queries())), nil)

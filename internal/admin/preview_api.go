@@ -74,7 +74,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 
 		templateName := document.Template
 		if templateName == "" {
-			templateName = "site/pages/default.html"
+			templateName = "site/documents/default.html"
 		}
 		layoutName := "site/layout.html"
 		viewName := templateName
@@ -108,7 +108,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 				"Values": url.Values{}, "Errors": map[string]string{}},
 			"SiteName": state.Settings.ValueOf(r.Context(), "site_name"),
 		}
-		if document.Type == core.DocumentTypePage {
+		if document.Type == core.DocumentTypeDocument {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
@@ -210,7 +210,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 		}
 		templateName := document.Template
 		if templateName == "" {
-			templateName = "site/pages/default.html"
+			templateName = "site/documents/default.html"
 		}
 		layoutName := "site/layout.html"
 		templates, siteKey, err := previewEngine(r.Context(), state, themes, document)
@@ -245,7 +245,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 				"Values": url.Values{}, "Errors": map[string]string{}},
 			"SiteName": state.Settings.ValueOf(r.Context(), "site_name"),
 		}
-		if document.Type == core.DocumentTypePage {
+		if document.Type == core.DocumentTypeDocument {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
@@ -390,7 +390,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		subView.SetTranslationRecorder(state.Settings.RecordTranslation)
 		templateName := document.Template
 		if templateName == "" {
-			templateName = "site/pages/default.html"
+			templateName = "site/documents/default.html"
 		}
 		data := map[string]any{
 			"Document": map[string]any{

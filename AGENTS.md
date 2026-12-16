@@ -25,7 +25,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   (per Build verifiziert). Intern umbenannt: `AppState.PageControllers`
   → `DocumentControllers`, `pageTemplate()` → `documentTemplate()`.
   Bewusst stabil bleiben die DB-Typwerte (`page`), die
-  Template-Pfade (`site/pages/…`) und `DocumentTypePage` — keine
+  Template-Pfade (`site/documents/…`) und `DocumentTypePage` — keine
   Breaking Changes für bestehende Projekte/Themes.
 - **Feste View + Parameter für Template-Controller (diese
   Sitzung):** Registrierungen können jetzt eine feste View und ein
@@ -1230,7 +1230,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   `{{ .Doc.Editable.Custom "core/video" "name" }}`; der Core stellt
   dafür weiterhin keine eigenen Template-Methoden bereit.
   Testseite `/editables-test` (ID 269, Template
-  `site/pages/editables-test.html` im Skeleton) trägt alle platzierten
+  `site/documents/editables-test.html` im Skeleton) trägt alle platzierten
   Typen zum Durchtesten; die Demo-Typen liegen als
   `/data/editables/core_*`-Ordner im lokalen Container-Volume.
   Neuer Katalogschlüssel `documents.link_drop_failed` in allen fünf

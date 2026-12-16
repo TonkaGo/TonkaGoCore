@@ -94,7 +94,7 @@ func (s *SiteRenderer) documentReference(w http.ResponseWriter, r *http.Request)
 	// published document would turn this endpoint into a path oracle
 	// for pages (including email/folder documents) that are not
 	// public link targets.
-	if document, err := s.State.Documents.Get(r.Context(), core.UserAccess{IsAdmin: true}, id); err != nil || document == nil || (document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypePage) {
+	if document, err := s.State.Documents.Get(r.Context(), core.UserAccess{IsAdmin: true}, id); err != nil || document == nil || (document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeDocument) {
 		http.NotFound(w, r)
 		return
 	}
@@ -390,7 +390,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if flash, ok := s.readFlash(w, r); ok {
 		form.Flash = flash
 	}
-	if live.Document.Type == core.DocumentTypePage && s.State.DocumentControllers.HasFormResolved(themeSiteKey(site), documentTemplate(live.Document), live.Document.Controller) {
+	if live.Document.Type == core.DocumentTypeDocument && s.State.DocumentControllers.HasFormResolved(themeSiteKey(site), documentTemplate(live.Document), live.Document.Controller) {
 		form, err = s.issueForm(w, r, live.Document)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "form token creation failed", "error", err)
@@ -701,7 +701,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 		}
 		templateName := document.Template
 		if templateName == "" {
-			templateName = "site/pages/default.html"
+			templateName = "site/documents/default.html"
 		}
 		subView := render.NewDocumentView(ctx, editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 		subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
@@ -794,7 +794,7 @@ func (s *SiteRenderer) languageSupport(ctx context.Context, language string) ren
 func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site, form *formView) (string, error) {
 	templateName := document.Template
 	if templateName == "" {
-		templateName = "site/pages/default.html"
+		templateName = "site/documents/default.html"
 	}
 
 	page := templateName
@@ -1114,7 +1114,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		"Form":       form,
 		"Year":       time.Now().Format("2006"),
 	}
-	if document.Type == core.DocumentTypePage {
+	if document.Type == core.DocumentTypeDocument {
 		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 		controllerData, controllerErr := s.State.DocumentControllers.ExecuteResolved(r.Context(), themeSiteKey(site), templateName, document.Controller, controllersite.DocumentRequest{
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: themeSiteKey(site), Query: r.URL.Query(),

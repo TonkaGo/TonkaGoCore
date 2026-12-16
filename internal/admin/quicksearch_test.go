@@ -19,7 +19,7 @@ func TestAPIQuickSearch(t *testing.T) {
 
 	// One document, one object.
 	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "impressum", "type": "page",
+		"site_id": 1, "key": "impressum", "type": "document",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create document = %d, %v", code, created)

@@ -45,9 +45,9 @@ func TestPageFormMailpit(t *testing.T) {
 	_, auth, db, state := testState(t)
 	state.Config.FormRateLimit, state.Config.FormRateWindow = 20, 60
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/layout.html":         {Data: []byte(`{{template "content" .}}`)},
-		"site/pages/default.html":  {Data: []byte(`{{define "content"}}<input name="_csrf" value="{{.Form.Token}}">{{end}}`)},
-		"site/emails/contact.html": {Data: []byte(`<html><body>{{ .Data.Message }}</body></html>`)},
+		"site/layout.html":            {Data: []byte(`{{template "content" .}}`)},
+		"site/documents/default.html": {Data: []byte(`{{define "content"}}<input name="_csrf" value="{{.Form.Token}}">{{end}}`)},
+		"site/emails/contact.html":    {Data: []byte(`<html><body>{{ .Data.Message }}</body></html>`)},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -59,11 +59,11 @@ func TestPageFormMailpit(t *testing.T) {
 		}, state.Documents)
 	emailID := 0
 	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
-		Template: "site/pages/default.html",
-		Controller: func(context.Context, site.PageRequest) (map[string]any, error) {
+		Template: "site/documents/default.html",
+		Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
 			return nil, nil
 		},
-		Form: func(ctx context.Context, request site.FormRequest) (site.FormResult, error) {
+		Form: func(ctx context.Context, request site.DocumentFormRequest) (site.FormResult, error) {
 			if request.Values.Get("message") == "ambiguous" {
 				return site.FormResult{}, &site.DeliveryUnknown{Err: errors.New("SMTP confirmation lost")}
 			}
@@ -93,7 +93,7 @@ func TestPageFormMailpit(t *testing.T) {
 		}
 		return int(apiMap(t, result)["id"].(float64))
 	}
-	pageID, emailID := create("form-page", "page"), create("contact-email", "email")
+	pageID, emailID := create("form-page", "document"), create("contact-email", "email")
 	emailPath := "/admin/api/v1/documents/" + itoa(emailID)
 	code, result := apiRequest(t, handler, cookie, http.MethodPut, emailPath+"/settings", token,
 		map[string]any{"template": "site/emails/contact.html", "email_subject": "Contact test", "email_from": "sender@example.test"})

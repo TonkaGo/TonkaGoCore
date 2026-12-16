@@ -125,7 +125,7 @@ func newBinFixture(t *testing.T) *binFixture {
 	if err != nil {
 		t.Fatalf("create folder: %v", err)
 	}
-	page, err := documents.Create(db.Ctx, admin, user.ID, core.NewDocument{SiteID: 1, ParentID: &folder.ID, Key: "seite", Type: "page", Language: "de"})
+	page, err := documents.Create(db.Ctx, admin, user.ID, core.NewDocument{SiteID: 1, ParentID: &folder.ID, Key: "seite", Type: "document", Language: "de"})
 	if err != nil {
 		t.Fatalf("create page: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestRecycleBinRestoreDocument(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("entries = %+v, %v", entries, err)
 	}
-	if entries[0].Path != f.pagePath || entries[0].ElementType != "page" || entries[0].DeletedBy == "" {
+	if entries[0].Path != f.pagePath || entries[0].ElementType != "document" || entries[0].DeletedBy == "" {
 		t.Fatalf("entry = %+v", entries[0])
 	}
 
@@ -177,7 +177,7 @@ func TestRecycleBinRestoreOccupiedPathRefused(t *testing.T) {
 	entries, _ := f.recycleBin.List(f.db.Ctx, f.admin)
 	// Re-create the same page: the path is occupied.
 	if _, err := f.documents.Create(f.db.Ctx, f.admin, 1, core.NewDocument{
-		SiteID: 1, Key: "seite", Type: "page", Language: "de",
+		SiteID: 1, Key: "seite", Type: "document", Language: "de",
 	}); err == nil {
 		// The create must have failed (path occupied by a sibling with
 		// the same key? No — the original page was deleted, so this

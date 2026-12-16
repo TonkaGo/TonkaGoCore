@@ -12,7 +12,7 @@ func TestSelectorFilterValidation(t *testing.T) {
 		field core.BrickField
 		valid bool
 	}{
-		{"mixed element types", core.BrickField{Type: "element", Allowed: []string{"asset", "document", "object"}, AllowedAssetTypes: []string{"image", "folder"}, AllowedDocumentTypes: []string{"page", "snippet"}, AllowedClasses: []string{"product"}}, true},
+		{"mixed element types", core.BrickField{Type: "element", Allowed: []string{"asset", "document", "object"}, AllowedAssetTypes: []string{"image", "folder"}, AllowedDocumentTypes: []string{"document", "snippet"}, AllowedClasses: []string{"product"}}, true},
 		{"filtered asset field", core.BrickField{Type: "assetlist", AllowedAssetTypes: []string{"image", "video"}}, true},
 		{"folder in asset field", core.BrickField{Type: "asset", AllowedAssetTypes: []string{"folder"}}, false},
 		{"invalid element type", core.BrickField{Type: "element", Allowed: []string{"other"}}, false},

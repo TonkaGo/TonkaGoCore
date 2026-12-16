@@ -17,7 +17,7 @@ func TestDocumentDraftAPI(t *testing.T) {
 	}
 	var documentID int64
 	if err := db.Pool.QueryRow(db.Ctx,
-		`INSERT INTO documents (site_id,key,path,type) VALUES (1,'draft-page','/draft-page','page') RETURNING id`).Scan(&documentID); err != nil {
+		`INSERT INTO documents (site_id,key,path,type) VALUES (1,'draft-page','/draft-page','document') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatalf("create document: %v", err)
 	}
 	cookies, token := loggedInAPISession(t, handler)

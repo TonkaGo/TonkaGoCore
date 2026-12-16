@@ -23,15 +23,15 @@ func TestRegistryFormOnlyAndMerge(t *testing.T) {
 		t.Fatal("expected page and form controllers after merge")
 	}
 	// Global page serves every site; the shop form is site-scoped.
-	data, err := registry.ExecuteFor(ctx, "shop", siteScopeTemplate, PageRequest{})
+	data, err := registry.ExecuteFor(ctx, "shop", siteScopeTemplate, DocumentRequest{})
 	if err != nil || data["marker"] != "global-page" {
 		t.Fatalf("shop page = %v, %v; want global-page", data, err)
 	}
-	shopForm, err := registry.ExecuteFormFor(ctx, "shop", siteScopeTemplate, FormRequest{})
+	shopForm, err := registry.ExecuteFormFor(ctx, "shop", siteScopeTemplate, DocumentFormRequest{})
 	if err != nil || shopForm.Flash != "shop-form" {
 		t.Fatalf("shop form = %+v, %v; want shop-form", shopForm, err)
 	}
-	otherForm, err := registry.ExecuteFormFor(ctx, "other", siteScopeTemplate, FormRequest{})
+	otherForm, err := registry.ExecuteFormFor(ctx, "other", siteScopeTemplate, DocumentFormRequest{})
 	if err != nil || otherForm.Flash != "global-form" {
 		t.Fatalf("other form = %+v, %v; want global-form", otherForm, err)
 	}

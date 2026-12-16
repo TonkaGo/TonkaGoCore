@@ -33,7 +33,7 @@ func TestAPIBrickPreviewUsesTemplateAndRequiresSessionAndCSRF(t *testing.T) {
 	}
 	cookie, token := loggedInAPISession(t, handler)
 	var documentID int64
-	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id,key,path,type,language) VALUES (1,'brick-preview','/brick-preview','page','de') RETURNING id`).Scan(&documentID); err != nil {
+	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id,key,path,type,language) VALUES (1,'brick-preview','/brick-preview','document','de') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatal(err)
 	}
 	path := "/admin/api/v1/documents/" + itoa(int(documentID)) + "/brick-preview"
