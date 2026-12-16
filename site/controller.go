@@ -137,15 +137,23 @@ func NewRegistry(registrations []Registration) (*Registry, error) {
 		}
 		if !strings.HasPrefix(entry.Template, "site/pages/") ||
 			path.Clean(entry.Template) != entry.Template ||
-			!strings.HasSuffix(entry.Template, ".html") || entry.Controller == nil {
+			!strings.HasSuffix(entry.Template, ".html") || (entry.Controller == nil && entry.Form == nil) {
 			return nil, fmt.Errorf("invalid page controller registration for %q", entry.Template)
 		}
 		key := registryKey{site: siteKey, template: entry.Template}
-		if _, exists := controllers[key]; exists {
-			return nil, fmt.Errorf("duplicate page controller registration for site %q template %q", siteKey, entry.Template)
+		// Page and form controllers merge per (site, template): a
+		// form-only registration next to a page-only one is valid,
+		// two registrations for the same slot are not.
+		if entry.Controller != nil {
+			if _, exists := controllers[key]; exists {
+				return nil, fmt.Errorf("duplicate page controller registration for site %q template %q", siteKey, entry.Template)
+			}
+			controllers[key] = entry.Controller
 		}
-		controllers[key] = entry.Controller
 		if entry.Form != nil {
+			if _, exists := forms[key]; exists {
+				return nil, fmt.Errorf("duplicate form controller registration for site %q template %q", siteKey, entry.Template)
+			}
 			forms[key] = entry.Form
 		}
 	}

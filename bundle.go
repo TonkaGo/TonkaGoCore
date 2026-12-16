@@ -141,6 +141,29 @@ func WithSitePageFormController(siteKey, template string, controller site.PageCo
 	}
 }
 
+// WithControllers registers a whole set of page/form controller
+// registrations at once — the []site.Registration a controller
+// package returns (one folder per template area in the project).
+func WithControllers(registrations []site.Registration) RunOption {
+	return func(options *runOptions) {
+		options.controllers = append(options.controllers, registrations...)
+	}
+}
+
+// WithSiteControllers registers a whole set for one site: every
+// registration without a site key is stamped with siteKey;
+// registrations that already carry one keep theirs.
+func WithSiteControllers(siteKey string, registrations []site.Registration) RunOption {
+	return func(options *runOptions) {
+		for _, registration := range registrations {
+			if registration.SiteKey == "" {
+				registration.SiteKey = siteKey
+			}
+			options.controllers = append(options.controllers, registration)
+		}
+	}
+}
+
 // WithTemplateFuncs registers project-owned template functions and
 // filters for the site templates (used like Twig helpers:
 // {{ .Title | shout }} or {{ shout .Title }}). Custom entries win
