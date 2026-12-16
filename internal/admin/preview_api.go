@@ -518,6 +518,11 @@ func previewEngine(ctx context.Context, state *service.AppState, themes *render.
 
 func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
 	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, editmode, state.Objects)
+	// The layout build (Vite) is served under /static/ from the public
+	// static dir — same origin, so the preview shows the styled page.
+	if themeKey, err := state.Documents.SiteKey(ctx, document.SiteID); err == nil {
+		view.SetLayoutAssets(layoutAssetsFor(state, themeKey))
+	}
 	view.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 	view.SetSnippetResolver(snippetResolverFor(state, templates, access))
 	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))
