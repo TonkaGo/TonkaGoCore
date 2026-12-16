@@ -2386,6 +2386,19 @@ func (s *DocumentService) FindSiteByHost(ctx context.Context, host string) (*cor
 	return s.documents.FindSiteByDomain(ctx, host)
 }
 
+// SiteKey returns the theme key of a site ("" for id 0) for per-site
+// template resolution in previews and mail rendering.
+func (s *DocumentService) SiteKey(ctx context.Context, id int64) (string, error) {
+	if id <= 0 {
+		return "", nil
+	}
+	site, err := s.documents.GetSite(ctx, id)
+	if err != nil || site == nil {
+		return "", err
+	}
+	return site.Key, nil
+}
+
 // DocumentPath returns the path of one document for the public root
 // resolution (no rights check, no content).
 func (s *DocumentService) DocumentPath(ctx context.Context, id int64) (string, error) {

@@ -32,13 +32,13 @@ import (
 
 // SiteRenderer bundles everything the public site needs.
 type SiteRenderer struct {
-	State     *service.AppState
-	Templates *render.TemplateEngine
+	State  *service.AppState
+	Themes *render.ThemeResolver
 }
 
 // Router builds the public routes.
-func Router(state *service.AppState, templates *render.TemplateEngine) http.Handler {
-	renderer := &SiteRenderer{State: state, Templates: templates}
+func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler {
+	renderer := &SiteRenderer{State: state, Themes: themes}
 	mux := chi.NewRouter()
 	mux.Get("/healthz", healthz)
 	mux.Get("/readyz", readiness(state))
@@ -615,6 +615,15 @@ func (s *SiteRenderer) resolveSite(r *http.Request) (*core.Site, error) {
 	return s.State.Documents.FindSiteByHost(r.Context(), requestHost(r))
 }
 
+// themeSiteKey is the theme resolver key for a resolved site
+// ("" = default theme).
+func themeSiteKey(site *core.Site) string {
+	if site == nil {
+		return ""
+	}
+	return site.Key
+}
+
 // requestHost returns the host of the request without the port.
 func requestHost(r *http.Request) string {
 	host := r.Host
@@ -649,6 +658,10 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 		}
 		depth++
 		defer func() { depth-- }()
+		templates, err := s.Themes.Engine(themeSiteKey(site))
+		if err != nil {
+			return "", false, err
+		}
 		if kind == "object" {
 			summary, err := s.State.Objects.ObjectForTemplate(ctx, &id, "")
 			if err != nil {
@@ -663,7 +676,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 			subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 			s.wirePublicLookups(subView)
 			subView.SetSnippetResolver(resolver)
-			html, err := s.Templates.Render("objects/"+summary.ClassKey+".html", map[string]any{"Object": entryData, "Data": entryData, "Doc": subView})
+			html, err := templates.Render("objects/"+summary.ClassKey+".html", map[string]any{"Object": entryData, "Data": entryData, "Doc": subView})
 			if errors.Is(err, render.ErrTemplateMissing) {
 				return "", false, nil
 			}
@@ -714,9 +727,9 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 		}
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
-			html, err = s.Templates.Render(templateName, data)
+			html, err = templates.Render(templateName, data)
 		} else {
-			html, err = s.Templates.RenderLayout("site/layout.html", templateName, data)
+			html, err = templates.RenderLayout("site/layout.html", templateName, data)
 		}
 		if errors.Is(err, render.ErrTemplateMissing) {
 			return "", false, nil
@@ -1095,7 +1108,11 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		}
 		data["Controller"] = controllerData
 	}
-	html, err := s.Templates.RenderLayout(layout, page, data)
+	templates, err := s.Themes.Engine(themeSiteKey(site))
+	if err != nil {
+		return "", err
+	}
+	html, err := templates.RenderLayout(layout, page, data)
 	if err != nil {
 		return "", fmt.Errorf("render layout %s: %w", page, err)
 	}

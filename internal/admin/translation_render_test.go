@@ -26,8 +26,8 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 	t.Cleanup(func() { _ = state.Cache.Close() })
 	state.Config.SSRCacheTTL = 60
 	handler := http.NewServeMux()
-	handler.Handle("/admin/", admin.Router(state, templates))
-	handler.Handle("/", web.Router(state, templates))
+	handler.Handle("/admin/", admin.Router(state, render.NewThemeResolverFromEngine(templates)))
+	handler.Handle("/", web.Router(state, render.NewThemeResolverFromEngine(templates)))
 	if _, err := auth.CreateUser(t.Context(), "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}

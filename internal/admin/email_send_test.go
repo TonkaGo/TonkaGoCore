@@ -190,7 +190,7 @@ func TestEmailTemplateDraftPreviewAndPublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := admin.Router(state, templates)
+	handler := admin.Router(state, render.NewThemeResolverFromEngine(templates))
 	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatal(err)
 	}

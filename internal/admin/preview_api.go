@@ -23,7 +23,7 @@ import (
 	"github.com/tonkago/tonkago/site"
 )
 
-func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngine) http.HandlerFunc {
+func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID, access, ok := apiUser(state, w, r)
 		if !ok {
@@ -40,6 +40,11 @@ func apiDocumentPreview(state *service.AppState, templates *render.TemplateEngin
 		}
 		if document == nil {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			return
+		}
+		templates, err := previewEngine(r.Context(), state, themes, document)
+		if err != nil {
+			respondError(w, r, err)
 			return
 		}
 		editables, err := state.Documents.Editables(r.Context(), access, id)
@@ -166,7 +171,7 @@ func respondPreviewError(w http.ResponseWriter, r *http.Request, err error) {
 // snapshot answers with an HTML error page instead of falling back
 // to the current document state (the editor version preview must
 // never silently show the wrong content).
-func apiDocumentVersionPreview(state *service.AppState, templates *render.TemplateEngine) http.HandlerFunc {
+func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeResolver) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiPreviewUser(state, w, r)
 		if !ok {
@@ -199,6 +204,11 @@ func apiDocumentVersionPreview(state *service.AppState, templates *render.Templa
 			templateName = "site/pages/default.html"
 		}
 		layoutName := "site/layout.html"
+		templates, err := previewEngine(r.Context(), state, themes, document)
+		if err != nil {
+			respondPreviewError(w, r, err)
+			return
+		}
 		// Clean page preview (no editor markers), unlike the editor preview.
 		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, false)
 		data := map[string]any{
@@ -429,6 +439,19 @@ func wirePreviewLookups(view *render.DocumentView, state *service.AppState, acce
 	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
 		return state.Documents.ListChildren(ctx, access, parentID)
 	})
+}
+
+// previewEngine resolves the template engine for a document's site
+// (default theme for documents without a site).
+func previewEngine(ctx context.Context, state *service.AppState, themes *render.ThemeResolver, document *core.Document) (*render.TemplateEngine, error) {
+	if document == nil || document.SiteID <= 0 {
+		return themes.Default()
+	}
+	key, err := state.Documents.SiteKey(ctx, document.SiteID)
+	if err != nil {
+		return nil, err
+	}
+	return themes.Engine(key)
 }
 
 func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
