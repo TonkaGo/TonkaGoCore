@@ -110,34 +110,72 @@ func WithBundle(bundle Bundle) RunOption {
 	}
 }
 
+// PageControllerOption customizes a page/form controller registration
+// (fixed view, layout or parameters).
+type PageControllerOption func(*site.Registration)
+
+// WithView fixes the page template rendered for the registration
+// instead of the document's own template.
+func WithView(view string) PageControllerOption {
+	return func(registration *site.Registration) { registration.View = view }
+}
+
+// WithLayout fixes the layout rendered around the page instead of
+// site/layout.html.
+func WithLayout(layout string) PageControllerOption {
+	return func(registration *site.Registration) { registration.Layout = layout }
+}
+
+// WithParams fixes parameters handed to the controller as
+// PageRequest.Params / FormRequest.Params.
+func WithParams(params map[string]any) PageControllerOption {
+	return func(registration *site.Registration) { registration.Params = params }
+}
+
+func applyPageControllerOptions(registration *site.Registration, opts []PageControllerOption) {
+	for _, opt := range opts {
+		if opt != nil {
+			opt(registration)
+		}
+	}
+}
+
 // WithPageController registers read-only page data for a template.
-func WithPageController(template string, controller site.PageController) RunOption {
+func WithPageController(template string, controller site.PageController, opts ...PageControllerOption) RunOption {
 	return func(options *runOptions) {
-		options.controllers = append(options.controllers, site.Registration{Template: template, Controller: controller})
+		registration := site.Registration{Template: template, Controller: controller}
+		applyPageControllerOptions(&registration, opts)
+		options.controllers = append(options.controllers, registration)
 	}
 }
 
 // WithPageFormController registers page rendering and a protected POST handler.
-func WithPageFormController(template string, controller site.PageController, form site.FormController) RunOption {
+func WithPageFormController(template string, controller site.PageController, form site.FormController, opts ...PageControllerOption) RunOption {
 	return func(options *runOptions) {
-		options.controllers = append(options.controllers, site.Registration{Template: template, Controller: controller, Form: form})
+		registration := site.Registration{Template: template, Controller: controller, Form: form}
+		applyPageControllerOptions(&registration, opts)
+		options.controllers = append(options.controllers, registration)
 	}
 }
 
 // WithSitePageController registers read-only page data for a template
 // of one site only (the site key as in the sites table); other sites
 // fall back to a global registration for the same template.
-func WithSitePageController(siteKey, template string, controller site.PageController) RunOption {
+func WithSitePageController(siteKey, template string, controller site.PageController, opts ...PageControllerOption) RunOption {
 	return func(options *runOptions) {
-		options.controllers = append(options.controllers, site.Registration{SiteKey: siteKey, Template: template, Controller: controller})
+		registration := site.Registration{SiteKey: siteKey, Template: template, Controller: controller}
+		applyPageControllerOptions(&registration, opts)
+		options.controllers = append(options.controllers, registration)
 	}
 }
 
 // WithSitePageFormController registers page rendering and a protected
 // POST handler for one site only; see WithSitePageController.
-func WithSitePageFormController(siteKey, template string, controller site.PageController, form site.FormController) RunOption {
+func WithSitePageFormController(siteKey, template string, controller site.PageController, form site.FormController, opts ...PageControllerOption) RunOption {
 	return func(options *runOptions) {
-		options.controllers = append(options.controllers, site.Registration{SiteKey: siteKey, Template: template, Controller: controller, Form: form})
+		registration := site.Registration{SiteKey: siteKey, Template: template, Controller: controller, Form: form}
+		applyPageControllerOptions(&registration, opts)
+		options.controllers = append(options.controllers, registration)
 	}
 }
 

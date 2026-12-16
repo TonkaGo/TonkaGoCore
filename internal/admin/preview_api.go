@@ -77,6 +77,15 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			templateName = "site/pages/default.html"
 		}
 		layoutName := "site/layout.html"
+		viewName := templateName
+		if resolution := state.PageControllers.Resolve(siteKey, templateName); resolution.View != "" || resolution.Layout != "" {
+			if resolution.View != "" {
+				viewName = resolution.View
+			}
+			if resolution.Layout != "" {
+				layoutName = resolution.Layout
+			}
+		}
 
 		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, true)
 		data := map[string]any{
@@ -117,7 +126,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
 			html, err = templates.Render(templateName, data)
 		} else {
-			html, err = templates.RenderLayout(layoutName, templateName, data)
+			html, err = templates.RenderLayout(layoutName, viewName, data)
 		}
 		if err != nil {
 			respondError(w, r, err)
@@ -209,6 +218,15 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			respondPreviewError(w, r, err)
 			return
 		}
+		viewName := templateName
+		if resolution := state.PageControllers.Resolve(siteKey, templateName); resolution.View != "" || resolution.Layout != "" {
+			if resolution.View != "" {
+				viewName = resolution.View
+			}
+			if resolution.Layout != "" {
+				layoutName = resolution.Layout
+			}
+		}
 		// Clean page preview (no editor markers), unlike the editor preview.
 		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, false)
 		data := map[string]any{
@@ -244,7 +262,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
 			html, err = templates.Render(templateName, data)
 		} else {
-			html, err = templates.RenderLayout(layoutName, templateName, data)
+			html, err = templates.RenderLayout(layoutName, viewName, data)
 		}
 		if err != nil {
 			respondPreviewError(w, r, err)
@@ -386,11 +404,23 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			"Form":       map[string]any{"Token": "", "Preview": true, "Values": url.Values{}, "Errors": map[string]string{}},
 			"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
 		}
+		pageName := templateName
+		layoutName := "site/layout.html"
+		if key, kerr := state.Documents.SiteKey(ctx, document.SiteID); kerr == nil {
+			if resolution := state.PageControllers.Resolve(key, templateName); resolution.View != "" || resolution.Layout != "" {
+				if resolution.View != "" {
+					pageName = resolution.View
+				}
+				if resolution.Layout != "" {
+					layoutName = resolution.Layout
+				}
+			}
+		}
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
 			html, err = templates.Render(templateName, data)
 		} else {
-			html, err = templates.RenderLayout("site/layout.html", templateName, data)
+			html, err = templates.RenderLayout(layoutName, pageName, data)
 		}
 		if errors.Is(err, render.ErrTemplateMissing) {
 			return "", false, nil
