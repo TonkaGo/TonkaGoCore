@@ -14,6 +14,19 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Skeleton aufgeräumt (diese Sitzung):** Keine Demo-Daten mehr im
+  Skeleton — `scripts/demo-setup.sh`, Demo-Templates
+  (controller-demo/demo/demo-form/newsletter-demo/survey-demo/Shop-Kopien)
+  und die Demo-Controller (`demo`/`newsletter`/`survey`) entfernt.
+  Neue Struktur wie im Referenzprojekt: `controllers/defaults/`
+  (Default-Actions mit festen Views), `controllers/contact/`
+  (Formular-Beispiel, Klasse `contact_request`),
+  `controllers/sites/ca/` (CA-Site-Beispiel, nur lesende
+  Page-Actions + Registration-Formular), `helpers/` (Template-Funcs).
+  Einzige Beispielseite: `editables-test.html` mit allen Editables
+  (läuft ohne Bricks — Bricks kommen aus dem separaten
+  TonkaGoBricks-Repo und sind bei Erstinstallation nicht nötig).
+  E2E-Test auf die Editables-Seite ohne Bricks umgestellt.
 - **Statischer Seitengenerator (diese Sitzung):** Dokumente können
   serverseitiges statisches Rendering aktivieren (Toggle +
   Lebensdauer in Minuten, 0 = nur bei Publish neu; Migration
