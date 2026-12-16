@@ -44,6 +44,15 @@ func (s *LanguageService) ListActive(ctx context.Context) ([]core.Language, erro
 }
 
 // Get returns nil when the language does not exist.
+// IsActive reports whether a language is installed (configured) and active.
+func (s *LanguageService) IsActive(ctx context.Context, code string) (bool, error) {
+	language, err := s.Get(ctx, code)
+	if err != nil || language == nil {
+		return false, err
+	}
+	return language.Active, nil
+}
+
 func (s *LanguageService) Get(ctx context.Context, code string) (*core.Language, error) {
 	return s.languages.Get(ctx, code)
 }

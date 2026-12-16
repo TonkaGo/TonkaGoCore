@@ -22,10 +22,18 @@ var WebsiteSettingTypes = map[string]bool{"text": true, "document": true}
 // WebsiteSettingsService reads and writes website settings.
 type WebsiteSettingsService struct {
 	store *store.WebsiteSettings
+	// languageActive reports whether a language code is installed and active.
+	// Set after construction (SetLanguageCheck); without it no language check runs.
+	languageActive func(ctx context.Context, code string) (bool, error)
 }
 
 func NewWebsiteSettingsService(websiteSettings *store.WebsiteSettings) *WebsiteSettingsService {
 	return &WebsiteSettingsService{store: websiteSettings}
+}
+
+// SetLanguageCheck wires the check that a setting's language is installed.
+func (s *WebsiteSettingsService) SetLanguageCheck(check func(ctx context.Context, code string) (bool, error)) {
+	s.languageActive = check
 }
 
 // List returns the settings visible for a site: the site's rows and
@@ -85,6 +93,15 @@ func (s *WebsiteSettingsService) Set(ctx context.Context, access core.UserAccess
 		return nil, fmt.Errorf("%w: unbekannter Typ %q", core.ErrInvalid, settingType)
 	}
 	language = strings.ToLower(strings.TrimSpace(language))
+	if language != "" && s.languageActive != nil {
+		active, err := s.languageActive(ctx, language)
+		if err != nil {
+			return nil, err
+		}
+		if !active {
+			return nil, fmt.Errorf("%w: Sprache %q ist nicht installiert oder nicht aktiv", core.ErrInvalid, language)
+		}
+	}
 	value = strings.TrimSpace(value)
 	if settingType == "document" && value != "" {
 		if _, err := strconv.ParseInt(value, 10, 64); err != nil {
