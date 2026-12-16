@@ -442,6 +442,9 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 }
 
 // UpdateSettings replaces the SEO/navigation fields of a document.
+// The lock protects the document's existence (delete/move/rename),
+// not its settings: an admin can change template/class/view of the
+// seeded root page without unlocking it.
 func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAccess, id int64, settings core.Document) (core.Document, error) {
 	document, err := s.documents.Get(ctx, id)
 	if err != nil {
@@ -452,9 +455,6 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	}
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
 		return core.Document{}, err
-	}
-	if document.Locked {
-		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
 	if err := s.validateControllerKey(ctx, document.SiteID, document.Type, settings.Controller); err != nil {
 		return core.Document{}, err
@@ -700,9 +700,6 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
 		return 0, err
 	}
-	if document.Locked {
-		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
-	}
 	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
 		return 0, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
 	}
@@ -782,9 +779,6 @@ func (s *DocumentService) SaveAutoSaveDraft(ctx context.Context, access core.Use
 	}
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
 		return nil, err
-	}
-	if document.Locked {
-		return nil, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
 	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
 		return nil, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
@@ -884,9 +878,6 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	}
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightPublish); err != nil {
 		return 0, err
-	}
-	if document.Locked {
-		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
@@ -1057,9 +1048,6 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 	}
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightPublish); err != nil {
 		return 0, err
-	}
-	if document.Locked {
-		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
 	if !document.Published {
 		return s.latestVersion(ctx, id), nil
@@ -1526,9 +1514,6 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	}
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
 		return 0, err
-	}
-	if document.Locked {
-		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
 	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet {
 		return 0, fmt.Errorf("%w: nur Pages und Snippets haben Versionen mit Editables", core.ErrConflict)
@@ -2543,7 +2528,14 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	}
 	newPath := joinDocumentPath(newParentPath, document.Key)
 	if document.Path == newPath {
-		return *document, nil
+		// Same path: a real no-op only when the parent is unchanged
+		// too. An orphan at the right path (parent NULL, path below
+		// the root) reattaches: the store updates parent_id and
+		// rewrites the subtree to the same paths — harmless.
+		if (parent == nil) == (document.ParentID == nil) &&
+			(parent == nil || parent.ID == *document.ParentID) {
+			return *document, nil
+		}
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionMove, id, document.Path, access.UserID); err != nil {
 		return core.Document{}, err

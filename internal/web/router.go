@@ -188,6 +188,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
+	// requestedPath keeps the raw request path for the redirect
+	// matching: the unknown-host handling below may normalize
+	// requestPath (legacy prefixed root) before the redirects run.
+	requestedPath := requestPath
 	site, err := s.resolveSite(r)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "site lookup failed", "error", err)
@@ -253,30 +257,50 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Redirects (editor-style): exact source match before the document
-	// resolution, site-scoped entries win over global ones.
-	if matchedDomain && s.State.Redirects != nil {
+	// Redirects (editor-style, Pimcore parity): evaluated before the
+	// document resolution — exact source match, then regex on the
+	// path (source type "path") or the whole URI (source type "uri"),
+	// highest priority first. Passthrough serves the target document
+	// content without changing the URL. The scope is the effective
+	// site (matched domain or default site for unknown hosts) plus
+	// the global entries.
+	passthroughTo := ""
+	if s.State.Redirects != nil {
 		var siteID *int64
 		if site != nil {
 			siteID = &site.ID
 		}
-		if redirect, err := s.State.Redirects.Find(r.Context(), siteID, requestPath); err == nil && redirect != nil {
+		if redirect := s.resolveRedirect(r, siteID, requestedPath); redirect != nil {
+			target := redirect.Target
+			// Cross-site targets become absolute URLs with the main
+			// domain of the target site.
+			if redirect.TargetSiteID != nil && (site == nil || *redirect.TargetSiteID != site.ID) {
+				target = s.crossSiteRedirectTarget(r, *redirect.TargetSiteID, target)
+			}
 			// Defense in depth: the admin API only stores local
 			// targets, but a legacy/manual row must never turn into
 			// an open redirect — invalid targets fall through to
 			// normal routing instead of redirecting.
-			if !strings.HasPrefix(redirect.Target, "/") || strings.HasPrefix(redirect.Target, "//") || strings.ContainsAny(redirect.Target, "\\\r\n") {
-				slog.WarnContext(r.Context(), "redirect with invalid target ignored", "source", redirect.Source, "target", redirect.Target)
+			if !validRedirectTarget(target) {
+				slog.WarnContext(r.Context(), "redirect with invalid target ignored", "source", redirect.Source, "target", target)
+			} else if redirect.Passthrough && targetSiteIDForPassthrough(redirect, site) {
+				// Passthrough only for same-site document paths;
+				// the normal flow below renders the target.
+				if r.Method == http.MethodPost {
+					http.NotFound(w, r)
+					return
+				}
+				passthroughTo = redirect.Target
 			} else {
 				if r.Method == http.MethodPost {
 					http.NotFound(w, r)
 					return
 				}
 				status := int(redirect.StatusCode)
-				if status != 301 && status != 302 {
+				if status != 301 && status != 302 && status != 303 && status != 307 && status != 308 {
 					status = 301
 				}
-				http.Redirect(w, r, redirect.Target, status)
+				http.Redirect(w, r, target, status)
 				return
 			}
 		}
@@ -304,6 +328,16 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if requestPath == "/" && (site == nil || site.RootDocumentID == nil) {
 		http.NotFound(w, r)
 		return
+	}
+	// Passthrough: the redirect target renders under the source URL —
+	// the target is stored site-relative, so it rides below the site
+	// root like a direct request would.
+	if passthroughTo != "" {
+		if site != nil && siteRootPath != "" && passthroughTo != "/" {
+			path = siteRootPath + passthroughTo
+		} else {
+			path = passthroughTo
+		}
 	}
 	// Output cache (only for known sites or the local default host, and
 	// only for parameter-less GETs so attacker-controlled hosts cannot
@@ -917,6 +951,35 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
+	// path()/url() for templates: the URL service resolves ids with
+	// one source for scheme and domain rules; the site context is
+	// the site serving this request.
+	if s.State.URLs != nil {
+		urls := s.State.URLs
+		currentSite := site
+		view.SetURLResolver(func(ctx context.Context, documentID int64, absolute bool) (string, error) {
+			return urls.Document(ctx, documentID, absolute)
+		})
+		view.SetSiteURLBuilder(func(path string, absolute bool) string {
+			return urls.ForSite(currentSite, path, absolute)
+		})
+	}
+	if s.State.WebsiteSettings != nil {
+		// Website settings resolve against the site serving this
+		// request (site row wins over the global row).
+		settings := s.State.WebsiteSettings
+		var siteID *int64
+		if site != nil {
+			siteID = &site.ID
+		}
+		view.SetWebsiteResolver(func(ctx context.Context, name string) (string, bool, error) {
+			row, err := settings.FindForRender(ctx, siteID, name)
+			if err != nil || row == nil {
+				return "", false, err
+			}
+			return row.Value, row.Type == "document", nil
+		})
+	}
 	// No translation recorder on the public path: recording missing
 	// keys from anonymous renders would let request-derived keys
 	// create unbounded translation rows (recording stays in previews).

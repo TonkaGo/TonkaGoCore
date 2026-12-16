@@ -1403,6 +1403,7 @@ studio;selectoptions.deleted;Elenco {name} eliminato.
 studio;selectoptions.import_done;Elenco {name} importato.
 studio;selectoptions.select_hint;Seleziona un elenco dall’elenco.
 studio;users.select_hint;Seleziona un utente dall’elenco.
+studio;users.username_required;Il nome utente è obbligatorio.
 studio;quantityvalues.select_hint;Seleziona un’unità dall’elenco.
 studio;selectoptions.source;Fonte dei valori
 studio;selectoptions.source_fixed;Valori fissi
@@ -1432,3 +1433,20 @@ studio;documents.static_lifetime_minutes;Durata della pagina statica (in minuti)
 studio;documents.static_last_generated;Ultima generazione
 studio;documents.static_never;mai
 studio;documents.template_missing;mancante
+studio;redirects.title;Reindirizzamenti
+studio;redirects.type;Tipo
+studio;redirects.source;Origine
+studio;redirects.target;Destinazione
+studio;redirects.status;Stato
+studio;redirects.priority;Priorità
+studio;redirects.regex;RegEx
+studio;redirects.passthrough;Pass-through
+studio;redirects.active;Attivo
+studio;redirects.expires_at;Data di scadenza
+studio;schema.bulk_export;Esportazione massiva
+studio;schema.bulk_import;Importazione massiva
+studio;schema.select_all;Seleziona tutto
+studio;schema.deselect_all;Deseleziona tutto
+studio;schema.export;Esporta
+studio;schema.import;Importa
+studio;common.count;{count} voci

@@ -1403,6 +1403,7 @@ studio;selectoptions.deleted;List {name} deleted.
 studio;selectoptions.import_done;List {name} imported.
 studio;selectoptions.select_hint;Select a list from the list.
 studio;users.select_hint;Select a user from the list.
+studio;users.username_required;The username is required.
 studio;quantityvalues.select_hint;Select a unit from the list.
 studio;selectoptions.source;Value source
 studio;selectoptions.source_fixed;Fixed values
@@ -1432,3 +1433,69 @@ studio;documents.static_lifetime_minutes;Lifetime for static page (in minutes)
 studio;documents.static_last_generated;Last generated
 studio;documents.static_never;never
 studio;documents.template_missing;missing
+studio;redirects.title;Redirects
+studio;redirects.new_simple;Redirect
+studio;redirects.mode_expert;Expert mode
+studio;redirects.mode_simple;Simple mode
+studio;redirects.search_placeholder;Search
+studio;redirects.type;Type
+studio;redirects.source_site;Source site
+studio;redirects.source;Source
+studio;redirects.target_site;Target site
+studio;redirects.target;Target
+studio;redirects.status;Status
+studio;redirects.priority;Priority
+studio;redirects.regex;RegEx
+studio;redirects.passthrough;Passthrough
+studio;redirects.active;Active
+studio;redirects.expires_at;Expiry date
+studio;redirects.actions;Actions
+studio;redirects.none;No redirects yet.
+studio;redirects.type_path;Path
+studio;redirects.type_uri;Whole URI
+studio;redirects.type_auto;Created automatically
+studio;redirects.new_title;New redirect
+studio;redirects.edit_title;Edit redirect
+studio;redirects.created;Redirect created.
+studio;redirects.saved;Redirect saved.
+studio;redirects.deleted;Redirect deleted.
+studio;redirects.confirm_delete;Delete the redirect for {source}?
+studio;redirects.cleanup;Clean up expired redirects
+studio;redirects.cleaned;{count} expired redirect(s) removed.
+studio;redirects.csv_export;CSV export
+studio;redirects.csv_import;CSV import
+studio;redirects.imported;{imported} imported, {skipped} skipped.
+studio;schema.bulk_export;Mass export
+studio;schema.bulk_import;Mass import
+studio;schema.select_all;Select all
+studio;schema.deselect_all;Deselect all
+studio;schema.nothing_available;Nothing available yet.
+studio;schema.include_selectoptions;Include select option lists of the selected classes
+studio;schema.include_quantityvalues;Include quantity values
+studio;schema.export;Export
+studio;schema.import;Import
+studio;schema.drop_file;Drop the bundle file here or click to browse
+studio;schema.bundle_content;Bundle content
+studio;schema.confirm_data_loss;Existing classes may lose data (fields removed in the bundle) — confirm overwriting
+studio;schema.import_done;Bundle imported.
+studio;schema.import_unknown_format;Unknown bundle format.
+studio;redirects.required_fields;Source and target are required.
+studio;common.count;{count} entries
+studio;schema.bulk_title;Schema mass export/import
+studio;assets.preview_zoom;Preview zoom
+studio;website.title;Website settings
+studio;website.new;New setting
+studio;website.type;Type
+studio;website.type_text;Text
+studio;website.type_document;Document
+studio;website.name;Name
+studio;website.language;Language
+studio;website.value;Value
+studio;website.document_id;Document ID
+studio;website.document_id_hint;Document ID
+studio;website.none;No website settings yet.
+studio;website.name_required;The name is required.
+studio;website.saved;Setting saved.
+studio;website.deleted;Setting deleted.
+studio;website.confirm_delete;Delete the setting "{name}"?
+studio;documents.template_none;No template (controller view / default)

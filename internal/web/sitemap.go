@@ -55,17 +55,23 @@ func (s *SiteRenderer) sitemap(w http.ResponseWriter, r *http.Request) {
 
 	// Walk the published tree from the site root; the start page
 	// itself leads the list (Loc "/").
-	// The canonical host is the site's main domain, not the request's
-	// Host header (cache poisoning with attacker hosts).
-	baseHost := r.Host
-	if len(site.Domains) > 0 && site.Domains[0] != "" {
-		baseHost = site.Domains[0]
+	// The canonical base comes from the URL service (site main
+	// domain + configured scheme) — the request's Host header is
+	// only the fallback when the site has no domain at all (cache
+	// poisoning with attacker hosts must not win).
+	sitemapBase := strings.TrimSuffix(s.State.URLs.ForSite(site, "/", true), "/")
+	if sitemapBase == "" || strings.HasSuffix(sitemapBase, "//") {
+		scheme := "https"
+		if r.TLS == nil {
+			scheme = "http"
+		}
+		sitemapBase = scheme + "://" + r.Host
 	}
 	urls := []sitemapURL{}
 	root, err := s.State.Documents.Get(r.Context(), core.UserAccess{IsAdmin: true}, *site.RootDocumentID)
 	if err == nil && root != nil && root.Published {
 		urls = append(urls, sitemapURL{
-			Loc:     "https://" + baseHost + "/",
+			Loc:     sitemapBase + "/",
 			LastMod: root.UpdatedAt.Format("2006-01-02"),
 		})
 	}
@@ -90,7 +96,7 @@ func (s *SiteRenderer) sitemap(w http.ResponseWriter, r *http.Request) {
 					relative = strings.TrimPrefix(document.Path, strings.TrimSuffix(rootPath, "/"))
 				}
 				urls = append(urls, sitemapURL{
-					Loc:     "https://" + baseHost + relative,
+					Loc:     sitemapBase + relative,
 					LastMod: document.UpdatedAt.Format("2006-01-02"),
 				})
 			}

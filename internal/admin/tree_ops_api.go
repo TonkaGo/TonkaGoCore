@@ -163,11 +163,17 @@ func apiMoveDocument(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
+		before, err := state.Documents.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
 		document, err := state.Documents.MoveDocument(r.Context(), access, id, request.ParentID)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
+		createAutoRedirect(r.Context(), state, before, &document)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id":   document.ID,
 			"path": document.Path,

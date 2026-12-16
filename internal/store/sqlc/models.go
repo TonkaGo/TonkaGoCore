@@ -385,13 +385,20 @@ type RecycleBin struct {
 }
 
 type Redirect struct {
-	ID         int64
-	SiteID     *int64
-	Source     string
-	Target     string
-	StatusCode int16
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
+	ID           int64
+	SiteID       *int64
+	Source       string
+	Target       string
+	StatusCode   int16
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	SourceType   string
+	TargetSiteID *int64
+	Priority     int32
+	IsRegex      bool
+	Passthrough  bool
+	Active       bool
+	ExpiresAt    pgtype.Timestamptz
 }
 
 type Relation struct {
@@ -620,4 +627,15 @@ type VideoThumbnailConfig struct {
 	PreserveMetadata   bool
 	CreatedAt          pgtype.Timestamptz
 	UpdatedAt          pgtype.Timestamptz
+}
+
+type WebsiteSetting struct {
+	ID        int64
+	SiteID    *int64
+	Name      string
+	Type      string
+	Language  *string
+	Value     string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
 }

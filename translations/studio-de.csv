@@ -1403,6 +1403,7 @@ studio;selectoptions.deleted;Liste {name} gelöscht.
 studio;selectoptions.import_done;Liste {name} importiert.
 studio;selectoptions.select_hint;Liste aus der Liste wählen.
 studio;users.select_hint;Benutzer aus der Liste wählen.
+studio;users.username_required;Der Benutzername ist erforderlich.
 studio;quantityvalues.select_hint;Einheit aus der Liste wählen.
 studio;selectoptions.source;Wertequelle
 studio;selectoptions.source_fixed;Feste Werte
@@ -1432,3 +1433,69 @@ studio;documents.static_lifetime_minutes;Lebensdauer für statische Seite (in Mi
 studio;documents.static_last_generated;Zuletzt generiert
 studio;documents.static_never;nie
 studio;documents.template_missing;fehlt
+studio;redirects.title;Weiterleitungen
+studio;redirects.new_simple;Einstieger
+studio;redirects.mode_expert;Expertenmodus
+studio;redirects.mode_simple;Einstieger
+studio;redirects.search_placeholder;Suche
+studio;redirects.type;Typ
+studio;redirects.source_site;Quell-Site
+studio;redirects.source;Quelle
+studio;redirects.target_site;Ziel-Site
+studio;redirects.target;Ziel
+studio;redirects.status;Status
+studio;redirects.priority;Priorität
+studio;redirects.regex;RegEx
+studio;redirects.passthrough;Durchleitung
+studio;redirects.active;Aktiv
+studio;redirects.expires_at;Ablaufdatum
+studio;redirects.actions;Aktionen
+studio;redirects.none;Noch keine Weiterleitungen.
+studio;redirects.type_path;Pfad
+studio;redirects.type_uri;Gesamte URI
+studio;redirects.type_auto;Automatisch erstellt
+studio;redirects.new_title;Neue Weiterleitung
+studio;redirects.edit_title;Weiterleitung bearbeiten
+studio;redirects.created;Weiterleitung angelegt.
+studio;redirects.saved;Weiterleitung gespeichert.
+studio;redirects.deleted;Weiterleitung gelöscht.
+studio;redirects.confirm_delete;Die Weiterleitung für {source} löschen?
+studio;redirects.cleanup;Abgelaufene Weiterleitungen bereinigen
+studio;redirects.cleaned;{count} abgelaufene Weiterleitung(en) entfernt.
+studio;redirects.csv_export;CSV-Export
+studio;redirects.csv_import;CSV-Import
+studio;redirects.imported;{imported} importiert, {skipped} übersprungen.
+studio;schema.bulk_export;Massenexport
+studio;schema.bulk_import;Massenimport
+studio;schema.select_all;Alle auswählen
+studio;schema.deselect_all;Alle abwählen
+studio;schema.nothing_available;Noch nichts vorhanden.
+studio;schema.include_selectoptions;Select-Optionen der gewählten Klassen einschließen
+studio;schema.include_quantityvalues;Mengenwerte einschließen
+studio;schema.export;Export
+studio;schema.import;Import
+studio;schema.drop_file;Datei hierher ziehen und ablegen oder klicken zum Durchsuchen
+studio;schema.bundle_content;Bündel-Inhalt
+studio;schema.confirm_data_loss;Bestehende Klassen können Daten verlieren (im Bündel entfernte Felder) — Überschreiben bestätigen
+studio;schema.import_done;Bündel importiert.
+studio;schema.import_unknown_format;Unbekanntes Bündel-Format.
+studio;redirects.required_fields;Quelle und Ziel sind erforderlich.
+studio;common.count;{count} Einträge
+studio;schema.bulk_title;Schema-Massenexport/-import
+studio;assets.preview_zoom;Vorschau-Zoom
+studio;website.title;Website-Einstellungen
+studio;website.new;Neue Einstellung
+studio;website.type;Typ
+studio;website.type_text;Text
+studio;website.type_document;Dokument
+studio;website.name;Name
+studio;website.language;Sprache
+studio;website.value;Wert
+studio;website.document_id;Dokument-ID
+studio;website.document_id_hint;Dokument-ID
+studio;website.none;Noch keine Website-Einstellungen.
+studio;website.name_required;Der Name ist erforderlich.
+studio;website.saved;Einstellung gespeichert.
+studio;website.deleted;Einstellung gelöscht.
+studio;website.confirm_delete;Die Einstellung „{name}“ löschen?
+studio;documents.template_none;Kein Template (Controller-Ansicht / Standard)

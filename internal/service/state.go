@@ -39,6 +39,9 @@ type AppState struct {
 	Classes              *ClassService
 	Objects              *ObjectService
 	Languages            *LanguageService
+	// URLs is the shared URL builder (path()/url() equivalents for
+	// templates, sitemap, cross-site redirects); nil in bare tests.
+	URLs             *URLService
 	// Versions runs the retention cleanup (nil-safe job wiring).
 	Versions        *VersionService
 	Users           *UserService
@@ -98,6 +101,9 @@ type AppState struct {
 	// SelectOptions administers the named select option lists;
 	// class fields reference them via options_provider.
 	SelectOptions *SelectOptionService
+	// WebsiteSettings are the typed, site-scoped editor values
+	// (templates read them server-side via .Doc.Website).
+	WebsiteSettings *WebsiteSettingsService
 	// QuantityValues administers the editor-style unit definitions.
 	QuantityValues *QuantityValueService
 	// Mails sends email documents over SMTP and keeps the log; nil in

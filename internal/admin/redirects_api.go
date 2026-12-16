@@ -4,12 +4,17 @@ package admin
 // Reads need any authenticated user, writes settings.manage.
 
 import (
+	"encoding/csv"
+	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
@@ -17,14 +22,25 @@ import (
 
 // redirectMap serializes a redirect with snake_case API fields.
 func redirectMap(redirect *store.Redirect) map[string]any {
+	var expiresAt any
+	if redirect.ExpiresAt.Valid {
+		expiresAt = redirect.ExpiresAt.Time.UTC().Format(time.RFC3339)
+	}
 	return map[string]any{
-		"id":          redirect.ID,
-		"site_id":     redirect.SiteID,
-		"source":      redirect.Source,
-		"target":      redirect.Target,
-		"status_code": redirect.StatusCode,
-		"created_at":  redirect.CreatedAt.Time.Format(time.RFC3339),
-		"updated_at":  redirect.UpdatedAt.Time.Format(time.RFC3339),
+		"id":             redirect.ID,
+		"site_id":        redirect.SiteID,
+		"source":         redirect.Source,
+		"target":         redirect.Target,
+		"status_code":    redirect.StatusCode,
+		"source_type":    redirect.SourceType,
+		"target_site_id": redirect.TargetSiteID,
+		"priority":       redirect.Priority,
+		"is_regex":       redirect.IsRegex,
+		"passthrough":    redirect.Passthrough,
+		"active":         redirect.Active,
+		"expires_at":     expiresAt,
+		"created_at":     redirect.CreatedAt.Time.Format(time.RFC3339),
+		"updated_at":     redirect.UpdatedAt.Time.Format(time.RFC3339),
 	}
 }
 
@@ -47,52 +63,121 @@ func apiListRedirects(state *service.AppState) http.HandlerFunc {
 	}
 }
 
-// redirectBody is the shared create/update payload.
+// redirectBody is the shared create/update payload (Pimcore parity:
+// source types, cross-site target, priority, regex, passthrough,
+// active flag, expiry).
 type redirectBody struct {
-	SiteID     *int64 `json:"site_id"`
-	Source     string `json:"source"`
-	Target     string `json:"target"`
-	StatusCode int    `json:"status_code"`
+	SiteID       *int64  `json:"site_id"`
+	Source       string  `json:"source"`
+	Target       string  `json:"target"`
+	StatusCode   int     `json:"status_code"`
+	SourceType   string  `json:"source_type"`
+	TargetSiteID *int64  `json:"target_site_id"`
+	Priority     int     `json:"priority"`
+	IsRegex      bool    `json:"is_regex"`
+	Passthrough  bool    `json:"passthrough"`
+	Active       *bool   `json:"active"`
+	ExpiresAt    *string `json:"expires_at"`
 }
 
 // isLocalRedirectTarget reports whether a redirect target stays on
-// this site: an absolute local path only — no scheme, no host, no
-// protocol-relative "//", no backslash/control trickery. Anything
-// else would turn the public redirect into an open redirect.
+// this site: an absolute local path or an absolute http(s) URL — no
+// scheme-less host, no protocol-relative "//", no backslash/control
+// trickery. Anything else would turn the public redirect into an
+// open redirect.
 func isLocalRedirectTarget(target string) bool {
-	if target == "" || target[0] != '/' || strings.HasPrefix(target, "//") {
+	if target == "" || strings.ContainsAny(target, "\\\r\n") {
 		return false
 	}
-	if strings.ContainsAny(target, "\\\r\n") {
-		return false
+	if target[0] == '/' {
+		return !strings.HasPrefix(target, "//")
 	}
 	parsed, err := url.Parse(target)
-	return err == nil && parsed.Scheme == "" && parsed.Host == ""
+	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
 
-// validRedirectBody validates source/target/status; answers with a
-// writeAPIError and false when invalid.
-func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite bool) bool {
+// validRedirectBody validates the payload; answers with a
+// writeAPIError and false when invalid. requireSite forces a
+// site-scoped source (used by the import); allowAuto keeps the
+// system-reserved type when an existing auto row is edited.
+func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite bool, allowAuto bool) bool {
 	if body.Source == "" || body.Target == "" {
 		writeAPIError(w, http.StatusBadRequest, "bad_request", "source und target sind erforderlich.", nil)
 		return false
 	}
 	if !isLocalRedirectTarget(body.Target) {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "target muss ein lokaler Pfad sein (beginnend mit /).", nil)
+		writeAPIError(w, http.StatusBadRequest, "bad_request", "target muss ein lokaler Pfad (beginnend mit /) oder eine absolute http(s)-URL sein.", nil)
 		return false
 	}
-	if requireSite || body.Source[0] != '/' {
+	if !body.IsRegex && (requireSite || body.Source[0] != '/') {
 		writeAPIError(w, http.StatusBadRequest, "bad_request", "source muss mit / beginnen.", nil)
+		return false
+	}
+	if body.SourceType == "" {
+		body.SourceType = "path"
+	}
+	// The auto type is reserved for entries the system creates on
+	// document moves; editing an existing auto row keeps the type
+	// (allowAuto), new rows never get it.
+	if body.SourceType != "path" && body.SourceType != "uri" && !(allowAuto && body.SourceType == "auto") {
+		writeAPIError(w, http.StatusBadRequest, "bad_request", "source_type muss path oder uri sein.", nil)
 		return false
 	}
 	if body.StatusCode == 0 {
 		body.StatusCode = 301
 	}
-	if body.StatusCode != 301 && body.StatusCode != 302 {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "status_code muss 301 oder 302 sein.", nil)
+	if body.StatusCode != 301 && body.StatusCode != 302 && body.StatusCode != 303 &&
+		body.StatusCode != 307 && body.StatusCode != 308 {
+		writeAPIError(w, http.StatusBadRequest, "bad_request", "status_code muss 301, 302, 303, 307 oder 308 sein.", nil)
 		return false
 	}
+	if body.Priority == 0 {
+		body.Priority = 1
+	}
+	if body.ExpiresAt != nil && *body.ExpiresAt != "" {
+		if _, err := time.Parse(time.RFC3339, *body.ExpiresAt); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "expires_at muss RFC3339 sein.", nil)
+			return false
+		}
+	} else {
+		body.ExpiresAt = nil
+	}
 	return true
+}
+
+// redirectInput turns a validated body into the store input; the
+// defaults live here (validRedirectBody only checks).
+func redirectInput(body redirectBody) store.RedirectInput {
+	sourceType := body.SourceType
+	if sourceType == "" {
+		sourceType = "path"
+	}
+	statusCode := body.StatusCode
+	if statusCode == 0 {
+		statusCode = 301
+	}
+	priority := body.Priority
+	if priority == 0 {
+		priority = 1
+	}
+	input := store.RedirectInput{
+		SiteID:       body.SiteID,
+		Source:       body.Source,
+		Target:       body.Target,
+		StatusCode:   statusCode,
+		SourceType:   sourceType,
+		TargetSiteID: body.TargetSiteID,
+		Priority:     priority,
+		IsRegex:      body.IsRegex,
+		Passthrough:  body.Passthrough,
+		Active:       body.Active == nil || *body.Active,
+	}
+	if body.ExpiresAt != nil {
+		if expiry, err := time.Parse(time.RFC3339, *body.ExpiresAt); err == nil {
+			input.ExpiresAt = &expiry
+		}
+	}
+	return input
 }
 
 // apiCreateRedirect validates and stores a new redirect.
@@ -111,10 +196,10 @@ func apiCreateRedirect(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
-		if !validRedirectBody(w, body, false) {
+		if !validRedirectBody(w, body, false, false) {
 			return
 		}
-		created, err := state.Redirects.Create(r.Context(), body.SiteID, body.Source, body.Target, body.StatusCode)
+		created, err := state.Redirects.Create(r.Context(), redirectInput(body))
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -143,10 +228,10 @@ func apiUpdateRedirect(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
-		if !validRedirectBody(w, body, false) {
+		if !validRedirectBody(w, body, false, true) {
 			return
 		}
-		updated, err := state.Redirects.Update(r.Context(), id, body.Source, body.Target, body.StatusCode)
+		updated, err := state.Redirects.Update(r.Context(), id, redirectInput(body))
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -184,4 +269,192 @@ func registerRedirectRoutes(api chi.Router, state *service.AppState) {
 	api.Post("/redirects", apiWithCSRF(state, apiCreateRedirect(state)))
 	api.Put("/redirects/{id}", apiWithCSRF(state, apiUpdateRedirect(state)))
 	api.Delete("/redirects/{id}", apiWithCSRF(state, apiDeleteRedirect(state)))
+	api.Get("/redirects/export", apiExportRedirects(state))
+	api.Post("/redirects/import", apiWithCSRF(state, apiImportRedirects(state)))
+	api.Post("/redirects/cleanup", apiWithCSRF(state, apiCleanupRedirects(state)))
+	registerSchemaIORoutes(api, state)
+	registerWebsiteSettingRoutes(api, state)
+}
+
+// redirectCSVHeader mirrors the Pimcore export columns.
+var redirectCSVHeader = []string{
+	"id", "site_id", "source", "target", "status_code", "source_type",
+	"target_site_id", "priority", "is_regex", "passthrough", "active", "expires_at",
+}
+
+// apiExportRedirects streams every redirect as CSV.
+func apiExportRedirects(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, _, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		rows, err := state.Redirects.List(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", "attachment; filename=redirects.csv")
+		writer := csv.NewWriter(w)
+		_ = writer.Write(redirectCSVHeader)
+		for index := range rows {
+			row := &rows[index]
+			_ = writer.Write([]string{
+				strconv.FormatInt(row.ID, 10),
+				idColumn(row.SiteID),
+				row.Source,
+				row.Target,
+				strconv.Itoa(int(row.StatusCode)),
+				row.SourceType,
+				idColumn(row.TargetSiteID),
+				strconv.Itoa(int(row.Priority)),
+				boolColumn(row.IsRegex),
+				boolColumn(row.Passthrough),
+				boolColumn(row.Active),
+				timeColumn(row.ExpiresAt),
+			})
+		}
+		writer.Flush()
+	}
+}
+
+// apiImportRedirects reads the CSV dialect: rows with an id update
+// that row (when still free), rows without create new ones.
+func apiImportRedirects(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.HasPermission(service.PermissionSettingsManage) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
+		reader := csv.NewReader(r.Body)
+		reader.FieldsPerRecord = len(redirectCSVHeader)
+		header, err := reader.Read()
+		if err != nil || len(header) == 0 || header[0] != "id" {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "CSV nicht lesbar (Spalten prüfen).", nil)
+			return
+		}
+		imported, skipped := 0, 0
+		for {
+			record, err := reader.Read()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				writeAPIError(w, http.StatusBadRequest, "bad_request", fmt.Sprintf("CSV-Zeile %d unlesbar.", imported+skipped+1), nil)
+				return
+			}
+			body, rowID, parseErr := redirectFromCSV(record)
+			if parseErr != nil {
+				skipped++
+				continue
+			}
+			if !validRedirectBody(w, body, false, rowID > 0) {
+				return
+			}
+			if _, _, err := state.Redirects.Import(r.Context(), redirectInput(body), rowID); err != nil {
+				skipped++
+				continue
+			}
+			imported++
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"imported": imported, "skipped": skipped})
+	}
+}
+
+// apiCleanupRedirects deletes active redirects past their expiry.
+func apiCleanupRedirects(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.HasPermission(service.PermissionSettingsManage) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			return
+		}
+		removed, err := state.Redirects.DeleteExpired(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"removed": removed})
+	}
+}
+
+// redirectFromCSV parses one record into a body + explicit id (0 when
+// the id column is empty → create).
+func redirectFromCSV(record []string) (redirectBody, int64, error) {
+	id := int64(0)
+	if record[0] != "" {
+		parsed, err := strconv.ParseInt(record[0], 10, 64)
+		if err != nil {
+			return redirectBody{}, 0, err
+		}
+		id = parsed
+	}
+	intAt := func(index int) int {
+		value, _ := strconv.Atoi(strings.TrimSpace(record[index]))
+		return value
+	}
+	boolAt := func(index int) bool {
+		value := strings.TrimSpace(record[index])
+		return strings.EqualFold(value, "true") || value == "1"
+	}
+	body := redirectBody{
+		Source:      strings.TrimSpace(record[2]),
+		Target:      strings.TrimSpace(record[3]),
+		StatusCode:  intAt(4),
+		SourceType:  strings.TrimSpace(record[5]),
+		Priority:    intAt(7),
+		IsRegex:     boolAt(8),
+		Passthrough: boolAt(9),
+		Active:      &[]bool{boolAt(10)}[0],
+	}
+	if record[1] != "" {
+		if siteID, err := strconv.ParseInt(record[1], 10, 64); err == nil && siteID > 0 {
+			body.SiteID = &siteID
+		}
+	}
+	if record[6] != "" {
+		if targetSiteID, err := strconv.ParseInt(record[6], 10, 64); err == nil && targetSiteID > 0 {
+			body.TargetSiteID = &targetSiteID
+		}
+	}
+	if record[11] != "" {
+		if _, err := time.Parse(time.RFC3339, strings.TrimSpace(record[11])); err == nil {
+			expiry := strings.TrimSpace(record[11])
+			body.ExpiresAt = &expiry
+		}
+	}
+	return body, id, nil
+}
+
+// idColumn renders an optional id for the CSV.
+func idColumn(value *int64) string {
+	if value == nil {
+		return ""
+	}
+	return strconv.FormatInt(*value, 10)
+}
+
+// boolColumn renders a boolean for the CSV.
+func boolColumn(value bool) string {
+	if value {
+		return "true"
+	}
+	return "false"
+}
+
+// timeColumn renders an optional timestamp for the CSV.
+func timeColumn(value pgtype.Timestamptz) string {
+	if !value.Valid {
+		return ""
+	}
+	return value.Time.UTC().Format(time.RFC3339)
 }

@@ -36,6 +36,21 @@ func apiClearCache(state *service.AppState, themes *render.ThemeResolver) http.H
 			respondError(w, r, err)
 			return
 		}
+		// Cache clear is the editor's "refresh everything" button:
+		// brick and editable definitions reload here too, not only
+		// at startup (the dedicated /extensions/reload stays).
+		if state.Bricks != nil {
+			if err := state.Bricks.Reload(state.Config.BricksDir); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
+		if state.Editables != nil {
+			if err := state.Editables.Reload(state.Config.EditablesDir); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }
