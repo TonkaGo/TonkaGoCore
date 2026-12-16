@@ -124,6 +124,23 @@ func WithPageFormController(template string, controller site.PageController, for
 	}
 }
 
+// WithSitePageController registers read-only page data for a template
+// of one site only (the site key as in the sites table); other sites
+// fall back to a global registration for the same template.
+func WithSitePageController(siteKey, template string, controller site.PageController) RunOption {
+	return func(options *runOptions) {
+		options.controllers = append(options.controllers, site.Registration{SiteKey: siteKey, Template: template, Controller: controller})
+	}
+}
+
+// WithSitePageFormController registers page rendering and a protected
+// POST handler for one site only; see WithSitePageController.
+func WithSitePageFormController(siteKey, template string, controller site.PageController, form site.FormController) RunOption {
+	return func(options *runOptions) {
+		options.controllers = append(options.controllers, site.Registration{SiteKey: siteKey, Template: template, Controller: controller, Form: form})
+	}
+}
+
 // WithTemplateFuncs registers project-owned template functions and
 // filters for the site templates (used like Twig helpers:
 // {{ .Title | shout }} or {{ shout .Title }}). Custom entries win

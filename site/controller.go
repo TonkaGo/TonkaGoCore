@@ -14,9 +14,13 @@ type PageRequest struct {
 	DocumentID int64
 	Path       string
 	Language   string
-	Preview    bool
-	Query      url.Values
-	Objects    ObjectReader
+	// SiteKey is the key of the site being rendered ("" when the
+	// render has no site context); site-scoped registrations match
+	// on it, global ones serve every other site.
+	SiteKey string
+	Preview bool
+	Query   url.Values
+	Objects ObjectReader
 	// Editables holds the decoded editable data of the rendered
 	// document by name (JSON numbers preserved; areas included as
 	// their decoded maps).
@@ -61,10 +65,12 @@ type FormRequest struct {
 	Path        string
 	RequestPath string
 	Language    string
-	Values      url.Values
-	Objects     FormObjects
-	Email       EmailSender
-	Newsletter  NewsletterSubscriber
+	// SiteKey mirrors PageRequest.SiteKey.
+	SiteKey    string
+	Values     url.Values
+	Objects    FormObjects
+	Email      EmailSender
+	Newsletter NewsletterSubscriber
 	// Editables and Bricks carry the page's configured values (see
 	// PageRequest) so form logic can branch on them.
 	Editables map[string]any
@@ -99,35 +105,63 @@ type FormResult struct {
 type FormController func(context.Context, FormRequest) (FormResult, error)
 
 type Registration struct {
+	// SiteKey scopes the registration to one site ("" = all sites).
+	SiteKey    string
 	Template   string
 	Controller PageController
 	Form       FormController
 }
 
-// Registry is an immutable mapping from page templates to controllers.
+// registryKey identifies one registration scope: a site key (""
+// for the global registration) plus a page template.
+type registryKey struct {
+	site     string
+	template string
+}
+
+// Registry is an immutable mapping from page templates (optionally
+// scoped per site) to controllers. Site-scoped registrations win
+// over the global registration for the same template.
 type Registry struct {
-	controllers map[string]PageController
-	forms       map[string]FormController
+	controllers map[registryKey]PageController
+	forms       map[registryKey]FormController
 }
 
 func NewRegistry(registrations []Registration) (*Registry, error) {
-	controllers := make(map[string]PageController, len(registrations))
-	forms := make(map[string]FormController)
+	controllers := make(map[registryKey]PageController, len(registrations))
+	forms := make(map[registryKey]FormController)
 	for _, entry := range registrations {
+		siteKey := strings.TrimSpace(entry.SiteKey)
+		if !validRegistrationSiteKey(siteKey) {
+			return nil, fmt.Errorf("invalid page controller site key %q", entry.SiteKey)
+		}
 		if !strings.HasPrefix(entry.Template, "site/pages/") ||
 			path.Clean(entry.Template) != entry.Template ||
 			!strings.HasSuffix(entry.Template, ".html") || entry.Controller == nil {
 			return nil, fmt.Errorf("invalid page controller registration for %q", entry.Template)
 		}
-		if _, exists := controllers[entry.Template]; exists {
-			return nil, fmt.Errorf("duplicate page controller registration for %q", entry.Template)
+		key := registryKey{site: siteKey, template: entry.Template}
+		if _, exists := controllers[key]; exists {
+			return nil, fmt.Errorf("duplicate page controller registration for site %q template %q", siteKey, entry.Template)
 		}
-		controllers[entry.Template] = entry.Controller
+		controllers[key] = entry.Controller
 		if entry.Form != nil {
-			forms[entry.Template] = entry.Form
+			forms[key] = entry.Form
 		}
 	}
 	return &Registry{controllers: controllers, forms: forms}, nil
+}
+
+// validRegistrationSiteKey reports whether a registration site key
+// is a plain key segment (no path separators or traversal).
+func validRegistrationSiteKey(key string) bool {
+	if key == "" {
+		return true
+	}
+	if strings.ContainsAny(key, "/\\") || key == "." || key == ".." {
+		return false
+	}
+	return path.Clean(key) == key
 }
 
 func (r *Registry) HasControllers() bool {
@@ -135,7 +169,14 @@ func (r *Registry) HasControllers() bool {
 }
 
 func (r *Registry) HasForm(template string) bool {
-	return r != nil && r.forms[template] != nil
+	return r.HasFormFor("", template)
+}
+
+// HasFormFor reports whether a form controller exists for the
+// template on the site (site-scoped registration first, then the
+// global one).
+func (r *Registry) HasFormFor(siteKey, template string) bool {
+	return r.formFor(siteKey, template) != nil
 }
 
 func (r *Registry) HasForms() bool {
@@ -143,10 +184,17 @@ func (r *Registry) HasForms() bool {
 }
 
 func (r *Registry) ExecuteForm(ctx context.Context, template string, request FormRequest) (FormResult, error) {
-	if !r.HasForm(template) {
+	return r.ExecuteFormFor(ctx, "", template, request)
+}
+
+// ExecuteFormFor runs the form controller for the site (falling back
+// to the global registration).
+func (r *Registry) ExecuteFormFor(ctx context.Context, siteKey, template string, request FormRequest) (FormResult, error) {
+	form := r.formFor(siteKey, template)
+	if form == nil {
 		return FormResult{}, fmt.Errorf("no form controller for %s", template)
 	}
-	result, err := r.forms[template](ctx, request)
+	result, err := form(ctx, request)
 	if err != nil {
 		return FormResult{}, fmt.Errorf("form controller %s: %w", template, err)
 	}
@@ -154,10 +202,14 @@ func (r *Registry) ExecuteForm(ctx context.Context, template string, request For
 }
 
 func (r *Registry) Execute(ctx context.Context, template string, request PageRequest) (map[string]any, error) {
-	if r == nil {
-		return nil, nil
-	}
-	controller := r.controllers[template]
+	return r.ExecuteFor(ctx, "", template, request)
+}
+
+// ExecuteFor runs the page controller for the site (falling back to
+// the global registration). Without any registration it returns nil
+// data without an error, like Execute.
+func (r *Registry) ExecuteFor(ctx context.Context, siteKey, template string, request PageRequest) (map[string]any, error) {
+	controller := r.controllerFor(siteKey, template)
 	if controller == nil {
 		return nil, nil
 	}
@@ -166,4 +218,30 @@ func (r *Registry) Execute(ctx context.Context, template string, request PageReq
 		return nil, fmt.Errorf("page controller %s: %w", template, err)
 	}
 	return result, nil
+}
+
+func (r *Registry) controllerFor(siteKey, template string) PageController {
+	if r == nil {
+		return nil
+	}
+	if controller := r.controllers[registryKey{site: strings.TrimSpace(siteKey), template: template}]; controller != nil {
+		return controller
+	}
+	if strings.TrimSpace(siteKey) != "" {
+		return r.controllers[registryKey{template: template}]
+	}
+	return nil
+}
+
+func (r *Registry) formFor(siteKey, template string) FormController {
+	if r == nil {
+		return nil
+	}
+	if form := r.forms[registryKey{site: strings.TrimSpace(siteKey), template: template}]; form != nil {
+		return form
+	}
+	if strings.TrimSpace(siteKey) != "" {
+		return r.forms[registryKey{template: template}]
+	}
+	return nil
 }
