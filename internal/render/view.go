@@ -35,6 +35,7 @@ type DocumentView struct {
 	assetFolderAssets    func(context.Context, int64, bool, string) ([]core.Asset, error)
 	propertyResolver     propertyResolver
 	responsiveSources    func(context.Context, string, string) (AssetSources, error)
+	layoutAssets         LayoutAssetLookup
 	videoThumbSources    func(context.Context, int64, string) ([]VideoSource, string, error)
 	assetLookup          func(context.Context, int64) (*core.Asset, error)
 	assetByPathLookup    func(context.Context, string) (*core.Asset, error)

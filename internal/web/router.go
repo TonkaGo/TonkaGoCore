@@ -48,6 +48,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
 	mux.Get("/video-thumb/{config}/{asset_id}", renderer.videoThumbnail)
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
+	mux.Get("/static/*", renderer.staticFiles)
 	mux.Get("/brick-assets/{brick_type}/{file}", renderer.brickAsset)
 	mux.Get("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
 	mux.Post("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
@@ -904,6 +905,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		return "", fmt.Errorf("site navigation: %w", err)
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+	view.SetLayoutAssets(s.layoutAssets(themeSiteKey(site)))
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
 	// path()/url() for templates: the URL service resolves ids with
