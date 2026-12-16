@@ -107,8 +107,8 @@ same relative paths (e.g. `sites/shop/site/layout.html`). Resolution
 per site is: the site theme file wins, otherwise the default theme
 file applies. Sites without a `sites/<key>` directory (and single-site
 installs) use the default theme unchanged. Page/form controllers can
-be scoped to one site the same way (`tonkago.WithSitePageController` /
-`tonkago.WithSitePageFormController` in project code, keyed by the
+be scoped to one site the same way (`tonkago.WithSiteDocumentController` /
+`tonkago.WithSiteDocumentFormController` in project code, keyed by the
 site key from the sites table); unscoped registrations serve every
 site. Project code usually groups registrations per template area in
 its own controller folders (`controllers/<area>/`, multisite projects
@@ -119,9 +119,10 @@ the registry merges per site + template). A registration can also fix
 the rendered view and layout (`tonkago.WithView(...)` /
 `tonkago.WithLayout(...)` options, or the `View`/`Layout` fields of
 `site.Registration`) and fixed parameters (`tonkago.WithParams(...)`,
-handed to the controller as `PageRequest.Params` /
-`FormRequest.Params`); site-scoped values win over global ones, while
-runtime query/form values stay separate. The template listing endpoints (`/document-templates`,
+handed to the controller as `DocumentRequest.Params` /
+`DocumentFormRequest.Params`); site-scoped values win over global ones, while
+runtime query/form values stay separate. The former `WithPage…` /
+`Page…` spellings remain available as aliases. The template listing endpoints (`/document-templates`,
 `/email-templates`, document areas) accept an optional `?site_id=` to
 resolve against that site's theme.
 

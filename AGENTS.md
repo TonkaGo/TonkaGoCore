@@ -14,6 +14,19 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Umbenennung Page→Document (diese Sitzung):** Die öffentliche
+  Controller-API heißt jetzt `Document*` (`site.DocumentController`,
+  `site.DocumentRequest`, `site.DocumentFormController`,
+  `site.DocumentFormRequest`, `tonkago.WithDocumentController` /
+  `WithDocumentFormController` / `WithSiteDocumentController` /
+  `WithSiteDocumentFormController`, `DocumentControllerOption`);
+  alle Altnamen bleiben als Typ-Aliase bzw. Wrapper erhalten —
+  Skeleton und Shop kompilieren unverändert gegen die Altnamen
+  (per Build verifiziert). Intern umbenannt: `AppState.PageControllers`
+  → `DocumentControllers`, `pageTemplate()` → `documentTemplate()`.
+  Bewusst stabil bleiben die DB-Typwerte (`page`), die
+  Template-Pfade (`site/pages/…`) und `DocumentTypePage` — keine
+  Breaking Changes für bestehende Projekte/Themes.
 - **Feste View + Parameter für Template-Controller (diese
   Sitzung):** Registrierungen können jetzt eine feste View und ein
   festes Layout angeben (`Registration.View`/`Layout`, bequem per

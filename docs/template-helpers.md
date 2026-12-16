@@ -198,26 +198,26 @@ targets dropped), `Text`, `Title`, `Target` (the link window, e.g.
 wrapped in the resolved anchor; in editmode the plain image
 marker). Both are available on brick views as well.
 
-## Page controllers (project-owned)
+## Document controllers (project-owned)
 
 Controllers provide data and protected form handling per page
 template, registered in the project binary:
 
 ```go
 tonkago.Run(os.Args[1:], os.Stdout,
-    tonkago.WithPageController("site/pages/home.html",
-        func(ctx context.Context, req site.PageRequest) (map[string]any, error) {
+    tonkago.WithDocumentController("site/pages/home.html",
+        func(ctx context.Context, req site.DocumentRequest) (map[string]any, error) {
             return map[string]any{"Teaser": "..."}, nil
         }),
-    tonkago.WithPageFormController("site/pages/contact.html",
+    tonkago.WithDocumentFormController("site/pages/contact.html",
         pageController, formController),
 )
 ```
 
-- `PageController` runs read-only (also in previews) and its result
+- `DocumentController` runs read-only (also in previews) and its result
   map is available under `.Controller`.
-- `FormController` runs only after the public POST protections
-  (CSRF, rate limit) succeeded and receives a `FormRequest` with the
+- `DocumentFormController` runs only after the public POST protections
+  (CSRF, rate limit) succeeded and receives a `DocumentFormRequest` with the
   submitted values plus system-identity object/e-mail/newsletter
   helpers (create/publish objects, send mail, manage consents —
   see the `site` package contract). It returns field errors for
