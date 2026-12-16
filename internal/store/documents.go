@@ -427,8 +427,33 @@ func (r *Documents) ReplaceEditablesLive(ctx context.Context, documentID int64, 
 				return mapError(err)
 			}
 		}
-		return nil
+		return replaceContentReferences(ctx, queries, documentID, contentScopeLive, editables)
 	})
+}
+
+const (
+	contentScopeLive  = "live"
+	contentScopeDraft = "draft"
+)
+
+// replaceContentReferences re-indexes the internal links of one scope
+// of a document (see core.ExtractContentReferences).
+func replaceContentReferences(ctx context.Context, queries *sqlc.Queries, documentID int64, scope string, editables []core.DocumentEditable) error {
+	if err := queries.DeleteContentReferences(ctx, sqlc.DeleteContentReferencesParams{DocumentID: documentID, Scope: scope}); err != nil {
+		return mapError(err)
+	}
+	for _, ref := range core.ExtractContentReferences(editables) {
+		if err := queries.InsertContentReference(ctx, sqlc.InsertContentReferenceParams{
+			DocumentID: documentID,
+			Scope:      scope,
+			FieldName:  ref.FieldName,
+			TargetType: ref.TargetType,
+			TargetID:   ref.TargetID,
+		}); err != nil {
+			return mapError(err)
+		}
+	}
+	return nil
 }
 
 // ListEditablesLive returns the published editables of a document.
@@ -466,7 +491,7 @@ func (r *Documents) SaveEditablesDraft(ctx context.Context, documentID int64, ed
 				return mapError(err)
 			}
 		}
-		return nil
+		return replaceContentReferences(ctx, queries, documentID, contentScopeDraft, editables)
 	})
 }
 
@@ -607,7 +632,10 @@ func (r *Documents) ListEditablesDraft(ctx context.Context, documentID int64) ([
 // ClearEditablesDraft discards the working draft (after publish).
 func (r *Documents) ClearEditablesDraft(ctx context.Context, documentID int64) error {
 	return r.withEditablesLock(ctx, documentID, nil, func(queries *sqlc.Queries) error {
-		return mapError(queries.ClearDocumentEditablesDraft(ctx, documentID))
+		if err := queries.ClearDocumentEditablesDraft(ctx, documentID); err != nil {
+			return mapError(err)
+		}
+		return replaceContentReferences(ctx, queries, documentID, contentScopeDraft, nil)
 	})
 }
 
