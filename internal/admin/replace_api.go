@@ -39,6 +39,7 @@ func apiReplaceAsset(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followVideoProbe(r.Context(), state, true, id)
 		followVideoThumbnails(r.Context(), state, userID, id)
 		followThumbnails(r.Context(), state, id)
 		writeJSON(w, http.StatusOK, assetMap(updated))

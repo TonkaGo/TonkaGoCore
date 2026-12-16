@@ -76,6 +76,45 @@ func apiRebuildThumbnails(state *service.AppState) http.HandlerFunc {
 		}
 		followAllThumbnails(r.Context(), state)
 		followAllVideoThumbnails(r.Context(), state, userID)
+		followAllVideoProbe(r.Context(), state)
 		writeJSON(w, http.StatusAccepted, map[string]any{"status": "queued"})
 	}
+}
+
+// followVideoProbe reads dimensions and duration of the given videos in the
+// background. force re-reads values that are already stored (replaced or
+// restored files).
+func followVideoProbe(ctx context.Context, state *service.AppState, force bool, assetIDs ...int64) {
+	if len(assetIDs) == 0 {
+		return
+	}
+	job := context.WithoutCancel(ctx)
+	go func() {
+		jobCtx, cancel := context.WithTimeout(job, 30*time.Minute)
+		defer cancel()
+		for _, id := range assetIDs {
+			if err := state.Assets.ProbeVideoMetadata(jobCtx, id, force); err != nil {
+				slog.ErrorContext(jobCtx, "probe video metadata failed", "asset_id", id, "error", err)
+			}
+		}
+	}()
+}
+
+// followAllVideoProbe fills in missing dimensions and durations of every video.
+func followAllVideoProbe(ctx context.Context, state *service.AppState) {
+	job := context.WithoutCancel(ctx)
+	go func() {
+		ids, err := state.Assets.AllAssetIDs(job)
+		if err != nil {
+			slog.ErrorContext(job, "list assets for video probe failed", "error", err)
+			return
+		}
+		jobCtx, cancel := context.WithTimeout(job, 30*time.Minute)
+		defer cancel()
+		for _, id := range ids {
+			if err := state.Assets.ProbeVideoMetadata(jobCtx, id, false); err != nil {
+				slog.ErrorContext(jobCtx, "probe video metadata failed", "asset_id", id, "error", err)
+			}
+		}
+	}()
 }

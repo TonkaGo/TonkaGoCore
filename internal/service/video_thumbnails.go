@@ -646,12 +646,7 @@ func (s *VideoThumbnailService) renderVariant(ctx context.Context, req renderReq
 		if err != nil {
 			return fail(err)
 		}
-		scale := spec.highResolution
-		if scale == 0 {
-			scale = 1
-		}
-		width = int(float64(info.Width) * scale)
-		height = int(float64(info.Height) * scale)
+		width, height = videoTargetSize(info.Width, info.Height, spec.width, spec.height, spec.highResolution)
 	}
 
 	// ffmpeg derives the output format from the file extension, so

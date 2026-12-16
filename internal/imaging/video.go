@@ -59,6 +59,22 @@ func ProbeVideo(ctx context.Context, inputPath string) (VideoInfo, error) {
 	return VideoInfo{Width: width, Height: height}, nil
 }
 
+// ProbeDuration returns the playing time of a video in seconds (ffprobe).
+func ProbeDuration(ctx context.Context, inputPath string) (float64, error) {
+	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error",
+		"-show_entries", "format=duration",
+		"-of", "csv=p=0", inputPath)
+	out, err := cmd.Output()
+	if err != nil {
+		return 0, fmt.Errorf("imaging: probe duration %q: %w", filepath.Base(inputPath), err)
+	}
+	seconds, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
+	if err != nil || seconds < 0 {
+		return 0, fmt.Errorf("imaging: probe duration %q: invalid value", filepath.Base(inputPath))
+	}
+	return seconds, nil
+}
+
 // ExtractVideoFrame extracts a single frame from a video file at the given
 // time offset (in seconds) using ffmpeg. The frame is returned as JPEG bytes.
 func ExtractVideoFrame(ctx context.Context, inputPath string, frameTime float64) ([]byte, error) {

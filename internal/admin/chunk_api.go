@@ -228,6 +228,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		}
 		followVideoThumbnails(r.Context(), state, userID, asset.ID)
 		followThumbnails(r.Context(), state, asset.ID)
+		followVideoProbe(r.Context(), state, true, asset.ID)
 		writeJSON(w, http.StatusCreated, assetMap(asset))
 	}
 }
