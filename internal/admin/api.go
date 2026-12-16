@@ -177,7 +177,7 @@ func accessAllowsClass(access core.UserAccess, class core.ObjectClass) bool {
 // Router builds the JSON API routes under /admin/api/v1. They share the
 // session middleware with the legacy HTML routes until the studio pages
 // are retired.
-func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugins ...PluginRegistration) chi.Router {
+func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ...PluginRegistration) chi.Router {
 	api := chi.NewRouter()
 	api.Get("/plugins", func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
@@ -215,7 +215,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	registerSelectOptionRoutes(api, state)
 	registerQuantityValueRoutes(api, state)
 	registerElementExtrasRoutes(api, state)
-	registerTemplateRoutes(api, state, templates)
+	registerTemplateRoutes(api, state, themes)
 	registerRecycleRoutes(api, state)
 	registerZipRoutes(api, state)
 	registerRoleRoutes(api, state, plugins...)
@@ -257,7 +257,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Post("/extensions/reload", apiWithCSRF(state, apiReloadExtensions(state)))
 	api.Post("/documents", apiWithCSRF(state, apiCreateDocument(state)))
 	api.Get("/documents/{id}", apiGetDocument(state))
-	api.Get("/documents/{id}/preview", apiDocumentPreview(state, templates))
+	api.Get("/documents/{id}/preview", apiDocumentPreview(state, themes))
 	api.Post("/documents/{id}/brick-preview", apiWithCSRF(state, apiBrickPreview(state)))
 	api.Put("/documents/{id}/settings", apiWithCSRF(state, apiUpdateDocumentSettings(state)))
 	api.Post("/documents/{id}/publish", apiWithCSRF(state, apiPublishDocument(state)))
@@ -267,7 +267,7 @@ func apiRouter(state *service.AppState, templates *render.TemplateEngine, plugin
 	api.Get("/documents/{id}/draft", apiGetDocumentDraft(state))
 	api.Delete("/documents/{id}/draft", apiWithCSRF(state, apiDeleteDocumentDraft(state)))
 	api.Get("/documents/{id}/versions", apiDocumentVersions(state))
-	api.Get("/documents/{id}/versions/{version}/preview", apiDocumentVersionPreview(state, templates))
+	api.Get("/documents/{id}/versions/{version}/preview", apiDocumentVersionPreview(state, themes))
 	api.Post("/documents/{id}/versions/{version}/publish", apiWithCSRF(state, apiPublishDocumentVersion(state)))
 	api.Post("/documents/{id}/restore", apiWithCSRF(state, apiRestoreDocumentVersion(state)))
 	api.Post("/documents/{id}/convert", apiWithCSRF(state, apiConvertDocument(state)))

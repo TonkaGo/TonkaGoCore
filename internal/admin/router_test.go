@@ -107,7 +107,7 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 	state.Dependencies.SetObjectService(objects)
 	state.Dependencies.SetTreeServices(documents, assets)
 	objects.SetCollectionStore(store.NewFieldCollections(db.Queries()))
-	return admin.Router(state, templates), auth, db, state
+	return admin.Router(state, render.NewThemeResolverFromEngine(templates)), auth, db, state
 }
 
 // Without a dist directory every /admin page (including /admin and

@@ -477,8 +477,8 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		}
 	}
 
-	templates, err := render.LoadTemplateEngine(nil, config.ThemesDir, render.WithFuncs(templateFuncs))
-	if err != nil {
+	themes := render.NewThemeResolver(nil, config.ThemesDir, render.WithFuncs(templateFuncs))
+	if _, err := themes.Default(); err != nil {
 		return fmt.Errorf("loading templates: %w", err)
 	}
 	wysiwygStyles, err := service.LoadWysiwygStyles(config.ThemesDir)
@@ -772,6 +772,14 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	// database, the body rendered through the site email theme.
 	state.Mails = service.NewMailService(config, mail.NewSender(), store.NewEmailLogs(queries),
 		func(ctx context.Context, document *core.Document, editables []core.DocumentEditable, bodyHTML string, data map[string]any) (string, error) {
+			siteKey, siteErr := state.Documents.SiteKey(ctx, document.SiteID)
+			if siteErr != nil {
+				return "", siteErr
+			}
+			templates, themeErr := themes.Engine(siteKey)
+			if themeErr != nil {
+				return "", themeErr
+			}
 			if strings.HasPrefix(document.Template, "site/emails/") {
 				view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables,
 					func(id, _ string) string { return "/asset/" + id }, false, state.Objects)
@@ -940,7 +948,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	// centrally in registerCoreJobs (app_corejobs.go).
 
 	root := http.NewServeMux()
-	webRouter := web.Router(state, templates)
+	webRouter := web.Router(state, themes)
 	pluginRegistrations := make([]admin.PluginRegistration, 0, len(bundles))
 	bundlePermissions := make(map[string][]string, len(bundles))
 	var bundleWorkers []bundle.Worker
@@ -1001,7 +1009,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		}
 	}
 	state.BundlePermissions = bundlePermissions
-	adminRouter := admin.Router(state, templates, pluginRegistrations...)
+	adminRouter := admin.Router(state, themes, pluginRegistrations...)
 	root.Handle("/admin", adminRouter)
 	root.Handle("/admin/", adminRouter)
 	root.Handle("/", webRouter)

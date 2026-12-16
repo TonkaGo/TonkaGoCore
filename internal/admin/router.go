@@ -59,9 +59,9 @@ const (
 
 // Router builds the admin routes wrapped in the session middleware: the
 // JSON API and the built SPA for every /admin path.
-func Router(state *service.AppState, templates *render.TemplateEngine, plugins ...PluginRegistration) http.Handler {
+func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...PluginRegistration) http.Handler {
 	mux := chi.NewRouter()
-	mux.Mount("/admin/api/v1", WithCORS(state)(apiRouter(state, templates, plugins...)))
+	mux.Mount("/admin/api/v1", WithCORS(state)(apiRouter(state, themes, plugins...)))
 	for _, plugin := range plugins {
 		if plugin.Handler == nil || plugin.Key == "" {
 			continue

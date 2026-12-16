@@ -5,6 +5,7 @@ package admin
 import (
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
@@ -312,7 +313,16 @@ func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
 			// Templates outside the hardcoded registry (custom
 			// project templates) derive their areas from their
 			// .Editable.Area placements, like the editor templates do.
-			if parsed := service.TemplateAreasFromDirs([]string{state.Config.ThemesDir}, template); len(parsed) > 0 {
+			dirs := []string{}
+			if raw := r.URL.Query().Get("site_id"); raw != "" {
+				if siteID, err := strconv.ParseInt(raw, 10, 64); err == nil && siteID > 0 {
+					if key, kerr := state.Documents.SiteKey(r.Context(), siteID); kerr == nil && key != "" {
+						dirs = append(dirs, filepath.Join(state.Config.ThemesDir, "sites", key))
+					}
+				}
+			}
+			dirs = append(dirs, state.Config.ThemesDir)
+			if parsed := service.TemplateAreasFromDirs(dirs, template); len(parsed) > 0 {
 				areas = parsed
 			}
 		}
