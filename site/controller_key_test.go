@@ -53,16 +53,20 @@ func TestRegistryControllerKeySelection(t *testing.T) {
 	}
 
 	// Validation helper (document settings).
-	if !registry.HasControllerKey("shop", siteScopeTemplate, "shop-v2") {
+	if !registry.HasControllerKey("shop", "shop-v2") {
 		t.Fatal("shop-v2 must validate for shop + template")
 	}
-	if registry.HasControllerKey("blog", siteScopeTemplate, "shop-v2") {
+	if registry.HasControllerKey("blog", "shop-v2") {
 		t.Fatal("shop-v2 must not validate for blog")
 	}
-	if registry.HasControllerKey("shop", "site/documents/other.html", "shop-v2") {
-		t.Fatal("shop-v2 must not validate for another template")
+	// Cross-template: the key resolves regardless of the document's
+	// template (controller assigned independently, like a document
+	// controller action).
+	data, err = registry.ExecuteResolved(ctx, "shop", "site/documents/other.html", "shop-v2", DocumentRequest{})
+	if err != nil || data["marker"] != "shop-v2" {
+		t.Fatalf("cross-template key = %v, %v; want shop-v2", data, err)
 	}
-	if registry.HasControllerKey("shop", siteScopeTemplate, "nope") {
+	if registry.HasControllerKey("shop", "nope") {
 		t.Fatal("unknown key must not validate")
 	}
 

@@ -117,8 +117,8 @@ under `controllers/sites/<site-key>/<area>/`) and wires them with
 form controllers may also register separately (form-only is allowed;
 the registry merges per site + template). A page can also pin one
 registered controller key in its settings (the document's `controller`
-field, validated against the page's template + site; the studio lists
-the applicable controllers via `GET /controllers`). A registration can also fix
+field, independent of the template — validated for the page's site
+only; the studio lists the site's controllers via `GET /controllers`). A registration can also fix
 the rendered view and layout (`tonkago.WithView(...)` /
 `tonkago.WithLayout(...)` options, or the `View`/`Layout` fields of
 `site.Registration`) and fixed parameters (`tonkago.WithParams(...)`,

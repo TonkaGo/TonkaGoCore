@@ -452,13 +452,15 @@ func (r *Registry) ResolveFor(siteKey, template, controllerKey string) Resolutio
 }
 
 // HasControllerKey reports whether a controller key is registered
-// for the site + template (used to validate document settings).
-func (r *Registry) HasControllerKey(siteKey, template, key string) bool {
+// for the site (independent of the document's template — like
+// assigning a controller action to a document; used to validate
+// document settings).
+func (r *Registry) HasControllerKey(siteKey, key string) bool {
 	if strings.TrimSpace(key) == "" {
 		return false
 	}
-	entry, found := r.resolveEntry(siteKey, template, key)
-	return found && entry.template == template
+	_, found := r.resolveEntry(siteKey, "", key)
+	return found
 }
 
 // ControllerInfo describes one selectable controller registration

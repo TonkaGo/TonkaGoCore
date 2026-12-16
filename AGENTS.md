@@ -14,6 +14,15 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Dokument-Controller wie im Referenzprojekt (diese Sitzung):**
+  Die Controller-Auswahl in den Seiten-Einstellungen ist jetzt
+  template-unabhängig (wie die Controller-Actions des
+  Referenzprojekts, z. B. `DefaultController::homeAction` mit fester
+  View): `GET /controllers` listet alle Keys der Site, die
+  Validierung prüft nur Key + Site (`Registry.HasControllerKey(siteKey, key)`),
+  feste View/Layout/Params des Keys gewinnen; das Template bleibt
+  die Fallback-View ohne gesetzten Key. Tests angepasst
+  (Cross-Template-Execute + Settings-Save), DB-Suite grün.
 - **Komplett-Rename Page→Document (diese Sitzung):** Nach
   Nutzer-Entscheid ersatzlos umbenannt: DB-Typwert `page`→`document`
   (Migration `0070` + Squash `0001` mitgezogen, Legacy-Zähler 38),

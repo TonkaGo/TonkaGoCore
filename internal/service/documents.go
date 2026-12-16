@@ -96,11 +96,11 @@ func (s *DocumentService) SetHooks(runner hookRunner) {
 }
 
 // ControllerKeyValidator reports whether a controller key is
-// registered for a site + template (document-level controller
-// selection); wired from the page controller registry. Without it,
-// documents cannot pin a controller key.
+// registered for a site (document-level controller selection,
+// template-independent); wired from the document controller
+// registry. Without it, documents cannot pin a controller key.
 type ControllerKeyValidator interface {
-	HasControllerKey(siteKey, template, key string) bool
+	HasControllerKey(siteKey, key string) bool
 }
 
 // SetControllerKeyValidator wires the controller key validator
@@ -409,7 +409,7 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 			language = def.DefaultLanguage
 		}
 	}
-	if err := s.validateControllerKey(ctx, siteID, document.Type, document.Template, document.Controller); err != nil {
+	if err := s.validateControllerKey(ctx, siteID, document.Type, document.Controller); err != nil {
 		return core.Document{}, err
 	}
 	// System creates (userID 0) have no user row: leave CreatedBy
@@ -454,7 +454,7 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	if document.Locked {
 		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
-	if err := s.validateControllerKey(ctx, document.SiteID, document.Type, settings.Template, settings.Controller); err != nil {
+	if err := s.validateControllerKey(ctx, document.SiteID, document.Type, settings.Controller); err != nil {
 		return core.Document{}, err
 	}
 	if document.Type == core.DocumentTypeLink {
@@ -2426,7 +2426,7 @@ func (s *DocumentService) SiteKey(ctx context.Context, id int64) (string, error)
 // validateControllerKey enforces document-level controller
 // selection: pages only, and the key must be registered for the
 // document's site + template.
-func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int64, docType, template, key string) error {
+func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int64, docType, key string) error {
 	if key == "" {
 		return nil
 	}
@@ -2437,7 +2437,7 @@ func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int6
 		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
 	}
 	site, err := s.documents.GetSite(ctx, siteID)
-	if err != nil || site == nil || !s.controllerKeys.HasControllerKey(site.Key, template, key) {
+	if err != nil || site == nil || !s.controllerKeys.HasControllerKey(site.Key, key) {
 		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
 	}
 	return nil
