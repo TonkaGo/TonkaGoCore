@@ -14,6 +14,21 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Feste View + Parameter für Template-Controller (diese
+  Sitzung):** Registrierungen können jetzt eine feste View und ein
+  festes Layout angeben (`Registration.View`/`Layout`, bequem per
+  `tonkago.WithView(...)`/`WithLayout(...)` an den
+  `With…Controller`-Funktionen) sowie fixe Parameter
+  (`WithParams(...)` → `PageRequest.Params`/`FormRequest.Params`,
+  site-scoped über global gemerged, Runtime-Query/Form-Werte bleiben
+  separat). `Registry.Resolve(siteKey, template)` liefert die
+  effektive View/Layout/Params (Site gewinnt); verdrahtet in
+  Public-Render (Hauptrender + Snippets), beiden Admin-Previews inkl.
+  Snippet-Preview. Validierung: View/Layout müssen saubere
+  `.html`-Pfade ohne `..` sein, widersprüchliche Views pro Scope sind
+  ein Startfehler. Tests: `controller_view_test.go`
+  (Resolve-Präzedenz, Param-Merge/-Injektion, Validierung), volle
+  DB-Suite + Lint grün.
 - **Controller-Trennung (diese Sitzung):** Page- und
   Form-Controller sind jetzt unabhängig registrierbar (form-only
   möglich; Merge pro Scope statt Duplicate-Fehler,
