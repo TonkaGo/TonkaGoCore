@@ -14,6 +14,17 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Dokumentkonfiguration wie im Referenzprojekt (diese
+  Sitzung):** Die Inhalts-Einstellungen heißen jetzt
+  „Dokumentkonfiguration“ mit Controller **über** Vorlage (wie im
+  Referenzprojekt): beide als durchsuchbare Combo-Boxen
+  (`StudioSelect searchable`, Tooltip-Titel auf den Einträgen für
+  gekürzte lange Namen), Controller-Liste mit „Auswahl löschen“
+  (Standard) zuoberst und allen Site-Keys als volle Namen, Vorlage
+  zeigt die vollen Template-Pfade; die Controller-Auswahl bleibt
+  beim Template-Wechsel erhalten. Der ReferenceCMS-Abschnitt
+  „Statischer Seitengenerator“ ist nicht Teil dieser Scheibe
+  (eigene Funktion, bei Bedarf als Folgescheibe).
 - **Dokument-Controller wie im Referenzprojekt (diese Sitzung):**
   Die Controller-Auswahl in den Seiten-Einstellungen ist jetzt
   template-unabhängig (wie die Controller-Actions des
