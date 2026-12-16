@@ -117,6 +117,39 @@ func (e DocumentEditables) Video(name string, options ...Options) template.HTML 
 	return e.v.custom("core/video", name, options...)
 }
 
+// Named core editables: the same as Custom("core/…", name), spelled out.
+func (e DocumentEditables) PDF(name string, options ...Options) template.HTML {
+	return e.v.custom("core/pdf", name, options...)
+}
+
+func (e DocumentEditables) Snippet(name string, options ...Options) template.HTML {
+	return e.v.custom("core/snippet", name, options...)
+}
+
+func (e DocumentEditables) Renderlet(name string, options ...Options) template.HTML {
+	return e.v.custom("core/renderlet", name, options...)
+}
+
+func (e DocumentEditables) Embed(name string, options ...Options) template.HTML {
+	return e.v.custom("core/embed", name, options...)
+}
+
+func (e DocumentEditables) Checkbox(name string, options ...Options) template.HTML {
+	return e.v.custom("core/checkbox", name, options...)
+}
+
+func (e DocumentEditables) Date(name string, options ...Options) template.HTML {
+	return e.v.custom("core/date", name, options...)
+}
+
+func (e DocumentEditables) Numeric(name string, options ...Options) template.HTML {
+	return e.v.custom("core/numeric", name, options...)
+}
+
+func (e DocumentEditables) Multiselect(name string, options ...Options) template.HTML {
+	return e.v.custom("core/multiselect", name, options...)
+}
+
 func (e DocumentEditables) Value(name string) any { return e.v.value(name) }
 
 // Relation resolves the single target of a relation editable for
@@ -180,6 +213,39 @@ func (e BrickEditables) Custom(kind, name string, options ...Options) (template.
 // Video places a video editable of a brick (core/video); see DocumentEditables.Video.
 func (e BrickEditables) Video(name string, options ...Options) (template.HTML, error) {
 	return e.b.custom("core/video", name, options...)
+}
+
+// Named core editables for bricks, see DocumentEditables.
+func (e BrickEditables) PDF(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/pdf", name, options...)
+}
+
+func (e BrickEditables) Snippet(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/snippet", name, options...)
+}
+
+func (e BrickEditables) Renderlet(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/renderlet", name, options...)
+}
+
+func (e BrickEditables) Embed(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/embed", name, options...)
+}
+
+func (e BrickEditables) Checkbox(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/checkbox", name, options...)
+}
+
+func (e BrickEditables) Date(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/date", name, options...)
+}
+
+func (e BrickEditables) Numeric(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/numeric", name, options...)
+}
+
+func (e BrickEditables) Multiselect(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/multiselect", name, options...)
 }
 
 func (e BrickEditables) Value(name string) any { return e.b.value(name) }

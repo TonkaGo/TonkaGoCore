@@ -191,6 +191,11 @@ func (v *DocumentView) SetVideoThumbnailSources(lookup func(context.Context, int
 	v.videoThumbSources = lookup
 }
 
+// AssetContentURL is the thumbnail name that asks the asset URL function
+// for the original file (the route differs for the public site and the
+// protected preview).
+const AssetContentURL = "content"
+
 // SetResponsiveAssetSources provides authorized responsive thumbnail URLs.
 func (v *DocumentView) SetResponsiveAssetSources(lookup func(context.Context, string, string) (AssetSources, error)) {
 	v.responsiveSources = lookup
@@ -672,8 +677,14 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	// Relation editables render only their editmode placeholder;
 	// templates loop the resolved targets themselves via
 	// .Doc.Editable.Relation(s) (no backend link list).
+	// A video plays its original file: its asset_url is the content URL,
+	// not a thumbnail (public and preview alike).
+	assetVariant := ""
+	if typeOf(kind) == "core/video" {
+		assetVariant = AssetContentURL
+	}
 	rendered := render(typeOf(kind), data, func(assetID string) string {
-		return v.assetFor(assetID, "")
+		return v.assetFor(assetID, assetVariant)
 	})
 	if !v.editmode {
 		return template.HTML(rendered)
@@ -1396,6 +1407,18 @@ func (b *BrickDocumentView) value(name string) any {
 func (b *BrickDocumentView) custom(kind, name string, options ...Options) (template.HTML, error) {
 	view := *b.view
 	view.editables = make(map[string]core.DocumentEditable)
+	storage := "object"
+	if flat, _ := b.view.option(options, "flat").(bool); flat {
+		// Flat bricks keep the editable's keys directly in the brick data
+		// (like image bricks with asset_id), so the whole data is the value.
+		storage = "flat"
+		encoded, err := json.Marshal(b.data)
+		if err != nil {
+			return "", fmt.Errorf("brick editable %q: %w", name, err)
+		}
+		view.editables[name] = core.DocumentEditable{Name: name, Data: encoded}
+		return brickStorageMarker(view.custom(kind, name, options...), storage, b.view.editmode), nil
+	}
 	if value, ok := b.data[name]; ok {
 		data, isObject := value.(map[string]any)
 		if !isObject {
@@ -1407,7 +1430,7 @@ func (b *BrickDocumentView) custom(kind, name string, options ...Options) (templ
 		}
 		view.editables[name] = core.DocumentEditable{Name: name, Data: encoded}
 	}
-	return brickStorageMarker(view.custom(kind, name, options...), "object", b.view.editmode), nil
+	return brickStorageMarker(view.custom(kind, name, options...), storage, b.view.editmode), nil
 }
 
 func brickStorageMarker(rendered template.HTML, storage string, editmode bool) template.HTML {
@@ -1679,7 +1702,16 @@ func (v *DocumentView) brick(brickType string, source map[string]any) (template.
 		return err == nil && asset != nil
 	}
 	if id := strings.TrimSpace(stringOf(sourceData["asset_id"])); id != "" && assetExists(id) {
-		data["asset_url"] = v.assetFor(id, "")
+		// Videos play their original file; other assets keep the default thumbnail.
+		variant := ""
+		if v.assetLookup != nil {
+			if numericID, err := strconv.ParseInt(id, 10, 64); err == nil {
+				if asset, err := v.assetLookup(v.ctx, numericID); err == nil && asset != nil && asset.Type == core.AssetTypeVideo {
+					variant = AssetContentURL
+				}
+			}
+		}
+		data["asset_url"] = v.assetFor(id, variant)
 	}
 	if ids := editables.AssetIDs(sourceData["asset_ids"]); len(ids) > 0 {
 		urls := make([]string, 0, len(ids))
