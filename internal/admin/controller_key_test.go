@@ -85,6 +85,13 @@ func TestDocumentControllerKeySelection(t *testing.T) {
 	if got := apiMap(t, body)["controller"]; got != "variant" {
 		t.Fatalf("controller in response = %v, want variant", got)
 	}
+	// Cross-template assignment also validates (controller selection
+	// is template-independent, like a document controller action).
+	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/documents/"+itoa(id)+"/settings", token,
+		map[string]any{"template": "site/documents/keyed.html", "language": "de", "controller": "variant"})
+	if code != http.StatusOK {
+		t.Fatalf("cross-template settings = %d: %v, want 200", code, body)
+	}
 	if code, body := get(); code != http.StatusOK || body != "KEYED:keyed" {
 		t.Fatalf("keyed render = %d, %q; want KEYED:keyed", code, body)
 	}
