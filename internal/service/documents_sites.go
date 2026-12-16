@@ -1,0 +1,313 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/events"
+)
+
+// siteForPath returns the site whose root is the longest match for the
+// path (nil when no site root matches) and that root's path.
+func (s *DocumentService) siteForPath(ctx context.Context, path string) (*core.Site, string, error) {
+	sites, err := s.documents.ListSites(ctx)
+	if err != nil {
+		return nil, "", fmt.Errorf("list sites for link target: %w", err)
+	}
+	var selected *core.Site
+	rootPath := ""
+	for i := range sites {
+		if sites[i].RootDocumentID == nil {
+			continue
+		}
+		root, err := s.documents.Get(ctx, *sites[i].RootDocumentID)
+		if err != nil {
+			return nil, "", fmt.Errorf("load site root for link target: %w", err)
+		}
+		if root == nil {
+			continue
+		}
+		// A "/" root sits above every path but only matches when no
+		// longer (more specific) site root does.
+		rootCandidate := strings.TrimSuffix(root.Path, "/")
+		if rootCandidate == "" {
+			rootCandidate = "/"
+		}
+		if (path == rootCandidate || strings.HasPrefix(path, rootCandidate+"/")) && len(rootCandidate) > len(rootPath) {
+			selected = &sites[i]
+			rootPath = rootCandidate
+		}
+	}
+	return selected, rootPath, nil
+}
+
+func (s *DocumentService) documentURLForSite(ctx context.Context, path string, current *core.Site) (string, error) {
+	selected, rootPath, err := s.siteForPath(ctx, path)
+	if err != nil {
+		return "", err
+	}
+	if selected == nil {
+		return path, nil
+	}
+	relative := path
+	if rootPath != "/" {
+		relative = strings.TrimPrefix(path, rootPath)
+	}
+	if relative == "" {
+		relative = "/"
+	}
+	if current != nil && current.ID == selected.ID || len(selected.Domains) == 0 {
+		return relative, nil
+	}
+	scheme := "https://"
+	if selected.Domains[0] == "localhost" || net.ParseIP(selected.Domains[0]) != nil && net.ParseIP(selected.Domains[0]).IsLoopback() {
+		scheme = "http://"
+	}
+	return scheme + selected.Domains[0] + relative, nil
+}
+
+// SiteRoot stores the editor-style site definition: root document
+// (Startseite), domains and the 404 page. Requires settings.manage.
+func (s *DocumentService) UpdateSiteRoot(ctx context.Context, access core.UserAccess, siteID int64, rootDocumentID *int64, domains []string, errorDocumentID *int64) (core.Site, error) {
+	return s.UpdateSite(ctx, access, siteID, SiteUpdate{
+		RootDocumentID:  rootDocumentID,
+		Domains:         &domains,
+		ErrorDocumentID: errorDocumentID,
+	})
+}
+
+// SiteUpdate carries one site update (nil pointers keep the values).
+type SiteUpdate struct {
+	RootDocumentID         *int64
+	ClearRootDocument      bool
+	Domains                *[]string
+	ErrorDocumentID        *int64
+	ClearErrorDocument     bool
+	RedirectToMainDomain   *bool
+	ErrorDocuments         map[string]int64
+	IsDefault              *bool
+	RedirectUnknownDomains *bool
+}
+
+const siteDomainPattern = `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`
+
+func normalizeSiteDomains(domains []string) ([]string, error) {
+	result := make([]string, 0, len(domains))
+	seen := make(map[string]bool)
+	pattern, err := regexp.Compile(siteDomainPattern)
+	if err != nil {
+		return nil, fmt.Errorf("compile domain validation: %w", err)
+	}
+	for _, value := range domains {
+		domain := strings.ToLower(strings.TrimSpace(value))
+		if len(domain) > 253 || (net.ParseIP(domain) == nil && !pattern.MatchString(domain)) {
+			return nil, fmt.Errorf("%w: ungültige Domain %q (ohne Protokoll und Port)", core.ErrInvalid, value)
+		}
+		if seen[domain] {
+			return nil, fmt.Errorf("%w: Domain %q mehrfach angegeben", core.ErrInvalid, domain)
+		}
+		seen[domain] = true
+		result = append(result, domain)
+	}
+	return result, nil
+}
+
+func (s *DocumentService) CreateSite(ctx context.Context, access core.UserAccess, rootID int64, update SiteUpdate) (core.Site, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return core.Site{}, fmt.Errorf("%w: settings.manage fehlt", core.ErrForbidden)
+	}
+	document, err := s.Get(ctx, access, rootID)
+	if err != nil {
+		return core.Site{}, err
+	}
+	if document == nil {
+		return core.Site{}, core.ErrNotFound
+	}
+	if document.Type != core.DocumentTypeDocument {
+		return core.Site{}, fmt.Errorf("%w: nur Seiten können Startseiten sein", core.ErrInvalid)
+	}
+	site := core.Site{Key: fmt.Sprintf("site-%d", rootID), Name: document.Key, DefaultLanguage: document.Language, RootDocumentID: &rootID, Domains: []string{}, ErrorDocuments: map[string]int64{}}
+	if err := applySiteUpdate(&site, update); err != nil {
+		return core.Site{}, err
+	}
+	site.RootDocumentID = &rootID
+	result, err := s.documents.CreateSite(ctx, site)
+	if err == nil {
+		s.emitEvent(events.Event{Type: events.TypeDocumentMoved, Kind: events.KindDocument, ID: rootID})
+	}
+	return result, err
+}
+
+// UpdateSite stores the site configuration (settings.manage); fields
+// not present in the update keep their value (ErrorDocuments replaces
+// the whole map when non-nil).
+func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess, siteID int64, update SiteUpdate) (core.Site, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return core.Site{}, fmt.Errorf("%w: settings.manage fehlt", core.ErrForbidden)
+	}
+	site, err := s.documents.GetSite(ctx, siteID)
+	if err != nil {
+		return core.Site{}, err
+	}
+	if site == nil {
+		return core.Site{}, core.ErrNotFound
+	}
+	// The topmost home (path "/" of the effective default site) is
+	// protected: its home status cannot be removed via the API.
+	if update.ClearRootDocument && site.RootDocumentID != nil {
+		if def, err := s.DefaultSite(ctx); err == nil && def != nil && def.ID == site.ID && site.IsDefault {
+			if root, err := s.documents.Get(ctx, *site.RootDocumentID); err == nil && root != nil && root.Path == "/" {
+				return core.Site{}, core.NewCodedConflict("root_remove_forbidden", "Die oberste Startseite kann nicht entfernt werden")
+			}
+		}
+	}
+	if update.RootDocumentID != nil {
+		document, err := s.Get(ctx, access, *update.RootDocumentID)
+		if err != nil {
+			return core.Site{}, err
+		}
+		if document == nil {
+			return core.Site{}, core.ErrNotFound
+		}
+		if document.Type != core.DocumentTypeDocument {
+			return core.Site{}, fmt.Errorf("%w: nur Seiten können Startseiten sein", core.ErrInvalid)
+		}
+	}
+	if err := applySiteUpdate(site, update); err != nil {
+		return core.Site{}, err
+	}
+	result, err := s.documents.UpdateSite(ctx, *site)
+	if err == nil && site.RootDocumentID != nil {
+		s.emitEvent(events.Event{Type: events.TypeDocumentMoved, Kind: events.KindDocument, ID: *site.RootDocumentID})
+	}
+	return result, err
+}
+
+func applySiteUpdate(site *core.Site, update SiteUpdate) error {
+	if update.RootDocumentID != nil {
+		site.RootDocumentID = update.RootDocumentID
+	} else if update.ClearRootDocument {
+		site.RootDocumentID = nil
+	}
+	if update.Domains != nil {
+		domains, err := normalizeSiteDomains(*update.Domains)
+		if err != nil {
+			return err
+		}
+		site.Domains = domains
+	}
+	if update.ErrorDocumentID != nil {
+		site.ErrorDocumentID = update.ErrorDocumentID
+	} else if update.ClearErrorDocument {
+		site.ErrorDocumentID = nil
+	}
+	if update.RedirectToMainDomain != nil {
+		site.RedirectToMainDomain = *update.RedirectToMainDomain
+	}
+	if update.RedirectUnknownDomains != nil {
+		site.RedirectUnknownDomains = *update.RedirectUnknownDomains
+	}
+	if update.ErrorDocuments != nil {
+		site.ErrorDocuments = update.ErrorDocuments
+	}
+	if update.IsDefault != nil {
+		site.IsDefault = *update.IsDefault
+	}
+	return nil
+}
+
+// DefaultSite selects the explicit default or the first home in tree order.
+func (s *DocumentService) DefaultSite(ctx context.Context) (*core.Site, error) {
+	sites, err := s.documents.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byRoot := make(map[int64]*core.Site, len(sites))
+	for i := range sites {
+		if sites[i].RootDocumentID == nil {
+			continue
+		}
+		if sites[i].IsDefault {
+			return &sites[i], nil
+		}
+		byRoot[*sites[i].RootDocumentID] = &sites[i]
+	}
+	if len(byRoot) == 0 {
+		return nil, nil
+	}
+	roots, err := s.documents.ListRoots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var visit func([]core.Document) (*core.Site, error)
+	visit = func(documents []core.Document) (*core.Site, error) {
+		for _, document := range documents {
+			if site := byRoot[document.ID]; site != nil {
+				return site, nil
+			}
+			children, err := s.documents.ListChildren(ctx, document.ID)
+			if err != nil {
+				return nil, err
+			}
+			if site, err := visit(children); site != nil || err != nil {
+				return site, err
+			}
+		}
+		return nil, nil
+	}
+	return visit(roots)
+}
+
+// FindSiteByHost resolves a request host against the site domains.
+func (s *DocumentService) FindSiteByHost(ctx context.Context, host string) (*core.Site, error) {
+	return s.documents.FindSiteByDomain(ctx, host)
+}
+
+// SiteKey returns the theme key of a site ("" for id 0) for per-site
+// template resolution in previews and mail rendering.
+func (s *DocumentService) SiteKey(ctx context.Context, id int64) (string, error) {
+	if id <= 0 {
+		return "", nil
+	}
+	site, err := s.documents.GetSite(ctx, id)
+	if err != nil || site == nil {
+		return "", err
+	}
+	return site.Key, nil
+}
+
+// validateControllerKey enforces document-level controller
+// selection: pages only, and the key must be registered for the
+// document's site + template.
+func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int64, docType, key string) error {
+	if key == "" {
+		return nil
+	}
+	if docType != core.DocumentTypeDocument && docType != core.DocumentTypeEmail {
+		return fmt.Errorf("%w: Template-Controller nur für Seiten und E-Mails", core.ErrInvalid)
+	}
+	if s.controllerKeys == nil {
+		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
+	}
+	site, err := s.documents.GetSite(ctx, siteID)
+	if err != nil || site == nil || !s.controllerKeys.HasControllerKey(site.Key, key) {
+		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
+	}
+	return nil
+}
+
+// MarkStaticGenerated stamps the static generation time of a document.
+func (s *DocumentService) MarkStaticGenerated(ctx context.Context, id int64) error {
+	return s.documents.MarkStaticGenerated(ctx, id, time.Now().UTC())
+}
+
+// ClearStaticGenerated drops the static generation stamp so the next
+// public request regenerates the static rendering.
+func (s *DocumentService) ClearStaticGenerated(ctx context.Context, id int64) error {
+	return s.documents.ClearStaticGenerated(ctx, id)
+}
