@@ -110,36 +110,39 @@ func WithBundle(bundle Bundle) RunOption {
 	}
 }
 
-// PageControllerOption customizes a page/form controller registration
-// (fixed view, layout or parameters).
-type PageControllerOption func(*site.Registration)
+// DocumentControllerOption customizes a document/form controller
+// registration (fixed view, layout or parameters).
+type DocumentControllerOption func(*site.Registration)
+
+// PageControllerOption is the former name of DocumentControllerOption.
+type PageControllerOption = DocumentControllerOption
 
 // WithView fixes the page template rendered for the registration
 // instead of the document's own template.
-func WithView(view string) PageControllerOption {
+func WithView(view string) DocumentControllerOption {
 	return func(registration *site.Registration) { registration.View = view }
 }
 
 // WithLayout fixes the layout rendered around the page instead of
 // site/layout.html.
-func WithLayout(layout string) PageControllerOption {
+func WithLayout(layout string) DocumentControllerOption {
 	return func(registration *site.Registration) { registration.Layout = layout }
 }
 
 // WithParams fixes parameters handed to the controller as
-// PageRequest.Params / FormRequest.Params.
-func WithParams(params map[string]any) PageControllerOption {
+// DocumentRequest.Params / DocumentFormRequest.Params.
+func WithParams(params map[string]any) DocumentControllerOption {
 	return func(registration *site.Registration) { registration.Params = params }
 }
 
 // WithControllerKey names the registration's controller key — the
 // value a document selects in its settings; without it the template
 // name is the key.
-func WithControllerKey(key string) PageControllerOption {
+func WithControllerKey(key string) DocumentControllerOption {
 	return func(registration *site.Registration) { registration.Key = key }
 }
 
-func applyPageControllerOptions(registration *site.Registration, opts []PageControllerOption) {
+func applyDocumentControllerOptions(registration *site.Registration, opts []DocumentControllerOption) {
 	for _, opt := range opts {
 		if opt != nil {
 			opt(registration)
@@ -147,43 +150,64 @@ func applyPageControllerOptions(registration *site.Registration, opts []PageCont
 	}
 }
 
-// WithPageController registers read-only page data for a template.
-func WithPageController(template string, controller site.PageController, opts ...PageControllerOption) RunOption {
+// WithDocumentController registers read-only page data for a template.
+func WithDocumentController(template string, controller site.DocumentController, opts ...DocumentControllerOption) RunOption {
 	return func(options *runOptions) {
 		registration := site.Registration{Template: template, Controller: controller}
-		applyPageControllerOptions(&registration, opts)
+		applyDocumentControllerOptions(&registration, opts)
 		options.controllers = append(options.controllers, registration)
 	}
 }
 
-// WithPageFormController registers page rendering and a protected POST handler.
-func WithPageFormController(template string, controller site.PageController, form site.FormController, opts ...PageControllerOption) RunOption {
+// WithPageController is the former name of WithDocumentController.
+func WithPageController(template string, controller site.DocumentController, opts ...DocumentControllerOption) RunOption {
+	return WithDocumentController(template, controller, opts...)
+}
+
+// WithDocumentFormController registers page rendering and a protected POST handler.
+func WithDocumentFormController(template string, controller site.DocumentController, form site.DocumentFormController, opts ...DocumentControllerOption) RunOption {
 	return func(options *runOptions) {
 		registration := site.Registration{Template: template, Controller: controller, Form: form}
-		applyPageControllerOptions(&registration, opts)
+		applyDocumentControllerOptions(&registration, opts)
 		options.controllers = append(options.controllers, registration)
 	}
 }
 
-// WithSitePageController registers read-only page data for a template
+// WithPageFormController is the former name of WithDocumentFormController.
+func WithPageFormController(template string, controller site.DocumentController, form site.DocumentFormController, opts ...DocumentControllerOption) RunOption {
+	return WithDocumentFormController(template, controller, form, opts...)
+}
+
+// WithSiteDocumentController registers read-only page data for a template
 // of one site only (the site key as in the sites table); other sites
 // fall back to a global registration for the same template.
-func WithSitePageController(siteKey, template string, controller site.PageController, opts ...PageControllerOption) RunOption {
+func WithSiteDocumentController(siteKey, template string, controller site.DocumentController, opts ...DocumentControllerOption) RunOption {
 	return func(options *runOptions) {
 		registration := site.Registration{SiteKey: siteKey, Template: template, Controller: controller}
-		applyPageControllerOptions(&registration, opts)
+		applyDocumentControllerOptions(&registration, opts)
 		options.controllers = append(options.controllers, registration)
 	}
 }
 
-// WithSitePageFormController registers page rendering and a protected
-// POST handler for one site only; see WithSitePageController.
-func WithSitePageFormController(siteKey, template string, controller site.PageController, form site.FormController, opts ...PageControllerOption) RunOption {
+// WithSitePageController is the former name of WithSiteDocumentController.
+func WithSitePageController(siteKey, template string, controller site.DocumentController, opts ...DocumentControllerOption) RunOption {
+	return WithSiteDocumentController(siteKey, template, controller, opts...)
+}
+
+// WithSiteDocumentFormController registers page rendering and a protected
+// POST handler for one site only; see WithSiteDocumentController.
+func WithSiteDocumentFormController(siteKey, template string, controller site.DocumentController, form site.DocumentFormController, opts ...DocumentControllerOption) RunOption {
 	return func(options *runOptions) {
 		registration := site.Registration{SiteKey: siteKey, Template: template, Controller: controller, Form: form}
-		applyPageControllerOptions(&registration, opts)
+		applyDocumentControllerOptions(&registration, opts)
 		options.controllers = append(options.controllers, registration)
 	}
+}
+
+// WithSitePageFormController is the former name of
+// WithSiteDocumentFormController.
+func WithSitePageFormController(siteKey, template string, controller site.DocumentController, form site.DocumentFormController, opts ...DocumentControllerOption) RunOption {
+	return WithSiteDocumentFormController(siteKey, template, controller, form, opts...)
 }
 
 // WithControllers registers a whole set of page/form controller

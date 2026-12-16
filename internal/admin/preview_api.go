@@ -78,7 +78,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 		}
 		layoutName := "site/layout.html"
 		viewName := templateName
-		if resolution := state.PageControllers.Resolve(siteKey, templateName); resolution.View != "" || resolution.Layout != "" {
+		if resolution := state.DocumentControllers.Resolve(siteKey, templateName); resolution.View != "" || resolution.Layout != "" {
 			if resolution.View != "" {
 				viewName = resolution.View
 			}
@@ -110,7 +110,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 		}
 		if document.Type == core.DocumentTypePage {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-			controllerData, controllerErr := state.PageControllers.ExecuteFor(r.Context(), siteKey, templateName, site.PageRequest{
+			controllerData, controllerErr := state.DocumentControllers.ExecuteFor(r.Context(), siteKey, templateName, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
 				Editables: controllerEditables, Bricks: controllerBricks,
@@ -219,7 +219,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			return
 		}
 		viewName := templateName
-		if resolution := state.PageControllers.Resolve(siteKey, templateName); resolution.View != "" || resolution.Layout != "" {
+		if resolution := state.DocumentControllers.Resolve(siteKey, templateName); resolution.View != "" || resolution.Layout != "" {
 			if resolution.View != "" {
 				viewName = resolution.View
 			}
@@ -247,7 +247,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 		}
 		if document.Type == core.DocumentTypePage {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-			controllerData, controllerErr := state.PageControllers.ExecuteFor(r.Context(), siteKey, templateName, site.PageRequest{
+			controllerData, controllerErr := state.DocumentControllers.ExecuteFor(r.Context(), siteKey, templateName, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
 				Editables: controllerEditables, Bricks: controllerBricks,
@@ -407,7 +407,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		pageName := templateName
 		layoutName := "site/layout.html"
 		if key, kerr := state.Documents.SiteKey(ctx, document.SiteID); kerr == nil {
-			if resolution := state.PageControllers.Resolve(key, templateName); resolution.View != "" || resolution.Layout != "" {
+			if resolution := state.DocumentControllers.Resolve(key, templateName); resolution.View != "" || resolution.Layout != "" {
 				if resolution.View != "" {
 					pageName = resolution.View
 				}

@@ -58,7 +58,7 @@ func TestPageFormMailpit(t *testing.T) {
 			return templates.Render(doc.Template, map[string]any{"Data": data})
 		}, state.Documents)
 	emailID := 0
-	state.PageControllers, err = site.NewRegistry([]site.Registration{{
+	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
 		Template: "site/pages/default.html",
 		Controller: func(context.Context, site.PageRequest) (map[string]any, error) {
 			return nil, nil

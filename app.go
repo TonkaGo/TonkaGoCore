@@ -632,7 +632,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	catalogRows = append(catalogRows, brickRows...)
 
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, thumbnails)
-	state.PageControllers = controllers
+	state.DocumentControllers = controllers
 	documents.SetControllerKeyValidator(controllers)
 	state.WysiwygStyles = wysiwygStyles
 	state.Bricks = bricksRegistry
