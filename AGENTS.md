@@ -14,6 +14,22 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Multisite-Templates + Controller-Scope (diese Sitzung):**
+  Templates und Page-/Form-Controller sind jetzt multisite-fähig:
+  `render.ThemeResolver` serviert pro Site-Key eine Engine, die
+  `templates/sites/<key>/` über das Default-Theme schichtet (Override
+  gewinnt, Rest fällt zurück; Bestand ohne `sites/`-Ordner
+  unverändert abwärtskompatibel). Verdrahtet in Public-Render
+  (inkl. Snippets), Formularen, beiden Admin-Previews,
+  Template-Listen + Areas-Auflistung (`?site_id=`) und E-Mail-Render
+  (Site-Key via `DocumentService.SiteKey`). Controller:
+  `site.Registration.SiteKey` +
+  `WithSitePageController`/`WithSitePageFormController` (Lookup
+  site-spezifisch → global; `PageRequest`/`FormRequest.SiteKey`
+  neu). Tests: `themes_test.go` (4), `controller_sites_test.go`
+  (2), volle DB-Suite + Lint grün. Offen (optional): Bricks/
+  Editables/WYSIWYG-Styles pro Site; der Studio-Template-Picker
+  sendet `site_id` noch nicht (Backend unterstützt es).
 - **DB-Init-Verifikation (diese Sitzung):** Frische Wegwerf-DB nur
   aus den Repo-Migrationen (`0001_init.sql` + `0047`–`0068`,
   23 Dateien) aufgebaut und das Schema katalogbasiert gegen die
