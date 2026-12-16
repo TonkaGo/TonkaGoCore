@@ -147,7 +147,10 @@ Without configuration an in-process memory cache is used; set
 `TONKAGO_CACHE_URL=redis://host:6379` to share the cache across
 instances. `TONKAGO_SSR_CACHE_TTL` (seconds, default 300, 0 = off)
 limits the page lifetime. `tonkago cache clear` empties the Redis cache
-(prefixed keys only). For production set a Redis password
+(prefixed keys only). The studio cache actions (clear cache /
+reload extensions) also reload the templates from disk, so the
+studio template listing always matches the theme directory without
+a restart. For production set a Redis password
 (`redis://:password@host:6379`).
 
 ## Quickstart (fresh server, Docker)

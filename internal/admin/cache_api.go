@@ -7,11 +7,13 @@ package admin
 import (
 	"net/http"
 
+	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
-// apiClearCache flushes the shared cache.
-func apiClearCache(state *service.AppState) http.HandlerFunc {
+// apiClearCache flushes the shared cache and reloads the templates
+// from disk (like the extension reload for bricks/editables).
+func apiClearCache(state *service.AppState, themes *render.ThemeResolver) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
 		if !ok {
@@ -26,6 +28,11 @@ func apiClearCache(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if err := state.Cache.Clear(r.Context()); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		themes.Reload()
+		if _, err := themes.Default(); err != nil {
 			respondError(w, r, err)
 			return
 		}
