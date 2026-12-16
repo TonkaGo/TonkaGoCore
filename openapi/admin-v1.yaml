@@ -413,7 +413,7 @@ paths:
           description: Search term matched against key, path and nav name.
         - name: type
           in: query
-          schema: { type: string, enum: ["page", "snippet", "link", "folder", "email"] }
+          schema: { type: string, enum: ["document", "snippet", "link", "folder", "email"] }
         - name: page
           in: query
           schema: { type: integer, minimum: 1, default: 1 }
@@ -456,7 +456,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /sites:
     post:
-      summary: Create a home site for an existing page
+      summary: Create a home site for an existing document
       operationId: createSite
       security:
         - sessionCookie: []
@@ -1086,6 +1086,7 @@ components:
         path: { type: string }
         type: { type: string }
         template: { type: string }
+        controller: { type: string }
         language: { type: string }
         translation_group_id: { type: integer, format: int64, nullable: true }
         published: { type: boolean }
@@ -1238,7 +1239,7 @@ components:
           items: { type: string, enum: [image, document, video, audio, other] }
         allowed_document_types:
           type: array
-          items: { type: string, enum: [page, snippet, link, email] }
+          items: { type: string, enum: [document, snippet, link, email] }
         title: { type: string }
         title_key: { type: string, pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" }
         tooltip: { type: string }

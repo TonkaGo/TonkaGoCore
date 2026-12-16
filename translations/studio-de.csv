@@ -68,11 +68,11 @@ studio;bricks.pick_asset_folder;Bitte einen Asset-Ordner auswählen.
 studio;bricks.pick_image;Bitte ein Bild auswählen.
 studio;bricks.pick_image_file;Bitte eine Bilddatei auswählen.
 studio;bricks.pick_not_folder;Bitte ein Element statt eines Ordners auswählen.
-studio;bricks.pick_page_or_link;Bitte eine Seite oder ein Link-Dokument auswählen.
+studio;bricks.pick_page_or_link;Bitte ein Dokument oder ein Link-Dokument auswählen.
 studio;bricks.pick_pdf;Bitte eine PDF-Datei auswählen.
 studio;bricks.pick_snippet;Bitte ein Snippet-Dokument auswählen.
 studio;bricks.pick_video;Bitte ein Video-Asset auswählen.
-studio;bricks.preview_after_save_hint;Die Seitenvorschau aktualisiert sich nach dem Speichern des Dokuments.
+studio;bricks.preview_after_save_hint;Die Dokumentvorschau aktualisiert sich nach dem Speichern des Dokuments.
 studio;bricks.preview_failed;Blockvorschau fehlgeschlagen: {error}
 studio;bricks.settings_title;Block-Einstellungen: {label}
 studio;bricks.unavailable;(nicht mehr verfügbar)
@@ -209,7 +209,7 @@ studio;documents.email_settings;E-Mail-Einstellungen
 studio;documents.email_subject;Betreff
 studio;documents.email_template;E-Mail-Template
 studio;documents.email_to;An
-studio;documents.folder_hint;"""Ordner: Seiten und Links sammeln; die Navigation zeigt ihn als Gruppe mit seinen Kindern."""
+studio;documents.folder_hint;"""Ordner: Dokumente und Links sammeln; die Navigation zeigt ihn als Gruppe mit seinen Kindern."""
 studio;documents.hide_navigation;In Navigation verstecken
 studio;documents.hide_translation;Ausblenden
 studio;documents.internal_link_hint;Interne Link-Ziele folgen Verschiebungen und Umbenennungen über die gespeicherte ID.
@@ -220,13 +220,13 @@ studio;documents.jump_to_id;Zu ID springen
 studio;documents.keep_current_body;Bisheriger E-Mail-Body
 studio;documents.keep_draft;Behalten
 studio;documents.kind_email;E-Mail
-studio;documents.kind_page;Seite
+studio;documents.kind_page;Dokument
 studio;documents.language;Sprache
 studio;documents.link_drop_failed;Ziel konnte nicht übernommen werden.
-studio;documents.link_drop_hint;Seite/Asset hier hineinziehen oder auswählen — gespeichert wird die ID, angezeigt der Pfad.
-studio;documents.link_page;Seite verknüpfen …
+studio;documents.link_drop_hint;Dokument/Asset hier hineinziehen oder auswählen — gespeichert wird die ID, angezeigt der Pfad.
+studio;documents.link_page;Dokument verknüpfen …
 studio;documents.link_pick_asset;Link-Ziel Asset wählen
-studio;documents.link_pick_page;Link-Ziel Seite wählen
+studio;documents.link_pick_page;Link-Ziel Dokument wählen
 studio;documents.link_target;Link-Ziel
 studio;documents.link_target_saved;Link-Ziel gespeichert.
 studio;documents.link_translation;Übersetzung verknüpfen
@@ -238,13 +238,13 @@ studio;documents.multiselect_array;Multiselect benötigt ein Array von Zeichenke
 studio;documents.nav_name;Navigationsname
 studio;documents.nav_title;Navigationstitel
 studio;documents.navigation;Navigation
-studio;documents.new;Neue Seite
+studio;documents.new;Neues Dokument
 studio;documents.no_bricks;Keine Blöcke verfügbar.
 studio;documents.no_versions;Noch keine Versionen gespeichert.
 studio;documents.open_new_window;In neuem Fenster öffnen
 studio;documents.pdf_preview_aria;PDF-Vorschau {name}
 studio;documents.pick_asset;Asset wählen
-studio;documents.pick_page;Seite wählen
+studio;documents.pick_page;Dokument wählen
 studio;documents.preview_new_window;Vorschau in neuem Fenster öffnen
 studio;documents.preview_size;Vorschaugröße
 studio;documents.preview_title;Vorschau: {path}
@@ -263,7 +263,7 @@ studio;documents.save_draft;Entwurf speichern
 studio;documents.save_link;Link speichern
 studio;documents.save_settings_first;Bitte speichern Sie zuerst die geänderten Dokumenteinstellungen.
 studio;documents.saved_version;Gespeichert (Version {version}).
-studio;documents.sections_aria;Seitenbereiche
+studio;documents.sections_aria;Dokumentbereiche
 studio;documents.send;Senden
 studio;documents.send_confirm;E-Mail an die Empfänger des Dokuments versenden? ({recipients})
 studio;documents.send_email;E-Mail senden
@@ -279,7 +279,7 @@ studio;documents.settings_saved_email_body;Einstellungen gespeichert. Der geänd
 studio;documents.show_editables;Editables anzeigen
 studio;documents.show_translations;Übersetzungen anzeigen
 studio;documents.snippet_drop_failed;Das Snippet konnte nicht übernommen werden.
-studio;documents.tab_title;Seite {second}
+studio;documents.tab_title;Dokument {second}
 studio;documents.table_cell_aria;Zeile {rowIndex}, Spalte {col}
 studio;documents.table_col_delete;Spalte {col} löschen
 studio;documents.table_col_left;Spalte {col} nach links
@@ -327,7 +327,7 @@ studio;elements.copy_path;Vollständigen Pfad kopieren
 studio;elements.jump_to_id;Zu ID springen
 studio;elements.locate_in_tree;Im Baum anzeigen
 studio;emaillog.document;Dokument
-studio;emaillog.document_ref;Seite
+studio;emaillog.document_ref;Dokument
 studio;emaillog.none_yet;Noch keine Versendungen.
 studio;emaillog.recipient;Empfänger
 studio;emaillog.sent;Gesendet
@@ -479,7 +479,7 @@ studio;layout.group_structure;Struktur
 studio;layout.group_users_rights;Benutzer & Rechte
 studio;layout.nav_aria;Studio-Navigation
 studio;layout.nav_objects;Objekte
-studio;layout.nav_pages;Seiten
+studio;layout.nav_pages;Dokumente
 studio;layout.no_extensions;Keine Erweiterungen installiert
 studio;layout.sidebar_empty;Noch keine Einträge.
 studio;link.accesskey;Zugriffstaste
@@ -720,7 +720,7 @@ studio;schema.allow_kind;{label} erlauben
 studio;schema.allowed_asset_types;Erlaubte Asset-Typen
 studio;schema.allowed_classes;Erlaubte Objektklassen
 studio;schema.allowed_kinds;Erlaubte Elementarten
-studio;schema.allowed_page_types;Erlaubte Seitentypen
+studio;schema.allowed_page_types;Erlaubte Dokumenttypen
 studio;schema.basic_settings;Grundeinstellungen
 studio;schema.caption;Beschriftung
 studio;schema.class_name;Klassenname
@@ -782,7 +782,7 @@ studio;schema.structure;Klassenstruktur
 studio;schema.subtype_documents;Dokumente
 studio;schema.subtype_emails;E-Mails
 studio;schema.subtype_other_files;Sonstige Dateien
-studio;schema.subtype_pages;Seiten
+studio;schema.subtype_pages;Dokumente
 studio;schema.tab;Tab
 studio;schema.tabgroup;Tab-Gruppe
 studio;schema.title_key_example;z. B. artikel.titel
@@ -858,7 +858,7 @@ studio;selector.type_folder;Ordner
 studio;selector.type_label;Asset-Typ
 studio;selector.type_link;Links
 studio;selector.type_object;Objekte
-studio;selector.type_page;Seiten
+studio;selector.type_page;Dokumente
 studio;selector.type_snippet;Snippets
 studio;selector.unpublished;(unveröffentlicht)
 studio;settings.autosave;Dokumente automatisch speichern
@@ -869,7 +869,7 @@ studio;settings.debug_mail_hint;"""Komma-getrennt; alle ausgehenden E-Mails inkl
 studio;settings.debug_translations;Übersetzungen markieren
 studio;settings.debug_translations_hint;Übersetzungstexte der Site zeigen ihren Schlüssel (Debug-Ausgabe).
 studio;settings.default_badge;Standard
-studio;settings.default_errordoc;Standard-Fehlerseite (Dokument-ID)
+studio;settings.default_errordoc;Standard-Fehlerdokument (Dokument-ID)
 studio;settings.effective_source;Wirksam aus:
 studio;settings.fallbacks_hint;Fallbacks zeigen fehlende Werte aus Ersatzsprachen an, ohne gespeicherte Daten zu verändern. Pflichtsprachen verlangen, dass Pflichtfelder von Objekten in jeder Pflichtsprache ausgefüllt sind.
 studio;settings.fallbacks_label;Fallbacks:
@@ -890,7 +890,7 @@ studio;settings.saved;Einstellungen gespeichert.
 studio;settings.section_localization;Lokalisierung & Internationalisierung
 studio;settings.section_versions;Versionen
 studio;settings.section_website;Website – Standard-Site
-studio;settings.sites_hint;Die übrigen Sites behalten ihre eigenen Domains und Fehlerseiten. Die Fehlerseite lässt sich auch per Dokumentauswahl im Seitenbaum setzen.
+studio;settings.sites_hint;Die übrigen Sites behalten ihre eigenen Domains und Fehlerdokumente. Die Fehlerdokument lässt sich auch per Dokumentauswahl im Dokumentenbaum setzen.
 studio;settings.source_env;Umgebung (ENV)
 studio;settings.title;Systemeinstellungen
 studio;settings.tree_page_size;Einträge pro Baumseite
@@ -1022,8 +1022,8 @@ studio;tree.advanced;Erweitert
 studio;tree.asset_not_found;Asset konnte im Baum nicht gefunden werden.
 studio;tree.asset_not_found_title;Asset nicht gefunden
 studio;tree.collapse;einklappen
-studio;tree.convert_home;Zur Startseite umwandeln
-studio;tree.convert_home_title;„{key}“ zur Startseite umwandeln
+studio;tree.convert_home;Zur Startdokument umwandeln
+studio;tree.convert_home_title;„{key}“ zur Startdokument umwandeln
 studio;tree.copied;„{name}“ wurde kopiert.
 studio;tree.copy;Kopieren
 studio;tree.create_and_open;OK — anlegen und öffnen
@@ -1034,34 +1034,34 @@ studio;tree.create_title;{kind} anlegen
 studio;tree.cut;Ausschneiden
 studio;tree.cut_done;„{name}“ wurde ausgeschnitten — mit Einfügen wieder einsetzen.
 studio;tree.default_errordoc;Standard-Fehlerdokument
-studio;tree.default_home_hint;Ohne Auswahl dient die oberste Startseite im Baum als Standard.
+studio;tree.default_home_hint;Ohne Auswahl dient die oberste Startdokument im Baum als Standard.
 studio;tree.delete_children_many;{count} direkte Kinder werden ebenfalls gelöscht.
 studio;tree.delete_children_one;Alle Inhalte werden dabei ebenfalls gelöscht.
 studio;tree.delete_confirm;„{path}“ löschen?
 studio;tree.delete_confirm_with_children;„{path}“ und alles darin löschen?
 studio;tree.delete_failed;Löschen fehlgeschlagen
 studio;tree.domain_conflict;Die Domain ist bereits zugeordnet oder die Site wurde zwischenzeitlich geändert. Bitte prüfen und erneut versuchen.
-studio;tree.drop_page_here;Seite hier ablegen
-studio;tree.drop_page_hint;Bitte eine Seite aus dem Dokumentbaum ziehen.
-studio;tree.edit_home;Startseite bearbeiten
+studio;tree.drop_page_here;Dokument hier ablegen
+studio;tree.drop_page_hint;Bitte ein Dokument aus dem Dokumentbaum ziehen.
+studio;tree.edit_home;Startdokument bearbeiten
 studio;tree.empty;Baum ist leer
 studio;tree.errordoc_load_failed;Fehlerdokument konnte nicht geladen werden.
-studio;tree.errordoc_must_be_page;Bitte eine Seite als Fehlerdokument auswählen.
-studio;tree.errordoc_pick_failed;Seite konnte nicht ausgewählt werden.
+studio;tree.errordoc_must_be_page;Bitte ein Dokument als Fehlerdokument auswählen.
+studio;tree.errordoc_pick_failed;Dokument konnte nicht ausgewählt werden.
 studio;tree.errordoc_remove;{label} entfernen
 studio;tree.errordoc_select;{label} auswählen
 studio;tree.errordocuments;Fehlerdokumente
 studio;tree.expand;ausklappen
 studio;tree.folder_name_prompt;Ordnername
-studio;tree.home;Startseite
-studio;tree.home_edit_title;Startseite „{key}“ bearbeiten
-studio;tree.home_removed;„{path}“ ist keine Startseite mehr.
+studio;tree.home;Startdokument
+studio;tree.home_edit_title;Startdokument „{key}“ bearbeiten
+studio;tree.home_removed;„{path}“ ist keine Startdokument mehr.
 studio;tree.inherit_hint;Vererbendes Objekt – bleibt beim Elternobjekt
 studio;tree.invalid_document_id;Ungültige Dokument-ID.
 studio;tree.key_example;z. B. ueber-uns
 studio;tree.kind_email;E-Mail
 studio;tree.kind_folder;Ordner
-studio;tree.kind_page;Seite
+studio;tree.kind_page;Dokument
 studio;tree.language_errordoc;Fehlerdokument {name} ({code})
 studio;tree.languages_load_failed;Sprachen konnten nicht geladen werden.
 studio;tree.locked;Gesperrt
@@ -1076,32 +1076,32 @@ studio;tree.new_name;Neuer Name
 studio;tree.no_assets;Keine Assets
 studio;tree.no_classes;Keine Klassen definiert
 studio;tree.no_hits;Keine Treffer
-studio;tree.no_pages;Keine Seiten
+studio;tree.no_pages;Kein Dokumentn
 studio;tree.objects_section;Objektbaum
 studio;tree.objects_title;Objekte
 studio;tree.open_asset_grid;Asset-Übersicht öffnen
 studio;tree.open_object_grid;Objekt-Übersicht öffnen
-studio;tree.pages_section;Seiten
+studio;tree.pages_section;Dokumente
 studio;tree.paste;Einfügen
 studio;tree.paste_failed;Einfügen fehlgeschlagen
 studio;tree.pasted;Eingefügt als {path}.
 studio;tree.redirect_domains;Zusätzliche Domains zur Hauptdomain umleiten
-studio;tree.remove_home;Startseite entfernen
-studio;tree.remove_home_confirm;Startseiten-Status von „{path}“ entfernen? Die Seite selbst bleibt unverändert.
-studio;tree.remove_home_failed;Startseite entfernen fehlgeschlagen
+studio;tree.remove_home;Startdokument entfernen
+studio;tree.remove_home_confirm;Startdokument-Status von „{path}“ entfernen? Das Dokument selbst bleibt unverändert.
+studio;tree.remove_home_failed;Startdokument entfernen fehlgeschlagen
 studio;tree.rename_failed;Umbenennen fehlgeschlagen
 studio;tree.rename_prompt;Neuer Schlüssel
 studio;tree.reorder_down;In der Sortierung nach unten
 studio;tree.reorder_failed;Sortieren fehlgeschlagen
 studio;tree.reorder_up;In der Sortierung nach oben
 studio;tree.search_in;Suchen in {name}
-studio;tree.set_home;Startseite festlegen
+studio;tree.set_home;Startdokument festlegen
 studio;tree.show_links;Verknüpfungen anzeigen
 studio;tree.sites_load_failed;Sites konnten nicht geladen werden.
-studio;tree.top_home_protected;Die oberste Startseite kann nicht entfernt werden.
+studio;tree.top_home_protected;Die oberste Startdokument kann nicht entfernt werden.
 studio;tree.upload_files;Dateien hochladen
 studio;tree.upload_folder;Ganzen Ordner hochladen
-studio;tree.use_default_home;Als Standard-Startseite verwenden
+studio;tree.use_default_home;Als Standard-Startdokument verwenden
 studio;users.action_failed;Aktion fehlgeschlagen.
 studio;users.active;Aktiv
 studio;users.active_hint;Aktiv (deaktivierte Benutzer können sich nicht anmelden)
@@ -1218,7 +1218,7 @@ studio;notes.note_title;Titel
 studio;notes.description;Beschreibung
 studio;notes.delete;Notiz löschen
 studio;notes.none;Noch keine Notizen.
-studio;tree.new_page;Neue Seite
+studio;tree.new_page;Neues Dokument
 studio;tree.new_link;Neuer Link
 studio;tree.new_hardlink;Neuer Hardlink
 studio;tree.unpublish;Veröffentlichung zurücknehmen

@@ -68,11 +68,11 @@ studio;bricks.pick_asset_folder;Seleziona una cartella asset.
 studio;bricks.pick_image;Seleziona un'immagine.
 studio;bricks.pick_image_file;Seleziona un file immagine.
 studio;bricks.pick_not_folder;Seleziona un elemento invece di una cartella.
-studio;bricks.pick_page_or_link;Seleziona una pagina o un documento di tipo link.
+studio;bricks.pick_page_or_link;Seleziona un documento o un documento di tipo link.
 studio;bricks.pick_pdf;Seleziona un file PDF.
 studio;bricks.pick_snippet;Seleziona un documento di tipo snippet.
 studio;bricks.pick_video;Seleziona un asset video.
-studio;bricks.preview_after_save_hint;L'anteprima della pagina si aggiorna dopo il salvataggio del documento.
+studio;bricks.preview_after_save_hint;L'anteprima delil documento si aggiorna dopo il salvataggio del documento.
 studio;bricks.preview_failed;Anteprima del brick non riuscita: {error}
 studio;bricks.settings_title;Impostazioni del brick: {label}
 studio;bricks.unavailable;(non più disponibile)
@@ -209,7 +209,7 @@ studio;documents.email_settings;Impostazioni e-mail
 studio;documents.email_subject;Oggetto
 studio;documents.email_template;Modello e-mail
 studio;documents.email_to;A
-studio;documents.folder_hint;"“Cartelle: raccolgono pagine e link; la navigazione la mostra come gruppo con i suoi figli.”"
+studio;documents.folder_hint;"“Cartelle: raccolgono documenti e link; la navigazione la mostra come gruppo con i suoi figli.”"
 studio;documents.hide_navigation;Nascondi nella navigazione
 studio;documents.hide_translation;Nascondi
 studio;documents.internal_link_hint;Le destinazioni dei link interni seguono spostamenti e rinomine tramite l'ID memorizzata.
@@ -220,13 +220,13 @@ studio;documents.jump_to_id;Vai all’ID
 studio;documents.keep_current_body;Corpo e-mail precedente
 studio;documents.keep_draft;Conserva
 studio;documents.kind_email;E-mail
-studio;documents.kind_page;Pagina
+studio;documents.kind_page;Documento
 studio;documents.language;Lingua
 studio;documents.link_drop_failed;La destinazione non è stata applicata.
-studio;documents.link_drop_hint;Trascina qui una pagina/un asset oppure selezionalo — viene salvato l'ID, mostrato il percorso.
-studio;documents.link_page;Collega pagina …
+studio;documents.link_drop_hint;Trascina qui un documento/un asset oppure selezionalo — viene salvato l'ID, mostrato il percorso.
+studio;documents.link_page;Collega documento …
 studio;documents.link_pick_asset;Destinazione link: scegli asset
-studio;documents.link_pick_page;Destinazione link: scegli pagina
+studio;documents.link_pick_page;Destinazione link: scegli documento
 studio;documents.link_target;Destinazione link
 studio;documents.link_target_saved;Destinazione link salvata.
 studio;documents.link_translation;Collega traduzione
@@ -238,13 +238,13 @@ studio;documents.multiselect_array;Il multiselect richiede un array di stringhe.
 studio;documents.nav_name;Nome di navigazione
 studio;documents.nav_title;Titolo di navigazione
 studio;documents.navigation;Navigazione
-studio;documents.new;Nuova pagina
+studio;documents.new;Nuovo documento
 studio;documents.no_bricks;Nessun brick disponibile.
 studio;documents.no_versions;Nessuna versione salvata finora.
 studio;documents.open_new_window;Apri in una nuova finestra
 studio;documents.pdf_preview_aria;Anteprima PDF {name}
 studio;documents.pick_asset;Scegli asset
-studio;documents.pick_page;Scegli pagina
+studio;documents.pick_page;Scegli documento
 studio;documents.preview_new_window;Apri anteprima in una nuova finestra
 studio;documents.preview_size;Dimensione anteprima
 studio;documents.preview_title;Anteprima: {path}
@@ -263,7 +263,7 @@ studio;documents.save_draft;Salva bozza
 studio;documents.save_link;Salva link
 studio;documents.save_settings_first;Prima salva le impostazioni del documento modificate.
 studio;documents.saved_version;Salvato (versione {version}).
-studio;documents.sections_aria;Aree della pagina
+studio;documents.sections_aria;Aree delil documento
 studio;documents.send;Invia
 studio;documents.send_confirm;Inviare l'e-mail ai destinatari del documento? ({recipients})
 studio;documents.send_email;Invia e-mail
@@ -279,7 +279,7 @@ studio;documents.settings_saved_email_body;Impostazioni salvate. Il corpo e-mail
 studio;documents.show_editables;Mostra elementi modificabili
 studio;documents.show_translations;Mostra traduzioni
 studio;documents.snippet_drop_failed;Lo snippet non è stato applicato.
-studio;documents.tab_title;Pagina {second}
+studio;documents.tab_title;Documento {second}
 studio;documents.table_cell_aria;Riga {rowIndex}, colonna {col}
 studio;documents.table_col_delete;Elimina colonna {col}
 studio;documents.table_col_left;Sposta colonna {col} a sinistra
@@ -327,7 +327,7 @@ studio;elements.copy_path;Copia percorso completo
 studio;elements.jump_to_id;Vai all’ID
 studio;elements.locate_in_tree;Mostra nell’albero
 studio;emaillog.document;Documento
-studio;emaillog.document_ref;Pagina
+studio;emaillog.document_ref;Documento
 studio;emaillog.none_yet;Nessun invio finora.
 studio;emaillog.recipient;Destinatario
 studio;emaillog.sent;Inviata
@@ -479,7 +479,7 @@ studio;layout.group_structure;Struttura
 studio;layout.group_users_rights;Utenti & diritti
 studio;layout.nav_aria;Navigazione dello Studio
 studio;layout.nav_objects;Oggetti
-studio;layout.nav_pages;Pagine
+studio;layout.nav_pages;Documenti
 studio;layout.no_extensions;Nessuna estensione installata
 studio;layout.sidebar_empty;Nessuna voce finora.
 studio;link.accesskey;Tasto di accesso
@@ -720,7 +720,7 @@ studio;schema.allow_kind;Consenti {label}
 studio;schema.allowed_asset_types;Tipi di asset consentiti
 studio;schema.allowed_classes;Classi di oggetti consentite
 studio;schema.allowed_kinds;Tipi di elemento consentiti
-studio;schema.allowed_page_types;Tipi di pagina consentiti
+studio;schema.allowed_page_types;Tipi di documento consentiti
 studio;schema.basic_settings;Impostazioni di base
 studio;schema.caption;Etichetta
 studio;schema.class_name;Nome della classe
@@ -782,7 +782,7 @@ studio;schema.structure;Struttura della classe
 studio;schema.subtype_documents;Documenti
 studio;schema.subtype_emails;E-mail
 studio;schema.subtype_other_files;Altri file
-studio;schema.subtype_pages;Pagine
+studio;schema.subtype_pages;Documenti
 studio;schema.tab;Scheda
 studio;schema.tabgroup;Gruppo di schede
 studio;schema.title_key_example;es. articolo.titolo
@@ -858,18 +858,18 @@ studio;selector.type_folder;Cartelle
 studio;selector.type_label;Tipo di asset
 studio;selector.type_link;Link
 studio;selector.type_object;Oggetti
-studio;selector.type_page;Pagine
+studio;selector.type_page;Documenti
 studio;selector.type_snippet;Snippet
 studio;selector.unpublished;(non pubblicato)
 studio;settings.autosave;Salva automaticamente i documenti
-studio;settings.autosave_hint;Il salvataggio automatico si applica agli editables di pagine e snippet e crea attualmente versioni di salvataggio.
+studio;settings.autosave_hint;Il salvataggio automatico si applica agli editables di documenti e snippet e crea attualmente versioni di salvataggio.
 studio;settings.days;Giorni
 studio;settings.debug_mail;Indirizzi e-mail di debug
 studio;settings.debug_mail_hint;"“Separati da virgola; tutte le e-mail in uscita, incluse BCC e newsletter, vengono consegnate solo a questi indirizzi. Una variabile d'ambiente impostata ha sempre la precedenza.”"
 studio;settings.debug_translations;Contrassegna le traduzioni
 studio;settings.debug_translations_hint;I testi di traduzione del sito mostrano la loro chiave (output di debug).
 studio;settings.default_badge;Standard
-studio;settings.default_errordoc;Pagina di errore predefinita (ID documento)
+studio;settings.default_errordoc;Documento di errore predefinita (ID documento)
 studio;settings.effective_source;Effettivo da:
 studio;settings.fallbacks_hint;I fallback mostrano i valori mancanti dalle lingue sostitutive senza modificare i dati salvati. Le lingue obbligatorie richiedono che i campi obbligatori degli oggetti siano compilati in ogni lingua obbligatoria.
 studio;settings.fallbacks_label;Fallback:
@@ -883,14 +883,14 @@ studio;settings.language_name_hint;Nome (es. Français)
 studio;settings.main_domain;Dominio principale
 studio;settings.mandatory_language;Lingua obbligatoria
 studio;settings.no_default_site;Nessun sito predefinito trovato.
-studio;settings.redirect_hint;"“Finora i domini sconosciuti mostrano la pagina predefinita. L'interruttore reindirizza le richieste GET (302) al dominio principale; il comportamento precedente resta l'impostazione predefinita.”"
+studio;settings.redirect_hint;"“Finora i domini sconosciuti mostrano il documento predefinita. L'interruttore reindirizza le richieste GET (302) al dominio principale; il comportamento precedente resta l'impostazione predefinita.”"
 studio;settings.redirect_unknown_domains;Reindirizza i domini sconosciuti al dominio principale
 studio;settings.save_website;Salva sito web
 studio;settings.saved;Impostazioni salvate.
 studio;settings.section_localization;Localizzazione & internazionalizzazione
 studio;settings.section_versions;Versioni
 studio;settings.section_website;Sito web — sito predefinito
-studio;settings.sites_hint;Gli altri siti conservano i propri domini e le proprie pagine di errore. La pagina di errore si può impostare anche tramite la selezione del documento nella struttura delle pagine.
+studio;settings.sites_hint;Gli altri siti conservano i propri domini e le proprie documenti di errore. La documento di errore si può impostare anche tramite la selezione del documento nella struttura dei documenti.
 studio;settings.source_env;Ambiente (ENV)
 studio;settings.title;Impostazioni di sistema
 studio;settings.tree_page_size;Voci per pagina della struttura
@@ -1022,8 +1022,8 @@ studio;tree.advanced;Avanzate
 studio;tree.asset_not_found;L'asset non è stato trovato nella struttura.
 studio;tree.asset_not_found_title;Asset non trovato
 studio;tree.collapse;comprimi
-studio;tree.convert_home;Converti in pagina iniziale
-studio;tree.convert_home_title;Converti “{key}” in pagina iniziale
+studio;tree.convert_home;Converti in documento iniziale
+studio;tree.convert_home_title;Converti “{key}” in documento iniziale
 studio;tree.copied;“{name}” copiato.
 studio;tree.copy;Copia
 studio;tree.create_and_open;OK — crea e apri
@@ -1034,34 +1034,34 @@ studio;tree.create_title;Crea {kind}
 studio;tree.cut;Taglia
 studio;tree.cut_done;“{name}” tagliato — incollalo per inserirlo.
 studio;tree.default_errordoc;Documento di errore predefinito
-studio;tree.default_home_hint;Senza selezione, la pagina iniziale più in alto nella struttura funge da predefinita.
+studio;tree.default_home_hint;Senza selezione, la documento iniziale più in alto nella struttura funge da predefinita.
 studio;tree.delete_children_many;Anche {count} elementi figli diretti verranno eliminati.
 studio;tree.delete_children_one;Anche tutti i contenuti verranno eliminati.
 studio;tree.delete_confirm;Eliminare “{path}”?
 studio;tree.delete_confirm_with_children;Eliminare “{path}” e tutto ciò che contiene?
 studio;tree.delete_failed;Eliminazione non riuscita
 studio;tree.domain_conflict;Il dominio è già assegnato o il sito è stato modificato nel frattempo. Verifica e riprova.
-studio;tree.drop_page_here;Rilascia una pagina qui
-studio;tree.drop_page_hint;Trascina una pagina dalla struttura dei documenti.
-studio;tree.edit_home;Modifica pagina iniziale
+studio;tree.drop_page_here;Rilascia un documento qui
+studio;tree.drop_page_hint;Trascina un documento dalla struttura dei documenti.
+studio;tree.edit_home;Modifica documento iniziale
 studio;tree.empty;La struttura è vuota
 studio;tree.errordoc_load_failed;Il documento di errore non è stato caricato.
-studio;tree.errordoc_must_be_page;Seleziona una pagina come documento di errore.
-studio;tree.errordoc_pick_failed;Impossibile selezionare la pagina.
+studio;tree.errordoc_must_be_page;Seleziona un documento come documento di errore.
+studio;tree.errordoc_pick_failed;Impossibile selezionare il documento.
 studio;tree.errordoc_remove;Rimuovi {label}
 studio;tree.errordoc_select;Seleziona {label}
 studio;tree.errordocuments;Documenti di errore
 studio;tree.expand;espandi
 studio;tree.folder_name_prompt;Nome della cartella
-studio;tree.home;Pagina iniziale
-studio;tree.home_edit_title;Modifica pagina iniziale “{key}”
-studio;tree.home_removed;“{path}” non è più una pagina iniziale.
+studio;tree.home;Documento iniziale
+studio;tree.home_edit_title;Modifica documento iniziale “{key}”
+studio;tree.home_removed;“{path}” non è più una documento iniziale.
 studio;tree.inherit_hint;Oggetto ereditante — resta con l'oggetto padre
 studio;tree.invalid_document_id;ID documento non valido.
 studio;tree.key_example;es. chi-siamo
 studio;tree.kind_email;E-mail
 studio;tree.kind_folder;Cartella
-studio;tree.kind_page;Pagina
+studio;tree.kind_page;Documento
 studio;tree.language_errordoc;Documento di errore {name} ({code})
 studio;tree.languages_load_failed;Le lingue non sono state caricate.
 studio;tree.locked;Bloccato
@@ -1076,32 +1076,32 @@ studio;tree.new_name;Nuovo nome
 studio;tree.no_assets;Nessun asset
 studio;tree.no_classes;Nessuna classe definita
 studio;tree.no_hits;Nessun risultato
-studio;tree.no_pages;Nessuna pagina
+studio;tree.no_pages;Nessun documento
 studio;tree.objects_section;Struttura oggetti
 studio;tree.objects_title;Oggetti
 studio;tree.open_asset_grid;Apri griglia asset
 studio;tree.open_object_grid;Apri griglia oggetti
-studio;tree.pages_section;Pagine
+studio;tree.pages_section;Documenti
 studio;tree.paste;Incolla
 studio;tree.paste_failed;Incolla non riuscito
 studio;tree.pasted;Inserito come {path}.
 studio;tree.redirect_domains;Reindirizza i domini aggiuntivi al dominio principale
-studio;tree.remove_home;Rimuovi pagina iniziale
-studio;tree.remove_home_confirm;Rimuovere lo stato di pagina iniziale da “{path}”? La pagina stessa resta invariata.
-studio;tree.remove_home_failed;Rimozione della pagina iniziale non riuscita
+studio;tree.remove_home;Rimuovi documento iniziale
+studio;tree.remove_home_confirm;Rimuovere lo stato di documento iniziale da “{path}”? La documento stessa resta invariata.
+studio;tree.remove_home_failed;Rimozione della documento iniziale non riuscita
 studio;tree.rename_failed;Rinomina non riuscita
 studio;tree.rename_prompt;Nuova chiave
 studio;tree.reorder_down;Sposta in basso nell'ordinamento
 studio;tree.reorder_failed;Ordinamento non riuscito
 studio;tree.reorder_up;Sposta in alto nell'ordinamento
 studio;tree.search_in;Cerca in {name}
-studio;tree.set_home;Imposta come pagina iniziale
+studio;tree.set_home;Imposta come documento iniziale
 studio;tree.show_links;Mostra collegamenti
 studio;tree.sites_load_failed;I siti non sono stati caricati.
-studio;tree.top_home_protected;La pagina iniziale più in alto non può essere rimossa.
+studio;tree.top_home_protected;La documento iniziale più in alto non può essere rimossa.
 studio;tree.upload_files;Carica file
 studio;tree.upload_folder;Carica intera cartella
-studio;tree.use_default_home;Usa come pagina iniziale predefinita
+studio;tree.use_default_home;Usa come documento iniziale predefinita
 studio;users.action_failed;Azione non riuscita.
 studio;users.active;Attivo
 studio;users.active_hint;Attivo (gli utenti disattivati non possono accedere)
@@ -1218,7 +1218,7 @@ studio;notes.note_title;Titolo
 studio;notes.description;Descrizione
 studio;notes.delete;Elimina nota
 studio;notes.none;Nessuna nota.
-studio;tree.new_page;Nuova pagina
+studio;tree.new_page;Nuovo documento
 studio;tree.new_link;Nuovo collegamento
 studio;tree.new_hardlink;Nuovo hardlink
 studio;tree.unpublish;Annulla pubblicazione
