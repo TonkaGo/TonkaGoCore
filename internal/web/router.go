@@ -325,7 +325,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	found, live, err := s.loadPublished(r, path)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "document render failed", "error", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		writePublicError(w, r, http.StatusInternalServerError)
 		return
 	}
 	if !found {
@@ -333,28 +333,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		// Site 404 page (editor-style error document): per-language
-		// error pages win (Accept-Language), the plain one is the
-		// fallback.
-		if site != nil {
-			for _, errorID := range s.errorDocumentIDs(r, site) {
-				errorDoc, errorEditables, err := s.State.Documents.PublishedDocumentWithEditables(r.Context(), errorID)
-				if err != nil || errorDoc == nil {
-					slog.Warn("error document unavailable", "id", errorID, "error", err)
-					continue
-				}
-				errorHTML, renderErr := s.renderDocumentHTML(r, errorDoc, errorEditables, site, &formView{})
-				if renderErr != nil {
-					slog.Warn("error document render failed", "id", errorID, "error", renderErr)
-					continue
-				}
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				w.WriteHeader(http.StatusNotFound)
-				_, _ = w.Write([]byte(errorHTML))
-				return
-			}
+		if site != nil && s.writeSiteErrorDocument(w, r, site) {
+			return
 		}
-		http.NotFound(w, r)
+		writePublicError(w, r, http.StatusNotFound)
 		return
 	}
 	// Link documents redirect to their resolved target (internal IDs
@@ -409,14 +391,18 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	}
 	html, renderErr := s.renderDocumentHTML(r, live.Document, live.Editables, site, form)
 	if renderErr != nil {
-		// Missing theme template (the core ships no templates): 404.
+		// Missing theme template (the core ships no templates): the
+		// site error document when configured, else a friendly 404.
 		if errors.Is(renderErr, render.ErrTemplateMissing) {
 			slog.Warn("document template missing", "path", live.Document.Path, "template", live.Document.Template)
-			http.NotFound(w, r)
+			if site != nil && s.writeSiteErrorDocument(w, r, site) {
+				return
+			}
+			writePublicError(w, r, http.StatusNotFound)
 			return
 		}
 		slog.ErrorContext(r.Context(), "document render failed", "error", renderErr)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		writePublicError(w, r, http.StatusInternalServerError)
 		return
 	}
 	if cacheKey != "" {
@@ -486,6 +472,52 @@ func (s *SiteRenderer) storeStaticRendering(ctx context.Context, document *core.
 	if err := s.State.Documents.MarkStaticGenerated(ctx, document.ID); err != nil {
 		slog.WarnContext(ctx, "static page stamp failed", "document", document.ID, "error", err)
 	}
+}
+
+// writeSiteErrorDocument renders the site's error document
+// (per-language error pages win via Accept-Language, the plain one
+// is the fallback) as the 404 response; false when none is
+// configured or renderable.
+func (s *SiteRenderer) writeSiteErrorDocument(w http.ResponseWriter, r *http.Request, site *core.Site) bool {
+	for _, errorID := range s.errorDocumentIDs(r, site) {
+		errorDoc, errorEditables, err := s.State.Documents.PublishedDocumentWithEditables(r.Context(), errorID)
+		if err != nil || errorDoc == nil {
+			slog.Warn("error document unavailable", "id", errorID, "error", err)
+			continue
+		}
+		errorHTML, renderErr := s.renderDocumentHTML(r, errorDoc, errorEditables, site, &formView{})
+		if renderErr != nil {
+			slog.Warn("error document render failed", "id", errorID, "error", renderErr)
+			continue
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(errorHTML))
+		return true
+	}
+	return false
+}
+
+// writePublicError renders a small styled error page for public
+// delivery failures (no technical details; those stay in the logs).
+// The language follows Accept-Language (German first).
+func writePublicError(w http.ResponseWriter, r *http.Request, status int) {
+	german := strings.HasPrefix(strings.ToLower(r.Header.Get("Accept-Language")), "de")
+	lang := "en"
+	title, heading, text := "Page not found", "Page not found", "The requested page could not be found."
+	if status >= 500 {
+		title, heading, text = "Something went wrong", "Something went wrong", "Loading the page failed. Please try again later."
+	}
+	if german {
+		lang = "de"
+		title, heading, text = "Seite nicht gefunden", "Seite nicht gefunden", "Die angeforderte Seite wurde nicht gefunden."
+		if status >= 500 {
+			title, heading, text = "Ein Fehler ist aufgetreten", "Ein Fehler ist aufgetreten", "Beim Laden der Seite ist ein Fehler aufgetreten. Bitte versuche es später erneut."
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = fmt.Fprintf(w, "<!doctype html><html lang=%q><head><meta charset=\"utf-8\"><title>%s</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f8fafc;color:#1e293b}.card{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.5rem}p{color:#475569}</style></head><body><main class=\"card\"><h1>%s</h1><p>%s</p></main></body></html>", lang, title, heading, text)
 }
 
 // ssrCacheKey builds the output cache key; empty when caching does not

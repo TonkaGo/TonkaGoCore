@@ -14,6 +14,17 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Fehlerseiten + Standalone-Start (diese Sitzung):** Öffentliche
+  Fehler (u. a. fehlendes Template) zeigen jetzt eine gestylte
+  Fehlerseite statt rohem „internal server error“-Text (404 mit
+  Site-Fehlerdokument wenn konfiguriert, sonst eigenes 404; 500
+  generisch nach Sprache; Details nur im Log). Die Editor-Vorschau
+  meldet fehlende Templates gezielt („Das Template dieser Seite
+  wurde nicht gefunden …“) statt JSON/500. Skeleton-Dockerfile
+  fehlte `CMD ["serve"]` — der Standalone-Container ohne Kommando
+  zeigte nur die Usage und beendete sich sofort; Image läuft jetzt
+  eigenständig (Smoke-Test: frische DB, Admin-Login,
+  Template-Liste aus dem Image).
 - **Skeleton-Minimum (diese Sitzung):** Das Skeleton ist nur noch
   das Erstinstallations-Gerüst, das die Struktur liefert, die das
   CMS braucht: `cmd/main.go` minimal (ohne Controller-Verdrahtung),
