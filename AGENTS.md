@@ -14,6 +14,16 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Fehlende Vorlage kennzeichnen (diese Sitzung):** Gespeicherte,
+  aber nicht (mehr) existierende Template-/Controller-Werte zeigt
+  das Studio jetzt als deaktivierte, durchgestrichene
+  „(fehlt)“-Einträge — nicht mehr auswählbar, der aktuelle Wert
+  bleibt aber sichtbar, bis ein existierender gewählt wird
+  (betrifft Vorlage, E-Mail-Vorlage und Controller in den
+  Dokument-Einstellungen). Die Listeneinträge selbst enthalten
+  fehlende Werte nicht mehr — sie erscheinen nur noch als
+  durchgestrichener aktueller Wert im geschlossenen Feld der
+  betroffenen Seite (`StudioSelect missingLabel`).
 - **Template-Reload über Cache-Aktion (diese Sitzung):**
   „Cache leeren“ (und Extensions-Reload) lädt jetzt auch die
   Templates neu (`ThemeResolver.Reload` + Default-Rebuild mit
@@ -3027,3 +3037,12 @@ TONKAGO_BASE=http://127.0.0.1:8080 TONKAGO_USER=admin \
     betroffenen Repos; danach muss `git status` in allen aktiven
     Repos sauber sein (das Dev-Meta-Repo `TonkaGoDev` pinnt die
     Einzelrepos als Submodule an einem Ort).
+16. **Demo-Instanz immer synchron halten (verbindlich):** Nach
+    jeder Core-/Studio-Änderung wird die Dev-Instanz im selben
+    Arbeitsgang auf denselben Stand gebracht — Binary aus dem
+    Skeleton gegen den lokalen Core neu bauen, Studio neu bauen,
+    Instanz neu starten, Health/Root prüfen, Übersetzungen
+    installieren (vor DB-Migrationen frischer `pg_dump` in
+    `backups/`). Keine Änderung bleibt nur im Repo oder nur in
+    der Instanz; danach sind alle Repos committed + gepusht
+    (Meta-Pins inklusive) und `git status` überall sauber.

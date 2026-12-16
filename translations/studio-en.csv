@@ -1431,3 +1431,4 @@ studio;documents.static_enabled;Enable server-side static rendering
 studio;documents.static_lifetime_minutes;Lifetime for static page (in minutes)
 studio;documents.static_last_generated;Last generated
 studio;documents.static_never;never
+studio;documents.template_missing;missing

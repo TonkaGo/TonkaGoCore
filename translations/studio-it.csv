@@ -1431,3 +1431,4 @@ studio;documents.static_enabled;Attiva il rendering statico lato server
 studio;documents.static_lifetime_minutes;Durata della pagina statica (in minuti)
 studio;documents.static_last_generated;Ultima generazione
 studio;documents.static_never;mai
+studio;documents.template_missing;mancante

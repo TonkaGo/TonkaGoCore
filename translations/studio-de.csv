@@ -1431,3 +1431,4 @@ studio;documents.static_enabled;Serverseitiges statisches Rendering aktivieren
 studio;documents.static_lifetime_minutes;Lebensdauer für statische Seite (in Minuten)
 studio;documents.static_last_generated;Zuletzt generiert
 studio;documents.static_never;nie
+studio;documents.template_missing;fehlt
