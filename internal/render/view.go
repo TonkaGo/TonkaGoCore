@@ -1412,7 +1412,18 @@ func (b *BrickDocumentView) custom(kind, name string, options ...Options) (templ
 		// Flat bricks keep the editable's keys directly in the brick data
 		// (like image bricks with asset_id), so the whole data is the value.
 		storage = "flat"
-		encoded, err := json.Marshal(b.data)
+		flatData := make(map[string]any, len(b.data))
+		for key, value := range b.data {
+			flatData[key] = value
+		}
+		// Bricks written before the studio kept flat keys stored the value
+		// nested once ({asset_id: {asset_id: "20"}}); read it as the value.
+		if nested, ok := flatData[name].(map[string]any); ok {
+			if inner, found := nested[name]; found {
+				flatData[name] = inner
+			}
+		}
+		encoded, err := json.Marshal(flatData)
 		if err != nil {
 			return "", fmt.Errorf("brick editable %q: %w", name, err)
 		}
