@@ -14,6 +14,18 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **E-Mail-Personalisierung über Controller (diese Sitzung):**
+  E-Mail-Dokumente können jetzt ebenfalls einen Controller-Key
+  pinnen (Validierung: nur Seiten/E-Mails, Key muss für die Site
+  registriert sein); beim Versand (und in der Vorschau) führt der
+  Mail-Renderer den Controller mit den Empfänger-Daten als
+  `Params` aus und stellt das Ergebnis unter `.Controller` im
+  Template bereit — Empfängerfelder (z. B. `name`) lassen sich so
+  personalisiert ausgeben, wie Controller-Actions im
+  Referenzprojekt. Skeleton-Test-Controller
+  (`controllers/test/`: test.home/test.echo/test.form/test.email,
+  nur lokal verdrahtet) machen die Auswahl in der Dev-Instanz
+  sichtbar.
 - **Inky-E-Mail-Markup optional (diese Sitzung):** E-Mail-Templates
   können optional Inky-Tags (`<container>`, `<row>`, `<columns>`,
   `<spacer>`, `<button>`, …) verwenden — `render.ConvertInky`
