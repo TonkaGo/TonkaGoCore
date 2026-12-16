@@ -31,13 +31,13 @@ func TestDocumentCreateInheritsParentLanguage(t *testing.T) {
 	ctx := t.Context()
 
 	parent, err := documents.Create(ctx, adminAccess(), user.ID, core.NewDocument{
-		SiteID: siteID, Key: "parent-en", Type: core.DocumentTypePage, Language: "en",
+		SiteID: siteID, Key: "parent-en", Type: core.DocumentTypeDocument, Language: "en",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	child, err := documents.Create(ctx, adminAccess(), user.ID, core.NewDocument{
-		SiteID: siteID, ParentID: &parent.ID, Key: "child", Type: core.DocumentTypePage,
+		SiteID: siteID, ParentID: &parent.ID, Key: "child", Type: core.DocumentTypeDocument,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestDocumentCreateInheritsParentLanguage(t *testing.T) {
 	}
 
 	root, err := documents.Create(ctx, adminAccess(), user.ID, core.NewDocument{
-		SiteID: siteID, Key: "root-page", Type: core.DocumentTypePage,
+		SiteID: siteID, Key: "root-page", Type: core.DocumentTypeDocument,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func TestDocumentCreateInheritsParentLanguage(t *testing.T) {
 	}
 
 	explicit, err := documents.Create(ctx, adminAccess(), user.ID, core.NewDocument{
-		SiteID: siteID, ParentID: &parent.ID, Key: "child-fr", Type: core.DocumentTypePage, Language: "FR",
+		SiteID: siteID, ParentID: &parent.ID, Key: "child-fr", Type: core.DocumentTypeDocument, Language: "FR",
 	})
 	if err != nil {
 		t.Fatal(err)

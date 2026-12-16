@@ -28,7 +28,7 @@ func TestDocumentEditableReplacementRollsBackOnFailure(t *testing.T) {
 	}
 	var documentID int64
 	if err := db.Pool.QueryRow(ctx, `INSERT INTO documents (site_id, key, path, type)
-		VALUES (1, 'editable-test', '/editable-test', 'page') RETURNING id`).Scan(&documentID); err != nil {
+		VALUES (1, 'editable-test', '/editable-test', 'document') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -78,7 +78,7 @@ func TestConcurrentDocumentEditableReplacementsRemainWhole(t *testing.T) {
 	documents := store.NewDocuments(db.Pool, db.Queries())
 	var documentID int64
 	if err := db.Pool.QueryRow(ctx, `INSERT INTO documents (site_id, key, path, type)
-			VALUES (1, 'concurrent-editables', '/concurrent-editables', 'page') RETURNING id`).Scan(&documentID); err != nil {
+			VALUES (1, 'concurrent-editables', '/concurrent-editables', 'document') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -178,7 +178,7 @@ func TestDocumentEditableReferencesSerializeWithAssetDeletion(t *testing.T) {
 	assets := store.NewAssets(db.Pool, db.Queries())
 	var documentID int64
 	if err := db.Pool.QueryRow(ctx, `INSERT INTO documents (site_id, key, path, type)
-		VALUES (1, 'editable-reference-race', '/editable-reference-race', 'page') RETURNING id`).Scan(&documentID); err != nil {
+		VALUES (1, 'editable-reference-race', '/editable-reference-race', 'document') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatal(err)
 	}
 	asset, err := assets.Create(ctx, core.NewAsset{

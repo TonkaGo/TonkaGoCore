@@ -41,7 +41,7 @@ func TestDocumentHooksObserveCreateSaveAndDelete(t *testing.T) {
 	documents.SetHooks(recorder)
 	ctx := t.Context()
 
-	document := mustDocument(t, documents, siteID, userID, nil, "hooked", core.DocumentTypePage)
+	document := mustDocument(t, documents, siteID, userID, nil, "hooked", core.DocumentTypeDocument)
 	if len(recorder.before) != 1 || len(recorder.after) != 1 {
 		t.Fatalf("create hook calls: %d before / %d after, want 1/1", len(recorder.before), len(recorder.after))
 	}
@@ -83,7 +83,7 @@ func TestDocumentHooksObserveCreateSaveAndDelete(t *testing.T) {
 func TestDocumentBeforeHookVetoesPublish(t *testing.T) {
 	documents, siteID, userID := newDocumentFixtures(t)
 	ctx := t.Context()
-	document := mustDocument(t, documents, siteID, userID, nil, "vetoed", core.DocumentTypePage)
+	document := mustDocument(t, documents, siteID, userID, nil, "vetoed", core.DocumentTypeDocument)
 
 	vetoErr := errors.New("no publishing today")
 	documents.SetHooks(&hookRecorder{vetoKind: hooks.KindDocument, vetoAction: hooks.ActionPublish, vetoErr: vetoErr})

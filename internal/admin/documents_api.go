@@ -309,7 +309,7 @@ func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
 		}
 		template := r.URL.Query().Get("template")
 		if template == "" {
-			template = "site/pages/default.html"
+			template = "site/documents/default.html"
 		}
 		areas := service.TemplateAreas(template)
 		if !service.TemplateAreasRegistered(template) {

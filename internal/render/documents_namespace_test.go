@@ -11,9 +11,9 @@ import (
 
 func TestDocumentNamespaceResolvesAndLists(t *testing.T) {
 	docs := map[int64]core.Document{
-		1: {ID: 1, Key: "home", Path: "/", Type: core.DocumentTypePage, SeoTitle: "Start", Language: "de", Published: true},
-		2: {ID: 2, Key: "about", Path: "/about", Type: core.DocumentTypePage, SeoTitle: "Über uns", Language: "de", Published: true},
-		3: {ID: 3, Key: "team", Path: "/about/team", Type: core.DocumentTypePage, SeoTitle: "Team", Language: "de"},
+		1: {ID: 1, Key: "home", Path: "/", Type: core.DocumentTypeDocument, SeoTitle: "Start", Language: "de", Published: true},
+		2: {ID: 2, Key: "about", Path: "/about", Type: core.DocumentTypeDocument, SeoTitle: "Über uns", Language: "de", Published: true},
+		3: {ID: 3, Key: "team", Path: "/about/team", Type: core.DocumentTypeDocument, SeoTitle: "Team", Language: "de"},
 	}
 	children := map[int64][]core.Document{
 		1: {docs[2]},

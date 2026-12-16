@@ -181,16 +181,16 @@ func (e *TemplateEngine) RenderLayout(layoutName, pageName string, data any) (st
 
 // PageTemplate describes one selectable page template of the theme.
 type PageTemplate struct {
-	// Name is the engine key (site/pages/<name>.html).
+	// Name is the engine key (site/documents/<name>.html).
 	Name string `json:"name"`
 	// Label is the human readable name derived from the file name.
 	Label string `json:"label"`
 }
 
-// PageTemplates lists the theme-provided page templates
-// (site/pages/*.html, editor-style selection in the studio).
-func (e *TemplateEngine) PageTemplates() []PageTemplate {
-	return e.templatesIn("site/pages/")
+// DocumentTemplates lists the theme-provided page templates
+// (site/documents/*.html, editor-style selection in the studio).
+func (e *TemplateEngine) DocumentTemplates() []PageTemplate {
+	return e.templatesIn("site/documents/")
 }
 
 // EmailTemplates lists separately maintained email templates.

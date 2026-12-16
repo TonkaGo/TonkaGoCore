@@ -39,9 +39,6 @@ type DocumentRequest struct {
 	Bricks []BrickInstance
 }
 
-// PageRequest is the former name of DocumentRequest.
-type PageRequest = DocumentRequest
-
 // BrickInstance is one placed area brick of the rendered document.
 type BrickInstance struct {
 	ID   string
@@ -69,9 +66,6 @@ func (r DocumentRequest) Brick(id string) (BrickInstance, bool) {
 // DocumentController provides values under .Controller in the page template.
 // It must only read data, including during preview.
 type DocumentController func(context.Context, DocumentRequest) (map[string]any, error)
-
-// PageController is the former name of DocumentController.
-type PageController = DocumentController
 
 // DocumentFormRequest is supplied only after the public POST protections succeed.
 type DocumentFormRequest struct {
@@ -122,12 +116,6 @@ type FormResult struct {
 }
 
 type DocumentFormController func(context.Context, DocumentFormRequest) (FormResult, error)
-
-// FormController is the former name of DocumentFormController.
-type FormController = DocumentFormController
-
-// FormRequest is the former name of DocumentFormRequest.
-type FormRequest = DocumentFormRequest
 
 type Registration struct {
 	// SiteKey scopes the registration to one site ("" = all sites).
@@ -186,7 +174,7 @@ func NewRegistry(registrations []Registration) (*Registry, error) {
 		if controllerKey != "" && !validRegistrationSiteKey(controllerKey) {
 			return nil, fmt.Errorf("invalid page controller key %q", entry.Key)
 		}
-		if !strings.HasPrefix(entry.Template, "site/pages/") ||
+		if !strings.HasPrefix(entry.Template, "site/documents/") ||
 			path.Clean(entry.Template) != entry.Template ||
 			!strings.HasSuffix(entry.Template, ".html") || (entry.Controller == nil && entry.Form == nil) {
 			return nil, fmt.Errorf("invalid page controller registration for %q", entry.Template)

@@ -50,7 +50,7 @@ func TestAPIDependenciesCoverEditables(t *testing.T) {
 
 	// A document whose image editable references the asset.
 	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "with-image", "type": "page",
+		"site_id": 1, "key": "with-image", "type": "document",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d, %v", code, created)

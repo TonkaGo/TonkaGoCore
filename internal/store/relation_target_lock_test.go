@@ -146,7 +146,7 @@ func TestRelationTargetDeleteRaces(t *testing.T) {
 						VALUES ($1, $2, 'image') RETURNING id`, key, "/"+key).Scan(&id)
 				case core.RelationTargetDocument:
 					err = db.Pool.QueryRow(ctx, `INSERT INTO documents (site_id, key, path, type)
-						VALUES (1, $1, $2, 'page') RETURNING id`, key, "/"+key).Scan(&id)
+						VALUES (1, $1, $2, 'document') RETURNING id`, key, "/"+key).Scan(&id)
 				}
 				if err != nil {
 					t.Fatal(err)

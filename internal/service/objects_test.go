@@ -583,7 +583,7 @@ func TestMixedRelationsValidateAndMirror(t *testing.T) {
 	f := newFixtures(t)
 	ctx := t.Context()
 	mustClass(t, f, "Mixed", `{"fields":[
-		{"name":"link","type":"relation","allowed":["asset","document"],"allowed_asset_types":["image"],"allowed_document_types":["page"]},
+		{"name":"link","type":"relation","allowed":["asset","document"],"allowed_asset_types":["image"],"allowed_document_types":["document"]},
 		{"name":"links","type":"relations"},
 		{"name":"image","type":"asset","allowed":["image"]},
 		{"name":"images","type":"assets","allowed":["image"]}
@@ -602,7 +602,7 @@ func TestMixedRelationsValidateAndMirror(t *testing.T) {
 	if err != nil || len(sites) == 0 {
 		t.Fatalf("sites: %v", err)
 	}
-	page := mustDocument(t, docs, sites[0].ID, f.userID, nil, "page", core.DocumentTypePage)
+	page := mustDocument(t, docs, sites[0].ID, f.userID, nil, "document", core.DocumentTypeDocument)
 	email := mustDocument(t, docs, sites[0].ID, f.userID, nil, "email", core.DocumentTypeEmail)
 	ref := func(kind string, id int64) string { return `{"type":"` + kind + `","id":` + jsonNumber(id) + `}` }
 	for _, tc := range []struct{ name, value string }{

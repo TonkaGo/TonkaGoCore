@@ -80,7 +80,7 @@ func TestParsesTheArchitectureExample(t *testing.T) {
 func TestMixedRelationValuesAndFilters(t *testing.T) {
 	definition, err := ParseClassDefinition(jsonValue(t, `{"fields":[
 		{"name":"links","type":"relations","allowed":["object","asset","document"],
-		 "allowed_asset_types":["image"],"allowed_document_types":["page"]}
+		 "allowed_asset_types":["image"],"allowed_document_types":["document"]}
 	]}`))
 	if err != nil {
 		t.Fatal(err)

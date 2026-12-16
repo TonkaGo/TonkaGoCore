@@ -21,16 +21,16 @@ import (
 func TestPageControllerPublicAndPreview(t *testing.T) {
 	_, auth, db, state := testState(t)
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/layout.html":        &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
-		"site/pages/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}{{ .Controller.Value }}{{ end }}`)},
+		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}{{ .Controller.Value }}{{ end }}`)},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var requests []site.PageRequest
+	var requests []site.DocumentRequest
 	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
-		Template: "site/pages/default.html",
-		Controller: func(ctx context.Context, request site.PageRequest) (map[string]any, error) {
+		Template: "site/documents/default.html",
+		Controller: func(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
 			requests = append(requests, request)
 			if request.Objects == nil {
 				return nil, errors.New("object reader unavailable")
@@ -64,7 +64,7 @@ func TestPageControllerPublicAndPreview(t *testing.T) {
 	}
 	cookie, token := loggedInAPISession(t, handler)
 	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-		map[string]any{"site_id": 1, "key": "controller-page", "type": "page", "language": "de"})
+		map[string]any{"site_id": 1, "key": "controller-page", "type": "document", "language": "de"})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d: %v", code, body)
 	}

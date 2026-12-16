@@ -32,11 +32,11 @@ func TestAPIDocumentSubtreeDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id, key, path, type, parent_id)
-		VALUES (1, 'seite', '/ordner/unter/seite', 'page', $1) RETURNING id`, subID).Scan(&pageID); err != nil {
+		VALUES (1, 'seite', '/ordner/unter/seite', 'document', $1) RETURNING id`, subID).Scan(&pageID); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id, key, path, type, parent_id)
-		VALUES (1, 'bleibt', '/bleibt', 'page', NULL) RETURNING id`).Scan(&siblingID); err != nil {
+		VALUES (1, 'bleibt', '/bleibt', 'document', NULL) RETURNING id`).Scan(&siblingID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -72,7 +72,7 @@ func TestAPIAssetSubtreeDeleteBlockedByExternalReference(t *testing.T) {
 
 	var documentID, folderID, childID int64
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id, key, path, type)
-		VALUES (1, 'galerie-seite', '/galerie-seite', 'page') RETURNING id`).Scan(&documentID); err != nil {
+		VALUES (1, 'galerie-seite', '/galerie-seite', 'document') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO assets (filename, path, type)

@@ -16,7 +16,7 @@ func TestAPIDocumentConvert(t *testing.T) {
 
 	// A draft page with editables.
 	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "convertible", "type": "page",
+		"site_id": 1, "key": "convertible", "type": "document",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d, %v", code, created)
@@ -26,7 +26,7 @@ func TestAPIDocumentConvert(t *testing.T) {
 
 	// A child so the root guard and child guard have material.
 	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "child", "type": "page", "parent_id": documentID,
+		"site_id": 1, "key": "child", "type": "document", "parent_id": documentID,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create child = %d", code)
@@ -41,7 +41,7 @@ func TestAPIDocumentConvert(t *testing.T) {
 	// Without children the convert works: page → snippet. (Create a
 	// childless subpage for the real flow; roots refuse conversion.)
 	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "convertible2", "type": "page", "parent_id": documentID,
+		"site_id": 1, "key": "convertible2", "type": "document", "parent_id": documentID,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create second = %d", code)

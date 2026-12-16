@@ -17,7 +17,7 @@ func TestAPIBrickAssetDependencies(t *testing.T) {
 	}
 	cookies, token := loggedInAPISession(t, handler)
 	var documentID int64
-	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id, key, path, type) VALUES (1, 'brick-deps', '/brick-deps', 'page') RETURNING id`).Scan(&documentID); err != nil {
+	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id, key, path, type) VALUES (1, 'brick-deps', '/brick-deps', 'document') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatal(err)
 	}
 	ids := make([]int64, 4)

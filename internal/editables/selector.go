@@ -32,7 +32,7 @@ func validateSelectorFilters(field core.BrickField) error {
 	}{
 		{field.Allowed, []string{"asset", "document", "object"}},
 		{field.AllowedAssetTypes, []string{"folder", "image", "document", "video", "audio", "other"}},
-		{field.AllowedDocumentTypes, []string{"folder", "page", "snippet", "link", "email"}},
+		{field.AllowedDocumentTypes, []string{"folder", "document", "snippet", "link", "email"}},
 		{field.AllowedObjectTypes, []string{"folder", "object"}},
 	}
 	for _, list := range types {

@@ -694,7 +694,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if document.Locked {
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
-	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
+	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
 		return 0, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
@@ -777,7 +777,7 @@ func (s *DocumentService) SaveAutoSaveDraft(ctx context.Context, access core.Use
 	if document.Locked {
 		return nil, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
-	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
+	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
 		return nil, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
@@ -888,7 +888,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 
 	// Link, folder and email documents have no page snapshot; publish
 	// writes the given editables (email body) and the settings state.
-	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
+	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet {
 		if document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeFolder && document.Type != core.DocumentTypeEmail {
 			return 0, fmt.Errorf("%w: Typ kann nicht veröffentlicht werden", core.ErrConflict)
 		}
@@ -1061,7 +1061,7 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 	// Snapshot the offline state (live editables for pages/snippets,
 	// link/nav fields for the other types).
 	snapshot := map[string]any{"published": false}
-	if document.Type == core.DocumentTypePage || document.Type == core.DocumentTypeSnippet {
+	if document.Type == core.DocumentTypeDocument || document.Type == core.DocumentTypeSnippet {
 		editablesMap := map[string]any{}
 		editables, err := s.documents.ListEditablesLive(ctx, id)
 		if err != nil {
@@ -1247,7 +1247,7 @@ func (s *DocumentService) CreateTranslation(ctx context.Context, access core.Use
 	if err := requireRight(access, core.ElementDocument, source.Path, core.RightSave); err != nil {
 		return core.Document{}, err
 	}
-	if source.Type != core.DocumentTypePage && source.Type != core.DocumentTypeSnippet {
+	if source.Type != core.DocumentTypeDocument && source.Type != core.DocumentTypeSnippet {
 		return core.Document{}, fmt.Errorf("%w: Übersetzungen gibt es nur für Seiten und Snippets", core.ErrInvalid)
 	}
 	if source.Language == language {
@@ -1296,7 +1296,7 @@ func (s *DocumentService) CreateTranslation(ctx context.Context, access core.Use
 	if err != nil {
 		return core.Document{}, err
 	}
-	if inherit && (source.Type == core.DocumentTypePage || source.Type == core.DocumentTypeSnippet) {
+	if inherit && (source.Type == core.DocumentTypeDocument || source.Type == core.DocumentTypeSnippet) {
 		editables, listErr := s.documents.ListEditablesDraft(ctx, source.ID)
 		if listErr != nil {
 			return core.Document{}, listErr
@@ -1437,7 +1437,7 @@ func (s *DocumentService) LinkTranslation(ctx context.Context, access core.UserA
 	if source.Type != target.Type {
 		return fmt.Errorf("%w: nur Dokumente desselben Typs verknüpfen", core.ErrInvalid)
 	}
-	if source.Type != core.DocumentTypePage && source.Type != core.DocumentTypeSnippet {
+	if source.Type != core.DocumentTypeDocument && source.Type != core.DocumentTypeSnippet {
 		return fmt.Errorf("%w: nur Seiten und Snippets verknüpfen", core.ErrInvalid)
 	}
 	if source.Language == target.Language {
@@ -1515,7 +1515,7 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	if document.Locked {
 		return 0, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
 	}
-	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
+	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet {
 		return 0, fmt.Errorf("%w: nur Pages und Snippets haben Versionen mit Editables", core.ErrConflict)
 	}
 	version, err := s.versions.Get(ctx, core.ElementDocument, id, number)
@@ -1607,7 +1607,7 @@ func (s *DocumentService) VersionEditables(ctx context.Context, access core.User
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
 		return nil, nil, err
 	}
-	if document.Type != core.DocumentTypePage && document.Type != core.DocumentTypeSnippet {
+	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet {
 		return nil, nil, fmt.Errorf("%w: nur Pages und Snippets haben Versionen mit Vorschau", core.ErrConflict)
 	}
 	version, err := s.versions.Get(ctx, core.ElementDocument, id, number)
@@ -1912,7 +1912,7 @@ func (s *DocumentService) Copy(ctx context.Context, access core.UserAccess, user
 			return core.Document{}, err
 		}
 		switch node.Type {
-		case core.DocumentTypePage, core.DocumentTypeSnippet, core.DocumentTypeEmail:
+		case core.DocumentTypeDocument, core.DocumentTypeSnippet, core.DocumentTypeEmail:
 			editables, listErr := s.documents.ListEditablesDraft(ctx, node.ID)
 			if listErr != nil {
 				return core.Document{}, listErr
@@ -2270,7 +2270,7 @@ func (s *DocumentService) CreateSite(ctx context.Context, access core.UserAccess
 	if document == nil {
 		return core.Site{}, core.ErrNotFound
 	}
-	if document.Type != core.DocumentTypePage {
+	if document.Type != core.DocumentTypeDocument {
 		return core.Site{}, fmt.Errorf("%w: nur Seiten können Startseiten sein", core.ErrInvalid)
 	}
 	site := core.Site{Key: fmt.Sprintf("site-%d", rootID), Name: document.Key, DefaultLanguage: document.Language, RootDocumentID: &rootID, Domains: []string{}, ErrorDocuments: map[string]int64{}}
@@ -2316,7 +2316,7 @@ func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess
 		if document == nil {
 			return core.Site{}, core.ErrNotFound
 		}
-		if document.Type != core.DocumentTypePage {
+		if document.Type != core.DocumentTypeDocument {
 			return core.Site{}, fmt.Errorf("%w: nur Seiten können Startseiten sein", core.ErrInvalid)
 		}
 	}
@@ -2430,7 +2430,7 @@ func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int6
 	if key == "" {
 		return nil
 	}
-	if docType != core.DocumentTypePage {
+	if docType != core.DocumentTypeDocument {
 		return fmt.Errorf("%w: Template-Controller nur für Seiten", core.ErrInvalid)
 	}
 	if s.controllerKeys == nil {

@@ -418,7 +418,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		valid  []string
 	}{
 		{"allowed_asset_types", allowedAssetTypes, []string{"image", "document", "video", "audio", "other"}},
-		{"allowed_document_types", allowedDocumentTypes, []string{"page", "snippet", "link", "email"}},
+		{"allowed_document_types", allowedDocumentTypes, []string{"document", "snippet", "link", "email"}},
 	} {
 		for _, value := range check.values {
 			if !slices.Contains(check.valid, value) {

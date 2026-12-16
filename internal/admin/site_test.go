@@ -44,7 +44,7 @@ func TestAPISiteRedirectAndErrorDocs(t *testing.T) {
 	// Two published pages as error documents (German default + English).
 	makePage := func(key string) int {
 		code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-			"site_id": 1, "key": key, "type": "page", "language": "de",
+			"site_id": 1, "key": key, "type": "document", "language": "de",
 		})
 		if code != http.StatusCreated {
 			t.Fatalf("create %s = %d", key, code)

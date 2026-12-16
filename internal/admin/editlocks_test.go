@@ -17,7 +17,7 @@ func TestAPIEditLocks(t *testing.T) {
 
 	// A document to lock.
 	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "locked-doc", "type": "page",
+		"site_id": 1, "key": "locked-doc", "type": "document",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create document = %d, %v", code, created)

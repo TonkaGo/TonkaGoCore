@@ -15,14 +15,14 @@ func tempRoot(t *testing.T, name string) string {
 
 func TestEmailTemplatesAreListedSeparately(t *testing.T) {
 	engine, err := LoadTemplateEngine(fstest.MapFS{
-		"site/pages/home.html":        {Data: []byte("page")},
+		"site/documents/home.html":    {Data: []byte("document")},
 		"site/emails/newsletter.html": {Data: []byte("email")},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pages, emails := engine.PageTemplates(), engine.EmailTemplates()
-	if len(pages) != 1 || pages[0].Name != "site/pages/home.html" || len(emails) != 1 || emails[0].Name != "site/emails/newsletter.html" {
+	pages, emails := engine.DocumentTemplates(), engine.EmailTemplates()
+	if len(pages) != 1 || pages[0].Name != "site/documents/home.html" || len(emails) != 1 || emails[0].Name != "site/emails/newsletter.html" {
 		t.Fatalf("pages = %v, emails = %v", pages, emails)
 	}
 }

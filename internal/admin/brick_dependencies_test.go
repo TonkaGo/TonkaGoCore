@@ -34,7 +34,7 @@ func TestAPIBrickFolderDependencies(t *testing.T) {
 	cookies, token := loggedInAPISession(t, handler)
 	var documentID, folderID, otherID int64
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO documents (site_id, key, path, type)
-		VALUES (1, 'folder-gallery', '/folder-gallery', 'page') RETURNING id`).Scan(&documentID); err != nil {
+		VALUES (1, 'folder-gallery', '/folder-gallery', 'document') RETURNING id`).Scan(&documentID); err != nil {
 		t.Fatal(err)
 	}
 	for _, item := range []struct {

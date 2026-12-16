@@ -27,7 +27,7 @@ func TestBrickElementSettingsValidationAndLifecycle(t *testing.T) {
 		id  *int64
 	}{
 		{`INSERT INTO users (username,email,password_hash,display_name) VALUES ('selector-editor','selector@example.test','test','Editor') RETURNING id`, &userID},
-		{`INSERT INTO documents (site_id,key,path,type) VALUES (1,'selector-page','/selector-page','page') RETURNING id`, &pageID},
+		{`INSERT INTO documents (site_id,key,path,type) VALUES (1,'selector-page','/selector-page','document') RETURNING id`, &pageID},
 		{`INSERT INTO assets (filename,path,type) VALUES ('selector-image','/selector-image','image') RETURNING id`, &assetID},
 		{`INSERT INTO assets (filename,path,type) VALUES ('selector-video','/selector-video','video') RETURNING id`, &videoID},
 		{`INSERT INTO object_classes (key,name,definition) VALUES ('selectorclass','SelectorClass','{"fields":[]}') RETURNING id`, &classID},

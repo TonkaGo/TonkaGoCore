@@ -28,7 +28,7 @@ type formView struct {
 
 func documentTemplate(document *core.Document) string {
 	if document.Template == "" {
-		return "site/pages/default.html"
+		return "site/documents/default.html"
 	}
 	return document.Template
 }
@@ -122,7 +122,7 @@ func (s *SiteRenderer) issueForm(w http.ResponseWriter, r *http.Request, documen
 
 func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *publishedDocument, currentSite *core.Site) {
 	w.Header().Set("Cache-Control", "no-store")
-	if live.Document.Type != core.DocumentTypePage || !s.State.DocumentControllers.HasFormResolved(themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller) {
+	if live.Document.Type != core.DocumentTypeDocument || !s.State.DocumentControllers.HasFormResolved(themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller) {
 		w.Header().Set("Allow", "GET")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return

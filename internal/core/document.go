@@ -7,17 +7,17 @@ import (
 
 // Document types (documents.type).
 const (
-	DocumentTypePage    = "page"
-	DocumentTypeSnippet = "snippet"
-	DocumentTypeLink    = "link"
-	DocumentTypeFolder  = "folder"
-	DocumentTypeEmail   = "email"
+	DocumentTypeDocument = "document"
+	DocumentTypeSnippet  = "snippet"
+	DocumentTypeLink     = "link"
+	DocumentTypeFolder   = "folder"
+	DocumentTypeEmail    = "email"
 )
 
 // ValidDocumentType reports whether the type is known.
 func ValidDocumentType(value string) bool {
 	switch value {
-	case DocumentTypePage, DocumentTypeSnippet, DocumentTypeLink, DocumentTypeFolder, DocumentTypeEmail:
+	case DocumentTypeDocument, DocumentTypeSnippet, DocumentTypeLink, DocumentTypeFolder, DocumentTypeEmail:
 		return true
 	default:
 		return false

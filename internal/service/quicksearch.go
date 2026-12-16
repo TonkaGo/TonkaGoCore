@@ -45,7 +45,7 @@ func (s *QuickSearchService) SearchSelector(ctx context.Context, access core.Use
 	}
 	allowedTypes := map[core.ElementType][]string{
 		core.ElementAsset:    {"folder", "image", "document", "video", "audio", "other"},
-		core.ElementDocument: {"folder", "page", "snippet", "link", "email"},
+		core.ElementDocument: {"folder", "document", "snippet", "link", "email"},
 		core.ElementObject:   {"folder", "object"},
 	}
 	for _, subtype := range types {

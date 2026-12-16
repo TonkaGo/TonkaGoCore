@@ -28,14 +28,14 @@ func TestAPIDocumentTranslations(t *testing.T) {
 
 	// Three pages: two German-language roots plus one English.
 	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "home", "type": "page", "language": "de",
+		"site_id": 1, "key": "home", "type": "document", "language": "de",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create de = %d, %v", code, created)
 	}
 	deID := int(apiMap(t, created)["id"].(float64))
 	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "home-en", "type": "page", "language": "en",
+		"site_id": 1, "key": "home-en", "type": "document", "language": "en",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create en = %d, %v", code, created)
@@ -61,7 +61,7 @@ func TestAPIDocumentTranslations(t *testing.T) {
 
 	// Same language is refused.
 	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "key": "home-de2", "type": "page", "language": "de",
+		"site_id": 1, "key": "home-de2", "type": "document", "language": "de",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create de2 = %d", code)
@@ -102,7 +102,7 @@ func TestAPIDocumentTranslations(t *testing.T) {
 	// CreateTranslation: /home-en (en root page) → /de/home-en,
 	// linked, with copied draft content on inherit.
 	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
-		"site_id": 1, "parent_id": enID, "key": "test", "type": "page", "language": "en",
+		"site_id": 1, "parent_id": enID, "key": "test", "type": "document", "language": "en",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create en/test = %d, %v", code, created)

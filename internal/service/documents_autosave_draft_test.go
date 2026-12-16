@@ -36,7 +36,7 @@ func newDraftFixtures(t *testing.T) (*service.DocumentService, *store.Versions, 
 	if err := db.Pool.QueryRow(db.Ctx, `SELECT id FROM sites ORDER BY id LIMIT 1`).Scan(&siteID); err != nil {
 		t.Fatalf("load site: %v", err)
 	}
-	document, err := documents.Create(db.Ctx, first, first.UserID, core.NewDocument{SiteID: siteID, Key: "draft-page", Type: core.DocumentTypePage, Language: "de"})
+	document, err := documents.Create(db.Ctx, first, first.UserID, core.NewDocument{SiteID: siteID, Key: "draft-page", Type: core.DocumentTypeDocument, Language: "de"})
 	if err != nil {
 		t.Fatalf("create page: %v", err)
 	}

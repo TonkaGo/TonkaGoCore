@@ -357,7 +357,7 @@ CREATE TABLE documents (
   key                  TEXT NOT NULL,                 -- URL-Segment
   path                 TEXT NOT NULL UNIQUE,          -- '/de/ueber-uns'
   type                 TEXT NOT NULL CHECK (type IN ('page','snippet','link','folder')),
-  template             TEXT,                          -- z. B. 'site/pages/default.html'
+  template             TEXT,                          -- z. B. 'site/documents/default.html'
   language             TEXT REFERENCES languages(code),
   translation_group_id BIGINT,                        -- gleiche Gruppe = Übersetzungen voneinander
   published            BOOLEAN NOT NULL DEFAULT FALSE,
@@ -652,7 +652,7 @@ Template-Set aus `layout.html` und der Seitendatei geparst. Das Layout definiert
 `{{ block "content" . }}{{ end }}`, die Seitendatei füllt sie mit `{{ define "content" }}`.
 
 ```html
-{{/* templates/site/pages/default.html */}}
+{{/* templates/site/documents/default.html */}}
 {{ define "content" }}
   <h1>{{ .Editable "input" "headline" }}</h1>
   <div class="lead">{{ .Editable "wysiwyg" "intro" }}</div>

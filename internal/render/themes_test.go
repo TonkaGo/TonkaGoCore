@@ -20,16 +20,16 @@ func writeThemeFile(t *testing.T, root, name, content string) {
 
 // themeFixture builds a base theme plus a "shop" site override:
 //
-//	base: site/layout.html=LBASE, site/pages/default.html=BASE, site/pages/baseonly.html=BASEONLY
-//	shop: site/pages/default.html=SHOP, site/pages/extra.html=EXTRA
+//	base: site/layout.html=LBASE, site/documents/default.html=BASE, site/documents/baseonly.html=BASEONLY
+//	shop: site/documents/default.html=SHOP, site/documents/extra.html=EXTRA
 func themeFixture(t *testing.T) string {
 	t.Helper()
 	base := t.TempDir()
 	writeThemeFile(t, base, "site/layout.html", "LBASE")
-	writeThemeFile(t, base, "site/pages/default.html", "BASE")
-	writeThemeFile(t, base, "site/pages/baseonly.html", "BASEONLY")
-	writeThemeFile(t, base, "sites/shop/site/pages/default.html", "SHOP")
-	writeThemeFile(t, base, "sites/shop/site/pages/extra.html", "EXTRA")
+	writeThemeFile(t, base, "site/documents/default.html", "BASE")
+	writeThemeFile(t, base, "site/documents/baseonly.html", "BASEONLY")
+	writeThemeFile(t, base, "sites/shop/site/documents/default.html", "SHOP")
+	writeThemeFile(t, base, "sites/shop/site/documents/extra.html", "EXTRA")
 	return base
 }
 
@@ -49,10 +49,10 @@ func TestThemeResolverDefaultAndSiteOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := renderOne(t, def, "site/pages/default.html"); got != "BASE" {
+	if got := renderOne(t, def, "site/documents/default.html"); got != "BASE" {
 		t.Fatalf("default page = %q, want BASE", got)
 	}
-	if _, err := def.Render("site/pages/extra.html", nil); !errors.Is(err, ErrTemplateMissing) {
+	if _, err := def.Render("site/documents/extra.html", nil); !errors.Is(err, ErrTemplateMissing) {
 		t.Fatalf("default extra err = %v, want ErrTemplateMissing", err)
 	}
 
@@ -60,13 +60,13 @@ func TestThemeResolverDefaultAndSiteOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := renderOne(t, shop, "site/pages/default.html"); got != "SHOP" {
+	if got := renderOne(t, shop, "site/documents/default.html"); got != "SHOP" {
 		t.Fatalf("shop page = %q, want SHOP (site override wins)", got)
 	}
-	if got := renderOne(t, shop, "site/pages/extra.html"); got != "EXTRA" {
+	if got := renderOne(t, shop, "site/documents/extra.html"); got != "EXTRA" {
 		t.Fatalf("shop extra = %q, want EXTRA (site-only template)", got)
 	}
-	if got := renderOne(t, shop, "site/pages/baseonly.html"); got != "BASEONLY" {
+	if got := renderOne(t, shop, "site/documents/baseonly.html"); got != "BASEONLY" {
 		t.Fatalf("shop baseonly = %q, want BASEONLY (fallback to base)", got)
 	}
 	if got := renderOne(t, shop, "site/layout.html"); got != "LBASE" {
@@ -82,7 +82,7 @@ func TestThemeResolverFallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := renderOne(t, other, "site/pages/default.html"); got != "BASE" {
+	if got := renderOne(t, other, "site/documents/default.html"); got != "BASE" {
 		t.Fatalf("unknown site page = %q, want BASE", got)
 	}
 
@@ -92,7 +92,7 @@ func TestThemeResolverFallbacks(t *testing.T) {
 		if err != nil {
 			t.Fatalf("key %q: %v", key, err)
 		}
-		got := renderOne(t, engine, "site/pages/default.html")
+		got := renderOne(t, engine, "site/documents/default.html")
 		want := "BASE"
 		if key == " shop " {
 			want = "SHOP" // trimmed to the valid shop key
@@ -111,11 +111,11 @@ func TestThemeResolverReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := renderOne(t, def, "site/pages/default.html"); got != "BASE" {
+	if got := renderOne(t, def, "site/documents/default.html"); got != "BASE" {
 		t.Fatalf("before reload = %q, want BASE", got)
 	}
-	writeThemeFile(t, base, "site/pages/default.html", "CHANGED")
-	if got := renderOne(t, def, "site/pages/default.html"); got != "BASE" {
+	writeThemeFile(t, base, "site/documents/default.html", "CHANGED")
+	if got := renderOne(t, def, "site/documents/default.html"); got != "BASE" {
 		t.Fatalf("cached engine = %q, want BASE (no implicit reload)", got)
 	}
 	resolver.Reload()
@@ -123,7 +123,7 @@ func TestThemeResolverReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := renderOne(t, reloaded, "site/pages/default.html"); got != "CHANGED" {
+	if got := renderOne(t, reloaded, "site/documents/default.html"); got != "CHANGED" {
 		t.Fatalf("after reload = %q, want CHANGED", got)
 	}
 }

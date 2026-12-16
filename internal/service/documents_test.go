@@ -77,7 +77,7 @@ func TestLinkTargetOfFollowsRenames(t *testing.T) {
 	documents, siteID, userID := newDocumentFixtures(t)
 	ctx := t.Context()
 
-	target := mustDocument(t, documents, siteID, userID, nil, "ziel", core.DocumentTypePage)
+	target := mustDocument(t, documents, siteID, userID, nil, "ziel", core.DocumentTypeDocument)
 	if _, err := documents.Publish(ctx, adminAccess(), userID, target.ID, nil); err != nil {
 		t.Fatalf("publish target: %v", err)
 	}
@@ -123,9 +123,9 @@ func TestLinkTargetOfResolvesAssetAndExternal(t *testing.T) {
 func TestSiteLinkTargetUsesMostSpecificHomeAndHandlesCycles(t *testing.T) {
 	documents, siteID, userID := newDocumentFixtures(t)
 	ctx := t.Context()
-	root := mustDocument(t, documents, siteID, userID, nil, "main", core.DocumentTypePage)
-	nested := mustDocument(t, documents, siteID, userID, &root.ID, "other", core.DocumentTypePage)
-	target := mustDocument(t, documents, siteID, userID, &nested.ID, "target", core.DocumentTypePage)
+	root := mustDocument(t, documents, siteID, userID, nil, "main", core.DocumentTypeDocument)
+	nested := mustDocument(t, documents, siteID, userID, &root.ID, "other", core.DocumentTypeDocument)
+	target := mustDocument(t, documents, siteID, userID, &nested.ID, "target", core.DocumentTypeDocument)
 	for _, id := range []int64{root.ID, nested.ID, target.ID} {
 		if _, err := documents.Publish(ctx, adminAccess(), userID, id, nil); err != nil {
 			t.Fatal(err)
@@ -169,22 +169,22 @@ func TestNavigationIncludesSubpagesFoldersAndLinks(t *testing.T) {
 	documents, siteID, userID := newDocumentFixtures(t)
 	ctx := t.Context()
 
-	root := mustDocument(t, documents, siteID, userID, nil, "start", core.DocumentTypePage)
+	root := mustDocument(t, documents, siteID, userID, nil, "start", core.DocumentTypeDocument)
 	// Make the root the site's Startseite so the navigation starts
 	// below it (editor-style multi-site).
 	if _, err := documents.UpdateSiteRoot(ctx, adminAccess(), siteID, &root.ID, []string{}, nil); err != nil {
 		t.Fatalf("set site root: %v", err)
 	}
 
-	about := mustDocument(t, documents, siteID, userID, &root.ID, "ueber-uns", core.DocumentTypePage)
-	team := mustDocument(t, documents, siteID, userID, &about.ID, "team", core.DocumentTypePage)
+	about := mustDocument(t, documents, siteID, userID, &root.ID, "ueber-uns", core.DocumentTypeDocument)
+	team := mustDocument(t, documents, siteID, userID, &about.ID, "team", core.DocumentTypeDocument)
 	external := mustDocument(t, documents, siteID, userID, &root.ID, "extern", core.DocumentTypeLink)
 	if _, err := documents.UpdateSettings(ctx, adminAccess(), external.ID, core.Document{LinkTarget: "https://example.org", NavName: "Extern"}); err != nil {
 		t.Fatalf("set link target: %v", err)
 	}
 	group := mustDocument(t, documents, siteID, userID, &root.ID, "gruppe", core.DocumentTypeFolder)
-	groupChild := mustDocument(t, documents, siteID, userID, &group.ID, "gruppendetail", core.DocumentTypePage)
-	hidden := mustDocument(t, documents, siteID, userID, &root.ID, "versteckt", core.DocumentTypePage)
+	groupChild := mustDocument(t, documents, siteID, userID, &group.ID, "gruppendetail", core.DocumentTypeDocument)
+	hidden := mustDocument(t, documents, siteID, userID, &root.ID, "versteckt", core.DocumentTypeDocument)
 	if _, err := documents.UpdateSettings(ctx, adminAccess(), hidden.ID, core.Document{NavHidden: true}); err != nil {
 		t.Fatalf("hide page: %v", err)
 	}
@@ -270,11 +270,11 @@ func TestSlashRootNavigation(t *testing.T) {
 	if _, err := db.Pool.Exec(db.Ctx, `DELETE FROM documents WHERE path = '/' AND site_id = $1`, siteID); err != nil {
 		t.Fatalf("clear seeded slash root: %v", err)
 	}
-	root := mustDocument(t, documents, siteID, user.ID, nil, "start", core.DocumentTypePage)
+	root := mustDocument(t, documents, siteID, user.ID, nil, "start", core.DocumentTypeDocument)
 	if _, err := documents.UpdateSiteRoot(db.Ctx, adminAccess(), siteID, &root.ID, []string{}, nil); err != nil {
 		t.Fatalf("set site root: %v", err)
 	}
-	about := mustDocument(t, documents, siteID, user.ID, &root.ID, "ueber-uns", core.DocumentTypePage)
+	about := mustDocument(t, documents, siteID, user.ID, &root.ID, "ueber-uns", core.DocumentTypeDocument)
 
 	// Rewrite the subtree to the slash root, as the data conversion
 	// does for existing installs.
@@ -293,11 +293,11 @@ func TestSlashRootNavigation(t *testing.T) {
 	}
 
 	// New children of the slash root join without a double slash.
-	team := mustDocument(t, documents, siteID, user.ID, &about.ID, "team", core.DocumentTypePage)
+	team := mustDocument(t, documents, siteID, user.ID, &about.ID, "team", core.DocumentTypeDocument)
 	if team.Path != "/ueber-uns/team" {
 		t.Fatalf("grandchild path = %q, want /ueber-uns/team", team.Path)
 	}
-	contact := mustDocument(t, documents, siteID, user.ID, &root.ID, "kontakt", core.DocumentTypePage)
+	contact := mustDocument(t, documents, siteID, user.ID, &root.ID, "kontakt", core.DocumentTypeDocument)
 	if contact.Path != "/kontakt" {
 		t.Fatalf("child of slash root = %q, want /kontakt", contact.Path)
 	}
@@ -385,10 +385,10 @@ func TestReorderSortsChildren(t *testing.T) {
 	documents, siteID, userID := newDocumentFixtures(t)
 	ctx := t.Context()
 
-	parent := mustDocument(t, documents, siteID, userID, nil, "start", core.DocumentTypePage)
-	alpha := mustDocument(t, documents, siteID, userID, &parent.ID, "alpha", core.DocumentTypePage)
-	beta := mustDocument(t, documents, siteID, userID, &parent.ID, "beta", core.DocumentTypePage)
-	gamma := mustDocument(t, documents, siteID, userID, &parent.ID, "gamma", core.DocumentTypePage)
+	parent := mustDocument(t, documents, siteID, userID, nil, "start", core.DocumentTypeDocument)
+	alpha := mustDocument(t, documents, siteID, userID, &parent.ID, "alpha", core.DocumentTypeDocument)
+	beta := mustDocument(t, documents, siteID, userID, &parent.ID, "beta", core.DocumentTypeDocument)
+	gamma := mustDocument(t, documents, siteID, userID, &parent.ID, "gamma", core.DocumentTypeDocument)
 
 	// gamma, alpha, beta in one call.
 	if err := documents.Reorder(ctx, adminAccess(), &parent.ID, []int64{gamma.ID, alpha.ID, beta.ID}); err != nil {
@@ -498,9 +498,9 @@ func TestDocumentGridSearchTypeAndPagination(t *testing.T) {
 	}
 	siteID := site[0].ID
 	for _, tc := range []struct{ key, typ string }{
-		{"grid-alpha", "page"},
+		{"grid-alpha", "document"},
 		{"grid-beta", "snippet"},
-		{"grid-gamma", "page"},
+		{"grid-gamma", "document"},
 	} {
 		if _, err := documents.Create(ctx, adminAccess(), user.ID, core.NewDocument{
 			SiteID: siteID, Key: tc.key, Type: tc.typ,

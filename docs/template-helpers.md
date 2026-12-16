@@ -205,11 +205,11 @@ template, registered in the project binary:
 
 ```go
 tonkago.Run(os.Args[1:], os.Stdout,
-    tonkago.WithDocumentController("site/pages/home.html",
+    tonkago.WithDocumentController("site/documents/home.html",
         func(ctx context.Context, req site.DocumentRequest) (map[string]any, error) {
             return map[string]any{"Teaser": "..."}, nil
         }),
-    tonkago.WithDocumentFormController("site/pages/contact.html",
+    tonkago.WithDocumentFormController("site/documents/contact.html",
         pageController, formController),
 )
 ```

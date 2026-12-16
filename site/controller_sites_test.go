@@ -5,16 +5,16 @@ import (
 	"testing"
 )
 
-const siteScopeTemplate = "site/pages/example.html"
+const siteScopeTemplate = "site/documents/example.html"
 
-func markerController(marker string) PageController {
-	return func(context.Context, PageRequest) (map[string]any, error) {
+func markerController(marker string) DocumentController {
+	return func(context.Context, DocumentRequest) (map[string]any, error) {
 		return map[string]any{"marker": marker}, nil
 	}
 }
 
-func markerForm(marker string) FormController {
-	return func(context.Context, FormRequest) (FormResult, error) {
+func markerForm(marker string) DocumentFormController {
+	return func(context.Context, DocumentFormRequest) (FormResult, error) {
 		return FormResult{Flash: marker}, nil
 	}
 }
@@ -23,7 +23,7 @@ func TestRegistrySiteScope(t *testing.T) {
 	registry, err := NewRegistry([]Registration{
 		{Template: siteScopeTemplate, Controller: markerController("global"), Form: markerForm("global-form")},
 		{SiteKey: "shop", Template: siteScopeTemplate, Controller: markerController("shop"), Form: markerForm("shop-form")},
-		{SiteKey: "blog", Template: "site/pages/blog.html", Controller: markerController("blog")},
+		{SiteKey: "blog", Template: "site/documents/blog.html", Controller: markerController("blog")},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestRegistrySiteScope(t *testing.T) {
 		{"", "global"},
 		{" shop ", "shop"},
 	} {
-		data, err := registry.ExecuteFor(ctx, tc.siteKey, siteScopeTemplate, PageRequest{})
+		data, err := registry.ExecuteFor(ctx, tc.siteKey, siteScopeTemplate, DocumentRequest{})
 		if err != nil {
 			t.Fatalf("site %q: %v", tc.siteKey, err)
 		}
@@ -46,17 +46,17 @@ func TestRegistrySiteScope(t *testing.T) {
 	}
 
 	// Legacy Execute stays global.
-	data, err := registry.Execute(ctx, siteScopeTemplate, PageRequest{})
+	data, err := registry.Execute(ctx, siteScopeTemplate, DocumentRequest{})
 	if err != nil || data["marker"] != "global" {
 		t.Fatalf("legacy Execute = %v, %v; want global", data, err)
 	}
 
 	// Site-only template: other sites get no controller (no fallback
 	// to a different site's registration).
-	if data, err := registry.ExecuteFor(ctx, "shop", "site/pages/blog.html", PageRequest{}); err != nil || data != nil {
+	if data, err := registry.ExecuteFor(ctx, "shop", "site/documents/blog.html", DocumentRequest{}); err != nil || data != nil {
 		t.Fatalf("blog on shop = %v, %v; want nil, nil", data, err)
 	}
-	if data, err := registry.ExecuteFor(ctx, "blog", "site/pages/blog.html", PageRequest{}); err != nil || data["marker"] != "blog" {
+	if data, err := registry.ExecuteFor(ctx, "blog", "site/documents/blog.html", DocumentRequest{}); err != nil || data["marker"] != "blog" {
 		t.Fatalf("blog on blog = %v, %v; want blog marker", data, err)
 	}
 
@@ -64,14 +64,14 @@ func TestRegistrySiteScope(t *testing.T) {
 	if !registry.HasFormFor("shop", siteScopeTemplate) || !registry.HasFormFor("other", siteScopeTemplate) {
 		t.Fatal("expected form for shop (scoped) and other (global fallback)")
 	}
-	if registry.HasFormFor("shop", "site/pages/blog.html") {
+	if registry.HasFormFor("shop", "site/documents/blog.html") {
 		t.Fatal("blog template must not report a form")
 	}
-	shopForm, err := registry.ExecuteFormFor(ctx, "shop", siteScopeTemplate, FormRequest{})
+	shopForm, err := registry.ExecuteFormFor(ctx, "shop", siteScopeTemplate, DocumentFormRequest{})
 	if err != nil || shopForm.Flash != "shop-form" {
 		t.Fatalf("shop form = %+v, %v; want Flash shop-form", shopForm, err)
 	}
-	otherForm, err := registry.ExecuteFormFor(ctx, "other", siteScopeTemplate, FormRequest{})
+	otherForm, err := registry.ExecuteFormFor(ctx, "other", siteScopeTemplate, DocumentFormRequest{})
 	if err != nil || otherForm.Flash != "global-form" {
 		t.Fatalf("other form = %+v, %v; want Flash global-form", otherForm, err)
 	}
