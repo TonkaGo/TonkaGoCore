@@ -3,7 +3,9 @@ package admin
 // JSON API of the documents (ARCHITECTURE.md §5.3, §14, Phase 4).
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -15,7 +17,35 @@ import (
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
 )
+
+// createAutoRedirect records a system redirect for a moved or
+// renamed published page (source type "auto"): the old URL keeps
+// working. Failures only log — the move itself already succeeded.
+func createAutoRedirect(ctx context.Context, state *service.AppState, before *core.Document, after *core.Document) {
+	if state.Redirects == nil || before == nil || after == nil {
+		return
+	}
+	if !before.Published || after.Published == false ||
+		before.Type != core.DocumentTypeDocument || after.Type != core.DocumentTypeDocument ||
+		before.Path == "" || before.Path == after.Path || before.Path == "/" {
+		return
+	}
+	siteID := after.SiteID
+	input := store.RedirectInput{
+		SiteID:     &siteID,
+		Source:     before.Path,
+		Target:     after.Path,
+		StatusCode: 301,
+		SourceType: "auto",
+		Priority:   1,
+		Active:     true,
+	}
+	if _, err := state.Redirects.Create(ctx, input); err != nil {
+		slog.WarnContext(ctx, "auto redirect not created", "source", before.Path, "target", after.Path, "error", err)
+	}
+}
 
 func documentMap(document core.Document) map[string]any {
 	return map[string]any{
@@ -172,6 +202,14 @@ func apiCreateDocument(state *service.AppState) http.HandlerFunc {
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		// Pages always hang below an existing document (the site root
+		// or deeper): parent-less creation would grow a second tree
+		// root that no site covers. Site roots are designated from
+		// existing pages (sites API), never created parent-less.
+		if request.ParentID == nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "parent_id ist erforderlich: Dokumente werden immer unter einem übergeordneten Dokument angelegt.", nil)
 			return
 		}
 		document, err := state.Documents.Create(r.Context(), access, userID, core.NewDocument{
@@ -908,11 +946,17 @@ func apiRenameDocument(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
+		before, err := state.Documents.Get(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
 		document, err := state.Documents.Rename(r.Context(), access, id, request.Key)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
+		createAutoRedirect(r.Context(), state, before, &document)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id":   document.ID,
 			"key":  document.Key,

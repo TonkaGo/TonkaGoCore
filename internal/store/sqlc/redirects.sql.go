@@ -7,29 +7,47 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createRedirect = `-- name: CreateRedirect :one
 
-INSERT INTO redirects (site_id, source, target, status_code)
-VALUES ($1, $2, $3, $4)
-RETURNING id, site_id, source, target, status_code, created_at, updated_at
+INSERT INTO redirects (site_id, source, target, status_code, source_type, target_site_id, priority, is_regex, passthrough, active, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, site_id, source, target, status_code, created_at, updated_at, source_type, target_site_id, priority, is_regex, passthrough, active, expires_at
 `
 
 type CreateRedirectParams struct {
-	SiteID     *int64
-	Source     string
-	Target     string
-	StatusCode int16
+	SiteID       *int64
+	Source       string
+	Target       string
+	StatusCode   int16
+	SourceType   string
+	TargetSiteID *int64
+	Priority     int32
+	IsRegex      bool
+	Passthrough  bool
+	Active       bool
+	ExpiresAt    pgtype.Timestamptz
 }
 
-// Redirects: CRUD for the admin API and lookup for the public router.
+// Redirects: CRUD for the admin API, the public lookup engine and the
+// CSV import/export (ReferenceCMS-style: types, priority, regex,
+// passthrough, active flag, expiry).
 func (q *Queries) CreateRedirect(ctx context.Context, arg CreateRedirectParams) (Redirect, error) {
 	row := q.db.QueryRow(ctx, createRedirect,
 		arg.SiteID,
 		arg.Source,
 		arg.Target,
 		arg.StatusCode,
+		arg.SourceType,
+		arg.TargetSiteID,
+		arg.Priority,
+		arg.IsRegex,
+		arg.Passthrough,
+		arg.Active,
+		arg.ExpiresAt,
 	)
 	var i Redirect
 	err := row.Scan(
@@ -40,8 +58,43 @@ func (q *Queries) CreateRedirect(ctx context.Context, arg CreateRedirectParams) 
 		&i.StatusCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SourceType,
+		&i.TargetSiteID,
+		&i.Priority,
+		&i.IsRegex,
+		&i.Passthrough,
+		&i.Active,
+		&i.ExpiresAt,
 	)
 	return i, err
+}
+
+const deleteExpiredRedirects = `-- name: DeleteExpiredRedirects :many
+DELETE FROM redirects
+WHERE active
+  AND expires_at IS NOT NULL
+  AND expires_at <= now()
+RETURNING id
+`
+
+func (q *Queries) DeleteExpiredRedirects(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, deleteExpiredRedirects)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteRedirect = `-- name: DeleteRedirect :exec
@@ -53,47 +106,56 @@ func (q *Queries) DeleteRedirect(ctx context.Context, id int64) error {
 	return err
 }
 
-const deleteRedirectsBySite = `-- name: DeleteRedirectsBySite :exec
-DELETE FROM redirects WHERE site_id = $1
-`
-
-func (q *Queries) DeleteRedirectsBySite(ctx context.Context, siteID *int64) error {
-	_, err := q.db.Exec(ctx, deleteRedirectsBySite, siteID)
-	return err
-}
-
-const findRedirect = `-- name: FindRedirect :one
-SELECT id, site_id, source, target, status_code, created_at, updated_at
+const findRedirectCandidates = `-- name: FindRedirectCandidates :many
+SELECT id, site_id, source, target, status_code, created_at, updated_at, source_type, target_site_id, priority, is_regex, passthrough, active, expires_at
 FROM redirects
-WHERE (site_id = $1 OR site_id IS NULL) AND source = $2
-ORDER BY site_id NULLS LAST
-LIMIT 1
+WHERE active
+  AND (expires_at IS NULL OR expires_at > now())
+  AND (site_id = $1 OR site_id IS NULL)
+ORDER BY priority DESC, id
 `
 
-type FindRedirectParams struct {
-	SiteID *int64
-	Source string
-}
-
-func (q *Queries) FindRedirect(ctx context.Context, arg FindRedirectParams) (Redirect, error) {
-	row := q.db.QueryRow(ctx, findRedirect, arg.SiteID, arg.Source)
-	var i Redirect
-	err := row.Scan(
-		&i.ID,
-		&i.SiteID,
-		&i.Source,
-		&i.Target,
-		&i.StatusCode,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+// Active candidates of a site (site-specific and global), highest
+// priority first; the resolver evaluates exact, then regex matches.
+func (q *Queries) FindRedirectCandidates(ctx context.Context, siteID *int64) ([]Redirect, error) {
+	rows, err := q.db.Query(ctx, findRedirectCandidates, siteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Redirect{}
+	for rows.Next() {
+		var i Redirect
+		if err := rows.Scan(
+			&i.ID,
+			&i.SiteID,
+			&i.Source,
+			&i.Target,
+			&i.StatusCode,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.SourceType,
+			&i.TargetSiteID,
+			&i.Priority,
+			&i.IsRegex,
+			&i.Passthrough,
+			&i.Active,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRedirects = `-- name: ListRedirects :many
-SELECT id, site_id, source, target, status_code, created_at, updated_at
+SELECT id, site_id, source, target, status_code, created_at, updated_at, source_type, target_site_id, priority, is_regex, passthrough, active, expires_at
 FROM redirects
-ORDER BY source
+ORDER BY priority DESC, source, id
 `
 
 func (q *Queries) ListRedirects(ctx context.Context) ([]Redirect, error) {
@@ -113,6 +175,13 @@ func (q *Queries) ListRedirects(ctx context.Context) ([]Redirect, error) {
 			&i.StatusCode,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.SourceType,
+			&i.TargetSiteID,
+			&i.Priority,
+			&i.IsRegex,
+			&i.Passthrough,
+			&i.Active,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -124,26 +193,55 @@ func (q *Queries) ListRedirects(ctx context.Context) ([]Redirect, error) {
 	return items, nil
 }
 
+const redirectExists = `-- name: RedirectExists :one
+SELECT EXISTS(SELECT 1 FROM redirects WHERE id = $1) AS "exists"
+`
+
+func (q *Queries) RedirectExists(ctx context.Context, id int64) (bool, error) {
+	row := q.db.QueryRow(ctx, redirectExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const updateRedirect = `-- name: UpdateRedirect :one
 UPDATE redirects
-SET source = $2, target = $3, status_code = $4, updated_at = now()
+SET site_id = $2, source = $3, target = $4, status_code = $5, source_type = $6,
+    target_site_id = $7, priority = $8, is_regex = $9, passthrough = $10,
+    active = $11, expires_at = $12, updated_at = now()
 WHERE id = $1
-RETURNING id, site_id, source, target, status_code, created_at, updated_at
+RETURNING id, site_id, source, target, status_code, created_at, updated_at, source_type, target_site_id, priority, is_regex, passthrough, active, expires_at
 `
 
 type UpdateRedirectParams struct {
-	ID         int64
-	Source     string
-	Target     string
-	StatusCode int16
+	ID           int64
+	SiteID       *int64
+	Source       string
+	Target       string
+	StatusCode   int16
+	SourceType   string
+	TargetSiteID *int64
+	Priority     int32
+	IsRegex      bool
+	Passthrough  bool
+	Active       bool
+	ExpiresAt    pgtype.Timestamptz
 }
 
 func (q *Queries) UpdateRedirect(ctx context.Context, arg UpdateRedirectParams) (Redirect, error) {
 	row := q.db.QueryRow(ctx, updateRedirect,
 		arg.ID,
+		arg.SiteID,
 		arg.Source,
 		arg.Target,
 		arg.StatusCode,
+		arg.SourceType,
+		arg.TargetSiteID,
+		arg.Priority,
+		arg.IsRegex,
+		arg.Passthrough,
+		arg.Active,
+		arg.ExpiresAt,
 	)
 	var i Redirect
 	err := row.Scan(
@@ -154,6 +252,83 @@ func (q *Queries) UpdateRedirect(ctx context.Context, arg UpdateRedirectParams) 
 		&i.StatusCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SourceType,
+		&i.TargetSiteID,
+		&i.Priority,
+		&i.IsRegex,
+		&i.Passthrough,
+		&i.Active,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const upsertRedirectImport = `-- name: UpsertRedirectImport :one
+INSERT INTO redirects (id, site_id, source, target, status_code, source_type, target_site_id, priority, is_regex, passthrough, active, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+ON CONFLICT (id) DO UPDATE SET
+    site_id = EXCLUDED.site_id,
+    source = EXCLUDED.source,
+    target = EXCLUDED.target,
+    status_code = EXCLUDED.status_code,
+    source_type = EXCLUDED.source_type,
+    target_site_id = EXCLUDED.target_site_id,
+    priority = EXCLUDED.priority,
+    is_regex = EXCLUDED.is_regex,
+    passthrough = EXCLUDED.passthrough,
+    active = EXCLUDED.active,
+    expires_at = EXCLUDED.expires_at,
+    updated_at = now()
+RETURNING id, site_id, source, target, status_code, created_at, updated_at, source_type, target_site_id, priority, is_regex, passthrough, active, expires_at
+`
+
+type UpsertRedirectImportParams struct {
+	ID           int64
+	SiteID       *int64
+	Source       string
+	Target       string
+	StatusCode   int16
+	SourceType   string
+	TargetSiteID *int64
+	Priority     int32
+	IsRegex      bool
+	Passthrough  bool
+	Active       bool
+	ExpiresAt    pgtype.Timestamptz
+}
+
+// CSV import: update the row with the given id, else create it.
+func (q *Queries) UpsertRedirectImport(ctx context.Context, arg UpsertRedirectImportParams) (Redirect, error) {
+	row := q.db.QueryRow(ctx, upsertRedirectImport,
+		arg.ID,
+		arg.SiteID,
+		arg.Source,
+		arg.Target,
+		arg.StatusCode,
+		arg.SourceType,
+		arg.TargetSiteID,
+		arg.Priority,
+		arg.IsRegex,
+		arg.Passthrough,
+		arg.Active,
+		arg.ExpiresAt,
+	)
+	var i Redirect
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.Source,
+		&i.Target,
+		&i.StatusCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.SourceType,
+		&i.TargetSiteID,
+		&i.Priority,
+		&i.IsRegex,
+		&i.Passthrough,
+		&i.Active,
+		&i.ExpiresAt,
 	)
 	return i, err
 }

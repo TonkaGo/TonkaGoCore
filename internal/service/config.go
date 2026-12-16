@@ -29,6 +29,9 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	DataDir        string
 	LogFilter      string
+	// PublicScheme is the scheme for absolute URLs built without a
+	// request context (TONKAGO_PUBLIC_SCHEME, http|https, default https).
+	PublicScheme string
 
 	// Version retention per element type (ARCHITECTURE.md Ã‚Â§5.7, rule 9):
 	// how many of the newest versions to keep and how old a version may be
@@ -213,6 +216,12 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	if config.CacheURL, err = optionalEnv("TONKAGO_CACHE_URL", ""); err != nil {
+		return Config{}, err
+	}
+	// Public scheme for URL building without a request context
+	// (sitemap, mail content, canonical links): the URLs service
+	// answers absolute URLs with it.
+	if config.PublicScheme, err = optionalEnv("TONKAGO_PUBLIC_SCHEME", "https"); err != nil {
 		return Config{}, err
 	}
 	if config.SMTPHost, err = optionalEnv("TONKAGO_SMTP_HOST", ""); err != nil {

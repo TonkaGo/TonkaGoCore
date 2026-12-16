@@ -55,6 +55,7 @@ Usage:
   tonkago user reset-password <username>
   tonkago user list
   tonkago cache clear
+  tonkago extensions reload
   tonkago translations install [--overwrite]
   tonkago assets cleanup-orphans [--apply]
 
@@ -99,6 +100,11 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 			return cacheClear(context.Background(), stdout)
 		}
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
+	case "extensions":
+		if len(args) > 1 && args[1] == "reload" {
+			return extensionsReload(context.Background(), stdout, runConfig.bundles)
+		}
+		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	case "translations":
 		if len(args) > 1 && args[1] == "install" {
 			return translationsInstall(context.Background(), args[2:], runConfig.bundles, stdout)
@@ -107,6 +113,27 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 	default:
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	}
+}
+
+// extensionsReload validates the brick and editable definitions on
+// disk (the same loads serve and the /extensions/reload endpoint
+// run) and reports the counts — a deploy-time check that the
+// manifests parse, without starting the server.
+func extensionsReload(_ context.Context, stdout io.Writer, bundles []Bundle) error {
+	config, err := service.LoadConfig()
+	if err != nil {
+		return err
+	}
+	bricks, err := editables.LoadAreaBricks(config.BricksDir, collectBundleBricks(bundles)...)
+	if err != nil {
+		return err
+	}
+	editableRegistry, err := editables.LoadEditables(config.EditablesDir)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(stdout, "extensions reloaded: %d bricks, %d editables\n", len(bricks.Types()), len(editableRegistry.Types()))
+	return nil
 }
 
 // cacheClear empties the cache; with Redis configured the shared cache
@@ -758,6 +785,26 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	workflowStates := store.NewWorkflowStates(queries)
 	state.Workflows = service.NewWorkflowService(workflowStates, workflowDefinitions)
 	state.Redirects = store.NewRedirects(queries)
+	state.WebsiteSettings = service.NewWebsiteSettingsService(store.NewWebsiteSettings(queries))
+	// URL building (path()/url() template equivalents, sitemap,
+	// cross-site redirects): one source for scheme and domain rules.
+	state.URLs = service.NewURLService(
+		documents.DocumentPath,
+		func(ctx context.Context, documentID int64) (int64, error) {
+			document, err := documents.Get(ctx, core.UserAccess{IsAdmin: true}, documentID)
+			if err != nil {
+				return 0, err
+			}
+			if document == nil {
+				return 0, core.ErrNotFound
+			}
+			return document.SiteID, nil
+		},
+		func(ctx context.Context, siteID int64) (*core.Site, error) {
+			return documentStore.GetSite(ctx, siteID)
+		},
+	)
+	state.URLs.SetScheme(config.PublicScheme)
 	state.Schedules = service.NewScheduleService(store.NewSchedules(queries), documents, objects)
 	// Field collections: definitions plus the deep validation lookup of
 	// the object service.
