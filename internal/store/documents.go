@@ -8,8 +8,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -181,29 +183,44 @@ func (r *Documents) CountGrid(ctx context.Context, term, typeFilter string) (int
 // UpdateSettings replaces the SEO/navigation/template fields.
 func (r *Documents) UpdateSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error) {
 	row, err := r.queries.UpdateDocumentSettings(ctx, sqlc.UpdateDocumentSettingsParams{
-		ID:             id,
-		Template:       optionalPtr(settings.Template),
-		Language:       optionalPtr(settings.Language),
-		SeoTitle:       optionalPtr(settings.SeoTitle),
-		SeoDescription: optionalPtr(settings.SeoDescription),
-		SeoCanonical:   optionalPtr(settings.SeoCanonical),
-		SeoRobots:      optionalPtr(settings.SeoRobots),
-		NavName:        optionalPtr(settings.NavName),
-		NavTitle:       optionalPtr(settings.NavTitle),
-		NavHidden:      settings.NavHidden,
-		LinkTarget:     optionalPtr(settings.LinkTarget),
-		LinkDocumentID: settings.LinkDocumentID,
-		LinkAssetID:    settings.LinkAssetID,
-		EmailSubject:   settings.EmailSubject,
-		EmailFrom:      settings.EmailFrom,
-		EmailTo:        settings.EmailTo,
-		EmailReplyTo:   settings.EmailReplyTo,
-		Controller:     settings.Controller,
+		ID:                    id,
+		Template:              optionalPtr(settings.Template),
+		Language:              optionalPtr(settings.Language),
+		SeoTitle:              optionalPtr(settings.SeoTitle),
+		SeoDescription:        optionalPtr(settings.SeoDescription),
+		SeoCanonical:          optionalPtr(settings.SeoCanonical),
+		SeoRobots:             optionalPtr(settings.SeoRobots),
+		NavName:               optionalPtr(settings.NavName),
+		NavTitle:              optionalPtr(settings.NavTitle),
+		NavHidden:             settings.NavHidden,
+		LinkTarget:            optionalPtr(settings.LinkTarget),
+		LinkDocumentID:        settings.LinkDocumentID,
+		LinkAssetID:           settings.LinkAssetID,
+		EmailSubject:          settings.EmailSubject,
+		EmailFrom:             settings.EmailFrom,
+		EmailTo:               settings.EmailTo,
+		EmailReplyTo:          settings.EmailReplyTo,
+		Controller:            settings.Controller,
+		StaticEnabled:         settings.StaticEnabled,
+		StaticLifetimeMinutes: int32(settings.StaticLifetimeMinutes),
 	})
 	if err != nil {
 		return core.Document{}, mapError(err)
 	}
 	return mapDocument(row), nil
+}
+
+// MarkStaticGenerated stamps the generation time of a static page.
+func (r *Documents) MarkStaticGenerated(ctx context.Context, id int64, at time.Time) error {
+	_, err := r.queries.MarkStaticGenerated(ctx, sqlc.MarkStaticGeneratedParams{ID: id, StaticGeneratedAt: pgtype.Timestamptz{Time: at, Valid: true}})
+	return mapError(err)
+}
+
+// ClearStaticGenerated drops the generation stamp so the next
+// public request regenerates the static rendering.
+func (r *Documents) ClearStaticGenerated(ctx context.Context, id int64) error {
+	_, err := r.queries.ClearStaticGenerated(ctx, id)
+	return mapError(err)
 }
 
 // Rename changes the key and path of a document.
@@ -729,38 +746,41 @@ func mapSite(row sqlc.Site) core.Site {
 
 func mapDocument(row sqlc.Document) core.Document {
 	return core.Document{
-		ID:                 row.ID,
-		SiteID:             row.SiteID,
-		ParentID:           row.ParentID,
-		Key:                row.Key,
-		Path:               row.Path,
-		Type:               row.Type,
-		Template:           derefString(row.Template),
-		Controller:         row.Controller,
-		Language:           derefString(row.Language),
-		TranslationGroupID: row.TranslationGroupID,
-		Published:          row.Published,
-		Locked:             row.Locked,
-		SortIndex:          int(row.SortIndex),
-		SeoTitle:           derefString(row.SeoTitle),
-		SeoDescription:     derefString(row.SeoDescription),
-		SeoCanonical:       derefString(row.SeoCanonical),
-		SeoRobots:          derefString(row.SeoRobots),
-		OgImageAssetID:     row.OgImageAssetID,
-		NavName:            derefString(row.NavName),
-		NavTitle:           derefString(row.NavTitle),
-		NavHidden:          row.NavHidden,
-		NavTarget:          derefString(row.NavTarget),
-		LinkTarget:         derefString(row.LinkTarget),
-		LinkDocumentID:     row.LinkDocumentID,
-		LinkAssetID:        row.LinkAssetID,
-		EmailSubject:       row.EmailSubject,
-		EmailFrom:          row.EmailFrom,
-		EmailTo:            row.EmailTo,
-		EmailReplyTo:       row.EmailReplyTo,
-		CreatedBy:          row.CreatedBy,
-		CreatedAt:          row.CreatedAt.Time,
-		UpdatedAt:          row.UpdatedAt.Time,
+		ID:                    row.ID,
+		SiteID:                row.SiteID,
+		ParentID:              row.ParentID,
+		Key:                   row.Key,
+		Path:                  row.Path,
+		Type:                  row.Type,
+		Template:              derefString(row.Template),
+		Controller:            row.Controller,
+		StaticEnabled:         row.StaticEnabled,
+		StaticLifetimeMinutes: int(row.StaticLifetimeMinutes),
+		StaticGeneratedAt:     timestamptzPtr(row.StaticGeneratedAt),
+		Language:              derefString(row.Language),
+		TranslationGroupID:    row.TranslationGroupID,
+		Published:             row.Published,
+		Locked:                row.Locked,
+		SortIndex:             int(row.SortIndex),
+		SeoTitle:              derefString(row.SeoTitle),
+		SeoDescription:        derefString(row.SeoDescription),
+		SeoCanonical:          derefString(row.SeoCanonical),
+		SeoRobots:             derefString(row.SeoRobots),
+		OgImageAssetID:        row.OgImageAssetID,
+		NavName:               derefString(row.NavName),
+		NavTitle:              derefString(row.NavTitle),
+		NavHidden:             row.NavHidden,
+		NavTarget:             derefString(row.NavTarget),
+		LinkTarget:            derefString(row.LinkTarget),
+		LinkDocumentID:        row.LinkDocumentID,
+		LinkAssetID:           row.LinkAssetID,
+		EmailSubject:          row.EmailSubject,
+		EmailFrom:             row.EmailFrom,
+		EmailTo:               row.EmailTo,
+		EmailReplyTo:          row.EmailReplyTo,
+		CreatedBy:             row.CreatedBy,
+		CreatedAt:             row.CreatedAt.Time,
+		UpdatedAt:             row.UpdatedAt.Time,
 	}
 }
 
@@ -778,6 +798,13 @@ func optionalPtr(value string) *string {
 		return nil
 	}
 	return &value
+}
+
+func timestamptzPtr(value pgtype.Timestamptz) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	return &value.Time
 }
 
 // trimPathPrefix is used by services to normalize document paths.

@@ -1426,3 +1426,8 @@ studio;documents.controller_default;Borrar selección
 studio;documents.controller_hint;Opcional: qué controlador registrado gestiona este documento. Vacío usa el controlador de la plantilla.
 studio;documents.configuration;Configuración del documento
 studio;documents.template;Plantilla
+studio;documents.static_generator;Generador de páginas estáticas
+studio;documents.static_enabled;Activar renderizado estático del lado del servidor
+studio;documents.static_lifetime_minutes;Vida útil de la página estática (en minutos)
+studio;documents.static_last_generated;Última generación
+studio;documents.static_never;nunca

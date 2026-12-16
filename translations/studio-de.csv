@@ -1426,3 +1426,8 @@ studio;documents.controller_default;Auswahl löschen
 studio;documents.controller_hint;Optional: welcher registrierte Controller dieses Dokument behandelt. Leer nutzt den Controller des Templates.
 studio;documents.configuration;Dokumentkonfiguration
 studio;documents.template;Vorlage
+studio;documents.static_generator;Statischer Seitengenerator
+studio;documents.static_enabled;Serverseitiges statisches Rendering aktivieren
+studio;documents.static_lifetime_minutes;Lebensdauer für statische Seite (in Minuten)
+studio;documents.static_last_generated;Zuletzt generiert
+studio;documents.static_never;nie

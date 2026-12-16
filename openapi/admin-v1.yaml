@@ -1111,6 +1111,9 @@ components:
         type: { type: string }
         template: { type: string }
         controller: { type: string }
+        static_enabled: { type: boolean }
+        static_lifetime_minutes: { type: integer }
+        static_generated_at: { type: string, format: date-time, nullable: true }
         language: { type: string }
         translation_group_id: { type: integer, format: int64, nullable: true }
         published: { type: boolean }

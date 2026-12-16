@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -17,28 +18,31 @@ import (
 
 func documentMap(document core.Document) map[string]any {
 	return map[string]any{
-		"id":               document.ID,
-		"site_id":          document.SiteID,
-		"parent_id":        document.ParentID,
-		"key":              document.Key,
-		"path":             document.Path,
-		"type":             document.Type,
-		"template":         document.Template,
-		"controller":       document.Controller,
-		"language":         document.Language,
-		"published":        document.Published,
-		"locked":           document.Locked,
-		"seo_title":        document.SeoTitle,
-		"nav_name":         document.NavName,
-		"link_target":      document.LinkTarget,
-		"link_document_id": document.LinkDocumentID,
-		"link_asset_id":    document.LinkAssetID,
-		"email_subject":    document.EmailSubject,
-		"email_from":       document.EmailFrom,
-		"email_to":         document.EmailTo,
-		"email_reply_to":   document.EmailReplyTo,
-		"child_count":      document.ChildCount,
-		"updated_at":       document.UpdatedAt,
+		"id":                      document.ID,
+		"site_id":                 document.SiteID,
+		"parent_id":               document.ParentID,
+		"key":                     document.Key,
+		"path":                    document.Path,
+		"type":                    document.Type,
+		"template":                document.Template,
+		"controller":              document.Controller,
+		"static_enabled":          document.StaticEnabled,
+		"static_lifetime_minutes": document.StaticLifetimeMinutes,
+		"static_generated_at":     staticGeneratedValue(document.StaticGeneratedAt),
+		"language":                document.Language,
+		"published":               document.Published,
+		"locked":                  document.Locked,
+		"seo_title":               document.SeoTitle,
+		"nav_name":                document.NavName,
+		"link_target":             document.LinkTarget,
+		"link_document_id":        document.LinkDocumentID,
+		"link_asset_id":           document.LinkAssetID,
+		"email_subject":           document.EmailSubject,
+		"email_from":              document.EmailFrom,
+		"email_to":                document.EmailTo,
+		"email_reply_to":          document.EmailReplyTo,
+		"child_count":             document.ChildCount,
+		"updated_at":              document.UpdatedAt,
 	}
 }
 
@@ -138,6 +142,13 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, rows)
 	}
+}
+
+func staticGeneratedValue(at *time.Time) any {
+	if at == nil {
+		return nil
+	}
+	return at.Format(time.RFC3339)
 }
 
 func apiCreateDocument(state *service.AppState) http.HandlerFunc {
@@ -760,46 +771,50 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Template       string `json:"template"`
-			Controller     string `json:"controller"`
-			Language       string `json:"language"`
-			SeoTitle       string `json:"seo_title"`
-			SeoDescription string `json:"seo_description"`
-			SeoCanonical   string `json:"seo_canonical"`
-			SeoRobots      string `json:"seo_robots"`
-			NavName        string `json:"nav_name"`
-			NavTitle       string `json:"nav_title"`
-			NavHidden      bool   `json:"nav_hidden"`
-			LinkTarget     string `json:"link_target"`
-			LinkDocumentID *int64 `json:"link_document_id"`
-			LinkAssetID    *int64 `json:"link_asset_id"`
-			EmailSubject   string `json:"email_subject"`
-			EmailFrom      string `json:"email_from"`
-			EmailTo        string `json:"email_to"`
-			EmailReplyTo   string `json:"email_reply_to"`
+			Template              string `json:"template"`
+			Controller            string `json:"controller"`
+			StaticEnabled         bool   `json:"static_enabled"`
+			StaticLifetimeMinutes int    `json:"static_lifetime_minutes"`
+			Language              string `json:"language"`
+			SeoTitle              string `json:"seo_title"`
+			SeoDescription        string `json:"seo_description"`
+			SeoCanonical          string `json:"seo_canonical"`
+			SeoRobots             string `json:"seo_robots"`
+			NavName               string `json:"nav_name"`
+			NavTitle              string `json:"nav_title"`
+			NavHidden             bool   `json:"nav_hidden"`
+			LinkTarget            string `json:"link_target"`
+			LinkDocumentID        *int64 `json:"link_document_id"`
+			LinkAssetID           *int64 `json:"link_asset_id"`
+			EmailSubject          string `json:"email_subject"`
+			EmailFrom             string `json:"email_from"`
+			EmailTo               string `json:"email_to"`
+			EmailReplyTo          string `json:"email_reply_to"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
 		document, err := state.Documents.UpdateSettings(r.Context(), access, id, core.Document{
-			Template:       request.Template,
-			Controller:     request.Controller,
-			Language:       request.Language,
-			SeoTitle:       request.SeoTitle,
-			SeoDescription: request.SeoDescription,
-			SeoCanonical:   request.SeoCanonical,
-			SeoRobots:      request.SeoRobots,
-			NavName:        request.NavName,
-			NavTitle:       request.NavTitle,
-			NavHidden:      request.NavHidden,
-			LinkTarget:     request.LinkTarget,
-			LinkDocumentID: request.LinkDocumentID,
-			LinkAssetID:    request.LinkAssetID,
-			EmailSubject:   request.EmailSubject,
-			EmailFrom:      request.EmailFrom,
-			EmailTo:        request.EmailTo,
-			EmailReplyTo:   request.EmailReplyTo,
+			Template:              request.Template,
+			Controller:            request.Controller,
+			StaticEnabled:         request.StaticEnabled,
+			StaticLifetimeMinutes: request.StaticLifetimeMinutes,
+			Language:              request.Language,
+			SeoTitle:              request.SeoTitle,
+			SeoDescription:        request.SeoDescription,
+			SeoCanonical:          request.SeoCanonical,
+			SeoRobots:             request.SeoRobots,
+			NavName:               request.NavName,
+			NavTitle:              request.NavTitle,
+			NavHidden:             request.NavHidden,
+			LinkTarget:            request.LinkTarget,
+			LinkDocumentID:        request.LinkDocumentID,
+			LinkAssetID:           request.LinkAssetID,
+			EmailSubject:          request.EmailSubject,
+			EmailFrom:             request.EmailFrom,
+			EmailTo:               request.EmailTo,
+			EmailReplyTo:          request.EmailReplyTo,
 		})
 		if err != nil {
 			respondError(w, r, err)

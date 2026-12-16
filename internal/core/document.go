@@ -35,22 +35,29 @@ type Document struct {
 	Template string
 	// Controller is the document-level controller key selected in
 	// the page settings ("" = the template's own registration).
-	Controller         string
-	Language           string
-	TranslationGroupID *int64
-	Published          bool
-	Locked             bool
-	SortIndex          int
-	SeoTitle           string
-	SeoDescription     string
-	SeoCanonical       string
-	SeoRobots          string
-	OgImageAssetID     *int64
-	NavName            string
-	NavTitle           string
-	NavHidden          bool
-	NavTarget          string
-	LinkTarget         string
+	Controller string
+	// StaticEnabled turns on static page generation for this
+	// document; StaticLifetimeMinutes is its freshness window
+	// (0 = regenerate only on publish); StaticGeneratedAt stamps
+	// the last generation (nil = never).
+	StaticEnabled         bool
+	StaticLifetimeMinutes int
+	StaticGeneratedAt     *time.Time
+	Language              string
+	TranslationGroupID    *int64
+	Published             bool
+	Locked                bool
+	SortIndex             int
+	SeoTitle              string
+	SeoDescription        string
+	SeoCanonical          string
+	SeoRobots             string
+	OgImageAssetID        *int64
+	NavName               string
+	NavTitle              string
+	NavHidden             bool
+	NavTarget             string
+	LinkTarget            string
 	// Link documents reference a document or asset by ID (editor-
 	// style): the URL is resolved at read time so moves and renames
 	// keep working. LinkTarget holds the external target (URL,

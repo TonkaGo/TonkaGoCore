@@ -11,6 +11,7 @@ import (
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/search"
+	"github.com/tonkago/tonkago/internal/storage"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 	"github.com/tonkago/tonkago/site"
@@ -20,8 +21,11 @@ import (
 // cmd/tonkago; there is no mutable global state.
 type AppState struct {
 	DocumentControllers *site.Registry
-	FormLimits          *store.FormRateLimits
-	NewsletterConsents  *NewsletterConsentService
+	// StaticPages stores generated static document renderings;
+	// nil disables static generation.
+	StaticPages        storage.Storage
+	FormLimits         *store.FormRateLimits
+	NewsletterConsents *NewsletterConsentService
 	// NewsletterWorker drains the newsletter queue (dispatcher); nil
 	// without SMTP or a database.
 	NewsletterWorker     *NewsletterWorker

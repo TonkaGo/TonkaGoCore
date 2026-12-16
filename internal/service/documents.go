@@ -36,6 +36,8 @@ type DocumentTreeStore interface {
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Document, error)
 	Subtree(ctx context.Context, id int64) ([]core.Document, error)
 	SetPublished(ctx context.Context, id int64, published bool) (core.Document, error)
+	MarkStaticGenerated(ctx context.Context, id int64, at time.Time) error
+	ClearStaticGenerated(ctx context.Context, id int64) error
 	UpdateType(ctx context.Context, id int64, newType string) (core.Document, error)
 	Delete(ctx context.Context, id int64) error
 	// DeleteSubtree removes the whole subtree in one transaction
@@ -457,6 +459,9 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	if err := s.validateControllerKey(ctx, document.SiteID, document.Type, settings.Controller); err != nil {
 		return core.Document{}, err
 	}
+	if settings.StaticLifetimeMinutes < 0 {
+		return core.Document{}, fmt.Errorf("%w: statische Lebensdauer darf nicht negativ sein", core.ErrInvalid)
+	}
 	if document.Type == core.DocumentTypeLink {
 		if err := validateLinkDocument(settings); err != nil {
 			return core.Document{}, err
@@ -471,6 +476,10 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	updated, err := s.documents.UpdateSettings(ctx, id, settings)
 	if err != nil {
 		return core.Document{}, err
+	}
+	if (updated.StaticEnabled != document.StaticEnabled || updated.StaticLifetimeMinutes != document.StaticLifetimeMinutes) && updated.StaticGeneratedAt != nil {
+		_ = s.documents.ClearStaticGenerated(ctx, id)
+		updated.StaticGeneratedAt = nil
 	}
 	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, updated.Path, access.UserID)
 	return updated, nil
@@ -1026,6 +1035,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	if err := s.documents.ClearEditablesDraft(ctx, id); err != nil {
 		return 0, err
 	}
+	if document.StaticEnabled {
+		_ = s.documents.ClearStaticGenerated(ctx, id)
+	}
 	s.emitEvent(events.Event{Type: events.TypeDocumentPublished, Kind: events.KindDocument, ID: id})
 	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionPublish, id, document.Path, userID)
 	return result.Number, nil
@@ -1102,6 +1114,9 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 	})
 	if err != nil {
 		return 0, err
+	}
+	if document.StaticEnabled {
+		_ = s.documents.ClearStaticGenerated(ctx, id)
 	}
 	s.emitEvent(events.Event{Type: events.TypeDocumentUnpublished, Kind: events.KindDocument, ID: id})
 	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionUnpublish, id, document.Path, userID)
@@ -2441,6 +2456,17 @@ func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int6
 		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
 	}
 	return nil
+}
+
+// MarkStaticGenerated stamps the static generation time of a document.
+func (s *DocumentService) MarkStaticGenerated(ctx context.Context, id int64) error {
+	return s.documents.MarkStaticGenerated(ctx, id, time.Now().UTC())
+}
+
+// ClearStaticGenerated drops the static generation stamp so the next
+// public request regenerates the static rendering.
+func (s *DocumentService) ClearStaticGenerated(ctx context.Context, id int64) error {
+	return s.documents.ClearStaticGenerated(ctx, id)
 }
 
 // DocumentPath returns the path of one document for the public root

@@ -1426,3 +1426,8 @@ studio;documents.controller_default;Effacer la sélection
 studio;documents.controller_hint;Optionnel : quel contrôleur enregistré traite ce document. Vide utilise le contrôleur du modèle.
 studio;documents.configuration;Configuration du document
 studio;documents.template;Modèle
+studio;documents.static_generator;Générateur de pages statiques
+studio;documents.static_enabled;Activer le rendu statique côté serveur
+studio;documents.static_lifetime_minutes;Durée de vie de la page statique (en minutes)
+studio;documents.static_last_generated;Dernière génération
+studio;documents.static_never;jamais

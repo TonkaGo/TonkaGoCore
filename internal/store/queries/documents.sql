@@ -49,6 +49,7 @@ UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_descripti
        translation_group_id = $14,
        email_subject = $15, email_from = $16, email_to = $17, email_reply_to = $18,
        controller = $19,
+       static_enabled = $20, static_lifetime_minutes = $21,
        updated_at = now()
 WHERE id = $1
 RETURNING *;
@@ -153,3 +154,11 @@ RETURNING *;
 -- name: ReorderDocument :execrows
 UPDATE documents SET sort_index = $2, updated_at = now()
 WHERE id = $1 AND parent_id IS NOT DISTINCT FROM sqlc.narg('parent_id');
+
+-- name: MarkStaticGenerated :one
+UPDATE documents SET static_generated_at = $2 WHERE id = $1
+RETURNING *;
+
+-- name: ClearStaticGenerated :one
+UPDATE documents SET static_generated_at = NULL WHERE id = $1
+RETURNING *;

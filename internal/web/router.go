@@ -390,7 +390,16 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if flash, ok := s.readFlash(w, r); ok {
 		form.Flash = flash
 	}
-	if live.Document.Type == core.DocumentTypeDocument && s.State.DocumentControllers.HasFormResolved(themeSiteKey(site), documentTemplate(live.Document), live.Document.Controller) {
+	hasForm := live.Document.Type == core.DocumentTypeDocument && s.State.DocumentControllers.HasFormResolved(themeSiteKey(site), documentTemplate(live.Document), live.Document.Controller)
+	// Static generation: serve the stored rendering while fresh.
+	// Form documents stay dynamic (per-request CSRF tokens must
+	// never be baked into a shared static file).
+	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && form.Flash == "" {
+		if s.serveStaticIfFresh(w, r, live.Document) {
+			return
+		}
+	}
+	if hasForm {
 		form, err = s.issueForm(w, r, live.Document)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "form token creation failed", "error", err)
@@ -413,12 +422,70 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if cacheKey != "" {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
+	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm {
+		s.storeStaticRendering(r.Context(), live.Document, html)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if !s.State.DocumentControllers.HasControllers() {
 		w.Header().Set("Cache-Control", "public, max-age=60")
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(html))
+}
+
+// staticPageKey is the storage key of a document's static rendering.
+func staticPageKey(documentID int64) string {
+	return fmt.Sprintf("static-pages/%d.html", documentID)
+}
+
+// serveStaticIfFresh serves the stored static rendering while it is
+// within its lifetime (0 = until the next publish clears it).
+func (s *SiteRenderer) serveStaticIfFresh(w http.ResponseWriter, r *http.Request, document *core.Document) bool {
+	if s.State.StaticPages == nil || document.StaticGeneratedAt == nil {
+		return false
+	}
+	if document.StaticLifetimeMinutes > 0 {
+		expires := document.StaticGeneratedAt.Add(time.Duration(document.StaticLifetimeMinutes) * time.Minute)
+		if time.Now().After(expires) {
+			return false
+		}
+	}
+	reader, err := s.State.StaticPages.Open(r.Context(), staticPageKey(document.ID))
+	if err != nil {
+		return false
+	}
+	defer func() {
+		if err := reader.Close(); err != nil {
+			slog.WarnContext(r.Context(), "static page close failed", "error", err)
+		}
+	}()
+	data, err := io.ReadAll(reader)
+	if err != nil || len(data) == 0 {
+		return false
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if !s.State.DocumentControllers.HasControllers() {
+		w.Header().Set("Cache-Control", "public, max-age=60")
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+	return true
+}
+
+// storeStaticRendering persists a freshly rendered page as the
+// document's static rendering and stamps the generation time;
+// failures only log (the response was already rendered dynamically).
+func (s *SiteRenderer) storeStaticRendering(ctx context.Context, document *core.Document, html string) {
+	if s.State.StaticPages == nil {
+		return
+	}
+	if err := s.State.StaticPages.SaveKey(ctx, staticPageKey(document.ID), strings.NewReader(html)); err != nil {
+		slog.WarnContext(ctx, "static page store failed", "document", document.ID, "error", err)
+		return
+	}
+	if err := s.State.Documents.MarkStaticGenerated(ctx, document.ID); err != nil {
+		slog.WarnContext(ctx, "static page stamp failed", "document", document.ID, "error", err)
+	}
 }
 
 // ssrCacheKey builds the output cache key; empty when caching does not
