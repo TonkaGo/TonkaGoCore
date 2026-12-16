@@ -114,7 +114,7 @@ func TestEmptyImageEditableRendersDropPlaceholderInEditmode(t *testing.T) {
 	for _, want := range []string{
 		`class="tonkago-image-placeholder tonkago-media-dropzone"`,
 		`min-height:118px`,
-		"Hochladen, hinzufügen oder Bild direkt hier ablegen",
+		`data-placeholder="image"`,
 	} {
 		if !strings.Contains(string(markup), want) {
 			t.Errorf("empty image editable missing %q: %s", want, markup)
@@ -144,7 +144,7 @@ func TestMissingImageAssetBehavesLikeEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(pub), "tonkago-missing-asset") || strings.Contains(string(pub), "Datei nicht mehr vorhanden") {
+	if strings.Contains(string(pub), "tonkago-missing-asset") || strings.Contains(string(pub), "data-placeholder") {
 		t.Fatalf("public missing image must render empty, got %q", pub)
 	}
 	if strings.Contains(string(pub), "<img") {
@@ -159,7 +159,7 @@ func TestMissingImageAssetBehavesLikeEmpty(t *testing.T) {
 	}
 	for _, want := range []string{
 		`class="tonkago-image-placeholder tonkago-media-dropzone"`,
-		"Datei nicht mehr vorhanden (ID 9)",
+		`data-missing-asset="9"`,
 	} {
 		if !strings.Contains(string(edit), want) {
 			t.Errorf("editmode missing image missing %q: %s", want, edit)
@@ -347,7 +347,7 @@ func TestEmptyImageBrickRendersDropPlaceholderInEditmode(t *testing.T) {
 	for _, want := range []string{
 		`class="tonkago-image-placeholder tonkago-media-dropzone"`,
 		`min-height:118px`,
-		"Hochladen, hinzufügen oder Bild direkt hier ablegen",
+		`data-placeholder="image"`,
 	} {
 		if !strings.Contains(string(output), want) {
 			t.Errorf("empty image brick missing %q: %s", want, output)

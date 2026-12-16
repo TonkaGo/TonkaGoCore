@@ -19,7 +19,20 @@ type imageCrop struct {
 	height float64
 }
 
-const imagePlaceholderHTML template.HTML = `<div class="tonkago-image-placeholder tonkago-media-dropzone" role="img" aria-label="Bild hier ablegen" style="box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:118px;padding:20px 16px;border:1px dashed #b9c0c7;border-radius:4px;background:#f5f5f4;color:#6b7280;text-align:center;font:13px/1.4 system-ui,sans-serif;"><span style="font-family:'TonkaGo Link Icons';font-size:26px;line-height:1;" aria-hidden="true">add_photo_alternate</span><span>Hochladen, hinzufügen oder Bild direkt hier ablegen</span></div>`
+// imagePlaceholderHTML marks an empty image editable in the editor. It
+// carries no text: the studio editor writes the translated drop zone into
+// it, and the public site never renders it.
+const imagePlaceholderHTML template.HTML = `<div class="tonkago-image-placeholder tonkago-media-dropzone" role="img" data-placeholder="image" style="box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:118px;padding:20px 16px;border:1px dashed #b9c0c7;border-radius:4px;background:#f5f5f4;color:#6b7280;text-align:center;font:13px/1.4 system-ui,sans-serif;"></div>`
+
+// imagePlaceholderFor returns the empty-image marker. A stale asset
+// reference adds its id, so the editor can explain the missing file.
+func imagePlaceholderFor(missingAssetID string) template.HTML {
+	if missingAssetID == "" {
+		return imagePlaceholderHTML
+	}
+	return template.HTML(strings.Replace(string(imagePlaceholderHTML), `data-placeholder="image"`,
+		`data-placeholder="image" data-missing-asset="`+template.HTMLEscapeString(missingAssetID)+`"`, 1))
+}
 
 func (v *DocumentView) decorateImageMarkup(markup template.HTML, assetID string, data map[string]any) (template.HTML, error) {
 	crop, hasCrop, err := parseImageCrop(data["crop"])

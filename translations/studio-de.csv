@@ -1499,3 +1499,13 @@ studio;website.saved;Einstellung gespeichert.
 studio;website.deleted;Einstellung gelöscht.
 studio;website.confirm_delete;Die Einstellung „{name}“ löschen?
 studio;documents.template_none;Kein Template (Controller-Ansicht / Standard)
+studio;editor.drop_element;Element hier ablegen
+studio;editor.drop_image;Hochladen, hinzufügen oder Bild direkt hier ablegen
+studio;editor.drop_image_short;Bild hier ablegen
+studio;editor.drop_document_asset;Dokument-Asset hier ablegen
+studio;editor.drop_snippet;Snippet hier ablegen
+studio;editor.drop_video;Video hier ablegen
+studio;editor.drop_video_url;Video-URL hier einfügen
+studio;editor.click_add_video;Klicken, um ein Video hinzuzufügen
+studio;editor.image_options;Bildoptionen
+studio;editor.missing_asset;Datei nicht mehr vorhanden (ID {id}) – bitte neu wählen

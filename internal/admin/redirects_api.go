@@ -89,11 +89,13 @@ func isLocalRedirectTarget(target string) bool {
 	if target == "" || strings.ContainsAny(target, "\\\r\n") {
 		return false
 	}
-	if target[0] == '/' {
-		return !strings.HasPrefix(target, "//")
+	// Local paths only: an absolute URL would make the redirect an open
+	// redirect. Other sites are reached through target_site_id instead.
+	if target[0] != '/' || strings.HasPrefix(target, "//") {
+		return false
 	}
 	parsed, err := url.Parse(target)
-	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
+	return err == nil && parsed.Scheme == "" && parsed.Host == ""
 }
 
 // validRedirectBody validates the payload; answers with a
@@ -106,7 +108,7 @@ func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite boo
 		return false
 	}
 	if !isLocalRedirectTarget(body.Target) {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "target muss ein lokaler Pfad (beginnend mit /) oder eine absolute http(s)-URL sein.", nil)
+		writeAPIError(w, http.StatusBadRequest, "bad_request", "target muss ein lokaler Pfad sein (beginnend mit /).", nil)
 		return false
 	}
 	if !body.IsRegex && (requireSite || body.Source[0] != '/') {

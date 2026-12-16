@@ -44,7 +44,7 @@ func TestEmailDocumentControllerPersonalizationPreview(t *testing.T) {
 	cookie, token := loggedInAPISession(t, handler)
 
 	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-		map[string]any{"site_id": 1, "key": "mail-test", "type": "email", "template": "site/emails/personal.html", "language": "de"})
+		map[string]any{"site_id": 1, "parent_id": 1, "key": "mail-test", "type": "email", "template": "site/emails/personal.html", "language": "de"})
 	if code != http.StatusCreated {
 		t.Fatalf("create email doc = %d: %v", code, body)
 	}

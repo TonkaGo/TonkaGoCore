@@ -1499,3 +1499,13 @@ studio;website.saved;Setting saved.
 studio;website.deleted;Setting deleted.
 studio;website.confirm_delete;Delete the setting "{name}"?
 studio;documents.template_none;No template (controller view / default)
+studio;editor.drop_element;Drop element here
+studio;editor.drop_image;Upload, add or drop an image here
+studio;editor.drop_image_short;Drop image here
+studio;editor.drop_document_asset;Drop document asset here
+studio;editor.drop_snippet;Drop snippet here
+studio;editor.drop_video;Drop video here
+studio;editor.drop_video_url;Insert video URL here
+studio;editor.click_add_video;Click to add a video
+studio;editor.image_options;Image options
+studio;editor.missing_asset;File no longer exists (ID {id}) – please choose again

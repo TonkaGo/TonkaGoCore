@@ -35,7 +35,7 @@ func TestStaticPageGeneration(t *testing.T) {
 	}
 	cookie, token := loggedInAPISession(t, handler)
 	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-		map[string]any{"site_id": 1, "key": "static-page", "type": "document", "language": "de"})
+		map[string]any{"site_id": 1, "parent_id": 1, "key": "static-page", "type": "document", "language": "de"})
 	if code != http.StatusCreated {
 		t.Fatalf("create = %d: %v", code, body)
 	}

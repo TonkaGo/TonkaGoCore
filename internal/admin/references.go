@@ -26,6 +26,9 @@ func followReferences(ctx context.Context, state *service.AppState, id int64, su
 		if err != nil {
 			slog.ErrorContext(jobCtx, "refresh content references failed", "document_id", id, "error", err)
 		}
+		if state.Cache == nil {
+			return
+		}
 		if err := state.Cache.InvalidateTags(jobCtx, "ssr"); err != nil {
 			slog.ErrorContext(jobCtx, "cache invalidation after reference refresh failed", "error", err)
 		}

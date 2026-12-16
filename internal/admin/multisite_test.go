@@ -31,7 +31,7 @@ func TestMultipleHomesAndDomainFallback(t *testing.T) {
 		t.Fatalf("anonymous create = %d", code)
 	}
 	page := func(key string, parent *int) int {
-		payload := map[string]any{"site_id": 1, "key": key, "type": "document", "language": "de"}
+		payload := map[string]any{"site_id": 1, "parent_id": 1, "key": key, "type": "document", "language": "de"}
 		if parent != nil {
 			payload["parent_id"] = *parent
 		}
@@ -103,16 +103,13 @@ func TestMultipleHomesAndDomainFallback(t *testing.T) {
 	if linkResponse.Code != http.StatusFound || linkResponse.Header().Get("Location") != "https://beta.example/child-page" {
 		t.Fatalf("cross-site link = %d, location %q", linkResponse.Code, linkResponse.Header().Get("Location"))
 	}
-	reference := func(host string, id int, want string) {
-		t.Helper()
-		result := httptest.NewRecorder()
-		handler.ServeHTTP(result, httptest.NewRequest(http.MethodGet, host+"/_tonkago/document/"+itoa(id)+"?ref=test", nil))
-		if result.Code != http.StatusFound || result.Header().Get("Location") != want || result.Header().Get("Cache-Control") != "no-store" {
-			t.Fatalf("reference = %d, location %q, cache %q", result.Code, result.Header().Get("Location"), result.Header().Get("Cache-Control"))
-		}
+	// Internal references are resolved when content is saved and rendered
+	// (see the reference tests); the /_tonkago/document/<id> redirect is gone.
+	legacy := httptest.NewRecorder()
+	handler.ServeHTTP(legacy, httptest.NewRequest(http.MethodGet, "http://alpha.example/_tonkago/document/"+itoa(child)+"?ref=test", nil))
+	if legacy.Code != http.StatusNotFound {
+		t.Fatalf("legacy reference route = %d, want 404", legacy.Code)
 	}
-	reference("http://alpha.example", child, "https://beta.example/child-page?ref=test")
-	reference("http://beta.example", child, "/child-page?ref=test")
 	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/"+itoa(child)+"/rename", token,
 		map[string]any{"key": "renamed-child"})
 	if code != http.StatusNoContent && code != http.StatusOK {
@@ -123,7 +120,7 @@ func TestMultipleHomesAndDomainFallback(t *testing.T) {
 	if linkResponse.Code != http.StatusFound || linkResponse.Header().Get("Location") != "https://beta.example/renamed-child" {
 		t.Fatalf("renamed cross-site link = %d, location %q", linkResponse.Code, linkResponse.Header().Get("Location"))
 	}
-	reference("http://alpha.example", child, "https://beta.example/renamed-child?ref=test")
+
 	missing := httptest.NewRecorder()
 	handler.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "http://alpha.example/_tonkago/document/999999999", nil))
 	if missing.Code != http.StatusNotFound {
@@ -157,7 +154,7 @@ func TestMultipleHomesAndDomainFallback(t *testing.T) {
 	}
 	serve("http://unknown.example/", "alpha-home")
 	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/reorder", token,
-		map[string]any{"parent_id": nil, "ids": []int{second, first}})
+		map[string]any{"parent_id": 1, "ids": []int{second, first}})
 	if code != http.StatusNoContent {
 		t.Fatalf("reorder = %d: %v", code, body)
 	}

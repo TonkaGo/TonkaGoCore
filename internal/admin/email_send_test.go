@@ -203,7 +203,7 @@ func TestEmailTemplateDraftPreviewAndPublish(t *testing.T) {
 		t.Fatalf("templates = %d %v", code, list)
 	}
 	code, created := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-		map[string]any{"site_id": 1, "key": "email-template-test", "type": "email"})
+		map[string]any{"site_id": 1, "parent_id": 1, "key": "email-template-test", "type": "email"})
 	if code != http.StatusCreated {
 		t.Fatalf("create email = %d %v", code, created)
 	}
@@ -361,7 +361,7 @@ func TestAPIEmailSend(t *testing.T) {
 	state.Mails = newTestMailService(t, state, listener.Addr().String(), "newsletter@example.com", "")
 
 	// An email document with body and envelope.
-	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1, 
 		"site_id": 1, "key": "newsletter", "type": "email",
 	})
 	if code != http.StatusCreated {

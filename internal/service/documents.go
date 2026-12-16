@@ -1518,7 +1518,7 @@ func (s *DocumentService) EmailBody(ctx context.Context, document *core.Document
 	if err != nil {
 		return nil, err
 	}
-	return core.ResolveLinkValues(editables, s.ReferenceResolver(ctx, site))
+	return core.ResolveLinkValues(editables, s.MailReferenceResolver(ctx, site))
 }
 
 // History returns the version list of a document, newest first.
