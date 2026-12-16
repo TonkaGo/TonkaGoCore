@@ -1421,6 +1421,8 @@ studio;settings.section_recyclebin;Papierkorb
 studio;settings.recyclebin_cleanup_enabled;Papierkorb automatisch bereinigen
 studio;settings.recyclebin_keep_days;Papierkorb: Tage behalten
 studio;settings.recyclebin_hint;Gelöschte Elemente bleiben für diese Zeit wiederherstellbar im Papierkorb und werden danach stündlich endgültig gelöscht. 0 = beim nächsten Lauf sofort löschen.
-studio;documents.controller;Template-Controller
-studio;documents.controller_default;Standard (aus Template)
+studio;documents.controller;Controller
+studio;documents.controller_default;Auswahl löschen
 studio;documents.controller_hint;Optional: welcher registrierte Controller dieses Dokument behandelt. Leer nutzt den Controller des Templates.
+studio;documents.configuration;Dokumentkonfiguration
+studio;documents.template;Vorlage

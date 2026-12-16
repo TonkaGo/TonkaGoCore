@@ -1421,6 +1421,8 @@ studio;settings.section_recyclebin;Papelera
 studio;settings.recyclebin_cleanup_enabled;Limpieza automática de la papelera
 studio;settings.recyclebin_keep_days;Papelera: días de conservación
 studio;settings.recyclebin_hint;Los elementos eliminados permanecen restaurables en la papelera durante este período y luego la limpieza horaria los elimina definitivamente. 0 = eliminar en la próxima pasada.
-studio;documents.controller;Controlador de plantilla
-studio;documents.controller_default;Estándar (desde la plantilla)
+studio;documents.controller;Controlador
+studio;documents.controller_default;Borrar selección
 studio;documents.controller_hint;Opcional: qué controlador registrado gestiona este documento. Vacío usa el controlador de la plantilla.
+studio;documents.configuration;Configuración del documento
+studio;documents.template;Plantilla

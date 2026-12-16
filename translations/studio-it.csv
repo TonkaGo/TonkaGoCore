@@ -1421,6 +1421,8 @@ studio;settings.section_recyclebin;Cestino
 studio;settings.recyclebin_cleanup_enabled;Pulizia automatica del cestino
 studio;settings.recyclebin_keep_days;Cestino: giorni di conservazione
 studio;settings.recyclebin_hint;Gli elementi eliminati restano ripristinabili nel cestino per questo periodo, poi la pulizia oraria li elimina definitivamente. 0 = eliminazione al prossimo passaggio.
-studio;documents.controller;Controller del modello
-studio;documents.controller_default;Standard (dal modello)
+studio;documents.controller;Controller
+studio;documents.controller_default;Cancella selezione
 studio;documents.controller_hint;Facoltativo: quale controller registrato gestisce questo documento. Vuoto usa il controller del modello.
+studio;documents.configuration;Configurazione del documento
+studio;documents.template;Modello
