@@ -901,6 +901,7 @@ func apiUnpublishDocument(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followReferences(r.Context(), state, id, false)
 		writeJSON(w, http.StatusOK, map[string]any{"version": version})
 	}
 }
@@ -939,6 +940,7 @@ func apiPublishDocument(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		followReferences(r.Context(), state, id, false)
 		writeJSON(w, http.StatusOK, map[string]any{"version": version})
 	}
 }
@@ -971,6 +973,7 @@ func apiRenameDocument(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		createAutoRedirect(r.Context(), state, before, &document)
+		followReferences(r.Context(), state, id, true)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id":   document.ID,
 			"key":  document.Key,

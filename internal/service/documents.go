@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
 	"github.com/tonkago/tonkago/internal/core/htmlsan"
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/events"
@@ -52,6 +53,8 @@ type DocumentTreeStore interface {
 	SaveEditablesDraft(ctx context.Context, documentID int64, editables []core.DocumentEditable) error
 	ListEditablesDraft(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)
 	ClearEditablesDraft(ctx context.Context, documentID int64) error
+	ContentReferenceSources(ctx context.Context, targetType string, targetID int64) ([]core.ContentReferenceSource, error)
+	ListAllDocumentIDs(ctx context.Context) ([]int64, error)
 	ListSites(ctx context.Context) ([]core.Site, error)
 	GetSite(ctx context.Context, id int64) (*core.Site, error)
 	FindSiteByDomain(ctx context.Context, host string) (*core.Site, error)
@@ -550,14 +553,13 @@ func (s *DocumentService) authorizeLinkTarget(ctx context.Context, access core.U
 	return nil
 }
 
-// validateLinkTarget accepts absolute http/https URLs and mailto:
-// addresses; everything else is rejected so broken links never publish.
+// validateLinkTarget accepts absolute http/https URLs, mailto: and tel:
+// targets; everything else is rejected so broken links never publish.
 func validateLinkTarget(target string) error {
 	lower := strings.ToLower(target)
-	if strings.HasPrefix(lower, "mailto:") {
-		address := strings.TrimSpace(target[len("mailto:"):])
-		if address == "" || !strings.Contains(address, "@") || strings.ContainsAny(address, " \t\r\n") {
-			return fmt.Errorf("%w: mailto-Ziel braucht eine gültige E-Mail-Adresse", core.ErrInvalid)
+	if strings.HasPrefix(lower, "mailto:") || strings.HasPrefix(lower, "tel:") {
+		if !fields.IsContactLink(target) {
+			return fmt.Errorf("%w: mailto:-Ziel braucht eine E-Mail-Adresse, tel:-Ziel eine Nummer ohne Leerzeichen", core.ErrInvalid)
 		}
 		return nil
 	}
@@ -635,10 +637,12 @@ func (s *DocumentService) LinkTargetForSite(ctx context.Context, document *core.
 	return document.LinkTarget, nil
 }
 
-func (s *DocumentService) documentURLForSite(ctx context.Context, path string, current *core.Site) (string, error) {
+// siteForPath returns the site whose root is the longest match for the
+// path (nil when no site root matches) and that root's path.
+func (s *DocumentService) siteForPath(ctx context.Context, path string) (*core.Site, string, error) {
 	sites, err := s.documents.ListSites(ctx)
 	if err != nil {
-		return "", fmt.Errorf("list sites for link target: %w", err)
+		return nil, "", fmt.Errorf("list sites for link target: %w", err)
 	}
 	var selected *core.Site
 	rootPath := ""
@@ -648,7 +652,7 @@ func (s *DocumentService) documentURLForSite(ctx context.Context, path string, c
 		}
 		root, err := s.documents.Get(ctx, *sites[i].RootDocumentID)
 		if err != nil {
-			return "", fmt.Errorf("load site root for link target: %w", err)
+			return nil, "", fmt.Errorf("load site root for link target: %w", err)
 		}
 		if root == nil {
 			continue
@@ -663,6 +667,14 @@ func (s *DocumentService) documentURLForSite(ctx context.Context, path string, c
 			selected = &sites[i]
 			rootPath = rootCandidate
 		}
+	}
+	return selected, rootPath, nil
+}
+
+func (s *DocumentService) documentURLForSite(ctx context.Context, path string, current *core.Site) (string, error) {
+	selected, rootPath, err := s.siteForPath(ctx, path)
+	if err != nil {
+		return "", err
 	}
 	if selected == nil {
 		return path, nil
@@ -718,6 +730,9 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		}
 	}
 	s.sanitizeEditables(editables)
+	if err := s.normalizeReferences(ctx, id, editables); err != nil {
+		return 0, err
+	}
 	editablesMap := map[string]any{}
 	for i := range editables {
 		editables[i].Data = normalizeEditableData(editables[i].Data)
@@ -792,6 +807,9 @@ func (s *DocumentService) SaveAutoSaveDraft(ctx context.Context, access core.Use
 		}
 	}
 	s.sanitizeEditables(editables)
+	if err := s.normalizeReferences(ctx, id, editables); err != nil {
+		return nil, err
+	}
 	rows := make([]map[string]any, 0, len(editables))
 	for i := range editables {
 		editables[i].Data = normalizeEditableData(editables[i].Data)
@@ -906,6 +924,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 				editables[i].Data = normalizeEditableData(editables[i].Data)
 			}
 			s.sanitizeEditables(editables)
+	if err := s.normalizeReferences(ctx, id, editables); err != nil {
+		return 0, err
+	}
 			emailContent = make(map[string]any, len(editables))
 			for _, editable := range editables {
 				var value any
@@ -977,6 +998,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	// Sanitize first: the live state, the draft and the version
 	// snapshot must all carry clean HTML.
 	s.sanitizeEditables(editables)
+	if err := s.normalizeReferences(ctx, id, editables); err != nil {
+		return 0, err
+	}
 	if err := s.documents.ReplaceEditablesLive(ctx, id, editables); err != nil {
 		return 0, err
 	}
@@ -1480,10 +1504,21 @@ func (s *DocumentService) UnlinkTranslation(ctx context.Context, access core.Use
 // set for published documents, the working draft otherwise (the sender
 // reads the current state, editor-style).
 func (s *DocumentService) EmailBody(ctx context.Context, document *core.Document) ([]core.DocumentEditable, error) {
+	var editables []core.DocumentEditable
+	var err error
 	if document.Published {
-		return s.documents.ListEditablesLive(ctx, document.ID)
+		editables, err = s.documents.ListEditablesLive(ctx, document.ID)
+	} else {
+		editables, err = s.documents.ListEditablesDraft(ctx, document.ID)
 	}
-	return s.documents.ListEditablesDraft(ctx, document.ID)
+	if err != nil {
+		return nil, err
+	}
+	site, err := s.sourceSite(ctx, document.ID)
+	if err != nil {
+		return nil, err
+	}
+	return core.ResolveLinkValues(editables, s.ReferenceResolver(ctx, site))
 }
 
 // History returns the version list of a document, newest first.
