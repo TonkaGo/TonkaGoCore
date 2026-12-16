@@ -96,3 +96,52 @@ func TestDocumentControllerKeySelection(t *testing.T) {
 		t.Fatalf("preview = %d, %q; want keyed view + data", preview.Code, preview.Body.String())
 	}
 }
+
+func TestControllersEndpointListsRegistered(t *testing.T) {
+	_, auth, db, state := testState(t)
+	templates, err := render.LoadTemplateEngine(fstest.MapFS{
+		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}ok{{ end }}`)},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.DocumentControllers, err = site.NewRegistry([]site.Registration{
+		{Template: "site/documents/default.html", Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
+			return map[string]any{"Value": "template"}, nil
+		}},
+		{SiteKey: "default", Template: "site/documents/default.html", Key: "variant", Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
+			return map[string]any{"Value": "keyed"}, nil
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := http.NewServeMux()
+	handler.Handle("/admin/", admin.Router(state, render.NewThemeResolverFromEngine(templates)))
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
+		t.Fatal(err)
+	}
+	cookie, _ := loggedInAPISession(t, handler)
+
+	anon := httptest.NewRecorder()
+	handler.ServeHTTP(anon, httptest.NewRequest(http.MethodGet, "/admin/api/v1/controllers?site_id=1", nil))
+	if anon.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous controllers = %d, want 401", anon.Code)
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/admin/api/v1/controllers?template=site/documents/default.html&site_id=1", nil)
+	req.Header.Set("Cookie", cookie)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("controllers = %d: %s, want 200", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `"key":"variant"`) || !strings.Contains(body, `"key":"site/documents/default.html"`) {
+		t.Fatalf("controllers body = %s, want variant + default template entries", body)
+	}
+	if !strings.Contains(body, `"default":true`) {
+		t.Fatalf("controllers body = %s, want default flag on template entry", body)
+	}
+}

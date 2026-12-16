@@ -48,9 +48,32 @@ func apiListDocumentTemplates(state *service.AppState, themes *render.ThemeResol
 	}
 }
 
+// apiListControllers lists the registered template controllers
+// applicable to a template + site (document settings selection).
+func apiListControllers(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := apiUser(state, w, r); !ok {
+			return
+		}
+		siteKey := ""
+		if raw := r.URL.Query().Get("site_id"); raw != "" {
+			if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+				key, err := state.Documents.SiteKey(r.Context(), id)
+				if err != nil {
+					respondError(w, r, err)
+					return
+				}
+				siteKey = key
+			}
+		}
+		writeJSON(w, http.StatusOK, state.DocumentControllers.ControllersFor(siteKey, r.URL.Query().Get("template")))
+	}
+}
+
 // registerTemplateRoutes adds the template listing endpoint.
 func registerTemplateRoutes(api chi.Router, state *service.AppState, themes *render.ThemeResolver) {
 	api.Get("/document-templates", apiListDocumentTemplates(state, themes))
+	api.Get("/controllers", apiListControllers(state))
 	api.Get("/email-templates", func(w http.ResponseWriter, r *http.Request) {
 		if _, _, ok := apiUser(state, w, r); !ok {
 			return

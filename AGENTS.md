@@ -14,6 +14,31 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Komplett-Rename Page→Document (diese Sitzung):** Nach
+  Nutzer-Entscheid ersatzlos umbenannt: DB-Typwert `page`→`document`
+  (Migration `0070` + Squash `0001` mitgezogen, Legacy-Zähler 38),
+  Template-Pfade `site/pages/`→`site/documents/`, alle
+  `Page*`-Symbole → `Document*` **ohne** Aliase/Wrappers (Skeleton/
+  Shop/AI/Studio mitgezogen und gebaut), UI-Texte in allen fünf
+  Katalogen auf Dokument/Document (Pagination-`page` bleibt bewusst:
+  Query-Parameter, JSON-Feld, „pro Seite“-Labels, Seitenverhältnis).
+  Dev-DB per Backup + Goose-Neustart migriert und verifiziert
+  (Typen/Pfade/Goose-Stand).
+- **Dokument-Controller-Auswahl (diese Sitzung):** Seiten können in
+  den Inhalts-Einstellungen einen registrierten Controller-Key
+  pinnen (`documents.controller`, Migration `0069`): Lookup strikt
+  pro Key (Site→global), leer = Template-Registrierung wie bisher;
+  Validierung serverseitig (nur Seiten, Key muss für Template +
+  Site registriert sein, fail-closed). Verdrahtet in Public-Render,
+  Formularen (Issue/Submit), beiden Previews und Snippet-Resolvern
+  (inkl. fester View/Layout-Auflösung pro Key). Neuer Endpoint
+  `GET /controllers?template=&site_id=`
+  (`Registry.ControllersFor`, OpenAPI + generierte Typen),
+  Studio-Select in den Dokument-Einstellungen (wechselt mit dem
+  Template zurück auf Standard; Template-Listen sind jetzt
+  site-aware via `?site_id=`). Skeleton führt die Konvention mit
+  Test-Templates A/B vor (`templates/site/documents/test-a.html`/
+  `test-b.html`, Demo-Key `test-b` mit fester View).
 - **Umbenennung Page→Document (diese Sitzung):** Die öffentliche
   Controller-API heißt jetzt `Document*` (`site.DocumentController`,
   `site.DocumentRequest`, `site.DocumentFormController`,
