@@ -111,6 +111,12 @@ func (e DocumentEditables) Custom(kind, name string, options ...Options) templat
 	return e.v.custom(kind, name, options...)
 }
 
+// Video places a video editable (core/video): the video element with the
+// video thumbnail as poster, nothing for readers when no video is chosen.
+func (e DocumentEditables) Video(name string, options ...Options) template.HTML {
+	return e.v.custom("core/video", name, options...)
+}
+
 func (e DocumentEditables) Value(name string) any { return e.v.value(name) }
 
 // Relation resolves the single target of a relation editable for
@@ -169,6 +175,11 @@ func (e BrickEditables) Select(name string, options ...Options) (template.HTML, 
 
 func (e BrickEditables) Custom(kind, name string, options ...Options) (template.HTML, error) {
 	return e.b.custom(kind, name, options...)
+}
+
+// Video places a video editable of a brick (core/video); see DocumentEditables.Video.
+func (e BrickEditables) Video(name string, options ...Options) (template.HTML, error) {
+	return e.b.custom("core/video", name, options...)
 }
 
 func (e BrickEditables) Value(name string) any { return e.b.value(name) }
