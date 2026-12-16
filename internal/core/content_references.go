@@ -120,20 +120,24 @@ func NormalizeEditables(editables []DocumentEditable, resolve ReferenceResolver)
 	})
 }
 
-// ResolveLinkValues returns the editables with whole-value references
-// replaced by their current URLs, for rendering. An unresolvable link
-// becomes empty. Rich text is left alone: its hrefs are already
-// resolved at save time.
+// ResolveLinkValues returns the editables with their references resolved
+// to URLs for this request: whole-value link references become the
+// target's URL (empty when it cannot be linked), and rich-text anchors
+// with a data-ref get their href re-resolved. Used when rendering pages
+// and mails, so stored hrefs can be site-relative while the output
+// carries the domain the reader needs.
 func ResolveLinkValues(editables []DocumentEditable, resolve ReferenceResolver) ([]DocumentEditable, error) {
 	out, _, err := rewriteEditables(editables, func(text string) string {
-		kind, id, ok := ParseReference(text)
-		if !ok {
-			return text
+		if kind, id, ok := ParseReference(text); ok {
+			if url, found := resolve(kind, id); found {
+				return url
+			}
+			return ""
 		}
-		if url, found := resolve(kind, id); found {
-			return url
+		if strings.Contains(text, "<a") {
+			return rewriteAnchors(text, resolve)
 		}
-		return ""
+		return text
 	})
 	return out, err
 }

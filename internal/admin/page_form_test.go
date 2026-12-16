@@ -63,7 +63,7 @@ func TestProtectedPageForm(t *testing.T) {
 		t.Fatalf("class = %d, %v", code, body)
 	}
 	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-		map[string]any{"site_id": 1, "key": "form-page", "type": "document"})
+		map[string]any{"site_id": 1, "parent_id": 1, "key": "form-page", "type": "document"})
 	if code != http.StatusCreated {
 		t.Fatalf("document = %d, %v", code, body)
 	}

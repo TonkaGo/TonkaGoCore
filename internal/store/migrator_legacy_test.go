@@ -167,8 +167,11 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	// 0063 classification_store, 0064 notification_reads,
 	// 0065 class_icon, 0066 selectoption_source,
 	// 0067 fieldcollection_group_icon, 0068 drop_classification_store).
-	if applied != 39 {
-		t.Fatalf("applied migrations = %d, want 39 (imported history; the consolidated file is below the frontier)", applied)
+	// 39 imported history entries plus the migrations added above the
+	// consolidated frontier since (0072 redirects, 0073 website settings,
+	// 0074 content references).
+	if applied != 42 {
+		t.Fatalf("applied migrations = %d, want 42 (imported history + migrations above the frontier; the consolidated file is below it)", applied)
 	}
 	var copies int
 	if err := pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM translations WHERE key = $1 AND language = $2 AND text = $3 AND domain = 'messages') + (SELECT count(*) FROM studio_translations WHERE key = $1 AND language = $2 AND text = $3)", "legacy.label", "de", "Alt").Scan(&copies); err != nil || copies != 1 {

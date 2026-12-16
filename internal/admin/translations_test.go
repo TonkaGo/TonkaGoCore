@@ -27,14 +27,14 @@ func TestAPIDocumentTranslations(t *testing.T) {
 	}
 
 	// Three pages: two German-language roots plus one English.
-	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1, 
 		"site_id": 1, "key": "home", "type": "document", "language": "de",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create de = %d, %v", code, created)
 	}
 	deID := int(apiMap(t, created)["id"].(float64))
-	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1, 
 		"site_id": 1, "key": "home-en", "type": "document", "language": "en",
 	})
 	if code != http.StatusCreated {
@@ -60,7 +60,7 @@ func TestAPIDocumentTranslations(t *testing.T) {
 	}
 
 	// Same language is refused.
-	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1, 
 		"site_id": 1, "key": "home-de2", "type": "document", "language": "de",
 	})
 	if code != http.StatusCreated {
@@ -74,7 +74,7 @@ func TestAPIDocumentTranslations(t *testing.T) {
 	}
 
 	// Different types are refused.
-	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1, 
 		"site_id": 1, "key": "snippet-de", "type": "snippet", "language": "fr",
 	})
 	if code != http.StatusCreated {

@@ -415,7 +415,7 @@ func TestLinkBrickUsesSharedLinkEditable(t *testing.T) {
 	}
 }
 
-func TestRichtextBrickRendersWysiwygMarker(t *testing.T) {
+func TestTextBrickRendersWysiwygMarker(t *testing.T) {
 	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
 	if err != nil {
 		t.Fatal(err)
@@ -426,7 +426,7 @@ func TestRichtextBrickRendersWysiwygMarker(t *testing.T) {
 	}
 	view := NewDocumentView(context.Background(), editableRows(row("areas:content", "block", map[string]any{
 		"bricks": []any{map[string]any{
-			"type": "richtext",
+			"type": "text",
 			"data": map[string]any{"text": "<p>Formatierten Text</p>"},
 		}},
 	})), bricks, types, nil, true, nil)
@@ -435,14 +435,14 @@ func TestRichtextBrickRendersWysiwygMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(output)
+	// The text brick is a plain textarea (bricks/text/brick.json).
 	for _, expected := range []string{
 		`data-tonkago-editable="text"`,
-		`data-tonkago-type="wysiwyg"`,
+		`data-tonkago-type="textarea"`,
 		`data-tonkago-value="&lt;p&gt;Formatierten Text&lt;/p&gt;"`,
-		`<p>Formatierten Text</p>`,
 	} {
 		if !strings.Contains(got, expected) {
-			t.Fatalf("richtext brick marker missing %q in %q", expected, got)
+			t.Fatalf("text brick marker missing %q in %q", expected, got)
 		}
 	}
 }
@@ -485,7 +485,7 @@ func TestStarterTextBricksUseSharedEditables(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, editmode := range []bool{false, true} {
-		for _, kind := range []string{"headline", "richtext", "wysiwyg"} {
+		for _, kind := range []string{"headline", "text", "wysiwyg"} {
 			t.Run(fmt.Sprintf("%s/editmode=%t", kind, editmode), func(t *testing.T) {
 				view := testView(t, editableRows(row("areas:content", "block", map[string]any{
 					"bricks": []any{map[string]any{"type": kind, "data": map[string]any{"text": "Gespeicherter Text"}}},

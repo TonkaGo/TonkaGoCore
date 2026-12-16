@@ -28,7 +28,7 @@ func TestUnknownDomainRedirectOptional(t *testing.T) {
 	cookies, token := loggedInAPISession(t, handler)
 
 	// A published home page as the default site root.
-	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{
+	code, created := apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/documents", token, map[string]any{"parent_id": 1, 
 		"site_id": 1, "key": "startseite", "type": "document", "language": "de",
 	})
 	if code != http.StatusCreated {

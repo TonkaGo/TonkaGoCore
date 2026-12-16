@@ -1450,3 +1450,13 @@ studio;schema.deselect_all;Deseleccionar todo
 studio;schema.export;Exportar
 studio;schema.import;Importar
 studio;common.count;{count} entradas
+studio;editor.drop_element;Suelte el elemento aquí
+studio;editor.drop_image;Suba, añada o suelte una imagen aquí
+studio;editor.drop_image_short;Suelte la imagen aquí
+studio;editor.drop_document_asset;Suelte el documento aquí
+studio;editor.drop_snippet;Suelte el fragmento aquí
+studio;editor.drop_video;Suelte el vídeo aquí
+studio;editor.drop_video_url;Introduzca aquí la URL del vídeo
+studio;editor.click_add_video;Haga clic para añadir un vídeo
+studio;editor.image_options;Opciones de imagen
+studio;editor.missing_asset;El archivo ya no existe (ID {id}): elija otro

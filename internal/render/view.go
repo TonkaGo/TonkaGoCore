@@ -440,9 +440,7 @@ func (v *DocumentView) imageHTML(assetID, thumbnail, altOverride, altFallback st
 		if !v.editmode {
 			return "", "", "", nil
 		}
-		escaped := template.HTMLEscapeString(assetID)
-		hint := `<span class="tonkago-missing-asset-hint" style="display:block;font:12px/1.4 system-ui,sans-serif;color:#b00020;margin-top:4px;">Datei nicht mehr vorhanden (ID ` + escaped + `) – bitte neu wählen</span>`
-		return template.HTML(string(imagePlaceholderHTML) + hint), "", "", nil
+		return imagePlaceholderFor(assetID), "", "", nil
 	}
 	alt := strings.TrimSpace(altOverride)
 	if alt == "" {
@@ -573,6 +571,10 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	data := v.stored(name)
 	_, stored := v.editables[name]
 	if !stored && !v.editmode {
+		return ""
+	}
+	if !v.editmode && !hasStoredContent(data) {
+		// An empty editable is invisible to readers and in the read-only preview.
 		return ""
 	}
 	attrs := `data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="` + strings.ToLower(kind) + `"`
@@ -1010,6 +1012,10 @@ func (v *DocumentView) link(name string, options ...Options) template.HTML {
 
 func (v *DocumentView) renderLink(name string, stored map[string]any, options ...Options) template.HTML {
 	data := linkAttributes(stored)
+	if !v.editmode && !isSafeLinkTarget(stringOf(data["target"])) {
+		// Empty, unpublished or broken targets render nothing for readers.
+		return ""
+	}
 	if class := v.optionString(options, "class"); class != "" {
 		data["class"] = strings.TrimSpace(class + " " + stringOf(data["class"]))
 	}
@@ -1027,6 +1033,33 @@ func (v *DocumentView) renderLink(name string, stored map[string]any, options ..
 		attrs += ` data-tonkago-data="` + template.HTMLEscapeString(string(payload)) + `"`
 	}
 	return template.HTML("<span " + attrs + ">" + rendered + "</span>")
+}
+
+// hasStoredContent reports whether an editable holds something a reader
+// can see. Empty strings, nil and empty collections are empty; numbers and
+// booleans count as content.
+func hasStoredContent(data map[string]any) bool {
+	for _, value := range data {
+		switch typed := value.(type) {
+		case nil:
+			continue
+		case string:
+			if strings.TrimSpace(typed) != "" {
+				return true
+			}
+		case []any:
+			if len(typed) > 0 {
+				return true
+			}
+		case map[string]any:
+			if len(typed) > 0 {
+				return true
+			}
+		default:
+			return true
+		}
+	}
+	return false
 }
 
 // isSafeLinkTarget mirrors the studio-side link validation: only
@@ -1237,12 +1270,11 @@ func (v *DocumentView) renderImage(name string, data map[string]any, options ...
 		delete(renderData, "asset_id")
 	}
 	if v.editmode && effectiveAssetID == "" {
-		placeholder := string(imagePlaceholderHTML)
+		missingID := ""
 		if missing {
-			escaped := template.HTMLEscapeString(assetID)
-			placeholder += `<span class="tonkago-missing-asset-hint" style="display:block;font:12px/1.4 system-ui,sans-serif;color:#b00020;margin-top:4px;">Datei nicht mehr vorhanden (ID ` + escaped + `) – bitte neu wählen</span>`
+			missingID = assetID
 		}
-		renderData["asset_placeholder"] = template.HTML(placeholder)
+		renderData["asset_placeholder"] = imagePlaceholderFor(missingID)
 	}
 	assetAlt := ""
 	if effectiveAssetID != "" {

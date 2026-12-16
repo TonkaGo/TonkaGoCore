@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"net"
+	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
 )
@@ -32,6 +34,40 @@ func (s *DocumentService) ReferenceResolver(ctx context.Context, current *core.S
 		}
 		return "", false
 	}
+}
+
+// MailReferenceResolver resolves links for outgoing mail. A page or link
+// document resolves to its absolute URL on the domain its own site defines
+// (a subpage of a site with domains is linked on that domain); a site
+// without domains falls back to the domain of the sending page's site.
+// Assets are linked on the sending site's domain.
+func (s *DocumentService) MailReferenceResolver(ctx context.Context, sender *core.Site) core.ReferenceResolver {
+	resolve := s.ReferenceResolver(ctx, nil)
+	return func(kind string, id int64) (string, bool) {
+		url, ok := resolve(kind, id)
+		if !ok {
+			return "", false
+		}
+		if strings.HasPrefix(url, "/") {
+			return absoluteURL(sender, url), true
+		}
+		return url, true
+	}
+}
+
+// absoluteURL prefixes a site-relative path with the main domain of the
+// site (https; http for localhost and loopback addresses, as the page
+// links do). Without a domain the path stays relative.
+func absoluteURL(site *core.Site, path string) string {
+	if site == nil || len(site.Domains) == 0 || !strings.HasPrefix(path, "/") {
+		return path
+	}
+	host := site.Domains[0]
+	scheme := "https://"
+	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
+		scheme = "http://"
+	}
+	return scheme + host + path
 }
 
 // sourceSite is the site a document is served from (nil when none).

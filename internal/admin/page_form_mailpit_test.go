@@ -87,7 +87,7 @@ func TestPageFormMailpit(t *testing.T) {
 	create := func(key, kind string) int {
 		t.Helper()
 		code, result := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
-			map[string]any{"site_id": 1, "key": key, "type": kind})
+			map[string]any{"site_id": 1, "parent_id": 1, "key": key, "type": kind})
 		if code != http.StatusCreated {
 			t.Fatalf("create %s = %d, %v", kind, code, result)
 		}
