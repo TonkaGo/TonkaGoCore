@@ -87,7 +87,11 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			}
 		}
 
-		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, true)
+		// mode=view is the read-only preview window: the public look, no
+		// editor markers and no empty drop placeholders. The layout editor
+		// iframe asks for the editmode preview (default).
+		editmode := r.URL.Query().Get("mode") != "view"
+		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, editmode)
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID":        document.ID,
