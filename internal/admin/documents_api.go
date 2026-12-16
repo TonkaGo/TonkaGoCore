@@ -33,6 +33,20 @@ func createAutoRedirect(ctx context.Context, state *service.AppState, before *co
 		return
 	}
 	siteID := after.SiteID
+	// Replace any existing rule for the same source, and drop stale
+	// rules pointing AT the new path (the page moved back — a rule
+	// for its current path would shadow it): moving back and forth
+	// must not grow redirect loops (/a -> /b -> /a).
+	if rows, err := state.Redirects.List(ctx); err == nil {
+		for index := range rows {
+			if rows[index].SiteID == nil || *rows[index].SiteID != siteID {
+				continue
+			}
+			if rows[index].Source == before.Path || rows[index].Source == after.Path {
+				_ = state.Redirects.Delete(ctx, rows[index].ID)
+			}
+		}
+	}
 	input := store.RedirectInput{
 		SiteID:     &siteID,
 		Source:     before.Path,

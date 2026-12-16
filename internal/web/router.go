@@ -80,24 +80,42 @@ func (s *SiteRenderer) documentReference(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
-	target, err := s.State.Documents.LinkTargetForSite(r.Context(), &core.Document{LinkDocumentID: &id}, site)
+	target, handled, err := s.documentReferenceTarget(r.Context(), site, id)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "reference target lookup failed", "document_id", id, "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
+	if !handled {
+		http.NotFound(w, r)
+		return
+	}
+	s.redirectDocumentReference(w, r, target)
+}
+
+// documentReferenceTarget resolves an internal document reference
+// for a site. Only genuine link documents and pages resolve:
+// resolving any document would turn the endpoint into a path
+// oracle for folders/emails that are not public link targets.
+// handled=false means "no reference here" (fall through).
+func (s *SiteRenderer) documentReferenceTarget(ctx context.Context, site *core.Site, id int64) (string, bool, error) {
+	target, err := s.State.Documents.LinkTargetForSite(ctx, &core.Document{LinkDocumentID: &id}, site)
+	if err != nil {
+		return "", false, err
+	}
 	if target == "" {
-		http.NotFound(w, r)
-		return
+		return "", false, nil
 	}
-	// Only genuine link documents resolve here: resolving any
-	// published document would turn this endpoint into a path oracle
-	// for pages (including email/folder documents) that are not
-	// public link targets.
-	if document, err := s.State.Documents.Get(r.Context(), core.UserAccess{IsAdmin: true}, id); err != nil || document == nil || (document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeDocument) {
-		http.NotFound(w, r)
-		return
+	document, err := s.State.Documents.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+	if err != nil || document == nil || (document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeDocument) {
+		return "", false, nil
 	}
+	return target, true, nil
+}
+
+// redirectDocumentReference appends the incoming query to the
+// reference target and redirects (302 — the target may move again).
+func (s *SiteRenderer) redirectDocumentReference(w http.ResponseWriter, r *http.Request, target string) {
 	if r.URL.RawQuery != "" {
 		separator := "?"
 		if strings.Contains(target, "?") {
@@ -111,6 +129,25 @@ func (s *SiteRenderer) documentReference(w http.ResponseWriter, r *http.Request)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, target, http.StatusFound)
+}
+
+// documentReferenceID extracts the id of an internal document
+// reference path (/document/<id>, like /asset/<id>).
+func documentReferenceID(path string) (int64, bool) {
+	rest, found := strings.CutPrefix(path, "/document/")
+	if !found || rest == "" {
+		return 0, false
+	}
+	for _, ch := range rest {
+		if ch < '0' || ch > '9' {
+			return 0, false
+		}
+	}
+	id, err := strconv.ParseInt(rest, 10, 64)
+	if err != nil || id < 1 {
+		return 0, false
+	}
+	return id, true
 }
 
 func healthz(w http.ResponseWriter, _ *http.Request) {
@@ -237,6 +274,26 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			requestPath = "/"
 		} else if rootPath, rootErr := s.State.Documents.DocumentPath(r.Context(), *site.RootDocumentID); rootErr != nil || strings.TrimSuffix(rootPath, "/") != "" {
 			requestPath = "/"
+		}
+	}
+	// Internal document references (/document/<id>, like /asset/<id>):
+	// the stored id resolves to the document's current path on this
+	// site, so links survive moves. Unresolved references (unknown
+	// id, folders, emails) fall through to normal rendering — a real
+	// page at /document/<n> stays reachable. (The legacy
+	// /_tonkago/document/<id> route keeps working for stored links.)
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		if id, ok := documentReferenceID(requestedPath); ok {
+			target, handled, refErr := s.documentReferenceTarget(r.Context(), site, id)
+			if refErr != nil {
+				slog.ErrorContext(r.Context(), "reference target lookup failed", "document_id", id, "error", refErr)
+				http.Error(w, "internal server error", http.StatusInternalServerError)
+				return
+			}
+			if handled && target != requestedPath {
+				s.redirectDocumentReference(w, r, target)
+				return
+			}
 		}
 	}
 	// Redirect to the main domain (editor-style site setting): every

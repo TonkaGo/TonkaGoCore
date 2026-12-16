@@ -7,7 +7,8 @@ import (
 
 // FieldLink is a link target: an absolute http(s) URL, a
 // site-relative path ("/…"), or an internal reference path
-// ("/_tonkago/document/<id>" style). The studio renders it with
+// ("/document/<id>" style; the legacy "/_tonkago/document/<id>"
+// form still resolves). The studio renders it with
 // the URL input plus the internal element selector.
 const FieldLink FieldType = "link"
 
