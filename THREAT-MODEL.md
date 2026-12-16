@@ -9,7 +9,7 @@ session auth (Argon2id, CSRF header, OIDC, WebAuthn passkeys, email 2FA),
 asset uploads with content validation, and compiled-in bundles/plugins.
 Single-tenant per instance, multi-site (domains) inside one instance.
 Operated by the project owner; TLS terminates at a reverse proxy (assumed).
-Not shipped: `studio/tests/`, `scripts/`, `backups/`, `tmp_renderprobe/`,
+Not shipped: `studio/tests/`, `scripts/`, `backups/`,
 test fixtures, `docs/`.
 
 ## Principals
