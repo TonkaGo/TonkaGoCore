@@ -1788,3 +1788,27 @@ studio;grid.columns_required;always visible
 studio;grid.move_up;Move up
 studio;grid.move_down;Move down
 studio;assets.col_preview;Preview
+studio;dashboard.greeting;Hello {name}
+studio;dashboard.documents;Documents
+studio;dashboard.objects;Objects
+studio;dashboard.assets;Assets
+studio;dashboard.published_count;{count} published
+studio;dashboard.recent;Recently edited
+studio;dashboard.recent_empty;No changes yet.
+studio;dashboard.published;Live
+studio;dashboard.draft;Draft
+studio;dashboard.schedules;Scheduled actions
+studio;dashboard.schedules_empty;Nothing scheduled.
+studio;dashboard.will_publish;will be published
+studio;dashboard.will_unpublish;will be taken offline
+studio;dashboard.schedule_failed;failed
+studio;dashboard.notes;Latest notes
+studio;dashboard.notes_empty;No notes.
+studio;dashboard.all_notes;All notes
+studio;dashboard.storage;Storage by type
+studio;dashboard.load_failed;The overview could not be loaded.
+studio;dashboard.asset_type_image;Images
+studio;dashboard.asset_type_video;Videos
+studio;dashboard.asset_type_document;Documents
+studio;dashboard.asset_type_audio;Audio
+studio;dashboard.asset_type_other;Other

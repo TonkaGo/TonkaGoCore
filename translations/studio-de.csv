@@ -1788,3 +1788,27 @@ studio;grid.columns_required;immer sichtbar
 studio;grid.move_up;Nach oben
 studio;grid.move_down;Nach unten
 studio;assets.col_preview;Vorschau
+studio;dashboard.greeting;Hallo {name}
+studio;dashboard.documents;Dokumente
+studio;dashboard.objects;Objekte
+studio;dashboard.assets;Assets
+studio;dashboard.published_count;{count} veröffentlicht
+studio;dashboard.recent;Zuletzt bearbeitet
+studio;dashboard.recent_empty;Noch keine Änderungen.
+studio;dashboard.published;Live
+studio;dashboard.draft;Entwurf
+studio;dashboard.schedules;Geplante Aktionen
+studio;dashboard.schedules_empty;Nichts geplant.
+studio;dashboard.will_publish;wird veröffentlicht
+studio;dashboard.will_unpublish;wird offline genommen
+studio;dashboard.schedule_failed;fehlgeschlagen
+studio;dashboard.notes;Neueste Notizen
+studio;dashboard.notes_empty;Keine Notizen.
+studio;dashboard.all_notes;Alle Notizen
+studio;dashboard.storage;Speicher nach Typ
+studio;dashboard.load_failed;Die Übersicht konnte nicht geladen werden.
+studio;dashboard.asset_type_image;Bilder
+studio;dashboard.asset_type_video;Videos
+studio;dashboard.asset_type_document;Dokumente
+studio;dashboard.asset_type_audio;Audio
+studio;dashboard.asset_type_other;Sonstige
