@@ -20,6 +20,11 @@ import (
 	"github.com/tonkago/tonkago/site"
 )
 
+// StudioStylesheet is the studio design for bundle pages (plugin
+// iframes): link it in the page head and put class="plugin-page" on
+// <body> (docs/bundles.md, "Bundle-Seiten im Studio-Design").
+const StudioStylesheet = "/admin/plugin-ui.css"
+
 // Element kinds for Can (same values as the tree APIs).
 const (
 	KindDocument = "document"
