@@ -176,6 +176,13 @@ func accessAllowsClass(access core.UserAccess, class core.ObjectClass) bool {
 // are retired.
 func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ...PluginRegistration) chi.Router {
 	api := chi.NewRouter()
+	// Writes from the studio protect locked class fields; the admin-mode
+	// header lifts that for users holding objects.admin_mode.
+	api.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(service.WithStudioWrite(r.Context(), r.Header.Get("X-Tonkago-Admin-Mode") == "1")))
+		})
+	})
 	api.Get("/plugins", func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
 		if !ok {

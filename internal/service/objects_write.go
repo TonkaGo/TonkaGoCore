@@ -65,6 +65,9 @@ func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess
 	if err != nil {
 		return core.Object{}, err
 	}
+	if err := protectLockedFields(ctx, access, definition, nil, data); err != nil {
+		return core.Object{}, err
+	}
 	path, parent, err := s.buildPath(ctx, parentID, key)
 	if err != nil {
 		return core.Object{}, err
@@ -141,6 +144,15 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 	}
 	if object.Locked {
 		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+	}
+	if lockedFieldsApply(ctx, access) {
+		stored, err := s.storedObjectData(ctx, object)
+		if err != nil {
+			return core.ObjectVersionResult{}, err
+		}
+		if err := protectLockedFields(ctx, access, *class, stored, data); err != nil {
+			return core.ObjectVersionResult{}, err
+		}
 	}
 	command, err := s.prepareCommand(ctx, access, *class, data, core.ObjectVersionCommand{
 		UserID:      userID,

@@ -1871,3 +1871,9 @@ studio;routes.saved;Route gespeichert
 studio;routes.deleted;Route gelöscht
 studio;routes.delete_confirm;Route „{name}“ löschen?
 studio;routes.example;Beispiel im Template
+studio;schema.locked;Gesperrt (nicht editierbar)
+studio;schema.locked_hint;Nur Code oder ein Admin im Admin-Modus kann das Feld ändern.
+studio;objects.admin_mode_on;Admin-Modus aktivieren
+studio;objects.admin_mode_off;Admin-Modus beenden
+studio;objects.admin_mode_banner;Admin-Modus: gesperrte Felder sind editierbar.
+studio;objects.field_locked;Gesperrt: nur per Code oder im Admin-Modus änderbar
