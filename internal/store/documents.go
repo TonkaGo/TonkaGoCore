@@ -223,10 +223,35 @@ func (r *Documents) ClearStaticGenerated(ctx context.Context, id int64) error {
 	return mapError(err)
 }
 
-// Rename changes the key and path of a document.
+// Rename changes the key and path of a document and rewrites the
+// descendants' paths in the same transaction (path-based rights and
+// later subtree rewrites must see the current paths).
 func (r *Documents) Rename(ctx context.Context, id int64, key, path string) (core.Document, error) {
-	row, err := r.queries.RenameDocument(ctx, sqlc.RenameDocumentParams{ID: id, Key: key, Path: path})
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
+		return core.Document{}, mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM documents WHERE id = $1 FOR UPDATE", id); err != nil {
+		return core.Document{}, mapError(err)
+	}
+	current, err := queries.GetDocumentByID(ctx, id)
+	if err != nil {
+		return core.Document{}, mapError(err)
+	}
+	row, err := queries.RenameDocument(ctx, sqlc.RenameDocumentParams{ID: id, Key: key, Path: path})
+	if err != nil {
+		return core.Document{}, mapError(err)
+	}
+	if current.Path != row.Path && current.Path != "/" {
+		if _, err := queries.MoveDocumentSubtree(ctx, sqlc.MoveDocumentSubtreeParams{
+			ID: id, OldPath: current.Path, OldPattern: likeEscape(current.Path), NewPath: row.Path,
+		}); err != nil {
+			return core.Document{}, mapError(err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return core.Document{}, mapError(err)
 	}
 	return mapDocument(row), nil
@@ -295,6 +320,8 @@ func (r *Documents) Subtree(ctx context.Context, id int64) ([]core.Document, err
 	}
 	result := []core.Document{*root}
 	queue := []int64{id}
+	// A parent cycle (corrupt data) must end the walk, not loop.
+	visited := map[int64]bool{id: true}
 	for len(queue) > 0 {
 		parentID := queue[0]
 		queue = queue[1:]
@@ -303,6 +330,10 @@ func (r *Documents) Subtree(ctx context.Context, id int64) ([]core.Document, err
 			return nil, err
 		}
 		for _, child := range children {
+			if visited[child.ID] {
+				return nil, fmt.Errorf("%w: Zyklus im Dokumentbaum bei %d", core.ErrConflict, child.ID)
+			}
+			visited[child.ID] = true
 			result = append(result, child)
 			queue = append(queue, child.ID)
 		}

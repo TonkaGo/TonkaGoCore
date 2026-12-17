@@ -1877,3 +1877,4 @@ studio;objects.admin_mode_on;Admin-Modus aktivieren
 studio;objects.admin_mode_off;Admin-Modus beenden
 studio;objects.admin_mode_banner;Admin-Modus: gesperrte Felder sind editierbar.
 studio;objects.field_locked;Gesperrt: nur per Code oder im Admin-Modus änderbar
+studio;documents.ai_menu;KI

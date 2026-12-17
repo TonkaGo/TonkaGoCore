@@ -97,6 +97,28 @@ func (s *ObjectService) ObjectForTemplate(ctx context.Context, id *int64, path s
 	return summary, nil
 }
 
+// RedactPasswordFields removes the password-typed fields of a class
+// from object data (stored hashes never leave the core: bundles and
+// other external readers get the same view as the studio).
+func (s *ObjectService) RedactPasswordFields(ctx context.Context, classKey string, data map[string]any) error {
+	if len(data) == 0 || classKey == "" {
+		return nil
+	}
+	class, err := s.classes.GetByKey(ctx, classKey)
+	if err != nil {
+		return err
+	}
+	if class == nil {
+		return nil
+	}
+	definition, err := ParsedDefinition(*class)
+	if err != nil {
+		return err
+	}
+	stripPasswordFields(definition, data)
+	return nil
+}
+
 // ResolveLocalizedTemplateData flattens localized object values for the
 // public template output: localized fields (per the class definition)
 // become the value of the requested language, falling back to the
@@ -216,7 +238,11 @@ func (s *ObjectService) ListChildren(ctx context.Context, access core.UserAccess
 	if err := requireRight(access, core.ElementObject, parent.Path, core.RightList); err != nil {
 		return nil, err
 	}
-	return s.objects.ListChildren(ctx, parentID)
+	children, err := s.objects.ListChildren(ctx, parentID)
+	if err != nil {
+		return nil, err
+	}
+	return listableOnly(access, core.ElementObject, children, func(o core.Object) string { return o.Path }), nil
 }
 
 // ListRoots returns the root nodes; it requires can_list on the root.
@@ -224,7 +250,11 @@ func (s *ObjectService) ListRoots(ctx context.Context, access core.UserAccess) (
 	if err := requireRight(access, core.ElementObject, "/", core.RightList); err != nil {
 		return nil, err
 	}
-	return s.objects.ListRoots(ctx)
+	roots, err := s.objects.ListRoots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return listableOnly(access, core.ElementObject, roots, func(o core.Object) string { return o.Path }), nil
 }
 
 // SearchResult groups the matches of a search over classes and objects.

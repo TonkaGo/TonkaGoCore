@@ -126,16 +126,40 @@ func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess,
 	// SQL fallback: escape LIKE wildcards, wrap in %term%; hits outside
 	// the caller's view rights are dropped (parity with SearchSelector).
 	pattern := "%" + strings.NewReplacer("%", "\\%", "_", "\\_").Replace(term) + "%"
-	matched, err := s.quick.Search(ctx, pattern, int32(limit))
-	if err != nil {
-		return nil, err
-	}
-	hits := make([]QuickSearchHit, 0, len(matched))
-	for _, hit := range matched {
-		if !visible(hit.Kind, hit.Path) {
-			continue
+	// Hidden rows must not use up the limit (the number of visible
+	// hits would reveal matches in paths the caller cannot view), so
+	// pages are read until each kind has its limit or is exhausted.
+	hits := []QuickSearchHit{}
+	counts := map[string]int{}
+	done := map[string]bool{}
+	const maxQuickSearchPages = 20
+	for page := 0; page < maxQuickSearchPages; page++ {
+		matched, err := s.quick.Search(ctx, pattern, int32(limit), int32(page*limit))
+		if err != nil {
+			return nil, err
 		}
-		hits = append(hits, hit)
+		perKind := map[string]int{}
+		for _, hit := range matched {
+			perKind[hit.Kind]++
+			if done[hit.Kind] || !visible(hit.Kind, hit.Path) {
+				continue
+			}
+			hits = append(hits, hit)
+			counts[hit.Kind]++
+			if counts[hit.Kind] >= limit {
+				done[hit.Kind] = true
+			}
+		}
+		more := false
+		for _, kind := range []string{"document", "asset", "object"} {
+			if perKind[kind] < limit {
+				done[kind] = true
+			}
+			more = more || !done[kind]
+		}
+		if !more {
+			break
+		}
 	}
 	return hits, nil
 }

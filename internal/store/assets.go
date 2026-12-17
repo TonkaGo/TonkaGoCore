@@ -231,14 +231,39 @@ func (r *Assets) DeleteSubtree(ctx context.Context, ids []int64) error {
 	return nil
 }
 
-// Rename changes the filename and path of an asset.
+// Rename changes the filename and path of an asset; for a folder the
+// descendants' paths follow in the same transaction (old path grants
+// must not keep applying).
 func (r *Assets) Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error) {
-	row, err := r.queries.RenameAsset(ctx, sqlc.RenameAssetParams{
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.queries.WithTx(tx)
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM assets WHERE id = $1 FOR UPDATE", id); err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	current, err := queries.GetAssetByID(ctx, id)
+	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	row, err := queries.RenameAsset(ctx, sqlc.RenameAssetParams{
 		ID:       id,
 		Filename: filename,
 		Path:     path,
 	})
 	if err != nil {
+		return core.Asset{}, mapError(err)
+	}
+	if current.Path != row.Path && current.Path != "/" {
+		if _, err := queries.MoveAssetSubtree(ctx, sqlc.MoveAssetSubtreeParams{
+			ID: id, OldPath: current.Path, OldPattern: likeEscape(current.Path), NewPath: row.Path,
+		}); err != nil {
+			return core.Asset{}, mapError(err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return core.Asset{}, mapError(err)
 	}
 	return mapAsset(row), nil

@@ -23,10 +23,12 @@ func apiImportObjects(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
 			return
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, 17<<20)
 		if err := r.ParseMultipartForm(32 << 20); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Formulardaten.", nil)
 			return
 		}
+		defer r.MultipartForm.RemoveAll()
 		classKey := r.FormValue("class")
 		if classKey == "" {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "class fehlt.", nil)

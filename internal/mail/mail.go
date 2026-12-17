@@ -51,6 +51,9 @@ type Config struct {
 	Port     int
 	Username string
 	Password string
+	// RequireTLS fails the send when the server offers no STARTTLS
+	// (unless the message sets SkipTLS for a local catcher).
+	RequireTLS bool
 }
 
 // Sender sends one message over SMTP.
@@ -113,9 +116,13 @@ func (smtpSender) Send(ctx context.Context, config Config, message Message) erro
 	}
 	defer func() { _ = client.Close() }()
 
-	if ok, _ := client.Extension("STARTTLS"); ok && !message.SkipTLS {
-		if err := client.StartTLS(&tls.Config{ServerName: host}); err != nil {
-			return fmt.Errorf("starttls: %w", err)
+	if !message.SkipTLS {
+		if ok, _ := client.Extension("STARTTLS"); ok {
+			if err := client.StartTLS(&tls.Config{ServerName: host}); err != nil {
+				return fmt.Errorf("starttls: %w", err)
+			}
+		} else if config.RequireTLS {
+			return fmt.Errorf("smtp server offers no STARTTLS (set TONKAGO_SMTP_REQUIRE_TLS=false only for a local mail catcher)")
 		}
 	}
 	if config.Username != "" && !message.SkipAuth {

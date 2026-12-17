@@ -106,6 +106,39 @@ func (s *SelectOptionService) Usage(ctx context.Context, access core.UserAccess,
 	return usage, nil
 }
 
+// passwordFieldsOf names the password-typed fields of a class.
+func (s *SelectOptionService) passwordFieldsOf(ctx context.Context, classKey string) []string {
+	if s.classes == nil {
+		return nil
+	}
+	classes, err := s.classes.List(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, class := range classes {
+		if class.Key != classKey {
+			continue
+		}
+		var definition struct {
+			Fields []struct {
+				Name string `json:"name"`
+				Type string `json:"type"`
+			} `json:"fields"`
+		}
+		if json.Unmarshal(class.Definition, &definition) != nil {
+			return nil
+		}
+		names := []string{}
+		for _, field := range definition.Fields {
+			if field.Type == "password" {
+				names = append(names, field.Name)
+			}
+		}
+		return names
+	}
+	return nil
+}
+
 // List returns all lists (login required; the studio uses them for
 // the class editor and the object editor).
 func (s *SelectOptionService) List(ctx context.Context, access core.UserAccess) ([]store.SelectOption, error) {
@@ -132,7 +165,7 @@ func (s *SelectOptionService) ValuesFor(ctx context.Context, key string) []strin
 		return nil
 	}
 	if list.SourceClassKey != "" {
-		resolved := s.resolvedForList(ctx, list)
+		resolved := s.resolvedForList(ctx, list, nil)
 		values := make([]string, 0, len(resolved))
 		for _, entry := range resolved {
 			values = append(values, entry.Value)
@@ -351,11 +384,15 @@ func sourceFieldString(data map[string]any, field string) string {
 // resolvedForList resolves a class-sourced list to object
 // options: value = object ID, label = the configured field
 // (falling back to the object key).
-func (s *SelectOptionService) resolvedForList(ctx context.Context, list *store.SelectOption) []ResolvedOption {
+// A non-nil access drops objects the caller may not view (editor
+// lists); validation (ValuesFor) resolves without it. Password-typed
+// fields are never used as label or filter (their hashes stay hidden).
+func (s *SelectOptionService) resolvedForList(ctx context.Context, list *store.SelectOption, access *core.UserAccess) []ResolvedOption {
 	if s.objects == nil || list.SourceClassKey == "" {
 		return nil
 	}
 	filter := parseSourceFilter(list.SourceFilter)
+	hidden := s.passwordFieldsOf(ctx, list.SourceClassKey)
 	results := []ResolvedOption{}
 	for page := 1; page <= 100; page++ {
 		result, err := s.objects.ListForTemplate(ctx, core.ObjectListFilter{
@@ -365,8 +402,14 @@ func (s *SelectOptionService) resolvedForList(ctx context.Context, list *store.S
 			break
 		}
 		for _, item := range result.Items {
+			if access != nil && !access.Allows(core.ElementObject, item.Path, core.RightView) {
+				continue
+			}
 			var data map[string]any
 			_ = json.Unmarshal(item.Data, &data)
+			for _, name := range hidden {
+				delete(data, name)
+			}
 			if filter.Field != "" && !strings.Contains(strings.ToLower(sourceFieldString(data, filter.Field)), strings.ToLower(filter.Contains)) {
 				continue
 			}
@@ -420,7 +463,7 @@ func (s *SelectOptionService) ResolvedOptions(ctx context.Context, access core.U
 				return nil, core.ErrForbidden
 			}
 		}
-		return s.resolvedForList(ctx, list), nil
+		return s.resolvedForList(ctx, list, &access), nil
 	}
 	entries := []OptionEntry{}
 	if len(list.Options) > 0 {

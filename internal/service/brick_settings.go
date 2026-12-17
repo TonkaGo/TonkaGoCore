@@ -299,7 +299,11 @@ func (s *DocumentService) validateBrickFolderContents(ctx context.Context, acces
 	for len(pending) > 0 {
 		id := pending[0]
 		pending = pending[1:]
-		children, err := s.brickAssets.ListChildren(ctx, access, id)
+		// Unfiltered listing: the check must see the children the
+		// caller may not view (the public gallery renders them all).
+		// The list right on each folder is checked by the caller and
+		// below for subfolders.
+		children, err := s.brickAssets.ListChildren(ctx, core.UserAccess{IsAdmin: true}, id)
 		if err != nil {
 			return fmt.Errorf("list brick asset folder: %w", err)
 		}

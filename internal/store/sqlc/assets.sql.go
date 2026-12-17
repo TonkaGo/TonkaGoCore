@@ -18,7 +18,7 @@ SELECT (
   )
   OR EXISTS (
     SELECT 1 FROM documents d
-    WHERE d.link_asset_id = $1::bigint AND d.published
+    WHERE d.link_asset_id = $1::bigint AND d.type = 'link' AND d.published
   )
   OR EXISTS (
     SELECT 1 FROM documents d

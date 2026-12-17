@@ -65,21 +65,21 @@ func (r *QuickSearch) SearchSelector(ctx context.Context, kind, pattern string, 
 
 // Search returns up to limit hits per element kind (documents, assets,
 // objects); term is already escaped/percent-wrapped by the service.
-func (r *QuickSearch) Search(ctx context.Context, pattern string, limit int32) ([]QuickSearchHit, error) {
+func (r *QuickSearch) Search(ctx context.Context, pattern string, limit, offset int32) ([]QuickSearchHit, error) {
 	documents, err := r.queries.QuickSearchDocuments(ctx, sqlc.QuickSearchDocumentsParams{
-		Pattern: pattern, MaxRows: limit,
+		Pattern: pattern, MaxRows: limit, RowOffset: offset,
 	})
 	if err != nil {
 		return nil, mapError(err)
 	}
 	assets, err := r.queries.QuickSearchAssets(ctx, sqlc.QuickSearchAssetsParams{
-		Pattern: pattern, MaxRows: limit,
+		Pattern: pattern, MaxRows: limit, RowOffset: offset,
 	})
 	if err != nil {
 		return nil, mapError(err)
 	}
 	objects, err := r.queries.QuickSearchObjects(ctx, sqlc.QuickSearchObjectsParams{
-		Pattern: pattern, MaxRows: limit,
+		Pattern: pattern, MaxRows: limit, RowOffset: offset,
 	})
 	if err != nil {
 		return nil, mapError(err)

@@ -1828,3 +1828,4 @@ studio;objects.admin_mode_on;Attiva modalità admin
 studio;objects.admin_mode_off;Esci dalla modalità admin
 studio;objects.admin_mode_banner;Modalità admin: i campi bloccati sono modificabili.
 studio;objects.field_locked;Bloccato: modificabile via codice o in modalità admin
+studio;documents.ai_menu;IA

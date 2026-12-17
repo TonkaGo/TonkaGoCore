@@ -106,7 +106,7 @@ SELECT (
   )
   OR EXISTS (
     SELECT 1 FROM documents d
-    WHERE d.link_asset_id = sqlc.arg('asset_id')::bigint AND d.published
+    WHERE d.link_asset_id = sqlc.arg('asset_id')::bigint AND d.type = 'link' AND d.published
   )
   OR EXISTS (
     SELECT 1 FROM documents d

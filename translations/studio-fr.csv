@@ -1828,3 +1828,4 @@ studio;objects.admin_mode_on;Activer le mode admin
 studio;objects.admin_mode_off;Quitter le mode admin
 studio;objects.admin_mode_banner;Mode admin : les champs verrouillés sont modifiables.
 studio;objects.field_locked;Verrouillé : modifiable par code ou en mode admin
+studio;documents.ai_menu;IA

@@ -42,13 +42,22 @@ func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		// The index spans all workspaces; hits outside the caller's
-		// view rights are dropped.
+		// view rights are dropped. The index total counts hidden hits
+		// too, so a non-admin only learns the number of visible ones.
+		fullPage := perPage > 0 && len(result.Hits) >= perPage
 		allowed := result.Hits[:0]
 		for _, hit := range result.Hits {
 			elementType, parseErr := core.ParseElementType(hit.Kind)
-			if parseErr != nil || access.Allows(elementType, hit.Path, core.RightView) {
+			if access.IsAdmin || (parseErr == nil && access.Allows(elementType, hit.Path, core.RightView)) {
 				allowed = append(allowed, hit)
 			}
+		}
+		if !access.IsAdmin {
+			total := max(page-1, 0)*max(perPage, 0) + len(allowed)
+			if fullPage {
+				total++ // a next page may exist; its size stays hidden
+			}
+			result.Total = total
 		}
 		result.Hits = allowed
 		writeJSON(w, http.StatusOK, result)

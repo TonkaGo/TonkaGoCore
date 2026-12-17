@@ -23,3 +23,5 @@ services:
       TONKAGO_SMTP_PASSWORD: ""
       TONKAGO_SMTP_FROM: no-reply@example.test
       TONKAGO_MAIL_DEBUG_TO: ""
+      # Mailpit offers no STARTTLS; every other server must (default true).
+      TONKAGO_SMTP_REQUIRE_TLS: "false"

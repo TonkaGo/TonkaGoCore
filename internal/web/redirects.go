@@ -124,11 +124,22 @@ func matchScore(candidate *store.Redirect, requestPath, requestURI string) int {
 // backslashes, control characters) is rejected so a manual row can
 // never become an open redirect.
 func validRedirectTarget(target string) bool {
-	if target == "" || strings.ContainsAny(target, "\\\r\n") {
+	if target == "" || strings.Contains(target, "\\") {
 		return false
 	}
+	// Every control character counts: browsers drop tabs and newlines
+	// inside a URL, so "/\t/evil.example" becomes "//evil.example".
+	for _, r := range target {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
 	if strings.HasPrefix(target, "/") {
-		return !strings.HasPrefix(target, "//")
+		if strings.HasPrefix(target, "//") {
+			return false
+		}
+		parsed, err := url.Parse(target)
+		return err == nil && parsed.Scheme == "" && parsed.Host == ""
 	}
 	parsed, err := url.Parse(target)
 	if err != nil {
