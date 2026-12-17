@@ -1037,6 +1037,12 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 		}
 		studioModule := manifest.StudioModule
 		integrationJS := ""
+		var richTextEndpoints []string
+		if provider, ok := bundleImpl.(IntegrationProvider); ok {
+			for _, action := range provider.Integration().WysiwygActions {
+				richTextEndpoints = append(richTextEndpoints, action.ActionEndpoint)
+			}
+		}
 		// Declarative integration (IntegrationProvider): unless the
 		// bundle ships its own native module, the host serves the
 		// generated one at the well-known path. A hand-written
@@ -1057,6 +1063,8 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 			StudioModule:  studioModule,
 			IntegrationJS: integrationJS,
 			Handler:       bundleImpl.AdminHandler(),
+
+			RichTextEndpoints: richTextEndpoints,
 		})
 		if provider, ok := bundleImpl.(bundle.WorkerProvider); ok {
 			bundleWorkers = append(bundleWorkers, provider.Workers()...)

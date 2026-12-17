@@ -182,6 +182,27 @@ func ThumbnailDensitySafe(config core.ThumbnailConfig, variantIndex int, asset c
 	return math.Ceil(maxWidth*density)*math.Ceil(maxHeight*density) <= 64_000_000
 }
 
+// maxImageSourceBytes bounds the image file read into memory for
+// thumbnails and edits (uploads may be gigabytes; four concurrent
+// jobs must not exhaust the process).
+const maxImageSourceBytes = 256 << 20
+
+// readImageSource buffers an image source within maxImageSourceBytes:
+// the stored size is checked first, the reader is limited as well.
+func readImageSource(reader io.Reader, storedSize int64) ([]byte, error) {
+	if storedSize > maxImageSourceBytes {
+		return nil, fmt.Errorf("%w: Bilddatei ist zu groß für die Verarbeitung", core.ErrInvalid)
+	}
+	source, err := io.ReadAll(io.LimitReader(reader, maxImageSourceBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(source) > maxImageSourceBytes {
+		return nil, fmt.Errorf("%w: Bilddatei ist zu groß für die Verarbeitung", core.ErrInvalid)
+	}
+	return source, nil
+}
+
 // thumbnailGate bounds concurrent heavy image processing.
 var thumbnailGate = make(chan struct{}, 4)
 
@@ -288,7 +309,7 @@ func (s *AssetService) thumbnailRendition(ctx context.Context, access core.UserA
 	if err != nil {
 		return "", "", nil, err
 	}
-	source, err := io.ReadAll(reader)
+	source, err := readImageSource(reader, asset.SizeBytes)
 	if err != nil {
 		_ = reader.Close()
 		return "", "", nil, err
@@ -416,7 +437,7 @@ func (s *AssetService) EditImage(ctx context.Context, access core.UserAccess, us
 	if err != nil {
 		return core.Asset{}, err
 	}
-	source, err := io.ReadAll(reader)
+	source, err := readImageSource(reader, asset.SizeBytes)
 	if err != nil {
 		_ = reader.Close()
 		return core.Asset{}, err

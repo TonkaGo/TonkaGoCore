@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -367,13 +368,20 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		}
 	}
 	depth := 0
+	// Depth, total budget and render stack, as on public pages.
+	total := 0
+	const maxSnippetRenders = 100
+	active := map[string]bool{}
 	var resolver render.SnippetResolver
 	resolver = func(ctx context.Context, kind string, id int64) (string, bool, error) {
-		if depth >= 5 {
+		key := kind + ":" + strconv.FormatInt(id, 10)
+		if depth >= 5 || total >= maxSnippetRenders || active[key] {
 			return "", false, nil
 		}
 		depth++
-		defer func() { depth-- }()
+		total++
+		active[key] = true
+		defer func() { depth--; delete(active, key) }()
 		if kind == "object" {
 			summary, err := state.Objects.ObjectForTemplate(ctx, &id, "")
 			if err != nil {

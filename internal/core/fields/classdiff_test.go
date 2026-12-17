@@ -135,6 +135,24 @@ func TestSelectToMultiselectWrapsValues(t *testing.T) {
 	}
 }
 
+func TestTextToWysiwygEscapesHTML(t *testing.T) {
+	for _, oldType := range []string{"input", "textarea"} {
+		old := decodeClass(t, `{"fields":[{"name":"body","type":"`+oldType+`"}]}`)
+		new := decodeClass(t, `{"fields":[{"name":"body","type":"wysiwyg"}]}`)
+		changes := DiffClassDefinition(old, new)
+		if len(changes) != 1 || changes[0].Kind != ChangeTypeChanged {
+			t.Fatalf("%s: changes = %+v", oldType, changes)
+		}
+		if !changes[0].Migratable {
+			continue
+		}
+		operations := BuildMigrationOperations(changes)
+		if len(operations) != 1 || operations[0].Kind != "escape_html" || operations[0].From != "body" {
+			t.Fatalf("%s: operations = %+v", oldType, operations)
+		}
+	}
+}
+
 func TestLocalizationChangeBuildsSafeMigrationAndWarnsOnFlatten(t *testing.T) {
 	old := decodeClass(t, `{"fields":[{"name":"title","type":"input"}]}`)
 	localized := decodeClass(t, `{"fields":[{"name":"title","type":"input"}],"layout":[{"type":"localizedfields","children":[{"type":"field","field":"title"}]}]}`)

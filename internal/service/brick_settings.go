@@ -19,6 +19,14 @@ import (
 // rejected so published pages cannot embed restricted content.
 func (s *DocumentService) validateFlatReferences(ctx context.Context, access core.UserAccess, editables []core.DocumentEditable) error {
 	for _, editable := range editables {
+		// The client names the type, and version snapshots carry none:
+		// a row of any other type is checked by the shape of its data,
+		// so {object_id} saved as "input" cannot slip past.
+		switch editable.Type {
+		case "core/snippet", "core/renderlet", "core/relation", "core/relations", "core/image", "image", "core/video", "core/pdf":
+		default:
+			editable.Type = referenceShapeType(editable.Data)
+		}
 		switch editable.Type {
 		case "core/snippet":
 			id := editableReferenceID(editable.Data, "document_id")
@@ -65,7 +73,7 @@ func (s *DocumentService) validateFlatReferences(ctx context.Context, access cor
 			if err := s.validateRelationTargets(ctx, access, editable); err != nil {
 				return err
 			}
-		case "core/image", "core/video", "core/pdf":
+		case "core/image", "image", "core/video", "core/pdf":
 			id := editableReferenceID(editable.Data, "asset_id")
 			if id < 1 || s.brickAssets == nil {
 				continue
@@ -80,6 +88,25 @@ func (s *DocumentService) validateFlatReferences(ctx context.Context, access cor
 		}
 	}
 	return nil
+}
+
+// referenceShapeType derives the reference check for an editable whose
+// type carries none: document/object ids like a renderlet, an asset id
+// like an image, value/values targets like relations.
+func referenceShapeType(raw json.RawMessage) string {
+	decoded := decodeEditableData(raw)
+	switch {
+	case decoded["document_id"] != nil || decoded["object_id"] != nil:
+		return "core/renderlet"
+	case decoded["asset_id"] != nil:
+		return "core/image"
+	case decoded["values"] != nil:
+		return "core/relations"
+	}
+	if _, ok := decoded["value"].(map[string]any); ok {
+		return "core/relation"
+	}
+	return ""
 }
 
 func (s *DocumentService) validateRelationTargets(ctx context.Context, access core.UserAccess, editable core.DocumentEditable) error {
@@ -180,11 +207,12 @@ func referenceIDValue(raw any) int64 {
 }
 
 func (s *DocumentService) validateBrickSettings(ctx context.Context, access core.UserAccess, editables []core.DocumentEditable) error {
-	if s.bricks == nil {
-		return nil
-	}
+	// Flat references are checked even without a brick registry.
 	if err := s.validateFlatReferences(ctx, access, editables); err != nil {
 		return err
+	}
+	if s.bricks == nil {
+		return nil
 	}
 	for _, editable := range editables {
 		if !strings.HasPrefix(editable.Name, "areas:") {

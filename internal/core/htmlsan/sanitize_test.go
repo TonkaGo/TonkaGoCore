@@ -1,6 +1,34 @@
 package htmlsan
 
-import "testing"
+import (
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSanitizeBoundsFormattingReconstruction(t *testing.T) {
+	var input strings.Builder
+	input.WriteString("<p>")
+	for i := range 300 {
+		input.WriteString(`<b id=` + strconv.Itoa(i) + `>`)
+	}
+	input.WriteString("<script>secret()</script>")
+	input.WriteString(strings.Repeat("<p>x", 100_000))
+	started := time.Now()
+	out := Sanitize(input.String())
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Fatalf("sanitize took %s", elapsed)
+	}
+	if strings.Contains(out, "<") || strings.Contains(out, "secret") || !strings.HasPrefix(out, "xxx") {
+		t.Fatalf("expected escaped text only, got %q…", out[:min(len(out), 80)])
+	}
+	// Ordinary rich text is not affected by the bound.
+	normal := strings.Repeat("<p>Hallo <b>fett</b> und <i>kursiv</i></p>", 5_000)
+	if Sanitize(normal) != normal {
+		t.Fatal("ordinary rich text must pass unchanged")
+	}
+}
 
 func TestSanitizeRemovesScriptsAndHandlers(t *testing.T) {
 	input := `<p onclick="evil()">Hallo <b>fett</b></p><script>alert(1)</script><iframe src="https://x"></iframe>`

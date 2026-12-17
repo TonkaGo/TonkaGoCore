@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"log/slog"
 	"sort"
 	"strconv"
 	"strings"
@@ -107,7 +108,10 @@ func (v *DocumentView) assetTexts(assetID string) (assetTextSet, bool, error) {
 	}
 	if len(asset.Metadata) > 0 {
 		if err := json.Unmarshal(asset.Metadata, &metadata); err != nil {
-			return assetTextSet{}, false, fmt.Errorf("decode image asset %d metadata: %w", id, err)
+			// A malformed text field must not take down every page
+			// that shows the image: render without the texts.
+			slog.Warn("asset metadata not decodable", "asset_id", id, "error", err)
+			return assetTextSet{}, false, nil
 		}
 	}
 	chain := v.assetLanguageChain()

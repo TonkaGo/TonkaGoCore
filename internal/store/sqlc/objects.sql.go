@@ -805,6 +805,39 @@ func (q *Queries) MigrateWrapLocalizedObjectField(ctx context.Context, arg Migra
 	return result.RowsAffected(), nil
 }
 
+const migrateEscapeHTMLObjectField = `-- name: MigrateEscapeHTMLObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(data, ARRAY[$1::text],
+  CASE jsonb_typeof(data -> $1::text)
+    WHEN 'string' THEN to_jsonb(replace(replace(replace(replace(replace(
+      data ->> $1::text, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'))
+    WHEN 'object' THEN COALESCE((
+      SELECT jsonb_object_agg(language,
+        CASE WHEN jsonb_typeof(value) = 'string' THEN to_jsonb(replace(replace(replace(replace(replace(
+          value #>> '{}', '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'))
+        ELSE value END)
+      FROM jsonb_each(data -> $1::text) AS localized_values(language, value)
+    ), '{}'::jsonb)
+    ELSE data -> $1::text
+  END)
+WHERE class_id = $2 AND data ? $1::text
+`
+
+type MigrateEscapeHTMLObjectFieldParams struct {
+	FieldName string
+	ClassID   *int64
+}
+
+// Text → wysiwyg: plain values (and each language of a localized
+// value) are HTML-escaped so stored text never becomes markup.
+func (q *Queries) MigrateEscapeHTMLObjectField(ctx context.Context, arg MigrateEscapeHTMLObjectFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateEscapeHTMLObjectField, arg.FieldName, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const migrateWrapObjectField = `-- name: MigrateWrapObjectField :execrows
 UPDATE objects
 SET data = jsonb_set(data, ARRAY[$1]::text[], jsonb_build_array(data -> $2::text))

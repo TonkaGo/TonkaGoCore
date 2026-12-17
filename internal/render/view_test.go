@@ -129,17 +129,18 @@ func TestBrickTextEditablesUsePageRenderers(t *testing.T) {
 	for _, editmode := range []bool{false, true} {
 		view := testView(t, editableRows(
 			row("title", "input", map[string]any{"text": `Titel & Text`}),
+			row("note", "textarea", map[string]any{"text": `Titel & Text`}),
 			row("body", "wysiwyg", map[string]any{"text": `<p>Text</p>`}),
 		), editmode)
 		brick := &BrickDocumentView{view: view, data: map[string]any{
-			"title": `Titel & Text`, "body": `<p>Text</p>`,
+			"title": `Titel & Text`, "note": `Titel & Text`, "body": `<p>Text</p>`,
 		}}
 		input, err := brick.input("title", Options{"placeholder": "Titel"})
 		if err != nil || input != view.input("title", Options{"placeholder": "Titel"}) {
 			t.Fatalf("brick input = %q, %v", input, err)
 		}
-		textarea, err := brick.textarea("title")
-		if err != nil || textarea != view.textarea("title") {
+		textarea, err := brick.textarea("note")
+		if err != nil || textarea != view.textarea("note") {
 			t.Fatalf("brick textarea = %q, %v", textarea, err)
 		}
 		options := Options{"toolbar": []string{"bold"}}
@@ -155,6 +156,27 @@ func TestBrickTextEditablesUsePageRenderers(t *testing.T) {
 		if err != nil || missing != view.input("missing") {
 			t.Fatalf("missing brick input = %q, %v", missing, err)
 		}
+	}
+}
+
+func TestStoredEditableTypeMustMatchPlacedKind(t *testing.T) {
+	view := testView(t, editableRows(
+		row("teaser", "input", map[string]any{"object_id": "7", "text": "x"}),
+		row("rel", "input", map[string]any{"value": map[string]any{"type": "object", "id": "7"}}),
+	), false)
+	resolved := false
+	view.snippetResolver = func(context.Context, string, int64) (string, bool, error) {
+		resolved = true
+		return "<p>secret</p>", true, nil
+	}
+	if got := view.renderTyped("core/renderlet", "teaser", nil); got != "" || resolved {
+		t.Fatalf("renderlet over an input row rendered %q (resolved=%v)", got, resolved)
+	}
+	if refs, err := view.relationRefs("rel"); err != nil || refs != nil {
+		t.Fatalf("relation over an input row = %v, %v", refs, err)
+	}
+	if !sameEditableType("input", "Input") || !sameEditableType("select", "core/select") || sameEditableType("input", "core/renderlet") {
+		t.Fatal("type normalization")
 	}
 }
 

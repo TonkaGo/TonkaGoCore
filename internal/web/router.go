@@ -443,7 +443,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// Static generation: serve the stored rendering while fresh.
 	// Form documents stay dynamic (per-request CSRF tokens must
 	// never be baked into a shared static file).
-	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && form.Flash == "" {
+	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && form.Flash == "" && r.URL.RawQuery == "" {
 		if s.serveStaticIfFresh(w, r, live.Document) {
 			return
 		}
@@ -498,7 +498,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if cacheKey != "" && form.Flash == "" && !response.Custom() {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
-	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && r.URL.RawQuery == "" && form.Flash == "" && !response.Custom() {
+	// Only a plain GET on a configured domain is stored: a request on an
+	// unknown host renders with a fallback site context that must not
+	// become the shared page of the canonical site.
+	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && r.Method == http.MethodGet && matchedDomain && r.URL.RawQuery == "" && form.Flash == "" && !response.Custom() {
 		s.storeStaticRendering(r.Context(), live.Document, html)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -845,13 +848,22 @@ func mainDomainOf(site *core.Site) (string, bool) {
 func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolver {
 	admin := core.UserAccess{IsAdmin: true}
 	depth := 0
+	// A depth limit alone lets self-referencing snippets fan out
+	// exponentially (5 levels × n references); the page gets a total
+	// budget and a target already on the render stack renders empty.
+	total := 0
+	const maxSnippetRenders = 100
+	active := map[string]bool{}
 	var resolver render.SnippetResolver
 	resolver = func(ctx context.Context, kind string, id int64) (string, bool, error) {
-		if depth >= 5 {
+		key := kind + ":" + strconv.FormatInt(id, 10)
+		if depth >= 5 || total >= maxSnippetRenders || active[key] {
 			return "", false, nil
 		}
 		depth++
-		defer func() { depth-- }()
+		total++
+		active[key] = true
+		defer func() { depth--; delete(active, key) }()
 		templates, err := s.Themes.Engine(themeSiteKey(site))
 		if err != nil {
 			return "", false, err

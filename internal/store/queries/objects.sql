@@ -175,6 +175,25 @@ SET data = jsonb_set(data, ARRAY[sqlc.arg('new_name')]::text[], jsonb_build_arra
 WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text
   AND jsonb_typeof(data -> sqlc.arg('old_name')::text) <> 'array';
 
+-- name: MigrateEscapeHTMLObjectField :execrows
+-- Text → wysiwyg: plain values (and each language of a localized
+-- value) are HTML-escaped so stored text never becomes markup.
+UPDATE objects
+SET data = jsonb_set(data, ARRAY[sqlc.arg('field_name')::text],
+  CASE jsonb_typeof(data -> sqlc.arg('field_name')::text)
+    WHEN 'string' THEN to_jsonb(replace(replace(replace(replace(replace(
+      data ->> sqlc.arg('field_name')::text, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'))
+    WHEN 'object' THEN COALESCE((
+      SELECT jsonb_object_agg(language,
+        CASE WHEN jsonb_typeof(value) = 'string' THEN to_jsonb(replace(replace(replace(replace(replace(
+          value #>> '{}', '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'))
+        ELSE value END)
+      FROM jsonb_each(data -> sqlc.arg('field_name')::text) AS localized_values(language, value)
+    ), '{}'::jsonb)
+    ELSE data -> sqlc.arg('field_name')::text
+  END)
+WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('field_name')::text;
+
 -- name: MigrateWrapLocalizedObjectField :execrows
 UPDATE objects
 SET data = jsonb_set(
