@@ -107,6 +107,8 @@ type AppState struct {
 	// WebsiteSettings are the typed, site-scoped editor values
 	// (templates read them server-side via .Doc.Website).
 	WebsiteSettings *WebsiteSettingsService
+	// Dashboard builds the studio start page figures.
+	Dashboard *DashboardService
 	// GridPrefs keeps each user's table column layouts.
 	GridPrefs *GridPrefsService
 	// QuantityValues administers the editor-style unit definitions.

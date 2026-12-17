@@ -1739,3 +1739,27 @@ studio;grid.columns_required;toujours visible
 studio;grid.move_up;Monter
 studio;grid.move_down;Descendre
 studio;assets.col_preview;Aperçu
+studio;dashboard.greeting;Bonjour {name}
+studio;dashboard.documents;Documents
+studio;dashboard.objects;Objets
+studio;dashboard.assets;Ressources
+studio;dashboard.published_count;{count} publiés
+studio;dashboard.recent;Modifié récemment
+studio;dashboard.recent_empty;Aucune modification.
+studio;dashboard.published;En ligne
+studio;dashboard.draft;Brouillon
+studio;dashboard.schedules;Actions planifiées
+studio;dashboard.schedules_empty;Rien de planifié.
+studio;dashboard.will_publish;sera publié
+studio;dashboard.will_unpublish;sera dépublié
+studio;dashboard.schedule_failed;échec
+studio;dashboard.notes;Dernières notes
+studio;dashboard.notes_empty;Aucune note.
+studio;dashboard.all_notes;Toutes les notes
+studio;dashboard.storage;Stockage par type
+studio;dashboard.load_failed;L'aperçu n'a pas pu être chargé.
+studio;dashboard.asset_type_image;Images
+studio;dashboard.asset_type_video;Vidéos
+studio;dashboard.asset_type_document;Documents
+studio;dashboard.asset_type_audio;Audio
+studio;dashboard.asset_type_other;Autres

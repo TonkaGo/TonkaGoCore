@@ -1739,3 +1739,27 @@ studio;grid.columns_required;siempre visible
 studio;grid.move_up;Subir
 studio;grid.move_down;Bajar
 studio;assets.col_preview;Vista previa
+studio;dashboard.greeting;Hola {name}
+studio;dashboard.documents;Documentos
+studio;dashboard.objects;Objetos
+studio;dashboard.assets;Recursos
+studio;dashboard.published_count;{count} publicados
+studio;dashboard.recent;Editado recientemente
+studio;dashboard.recent_empty;Aún no hay cambios.
+studio;dashboard.published;Publicado
+studio;dashboard.draft;Borrador
+studio;dashboard.schedules;Acciones programadas
+studio;dashboard.schedules_empty;Nada programado.
+studio;dashboard.will_publish;se publicará
+studio;dashboard.will_unpublish;se despublicará
+studio;dashboard.schedule_failed;fallida
+studio;dashboard.notes;Últimas notas
+studio;dashboard.notes_empty;Sin notas.
+studio;dashboard.all_notes;Todas las notas
+studio;dashboard.storage;Almacenamiento por tipo
+studio;dashboard.load_failed;No se pudo cargar el resumen.
+studio;dashboard.asset_type_image;Imágenes
+studio;dashboard.asset_type_video;Vídeos
+studio;dashboard.asset_type_document;Documentos
+studio;dashboard.asset_type_audio;Audio
+studio;dashboard.asset_type_other;Otros
