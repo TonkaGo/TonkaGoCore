@@ -77,7 +77,7 @@ func (e *TemplateEngine) funcs() template.FuncMap {
 func TemplateFuncs() template.FuncMap { return templateFuncs() }
 
 func templateFuncs() template.FuncMap {
-	return template.FuncMap{
+	funcs := template.FuncMap{
 		"dict":  editables.TemplateDict,
 		"slice": editables.TemplateSlice,
 		"contains": func(haystack, needle string) bool {
@@ -115,6 +115,10 @@ func templateFuncs() template.FuncMap {
 			return template.HTML(ConvertInky(s))
 		},
 	}
+	for name, fn := range helperFuncs() {
+		funcs[name] = fn
+	}
+	return funcs
 }
 
 // LoadTemplateEngine loads built-in templates from builtinFS (for example

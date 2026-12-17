@@ -1792,3 +1792,33 @@ studio;seo.reset;Ripristina predefinito
 studio;seo.reset_confirm;Eliminare il robots.txt proprio di «{name}» e tornare al predefinito?
 studio;seo.reset_done;robots.txt ripristinato
 studio;seo.served_at;Servito su {url}
+studio;routes.title;Rotte
+studio;routes.hint;URL con nome e segnaposto che puntano a una pagina o a un controller senza documento
+studio;routes.new;Nuova rotta
+studio;routes.edit;Modifica rotta
+studio;routes.name;Nome
+studio;routes.name_hint;"Il template genera il link con questo nome: .Doc.Route ""name"""
+studio;routes.pattern;Modello URL
+studio;routes.pattern_hint;Segnaposto tra {graffe}, con espressione opzionale: /shop/{category}/{id:[0-9]+}
+studio;routes.pattern_hint_regex;"Espressione regolare; ogni gruppo (…) è una variabile, ad es. /shop/([a-z-]+)/(\d+)"
+studio;routes.variables;Variabili
+studio;routes.variables_hint;Facoltativo, separate da virgole: nomina i gruppi di un’espressione regolare, ad es. category,id
+studio;routes.reverse;Modello inverso
+studio;routes.reverse_hint;Da qui nascono i link, ad es. /shop/%category/%id
+studio;routes.target;Destinazione
+studio;routes.target_page;Documento
+studio;routes.target_code;Controller / view (senza documento)
+studio;routes.document;Pagina di destinazione
+studio;routes.pick_document;Scegli pagina
+studio;routes.controller;Controller
+studio;routes.controller_hint;Chiave del controller di pagina registrato (vuoto = solo view)
+studio;routes.view;View (template)
+studio;routes.view_hint;Percorso relativo, ad es. site/shop/product.html (vuoto = predefinito del controller)
+studio;routes.site;Sito
+studio;routes.site_all;Tutti i siti
+studio;routes.priority;Priorità
+studio;routes.none;Nessuna rotta
+studio;routes.saved;Rotta salvata
+studio;routes.deleted;Rotta eliminata
+studio;routes.delete_confirm;Eliminare la rotta «{name}»?
+studio;routes.example;Esempio nel template

@@ -218,6 +218,7 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	registerRoleRoutes(api, state, plugins...)
 	registerWorkflowRoutes(api, state)
 	registerRedirectRoutes(api, state)
+	registerStaticRouteRoutes(api, state)
 	registerScheduleRoutes(api, state)
 	registerEditLockRoutes(api, state)
 	registerEmailRoutes(api, state)

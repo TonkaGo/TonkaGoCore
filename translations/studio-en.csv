@@ -1841,3 +1841,33 @@ studio;seo.reset;Reset to default
 studio;seo.reset_confirm;Delete the own robots.txt of ’{name}’ and use the default again?
 studio;seo.reset_done;robots.txt reset
 studio;seo.served_at;Served at {url}
+studio;routes.title;Routes
+studio;routes.hint;Named URLs with placeholders that point at a page or a controller without a document
+studio;routes.new;New route
+studio;routes.edit;Edit route
+studio;routes.name;Name
+studio;routes.name_hint;"The template builds the link with this name: .Doc.Route ""name"""
+studio;routes.pattern;URL pattern
+studio;routes.pattern_hint;Placeholders in {braces}, optionally with an expression: /shop/{category}/{id:[0-9]+}
+studio;routes.pattern_hint_regex;"Regular expression; each group (…) is one variable, e.g. /shop/([a-z-]+)/(\d+)"
+studio;routes.variables;Variables
+studio;routes.variables_hint;Optional, comma separated: names the groups of a regular expression, e.g. category,id
+studio;routes.reverse;Reverse pattern
+studio;routes.reverse_hint;Links are built from it, e.g. /shop/%category/%id
+studio;routes.target;Target
+studio;routes.target_page;Document
+studio;routes.target_code;Controller / view (no document)
+studio;routes.document;Target page
+studio;routes.pick_document;Choose page
+studio;routes.controller;Controller
+studio;routes.controller_hint;Key of the registered page controller (empty = view only)
+studio;routes.view;View (template)
+studio;routes.view_hint;Relative path, e.g. site/shop/product.html (empty = the controller's default)
+studio;routes.site;Site
+studio;routes.site_all;All sites
+studio;routes.priority;Priority
+studio;routes.none;No routes yet
+studio;routes.saved;Route saved
+studio;routes.deleted;Route deleted
+studio;routes.delete_confirm;Delete route “{name}”?
+studio;routes.example;Example in the template

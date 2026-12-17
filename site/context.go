@@ -3,6 +3,7 @@ package site
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/tonkago/tonkago/site/pager"
@@ -365,4 +366,14 @@ type BrickAction func(c *BrickContext) (Vars, error)
 // c.Set("pager", pager) and print {{ .Controller.pager.Render }}.
 func (c *Context) Pager(total int64, perPage int, options ...pager.Option) *pager.Pager {
 	return pager.ForRequest(total, perPage, c.Path, c.Query, options...)
+}
+
+// ParamInt returns a parameter as integer (0 when missing or invalid):
+// c.ParamInt("id") for a route like /shop/{category}/{id}.
+func (c *Context) ParamInt(name string) int64 {
+	n, err := strconv.ParseInt(strings.TrimSpace(c.Param(name)), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
 }

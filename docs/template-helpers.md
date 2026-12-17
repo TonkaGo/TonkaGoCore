@@ -109,6 +109,35 @@ never served from the static or output cache.
 `ObjectEntry.Data` carries the field values; localized fields
 resolve through the language support (`.Localized` on the entry).
 
+### Routes, request values and pagination
+
+Named routes (Admin → Routen, see [routes.md](routes.md)) build their links
+from the template:
+
+| Call | Result |
+|---|---|
+| `.Doc.Route "name" (dict "id" 5)` | path of the route; dict values, an object (`id`, `key`, `path`) or a single value (`id`) |
+| `.Doc.RouteURL "name" …` | the same, absolute (scheme + site domain) |
+| `.Doc.RouteName` / `.Doc.RouteParam "id"` / `.Doc.RouteParams` | the route that matched the request and its placeholder values |
+| `.Doc.Query "q"` | one query parameter of the request |
+
+A missing or non-matching value is a render error (a wrong link must not go unnoticed).
+
+Pagination works for object lists (`$list.Pager`, above), for any slice and for
+your own totals:
+
+```gotemplate
+{{ $p := .Doc.Paginate $items 12 }}            {{/* any slice; page from ?page= */}}
+{{ range $p.Items }}…{{ end }}
+{{ $p.Pager.Render }}
+
+{{ $pager := .Doc.Pager 240 24 (dict "page_param" "seite" "pager_window" 3) }}
+```
+
+`Paginate` returns `Items` (the slice section of the page) and `Pager`; `Pager`
+builds only the links for a total and a page size. Options: `page_param` (query
+parameter, default `page`), `pager_window` (numbers next to the current page, default 2).
+
 ### `.Doc.Document.*` — other documents (loops and listings)
 
 - `ByID <id>` / `ByPath "<path>"` → one `TemplateDocument` or nil.
@@ -143,6 +172,35 @@ Built in: `dict`, `slice`, `contains`, `upper`, `lower`, `trim`,
 `default` (fallback for nil/empty values), `join` (list joins with a
 separator) and `add`/`sub` for integer arithmetic (e.g. pager math),
 plus Go's built-in functions (`len`, `index`, `printf`, ...).
+
+More helpers (pure functions; the piped value comes last, so they chain: `{{ .Data.price | round 2 }}`):
+
+| Function | Result |
+|---|---|
+| `round 2 x`, `floor x`, `ceil x`, `abs x` | rounding and absolute value (numbers, numeric strings and JSON numbers work) |
+| `mul a b`, `div d x`, `mod d x`, `min a b`, `max a b` | arithmetic on decimals (`div 4 .total` = total / 4; a division by 0 gives 0) |
+| `replace "old" "new" s`, `split "," s`, `hasPrefix "p" s`, `hasSuffix "x" s` | text helpers |
+| `regexMatch "^[A-Z]{2}[0-9]+$" s` | `true` when the expression matches (RE2; an invalid expression is `false`) |
+| `regexReplace "[0-9]+" "#" s`, `regexFind "[0-9]+" s` | replace (`$1` groups) / first match |
+| `truncate 80 s` | cuts at a word boundary and appends `…` |
+| `slugify s` | `Größe & Übung` → `groesse-uebung` |
+| `nl2br s` | escapes the text and turns line breaks into `<br>` |
+
+### Number, money and unit formatting (`.Doc.*`)
+
+These follow the **render language** (`1.234,50` in German, `1,234.50` in English, `1’234.50` for `de-CH`,
+narrow space in French):
+
+| Call | Example result |
+|---|---|
+| `.Doc.Number 1234.5 2` | `1.234,50` |
+| `.Doc.Money .Data.price "CHF"` | `1.234,50 CHF` (English: `CHF 1,234.50`) |
+| `.Doc.Percent 0.075 1` | `7,5 %` |
+| `.Doc.Quantity .Data.weight` | `1,5 kg`: a `quantityvalue` field with the abbreviation of its unit (Admin → Einheiten) |
+| `.Doc.Quantity .Data.weight "g"` | `1.500 g`: converted to a unit of the same base unit |
+| `.Doc.Quantity 2.5 "kg" 2` | `2,50 kg`: value, unit, decimals |
+
+An unknown unit is printed as given. Texts and translations: `.Doc.Translation.*` above.
 
 ## Custom project helpers (outside core/studio)
 
