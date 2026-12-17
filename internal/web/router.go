@@ -47,6 +47,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux.Get("/readyz", readiness(state))
 	mux.Get("/search", renderer.publicSearch)
 	mux.Get("/sitemap.xml", renderer.sitemap)
+	mux.Get("/robots.txt", renderer.robots)
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
 	mux.Get("/video-thumb/{config}/{asset_id}", renderer.videoThumbnail)
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
@@ -979,6 +980,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 	view.SetLayoutAssets(s.layoutAssets(themeSiteKey(site)))
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
+	s.configureSeo(r, view, document, site, siteName)
 	languages := s.languageSupport(r.Context(), document.Language)
 	view.SetLanguageSupport(languages)
 	if form != nil {

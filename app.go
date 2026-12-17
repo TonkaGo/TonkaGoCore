@@ -1023,6 +1023,8 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 	pluginRegistrations := make([]admin.PluginRegistration, 0, len(bundles))
 	bundlePermissions := make(map[string][]string, len(bundles))
 	var bundleWorkers []bundle.Worker
+	var headContributors []core.HeadContributor
+	var widgetSources []core.DashboardWidgetSource
 	for _, bundleImpl := range bundles {
 		manifest := bundleImpl.Manifest()
 		bundlePermissions[manifest.Key] = manifest.Permissions
@@ -1057,6 +1059,12 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 		if provider, ok := bundleImpl.(bundle.WorkerProvider); ok {
 			bundleWorkers = append(bundleWorkers, provider.Workers()...)
 		}
+		if provider, ok := bundleImpl.(HeadProvider); ok {
+			headContributors = append(headContributors, provider.HeadHTML)
+		}
+		if provider, ok := bundleImpl.(DashboardProvider); ok {
+			widgetSources = append(widgetSources, provider.DashboardWidgets)
+		}
 		if provider, ok := bundleImpl.(bundle.CronJobProvider); ok {
 			for _, cronJob := range provider.CronJobs() {
 				name := cronJob.Name
@@ -1080,6 +1088,8 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 		}
 	}
 	state.BundlePermissions = bundlePermissions
+	state.HeadContributors = headContributors
+	state.Dashboard.SetWidgetSources(widgetSources)
 	adminRouter := admin.Router(state, themes, pluginRegistrations...)
 	root.Handle("/admin", adminRouter)
 	root.Handle("/admin/", adminRouter)

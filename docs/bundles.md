@@ -60,6 +60,8 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (Versionsnummern kollidieren nicht mit Core oder anderen Bundles) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 | `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |
+| `tonkago.HeadProvider` | Markup für den `<head>` öffentlicher Seiten (`HeadHTML(ctx, page)`, z. B. Analytics-Snippet oder Verifizierungs-Tag); erscheint dort, wo das Layout `{{ .Doc.SeoHead }}` ausgibt, nie in der Editor-Vorschau |
+| `tonkago.DashboardProvider` | Karten für das Studio-Dashboard (`DashboardWidgets(ctx, userID)`): deklarative Kennzahlen und kurze Listen ohne Bundle-JS; das Bundle prüft die Rechte selbst, ein Fehler blendet nur seine Karten aus |
 | `tonkago.IntegrationProvider` | Deklarative Studio-Integration (`Integration()`): Tabs, Navigation, Kontextmenüs, Editor-/WYSIWYG-Aktionen, Feld-Widgets — der Host generiert das Studio-Modul (siehe Abschnitt unten) |
 
 **Sicherheit der Bundles:** Bundles laufen ausschliesslich über die permission-gescopeten Host-APIs (Manifest-`Permissions` werden im Studio und an den Routen geprüft); sie importieren keine Core-Interna (`internal/store`, `internal/service`, `internal/admin`) und erhalten keine Session-, Passwort- oder Store-Zugriffe. Neue Login-Methoden (OIDC, Passkeys, E-Mail-Code) stehen Bundles nicht offen — Auth bleibt Kernverantwortung; Bundles dürfen sich per `bundle.Host.Can` auf Rechte prüfen, aber keine eigenen Auth-Flows bauen.
@@ -631,3 +633,28 @@ Alle drei folgen dem Shop-Muster (kompiliertes Bundle, Manifest +
 `/admin/plugins/<key>`-Handler, natives Studio-Modul) und arbeiten
 ausschließlich über die hier beschriebenen Erweiterungspunkte —
 keine direkten Eingriffe in Core, Studio oder andere Bundles.
+
+## SEO-Head und Dashboard-Karten
+
+**`{{ .Doc.SeoHead }}`** im Layout (`<head>`) gibt die Such- und Sharing-Tags des
+Dokuments aus: `description`, `canonical` (explizit oder die Seiten-URL), `robots`,
+Open Graph (`og:title/description/url/image/site_name/locale`) und Twitter-Card.
+Die Werte kommen aus den SEO-Feldern des Dokuments (`seo_title`, `seo_description`,
+`seo_canonical`, `seo_robots`, `og_image`); das OG-Bild ist öffentlich abrufbar,
+sobald das Dokument veröffentlicht ist. Danach hängt der Helfer die Beiträge der
+Bundles an (`tonkago.HeadProvider`).
+
+```go
+func (b *Bundle) HeadHTML(ctx context.Context, page tonkago.HeadPage) template.HTML {
+	return template.HTML(`<script async src="https://example.test/a.js" data-site="..."></script>`)
+}
+```
+
+`/robots.txt` kommt vom Core: Standard ist „alles erlaubt außer `/admin`“ plus der
+`Sitemap:`-Zeile; die Website-Einstellung `robots_txt` (je Site oder global)
+ersetzt den Text.
+
+**Dashboard-Karten** (`tonkago.DashboardProvider`): `DashboardWidgets(ctx, userID)`
+liefert `DashboardWidget{Key, Title, Icon, Link, Stats, Items}`. Der Core zeigt sie
+auf dem Studio-Dashboard; `Link` ist eine Admin-Route des Bundles. Zugriffsrechte
+prüft das Bundle über `host.UserAccess(ctx, userID)` und `host.Can`.
