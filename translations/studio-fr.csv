@@ -1822,3 +1822,9 @@ studio;routes.saved;Route enregistrée
 studio;routes.deleted;Route supprimée
 studio;routes.delete_confirm;Supprimer la route « {name} » ?
 studio;routes.example;Exemple dans le template
+studio;schema.locked;Verrouillé (non modifiable)
+studio;schema.locked_hint;Seul le code ou un admin en mode admin peut modifier ce champ.
+studio;objects.admin_mode_on;Activer le mode admin
+studio;objects.admin_mode_off;Quitter le mode admin
+studio;objects.admin_mode_banner;Mode admin : les champs verrouillés sont modifiables.
+studio;objects.field_locked;Verrouillé : modifiable par code ou en mode admin

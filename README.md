@@ -23,6 +23,7 @@ und Aufräumen, Benutzer/Rollen mit Rechten pro Pfad.
 | [`docs/deployment.md`](docs/deployment.md) | Betrieb: Konfiguration, Docker, Helm, Backups |
 | [`docs/controllers.md`](docs/controllers.md) | Controller-Actions, Layout pro Seite, Area-Regeln, Brick-Manifest und Brick-Actions |
 | [`docs/forms.md`](docs/forms.md) | Formulare: Definition im Controller, Validierung, Bot-Schutz, Uploads, Objekt/Mail |
+| [`docs/class-fields.md`](docs/class-fields.md) | Gesperrte Klassenfelder (`locked`), Admin-Modus für Objekte |
 | [`docs/routes.md`](docs/routes.md) | Routen: benannte URLs mit Platzhaltern auf Controller/View oder Dokument (ohne Dokument im Backend), `.Doc.Route`, Pager |
 | [`docs/editables.md`](docs/editables.md) | Editables: Template-Aufrufe, Optionen und Erweiterungen |
 | [`docs/translations.md`](docs/translations.md) | Übersetzungen: Template-Funktion, Bereiche und Import/Export |

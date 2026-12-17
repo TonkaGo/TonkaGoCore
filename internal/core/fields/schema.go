@@ -63,7 +63,11 @@ type FieldDefinition struct {
 	FieldType FieldType `json:"type"`
 	Required  bool      `json:"required,omitempty"`
 	Localized bool      `json:"localized,omitempty"`
-	Options   []string  `json:"options,omitempty"`
+	// Locked ("not editable") makes the studio treat the field as
+	// read-only: only code, or an admin in admin mode, may change it.
+	// newsletterconfirmed fields are locked implicitly.
+	Locked  bool     `json:"locked,omitempty"`
+	Options []string `json:"options,omitempty"`
 	// OptionsProvider names a select option list (Editor Select
 	// Options); when set, the object service resolves the list
 	// values into Options before validation and the studio loads
@@ -83,6 +87,13 @@ type FieldDefinition struct {
 	// 0/unset means unlimited. Single fields are capped at 1 by shape.
 	MaxItems int    `json:"max_items,omitempty"`
 	Width    string `json:"width,omitempty"` // "" | "half" | "third" (form layout)
+}
+
+// StudioLocked reports whether the studio may not edit the field: the
+// explicit flag, or a field type that only code or a confirmation flow
+// sets (double opt-in).
+func (f FieldDefinition) StudioLocked() bool {
+	return f.Locked || f.FieldType == FieldNewsletterConfirmed
 }
 
 // LayoutNode arranges class fields in the object editor without nesting
@@ -342,7 +353,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 	if err := ensureKnownKeys(object, []string{
 		"name", "type", "required", "localized", "options", "options_provider", "allowed_classes", "allowed",
 		"allowed_asset_types", "allowed_document_types",
-		"title", "title_key", "tooltip", "tooltip_key", "width", "max_items",
+		"title", "title_key", "tooltip", "tooltip_key", "width", "max_items", "locked",
 	}, context); err != nil {
 		return FieldDefinition{}, err
 	}
@@ -375,10 +386,15 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		return FieldDefinition{}, err
 	}
 
-	var required, localized bool
+	var required, localized, locked bool
 	var options, allowedClasses, allowed, allowedAssetTypes, allowedDocumentTypes []string
 	if value, present := object["required"]; present {
 		if required, err = parseBool(value, context, "required"); err != nil {
+			return FieldDefinition{}, err
+		}
+	}
+	if value, present := object["locked"]; present {
+		if locked, err = parseBool(value, context, "locked"); err != nil {
 			return FieldDefinition{}, err
 		}
 	}
@@ -526,6 +542,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		FieldType:            fieldType,
 		Required:             required,
 		Localized:            localized,
+		Locked:               locked,
 		Options:              options,
 		OptionsProvider:      optionsProvider,
 		AllowedClasses:       allowedClasses,

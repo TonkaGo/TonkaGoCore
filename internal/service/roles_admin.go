@@ -28,6 +28,7 @@ var rolePermissionCatalog = []RolePermission{
 	{PermissionAssetsUpload, "Assets hochladen"},
 	{PermissionSettingsManage, "Systemeinstellungen verwalten"},
 	{PermissionNewslettersManage, "Newsletter verwalten"},
+	{PermissionObjectsAdminMode, "Gesperrte Objektfelder im Admin-Modus ändern"},
 }
 
 // RolePermissionCatalog returns the known permissions (order stable).

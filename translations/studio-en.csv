@@ -1871,3 +1871,9 @@ studio;routes.saved;Route saved
 studio;routes.deleted;Route deleted
 studio;routes.delete_confirm;Delete route “{name}”?
 studio;routes.example;Example in the template
+studio;schema.locked;Locked (not editable)
+studio;schema.locked_hint;Only code or an admin in admin mode can change this field.
+studio;objects.admin_mode_on;Enable admin mode
+studio;objects.admin_mode_off;Leave admin mode
+studio;objects.admin_mode_banner;Admin mode: locked fields are editable.
+studio;objects.field_locked;Locked: change via code or in admin mode
