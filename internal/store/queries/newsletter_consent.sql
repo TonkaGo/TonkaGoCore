@@ -14,6 +14,9 @@ WITH consent AS (
         confirmed_at = NULL,
         updated_at = now()
     WHERE newsletter_consents.status <> 'confirmed'
+      -- cooldown: at most one confirmation mail per address and site
+      -- every 15 minutes, whatever the client address
+      AND newsletter_consents.updated_at < now() - interval '15 minutes'
     RETURNING *
 ), cleanup AS (
     DELETE FROM newsletter_unsubscribe_tokens WHERE consent_id IN (SELECT id FROM consent) RETURNING consent_id
