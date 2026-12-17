@@ -81,6 +81,10 @@ func (s *SiteRenderer) robots(w http.ResponseWriter, r *http.Request) {
 		}
 		if row, err := s.State.WebsiteSettings.FindForRender(r.Context(), siteID, "robots_txt"); err == nil && row != nil && strings.TrimSpace(row.Value) != "" {
 			body = strings.TrimSpace(row.Value) + "\n"
+			// A custom text still points to the sitemap unless it names one.
+			if !strings.Contains(strings.ToLower(body), "sitemap:") {
+				body += "\nSitemap: " + base + "/sitemap.xml\n"
+			}
 		}
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

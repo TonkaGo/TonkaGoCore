@@ -36,7 +36,7 @@ type Pattern struct {
 // otherwise; every name may appear once.
 func Compile(pattern string) (*Pattern, error) {
 	if !strings.HasPrefix(pattern, "/") || strings.ContainsAny(pattern, "?#\\\r\n ") {
-		return nil, fmt.Errorf("Pfad muss mit / beginnen und darf keine Leerzeichen, ? oder # enthalten")
+		return nil, fmt.Errorf("der Pfad muss mit / beginnen und darf keine Leerzeichen, ? oder # enthalten")
 	}
 	p := &Pattern{source: pattern}
 	var expr strings.Builder
@@ -70,7 +70,7 @@ func Compile(pattern string) (*Pattern, error) {
 			}
 		}
 		if end < 0 {
-			return nil, fmt.Errorf("Platzhalter ohne schließende Klammer")
+			return nil, fmt.Errorf("der Platzhalter ohne schließende Klammer")
 		}
 		inner := rest[open+1 : end]
 		name, rx := inner, defaultPlaceholder
@@ -81,7 +81,7 @@ func Compile(pattern string) (*Pattern, error) {
 			return nil, fmt.Errorf("ungültiger Platzhalter-Name %q", name)
 		}
 		if seen[name] {
-			return nil, fmt.Errorf("Platzhalter %q kommt mehrfach vor", name)
+			return nil, fmt.Errorf("der Platzhalter %q kommt mehrfach vor", name)
 		}
 		seen[name] = true
 		compiled, err := regexp.Compile("^(?:" + rx + ")$")
@@ -122,7 +122,7 @@ func New(pattern, variables, reverse string) (*Pattern, error) {
 			return nil, fmt.Errorf("ungültiger Variablen-Name %q", name)
 		}
 		if seen[name] {
-			return nil, fmt.Errorf("Variable %q kommt mehrfach vor", name)
+			return nil, fmt.Errorf("die Variable %q kommt mehrfach vor", name)
 		}
 		seen[name] = true
 		names = append(names, name)
@@ -163,13 +163,13 @@ func New(pattern, variables, reverse string) (*Pattern, error) {
 			name = rest[loc[4]:loc[5]]
 		}
 		if !seen[name] {
-			return nil, fmt.Errorf("Reverse nutzt die unbekannte Variable %q", name)
+			return nil, fmt.Errorf("das Reverse nutzt die unbekannte Variable %q", name)
 		}
 		p.parts = append(p.parts, part{name: name, rx: regexp.MustCompile(`^.+$`)})
 		rest = rest[loc[1]:]
 	}
 	if len(p.parts) > 0 && !strings.HasPrefix(strings.TrimSpace(reverse), "/") {
-		return nil, fmt.Errorf("Reverse muss mit / beginnen")
+		return nil, fmt.Errorf("das Reverse muss mit / beginnen")
 	}
 	return p, nil
 }
@@ -213,10 +213,10 @@ func (p *Pattern) Build(values map[string]string) (string, error) {
 		}
 		value, ok := values[item.name]
 		if !ok || value == "" {
-			return "", fmt.Errorf("Parameter %q fehlt", item.name)
+			return "", fmt.Errorf("der Parameter %q fehlt", item.name)
 		}
 		if !item.rx.MatchString(value) {
-			return "", fmt.Errorf("Parameter %q: %q passt nicht zum Muster", item.name, value)
+			return "", fmt.Errorf("der Parameter %q: %q passt nicht zum Muster", item.name, value)
 		}
 		b.WriteString(url.PathEscape(value))
 	}
