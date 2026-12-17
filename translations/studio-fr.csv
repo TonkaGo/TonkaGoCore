@@ -1712,3 +1712,8 @@ studio;users.twofa_reset_confirm;Réinitialiser la 2FA de « {username} » ? Le 
 studio;users.twofa_reset_done;2FA de {username} réinitialisée.
 studio;tree.kind_snippet;Snippet
 studio;tree.kind_link;Lien
+studio;bricks.drop_hint;Astuce : glissez des ressources, pages ou objets depuis l’arborescence de gauche directement dans les champs.
+studio;translations.scope;Filtrer la portée
+studio;translations.scope_all;Tous les textes
+studio;translations.scope_ui;Interface du Studio
+studio;translations.scope_bricks;Bricks

@@ -1761,3 +1761,8 @@ studio;users.twofa_reset_confirm;"Reset two-factor sign-in of ""{username}""? Th
 studio;users.twofa_reset_done;Two-factor sign-in of {username} reset.
 studio;tree.kind_snippet;Snippet
 studio;tree.kind_link;Link
+studio;bricks.drop_hint;Tip: drag assets, pages or objects from the tree on the left straight into the fields.
+studio;translations.scope;Filter scope
+studio;translations.scope_all;All texts
+studio;translations.scope_ui;Studio interface
+studio;translations.scope_bricks;Bricks

@@ -16,25 +16,88 @@ func (v *DocumentView) SetLayoutAssets(fn LayoutAssetLookup) {
 }
 
 // LayoutStyles renders the <link> tags of one build entry for the <head>
-// (empty when the site has no frontend build).
-func (v *DocumentView) LayoutStyles(entry string) template.HTML {
+// (empty when the site has no frontend build), preceded by the styles of
+// the bricks placed on the page (brick.json "css").
+//
+// Brick styles are served in the cascade layer BrickCSSLayer, so every
+// rule of the site build wins over them (see WrapBrickCSS). A site that
+// styles bricks entirely in its own frontend drops them per layout:
+//
+//	{{ .Doc.LayoutStyles "main" "no-brick-css" }}               all bricks
+//	{{ .Doc.LayoutStyles "main" "no-brick-css:slider,grid" }}   these bricks
+func (v *DocumentView) LayoutStyles(entry string, options ...string) template.HTML {
 	var b strings.Builder
-	if v.layoutAssets != nil {
-		css, _ := v.layoutAssets(entry)
-		for _, url := range css {
-			b.WriteString(`<link rel="stylesheet" href="`)
-			b.WriteString(template.HTMLEscapeString(url))
-			b.WriteString(`">`)
-		}
-	}
-	// Styles of the bricks placed on this page (brick.json "css"),
-	// after the site build so the theme can still override them.
-	for _, url := range v.BrickCSS() {
+	link := func(url string) {
 		b.WriteString(`<link rel="stylesheet" href="`)
 		b.WriteString(template.HTMLEscapeString(url))
 		b.WriteString(`">`)
 	}
+	skipAll, skip := brickCSSOptions(options)
+	if !skipAll {
+		for _, url := range v.BrickCSS() {
+			if !skip[brickKeyOfAssetURL(url)] {
+				link(url)
+			}
+		}
+	}
+	if v.layoutAssets != nil {
+		css, _ := v.layoutAssets(entry)
+		for _, url := range css {
+			link(url)
+		}
+	}
 	return template.HTML(b.String())
+}
+
+// brickCSSOptions reads the LayoutStyles options: "no-brick-css" skips
+// all brick styles, "no-brick-css:a,b" those of the listed brick keys.
+// Unknown options are ignored.
+func brickCSSOptions(options []string) (bool, map[string]bool) {
+	skip := map[string]bool{}
+	for _, option := range options {
+		option = strings.TrimSpace(option)
+		if option == "no-brick-css" {
+			return true, nil
+		}
+		if keys, ok := strings.CutPrefix(option, "no-brick-css:"); ok {
+			for _, key := range strings.Split(keys, ",") {
+				if key = strings.TrimSpace(key); key != "" {
+					skip[key] = true
+				}
+			}
+		}
+	}
+	return false, skip
+}
+
+// brickKeyOfAssetURL returns the brick key of a /brick-assets/{key}/{file} URL.
+func brickKeyOfAssetURL(url string) string {
+	rest := strings.TrimPrefix(url, "/brick-assets/")
+	key, _, _ := strings.Cut(rest, "/")
+	return key
+}
+
+// BrickCSSLayer is the cascade layer brick stylesheets are served in.
+const BrickCSSLayer = "tonkago-bricks"
+
+// WrapBrickCSS puts a brick stylesheet into the cascade layer
+// BrickCSSLayer: unlayered site rules then win over brick rules whatever
+// their specificity or order, so a theme restyles a brick without
+// !important or selector battles. Bricks keep structural rules (layout,
+// mechanics) and expose look-and-feel as custom properties.
+//
+// Files that use @import, @charset or @layer themselves cannot be
+// nested and are served as written.
+func WrapBrickCSS(css []byte) []byte {
+	lower := strings.ToLower(string(css))
+	if strings.Contains(lower, "@import") || strings.Contains(lower, "@charset") || strings.Contains(lower, "@layer") {
+		return css
+	}
+	out := make([]byte, 0, len(css)+32)
+	out = append(out, "@layer "+BrickCSSLayer+" {\n"...)
+	out = append(out, css...)
+	out = append(out, "\n}\n"...)
+	return out
 }
 
 // LayoutScripts renders the <script> tags of one build entry for the end

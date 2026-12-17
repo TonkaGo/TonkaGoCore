@@ -1712,3 +1712,8 @@ studio;users.twofa_reset_confirm;¿Restablecer el inicio en dos pasos de «{user
 studio;users.twofa_reset_done;Inicio en dos pasos de {username} restablecido.
 studio;tree.kind_snippet;Snippet
 studio;tree.kind_link;Enlace
+studio;bricks.drop_hint;Consejo: arrastra recursos, páginas u objetos desde el árbol de la izquierda directamente a los campos.
+studio;translations.scope;Filtrar ámbito
+studio;translations.scope_all;Todos los textos
+studio;translations.scope_ui;Interfaz del Studio
+studio;translations.scope_bricks;Bricks

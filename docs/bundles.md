@@ -264,9 +264,36 @@ Das Brick-Manifest (`brick.json`) akzeptiert `css` und `scripts`
 Dateien registrierter Brick-Typen unter
 `GET /brick-assets/<key>/<file>` (Whitelist, `nosniff`, kurze
 Cache-Zeit). `.Doc.LayoutStyles` / `.Doc.LayoutScripts` binden die
-Dateien der auf der Seite verwendeten Bricks automatisch ein, nach dem
-Site-Build. `.Doc.BrickCSS` und `.Doc.BrickScripts` liefern die URLs
-weiterhin für Layouts ohne diese Helfer. Manifest-Felder `icon`,
+Dateien der auf der Seite verwendeten Bricks automatisch ein; die
+Brick-Styles stehen vor dem Site-Build. `.Doc.BrickCSS` und
+`.Doc.BrickScripts` liefern die URLs weiterhin für Layouts ohne diese
+Helfer.
+
+**Brick-CSS und Theme (Multisite).** Brick-CSS wird im Cascade-Layer
+`tonkago-bricks` ausgeliefert (`@layer tonkago-bricks { … }`). Jede
+Regel des Site-Frontends ohne Layer gewinnt deshalb, unabhängig von
+Spezifität und Reihenfolge, ohne `!important`. Weil die Brick-Styles
+vor dem Site-Build eingebunden werden, ist der Layer auch gegenüber
+eigenen Layern des Themes (z. B. Tailwind) der schwächste. Brick-CSS enthält nur
+Struktur und Mechanik (Spalten, Scroll-Snap); Farben, Abstände und
+Radien sind CSS-Variablen mit Fallback, die ein Theme pro Site setzt,
+z. B. in `frontend/<site-key>/`:
+
+```css
+:root { --tonkago-button-primary-bg: #0a5; --tonkago-button-radius: 0; }
+```
+
+Eine Site, die Bricks ganz im eigenen Frontend stylt, lässt die
+Brick-CSS im Layout weg, für alle oder für einzelne Bricks:
+
+```html
+{{ .Doc.LayoutStyles "main" "no-brick-css" }}
+{{ .Doc.LayoutStyles "main" "no-brick-css:slider,grid" }}
+```
+
+Dateien mit eigenem `@import`, `@charset` oder `@layer` werden
+unverändert ausgeliefert (lassen sich nicht verschachteln).
+Manifest-Felder `icon`,
 `category` und `translations` sowie Brick-Actions in Go
 (`tonkago.WithBrickAction`) sind in `docs/controllers.md` beschrieben.
 

@@ -34,9 +34,13 @@ func TestBrickTranslationKeysEscapeSeparators(t *testing.T) {
 	brick := core.BrickType{Key: "gallery", Settings: []core.BrickField{{
 		Name: "color", Label: "Color", Options: []core.BrickOption{{Value: "a.b", Label: "One"}, {Value: "a%2Eb", Label: "Two"}},
 	}}}
-	got, err := brickTranslationTexts(brick)
+	texts, err := brickTranslationTexts(brick)
 	if err != nil {
 		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, entry := range texts {
+		got[entry.key] = entry.text
 	}
 	want := map[string]string{
 		"brick.gallery.settings.color.label":                 "Color",
@@ -45,6 +49,39 @@ func TestBrickTranslationKeysEscapeSeparators(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("keys = %#v", got)
+	}
+}
+
+func TestBrickTranslationRowsIncludeManifestLanguages(t *testing.T) {
+	bricks := []core.BrickType{{
+		Key: "headline", Label: "Headline",
+		Fields: []core.BrickField{{Name: "text", Label: "Text"}},
+		Translations: map[string]map[string]string{
+			"de_CH": {"label": "Überschrift"},
+			"fr":    {"label": "Titre", "fields.text.label": "Texte"},
+			"en":    {"label": "ignored, English is the manifest text"},
+		},
+	}}
+	rows, err := BrickTranslationRows(bricks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, row := range rows {
+		if row.Domain != "studio" {
+			t.Fatalf("domain %q", row.Domain)
+		}
+		got[row.Language+" "+row.Key] = row.Text
+	}
+	want := map[string]string{
+		"en brick.headline.label":             "Headline",
+		"en brick.headline.fields.text.label": "Text",
+		"de-ch brick.headline.label":          "Überschrift",
+		"fr brick.headline.label":             "Titre",
+		"fr brick.headline.fields.text.label": "Texte",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("rows = %#v", got)
 	}
 }
 
