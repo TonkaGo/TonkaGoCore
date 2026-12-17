@@ -276,6 +276,53 @@ func (q *Queries) InsertTag(ctx context.Context, arg InsertTagParams) (Tag, erro
 	return i, err
 }
 
+const listRecentElementNotes = `-- name: ListRecentElementNotes :many
+SELECT n.id, n.element_kind, n.element_id, n.type, n.title, n.description, n.user_id, n.created_at, u.username FROM element_notes n LEFT JOIN users u ON u.id = n.user_id
+ORDER BY n.created_at DESC, n.id DESC LIMIT $1
+`
+
+type ListRecentElementNotesRow struct {
+	ID          int64
+	ElementKind string
+	ElementID   int64
+	Type        string
+	Title       string
+	Description string
+	UserID      *int64
+	CreatedAt   pgtype.Timestamptz
+	Username    *string
+}
+
+func (q *Queries) ListRecentElementNotes(ctx context.Context, limit int32) ([]ListRecentElementNotesRow, error) {
+	rows, err := q.db.Query(ctx, listRecentElementNotes, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecentElementNotesRow{}
+	for rows.Next() {
+		var i ListRecentElementNotesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ElementKind,
+			&i.ElementID,
+			&i.Type,
+			&i.Title,
+			&i.Description,
+			&i.UserID,
+			&i.CreatedAt,
+			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listElementNotes = `-- name: ListElementNotes :many
 SELECT n.id, n.element_kind, n.element_id, n.type, n.title, n.description, n.user_id, n.created_at, u.username FROM element_notes n LEFT JOIN users u ON u.id = n.user_id
 WHERE n.element_kind = $1 AND n.element_id = $2 ORDER BY n.created_at DESC

@@ -1717,3 +1717,8 @@ studio;translations.scope;Filtra ambito
 studio;translations.scope_all;Tutti i testi
 studio;translations.scope_ui;Interfaccia dello Studio
 studio;translations.scope_bricks;Bricks
+studio;notes.overview_title;Note
+studio;notes.overview_element;Elemento
+studio;notes.overview_author;Autore
+studio;notes.overview_date;Data
+studio;notes.overview_none;Ancora nessuna nota.

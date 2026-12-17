@@ -62,6 +62,10 @@ DELETE FROM element_tags WHERE element_kind = $1 AND element_id = $2 AND tag_id 
 SELECT n.*, u.username FROM element_notes n LEFT JOIN users u ON u.id = n.user_id
 WHERE n.element_kind = $1 AND n.element_id = $2 ORDER BY n.created_at DESC;
 
+-- name: ListRecentElementNotes :many
+SELECT n.id, n.element_kind, n.element_id, n.type, n.title, n.description, n.user_id, n.created_at, u.username FROM element_notes n LEFT JOIN users u ON u.id = n.user_id
+ORDER BY n.created_at DESC, n.id DESC LIMIT $1;
+
 -- name: InsertElementNote :one
 INSERT INTO element_notes (element_kind, element_id, type, title, description, user_id)
 VALUES ($1, $2, $3, $4, $5, $6)

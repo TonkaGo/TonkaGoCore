@@ -108,6 +108,13 @@ type ElementNote struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+// ElementNoteEntry is a note of the cross-element overview: the note
+// plus the path of its element (shown and used to open it).
+type ElementNoteEntry struct {
+	ElementNote
+	Path string `json:"path"`
+}
+
 // NewElementNote is the create payload.
 type NewElementNote struct {
 	Type        string `json:"type"`

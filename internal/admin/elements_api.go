@@ -439,6 +439,42 @@ func apiElementNotes(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiNotesOverview lists the newest notes of all elements the user
+// may view (communication → notes). Filtering and paging happen in
+// the studio.
+func apiNotesOverview(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		adminAccess := core.UserAccess{IsAdmin: true}
+		resolve := func(kind string, id int64) (string, bool) {
+			switch kind {
+			case core.ElementKindDocument:
+				if document, err := state.Documents.Get(r.Context(), adminAccess, id); err == nil && document != nil {
+					return document.Path, true
+				}
+			case core.ElementKindAsset:
+				if asset, err := state.Assets.Get(r.Context(), adminAccess, id); err == nil && asset != nil {
+					return asset.Path, true
+				}
+			case core.ElementKindObject:
+				if object, err := state.Objects.Get(r.Context(), adminAccess, id); err == nil && object != nil {
+					return object.Path, true
+				}
+			}
+			return "", false
+		}
+		entries, err := state.ElementExtras.ListNotesOverview(r.Context(), access, resolve)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, entries)
+	}
+}
+
 // apiAddElementNote stores a note authored by the session user.
 func apiAddElementNote(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -521,6 +557,7 @@ func registerElementExtrasRoutes(api chi.Router, state *service.AppState) {
 	api.Post("/elements/{kind}/{id}/tags/{tagId}", apiWithCSRF(state, apiAssignElementTag(state)))
 	api.Post("/elements/{kind}/{id}/tags-children", apiWithCSRF(state, apiAssignTagsToChildren(state)))
 	api.Delete("/elements/{kind}/{id}/tags/{tagId}", apiWithCSRF(state, apiAssignElementTag(state)))
+	api.Get("/notes", apiNotesOverview(state))
 	api.Get("/elements/{kind}/{id}/notes", apiElementNotes(state))
 	api.Post("/elements/{kind}/{id}/notes", apiWithCSRF(state, apiAddElementNote(state)))
 	api.Delete("/elements/{kind}/{id}/notes/{noteId}", apiWithCSRF(state, apiDeleteElementNote(state)))
