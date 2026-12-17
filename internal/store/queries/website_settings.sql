@@ -22,6 +22,15 @@ WHERE (sqlc.narg('site_id')::bigint IS NULL AND site_id IS NULL)
    OR (sqlc.narg('site_id')::bigint IS NOT NULL AND (site_id = sqlc.narg('site_id')::bigint OR site_id IS NULL))
 ORDER BY name, language NULLS LAST;
 
+-- name: FindWebsiteSettingExact :one
+-- Exact scope only (site + name + language, no fallback): duplicate check.
+SELECT id, site_id, name, type, language, value, created_at, updated_at
+FROM website_settings
+WHERE site_id IS NOT DISTINCT FROM sqlc.narg('site_id')::bigint
+  AND name = $2
+  AND COALESCE(language, '') = $3
+LIMIT 1;
+
 -- name: FindWebsiteSetting :one
 -- Site row wins over the global one (site scoping).
 SELECT id, site_id, name, type, language, value, created_at, updated_at

@@ -69,6 +69,23 @@ func (w *WebsiteSettings) List(ctx context.Context, siteID *int64) ([]WebsiteSet
 	return w.queries.ListWebsiteSettings(ctx, siteID)
 }
 
+// FindExact returns the row with exactly this site, name and language
+// (no global fallback); nil when none exists.
+func (w *WebsiteSettings) FindExact(ctx context.Context, siteID *int64, name, language string) (*WebsiteSetting, error) {
+	row, err := w.queries.FindWebsiteSettingExact(ctx, sqlc.FindWebsiteSettingExactParams{
+		SiteID:   siteID,
+		Name:     name,
+		Language: language,
+	})
+	if mapError(err) == core.ErrNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
 // Find resolves one value with the site-over-global precedence.
 func (w *WebsiteSettings) Find(ctx context.Context, siteID *int64, name, language string) (*WebsiteSetting, error) {
 	row, err := w.queries.FindWebsiteSetting(ctx, sqlc.FindWebsiteSettingParams{
