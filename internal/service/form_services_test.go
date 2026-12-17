@@ -127,3 +127,14 @@ func TestFlowCookieSigning(t *testing.T) {
 		t.Fatal("invalid flow name signed")
 	}
 }
+
+func TestApplyPlaceholdersNested(t *testing.T) {
+	data := map[string]any{
+		"Object": map[string]any{"vorname": "Ada", "adresse": map[string]any{"ort": "Bern"}},
+		"Email":  "ada@example.com",
+	}
+	got := ApplyPlaceholders("Hallo {{ Object.vorname }} aus {{Object.adresse.ort}} ({{ Email }}){{ Object }}{{ Object.fehlt }}", data, true)
+	if got != "Hallo Ada aus Bern (ada@example.com)" {
+		t.Fatalf("nested placeholders = %q", got)
+	}
+}
