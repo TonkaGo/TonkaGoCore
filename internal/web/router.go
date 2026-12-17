@@ -1023,6 +1023,7 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		return published, nil
 	})
 	view.SetSnippetResolver(s.makeSnippetResolver(site))
+	view.SetImageRegionSupport(service.ImageRegionSupport(s.State, s.State.Config.SessionSecret, "thumb"))
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
 		if thumbnail == "" {
 			thumbnail = "thumb"
@@ -1359,9 +1360,14 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	region, err := service.ParseThumbnailRegion(s.State.Config.SessionSecret, assetID, configName, r.URL.Query())
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
 	// Public thumbnails only render images of image type; the full
 	// content stays behind the session.
-	mimeType, reader, renderErr := s.State.Assets.ThumbnailPublicDensityVariant(r.Context(), assetID, *config, variantIndex, density)
+	mimeType, reader, renderErr := s.State.Assets.ThumbnailPublicRegion(r.Context(), assetID, *config, variantIndex, density, region)
 	if renderErr != nil {
 		slog.WarnContext(r.Context(), "public thumbnail not served", "asset_id", assetID, "config", configName, "variant", variantIndex, "error", renderErr)
 		http.NotFound(w, r)

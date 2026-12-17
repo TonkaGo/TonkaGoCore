@@ -16,8 +16,9 @@ import (
 // config, under thumbs/<asset>/. Pages then read the files from storage
 // instead of rendering on their first request.
 //
-// The renditions belong to one state: the asset checksum and the set of
-// thumbnail configs. A marker thumbs/<asset>/.state holds that state's
+// The renditions belong to one state: the asset checksum, its focus
+// point / crop box (thumbnailMetadataState) and the set of thumbnail
+// configs. A marker thumbs/<asset>/.state holds that state's
 // hash; when it changed, the old renditions are removed first, so a
 // changed image or config never leaves stale files behind.
 func (s *AssetService) PregenerateAssetThumbnails(ctx context.Context, assetID int64, configs []core.ThumbnailConfig) error {
@@ -32,7 +33,7 @@ func (s *AssetService) PregenerateAssetThumbnails(ctx context.Context, assetID i
 	if err != nil {
 		return fmt.Errorf("encode thumbnail configs: %w", err)
 	}
-	stateHash := fmt.Sprintf("%x", sha256.Sum256([]byte(asset.Checksum+"\n"+string(configJSON))))
+	stateHash := fmt.Sprintf("%x", sha256.Sum256([]byte(asset.Checksum+"\n"+thumbnailMetadataState(asset.Metadata)+"\n"+string(configJSON))))
 	marker := fmt.Sprintf("thumbs/%d/.state", assetID)
 	if current, err := s.readMarker(ctx, marker); err != nil {
 		return err

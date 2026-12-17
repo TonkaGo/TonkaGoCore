@@ -332,10 +332,20 @@ func apiLockAsset(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Locked bool `json:"locked"`
+			Locked  bool `json:"locked"`
+			Subtree bool `json:"subtree,omitempty"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if request.Subtree {
+			count, err := state.Assets.SetLockedSubtree(r.Context(), access, id, request.Locked)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"locked": request.Locked, "subtree": true, "count": count})
 			return
 		}
 		asset, err := state.Assets.SetLocked(r.Context(), access, id, request.Locked)

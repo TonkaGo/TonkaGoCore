@@ -1,6 +1,7 @@
 package render
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -10,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/tonkago/tonkago/internal/imaging"
 )
 
 type imageCrop struct {
@@ -34,7 +37,100 @@ func imagePlaceholderFor(missingAssetID string) template.HTML {
 		`data-placeholder="image" data-missing-asset="`+template.HTMLEscapeString(missingAssetID)+`"`, 1))
 }
 
+// ImageRegionSupport resolves how an image editable with a crop or
+// overlays renders for one thumbnail config: query is appended to every
+// rendition URL (the signed server-side crop; empty when the rendition
+// cannot crop, e.g. the original file), frame is the part of the
+// original image (percent) the rendition shows.
+type ImageRegionSupport func(ctx context.Context, assetID, thumbnail string, region *imaging.Region) (query string, frame imaging.Region, err error)
+
+// SetImageRegionSupport enables server-side crops and frame-aware
+// overlays for image editables.
+func (v *DocumentView) SetImageRegionSupport(support ImageRegionSupport) {
+	v.imageRegion = support
+}
+
+// imageGeometry is the resolved crop/overlay placement of one image.
+type imageGeometry struct {
+	query      string         // appended to the rendition URLs
+	frame      imaging.Region // visible part of the original
+	serverCrop bool           // the rendition itself is cropped
+}
+
+var fullImageFrame = imaging.Region{X: 0, Y: 0, W: 100, H: 100}
+
+func (v *DocumentView) imageGeometryFor(assetID, thumbnail string, data map[string]any) (imageGeometry, error) {
+	geometry := imageGeometry{frame: fullImageFrame}
+	crop, hasCrop, err := parseImageCrop(data["crop"])
+	if err != nil {
+		return geometry, err
+	}
+	hotspots, _ := data["hotspots"].([]any)
+	markers, _ := data["marker"].([]any)
+	if v.imageRegion == nil || (!hasCrop && len(hotspots) == 0 && len(markers) == 0) {
+		return geometry, nil
+	}
+	var region *imaging.Region
+	if hasCrop {
+		region = &imaging.Region{X: crop.left, Y: crop.top, W: crop.width, H: crop.height}
+	}
+	query, frame, err := v.imageRegion(v.ctx, assetID, thumbnail, region)
+	if err != nil {
+		return geometry, err
+	}
+	if frame.Valid() {
+		geometry.frame = frame
+	}
+	geometry.query = query
+	geometry.serverCrop = hasCrop && query != ""
+	return geometry, nil
+}
+
+// withQuery appends a query to every rendition URL of the thumbnail.
+func (t Thumbnail) withQuery(query string) Thumbnail {
+	add := func(raw string) string {
+		if raw == "" {
+			return raw
+		}
+		if strings.Contains(raw, "?") {
+			return raw + "&" + query
+		}
+		return raw + "?" + query
+	}
+	srcset := func(raw string) string {
+		if raw == "" {
+			return raw
+		}
+		entries := strings.Split(raw, ", ")
+		for index, entry := range entries {
+			parts := strings.SplitN(strings.TrimSpace(entry), " ", 2)
+			parts[0] = add(parts[0])
+			entries[index] = strings.Join(parts, " ")
+		}
+		return strings.Join(entries, ", ")
+	}
+	result := Thumbnail{URL: add(t.URL), SrcSet: srcset(t.SrcSet)}
+	if len(t.Sources) > 0 {
+		result.Sources = make([]editables.AssetSource, len(t.Sources))
+		for index, source := range t.Sources {
+			source.URL = add(source.URL)
+			source.SrcSet = srcset(source.SrcSet)
+			result.Sources[index] = source
+		}
+	}
+	return result
+}
+
 func (v *DocumentView) decorateImageMarkup(markup template.HTML, assetID string, data map[string]any) (template.HTML, error) {
+	return v.decorateImageMarkupWith(markup, assetID, data, imageGeometry{frame: fullImageFrame})
+}
+
+// decorateImageMarkupWith wraps the image for its crop and overlays.
+// A server-side crop (geometry.serverCrop) needs no CSS; without it the
+// crop is drawn with CSS on the full image (original file renditions).
+// Overlays are stored on the original and placed on the visible frame;
+// the parts outside the rendition are dropped.
+func (v *DocumentView) decorateImageMarkupWith(markup template.HTML, assetID string, data map[string]any, geometry imageGeometry) (template.HTML, error) {
 	crop, hasCrop, err := parseImageCrop(data["crop"])
 	if err != nil {
 		return "", err
@@ -47,7 +143,8 @@ func (v *DocumentView) decorateImageMarkup(markup template.HTML, assetID string,
 	if err != nil {
 		return "", fmt.Errorf("invalid image markers: %w", err)
 	}
-	if !hasCrop && len(hotspots) == 0 && len(markers) == 0 {
+	cssCrop := hasCrop && !geometry.serverCrop
+	if !cssCrop && len(hotspots) == 0 && len(markers) == 0 {
 		return markup, nil
 	}
 	// Missing asset (stale reference): the markup is already the
@@ -59,9 +156,13 @@ func (v *DocumentView) decorateImageMarkup(markup template.HTML, assetID string,
 		return markup, nil
 	}
 
+	frame := geometry.frame
+	if !frame.Valid() {
+		frame = fullImageFrame
+	}
 	var style strings.Builder
-	style.WriteString("position:relative;display:inline-block;overflow:hidden;max-width:100%;")
-	if hasCrop {
+	style.WriteString("position:relative;display:inline-block;overflow:hidden;max-width:100%;vertical-align:top;")
+	if cssCrop {
 		width, height, err := v.imageDimensions(assetID)
 		if err != nil {
 			return "", err
@@ -70,12 +171,13 @@ func (v *DocumentView) decorateImageMarkup(markup template.HTML, assetID string,
 		style.WriteString("aspect-ratio:")
 		style.WriteString(numberText(cropAspect))
 		style.WriteString(";display:block;width:100%;")
+		frame = imaging.Region{X: crop.left, Y: crop.top, W: crop.width, H: crop.height}
 	}
 	var b strings.Builder
 	b.WriteString(`<span class="tonkago-image-stage" style="`)
 	b.WriteString(template.HTMLEscapeString(style.String()))
 	b.WriteString(`">`)
-	if hasCrop {
+	if cssCrop {
 		pictureStyle := fmt.Sprintf(
 			"position:absolute;left:%s%%;top:%s%%;width:%s%%;height:%s%%;max-width:none;",
 			numberText(-crop.left/crop.width*100),
@@ -93,56 +195,64 @@ func (v *DocumentView) decorateImageMarkup(markup template.HTML, assetID string,
 		b.WriteString(string(markup))
 	}
 	for _, overlay := range append(hotspots, markers...) {
-		left, top, width, height := overlay.left, overlay.top, overlay.width, overlay.height
-		if hasCrop {
-			left = (left - crop.left) / crop.width * 100
-			top = (top - crop.top) / crop.height * 100
-			width = width / crop.width * 100
-			height = height / crop.height * 100
-		}
-		style := overlayStyle(overlay.marker, left, top, width, height)
-		if v.editmode {
-			style += "pointer-events:none;"
-		}
-		label := overlay.title
-		if label == "" {
-			label = overlay.name
-		}
-		if label == "" {
-			label = "Bild-Link"
-		}
-		if overlay.href != "" {
-			b.WriteString(`<a class="tonkago-image-overlay" href="`)
-			b.WriteString(template.HTMLEscapeString(overlay.href))
-			b.WriteString(`" aria-label="`)
-			b.WriteString(template.HTMLEscapeString(label))
-			b.WriteString(`"`)
-			if overlay.title != "" {
-				b.WriteString(` title="`)
-				b.WriteString(template.HTMLEscapeString(overlay.title))
-				b.WriteString(`"`)
+		left := (overlay.left - frame.X) / frame.W * 100
+		top := (overlay.top - frame.Y) / frame.H * 100
+		width := overlay.width / frame.W * 100
+		height := overlay.height / frame.H * 100
+		if overlay.marker {
+			if left < 0 || top < 0 || left > 100 || top > 100 {
+				continue // outside the visible part of the image
 			}
 		} else {
-			b.WriteString(`<span class="tonkago-image-overlay" aria-label="`)
-			b.WriteString(template.HTMLEscapeString(label))
-			b.WriteString(`"`)
-			if overlay.title != "" {
-				b.WriteString(` title="`)
-				b.WriteString(template.HTMLEscapeString(overlay.title))
-				b.WriteString(`"`)
+			right, bottom := math.Min(100, left+width), math.Min(100, top+height)
+			left, top = math.Max(0, left), math.Max(0, top)
+			width, height = right-left, bottom-top
+			if width <= 0 || height <= 0 {
+				continue
 			}
 		}
-		b.WriteString(` style="`)
-		b.WriteString(template.HTMLEscapeString(style))
-		b.WriteString(`"></`)
-		if overlay.href != "" {
-			b.WriteString("a>")
-		} else {
-			b.WriteString("span>")
-		}
+		b.WriteString(overlayHTML(overlay, overlayStyle(overlay.marker, left, top, width, height, v.editmode)))
 	}
 	b.WriteString(`</span>`)
 	return template.HTML(b.String()), nil
+}
+
+// overlayHTML renders one marker or hotspot: a link when it has a
+// target, otherwise a plain element carrying the title as tooltip.
+// Classes (tonkago-image-marker / tonkago-image-hotspot) and data-name
+// let themes restyle them.
+func overlayHTML(overlay imageOverlay, style string) string {
+	kind := "tonkago-image-hotspot"
+	if overlay.marker {
+		kind = "tonkago-image-marker"
+	}
+	label := overlay.title
+	if label == "" {
+		label = overlay.name
+	}
+	var b strings.Builder
+	tag := "span"
+	if overlay.href != "" {
+		tag = "a"
+	}
+	b.WriteString("<" + tag + ` class="tonkago-image-overlay ` + kind + `"`)
+	if overlay.href != "" {
+		b.WriteString(` href="` + template.HTMLEscapeString(overlay.href) + `"`)
+		if label == "" {
+			label = overlay.href
+		}
+		b.WriteString(` aria-label="` + template.HTMLEscapeString(label) + `"`)
+	} else {
+		b.WriteString(` aria-hidden="true"`)
+	}
+	if overlay.title != "" {
+		b.WriteString(` title="` + template.HTMLEscapeString(overlay.title) + `"`)
+	}
+	if overlay.name != "" {
+		b.WriteString(` data-name="` + template.HTMLEscapeString(overlay.name) + `"`)
+	}
+	b.WriteString(` style="` + template.HTMLEscapeString(style) + `"></` + tag + `>`)
+	return b.String()
 }
 
 type imageOverlay struct {
@@ -336,12 +446,22 @@ func (v *DocumentView) imageDimensions(assetID string) (float64, float64, error)
 	return float64(*asset.Width), float64(*asset.Height), nil
 }
 
-func overlayStyle(marker bool, left, top, width, height float64) string {
-	base := fmt.Sprintf("position:absolute;display:block;left:%s%%;top:%s%%;text-decoration:none;color:inherit;", numberText(left), numberText(top))
-	if marker {
-		return base + "width:18px;height:18px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:#df4b32;box-shadow:0 1px 5px #0008;z-index:2;"
+func overlayStyle(marker bool, left, top, width, height float64, editmode bool) string {
+	base := fmt.Sprintf("position:absolute;display:block;left:%s%%;top:%s%%;text-decoration:none;color:inherit;z-index:2;", numberText(left), numberText(top))
+	pointer := ""
+	if editmode {
+		pointer = "pointer-events:none;"
 	}
-	return base + fmt.Sprintf("width:%s%%;height:%s%%;border:2px solid #df4b32;background:rgba(223,75,50,.18);box-sizing:border-box;z-index:2;", numberText(width), numberText(height))
+	if marker {
+		return base + "width:18px;height:18px;transform:translate(-50%,-50%);box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:#df4b32;box-shadow:0 1px 5px #0008;" + pointer
+	}
+	style := base + fmt.Sprintf("width:%s%%;height:%s%%;box-sizing:border-box;", numberText(width), numberText(height))
+	if editmode {
+		// Visible to editors only: on the site a hotspot is an invisible
+		// click area (tooltip from its title) the theme may style.
+		style += "border:2px dashed #df4b32;background:rgba(223,75,50,.12);"
+	}
+	return style + pointer
 }
 
 func numberText(value float64) string {

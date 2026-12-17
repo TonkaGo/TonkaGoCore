@@ -112,6 +112,9 @@ func (s *DocumentService) decodeVersionEditables(ctx context.Context, access cor
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return nil, err
 	}
+	if err := s.validateAssetReferences(ctx, access, id, editables); err != nil {
+		return nil, err
+	}
 	s.sanitizeEditables(editables)
 	return editables, nil
 }

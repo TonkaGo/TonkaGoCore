@@ -290,6 +290,7 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	api.Post("/assets/{id}/replace", apiWithCSRF(state, apiReplaceAsset(state)))
 	api.Get("/assets/{id}", apiGetAsset(state))
 	api.Get("/assets/{id}/content", apiAssetContent(state))
+	api.Get("/assets/{id}/embedded-metadata", apiAssetEmbeddedMetadata(state))
 	api.Get("/assets/{id}/versions", apiAssetVersions(state))
 	api.Get("/assets/{id}/versions/{version}/content", apiAssetVersionContent(state))
 	api.Post("/assets/{id}/versions/{version}/restore", apiWithCSRF(state, apiRestoreAssetVersion(state)))

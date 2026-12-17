@@ -20,6 +20,10 @@ type TemplateAsset struct {
 	Type     string
 	Alt      string
 	Title    string
+	// Description is the localized SEO description, Copyright the
+	// credit line (one text for all languages).
+	Description string
+	Copyright   string
 }
 
 func (a TemplateAsset) IsImage() bool { return a.Type == core.AssetTypeImage }
@@ -35,11 +39,12 @@ func (v *DocumentView) templateAsset(asset core.Asset) (TemplateAsset, error) {
 			v.assetCache = make(map[int64]*core.Asset)
 		}
 		v.assetCache[asset.ID] = &asset
-		alt, title, _, err := v.assetPresentation(strconv.FormatInt(asset.ID, 10))
+		texts, _, err := v.assetTexts(strconv.FormatInt(asset.ID, 10))
 		if err != nil {
 			return TemplateAsset{}, err
 		}
-		result.Alt, result.Title = alt, title
+		result.Alt, result.Title = texts.Alt, texts.Title
+		result.Description, result.Copyright = texts.Description, texts.Copyright
 	}
 	return result, nil
 }

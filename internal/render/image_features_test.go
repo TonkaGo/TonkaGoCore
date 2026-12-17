@@ -11,6 +11,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	editablesLoader "github.com/tonkago/tonkago/internal/editables"
+	"github.com/tonkago/tonkago/internal/imaging"
 )
 
 func TestDecorateImageMarkupRendersCropAndSafeClickableHotspots(t *testing.T) {
@@ -41,8 +42,8 @@ func TestDecorateImageMarkupRendersCropAndSafeClickableHotspots(t *testing.T) {
 	for _, want := range []string{
 		`class="tonkago-image-stage"`,
 		`aspect-ratio:1.875`,
-		`class="tonkago-image-overlay" href="/details" aria-label="Mehr erfahren" title="Mehr erfahren"`,
-		`left:20%;top:25%;text-decoration:none;color:inherit;width:20%;height:37.5%`,
+		`class="tonkago-image-overlay tonkago-image-hotspot" href="/details" aria-label="Mehr erfahren" title="Mehr erfahren"`,
+		`left:20%;top:25%;text-decoration:none;color:inherit;z-index:2;width:20%;height:37.5%`,
 		`title="Punkt"`,
 	} {
 		if !strings.Contains(got, want) {
@@ -351,6 +352,46 @@ func TestEmptyImageBrickRendersDropPlaceholderInEditmode(t *testing.T) {
 	} {
 		if !strings.Contains(string(output), want) {
 			t.Errorf("empty image brick missing %q: %s", want, output)
+		}
+	}
+}
+
+func TestImageEditableServerCropSignsRenditionsAndPlacesOverlaysOnTheFrame(t *testing.T) {
+	data, err := json.Marshal(map[string]any{
+		"asset_id": "7",
+		"crop":     map[string]any{"cropPercent": true, "cropLeft": 10.0, "cropTop": 20.0, "cropWidth": 50.0, "cropHeight": 40.0},
+		"hotspots": []any{map[string]any{"left": 20.0, "top": 30.0, "width": 10.0, "height": 15.0, "url": "/details", "title": "Mehr"}},
+		"marker":   []any{map[string]any{"left": 80.0, "top": 90.0, "title": "Draussen"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := testView(t, []core.DocumentEditable{{Name: "hero", Type: "image", Data: data}}, false)
+	width, height := int32(1200), int32(800)
+	view.SetAssetLookup(func(context.Context, int64) (*core.Asset, error) {
+		return &core.Asset{ID: 7, Type: core.AssetTypeImage, Width: &width, Height: &height}, nil
+	})
+	var gotRegion *imaging.Region
+	view.SetImageRegionSupport(func(_ context.Context, assetID, thumbnail string, region *imaging.Region) (string, imaging.Region, error) {
+		gotRegion = region
+		return "region=10,20,50,40&rs=abc", imaging.Region{X: 10, Y: 20, W: 50, H: 40}, nil
+	})
+	output, err := view.image("hero", Options{"thumbnail": "teaser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(output)
+	if gotRegion == nil || gotRegion.X != 10 || gotRegion.W != 50 {
+		t.Fatalf("support got region %+v", gotRegion)
+	}
+	for _, want := range []string{"region=10,20,50,40&amp;rs=abc", `tonkago-image-hotspot`, `left:20%;top:25%`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %s", want, got)
+		}
+	}
+	for _, unwanted := range []string{"tonkago-image-crop", "aspect-ratio", "Draussen"} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("unexpected %q in %s", unwanted, got)
 		}
 	}
 }

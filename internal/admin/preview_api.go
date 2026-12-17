@@ -466,6 +466,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 // wirePreviewLookups mirrors the lookup wiring of previewDocumentView
 // for snippet/renderlet sub-views.
 func wirePreviewLookups(view *render.DocumentView, state *service.AppState, access core.UserAccess) {
+	view.SetImageRegionSupport(service.ImageRegionSupport(state, state.Config.SessionSecret, ""))
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
 		if state.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
@@ -527,6 +528,7 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 	view.SetSnippetResolver(snippetResolverFor(state, templates, access))
 	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))
 	view.SetTranslationRecorder(state.Settings.RecordTranslation)
+	view.SetImageRegionSupport(service.ImageRegionSupport(state, state.Config.SessionSecret, ""))
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
 		if state.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")

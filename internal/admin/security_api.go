@@ -70,6 +70,37 @@ func registerSecurityRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/auth/me/passkeys", apiMePasskeys(state))
 	api.Delete("/auth/me/passkeys/{id}", apiWithCSRF(state, apiDeletePasskey(state)))
 	api.Post("/auth/me/twofa-email", apiWithCSRF(state, apiSetEmailTwoFA(state)))
+	api.Post("/auth/me/reauth", apiWithCSRF(state, apiReauth(state)))
+}
+
+// apiReauth is the step-up confirmation behind reauth_required: the
+// signed-in user re-enters the password and the session's auth time
+// is renewed, so security changes (disable the email code, change the
+// email, manage passkeys) work again for recentAuthWindow.
+func apiReauth(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, _, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		var request struct {
+			Password string `json:"password"`
+		}
+		if err := decodeJSON(r, &request); err != nil {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		if err := state.Auth.ConfirmOwnPassword(r.Context(), userID, request.Password); err != nil {
+			if errors.Is(err, service.ErrInvalidCredentials) || errors.As(err, new(*service.RateLockedError)) {
+				writeAPIError(w, http.StatusBadRequest, "invalid_credentials", "Ungültige Zugangsdaten.", nil)
+				return
+			}
+			respondError(w, r, err)
+			return
+		}
+		state.Sessions.Put(r.Context(), sessionAuthTime, time.Now().Unix())
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // completeLogin issues the session for a fully verified user (shared
