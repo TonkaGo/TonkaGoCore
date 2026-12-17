@@ -85,6 +85,12 @@ func TestNewsletterConsentLifecycle(t *testing.T) {
 	if rows.Err() != nil || strings.Join(events, ",") != "requested,confirmed,unsubscribed" {
 		t.Fatalf("events: %v, %v", events, rows.Err())
 	}
+	if again, created, err := consents.Request(ctx, 1, email, "Receive updates again"); err != nil || created || again != "" {
+		t.Fatalf("cooldown: a new mail right after the last change: created=%v error=%v", created, err)
+	}
+	if _, err := db.Pool.Exec(ctx, "UPDATE newsletter_consents SET updated_at = now() - interval '16 minutes' WHERE site_id = $1 AND email = $2", 1, "subscriber@example.test"); err != nil {
+		t.Fatal(err)
+	}
 	next, created, err := consents.Request(ctx, 1, email, "Receive updates again")
 	if err != nil || !created || next == token {
 		t.Fatalf("resubscribe: %v, %v", created, err)
