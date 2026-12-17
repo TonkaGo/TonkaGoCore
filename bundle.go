@@ -1,6 +1,7 @@
 package tonkago
 
 import (
+	"fmt"
 	"html/template"
 	"net/http"
 
@@ -96,6 +97,10 @@ type runOptions struct {
 	hooks         []HookRegistration
 	templateFuncs template.FuncMap
 	scheduler     *jobs.Scheduler
+	brickActions  map[string]site.BrickAction
+	// errs collects option errors (e.g. a malformed action
+	// controller); Run reports them before any command runs.
+	errs []error
 }
 
 // RunOption configures the public TonkaGo CLI host.
@@ -192,6 +197,54 @@ func WithSiteDocumentFormController(siteKey, template string, controller site.Do
 func WithControllers(registrations []site.Registration) RunOption {
 	return func(options *runOptions) {
 		options.controllers = append(options.controllers, registrations...)
+	}
+}
+
+// WithActions registers action controllers (site.Actions): structs
+// whose methods are page actions (func(c *site.Context) error) and
+// form actions (func(c *site.FormContext) error, named <Action>Submit).
+// A malformed controller stops the start with an error.
+//
+//	tonkago.Run(args, os.Stdout, tonkago.WithActions(controllers.News{}, controllers.Contact{}))
+func WithActions(controllers ...any) RunOption {
+	return func(options *runOptions) {
+		registrations, err := site.Actions(controllers...)
+		if err != nil {
+			options.errs = append(options.errs, err)
+			return
+		}
+		options.controllers = append(options.controllers, registrations...)
+	}
+}
+
+// WithBrickAction registers Go logic for one brick type: it runs
+// before the brick template and its values arrive there as .Action.
+func WithBrickAction(brickKey string, action site.BrickAction) RunOption {
+	return func(options *runOptions) {
+		if brickKey == "" || action == nil {
+			options.errs = append(options.errs, fmt.Errorf("WithBrickAction needs a brick key and an action"))
+			return
+		}
+		if options.brickActions == nil {
+			options.brickActions = map[string]site.BrickAction{}
+		}
+		if _, exists := options.brickActions[brickKey]; exists {
+			options.errs = append(options.errs, fmt.Errorf("duplicate brick action for %q", brickKey))
+			return
+		}
+		options.brickActions[brickKey] = action
+	}
+}
+
+// WithSiteActions is WithActions scoped to one site key.
+func WithSiteActions(siteKey string, controllers ...any) RunOption {
+	return func(options *runOptions) {
+		registrations, err := site.Actions(controllers...)
+		if err != nil {
+			options.errs = append(options.errs, err)
+			return
+		}
+		WithSiteControllers(siteKey, registrations)(options)
 	}
 }
 

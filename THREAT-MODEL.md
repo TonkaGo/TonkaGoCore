@@ -248,8 +248,11 @@ test fixtures, `docs/`.
     permissions. Enforced: `internal/admin/router.go` `Router` (protected
     handler).
   - I28 Bundles reach the host only through the rights-scoped `bundle.Host`
-    interface (no `*AppState`); `Access.UserID == 0` marks system actions.
-    Enforced: `bundle/bundle.go` `Host`.
+    interface (no `*AppState`). `bundle.Access` is opaque: bundles obtain it
+    only via `AccessFromRequest`, `UserAccess` (current rights of an
+    existing, active user) or `SystemAccess(reason)` (logged per write);
+    a zero value is rejected. Enforced: `internal/bundleaccess`,
+    `bundle/bundle.go` `Host`, `bundlehost.go`.
   - I29 Plugin HTML is framed same-origin only; generated integration JS is
     served by the host, never by bundle handler code. Enforced:
     `internal/admin/router.go` (CSP `frame-ancestors 'self'`,
@@ -257,6 +260,22 @@ test fixtures, `docs/`.
   - I30 Brick field manifests are validated at load; unknown field types
     are skipped, disk bricks override bundle bricks by key only. Enforced:
     `internal/editables/editables.go` `LoadAreaBricks`.
+  - I31 Site forms (`site/form`) validate every field server-side against
+    the Go definition (allowed choices only, one value per field, no
+    control characters, length limits); the browser check is advisory.
+    Bot checks run before any processing: honeypot (silent fake success),
+    time trap from the signed CSRF token, optional JS token and captcha
+    verified server-side (fail closed when required but unconfigured).
+    Redirects are local only; mail recipients from fields must be email
+    fields. Enforced: `site/form/validate.go`, `site/forms.go` `Handle`,
+    `internal/web/forms_guard.go`, `internal/service/captcha.go`.
+  - I32 Form uploads are allowlisted by extension *and* content (signature
+    sniffing, UTF-8 text check, image header decode with pixel cap; no SVG
+    or HTML), size/count-limited per field and per request, renamed to safe
+    names and stored as private system assets. Mail placeholders are
+    HTML-escaped and header values stripped of CR/LF. Enforced:
+    `site/form/files.go`, `internal/service/assets.go` `UploadSystem`,
+    `internal/service/mail_placeholders.go`, `internal/mail/mail.go`.
 - sinks: in-process code execution, database via Host, mail via Host,
   public routes registered by bundles.
 

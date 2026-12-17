@@ -163,7 +163,77 @@ func brickStorageMarker(rendered template.HTML, storage string, editmode bool) t
 
 // Area renders one brick area (areablock): editmode wraps it in the
 // tonkago-area marker with per-brick markers, public renders plain HTML.
-func (v *DocumentView) area(name string) (template.HTML, error) {
+// areaOptions are the template options of one area.
+type areaOptions struct {
+	allowed map[string]bool
+	order   []string
+	limit   int
+	label   string
+}
+
+func parseAreaOptions(options []Options) areaOptions {
+	parsed := areaOptions{}
+	for _, set := range options {
+		for key, value := range set {
+			switch strings.ToLower(key) {
+			case "allowed", "bricks":
+				var keys []string
+				switch typed := value.(type) {
+				case string:
+					keys = strings.Split(typed, ",")
+				case []string:
+					keys = typed
+				case []any:
+					for _, item := range typed {
+						if text, ok := item.(string); ok {
+							keys = append(keys, text)
+						}
+					}
+				}
+				for _, brickKey := range keys {
+					brickKey = strings.TrimSpace(brickKey)
+					if brickKey == "" {
+						continue
+					}
+					if parsed.allowed == nil {
+						parsed.allowed = map[string]bool{}
+					}
+					if !parsed.allowed[brickKey] {
+						parsed.allowed[brickKey] = true
+						parsed.order = append(parsed.order, brickKey)
+					}
+				}
+			case "limit", "max":
+				switch typed := value.(type) {
+				case int:
+					parsed.limit = typed
+				case int64:
+					parsed.limit = int(typed)
+				case float64:
+					parsed.limit = int(typed)
+				case string:
+					if n, err := strconv.Atoi(strings.TrimSpace(typed)); err == nil {
+						parsed.limit = n
+					}
+				}
+				if parsed.limit < 0 {
+					parsed.limit = 0
+				}
+			case "label":
+				parsed.label = optionText(value)
+			}
+		}
+	}
+	return parsed
+}
+
+// accepts reports whether the area takes a brick of the type.
+func (o areaOptions) accepts(brickType string) bool {
+	return o.allowed == nil || o.allowed[brickType]
+}
+
+func (v *DocumentView) area(name string, options ...Options) (template.HTML, error) {
+	config := parseAreaOptions(options)
 	editable, ok := v.editables["areas:"+name]
 	if !ok {
 		editable = core.DocumentEditable{Name: "areas:" + name, Type: "block"}
@@ -183,21 +253,49 @@ func (v *DocumentView) area(name string) (template.HTML, error) {
 	}
 	var builder strings.Builder
 	if v.editmode {
-		builder.WriteString(`<div class="tonkago-area" data-area="` + template.HTMLEscapeString(name) + `">`)
+		// The editor reads the options from these attributes: the
+		// palette offers only allowed bricks, adding stops at the limit.
+		builder.WriteString(`<div class="tonkago-area" data-area="` + template.HTMLEscapeString(name) + `"`)
+		if config.allowed != nil {
+			builder.WriteString(` data-area-allowed="` + template.HTMLEscapeString(strings.Join(config.order, ",")) + `"`)
+		}
+		if config.limit > 0 {
+			builder.WriteString(` data-area-limit="` + strconv.Itoa(config.limit) + `"`)
+		}
+		if config.label != "" {
+			builder.WriteString(` data-area-label="` + template.HTMLEscapeString(config.label) + `"`)
+		}
+		builder.WriteString(`>`)
 	}
 	if len(content.Bricks) == 0 && v.editmode {
 		builder.WriteString(`<p class="tonkago-empty">Leer — im Studio Bricks hinzufügen.</p>`)
 	}
 	shown := 0
+	placed := 0
 	for _, brick := range content.Bricks {
 		brickType, _ := brick["type"].(string)
 		data, _ := brick["data"].(map[string]any)
+		// Template options are enforced on output too: bricks the area
+		// no longer accepts (template changed, API writes) and bricks
+		// beyond the limit are hidden from readers; the editor keeps
+		// them (its brick list maps by position) but marks them.
+		rejected := !config.accepts(brickType) || (config.limit > 0 && placed >= config.limit)
+		if rejected && !v.editmode {
+			continue
+		}
+		if !rejected {
+			placed++
+		}
 		rendered, err := v.brick(brickType, data)
 		if err != nil {
 			return "", err
 		}
 		if v.editmode {
-			builder.WriteString(`<div class="tonkago-brick" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
+			class := "tonkago-brick"
+			if rejected {
+				class += " tonkago-brick-rejected"
+			}
+			builder.WriteString(`<div class="` + class + `" data-brick-type="` + template.HTMLEscapeString(brickType) + `">`)
 			builder.WriteString(string(rendered))
 			builder.WriteString(`</div>`)
 			continue
@@ -301,6 +399,19 @@ func (v *DocumentView) brick(brickType string, source map[string]any) (template.
 		}
 		data["asset_urls"] = urls
 		data["asset_ids_csv"] = strings.Join(ids, ",")
+	}
+	// Project brick action (Go logic before the template, exposed as
+	// .Action): gets a copy of the brick values.
+	if action := v.bricks.Action(brickType); action != nil {
+		values := make(map[string]any, len(sourceData))
+		for key, value := range sourceData {
+			values[key] = value
+		}
+		extra, err := action(v.ctx, brickType, values, v.editmode)
+		if err != nil {
+			return "", fmt.Errorf("brick action %s: %w", brickType, err)
+		}
+		data["Action"] = extra
 	}
 	rendered, err := v.bricks.RenderBrick(brickType, data, v.editmode)
 	if err != nil {

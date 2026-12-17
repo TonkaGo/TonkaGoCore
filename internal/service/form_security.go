@@ -177,3 +177,30 @@ func FormClientIP(remote string, forwarded []string, trusted []netip.Prefix) (ne
 	}
 	return current, nil
 }
+
+// TokenIssued returns the signing time of a form token (the time the
+// form was shown; time trap). Only call it for verified tokens.
+func TokenIssued(token string) (time.Time, bool) {
+	timestamp, _, ok := strings.Cut(token, ".")
+	if !ok {
+		return time.Time{}, false
+	}
+	issued, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(issued, 0), true
+}
+
+// HoneypotName is the per-form name of the trap field: stable for the
+// installation, different per form, not guessable across sites.
+func (s *FormSecurity) HoneypotName(form string) string {
+	return "website_" + s.sign("form-honeypot", form)[:8]
+}
+
+// JSToken is the value the form script copies into _js; it is bound to
+// the form and the token time, so it cannot be replayed elsewhere.
+func (s *FormSecurity) JSToken(form, token string) string {
+	timestamp, _, _ := strings.Cut(token, ".")
+	return s.sign("form-js", form, timestamp)[:24]
+}

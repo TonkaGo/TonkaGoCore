@@ -1,0 +1,55 @@
+/* TonkaGo forms: neutral default styles. Theme them with the custom
+   properties below or skip the file with Definition.Unstyled(). */
+.tonkago-form {
+  --tf-gap: 1rem;
+  --tf-radius: .4rem;
+  --tf-border: #c9c5bf;
+  --tf-focus: #2f6feb;
+  --tf-error: #b42318;
+  --tf-success: #1a7f37;
+  --tf-muted: #6b665f;
+  display: grid;
+  gap: var(--tf-gap);
+  max-width: 40rem;
+}
+.tonkago-form-field { display: grid; gap: .35rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.tonkago-form-field > label,
+.tonkago-form-field > legend { font-weight: 600; padding: 0; }
+.tonkago-form-required { color: var(--tf-error); margin-left: .15em; }
+.tonkago-form input:not([type=checkbox]):not([type=radio]),
+.tonkago-form select,
+.tonkago-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: .55rem .7rem;
+  border: 1px solid var(--tf-border);
+  border-radius: var(--tf-radius);
+  font: inherit;
+  background: #fff;
+  color: inherit;
+}
+.tonkago-form textarea { resize: vertical; min-height: 8rem; }
+.tonkago-form input:focus-visible,
+.tonkago-form select:focus-visible,
+.tonkago-form textarea:focus-visible { outline: 2px solid var(--tf-focus); outline-offset: 1px; border-color: var(--tf-focus); }
+.tonkago-form-check { display: flex; gap: .5rem; align-items: flex-start; font-weight: 400; }
+.tonkago-form-check input { margin-top: .2rem; }
+.tonkago-form-help { margin: 0; font-size: .875em; color: var(--tf-muted); }
+.tonkago-form-error { margin: 0; font-size: .875em; color: var(--tf-error); }
+.tonkago-form-field.is-invalid input:not([type=checkbox]):not([type=radio]),
+.tonkago-form-field.is-invalid select,
+.tonkago-form-field.is-invalid textarea { border-color: var(--tf-error); }
+.tonkago-form-alert { margin: 0; padding: .6rem .8rem; border-radius: var(--tf-radius); background: #fdecea; color: var(--tf-error); }
+.tonkago-form-flash { margin: 0; padding: .6rem .8rem; border-radius: var(--tf-radius); background: #e7f5ea; color: var(--tf-success); }
+.tonkago-form-submit {
+  padding: .65rem 1.3rem;
+  border: 0;
+  border-radius: var(--tf-radius);
+  background: #222;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tonkago-form-submit:disabled { opacity: .6; cursor: progress; }
+.tonkago-form-captcha { min-height: 65px; }

@@ -1,0 +1,96 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"html/template"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestApplyPlaceholders(t *testing.T) {
+	data := map[string]any{
+		"name":       "<b>Ada</b>",
+		"loop":       "{{ name }}",
+		"all_fields": template.HTML("<table></table>"),
+		"multi":      "a\nb",
+	}
+	body := ApplyPlaceholders("<p>Hallo {{ name }} {{loop}} {{ all_fields }} {{ missing }} {{multi}}</p>", data, true)
+	want := "<p>Hallo &lt;b&gt;Ada&lt;/b&gt; {{ name }} <table></table>  a<br>b</p>"
+	if body != want {
+		t.Fatalf("body = %q", body)
+	}
+	if subject := ApplyPlaceholders("Anfrage von {{ multi }} {{ all_fields }}", data, false); subject != "Anfrage von a b " {
+		t.Fatalf("subject = %q", subject)
+	}
+	if untouched := ApplyPlaceholders("{{ name }}", nil, true); untouched != "{{ name }}" {
+		t.Fatal("placeholders replaced without data")
+	}
+}
+
+func TestFormSecurityHelpers(t *testing.T) {
+	security, err := NewFormSecurity(strings.Repeat("s", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if security.HoneypotName("contact") == security.HoneypotName("newsletter") {
+		t.Fatal("honeypot name not per form")
+	}
+	_, token, err := security.IssueToken("", "example.com", 1, time.Unix(1_700_000_000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	issued, ok := TokenIssued(token)
+	if !ok || issued.Unix() != 1_700_000_000 {
+		t.Fatalf("issued = %v %v", issued, ok)
+	}
+	if security.JSToken("contact", token) == security.JSToken("other", token) {
+		t.Fatal("js token not per form")
+	}
+}
+
+func TestCaptchaVerify(t *testing.T) {
+	answer := map[string]any{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		if r.PostForm.Get("secret") != "secret" || r.PostForm.Get("response") != "token" || r.PostForm.Get("remoteip") != "203.0.113.5" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(answer)
+	}))
+	defer server.Close()
+	captcha := NewCaptcha(CaptchaConfig{Provider: "recaptcha-v3", SiteKey: "site", Secret: "secret", MinScore: 0.6})
+	captcha.verifyURL = server.URL
+	verify := func() error {
+		return captcha.Verify(context.Background(), "token", "203.0.113.5", "www.example.com:443", "contact")
+	}
+	answer = map[string]any{"success": true, "score": 0.9, "action": "contact", "hostname": "www.example.com"}
+	if err := verify(); err != nil {
+		t.Fatalf("valid token refused: %v", err)
+	}
+	for name, bad := range map[string]map[string]any{
+		"failure":  {"success": false},
+		"score":    {"success": true, "score": 0.3, "action": "contact", "hostname": "www.example.com"},
+		"action":   {"success": true, "score": 0.9, "action": "login", "hostname": "www.example.com"},
+		"hostname": {"success": true, "score": 0.9, "action": "contact", "hostname": "evil.example"},
+		"no score": {"success": true, "action": "contact", "hostname": "www.example.com"},
+	} {
+		answer = bad
+		if verify() == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if err := captcha.Verify(context.Background(), "", "", "", "contact"); err == nil {
+		t.Error("empty token accepted")
+	}
+	if NewCaptcha(CaptchaConfig{Provider: "turnstile", SiteKey: "k"}) != nil {
+		t.Error("captcha without secret configured")
+	}
+	if widget := NewCaptcha(CaptchaConfig{Provider: "turnstile", SiteKey: "k", Secret: "s"}).Widget(); widget.ResponseField != "cf-turnstile-response" {
+		t.Errorf("widget = %+v", widget)
+	}
+}

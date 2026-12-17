@@ -14,6 +14,53 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Studio-Fixes (2026-12-17):** Rollen: Liste/Tab-Titel nach dem
+  Speichern neu geladen (Umbenennung war erst nach Reload sichtbar).
+  Benutzer: Admin kann die 2FA anderer Benutzer zurücksetzen
+  (`SecurityService.ResetSecondFactor`, `GET /users/{id}/twofa`,
+  `POST /users/{id}/twofa/reset`, Step-up, Log). Dokumentbaum:
+  Create-Menüs übersetzt (`tree.kind_*`), dazu Tab "Versionen" und
+  Element-Tab-Titel.
+- **Formular-Builder (2026-12-17):** neues Paket `site/form`
+  (Definition im Controller, Server- und Browser-Validierung, Rendering
+  `.Form.Render/Start/Field/Submit/End`, eingebaute Meldungen
+  de/en/fr/it/es, Übersetzungsschlüssel überall). `site/forms.go`:
+  `Context.Form`, `FormContext.Handle`, mit Objekt anlegen/aktualisieren,
+  Mails per Dokumentpfad mit `{{ platzhalter }}`, Reply-To und
+  Anhängen, Hooks. Uploads mit Inhaltsprüfung, gespeichert als private
+  System-Assets (`AssetService.UploadSystem`). Bot-Schutz
+  (`internal/web/forms_guard.go`): Honeypot, Zeitfalle, JS-Token,
+  Captcha (`internal/service/captcha.go`, reCAPTCHA v2/v3, Turnstile,
+  hCaptcha), Link-Grenze, Wortsperre. Mail: multipart/mixed
+  (`internal/mail`). Studio-Wysiwyg: Button „Platzhalter“ in
+  E-Mail-Dokumenten. Doku `docs/forms.md`, THREAT-MODEL I31/I32,
+  Env `TONKAGO_CAPTCHA_*`, `TONKAGO_FORM_UPLOAD_MAX_MB`. Demo:
+  Kontaktformular mit allen Optionen. Studio-Generator: später als
+  Bundle.
+- **Core-Review-Umsetzung (2026-12-17):** (1) `bundle.Access` ist
+  opak (`internal/bundleaccess`; nur `AccessFromRequest`, `UserAccess`,
+  `SystemAccess(reason)`; Systemschreibvorgänge geloggt, Host pro
+  Bundle via `forBundle`); TonkaGoAI-Automationen laufen mit den
+  Rechten des Besitzers (`owner_user_id`, Migration 910004).
+  (2) Bundle-Migrationen in `goose_bundle_<key>`
+  (`internal/store/migrator_bundle.go`, übernimmt Altversionen aus
+  `goose_db_version`); Host-API um `ListDocuments`,
+  `DocumentEditables`, `GetAsset`, `Languages`, `DB()` erweitert,
+  TonkaGoAI ohne eigenen Pool. (3) Action-Controller `site.Actions`
+  mit `site.Context`/`FormContext`/`Response` (Redirect, 404, Status,
+  Header, View/Layout) und `DocumentInfo` inkl. Properties;
+  `tonkago.WithActions`/`WithSiteActions`; Demo + Skeleton ohne
+  `sitekit`. (4) Area-Optionen `allowed`/`limit`/`label` (Render +
+  Studio-Palette/Editor), Seitenlayout per
+  `{{ define "extends" }}`. (5) Brick-Manifest `icon`, `category`,
+  `translations` (Lokalisierung nach Nutzersprache), Brick-CSS/JS
+  automatisch über `LayoutStyles`/`LayoutScripts`,
+  `tonkago.WithBrickAction`; Starter-Bricks überarbeitet (Grid mit
+  echten Spalten, CSS-Dateien, `richtext` als veraltet markiert).
+  Doku: `docs/controllers.md`. Offen: Controller-Registrierung
+  schaltet den SSR-Cache weiterhin site-weit ab;
+  `internal/web/router.go` (~1500 Zeilen) aufteilen; verschachtelte
+  Areas in Bricks.
 - **Sicherheits-Review-Umsetzung (diese Sitzung):** Die gemeldeten
   Findings sind umgesetzt — Zeitpläne verlangen jetzt die
   aktionsspezifische Rolle (Publish/Delete statt Save), prüfen sie

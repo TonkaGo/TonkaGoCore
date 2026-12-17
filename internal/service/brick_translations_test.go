@@ -20,7 +20,7 @@ func TestLocalizeBricksPreservesRegistryAndOptionValues(t *testing.T) {
 		{Domain: "studio", Key: "brick.gallery.fields.images.label", Text: "Bilder"},
 		{Domain: "studio", Key: "brick.gallery.settings.color.options.a%2Eb.label", Text: "Hell"},
 	}
-	got := LocalizeBricks(bricks, rows)[0]
+	got := LocalizeBricks(bricks, rows, "de")[0]
 	if got.Label != "Galerie" || got.Description != "Description" || got.Fields[0].Label != "Bilder" ||
 		got.Settings[0].Options[0].Label != "Hell" || got.Settings[0].Options[0].Value != "a.b" {
 		t.Fatalf("localized brick = %+v", got)
@@ -45,5 +45,26 @@ func TestBrickTranslationKeysEscapeSeparators(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("keys = %#v", got)
+	}
+}
+
+func TestLocalizeBricksManifestTranslations(t *testing.T) {
+	bricks := []core.BrickType{{
+		Key: "headline", Label: "Headline", Description: "Section heading",
+		Fields: []core.BrickField{{Name: "text", Label: "Text"}},
+		Translations: map[string]map[string]string{
+			"de": {"label": "Überschrift", "fields.text.label": "Titel"},
+		},
+	}}
+	got := LocalizeBricks(bricks, nil, "de-CH")[0]
+	if got.Label != "Überschrift" || got.Fields[0].Label != "Titel" || got.Description != "Section heading" {
+		t.Fatalf("manifest translation not used: %+v", got)
+	}
+	edited := []core.Translation{{Domain: "studio", Key: "brick.headline.label", Text: "Zwischentitel"}}
+	if got := LocalizeBricks(bricks, edited, "de")[0]; got.Label != "Zwischentitel" {
+		t.Fatalf("edited row must win: %q", got.Label)
+	}
+	if got := LocalizeBricks(bricks, nil, "fr")[0]; got.Label != "Headline" {
+		t.Fatalf("base text expected: %q", got.Label)
 	}
 }

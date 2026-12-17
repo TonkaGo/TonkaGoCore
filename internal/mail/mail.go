@@ -5,6 +5,7 @@ package mail
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"encoding/base64"
 	"errors"
@@ -13,9 +14,17 @@ import (
 	"net"
 	"net/smtp"
 	"net/textproto"
+	"strconv"
 	"strings"
 	"time"
 )
+
+// Attachment is one file sent with a message.
+type Attachment struct {
+	Filename    string
+	ContentType string
+	Data        []byte
+}
 
 // Message is one outgoing email.
 type Message struct {
@@ -27,6 +36,8 @@ type Message struct {
 	ReplyTo  []string
 	Subject  string
 	HTMLBody string
+	// Attachments are added as multipart/mixed parts.
+	Attachments []Attachment
 	// SkipTLS turns STARTTLS off for hosts without certificate support
 	// (local mailcatcher setups).
 	SkipTLS bool
@@ -149,7 +160,8 @@ func (smtpSender) Send(ctx context.Context, config Config, message Message) erro
 }
 
 // renderRFC822 builds the wire format: UTF-8 headers with encoded
-// subject, multipart alternative plain/HTML.
+// subject, base64 HTML body; with attachments a multipart/mixed
+// message whose first part is the HTML body.
 func renderRFC822(message Message) []byte {
 	var out strings.Builder
 	from := encodeHeaderWord(message.From)
@@ -160,16 +172,66 @@ func renderRFC822(message Message) []byte {
 	}
 	out.WriteString("Subject: " + encodeHeaderWord(message.Subject) + "\r\n")
 	out.WriteString("MIME-Version: 1.0\r\n")
-	out.WriteString("Content-Type: text/html; charset=\"utf-8\"\r\n")
-	out.WriteString("Content-Transfer-Encoding: base64\r\n")
+	if len(message.Attachments) == 0 {
+		out.WriteString("Content-Type: text/html; charset=\"utf-8\"\r\n")
+		out.WriteString("Content-Transfer-Encoding: base64\r\n")
+		out.WriteString("\r\n")
+		writeBase64(&out, []byte(message.HTMLBody))
+		return []byte(out.String())
+	}
+	boundary := "tonkago-" + randomBoundary()
+	out.WriteString("Content-Type: multipart/mixed; boundary=\"" + boundary + "\"\r\n")
 	out.WriteString("\r\n")
-	encoded := base64.StdEncoding.EncodeToString([]byte(message.HTMLBody))
+	out.WriteString("--" + boundary + "\r\n")
+	out.WriteString("Content-Type: text/html; charset=\"utf-8\"\r\n")
+	out.WriteString("Content-Transfer-Encoding: base64\r\n\r\n")
+	writeBase64(&out, []byte(message.HTMLBody))
+	for _, attachment := range message.Attachments {
+		contentType := attachment.ContentType
+		if contentType == "" || strings.ContainsAny(contentType, "\r\n\";") {
+			contentType = "application/octet-stream"
+		}
+		name := attachmentName(attachment.Filename)
+		out.WriteString("--" + boundary + "\r\n")
+		out.WriteString("Content-Type: " + contentType + "; name=\"" + name + "\"\r\n")
+		out.WriteString("Content-Disposition: attachment; filename=\"" + name + "\"\r\n")
+		out.WriteString("Content-Transfer-Encoding: base64\r\n\r\n")
+		writeBase64(&out, attachment.Data)
+	}
+	out.WriteString("--" + boundary + "--\r\n")
+	return []byte(out.String())
+}
+
+func writeBase64(out *strings.Builder, data []byte) {
+	encoded := base64.StdEncoding.EncodeToString(data)
 	for len(encoded) > 76 {
 		out.WriteString(encoded[:76] + "\r\n")
 		encoded = encoded[76:]
 	}
 	out.WriteString(encoded + "\r\n")
-	return []byte(out.String())
+}
+
+func randomBoundary() string {
+	random := make([]byte, 18)
+	if _, err := rand.Read(random); err != nil {
+		return strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+	return base64.RawURLEncoding.EncodeToString(random)
+}
+
+// attachmentName keeps a header-safe filename (RFC 2047 for non-ASCII,
+// no quotes or line breaks).
+func attachmentName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 || r == '"' || r == '\\' {
+			return -1
+		}
+		return r
+	}, name)
+	if name == "" {
+		name = "attachment"
+	}
+	return encodeHeaderWord(name)
 }
 
 // encodeHeaderWord encodes non-ASCII header content (RFC 2047).

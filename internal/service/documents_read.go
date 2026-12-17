@@ -75,6 +75,30 @@ func (s *DocumentService) Grid(ctx context.Context, access core.UserAccess, term
 	return DocumentGrid{Items: items, Page: page, PerPage: perPage, Total: int64(total), Pages: pages}, nil
 }
 
+// EachVisible streams every document the caller may view, ordered by
+// path, in bounded batches (search term and type filter as in Grid).
+// fn returns false to stop early. Used by the bundle host listing.
+func (s *DocumentService) EachVisible(ctx context.Context, access core.UserAccess, term, typeFilter string, fn func(core.Document) bool) error {
+	const batchSize = 500
+	for offset := int32(0); ; offset += batchSize {
+		matched, err := s.documents.SearchGrid(ctx, term, typeFilter, batchSize, offset)
+		if err != nil {
+			return err
+		}
+		for _, item := range matched {
+			if !access.Allows(core.ElementDocument, item.Path, core.RightView) {
+				continue
+			}
+			if !fn(item) {
+				return nil
+			}
+		}
+		if len(matched) < batchSize {
+			return nil
+		}
+	}
+}
+
 // ListRoots returns the root documents.
 func (s *DocumentService) ListRoots(ctx context.Context, access core.UserAccess) ([]core.Document, error) {
 	if err := requireRight(access, core.ElementDocument, "/", core.RightList); err != nil {

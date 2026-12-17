@@ -75,21 +75,37 @@ func BrickTranslationRows(bricks []core.BrickType) ([]core.Translation, error) {
 }
 
 // LocalizeBricks returns independent copies with translated manifest labels.
-func LocalizeBricks(bricks []core.BrickType, rows []core.Translation) []core.BrickType {
+// LocalizeBricks resolves the brick texts for one studio language:
+// an edited translation row wins, then the manifest's own translation
+// for the language (or its base language, de-CH → de), then the
+// manifest's English base text.
+func LocalizeBricks(bricks []core.BrickType, rows []core.Translation, language string) []core.BrickType {
+	language = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(language), "_", "-"))
+	baseLanguage, _, _ := strings.Cut(language, "-")
 	messages := make(map[string]string)
 	for _, row := range rows {
 		if row.Domain == "studio" && row.Text != "" {
 			messages[row.Key] = row.Text
 		}
 	}
-	translated := func(fallback string, parts ...string) string {
-		if text := messages[brickTranslationKey(parts...)]; text != "" {
-			return text
-		}
-		return fallback
-	}
 	result := make([]core.BrickType, len(bricks))
 	for i, brick := range bricks {
+		own := brick.Translations[language]
+		if own == nil {
+			own = brick.Translations[baseLanguage]
+		}
+		translated := func(fallback string, parts ...string) string {
+			if text := messages[brickTranslationKey(parts...)]; text != "" {
+				return text
+			}
+			// parts = brick, <key>, <relative key parts…>
+			if len(parts) > 2 {
+				if text := own[strings.Join(parts[2:], ".")]; text != "" {
+					return text
+				}
+			}
+			return fallback
+		}
 		result[i] = brick
 		result[i].Label = translated(brick.Label, "brick", brick.Key, "label")
 		result[i].Description = translated(brick.Description, "brick", brick.Key, "description")

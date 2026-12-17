@@ -579,6 +579,12 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, path)
 	}
 
+	return s.storeUpload(ctx, parentID, path, filename, content, &userID, userID)
+}
+
+// storeUpload runs the content checks, stores the file and creates the
+// asset with its first version (createdBy nil = system).
+func (s *AssetService) storeUpload(ctx context.Context, parentID *int64, path, filename string, content io.Reader, createdBy *int64, userID int64) (core.Asset, error) {
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, 0, path, userID); err != nil {
 		return core.Asset{}, err
 	}
@@ -616,12 +622,12 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 		Width:      width,
 		Height:     height,
 		Metadata:   json.RawMessage("{}"),
-		CreatedBy:  &userID,
+		CreatedBy:  createdBy,
 	})
 	if err != nil {
 		return core.Asset{}, err
 	}
-	if err := s.versions.InsertAssetVersion(ctx, asset.ID, 1, "upload", checksum, storageKey, size, width, height, &userID, asset.Metadata); err != nil {
+	if err := s.versions.InsertAssetVersion(ctx, asset.ID, 1, "upload", checksum, storageKey, size, width, height, createdBy, asset.Metadata); err != nil {
 		// No remnant: an asset row without its initial version is
 		// broken, so remove the just-created row again. The
 		// content-addressed blob stays (other assets may share the
@@ -632,6 +638,103 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 	s.emitEvent(events.Event{Type: events.TypeAssetUploaded, Kind: events.KindAsset, ID: asset.ID})
 	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, asset.ID, asset.Path, userID)
 	return asset, nil
+}
+
+// UploadSystem stores a site form upload with the system identity in
+// the folder path (missing folders are created) under a free
+// filename (name-2.pdf, …). The content passes the same checks as a
+// studio upload. Assets stay private until a published page uses them.
+func (s *AssetService) UploadSystem(ctx context.Context, folderPath, filename string, content io.Reader) (core.Asset, error) {
+	if err := validateFilename(filename); err != nil {
+		return core.Asset{}, err
+	}
+	if err := validateUploadExtension(filename); err != nil {
+		return core.Asset{}, err
+	}
+	folder, err := s.ensureSystemFolderPath(ctx, folderPath)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	parentID := &folder.ID
+	name, path, err := s.freeFilename(ctx, parentID, filename)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	return s.storeUpload(ctx, parentID, path, name, content, nil, 0)
+}
+
+// ensureSystemFolderPath resolves an absolute asset folder path,
+// creating missing levels with the system identity.
+func (s *AssetService) ensureSystemFolderPath(ctx context.Context, folderPath string) (core.Asset, error) {
+	trimmed := strings.Trim(strings.TrimSpace(folderPath), "/")
+	if !strings.HasPrefix(strings.TrimSpace(folderPath), "/") || trimmed == "" {
+		return core.Asset{}, fmt.Errorf("%w: asset folder path must be absolute", core.ErrInvalid)
+	}
+	var parentID *int64
+	var current core.Asset
+	for _, segment := range strings.Split(trimmed, "/") {
+		segment = strings.TrimSpace(segment)
+		if segment == "" {
+			continue
+		}
+		if err := validateFilename(segment); err != nil {
+			return core.Asset{}, err
+		}
+		path, _, err := s.buildPath(ctx, parentID, segment)
+		if err != nil {
+			return core.Asset{}, err
+		}
+		existing, err := s.assets.GetByPath(ctx, path)
+		if err != nil {
+			return core.Asset{}, err
+		}
+		if existing != nil {
+			if existing.Type != core.AssetTypeFolder {
+				return core.Asset{}, fmt.Errorf("%w: %q exists and is not a folder", core.ErrConflict, path)
+			}
+			current = *existing
+		} else {
+			if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, 0, path, 0); err != nil {
+				return core.Asset{}, err
+			}
+			created, err := s.assets.CreateFolder(ctx, core.NewAsset{ParentID: parentID, Filename: segment, Path: path, Type: core.AssetTypeFolder})
+			if err != nil {
+				return core.Asset{}, err
+			}
+			runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, created.ID, created.Path, 0)
+			current = created
+		}
+		id := current.ID
+		parentID = &id
+	}
+	return current, nil
+}
+
+// freeFilename appends -2, -3, … until the name is free in the folder.
+func (s *AssetService) freeFilename(ctx context.Context, parentID *int64, filename string) (string, string, error) {
+	ext := filenameExtension(filename)
+	base, suffix := filename, ""
+	if ext != "" {
+		base, suffix = strings.TrimSuffix(filename, "."+ext), "."+ext
+	}
+	for attempt := 1; attempt <= 200; attempt++ {
+		name := filename
+		if attempt > 1 {
+			name = fmt.Sprintf("%s-%d%s", base, attempt, suffix)
+		}
+		path, _, err := s.buildPath(ctx, parentID, name)
+		if err != nil {
+			return "", "", err
+		}
+		existing, err := s.assets.GetByPath(ctx, path)
+		if err != nil {
+			return "", "", err
+		}
+		if existing == nil {
+			return name, path, nil
+		}
+	}
+	return "", "", fmt.Errorf("%w: no free filename for %s", core.ErrConflict, filename)
 }
 
 // UpdateMetadata replaces the metadata of an asset and records a

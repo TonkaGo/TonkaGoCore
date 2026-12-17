@@ -123,3 +123,53 @@ func apiResetUserPassword(state *service.AppState) http.HandlerFunc {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
+
+// apiUserTwoFA reports a user's second factors (admin only; no
+// credential ids or secrets).
+func apiUserTwoFA(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		status, err := state.Security.SecondFactorStatusOf(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, status)
+	}
+}
+
+// apiResetUserTwoFA removes all second factors of another user (lost
+// device). Admin only, needs a recent sign-in of the admin (step-up),
+// never for the own account.
+func apiResetUserTwoFA(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins setzen die Zwei-Faktor-Anmeldung zurück.", nil)
+			return
+		}
+		if !requireRecentAuth(state, w, r) {
+			return
+		}
+		result, err := state.Security.ResetSecondFactor(r.Context(), access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	}
+}

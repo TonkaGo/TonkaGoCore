@@ -54,6 +54,20 @@ func (s LanguageSupport) Chain(language string) []string {
 	return chain
 }
 
+// Lookup returns the text of a key in a domain ("messages" when
+// empty) through the fallback chain; "" when missing.
+func (s LanguageSupport) Lookup(domain, key string) string {
+	if domain == "" {
+		domain = "messages"
+	}
+	for _, code := range s.Chain(s.Language) {
+		if text := s.DomainTexts[domain][code][key]; text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
 // SetLanguageSupport wires the language fallback and translation
 // resolution (optional; without it Translation.T resolves nothing and localized
 // object values render raw).

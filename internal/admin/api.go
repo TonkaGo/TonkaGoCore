@@ -335,6 +335,8 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	api.Post("/users", apiWithCSRF(state, apiCreateUser(state)))
 	api.Put("/users/{id}", apiWithCSRF(state, apiUpdateUser(state)))
 	api.Post("/users/{id}/password", apiWithCSRF(state, apiResetUserPassword(state)))
+	api.Get("/users/{id}/twofa", apiUserTwoFA(state))
+	api.Post("/users/{id}/twofa/reset", apiWithCSRF(state, apiResetUserTwoFA(state)))
 	api.Post("/languages", apiWithCSRF(state, apiCreateLanguage(state)))
 	api.Put("/languages/{code}", apiWithCSRF(state, apiUpdateLanguage(state)))
 	api.Delete("/languages/{code}", apiWithCSRF(state, apiDeleteLanguage(state)))

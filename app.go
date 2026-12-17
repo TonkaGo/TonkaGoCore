@@ -66,6 +66,9 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 	for _, option := range options {
 		option(runConfig)
 	}
+	if len(runConfig.errs) > 0 {
+		return errors.Join(runConfig.errs...)
+	}
 	command := "help"
 	if len(args) > 0 {
 		command = args[0]
@@ -82,7 +85,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		if err != nil {
 			return err
 		}
-		return serve(context.Background(), controllers, runConfig.hooks, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
+		return serve(context.Background(), controllers, runConfig.brickActions, runConfig.hooks, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
 	case "migrate":
 		if len(args) > 1 && args[1] == "status" {
 			return migrateStatus(context.Background(), stdout)
@@ -479,7 +482,7 @@ func migrateStatus(ctx context.Context, stdout io.Writer) error {
 	return nil
 }
 
-func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, brickActions map[string]site.BrickAction, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -521,14 +524,15 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	if err := store.Migrate(ctx, config.DatabaseURL, MigrationsFS); err != nil {
 		return fmt.Errorf("applying migrations: %w", err)
 	}
-	// Bundle migrations share the core version space; they run after
-	// the core set so a bundle can build on core tables.
+	// Bundle migrations run after the core set (a bundle can build on
+	// core tables), each with its own version table so versions never
+	// collide with the core or another bundle.
 	for _, bundleImpl := range bundles {
 		provider, ok := bundleImpl.(bundle.MigrationProvider)
 		if !ok {
 			continue
 		}
-		if err := store.Migrate(ctx, config.DatabaseURL, provider.Migrations()); err != nil {
+		if err := store.MigrateBundle(ctx, config.DatabaseURL, bundleImpl.Manifest().Key, provider.Migrations()); err != nil {
 			return fmt.Errorf("applying bundle migrations (%s): %w", bundleImpl.Manifest().Key, err)
 		}
 	}
@@ -550,6 +554,16 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	bricksRegistry, err := editables.LoadAreaBricks(config.BricksDir, collectBundleBricks(bundles)...)
 	if err != nil {
 		return fmt.Errorf("loading bricks: %w", err)
+	}
+	if len(brickActions) > 0 {
+		adapted := make(map[string]editables.BrickAction, len(brickActions))
+		for key, action := range brickActions {
+			action := action
+			adapted[key] = func(ctx context.Context, brickType string, data map[string]any, editmode bool) (map[string]any, error) {
+				return action(&site.BrickContext{Context: ctx, Type: brickType, Data: data, Editmode: editmode})
+			}
+		}
+		bricksRegistry.SetActions(adapted)
 	}
 	if len(bricksRegistry.Types()) == 0 {
 		slog.Warn("no bricks found \u2014 clone github.com/TonkaGo/TonkaGoBricks into TONKAGO_BRICKS_DIR or register a bundle with bricks",
@@ -962,10 +976,14 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 
 	// Bundle host: the public service surface bundles may call. Injected
 	// into HostAware bundles before any handler runs.
-	host := &bundleHost{objects: objects, classes: classes, mails: state.Mails, documents: documents, scheduler: scheduler, jobs: jobManager}
+	host := &bundleHost{
+		objects: objects, classes: classes, mails: state.Mails, documents: documents,
+		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: pool,
+		scheduler: scheduler, jobs: jobManager,
+	}
 	for _, bundleImpl := range bundles {
 		if aware, ok := bundleImpl.(bundle.HostAware); ok {
-			aware.BindHost(host)
+			aware.BindHost(host.forBundle(bundleImpl.Manifest().Key))
 		}
 	}
 	// Edit locks: one advisory lock per element; the loader resolves

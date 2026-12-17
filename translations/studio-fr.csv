@@ -1639,3 +1639,76 @@ studio;classes.icon_category_leisure;Nature et loisirs
 studio;classes.icon_no_results;Aucune icône trouvée.
 studio;classes.icon_more_results;{shown} sur {total} résultats – affinez la recherche
 studio;classes.icon_results;{total} résultats
+studio;documents.bricks_title;Blocs
+studio;documents.email_message;Message
+studio;documents.no_translations;Aucune traduction liée pour l’instant.
+studio;assets.download_quick;Téléchargement rapide
+studio;tags.assign_hint;Cochez les tags dans l’arbre à gauche. Les modifications sont enregistrées avec l’élément.
+studio;notes.type_content;Contenu
+studio;notes.type_seo;SEO
+studio;notes.type_warning;Avertissement
+studio;notes.type_notice;Remarque
+studio;notes.type_event;Événement
+studio;notes.filter_all;Toutes
+studio;notes.delete_confirm;Supprimer la note « {title} » ?
+studio;notes.submit_hint;Ctrl+Entrée enregistre
+studio;notes.empty_hint;Consignez accords, conseils SEO ou événements pour cet élément.
+studio;schedule.tab_pending;Planifiées
+studio;schedule.new_task;Planifier une action
+studio;schedule.empty_hint;Planifiez la publication, le retrait ou la suppression à une date précise.
+studio;schedule.status_new;Nouveau
+studio;schedule.status_changed;Modifié
+studio;schedule.overdue;échue
+studio;schedule.planned_for;Planifiée pour {time}
+studio;schedule.done_at;exécutée {time}
+studio;common.move_up;Monter
+studio;common.move_down;Descendre
+studio;selectoptions.duplicate_value;Cette valeur apparaît plusieurs fois.
+studio;languages.status_title;Statut
+studio;languages.name_hint;Nom affiché dans le studio et les sélecteurs de langue.
+studio;languages.active_hint;Les langues inactives sont masquées dans l’éditeur et sur le site.
+studio;languages.default_hint;Utilisée lorsqu’aucune autre langue ne correspond.
+studio;languages.mandatory_hint;Les champs obligatoires des objets doivent être remplis dans cette langue.
+studio;folder.items_count;{count} éléments
+studio;folder.filter_placeholder;Filtrer ce dossier …
+studio;folder.view;Affichage
+studio;folder.view_tiles;Vignettes
+studio;folder.view_list;Liste
+studio;folder.no_match;Aucun élément ne correspond au filtre.
+studio;folder.details;Détails
+studio;folder.unpublished;Brouillon
+studio;folder.document_type_document;Page
+studio;folder.document_type_folder;Dossier
+studio;folder.document_type_link;Lien
+studio;folder.document_type_snippet;Extrait
+studio;folder.document_type_email;E-mail
+studio;folder.asset_type_folder;Dossier
+studio;folder.asset_type_image;Image
+studio;folder.asset_type_video;Vidéo
+studio;folder.asset_type_audio;Audio
+studio;folder.asset_type_document;Document
+studio;common.reload_discard_confirm;Des modifications ne sont pas enregistrées. Recharger quand même et les abandonner ?
+studio;documents.area_brick_not_allowed;« {brick} » n'est pas autorisé dans la zone « {area} ».
+studio;documents.area_limit_reached;La zone « {area} » est pleine (max. {limit}).
+studio;documents.area_limit_hint;{placed} sur {limit} blocs placés.
+studio;documents.brick_category_text;Texte
+studio;documents.brick_category_media;Médias
+studio;documents.brick_category_layout;Mise en page
+studio;documents.brick_category_navigation;Navigation
+studio;documents.brick_category_form;Formulaires
+studio;documents.brick_category_commerce;Boutique
+studio;documents.brick_category_other;Autres
+studio;wysiwyg.placeholder_insert;Insérer un champ de fusion
+studio;wysiwyg.placeholder_prompt;Nom du champ (champ du formulaire, all_fields, date, page, form, object_id) :
+studio;wysiwyg.placeholder_invalid;Nom invalide : lettres, chiffres, _ . - (commencer par une lettre).
+studio;users.twofa;Authentification à deux facteurs
+studio;users.twofa_loading;Chargement du statut …
+studio;users.twofa_off;Aucune authentification à deux facteurs configurée.
+studio;users.twofa_email_on;Code par e-mail actif
+studio;users.twofa_passkeys;{count} passkey(s)
+studio;users.twofa_reset;Réinitialiser la 2FA
+studio;users.twofa_reset_hint;En cas d'appareil perdu : supprime le code par e-mail et toutes les passkeys. La personne se connecte ensuite avec le mot de passe seul et reconfigure la 2FA dans son profil.
+studio;users.twofa_reset_confirm;Réinitialiser la 2FA de « {username} » ? Le code par e-mail et toutes les passkeys sont supprimés.
+studio;users.twofa_reset_done;2FA de {username} réinitialisée.
+studio;tree.kind_snippet;Snippet
+studio;tree.kind_link;Lien

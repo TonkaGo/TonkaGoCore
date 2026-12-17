@@ -157,7 +157,7 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 			return store.EmailLogEntry{}, fmt.Errorf("%w: maximal 5 Test-Empfänger", core.ErrInvalid)
 		}
 	}
-	return s.sendDocument(ctx, &userID, documentID, recipients, nil, nil, false)
+	return s.sendDocument(ctx, &userID, documentID, recipients, nil, nil, false, mailExtras{})
 }
 
 // SendSystemDocument sends a published email document to explicitly selected
@@ -171,10 +171,69 @@ func (s *MailService) SendSystemDocument(ctx context.Context, documentID int64, 
 			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Empfängeradresse", core.ErrInvalid)
 		}
 	}
-	return s.sendDocument(ctx, nil, documentID, recipients, bcc, data, true)
+	return s.sendDocument(ctx, nil, documentID, recipients, bcc, data, true, mailExtras{})
 }
 
-func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, bcc []string, data map[string]any, system bool) (store.EmailLogEntry, error) {
+// maxAttachmentBytes caps the attachments of one mail together.
+const maxAttachmentBytes = 20 << 20
+
+// SystemMail is a system send of an e-mail document with the options
+// of site forms: document by path, reply-to and attachments.
+type SystemMail struct {
+	DocumentID   int64
+	DocumentPath string
+	Recipients   []string
+	Bcc          []string
+	ReplyTo      []string
+	Data         map[string]any
+	Attachments  []mail.Attachment
+}
+
+type mailExtras struct {
+	replyTo     []string
+	attachments []mail.Attachment
+}
+
+// SendSystemMail sends a published e-mail document with the system
+// identity (forms, bundles).
+func (s *MailService) SendSystemMail(ctx context.Context, message SystemMail) (store.EmailLogEntry, error) {
+	documentID := message.DocumentID
+	if documentID < 1 && message.DocumentPath != "" {
+		lookup, ok := s.documents.(interface {
+			GetByPath(ctx context.Context, access core.UserAccess, path string) (*core.Document, error)
+		})
+		if !ok {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: e-mail document lookup by path unavailable", core.ErrInvalid)
+		}
+		document, err := lookup.GetByPath(ctx, core.UserAccess{IsAdmin: true}, message.DocumentPath)
+		if err != nil {
+			return store.EmailLogEntry{}, err
+		}
+		if document == nil {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: e-mail document %s not found", core.ErrNotFound, message.DocumentPath)
+		}
+		documentID = document.ID
+	}
+	if len(message.Recipients) == 0 {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
+	}
+	for _, recipient := range append(append(append([]string{}, message.Recipients...), message.Bcc...), message.ReplyTo...) {
+		if !validMailbox(recipient) {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Empfängeradresse", core.ErrInvalid)
+		}
+	}
+	total := 0
+	for _, attachment := range message.Attachments {
+		total += len(attachment.Data)
+	}
+	if total > maxAttachmentBytes {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: Anhänge zu gross (max. 20 MiB)", core.ErrInvalid)
+	}
+	return s.sendDocument(ctx, nil, documentID, message.Recipients, message.Bcc, message.Data, true,
+		mailExtras{replyTo: message.ReplyTo, attachments: message.Attachments})
+}
+
+func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, bcc []string, data map[string]any, system bool, extras mailExtras) (store.EmailLogEntry, error) {
 	if !s.Enabled() {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP ist nicht konfiguriert (TONKAGO_SMTP_HOST)", core.ErrInvalid)
 	}
@@ -227,13 +286,18 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 		return store.EmailLogEntry{}, err
 	}
 
+	replyTo := parseAddresses(document.EmailReplyTo)
+	if len(extras.replyTo) > 0 {
+		replyTo = extras.replyTo
+	}
 	message := mail.Message{
-		From:     from,
-		To:       recipients,
-		Bcc:      bcc,
-		ReplyTo:  parseAddresses(document.EmailReplyTo),
-		Subject:  document.EmailSubject,
-		HTMLBody: bodyHTML,
+		From:        from,
+		To:          recipients,
+		Bcc:         bcc,
+		ReplyTo:     replyTo,
+		Subject:     ApplyPlaceholders(document.EmailSubject, data, false),
+		HTMLBody:    bodyHTML,
+		Attachments: extras.attachments,
 	}
 	return s.deliver(ctx, &document.ID, userID, message, system)
 }
@@ -343,7 +407,7 @@ func (s *MailService) renderBodyWithEditables(ctx context.Context, document *cor
 			builder.WriteString("\n")
 		}
 	}
-	body := builder.String()
+	body := ApplyPlaceholders(builder.String(), data, true)
 	if s.renderer == nil {
 		if strings.HasPrefix(document.Template, "site/emails/") {
 			return "", fmt.Errorf("email template renderer is not configured")

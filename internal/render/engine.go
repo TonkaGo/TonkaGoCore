@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -180,6 +181,33 @@ func (e *TemplateEngine) RenderLayout(layoutName, pageName string, data any) (st
 		return "", &Error{Message: "template error", Err: err}
 	}
 	return output.String(), nil
+}
+
+// extendsPattern finds a page's layout choice:
+// {{ define "extends" }}site/layouts/landing.html{{ end }}.
+var extendsPattern = regexp.MustCompile(`\{\{-?\s*define\s+"extends"\s*-?\}\}\s*([^{}\s]+)\s*\{\{-?\s*end\s*-?\}\}`)
+
+// PageLayout returns the layout a page template declares for itself
+// ({{ define "extends" }}…{{ end }}, like extends in other template
+// languages), "" when it declares none or names an unknown/unsafe
+// file. A layout fixed by a controller registration still wins.
+func (e *TemplateEngine) PageLayout(pageName string) string {
+	source, ok := e.source(pageName)
+	if !ok {
+		return ""
+	}
+	match := extendsPattern.FindStringSubmatch(source)
+	if match == nil {
+		return ""
+	}
+	layout := match[1]
+	if strings.HasPrefix(layout, "/") || strings.Contains(layout, "..") || !strings.HasSuffix(layout, ".html") {
+		return ""
+	}
+	if _, ok := e.source(layout); !ok {
+		return ""
+	}
+	return layout
 }
 
 // PageTemplate describes one selectable page template of the theme.

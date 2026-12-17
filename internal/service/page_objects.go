@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -182,4 +183,25 @@ func (r pageObjectReader) pageObject(ctx context.Context, summary core.ObjectSum
 		return site.Object{}, fmt.Errorf("resolve localized object %d: %w", summary.ID, err)
 	}
 	return site.Object{ID: summary.ID, Key: summary.Key, Path: summary.Path, ClassKey: summary.ClassKey, InheritParent: summary.InheritParent, Data: data}, nil
+}
+
+type pageAssetCreator struct {
+	assets *AssetService
+}
+
+// NewPageAssetCreator stores form uploads as assets (system identity,
+// same content checks as studio uploads).
+func NewPageAssetCreator(assets *AssetService) site.FormAssets {
+	if assets == nil {
+		return nil
+	}
+	return pageAssetCreator{assets: assets}
+}
+
+func (c pageAssetCreator) Upload(ctx context.Context, upload site.AssetUpload) (site.CreatedAsset, error) {
+	asset, err := c.assets.UploadSystem(ctx, upload.Folder, upload.Filename, bytes.NewReader(upload.Data))
+	if err != nil {
+		return site.CreatedAsset{}, fmt.Errorf("store form upload: %w", err)
+	}
+	return site.CreatedAsset{ID: asset.ID, Path: asset.Path, MimeType: asset.MimeType}, nil
 }

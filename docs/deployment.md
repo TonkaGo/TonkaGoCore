@@ -30,6 +30,11 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_WEBAUTHN_RP_ID` | no | derived | Passkey relying-party ID (domain; IPs are refused by WebAuthn) |
 | `TONKAGO_WEBAUTHN_RP_ORIGIN` | no | derived from bind addr | Passkey origin, e.g. `https://cms.example.com` |
 | `TONKAGO_WEBAUTHN_RP_NAME` | no | `TonkaGo Studio` | Display name shown by authenticators |
+| `TONKAGO_FORM_UPLOAD_MAX_MB` | no | `20` | Max. request size of a site form with file fields (1–200) |
+| `TONKAGO_CAPTCHA_PROVIDER` | no | – | `recaptcha-v3`, `recaptcha-v2`, `turnstile` or `hcaptcha`; empty = no captcha (forms that require one refuse submissions) |
+| `TONKAGO_CAPTCHA_SITE_KEY` | with provider | – | Public captcha key |
+| `TONKAGO_CAPTCHA_SECRET` | with provider | – | Secret captcha key (server-side verification) |
+| `TONKAGO_CAPTCHA_MIN_SCORE` | no | `0.5` | Minimum score for `recaptcha-v3` |
 
 The `KEEP_STEPS` window is absolute: the newest `KEEP_STEPS` versions of an
 element are never deleted, regardless of their age, so a backup history
@@ -57,6 +62,11 @@ methods, all optional and disabled until configured:
   a 10-digit code is mailed (10 min valid, 5 attempts, single use,
   stored hashed). Either-factor policy: with both email code and a
   passkey configured, one verified factor completes the login.
+- **Reset by an admin (lost device):** Studio → Users → user → "Reset 2FA"
+  (`POST /admin/api/v1/users/{id}/twofa/reset`) switches the email code
+  off and deletes all passkeys of that user. Admin only, never for the
+  own account, requires a recent sign-in (password confirmation) and is
+  logged (`second factor reset by admin`, actor and target).
 
 Password policy (create/reset/change): at least 12 characters, a
 symbol is mandatory, at least three character classes mixed, no
@@ -113,7 +123,10 @@ site key from the sites table); unscoped registrations serve every
 site. Project code usually groups registrations per template area in
 its own controller folders (`controllers/<area>/`, multisite projects
 under `controllers/sites/<site-key>/<area>/`) and wires them with
-`tonkago.WithControllers` / `tonkago.WithSiteControllers` — page and
+`tonkago.WithActions` / `tonkago.WithSiteActions` (action controllers:
+one struct per area, one method per page — see `docs/controllers.md`)
+or the lower-level `tonkago.WithControllers` /
+`tonkago.WithSiteControllers` — page and
 form controllers may also register separately (form-only is allowed;
 the registry merges per site + template). A page can also pin one
 registered controller key in its settings (the document's `controller`
@@ -306,6 +319,10 @@ start) performs a one-time transfer:
    advisory-locked).
 2. The legacy table is dropped.
 3. Remaining migrations are applied as usual.
+
+Bundle migrations keep their own registry per bundle
+(`goose_bundle_<key>`); versions a bundle previously recorded in
+`goose_db_version` are adopted into it once on the first start.
 
 `tonkago migrate status` lists the imported versions as `ok`. Failed legacy
 entries are not imported; if any exist, inspect them before migrating.

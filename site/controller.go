@@ -10,6 +10,7 @@ package site
 import (
 	"context"
 	"fmt"
+	"mime/multipart"
 	"net/url"
 	"path"
 	"sort"
@@ -21,6 +22,12 @@ type DocumentRequest struct {
 	DocumentID int64
 	Path       string
 	Language   string
+	// Document carries title, description, navigation name and the
+	// properties of the rendered document.
+	Document DocumentInfo
+	// Response steers the HTTP answer (redirect, 404, status, headers,
+	// view override); set by the host, nil-safe.
+	Response *Response
 	// SiteKey is the key of the site being rendered ("" when the
 	// render has no site context); site-scoped registrations match
 	// on it, global ones serve every other site.
@@ -79,6 +86,8 @@ type DocumentFormRequest struct {
 	Path        string
 	RequestPath string
 	Language    string
+	// Document mirrors DocumentRequest.Document.
+	Document DocumentInfo
 	// SiteKey mirrors DocumentRequest.SiteKey.
 	SiteKey string
 	// Params carries the fixed parameters of the resolved
@@ -87,9 +96,16 @@ type DocumentFormRequest struct {
 	Params        map[string]any
 	ControllerKey string
 	Values        url.Values
-	Objects       FormObjects
-	Email         EmailSender
-	Newsletter    NewsletterSubscriber
+	// Files are the uploads of a multipart form (form.File fields).
+	Files      map[string][]*multipart.FileHeader
+	Objects    FormObjects
+	Assets     FormAssets
+	Email      EmailSender
+	Newsletter NewsletterSubscriber
+	// Guard runs the bot checks of form definitions (Handle).
+	Guard FormGuard
+	// Translate looks up a site translation ("" when missing).
+	Translate func(key string) string
 	// Editables and Bricks carry the page's configured values (see
 	// DocumentRequest) so form logic can branch on them.
 	Editables map[string]any
@@ -348,6 +364,14 @@ func (r *Registry) ExecuteResolved(ctx context.Context, siteKey, template, contr
 		return nil, fmt.Errorf("page controller %s: %w", template, err)
 	}
 	return result, nil
+}
+
+// HasPageController reports whether the resolved registration runs a
+// page controller (the host then loads the extra request data, such as
+// the document properties, only when it is used).
+func (r *Registry) HasPageController(siteKey, template, controllerKey string) bool {
+	entry, _ := r.resolveEntry(siteKey, template, controllerKey)
+	return entry.page != nil
 }
 
 // resolveEntry merges the site-scoped and global entries for the

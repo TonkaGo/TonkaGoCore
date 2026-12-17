@@ -40,6 +40,15 @@ type BrickType struct {
 	// EditorKind steers the studio widget for disk-loaded editable
 	// types (textarea, select, ...); empty means the studio default.
 	EditorKind string `json:"editor_kind,omitempty"`
+	// Icon is a Material Symbols name shown in the studio palette.
+	Icon string `json:"icon,omitempty"`
+	// Category groups the palette (text, media, layout, navigation, …).
+	Category string `json:"category,omitempty"`
+	// Translations are the manifest's own texts per language: relative
+	// keys "label", "description", "fields.<name>.label",
+	// "settings.<name>.label", "fields.<name>.options.<value>.label".
+	// The manifest's plain texts are the English base.
+	Translations map[string]map[string]string `json:"-"`
 }
 
 // BrickField is one editable field inside a brick instance.

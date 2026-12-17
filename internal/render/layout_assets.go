@@ -18,12 +18,18 @@ func (v *DocumentView) SetLayoutAssets(fn LayoutAssetLookup) {
 // LayoutStyles renders the <link> tags of one build entry for the <head>
 // (empty when the site has no frontend build).
 func (v *DocumentView) LayoutStyles(entry string) template.HTML {
-	if v.layoutAssets == nil {
-		return ""
-	}
-	css, _ := v.layoutAssets(entry)
 	var b strings.Builder
-	for _, url := range css {
+	if v.layoutAssets != nil {
+		css, _ := v.layoutAssets(entry)
+		for _, url := range css {
+			b.WriteString(`<link rel="stylesheet" href="`)
+			b.WriteString(template.HTMLEscapeString(url))
+			b.WriteString(`">`)
+		}
+	}
+	// Styles of the bricks placed on this page (brick.json "css"),
+	// after the site build so the theme can still override them.
+	for _, url := range v.BrickCSS() {
 		b.WriteString(`<link rel="stylesheet" href="`)
 		b.WriteString(template.HTMLEscapeString(url))
 		b.WriteString(`">`)
@@ -32,14 +38,16 @@ func (v *DocumentView) LayoutStyles(entry string) template.HTML {
 }
 
 // LayoutScripts renders the <script> tags of one build entry for the end
-// of <body> (empty when the site has no frontend build).
+// of <body>, followed by the scripts of the bricks placed on the page.
 func (v *DocumentView) LayoutScripts(entry string) template.HTML {
-	if v.layoutAssets == nil {
-		return ""
+	var b strings.Builder
+	if v.layoutAssets != nil {
+		if _, js := v.layoutAssets(entry); js != "" {
+			b.WriteString(`<script type="module" src="` + template.HTMLEscapeString(js) + `"></script>`)
+		}
 	}
-	_, js := v.layoutAssets(entry)
-	if js == "" {
-		return ""
+	for _, url := range v.BrickScripts() {
+		b.WriteString(`<script defer src="` + template.HTMLEscapeString(url) + `"></script>`)
 	}
-	return template.HTML(`<script type="module" src="` + template.HTMLEscapeString(js) + `"></script>`)
+	return template.HTML(b.String())
 }

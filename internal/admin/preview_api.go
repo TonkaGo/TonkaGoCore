@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/tonkago/tonkago/internal/formview"
+	siteform "github.com/tonkago/tonkago/site/form"
 	"html"
 	"log/slog"
 	"net/http"
@@ -108,22 +110,25 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			"Navigation": state.Documents.Navigation(r.Context(), document),
 			"Subject":    document.EmailSubject,
 			"Data":       map[string]any{},
-			"Form": map[string]any{"Token": "", "Preview": true,
-				"Values": url.Values{}, "Errors": map[string]string{}},
-			"SiteName": state.Settings.ValueOf(r.Context(), "site_name"),
+			"Form":       previewForm(document.Language),
+			"SiteName":   state.Settings.ValueOf(r.Context(), "site_name"),
 		}
 		if document.Type == core.DocumentTypeDocument {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
+			previewResponse := site.NewResponse()
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks,
+				Editables: controllerEditables, Bricks: controllerBricks, Response: previewResponse,
 			})
 			if controllerErr != nil {
 				respondPreviewError(w, r, controllerErr)
 				return
 			}
 			data["Controller"] = controllerData
+			if preview, ok := data["Form"].(*formview.View); ok {
+				preview.Attach(previewResponse.Forms())
+			}
 		}
 		if document.Type == core.DocumentTypeEmail {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
@@ -265,22 +270,25 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			"Navigation": state.Documents.Navigation(r.Context(), document),
 			"Subject":    document.EmailSubject,
 			"Data":       map[string]any{},
-			"Form": map[string]any{"Token": "", "Preview": true,
-				"Values": url.Values{}, "Errors": map[string]string{}},
-			"SiteName": state.Settings.ValueOf(r.Context(), "site_name"),
+			"Form":       previewForm(document.Language),
+			"SiteName":   state.Settings.ValueOf(r.Context(), "site_name"),
 		}
 		if document.Type == core.DocumentTypeDocument {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
+			previewResponse := site.NewResponse()
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks,
+				Editables: controllerEditables, Bricks: controllerBricks, Response: previewResponse,
 			})
 			if controllerErr != nil {
 				respondPreviewError(w, r, controllerErr)
 				return
 			}
 			data["Controller"] = controllerData
+			if preview, ok := data["Form"].(*formview.View); ok {
+				preview.Attach(previewResponse.Forms())
+			}
 		}
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
@@ -428,7 +436,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			"Navigation": state.Documents.Navigation(ctx, document),
 			"Subject":    document.EmailSubject,
 			"Data":       map[string]any{},
-			"Form":       map[string]any{"Token": "", "Preview": true, "Values": url.Values{}, "Errors": map[string]string{}},
+			"Form":       previewForm(document.Language),
 			"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
 		}
 		pageName := templateName
@@ -763,4 +771,12 @@ func overlayDraftEditables(rows []core.DocumentEditable, draft []core.DocumentEd
 		merged = append(merged, row)
 	}
 	return merged
+}
+
+// previewForm is the disabled .Form of studio previews (forms render
+// without token, honeypot or captcha and cannot be submitted).
+func previewForm(language string) *formview.View {
+	preview := formview.NewPreview()
+	preview.Configure(siteform.Locale{Language: language}, nil, nil)
+	return preview
 }

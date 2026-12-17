@@ -1688,3 +1688,76 @@ studio;classes.icon_category_leisure;Natur & Freizeit
 studio;classes.icon_no_results;Keine Icons gefunden.
 studio;classes.icon_more_results;{shown} von {total} Treffern – Suche verfeinern
 studio;classes.icon_results;{total} Treffer
+studio;documents.bricks_title;Bausteine
+studio;documents.email_message;Nachricht
+studio;documents.no_translations;Noch keine Übersetzungen verknüpft.
+studio;assets.download_quick;Schnell-Download
+studio;tags.assign_hint;Tags im Baum links anhaken. Änderungen werden mit dem Element gespeichert.
+studio;notes.type_content;Inhalt
+studio;notes.type_seo;SEO
+studio;notes.type_warning;Warnung
+studio;notes.type_notice;Hinweis
+studio;notes.type_event;Ereignis
+studio;notes.filter_all;Alle
+studio;notes.delete_confirm;Notiz „{title}“ löschen?
+studio;notes.submit_hint;Strg+Enter speichert
+studio;notes.empty_hint;Halte Absprachen, SEO-Hinweise oder Ereignisse zu diesem Element fest.
+studio;schedule.tab_pending;Geplant
+studio;schedule.new_task;Aktion planen
+studio;schedule.empty_hint;Veröffentlichen, Zurückziehen oder Löschen zu einem festen Zeitpunkt planen.
+studio;schedule.status_new;Neu
+studio;schedule.status_changed;Geändert
+studio;schedule.overdue;fällig
+studio;schedule.planned_for;Geplant für {time}
+studio;schedule.done_at;ausgeführt {time}
+studio;common.move_up;Nach oben
+studio;common.move_down;Nach unten
+studio;selectoptions.duplicate_value;Dieser Wert kommt mehrfach vor.
+studio;languages.status_title;Status
+studio;languages.name_hint;Anzeigename im Studio und in Sprachauswahlen.
+studio;languages.active_hint;Inaktive Sprachen sind im Editor und auf der Website ausgeblendet.
+studio;languages.default_hint;Wird verwendet, wenn keine andere Sprache passt.
+studio;languages.mandatory_hint;Pflichtfelder von Objekten müssen in dieser Sprache ausgefüllt sein.
+studio;folder.items_count;{count} Einträge
+studio;folder.filter_placeholder;In diesem Ordner filtern …
+studio;folder.view;Ansicht
+studio;folder.view_tiles;Kacheln
+studio;folder.view_list;Liste
+studio;folder.no_match;Keine Einträge passen zum Filter.
+studio;folder.details;Details
+studio;folder.unpublished;Entwurf
+studio;folder.document_type_document;Seite
+studio;folder.document_type_folder;Ordner
+studio;folder.document_type_link;Link
+studio;folder.document_type_snippet;Snippet
+studio;folder.document_type_email;E-Mail
+studio;folder.asset_type_folder;Ordner
+studio;folder.asset_type_image;Bild
+studio;folder.asset_type_video;Video
+studio;folder.asset_type_audio;Audio
+studio;folder.asset_type_document;Dokument
+studio;common.reload_discard_confirm;Es gibt ungespeicherte Änderungen. Trotzdem neu laden und die Änderungen verwerfen?
+studio;documents.area_brick_not_allowed;„{brick}“ ist im Bereich „{area}“ nicht erlaubt.
+studio;documents.area_limit_reached;Der Bereich „{area}“ ist voll (max. {limit}).
+studio;documents.area_limit_hint;{placed} von {limit} Bausteinen platziert.
+studio;documents.brick_category_text;Text
+studio;documents.brick_category_media;Medien
+studio;documents.brick_category_layout;Layout
+studio;documents.brick_category_navigation;Navigation
+studio;documents.brick_category_form;Formulare
+studio;documents.brick_category_commerce;Shop
+studio;documents.brick_category_other;Weitere
+studio;wysiwyg.placeholder_insert;Platzhalter einfügen
+studio;wysiwyg.placeholder_prompt;Name des Platzhalters (Formularfeld, all_fields, date, page, form, object_id):
+studio;wysiwyg.placeholder_invalid;Ungültiger Name: Buchstaben, Ziffern, _ . - (mit Buchstabe beginnen).
+studio;users.twofa;Zwei-Faktor-Anmeldung
+studio;users.twofa_loading;Status wird geladen …
+studio;users.twofa_off;Keine Zwei-Faktor-Anmeldung eingerichtet.
+studio;users.twofa_email_on;E-Mail-Code aktiv
+studio;users.twofa_passkeys;{count} Passkey(s)
+studio;users.twofa_reset;2FA zurücksetzen
+studio;users.twofa_reset_hint;Bei verlorenem Gerät: entfernt E-Mail-Code und alle Passkeys. Die Person meldet sich danach nur mit dem Passwort an und richtet die Zwei-Faktor-Anmeldung im Profil neu ein.
+studio;users.twofa_reset_confirm;Zwei-Faktor-Anmeldung von „{username}“ zurücksetzen? E-Mail-Code und alle Passkeys werden entfernt.
+studio;users.twofa_reset_done;Zwei-Faktor-Anmeldung von {username} zurückgesetzt.
+studio;tree.kind_snippet;Snippet
+studio;tree.kind_link;Link

@@ -67,6 +67,13 @@ type Config struct {
 
 	// SMTP settings for the mail sending (editor-style email settings;
 	// empty host disables the sending).
+	// Captcha of site forms (form.Definition.Captcha; empty provider
+	// = no captcha available).
+	Captcha CaptchaConfig
+	// FormUploadMax caps a multipart form request in bytes
+	// (TONKAGO_FORM_UPLOAD_MAX_MB, default 20).
+	FormUploadMax int64
+
 	SMTPHost     string
 	SMTPPort     int
 	SMTPUsername string
@@ -202,6 +209,45 @@ func LoadConfig() (Config, error) {
 	}
 	config.FormRateLimit = int32(formLimit)
 	config.FormRateWindow = int32(formWindow)
+	uploadMax, err := parsePositiveIntEnv("TONKAGO_FORM_UPLOAD_MAX_MB", 20)
+	if err != nil {
+		return Config{}, err
+	}
+	if uploadMax > 200 {
+		return Config{}, ConfigError{Message: "TONKAGO_FORM_UPLOAD_MAX_MB must be at most 200"}
+	}
+	config.FormUploadMax = int64(uploadMax) << 20
+	captchaProvider, err := optionalEnv("TONKAGO_CAPTCHA_PROVIDER", "")
+	if err != nil {
+		return Config{}, err
+	}
+	if captchaProvider = strings.ToLower(strings.TrimSpace(captchaProvider)); captchaProvider != "" {
+		if !ValidCaptchaProvider(captchaProvider) {
+			return Config{}, ConfigError{Message: "TONKAGO_CAPTCHA_PROVIDER must be recaptcha-v3, recaptcha-v2, turnstile or hcaptcha"}
+		}
+		siteKey, err := optionalEnv("TONKAGO_CAPTCHA_SITE_KEY", "")
+		if err != nil {
+			return Config{}, err
+		}
+		secret, err := optionalEnv("TONKAGO_CAPTCHA_SECRET", "")
+		if err != nil {
+			return Config{}, err
+		}
+		if strings.TrimSpace(siteKey) == "" || strings.TrimSpace(secret) == "" {
+			return Config{}, ConfigError{Message: "TONKAGO_CAPTCHA_PROVIDER needs TONKAGO_CAPTCHA_SITE_KEY and TONKAGO_CAPTCHA_SECRET"}
+		}
+		minScore := 0.5
+		if raw, err := optionalEnv("TONKAGO_CAPTCHA_MIN_SCORE", ""); err != nil {
+			return Config{}, err
+		} else if raw != "" {
+			parsed, parseErr := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+			if parseErr != nil || parsed <= 0 || parsed > 1 {
+				return Config{}, ConfigError{Message: "TONKAGO_CAPTCHA_MIN_SCORE must be a number between 0 and 1"}
+			}
+			minScore = parsed
+		}
+		config.Captcha = CaptchaConfig{Provider: captchaProvider, SiteKey: strings.TrimSpace(siteKey), Secret: strings.TrimSpace(secret), MinScore: minScore}
+	}
 	proxies, err := optionalEnv("TONKAGO_TRUSTED_PROXIES", "")
 	if err != nil {
 		return Config{}, err

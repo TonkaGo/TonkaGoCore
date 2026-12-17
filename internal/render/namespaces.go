@@ -163,7 +163,16 @@ func (e DocumentEditables) Relations(name string) ([]TemplateReference, error) {
 	return e.v.relationRefs(name)
 }
 
-func (e DocumentEditables) Area(name string) (template.HTML, error) { return e.v.area(name) }
+// Area places a brick area. Options (all optional):
+//
+//	allowed  brick keys the area accepts (slice or "a,b" string)
+//	limit    maximum number of bricks
+//	label    caption shown in the editor
+//
+//	{{ .Doc.Editable.Area "sidebar" (dict "allowed" (slice "button" "image") "limit" 3) }}
+func (e DocumentEditables) Area(name string, options ...Options) (template.HTML, error) {
+	return e.v.area(name, options...)
+}
 
 func (e DocumentEditables) Brick(brickType string, source map[string]any) (template.HTML, error) {
 	return e.v.brick(brickType, source)

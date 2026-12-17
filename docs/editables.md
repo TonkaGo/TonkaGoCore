@@ -189,11 +189,12 @@ Im Editmode folgen die Felder der ruhigen Editor-Darstellung:
 {{ .Doc.Editable.Wysiwyg "body" }}
 {{ .Doc.Editable.Image "hero" (dict "thumbnail" "hero" "title" "Bild hierher ziehen") }}
 {{ .Doc.Editable.Link "cta" (dict "class" "button") }}
-{{ .Doc.Editable.Area "content" }}
+{{ .Doc.Editable.Area "content" (dict "allowed" (slice "headline" "wysiwyg") "limit" 5) }}
 {{ .Doc.Editable.Brick "image" (dict "asset_id" "7") }}
 ```
 
-`dict` erzeugt die Optionen, `slice` Listen. Im Editmode markiert der Core
+`dict` erzeugt die Optionen, `slice` Listen. Area-Optionen (`allowed`,
+`limit`, `label`) beschreibt `docs/controllers.md`. Im Editmode markiert der Core
 die Editables für die Studio-Vorschau; öffentlich wird der gespeicherte
 Inhalt ohne diese Marker ausgegeben.
 

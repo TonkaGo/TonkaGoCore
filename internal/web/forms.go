@@ -3,8 +3,11 @@ package web
 import (
 	"errors"
 	"fmt"
+	"github.com/tonkago/tonkago/internal/formview"
+	siteform "github.com/tonkago/tonkago/site/form"
 	"log/slog"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -18,12 +21,22 @@ import (
 
 const formBodyLimit = 64 * 1024
 
-type formView struct {
-	Token   string
-	Values  url.Values
-	Errors  map[string]string
-	Flash   string
-	Preview bool
+// formView is the .Form value of page templates.
+type formView = formview.View
+
+// formAsset serves the embedded form script or stylesheet.
+func formAsset(name, contentType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data, err := siteform.Assets.ReadFile(name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write(data)
+	}
 }
 
 func documentTemplate(document *core.Document) string {
@@ -117,7 +130,7 @@ func (s *SiteRenderer) issueForm(w http.ResponseWriter, r *http.Request, documen
 		Name: s.formCookieName(), Value: nonce, Path: "/", HttpOnly: true,
 		Secure: s.State.Config.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: 7200,
 	})
-	return &formView{Token: token}, nil
+	return &formView{Token: token, Values: url.Values{}, Errors: map[string]string{}}, nil
 }
 
 func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *publishedDocument, currentSite *core.Site) {
@@ -155,14 +168,34 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		return
 	}
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/x-www-form-urlencoded" {
+	if err != nil {
 		http.Error(w, "unsupported form encoding", http.StatusUnsupportedMediaType)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, formBodyLimit)
-	if err := r.ParseForm(); err != nil {
+	var parseErr error
+	switch mediaType {
+	case "application/x-www-form-urlencoded":
+		r.Body = http.MaxBytesReader(w, r.Body, formBodyLimit)
+		parseErr = r.ParseForm()
+	case "multipart/form-data":
+		// Uploads (form.File): the whole request is capped; parts
+		// beyond 8 MiB spill to temporary files removed afterwards.
+		uploadMax := s.State.Config.FormUploadMax
+		if uploadMax < 1 {
+			uploadMax = 20 << 20
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, uploadMax+formBodyLimit)
+		parseErr = r.ParseMultipartForm(8 << 20)
+		if r.MultipartForm != nil {
+			defer func() { _ = r.MultipartForm.RemoveAll() }()
+		}
+	default:
+		http.Error(w, "unsupported form encoding", http.StatusUnsupportedMediaType)
+		return
+	}
+	if parseErr != nil {
 		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
+		if errors.As(parseErr, &tooLarge) {
 			http.Error(w, "form too large", http.StatusRequestEntityTooLarge)
 		} else {
 			http.Error(w, "invalid form", http.StatusBadRequest)
@@ -176,7 +209,13 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		return
 	}
 	values := r.PostForm
+	postedToken := tokens[0]
 	delete(values, "_csrf")
+	var files map[string][]*multipart.FileHeader
+	if r.MultipartForm != nil {
+		files = r.MultipartForm.File
+	}
+	formLanguages := s.languageSupport(r.Context(), live.Document.Language)
 	if s.State.Objects == nil {
 		slog.ErrorContext(r.Context(), "form object service unavailable")
 		http.Error(w, "form service unavailable", http.StatusServiceUnavailable)
@@ -184,8 +223,12 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 	}
 	formEditables, formBricks := service.ControllerEditableData(live.Editables)
 	result, err := s.State.DocumentControllers.ExecuteFormResolved(r.Context(), themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller, site.DocumentFormRequest{
+		Document:   s.controllerDocumentInfo(r.Context(), currentSite, documentTemplate(live.Document), live.Document),
 		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language, SiteKey: themeSiteKey(currentSite),
-		RequestPath: r.URL.EscapedPath(), Values: values, Objects: service.NewPageObjectCreator(s.State.Objects, live.Document.Language),
+		RequestPath: r.URL.EscapedPath(), Values: values, Files: files, Objects: service.NewPageObjectCreator(s.State.Objects, live.Document.Language),
+		Assets:     service.NewPageAssetCreator(s.State.Assets),
+		Guard:      formGuard{security: security, token: postedToken, host: r.Host, client: client, captcha: s.State.Captcha, now: time.Now()},
+		Translate:  func(key string) string { return formLanguages.Lookup("messages", key) },
 		Email:      service.NewPageEmailSender(s.State.Mails),
 		Newsletter: service.NewPageNewsletterSubscriber(s.State.NewsletterConsents, s.State.Mails, currentSite, s.State.Config.CookieSecure),
 		Editables:  formEditables, Bricks: formBricks,
