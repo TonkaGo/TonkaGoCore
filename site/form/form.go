@@ -270,6 +270,10 @@ type Definition struct {
 	after       []Hook
 	messages    map[string]string
 	class       string
+	// flow links this form to other steps (Flow); errorRedirect is
+	// the OnError page.
+	flow          *FlowConfig
+	errorRedirect string
 }
 
 // New starts a form definition. The name ([a-z][a-z0-9_-]*) identifies
@@ -505,8 +509,11 @@ func (d *Definition) Check() error {
 			}
 		}
 	}
-	if d.redirect != "" && (!strings.HasPrefix(d.redirect, "/") || strings.HasPrefix(d.redirect, "//")) {
+	if d.redirect != "" && !localPath(d.redirect) {
 		return fmt.Errorf("form %s: redirect must be a local path", d.name)
+	}
+	if err := d.checkFlow(); err != nil {
+		return err
 	}
 	if d.object != nil && (d.object.ClassKey == "" || !strings.HasPrefix(d.object.Folder, "/")) {
 		return fmt.Errorf("form %s: SaveObject needs a class and a folder path starting with /", d.name)
@@ -519,6 +526,12 @@ func (d *Definition) Check() error {
 		}
 	}
 	return nil
+}
+
+// localPath accepts "/path" (no scheme, no host, no backslash or line
+// break); the host validates redirects once more before sending them.
+func localPath(path string) bool {
+	return strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "//") && !strings.ContainsAny(path, "\\\r\n")
 }
 
 // Verdict is the outcome of the host's bot checks.

@@ -1323,6 +1323,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 			Document:  s.controllerDocumentInfo(r.Context(), site, templateName, document),
 			Response:  response,
 			Objects:   service.NewPageObjectReader(s.State.Objects, document.Language),
+			Flows:     s.loadFlows(r, s.readFlowIDs(r)),
 			Editables: controllerEditables, Bricks: controllerBricks,
 		})
 		if controllerErr != nil {

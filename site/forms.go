@@ -101,7 +101,9 @@ func objectField(field *form.Field) string {
 
 // Form shows a form on the page: {{ .Form.Render }} in the template
 // (or Start/Field/Submit/End). Several forms per page are possible
-// ({{ (.Form.Get "name").Render }}).
+// ({{ (.Form.Get "name").Render }}). A flow step prefills its fields
+// from the flow object; without a running flow it redirects to the
+// first step (RequireFlow).
 func (c *Context) Form(definition *form.Definition, options ...FormOption) error {
 	if definition == nil {
 		return errors.New("site: Form needs a definition")
@@ -122,12 +124,12 @@ func (c *Context) Form(definition *form.Definition, options ...FormOption) error
 		if object == nil {
 			return fmt.Errorf("form %s: bound object %d not found or not published", definition.Name(), collected.objectID)
 		}
-		for _, field := range definition.Fields() {
-			if key := objectField(field); key != "" {
-				if value, ok := object.Data[key]; ok {
-					prefill[field.Name] = value
-				}
-			}
+		prefillFromObject(definition, object.Data, prefill)
+	} else if flow := definition.FlowSettings(); flow != nil {
+		if current, ok := c.Flows[flow.Name]; ok && current.ID > 0 {
+			prefillFromObject(definition, current.Data, prefill)
+		} else if flow.Start != "" && !c.Preview && strings.TrimSuffix(flow.Start, "/") != strings.TrimSuffix(c.Path, "/") {
+			return c.Redirect(flow.Start)
 		}
 	}
 	for key, value := range collected.values {
@@ -135,6 +137,34 @@ func (c *Context) Form(definition *form.Definition, options ...FormOption) error
 	}
 	c.Response.AddForm(FormUse{Definition: definition, Prefill: prefill})
 	return nil
+}
+
+// prefillFromObject copies the mapped object values into the prefill
+// (plain values only: localized or structured data is skipped).
+func prefillFromObject(definition *form.Definition, data map[string]any, prefill map[string]any) {
+	for _, field := range definition.Fields() {
+		if field.Kind == form.KindFile {
+			continue
+		}
+		key := objectField(field)
+		if key == "" {
+			continue
+		}
+		switch value := data[key].(type) {
+		case string, bool, float64, int, int64, json.Number:
+			prefill[field.Name] = value
+		case []any:
+			list := make([]string, 0, len(value))
+			for _, item := range value {
+				if text, ok := item.(string); ok {
+					list = append(list, text)
+				}
+			}
+			prefill[field.Name] = list
+		case []string:
+			prefill[field.Name] = value
+		}
+	}
 }
 
 // Locale is the language and site translation lookup of the request.
@@ -148,9 +178,38 @@ func (c *FormContext) Posted(name string) bool {
 	return c.Values.Get(form.FieldForm) == name
 }
 
+// SetFlow records the flow object for the visitor's flow cookie (0
+// ends the flow). Handle does this for forms with Flow; controllers
+// may use it for own multi-step logic.
+func (c *FormContext) SetFlow(name string, objectID int64) {
+	if c.result.Flows == nil {
+		c.result.Flows = map[string]int64{}
+	}
+	c.result.Flows[name] = objectID
+}
+
+// failForm shows the errors on the form, or with OnError sends the
+// visitor to the error page with the message as flash.
+func (c *FormContext) failForm(definition *form.Definition, locale form.Locale, errs map[string]string) {
+	page := definition.ErrorRedirect()
+	if page == "" {
+		for field, message := range errs {
+			c.Fail(field, message)
+		}
+		return
+	}
+	message := errs[form.FormError]
+	if message == "" || len(errs) > 1 {
+		message = definition.Translate("invalid_summary", locale)
+	}
+	c.Flash(message)
+	c.RedirectTo(page)
+}
+
 // Handle processes a submission of the form: bot checks, validation,
 // Before hooks, object, e-mails, After hooks, success answer. Field
-// errors redisplay the form with the entered values.
+// errors redisplay the form with the entered values (or go to the
+// OnError page). Flow steps update the flow object.
 func (c *FormContext) Handle(definition *form.Definition, options ...FormOption) error {
 	if definition == nil {
 		return errors.New("site: Handle needs a definition")
@@ -160,15 +219,26 @@ func (c *FormContext) Handle(definition *form.Definition, options ...FormOption)
 	}
 	collected := collectFormOptions(options)
 	locale := c.Locale()
-	flash, redirect := definition.Success()
-	flash = locale.T(flash)
 	if !c.Posted(definition.Name()) {
 		c.Fail(form.FormError, definition.Translate("invalid", locale))
 		return nil
 	}
+	flow := definition.FlowSettings()
+	var flowObject *FlowObject
+	if flow != nil && collected.objectID == 0 {
+		if current, ok := c.Flows[flow.Name]; ok && current.ID > 0 {
+			flowObject = &current
+		} else if flow.Start != "" {
+			c.Flash(definition.Translate("flow_expired", locale))
+			c.RedirectTo(flow.Start)
+			return nil
+		}
+	}
 	if c.Guard == nil {
 		return errors.New("site: form protection unavailable")
 	}
+	flash, redirect := definition.Success()
+	flash = locale.T(flash)
 	verdict := c.Guard.Check(c, definition, c.Values)
 	if verdict.Bot {
 		// Answer like a success so bots learn nothing; process nothing.
@@ -179,46 +249,32 @@ func (c *FormContext) Handle(definition *form.Definition, options ...FormOption)
 	}
 	if verdict.Error != "" {
 		slog.InfoContext(c, "form submission refused", "form", definition.Name(), "document", c.DocumentID, "reason", verdict.Reason)
-		c.Fail(form.FormError, definition.Translate(verdict.Error, locale))
+		c.failForm(definition, locale, map[string]string{form.FormError: definition.Translate(verdict.Error, locale)})
 		return nil
 	}
 	result := definition.Validate(form.Input{Values: c.Values, Files: c.Files, Locale: locale})
 	if !result.Valid() {
-		for field, message := range result.Errors {
-			c.Fail(field, message)
-		}
+		c.failForm(definition, locale, result.Errors)
 		return nil
 	}
 	submission := form.NewSubmission(definition.Name(), locale, result.Values)
 	submission.ObjectID = collected.objectID
-	for _, hook := range definition.BeforeHooks() {
-		if err := hook(c, submission); err != nil {
+	if flowObject != nil {
+		submission.ObjectID, submission.ObjectPath = flowObject.ID, flowObject.Path
+	}
+	failed, err := c.process(definition, submission, collected.objectID, flowObject)
+	if err != nil {
+		if definition.ErrorRedirect() == "" {
 			return err
 		}
-		if errs := submission.Errors(); len(errs) > 0 {
-			for field, message := range errs {
-				c.Fail(field, message)
-			}
-			return nil
-		}
+		slog.ErrorContext(c, "form processing failed", "form", definition.Name(), "document", c.DocumentID, "error", err)
+		c.Flash(definition.Translate("failed", locale))
+		c.RedirectTo(definition.ErrorRedirect())
+		return nil
 	}
-	if err := c.storeFormAssets(definition, submission); err != nil {
-		return err
-	}
-	if !submission.SkipObject {
-		if err := c.storeFormObject(definition, submission, collected.objectID); err != nil {
-			return err
-		}
-	}
-	if !submission.SkipMails {
-		if err := c.sendFormMails(definition, submission); err != nil {
-			return err
-		}
-	}
-	for _, hook := range definition.AfterHooks() {
-		if err := hook(c, submission); err != nil {
-			return err
-		}
+	if failed != nil {
+		c.failForm(definition, locale, failed)
+		return nil
 	}
 	if submission.Flash != "" {
 		flash = locale.T(submission.Flash)
@@ -229,6 +285,54 @@ func (c *FormContext) Handle(definition *form.Definition, options ...FormOption)
 	c.Flash(flash)
 	c.RedirectTo(redirect)
 	return nil
+}
+
+// process runs hooks, assets, object, mails and the flow update. It
+// returns field errors of a Before hook (nothing stored then).
+func (c *FormContext) process(definition *form.Definition, submission *form.Submission, boundID int64, flowObject *FlowObject) (map[string]string, error) {
+	for _, hook := range definition.BeforeHooks() {
+		if err := hook(c, submission); err != nil {
+			return nil, err
+		}
+		if errs := submission.Errors(); len(errs) > 0 {
+			return errs, nil
+		}
+	}
+	if err := c.storeFormAssets(definition, submission); err != nil {
+		return nil, err
+	}
+	if !submission.SkipObject {
+		if err := c.storeFormObject(definition, submission, boundID, flowObject); err != nil {
+			return nil, err
+		}
+	}
+	if !submission.SkipMails {
+		if err := c.sendFormMails(definition, submission); err != nil {
+			return nil, err
+		}
+	}
+	for _, hook := range definition.AfterHooks() {
+		if err := hook(c, submission); err != nil {
+			return nil, err
+		}
+	}
+	if flow := definition.FlowSettings(); flow != nil {
+		switch {
+		case flow.Finish:
+			if flow.Publish && submission.ObjectID > 0 {
+				if c.Objects == nil {
+					return nil, errors.New("site: form object service unavailable")
+				}
+				if err := c.Objects.Publish(c, submission.ObjectID); err != nil {
+					return nil, fmt.Errorf("form %s: publish flow object: %w", definition.Name(), err)
+				}
+			}
+			c.SetFlow(flow.Name, 0)
+		case submission.ObjectID > 0:
+			c.SetFlow(flow.Name, submission.ObjectID)
+		}
+	}
+	return nil, nil
 }
 
 // formObjectData maps the values to object fields. Uploads stored as
@@ -304,9 +408,9 @@ func (c *FormContext) storeFormAssets(definition *form.Definition, submission *f
 	return nil
 }
 
-func (c *FormContext) storeFormObject(definition *form.Definition, submission *form.Submission, boundID int64) error {
+func (c *FormContext) storeFormObject(definition *form.Definition, submission *form.Submission, boundID int64, flowObject *FlowObject) error {
 	target := definition.Object()
-	if target == nil && boundID == 0 {
+	if target == nil && boundID == 0 && flowObject == nil {
 		return nil
 	}
 	if c.Objects == nil {
@@ -316,14 +420,18 @@ func (c *FormContext) storeFormObject(definition *form.Definition, submission *f
 	if err != nil {
 		return err
 	}
-	if boundID > 0 {
-		current, err := c.Objects.ByID(c, boundID)
+	current := flowObject
+	if current == nil && boundID > 0 {
+		object, err := c.Objects.ByID(c, boundID)
 		if err != nil {
 			return fmt.Errorf("form %s: load bound object: %w", definition.Name(), err)
 		}
-		if current == nil {
+		if object == nil {
 			return fmt.Errorf("form %s: bound object %d not found or not published", definition.Name(), boundID)
 		}
+		current = &FlowObject{ID: object.ID, Path: object.Path, Data: object.Data}
+	}
+	if current != nil {
 		merged := make(map[string]any, len(current.Data)+len(data))
 		for key, value := range current.Data {
 			merged[key] = value
@@ -331,7 +439,7 @@ func (c *FormContext) storeFormObject(definition *form.Definition, submission *f
 		for key, value := range data {
 			merged[key] = value
 		}
-		if err := c.Objects.Update(c, boundID, merged); err != nil {
+		if err := c.Objects.Update(c, current.ID, merged); err != nil {
 			return err
 		}
 		submission.ObjectID, submission.ObjectPath = current.ID, current.Path

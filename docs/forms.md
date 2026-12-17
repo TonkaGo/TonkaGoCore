@@ -138,6 +138,62 @@ ersten Aufruf und nicht erst bei einer Einsendung. Geprüft werden:
 - externer Redirect;
 - unbekanntes `KeyFrom`-Feld.
 
+### Umleitung je nach Ergebnis
+
+- **Erfolg:** `Redirect("/danke")`. In einem `After`-Hook kann die
+  Zielseite abhängig von den Werten gesetzt werden:
+  `s.Redirect = "/angebot"` (nur lokale Pfade).
+- **Fehler:** Standardmäßig erscheint das Formular erneut, mit den
+  Eingaben und den Meldungen. Mit `OnError("/fehler")` geht es
+  stattdessen auf eine Seite. Das gilt für Feldfehler, Bot-Prüfungen
+  und Verarbeitungsfehler (z. B. Mail-Versand). Die Meldung wird als
+  Flash mitgegeben; die Eingaben gehen dabei verloren.
+
+### Mehrstufige Formulare (Flow)
+
+Mehrere Seiten arbeiten nacheinander am selben Objekt, z. B. für einen
+Generator oder Antragsstrecken:
+
+```go
+// Seite /anfrage/1
+form.New("lead-1").Flow("lead").
+	Text("name", form.Required()).
+	SaveObject("lead", "/Leads/{year}").          // legt den Entwurf an
+	Redirect("/anfrage/2")
+
+// Seite /anfrage/2
+form.New("lead-2").Flow("lead", form.RequireFlow("/anfrage/1")).
+	Number("budget", form.Required()).
+	Redirect("/anfrage/3")
+
+// Seite /anfrage/3 (letzter Schritt)
+form.New("lead-3").Flow("lead", form.RequireFlow("/anfrage/1"), form.PublishOnFinish()).
+	Textarea("note").
+	Mail(form.Mail{Document: "/emails/lead", To: []string{"office@example.com"}}).
+	Redirect("/danke")
+```
+
+- Der erste Schritt legt das Objekt als **unveröffentlichten Entwurf**
+  an. Jeder weitere Schritt ergänzt dessen Felder (gleiches Mapping wie
+  bei `SaveObject`, `MapTo`).
+- Folgeschritte sind beim Aufruf mit den gespeicherten Werten
+  vorbelegt; „Zurück“ zu einer früheren Seite funktioniert also.
+- `PublishOnFinish()` veröffentlicht den Entwurf am Ende,
+  `FinishFlow()` beendet den Ablauf ohne zu veröffentlichen.
+- `RequireFlow(start)`: Wer eine Folgeseite ohne laufenden Ablauf
+  aufruft (direkt verlinkt oder abgelaufen), landet auf der ersten
+  Seite; beim Absenden mit der Meldung `flow_expired`.
+- Platzhalter in Mails sehen nur die Werte des aktuellen Schritts.
+  Für alle Werte: `Mail.Data` oder `s.MailData` in einem Hook setzen.
+
+**Sicherheit:** Die Objekt-ID steht nie in der Seite oder in einem
+Formularfeld. Der Server merkt sie sich in einem signierten
+HttpOnly-Cookie (`tonkago-flow`, 6 Stunden ab dem letzten Schritt,
+max. 5 parallele Abläufe pro Besucher). So kann niemand durch Ändern
+einer ID den Entwurf eines anderen Besuchers lesen oder überschreiben.
+Eigene Mehrschritt-Logik im Controller nutzt dasselbe über
+`c.Flows[name]` (GET und POST) und `c.SetFlow(name, id)` (POST).
+
 ### Objekt anlegen
 
 `SaveObject(klasse, ordner, opts…)`:
@@ -288,7 +344,8 @@ Codes: `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`,
 `max_len`, `min`, `max`, `pattern`, `choice`, `invalid`, `spam`,
 `too_fast`, `captcha`, `captcha_unavailable`, `js`, `file_type`,
 `file_size`, `file_count`, `file_invalid`, `file_again`, sowie die
-UI-Texte `submit`, `choose`, `yes`, `no`, `invalid_summary`.
+UI-Texte `submit`, `choose`, `yes`, `no`, `invalid_summary`,
+`failed` (Verarbeitungsfehler bei `OnError`) und `flow_expired`.
 
 ## Gestaltung
 
