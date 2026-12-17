@@ -610,6 +610,7 @@ func (s *SiteRenderer) brickAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasSuffix(file, ".css") {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		content = render.WrapBrickCSS(content)
 	} else {
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 	}

@@ -1761,3 +1761,8 @@ studio;users.twofa_reset_confirm;Zwei-Faktor-Anmeldung von „{username}“ zur�
 studio;users.twofa_reset_done;Zwei-Faktor-Anmeldung von {username} zurückgesetzt.
 studio;tree.kind_snippet;Snippet
 studio;tree.kind_link;Link
+studio;bricks.drop_hint;Tipp: Assets, Seiten oder Objekte lassen sich direkt aus dem Baum links in die Felder ziehen.
+studio;translations.scope;Bereich filtern
+studio;translations.scope_all;Alle Texte
+studio;translations.scope_ui;Studio-Oberfläche
+studio;translations.scope_bricks;Bricks

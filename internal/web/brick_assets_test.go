@@ -53,7 +53,8 @@ func TestBrickAssetServesDeclaredFiles(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d", recorder.Code)
 	}
-	if got := recorder.Body.String(); got != ".banner{color:red}" {
+	// Served in the brick cascade layer: unlayered site rules win.
+	if got := recorder.Body.String(); got != "@layer tonkago-bricks {\n.banner{color:red}\n}\n" {
 		t.Fatalf("body = %q", got)
 	}
 	if got := recorder.Header().Get("Content-Type"); got != "text/css; charset=utf-8" {

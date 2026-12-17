@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"net/url"
+	"sort"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -16,8 +17,16 @@ func brickTranslationKey(parts ...string) string {
 	return strings.Join(escaped, ".")
 }
 
-func brickTranslationTexts(brick core.BrickType) (map[string]string, error) {
-	texts := make(map[string]string)
+// brickText is one translatable manifest text: its catalog key, the
+// key relative to the brick (the form of the manifest "translations"
+// block, e.g. "fields.text.label") and the English base text.
+type brickText struct {
+	key, relative, text string
+}
+
+func brickTranslationTexts(brick core.BrickType) ([]brickText, error) {
+	var texts []brickText
+	seen := make(map[string]bool)
 	add := func(text string, parts ...string) error {
 		if strings.TrimSpace(text) == "" {
 			return nil
@@ -26,10 +35,11 @@ func brickTranslationTexts(brick core.BrickType) (map[string]string, error) {
 		if len(key) > 1024 || strings.ContainsRune(key, 0) {
 			return fmt.Errorf("invalid brick translation key %q", key)
 		}
-		if _, exists := texts[key]; exists {
+		if seen[key] {
 			return fmt.Errorf("duplicate brick translation key %q", key)
 		}
-		texts[key] = text
+		seen[key] = true
+		texts = append(texts, brickText{key: key, relative: strings.Join(parts[2:], "."), text: text})
 		return nil
 	}
 	if err := add(brick.Label, "brick", brick.Key, "label"); err != nil {
@@ -56,8 +66,11 @@ func brickTranslationTexts(brick core.BrickType) (map[string]string, error) {
 	return texts, nil
 }
 
-// BrickTranslationRows returns the catalog rows (studio domain, English)
-// of the brick manifest texts.
+// BrickTranslationRows returns the catalog rows (studio domain) of the
+// brick manifest texts: the English base text plus every language of
+// the manifest "translations" block. Installed missing-only, they make
+// all brick texts editable in the translation table (domain studio,
+// keys brick.<key>.…); an edited row wins over the manifest.
 func BrickTranslationRows(bricks []core.BrickType) ([]core.Translation, error) {
 	rows := make([]core.Translation, 0, len(bricks)*4)
 	for _, brick := range bricks {
@@ -65,13 +78,33 @@ func BrickTranslationRows(bricks []core.BrickType) ([]core.Translation, error) {
 		if err != nil {
 			return nil, err
 		}
-		for key, text := range texts {
+		languages := make([]string, 0, len(brick.Translations))
+		for language := range brick.Translations {
+			if normalized := normalizeBrickLanguage(language); normalized != "" && normalized != "en" {
+				languages = append(languages, language)
+			}
+		}
+		sort.Strings(languages)
+		for _, entry := range texts {
 			rows = append(rows, core.Translation{
-				Domain: "studio", Key: key, Language: "en", Text: text,
+				Domain: "studio", Key: entry.key, Language: "en", Text: entry.text,
 			})
+			for _, language := range languages {
+				text := strings.TrimSpace(brick.Translations[language][entry.relative])
+				if text == "" {
+					continue
+				}
+				rows = append(rows, core.Translation{
+					Domain: "studio", Key: entry.key, Language: normalizeBrickLanguage(language), Text: text,
+				})
+			}
 		}
 	}
 	return rows, nil
+}
+
+func normalizeBrickLanguage(language string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(language), "_", "-"))
 }
 
 // LocalizeBricks returns independent copies with translated manifest labels.

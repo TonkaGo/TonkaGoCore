@@ -120,4 +120,34 @@ func TestBrickAssetURLCollection(t *testing.T) {
 	if len(empty.BrickCSS()) != 0 || len(empty.BrickScripts()) != 0 {
 		t.Fatal("unused view reports assets")
 	}
+
+	// LayoutStyles: brick styles first, then the site build; per-layout
+	// options drop them for all or for listed bricks.
+	view.SetLayoutAssets(func(string) ([]string, string) { return []string{"/static/main.css"}, "" })
+	brickLink := `<link rel="stylesheet" href="/brick-assets/banner/banner.css">`
+	siteLink := `<link rel="stylesheet" href="/static/main.css">`
+	for _, tc := range []struct {
+		options []string
+		want    string
+	}{
+		{nil, brickLink + siteLink},
+		{[]string{"no-brick-css"}, siteLink},
+		{[]string{"no-brick-css:slider, banner"}, siteLink},
+		{[]string{"no-brick-css:slider"}, brickLink + siteLink},
+	} {
+		if got := string(view.LayoutStyles("main", tc.options...)); got != tc.want {
+			t.Fatalf("LayoutStyles(%v) = %q", tc.options, got)
+		}
+	}
+}
+
+func TestWrapBrickCSS(t *testing.T) {
+	if got := string(WrapBrickCSS([]byte(".a{color:red}"))); got != "@layer tonkago-bricks {\n.a{color:red}\n}\n" {
+		t.Fatalf("wrapped = %q", got)
+	}
+	for _, raw := range []string{`@import url("x.css");`, `@charset "utf-8"; .a{}`, `@LAYER base { .a{} }`} {
+		if got := string(WrapBrickCSS([]byte(raw))); got != raw {
+			t.Fatalf("%q must stay unwrapped, got %q", raw, got)
+		}
+	}
 }
