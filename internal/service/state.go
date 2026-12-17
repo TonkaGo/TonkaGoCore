@@ -112,6 +112,9 @@ type AppState struct {
 	HeadContributors []core.HeadContributor
 	// StaticRoutes holds the named routes (pattern → document); nil in tests.
 	StaticRoutes *StaticRoutesService
+	// BrickSubmits are the POST handlers of brick forms by brick key
+	// (site.BrickController.Submit); nil when none is registered.
+	BrickSubmits map[string]site.BrickSubmit
 	// Dashboard builds the studio start page figures.
 	Dashboard *DashboardService
 	// GridPrefs keeps each user's table column layouts.

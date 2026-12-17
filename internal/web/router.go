@@ -437,24 +437,33 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	}
 	form := &formView{}
 	if flash, ok := s.readFlash(w, r); ok {
-		form.Flash = flash
+		if id, message, isBrick := splitBrickFlash(flash); isBrick {
+			form.FlashBrick, form.BrickFlash = id, message
+		} else {
+			form.Flash = flash
+		}
 	}
-	hasForm := live.Document.Type == core.DocumentTypeDocument && s.State.DocumentControllers.HasFormResolved(themeSiteKey(site), documentTemplate(live.Document), live.Document.Controller)
+	// A page has a form when its controller handles one or a placed
+	// brick has a brick controller with Submit.
+	hasForm := live.Document.Type == core.DocumentTypeDocument && (s.State.DocumentControllers.HasFormResolved(themeSiteKey(site), documentTemplate(live.Document), live.Document.Controller) || len(s.brickForms(live.Editables)) > 0)
 	// Static generation: serve the stored rendering while fresh.
 	// Form documents stay dynamic (per-request CSRF tokens must
 	// never be baked into a shared static file).
-	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && form.Flash == "" && r.URL.RawQuery == "" {
+	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && form.Flash == "" && form.BrickFlash == "" && r.URL.RawQuery == "" {
 		if s.serveStaticIfFresh(w, r, live.Document) {
 			return
 		}
 	}
 	if hasForm {
+		// The fresh token view must keep the message read above.
+		flash, brickFlash, flashBrick := form.Flash, form.BrickFlash, form.FlashBrick
 		form, err = s.issueForm(w, r, live.Document)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "form token creation failed", "error", err)
 			http.Error(w, "form protection unavailable", http.StatusServiceUnavailable)
 			return
 		}
+		form.Flash, form.BrickFlash, form.FlashBrick = flash, brickFlash, flashBrick
 	}
 	response := controllersite.NewResponse()
 	html, renderErr := s.renderDocumentPage(r, live.Document, live.Editables, site, form, response)
@@ -495,13 +504,13 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// would otherwise be baked into the shared static page / SSR
 	// cache entry. The SSR cache key already excludes query
 	// strings; the static store gets the same guard.
-	if cacheKey != "" && form.Flash == "" && !response.Custom() {
+	if cacheKey != "" && form.Flash == "" && form.BrickFlash == "" && !response.Custom() {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
 	// Only a plain GET on a configured domain is stored: a request on an
 	// unknown host renders with a fallback site context that must not
 	// become the shared page of the canonical site.
-	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && r.Method == http.MethodGet && matchedDomain && r.URL.RawQuery == "" && form.Flash == "" && !response.Custom() {
+	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && r.Method == http.MethodGet && matchedDomain && r.URL.RawQuery == "" && form.Flash == "" && form.BrickFlash == "" && !response.Custom() {
 		s.storeStaticRendering(r.Context(), live.Document, html)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1439,6 +1448,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		"Form":       form,
 		"Year":       time.Now().Format("2006"),
 	}
+	view.SetBrickForm(brickFormState(form))
 	if document.Type == core.DocumentTypeDocument {
 		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 		controllerData, controllerErr := s.State.DocumentControllers.ExecuteResolved(r.Context(), themeSiteKey(site), templateName, document.Controller, controllersite.DocumentRequest{

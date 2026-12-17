@@ -1,0 +1,157 @@
+package admin_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/web"
+	"github.com/tonkago/tonkago/site"
+)
+
+func TestBrickFormSubmit(t *testing.T) {
+	_, auth, db, state := testState(t)
+	state.Config.FormRateLimit = 50
+	state.Config.FormRateWindow = 60
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "signup")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "brick.json"), []byte(`{"key":"signup","fields":[{"name":"button","type":"input"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	markup := `<form id="{{ .BrickID }}">{{ .Form.Hidden }}[err:{{ .Form.Error "email" }}][val:{{ .Form.Value "email" }}][flash:{{ .Form.Flash }}]</form>`
+	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(markup), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := editables.LoadAreaBricks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Bricks = registry
+	var seenButton string
+	state.BrickSubmits = map[string]site.BrickSubmit{"signup": func(c *site.BrickFormContext) error {
+		seenButton = c.Setting("button")
+		if c.Field("email") != "ok@example.test" {
+			c.Fail("email", "Ungültige Adresse")
+			return nil
+		}
+		c.Flash("Danke " + c.Brick.ID)
+		return nil
+	}}
+	templates, err := loadBrickFormTemplates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
+		Template:   "site/documents/default.html",
+		Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) { return nil, nil },
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := http.NewServeMux()
+	handler.Handle("/admin/", admin.Router(state, render.NewThemeResolverFromEngine(templates)))
+	handler.Handle("/", web.Router(state, render.NewThemeResolverFromEngine(templates)))
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.test", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
+		t.Fatal(err)
+	}
+	cookie, token := loggedInAPISession(t, handler)
+	code, body := apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents", token,
+		map[string]any{"site_id": 1, "parent_id": 1, "key": "brick-form", "type": "document"})
+	if code != http.StatusCreated {
+		t.Fatalf("document = %d, %v", code, body)
+	}
+	id := int(apiMap(t, body)["id"].(float64))
+	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/"+itoa(id)+"/publish", token, map[string]any{
+		"editables": []map[string]any{{"name": "areas:content", "type": "block", "data": map[string]any{
+			"bricks": []map[string]any{
+				{"id": "b1", "type": "signup", "data": map[string]any{"button": "Los"}},
+				{"id": "b2", "type": "signup", "data": map[string]any{}},
+			},
+		}}},
+	})
+	if code != http.StatusOK {
+		t.Fatalf("publish = %d, %v", code, body)
+	}
+	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/sites/1", token,
+		map[string]any{"root_document_id": id, "domains": []string{"bricks.example.test"}})
+	if code != http.StatusOK {
+		t.Fatalf("site = %d, %v", code, body)
+	}
+
+	get := httptest.NewRecorder()
+	handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "http://bricks.example.test/", nil))
+	matches := regexp.MustCompile(`name="_csrf" value="([^"]+)"`).FindStringSubmatch(get.Body.String())
+	if get.Code != http.StatusOK || len(matches) != 2 || len(get.Result().Cookies()) != 1 ||
+		!strings.Contains(get.Body.String(), `name="_brick" value="b1"`) || !strings.Contains(get.Body.String(), `name="_brick" value="b2"`) {
+		t.Fatalf("GET = %d, %q", get.Code, get.Body.String())
+	}
+	formCookie := get.Result().Cookies()[0]
+	post := func(values url.Values, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodPost, "http://bricks.example.test/", strings.NewReader(values.Encode()))
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		for _, c := range cookies {
+			request.AddCookie(c)
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		return response
+	}
+	if response := post(url.Values{"_csrf": {"wrong"}, "_brick": {"b1"}}, formCookie); response.Code != http.StatusForbidden {
+		t.Fatalf("invalid CSRF = %d", response.Code)
+	}
+	for _, brick := range []string{"missing", "../x", ""} {
+		if response := post(url.Values{"_csrf": {matches[1]}, "_brick": {brick}}, formCookie); response.Code != http.StatusBadRequest {
+			t.Fatalf("brick %q = %d", brick, response.Code)
+		}
+	}
+	invalid := post(url.Values{"_csrf": {matches[1]}, "_brick": {"b1"}, "email": {"<b>x</b>"}}, formCookie)
+	html := invalid.Body.String()
+	if invalid.Code != http.StatusUnprocessableEntity || seenButton != "Los" ||
+		!strings.Contains(html, `<form id="b1">`) || strings.Count(html, "[err:Ungültige Adresse]") != 1 ||
+		!strings.Contains(html, "[val:&lt;b&gt;x&lt;/b&gt;]") || strings.Count(html, "[err:]") != 1 {
+		t.Fatalf("invalid = %d, %q", invalid.Code, html)
+	}
+	valid := post(url.Values{"_csrf": {matches[1]}, "_brick": {"b2"}, "email": {"ok@example.test"}}, formCookie)
+	if valid.Code != http.StatusSeeOther {
+		t.Fatalf("valid = %d, %q", valid.Code, valid.Body.String())
+	}
+	var flash *http.Cookie
+	for _, c := range valid.Result().Cookies() {
+		if strings.Contains(c.Name, "flash") {
+			flash = c
+		}
+	}
+	if flash == nil {
+		t.Fatalf("no flash cookie: %v", valid.Result().Cookies())
+	}
+	follow := httptest.NewRecorder()
+	followRequest := httptest.NewRequest(http.MethodGet, "http://bricks.example.test"+valid.Header().Get("Location"), nil)
+	followRequest.AddCookie(formCookie)
+	followRequest.AddCookie(flash)
+	handler.ServeHTTP(follow, followRequest)
+	if follow.Code != http.StatusOK || strings.Count(follow.Body.String(), "[flash:Danke b2]") != 1 ||
+		strings.Count(follow.Body.String(), "[flash:]") != 1 || strings.Contains(follow.Body.String(), "page-flash:Danke") {
+		t.Fatalf("flash = %d, %q", follow.Code, follow.Body.String())
+	}
+}
+
+func loadBrickFormTemplates() (*render.TemplateEngine, error) {
+	return render.LoadTemplateEngine(fstest.MapFS{
+		"site/layout.html":            {Data: []byte(`{{template "content" .}}`)},
+		"site/documents/default.html": {Data: []byte(`{{define "content"}}[page-flash:{{ .Form.Flash }}]{{ .Doc.Editable.Area "content" }}{{end}}`)},
+	}, "")
+}

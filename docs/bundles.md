@@ -64,6 +64,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session) |
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (Versionsnummern kollidieren nicht mit Core oder anderen Bundles) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
+| `bundle.BrickControllerProvider` | Go-Logik pro Brick-Typ (`BrickControllers() map[string]site.BrickController`): `Action` vor dem Template, `Submit` für das Formular im Brick (siehe `docs/controllers.md`, Brick-Controller). Zwei Bundles mit demselben Key brechen den Start ab; `tonkago.WithBrickController` im Projekt überschreibt |
 | `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |
 | `tonkago.HeadProvider` | Markup für den `<head>` öffentlicher Seiten (`HeadHTML(ctx, page)`, z. B. Analytics-Snippet oder Verifizierungs-Tag); erscheint dort, wo das Layout `{{ .Doc.SeoHead }}` ausgibt, nie in der Editor-Vorschau |
 | `tonkago.DashboardProvider` | Karten für das Studio-Dashboard (`DashboardWidgets(ctx, userID)`): deklarative Kennzahlen und kurze Listen ohne Bundle-JS; das Bundle prüft die Rechte selbst, ein Fehler blendet nur seine Karten aus |

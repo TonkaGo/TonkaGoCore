@@ -396,6 +396,14 @@ type BrickSource struct {
 	Root string
 }
 
+// BrickControllerProvider is an optional Bundle extension point: Go
+// logic for the bundle's bricks (template values before render and
+// the POST of a form inside the brick), keyed by brick key. A project
+// registration (tonkago.WithBrickController) for the same key wins.
+type BrickControllerProvider interface {
+	BrickControllers() map[string]site.BrickController
+}
+
 // BrickProvider is an optional Bundle extension point: bundles
 // shipping area bricks inside the compiled binary. Bundle bricks are
 // the fallback set — a project bricks folder with the same key in the

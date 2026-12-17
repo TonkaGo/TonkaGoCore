@@ -286,7 +286,8 @@ func (v *DocumentView) area(name string, options ...Options) (template.HTML, err
 		if !rejected {
 			placed++
 		}
-		rendered, err := v.brick(brickType, data)
+		brickID, _ := brick["id"].(string)
+		rendered, err := v.brickAt(brickID, brickType, data)
 		if err != nil {
 			return "", err
 		}
@@ -346,6 +347,11 @@ func dedupeClasses(classes string) string {
 
 // Brick renders one brick using the same view as an area placement.
 func (v *DocumentView) brick(brickType string, source map[string]any) (template.HTML, error) {
+	return v.brickAt("", brickType, source)
+}
+
+// brickAt renders a placed brick; id identifies it for brick forms.
+func (v *DocumentView) brickAt(id, brickType string, source map[string]any) (template.HTML, error) {
 	sourceData := make(map[string]any, len(source))
 	for key, value := range source {
 		sourceData[key] = value
@@ -365,6 +371,10 @@ func (v *DocumentView) brick(brickType string, source map[string]any) (template.
 		data["tonkago_payload"] = string(payload)
 	}
 	data["Doc"] = &BrickDocumentView{view: v, data: sourceData}
+	// .Form: the page's form token and this brick's own submit state
+	// (brick controllers); never nil, so templates can always index it.
+	data["Form"] = v.brickFormFor(id)
+	data["BrickID"] = id
 	// Derived asset keys (mirrors editables.enrich): gallery/slider
 	// templates range .asset_urls, asset bricks read .asset_url.
 	assetExists := func(id string) bool {
