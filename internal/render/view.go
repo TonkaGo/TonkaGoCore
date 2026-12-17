@@ -9,6 +9,7 @@ package render
 
 import (
 	"context"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -56,6 +57,8 @@ type DocumentView struct {
 	seenBricks           map[string]bool
 	brickAssets          map[string]*core.BrickType
 	seo                  *SeoInfo
+	requestPath          string
+	requestQuery         url.Values
 	headContributors     []core.HeadContributor
 }
 
@@ -142,3 +145,19 @@ func stringOf(value any) string {
 }
 
 // --- object placements (editor-style listings in templates) ---
+
+// SetRequest hands the request path and query to the view: object
+// listings read ?page= from it and build their pager links on it.
+func (v *DocumentView) SetRequest(path string, query url.Values) {
+	v.requestPath = path
+	v.requestQuery = query
+}
+
+// Query returns one query parameter of the current request
+// ({{ .Doc.Query "q" }}); empty without a request.
+func (v *DocumentView) Query(name string) string {
+	if v.requestQuery == nil {
+		return ""
+	}
+	return v.requestQuery.Get(name)
+}

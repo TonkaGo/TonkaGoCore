@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/site/pager"
 )
 
 // ObjectLister is the read API the template object placements use
@@ -55,6 +56,9 @@ type ObjectList struct {
 	PerPage int
 	Total   int64
 	Pages   int
+	// Pager builds the page links ({{ .Pager.Render }}, or loop
+	// .Pager.Links for your own markup); see site/pager.
+	Pager *pager.Pager
 }
 
 // entryOf maps a summary into the template shape.
@@ -152,7 +156,7 @@ func (v *DocumentView) numberOf(key string, options []Options) int64 {
 // placement never takes the page down.
 func (v *DocumentView) objectList(classKey string, options ...Options) *ObjectList {
 	if v.objects == nil {
-		return &ObjectList{Items: []ObjectEntry{}}
+		return &ObjectList{Items: []ObjectEntry{}, Pager: pager.New(0, 10, 1, "", nil)}
 	}
 	filter := core.ObjectListFilter{ClassKey: classKey}
 	fieldOptions := []Options{}
@@ -171,6 +175,8 @@ func (v *DocumentView) objectList(classKey string, options ...Options) *ObjectLi
 				filter.Path = stringOf(value)
 			case "order":
 				filter.Order = stringOf(value)
+			case "page_param", "pager_window":
+				// Handled below (pager); not a field condition.
 			case "page":
 				if page := v.numberOf(key, []Options{{key: value}}); page > 0 {
 					filter.Page = int(page)
@@ -196,9 +202,30 @@ func (v *DocumentView) objectList(classKey string, options ...Options) *ObjectLi
 			}
 		}
 	}
+	// Without an explicit page the request's ?page= (or page_param)
+	// decides, so a listing paginates without controller code.
+	param := "page"
+	window := 2
+	for _, set := range options {
+		if name := stringOf(set["page_param"]); name != "" {
+			param = name
+		}
+		if n := v.numberOf("pager_window", []Options{{"pager_window": set["pager_window"]}}); n > 0 {
+			window = int(n)
+		}
+	}
+	explicitPage := false
+	for _, set := range options {
+		if _, ok := set["page"]; ok {
+			explicitPage = true
+		}
+	}
+	if !explicitPage && v.requestQuery != nil {
+		filter.Page = pager.PageFrom(v.requestQuery, param)
+	}
 	page, err := v.objects.ListForTemplate(v.ctx, filter)
 	if err != nil {
-		return &ObjectList{Items: []ObjectEntry{}}
+		return &ObjectList{Items: []ObjectEntry{}, Pager: pager.New(0, 10, 1, v.requestPath, v.requestQuery, pager.Param(param))}
 	}
 	list := &ObjectList{
 		Items:   make([]ObjectEntry, 0, len(page.Items)),
@@ -206,6 +233,7 @@ func (v *DocumentView) objectList(classKey string, options ...Options) *ObjectLi
 		PerPage: page.PerPage,
 		Total:   page.Total,
 		Pages:   page.Pages,
+		Pager:   pager.New(page.Total, page.PerPage, page.Page, v.requestPath, v.requestQuery, pager.Param(param), pager.Window(window)),
 	}
 	for _, summary := range page.Items {
 		list.Items = append(list.Items, entryOf(v.ctx, summary, v.languageSupport, v.sourcedSelects, 0))

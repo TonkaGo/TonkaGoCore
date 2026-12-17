@@ -276,6 +276,14 @@ func (a DocumentAssets) Thumbnail(assetID any, name string) (Thumbnail, error) {
 	return a.v.thumbnail(assetID, name)
 }
 
+// Image renders one asset as a ready <img>/<picture> for a named
+// thumbnail configuration: {{ .Doc.Asset.Image .Data.image "card" }}.
+// Options: alt, class, loading (default "lazy"), imgAttributes,
+// pictureAttributes. An empty or missing asset renders nothing.
+func (a DocumentAssets) Image(asset any, thumbnail string, options ...Options) (template.HTML, error) {
+	return a.v.assetImage(asset, thumbnail, options...)
+}
+
 func (a DocumentAssets) VideoThumbnail(assetID any, name string) (VideoThumbnail, error) {
 	return a.v.videoThumbnail(assetID, name)
 }
@@ -319,6 +327,11 @@ func (a BrickAssets) ByID(value any) (*TemplateAsset, error) {
 // ByPath resolves one asset by path for brick templates.
 func (a BrickAssets) ByPath(path string) (*TemplateAsset, error) {
 	return a.b.view.assetByPath(path)
+}
+
+// Image renders one asset as a ready image for brick templates.
+func (a BrickAssets) Image(asset any, thumbnail string, options ...Options) (template.HTML, error) {
+	return a.b.view.assetImage(asset, thumbnail, options...)
 }
 
 func (a BrickAssets) VideoThumbnail(assetID any, name string) (VideoThumbnail, error) {
