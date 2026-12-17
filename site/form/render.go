@@ -123,18 +123,79 @@ func (d *Definition) RenderStart(state RenderState) template.HTML {
 	return template.HTML(b.String())
 }
 
+// FieldParts is one field split into its building blocks, so a template
+// can lay them out on its own (like form_label / form_widget in Symfony):
+//
+//	{{ $f := .Form.Parts "email" }}
+//	<div class="{{ $f.Class }}">{{ $f.Label }}{{ $f.Widget }}{{ $f.Help }}{{ $f.Error }}</div>
+type FieldParts struct {
+	Name     string
+	ID       string // id of the input (the first one of a group)
+	Kind     string
+	Class    string // the classes Field puts on its wrapper
+	Required bool
+	Invalid  bool
+	Value    string // current value (text kinds)
+	// Label is the label element (a plain span for radio groups, which
+	// the wrapper's legend replaces in Field).
+	Label template.HTML
+	// Widget is the input, select, textarea or the list of choices.
+	Widget template.HTML
+	// Help is the help paragraph (empty without help text).
+	Help template.HTML
+	// Error is the error paragraph; keep it even when empty, the
+	// browser validation fills it.
+	Error template.HTML
+
+	whole  string // markup between wrapper and help, as Field renders it
+	legend string // fieldset legend of groups
+	group  bool
+}
+
 // RenderField returns one field with label, help and error.
 func (d *Definition) RenderField(name string, state RenderState) template.HTML {
+	parts := d.fieldParts(name, state)
+	if parts == nil {
+		return ""
+	}
+	if parts.Kind == string(KindHidden) {
+		return parts.Widget
+	}
+	var b strings.Builder
+	if parts.group {
+		b.WriteString(`<fieldset class="` + esc(parts.Class) + `" id="` + esc(parts.ID) + `"` + d.messageAttributes(d.byName[name], state.Locale) + `>`)
+		b.WriteString(parts.legend)
+	} else {
+		b.WriteString(`<div class="` + esc(parts.Class) + `">`)
+	}
+	b.WriteString(parts.whole)
+	b.WriteString(string(parts.Help))
+	b.WriteString(string(parts.Error))
+	if parts.group {
+		b.WriteString(`</fieldset>`)
+	} else {
+		b.WriteString(`</div>`)
+	}
+	return template.HTML(b.String())
+}
+
+// RenderParts returns the building blocks of one field (nil for an
+// unknown field).
+func (d *Definition) RenderParts(name string, state RenderState) *FieldParts {
+	return d.fieldParts(name, state)
+}
+
+func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 	field, ok := d.byName[name]
 	if !ok {
-		return ""
+		return nil
 	}
 	id := "tf-" + d.name + "-" + field.Name
 	if field.Kind == KindHidden {
-		return template.HTML(`<input type="hidden" id="` + esc(id) + `" name="` + esc(field.Name) + `" value="` + esc(d.stringValue(field, state)) + `">`)
+		input := template.HTML(`<input type="hidden" id="` + esc(id) + `" name="` + esc(field.Name) + `" value="` + esc(d.stringValue(field, state)) + `">`)
+		return &FieldParts{Name: field.Name, ID: id, Kind: string(field.Kind), Widget: input}
 	}
 	errorText := d.errorsFor(state)[field.Name]
-	var b strings.Builder
 	class := "tonkago-form-field tonkago-form-field--" + string(field.Kind)
 	if field.Required {
 		class += " is-required"
@@ -145,12 +206,17 @@ func (d *Definition) RenderField(name string, state RenderState) template.HTML {
 	if field.Class != "" {
 		class += " " + field.Class
 	}
-	group := field.Kind == KindRadio || field.Kind == KindCheckboxes
-	if group {
-		b.WriteString(`<fieldset class="` + esc(class) + `" id="` + esc(id) + `"` + d.messageAttributes(field, state.Locale) + `>`)
-		b.WriteString(`<legend>` + esc(state.Locale.T(field.Label)) + requiredMark(field) + `</legend>`)
+	parts := &FieldParts{
+		Name: field.Name, ID: id, Kind: string(field.Kind), Class: class,
+		Required: field.Required, Invalid: errorText != "",
+		group: field.Kind == KindRadio || field.Kind == KindCheckboxes,
+	}
+	labelText := esc(state.Locale.T(field.Label)) + requiredMark(field)
+	if parts.group {
+		parts.legend = `<legend>` + labelText + `</legend>`
+		parts.Label = template.HTML(`<span class="tonkago-form-label">` + labelText + `</span>`)
 	} else {
-		b.WriteString(`<div class="` + esc(class) + `">`)
+		parts.Label = template.HTML(`<label for="` + esc(id) + `">` + labelText + `</label>`)
 	}
 	describedBy := id + "-error"
 	if field.Help != "" {
@@ -163,17 +229,20 @@ func (d *Definition) RenderField(name string, state RenderState) template.HTML {
 	if state.Preview {
 		common += ` disabled`
 	}
+	var widget strings.Builder
 	switch field.Kind {
 	case KindCheckbox:
-		checked := d.boolValue(field, state)
-		b.WriteString(`<label class="tonkago-form-check"><input type="checkbox" id="` + esc(id) + `" value="1"` + common)
-		if checked {
-			b.WriteString(` checked`)
+		var input strings.Builder
+		input.WriteString(`<input type="checkbox" id="` + esc(id) + `" value="1"` + common)
+		if d.boolValue(field, state) {
+			input.WriteString(` checked`)
 		}
 		if field.Required {
-			b.WriteString(` required`)
+			input.WriteString(` required`)
 		}
-		b.WriteString(d.messageAttributes(field, state.Locale) + `> <span>` + esc(state.Locale.T(field.Label)) + requiredMark(field) + `</span></label>`)
+		input.WriteString(d.messageAttributes(field, state.Locale) + `>`)
+		widget.WriteString(input.String())
+		parts.whole = `<label class="tonkago-form-check">` + input.String() + ` <span>` + labelText + `</span></label>`
 	case KindRadio, KindCheckboxes:
 		inputType := "radio"
 		if field.Kind == KindCheckboxes {
@@ -181,52 +250,52 @@ func (d *Definition) RenderField(name string, state RenderState) template.HTML {
 		}
 		selected := d.listValue(field, state)
 		for i, choice := range field.Choices {
-			b.WriteString(`<label class="tonkago-form-check"><input type="` + inputType + `" id="` + esc(id+"-"+strconv.Itoa(i)) + `" value="` + esc(choice.Value) + `"` + common)
+			widget.WriteString(`<label class="tonkago-form-check"><input type="` + inputType + `" id="` + esc(id+"-"+strconv.Itoa(i)) + `" value="` + esc(choice.Value) + `"` + common)
 			if selected[choice.Value] {
-				b.WriteString(` checked`)
+				widget.WriteString(` checked`)
 			}
 			if field.Required && field.Kind == KindRadio {
-				b.WriteString(` required`)
+				widget.WriteString(` required`)
 			}
-			b.WriteString(`> <span>` + esc(state.Locale.T(choice.Label)) + `</span></label>`)
+			widget.WriteString(`> <span>` + esc(state.Locale.T(choice.Label)) + `</span></label>`)
 		}
+		parts.whole = widget.String()
 	case KindFile:
-		b.WriteString(`<label for="` + esc(id) + `">` + esc(state.Locale.T(field.Label)) + requiredMark(field) + `</label>`)
-		b.WriteString(`<input type="file" id="` + esc(id) + `"` + common + ` accept="` + esc(acceptList(field)) + `"`)
+		widget.WriteString(`<input type="file" id="` + esc(id) + `"` + common + ` accept="` + esc(acceptList(field)) + `"`)
 		if field.MaxFiles > 1 {
-			b.WriteString(` multiple`)
+			widget.WriteString(` multiple`)
 		}
 		if field.Required {
-			b.WriteString(` required`)
+			widget.WriteString(` required`)
 		}
-		b.WriteString(` data-max-size="` + strconv.FormatInt(field.MaxSize, 10) + `" data-max-files="` + strconv.Itoa(field.MaxFiles) + `"`)
-		b.WriteString(` data-msg-file_type="` + esc(d.message(field, state.Locale, "file_type", readableAccept(field))) + `"`)
-		b.WriteString(` data-msg-file_size="` + esc(d.message(field, state.Locale, "file_size", HumanSize(field.MaxSize))) + `"`)
-		b.WriteString(` data-msg-file_count="` + esc(d.message(field, state.Locale, "file_count", strconv.Itoa(field.MaxFiles))) + `"`)
-		b.WriteString(d.messageAttributes(field, state.Locale) + `>`)
+		widget.WriteString(` data-max-size="` + strconv.FormatInt(field.MaxSize, 10) + `" data-max-files="` + strconv.Itoa(field.MaxFiles) + `"`)
+		widget.WriteString(` data-msg-file_type="` + esc(d.message(field, state.Locale, "file_type", readableAccept(field))) + `"`)
+		widget.WriteString(` data-msg-file_size="` + esc(d.message(field, state.Locale, "file_size", HumanSize(field.MaxSize))) + `"`)
+		widget.WriteString(` data-msg-file_count="` + esc(d.message(field, state.Locale, "file_count", strconv.Itoa(field.MaxFiles))) + `"`)
+		widget.WriteString(d.messageAttributes(field, state.Locale) + `>`)
 		if d.posted(state) && errorText == "" && len(d.errorsFor(state)) > 0 {
 			// Browsers never keep a chosen file across a redisplay.
-			b.WriteString(`<p class="tonkago-form-help tonkago-form-reselect">` + esc(d.message(field, state.Locale, "file_again")) + `</p>`)
+			widget.WriteString(`<p class="tonkago-form-help tonkago-form-reselect">` + esc(d.message(field, state.Locale, "file_again")) + `</p>`)
 		}
+		parts.whole = string(parts.Label) + widget.String()
 	case KindSelect:
-		b.WriteString(`<label for="` + esc(id) + `">` + esc(state.Locale.T(field.Label)) + requiredMark(field) + `</label>`)
-		b.WriteString(`<select id="` + esc(id) + `"` + common)
+		widget.WriteString(`<select id="` + esc(id) + `"` + common)
 		if field.Required {
-			b.WriteString(` required`)
+			widget.WriteString(` required`)
 		}
-		b.WriteString(d.messageAttributes(field, state.Locale) + `>`)
+		widget.WriteString(d.messageAttributes(field, state.Locale) + `>`)
 		current := d.stringValue(field, state)
-		b.WriteString(`<option value="">` + esc(placeholderOr(state.Locale.T(field.Placeholder), d.message(nil, state.Locale, "choose"))) + `</option>`)
+		widget.WriteString(`<option value="">` + esc(placeholderOr(state.Locale.T(field.Placeholder), d.message(nil, state.Locale, "choose"))) + `</option>`)
 		for _, choice := range field.Choices {
-			b.WriteString(`<option value="` + esc(choice.Value) + `"`)
+			widget.WriteString(`<option value="` + esc(choice.Value) + `"`)
 			if choice.Value == current {
-				b.WriteString(` selected`)
+				widget.WriteString(` selected`)
 			}
-			b.WriteString(`>` + esc(state.Locale.T(choice.Label)) + `</option>`)
+			widget.WriteString(`>` + esc(state.Locale.T(choice.Label)) + `</option>`)
 		}
-		b.WriteString(`</select>`)
+		widget.WriteString(`</select>`)
+		parts.whole = string(parts.Label) + widget.String()
 	default:
-		b.WriteString(`<label for="` + esc(id) + `">` + esc(state.Locale.T(field.Label)) + requiredMark(field) + `</label>`)
 		attributes := common + d.constraintAttributes(field) + d.messageAttributes(field, state.Locale)
 		if field.Placeholder != "" {
 			attributes += ` placeholder="` + esc(state.Locale.T(field.Placeholder)) + `"`
@@ -235,31 +304,28 @@ func (d *Definition) RenderField(name string, state RenderState) template.HTML {
 			attributes += ` autocomplete="` + esc(field.Autocomplete) + `"`
 		}
 		value := d.stringValue(field, state)
+		parts.Value = value
 		if field.Kind == KindTextarea {
-			b.WriteString(`<textarea id="` + esc(id) + `" rows="6"` + attributes + `>` + esc(value) + `</textarea>`)
+			widget.WriteString(`<textarea id="` + esc(id) + `" rows="6"` + attributes + `>` + esc(value) + `</textarea>`)
 		} else {
-			inputType := string(field.Kind)
 			attributes += ` value="` + esc(value) + `"`
 			if field.Kind == KindNumber {
 				attributes += ` inputmode="decimal" step="any"`
 			}
-			b.WriteString(`<input type="` + inputType + `" id="` + esc(id) + `"` + attributes + `>`)
+			widget.WriteString(`<input type="` + string(field.Kind) + `" id="` + esc(id) + `"` + attributes + `>`)
 		}
+		parts.whole = string(parts.Label) + widget.String()
 	}
+	parts.Widget = template.HTML(widget.String())
 	if field.Help != "" {
-		b.WriteString(`<p class="tonkago-form-help" id="` + esc(id+"-help") + `">` + esc(state.Locale.T(field.Help)) + `</p>`)
+		parts.Help = template.HTML(`<p class="tonkago-form-help" id="` + esc(id+"-help") + `">` + esc(state.Locale.T(field.Help)) + `</p>`)
 	}
-	b.WriteString(`<p class="tonkago-form-error" id="` + esc(id+"-error") + `"`)
+	hidden := ""
 	if errorText == "" {
-		b.WriteString(` hidden`)
+		hidden = ` hidden`
 	}
-	b.WriteString(`>` + esc(errorText) + `</p>`)
-	if group {
-		b.WriteString(`</fieldset>`)
-	} else {
-		b.WriteString(`</div>`)
-	}
-	return template.HTML(b.String())
+	parts.Error = template.HTML(`<p class="tonkago-form-error" id="` + esc(id+"-error") + `"` + hidden + `>` + esc(errorText) + `</p>`)
+	return parts
 }
 
 // RenderSubmit returns the submit button.
