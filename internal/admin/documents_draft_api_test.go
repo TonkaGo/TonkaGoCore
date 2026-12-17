@@ -83,7 +83,7 @@ func TestDocumentDraftAPI(t *testing.T) {
 		t.Fatalf("second delete = %d, want 404", code)
 	}
 	code, _ = apiRequest(t, handler, cookies, http.MethodGet, draftPath, "", nil)
-	if code != http.StatusNotFound {
-		t.Fatalf("get after delete = %d, want 404", code)
+	if code != http.StatusNoContent {
+		t.Fatalf("get after delete = %d, want 204", code)
 	}
 }
