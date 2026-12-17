@@ -1722,3 +1722,8 @@ studio;notes.overview_element;Elemento
 studio;notes.overview_author;Autore
 studio;notes.overview_date;Data
 studio;notes.overview_none;Ancora nessuna nota.
+studio;website.type_asset;Risorsa
+studio;website.type_object;Oggetto
+studio;website.drop_hint;Trascina qui un elemento o fai doppio clic
+studio;website.drop_hint_footer;Trascina pagine, risorse e oggetti dall’albero in «Valore»
+studio;website.missing_element;non trovato

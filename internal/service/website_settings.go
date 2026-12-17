@@ -17,7 +17,8 @@ import (
 )
 
 // WebsiteSettingTypes lists the editable value types.
-var WebsiteSettingTypes = map[string]bool{"text": true, "document": true}
+// "document", "asset" and "object" hold the id of the linked element.
+var WebsiteSettingTypes = map[string]bool{"text": true, "document": true, "asset": true, "object": true}
 
 // WebsiteSettingsService reads and writes website settings.
 type WebsiteSettingsService struct {
@@ -103,9 +104,9 @@ func (s *WebsiteSettingsService) Set(ctx context.Context, access core.UserAccess
 		}
 	}
 	value = strings.TrimSpace(value)
-	if settingType == "document" && value != "" {
-		if _, err := strconv.ParseInt(value, 10, 64); err != nil {
-			return nil, fmt.Errorf("%w: Dokument-Einstellungen tragen die Dokument-ID", core.ErrInvalid)
+	if settingType != "text" && value != "" {
+		if id, err := strconv.ParseInt(value, 10, 64); err != nil || id <= 0 {
+			return nil, fmt.Errorf("%w: %s-Einstellungen tragen die ID des Elements", core.ErrInvalid, settingType)
 		}
 	}
 	if id > 0 {

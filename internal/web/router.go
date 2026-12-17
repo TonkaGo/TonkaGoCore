@@ -1012,12 +1012,12 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		if site != nil {
 			siteID = &site.ID
 		}
-		view.SetWebsiteResolver(func(ctx context.Context, name string) (string, bool, error) {
+		view.SetWebsiteResolver(func(ctx context.Context, name string) (string, string, error) {
 			row, err := settings.FindForRender(ctx, siteID, name)
 			if err != nil || row == nil {
-				return "", false, err
+				return "", "", err
 			}
-			return row.Value, row.Type == "document", nil
+			return row.Value, row.Type, nil
 		})
 	}
 	// No translation recorder on the public path: recording missing

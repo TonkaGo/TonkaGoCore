@@ -1771,3 +1771,8 @@ studio;notes.overview_element;Element
 studio;notes.overview_author;Autor
 studio;notes.overview_date;Datum
 studio;notes.overview_none;Noch keine Notizen vorhanden.
+studio;website.type_asset;Asset
+studio;website.type_object;Objekt
+studio;website.drop_hint;Element hierher ziehen oder doppelklicken
+studio;website.drop_hint_footer;Seiten, Assets und Objekte lassen sich aus dem Baum in „Wert“ ziehen
+studio;website.missing_element;nicht gefunden
