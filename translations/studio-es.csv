@@ -1829,3 +1829,13 @@ studio;objects.admin_mode_off;Salir del modo admin
 studio;objects.admin_mode_banner;Modo admin: los campos bloqueados son editables.
 studio;objects.field_locked;Bloqueado: solo por código o en modo admin
 studio;documents.ai_menu;IA
+studio;documents.ai_builder_empty;Describe lo que debe contener la página. La IA añade bloques como borrador.
+studio;documents.ai_builder_area;Área
+studio;documents.ai_builder_all_areas;Todas las áreas
+studio;documents.ai_builder_placeholder;p. ej. página de un café con bienvenida, oferta y botón de contacto
+studio;documents.ai_builder_send;Crear con IA
+studio;documents.ai_builder_busy;La IA está trabajando …
+studio;documents.ai_builder_working;Creando el área {area} …
+studio;documents.ai_builder_unsaved;No se pudo guardar la página antes de ejecutar la IA.
+studio;documents.ai_builder_draft_hint;Los resultados son borradores: revisa, ajusta y publica.
+studio;documents.ai_builder_request;Solicitud

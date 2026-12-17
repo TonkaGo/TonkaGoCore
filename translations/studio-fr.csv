@@ -1829,3 +1829,13 @@ studio;objects.admin_mode_off;Quitter le mode admin
 studio;objects.admin_mode_banner;Mode admin : les champs verrouillés sont modifiables.
 studio;objects.field_locked;Verrouillé : modifiable par code ou en mode admin
 studio;documents.ai_menu;IA
+studio;documents.ai_builder_empty;Décrivez le contenu souhaité. L’IA ajoute des blocs en brouillon.
+studio;documents.ai_builder_area;Zone
+studio;documents.ai_builder_all_areas;Toutes les zones
+studio;documents.ai_builder_placeholder;p. ex. page d’accueil d’un café avec accueil, offre et bouton de contact
+studio;documents.ai_builder_send;Créer avec l’IA
+studio;documents.ai_builder_busy;L’IA travaille …
+studio;documents.ai_builder_working;Création de la zone {area} …
+studio;documents.ai_builder_unsaved;La page n’a pas pu être enregistrée avant l’exécution de l’IA.
+studio;documents.ai_builder_draft_hint;Les résultats sont des brouillons : vérifier, ajuster, publier.
+studio;documents.ai_builder_request;Demande

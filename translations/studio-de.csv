@@ -1878,3 +1878,13 @@ studio;objects.admin_mode_off;Admin-Modus beenden
 studio;objects.admin_mode_banner;Admin-Modus: gesperrte Felder sind editierbar.
 studio;objects.field_locked;Gesperrt: nur per Code oder im Admin-Modus änderbar
 studio;documents.ai_menu;KI
+studio;documents.ai_builder_empty;Beschreibe, was auf der Seite entstehen soll. Die KI legt Blöcke als Entwurf an.
+studio;documents.ai_builder_area;Bereich
+studio;documents.ai_builder_all_areas;Alle Bereiche
+studio;documents.ai_builder_placeholder;z. B. Landingpage für ein Café mit Begrüßung, Angebot und Kontakt-Button
+studio;documents.ai_builder_send;Mit KI gestalten
+studio;documents.ai_builder_busy;KI arbeitet …
+studio;documents.ai_builder_working;Bereich {area} wird gestaltet …
+studio;documents.ai_builder_unsaved;Die Seite konnte vor dem KI-Lauf nicht gespeichert werden.
+studio;documents.ai_builder_draft_hint;Ergebnisse sind Entwürfe: prüfen, anpassen, dann veröffentlichen.
+studio;documents.ai_builder_request;Auftrag

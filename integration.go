@@ -64,6 +64,24 @@ type Integration struct {
 	// "textarea", "checkbox", "number". Rich custom widgets stay
 	// available through the native studio module.
 	FieldWidgets []FieldWidgetSpec `json:"field_widgets,omitempty"`
+	// DocumentPanels add a prompt panel to the settings sidebar of the
+	// page editor (e.g. "page builder with AI"). The studio renders
+	// the chat-style panel; for each prompt it POSTs
+	// {id, prompt, area, language, areas, bricks, history} to
+	// ActionEndpoint and expects {message, changed}. When changed is
+	// true the studio reloads the page, so the result shows in the
+	// editor. The bundle itself writes the draft through its host.
+	DocumentPanels []DocumentPanelSpec `json:"document_panels,omitempty"`
+}
+
+// DocumentPanelSpec is one prompt panel in the page editor sidebar.
+type DocumentPanelSpec struct {
+	Key            string `json:"key"`
+	Label          string `json:"label"`
+	Icon           string `json:"icon,omitempty"`
+	Description    string `json:"description,omitempty"`
+	Placeholder    string `json:"placeholder,omitempty"`
+	ActionEndpoint string `json:"action_endpoint"`
 }
 
 // TabSpec is one native studio tab backed by a bundle admin page.
@@ -244,6 +262,11 @@ func (in Integration) Validate() error {
 			return fmt.Errorf("integration: wysiwyg action needs a valid key, label and same-origin endpoint")
 		}
 	}
+	for _, panel := range in.DocumentPanels {
+		if !validIntegrationKey(panel.Key) || !validIntegrationLabel(panel.Label) || !validRelativeEndpoint(panel.ActionEndpoint) {
+			return fmt.Errorf("integration: document panel needs a valid key, label and same-origin endpoint")
+		}
+	}
 	for _, widget := range in.FieldWidgets {
 		if !validIntegrationKey(widget.FieldType) || !integrationFieldWidgets[widget.Widget] {
 			return fmt.Errorf("integration: field widget needs a valid field_type and an allowed widget kind")
@@ -416,6 +439,16 @@ export function init(sdk) {
         },
       });
     }
+  }
+  for (const panel of INTEGRATION.document_panels || []) {
+    sdk.registerDocumentPanel({
+      key: panel.key,
+      label: panel.label,
+      icon: panel.icon || "auto_awesome",
+      description: panel.description || "",
+      placeholder: panel.placeholder || "",
+      send(payload) { return postJSON(panel.action_endpoint, payload); },
+    });
   }
   for (const action of INTEGRATION.wysiwyg_actions || []) {
     sdk.registerWysiwygAction({
