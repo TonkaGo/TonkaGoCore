@@ -40,6 +40,9 @@ RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
           twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs;
 
+-- name: CountActiveAdmins :one
+SELECT count(*) FROM users WHERE is_admin AND active;
+
 -- name: UpdateOwnUserProfile :one
 UPDATE users SET email = $2, display_name = $3, language = $4, updated_at = now()
 WHERE id = $1 AND active = true

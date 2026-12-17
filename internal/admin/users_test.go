@@ -86,6 +86,59 @@ func TestAPIUsersAdministration(t *testing.T) {
 	if code != http.StatusForbidden || parseError(t, apiMap(t, body)).Error.Code != "forbidden" {
 		t.Fatalf("denied list = %d, %v", code, body)
 	}
+
+	// The last active admin cannot be deactivated.
+	code, body = apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/users/1", token, map[string]any{
+		"email": "admin@example.com", "display_name": "Admin", "language": "de", "active": false,
+	})
+	if code != http.StatusConflict {
+		t.Fatalf("deactivate last admin = %d, %v", code, body)
+	}
+
+	// A non-admin users.manage holder cannot change admin accounts
+	// (deactivate them or divert their email), but can manage
+	// regular users.
+	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
+		"username": "manager", "email": "manager@example.com", "display_name": "Manager",
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create manager = %d", code)
+	}
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/roles", token, map[string]any{
+		"name": "Manager", "permissions": []string{"users.manage"}, "workspaces": []map[string]any{},
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create manager role = %d, %v", code, created)
+	}
+	roleID := int(apiMap(t, created)["id"].(float64))
+	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users/3/roles/"+itoa(roleID), token, nil)
+	if code != http.StatusOK {
+		t.Fatalf("assign manager role = %d", code)
+	}
+	managerCookies, managerToken := loginAs(t, handler, "manager", "Korrekt-Pferd-42-Batterie!")
+	for _, update := range []map[string]any{
+		{"email": "hijacked@example.com", "display_name": "Admin", "language": "de", "active": true},
+		{"email": "admin@example.com", "display_name": "Admin", "language": "de", "active": false},
+	} {
+		code, body = apiRequest(t, handler, managerCookies, http.MethodPut, "/admin/api/v1/users/1", managerToken, update)
+		if code != http.StatusForbidden {
+			t.Fatalf("manager updates admin = %d, %v", code, body)
+		}
+	}
+	code, body = apiRequest(t, handler, managerCookies, http.MethodPost, "/admin/api/v1/users/1/password", managerToken, map[string]any{
+		"password": "Korrekt-Pferd-42-Batterie!",
+	})
+	_ = body
+	if code != http.StatusForbidden && code != http.StatusUnauthorized {
+		t.Fatalf("manager resets admin password = %d", code)
+	}
+	code, _ = apiRequest(t, handler, managerCookies, http.MethodPut, "/admin/api/v1/users/2", managerToken, map[string]any{
+		"email": "bob3@example.com", "display_name": "Bob B.", "language": "en", "active": true,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("manager updates regular user = %d", code)
+	}
 }
 
 func loginExpect(t *testing.T, handler http.Handler, username, password string, wantStatus int) (any, error) {

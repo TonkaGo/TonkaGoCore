@@ -25,6 +25,7 @@ type UserAdminStore interface {
 	SetRailPinned(ctx context.Context, id int64, pinned []string) error
 	SetOpenTabs(ctx context.Context, id int64, tabs []core.StoredTab, active string, persist bool) error
 	UpdateOwnProfile(ctx context.Context, id int64, email, displayName, language string) (core.User, error)
+	CountActiveAdmins(ctx context.Context) (int64, error)
 }
 
 // UserService implements the user administration for the
@@ -83,10 +84,32 @@ func (s *UserService) Get(ctx context.Context, access core.UserAccess, id int64)
 }
 
 // Update changes profile fields and the active flag; username and admin
-// flag stay untouched.
+// flag stay untouched. Like ResetPassword, a non-admin users.manage
+// holder must not modify admin accounts at all (deactivating every
+// admin or diverting an admin's email/2FA codes would lock the
+// operators out), and the last active admin can never be deactivated.
 func (s *UserService) Update(ctx context.Context, access core.UserAccess, id int64, email, displayName, language string, active bool) (core.User, error) {
 	if !access.HasPermission(PermissionUsersManage) {
 		return core.User{}, core.ErrForbidden
+	}
+	target, err := s.users.FindByID(ctx, id)
+	if err != nil {
+		return core.User{}, err
+	}
+	if target == nil {
+		return core.User{}, core.ErrNotFound
+	}
+	if target.IsAdmin && !access.IsAdmin {
+		return core.User{}, core.ErrForbidden
+	}
+	if target.IsAdmin && target.Active && !active {
+		count, err := s.users.CountActiveAdmins(ctx)
+		if err != nil {
+			return core.User{}, err
+		}
+		if count <= 1 {
+			return core.User{}, fmt.Errorf("%w: der letzte aktive Administrator kann nicht deaktiviert werden", core.ErrConflict)
+		}
 	}
 	return s.users.Update(ctx, id, email, displayName, language, active)
 }

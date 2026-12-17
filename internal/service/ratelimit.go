@@ -1,10 +1,15 @@
 package service
 
 // Login rate limiter (editor-style security): failed attempts count
-// per key (username and remote address); after MaxFailures the key is
-// locked for LockSeconds. Successful logins clear the counters. The
-// limiter never reveals whether a username exists (generic errors
-// stay generic).
+// per key (username and remote address). After MaxFailures the key
+// is not hard-locked (an attacker who only knows a username — or a
+// shared proxy IP — could otherwise lock legitimate users out for
+// everyone); instead each further attempt first waits a growing
+// delay (DelayFor: doubling from 1s, capped). A correct password
+// still succeeds after the wait and clears the counters, while
+// brute force is throttled exponentially. The limiter never reveals
+// whether a username exists (generic errors stay generic for the
+// first failures; delay applies uniformly).
 
 import (
 	"context"
@@ -36,7 +41,41 @@ func NewLoginRateLimiter(queries *sqlc.Queries) *LoginRateLimiter {
 	return &LoginRateLimiter{queries: queries, maxFailures: rateMaxFailures, lockSeconds: rateLockSeconds}
 }
 
+// DelayFor returns the growing pre-attempt delay for a key: zero
+// below the failure threshold, then 1s doubling per additional
+// failure up to a 60s cap. Failures older than the window decay to
+// zero. Storage errors fail closed (returned to the caller).
+func (l *LoginRateLimiter) DelayFor(ctx context.Context, key string) (time.Duration, error) {
+	attempt, err := l.queries.GetLoginAttempt(ctx, key)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	if time.Since(attempt.LastFailure.Time) > rateWindowHours*time.Hour {
+		return 0, nil
+	}
+	if attempt.Failures < int32(l.maxFailures) {
+		return 0, nil
+	}
+	shift := attempt.Failures - int32(l.maxFailures)
+	if shift >= 6 {
+		return rateMaxDelay, nil
+	}
+	delay := time.Second << uint(shift)
+	if delay > rateMaxDelay || delay <= 0 {
+		return rateMaxDelay, nil
+	}
+	return delay, nil
+}
+
+// rateMaxDelay caps the growing login delay.
+const rateMaxDelay = 60 * time.Second
+
 // Locked reports whether the key is currently locked and until when.
+// Retained for reporting/back-compat; the login paths use DelayFor
+// (a delay, not a refusal) so nobody can be locked out outright.
 func (l *LoginRateLimiter) Locked(ctx context.Context, key string) (bool, time.Time, error) {
 	attempt, err := l.queries.GetLoginAttempt(ctx, key)
 	if err != nil {

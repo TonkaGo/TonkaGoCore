@@ -1,7 +1,9 @@
 package admin
 
 // Redirects API: CRUD under /redirects (editor style route aliases).
-// Reads need any authenticated user, writes settings.manage.
+// Every operation — including list and export — needs
+// settings.manage: the full redirect table (including inactive
+// rows) is configuration, not content any logged-in user may read.
 
 import (
 	"encoding/csv"
@@ -47,7 +49,12 @@ func redirectMap(redirect *store.Redirect) map[string]any {
 // apiListRedirects returns every redirect ordered by source.
 func apiListRedirects(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.HasPermission(service.PermissionSettingsManage) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
 			return
 		}
 		redirects, err := state.Redirects.List(r.Context())
@@ -121,7 +128,7 @@ func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite boo
 	// The auto type is reserved for entries the system creates on
 	// document moves; editing an existing auto row keeps the type
 	// (allowAuto), new rows never get it.
-	if body.SourceType != "path" && body.SourceType != "uri" && !(allowAuto && body.SourceType == "auto") {
+	if body.SourceType != "path" && body.SourceType != "uri" && (!allowAuto || body.SourceType != "auto") {
 		writeAPIError(w, http.StatusBadRequest, "bad_request", "source_type muss path oder uri sein.", nil)
 		return false
 	}
@@ -287,8 +294,12 @@ var redirectCSVHeader = []string{
 // apiExportRedirects streams every redirect as CSV.
 func apiExportRedirects(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, _, ok := apiUser(state, w, r)
+		_, access, ok := apiUser(state, w, r)
 		if !ok {
+			return
+		}
+		if !access.HasPermission(service.PermissionSettingsManage) {
+			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
 			return
 		}
 		rows, err := state.Redirects.List(r.Context())

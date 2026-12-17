@@ -155,6 +155,13 @@ func LoadConfig() (Config, error) {
 	if len(sessionSecret) < 64 {
 		return Config{}, ConfigError{Message: "TONKAGO_SESSION_SECRET must be at least 64 characters"}
 	}
+	// The published example secret (change-me-...) satisfies the
+	// length check but is known to anyone reading the repository:
+	// accepting it would let them forge form tokens and OIDC state
+	// cookies. Reject it (and obvious variants) outright.
+	if strings.Contains(strings.ToLower(sessionSecret), "change-me") {
+		return Config{}, ConfigError{Message: "TONKAGO_SESSION_SECRET must not contain the published example placeholder (change-me); generate one with: openssl rand -hex 48"}
+	}
 
 	bindAddr, err := optionalEnv("TONKAGO_BIND_ADDR", "0.0.0.0:8080")
 	if err != nil {

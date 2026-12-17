@@ -31,6 +31,7 @@ const maxChunkedUploadBytes int64 = 10 << 30
 var (
 	errChunkChecksumMismatch = errors.New("chunk-Prüfsumme stimmt nicht überein")
 	errChunkGap              = errors.New("fehlende Chunks")
+	errChunkTooLarge         = errors.New("chunk überschreitet die maximale Upload-Größe")
 )
 
 // chunkSessionPattern guards the temp dir name.
@@ -125,7 +126,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 
 		if !complete {
 			sweepStaleChunkSessions(state.Config.DataDir, session)
-			file, _, err := r.FormFile("file")
+			file, header, err := r.FormFile("file")
 			if err != nil {
 				writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld file fehlt.", nil)
 				return
@@ -145,7 +146,26 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 				respondError(w, r, err)
 				return
 			}
-			if err := saveChunk(dir, index, file, r.FormValue("checksum")); err != nil {
+			// Enforce the assembled-size cap while streaming, not
+			// only at finalize: without it a session could stage
+			// ~10000 chunks × 65 MiB (≈650 GiB) before the final
+			// size check ever ran. The declared part size refuses
+			// upfront; saveChunk additionally stops writing at the
+			// remaining budget.
+			existing, totalErr := chunkSessionTotal(dir, index)
+			if totalErr != nil {
+				respondError(w, r, totalErr)
+				return
+			}
+			if header.Size >= 0 && existing+header.Size > maxChunkedUploadBytes {
+				writeAPIError(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("Die hochgeladene Datei ist zu groß (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
+				return
+			}
+			if err := saveChunk(dir, index, file, r.FormValue("checksum"), maxChunkedUploadBytes-existing); err != nil {
+				if errors.Is(err, errChunkTooLarge) {
+					writeAPIError(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("Die hochgeladene Datei ist zu groß (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
+					return
+				}
 				if errors.Is(err, errChunkChecksumMismatch) {
 					writeAPIError(w, http.StatusBadRequest, "bad_request", err.Error(), nil)
 					return
@@ -289,22 +309,54 @@ func sweepStaleChunkSessions(dataDir, keep string) {
 	}
 }
 
+// chunkSessionTotal sums the staged chunk sizes of a session,
+// excluding one index (a resent chunk replaces its previous file).
+func chunkSessionTotal(dir, excludeIndex string) (int64, error) {
+	indices, err := chunkIndices(dir)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, index := range indices {
+		if strconv.Itoa(index) == excludeIndex {
+			continue
+		}
+		info, err := os.Stat(filepath.Join(dir, "chunk-"+strconv.Itoa(index)))
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return 0, err
+		}
+		total += info.Size()
+	}
+	return total, nil
+}
+
 // saveChunk streams one chunk to its temp file, hashing it on the
-// way. When the client sent the chunk's SHA-256 (field "checksum"),
-// a mismatch rejects the chunk (it is removed so a retry starts
-// clean); the computed checksum is always stored as a sidecar for
-// the finalize verification.
-func saveChunk(dir, index string, file io.Reader, expectedChecksum string) error {
+// way, and writes at most limit bytes (the session's remaining
+// size budget): exceeding it removes the partial chunk and returns
+// errChunkTooLarge. When the client sent the chunk's SHA-256
+// (field "checksum"), a mismatch rejects the chunk (it is removed
+// so a retry starts clean); the computed checksum is always stored
+// as a sidecar for the finalize verification.
+func saveChunk(dir, index string, file io.Reader, expectedChecksum string, limit int64) error {
 	targetPath := filepath.Join(dir, "chunk-"+index)
 	target, err := os.Create(targetPath)
 	if err != nil {
 		return fmt.Errorf("create chunk: %w", err)
 	}
 	hasher := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(target, hasher), file); err != nil {
+	written, err := io.Copy(io.MultiWriter(target, hasher), io.LimitReader(file, limit+1))
+	if err != nil {
 		_ = target.Close()
 		_ = os.Remove(targetPath)
 		return fmt.Errorf("write chunk: %w", err)
+	}
+	if written > limit {
+		_ = target.Close()
+		_ = os.Remove(targetPath)
+		return errChunkTooLarge
 	}
 	if err := target.Close(); err != nil {
 		_ = os.Remove(targetPath)

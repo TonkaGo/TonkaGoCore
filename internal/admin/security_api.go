@@ -1,14 +1,17 @@
 package admin
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -27,7 +30,28 @@ const (
 	sessionPendingStamp  = "pending_stamp" // opaque marker, no user data
 	sessionPasskeyReg    = "passkey_registration"
 	sessionPasskeyLogin  = "passkey_login"
+	sessionAuthTime      = "auth_time" // unix seconds of the completed login
 )
+
+// recentAuthWindow bounds how long a completed login counts as
+// step-up authentication for sensitive self-service changes
+// (email change, disabling email 2FA, passkey enrol/delete): a
+// hijacked long-lived session must not be able to perform them
+// hours later without a fresh login.
+const recentAuthWindow = 10 * time.Minute
+
+// requireRecentAuth answers false (after writing a 403
+// reauth_required) when the session's completed login is older
+// than recentAuthWindow or unknown (sessions issued before this
+// stamp existed likewise require one fresh login).
+func requireRecentAuth(state *service.AppState, w http.ResponseWriter, r *http.Request) bool {
+	authTime := state.Sessions.GetInt64(r.Context(), sessionAuthTime)
+	if authTime <= 0 || time.Since(time.Unix(authTime, 0)) > recentAuthWindow {
+		writeAPIError(w, http.StatusForbidden, "reauth_required", "Bitte melden Sie sich erneut an, um diese Änderung zu bestätigen.", nil)
+		return false
+	}
+	return true
+}
 
 // registerSecurityRoutes wires the authentication hardening endpoints:
 // login options, second-factor verification, passkey management and
@@ -80,6 +104,7 @@ func issueSession(state *service.AppState, w http.ResponseWriter, r *http.Reques
 		return "", false
 	}
 	state.Sessions.Put(r.Context(), sessionUserID, user.ID)
+	state.Sessions.Put(r.Context(), sessionAuthTime, time.Now().Unix())
 	state.Sessions.Put(r.Context(), sessionPasswordStamp, user.PasswordHash)
 	state.Sessions.Put(r.Context(), sessionCSRF, token)
 	state.Sessions.Remove(r.Context(), sessionPendingUserID)
@@ -206,24 +231,18 @@ func apiPasskeyLoginBegin(state *service.AppState) http.HandlerFunc {
 		}
 		// Body optional (username-less flow): ignore decode errors.
 		_ = decodeJSON(r, &request)
-		// Unknown or inactive usernames fall through to userID 0,
-		// which BeginLogin answers with a synthetic discoverable
-		// ceremony: the response never reveals whether the account
-		// exists. A verified first factor (pending session) still
-		// binds the ceremony to that user.
-		var userID int64
-		if pending := state.Sessions.GetInt64(r.Context(), sessionPendingUserID); pending > 0 {
-			userID = pending
-		} else if request.Username != "" {
-			if user, err := state.Auth.FindUserByUsername(r.Context(), request.Username); err == nil && user != nil && user.Active {
-				userID = user.ID
-			}
-		}
+		// The username (and any pending first factor) deliberately
+		// do not scope the ceremony: BeginLogin always starts the
+		// same discoverable ceremony, so unknown users, users
+		// without passkeys and users with passkeys are
+		// indistinguishable from the response. Finish binds a
+		// pending first factor to its account (checked there).
+		_ = request.Username
 		if state.Passkeys == nil || !state.Passkeys.Enabled() {
 			writeAPIError(w, http.StatusBadRequest, "passkeys_disabled", "Passkeys sind nicht konfiguriert.", nil)
 			return
 		}
-		options, sessionData, err := state.Passkeys.BeginLogin(r.Context(), userID)
+		options, sessionData, err := state.Passkeys.BeginLogin(r.Context(), 0)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -240,6 +259,33 @@ func apiPasskeyLoginBegin(state *service.AppState) http.HandlerFunc {
 		state.Sessions.Put(r.Context(), sessionPasskeyLogin, encoded)
 		writeJSON(w, http.StatusOK, map[string]any{"options": jsonRaw(options)})
 	}
+}
+
+// unwrapCredentialBody reads the (already MaxBytes-bounded) request
+// body, extracts the studio's {"credential": {...}} envelope (and
+// the registration label "name") when present, and resets r.Body to
+// the bare credential JSON the WebAuthn library parses. Reading the
+// name via a JSON decoder first — as this handler used to — drained
+// the body so registration could never succeed; wrapping also
+// failed because the library expects the credential at top level.
+// Bare credential bodies pass through unchanged.
+func unwrapCredentialBody(r *http.Request) (name string, ok bool) {
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		return "", false
+	}
+	body := raw
+	var envelope struct {
+		Name       string          `json:"name"`
+		Credential json.RawMessage `json:"credential"`
+	}
+	if json.Unmarshal(raw, &envelope) == nil && len(envelope.Credential) > 0 && string(envelope.Credential) != "null" {
+		body = envelope.Credential
+		name = envelope.Name
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	r.ContentLength = int64(len(body))
+	return name, true
 }
 
 func apiPasskeyLoginFinish(state *service.AppState) http.HandlerFunc {
@@ -259,9 +305,21 @@ func apiPasskeyLoginFinish(state *service.AppState) http.HandlerFunc {
 			internalError(w, r, err)
 			return
 		}
+		if _, ok := unwrapCredentialBody(r); !ok {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
 		user, _, err := state.Passkeys.FinishLogin(r.Context(), sessionData, r)
 		if err != nil {
 			respondError(w, r, err)
+			return
+		}
+		// Discoverable ceremonies resolve the account from the
+		// assertion; a pending first factor stays bound to its
+		// account — a different account's passkey must not
+		// complete another account's pending login.
+		if pending := state.Sessions.GetInt64(r.Context(), sessionPendingUserID); pending > 0 && pending != user.ID {
+			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Passkey-Anmeldung fehlgeschlagen.", nil)
 			return
 		}
 		state.Sessions.Remove(r.Context(), sessionPasskeyLogin)
@@ -276,6 +334,9 @@ func apiPasskeyRegisterBegin(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID, _, ok := apiUser(state, w, r)
 		if !ok {
+			return
+		}
+		if !requireRecentAuth(state, w, r) {
 			return
 		}
 		if state.Passkeys == nil || !state.Passkeys.Enabled() {
@@ -316,10 +377,11 @@ func apiPasskeyRegisterFinish(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "passkeys_disabled", "Passkeys sind nicht konfiguriert.", nil)
 			return
 		}
-		var request struct {
-			Name string `json:"name"`
+		name, ok := unwrapCredentialBody(r)
+		if !ok {
+			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
 		}
-		_ = decodeJSON(r, &request)
 		encoded := state.Sessions.GetString(r.Context(), sessionPasskeyReg)
 		if encoded == "" {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Keine ausstehende Registrierung.", nil)
@@ -330,7 +392,7 @@ func apiPasskeyRegisterFinish(state *service.AppState) http.HandlerFunc {
 			internalError(w, r, err)
 			return
 		}
-		stored, err := state.Passkeys.FinishRegistration(r.Context(), userID, sessionData, r, strings.TrimSpace(request.Name))
+		stored, err := state.Passkeys.FinishRegistration(r.Context(), userID, sessionData, r, strings.TrimSpace(name))
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -374,6 +436,9 @@ func apiDeletePasskey(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		if !requireRecentAuth(state, w, r) {
+			return
+		}
 		encoded := chi.URLParam(r, "id")
 		id, err := service.DecodePasskeyID(encoded)
 		if err != nil {
@@ -399,6 +464,11 @@ func apiSetEmailTwoFA(state *service.AppState) http.HandlerFunc {
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		// Disabling the second factor needs recent step-up auth;
+		// enabling it does not.
+		if !request.Enabled && !requireRecentAuth(state, w, r) {
 			return
 		}
 		if err := state.Security.SetEmailTwoFA(r.Context(), userID, request.Enabled); err != nil {

@@ -364,18 +364,19 @@ func apiWithCSRF(state *service.AppState, next http.HandlerFunc) http.HandlerFun
 	}
 }
 
-// apiUser loads the session user; ok is false after writing the response.
-func apiUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (int64, core.UserAccess, bool) {
+// sessionAccess reloads the session user's CURRENT access (roles
+// and active/password state included); ok is false when the session
+// is gone, the user is missing/deactivated, or the password stamp
+// no longer matches (password changed elsewhere). It writes no
+// response — long-lived handlers (event stream) poll it to drop
+// stale rights.
+func sessionAccess(state *service.AppState, r *http.Request) (int64, core.UserAccess, bool) {
 	if !state.Sessions.Exists(r.Context(), sessionUserID) {
-		writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
 		return 0, core.UserAccess{}, false
 	}
 	userID := state.Sessions.GetInt64(r.Context(), sessionUserID)
 	access, err := state.Auth.Access(r.Context(), userID)
 	if err != nil {
-		// A missing row (deleted or deactivated user) ends the session
-		// instead of leaking a 404/500.
-		writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
 		return 0, core.UserAccess{}, false
 	}
 	// The password stamp evicts every session of a user whose password
@@ -384,9 +385,20 @@ func apiUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (i
 		current, hashErr := state.Auth.PasswordHashOf(r.Context(), userID)
 		if hashErr != nil || current != stamp {
 			_ = state.Sessions.Destroy(r.Context())
-			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
 			return 0, core.UserAccess{}, false
 		}
+	}
+	return userID, access, true
+}
+
+// apiUser loads the session user; ok is false after writing the response.
+func apiUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (int64, core.UserAccess, bool) {
+	// A missing row (deleted or deactivated user) ends the session
+	// instead of leaking a 404/500.
+	userID, access, ok := sessionAccess(state, r)
+	if !ok {
+		writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
+		return 0, core.UserAccess{}, false
 	}
 	return userID, access, true
 }

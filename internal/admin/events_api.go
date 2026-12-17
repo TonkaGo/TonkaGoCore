@@ -77,6 +77,17 @@ func apiEvents(state *service.AppState) http.HandlerFunc {
 				}
 				flusher.Flush()
 			case <-heartbeat.C:
+				// Reload the subscriber's rights on every
+				// heartbeat: an open stream must not keep
+				// yesterday's permissions. Logout, deactivation,
+				// password change or a role change ends (or
+				// narrows) the stream within one heartbeat
+				// interval instead of at reconnect time.
+				_, freshAccess, ok := sessionAccess(state, r)
+				if !ok {
+					return
+				}
+				access = freshAccess
 				if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
 					return
 				}

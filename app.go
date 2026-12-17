@@ -835,7 +835,7 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 		},
 	)
 	state.URLs.SetScheme(config.PublicScheme)
-	state.Schedules = service.NewScheduleService(store.NewSchedules(queries), documents, objects)
+	state.Schedules = service.NewScheduleService(store.NewSchedules(queries), documents, objects, store.NewAccess(queries))
 	// Field collections: definitions plus the deep validation lookup of
 	// the object service.
 	fieldCollections := service.NewFieldCollectionService(store.NewFieldCollections(queries))
@@ -1112,10 +1112,21 @@ func serve(ctx context.Context, controllers *site.Registry, hookRegistrations []
 	root.Handle("/admin/", adminRouter)
 	root.Handle("/", webRouter)
 
-	server := &http.Server{Addr: config.BindAddr, Handler: root}
+	// Header/idle timeouts bound slow-connection (Slowloris) abuse.
+	// No global ReadTimeout/WriteTimeout: chunked uploads stream
+	// long bodies and the SSE event stream must stay open.
+	server := &http.Server{
+		Addr:              config.BindAddr,
+		Handler:           root,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
 	listener, err := net.Listen("tcp", config.BindAddr)
 	if err != nil {
 		return fmt.Errorf("binding %s: %w", config.BindAddr, err)
+	}
+	if len(config.TrustedProxies) == 0 {
+		slog.Warn("TONKAGO_TRUSTED_PROXIES is empty: client IPs behind a reverse proxy all appear as the proxy address (login throttling and form rate limits then apply per proxy, not per client); set TONKAGO_TRUSTED_PROXIES to the proxy CIDRs when serving behind one")
 	}
 	slog.Info("tonkago listening", "addr", config.BindAddr)
 

@@ -123,6 +123,16 @@ func (r *Users) RecordLogin(ctx context.Context, id int64) error {
 	return nil
 }
 
+// CountActiveAdmins reports how many active admins exist (guard
+// against deactivating the last one).
+func (r *Users) CountActiveAdmins(ctx context.Context) (int64, error) {
+	count, err := r.queries.CountActiveAdmins(ctx)
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return count, nil
+}
+
 // Update changes profile fields and the active flag; ErrNotFound when the
 // user is missing.
 func (r *Users) Update(ctx context.Context, id int64, email, displayName, language string, active bool) (core.User, error) {

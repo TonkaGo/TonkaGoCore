@@ -507,6 +507,8 @@ studio;login.failed;Anmeldung fehlgeschlagen.
 studio;login.loading;Lade …
 studio;login.logout_csrf_missing;Abmelden nicht möglich: CSRF-Token fehlt.
 studio;login.password;Passwort
+studio;login.submit;Anmelden
+studio;login.submitting;Anmelden …
 studio;login.two_factor_hint;Zweiter Faktor erforderlich. Geben Sie den Code aus Ihrer E-Mail ein oder nutzen Sie Ihren Passkey.
 studio;login.username;Benutzername
 studio;login.verify;Bestätigen

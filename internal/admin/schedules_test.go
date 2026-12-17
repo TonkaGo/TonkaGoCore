@@ -37,9 +37,26 @@ func TestAPISchedules(t *testing.T) {
 		t.Fatalf("save = %d", code)
 	}
 
-	// Schedule a publish in the past (due immediately).
-	due := time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
+	// Past scheduled times are rejected (they would fire at the
+	// next dispatcher pass instead of at a planned moment).
+	past := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
 	code, body := apiRequest(t, handler, cookies, http.MethodPost, base+"/schedules", token, map[string]any{
+		"action": "delete", "scheduled_at": past,
+	})
+	if code != http.StatusBadRequest {
+		t.Fatalf("past schedule = %d, %v", code, body)
+	}
+
+	// Schedule a publish for the future; the test backdates the row
+	// in the DB to make it due.
+	due := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+	backdateSchedules := func() {
+		t.Helper()
+		if _, err := db.Pool.Exec(db.Ctx, "UPDATE element_schedules SET scheduled_at = now() - interval '1 minute' WHERE executed_at IS NULL"); err != nil {
+			t.Fatalf("backdate schedules: %v", err)
+		}
+	}
+	code, body = apiRequest(t, handler, cookies, http.MethodPost, base+"/schedules", token, map[string]any{
 		"action": "publish", "scheduled_at": due,
 	})
 	if code != http.StatusCreated {
@@ -59,6 +76,7 @@ func TestAPISchedules(t *testing.T) {
 	}
 
 	// The dispatcher executes the due schedule.
+	backdateSchedules()
 	count, err := state.Schedules.ExecuteDue(db.Ctx, 100)
 	if err != nil {
 		t.Fatalf("execute due: %v", err)
@@ -88,6 +106,7 @@ func TestAPISchedules(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("add unpublish schedule = %d, %v", code, body)
 	}
+	backdateSchedules()
 	if _, err := state.Schedules.ExecuteDue(db.Ctx, 100); err != nil {
 		t.Fatalf("execute unpublish: %v", err)
 	}
@@ -124,7 +143,7 @@ func TestAPISchedules(t *testing.T) {
 		t.Fatalf("add editable schedule = %d, %v", code, body)
 	}
 	editableID := int(apiMap(t, body)["id"].(float64))
-	later := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+	later := time.Now().UTC().Add(2 * time.Hour).Format(time.RFC3339)
 	code, body = apiRequest(t, handler, cookies, http.MethodPut, base+"/schedules/"+itoa(editableID), token, map[string]any{
 		"action": "unpublish", "scheduled_at": later, "version_number": 2,
 	})
@@ -166,5 +185,38 @@ func TestAPISchedules(t *testing.T) {
 	})
 	if code != http.StatusBadRequest {
 		t.Fatalf("asset schedule = %d", code)
+	}
+
+	// A save-only editor cannot plan publish/unpublish/delete
+	// actions: the scheduled action's own right is required.
+	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users", token, map[string]any{
+		"username": "saver", "email": "saver@example.com", "display_name": "Saver",
+		"password": "Korrekt-Pferd-42-Batterie!", "language": "de", "is_admin": false,
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create saver = %d", code)
+	}
+	code, created = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/roles", token, map[string]any{
+		"name": "Saver", "permissions": []string{},
+		"workspaces": []map[string]any{
+			{"element_type": "document", "path_prefix": "/", "can_list": true, "can_view": true, "can_save": true},
+		},
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create saver role = %d, %v", code, created)
+	}
+	roleID := int(apiMap(t, created)["id"].(float64))
+	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/users/2/roles/"+itoa(roleID), token, nil)
+	if code != http.StatusOK {
+		t.Fatalf("assign saver role = %d", code)
+	}
+	saverCookies, saverToken := loginAs(t, handler, "saver", "Korrekt-Pferd-42-Batterie!")
+	for _, action := range []string{"publish", "unpublish", "delete"} {
+		code, body = apiRequest(t, handler, saverCookies, http.MethodPost, base+"/schedules", saverToken, map[string]any{
+			"action": action, "scheduled_at": due,
+		})
+		if code != http.StatusForbidden {
+			t.Fatalf("save-only editor schedules %s = %d, %v", action, code, body)
+		}
 	}
 }

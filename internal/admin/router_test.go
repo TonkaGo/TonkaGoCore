@@ -63,7 +63,7 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets, documents, thumbnails)
 	state.Roles = store.NewRoles(db.Queries())
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(db.Queries()), nil)
-	state.Schedules = service.NewScheduleService(store.NewSchedules(db.Queries()), documents, objects)
+	state.Schedules = service.NewScheduleService(store.NewSchedules(db.Queries()), documents, objects, store.NewAccess(db.Queries()))
 	loader := func(ctx context.Context, access core.UserAccess, kind string, id int64) (string, error) {
 		switch kind {
 		case core.ElementKindDocument:

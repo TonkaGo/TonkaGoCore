@@ -135,6 +135,14 @@ func TestSessionSecretIsChecked(t *testing.T) {
 	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_SESSION_SECRET must be at least 64 characters") {
 		t.Fatalf("err = %v", err)
 	}
+
+	// The published example secret passes the length check but
+	// must still be rejected.
+	t.Setenv("TONKAGO_SESSION_SECRET", strings.Repeat("change-me-", 8))
+	_, err = LoadConfig()
+	if !errors.As(err, &configErr) || !strings.Contains(configErr.Message, "TONKAGO_SESSION_SECRET") {
+		t.Fatalf("err = %v", err)
+	}
 }
 
 func TestCookieSecureIsParsed(t *testing.T) {

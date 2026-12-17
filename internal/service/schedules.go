@@ -44,11 +44,34 @@ type ScheduleService struct {
 	store     ScheduleStore
 	documents *DocumentService
 	objects   *ObjectService
+	// access reloads the scheduling user's rights at execution
+	// time; nil fails closed (due schedules are recorded as
+	// failed instead of running as admin).
+	access AccessStore
 }
 
-// NewScheduleService wires the service.
-func NewScheduleService(store ScheduleStore, documents *DocumentService, objects *ObjectService) *ScheduleService {
-	return &ScheduleService{store: store, documents: documents, objects: objects}
+// NewScheduleService wires the service. The optional access store
+// reloads the scheduling user's current rights in ExecuteDue;
+// production wiring must pass it (store.NewAccess).
+func NewScheduleService(store ScheduleStore, documents *DocumentService, objects *ObjectService, access ...AccessStore) *ScheduleService {
+	service := &ScheduleService{store: store, documents: documents, objects: objects}
+	for _, loader := range access {
+		if loader != nil {
+			service.access = loader
+		}
+	}
+	return service
+}
+
+// scheduleActionRight maps an action to the element right it needs:
+// publishing actions require publish, delete requires delete. The
+// save right alone never suffices to plan an action that will run
+// unattended later.
+func scheduleActionRight(action string) core.PathRight {
+	if action == ScheduleActionDelete {
+		return core.RightDelete
+	}
+	return core.RightPublish
 }
 
 // validScheduleKind reports whether schedules exist for the kind.
@@ -76,9 +99,10 @@ func (s *ScheduleService) List(ctx context.Context, access core.UserAccess, kind
 	return s.store.ListForElement(ctx, kind, id)
 }
 
-// Add plans one action (save right required). versionNumber pins
-// the version to publish at execution time; nil keeps the previous
-// behaviour (latest working state).
+// Add plans one action (the right matching the action is required:
+// publish for publish/unpublish/publish_version, delete for delete).
+// versionNumber pins the version to publish at execution time; nil
+// keeps the previous behaviour (latest working state).
 func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userID int64, kind string, id int64, action string, scheduledAt time.Time, versionNumber *int32) (store.Schedule, error) {
 	if !validScheduleKind(kind) {
 		return store.Schedule{}, fmt.Errorf("%w: Schedules gibt es nur für Dokumente und Objekte", core.ErrInvalid)
@@ -89,7 +113,10 @@ func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userI
 	if scheduledAt.IsZero() {
 		return store.Schedule{}, fmt.Errorf("%w: Zeitpunkt fehlt", core.ErrInvalid)
 	}
-	if err := s.requireElementRight(ctx, access, kind, id, core.RightSave); err != nil {
+	if err := validateScheduleTime(scheduledAt); err != nil {
+		return store.Schedule{}, err
+	}
+	if err := s.requireElementRight(ctx, access, kind, id, scheduleActionRight(action)); err != nil {
 		return store.Schedule{}, err
 	}
 	if versionNumber != nil && *versionNumber < 1 {
@@ -101,8 +128,19 @@ func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userI
 	return s.store.Insert(ctx, kind, id, action, scheduledAt, &userID, versionNumber)
 }
 
-// Update changes one pending schedule (save right required);
-// executed rows are immutable.
+// validateScheduleTime rejects past scheduled times (a one-minute
+// grace absorbs clock skew and minute-precision time pickers):
+// a past-due action would otherwise fire at the next dispatcher
+// pass instead of at a/planned moment the planner chose.
+func validateScheduleTime(scheduledAt time.Time) error {
+	if scheduledAt.Before(time.Now().Add(-time.Minute)) {
+		return fmt.Errorf("%w: Zeitpunkt muss in der Zukunft liegen", core.ErrInvalid)
+	}
+	return nil
+}
+
+// Update changes one pending schedule (the right matching the new
+// action is required); executed rows are immutable.
 func (s *ScheduleService) Update(ctx context.Context, access core.UserAccess, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32) (store.Schedule, error) {
 	if !validScheduleKind(kind) {
 		return store.Schedule{}, fmt.Errorf("%w: Schedules gibt es nur für Dokumente und Objekte", core.ErrInvalid)
@@ -113,13 +151,16 @@ func (s *ScheduleService) Update(ctx context.Context, access core.UserAccess, ki
 	if scheduledAt.IsZero() {
 		return store.Schedule{}, fmt.Errorf("%w: Zeitpunkt fehlt", core.ErrInvalid)
 	}
+	if err := validateScheduleTime(scheduledAt); err != nil {
+		return store.Schedule{}, err
+	}
 	if versionNumber != nil && *versionNumber < 1 {
 		return store.Schedule{}, fmt.Errorf("%w: Versionsnummer muss positiv sein", core.ErrInvalid)
 	}
 	if action == ScheduleActionPublishVersion && versionNumber == nil {
 		return store.Schedule{}, fmt.Errorf("%w: Aktion publish_version braucht eine Versionsnummer", core.ErrInvalid)
 	}
-	if err := s.requireElementRight(ctx, access, kind, id, core.RightSave); err != nil {
+	if err := s.requireElementRight(ctx, access, kind, id, scheduleActionRight(action)); err != nil {
 		return store.Schedule{}, err
 	}
 	return s.store.Update(ctx, kind, id, scheduleID, action, scheduledAt, versionNumber)
@@ -145,18 +186,21 @@ func (s *ScheduleService) CleanupElement(ctx context.Context, kind string, id in
 	return s.store.DeleteForElement(ctx, kind, id)
 }
 
-// ExecuteDue runs every due schedule (system context, admin access);
-// errors are recorded per schedule, one failure does not block the
-// others. Returns the number of executed schedules.
+// ExecuteDue runs every due schedule under the scheduling user's
+// CURRENT rights (reloaded per schedule): a role change or account
+// deletion since planning must not let the action run with powers
+// the planner no longer — or never — had. Schedules without a
+// resolvable scheduling user fail closed and are recorded with the
+// reason instead of running as admin. One failure does not block
+// the others. Returns the number of processed schedules.
 func (s *ScheduleService) ExecuteDue(ctx context.Context, limit int32) (int, error) {
 	due, err := s.store.Due(ctx, limit)
 	if err != nil {
 		return 0, err
 	}
-	adminAccess := core.UserAccess{IsAdmin: true}
 	executed := 0
 	for _, schedule := range due {
-		err := s.execute(ctx, adminAccess, schedule)
+		err := s.executeScheduled(ctx, schedule)
 		executed++
 		var message *string
 		if err != nil {
@@ -168,6 +212,25 @@ func (s *ScheduleService) ExecuteDue(ctx context.Context, limit int32) (int, err
 		}
 	}
 	return executed, nil
+}
+
+// executeScheduled reloads the scheduling user's access and runs
+// the schedule under it; the underlying document/object services
+// re-check the action's right against this access, so a planner who
+// lost publish/delete rights in the meantime cannot act.
+func (s *ScheduleService) executeScheduled(ctx context.Context, schedule store.Schedule) error {
+	if schedule.UserID == nil || *schedule.UserID <= 0 {
+		return fmt.Errorf("ohne planenden Benutzer wird der Zeitplan nicht ausgeführt")
+	}
+	if s.access == nil {
+		return fmt.Errorf("kein Rechte-Loader konfiguriert; Zeitplan wird nicht ausgeführt")
+	}
+	access, err := s.access.Load(ctx, *schedule.UserID)
+	if err != nil {
+		return fmt.Errorf("planender Benutzer %d: %w", *schedule.UserID, err)
+	}
+	access.UserID = *schedule.UserID
+	return s.execute(ctx, access, schedule)
 }
 
 // execute applies one schedule; the audit user is the one who planned

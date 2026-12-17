@@ -28,6 +28,17 @@ func (q *Queries) ChangeOwnPassword(ctx context.Context, arg ChangeOwnPasswordPa
 	return result.RowsAffected(), nil
 }
 
+const countActiveAdmins = `-- name: CountActiveAdmins :one
+SELECT count(*) FROM users WHERE is_admin AND active
+`
+
+func (q *Queries) CountActiveAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAdmins)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash, display_name, language, is_admin)
 VALUES ($1, $2, $3, $4, $5, $6)
