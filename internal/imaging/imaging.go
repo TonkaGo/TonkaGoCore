@@ -44,6 +44,14 @@ type Operation struct {
 	UseCropbox        bool
 	PreserveAnimation bool
 	RasterizeSVG      bool
+	// Orientation is an EXIF orientation (2..8) normalized first, so the
+	// pixels match what browsers show; FlipH/FlipV mirror after Rotate.
+	Orientation  int
+	FlipH, FlipV bool
+	// Region pre-crops the (rotated) source in percent before every
+	// other step (image editable crop); it replaces the asset crop box
+	// and remaps the focus point into the region.
+	Region Region
 }
 
 // Process reads an image, applies the operation and returns the encoded
@@ -75,7 +83,7 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 	if err := validThumbnailDimensions(config.Width, config.Height); err != nil {
 		return nil, fmt.Errorf("source image: %w", err)
 	}
-	if op.Format == "gif" && op.PreserveAnimation {
+	if op.Format == "gif" && op.PreserveAnimation && op.Region.W == 0 {
 		if animated, err := processAnimatedGIF(ctx, data, op, config.Width, config.Height); err != nil {
 			return nil, err
 		} else if animated != nil {
@@ -92,14 +100,36 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 	if err != nil {
 		return nil, fmt.Errorf("decode image: %w", err)
 	}
-	// Rotation first (Editor editor order): crop and focus
-	// coordinates below address the rotated image.
+	// Orientation, rotation and mirroring first (editor order): crop and
+	// focus coordinates below address the transformed image.
+	if op.Orientation > 1 {
+		source, err = applyOrientation(source, op.Orientation)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if op.Rotate != 0 {
 		rotated, err := rotateImage(source, op.Rotate)
 		if err != nil {
 			return nil, err
 		}
 		source = rotated
+	}
+	if op.FlipH {
+		source = flipImage(source, true)
+	}
+	if op.FlipV {
+		source = flipImage(source, false)
+	}
+	if op.Region.W > 0 || op.Region.H > 0 {
+		if !op.Region.Valid() {
+			return nil, fmt.Errorf("crop region is outside the image")
+		}
+		bounds := source.Bounds()
+		x, y, w, h := RegionRect(bounds.Dx(), bounds.Dy(), op.Region)
+		source = cropImage(source, bounds.Min.X+x, bounds.Min.Y+y, w, h)
+		op.FocusX, op.FocusY = RemapFocus(op.FocusX, op.FocusY, op.Region)
+		op.CropX, op.CropY, op.CropW, op.CropH = 0, 0, 0, 0
 	}
 	target := source
 	if (op.CropW > 0 || op.CropH > 0) && (len(op.Transformations) > 0 || op.PipelineOnly) {
@@ -135,6 +165,22 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 		cropX, cropY := bounds.Min.X, bounds.Min.Y
 		cropW, cropH := bounds.Dx(), bounds.Dy()
 
+		// Image edits (no mode) may give one side only: the other one
+		// follows the cropped aspect ratio instead of skipping the scale.
+		if op.Mode == "" && (op.Width > 0) != (op.Height > 0) {
+			sourceW, sourceH := float64(cropW), float64(cropH)
+			if op.CropW > 0 && op.CropH > 0 {
+				sourceW, sourceH = float64(op.CropW), float64(op.CropH)
+			}
+			if op.Width > 0 {
+				op.Height = max(1, int(math.Round(float64(op.Width)*sourceH/sourceW)))
+			} else {
+				op.Width = max(1, int(math.Round(float64(op.Height)*sourceW/sourceH)))
+			}
+			if err := validThumbnailDimensions(op.Width, op.Height); err != nil {
+				return nil, fmt.Errorf("target image: %w", err)
+			}
+		}
 		if op.Mode == "fit" && op.Width > 0 && op.Height > 0 {
 			ratio := min(float64(op.Width)/float64(cropW), float64(op.Height)/float64(cropH))
 			op.Width = max(1, int(float64(cropW)*ratio))

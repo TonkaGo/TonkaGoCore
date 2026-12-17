@@ -25,6 +25,12 @@ func (s *AssetService) Thumbnail(ctx context.Context, access core.UserAccess, id
 	return s.ThumbnailVariant(ctx, access, id, config, -1)
 }
 
+// ThumbnailRegion renders a thumbnail config for the studio preview of
+// an image editable crop (region pre-crops the source).
+func (s *AssetService) ThumbnailRegion(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, region *imaging.Region) (string, string, io.ReadCloser, error) {
+	return s.thumbnailRendition(ctx, access, id, config, -1, 0, region)
+}
+
 // ThumbnailVariant renders the base thumbnail or a media-specific variant.
 func (s *AssetService) ThumbnailVariant(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, variantIndex int) (string, string, io.ReadCloser, error) {
 	return s.thumbnailVariant(ctx, access, id, config, variantIndex, 0)
@@ -180,6 +186,13 @@ func ThumbnailDensitySafe(config core.ThumbnailConfig, variantIndex int, asset c
 var thumbnailGate = make(chan struct{}, 4)
 
 func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, variantIndex int, density float64) (string, string, io.ReadCloser, error) {
+	return s.thumbnailRendition(ctx, access, id, config, variantIndex, density, nil)
+}
+
+// thumbnailRendition renders (or serves from the cache) one rendition;
+// region pre-crops the source for an image editable crop and becomes
+// part of the cache key.
+func (s *AssetService) thumbnailRendition(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, variantIndex int, density float64, region *imaging.Region) (string, string, io.ReadCloser, error) {
 	config, err := thumbnailVariantConfig(config, variantIndex)
 	if err != nil {
 		return "", "", nil, err
@@ -249,8 +262,15 @@ func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAcc
 	if err != nil {
 		return "", "", nil, fmt.Errorf("encode thumbnail pipeline options: %w", err)
 	}
-	fingerprint := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s:%s:%d:%g:%s:%s",
-		config.Width, config.Height, config.Mode, format, config.Quality, config.HighResolution, asset.Metadata, configJSON)))
+	regionKey := ""
+	if region != nil {
+		if !region.Valid() {
+			return "", "", nil, fmt.Errorf("%w: invalid crop region", core.ErrInvalid)
+		}
+		regionKey = fmt.Sprintf(":region=%g,%g,%g,%g", region.X, region.Y, region.W, region.H)
+	}
+	fingerprint := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s:%s:%d:%g:%s:%s%s",
+		config.Width, config.Height, config.Mode, format, config.Quality, config.HighResolution, thumbnailMetadataState(asset.Metadata), configJSON, regionKey)))
 	cacheKey := fmt.Sprintf("thumbs/%d/%s/%s-%x.%s", asset.ID, config.Name, asset.Checksum, fingerprint, format)
 	if reader, err := s.binary.Open(ctx, cacheKey); err == nil {
 		return cacheKey, thumbnailMime(format), reader, nil
@@ -309,6 +329,7 @@ func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAcc
 		UseCropbox:        config.UseCropbox,
 		PreserveAnimation: config.PreserveAnimation,
 		RasterizeSVG:      config.RasterizeSVG,
+		Region:            regionOrZero(region),
 	})
 	if err != nil {
 		return "", "", nil, err
@@ -406,45 +427,61 @@ func (s *AssetService) EditImage(ctx context.Context, access core.UserAccess, us
 	if rotate%90 != 0 {
 		return core.Asset{}, fmt.Errorf("%w: Drehung muss ein Vielfaches von 90 Grad sein", core.ErrInvalid)
 	}
+	// The edit keeps the file format (a JPEG stays a JPEG instead of
+	// turning into a large PNG) and works on upright pixels: browsers
+	// show the EXIF orientation, so the studio crop addresses it too.
+	format, extension := editOutputFormat(asset.MimeType)
+	orientation := imageOrientation(ctx, source)
 	out, err := imaging.Process(source, imaging.Operation{
-		Rotate:  rotate,
-		CropX:   op.CropX,
-		CropY:   op.CropY,
-		CropW:   op.CropW,
-		CropH:   op.CropH,
-		Width:   op.Width,
-		Height:  op.Height,
-		FocusX:  op.FocusX,
-		FocusY:  op.FocusY,
-		Format:  "png",
-		Quality: 90,
+		Orientation: orientation,
+		Rotate:      rotate,
+		FlipH:       op.FlipH,
+		FlipV:       op.FlipV,
+		CropX:       op.CropX,
+		CropY:       op.CropY,
+		CropW:       op.CropW,
+		CropH:       op.CropH,
+		Width:       op.Width,
+		Height:      op.Height,
+		FocusX:      op.FocusX,
+		FocusY:      op.FocusY,
+		Format:      format,
+		Quality:     92,
 	})
 	if err != nil {
 		return core.Asset{}, err
 	}
-	var width32, height32 int32
-	if op.Width == 0 || op.Height == 0 {
-		decodedWidth, decodedHeight, err := imaging.DecodeDimensions(out)
-		if err != nil {
-			return core.Asset{}, err
-		}
-		width32 = int32(decodedWidth)
-		height32 = int32(decodedHeight)
-	} else {
-		width32 = int32(op.Width)
-		height32 = int32(op.Height)
-	}
-
-	checksum, size, err := s.binary.Save(ctx, bytes.NewReader(out), "png")
+	decodedWidth, decodedHeight, err := imaging.DecodeDimensions(out)
 	if err != nil {
 		return core.Asset{}, err
 	}
-	storageKey := storageKeyFor(checksum, "png")
+	width32, height32 := int32(decodedWidth), int32(decodedHeight)
+
+	// The focus point follows the edit (rotation, mirroring, crop); a
+	// focus outside the crop and the old crop box no longer apply.
+	metadata := asset.Metadata
+	if sourceWidth, sourceHeight, dimErr := imaging.DecodeDimensions(source); dimErr == nil {
+		if orientation >= 5 {
+			sourceWidth, sourceHeight = sourceHeight, sourceWidth
+		}
+		metadata = editedImageMetadata(asset.Metadata, op, rotate, sourceWidth, sourceHeight)
+	}
+
+	checksum, size, err := s.binary.Save(ctx, bytes.NewReader(out), extension)
+	if err != nil {
+		return core.Asset{}, err
+	}
+	storageKey := storageKeyFor(checksum, extension)
 	updated, err := s.assets.UpdateFile(ctx, id, checksum, storageKey, size, &width32, &height32)
 	if err != nil {
 		return core.Asset{}, err
 	}
-	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "edit", checksum, storageKey, size, &width32, &height32, &userID, asset.Metadata); err != nil {
+	if string(metadata) != string(asset.Metadata) {
+		if withMetadata, err := s.assets.UpdateMetadata(ctx, id, metadata); err == nil {
+			updated = withMetadata
+		}
+	}
+	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "edit", checksum, storageKey, size, &width32, &height32, &userID, metadata); err != nil {
 		return core.Asset{}, err
 	}
 	return updated, nil
@@ -467,6 +504,12 @@ func (s *AssetService) ThumbnailPublicVariant(ctx context.Context, id int64, con
 // references — draft-only assets stay behind the session (the studio
 // preview uses the protected thumbnail endpoint instead).
 func (s *AssetService) ThumbnailPublicDensityVariant(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int, density float64) (string, io.ReadCloser, error) {
+	return s.ThumbnailPublicRegion(ctx, id, config, variantIndex, density, nil)
+}
+
+// ThumbnailPublicRegion is ThumbnailPublicDensityVariant with an image
+// editable crop (verified, signed region from the rendition URL).
+func (s *AssetService) ThumbnailPublicRegion(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int, density float64, region *imaging.Region) (string, io.ReadCloser, error) {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
 		return "", nil, err
@@ -481,7 +524,7 @@ func (s *AssetService) ThumbnailPublicDensityVariant(ctx context.Context, id int
 	if !public {
 		return "", nil, core.ErrNotFound
 	}
-	_, mimeType, reader, err := s.thumbnailVariant(ctx, core.UserAccess{IsAdmin: true}, id, config, variantIndex, density)
+	_, mimeType, reader, err := s.thumbnailRendition(ctx, core.UserAccess{IsAdmin: true}, id, config, variantIndex, density, region)
 	if err != nil {
 		return "", nil, err
 	}
@@ -516,4 +559,31 @@ func focusFromMetadata(metadata json.RawMessage) (float64, float64) {
 		y = *parsed.FocusY
 	}
 	return x, y
+}
+
+// thumbnailMetadataState is the part of the asset metadata that shapes
+// a rendition: focus point and crop box. Only it enters the cache key
+// and the pregeneration state, so editing title, alt text or custom
+// metadata keeps the renditions, while moving or removing the focus
+// point renders them anew (and drops the old ones).
+func thumbnailMetadataState(metadata json.RawMessage) string {
+	if len(metadata) == 0 {
+		return ""
+	}
+	var parsed struct {
+		FocusX  *float64        `json:"focus_x"`
+		FocusY  *float64        `json:"focus_y"`
+		CropBox json.RawMessage `json:"crop_box"`
+	}
+	if err := json.Unmarshal(metadata, &parsed); err != nil {
+		return ""
+	}
+	if parsed.FocusX == nil && parsed.FocusY == nil && len(parsed.CropBox) == 0 {
+		return ""
+	}
+	encoded, err := json.Marshal(parsed)
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
 }

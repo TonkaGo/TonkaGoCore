@@ -49,18 +49,37 @@ func (v *DocumentView) SetAssetByPath(lookup func(context.Context, string) (*cor
 	v.assetByPathLookup = lookup
 }
 
+// assetTextSet holds the presentation texts of an image asset, already
+// resolved to the language of the rendered document.
+type assetTextSet struct {
+	Alt         string
+	Title       string
+	Description string
+	Copyright   string
+}
+
 // assetPresentation resolves alt/title for an asset reference. A
 // reference to a deleted or unknown asset is reported as missing
 // (not an error): a stale editable/brick reference must degrade to
 // a placeholder instead of failing the whole page render. Genuine
 // lookup failures still propagate.
 func (v *DocumentView) assetPresentation(assetID string) (string, string, bool, error) {
+	texts, missing, err := v.assetTexts(assetID)
+	return texts.Alt, texts.Title, missing, err
+}
+
+// assetTexts resolves alt text, title, SEO description and copyright of
+// an asset. Alt, title and description are localized: either a map
+// language → text or (legacy) one plain string valid for every
+// language; they resolve along the document's language chain, then the
+// language-neutral value. The copyright is one text for all languages.
+func (v *DocumentView) assetTexts(assetID string) (assetTextSet, bool, error) {
 	id, err := strconv.ParseInt(assetID, 10, 64)
 	if err != nil || id < 1 {
-		return "", "", true, nil
+		return assetTextSet{}, true, nil
 	}
 	if v.assetLookup == nil {
-		return "", "", false, nil
+		return assetTextSet{}, false, nil
 	}
 	if v.assetCache == nil {
 		v.assetCache = make(map[int64]*core.Asset)
@@ -71,49 +90,88 @@ func (v *DocumentView) assetPresentation(assetID string) (string, string, bool, 
 		if err != nil {
 			if errors.Is(err, core.ErrNotFound) {
 				v.assetCache[id] = nil
-				return "", "", true, nil
+				return assetTextSet{}, true, nil
 			}
-			return "", "", false, fmt.Errorf("load image asset %d metadata: %w", id, err)
+			return assetTextSet{}, false, fmt.Errorf("load image asset %d metadata: %w", id, err)
 		}
 		v.assetCache[id] = asset
-		if asset == nil {
-			return "", "", true, nil
-		}
 	}
 	if asset == nil {
-		return "", "", true, nil
+		return assetTextSet{}, true, nil
 	}
 	var metadata struct {
-		Alt   map[string]string `json:"alt"`
-		Title string            `json:"title"`
+		Alt            localizedText `json:"alt"`
+		Title          localizedText `json:"title"`
+		SEODescription localizedText `json:"seo_description"`
+		Copyright      string        `json:"copyright"`
 	}
 	if len(asset.Metadata) > 0 {
 		if err := json.Unmarshal(asset.Metadata, &metadata); err != nil {
-			return "", "", false, fmt.Errorf("decode image asset %d metadata: %w", id, err)
+			return assetTextSet{}, false, fmt.Errorf("decode image asset %d metadata: %w", id, err)
 		}
 	}
-	alt := ""
-	if v.languageSupport != nil {
-		for _, language := range v.assetLanguageChain() {
-			if value := strings.TrimSpace(metadata.Alt[language]); value != "" {
-				alt = value
-				break
+	chain := v.assetLanguageChain()
+	return assetTextSet{
+		Alt:         metadata.Alt.resolve(chain, v.languageSupport != nil),
+		Title:       metadata.Title.resolve(chain, v.languageSupport != nil),
+		Description: metadata.SEODescription.resolve(chain, v.languageSupport != nil),
+		Copyright:   strings.TrimSpace(metadata.Copyright),
+	}, false, nil
+}
+
+// localizedText is a metadata text that is either one plain string
+// (valid for every language, stored under "") or a map language → text.
+type localizedText map[string]string
+
+func (l *localizedText) UnmarshalJSON(data []byte) error {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" || trimmed == "null" {
+		*l = nil
+		return nil
+	}
+	var plain string
+	if err := json.Unmarshal(data, &plain); err == nil {
+		*l = localizedText{"": plain}
+		return nil
+	}
+	var byLanguage map[string]string
+	if err := json.Unmarshal(data, &byLanguage); err != nil {
+		return err
+	}
+	*l = byLanguage
+	return nil
+}
+
+// resolve picks the text for the language chain (document language,
+// then its fallbacks), then the language-neutral value. Without
+// language support (single-language sites) the neutral value wins,
+// otherwise the first filled language in code order.
+func (l localizedText) resolve(chain []string, languageAware bool) string {
+	if len(l) == 0 {
+		return ""
+	}
+	if languageAware {
+		for _, language := range chain {
+			if value := strings.TrimSpace(l[language]); value != "" {
+				return value
 			}
 		}
-	} else {
-		languages := make([]string, 0, len(metadata.Alt))
-		for language := range metadata.Alt {
-			languages = append(languages, language)
-		}
-		sort.Strings(languages)
-		for _, language := range languages {
-			if value := strings.TrimSpace(metadata.Alt[language]); value != "" {
-				alt = value
-				break
-			}
+		return strings.TrimSpace(l[""])
+	}
+	if value := strings.TrimSpace(l[""]); value != "" {
+		return value
+	}
+	languages := make([]string, 0, len(l))
+	for language := range l {
+		languages = append(languages, language)
+	}
+	sort.Strings(languages)
+	for _, language := range languages {
+		if value := strings.TrimSpace(l[language]); value != "" {
+			return value
 		}
 	}
-	return alt, metadata.Title, false, nil
+	return ""
 }
 
 func (v *DocumentView) assetLanguageChain() []string {
@@ -123,7 +181,7 @@ func (v *DocumentView) assetLanguageChain() []string {
 	return v.languageSupport.Chain(v.languageSupport.Language)
 }
 
-func (v *DocumentView) imageHTML(assetID, thumbnail, altOverride, altFallback string, options ...Options) (template.HTML, string, string, error) {
+func (v *DocumentView) imageHTML(assetID, thumbnail, altOverride, altFallback, urlQuery string, options ...Options) (template.HTML, string, string, error) {
 	assetAlt, assetTitle, missing, err := v.assetPresentation(assetID)
 	if err != nil {
 		return "", "", "", err
@@ -154,6 +212,9 @@ func (v *DocumentView) imageHTML(assetID, thumbnail, altOverride, altFallback st
 		}
 	}
 	image := Thumbnail{URL: v.assetFor(assetID, thumbnail), SrcSet: sources.SrcSet, Sources: sources.Sources}
+	if urlQuery != "" {
+		image = image.withQuery(urlQuery)
+	}
 	imageOptions := []Options{{"imgAttributes": map[string]any{
 		"alt": alt, "title": assetTitle, "style": "max-width:100%",
 	}}}
@@ -282,16 +343,26 @@ func (v *DocumentView) renderImage(name string, data map[string]any, options ...
 	}
 	assetAlt := ""
 	if effectiveAssetID != "" {
+		geometry, err := v.imageGeometryFor(assetID, thumbnail, data)
+		if err != nil {
+			return "", fmt.Errorf("render image editable %q features: %w", name, err)
+		}
 		markup, resolvedAssetAlt, assetTitle, err := v.imageHTML(assetID, thumbnail,
-			stringOf(data["alt"]), stringOf(data["caption"]), htmlOptions)
+			stringOf(data["alt"]), stringOf(data["caption"]), geometry.query, htmlOptions)
 		if err != nil {
 			return "", fmt.Errorf("render image editable %q: %w", name, err)
 		}
 		renderData["asset_html"] = markup
 		renderData["asset_alt"] = resolvedAssetAlt
 		renderData["asset_title"] = assetTitle
+		// Localized SEO description and the credit line for custom
+		// image markup (figcaption, structured data); cached lookup.
+		if texts, _, textErr := v.assetTexts(assetID); textErr == nil {
+			renderData["asset_description"] = texts.Description
+			renderData["asset_copyright"] = texts.Copyright
+		}
 		assetAlt = resolvedAssetAlt
-		renderData["asset_html"], err = v.decorateImageMarkup(markup, assetID, data)
+		renderData["asset_html"], err = v.decorateImageMarkupWith(markup, assetID, data, geometry)
 		if err != nil {
 			return "", fmt.Errorf("render image editable %q features: %w", name, err)
 		}
@@ -367,7 +438,7 @@ func (v *DocumentView) assetImages(value any, options ...Options) ([]template.HT
 		if id == "" {
 			continue
 		}
-		picture, _, _, err := v.imageHTML(id, thumbnail, "", "")
+		picture, _, _, err := v.imageHTML(id, thumbnail, "", "", "")
 		if err != nil {
 			return nil, fmt.Errorf("render asset image %q: %w", id, err)
 		}

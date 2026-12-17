@@ -273,6 +273,44 @@ func (s *AuthService) ChangeOwnPassword(ctx context.Context, userID int64, curre
 	return nil
 }
 
+// ConfirmOwnPassword re-checks the signed-in user's password for a
+// step-up confirmation (security changes after the recent-login
+// window). Same rate limiting as the login; accounts without password
+// login (SSO/passkey only) cannot confirm this way.
+func (s *AuthService) ConfirmOwnPassword(ctx context.Context, userID int64, password string) error {
+	user, err := s.users.FindByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user == nil || !user.Active {
+		return ErrInvalidCredentials
+	}
+	key := "user:" + user.Username
+	if err := s.waitRateDelay(ctx, []string{key}); err != nil {
+		return err
+	}
+	if s.passwordLoginDisabled || user.PasswordLoginDisabled {
+		_, _ = VerifyPassword(password, s.dummyHash)
+		return ErrInvalidCredentials
+	}
+	valid, err := VerifyPassword(password, user.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		if s.rateLimiter != nil {
+			if _, err := s.rateLimiter.RecordFailure(ctx, key); err != nil {
+				return err
+			}
+		}
+		return ErrInvalidCredentials
+	}
+	if s.rateLimiter != nil {
+		s.rateLimiter.Clear(ctx, key)
+	}
+	return nil
+}
+
 // FindUserByUsername looks up a user by username (returns nil when
 // unknown); used by the passkey login begin step.
 func (s *AuthService) FindUserByUsername(ctx context.Context, username string) (*core.User, error) {

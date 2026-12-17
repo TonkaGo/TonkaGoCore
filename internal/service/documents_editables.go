@@ -36,6 +36,9 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
 	}
+	if err := s.validateAssetReferences(ctx, access, id, editables); err != nil {
+		return 0, err
+	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID); err != nil {
 		return 0, err
 	}
@@ -117,6 +120,9 @@ func (s *DocumentService) SaveAutoSaveDraft(ctx context.Context, access core.Use
 		return nil, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+		return nil, err
+	}
+	if err := s.validateAssetReferences(ctx, access, id, editables); err != nil {
 		return nil, err
 	}
 	if document.Type == core.DocumentTypeEmail {
@@ -216,6 +222,9 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		return 0, err
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
+		return 0, err
+	}
+	if err := s.validateAssetReferences(ctx, access, id, editables); err != nil {
 		return 0, err
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionPublish, id, document.Path, userID); err != nil {

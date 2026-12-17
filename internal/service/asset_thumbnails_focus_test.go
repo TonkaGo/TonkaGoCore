@@ -51,3 +51,22 @@ func TestCropboxFromMetadata(t *testing.T) {
 		t.Fatal("accepted out-of-bounds crop box")
 	}
 }
+
+func TestThumbnailMetadataStateTracksOnlyFocusAndCropBox(t *testing.T) {
+	base := thumbnailMetadataState(json.RawMessage(`{"title":"A","focus_x":30,"focus_y":40}`))
+	if base == "" {
+		t.Fatal("focus point must be part of the state")
+	}
+	if got := thumbnailMetadataState(json.RawMessage(`{"title":"B","alt":{"de":"x"},"custom":[{"name":"n"}],"focus_x":30,"focus_y":40}`)); got != base {
+		t.Fatalf("title/alt/custom must not change the state: %q != %q", got, base)
+	}
+	if got := thumbnailMetadataState(json.RawMessage(`{"title":"A","focus_x":31,"focus_y":40}`)); got == base {
+		t.Fatal("a moved focus point must change the state")
+	}
+	if got := thumbnailMetadataState(json.RawMessage(`{"title":"A"}`)); got != "" {
+		t.Fatalf("no focus/crop box means an empty state, got %q", got)
+	}
+	if got := thumbnailMetadataState(json.RawMessage(`{"crop_box":{"x":1,"y":2,"width":3,"height":4}}`)); got == "" {
+		t.Fatal("crop box must be part of the state")
+	}
+}

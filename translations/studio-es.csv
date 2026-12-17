@@ -30,8 +30,8 @@ studio;assets.select_row;Seleccionar {filename}
 studio;assets.seo_description;Descripción SEO
 studio;assets.set_focus;Definir punto focal
 studio;assets.size;Tamaño
-studio;assets.target_height;Altura de destino (px)
-studio;assets.target_width;Ancho de destino (px, 0 = como recorte)
+studio;assets.target_height;Alto (px)
+studio;assets.target_width;Ancho (px)
 studio;assets.title;Título
 studio;assets.type_audio;Audio
 studio;assets.type_documents;Documentos
@@ -418,7 +418,7 @@ studio;fields.type_textarea;Texto de varias líneas
 studio;fields.type_time;Hora
 studio;fields.type_urlslug;Slug de URL
 studio;fields.type_wysiwyg;Editor WYSIWYG
-studio;image.crop_hint;Arrastra el recorte deseado directamente en la imagen.
+studio;image.crop_hint;"Arrastra el recorte en la imagen; muévelo arrastrando y cambia su tamaño por las esquinas."
 studio;image.crop_missing_dimensions;Faltan las dimensiones de la imagen para el recorte.
 studio;image.crop_outside;El recorte está fuera de la imagen.
 studio;image.crop_title;Recortar imagen
@@ -1272,7 +1272,7 @@ studio;assets.rotate_180;Girar 180°
 studio;assets.rotate_reset;Restablecer giro
 studio;assets.crop;Recortar
 studio;assets.crop_reset;Restablecer recorte
-studio;assets.crop_hint_drag;Arrastra sobre la imagen para elegir el recorte.
+studio;assets.crop_hint_drag;"Arrastra un recorte en la imagen; muévelo arrastrando y cambia su tamaño por las esquinas. Las flechas lo mueven, Supr lo elimina."
 studio;assets.focus_toggle;Definir punto focal
 studio;assets.focus_hint_short;Haz clic en la imagen para colocar el punto focal.
 studio;assets.restore_version;Restaurar esta versión
@@ -1470,3 +1470,172 @@ studio;editor.missing_asset;El archivo ya no existe (ID {id}): elija otro
 studio;api_error.root_copy_forbidden;La página de inicio no se puede copiar.
 studio;api_error.root_remove_forbidden;La página de inicio superior no se puede eliminar.
 studio;api_error.root_move_forbidden;La página de inicio no se puede mover.
+studio;common.entries_count;{count} entradas
+studio;common.nothing_open;Nada abierto
+studio;common.confirm_delete_many;¿Eliminar definitivamente {count} entradas?
+studio;common.default;Predeterminado
+studio;common.delete_selected;Eliminar {count}
+studio;common.deleted_many;{count} entradas eliminadas.
+studio;common.loading;Cargando …
+studio;common.no_entries;Sin entradas
+studio;common.ok;OK
+studio;common.select_row;Seleccionar fila
+studio;common.kind_document;Página
+studio;common.kind_asset;Recurso
+studio;common.kind_object;Objeto
+studio;grid.edit_hint;Doble clic o Intro para editar · los cambios se guardan al instante
+studio;layout.admin_search;Buscar en administración
+studio;layout.nav_assets;Recursos
+studio;quantityvalues.duplicate_id;El ID «{id}» ya existe.
+studio;recyclebin.purge_confirm;¿Eliminar definitivamente «{path}»? No se puede deshacer.
+studio;recyclebin.restored;«{path}» restaurado.
+studio;redirects.all_sites;Todos los sitios
+studio;search.content;Contenido
+studio;search.keys_move;seleccionar
+studio;search.keys_open;abrir
+studio;search.keys_close;cerrar
+studio;translations.domain_loading;El dominio aún se está cargando.
+studio;website.language_all;Todos los idiomas
+studio;documents.pdf_drop_failed;Error al soltar
+studio;extras.load_failed;Error al cargar
+studio;languages.import_invalid;Archivo de idioma no válido.
+studio;objects.export_columns;Columnas de exportación
+studio;selectoptions.import_invalid;Archivo de opciones no válido.
+studio;tree.lock_failed;Error al bloquear
+studio;wysiwyg.bundle_action_failed;La acción falló
+studio;common.published;Publicado
+studio;common.unpublished;Borrador
+studio;common.open;Abrir
+studio;translations.domain_add;Nuevo dominio …
+studio;translations.domain_invalid;Nombre de dominio no válido: solo minúsculas, dígitos, _ y puntos (p. ej. shop.checkout).
+studio;assets.meta_add;Metadato
+studio;assets.meta_all_languages;Todos
+studio;assets.meta_alt;Texto alternativo
+studio;assets.meta_base;Metadatos básicos
+studio;assets.meta_checksum;Suma de control
+studio;assets.meta_custom;Metadatos propios
+studio;assets.meta_custom_empty;Aún no hay metadatos propios. Añade uno o adopta un valor incrustado.
+studio;assets.meta_dimensions;Dimensiones
+studio;assets.meta_duplicate;Nombre e idioma están duplicados.
+studio;assets.meta_embedded;Metadatos incrustados
+studio;assets.meta_embedded_empty;El archivo no contiene metadatos incrustados.
+studio;assets.meta_embedded_filter;Filtrar etiqueta o valor
+studio;assets.meta_embedded_none_match;Ninguna entrada coincide con el filtro.
+studio;assets.meta_embedded_unavailable;Los metadatos incrustados no se pueden leer en este servidor (falta exiftool).
+studio;assets.meta_file;Archivo
+studio;assets.meta_filename;Nombre de archivo
+studio;assets.meta_mime;Tipo MIME
+studio;assets.meta_name;Nombre
+studio;assets.meta_path;Ruta
+studio;assets.meta_size;Tamaño
+studio;assets.meta_take_over;Adoptar como metadato propio
+studio;assets.meta_type;Tipo
+studio;assets.meta_type_input;Texto
+studio;assets.meta_type_textarea;Área de texto
+studio;assets.meta_type_checkbox;Casilla
+studio;assets.meta_type_date;Fecha
+studio;assets.meta_updated;Modificado
+studio;assets.meta_value;Valor
+studio;profile.passkey_created;Creada {date}
+studio;profile.passkey_delete_confirm;¿Eliminar realmente la passkey «{name}»?
+studio;profile.passkey_last_used;último uso {date}
+studio;profile.password_login_disabled;El inicio de sesión con contraseña está desactivado para esta cuenta (SSO o passkey).
+studio;profile.role_admin;Administrador
+studio;profile.role_user;Usuario
+studio;profile.section_personal;Datos personales
+studio;profile.section_workspace;Espacio de trabajo
+studio;assets.focus_remove;Quitar punto de enfoque
+studio;assets.focus_drag_hint;Punto de enfoque: haz clic en la imagen o arrastra el punto (flechas para ajustar)
+studio;profile.reauth_title;Confirmar inicio de sesión
+studio;profile.reauth_message;Confirme este cambio de seguridad con su contraseña.
+studio;profile.reauth_confirm;Confirmar
+studio;profile.reauth_wrong;La contraseña no es correcta.
+studio;profile.twofa_enable;Activar
+studio;profile.twofa_enable_confirm;A partir del próximo inicio de sesión se enviará además un código a {email}. ¿Activar ahora?
+studio;profile.applies_immediately;Se aplica al instante
+studio;assets.meta_all_languages_value;Para todos los idiomas: {value}
+studio;assets.meta_copyright_hint;Válido para todos los idiomas.
+studio;selector.folders;Carpetas
+studio;selector.folders_toggle;Mostrar u ocultar la estructura de carpetas
+studio;selector.drop_here;Suelta aquí para seleccionar
+studio;selector.sidebar_drop_hint;Consejo: arrastra elementos de la barra lateral directamente aquí.
+studio;selector.drop_not_allowed;"""{name}"" no se puede seleccionar aquí."
+studio;selector.location;Ubicación
+studio;selector.search_everywhere;Resultados de todas las carpetas
+studio;selector.folder_up;Subir un nivel
+studio;selector.open_folder;"Abrir ""{name}"""
+studio;selector.open_folder_hint;Doble clic abre la carpeta
+studio;selector.folder_empty;Esta carpeta no contiene elementos adecuados.
+studio;image.menu_search;Buscar
+studio;image.menu_crop;Recortar
+studio;image.menu_overlays;Marcadores y hotspots
+studio;image.menu_open;Abrir
+studio;image.menu_tree;Mostrar en el árbol
+studio;image.menu_upload;Subir
+studio;image.menu_clear;Quitar imagen
+studio;image.mode_label;Edición
+studio;image.mode_crop;Recorte
+studio;image.mode_overlays;Marcadores y hotspots
+studio;image.tools_label;Herramientas
+studio;image.tool_select;Seleccionar
+studio;image.tool_marker;Colocar marcador
+studio;image.tool_hotspot;Dibujar hotspot
+studio;image.hint_select;"Haz clic en marcadores y hotspots para editarlos, arrástralos para moverlos; cambia el tamaño de los hotspots por sus esquinas."
+studio;image.hint_marker;Haz clic en la imagen para colocar un marcador (punto).
+studio;image.hint_hotspot;Arrastra un rectángulo en la imagen (o haz clic) para un hotspot (área).
+studio;image.original_file;archivo original
+studio;image.keys_hint;Supr elimina, las flechas mueven (Mayús = pasos grandes)
+studio;image.crop_format;Formato
+studio;image.crop_ratio;"Proporción {ratio}, definida por la miniatura ""{name}"""
+studio;image.crop_free;Proporción libre
+studio;image.width;Ancho
+studio;image.height;Alto
+studio;image.crop_none;Sin recorte: se usa la imagen completa.
+studio;image.crop_full;Recorte máximo
+studio;image.crop_note;"El recorte se aplica en el servidor antes de la miniatura y solo afecta a este editable; el asset no cambia."
+studio;image.overlays_list;Marcadores y hotspots
+studio;image.overlays_empty;Aún no hay marcadores ni hotspots. Elige una herramienta arriba y haz clic o arrastra en la imagen.
+studio;image.untitled;Sin nombre
+studio;image.kind_marker;Marcador
+studio;image.kind_hotspot;Hotspot
+studio;image.outside_frame;Está fuera del área visible y no aparece en la página.
+studio;image.overlay_title_placeholder;Tooltip y texto del enlace
+studio;image.frame_hint;"Oscurecido: no visible en la miniatura ""{name}"" (punto focal y recorte). Los marcadores allí no aparecen en la página."
+studio;image.overlays_info;"Los marcadores son puntos y los hotspots áreas clicables. Con destino de enlace ambos se convierten en enlaces; el título aparece como tooltip. Los hotspots son invisibles en la página salvo que el tema les dé estilo."
+studio;assets.locked_hint;Bloqueado (protegido): desbloquéalo con clic derecho en el árbol para editarlo.
+studio;selector.kind_document;Páginas
+studio;selector.kind_asset;Assets
+studio;selector.kind_object;Objetos
+studio;assets.edit_tools;Herramientas de imagen
+studio;assets.flip_horizontal;Voltear horizontalmente
+studio;assets.flip_vertical;Voltear verticalmente
+studio;assets.edit_reset;Restablecer
+studio;assets.crop_title;Recortar
+studio;assets.aspect_ratio;Proporción
+studio;assets.aspect_free;Libre
+studio;assets.aspect_original;Original
+studio;assets.crop_x;X (px)
+studio;assets.crop_y;Y (px)
+studio;assets.crop_w;Ancho (px)
+studio;assets.crop_h;Alto (px)
+studio;assets.resize_title;Cambiar tamaño
+studio;assets.resize_original;Tamaño original
+studio;assets.resize_upscale;Ampliar reduce la calidad de la imagen.
+studio;assets.edit_result;Resultado
+studio;assets.edit_save_version;Guardar como nueva versión
+studio;assets.edit_version_note;"Se mantiene el formato y el punto focal acompaña la edición. El original se puede restaurar en ""Versiones""."
+studio;classes.icon_pick;Elegir icono
+studio;classes.icon_search;Buscar iconos (en inglés, p. ej. car, house)…
+studio;classes.icon_category_general;General
+studio;classes.icon_category_commerce;Comercio
+studio;classes.icon_category_people;Personas
+studio;classes.icon_category_places;Lugares
+studio;classes.icon_category_media;Medios
+studio;classes.icon_category_communication;Comunicación
+studio;classes.icon_category_time;Tiempo
+studio;classes.icon_category_documents;Documentos
+studio;classes.icon_category_tech;Tecnología
+studio;classes.icon_category_leisure;Naturaleza y ocio
+studio;classes.icon_no_results;No se encontraron iconos.
+studio;classes.icon_more_results;{shown} de {total} resultados – afina la búsqueda
+studio;classes.icon_results;{total} resultados

@@ -36,7 +36,12 @@ func apiAssetThumb(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Unbekannte Thumbnail-Konfiguration.", nil)
 			return
 		}
-		_, mimeType, reader, err := state.Assets.Thumbnail(r.Context(), access, id, *config)
+		region, err := service.ParseThumbnailRegion(state.Config.SessionSecret, id, config.Name, r.URL.Query())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		_, mimeType, reader, err := state.Assets.ThumbnailRegion(r.Context(), access, id, *config, region)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -158,6 +163,8 @@ func apiEditAssetImage(state *service.AppState) http.HandlerFunc {
 			Height int     `json:"height"`
 			FocusX float64 `json:"focus_x"`
 			FocusY float64 `json:"focus_y"`
+			FlipH  bool    `json:"flip_h"`
+			FlipV  bool    `json:"flip_v"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -173,6 +180,8 @@ func apiEditAssetImage(state *service.AppState) http.HandlerFunc {
 			Height: request.Height,
 			FocusX: request.FocusX,
 			FocusY: request.FocusY,
+			FlipH:  request.FlipH,
+			FlipV:  request.FlipV,
 		})
 		if err != nil {
 			respondError(w, r, err)

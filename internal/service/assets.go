@@ -647,6 +647,9 @@ func (s *AssetService) UpdateMetadata(ctx context.Context, access core.UserAcces
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return core.Asset{}, err
 	}
+	if asset.Locked {
+		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+	}
 	if !json.Valid(metadata) {
 		return core.Asset{}, &ValidationError{Message: "Metadaten sind kein gültiges JSON.", Fields: map[string][]string{"metadata": {"invalid"}}}
 	}
@@ -910,6 +913,40 @@ func (s *AssetService) SetLocked(ctx context.Context, access core.UserAccess, id
 	return s.assets.SetLocked(ctx, id, locked)
 }
 
+// SetLockedSubtree locks (or unlocks) an asset and everything below it
+// ("lock and propagate to children"). The caller needs the save right
+// on every affected node; the first node without it fails the whole
+// operation before anything changes.
+func (s *AssetService) SetLockedSubtree(ctx context.Context, access core.UserAccess, id int64, locked bool) (int, error) {
+	root, err := s.assets.Get(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if root == nil {
+		return 0, core.ErrNotFound
+	}
+	subtree, err := s.assetSubtree(ctx, *root)
+	if err != nil {
+		return 0, err
+	}
+	for i := range subtree {
+		if err := requireRight(access, core.ElementAsset, subtree[i].Path, core.RightSave); err != nil {
+			return 0, err
+		}
+	}
+	count := 0
+	for i := range subtree {
+		if subtree[i].Locked == locked {
+			continue
+		}
+		if _, err := s.assets.SetLocked(ctx, subtree[i].ID, locked); err != nil {
+			return count, err
+		}
+		count++
+	}
+	return count, nil
+}
+
 // Delete removes an asset together with its whole subtree; the
 // content stays in the storage until the garbage collection finds
 // no references. Referenced documents and objects are never deleted
@@ -930,6 +967,13 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	for i := range subtree {
 		if err := requireRight(access, core.ElementAsset, subtree[i].Path, core.RightDelete); err != nil {
 			return err
+		}
+	}
+	// Locked assets are write-protected: neither they nor a folder
+	// holding one can be deleted (unlock first, or unlock the subtree).
+	for i := range subtree {
+		if subtree[i].Locked {
+			return fmt.Errorf("%w: Asset ist gesperrt: %s", core.ErrConflict, subtree[i].Path)
 		}
 	}
 	for i := range subtree {

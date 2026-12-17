@@ -86,4 +86,6 @@ type ImageEditOperation struct {
 	Height int     `json:"height"`
 	FocusX float64 `json:"focus_x"`
 	FocusY float64 `json:"focus_y"`
+	FlipH  bool    `json:"flip_h"`
+	FlipV  bool    `json:"flip_v"`
 }

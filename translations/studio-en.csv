@@ -30,8 +30,8 @@ studio;assets.select_row;Select {filename}
 studio;assets.seo_description;SEO description
 studio;assets.set_focus;Set focus point
 studio;assets.size;Size
-studio;assets.target_height;Target height (px)
-studio;assets.target_width;Target width (px, 0 = as crop)
+studio;assets.target_height;Height (px)
+studio;assets.target_width;Width (px)
 studio;assets.title;Title
 studio;assets.type_audio;Audio
 studio;assets.type_documents;Documents
@@ -418,7 +418,7 @@ studio;fields.type_textarea;Multi-line text
 studio;fields.type_time;Time
 studio;fields.type_urlslug;URL slug
 studio;fields.type_wysiwyg;WYSIWYG editor
-studio;image.crop_hint;Drag the desired crop directly in the image.
+studio;image.crop_hint;"Drag the crop in the image; move it by dragging, resize by its corners."
 studio;image.crop_missing_dimensions;The image dimensions are missing for the crop.
 studio;image.crop_outside;The crop lies outside the image.
 studio;image.crop_title;Crop image
@@ -1272,7 +1272,7 @@ studio;assets.rotate_180;Rotate 180°
 studio;assets.rotate_reset;Reset rotation
 studio;assets.crop;Crop
 studio;assets.crop_reset;Reset crop
-studio;assets.crop_hint_drag;Drag over the image to select the crop area.
+studio;assets.crop_hint_drag;"Drag a crop in the image; move it by dragging, resize by its corners. Arrow keys move, Del removes the crop."
 studio;assets.focus_toggle;Set focus point
 studio;assets.focus_hint_short;Click on the image to place the focus point.
 studio;assets.restore_version;Restore this version
@@ -1519,3 +1519,172 @@ studio;editor.missing_asset;File no longer exists (ID {id}) – please choose ag
 studio;api_error.root_copy_forbidden;The start page cannot be copied.
 studio;api_error.root_remove_forbidden;The top start page cannot be removed.
 studio;api_error.root_move_forbidden;The start page cannot be moved.
+studio;common.entries_count;{count} entries
+studio;common.nothing_open;Nothing open
+studio;common.confirm_delete_many;Permanently delete {count} entries?
+studio;common.default;Default
+studio;common.delete_selected;Delete {count}
+studio;common.deleted_many;{count} entries deleted.
+studio;common.loading;Loading …
+studio;common.no_entries;No entries
+studio;common.ok;OK
+studio;common.select_row;Select row
+studio;common.kind_document;Page
+studio;common.kind_asset;Asset
+studio;common.kind_object;Object
+studio;grid.edit_hint;Double-click or Enter to edit · changes save instantly
+studio;layout.admin_search;Search administration
+studio;layout.nav_assets;Assets
+studio;quantityvalues.duplicate_id;"The ID ""{id}"" already exists."
+studio;recyclebin.purge_confirm;"Permanently delete ""{path}""? This cannot be undone."
+studio;recyclebin.restored;"""{path}"" restored."
+studio;redirects.all_sites;All sites
+studio;search.content;Content
+studio;search.keys_move;select
+studio;search.keys_open;open
+studio;search.keys_close;close
+studio;translations.domain_loading;The domain is still loading.
+studio;website.language_all;All languages
+studio;documents.pdf_drop_failed;Drop failed
+studio;extras.load_failed;Loading failed
+studio;languages.import_invalid;Invalid language file.
+studio;objects.export_columns;Export columns
+studio;selectoptions.import_invalid;Invalid select option file.
+studio;tree.lock_failed;Lock failed
+studio;wysiwyg.bundle_action_failed;Action failed
+studio;common.published;Published
+studio;common.unpublished;Draft
+studio;common.open;Open
+studio;translations.domain_add;New domain …
+studio;translations.domain_invalid;Invalid domain name: only lowercase letters, digits, _ and dots (e.g. shop.checkout).
+studio;assets.meta_add;Metadata
+studio;assets.meta_all_languages;All
+studio;assets.meta_alt;Alt text
+studio;assets.meta_base;Base metadata
+studio;assets.meta_checksum;Checksum
+studio;assets.meta_custom;Custom metadata
+studio;assets.meta_custom_empty;No custom metadata yet. Add one or take over an embedded value.
+studio;assets.meta_dimensions;Dimensions
+studio;assets.meta_duplicate;Name and language are used twice.
+studio;assets.meta_embedded;Embedded metadata
+studio;assets.meta_embedded_empty;The file contains no embedded metadata.
+studio;assets.meta_embedded_filter;Filter tag or value
+studio;assets.meta_embedded_none_match;No entry matches the filter.
+studio;assets.meta_embedded_unavailable;Embedded metadata cannot be read on this server (exiftool missing).
+studio;assets.meta_file;File
+studio;assets.meta_filename;File name
+studio;assets.meta_mime;MIME type
+studio;assets.meta_name;Name
+studio;assets.meta_path;Path
+studio;assets.meta_size;Size
+studio;assets.meta_take_over;Take over as custom metadata
+studio;assets.meta_type;Type
+studio;assets.meta_type_input;Text
+studio;assets.meta_type_textarea;Text area
+studio;assets.meta_type_checkbox;Checkbox
+studio;assets.meta_type_date;Date
+studio;assets.meta_updated;Modified
+studio;assets.meta_value;Value
+studio;profile.passkey_created;Created {date}
+studio;profile.passkey_delete_confirm;Really remove passkey “{name}”?
+studio;profile.passkey_last_used;last used {date}
+studio;profile.password_login_disabled;Password login is disabled for this account (sign in via SSO or passkey).
+studio;profile.role_admin;Administrator
+studio;profile.role_user;User
+studio;profile.section_personal;Personal data
+studio;profile.section_workspace;Workspace
+studio;assets.focus_remove;Remove focus point
+studio;assets.focus_drag_hint;Focus point: click the image or drag the point (arrow keys to fine-tune)
+studio;profile.reauth_title;Confirm sign-in
+studio;profile.reauth_message;Please confirm this security change with your password.
+studio;profile.reauth_confirm;Confirm
+studio;profile.reauth_wrong;The password is not correct.
+studio;profile.twofa_enable;Enable
+studio;profile.twofa_enable_confirm;From the next sign-in, a code is also sent to {email}. Enable now?
+studio;profile.applies_immediately;Applies immediately
+studio;assets.meta_all_languages_value;For all languages: {value}
+studio;assets.meta_copyright_hint;Applies to all languages.
+studio;selector.folders;Folders
+studio;selector.folders_toggle;Show or hide the folder structure
+studio;selector.drop_here;Drop here to select
+studio;selector.sidebar_drop_hint;Tip: drag elements from the sidebar straight into this dialog.
+studio;selector.drop_not_allowed;"""{name}"" cannot be selected here."
+studio;selector.location;Location
+studio;selector.search_everywhere;Search results from all folders
+studio;selector.folder_up;Up one level
+studio;selector.open_folder;"Open ""{name}"""
+studio;selector.open_folder_hint;Double-click opens the folder
+studio;selector.folder_empty;This folder contains no matching elements.
+studio;image.menu_search;Search
+studio;image.menu_crop;Crop
+studio;image.menu_overlays;Markers and hotspots
+studio;image.menu_open;Open
+studio;image.menu_tree;Show in tree
+studio;image.menu_upload;Upload
+studio;image.menu_clear;Remove image
+studio;image.mode_label;Editing
+studio;image.mode_crop;Crop
+studio;image.mode_overlays;Markers & hotspots
+studio;image.tools_label;Tools
+studio;image.tool_select;Select
+studio;image.tool_marker;Set marker
+studio;image.tool_hotspot;Draw hotspot
+studio;image.hint_select;"Click markers and hotspots to edit them, drag to move; resize hotspots by their corners."
+studio;image.hint_marker;Click into the image to set a marker (point).
+studio;image.hint_hotspot;Drag a rectangle in the image (or click) for a hotspot (area).
+studio;image.original_file;original file
+studio;image.keys_hint;Del removes, arrow keys move (Shift = big steps)
+studio;image.crop_format;Format
+studio;image.crop_ratio;"Aspect ratio {ratio}, set by the thumbnail ""{name}"""
+studio;image.crop_free;Free aspect ratio
+studio;image.width;Width
+studio;image.height;Height
+studio;image.crop_none;No crop: the whole image is used.
+studio;image.crop_full;Largest crop
+studio;image.crop_note;"The crop is applied on the server before the thumbnail and only affects this editable; the asset itself stays unchanged."
+studio;image.overlays_list;Markers & hotspots
+studio;image.overlays_empty;No markers or hotspots yet. Pick a tool above and click or drag in the image.
+studio;image.untitled;Untitled
+studio;image.kind_marker;Marker
+studio;image.kind_hotspot;Hotspot
+studio;image.outside_frame;Lies outside the visible crop and does not appear on the page.
+studio;image.overlay_title_placeholder;Tooltip and link text
+studio;image.frame_hint;"Dimmed: not visible in the thumbnail ""{name}"" (focus point and crop). Markers there do not appear on the page."
+studio;image.overlays_info;"Markers are points, hotspots are clickable areas. With a link target both become links; the title shows as tooltip. Hotspots are invisible on the page unless the theme styles them."
+studio;assets.locked_hint;Locked (write-protected): unlock it via right-click in the tree to edit.
+studio;selector.kind_document;Pages
+studio;selector.kind_asset;Assets
+studio;selector.kind_object;Objects
+studio;assets.edit_tools;Image tools
+studio;assets.flip_horizontal;Flip horizontally
+studio;assets.flip_vertical;Flip vertically
+studio;assets.edit_reset;Reset
+studio;assets.crop_title;Crop
+studio;assets.aspect_ratio;Aspect ratio
+studio;assets.aspect_free;Free
+studio;assets.aspect_original;Original
+studio;assets.crop_x;X (px)
+studio;assets.crop_y;Y (px)
+studio;assets.crop_w;Width (px)
+studio;assets.crop_h;Height (px)
+studio;assets.resize_title;Resize
+studio;assets.resize_original;Original size
+studio;assets.resize_upscale;Enlarging reduces the image quality.
+studio;assets.edit_result;Result
+studio;assets.edit_save_version;Save as new version
+studio;assets.edit_version_note;"The file format is kept and the focus point follows the edit. The original can be restored under ""Versions""."
+studio;classes.icon_pick;Choose icon
+studio;classes.icon_search;Search icons (e.g. car, house)…
+studio;classes.icon_category_general;General
+studio;classes.icon_category_commerce;Commerce
+studio;classes.icon_category_people;People
+studio;classes.icon_category_places;Places
+studio;classes.icon_category_media;Media
+studio;classes.icon_category_communication;Communication
+studio;classes.icon_category_time;Time
+studio;classes.icon_category_documents;Documents
+studio;classes.icon_category_tech;Technology
+studio;classes.icon_category_leisure;Nature & leisure
+studio;classes.icon_no_results;No icons found.
+studio;classes.icon_more_results;{shown} of {total} matches – refine the search
+studio;classes.icon_results;{total} matches
