@@ -282,6 +282,120 @@ es im Editmode-Marker als `data-tonkago-editor-kind` mit, und der
 Studio-Iframe-Editor leitet daraus das generische Widget ab (unbekannte
 Typen ohne Angabe erhalten ein Textfeld).
 
+## Bundle-Seiten im Studio-Design
+
+Plugin-Seiten (`/admin/plugins/<key>/...`) laufen in eigenen iframes und
+erben deshalb kein CSS der Studio-Shell. Der Core liefert dafür ein
+gemeinsames Stylesheet aus: **`/admin/plugin-ui.css`** (Go-Konstante
+`bundle.StudioStylesheet`). Es wird beim Studio-Build aus denselben
+SCSS-Tokens und Komponenten-Partials erzeugt wie das Studio selbst
+(`studio/src/styles/plugin-ui.scss`, `studio/scripts/build-plugin-ui.mjs`).
+Ändert sich das Studio-Design, ziehen die Bundle-Seiten nach dem
+nächsten Deploy ohne eigene Änderung mit.
+
+Einbinden:
+
+```html
+<link rel="stylesheet" href="/admin/plugin-ui.css">
+<body class="plugin-page">
+```
+
+`plugin-ui.css` wird mit `Cache-Control: no-cache` ausgeliefert
+(Revalidierung über `Last-Modified`), die Icon-Schrift unter
+`/admin/plugin-ui/` mit einem Tag Cache. Fehlt die Datei, weil das
+Studio nicht gebaut ist (z. B. im Vite-Dev-Modus), antwortet der Core
+mit 404. Dann einmal `bun run build` im Studio ausführen. Ein Dark Mode
+existiert im Studio nicht, deshalb auch nicht im Stylesheet.
+
+Eigenes Bundle-CSS bleibt erlaubt, sollte aber nur noch
+bundle-spezifische Regeln enthalten (z. B. Status-Farben, Canvas) und
+die Studio-Tokens nutzen (`var(--tonkago-color-primary)`,
+`var(--tonkago-space-3)`, `var(--tonkago-radius-md)` …), statt Farben
+und Abstände zu kopieren.
+
+**Klassen-Konventionen**
+
+| Bereich | Markup |
+|---|---|
+| Seitenrahmen | `body.plugin-page` > `header.page-head` + `#notice.plugin-notice` + `main.plugin-body` > `.studio-page` |
+| Kopf | `.page-head` mit `.page-head-icon` (Icon), `.page-head-titles` > `h1.page-head-title` + `.page-head-meta`, rechts `.page-head-actions` |
+| Bereichs-Tabs | `nav.document-subnav.document-subnav-labels-all` > `a.document-subnav-item` (+ `.document-subnav-item-active`) > Icon + `span.document-subnav-label`, als letztes Kind von `.page-head` |
+| Karten | `.studio-cards` (Raster) > `section.studio-card` (`.is-wide` = volle Breite) > `header` (Icon + `h2`) + Inhalt; `.studio-card-actions`, `.studio-card-fields` |
+| Buttons | `button` (Standard), `.primary`, `.danger`, `.danger-solid`, `.ghost`, `.icon-button`, `.is-small`; Links als `a.button` |
+| Formular | `.studio-field` > `label` + Eingabe + `small` (Hinweis); Zeilen mit `.plugin-inline`, Checkbox `label.checkbox`, Gruppen `.plugin-checks`, Schalter `.studio-switch` |
+| Listen | Toolbar `.plugin-toolbar`; Tabellen ohne Klasse bekommen den Data-Grid-Look, `.data-grid-wrap` > `table.data-grid` für scrollbare Raster |
+| Status | `.studio-pill` mit `.is-success`, `.is-danger`, `.is-warning`, `.is-primary`; Text `.hint`, `.muted`; Leerzustand `.studio-empty` |
+| Meldungen | `.plugin-notice` mit `.is-info`, `.is-success`, `.is-error`, `.is-warning`; leer = unsichtbar |
+| Dialoge | nativ: `dialog.studio-dialog` > `form` + `.plugin-actions`; oder wie im Studio: `.studio-modal-backdrop` > `.studio-modal` (`-header`, `-body`, `-footer`) |
+| Aktionsleiste | `.studio-action-footer` > `.studio-action-info` + `.studio-toolbar-actions` (sticky am Seitenende) |
+| Icons | `<span class="material-symbol" aria-hidden="true">settings</span>` (Material Symbols, Ligatur-Namen) |
+| Sonstiges | `.plugin-progress > span[style=width:…]`, `.plugin-stack`, `.plugin-actions`, `.hidden` |
+
+Beispiel:
+
+```html
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Beispiel</title>
+  <link rel="stylesheet" href="/admin/plugin-ui.css">
+  <link rel="stylesheet" href="/admin/plugins/example/static/example.css">
+</head>
+<body class="plugin-page">
+  <header class="page-head">
+    <span class="page-head-icon"><span class="material-symbol" aria-hidden="true">extension</span></span>
+    <div class="page-head-titles">
+      <h1 class="page-head-title">Beispiel</h1>
+      <span class="page-head-meta">v1.2.0</span>
+    </div>
+    <div class="page-head-actions"><button class="primary" id="create">Neu</button></div>
+    <nav class="document-subnav document-subnav-labels-all" aria-label="Bereiche">
+      <a class="document-subnav-item document-subnav-item-active" href="./" aria-current="page">
+        <span class="material-symbol" aria-hidden="true">dashboard</span>
+        <span class="document-subnav-label">Übersicht</span>
+      </a>
+      <a class="document-subnav-item" href="./settings">
+        <span class="material-symbol" aria-hidden="true">settings</span>
+        <span class="document-subnav-label">Einstellungen</span>
+      </a>
+    </nav>
+  </header>
+  <div id="notice" class="plugin-notice" role="status"></div>
+  <main class="plugin-body">
+    <div class="studio-page">
+      <section class="studio-card">
+        <header><span class="material-symbol" aria-hidden="true">list</span><h2>Einträge</h2></header>
+        <div class="plugin-toolbar">
+          <input type="search" id="q" placeholder="Suchen">
+          <button id="reload" class="is-small">Neu laden</button>
+        </div>
+        <table>
+          <thead><tr><th>Name</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Erster</td><td><span class="studio-pill is-success">aktiv</span></td>
+                <td><button class="is-small">Bearbeiten</button> <button class="is-small danger">Löschen</button></td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+  <dialog class="studio-dialog" id="edit-dialog">
+    <form method="dialog">
+      <h2>Eintrag</h2>
+      <div class="studio-field"><label for="name">Name</label><input id="name" required><small>Pflichtfeld</small></div>
+      <label class="checkbox"><input type="checkbox" id="active"> aktiv</label>
+      <div class="plugin-actions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
+```
+
+Meldungen aus JavaScript: `notice.className = "plugin-notice is-" + kind`
+und `notice.textContent = text`. Für Toasts in der Studio-Shell gibt es
+zusätzlich die Bridge-Aktion `toast` (siehe unten).
+
 ## iframe-Bridge (Studio-Dienste für Plugin-Seiten)
 
 Bundle-Admin-Seiten laufen in same-origin iframes
