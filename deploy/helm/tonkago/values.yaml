@@ -1,7 +1,10 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/tonkago-cms/tonkago
+  # Must match the GHCR namespace CI publishes to
+  # (ghcr.io/tonkago/tonkago); a divergent namespace could be
+  # registered by a third party.
+  repository: ghcr.io/tonkago/tonkago
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -62,6 +65,11 @@ tonkago:
   cacheUrl: ""
   # Optional: TTL of the public SSR output cache in seconds (0 = off).
   ssrCacheTTL: 300
+  # Comma-separated CIDR list of trusted reverse proxies
+  # (TONKAGO_TRUSTED_PROXIES). Set this when an ingress/proxy fronts
+  # the app, so per-client IPs (login throttling, form rate limits)
+  # are taken from X-Forwarded-For instead of the proxy's own IP.
+  trustedProxies: ""
 
 secrets:
   # Name of an existing Secret with keys `database-url` and `session-secret`.

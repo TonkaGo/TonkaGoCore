@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -51,7 +52,7 @@ func TestLayoutAssetsResolveManifestEntries(t *testing.T) {
 	}
 
 	// The view renders the tags from the lookup.
-	view := render.NewDocumentView(nil, nil, nil, nil, nil, false, nil)
+	view := render.NewDocumentView(context.TODO(), nil, nil, nil, nil, false, nil)
 	view.SetLayoutAssets(lookup)
 	if styles := string(view.LayoutStyles("main")); styles != `<link rel="stylesheet" href="/static/assets/main-abc.css">` {
 		t.Fatalf("LayoutStyles = %q", styles)

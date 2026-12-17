@@ -79,17 +79,22 @@ func (s *SiteRenderer) publicSearch(w http.ResponseWriter, r *http.Request) {
 	offset := (page - 1) * limit
 	kinds := make([]string, 0)
 	for _, kind := range search.KindsFromParam(r.URL.Query().Get("kinds")) {
-		// Assets are indexed published:true unconditionally, so the
-		// published filter cannot gate them: never enumerate assets
-		// in the public search (their bytes stay reference-gated).
-		if string(kind) != "asset" {
+		// Only documents are enumerated publicly. Assets are
+		// indexed published:true unconditionally, so the
+		// published filter cannot gate them (their bytes stay
+		// reference-gated). Objects are likewise not enumerated:
+		// an anonymous kinds=object query would list the keys and
+		// paths of every published object, including ones no
+		// template exposes. Site templates surface the objects
+		// they choose; the search exposes pages.
+		if string(kind) == string(search.KindDocument) {
 			kinds = append(kinds, kind)
 		}
 	}
 	if len(kinds) == 0 {
-		// Only assets were requested (dropped above): assets are
-		// never enumerated publicly, and an empty kind list would
-		// otherwise mean "all kinds" in the engine filter.
+		// Nothing public was requested (dropped kinds above): an
+		// empty kind list here would otherwise mean "all kinds"
+		// in the engine filter.
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "public, max-age=30")
 		w.WriteHeader(http.StatusOK)
@@ -388,10 +393,16 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		writePublicError(w, r, http.StatusInternalServerError)
 		return
 	}
-	if cacheKey != "" {
+	// A rendering produced for this visitor only (query string or
+	// flash message in play) must never be stored for everyone:
+	// controllers may echo query values, and a form success flash
+	// would otherwise be baked into the shared static page / SSR
+	// cache entry. The SSR cache key already excludes query
+	// strings; the static store gets the same guard.
+	if cacheKey != "" && form.Flash == "" {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
-	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm {
+	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && r.URL.RawQuery == "" && form.Flash == "" {
 		s.storeStaticRendering(r.Context(), live.Document, html)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -835,7 +846,10 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 }
 
 // wirePublicLookups supplies the asset/document lookups for snippet
-// sub-views (admin access, like the public render lookups).
+// sub-views. The admin access is only the internal read path: the
+// document lookups filter to published documents exactly like the
+// main page lookups in renderDocumentHTML, so a snippet template
+// listing documents cannot leak titles/paths of unpublished ones.
 func (s *SiteRenderer) wirePublicLookups(view *render.DocumentView) {
 	admin := core.UserAccess{IsAdmin: true}
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
@@ -845,13 +859,31 @@ func (s *SiteRenderer) wirePublicLookups(view *render.DocumentView) {
 		return s.State.Assets.Get(ctx, admin, id)
 	})
 	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
-		return s.State.Documents.Get(ctx, admin, id)
+		document, err := s.State.Documents.Get(ctx, admin, id)
+		if err != nil || document == nil || !document.Published {
+			return nil, err
+		}
+		return document, nil
 	})
 	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
-		return s.State.Documents.GetByPath(ctx, admin, path)
+		document, err := s.State.Documents.GetByPath(ctx, admin, path)
+		if err != nil || document == nil || !document.Published {
+			return nil, err
+		}
+		return document, nil
 	})
 	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
-		return s.State.Documents.ListChildren(ctx, admin, parentID)
+		children, err := s.State.Documents.ListChildren(ctx, admin, parentID)
+		if err != nil {
+			return nil, err
+		}
+		published := make([]core.Document, 0, len(children))
+		for _, child := range children {
+			if child.Published {
+				published = append(published, child)
+			}
+		}
+		return published, nil
 	})
 }
 

@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
@@ -158,6 +159,14 @@ func apiUpdateOwnProfile(state *service.AppState) http.HandlerFunc {
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			return
+		}
+		// Changing the e-mail address (the 2FA/reset destination)
+		// needs recent step-up authentication; name/language
+		// changes do not. When the current address cannot be
+		// loaded, fail safe and require it as well.
+		current, currentErr := state.Auth.FindUser(r.Context(), userID)
+		if (currentErr != nil || current == nil || !strings.EqualFold(strings.TrimSpace(request.Email), current.Email)) && !requireRecentAuth(state, w, r) {
 			return
 		}
 		user, err := state.Users.UpdateOwnProfile(r.Context(), userID, request.Email, request.DisplayName, request.Language)

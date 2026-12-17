@@ -216,7 +216,7 @@ func mapStrings(value any, fn func(string) string) any {
 			decoder := json.NewDecoder(strings.NewReader(trimmed))
 			decoder.UseNumber()
 			var inner any
-			if decoder.Decode(&inner) == nil && decoder.More() == false {
+			if decoder.Decode(&inner) == nil && !decoder.More() {
 				var buffer strings.Builder
 				encoder := json.NewEncoder(&buffer)
 				encoder.SetEscapeHTML(false)

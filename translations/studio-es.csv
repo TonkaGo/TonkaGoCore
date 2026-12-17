@@ -507,6 +507,8 @@ studio;login.failed;Error al iniciar sesión.
 studio;login.loading;Cargando …
 studio;login.logout_csrf_missing;No se puede cerrar sesión: falta el token CSRF.
 studio;login.password;Contraseña
+studio;login.submit;Iniciar sesión
+studio;login.submitting;Iniciando sesión …
 studio;login.two_factor_hint;Se requiere un segundo factor. Ingresa el código de tu correo o usa tu passkey.
 studio;login.username;Nombre de usuario
 studio;login.verify;Verificar

@@ -507,6 +507,8 @@ studio;login.failed;Accesso non riuscito.
 studio;login.loading;Caricamento …
 studio;login.logout_csrf_missing;Impossibile disconnettersi: token CSRF mancante.
 studio;login.password;Password
+studio;login.submit;Accedi
+studio;login.submitting;Accesso …
 studio;login.two_factor_hint;Secondo fattore richiesto. Inserisci il codice ricevuto via e-mail o usa la tua passkey.
 studio;login.username;Nome utente
 studio;login.verify;Verifica

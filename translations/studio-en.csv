@@ -507,6 +507,8 @@ studio;login.failed;Login failed.
 studio;login.loading;Loading …
 studio;login.logout_csrf_missing;Cannot log out: CSRF token missing.
 studio;login.password;Password
+studio;login.submit;Sign in
+studio;login.submitting;Signing in …
 studio;login.two_factor_hint;Second factor required. Enter the code from your email or use your passkey.
 studio;login.username;Username
 studio;login.verify;Verify

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
 )
@@ -77,6 +78,36 @@ func (s *AuthService) DeleteExpiredLoginAttempts(ctx context.Context) (int64, er
 	return s.rateLimiter.DeleteExpired(ctx)
 }
 
+// waitRateDelay sleeps out the largest growing delay among the
+// keys (no-op without a limiter); the attempt then proceeds
+// normally instead of being refused.
+func (s *AuthService) waitRateDelay(ctx context.Context, keys []string) error {
+	if s.rateLimiter == nil {
+		return nil
+	}
+	var delay time.Duration
+	for _, key := range keys {
+		keyDelay, err := s.rateLimiter.DelayFor(ctx, key)
+		if err != nil {
+			return err
+		}
+		if keyDelay > delay {
+			delay = keyDelay
+		}
+	}
+	if delay <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
 // Login verifies credentials without a client-IP rate-limit key
 // (internal callers/tests); LoginWithSource is the handler entry
 // point that also bounds attempts per source address.
@@ -85,24 +116,19 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (cor
 }
 
 // LoginWithSource verifies credentials, rejects inactive users, and
-// records the login. Repeated failures lock the per-username key and,
-// when clientIP is known, also the per-source key (rate limiter,
-// optional).
+// records the login. Repeated failures grow a pre-attempt delay on
+// the per-username key and, when clientIP is known, also the
+// per-source key (rate limiter, optional) — never a hard lock, so
+// failed attempts by a third party (or all users behind one proxy
+// IP) cannot lock a legitimate user out; their correct password
+// still succeeds after the wait.
 func (s *AuthService) LoginWithSource(ctx context.Context, clientIP, username, password string) (core.User, error) {
 	keys := []string{"user:" + username}
 	if clientIP != "" {
 		keys = append(keys, "ip:"+clientIP)
 	}
-	if s.rateLimiter != nil {
-		for _, key := range keys {
-			locked, until, err := s.rateLimiter.Locked(ctx, key)
-			if err != nil {
-				return core.User{}, err
-			}
-			if locked {
-				return core.User{}, ErrRateLocked(until)
-			}
-		}
+	if err := s.waitRateDelay(ctx, keys); err != nil {
+		return core.User{}, err
 	}
 	user, err := s.users.FindByUsername(ctx, username)
 	if err != nil {
@@ -213,14 +239,8 @@ func (s *AuthService) ChangeOwnPassword(ctx context.Context, userID int64, curre
 		return ErrInvalidCredentials
 	}
 	key := "user:" + user.Username
-	if s.rateLimiter != nil {
-		locked, until, err := s.rateLimiter.Locked(ctx, key)
-		if err != nil {
-			return err
-		}
-		if locked {
-			return ErrRateLocked(until)
-		}
+	if err := s.waitRateDelay(ctx, []string{key}); err != nil {
+		return err
 	}
 	if err := DefaultPasswordPolicy.Validate(newPassword, user.Username, user.Email); err != nil {
 		if policyErr, ok := err.(*PasswordPolicyError); ok {

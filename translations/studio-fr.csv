@@ -507,6 +507,8 @@ studio;login.failed;Échec de la connexion.
 studio;login.loading;Chargement …
 studio;login.logout_csrf_missing;Impossible de se déconnecter : jeton CSRF manquant.
 studio;login.password;Mot de passe
+studio;login.submit;Se connecter
+studio;login.submitting;Connexion …
 studio;login.two_factor_hint;Deuxième facteur requis. Saisissez le code reçu par e-mail ou utilisez votre passkey.
 studio;login.username;Nom d'utilisateur
 studio;login.verify;Vérifier

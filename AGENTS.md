@@ -14,6 +14,52 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Sicherheits-Review-Umsetzung (diese Sitzung):** Die gemeldeten
+  Findings sind umgesetzt — Zeitpläne verlangen jetzt die
+  aktionsspezifische Rolle (Publish/Delete statt Save), prüfen sie
+  bei der Ausführung gegen die AKTUELLE Rechte des Planenden neu
+  (fehlgeschlagene Zeilen werden mit Grund markiert, kein Admin-Fallback)
+  und verwerfen Vergangenheitszeitpunkte (1-min-Toleranz);
+  users.manage-Nicht-Admins dürfen Admin-Konten nicht mehr ändern
+  (Update wie ResetPassword) und der letzte aktive Admin lässt sich
+  nicht deaktivieren (Count-Query `CountActiveAdmins`, Migration
+  entfällt — nur Query); statische Seiten werden nur noch ohne
+  Query-String und ohne Flash-Meldung gespeichert (gleicher Guard
+  für den SSR-Cache); Login-Throttling statt Hard-Lock: nach 5
+  Fehlversuchen wachsender Aufschub (1 s → 60 s Cap, `DelayFor`),
+  korrektes Passwort gelingt nach dem Warten, Helm-Value
+  `tonkago.trustedProxies` + Startwarnung bei leerem
+  TONKAGO_TRUSTED_PROXIES; HTTP-Server mit ReadHeaderTimeout 10 s
+  und IdleTimeout 120 s (kein globales WriteTimeout wegen SSE);
+  Beispiel-Session-Secret (change-me) wird abgewiesen; Dump-Dateien
+  aus dem Git-Index entfernt (History-Rewrite = Betriebsentscheidung),
+  backups/ in beiden .dockerignores und im Quickstart-Layout
+  excluded, Rechte 700/600; Snippet-Lookups filtern unveröffentlichte
+  Dokumente wie die Hauptseite. Lows: Passkey-Begin einheitlich
+  discoverable (keine Account-Enumeration), Finish löst das Konto
+  über Credential/UserHandle auf und bindet einen Pending-Faktor an
+  dessen Konto; Register-Fix (Body-Envelope `{"name","credential"}`
+  wird entpackt, bevor die WebAuthn-Bibliothek liest — Anmeldung war
+  vorher immer fehlerhaft); Step-up-Auth (10 min) für E-Mail-Änderung,
+  2FA-Deaktivierung und Passkey-Anlage/Löschung
+  (`reauth_required`); öffentliche Suche listen nur Dokumente (keine
+  Objekt-Keys/Paths, keine Assets); Chunk-Uploads erzwingen das
+  10-GiB-Limit bereits beim Empfang (`chunkSessionTotal`,
+  `saveChunk`-Limit statt ~650 GiB Staging); Zip-Exporte liegen
+  unter data/cache/zips auf disk und der Download streamt (kein
+  1-GiB-String im Cache); Redirects Listen/Export verlangen
+  settings.manage; Event-Stream lädt Rechte pro Heartbeat neu und
+  endet bei Logout/Deaktivierung; Quickstart-Compose nimmt
+  POSTGRES_PASSWORD in die App-URL und bindet den Port nur an
+  Loopback; Helm-Image auf ghcr.io/tonkago/tonkago korrigiert.
+  Login-Seite: hartkodiertes „Anmelden" ersetzt durch
+  `login.submit`/`login.submitting` (5 Kataloge), Demo-Instanz
+  neu gebaut/ausgerollt, `translations install` ausgeführt
+  (7470 Keys), Passkeys in der Demo aktiv
+  (TONKAGO_WEBAUTHN_RP_ID=localhost, RP_ORIGIN http://localhost:8080;
+  der SSO-Button erscheint automatisch, sobald OIDC konfiguriert
+  ist). Tests: DB-Suite, Vet, golangci-lint (0 issues), sqlc diff,
+  Helm lint/template, Studio-Tests (176) und Build grün.
 - **E-Mail-Personalisierung über Controller (diese Sitzung):**
   E-Mail-Dokumente können jetzt ebenfalls einen Controller-Key
   pinnen (Validierung: nur Seiten/E-Mails, Key muss für die Site

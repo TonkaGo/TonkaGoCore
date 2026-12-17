@@ -99,6 +99,43 @@ func TestRateLimiterClearResets(t *testing.T) {
 	}
 }
 
+func TestRateLimiterDelayGrowsInsteadOfLocking(t *testing.T) {
+	db := dbtest.New(t)
+	limiter, ctx := service.NewLoginRateLimiter(db.Queries()), db.Ctx
+	key := "user:delay@example.com|1.2.3.4"
+	// Below the threshold there is no delay.
+	for range 4 {
+		if _, err := limiter.RecordFailure(ctx, key); err != nil {
+			t.Fatalf("record failure: %v", err)
+		}
+	}
+	delay, err := limiter.DelayFor(ctx, key)
+	if err != nil || delay != 0 {
+		t.Fatalf("delay after 4 failures = %v, %v; want 0", delay, err)
+	}
+	if _, err := limiter.RecordFailure(ctx, key); err != nil {
+		t.Fatalf("record failure 5: %v", err)
+	}
+	delay, err = limiter.DelayFor(ctx, key)
+	if err != nil || delay != time.Second {
+		t.Fatalf("delay after 5 failures = %v, %v; want 1s", delay, err)
+	}
+	// The stored lock expiry freezes the counter for 5 minutes in
+	// SQL; expire it directly (as time passing would) so the next
+	// failure counts and the delay doubles. Crucially the delay is
+	// never a refusal: the attempt proceeds after waiting.
+	if _, err := db.Pool.Exec(ctx, "UPDATE login_attempts SET locked_until = now() - interval '1 second' WHERE key = $1", key); err != nil {
+		t.Fatalf("expire lock: %v", err)
+	}
+	if _, err := limiter.RecordFailure(ctx, key); err != nil {
+		t.Fatalf("record failure 6: %v", err)
+	}
+	delay, err = limiter.DelayFor(ctx, key)
+	if err != nil || delay != 2*time.Second {
+		t.Fatalf("delay after 6 failures = %v, %v; want 2s", delay, err)
+	}
+}
+
 func TestRateLimiterKeysAreIndependent(t *testing.T) {
 	limiter, ctx := newRateLimiter(t)
 	keyA := "user:a@example.com|1.2.3.4"

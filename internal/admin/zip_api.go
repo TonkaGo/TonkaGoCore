@@ -2,7 +2,7 @@ package admin
 
 // Zip download (editor-style): POST /assets/zip starts a background
 // job (Job-Engine) that zips a folder selection or explicit assets;
-// GET /assets/zip/{zipId} streams the finished zip from the cache.
+// GET /assets/zip/{zipId} streams the finished zip from disk.
 
 import (
 	"archive/zip"
@@ -13,8 +13,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -24,9 +24,40 @@ import (
 	"github.com/tonkago/tonkago/internal/service"
 )
 
-// zipKey builds the cache key of one zip.
-func zipKey(zipID string) string {
-	return "zips/" + zipID + ".zip"
+// zipDir is where finished zip archives live on disk (under the
+// data dir's cache): selections are capped at 1 GiB, so the archive
+// must never be materialized in memory (the string cache used to
+// hold the whole zip). Downloads stream from the file; archives
+// older than the 30-minute download window are swept on the next
+// zip build.
+func zipDir(dataDir string) string {
+	return filepath.Join(dataDir, "cache", "zips")
+}
+
+// zipFilePath is the on-disk path of one finished zip.
+func zipFilePath(dataDir, zipID string) string {
+	return filepath.Join(zipDir(dataDir), zipID+".zip")
+}
+
+// sweepStaleZips removes zip archives past the download window.
+func sweepStaleZips(dataDir string) {
+	entries, err := os.ReadDir(zipDir(dataDir))
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-30 * time.Minute)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if info.ModTime().Before(cutoff) {
+			_ = os.Remove(filepath.Join(zipDir(dataDir), entry.Name()))
+		}
+	}
 }
 
 // zipIDPattern guards zip ids in the download URL (12 random bytes
@@ -142,9 +173,14 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 	}
 
 	report(40, "Dateien lesen")
-	// Stream to a temp file instead of buffering the whole archive
-	// in memory (selections are size-capped above).
-	tmpFile, err := os.CreateTemp("", "tonkago-zip-*.zip")
+	sweepStaleZips(state.Config.DataDir)
+	// Stream to a temp file in the zip dir instead of buffering
+	// the whole archive in memory (selections are capped at
+	// 1 GiB above); the finished archive is renamed into place.
+	if err := os.MkdirAll(zipDir(state.Config.DataDir), 0o750); err != nil {
+		return fmt.Errorf("zip dir: %w", err)
+	}
+	tmpFile, err := os.CreateTemp(zipDir(state.Config.DataDir), "build-*.zip")
 	if err != nil {
 		return fmt.Errorf("zip temp file: %w", err)
 	}
@@ -173,33 +209,18 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 		_ = tmpFile.Close()
 		return fmt.Errorf("zip close: %w", err)
 	}
-	if _, err := tmpFile.Seek(0, io.SeekStart); err != nil {
-		_ = tmpFile.Close()
-		return err
+	if err := tmpFile.Close(); err != nil {
+		return fmt.Errorf("zip close: %w", err)
 	}
-	// Stream the finished archive through a builder so the bytes are
-	// materialized once (no ReadAll + string copy pair).
-	var builder strings.Builder
-	buf := make([]byte, 1<<20)
-	for {
-		n, readErr := tmpFile.Read(buf)
-		if n > 0 {
-			builder.Write(buf[:n])
-		}
-		if readErr != nil {
-			_ = tmpFile.Close()
-			if readErr != io.EOF {
-				return readErr
-			}
-			break
-		}
-	}
-	_ = tmpFile.Close()
 
 	report(90, "Ablage")
-	if err := state.Cache.Set(ctx, zipKey(zipID), builder.String(), 30*time.Minute, "zips"); err != nil {
-		return err
+	targetPath := zipFilePath(state.Config.DataDir, zipID)
+	_ = os.Remove(targetPath)
+	if err := os.Rename(tmpFile.Name(), targetPath); err != nil {
+		return fmt.Errorf("zip store: %w", err)
 	}
+	// The deferred remove of the temp path is now a no-op (renamed).
+	_ = os.Chmod(targetPath, 0o600)
 	report(100, "Fertig")
 	return nil
 }
@@ -225,15 +246,24 @@ func apiZipDownload(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Zip-ID.", nil)
 			return
 		}
-		data, ok, err := state.Cache.Get(r.Context(), zipKey(zipID))
-		if err != nil || !ok {
+		// Stream from disk: the archive may be up to 1 GiB and
+		// must not be loaded into memory here either.
+		file, err := os.Open(zipFilePath(state.Config.DataDir, zipID))
+		if err != nil {
+			writeAPIError(w, http.StatusNotFound, "not_found", "Zip nicht gefunden (Job läuft noch?).", nil)
+			return
+		}
+		defer func() { _ = file.Close() }()
+		info, err := file.Stat()
+		if err != nil {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Zip nicht gefunden (Job läuft noch?).", nil)
 			return
 		}
 		w.Header().Set("Content-Type", "application/zip")
 		w.Header().Set("Content-Disposition", "attachment; filename=\"tonkago-assets-"+zipID+".zip\"")
+		w.Header().Set("Content-Length", fmt.Sprintf("%d", info.Size()))
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(data))
+		_, _ = io.Copy(w, file)
 	}
 }
 

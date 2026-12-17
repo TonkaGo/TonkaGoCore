@@ -27,7 +27,7 @@ func createAutoRedirect(ctx context.Context, state *service.AppState, before *co
 	if state.Redirects == nil || before == nil || after == nil {
 		return
 	}
-	if !before.Published || after.Published == false ||
+	if !before.Published || !after.Published ||
 		before.Type != core.DocumentTypeDocument || after.Type != core.DocumentTypeDocument ||
 		before.Path == "" || before.Path == after.Path || before.Path == "/" {
 		return

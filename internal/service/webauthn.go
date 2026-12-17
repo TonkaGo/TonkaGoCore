@@ -129,45 +129,19 @@ func (s *PasskeyService) FinishRegistration(ctx context.Context, userID int64, s
 	})
 }
 
-// dummyPasskeyCredentialID is the credential id of the synthetic
-// anonymous login user: the library rejects credential-less users, so
-// unknown/inactive usernames begin against this dummy instead. It is
-// not stored anywhere, so finishing such a ceremony always fails.
-var dummyPasskeyCredentialID = []byte("tonkago-anonymous-passkey-dummy")
-
-// BeginLogin starts an assertion ceremony for a known user (the
-// username-less discoverable flow needs a user record first, which
-// the library resolves through the session's user id at finish).
-func (s *PasskeyService) BeginLogin(ctx context.Context, userID int64) (json.RawMessage, *webauthn.SessionData, error) {
+// BeginLogin starts a discoverable assertion ceremony. The
+// userID argument is deliberately ignored: every caller — known
+// user with passkeys, known user without, unknown or inactive
+// username — gets the identical options shape (no
+// allowCredentials list), so the begin step reveals nothing about
+// account existence or passkey enrolment. The authenticator picks
+// the credential; FinishLogin resolves the owning account from
+// the assertion.
+func (s *PasskeyService) BeginLogin(_ context.Context, _ int64) (json.RawMessage, *webauthn.SessionData, error) {
 	if !s.Enabled() {
 		return nil, nil, ErrPasskeysDisabled
 	}
-	if userID <= 0 {
-		// Anonymous ceremony for unknown/inactive usernames: a
-		// synthetic user with no credentials yields the same options
-		// shape as a discoverable login, and finishing it can never
-		// resolve to a real account (synthetic ID 0).
-		synthetic := &WebAuthnUser{Credentials: []webauthn.Credential{{ID: dummyPasskeyCredentialID}}}
-		assertion, sessionData, err := s.web.BeginLogin(synthetic,
-			webauthn.WithUserVerification(protocol.VerificationRequired),
-		)
-		if err != nil {
-			return nil, nil, err
-		}
-		return optionsToJSON(assertion), sessionData, nil
-	}
-	user, err := s.security.users.FindByID(ctx, userID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if user == nil || !user.Active {
-		return nil, nil, ErrInvalidCredentials
-	}
-	webUser, err := s.webUser(ctx, *user)
-	if err != nil {
-		return nil, nil, err
-	}
-	assertion, sessionData, err := s.web.BeginLogin(webUser,
+	assertion, sessionData, err := s.web.BeginDiscoverableLogin(
 		webauthn.WithUserVerification(protocol.VerificationRequired),
 	)
 	if err != nil {
@@ -178,27 +152,67 @@ func (s *PasskeyService) BeginLogin(ctx context.Context, userID int64) (json.Raw
 
 // FinishLogin validates an assertion and returns the owning user plus
 // the credential that answered (counter bookkeeping included).
+// Discoverable sessions (the current BeginLogin) resolve the user
+// from the assertion's credential/user handle; legacy user-bound
+// sessions keep the direct FinishLogin path.
 func (s *PasskeyService) FinishLogin(ctx context.Context, sessionData *webauthn.SessionData, response *http.Request) (core.User, core.Passkey, error) {
 	if !s.Enabled() {
 		return core.User{}, core.Passkey{}, ErrPasskeysDisabled
 	}
-	if sessionData == nil || len(sessionData.UserID) == 0 {
+	if sessionData == nil {
 		return core.User{}, core.Passkey{}, ErrInvalidCredentials
 	}
-	user, err := s.userByWebAuthnID(ctx, sessionData.UserID)
-	if err != nil {
-		return core.User{}, core.Passkey{}, err
-	}
-	if user == nil || !user.Active {
-		return core.User{}, core.Passkey{}, ErrInvalidCredentials
-	}
-	webUser, err := s.webUser(ctx, *user)
-	if err != nil {
-		return core.User{}, core.Passkey{}, err
-	}
-	credential, err := s.web.FinishLogin(webUser, *sessionData, response)
-	if err != nil {
-		return core.User{}, core.Passkey{}, fmt.Errorf("%w: %v", ErrInvalidCredentials, err)
+	var user *core.User
+	var credential *webauthn.Credential
+	if len(sessionData.UserID) > 0 {
+		// Legacy user-bound ceremony.
+		resolved, err := s.userByWebAuthnID(ctx, sessionData.UserID)
+		if err != nil {
+			return core.User{}, core.Passkey{}, err
+		}
+		if resolved == nil || !resolved.Active {
+			return core.User{}, core.Passkey{}, ErrInvalidCredentials
+		}
+		user = resolved
+		webUser, err := s.webUser(ctx, *user)
+		if err != nil {
+			return core.User{}, core.Passkey{}, err
+		}
+		credential, err = s.web.FinishLogin(webUser, *sessionData, response)
+		if err != nil {
+			return core.User{}, core.Passkey{}, fmt.Errorf("%w: %v", ErrInvalidCredentials, err)
+		}
+	} else {
+		// Discoverable ceremony: the library asks us to resolve
+		// the account from the answering credential (preferred —
+		// also covers non-resident credentials without a user
+		// handle in storage) or the assertion's user handle.
+		handler := func(rawID, userHandle []byte) (webauthn.User, error) {
+			var ownerID int64
+			if stored, err := s.security.store.FindPasskey(ctx, rawID); err == nil && stored != nil {
+				ownerID = stored.UserID
+			} else if resolved, err := s.userByWebAuthnID(ctx, userHandle); err == nil && resolved != nil {
+				ownerID = resolved.ID
+			}
+			if ownerID <= 0 {
+				return nil, fmt.Errorf("unknown credential")
+			}
+			owner, err := s.security.users.FindByID(ctx, ownerID)
+			if err != nil || owner == nil || !owner.Active {
+				return nil, fmt.Errorf("unknown credential")
+			}
+			return s.webUser(ctx, *owner)
+		}
+		libUser, cred, err := s.web.FinishPasskeyLogin(handler, *sessionData, response)
+		if err != nil {
+			return core.User{}, core.Passkey{}, fmt.Errorf("%w: %v", ErrInvalidCredentials, err)
+		}
+		webUser, isWebUser := libUser.(*WebAuthnUser)
+		if !isWebUser {
+			return core.User{}, core.Passkey{}, ErrInvalidCredentials
+		}
+		user = &webUser.User
+		credential = cred
 	}
 	stored, err := s.security.store.FindPasskey(ctx, credential.ID)
 	if err != nil {

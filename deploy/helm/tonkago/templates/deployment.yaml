@@ -65,6 +65,10 @@ spec:
             {{- end }}
             - name: TONKAGO_SSR_CACHE_TTL
               value: {{ .Values.tonkago.ssrCacheTTL | quote }}
+            {{- if .Values.tonkago.trustedProxies }}
+            - name: TONKAGO_TRUSTED_PROXIES
+              value: {{ .Values.tonkago.trustedProxies | quote }}
+            {{- end }}
             {{- with .Values.tonkago.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
