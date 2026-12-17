@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -13,6 +14,29 @@ import (
 	"github.com/tonkago/tonkago/internal/core/fields"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
+
+// passwordFieldNames lists the password-typed field names of all
+// classes (never nil: a NULL array would void the search filter).
+func passwordFieldNames(definitions map[int64]json.RawMessage) []string {
+	names := []string{}
+	for _, raw := range definitions {
+		var definition struct {
+			Fields []struct {
+				Name string           `json:"name"`
+				Type fields.FieldType `json:"type"`
+			} `json:"fields"`
+		}
+		if json.Unmarshal(raw, &definition) != nil {
+			continue
+		}
+		for _, field := range definition.Fields {
+			if field.Type == fields.FieldPassword && !slices.Contains(names, field.Name) {
+				names = append(names, field.Name)
+			}
+		}
+	}
+	return names
+}
 
 type studioInheritanceNode struct {
 	id       int64
@@ -210,9 +234,12 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		args = append(args, *filter.Published)
 		where += fmt.Sprintf(" AND o.published = $%d", len(args))
 	}
+	// Password-typed fields hold hashes that the response removes:
+	// they must not be searchable or sortable either (an oracle).
+	passwordKeys := passwordFieldNames(definitions)
 	if filter.Query != "" {
-		args = append(args, "%"+filter.Query+"%")
-		where += fmt.Sprintf(" AND (o.key ILIKE $%d OR o.path ILIKE $%d OR o.data::text ILIKE $%d)", len(args), len(args), len(args))
+		args = append(args, "%"+filter.Query+"%", passwordKeys)
+		where += fmt.Sprintf(" AND (o.key ILIKE $%d OR o.path ILIKE $%d OR (o.data - $%d::text[])::text ILIKE $%d)", len(args)-1, len(args)-1, len(args), len(args)-1)
 	}
 	if filter.ParentPath != "" {
 		// Escaped LIKE: stored keys may contain % and _ (non-C
@@ -238,7 +265,9 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		case "published":
 			order = "o.published " + direction
 		default:
-			order = fmt.Sprintf("o.data->>'%s' %s", column, direction)
+			if !slices.Contains(passwordKeys, column) {
+				order = fmt.Sprintf("o.data->>'%s' %s", column, direction)
+			}
 		}
 	}
 	perPage, page := filter.PerPage, filter.Page

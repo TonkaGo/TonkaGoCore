@@ -538,7 +538,7 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 	// Mandatory language rule: required localized fields must be filled
 	// in every mandatory language (save/restore/publish).
 	objects.SetMandatoryLanguages(languages)
-	users := service.NewUserService(store.NewUsers(queries))
+	users := service.NewUserService(store.NewUsers(queries), store.NewAccess(queries))
 	settings := service.NewSettingsService(store.NewSettings(queries))
 
 	binaryStore, err := storage.NewLocal(config.StorageDir())
@@ -611,7 +611,7 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 			return fmt.Errorf("cache: %w", cacheErr)
 		}
 		appCache = redisCache
-		slog.Info("redis cache connected", "url", config.CacheURL)
+		slog.Info("redis cache connected", "url", redactURL(config.CacheURL))
 	} else {
 		appCache = cache.NewMemory()
 	}
@@ -1007,7 +1007,7 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 	// background job.
 	if config.SearchURL != "" {
 		state.Search = wireSearch(ctx, state, hub)
-		slog.Info("opensearch search enabled", "url", config.SearchURL)
+		slog.Info("opensearch search enabled", "url", redactURL(config.SearchURL))
 	}
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(queries), state.Search)
 

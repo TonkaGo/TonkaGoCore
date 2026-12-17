@@ -367,8 +367,18 @@ func cropImage(source image.Image, x, y, w, h int) image.Image {
 	return dst
 }
 
+// maxScaleIntermediate bounds the kernel scaler's intermediate buffer
+// (target width × source height cells of 32 bytes, ≈ 1.5 GiB). Beyond
+// it the buffer-free bilinear scaler runs instead: an extreme aspect
+// ratio must not make the process allocate terabytes.
+const maxScaleIntermediate = 48 << 20
+
 func scaleImage(source image.Image, width, height int) image.Image {
 	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	if int64(width)*int64(source.Bounds().Dy()) > maxScaleIntermediate {
+		xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), source, source.Bounds(), xdraw.Src, nil)
+		return dst
+	}
 	xdraw.CatmullRom.Scale(dst, dst.Bounds(), source, source.Bounds(), xdraw.Src, nil)
 	return dst
 }

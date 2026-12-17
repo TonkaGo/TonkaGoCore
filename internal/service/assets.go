@@ -207,7 +207,11 @@ func (s *AssetService) ListRoots(ctx context.Context, access core.UserAccess) ([
 	if err := requireRight(access, core.ElementAsset, "/", core.RightList); err != nil {
 		return nil, err
 	}
-	return s.assets.ListRoots(ctx)
+	roots, err := s.assets.ListRoots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return listableOnly(access, core.ElementAsset, roots, func(a core.Asset) string { return a.Path }), nil
 }
 
 // ListChildren returns the children of a node; it requires can_list.
@@ -222,7 +226,11 @@ func (s *AssetService) ListChildren(ctx context.Context, access core.UserAccess,
 	if err := requireRight(access, core.ElementAsset, parent.Path, core.RightList); err != nil {
 		return nil, err
 	}
-	return s.assets.ListChildren(ctx, parentID)
+	children, err := s.assets.ListChildren(ctx, parentID)
+	if err != nil {
+		return nil, err
+	}
+	return listableOnly(access, core.ElementAsset, children, func(a core.Asset) string { return a.Path }), nil
 }
 
 // FolderImages returns visible image IDs directly inside an asset folder.
@@ -901,6 +909,22 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 	if err := validateFilename(newFilename); err != nil {
 		return core.Asset{}, err
 	}
+	// A rename must not turn a file into a type upload refuses.
+	if asset.Type != core.AssetTypeFolder {
+		if err := validateUploadExtension(newFilename); err != nil {
+			return core.Asset{}, err
+		}
+	} else if !access.IsAdmin {
+		subtree, err := s.assetSubtree(ctx, *asset)
+		if err != nil {
+			return core.Asset{}, err
+		}
+		for _, node := range subtree {
+			if err := requireRight(access, core.ElementAsset, node.Path, core.RightRename); err != nil {
+				return core.Asset{}, err
+			}
+		}
+	}
 	newPath := asset.Path[:len(asset.Path)-len(asset.Filename)] + newFilename
 	if existing, err := s.assets.GetByPath(ctx, newPath); err != nil {
 		return core.Asset{}, err
@@ -1016,6 +1040,26 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 		return core.Asset{}, err
 	} else if existing != nil && existing.ID != id {
 		return core.Asset{}, fmt.Errorf("%w: Ziel ist bereits belegt", core.ErrConflict)
+	}
+	// Every descendant changes its path: rename and view rights are
+	// needed on each (a denied subtree must not become readable at
+	// its new place), locked descendants refuse like delete.
+	if asset.Type == core.AssetTypeFolder {
+		subtree, err := s.assetSubtree(ctx, *asset)
+		if err != nil {
+			return core.Asset{}, err
+		}
+		for _, node := range subtree {
+			if err := requireRight(access, core.ElementAsset, node.Path, core.RightRename); err != nil {
+				return core.Asset{}, err
+			}
+			if err := requireRight(access, core.ElementAsset, node.Path, core.RightView); err != nil {
+				return core.Asset{}, err
+			}
+			if node.Locked && node.ID != asset.ID {
+				return core.Asset{}, fmt.Errorf("%w: ein enthaltenes Asset ist gesperrt", core.ErrConflict)
+			}
+		}
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionMove, id, asset.Path, access.UserID); err != nil {
 		return core.Asset{}, err

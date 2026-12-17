@@ -163,5 +163,16 @@ func normalizeFieldCollection(key, title, groupName, icon string, fieldsJSON jso
 	if len(parsed.Fields) == 0 {
 		return normalizedCollection{}, fmt.Errorf("%w: eine Feldsammlung braucht mindestens ein Feld", core.ErrInvalid)
 	}
+	// Password fields are hashed and redacted at the class level only;
+	// inside a collection entry they would be stored and returned in
+	// clear text.
+	for _, field := range parsed.Fields {
+		if field.FieldType == fields.FieldPassword {
+			return normalizedCollection{}, &ValidationError{
+				Message: "Passwortfelder sind in Feldsammlungen nicht erlaubt.",
+				Fields:  map[string][]string{"fields": {"password_not_allowed"}},
+			}
+		}
+	}
 	return normalizedCollection{key: key, title: strings.TrimSpace(title), fields: fieldsJSON}, nil
 }

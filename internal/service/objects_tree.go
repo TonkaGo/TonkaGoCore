@@ -31,6 +31,9 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 		return core.Object{}, err
 	}
 	newPath := object.Path[:len(object.Path)-len(object.Key)] + newKey
+	if err := s.requireSubtreeRename(ctx, access, *object); err != nil {
+		return core.Object{}, err
+	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionRename, objectID, object.Path, access.UserID); err != nil {
 		return core.Object{}, err
 	}
@@ -40,6 +43,25 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 		runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionRename, objectID, renamed.Path, access.UserID)
 	}
 	return renamed, err
+}
+
+// requireSubtreeRename checks every descendant of a folder that a move
+// or rename re-paths: the rename right on each, so path-specific
+// restrictions deeper in the tree cannot be shed by moving the parent.
+func (s *ObjectService) requireSubtreeRename(ctx context.Context, access core.UserAccess, root core.Object) error {
+	if root.Type != core.ObjectTypeFolder || access.IsAdmin {
+		return nil
+	}
+	subtree, err := s.objectSubtree(ctx, root)
+	if err != nil {
+		return err
+	}
+	for _, node := range subtree {
+		if err := requireRight(access, core.ElementObject, node.Path, core.RightRename); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // SetLocked toggles the write protection of an object; locked objects
@@ -177,6 +199,9 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 		return core.Object{}, err
 	} else if existing != nil && existing.ID != objectID {
 		return core.Object{}, fmt.Errorf("%w: Ziel ist bereits belegt", core.ErrConflict)
+	}
+	if err := s.requireSubtreeRename(ctx, access, *object); err != nil {
+		return core.Object{}, err
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionMove, objectID, object.Path, access.UserID); err != nil {
 		return core.Object{}, err

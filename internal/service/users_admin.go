@@ -33,10 +33,52 @@ type UserAdminStore interface {
 // permission (default deny).
 type UserService struct {
 	users UserAdminStore
+	// access loads a target user's rights, so a non-admin users.manage
+	// holder can only take over (password, email) accounts whose
+	// rights they hold themselves. nil fails closed for non-admins.
+	access AccessStore
 }
 
-func NewUserService(users UserAdminStore) *UserService {
-	return &UserService{users: users}
+// NewUserService wires the service; production passes the access
+// store (store.NewAccess).
+func NewUserService(users UserAdminStore, access ...AccessStore) *UserService {
+	service := &UserService{users: users}
+	for _, loader := range access {
+		if loader != nil {
+			service.access = loader
+		}
+	}
+	return service
+}
+
+// requireDominates refuses a non-admin caller when the target holds a
+// global permission or a path right the caller lacks: resetting the
+// password or changing the email of such an account would hand the
+// caller those rights.
+func (s *UserService) requireDominates(ctx context.Context, caller core.UserAccess, target *core.User) error {
+	if caller.IsAdmin {
+		return nil
+	}
+	if target.IsAdmin || s.access == nil {
+		return core.ErrForbidden
+	}
+	targetAccess, err := s.access.Load(ctx, target.ID)
+	if err != nil {
+		return err
+	}
+	for permission, granted := range targetAccess.GlobalPermissions {
+		if granted && !caller.HasPermission(permission) {
+			return core.ErrForbidden
+		}
+	}
+	for _, grant := range targetAccess.Workspaces {
+		for right := core.RightList; right <= core.RightDelete; right++ {
+			if grant.Rights.Allows(right) && !caller.Allows(grant.ElementType, grant.PathPrefix, right) {
+				return core.ErrForbidden
+			}
+		}
+	}
+	return nil
 }
 
 // List returns all users ordered by username.
@@ -101,6 +143,11 @@ func (s *UserService) Update(ctx context.Context, access core.UserAccess, id int
 	}
 	if target.IsAdmin && !access.IsAdmin {
 		return core.User{}, core.ErrForbidden
+	}
+	if !strings.EqualFold(strings.TrimSpace(email), strings.TrimSpace(target.Email)) {
+		if err := s.requireDominates(ctx, access, target); err != nil {
+			return core.User{}, err
+		}
 	}
 	if target.IsAdmin && target.Active && !active {
 		count, err := s.users.CountActiveAdmins(ctx)
@@ -253,8 +300,8 @@ func (s *UserService) ResetPassword(ctx context.Context, access core.UserAccess,
 	if target == nil {
 		return core.ErrNotFound
 	}
-	if target.IsAdmin && !access.IsAdmin {
-		return core.ErrForbidden
+	if err := s.requireDominates(ctx, access, target); err != nil {
+		return err
 	}
 	if err := DefaultPasswordPolicy.Validate(password, target.Username, target.Email); err != nil {
 		if policyErr, ok := err.(*PasswordPolicyError); ok {

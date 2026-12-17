@@ -1828,3 +1828,4 @@ studio;objects.admin_mode_on;Activar modo admin
 studio;objects.admin_mode_off;Salir del modo admin
 studio;objects.admin_mode_banner;Modo admin: los campos bloqueados son editables.
 studio;objects.field_locked;Bloqueado: solo por código o en modo admin
+studio;documents.ai_menu;IA

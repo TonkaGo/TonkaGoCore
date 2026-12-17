@@ -104,6 +104,13 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
 		return core.Document{}, err
 	}
+	// Settings have no draft: on a published document they change the
+	// live page (title, link target), which is a publish.
+	if document.Published {
+		if err := requireRight(access, core.ElementDocument, document.Path, core.RightPublish); err != nil {
+			return core.Document{}, err
+		}
+	}
 	if err := s.validateControllerKey(ctx, document.SiteID, document.Type, settings.Controller); err != nil {
 		return core.Document{}, err
 	}
@@ -117,6 +124,13 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 		if err := s.authorizeLinkTarget(ctx, access, id, settings); err != nil {
 			return core.Document{}, err
 		}
+	} else {
+		// Link targets belong to link documents only: a stored
+		// link_asset_id on a page would make the asset public
+		// without the target check above.
+		settings.LinkTarget = ""
+		settings.LinkDocumentID = nil
+		settings.LinkAssetID = nil
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, access.UserID); err != nil {
 		return core.Document{}, err
@@ -242,6 +256,18 @@ func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id
 	newPath := document.Path
 	if document.Path != "/" {
 		newPath = document.Path[:len(document.Path)-len(document.Key)] + newKey
+		// Descendants are re-pathed with it: rename right on each.
+		if !access.IsAdmin {
+			subtree, err := s.documents.Subtree(ctx, id)
+			if err != nil {
+				return core.Document{}, err
+			}
+			for _, node := range subtree {
+				if err := requireRight(access, core.ElementDocument, node.Path, core.RightRename); err != nil {
+					return core.Document{}, err
+				}
+			}
+		}
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionRename, id, document.Path, access.UserID); err != nil {
 		return core.Document{}, err
@@ -650,6 +676,30 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	}
 	if parent != nil && (parent.ID == document.ID || strings.HasPrefix(parent.Path, document.Path+"/")) {
 		return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+	}
+	// The path check above trusts stored paths; the parent_id chain is
+	// the ground truth and must not contain the moved document.
+	if parent != nil {
+		ancestor := parent
+		for steps := 0; ancestor != nil && ancestor.ParentID != nil; steps++ {
+			if *ancestor.ParentID == document.ID || steps > 10000 {
+				return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+			}
+			if ancestor, err = s.documents.Get(ctx, *ancestor.ParentID); err != nil {
+				return core.Document{}, err
+			}
+		}
+	}
+	// A move changes the path of every descendant, so the rename right
+	// is needed on each of them (as delete needs the delete right).
+	subtree, err := s.documents.Subtree(ctx, id)
+	if err != nil {
+		return core.Document{}, err
+	}
+	for _, node := range subtree {
+		if err := requireRight(access, core.ElementDocument, node.Path, core.RightRename); err != nil {
+			return core.Document{}, err
+		}
 	}
 	newPath := joinDocumentPath(newParentPath, document.Key)
 	if document.Path == newPath {

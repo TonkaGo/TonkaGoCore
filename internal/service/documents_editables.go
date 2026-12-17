@@ -221,6 +221,13 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightPublish); err != nil {
 		return 0, err
 	}
+	// Save and publish are separate rights: without save, only the
+	// stored state (draft or live) may go live, not new content.
+	if !access.Allows(core.ElementDocument, document.Path, core.RightSave) {
+		if err := s.requireStoredEditables(ctx, id, editables); err != nil {
+			return 0, err
+		}
+	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
 	}

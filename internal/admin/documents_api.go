@@ -37,14 +37,24 @@ func createAutoRedirect(ctx context.Context, state *service.AppState, before *co
 	// rules pointing AT the new path (the page moved back — a rule
 	// for its current path would shadow it): moving back and forth
 	// must not grow redirect loops (/a -> /b -> /a).
+	// Only rules the system created are replaced: administrator-managed
+	// rules need settings.manage to change, so an editor's rename must
+	// not delete them, and a manual rule for the old path wins.
 	if rows, err := state.Redirects.List(ctx); err == nil {
 		for index := range rows {
 			if rows[index].SiteID == nil || *rows[index].SiteID != siteID {
 				continue
 			}
-			if rows[index].Source == before.Path || rows[index].Source == after.Path {
-				_ = state.Redirects.Delete(ctx, rows[index].ID)
+			if rows[index].Source != before.Path && rows[index].Source != after.Path {
+				continue
 			}
+			if rows[index].SourceType != "auto" {
+				if rows[index].Source == before.Path {
+					return
+				}
+				continue
+			}
+			_ = state.Redirects.Delete(ctx, rows[index].ID)
 		}
 	}
 	input := store.RedirectInput{

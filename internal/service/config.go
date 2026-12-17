@@ -79,6 +79,10 @@ type Config struct {
 	SMTPUsername string
 	SMTPPassword string
 	SMTPFrom     string
+	// SMTPRequireTLS refuses to send (login codes, password mails)
+	// when the server offers no STARTTLS. Only a local mail catcher
+	// (Mailpit) should turn it off: TONKAGO_SMTP_REQUIRE_TLS=false.
+	SMTPRequireTLS bool
 	// MailDebugTo redirects every outgoing mail to these addresses
 	// (editor debug email addresses; comma separated). Empty sends to
 	// the envelope recipients.
@@ -290,6 +294,9 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	if config.SMTPFrom, err = optionalEnv("TONKAGO_SMTP_FROM", ""); err != nil {
+		return Config{}, err
+	}
+	if config.SMTPRequireTLS, err = parseBoolEnv("TONKAGO_SMTP_REQUIRE_TLS", true); err != nil {
 		return Config{}, err
 	}
 	if config.MailDebugTo, err = optionalEnv("TONKAGO_MAIL_DEBUG_TO", ""); err != nil {

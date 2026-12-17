@@ -60,7 +60,7 @@ func testState(t *testing.T) (http.Handler, *service.AuthService, *dbtest.DB, *s
 	}
 	assets := service.NewAssetService(store.NewAssets(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), binaryStore)
 	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(db.Queries()))
-	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries())), settings, assets, documents, thumbnails)
+	state := service.NewAppState(config, db.Pool, auth, sessions, classes, objects, languages, service.NewUserService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries())), settings, assets, documents, thumbnails)
 	state.Roles = store.NewRoles(db.Queries())
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(db.Queries()), nil)
 	state.Schedules = service.NewScheduleService(store.NewSchedules(db.Queries()), documents, objects, store.NewAccess(db.Queries()))

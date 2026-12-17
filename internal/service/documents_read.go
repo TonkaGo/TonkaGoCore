@@ -104,7 +104,11 @@ func (s *DocumentService) ListRoots(ctx context.Context, access core.UserAccess)
 	if err := requireRight(access, core.ElementDocument, "/", core.RightList); err != nil {
 		return nil, err
 	}
-	return s.documents.ListRoots(ctx)
+	roots, err := s.documents.ListRoots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return listableOnly(access, core.ElementDocument, roots, func(d core.Document) string { return d.Path }), nil
 }
 
 // ListChildren returns the children of a node.
@@ -135,7 +139,26 @@ func (s *DocumentService) ListChildren(ctx context.Context, access core.UserAcce
 	if err := requireRight(access, core.ElementDocument, parent.Path, core.RightList); err != nil {
 		return nil, err
 	}
-	return s.documents.ListChildren(ctx, parentID)
+	children, err := s.documents.ListChildren(ctx, parentID)
+	if err != nil {
+		return nil, err
+	}
+	return listableOnly(access, core.ElementDocument, children, func(d core.Document) string { return d.Path }), nil
+}
+
+// listableOnly drops rows whose own path the caller may not list: a
+// deeper workspace rule can revoke a child the parent's right covers.
+func listableOnly[T any](access core.UserAccess, elementType core.ElementType, rows []T, path func(T) string) []T {
+	if access.IsAdmin {
+		return rows
+	}
+	kept := rows[:0]
+	for _, row := range rows {
+		if access.Allows(elementType, path(row), core.RightList) {
+			kept = append(kept, row)
+		}
+	}
+	return kept
 }
 
 // Get returns a document; it requires can_view.

@@ -15,6 +15,11 @@ import (
 // large photos without unbounded work.
 const maxThumbnailPixels = 150_000_000
 
+// maxThumbnailSide bounds a single side (the JPEG limit): an extreme
+// aspect ratio within the pixel budget (1 × 10,000,000) would otherwise
+// blow up the scaler's intermediate buffer.
+const maxThumbnailSide = 65_535
+
 // ApplyThumbnailTransforms applies the configured operations in order.
 func ApplyThumbnailTransforms(source image.Image, steps []core.ThumbnailTransform, focusX, focusY float64) (image.Image, error) {
 	current := source
@@ -131,7 +136,7 @@ func applyThumbnailTransform(source image.Image, step core.ThumbnailTransform, f
 }
 
 func validThumbnailDimensions(width, height int) error {
-	if width < 1 || height < 1 || width > maxThumbnailPixels/height {
+	if width < 1 || height < 1 || width > maxThumbnailSide || height > maxThumbnailSide || width > maxThumbnailPixels/height {
 		return fmt.Errorf("invalid thumbnail dimensions")
 	}
 	return nil

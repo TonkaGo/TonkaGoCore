@@ -352,6 +352,8 @@ func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, me
 		Port:     s.config.SMTPPort,
 		Username: s.config.SMTPUsername,
 		Password: s.config.SMTPPassword,
+		// RequireTLS: see Config.SMTPRequireTLS.
+		RequireTLS: s.config.SMTPRequireTLS,
 	}, message)
 
 	entry := store.EmailLogEntry{

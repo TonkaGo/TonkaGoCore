@@ -6,6 +6,7 @@ package service_test
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -70,6 +71,45 @@ func TestUpdateSettingsValidatesLinkTargets(t *testing.T) {
 		if testCase.wantErr != nil && !errors.Is(err, testCase.wantErr) {
 			t.Fatalf("%s: %v, want %v", testCase.name, err, testCase.wantErr)
 		}
+	}
+}
+
+// A page must not carry link targets: link_asset_id on a non-link
+// document would make the asset public without the target check.
+func TestUpdateSettingsDropsLinkTargetsOnPages(t *testing.T) {
+	documents, siteID, userID := newDocumentFixtures(t)
+	page := mustDocument(t, documents, siteID, userID, nil, "seite", core.DocumentTypeDocument)
+	updated, err := documents.UpdateSettings(t.Context(), adminAccess(), page.ID, core.Document{
+		NavName:        "Seite",
+		LinkTarget:     "https://example.com",
+		LinkDocumentID: ptrInt64(5),
+		LinkAssetID:    ptrInt64(7),
+	})
+	if err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+	if updated.LinkAssetID != nil || updated.LinkDocumentID != nil || updated.LinkTarget != "" {
+		t.Fatalf("link targets stored on a page: %+v", updated)
+	}
+}
+
+// A rename re-paths the whole subtree: path-based rights and later
+// subtree rewrites must see the current paths.
+func TestRenameRewritesDescendantPaths(t *testing.T) {
+	documents, siteID, userID := newDocumentFixtures(t)
+	ctx := t.Context()
+	parent := mustDocument(t, documents, siteID, userID, nil, "eltern", core.DocumentTypeDocument)
+	child := mustDocument(t, documents, siteID, userID, &parent.ID, "kind", core.DocumentTypeDocument)
+	grandchild := mustDocument(t, documents, siteID, userID, &child.ID, "enkel", core.DocumentTypeDocument)
+	if _, err := documents.Rename(ctx, adminAccess(), parent.ID, "neu"); err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+	loaded, err := documents.Get(ctx, adminAccess(), grandchild.ID)
+	if err != nil || loaded == nil {
+		t.Fatalf("load grandchild: %v", err)
+	}
+	if want := strings.Replace(grandchild.Path, "/eltern/", "/neu/", 1); loaded.Path != want {
+		t.Fatalf("grandchild path = %q, want %q", loaded.Path, want)
 	}
 }
 

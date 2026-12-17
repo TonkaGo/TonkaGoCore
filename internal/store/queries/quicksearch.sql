@@ -3,20 +3,26 @@ SELECT * FROM documents
 WHERE key ILIKE sqlc.arg('pattern')::text
    OR path ILIKE sqlc.arg('pattern')::text
    OR seo_title ILIKE sqlc.arg('pattern')::text
-ORDER BY path LIMIT sqlc.arg('max_rows')::int;
+ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset')::int;
 
 -- name: QuickSearchAssets :many
 SELECT * FROM assets
 WHERE filename ILIKE sqlc.arg('pattern')::text
    OR path ILIKE sqlc.arg('pattern')::text
-ORDER BY path LIMIT sqlc.arg('max_rows')::int;
+ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset')::int;
 
 -- name: QuickSearchObjects :many
+-- Password-typed fields hold hashes that every read redacts: they
+-- are removed before the data is matched.
 SELECT * FROM objects
 WHERE key ILIKE sqlc.arg('pattern')::text
    OR path ILIKE sqlc.arg('pattern')::text
-   OR data::text ILIKE sqlc.arg('pattern')::text
-ORDER BY path LIMIT sqlc.arg('max_rows')::int;
+   OR (data - COALESCE((
+        SELECT array_agg(f ->> 'name') FROM object_classes c,
+          jsonb_array_elements(COALESCE(c.definition -> 'fields', '[]'::jsonb)) f
+        WHERE c.id = objects.class_id AND f ->> 'type' = 'password'
+      ), '{}'::text[]))::text ILIKE sqlc.arg('pattern')::text
+ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset')::int;
 
 -- name: SearchSelectorElements :many
 SELECT 'asset'::text AS kind, a.id, a.path, a.filename AS title, a.type,

@@ -1877,3 +1877,4 @@ studio;objects.admin_mode_on;Enable admin mode
 studio;objects.admin_mode_off;Leave admin mode
 studio;objects.admin_mode_banner;Admin mode: locked fields are editable.
 studio;objects.field_locked;Locked: change via code or in admin mode
+studio;documents.ai_menu;AI

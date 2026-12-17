@@ -238,7 +238,8 @@ func apiListAssetVideoRenditions(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		followAllVideoThumbnails(r.Context(), state, access.UserID)
+		// A status read must not start renders: the delivery paths
+		// queue missing renditions per asset (ensureQueued).
 		rows := make([]map[string]any, 0, len(renditions))
 		for _, rendition := range renditions {
 			rows = append(rows, map[string]any{

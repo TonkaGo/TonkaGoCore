@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/fields"
 )
 
 const maxObjectExportRows = 100000
@@ -67,6 +68,28 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 			}
 		}
 	}
+	definitions := map[string]*fields.ClassDefinition{}
+	exportDefinition := func(classKey string) (*fields.ClassDefinition, error) {
+		if definition, ok := definitions[classKey]; ok {
+			return definition, nil
+		}
+		var definition *fields.ClassDefinition
+		if classKey != "" {
+			class, err := s.classes.GetByKey(ctx, classKey)
+			if err != nil {
+				return nil, err
+			}
+			if class != nil {
+				parsed, err := ParsedDefinition(*class)
+				if err != nil {
+					return nil, err
+				}
+				definition = &parsed
+			}
+		}
+		definitions[classKey] = definition
+		return definition, nil
+	}
 	buffer := &bytes.Buffer{}
 	writer := csv.NewWriter(buffer)
 	if err := writer.Write(columns); err != nil {
@@ -87,9 +110,23 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 			}
 			var data map[string]any
 			_ = json.Unmarshal(item.Data, &data)
+			// Stored password hashes never leave the server (as in
+			// every other read path).
+			definition, err := exportDefinition(item.ClassKey)
+			if err != nil {
+				return "", err
+			}
+			if definition == nil {
+				data = nil
+			} else {
+				stripPasswordFields(*definition, data)
+			}
 			record := make([]string, len(columns))
 			for i, column := range columns {
 				record[i] = exportColumnValue(item, data, column)
+				if !objectExportIdentityColumns[column] {
+					record[i] = neutralizeSpreadsheetFormula(record[i])
+				}
 			}
 			if err := writer.Write(record); err != nil {
 				return "", err
@@ -104,6 +141,15 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 		return "", err
 	}
 	return buffer.String(), nil
+}
+
+// neutralizeSpreadsheetFormula prefixes a cell that a spreadsheet would
+// evaluate as a formula (CSV injection) with an apostrophe.
+func neutralizeSpreadsheetFormula(value string) string {
+	if value != "" && strings.ContainsRune("=+-@\t\r", rune(value[0])) {
+		return "'" + value
+	}
+	return value
 }
 
 func exportColumnValue(item core.ObjectSummary, data map[string]any, column string) string {

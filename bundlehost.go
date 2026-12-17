@@ -163,6 +163,9 @@ func (h *bundleHost) ListObjects(ctx context.Context, access bundle.Access, filt
 			if err != nil {
 				return bundle.ObjectPage{}, err
 			}
+			if err := h.objects.RedactPasswordFields(ctx, classKey, data); err != nil {
+				return bundle.ObjectPage{}, err
+			}
 			items = append(items, bundle.Object{
 				ID: object.ID, Key: object.Key, Path: object.Path,
 				ClassKey: classKey, Published: object.Published, Data: data,
@@ -248,6 +251,9 @@ func (h *bundleHost) GetObject(ctx context.Context, access bundle.Access, id int
 	}
 	data, err := decodeObjectData(object.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.objects.RedactPasswordFields(ctx, classKey, data); err != nil {
 		return nil, err
 	}
 	return &bundle.Object{
