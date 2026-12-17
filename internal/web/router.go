@@ -981,6 +981,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	view.SetLayoutAssets(s.layoutAssets(themeSiteKey(site)))
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 	s.configureSeo(r, view, document, site, siteName)
+	view.SetRequest(r.URL.Path, r.URL.Query())
 	languages := s.languageSupport(r.Context(), document.Language)
 	view.SetLanguageSupport(languages)
 	if form != nil {

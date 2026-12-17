@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"github.com/tonkago/tonkago/site/pager"
 )
 
 // DocumentInfo describes the rendered document for controllers: the
@@ -356,3 +358,11 @@ func (c *BrickContext) Text(name string) string {
 //	    return site.Vars{"limit": c.Text("limit")}, nil
 //	})
 type BrickAction func(c *BrickContext) (Vars, error)
+
+// Pager builds the page links of a listing for this request: the page
+// number comes from ?page= (option pager.Param changes the name) and
+// the links keep the other query parameters. Hand it to the view with
+// c.Set("pager", pager) and print {{ .Controller.pager.Render }}.
+func (c *Context) Pager(total int64, perPage int, options ...pager.Option) *pager.Pager {
+	return pager.ForRequest(total, perPage, c.Path, c.Query, options...)
+}

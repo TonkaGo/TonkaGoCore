@@ -478,3 +478,37 @@ func (b *BrickDocumentView) image(name string, options ...Options) (template.HTM
 	}
 	return brickStorageMarker(rendered, storage, b.view.editmode), nil
 }
+
+// assetImage renders one asset (id, or an asset value) with a named
+// thumbnail configuration as a complete image element. Options: alt,
+// class, loading (default "lazy"), imgAttributes, pictureAttributes.
+// Nothing renders for an empty value or a missing asset.
+func (v *DocumentView) assetImage(value any, thumbnail string, options ...Options) (template.HTML, error) {
+	if strings.TrimSpace(optionText(value)) == "" {
+		return "", nil
+	}
+	id, err := assetTreeID(value)
+	if err != nil {
+		return "", nil
+	}
+	if thumbnail == "" {
+		thumbnail = "thumb"
+	}
+	attrs := map[string]any{"loading": "lazy"}
+	alt := ""
+	passthrough := []Options{}
+	for _, set := range options {
+		for key, val := range set {
+			switch key {
+			case "alt":
+				alt = optionText(val)
+			case "class", "loading", "width", "height", "title", "id":
+				attrs[key] = val
+			default:
+				passthrough = append(passthrough, Options{key: val})
+			}
+		}
+	}
+	markup, _, _, err := v.imageHTML(strconv.FormatInt(id, 10), thumbnail, alt, "", "", append([]Options{{"imgAttributes": attrs}}, passthrough...)...)
+	return markup, err
+}

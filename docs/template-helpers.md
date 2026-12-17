@@ -53,21 +53,58 @@ they never fail a page render.
 ### `.Doc.Object.*` — published object listings
 
 - `List "<classKey>" (dict ...)` → an `ObjectList` with `Items`,
-  `Page`, `PerPage`, `Total` and `Pages` (pagination is done by the
-  template: loop `Items`, render pager links from `Page`/`Pages`).
+  `Page`, `PerPage`, `Total`, `Pages` and a ready `Pager`.
   Options: `id`, `parent_id`, `path`, `order`, `page`, `per_page`,
-  plus arbitrary field conditions (`status` value equality,
-  `title__like` substring search).
+  `page_param` (query parameter, default `page`), `pager_window`
+  (numbers beside the current page, default 2), plus arbitrary field
+  conditions (`status` value equality, `title__like` substring search).
+  Without `page` the list reads `?page=` of the request itself.
 - `ByID <id>` / `ByPath "<path>"` → one published object or nil
   (guard with `{{ if . }}`).
 
-Example (products with pager):
+Example (cards with thumbnail and automatic pager):
 
 ```
-{{ $list := .Doc.Object.List "shop_product" (dict "page" <current> "per_page" 12) }}
-{{ range $list.Items }}<a href="/produkt/{{ .Key }}">{{ .Data.title }}</a>{{ end }}
-{{ if gt $list.Pages 1 }}Seite {{ $list.Page }} von {{ $list.Pages }}{{ end }}
+{{ $list := .Doc.Object.List "news" (dict "per_page" 9 "order" "created_at desc") }}
+{{ range $list.Items }}
+  <article>
+    {{ .Doc.Asset.Image .Data.image "card" (dict "class" "card-img" "alt" .Data.title) }}
+    <h3><a href="/news/{{ .Key }}">{{ .Data.title }}</a></h3>
+  </article>
+{{ end }}
+{{ $list.Pager.Render }}
 ```
+
+### Pager
+
+`$list.Pager` (package `site/pager`) generates the page numbers with
+gaps (`1 … 8 9 10 11 12 … 20`), previous/next and the URLs (other query
+parameters stay, page 1 has no `?page=`).
+
+- `{{ $list.Pager.Render }}` prints
+  `<nav class="tonkago-pager"><ul><li class="is-prev">…</li>
+  <li class="is-current">…</li><li class="is-gap">…</li>…</ul></nav>`
+  (nothing for a single page).
+- Own markup: `{{ if $list.Pager.Show }}` … `{{ range $list.Pager.Links }}`
+  with `.Label`, `.Page`, `.URL`, `.Current`, `.Gap`; `.Pager.Prev` and
+  `.Pager.Next` (nil at the ends, `.URL`/`.Label`), `.Pager.Page`,
+  `.Pager.Pages`, `.Pager.Total`, `.Pager.URL <n>`.
+
+```
+{{ with $list.Pager }}{{ if .Show }}
+<nav class="my-pager">
+  {{ if .Prev }}<a rel="prev" href="{{ .Prev.URL }}">Zurück</a>{{ end }}
+  {{ range .Links }}{{ if .Gap }}<span>…</span>{{ else if .Current }}<b>{{ .Label }}</b>{{ else }}<a href="{{ .URL }}">{{ .Label }}</a>{{ end }}{{ end }}
+  {{ if .Next }}<a rel="next" href="{{ .Next.URL }}">Weiter</a>{{ end }}
+</nav>
+{{ end }}{{ end }}
+```
+
+A page action builds the same for its own data:
+`c.Pager(total, perPage)` (optionally `pager.Param("seite")`), then
+`c.Set("pager", p)` and `{{ .Controller.pager.Render }}`. `.Doc.Query "q"`
+reads one query parameter of the request. Pages with a query string are
+never served from the static or output cache.
 
 `ObjectEntry.Data` carries the field values; localized fields
 resolve through the language support (`.Localized` on the entry).
@@ -169,6 +206,19 @@ thumbnails on the public path, caller rights in previews):
 {{ $asset := .Doc.Asset.ByID 42 }} {{ $asset.Path }}
 {{ $hero := .Doc.Asset.ByPath "/Demo Gallery/hero.jpg" }}
 ```
+
+One call renders an asset as a finished image (responsive `<picture>`
+with `srcset` for the named thumbnail configuration, lazy loading, the
+asset's alt text as fallback; nothing for an empty or missing asset):
+
+```gotemplate
+{{ .Doc.Asset.Image 42 "card" }}
+{{ .Doc.Asset.Image .Data.image "card" (dict "class" "rounded" "alt" "Titel") }}
+```
+
+Options: `alt`, `class`, `loading` (default `lazy`), `width`, `height`,
+`title`, `imgAttributes`, `pictureAttributes`. For bare URLs use
+`{{ ($t := .Doc.Asset.Thumbnail 42 "card") }}{{ $t.URL }}`.
 
 Listings paginate/filter where it matters: `.Doc.Object.List`
 accepts `page`/`per_page`/`order` and field conditions,
