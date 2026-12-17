@@ -14,3 +14,7 @@ coverage.out
 /backups/
 
 /internal/admin/data/
+
+# DB-Dumps
+*.dump
+*.sql.gz
