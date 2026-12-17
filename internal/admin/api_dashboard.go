@@ -13,11 +13,11 @@ import (
 
 func apiDashboard(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
-		overview, err := state.Dashboard.Overview(r.Context(), access)
+		overview, err := state.Dashboard.Overview(r.Context(), userID, access)
 		if err != nil {
 			respondError(w, r, err)
 			return

@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -14,7 +16,7 @@ func TestDashboardOverviewRespectsRights(t *testing.T) {
 	db := dbtest.New(t)
 	svc := NewDashboardService(store.NewDashboard(db.Pool))
 	// The schema seeds a start document: compare changes, not absolutes.
-	base, err := svc.Overview(db.Ctx, core.UserAccess{UserID: 1, IsAdmin: true})
+	base, err := svc.Overview(db.Ctx, 1, core.UserAccess{UserID: 1, IsAdmin: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +29,7 @@ func TestDashboardOverviewRespectsRights(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	admin, err := svc.Overview(db.Ctx, core.UserAccess{UserID: 1, IsAdmin: true})
+	admin, err := svc.Overview(db.Ctx, 1, core.UserAccess{UserID: 1, IsAdmin: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +46,7 @@ func TestDashboardOverviewRespectsRights(t *testing.T) {
 	viewer := core.UserAccess{UserID: 2, Workspaces: []core.WorkspaceGrant{{
 		RoleID: 1, ElementType: core.ElementDocument, PathPrefix: "/open", Rights: core.PathRights{View: true},
 	}}}
-	limited, err := svc.Overview(db.Ctx, viewer)
+	limited, err := svc.Overview(db.Ctx, 2, viewer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,5 +55,27 @@ func TestDashboardOverviewRespectsRights(t *testing.T) {
 	}
 	if len(limited.Recent) != 1 || limited.Recent[0].Path != "/open" {
 		t.Fatalf("limited recent = %+v", limited.Recent)
+	}
+}
+
+// TestDashboardWidgets: provider cards are merged; a failing provider
+// only drops its own card.
+func TestDashboardWidgets(t *testing.T) {
+	db := dbtest.New(t)
+	svc := NewDashboardService(store.NewDashboard(db.Pool))
+	var seen int64
+	svc.SetWidgetSources([]core.DashboardWidgetSource{
+		func(_ context.Context, userID int64) ([]core.DashboardWidget, error) {
+			seen = userID
+			return []core.DashboardWidget{{Key: "seo", Title: "SEO", Stats: []core.DashboardStat{{Label: "Visits", Value: "12"}}}}, nil
+		},
+		func(context.Context, int64) ([]core.DashboardWidget, error) { return nil, errors.New("boom") },
+	})
+	overview, err := svc.Overview(db.Ctx, 7, core.UserAccess{UserID: 7, IsAdmin: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen != 7 || len(overview.Widgets) != 1 || overview.Widgets[0].Key != "seo" {
+		t.Fatalf("widgets = %+v (user %d)", overview.Widgets, seen)
 	}
 }

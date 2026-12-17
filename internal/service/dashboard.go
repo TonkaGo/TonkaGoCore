@@ -7,6 +7,7 @@ package service
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -70,11 +71,19 @@ type DashboardOverview struct {
 	Classes   *int64              `json:"classes"`
 	Recent    []DashboardElement  `json:"recent"`
 	Schedules []DashboardSchedule `json:"schedules"`
+	// Widgets are the cards bundles add (DashboardProvider).
+	Widgets []core.DashboardWidget `json:"widgets"`
 }
 
 // DashboardService builds the overview.
 type DashboardService struct {
-	store *store.Dashboard
+	store   *store.Dashboard
+	sources []core.DashboardWidgetSource
+}
+
+// SetWidgetSources wires the bundle widget providers.
+func (s *DashboardService) SetWidgetSources(sources []core.DashboardWidgetSource) {
+	s.sources = sources
 }
 
 func NewDashboardService(dashboard *store.Dashboard) *DashboardService {
@@ -92,8 +101,8 @@ func elementTypeOfKind(kind string) core.ElementType {
 }
 
 // Overview returns the dashboard figures for one user.
-func (s *DashboardService) Overview(ctx context.Context, access core.UserAccess) (DashboardOverview, error) {
-	overview := DashboardOverview{Recent: []DashboardElement{}, Schedules: []DashboardSchedule{}}
+func (s *DashboardService) Overview(ctx context.Context, userID int64, access core.UserAccess) (DashboardOverview, error) {
+	overview := DashboardOverview{Recent: []DashboardElement{}, Schedules: []DashboardSchedule{}, Widgets: []core.DashboardWidget{}}
 	listable := func(element core.ElementType) bool {
 		return access.Allows(element, "/", core.RightList)
 	}
@@ -162,6 +171,15 @@ func (s *DashboardService) Overview(ctx context.Context, access core.UserAccess)
 			Kind: item.Kind, ID: item.ID, Path: item.Path, Action: item.Action,
 			ScheduledAt: item.ScheduledAt, Failed: item.Failed,
 		})
+	}
+	// A failing provider only hides its own card.
+	for _, source := range s.sources {
+		widgets, err := source(ctx, userID)
+		if err != nil {
+			slog.WarnContext(ctx, "dashboard widget provider failed", "error", err)
+			continue
+		}
+		overview.Widgets = append(overview.Widgets, widgets...)
 	}
 	return overview, nil
 }

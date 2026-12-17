@@ -107,6 +107,9 @@ type AppState struct {
 	// WebsiteSettings are the typed, site-scoped editor values
 	// (templates read them server-side via .Doc.Website).
 	WebsiteSettings *WebsiteSettingsService
+	// HeadContributors add markup to the <head> of public pages
+	// ({{ .Doc.SeoHead }}); filled by bundles (HeadProvider).
+	HeadContributors []core.HeadContributor
 	// Dashboard builds the studio start page figures.
 	Dashboard *DashboardService
 	// GridPrefs keeps each user's table column layouts.

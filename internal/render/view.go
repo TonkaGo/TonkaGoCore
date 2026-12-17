@@ -55,6 +55,8 @@ type DocumentView struct {
 	usedBricks           []string
 	seenBricks           map[string]bool
 	brickAssets          map[string]*core.BrickType
+	seo                  *SeoInfo
+	headContributors     []core.HeadContributor
 }
 
 // AssetContentURL is the thumbnail name that asks the asset URL function

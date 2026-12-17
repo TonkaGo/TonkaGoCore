@@ -108,6 +108,10 @@ SELECT (
     SELECT 1 FROM documents d
     WHERE d.link_asset_id = sqlc.arg('asset_id')::bigint AND d.published
   )
+  OR EXISTS (
+    SELECT 1 FROM documents d
+    WHERE d.og_image_asset_id = sqlc.arg('asset_id')::bigint AND d.published
+  )
 )::boolean;
 
 -- name: ListReferencedStorageKeys :many
