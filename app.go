@@ -83,7 +83,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		if err != nil {
 			return err
 		}
-		return serve(context.Background(), controllers, runConfig.brickActions, runConfig.hooks, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
+		return serve(context.Background(), controllers, runConfig.brickControllers, runConfig.hooks, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
 	case "migrate":
 		return migrateCommand(context.Background(), args[1:], stdout, runConfig.bundles)
 	case "user":
@@ -426,7 +426,7 @@ func translationsInstall(ctx context.Context, args []string, bundles []Bundle, s
 	return nil
 }
 
-func serve(ctx context.Context, controllers *site.Registry, brickActions map[string]site.BrickAction, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, projectBricks map[string]site.BrickController, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -507,6 +507,20 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 	bricksRegistry, err := editables.LoadAreaBricks(config.BricksDir, collectBundleBricks(bundles)...)
 	if err != nil {
 		return fmt.Errorf("loading bricks: %w", err)
+	}
+	brickControllers, err := collectBrickControllers(projectBricks, bundles)
+	if err != nil {
+		return err
+	}
+	brickActions := map[string]site.BrickAction{}
+	brickSubmits := map[string]site.BrickSubmit{}
+	for key, controller := range brickControllers {
+		if controller.Action != nil {
+			brickActions[key] = controller.Action
+		}
+		if controller.Submit != nil {
+			brickSubmits[key] = controller.Submit
+		}
 	}
 	if len(brickActions) > 0 {
 		adapted := make(map[string]editables.BrickAction, len(brickActions))
@@ -786,6 +800,7 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 	state.GridPrefs = service.NewGridPrefsService(store.NewUserGridPrefs(queries))
 	state.Dashboard = service.NewDashboardService(store.NewDashboard(pool))
 	state.StaticRoutes = service.NewStaticRoutesService(store.NewStaticRoutes(pool))
+	state.BrickSubmits = brickSubmits
 	state.StaticRoutes.SetDocumentLookup(documents.DocumentPath)
 	// URL building (path()/url() template equivalents, sitemap,
 	// cross-site redirects): one source for scheme and domain rules.

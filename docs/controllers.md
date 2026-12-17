@@ -194,3 +194,58 @@ Die Action bekommt Typ, eine Kopie der Brick-Werte und `Editmode`. Ihre
 Werte stehen im Template als `.Action.items` bereit. Liefert sie einen
 Fehler, schlägt der Render der Seite fehl. Für erwartbare Leerfälle
 deshalb leere Werte zurückgeben.
+
+### Brick-Controller (Formular im Brick)
+
+Ein Brick kann sein Formular selbst verarbeiten, ohne Formular-Controller
+auf der Seite: Anmeldung, Kontakt, Objekt anlegen, Bestätigungs-E-Mail.
+`site.BrickController` bündelt `Action` (GET, wie oben) und `Submit`
+(POST):
+
+```go
+tonkago.WithBrickController("callback", site.BrickController{
+	Submit: func(c *site.BrickFormContext) error {
+		if c.Field("phone") == "" {
+			c.Fail("phone", "Bitte eine Telefonnummer angeben.")
+			return nil
+		}
+		_, err := c.Objects.Create(c, site.NewObject{
+			Key: "rueckruf-" + c.Field("phone"), ClassKey: "Callback",
+			Data: map[string]any{"phone": c.Field("phone"), "topic": c.Setting("topic")},
+		})
+		if err != nil {
+			return err
+		}
+		c.Flash("Danke, wir rufen zurück.")
+		return nil
+	},
+})
+```
+
+Template des Bricks (`bricks/callback/render.html`):
+
+```html
+<form method="post">
+  {{ .Form.Hidden }}
+  {{ with .Form.Error "_form" }}<p role="alert">{{ . }}</p>{{ end }}
+  <input name="phone" value="{{ .Form.Value "phone" }}"> {{ .Form.Error "phone" }}
+  <button>Senden</button>
+</form>
+{{ with .Form.Flash }}<p role="status">{{ . }}</p>{{ end }}
+```
+
+- `{{ .Form.Hidden }}` gibt CSRF-Token und `_brick` (die Brick-ID) aus.
+  Der Core prüft vor dem Handler dasselbe wie bei Seitenformularen:
+  CSRF, Formular-Cookie, Rate-Limit und Body-Limits. Eine `_brick`-ID,
+  die auf der veröffentlichten Seite nicht als Brick mit Submit-Handler
+  steht, wird mit 400 abgelehnt.
+- `BrickFormContext` hat alles von `site.FormContext` (`Field`, `Fail`,
+  `Flash`, `RedirectTo`, `Handle`, `Objects`, `Assets`, `Email`,
+  `Newsletter`, `Language`) und zusätzlich `Brick` (ID, Typ, gespeicherte
+  Werte). `Setting("name")` liest ein Feld oder Setting des Bricks,
+  `SettingElement("name")` ein Element-Setting (`kind`, `id`, `ok`),
+  z. B. die im Studio gewählte Bestätigungs-E-Mail.
+- Werte, Fehler und Flash erscheinen nur im abgeschickten Brick. Zwei
+  Bricks desselben Typs auf einer Seite stören sich nicht.
+- Bundles liefern Brick-Controller über `bundle.BrickControllerProvider`.
+  Beispiel: `newsletter-signup` im Newsletter-Bundle (Double-Opt-in).

@@ -96,12 +96,12 @@ func ParseCatalogCSV(data []byte) ([]TranslationRow, error) {
 }
 
 type runOptions struct {
-	bundles       []Bundle
-	controllers   []site.Registration
-	hooks         []HookRegistration
-	templateFuncs template.FuncMap
-	scheduler     *jobs.Scheduler
-	brickActions  map[string]site.BrickAction
+	bundles          []Bundle
+	controllers      []site.Registration
+	hooks            []HookRegistration
+	templateFuncs    template.FuncMap
+	scheduler        *jobs.Scheduler
+	brickControllers map[string]site.BrickController
 	// errs collects option errors (e.g. a malformed action
 	// controller); Run reports them before any command runs.
 	errs []error
@@ -229,14 +229,35 @@ func WithBrickAction(brickKey string, action site.BrickAction) RunOption {
 			options.errs = append(options.errs, fmt.Errorf("WithBrickAction needs a brick key and an action"))
 			return
 		}
-		if options.brickActions == nil {
-			options.brickActions = map[string]site.BrickAction{}
+		if options.brickControllers == nil {
+			options.brickControllers = map[string]site.BrickController{}
 		}
-		if _, exists := options.brickActions[brickKey]; exists {
-			options.errs = append(options.errs, fmt.Errorf("duplicate brick action for %q", brickKey))
+		if _, exists := options.brickControllers[brickKey]; exists {
+			options.errs = append(options.errs, fmt.Errorf("duplicate brick controller for %q", brickKey))
 			return
 		}
-		options.brickActions[brickKey] = action
+		options.brickControllers[brickKey] = site.BrickController{Action: action}
+	}
+}
+
+// WithBrickController registers the Go logic of one brick type: Action
+// (values for the template, .Action) and/or Submit (the POST of a form
+// inside the brick, with the protections of page forms). See
+// docs/controllers.md "Brick-Controller".
+func WithBrickController(brickKey string, controller site.BrickController) RunOption {
+	return func(options *runOptions) {
+		if brickKey == "" || (controller.Action == nil && controller.Submit == nil) {
+			options.errs = append(options.errs, fmt.Errorf("WithBrickController needs a brick key and an Action or Submit"))
+			return
+		}
+		if options.brickControllers == nil {
+			options.brickControllers = map[string]site.BrickController{}
+		}
+		if _, exists := options.brickControllers[brickKey]; exists {
+			options.errs = append(options.errs, fmt.Errorf("duplicate brick controller for %q", brickKey))
+			return
+		}
+		options.brickControllers[brickKey] = controller
 	}
 }
 

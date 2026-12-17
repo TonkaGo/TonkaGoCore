@@ -62,6 +62,7 @@ type DocumentView struct {
 	seo                  *SeoInfo
 	requestPath          string
 	requestQuery         url.Values
+	brickForm            *BrickFormState
 	routeBuilder         func(name string, values map[string]string) (string, error)
 	routeName            string
 	quantityLookup       QuantityLookup

@@ -28,6 +28,12 @@ type View struct {
 	Errors  map[string]string
 	Flash   string
 	Preview bool
+	// Brick is the id of the brick whose form Values/Errors belong to
+	// (brick controllers); BrickFlash/FlashBrick carry the success
+	// message of a brick form to that brick only.
+	Brick      string
+	BrickFlash string
+	FlashBrick string
 
 	locale   form.Locale
 	security Security

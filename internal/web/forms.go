@@ -135,7 +135,12 @@ func (s *SiteRenderer) issueForm(w http.ResponseWriter, r *http.Request, documen
 
 func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *publishedDocument, currentSite *core.Site) {
 	w.Header().Set("Cache-Control", "no-store")
-	if live.Document.Type != core.DocumentTypeDocument || !s.State.DocumentControllers.HasFormResolved(themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller) {
+	pageForm := live.Document.Type == core.DocumentTypeDocument && s.State.DocumentControllers.HasFormResolved(themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller)
+	var brickForms map[string]site.BrickInstance
+	if live.Document.Type == core.DocumentTypeDocument {
+		brickForms = s.brickForms(live.Editables)
+	}
+	if !pageForm && len(brickForms) == 0 {
 		w.Header().Set("Allow", "GET")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -211,6 +216,22 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 	values := r.PostForm
 	postedToken := tokens[0]
 	delete(values, "_csrf")
+	// A brick form names its brick (_brick, printed by .Form.Hidden);
+	// it must be a placed brick of this page with a submit handler.
+	brickID := ""
+	if submitted, present := values["_brick"]; present {
+		delete(values, "_brick")
+		if len(submitted) == 1 {
+			brickID = strings.TrimSpace(submitted[0])
+		}
+		if _, ok := brickForms[brickID]; !ok {
+			http.Error(w, "unknown brick form", http.StatusBadRequest)
+			return
+		}
+	} else if !pageForm {
+		http.Error(w, "unknown form", http.StatusBadRequest)
+		return
+	}
 	var files map[string][]*multipart.FileHeader
 	if r.MultipartForm != nil {
 		files = r.MultipartForm.File
@@ -223,7 +244,7 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 	}
 	formEditables, formBricks := service.ControllerEditableData(live.Editables)
 	flowIDs := s.readFlowIDs(r)
-	result, err := s.State.DocumentControllers.ExecuteFormResolved(r.Context(), themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller, site.DocumentFormRequest{
+	request := site.DocumentFormRequest{
 		Document:   s.controllerDocumentInfo(r.Context(), currentSite, documentTemplate(live.Document), live.Document),
 		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language, SiteKey: themeSiteKey(currentSite),
 		RequestPath: r.URL.EscapedPath(), Values: values, Files: files, Objects: service.NewPageObjectCreator(s.State.Objects, live.Document.Language),
@@ -234,7 +255,14 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		Email:      service.NewPageEmailSender(s.State.Mails),
 		Newsletter: service.NewPageNewsletterSubscriber(s.State.NewsletterConsents, s.State.Mails, currentSite, s.State.Config.CookieSecure),
 		Editables:  formEditables, Bricks: formBricks,
-	})
+	}
+	var result site.FormResult
+	if brickID != "" {
+		brick := brickForms[brickID]
+		result, err = site.RunBrickSubmit(r.Context(), request, brick, s.State.BrickSubmits[brick.Type])
+	} else {
+		result, err = s.State.DocumentControllers.ExecuteFormResolved(r.Context(), themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller, request)
+	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "form controller failed", "error", err)
 		var deliveryUnknown *site.DeliveryUnknown
@@ -257,7 +285,7 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 			http.Error(w, "form protection unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		view.Values, view.Errors = values, result.Errors
+		view.Values, view.Errors, view.Brick = values, result.Errors, brickID
 		html, err := s.renderDocumentHTML(r, live.Document, live.Editables, currentSite, view)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "form render failed", "error", err)
@@ -279,7 +307,11 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		return
 	}
 	if result.Flash != "" {
-		s.setFlashCookie(w, result.Flash, time.Now())
+		message := result.Flash
+		if brickID != "" {
+			message = brickFlash(brickID, message)
+		}
+		s.setFlashCookie(w, message, time.Now())
 	}
 	s.writeFlows(w, flowIDs, result.Flows)
 	http.Redirect(w, r, target, http.StatusSeeOther)

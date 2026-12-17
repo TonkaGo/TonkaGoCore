@@ -9,6 +9,7 @@ import (
 	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/hooks"
+	"github.com/tonkago/tonkago/site"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -131,4 +132,32 @@ func collectBundleCatalogs(bundles []Bundle) []core.Translation {
 		}
 	}
 	return rows
+}
+
+// collectBrickControllers merges the brick controllers of the bundles
+// and the project: two bundles must not claim the same brick key, a
+// project registration replaces the bundle one.
+func collectBrickControllers(project map[string]site.BrickController, bundles []Bundle) (map[string]site.BrickController, error) {
+	merged := map[string]site.BrickController{}
+	owners := map[string]string{}
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.BrickControllerProvider)
+		if !ok {
+			continue
+		}
+		for key, controller := range provider.BrickControllers() {
+			if key == "" || (controller.Action == nil && controller.Submit == nil) {
+				return nil, fmt.Errorf("bundle %s: invalid brick controller %q", bundleImpl.Manifest().Key, key)
+			}
+			if owner, exists := owners[key]; exists {
+				return nil, fmt.Errorf("brick controller %q registered by bundles %s and %s", key, owner, bundleImpl.Manifest().Key)
+			}
+			owners[key] = bundleImpl.Manifest().Key
+			merged[key] = controller
+		}
+	}
+	for key, controller := range project {
+		merged[key] = controller
+	}
+	return merged, nil
 }
