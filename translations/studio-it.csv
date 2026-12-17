@@ -1639,3 +1639,76 @@ studio;classes.icon_category_leisure;Natura e tempo libero
 studio;classes.icon_no_results;Nessuna icona trovata.
 studio;classes.icon_more_results;{shown} di {total} risultati – affina la ricerca
 studio;classes.icon_results;{total} risultati
+studio;documents.bricks_title;Blocchi
+studio;documents.email_message;Messaggio
+studio;documents.no_translations;Nessuna traduzione collegata.
+studio;assets.download_quick;Download rapido
+studio;tags.assign_hint;Seleziona i tag nell’albero a sinistra. Le modifiche vengono salvate con l’elemento.
+studio;notes.type_content;Contenuto
+studio;notes.type_seo;SEO
+studio;notes.type_warning;Avviso
+studio;notes.type_notice;Nota
+studio;notes.type_event;Evento
+studio;notes.filter_all;Tutte
+studio;notes.delete_confirm;Eliminare la nota «{title}»?
+studio;notes.submit_hint;Ctrl+Invio salva
+studio;notes.empty_hint;Annota accordi, suggerimenti SEO o eventi per questo elemento.
+studio;schedule.tab_pending;Pianificate
+studio;schedule.new_task;Pianifica azione
+studio;schedule.empty_hint;Pianifica pubblicazione, ritiro o eliminazione a un orario preciso.
+studio;schedule.status_new;Nuovo
+studio;schedule.status_changed;Modificato
+studio;schedule.overdue;scaduta
+studio;schedule.planned_for;Pianificata per {time}
+studio;schedule.done_at;eseguita {time}
+studio;common.move_up;Sposta su
+studio;common.move_down;Sposta giù
+studio;selectoptions.duplicate_value;Questo valore compare più volte.
+studio;languages.status_title;Stato
+studio;languages.name_hint;Nome visualizzato nello studio e nei selettori di lingua.
+studio;languages.active_hint;Le lingue inattive sono nascoste nell’editor e sul sito.
+studio;languages.default_hint;Usata quando nessun’altra lingua corrisponde.
+studio;languages.mandatory_hint;I campi obbligatori degli oggetti devono essere compilati in questa lingua.
+studio;folder.items_count;{count} elementi
+studio;folder.filter_placeholder;Filtra questa cartella …
+studio;folder.view;Vista
+studio;folder.view_tiles;Riquadri
+studio;folder.view_list;Elenco
+studio;folder.no_match;Nessun elemento corrisponde al filtro.
+studio;folder.details;Dettagli
+studio;folder.unpublished;Bozza
+studio;folder.document_type_document;Pagina
+studio;folder.document_type_folder;Cartella
+studio;folder.document_type_link;Link
+studio;folder.document_type_snippet;Snippet
+studio;folder.document_type_email;E-mail
+studio;folder.asset_type_folder;Cartella
+studio;folder.asset_type_image;Immagine
+studio;folder.asset_type_video;Video
+studio;folder.asset_type_audio;Audio
+studio;folder.asset_type_document;Documento
+studio;common.reload_discard_confirm;Ci sono modifiche non salvate. Ricaricare comunque e scartarle?
+studio;documents.area_brick_not_allowed;«{brick}» non è consentito nell'area «{area}».
+studio;documents.area_limit_reached;L'area «{area}» è piena (max {limit}).
+studio;documents.area_limit_hint;{placed} di {limit} blocchi inseriti.
+studio;documents.brick_category_text;Testo
+studio;documents.brick_category_media;Media
+studio;documents.brick_category_layout;Layout
+studio;documents.brick_category_navigation;Navigazione
+studio;documents.brick_category_form;Moduli
+studio;documents.brick_category_commerce;Negozio
+studio;documents.brick_category_other;Altri
+studio;wysiwyg.placeholder_insert;Inserisci segnaposto
+studio;wysiwyg.placeholder_prompt;Nome del segnaposto (campo del modulo, all_fields, date, page, form, object_id):
+studio;wysiwyg.placeholder_invalid;Nome non valido: lettere, cifre, _ . - (iniziare con una lettera).
+studio;users.twofa;Accesso a due fattori
+studio;users.twofa_loading;Caricamento stato …
+studio;users.twofa_off;Nessun accesso a due fattori configurato.
+studio;users.twofa_email_on;Codice via e-mail attivo
+studio;users.twofa_passkeys;{count} passkey
+studio;users.twofa_reset;Reimposta 2FA
+studio;users.twofa_reset_hint;In caso di dispositivo perso: rimuove il codice via e-mail e tutte le passkey. La persona accede poi solo con la password e riconfigura l'accesso a due fattori nel profilo.
+studio;users.twofa_reset_confirm;Reimpostare l'accesso a due fattori di «{username}»? Il codice via e-mail e tutte le passkey vengono rimossi.
+studio;users.twofa_reset_done;Accesso a due fattori di {username} reimpostato.
+studio;tree.kind_snippet;Snippet
+studio;tree.kind_link;Link

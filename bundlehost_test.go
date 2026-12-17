@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/tonkago/tonkago/bundle"
+	"github.com/tonkago/tonkago/internal/bundleaccess"
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
@@ -30,8 +31,8 @@ func bundleHostFixtures(t *testing.T) (*bundleHost, bundle.Access, bundle.Access
 		t.Fatalf("create class: %v", err)
 	}
 	host := &bundleHost{objects: objects, classes: classes}
-	system := bundle.Access{IsAdmin: true}
-	user := bundle.Access{UserID: 42}
+	system := bundleaccess.System("test")
+	user := bundleaccess.FromUser(core.UserAccess{UserID: 42})
 	return host, system, user
 }
 
@@ -104,7 +105,7 @@ func TestBundleHostListObjectsFiltersByClassAndRights(t *testing.T) {
 	}
 
 	// Without rights the listing is denied (default deny).
-	_, err = host.ListObjects(ctx, bundle.Access{UserID: 7}, bundle.ObjectFilter{})
+	_, err = host.ListObjects(ctx, bundleaccess.FromUser(core.UserAccess{UserID: 7}), bundle.ObjectFilter{})
 	if err != core.ErrForbidden {
 		t.Fatalf("denied list = %v, want ErrForbidden", err)
 	}
@@ -114,12 +115,12 @@ func TestBundleHostCanMapsPathRights(t *testing.T) {
 	host, _, _ := bundleHostFixtures(t)
 	ctx := t.Context()
 
-	admin := bundle.Access{IsAdmin: true}
+	admin := bundleaccess.FromUser(core.UserAccess{IsAdmin: true})
 	allowed, err := host.Can(ctx, admin, bundle.KindObject, "/x", bundle.RightDelete)
 	if err != nil || !allowed {
 		t.Fatalf("admin can = %v %v", allowed, err)
 	}
-	scoped := bundle.Access{UserID: 7}
+	scoped := bundleaccess.FromUser(core.UserAccess{UserID: 7})
 	allowed, err = host.Can(ctx, scoped, bundle.KindObject, "/x", bundle.RightView)
 	if err != nil || allowed {
 		t.Fatalf("scoped can = %v %v, want false", allowed, err)

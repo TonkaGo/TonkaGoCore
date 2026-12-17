@@ -1688,3 +1688,76 @@ studio;classes.icon_category_leisure;Nature & leisure
 studio;classes.icon_no_results;No icons found.
 studio;classes.icon_more_results;{shown} of {total} matches – refine the search
 studio;classes.icon_results;{total} matches
+studio;documents.bricks_title;Bricks
+studio;documents.email_message;Message
+studio;documents.no_translations;No translations linked yet.
+studio;assets.download_quick;Quick download
+studio;tags.assign_hint;Tick tags in the tree on the left. Changes are saved with the element.
+studio;notes.type_content;Content
+studio;notes.type_seo;SEO
+studio;notes.type_warning;Warning
+studio;notes.type_notice;Notice
+studio;notes.type_event;Event
+studio;notes.filter_all;All
+studio;notes.delete_confirm;Delete note “{title}”?
+studio;notes.submit_hint;Ctrl+Enter saves
+studio;notes.empty_hint;Keep agreements, SEO hints or events for this element.
+studio;schedule.tab_pending;Planned
+studio;schedule.new_task;Schedule action
+studio;schedule.empty_hint;Plan publishing, unpublishing or deleting at a fixed time.
+studio;schedule.status_new;New
+studio;schedule.status_changed;Changed
+studio;schedule.overdue;due
+studio;schedule.planned_for;Planned for {time}
+studio;schedule.done_at;executed {time}
+studio;common.move_up;Move up
+studio;common.move_down;Move down
+studio;selectoptions.duplicate_value;This value appears more than once.
+studio;languages.status_title;Status
+studio;languages.name_hint;Display name in the studio and language pickers.
+studio;languages.active_hint;Inactive languages are hidden in the editor and on the website.
+studio;languages.default_hint;Used when no other language matches.
+studio;languages.mandatory_hint;Required object fields must be filled in this language.
+studio;folder.items_count;{count} items
+studio;folder.filter_placeholder;Filter this folder …
+studio;folder.view;View
+studio;folder.view_tiles;Tiles
+studio;folder.view_list;List
+studio;folder.no_match;No items match the filter.
+studio;folder.details;Details
+studio;folder.unpublished;Draft
+studio;folder.document_type_document;Page
+studio;folder.document_type_folder;Folder
+studio;folder.document_type_link;Link
+studio;folder.document_type_snippet;Snippet
+studio;folder.document_type_email;Email
+studio;folder.asset_type_folder;Folder
+studio;folder.asset_type_image;Image
+studio;folder.asset_type_video;Video
+studio;folder.asset_type_audio;Audio
+studio;folder.asset_type_document;Document
+studio;common.reload_discard_confirm;There are unsaved changes. Reload anyway and discard them?
+studio;documents.area_brick_not_allowed;“{brick}” is not allowed in area “{area}”.
+studio;documents.area_limit_reached;Area “{area}” is full (max. {limit}).
+studio;documents.area_limit_hint;{placed} of {limit} bricks placed.
+studio;documents.brick_category_text;Text
+studio;documents.brick_category_media;Media
+studio;documents.brick_category_layout;Layout
+studio;documents.brick_category_navigation;Navigation
+studio;documents.brick_category_form;Forms
+studio;documents.brick_category_commerce;Shop
+studio;documents.brick_category_other;Other
+studio;wysiwyg.placeholder_insert;Insert placeholder
+studio;wysiwyg.placeholder_prompt;Placeholder name (form field, all_fields, date, page, form, object_id):
+studio;wysiwyg.placeholder_invalid;Invalid name: letters, digits, _ . - (start with a letter).
+studio;users.twofa;Two-factor sign-in
+studio;users.twofa_loading;Loading status …
+studio;users.twofa_off;No two-factor sign-in set up.
+studio;users.twofa_email_on;Email code active
+studio;users.twofa_passkeys;{count} passkey(s)
+studio;users.twofa_reset;Reset 2FA
+studio;users.twofa_reset_hint;For a lost device: removes the email code and all passkeys. The person then signs in with the password only and sets up two-factor sign-in again in the profile.
+studio;users.twofa_reset_confirm;"Reset two-factor sign-in of ""{username}""? The email code and all passkeys are removed."
+studio;users.twofa_reset_done;Two-factor sign-in of {username} reset.
+studio;tree.kind_snippet;Snippet
+studio;tree.kind_link;Link

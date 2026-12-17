@@ -18,6 +18,7 @@ package editables
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -46,7 +47,24 @@ type Manifest struct {
 	CSS         []string          `json:"css,omitempty"`
 	Scripts     []string          `json:"scripts,omitempty"`
 	EditorKind  string            `json:"editor_kind,omitempty"`
+	// Icon (Material Symbols name) and Category steer the studio
+	// palette; Translations carry the texts per language (see
+	// core.BrickType.Translations).
+	Icon         string                       `json:"icon,omitempty"`
+	Category     string                       `json:"category,omitempty"`
+	Translations map[string]map[string]string `json:"translations,omitempty"`
 }
+
+// BrickAction prepares extra template values for one brick render
+// (exposed to the brick template as .Action). Registered by the project
+// (tonkago.WithBrickAction); data is a copy of the brick values.
+type BrickAction func(ctx context.Context, brickType string, data map[string]any, editmode bool) (map[string]any, error)
+
+var (
+	iconPattern     = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
+	categoryPattern = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+	languagePattern = regexp.MustCompile(`^[a-z]{2,3}([_-][A-Za-z]{2,4})?$`)
+)
 
 // Registry holds loaded types with their parsed view templates. It is
 // immutable after Load except for Reload, which replaces it atomically.
@@ -63,6 +81,25 @@ type Registry struct {
 	sources []fs.FS
 	// origins remembers which source provided each type ("" = disk).
 	origins map[string]fs.FS
+	// actions are the project's brick actions by key (kept on Reload).
+	actions map[string]BrickAction
+}
+
+// SetActions registers the brick actions (replaces earlier ones).
+func (r *Registry) SetActions(actions map[string]BrickAction) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.actions = actions
+}
+
+// Action returns the action of a brick type (nil without one).
+func (r *Registry) Action(key string) BrickAction {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.actions[key]
 }
 
 // embedded holds only the core-protected editable types
@@ -635,14 +672,17 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		slog.Info("brick type overridden by a later source", "key", key, "from_disk", origin == nil)
 	}
 	r.types[key] = core.BrickType{
-		Key:         key,
-		Label:       manifest.Label,
-		Description: manifest.Description,
-		Fields:      manifest.Fields,
-		Settings:    manifest.Settings,
-		CSS:         manifest.CSS,
-		Scripts:     manifest.Scripts,
-		EditorKind:  manifest.EditorKind,
+		Key:          key,
+		Label:        manifest.Label,
+		Description:  manifest.Description,
+		Fields:       manifest.Fields,
+		Settings:     manifest.Settings,
+		CSS:          manifest.CSS,
+		Scripts:      manifest.Scripts,
+		EditorKind:   manifest.EditorKind,
+		Icon:         manifestIcon(key, manifest.Icon),
+		Category:     manifestCategory(key, manifest.Category),
+		Translations: manifestTranslations(key, manifest.Translations),
 	}
 	r.templates[key] = view
 	if origin == nil {
@@ -686,4 +726,49 @@ func (r *Registry) BrickAsset(key, file string) ([]byte, bool) {
 		}
 	}
 	return nil, false
+}
+
+// manifestIcon keeps a valid Material Symbols name ("" otherwise).
+func manifestIcon(key, icon string) string {
+	icon = strings.TrimSpace(icon)
+	if icon != "" && !iconPattern.MatchString(icon) {
+		slog.Warn("brick icon invalid, ignored", "type", key, "icon", icon)
+		return ""
+	}
+	return icon
+}
+
+// manifestCategory keeps a valid palette category ("" otherwise).
+func manifestCategory(key, category string) string {
+	category = strings.TrimSpace(strings.ToLower(category))
+	if category != "" && !categoryPattern.MatchString(category) {
+		slog.Warn("brick category invalid, ignored", "type", key, "category", category)
+		return ""
+	}
+	return category
+}
+
+// manifestTranslations keeps the per-language texts with valid language
+// codes and non-empty values.
+func manifestTranslations(key string, translations map[string]map[string]string) map[string]map[string]string {
+	if len(translations) == 0 {
+		return nil
+	}
+	out := make(map[string]map[string]string, len(translations))
+	for language, texts := range translations {
+		if !languagePattern.MatchString(language) {
+			slog.Warn("brick translation language invalid, ignored", "type", key, "language", language)
+			continue
+		}
+		clean := make(map[string]string, len(texts))
+		for name, text := range texts {
+			if strings.TrimSpace(name) != "" && strings.TrimSpace(text) != "" {
+				clean[name] = text
+			}
+		}
+		if len(clean) > 0 {
+			out[strings.ToLower(strings.ReplaceAll(language, "_", "-"))] = clean
+		}
+	}
+	return out
 }

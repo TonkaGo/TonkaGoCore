@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"github.com/tonkago/tonkago/internal/bundleaccess"
 	"log/slog"
 	"net/http"
 
@@ -117,7 +118,10 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 				_, _ = w.Write([]byte(plugin.IntegrationJS))
 				return
 			}
-			plugin.Handler.ServeHTTP(w, r)
+			// The bundle reads the caller through host.AccessFromRequest:
+			// the resolved rights of this session user, never a
+			// self-declared identity.
+			plugin.Handler.ServeHTTP(w, r.WithContext(bundleaccess.WithRequest(r.Context(), bundleaccess.FromUser(access))))
 		})
 		mux.Handle(prefix, protected)
 		mux.Handle(prefix+"/*", protected)

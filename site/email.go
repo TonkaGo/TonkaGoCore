@@ -7,10 +7,26 @@ import (
 
 type EmailMessage struct {
 	DocumentID int64
-	Recipients []string
+	// DocumentPath may name the e-mail document instead of the id.
+	DocumentPath string
+	Recipients   []string
 	// Bcc receives blind copies: envelope-only, no Bcc header.
-	Bcc  []string
+	Bcc []string
+	// ReplyTo replaces the document's reply-to address.
+	ReplyTo []string
+	// Data fills the template (.Data) and the {{ name }} placeholders
+	// of subject and text (values are HTML-escaped; template.HTML is
+	// inserted as is).
 	Data map[string]any
+	// Attachments are sent with the mail (max. 20 MiB together).
+	Attachments []EmailAttachment
+}
+
+// EmailAttachment is one file attached to a mail.
+type EmailAttachment struct {
+	Filename    string
+	ContentType string
+	Data        []byte
 }
 
 type EmailReceipt struct {

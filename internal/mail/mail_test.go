@@ -201,3 +201,15 @@ func indexOf(haystack, needle string) int {
 	}
 	return -1
 }
+
+func TestRenderRFC822Attachments(t *testing.T) {
+	raw := string(renderRFC822(Message{
+		From: "a@example.com", To: []string{"b@example.com"}, Subject: "Hi", HTMLBody: "<p>x</p>",
+		Attachments: []Attachment{{Filename: "Lebens\"lauf\r\n.pdf", ContentType: "application/pdf", Data: []byte("%PDF-1")}},
+	}))
+	for _, want := range []string{"multipart/mixed; boundary=\"tonkago-", "Content-Disposition: attachment; filename=\"Lebenslauf.pdf\"", "JVBERi0x"} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("message misses %q:\n%s", want, raw)
+		}
+	}
+}

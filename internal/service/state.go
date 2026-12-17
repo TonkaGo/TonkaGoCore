@@ -23,8 +23,11 @@ type AppState struct {
 	DocumentControllers *site.Registry
 	// StaticPages stores generated static document renderings;
 	// nil disables static generation.
-	StaticPages        storage.Storage
-	FormLimits         *store.FormRateLimits
+	StaticPages storage.Storage
+	FormLimits  *store.FormRateLimits
+	// Captcha verifies captcha tokens of site forms (nil = none
+	// configured).
+	Captcha            *Captcha
 	NewsletterConsents *NewsletterConsentService
 	// NewsletterWorker drains the newsletter queue (dispatcher); nil
 	// without SMTP or a database.
@@ -146,6 +149,7 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	}
 	state.Bricks, _ = editables.LoadAreaBricks("")
 	state.Editables, _ = editables.LoadEditables("")
+	state.Captcha = NewCaptcha(config.Captcha)
 	if pool != nil {
 		state.FormLimits = store.NewFormRateLimits(sqlc.New(pool))
 		state.NewsletterConsents = NewNewsletterConsentService(store.NewNewsletterConsents(sqlc.New(pool)))

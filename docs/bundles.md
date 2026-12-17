@@ -57,7 +57,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `tonkago.FieldTypeProvider` | Eigene Objekt-Feldtypen (`FieldTypes() []tonkago.FieldTypeSpec`) |
 | `bundle.WorkerProvider` | Hintergrund-Worker (`Start(ctx)`/`Stop(ctx)`; Start mit Server-Kontext, Stop beim Shutdown) |
 | `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session) |
-| `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen (Versionen teilen den Core-Versionraum) |
+| `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (Versionsnummern kollidieren nicht mit Core oder anderen Bundles) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 | `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |
 | `tonkago.IntegrationProvider` | Deklarative Studio-Integration (`Integration()`): Tabs, Navigation, Kontextmenüs, Editor-/WYSIWYG-Aktionen, Feld-Widgets — der Host generiert das Studio-Modul (siehe Abschnitt unten) |
@@ -74,23 +74,23 @@ importierbar (Go-Internal-Regel), es gibt keinen Pool und kein
 sqlc im Bundle.
 
 - **Kerndaten über die Host-API:** `bundle.Host` bietet
-  rechte-gescopede Objekt- und Dokumentverwaltung (lesen,
-  erstellen, aktualisieren, veröffentlichen, löschen),
-  Klassenliste, `Can`-Rechteprüfungen, Mailversand sowie
-  `Scheduler()`/`Jobs()` für Hintergrundaufgaben und deren
-  Monitoring. Bundle-Adminseiten rufen zusätzlich die Core-
-  Admin-API mit der Studio-Session auf (wie die
-  Newsletter-UI). Zur Laufzeit laufen Bundle-Assets über den
-  system-attributed Pfad (`Access.UserID == 0`).
+  rechte-gescopede Objekt-, Dokument- und Asset-Zugriffe,
+  Sprachen, Klassenliste, `Can`-Rechteprüfungen, Mailversand sowie
+  `Scheduler()`/`Jobs()` für Hintergrundaufgaben (siehe Host-API).
+  Bundle-Adminseiten rufen zusätzlich die Core-Admin-API mit der
+  Studio-Session auf (wie die Newsletter-UI).
 - **Eigene Tabellen nur für eigenen Zustand:** Braucht ein Bundle
   transaktionale oder relationale Eigendaten, deklariert es sie
-  per `MigrationProvider` (eigene Goose-Dateien, Versionen z. B.
-  im 910xxx-Bereich) und greift mit einem **eigenen pgx-Pool**
-  darauf zu (Verbindungs-URL aus `TONKAGO_DATABASE_URL`) —
-  Muster: TonkaGoAI (`ai_providers`, `ai_flows`,
-  `ai_translation_cache`). Core-Tabellen werden dabei niemals
-  direkt gelesen oder geschrieben; schon gar nicht mit
-  fremden Credentials-Umgehungstricks.
+  per `MigrationProvider` (eigene Goose-Dateien; die Versionen
+  landen in `goose_bundle_<key>`, nicht in `goose_db_version`) und
+  greift über **`Host.DB()`** darauf zu: Exec/Query/QueryRow/Begin
+  auf dem Pool des Cores, kein eigener Pool, keine eigene
+  Verbindungs-URL. Muster: TonkaGoAI (`ai_providers`, `ai_flows`,
+  `ai_translation_cache`). Core-Tabellen werden darüber per
+  Konvention nicht gelesen oder geschrieben — dafür ist die Host-API
+  da. Beim ersten Start übernimmt der Core Versionen, die das Bundle
+  früher in `goose_db_version` eingetragen hat, in die eigene Tabelle
+  (einmalig, advisory-gelockt).
 - **Hintergrundaufgaben** laufen über `CronJobProvider` bzw.
   `Host.Scheduler()` statt eigener Goroutinen/Worker-Loops,
   damit sie im Scheduler-Status (`GET /jobs/schedules`,
@@ -98,23 +98,40 @@ sqlc im Bundle.
 
 ## Host-API (`bundle.Host`)
 
-Der Host stellt rechte-gescopede Objektzugriffe bereit (lesend mit dem
-übergebenen `bundle.Access`, schreibend validiert gegen die
-Klassendefinition; `Access.UserID == 0` führt Systemaktionen aus):
+Jede Host-Methode bekommt ein `bundle.Access`. Der Wert ist **nicht
+fälschbar**: Ein Bundle kann ihn nicht als Struct-Literal mit fremder
+User-ID oder Admin-Flag bauen. Es gibt genau drei Quellen:
 
-- Objekte: `Can`, `ListObjects`, `GetObject`, `CreateObject`,
-  `UpdateObject`, `PublishObject`, `UnpublishObject`, `DeleteObject`,
-  `EnsureFolder`
-- Dokumente: `GetDocument`, `CreateDocument`,
+| Quelle | Verwendung |
+|---|---|
+| `host.AccessFromRequest(r)` | in Plugin-Handlern: der angemeldete Studio-Nutzer mit seinen Rechten (`bundle.ErrNoAccess` ausserhalb einer Plugin-Route) |
+| `host.UserAccess(ctx, userID)` | Hintergrundarbeit im Namen eines Nutzers, z. B. der Besitzer einer Automation; aktuelle Rechte aus der DB, deaktivierte Nutzer werden abgelehnt |
+| `host.SystemAccess("grund")` | echte Systemaufgaben (Cron, Webhooks); jede Schreiboperation damit wird mit Grund protokolliert |
+
+Ein leeres `bundle.Access{}` hat keinerlei Rechte.
+Lesende Aufrufe filtern nach den Rechten des Access. Schreibende
+Aufrufe werden gegen die Klassendefinition validiert.
+
+- Objekte: `Can`, `ListObjects` (Filter inkl. `CreatedSince`),
+  `GetObject`, `CreateObject`, `UpdateObject`, `PublishObject`,
+  `UnpublishObject`, `DeleteObject`, `EnsureFolder`
+- Dokumente: `GetDocument`, `ListDocuments` (`DocumentFilter`: Typ,
+  Sprache, veröffentlicht, Pfad-Präfix, Suche, `UpdatedSince`,
+  Seiten bis 500), `DocumentEditables`, `CreateDocument`,
   `SaveDocumentEditables`, `PublishDocument`, `UnpublishDocument`,
   `UpdateDocumentSettings`, `DeleteDocument` (Editables werden wie
   ein Studio-Save validiert und sanitisiert)
-- `Classes`
+- Assets: `GetAsset` (Metadaten, keine Binärdaten)
+- `Languages` (Standardsprache zuerst), `Classes`
 - `SendMail` (veröffentlichtes E-Mail-Dokument mit `.Data` und
   expliziten Empfängern; Debug-Umleitung gilt)
+- `DB()`: Zugriff auf die **eigenen** Bundle-Tabellen (siehe oben)
 - Hintergrund: `Scheduler()` (Jobs registrieren, Status lesen,
   Einzellauf auslösen) und `Jobs()` (aktuelle Hintergrund-Jobs für
   Monitoring/Fortschritt)
+
+Jedes Bundle erhält per `HostAware.BindHost` eine eigene Host-Instanz.
+Damit sind Systemaktionen im Log dem Bundle zugeordnet.
 
 `DeleteObject` verweigert im regulären Host auch bei Systemaktionen das
 Löschen referenzierter Objekte. Im Admin ist erzwungenes Löschen weiterhin
@@ -246,9 +263,12 @@ Das Brick-Manifest (`brick.json`) akzeptiert `css` und `scripts`
 `^[a-z0-9][a-z0-9_.-]*\.(css|js)$`). Die Site liefert nur deklarierte
 Dateien registrierter Brick-Typen unter
 `GET /brick-assets/<key>/<file>` (Whitelist, `nosniff`, kurze
-Cache-Zeit). Vorlagen sammeln die URLs der auf der Seite verwendeten
-Brick-Typen: `.Doc.BrickCSS` und `.Doc.BrickScripts` (Reihenfolge der
-Verwendung, dedupliziert) — im Theme-Layout im `<head>` ausgeben.
+Cache-Zeit). `.Doc.LayoutStyles` / `.Doc.LayoutScripts` binden die
+Dateien der auf der Seite verwendeten Bricks automatisch ein, nach dem
+Site-Build. `.Doc.BrickCSS` und `.Doc.BrickScripts` liefern die URLs
+weiterhin für Layouts ohne diese Helfer. Manifest-Felder `icon`,
+`category` und `translations` sowie Brick-Actions in Go
+(`tonkago.WithBrickAction`) sind in `docs/controllers.md` beschrieben.
 
 ## Custom-Editables platzieren
 

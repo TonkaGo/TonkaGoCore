@@ -1,0 +1,142 @@
+// Package formview is the .Form value of page templates: the CSRF
+// token, redisplay values and errors, the flash message and the form
+// definitions a page action registered (site.Context.Form).
+//
+//	{{ .Form.Render }}                       the only/first form
+//	{{ .Form.Start }}{{ .Form.Field "email" }}{{ .Form.Submit }}{{ .Form.End }}
+//	{{ (.Form.Get "newsletter").Render }}    one of several forms
+package formview
+
+import (
+	"html/template"
+	"net/url"
+
+	"github.com/tonkago/tonkago/site"
+	"github.com/tonkago/tonkago/site/form"
+)
+
+// Security derives the per-form protection values.
+type Security interface {
+	HoneypotName(form string) string
+	JSToken(form, token string) string
+}
+
+// View is the form state of one page render.
+type View struct {
+	Token   string
+	Values  url.Values
+	Errors  map[string]string
+	Flash   string
+	Preview bool
+
+	locale   form.Locale
+	security Security
+	captcha  *form.CaptchaWidget
+	uses     []site.FormUse
+	emitted  map[string]bool
+}
+
+// NewPreview is the disabled form state of studio previews.
+func NewPreview() *View {
+	return &View{Preview: true, Values: url.Values{}, Errors: map[string]string{}}
+}
+
+// Configure sets language, protection and captcha (host side).
+func (v *View) Configure(locale form.Locale, security Security, captcha *form.CaptchaWidget) {
+	v.locale, v.security, v.captcha = locale, security, captcha
+}
+
+// Attach registers the forms of the page action (host side).
+func (v *View) Attach(uses []site.FormUse) { v.uses = uses }
+
+func (v *View) state(definition *form.Definition, prefill map[string]any) form.RenderState {
+	if v.emitted == nil {
+		v.emitted = map[string]bool{}
+	}
+	state := form.RenderState{
+		Token: v.Token, Values: v.Values, Errors: v.Errors, Prefill: prefill, Flash: v.Flash,
+		Locale: v.locale, Captcha: v.captcha, Preview: v.Preview, Emitted: v.emitted,
+	}
+	if v.security != nil && !v.Preview {
+		state.Honeypot = v.security.HoneypotName(definition.Name())
+		state.JSToken = v.security.JSToken(definition.Name(), v.Token)
+	}
+	return state
+}
+
+// Bound is one registered form ready to render.
+type Bound struct {
+	view *View
+	use  site.FormUse
+}
+
+// Get returns the named form (nil when the page action did not
+// register it; methods on nil render nothing).
+func (v *View) Get(name string) *Bound {
+	for _, use := range v.uses {
+		if use.Definition.Name() == name {
+			return &Bound{view: v, use: use}
+		}
+	}
+	return nil
+}
+
+func (v *View) first() *Bound {
+	if v == nil || len(v.uses) == 0 {
+		return nil
+	}
+	return &Bound{view: v, use: v.uses[0]}
+}
+
+// Has reports a registered form.
+func (v *View) Has(name string) bool { return v.Get(name) != nil }
+
+// Render, Start, Field, Submit, End and Error work on the first form.
+func (v *View) Render() template.HTML           { return v.first().Render() }
+func (v *View) Start() template.HTML            { return v.first().Start() }
+func (v *View) Field(name string) template.HTML { return v.first().Field(name) }
+func (v *View) Submit() template.HTML           { return v.first().Submit() }
+func (v *View) End() template.HTML              { return v.first().End() }
+func (v *View) Error(name string) string        { return v.Errors[name] }
+func (v *View) HasErrors() bool                 { return len(v.Errors) > 0 }
+func (v *View) Value(name string) string        { return v.Values.Get(name) }
+func (b *Bound) state() form.RenderState        { return b.view.state(b.use.Definition, b.use.Prefill) }
+func (b *Bound) Render() template.HTML {
+	if b == nil {
+		return ""
+	}
+	return b.use.Definition.Render(b.state())
+}
+
+// Start opens the form (stylesheet, form tag, security fields, flash,
+// error summary).
+func (b *Bound) Start() template.HTML {
+	if b == nil {
+		return ""
+	}
+	return b.use.Definition.RenderStart(b.state())
+}
+
+// Field renders one field with label, help and error.
+func (b *Bound) Field(name string) template.HTML {
+	if b == nil {
+		return ""
+	}
+	return b.use.Definition.RenderField(name, b.state())
+}
+
+// Submit renders the submit button.
+func (b *Bound) Submit() template.HTML {
+	if b == nil {
+		return ""
+	}
+	return b.use.Definition.RenderSubmit(b.state())
+}
+
+// End adds honeypot and captcha, closes the form and adds the script.
+func (b *Bound) End() template.HTML {
+	if b == nil {
+		return ""
+	}
+	return b.use.Definition.RenderEnd(b.state())
+}

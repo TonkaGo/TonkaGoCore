@@ -1639,3 +1639,76 @@ studio;classes.icon_category_leisure;Naturaleza y ocio
 studio;classes.icon_no_results;No se encontraron iconos.
 studio;classes.icon_more_results;{shown} de {total} resultados – afina la búsqueda
 studio;classes.icon_results;{total} resultados
+studio;documents.bricks_title;Bloques
+studio;documents.email_message;Mensaje
+studio;documents.no_translations;Aún no hay traducciones vinculadas.
+studio;assets.download_quick;Descarga rápida
+studio;tags.assign_hint;Marca las etiquetas en el árbol de la izquierda. Los cambios se guardan con el elemento.
+studio;notes.type_content;Contenido
+studio;notes.type_seo;SEO
+studio;notes.type_warning;Advertencia
+studio;notes.type_notice;Aviso
+studio;notes.type_event;Evento
+studio;notes.filter_all;Todas
+studio;notes.delete_confirm;¿Eliminar la nota «{title}»?
+studio;notes.submit_hint;Ctrl+Intro guarda
+studio;notes.empty_hint;Registra acuerdos, indicaciones SEO o eventos de este elemento.
+studio;schedule.tab_pending;Planificadas
+studio;schedule.new_task;Planificar acción
+studio;schedule.empty_hint;Planifica publicar, retirar o eliminar en un momento fijo.
+studio;schedule.status_new;Nuevo
+studio;schedule.status_changed;Modificado
+studio;schedule.overdue;pendiente
+studio;schedule.planned_for;Planificada para {time}
+studio;schedule.done_at;ejecutada {time}
+studio;common.move_up;Subir
+studio;common.move_down;Bajar
+studio;selectoptions.duplicate_value;Este valor aparece más de una vez.
+studio;languages.status_title;Estado
+studio;languages.name_hint;Nombre visible en el estudio y en los selectores de idioma.
+studio;languages.active_hint;Los idiomas inactivos se ocultan en el editor y en el sitio web.
+studio;languages.default_hint;Se usa cuando ningún otro idioma coincide.
+studio;languages.mandatory_hint;Los campos obligatorios de los objetos deben rellenarse en este idioma.
+studio;folder.items_count;{count} elementos
+studio;folder.filter_placeholder;Filtrar esta carpeta …
+studio;folder.view;Vista
+studio;folder.view_tiles;Mosaico
+studio;folder.view_list;Lista
+studio;folder.no_match;Ningún elemento coincide con el filtro.
+studio;folder.details;Detalles
+studio;folder.unpublished;Borrador
+studio;folder.document_type_document;Página
+studio;folder.document_type_folder;Carpeta
+studio;folder.document_type_link;Enlace
+studio;folder.document_type_snippet;Fragmento
+studio;folder.document_type_email;Correo
+studio;folder.asset_type_folder;Carpeta
+studio;folder.asset_type_image;Imagen
+studio;folder.asset_type_video;Vídeo
+studio;folder.asset_type_audio;Audio
+studio;folder.asset_type_document;Documento
+studio;common.reload_discard_confirm;Hay cambios sin guardar. ¿Recargar de todos modos y descartarlos?
+studio;documents.area_brick_not_allowed;«{brick}» no está permitido en el área «{area}».
+studio;documents.area_limit_reached;El área «{area}» está llena (máx. {limit}).
+studio;documents.area_limit_hint;{placed} de {limit} bloques colocados.
+studio;documents.brick_category_text;Texto
+studio;documents.brick_category_media;Medios
+studio;documents.brick_category_layout;Diseño
+studio;documents.brick_category_navigation;Navegación
+studio;documents.brick_category_form;Formularios
+studio;documents.brick_category_commerce;Tienda
+studio;documents.brick_category_other;Otros
+studio;wysiwyg.placeholder_insert;Insertar marcador
+studio;wysiwyg.placeholder_prompt;Nombre del marcador (campo del formulario, all_fields, date, page, form, object_id):
+studio;wysiwyg.placeholder_invalid;Nombre no válido: letras, dígitos, _ . - (empezar por letra).
+studio;users.twofa;Inicio de sesión en dos pasos
+studio;users.twofa_loading;Cargando estado …
+studio;users.twofa_off;No hay inicio de sesión en dos pasos configurado.
+studio;users.twofa_email_on;Código por correo activo
+studio;users.twofa_passkeys;{count} passkey(s)
+studio;users.twofa_reset;Restablecer 2FA
+studio;users.twofa_reset_hint;Para un dispositivo perdido: elimina el código por correo y todas las passkeys. La persona inicia sesión solo con la contraseña y vuelve a configurar el inicio en dos pasos en su perfil.
+studio;users.twofa_reset_confirm;¿Restablecer el inicio en dos pasos de «{username}»? Se eliminan el código por correo y todas las passkeys.
+studio;users.twofa_reset_done;Inicio en dos pasos de {username} restablecido.
+studio;tree.kind_snippet;Snippet
+studio;tree.kind_link;Enlace

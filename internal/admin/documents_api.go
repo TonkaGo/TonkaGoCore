@@ -324,7 +324,7 @@ func apiBrickTypes(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, service.LocalizeBricks(state.Bricks.Types(), translations))
+		writeJSON(w, http.StatusOK, service.LocalizeBricks(state.Bricks.Types(), translations, user.Language))
 	}
 }
 

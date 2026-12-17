@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/tonkago/tonkago/internal/formview"
+	siteform "github.com/tonkago/tonkago/site/form"
 	"io"
 	"log/slog"
 	"net"
@@ -50,6 +52,8 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
 	mux.Get("/static/*", renderer.staticFiles)
 	mux.Get("/brick-assets/{brick_type}/{file}", renderer.brickAsset)
+	mux.Get(siteform.AssetBase+".js", formAsset("assets/forms.js", "text/javascript; charset=utf-8"))
+	mux.Get(siteform.AssetBase+".css", formAsset("assets/forms.css", "text/css; charset=utf-8"))
 	mux.Get("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
 	mux.Post("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
 	mux.Get("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
@@ -377,7 +381,24 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	html, renderErr := s.renderDocumentHTML(r, live.Document, live.Editables, site, form)
+	response := controllersite.NewResponse()
+	html, renderErr := s.renderDocumentPage(r, live.Document, live.Editables, site, form, response)
+	if renderErr == nil && response.Handled() {
+		if target, status, ok := response.RedirectTarget(); ok {
+			if !controllersite.ValidRedirect(target) {
+				slog.ErrorContext(r.Context(), "page controller redirect refused", "target", target)
+				writePublicError(w, r, http.StatusInternalServerError)
+				return
+			}
+			http.Redirect(w, r, target, status)
+			return
+		}
+		if site != nil && s.writeSiteErrorDocument(w, r, site) {
+			return
+		}
+		writePublicError(w, r, http.StatusNotFound)
+		return
+	}
 	if renderErr != nil {
 		// Missing theme template (the core ships no templates): the
 		// site error document when configured, else a friendly 404.
@@ -399,17 +420,21 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// would otherwise be baked into the shared static page / SSR
 	// cache entry. The SSR cache key already excludes query
 	// strings; the static store gets the same guard.
-	if cacheKey != "" && form.Flash == "" {
+	if cacheKey != "" && form.Flash == "" && !response.Custom() {
 		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
 	}
-	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && r.URL.RawQuery == "" && form.Flash == "" {
+	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && r.URL.RawQuery == "" && form.Flash == "" && !response.Custom() {
 		s.storeStaticRendering(r.Context(), live.Document, html)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if !s.State.DocumentControllers.HasControllers() {
 		w.Header().Set("Cache-Control", "public, max-age=60")
 	}
-	w.WriteHeader(http.StatusOK)
+	// Controller headers last: they win over the defaults above.
+	for key, values := range response.Header() {
+		w.Header()[http.CanonicalHeaderKey(key)] = values
+	}
+	w.WriteHeader(response.StatusCode())
 	_, _ = w.Write([]byte(html))
 }
 
@@ -904,8 +929,22 @@ func (s *SiteRenderer) languageSupport(ctx context.Context, language string) ren
 }
 
 // renderDocumentHTML renders one published document into HTML (the
-// caller writes it and may cache the result).
+// caller writes it and may cache the result). Controller response
+// controls (redirect, 404) are ignored here: previews, form redisplays
+// and error documents always render the page.
 func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site, form *formView) (string, error) {
+	return s.renderDocumentPage(r, document, editables, site, form, nil)
+}
+
+// renderDocumentPage renders a document; with a non-nil response the
+// page controller may replace the page (redirect, 404: the HTML is
+// then empty and the caller answers from the response), set status
+// and headers, or pick another view/layout.
+func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site, form *formView, response *controllersite.Response) (string, error) {
+	honorResponse := response != nil
+	if response == nil {
+		response = controllersite.NewResponse()
+	}
 	// Link values are stored as references; the target's current URL is
 	// looked up here, for this site (rich-text hrefs were resolved on save).
 	resolved, resolveErr := core.ResolveLinkValues(editables, s.State.Documents.ReferenceResolver(r.Context(), site))
@@ -939,7 +978,18 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 	view.SetLayoutAssets(s.layoutAssets(themeSiteKey(site)))
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
-	view.SetLanguageSupport(s.languageSupport(r.Context(), document.Language))
+	languages := s.languageSupport(r.Context(), document.Language)
+	view.SetLanguageSupport(languages)
+	if form != nil {
+		security, _ := s.formSecurity()
+		var guard formview.Security
+		if security != nil {
+			guard = security
+		}
+		form.Configure(siteform.Locale{Language: document.Language, Translate: func(key string) string {
+			return languages.Lookup("messages", key)
+		}}, guard, s.State.Captcha.Widget())
+	}
 	// path()/url() for templates: the URL service resolves ids with
 	// one source for scheme and domain rules; the site context is
 	// the site serving this request.
@@ -1270,6 +1320,8 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 		controllerData, controllerErr := s.State.DocumentControllers.ExecuteResolved(r.Context(), themeSiteKey(site), templateName, document.Controller, controllersite.DocumentRequest{
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: themeSiteKey(site), Query: r.URL.Query(),
+			Document:  s.controllerDocumentInfo(r.Context(), site, templateName, document),
+			Response:  response,
 			Objects:   service.NewPageObjectReader(s.State.Objects, document.Language),
 			Editables: controllerEditables, Bricks: controllerBricks,
 		})
@@ -1277,16 +1329,63 @@ func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Docume
 			return "", controllerErr
 		}
 		data["Controller"] = controllerData
+		if form != nil {
+			form.Attach(response.Forms())
+		}
+		if honorResponse && response.Handled() {
+			return "", nil
+		}
+		if view := response.View(); view != "" {
+			if !controllersite.ValidView(view) {
+				return "", fmt.Errorf("page controller: invalid view %q", view)
+			}
+			page = view
+		}
+		if override := response.Layout(); override != "" {
+			if !controllersite.ValidView(override) {
+				return "", fmt.Errorf("page controller: invalid layout %q", override)
+			}
+			layout = override
+		}
 	}
 	templates, err := s.Themes.Engine(themeSiteKey(site))
 	if err != nil {
 		return "", err
+	}
+	// The page may choose its layout itself ({{ define "extends" }});
+	// a layout fixed by the controller registration or response wins.
+	if layout == "site/layout.html" {
+		if declared := templates.PageLayout(page); declared != "" {
+			layout = declared
+		}
 	}
 	html, err := templates.RenderLayout(layout, page, data)
 	if err != nil {
 		return "", fmt.Errorf("render layout %s: %w", page, err)
 	}
 	return html, nil
+}
+
+// controllerDocumentInfo describes the document for page controllers;
+// properties are loaded only when a controller will run.
+func (s *SiteRenderer) controllerDocumentInfo(ctx context.Context, site *core.Site, templateName string, document *core.Document) controllersite.DocumentInfo {
+	info := controllersite.DocumentInfo{
+		ID: document.ID, Key: document.Key, Path: document.Path, Type: document.Type,
+		Template: templateName, Language: document.Language, Title: document.SeoTitle,
+		Description: document.SeoDescription, NavName: document.NavName,
+		Properties: map[string]string{},
+	}
+	if s.State.ElementExtras == nil || !s.State.DocumentControllers.HasPageController(themeSiteKey(site), templateName, document.Controller) {
+		return info
+	}
+	props, err := s.State.ElementExtras.ListProperties(ctx, core.UserAccess{IsAdmin: true}, "document", document.ID, document.Path)
+	if err != nil {
+		return info
+	}
+	for _, prop := range props {
+		info.Properties[prop.Key] = prop.Data
+	}
+	return info
 }
 
 // publishedDocument is the loaded document with its live editables.

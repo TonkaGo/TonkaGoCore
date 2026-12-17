@@ -7,10 +7,15 @@ package bundle
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/tonkago/tonkago/internal/bundleaccess"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/site"
 )
@@ -33,20 +38,23 @@ const (
 	RightDelete  = "delete"
 )
 
-// Access carries the caller identity of a host call. Non-admin access
-// without workspace grants sees nothing; the host resolves the rights
-// from the roles of the current user.
-type Access struct {
-	UserID            int64
-	IsAdmin           bool
-	GlobalPermissions map[string]bool
-}
+// Access is the caller identity of a host call. It is opaque: a bundle
+// cannot construct one with rights, it receives it from the host:
+//
+//   - AccessFromRequest(r) inside an admin handler (the logged-in
+//     studio user with roles, workspaces and class whitelist),
+//   - UserAccess(ctx, id) for background work on behalf of a user
+//     (e.g. an automation runs with the rights of its owner),
+//   - SystemAccess(reason) for genuine system work (cron imports);
+//     every system write is logged with the reason.
+//
+// The zero value Access{} grants nothing. Methods: UserID, IsAdmin,
+// IsSystem, Reason, Valid, Has(permission).
+type Access = bundleaccess.Access
 
-// Has reports whether a global permission (e.g. "assets.upload") is
-// granted.
-func (a Access) Has(permission string) bool {
-	return a.IsAdmin || a.GlobalPermissions[permission]
-}
+// ErrNoAccess is returned by AccessFromRequest outside an
+// authenticated admin request.
+var ErrNoAccess = errors.New("bundle: no authenticated studio user on this request")
 
 // Object is the public shape of one object.
 type Object struct {
@@ -64,8 +72,11 @@ type ObjectFilter struct {
 	ParentID  *int64
 	Query     string
 	Published *bool
-	Page      int
-	PerPage   int
+	// CreatedSince keeps only objects created after the time (zero =
+	// no limit); the listing is then ordered newest first.
+	CreatedSince time.Time
+	Page         int
+	PerPage      int
 }
 
 // ObjectPage is one page of an object listing.
@@ -102,15 +113,64 @@ type ClassInfo struct {
 
 // Document is the public shape of one document.
 type Document struct {
-	ID        int64
-	Key       string
-	Path      string
-	Type      string
-	Template  string
-	Language  string
-	Published bool
-	SeoTitle  string
-	NavName   string
+	ID             int64
+	ParentID       *int64
+	Key            string
+	Path           string
+	Type           string
+	Template       string
+	Language       string
+	Published      bool
+	SeoTitle       string
+	SeoDescription string
+	NavName        string
+	// LinkTarget is the target of a link document (URL or path).
+	LinkTarget string
+	// TranslationGroupID links the language versions of one page.
+	TranslationGroupID *int64
+	UpdatedAt          time.Time
+}
+
+// DocumentFilter selects the documents of a listing. Every field is
+// optional; the listing is ordered by path and rights-scoped (view).
+type DocumentFilter struct {
+	Type         string // page | snippet | link | folder | email
+	ExcludeTypes []string
+	Language     string
+	Published    *bool
+	PathPrefix   string
+	Query        string // key, path or navigation name
+	UpdatedSince time.Time
+	Page         int
+	PerPage      int // default 50, max 500
+}
+
+// DocumentPage is one page of a document listing.
+type DocumentPage struct {
+	Items   []Document
+	Page    int
+	PerPage int
+	Total   int64
+}
+
+// Language is one installed content language.
+type Language struct {
+	Code      string
+	Name      string
+	IsDefault bool
+	Active    bool
+	Fallbacks []string
+}
+
+// Asset is the public shape of one asset (file or folder).
+type Asset struct {
+	ID       int64
+	Path     string
+	Filename string
+	Type     string // image | video | audio | document | folder | …
+	MimeType string
+	Width    int
+	Height   int
 }
 
 // NewDocument describes a document a bundle creates.
@@ -139,11 +199,24 @@ type CreatedDocument struct {
 	Path string
 }
 
-// Host is the service surface a bundle may use. Reads are
-// rights-scoped with the supplied Access, writes are validated against
-// the class definitions; system-attributed mutations happen when
-// access.UserID is 0.
+// Host is the service surface a bundle may use for core data: every
+// read is rights-scoped with the supplied Access, every write is
+// validated like a studio save (class definitions, editables
+// sanitizing, versions, hooks, search index). Bundles never read or
+// write core tables directly; their own data lives in their own tables
+// through DB (docs/bundles.md).
 type Host interface {
+	// AccessFromRequest returns the access of the studio user of an
+	// admin request (ErrNoAccess outside the admin plugin routes).
+	AccessFromRequest(r *http.Request) (Access, error)
+	// UserAccess resolves the current rights of a user, for background
+	// work on behalf of that user (ErrNoAccess for unknown/disabled).
+	UserAccess(ctx context.Context, userID int64) (Access, error)
+	// SystemAccess is the explicit system identity (admin rights,
+	// writes attributed to no user, each write logged with reason).
+	// Never use it for work a user triggered.
+	SystemAccess(reason string) Access
+
 	// Can reports whether the access may exercise right on the element
 	// kind and path.
 	Can(ctx context.Context, access Access, kind, path, right string) (bool, error)
@@ -169,8 +242,25 @@ type Host interface {
 	UpdateDocumentSettings(ctx context.Context, access Access, id int64, seoTitle, navName string) error
 	DeleteDocument(ctx context.Context, access Access, id int64) error
 
+	// Document reads beyond GetDocument: rights-scoped listing and the
+	// stored editables (working state as the studio shows it).
+	ListDocuments(ctx context.Context, access Access, filter DocumentFilter) (DocumentPage, error)
+	DocumentEditables(ctx context.Context, access Access, id int64) ([]Editable, error)
+
+	// GetAsset returns one asset (nil, nil when it does not exist).
+	GetAsset(ctx context.Context, access Access, id int64) (*Asset, error)
+
+	// Languages lists the installed content languages (default first).
+	Languages(ctx context.Context) ([]Language, error)
+
 	// Classes lists the object classes (key and name).
 	Classes(ctx context.Context) ([]ClassInfo, error)
+
+	// DB is the database handle for the bundle's OWN tables (created by
+	// its migrations, prefixed with the bundle key, e.g. ai_flows). It
+	// shares the core connection pool; core data goes through the
+	// methods above, never through DB.
+	DB() DB
 
 	// SendMail sends a published email document with .Data and explicit
 	// recipients through the configured SMTP transport (logged).
@@ -183,6 +273,14 @@ type Host interface {
 
 	// Jobs returns the current background job list (monitoring).
 	Jobs() []jobs.Job
+}
+
+// DB is the query surface for a bundle's own tables (pgx semantics).
+type DB interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
 // Worker is a long-running background task of a bundle. Start receives
@@ -246,8 +344,10 @@ type PublicRouteProvider interface {
 
 // MigrationProvider is an optional Bundle extension point: a
 // goose-compatible migration FS applied at startup after the core
-// migrations. Versions share the core version space; use high, distinct
-// numbers.
+// migrations. Each bundle has its own version table
+// (goose_bundle_<key>), so versions never collide with the core or
+// with other bundles; start at 0001. Versions a bundle applied before
+// (in the shared core table) are adopted on the first start.
 type MigrationProvider interface {
 	Migrations() fs.FS
 }

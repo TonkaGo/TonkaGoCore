@@ -113,6 +113,14 @@ func (f *fakeSecurityStore) UpdatePasskeyUse(_ context.Context, id []byte, signC
 }
 
 func (f *fakeSecurityStore) DeletePasskey(_ context.Context, userID int64, id []byte) error {
+	kept := f.passkeys[:0]
+	for _, key := range f.passkeys {
+		if key.UserID == userID && string(key.ID) == string(id) {
+			continue
+		}
+		kept = append(kept, key)
+	}
+	f.passkeys = kept
 	return nil
 }
 

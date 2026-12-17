@@ -4,9 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"net/http"
 	"strings"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/tonkago/tonkago/bundle"
+	"github.com/tonkago/tonkago/internal/bundleaccess"
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/service"
@@ -15,22 +20,82 @@ import (
 
 // bundleHost adapts the internal services to the public bundle.Host:
 // rights-scoped reads, validated writes, class lookup and mail sending
-// (ARCHITECTURE.md §Erweiterbarkeit).
+// (ARCHITECTURE.md §Erweiterbarkeit). Each bundle gets its own copy
+// (forBundle) so system writes are logged with the bundle key.
 type bundleHost struct {
+	key       string
 	objects   *service.ObjectService
 	classes   *service.ClassService
 	mails     *service.MailService
 	documents *service.DocumentService
+	assets    *service.AssetService
+	languages *service.LanguageService
+	auth      *service.AuthService
+	pool      *pgxpool.Pool
 	scheduler *jobs.Scheduler
 	jobs      *jobs.Manager
 }
 
+// forBundle returns the host copy bound to one bundle key.
+func (h *bundleHost) forBundle(key string) *bundleHost {
+	copied := *h
+	copied.key = key
+	return &copied
+}
+
+// toCoreAccess maps the opaque bundle access to the core rights (the
+// zero value maps to "no rights"; workspaces and class whitelist ride
+// along, so non-admin users see exactly what the studio shows them).
 func (h *bundleHost) toCoreAccess(access bundle.Access) core.UserAccess {
-	return core.UserAccess{
-		UserID:            access.UserID,
-		IsAdmin:           access.IsAdmin,
-		GlobalPermissions: access.GlobalPermissions,
+	return bundleaccess.Core(access)
+}
+
+// system reports a system write and logs it with bundle and reason.
+func (h *bundleHost) system(access bundle.Access, operation string, id int64) bool {
+	if !access.IsSystem() {
+		return false
 	}
+	slog.Info("bundle system write", "bundle", h.key, "reason", access.Reason(), "operation", operation, "id", id)
+	return true
+}
+
+func (h *bundleHost) AccessFromRequest(r *http.Request) (bundle.Access, error) {
+	if access, ok := bundleaccess.FromRequest(r.Context()); ok {
+		return access, nil
+	}
+	return bundle.Access{}, bundle.ErrNoAccess
+}
+
+func (h *bundleHost) UserAccess(ctx context.Context, userID int64) (bundle.Access, error) {
+	if h.auth == nil || userID <= 0 {
+		return bundle.Access{}, bundle.ErrNoAccess
+	}
+	user, err := h.auth.FindUser(ctx, userID)
+	if err != nil {
+		return bundle.Access{}, err
+	}
+	if user == nil || !user.Active {
+		return bundle.Access{}, bundle.ErrNoAccess
+	}
+	access, err := h.auth.Access(ctx, userID)
+	if err != nil {
+		return bundle.Access{}, err
+	}
+	return bundleaccess.FromUser(access), nil
+}
+
+func (h *bundleHost) SystemAccess(reason string) bundle.Access {
+	if h.key != "" {
+		reason = h.key + ": " + reason
+	}
+	return bundleaccess.System(reason)
+}
+
+func (h *bundleHost) DB() bundle.DB {
+	if h.pool == nil {
+		return nil
+	}
+	return h.pool
 }
 
 func (h *bundleHost) Can(ctx context.Context, access bundle.Access, kind, path, right string) (bool, error) {
@@ -105,6 +170,9 @@ func (h *bundleHost) ListObjects(ctx context.Context, access bundle.Access, filt
 		}
 		return paginateObjects(items, filter.Page, filter.PerPage), nil
 	}
+	if !filter.CreatedSince.IsZero() {
+		return h.listObjectsCreatedSince(ctx, coreAccess, filter)
+	}
 	// Unscoped listing: studio grid semantics (list right at the root,
 	// store-side filters and pagination).
 	page, err := h.objects.GridForStudio(ctx, coreAccess, core.ObjectGridFilter{
@@ -129,6 +197,38 @@ func (h *bundleHost) ListObjects(ctx context.Context, access bundle.Access, filt
 		})
 	}
 	return bundle.ObjectPage{Items: items, Page: page.Page, PerPage: page.PerPage, Total: page.Total}, nil
+}
+
+// listObjectsCreatedSince walks the grid newest first and stops at the
+// first object not newer than the limit.
+func (h *bundleHost) listObjectsCreatedSince(ctx context.Context, coreAccess core.UserAccess, filter bundle.ObjectFilter) (bundle.ObjectPage, error) {
+	items := []bundle.Object{}
+	for gridPage := 1; gridPage <= 100; gridPage++ {
+		page, err := h.objects.GridForStudio(ctx, coreAccess, core.ObjectGridFilter{
+			ClassKey: filter.ClassKey, Query: filter.Query, Published: filter.Published,
+			Order: "created_at desc", Page: gridPage, PerPage: 100,
+		})
+		if err != nil {
+			return bundle.ObjectPage{}, err
+		}
+		for _, summary := range page.Items {
+			if !summary.CreatedAt.After(filter.CreatedSince) {
+				return paginateObjects(items, filter.Page, filter.PerPage), nil
+			}
+			data, err := decodeObjectData(summary.Data)
+			if err != nil {
+				return bundle.ObjectPage{}, err
+			}
+			items = append(items, bundle.Object{
+				ID: summary.ID, Key: summary.Key, Path: summary.Path,
+				ClassKey: summary.ClassKey, Published: summary.Published, Data: data,
+			})
+		}
+		if len(page.Items) < 100 {
+			break
+		}
+	}
+	return paginateObjects(items, filter.Page, filter.PerPage), nil
 }
 
 func (h *bundleHost) GetObject(ctx context.Context, access bundle.Access, id int64) (*bundle.Object, error) {
@@ -159,20 +259,20 @@ func (h *bundleHost) GetObject(ctx context.Context, access bundle.Access, id int
 func (h *bundleHost) CreateObject(ctx context.Context, access bundle.Access, newObject bundle.NewObject) (bundle.CreatedObject, error) {
 	var created core.Object
 	var err error
-	if access.UserID == 0 {
+	if h.system(access, "CreateObject", 0) {
 		created, err = h.objects.CreateSystemObject(ctx, newObject.ParentID, newObject.Key, newObject.ClassKey, newObject.Data, newObject.SortIndex)
 	} else {
-		created, err = h.objects.CreateObject(ctx, h.toCoreAccess(access), access.UserID, newObject.ParentID, newObject.Key, newObject.ClassKey, newObject.Data, newObject.SortIndex)
+		created, err = h.objects.CreateObject(ctx, h.toCoreAccess(access), access.UserID(), newObject.ParentID, newObject.Key, newObject.ClassKey, newObject.Data, newObject.SortIndex)
 	}
 	if err != nil {
 		return bundle.CreatedObject{}, err
 	}
 	if newObject.Published {
-		if access.UserID == 0 {
+		if h.system(access, "PublishObject", created.ID) {
 			if _, err = h.objects.PublishSystemObject(ctx, created.ID); err != nil {
 				return bundle.CreatedObject{}, err
 			}
-		} else if _, err = h.objects.Publish(ctx, h.toCoreAccess(access), access.UserID, created.ID, -1); err != nil {
+		} else if _, err = h.objects.Publish(ctx, h.toCoreAccess(access), access.UserID(), created.ID, -1); err != nil {
 			return bundle.CreatedObject{}, err
 		}
 	}
@@ -180,41 +280,41 @@ func (h *bundleHost) CreateObject(ctx context.Context, access bundle.Access, new
 }
 
 func (h *bundleHost) UpdateObject(ctx context.Context, access bundle.Access, id int64, data map[string]any) error {
-	if access.UserID == 0 {
+	if h.system(access, "UpdateObject", id) {
 		_, err := h.objects.UpdateSystemObject(ctx, id, data)
 		return err
 	}
-	_, err := h.objects.Save(ctx, h.toCoreAccess(access), access.UserID, id, data, -1, nil)
+	_, err := h.objects.Save(ctx, h.toCoreAccess(access), access.UserID(), id, data, -1, nil)
 	return err
 }
 
 func (h *bundleHost) PublishObject(ctx context.Context, access bundle.Access, id int64) error {
-	if access.UserID == 0 {
+	if h.system(access, "PublishObject", id) {
 		_, err := h.objects.PublishSystemObject(ctx, id)
 		return err
 	}
-	_, err := h.objects.Publish(ctx, h.toCoreAccess(access), access.UserID, id, -1)
+	_, err := h.objects.Publish(ctx, h.toCoreAccess(access), access.UserID(), id, -1)
 	return err
 }
 
 func (h *bundleHost) UnpublishObject(ctx context.Context, access bundle.Access, id int64) error {
-	if access.UserID == 0 {
+	if h.system(access, "UnpublishObject", id) {
 		_, err := h.objects.UnpublishSystemObject(ctx, id)
 		return err
 	}
-	_, err := h.objects.Unpublish(ctx, h.toCoreAccess(access), access.UserID, id, -1)
+	_, err := h.objects.Unpublish(ctx, h.toCoreAccess(access), access.UserID(), id, -1)
 	return err
 }
 
 func (h *bundleHost) DeleteObject(ctx context.Context, access bundle.Access, id int64) error {
-	if access.UserID == 0 {
+	if h.system(access, "DeleteObject", id) {
 		return h.objects.DeleteSystemObject(ctx, id)
 	}
 	return h.objects.Delete(ctx, h.toCoreAccess(access), id)
 }
 
 func (h *bundleHost) EnsureFolder(ctx context.Context, access bundle.Access, path string) (int64, error) {
-	if access.UserID != 0 {
+	if !h.system(access, "ensure_folder", 0) {
 		allowed, err := h.Can(ctx, access, bundle.KindObject, "/", bundle.RightCreate)
 		if err != nil {
 			return 0, err
@@ -272,11 +372,129 @@ func (h *bundleHost) GetDocument(ctx context.Context, access bundle.Access, id i
 	if document == nil {
 		return nil, nil
 	}
-	return &bundle.Document{
-		ID: document.ID, Key: document.Key, Path: document.Path, Type: document.Type,
-		Template: document.Template, Language: document.Language, Published: document.Published,
-		SeoTitle: document.SeoTitle, NavName: document.NavName,
-	}, nil
+	out := toBundleDocument(*document)
+	return &out, nil
+}
+
+func toBundleDocument(document core.Document) bundle.Document {
+	return bundle.Document{
+		ID: document.ID, ParentID: document.ParentID, Key: document.Key, Path: document.Path,
+		Type: document.Type, Template: document.Template, Language: document.Language,
+		Published: document.Published, SeoTitle: document.SeoTitle,
+		SeoDescription: document.SeoDescription, NavName: document.NavName,
+		LinkTarget: document.LinkTarget, TranslationGroupID: document.TranslationGroupID,
+		UpdatedAt: document.UpdatedAt,
+	}
+}
+
+func (h *bundleHost) ListDocuments(ctx context.Context, access bundle.Access, filter bundle.DocumentFilter) (bundle.DocumentPage, error) {
+	if h.documents == nil {
+		return bundle.DocumentPage{}, core.ErrNotFound
+	}
+	perPage := filter.PerPage
+	if perPage <= 0 {
+		perPage = 50
+	}
+	if perPage > 500 {
+		perPage = 500
+	}
+	page := filter.Page
+	if page <= 0 {
+		page = 1
+	}
+	excluded := map[string]bool{}
+	for _, kind := range filter.ExcludeTypes {
+		excluded[kind] = true
+	}
+	start := (page - 1) * perPage
+	items := []bundle.Document{}
+	total := 0
+	err := h.documents.EachVisible(ctx, h.toCoreAccess(access), filter.Query, filter.Type, func(document core.Document) bool {
+		switch {
+		case excluded[document.Type]:
+			return true
+		case filter.Language != "" && document.Language != filter.Language:
+			return true
+		case filter.Published != nil && document.Published != *filter.Published:
+			return true
+		case filter.PathPrefix != "" && !strings.HasPrefix(document.Path, filter.PathPrefix):
+			return true
+		case !filter.UpdatedSince.IsZero() && !document.UpdatedAt.After(filter.UpdatedSince):
+			return true
+		}
+		if total >= start && len(items) < perPage {
+			items = append(items, toBundleDocument(document))
+		}
+		total++
+		return true
+	})
+	if err != nil {
+		return bundle.DocumentPage{}, err
+	}
+	return bundle.DocumentPage{Items: items, Page: page, PerPage: perPage, Total: int64(total)}, nil
+}
+
+func (h *bundleHost) DocumentEditables(ctx context.Context, access bundle.Access, id int64) ([]bundle.Editable, error) {
+	if h.documents == nil {
+		return nil, core.ErrNotFound
+	}
+	editables, err := h.documents.Editables(ctx, h.toCoreAccess(access), id)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]bundle.Editable, 0, len(editables))
+	for _, editable := range editables {
+		data := map[string]any{}
+		if len(editable.Data) > 0 {
+			if err := json.Unmarshal(editable.Data, &data); err != nil {
+				// Non-object payloads (legacy scalars) ride along as "value".
+				var value any
+				if json.Unmarshal(editable.Data, &value) == nil {
+					data = map[string]any{"value": value}
+				}
+			}
+		}
+		out = append(out, bundle.Editable{Name: editable.Name, Type: editable.Type, Data: data})
+	}
+	return out, nil
+}
+
+func (h *bundleHost) GetAsset(ctx context.Context, access bundle.Access, id int64) (*bundle.Asset, error) {
+	if h.assets == nil {
+		return nil, core.ErrNotFound
+	}
+	asset, err := h.assets.Get(ctx, h.toCoreAccess(access), id)
+	if err != nil || asset == nil {
+		return nil, err
+	}
+	out := &bundle.Asset{ID: asset.ID, Path: asset.Path, Filename: asset.Filename, Type: asset.Type, MimeType: asset.MimeType}
+	if asset.Width != nil {
+		out.Width = int(*asset.Width)
+	}
+	if asset.Height != nil {
+		out.Height = int(*asset.Height)
+	}
+	return out, nil
+}
+
+func (h *bundleHost) Languages(ctx context.Context) ([]bundle.Language, error) {
+	if h.languages == nil {
+		return nil, core.ErrNotFound
+	}
+	list, err := h.languages.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]bundle.Language, 0, len(list))
+	for _, language := range list {
+		entry := bundle.Language{Code: language.Code, Name: language.Name, IsDefault: language.IsDefault, Active: language.Active, Fallbacks: language.Fallbacks}
+		if language.IsDefault {
+			out = append([]bundle.Language{entry}, out...)
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out, nil
 }
 
 func (h *bundleHost) CreateDocument(ctx context.Context, access bundle.Access, newDocument bundle.NewDocument) (bundle.CreatedDocument, error) {
@@ -290,10 +508,10 @@ func (h *bundleHost) CreateDocument(ctx context.Context, access bundle.Access, n
 	}
 	var created core.Document
 	var err error
-	if access.UserID == 0 {
+	if h.system(access, "CreateDocument", 0) {
 		created, err = h.documents.CreateSystemDocument(ctx, coreDoc)
 	} else {
-		created, err = h.documents.Create(ctx, h.toCoreAccess(access), access.UserID, coreDoc)
+		created, err = h.documents.Create(ctx, h.toCoreAccess(access), access.UserID(), coreDoc)
 	}
 	if err != nil {
 		return bundle.CreatedDocument{}, err
@@ -315,11 +533,11 @@ func (h *bundleHost) SaveDocumentEditables(ctx context.Context, access bundle.Ac
 		return core.ErrNotFound
 	}
 	coreEditables := editableDataJSON(editables)
-	if access.UserID == 0 {
+	if h.system(access, "SaveDocumentEditables", id) {
 		_, err := h.documents.SaveSystemEditables(ctx, id, coreEditables)
 		return err
 	}
-	_, err := h.documents.SaveEditables(ctx, h.toCoreAccess(access), access.UserID, id, coreEditables)
+	_, err := h.documents.SaveEditables(ctx, h.toCoreAccess(access), access.UserID(), id, coreEditables)
 	return err
 }
 
@@ -328,11 +546,11 @@ func (h *bundleHost) PublishDocument(ctx context.Context, access bundle.Access, 
 		return core.ErrNotFound
 	}
 	coreEditables := editableDataJSON(editables)
-	if access.UserID == 0 {
+	if h.system(access, "PublishDocument", id) {
 		_, err := h.documents.PublishSystemDocument(ctx, id, coreEditables)
 		return err
 	}
-	_, err := h.documents.Publish(ctx, h.toCoreAccess(access), access.UserID, id, coreEditables)
+	_, err := h.documents.Publish(ctx, h.toCoreAccess(access), access.UserID(), id, coreEditables)
 	return err
 }
 
@@ -340,11 +558,11 @@ func (h *bundleHost) UnpublishDocument(ctx context.Context, access bundle.Access
 	if h.documents == nil {
 		return core.ErrNotFound
 	}
-	if access.UserID == 0 {
+	if h.system(access, "UnpublishDocument", id) {
 		_, err := h.documents.UnpublishSystemDocument(ctx, id)
 		return err
 	}
-	_, err := h.documents.Unpublish(ctx, h.toCoreAccess(access), access.UserID, id)
+	_, err := h.documents.Unpublish(ctx, h.toCoreAccess(access), access.UserID(), id)
 	return err
 }
 
@@ -353,7 +571,7 @@ func (h *bundleHost) UpdateDocumentSettings(ctx context.Context, access bundle.A
 		return core.ErrNotFound
 	}
 	settings := core.Document{SeoTitle: seoTitle, NavName: navName}
-	if access.UserID == 0 {
+	if h.system(access, "UpdateDocumentSettings", id) {
 		_, err := h.documents.UpdateSystemDocumentSettings(ctx, id, settings)
 		return err
 	}
@@ -365,7 +583,7 @@ func (h *bundleHost) DeleteDocument(ctx context.Context, access bundle.Access, i
 	if h.documents == nil {
 		return core.ErrNotFound
 	}
-	if access.UserID == 0 {
+	if h.system(access, "DeleteDocument", id) {
 		return h.documents.DeleteSystemDocument(ctx, id)
 	}
 	return h.documents.Delete(ctx, h.toCoreAccess(access), id)
