@@ -33,7 +33,7 @@ type CreateRedirectParams struct {
 }
 
 // Redirects: CRUD for the admin API, the public lookup engine and the
-// CSV import/export (Pimcore-style: types, priority, regex,
+// CSV import/export (types, priority, regex,
 // passthrough, active flag, expiry).
 func (q *Queries) CreateRedirect(ctx context.Context, arg CreateRedirectParams) (Redirect, error) {
 	row := q.db.QueryRow(ctx, createRedirect,

@@ -1,6 +1,6 @@
 package web
 
-// Redirect matching for the public router (Pimcore parity): exact
+// Redirect matching for the public router: exact
 // matches beat regex matches, higher priority wins, then the older
 // entry. Source types: "path" matches the request path, "uri" and
 // "auto" match the whole request URI (path + query).
@@ -44,7 +44,7 @@ func compileRedirectRegex(pattern string) *regexp.Regexp {
 // the request and returns the winning entry (nil when nothing
 // matches or the lookup fails — the router then falls through to
 // normal document routing). Regex captures expand into the target
-// ($1…$9, like Pimcore).
+// ($1…$9).
 func (s *SiteRenderer) resolveRedirect(r *http.Request, siteID *int64, requestPath string) *store.Redirect {
 	if s.State.Redirects == nil {
 		return nil

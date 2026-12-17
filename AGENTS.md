@@ -158,7 +158,7 @@ Nächstes kommt, welche Entscheidungen gelten.
   gekürzte lange Namen), Controller-Liste mit „Auswahl löschen“
   (Standard) zuoberst und allen Site-Keys als volle Namen, Vorlage
   zeigt die vollen Template-Pfade; die Controller-Auswahl bleibt
-  beim Template-Wechsel erhalten. Der Pimcore-Abschnitt
+  beim Template-Wechsel erhalten. Der Abschnitt
   „Statischer Seitengenerator“ ist nicht Teil dieser Scheibe
   (eigene Funktion, bei Bedarf als Folgescheibe).
 - **Dokument-Controller wie im Referenzprojekt (diese Sitzung):**
