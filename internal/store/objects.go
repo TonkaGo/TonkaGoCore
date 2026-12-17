@@ -895,6 +895,11 @@ func migrateClassData(ctx context.Context, queries *sqlc.Queries, classID int64,
 				ClassID:   &classID,
 				FieldName: operation.From,
 			})
+		case "escape_html":
+			_, err = queries.MigrateEscapeHTMLObjectField(ctx, sqlc.MigrateEscapeHTMLObjectFieldParams{
+				ClassID:   &classID,
+				FieldName: operation.From,
+			})
 		case "drop":
 			_, err = queries.MigrateDropObjectField(ctx, sqlc.MigrateDropObjectFieldParams{
 				ClassID: &classID,

@@ -95,9 +95,100 @@ func allowedStyle(value string) string {
 	return ""
 }
 
+const (
+	// maxInput bounds one rich-text value.
+	maxInput = 4 << 20
+	// maxReconstruction bounds the work of the HTML5 tree builder,
+	// which clones every open formatting element for each later
+	// block: a few hundred <b id=n> followed by many <p> would
+	// otherwise grow into millions of nodes from a small input.
+	maxReconstruction = 2_000_000
+)
+
+// formattingTags are the elements the HTML5 parser keeps in its list of
+// active formatting elements (and reconstructs).
+var formattingTags = map[string]bool{
+	"a": true, "b": true, "big": true, "code": true, "em": true, "font": true, "i": true,
+	"nobr": true, "s": true, "small": true, "strike": true, "strong": true, "tt": true, "u": true,
+}
+
+// expansionTooLarge estimates in one linear pass how many nodes parsing
+// would create through formatting reconstruction.
+func expansionTooLarge(raw string) bool {
+	if len(raw) > maxInput {
+		return true
+	}
+	tokenizer := html.NewTokenizer(strings.NewReader(raw))
+	open, cost := 0, 0
+	for {
+		switch tokenizer.Next() {
+		case html.ErrorToken:
+			return false
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, _ := tokenizer.TagName()
+			if formattingTags[strings.ToLower(string(name))] {
+				open++
+			}
+			cost += open + 1
+		case html.EndTagToken:
+			name, _ := tokenizer.TagName()
+			if formattingTags[strings.ToLower(string(name))] && open > 0 {
+				open--
+			}
+		case html.TextToken:
+			cost += open + 1
+		}
+		if cost > maxReconstruction {
+			return true
+		}
+	}
+}
+
+// textOnly returns the escaped text of raw without any markup: the safe
+// result for input whose parse would be too expensive.
+func textOnly(raw string) string {
+	tokenizer := html.NewTokenizer(strings.NewReader(raw))
+	var out bytes.Buffer
+	skip := ""
+	for {
+		switch tokenizer.Next() {
+		case html.ErrorToken:
+			return out.String()
+		case html.StartTagToken:
+			name, _ := tokenizer.TagName()
+			if tag := strings.ToLower(string(name)); skip == "" && droppedWithContent(tag) {
+				skip = tag
+			}
+		case html.EndTagToken:
+			name, _ := tokenizer.TagName()
+			if strings.ToLower(string(name)) == skip {
+				skip = ""
+			}
+		case html.TextToken:
+			if skip == "" {
+				out.WriteString(html.EscapeString(string(tokenizer.Text())))
+			}
+		}
+	}
+}
+
+// droppedWithContent names the elements that disappear together with
+// everything inside them (script text must never surface).
+func droppedWithContent(tag string) bool {
+	switch tag {
+	case "script", "style", "iframe", "object", "embed", "noscript", "template", "textarea", "title", "xmp", "noembed", "noframes":
+		return true
+	default:
+		return false
+	}
+}
+
 // Sanitize parses raw HTML and returns the allowlisted rendering. The
 // output never contains script/style/event-handler content.
 func Sanitize(raw string) string {
+	if expansionTooLarge(raw) {
+		return textOnly(raw)
+	}
 	fragment, err := html.ParseFragment(strings.NewReader(raw), &html.Node{
 		Type: html.ElementNode, Data: "div", DataAtom: atom.Div,
 	})

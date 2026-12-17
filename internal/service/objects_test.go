@@ -815,6 +815,43 @@ func TestLocalizedSelectToMultiselectMigrationPreservesEachLanguage(t *testing.T
 	}
 }
 
+func TestTextToWysiwygMigrationEscapesStoredMarkup(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "EscapeText", `{
+		"fields": [
+			{"name": "plain", "type": "textarea"},
+			{"name": "local", "type": "textarea", "localized": true}
+		]
+	}`)
+	object := mustCreateObject(t, f, "escape", "EscapeText",
+		`{"plain": "<script>a&b</script>", "local": {"de": "<b>\"x\"</b>", "en": "it's"}}`)
+	definition := json.RawMessage(`{
+		"fields": [
+			{"name": "plain", "type": "wysiwyg"},
+			{"name": "local", "type": "wysiwyg", "localized": true}
+		]
+	}`)
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, definition, false); err != nil {
+		t.Fatalf("update class field type: %v", err)
+	}
+	current, err := f.objects.Get(ctx, adminAccess(), object.ID)
+	if err != nil {
+		t.Fatalf("get migrated object: %v", err)
+	}
+	var data map[string]any
+	if err := json.Unmarshal(current.Data, &data); err != nil {
+		t.Fatalf("decode object data: %v", err)
+	}
+	if got := data["plain"]; got != "&lt;script&gt;a&amp;b&lt;/script&gt;" {
+		t.Fatalf("plain = %#v", got)
+	}
+	want := map[string]any{"de": "&lt;b&gt;&quot;x&quot;&lt;/b&gt;", "en": "it&#39;s"}
+	if got := data["local"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("local = %#v, want %#v", got, want)
+	}
+}
+
 func TestDeleteObjectRemovesVersions(t *testing.T) {
 	f := newFixtures(t)
 	ctx := t.Context()

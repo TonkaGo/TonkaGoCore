@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"regexp"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -131,10 +132,15 @@ func (s *LanguageService) Delete(ctx context.Context, access core.UserAccess, co
 
 // validateLanguage checks the shape; Create and Update run the
 // fallback/mandatory rules against the stored set afterwards.
+// languageCodePattern allows language tags such as de, de_at or zh-hant.
+// Dots and slashes are refused: the code is a URL path segment in the
+// studio and in routes.
+var languageCodePattern = regexp.MustCompile(`^[a-z]{2,3}([_-][a-z0-9]{1,8})*$`)
+
 func validateLanguage(language core.Language) error {
 	fields := map[string][]string{}
 	code := strings.TrimSpace(language.Code)
-	if len(code) < 2 || len(code) > 10 || code != strings.ToLower(code) {
+	if len(code) < 2 || len(code) > 10 || !languageCodePattern.MatchString(code) {
 		fields["code"] = []string{"invalid"}
 	}
 	if strings.TrimSpace(language.Name) == "" {

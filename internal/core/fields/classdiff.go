@@ -138,7 +138,7 @@ func localizationChange(old, new FieldDefinition) FieldChange {
 
 // MigrationOperation is one data migration instruction for the store.
 type MigrationOperation struct {
-	Kind string // rename | wrap | drop | localize | unlocalize
+	Kind string // rename | wrap | escape_html | drop | localize | unlocalize
 	From string
 	To   string
 }
@@ -158,6 +158,13 @@ func BuildMigrationOperations(changes []FieldChange) []MigrationOperation {
 		case ChangeRenamed:
 			operations = append(operations, MigrationOperation{Kind: "rename", From: change.OldName, To: change.NewName})
 		case ChangeTypeChanged:
+			// Plain text becoming rich text must not turn into markup:
+			// a stored "<script>" would reach the editor and the page
+			// as trusted HTML. The values are HTML-escaped instead.
+			if change.Migratable && FieldType(change.NewType) == FieldWysiwyg && FieldType(change.OldType) != FieldWysiwyg {
+				operations = append(operations, MigrationOperation{Kind: "escape_html", From: change.NewName})
+				continue
+			}
 			if change.Migratable {
 				kind := "wrap"
 				if change.Localized {

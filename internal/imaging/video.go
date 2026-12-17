@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // VideoTranscodeOptions describes one transcoded rendition of a video
@@ -37,8 +38,20 @@ func FFmpegAvailable() bool {
 	return err == nil
 }
 
+// Bounds for the external video tools: an uploaded file must not keep
+// ffmpeg busy (or writing) without end.
+const (
+	videoProbeTimeout     = 30 * time.Second
+	videoFrameTimeout     = 2 * time.Minute
+	videoTranscodeTimeout = 30 * time.Minute
+	videoThreads          = "2"
+	videoMaxOutputBytes   = "4294967296" // 4 GiB per rendition
+)
+
 // ProbeVideo returns the source dimensions via ffprobe.
 func ProbeVideo(ctx context.Context, inputPath string) (VideoInfo, error) {
+	ctx, cancel := context.WithTimeout(ctx, videoProbeTimeout)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error",
 		"-select_streams", "v:0",
 		"-show_entries", "stream=width,height",
@@ -61,6 +74,8 @@ func ProbeVideo(ctx context.Context, inputPath string) (VideoInfo, error) {
 
 // ProbeDuration returns the playing time of a video in seconds (ffprobe).
 func ProbeDuration(ctx context.Context, inputPath string) (float64, error) {
+	ctx, cancel := context.WithTimeout(ctx, videoProbeTimeout)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error",
 		"-show_entries", "format=duration",
 		"-of", "csv=p=0", inputPath)
@@ -81,11 +96,15 @@ func ExtractVideoFrame(ctx context.Context, inputPath string, frameTime float64)
 	if frameTime < 0 {
 		frameTime = 0
 	}
+	ctx, cancel := context.WithTimeout(ctx, videoFrameTimeout)
+	defer cancel()
 	var buf bytes.Buffer
 	args := []string{
+		"-threads", videoThreads,
 		"-ss", strconv.FormatFloat(frameTime, 'f', 3, 64),
 		"-i", inputPath,
 		"-vframes", "1",
+		"-fs", "67108864", // one JPEG frame: 64 MiB is plenty
 		"-f", "image2pipe",
 		"-vcodec", "mjpeg",
 		"-q:v", "2",
@@ -164,9 +183,14 @@ func TranscodeVideo(ctx context.Context, inputPath, outputPath string, opts Vide
 
 	// Faststart only applies to MP4 (progressive streaming).
 	faststart := opts.Format == "mp4"
+	ctx, cancel := context.WithTimeout(ctx, videoTranscodeTimeout)
+	defer cancel()
 	args := []string{
+		"-threads", videoThreads,
 		"-i", inputPath,
 		"-vf", vf,
+		"-threads", videoThreads,
+		"-fs", videoMaxOutputBytes,
 		"-c:v", videoCodec(opts.Format),
 		"-crf", strconv.Itoa(crf),
 		"-preset", "medium",

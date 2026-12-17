@@ -54,7 +54,13 @@ func decodeEditableJSON(raw []byte) map[string]any {
 // marker so the studio can attach an input.
 func (v *DocumentView) renderTyped(kind, name string, options []Options, extra ...string) template.HTML {
 	data := v.stored(name)
-	_, stored := v.editables[name]
+	editable, stored := v.editables[name]
+	if stored && !sameEditableType(editable.Type, kind) {
+		// The save-time reference checks depend on the stored type: a
+		// row saved as "input" carrying {object_id} must not resolve
+		// when the template places a renderlet under that name.
+		stored, data = false, map[string]any{}
+	}
 	if !stored && !v.editmode {
 		return ""
 	}
@@ -287,7 +293,9 @@ func (v *DocumentView) referencesFromData(data map[string]any, multiple bool) []
 // relationRefs resolves the targets of a relation(s) editable by name.
 func (v *DocumentView) relationRefs(name string) ([]TemplateReference, error) {
 	editable, ok := v.editables[name]
-	if !ok {
+	// Only rows saved as relations (or untyped rows, checked by shape)
+	// had their targets authorized.
+	if !ok || (editable.Type != "" && editable.Type != "core/relation" && editable.Type != "core/relations") {
 		return nil, nil
 	}
 	data := decodeEditableJSON(editable.Data)
@@ -341,6 +349,20 @@ func (b *BrickDocumentView) relationRef(name string) (*TemplateReference, error)
 		return nil, err
 	}
 	return &refs[0], nil
+}
+
+// sameEditableType compares a stored editable type with the kind the
+// template places ("Input" ≙ "input", "core/select" ≙ "select"). Rows
+// without a type (version snapshots, brick-scoped views) were checked
+// by their data shape on save and match any kind.
+func sameEditableType(stored, kind string) bool {
+	if strings.TrimSpace(stored) == "" {
+		return true
+	}
+	normalize := func(value string) string {
+		return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(value)), "core/")
+	}
+	return normalize(stored) == normalize(typeOf(kind))
 }
 
 // typeOf maps the template call to the registry type key.

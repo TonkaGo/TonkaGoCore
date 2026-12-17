@@ -11,6 +11,7 @@ import (
 	"github.com/tonkago/tonkago/internal/bundleaccess"
 	"log/slog"
 	"net/http"
+	"path"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/tonkago/tonkago/internal/httpsec"
@@ -51,6 +52,10 @@ type PluginRegistration struct {
 	// IntegrationProvider) instead of delegating to the bundle
 	// handler — bundle code never supplies this text.
 	IntegrationJS string `json:"-"`
+	// RichTextEndpoints are the declared WYSIWYG action endpoints
+	// (relative to the plugin prefix). Their JSON "text" answer is
+	// sanitized by the host before it reaches the studio editor.
+	RichTextEndpoints []string `json:"-"`
 }
 
 // Session keys used by the handlers.
@@ -122,7 +127,16 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 			// The bundle reads the caller through host.AccessFromRequest:
 			// the resolved rights of this session user, never a
 			// self-declared identity.
-			plugin.Handler.ServeHTTP(w, r.WithContext(bundleaccess.WithRequest(r.Context(), bundleaccess.FromUser(access))))
+			bundleRequest := r.WithContext(bundleaccess.WithRequest(r.Context(), bundleaccess.FromUser(access)))
+			for _, endpoint := range plugin.RichTextEndpoints {
+				// Cleaned comparison: //x, /x/ or /./x must not slip past
+				// the sanitizer to a bundle router that normalizes them.
+				if path.Clean(r.URL.Path) == path.Clean(prefix+endpoint) {
+					serveSanitizedRichTextAction(w, bundleRequest, plugin.Handler)
+					return
+				}
+			}
+			plugin.Handler.ServeHTTP(w, bundleRequest)
 		})
 		mux.Handle(prefix, protected)
 		mux.Handle(prefix+"/*", protected)
