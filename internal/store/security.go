@@ -171,11 +171,15 @@ func (r *Security) IncChallengeAttempts(ctx context.Context, id int64) (int64, e
 	return int64(attempts), nil
 }
 
-// DeleteChallenge removes one challenge.
+// DeleteChallenge removes one challenge; ErrNotFound when it was already
+// gone (another request consumed the code first).
 func (r *Security) DeleteChallenge(ctx context.Context, id int64) error {
-	_, err := r.queries.DeleteLoginChallenge(ctx, id)
+	rows, err := r.queries.DeleteLoginChallenge(ctx, id)
 	if err != nil {
 		return mapError(err)
+	}
+	if rows == 0 {
+		return core.ErrNotFound
 	}
 	return nil
 }

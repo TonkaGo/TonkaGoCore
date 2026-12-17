@@ -49,7 +49,7 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 // or rename re-paths: the rename right on each, so path-specific
 // restrictions deeper in the tree cannot be shed by moving the parent.
 func (s *ObjectService) requireSubtreeRename(ctx context.Context, access core.UserAccess, root core.Object) error {
-	if root.Type != core.ObjectTypeFolder || access.IsAdmin {
+	if root.Type != core.ObjectTypeFolder {
 		return nil
 	}
 	subtree, err := s.objectSubtree(ctx, root)
@@ -57,6 +57,13 @@ func (s *ObjectService) requireSubtreeRename(ctx context.Context, access core.Us
 		return err
 	}
 	for _, node := range subtree {
+		// A locked descendant would change its path with the folder.
+		if node.ID != root.ID && node.Locked {
+			return fmt.Errorf("%w: Objekt ist gesperrt: %s", core.ErrConflict, node.Path)
+		}
+		if access.IsAdmin {
+			continue
+		}
 		if err := requireRight(access, core.ElementObject, node.Path, core.RightRename); err != nil {
 			return err
 		}
@@ -270,6 +277,13 @@ func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, a
 	for i := range subtree {
 		if err := requireRight(access, core.ElementObject, subtree[i].Path, core.RightDelete); err != nil {
 			return err
+		}
+	}
+	// Locked objects are write-protected like locked assets: neither
+	// they nor a folder holding one can be deleted.
+	for i := range subtree {
+		if subtree[i].Locked {
+			return fmt.Errorf("%w: Objekt ist gesperrt: %s", core.ErrConflict, subtree[i].Path)
 		}
 	}
 	for i := range subtree {

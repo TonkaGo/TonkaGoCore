@@ -162,7 +162,9 @@ func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAcces
 				results = append(results, result)
 				continue
 			}
-			if existing == nil {
+			// An object outside the caller's view rights looks like a
+			// missing one: neither its key nor its class may leak.
+			if existing == nil || !access.Allows(core.ElementObject, existing.Path, core.RightView) {
 				result.Error = "Objekt nicht gefunden"
 				results = append(results, result)
 				continue
@@ -208,7 +210,7 @@ func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAcces
 				results = append(results, result)
 				continue
 			}
-			if parent == nil {
+			if parent == nil || !access.Allows(core.ElementObject, parent.Path, core.RightView) {
 				result.Error = fmt.Sprintf("Elternpfad %s nicht gefunden", row.ParentPath)
 				results = append(results, result)
 				continue

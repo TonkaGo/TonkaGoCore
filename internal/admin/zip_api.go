@@ -35,9 +35,10 @@ func zipDir(dataDir string) string {
 	return filepath.Join(dataDir, "cache", "zips")
 }
 
-// zipFilePath is the on-disk path of one finished zip.
-func zipFilePath(dataDir, zipID string) string {
-	return filepath.Join(zipDir(dataDir), zipID+".zip")
+// zipFilePath is the on-disk path of one finished zip. The owner's user
+// id is part of the name: only the user who built it can download it.
+func zipFilePath(dataDir string, userID int64, zipID string) string {
+	return filepath.Join(zipDir(dataDir), fmt.Sprintf("%d-%s.zip", userID, zipID))
 }
 
 // sweepStaleZips removes zip archives past the download window.
@@ -130,7 +131,7 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 		}
 		jobID, err := state.Jobs.StartOwned(userID, "Zip-Download erstellen", func(ctx context.Context, report jobs.Reporter) error {
 			defer activeZipBuilds.Delete(userID)
-			zipErr := buildAssetsZip(ctx, state, access, body.FolderID, body.IDs, zipID, report)
+			zipErr := buildAssetsZip(ctx, state, access, body.FolderID, body.IDs, zipFilePath(state.Config.DataDir, userID, zipID), report)
 			if state.Notifications != nil {
 				title := "Zip-Download fertig"
 				message := "Download steht 30 Minuten bereit."
@@ -153,7 +154,7 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 
 // buildAssetsZip collects the selection and writes the zip into the
 // cache (tag zips, TTL 30 min).
-func buildAssetsZip(ctx context.Context, state *service.AppState, access core.UserAccess, folderID *int64, ids []int64, zipID string, report jobs.Reporter) error {
+func buildAssetsZip(ctx context.Context, state *service.AppState, access core.UserAccess, folderID *int64, ids []int64, targetPath string, report jobs.Reporter) error {
 	report(10, "Auswahl lesen")
 	var selection []core.Asset
 	if folderID != nil {
@@ -235,7 +236,6 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 	}
 
 	report(90, "Ablage")
-	targetPath := zipFilePath(state.Config.DataDir, zipID)
 	_ = os.Remove(targetPath)
 	if err := os.Rename(tmpFile.Name(), targetPath); err != nil {
 		return fmt.Errorf("zip store: %w", err)
@@ -259,7 +259,8 @@ func filepathBase(path string) string {
 // apiZipDownload streams the finished zip from the cache.
 func apiZipDownload(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, ok := apiUser(state, w, r); !ok {
+		userID, _, ok := apiUser(state, w, r)
+		if !ok {
 			return
 		}
 		zipID := chi.URLParam(r, "zipId")
@@ -269,7 +270,7 @@ func apiZipDownload(state *service.AppState) http.HandlerFunc {
 		}
 		// Stream from disk: the archive may be up to 1 GiB and
 		// must not be loaded into memory here either.
-		file, err := os.Open(zipFilePath(state.Config.DataDir, zipID))
+		file, err := os.Open(zipFilePath(state.Config.DataDir, userID, zipID))
 		if err != nil {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Zip nicht gefunden (Job läuft noch?).", nil)
 			return
