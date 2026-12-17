@@ -1780,3 +1780,11 @@ studio;assets.versions;Versions
 studio;assets.storage_total;Total storage
 studio;assets.storage_columns;Storage columns
 studio;assets.storage_hint;Total = all versions, video renditions and thumbnails; for folders the sum of every file inside
+studio;grid.columns;Columns
+studio;grid.columns_title;Customize columns
+studio;grid.columns_hint;Choose the columns of this table and their order. The selection is saved in your profile.
+studio;grid.columns_reset;Default
+studio;grid.columns_required;always visible
+studio;grid.move_up;Move up
+studio;grid.move_down;Move down
+studio;assets.col_preview;Preview

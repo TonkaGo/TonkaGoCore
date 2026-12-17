@@ -1780,3 +1780,11 @@ studio;assets.versions;Versionen
 studio;assets.storage_total;Speicher gesamt
 studio;assets.storage_columns;Speicher-Spalten
 studio;assets.storage_hint;Gesamt = alle Versionen, Video-Renditions und Thumbnails; bei Ordnern die Summe aller Dateien darin
+studio;grid.columns;Spalten
+studio;grid.columns_title;Spalten anpassen
+studio;grid.columns_hint;Wähle die Spalten dieser Tabelle und ihre Reihenfolge. Die Auswahl wird in deinem Profil gespeichert.
+studio;grid.columns_reset;Standard
+studio;grid.columns_required;immer sichtbar
+studio;grid.move_up;Nach oben
+studio;grid.move_down;Nach unten
+studio;assets.col_preview;Vorschau
