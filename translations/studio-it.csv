@@ -504,15 +504,20 @@ studio;link.title;Titolo
 studio;login.back;Torna all'accesso
 studio;login.email_code;Codice e-mail
 studio;login.failed;Accesso non riuscito.
+studio;login.language;Lingua
 studio;login.loading;Caricamento …
 studio;login.logout_csrf_missing;Impossibile disconnettersi: token CSRF mancante.
+studio;login.or;oppure
 studio;login.password;Password
+studio;login.security_key_hint;FIDO2 · WebAuthn
+studio;login.sso_hint;OpenID Connect
 studio;login.submit;Accedi
 studio;login.submitting;Accesso …
 studio;login.two_factor_hint;Secondo fattore richiesto. Inserisci il codice ricevuto via e-mail o usa la tua passkey.
 studio;login.username;Nome utente
 studio;login.verify;Verifica
 studio;login.with_passkey;Accedi con passkey
+studio;login.with_security_key;Passkey o chiave di sicurezza
 studio;login.with_sso;Accedi con SSO
 studio;notifications.mark_read;Segna come letto
 studio;notifications.none;Nessuna voce.

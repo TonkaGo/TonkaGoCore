@@ -504,15 +504,20 @@ studio;link.title;Titre
 studio;login.back;Retour à la connexion
 studio;login.email_code;Code e-mail
 studio;login.failed;Échec de la connexion.
+studio;login.language;Langue
 studio;login.loading;Chargement …
 studio;login.logout_csrf_missing;Impossible de se déconnecter : jeton CSRF manquant.
+studio;login.or;ou
 studio;login.password;Mot de passe
+studio;login.security_key_hint;FIDO2 · WebAuthn
+studio;login.sso_hint;OpenID Connect
 studio;login.submit;Se connecter
 studio;login.submitting;Connexion …
 studio;login.two_factor_hint;Deuxième facteur requis. Saisissez le code reçu par e-mail ou utilisez votre passkey.
 studio;login.username;Nom d'utilisateur
 studio;login.verify;Vérifier
 studio;login.with_passkey;Se connecter avec la passkey
+studio;login.with_security_key;Passkey ou clé de sécurité
 studio;login.with_sso;Se connecter avec le SSO
 studio;notifications.mark_read;Marquer comme lu
 studio;notifications.none;Aucune entrée.

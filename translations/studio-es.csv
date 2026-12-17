@@ -504,15 +504,20 @@ studio;link.title;Título
 studio;login.back;Volver al inicio de sesión
 studio;login.email_code;Código de correo
 studio;login.failed;Error al iniciar sesión.
+studio;login.language;Idioma
 studio;login.loading;Cargando …
 studio;login.logout_csrf_missing;No se puede cerrar sesión: falta el token CSRF.
+studio;login.or;o
 studio;login.password;Contraseña
+studio;login.security_key_hint;FIDO2 · WebAuthn
+studio;login.sso_hint;OpenID Connect
 studio;login.submit;Iniciar sesión
 studio;login.submitting;Iniciando sesión …
 studio;login.two_factor_hint;Se requiere un segundo factor. Ingresa el código de tu correo o usa tu passkey.
 studio;login.username;Nombre de usuario
 studio;login.verify;Verificar
 studio;login.with_passkey;Iniciar sesión con passkey
+studio;login.with_security_key;Passkey o llave de seguridad
 studio;login.with_sso;Iniciar sesión con SSO
 studio;notifications.mark_read;Marcar como leído
 studio;notifications.none;No hay entradas.
