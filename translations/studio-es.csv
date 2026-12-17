@@ -1731,3 +1731,11 @@ studio;assets.versions;Versiones
 studio;assets.storage_total;Almacenamiento total
 studio;assets.storage_columns;Columnas de almacenamiento
 studio;assets.storage_hint;Total = todas las versiones, renditions de vídeo y miniaturas; en carpetas, la suma de todos los archivos
+studio;grid.columns;Columnas
+studio;grid.columns_title;Personalizar columnas
+studio;grid.columns_hint;Elige las columnas de esta tabla y su orden. La selección se guarda en tu perfil.
+studio;grid.columns_reset;Predeterminado
+studio;grid.columns_required;siempre visible
+studio;grid.move_up;Subir
+studio;grid.move_down;Bajar
+studio;assets.col_preview;Vista previa

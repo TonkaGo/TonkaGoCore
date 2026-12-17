@@ -783,6 +783,7 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 	state.Redirects = store.NewRedirects(queries)
 	state.WebsiteSettings = service.NewWebsiteSettingsService(store.NewWebsiteSettings(queries))
 	state.WebsiteSettings.SetLanguageCheck(languages.IsActive)
+	state.GridPrefs = service.NewGridPrefsService(store.NewUserGridPrefs(queries))
 	// URL building (path()/url() template equivalents, sitemap,
 	// cross-site redirects): one source for scheme and domain rules.
 	state.URLs = service.NewURLService(

@@ -283,6 +283,7 @@ func registerRedirectRoutes(api chi.Router, state *service.AppState) {
 	api.Post("/redirects/cleanup", apiWithCSRF(state, apiCleanupRedirects(state)))
 	registerSchemaIORoutes(api, state)
 	registerWebsiteSettingRoutes(api, state)
+	registerGridPrefRoutes(api, state)
 }
 
 // redirectCSVHeader lists the export columns.
