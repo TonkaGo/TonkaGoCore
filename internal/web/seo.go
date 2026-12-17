@@ -31,6 +31,15 @@ func (s *SiteRenderer) configureSeo(r *http.Request, view *render.DocumentView, 
 			info.ImageURL = s.State.URLs.ForSite(site, publicAssetURL(strconv.FormatInt(*document.OgImageAssetID, 10), ""), true)
 		}
 	}
+	// Canonical, og:url and og:image must be absolute. Without a site domain
+	// the URL service answers relative paths; the Host header is no
+	// substitute (static pages are cached), so those tags stay out.
+	if !strings.HasPrefix(info.URL, "http") {
+		info.URL = ""
+	}
+	if !strings.HasPrefix(info.ImageURL, "http") {
+		info.ImageURL = ""
+	}
 	info.Page = core.HeadPage{DocumentID: document.ID, Path: document.Path, URL: info.URL, Language: document.Language, SiteKey: themeSiteKey(site)}
 	view.SetSeo(info)
 	view.SetHeadContributors(s.State.HeadContributors)
