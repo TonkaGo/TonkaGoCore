@@ -266,6 +266,9 @@ func (r *Documents) MoveDocument(ctx context.Context, id int64, parentID *int64,
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
+	if err := lockMove(ctx, tx, "documents", id, parentID, newPath, oldPath); err != nil {
+		return err
+	}
 
 	if _, err := queries.MoveDocument(ctx, sqlc.MoveDocumentParams{
 		ID:       id,

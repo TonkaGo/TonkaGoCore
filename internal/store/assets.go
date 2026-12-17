@@ -316,6 +316,9 @@ func (r *Assets) MoveAsset(ctx context.Context, id int64, parentID *int64, newPa
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
+	if err := lockMove(ctx, tx, "assets", id, parentID, newPath, oldPath); err != nil {
+		return err
+	}
 
 	if _, err := queries.MoveAsset(ctx, sqlc.MoveAssetParams{
 		ID:       id,

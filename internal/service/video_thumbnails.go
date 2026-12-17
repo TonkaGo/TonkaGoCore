@@ -379,7 +379,23 @@ func (s *VideoThumbnailService) enqueueAuto(ctx context.Context, access core.Use
 	if err != nil || config == nil {
 		return
 	}
-	for _, spec := range specsFor(*config) {
+	specs := specsFor(*config)
+	if variant >= 0 {
+		// One variant only: it must exist in the config (like
+		// EnqueueOne), and only that spec is marked queued — the
+		// started job renders just this one.
+		var selected []renditionSpec
+		for _, spec := range specs {
+			if spec.variant == variant {
+				selected = append(selected, spec)
+			}
+		}
+		if len(selected) == 0 {
+			return
+		}
+		specs = selected
+	}
+	for _, spec := range specs {
 		// Never reset a finished rendition: UpsertRendition replaces
 		// the whole row, so a done variant would lose its payload.
 		// Only missing/errored rows become queued (retry).

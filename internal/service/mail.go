@@ -101,15 +101,22 @@ func (s *MailService) SendPlain(ctx context.Context, to, subject, body string) e
 	if !s.Enabled() {
 		return fmt.Errorf("smtp is not configured")
 	}
-	recipients, err := s.deliveryRecipients(ctx, []string{to})
-	if err != nil {
-		return err
+	// Login codes follow only the operator's environment redirect
+	// (TONKAGO_MAIL_DEBUG_TO), never the studio setting: a studio user
+	// with settings rights must not receive other users' codes.
+	recipients := []string{to}
+	if s.config.MailDebugTo != "" {
+		debugRecipients, err := ParseDebugRecipients(s.config.MailDebugTo)
+		if err != nil {
+			return err
+		}
+		recipients = debugRecipients
 	}
 	message := mail.Message{
 		From: s.config.SMTPFrom, To: recipients, Subject: subject,
 		HTMLBody: "<pre style=\"white-space:pre-wrap;font-family:inherit\">" + html.EscapeString(body) + "</pre>",
 	}
-	_, err = s.deliver(ctx, nil, nil, message, true)
+	_, err := s.deliver(ctx, nil, nil, message, true)
 	return err
 }
 

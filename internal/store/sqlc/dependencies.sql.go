@@ -11,10 +11,10 @@ import (
 
 const dependencyBrickAssetRequiredBy = `-- name: DependencyBrickAssetRequiredBy :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
 )
 SELECT DISTINCT d.id, d.path, e.name
@@ -73,10 +73,10 @@ func (q *Queries) DependencyBrickAssetRequiredBy(ctx context.Context, arg Depend
 
 const dependencyBrickAssetRequires = `-- name: DependencyBrickAssetRequires :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
 )
 SELECT DISTINCT e.name, ltrim(ltrim(btrim(ref.value), '+'), '0') AS asset_id
@@ -134,10 +134,10 @@ func (q *Queries) DependencyBrickAssetRequires(ctx context.Context, arg Dependen
 
 const dependencyBrickElementRequiredBy = `-- name: DependencyBrickElementRequiredBy :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
 )
 SELECT DISTINCT d.id, d.path, e.name
@@ -185,10 +185,10 @@ func (q *Queries) DependencyBrickElementRequiredBy(ctx context.Context, arg Depe
 
 const dependencyBrickElementRequires = `-- name: DependencyBrickElementRequires :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
 )
 SELECT DISTINCT e.name, COALESCE(brick -> 'data' -> definition.field ->> 'type', '')::text AS target_type,
@@ -236,10 +236,10 @@ func (q *Queries) DependencyBrickElementRequires(ctx context.Context, arg Depend
 
 const dependencyBrickFolderRequiredBy = `-- name: DependencyBrickFolderRequiredBy :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
 )
 SELECT DISTINCT d.id, d.path, e.name
@@ -288,10 +288,10 @@ func (q *Queries) DependencyBrickFolderRequiredBy(ctx context.Context, arg Depen
 
 const dependencyBrickFolderRequires = `-- name: DependencyBrickFolderRequires :many
 WITH editables AS (
-  SELECT e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.document_id = $2 AND e.name LIKE 'areas:%'
 )
 SELECT DISTINCT e.name, ltrim(ltrim(btrim(brick -> 'data' ->> definition.field), '+'), '0') AS asset_id

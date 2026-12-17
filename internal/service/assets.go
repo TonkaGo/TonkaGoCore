@@ -1226,6 +1226,11 @@ func (s *AssetService) ShareAsset(ctx context.Context, access core.UserAccess, a
 	if asset == nil {
 		return 0, nil, core.ErrNotFound
 	}
+	// Bounded: one call must not probe (or notify) arbitrarily many
+	// accounts.
+	if len(usernames) > 50 {
+		return 0, nil, fmt.Errorf("%w: höchstens 50 Empfänger", core.ErrInvalid)
+	}
 	body := asset.Path
 	if trimmed := strings.TrimSpace(message); trimmed != "" {
 		if runes := []rune(trimmed); len(runes) > 2000 {

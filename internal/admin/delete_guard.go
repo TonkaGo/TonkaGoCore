@@ -43,6 +43,9 @@ func deleteWithDependencies(state *service.AppState, w http.ResponseWriter, r *h
 		respondError(w, r, err)
 		return
 	}
+	// Decided before filtering: a deletion blocked only by references
+	// the caller cannot see is still blocked, never reported as done.
+	blocked := len(edges) > 0
 	if !access.IsAdmin {
 		filtered := make([]core.DependencyEdge, 0, len(edges))
 		for _, edge := range edges {
@@ -53,7 +56,7 @@ func deleteWithDependencies(state *service.AppState, w http.ResponseWriter, r *h
 		}
 		edges = filtered
 	}
-	if len(edges) > 0 {
+	if blocked {
 		message := "Das Element wird von anderen Elementen verwendet — force=true zum Erzwingen."
 		if len(edges) == 1 && (edges[0].TargetKind != kind || edges[0].TargetID != id) {
 			message = "Ein Element im zu löschenden Teilbaum wird von anderen Elementen verwendet — force=true zum Erzwingen."
