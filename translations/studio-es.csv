@@ -1763,3 +1763,32 @@ studio;dashboard.asset_type_video;Vídeos
 studio;dashboard.asset_type_document;Documentos
 studio;dashboard.asset_type_audio;Audio
 studio;dashboard.asset_type_other;Otros
+studio;layout.group_seo;SEO
+studio;seo.robots_title;robots.txt
+studio;seo.robots_meta;Un archivo por sitio
+studio;seo.scopes;Sitios
+studio;seo.scope_global;Todos los sitios (global)
+studio;seo.status_own;Archivo propio
+studio;seo.status_global;Hereda el global
+studio;seo.status_default;Predeterminado
+studio;seo.status_blocked;Bloqueado
+studio;seo.templates;Plantillas:
+studio;seo.template_allow;Permitir todo
+studio;seo.template_admin;Bloquear admin
+studio;seo.template_block;Bloquear todo
+studio;seo.editor_label;Contenido de robots.txt
+studio;seo.preview;Lo que sirve el sitio
+studio;seo.empty_hint;Vacío = valor del sistema: todo permitido excepto /admin, con línea de sitemap.
+studio;seo.blocked_warning;Este archivo bloquea todo el sitio para los buscadores. Solo para sitios de prueba.
+studio;seo.lint_ok;Sin problemas.
+studio;seo.lint_line;Línea {line}
+studio;seo.lint_no_agent;Regla antes del primer User-agent
+studio;seo.lint_unknown;Directiva desconocida
+studio;seo.lint_sitemap_absolute;El sitemap necesita una URL absoluta (https://…)
+studio;seo.lint_path;La ruta debería empezar por /
+studio;seo.lint_no_colon;Se espera «directiva: valor»
+studio;seo.saved;robots.txt guardado
+studio;seo.reset;Restablecer
+studio;seo.reset_confirm;¿Eliminar el robots.txt propio de «{name}» y volver al predeterminado?
+studio;seo.reset_done;robots.txt restablecido
+studio;seo.served_at;Se sirve en {url}
