@@ -26,6 +26,7 @@ type PluginNavigationItem struct {
 	Parent  string `json:"parent,omitempty"`
 	Route   string `json:"route"`
 	Sidebar bool   `json:"sidebar,omitempty"`
+	Group   string `json:"group,omitempty"`
 }
 
 type PluginRoute struct {

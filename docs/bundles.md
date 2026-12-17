@@ -35,6 +35,11 @@ Klassen- und Brick-Whitelist sowie `permissions` — globale Rollenrechte
 (z. B. `"demo.manage"`), die jeder Studio-Benutzer für den
 Plugin-Bereich braucht.
 
+Mit `Group` (z. B. `"seo"`) landet ein Navigationseintrag direkt in der
+gleichnamigen Gruppe des Studio-Verwaltungsmenüs. Die Gruppe „Erweiterungen"
+nimmt nur Einträge ohne gültige Zuweisung auf und ist ausgeblendet, solange
+sie leer ist.
+
 Ein Navigationseintrag mit `Sidebar: true` erscheint zusätzlich in der
 Studio-Symbolleiste. Das gilt auch als Iframe-Fallback, wenn das native
 Studio-Modul des Bundles nicht geladen werden kann.
