@@ -458,6 +458,29 @@ func (r *ElementExtras) ListElementNotes(ctx context.Context, kind string, id in
 	return result, nil
 }
 
+// ListRecentNotes returns the newest notes of all elements (author
+// resolved), at most limit.
+func (r *ElementExtras) ListRecentNotes(ctx context.Context, limit int) ([]core.ElementNote, error) {
+	rows, err := r.queries.ListRecentElementNotes(ctx, int32(limit))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	result := make([]core.ElementNote, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, core.ElementNote{
+			ID:          row.ID,
+			ElementKind: row.ElementKind,
+			ElementID:   row.ElementID,
+			Type:        row.Type,
+			Title:       row.Title,
+			Description: row.Description,
+			Username:    derefString(row.Username),
+			CreatedAt:   row.CreatedAt.Time,
+		})
+	}
+	return result, nil
+}
+
 // InsertNote stores a note; the userID is optional (system events).
 func (r *ElementExtras) InsertNote(ctx context.Context, kind string, id int64, note core.NewElementNote, userID *int64) (core.ElementNote, error) {
 	row, err := r.queries.InsertElementNote(ctx, sqlc.InsertElementNoteParams{

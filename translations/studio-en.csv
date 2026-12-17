@@ -1766,3 +1766,8 @@ studio;translations.scope;Filter scope
 studio;translations.scope_all;All texts
 studio;translations.scope_ui;Studio interface
 studio;translations.scope_bricks;Bricks
+studio;notes.overview_title;Notes
+studio;notes.overview_element;Element
+studio;notes.overview_author;Author
+studio;notes.overview_date;Date
+studio;notes.overview_none;No notes yet.

@@ -34,6 +34,7 @@ type ElementExtrasStore interface {
 	AssignTag(ctx context.Context, kind string, id int64, tagID int64) error
 	UnassignTag(ctx context.Context, kind string, id int64, tagID int64) error
 	ListElementNotes(ctx context.Context, kind string, id int64) ([]core.ElementNote, error)
+	ListRecentNotes(ctx context.Context, limit int) ([]core.ElementNote, error)
 	InsertNote(ctx context.Context, kind string, id int64, note core.NewElementNote, userID *int64) (core.ElementNote, error)
 	DeleteNote(ctx context.Context, kind string, id int64, noteID int64) error
 	CleanupElement(ctx context.Context, kind string, id int64) error
@@ -513,6 +514,41 @@ func (s *ElementExtrasService) ListElementNotes(ctx context.Context, access core
 		return nil, err
 	}
 	return s.store.ListElementNotes(ctx, kind, id)
+}
+
+// NoteOverviewLimit caps how many recent notes the overview scans.
+const NoteOverviewLimit = 2000
+
+// ListNotesOverview returns the newest notes across all elements that
+// the user may view (view right on the element path). resolvePath maps
+// an element to its path; elements that no longer exist are skipped.
+// Results are newest first.
+func (s *ElementExtrasService) ListNotesOverview(ctx context.Context, access core.UserAccess, resolvePath func(kind string, id int64) (string, bool)) ([]core.ElementNoteEntry, error) {
+	notes, err := s.store.ListRecentNotes(ctx, NoteOverviewLimit)
+	if err != nil {
+		return nil, fmt.Errorf("list notes overview: %w", err)
+	}
+	type element struct {
+		kind string
+		id   int64
+	}
+	paths := map[element]*string{}
+	result := make([]core.ElementNoteEntry, 0, len(notes))
+	for _, note := range notes {
+		key := element{note.ElementKind, note.ElementID}
+		cached, seen := paths[key]
+		if !seen {
+			if path, ok := resolvePath(note.ElementKind, note.ElementID); ok {
+				cached = &path
+			}
+			paths[key] = cached
+		}
+		if cached == nil || !access.Allows(elementCoreKind(note.ElementKind), *cached, core.RightView) {
+			continue
+		}
+		result = append(result, core.ElementNoteEntry{ElementNote: note, Path: *cached})
+	}
+	return result, nil
 }
 
 // AddNote stores a note authored by the session user.

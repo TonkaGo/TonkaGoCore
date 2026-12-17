@@ -1766,3 +1766,8 @@ studio;translations.scope;Bereich filtern
 studio;translations.scope_all;Alle Texte
 studio;translations.scope_ui;Studio-Oberfläche
 studio;translations.scope_bricks;Bricks
+studio;notes.overview_title;Notizen
+studio;notes.overview_element;Element
+studio;notes.overview_author;Autor
+studio;notes.overview_date;Datum
+studio;notes.overview_none;Noch keine Notizen vorhanden.
