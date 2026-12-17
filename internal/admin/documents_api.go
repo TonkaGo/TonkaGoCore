@@ -497,8 +497,9 @@ func apiPutDocumentDraft(state *service.AppState) http.HandlerFunc {
 	}
 }
 
-// apiGetDocumentDraft returns the calling user's autosave draft or 404
-// when none exists ("Entwurf fortsetzen oder verwerfen").
+// apiGetDocumentDraft returns the calling user's autosave draft or 204
+// when none exists ("Entwurf fortsetzen oder verwerfen"); 204 keeps the
+// browser console free of failed requests for the normal "no draft" case.
 func apiGetDocumentDraft(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID, access, ok := apiUser(state, w, r)
@@ -515,7 +516,7 @@ func apiGetDocumentDraft(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if draft == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Kein Entwurf vorhanden.", nil)
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		// "differs" tells the editor whether the draft holds work that
