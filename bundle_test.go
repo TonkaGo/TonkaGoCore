@@ -33,6 +33,20 @@ func TestPluginNavigationSidebar(t *testing.T) {
 	}
 }
 
+func TestPluginNavigationGroup(t *testing.T) {
+	navigation := pluginNavigation([]BundleNavigationItem{
+		{Key: "audit", Label: "Audit", Route: "/admin/plugins/seo", Group: "seo"},
+		{Key: "plain", Label: "Plain", Route: "/admin/plugins/x"},
+	})
+	payload, err := json.Marshal(navigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(payload), `"group":"seo"`) != 1 || strings.Count(string(payload), `"group"`) != 1 {
+		t.Fatalf("group must be sent only for assigned entries: %s", payload)
+	}
+}
+
 func (testBundle) AdminHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

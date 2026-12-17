@@ -21,6 +21,10 @@ type BundleNavigationItem struct {
 	Parent  string `json:"parent,omitempty"`
 	Route   string `json:"route"`
 	Sidebar bool   `json:"sidebar,omitempty"`
+	// Group places the entry in a studio navigation group (for example
+	// "seo") instead of the "Extensions" group. An unknown group falls
+	// back to Extensions.
+	Group string `json:"group,omitempty"`
 }
 
 func pluginNavigation(items []BundleNavigationItem) []admin.PluginNavigationItem {
@@ -28,7 +32,7 @@ func pluginNavigation(items []BundleNavigationItem) []admin.PluginNavigationItem
 	for _, item := range items {
 		navigation = append(navigation, admin.PluginNavigationItem{
 			Key: item.Key, Label: item.Label, Icon: item.Icon,
-			Parent: item.Parent, Route: item.Route, Sidebar: item.Sidebar,
+			Parent: item.Parent, Route: item.Route, Sidebar: item.Sidebar, Group: item.Group,
 		})
 	}
 	return navigation
