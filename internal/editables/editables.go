@@ -338,10 +338,22 @@ func TemplateSlice(items ...any) []any {
 	return items
 }
 
+// derivedEditableKeys are computed by enrich and never taken from data.
+var derivedEditableKeys = map[string]bool{
+	"embed_type": true, "embed_id": true, "embed_src": true,
+	"asset_url": true, "asset_urls": true, "asset_ids_csv": true,
+}
+
 // enrich copies the data map and derives URL keys from asset fields.
 func enrich(data map[string]any, assets assetURL) map[string]any {
 	enriched := map[string]any{}
 	for key, value := range data {
+		// Derived keys come only from this function: stored values
+		// under these names (e.g. an embed_src pointing anywhere)
+		// would otherwise reach templates as trusted URLs.
+		if derivedEditableKeys[key] {
+			continue
+		}
 		enriched[key] = value
 	}
 	if ids := AssetIDs(enriched["asset_ids"]); len(ids) > 0 {

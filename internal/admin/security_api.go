@@ -27,7 +27,7 @@ import (
 // sessionUserID/sessionCSRF/sessionPasswordStamp from api.go).
 const (
 	sessionPendingUserID = "pending_user_id"
-	sessionPendingStamp  = "pending_stamp" // opaque marker, no user data
+	sessionPendingStamp  = "pending_stamp" // password hash verified with the first factor
 	sessionPasskeyReg    = "passkey_registration"
 	sessionPasskeyLogin  = "passkey_login"
 	sessionAuthTime      = "auth_time" // unix seconds of the completed login
@@ -155,7 +155,9 @@ func pendingLogin(state *service.AppState, w http.ResponseWriter, r *http.Reques
 		return
 	}
 	state.Sessions.Put(r.Context(), sessionPendingUserID, user.ID)
-	state.Sessions.Put(r.Context(), sessionPendingStamp, "1")
+	// The verified password state: a password change (or reset) while
+	// the second factor is pending invalidates the parked first factor.
+	state.Sessions.Put(r.Context(), sessionPendingStamp, user.PasswordHash)
 	if len(methods) == 1 && methods[0] == core.ChallengeEmailOTP && state.Mails != nil && state.Mails.Enabled() {
 		code, err := state.Security.BeginEmailOTP(r.Context(), user.ID)
 		if err != nil {
@@ -243,7 +245,7 @@ func apiVerifyEmailCode(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		if user == nil || !user.Active {
+		if user == nil || !user.Active || state.Sessions.GetString(r.Context(), sessionPendingStamp) != user.PasswordHash {
 			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
 			return
 		}
@@ -653,7 +655,7 @@ func apiOIDCCallback(state *service.AppState) http.HandlerFunc {
 					return
 				}
 				state.Sessions.Put(r.Context(), sessionPendingUserID, user.ID)
-				state.Sessions.Put(r.Context(), sessionPendingStamp, "1")
+				state.Sessions.Put(r.Context(), sessionPendingStamp, user.PasswordHash)
 				if state.Mails != nil && state.Mails.Enabled() {
 					if mailCode, mailErr := state.Security.BeginEmailOTP(r.Context(), user.ID); mailErr == nil {
 						_ = state.Mails.SendPlain(r.Context(), user.Email,

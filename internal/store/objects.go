@@ -761,6 +761,9 @@ func (r *Objects) MoveObject(ctx context.Context, id int64, parentID *int64, new
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
+	if err := lockMove(ctx, tx, "objects", id, parentID, newPath, oldPath); err != nil {
+		return err
+	}
 
 	if _, err := queries.MoveObject(ctx, sqlc.MoveObjectParams{
 		ID:       id,

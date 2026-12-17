@@ -51,10 +51,10 @@ WHERE e.type = 'image' AND (e.data ->> 'asset_id' = $1::text
 
 -- name: DependencyBrickFolderRequires :many
 WITH editables AS (
-  SELECT e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
 )
 SELECT DISTINCT e.name, ltrim(ltrim(btrim(brick -> 'data' ->> definition.field), '+'), '0') AS asset_id
@@ -70,10 +70,10 @@ WHERE btrim(brick -> 'data' ->> definition.field) ~ '^\+?[0-9]+$'
 
 -- name: DependencyBrickAssetRequires :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
 )
 SELECT DISTINCT e.name, ltrim(ltrim(btrim(ref.value), '+'), '0') AS asset_id
@@ -100,10 +100,10 @@ WHERE btrim(ref.value) ~ '^\+?[0-9]+$'
 
 -- name: DependencyBrickAssetRequiredBy :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
 )
 SELECT DISTINCT d.id, d.path, e.name
@@ -130,10 +130,10 @@ WHERE btrim(ref.value) ~ '^\+?[0-9]+$'
 
 -- name: DependencyBrickElementRequires :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.document_id = sqlc.arg(source_document_id) AND e.name LIKE 'areas:%'
 )
 SELECT DISTINCT e.name, COALESCE(brick -> 'data' -> definition.field ->> 'type', '')::text AS target_type,
@@ -149,10 +149,10 @@ WHERE brick -> 'data' -> definition.field ->> 'type' IN ('asset', 'document', 'o
 
 -- name: DependencyBrickElementRequiredBy :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
 )
 SELECT DISTINCT d.id, d.path, e.name
@@ -167,10 +167,10 @@ WHERE brick -> 'data' -> definition.field ->> 'type' = sqlc.arg(target_type)::te
 
 -- name: DependencyBrickFolderRequiredBy :many
 WITH editables AS (
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END AS data
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END AS data
   FROM document_editables e WHERE e.name LIKE 'areas:%'
   UNION ALL
-  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) = 'string' THEN (e.data #>> '{}')::jsonb ELSE e.data END
+  SELECT e.document_id, e.name, CASE WHEN jsonb_typeof(e.data) <> 'string' THEN e.data WHEN pg_input_is_valid(e.data #>> '{}', 'jsonb') THEN (e.data #>> '{}')::jsonb ELSE 'null'::jsonb END
   FROM document_editables_draft e WHERE e.name LIKE 'areas:%'
 )
 SELECT DISTINCT d.id, d.path, e.name
