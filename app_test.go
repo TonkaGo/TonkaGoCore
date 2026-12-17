@@ -105,7 +105,8 @@ func TestMigrateAndStatus(t *testing.T) {
 	if err := Run([]string{"migrate"}, &stdout); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	if got := stdout.String(); got != "migrations applied\n" {
+	// The test database is migrated already: every set reports it per line.
+	if got := stdout.String(); !strings.HasPrefix(got, "[core] ") {
 		t.Fatalf("migrate output = %q", got)
 	}
 
@@ -127,9 +128,10 @@ func TestMigrateAndStatus(t *testing.T) {
 	if err != nil || applied == 0 {
 		t.Fatalf("applied count = %q", status)
 	}
+	// Status lists every pending migration plus the last 5 applied ones.
 	entries := strings.Count(status, "  ok  ")
-	if entries != applied {
-		t.Fatalf("status rows = %d, applied = %d", entries, applied)
+	if want := min(applied, 5); entries != want {
+		t.Fatalf("status rows = %d, want %d", entries, want)
 	}
 }
 

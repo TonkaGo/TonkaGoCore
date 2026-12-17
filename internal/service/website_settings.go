@@ -109,17 +109,17 @@ func (s *WebsiteSettingsService) Set(ctx context.Context, access core.UserAccess
 			return nil, fmt.Errorf("%w: %s-Einstellungen tragen die ID des Elements", core.ErrInvalid, settingType)
 		}
 	}
-	if id > 0 {
-		return s.store.Update(ctx, id, siteID, name, settingType, language, value)
-	}
-	// Upsert by scope (site + name + language): the studio's "Neu"
-	// with an existing name updates the row instead of colliding.
-	existing, err := s.store.Find(ctx, siteID, name, language)
+	// A name is unique per scope (site + name + language): creating or
+	// renaming onto an existing key is rejected, never overwritten.
+	existing, err := s.store.FindExact(ctx, siteID, name, language)
 	if err != nil {
 		return nil, err
 	}
-	if existing != nil {
-		return s.store.Update(ctx, existing.ID, siteID, name, settingType, language, value)
+	if existing != nil && existing.ID != id {
+		return nil, fmt.Errorf("%w: Eine Einstellung mit dem Schlüssel %q existiert bereits", core.ErrConflict, name)
+	}
+	if id > 0 {
+		return s.store.Update(ctx, id, siteID, name, settingType, language, value)
 	}
 	return s.store.Create(ctx, siteID, name, settingType, language, value)
 }
