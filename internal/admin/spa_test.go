@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/alexedwards/scs/pgxstore"
@@ -169,5 +170,57 @@ func TestSPAServesDistWithHistoryFallback(t *testing.T) {
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusNotImplemented {
 		t.Fatalf("missing dist = %d, want 501", recorder.Code)
+	}
+}
+
+// The bundle stylesheet is revalidated, its font cached, and a studio
+// build without it answers 404 instead of the shell (no DB needed).
+func TestSPAServesPluginUIStylesheet(t *testing.T) {
+	dist := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte("<html>studio</html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	handler := admin.SPAHandler(dist)
+	get := func(path string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		return recorder
+	}
+
+	for _, path := range []string{"/admin/plugin-ui.css", "/admin/plugin-ui/icons.woff2"} {
+		if recorder := get(path); recorder.Code != http.StatusNotFound {
+			t.Fatalf("missing %s = %d, want 404", path, recorder.Code)
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(dist, "plugin-ui.css"), []byte(".plugin-page{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dist, "plugin-ui"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dist, "plugin-ui", "icons.woff2"), []byte("font"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	recorder := get("/admin/plugin-ui.css")
+	if recorder.Code != http.StatusOK || recorder.Body.String() != ".plugin-page{}" {
+		t.Fatalf("plugin-ui.css = %d, %q", recorder.Code, recorder.Body.String())
+	}
+	if got := recorder.Header().Get("Cache-Control"); got != "no-cache" {
+		t.Fatalf("plugin-ui.css Cache-Control = %q", got)
+	}
+	if got := recorder.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/css") {
+		t.Fatalf("plugin-ui.css Content-Type = %q", got)
+	}
+
+	recorder = get("/admin/plugin-ui/icons.woff2")
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Cache-Control") != "public, max-age=86400" {
+		t.Fatalf("plugin-ui font = %d, %v", recorder.Code, recorder.Header())
+	}
+
+	// Other unknown paths still fall back to the shell.
+	if recorder := get("/admin/plugin-ui-route"); recorder.Code != http.StatusOK || recorder.Body.String() != "<html>studio</html>" {
+		t.Fatalf("fallback = %d, %q", recorder.Code, recorder.Body.String())
 	}
 }
