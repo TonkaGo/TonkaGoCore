@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -203,4 +205,81 @@ func (s *FormSecurity) HoneypotName(form string) string {
 func (s *FormSecurity) JSToken(form, token string) string {
 	timestamp, _, _ := strings.Cut(token, ".")
 	return s.sign("form-js", form, timestamp)[:24]
+}
+
+const (
+	flowLifetime   = 6 * time.Hour
+	maxFlowEntries = 5
+)
+
+// FlowLifetime is how long a form flow stays valid after its last
+// step (sliding: every step renews it).
+func FlowLifetime() time.Duration { return flowLifetime }
+
+var flowNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,39}$`)
+
+// SignFlows turns the visitor's running form flows (flow name →
+// object id) into a signed, expiring cookie value. The object ids
+// never reach the page; only this HttpOnly cookie carries them.
+func (s *FormSecurity) SignFlows(flows map[string]int64, now time.Time) (string, error) {
+	if len(flows) == 0 || len(flows) > maxFlowEntries {
+		return "", fmt.Errorf("invalid flow count")
+	}
+	names := make([]string, 0, len(flows))
+	for name, id := range flows {
+		if !flowNamePattern.MatchString(name) || id < 1 {
+			return "", fmt.Errorf("invalid flow entry")
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		parts = append(parts, name+":"+strconv.FormatInt(flows[name], 10))
+	}
+	payload := base64.RawURLEncoding.EncodeToString([]byte(strings.Join(parts, ",")))
+	timestamp := strconv.FormatInt(now.Unix(), 10)
+	signature := s.sign("form-flow", timestamp, payload)
+	return timestamp + flashSeparator + payload + flashSeparator + signature, nil
+}
+
+// VerifyFlows validates a flow cookie value; nil when invalid or
+// expired.
+func (s *FormSecurity) VerifyFlows(value string, now time.Time) map[string]int64 {
+	timestamp, rest, ok := strings.Cut(value, flashSeparator)
+	if !ok {
+		return nil
+	}
+	payload, signature, ok := strings.Cut(rest, flashSeparator)
+	if !ok || len(signature) != sha256.Size*2 {
+		return nil
+	}
+	issued, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil {
+		return nil
+	}
+	when := time.Unix(issued, 0)
+	if when.After(now.Add(time.Minute)) || now.Sub(when) > flowLifetime {
+		return nil
+	}
+	if !hmac.Equal([]byte(signature), []byte(s.sign("form-flow", timestamp, payload))) {
+		return nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(payload)
+	if err != nil {
+		return nil
+	}
+	flows := map[string]int64{}
+	for _, part := range strings.Split(string(raw), ",") {
+		name, idText, ok := strings.Cut(part, ":")
+		id, err := strconv.ParseInt(idText, 10, 64)
+		if !ok || err != nil || id < 1 || !flowNamePattern.MatchString(name) {
+			return nil
+		}
+		flows[name] = id
+	}
+	if len(flows) == 0 || len(flows) > maxFlowEntries {
+		return nil
+	}
+	return flows
 }

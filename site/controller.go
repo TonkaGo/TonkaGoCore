@@ -42,6 +42,9 @@ type DocumentRequest struct {
 	Preview       bool
 	Query         url.Values
 	Objects       ObjectReader
+	// Flows are the running form flows of the visitor (flow name →
+	// object), read from the host's signed flow cookie.
+	Flows map[string]FlowObject
 	// Editables holds the decoded editable data of the rendered
 	// document by name (JSON numbers preserved; areas included as
 	// their decoded maps).
@@ -106,6 +109,9 @@ type DocumentFormRequest struct {
 	Guard FormGuard
 	// Translate looks up a site translation ("" when missing).
 	Translate func(key string) string
+	// Flows are the running form flows of the visitor (see
+	// DocumentRequest.Flows).
+	Flows map[string]FlowObject
 	// Editables and Bricks carry the page's configured values (see
 	// DocumentRequest) so form logic can branch on them.
 	Editables map[string]any
@@ -135,6 +141,18 @@ type FormResult struct {
 	Errors   map[string]string
 	Redirect string
 	Flash    string
+	// Flows updates the visitor's flow cookie: flow name → object id
+	// (0 ends the flow).
+	Flows map[string]int64
+}
+
+// FlowObject is the object of a running form flow: the working data
+// (unpublished drafts included), not localized. Only the visitor who
+// started the flow holds its signed cookie entry.
+type FlowObject struct {
+	ID   int64
+	Path string
+	Data map[string]any
 }
 
 type DocumentFormController func(context.Context, DocumentFormRequest) (FormResult, error)

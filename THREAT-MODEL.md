@@ -276,6 +276,11 @@ test fixtures, `docs/`.
     HTML-escaped and header values stripped of CR/LF. Enforced:
     `site/form/files.go`, `internal/service/assets.go` `UploadSystem`,
     `internal/service/mail_placeholders.go`, `internal/mail/mail.go`.
+  - I33 Form flows bind several steps to one draft object only through a
+    signed, expiring HttpOnly cookie (HMAC over name/id list, 6 h
+    sliding, max. 5 entries); object ids never appear in pages or form
+    fields. Enforced: `internal/service/form_security.go` `SignFlows`/
+    `VerifyFlows`, `internal/web/forms_flow.go`, `site/forms.go`.
 - sinks: in-process code execution, database via Host, mail via Host,
   public routes registered by bundles.
 

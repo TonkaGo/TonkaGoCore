@@ -170,7 +170,16 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 		}
 		rows := make([]map[string]any, 0, len(sites))
 		for _, site := range sites {
+			// root_path lets the studio build public URLs (main domain +
+			// path below the site root).
+			rootPath := ""
+			if site.RootDocumentID != nil {
+				if path, err := state.Documents.DocumentPath(r.Context(), *site.RootDocumentID); err == nil {
+					rootPath = path
+				}
+			}
 			rows = append(rows, map[string]any{
+				"root_path":                rootPath,
 				"id":                       site.ID,
 				"key":                      site.Key,
 				"name":                     site.Name,

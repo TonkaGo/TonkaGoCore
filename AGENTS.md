@@ -14,6 +14,13 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Formular-Flows (2026-12-17):** `form.Definition.Flow(name, RequireFlow,
+  FinishFlow, PublishOnFinish)` verbindet mehrere Formularseiten mit
+  einem Entwurfsobjekt (ID nur im signierten Cookie `tonkago-flow`,
+  `internal/web/forms_flow.go`, `FormSecurity.SignFlows`);
+  `OnError(path)` leitet Fehler auf eine Seite. Studio: „Copy full
+  path“ kopiert die öffentliche URL (Hauptdomain + Pfad unter dem
+  Site-Root, `shared/publicUrl.ts`, `root_path` in `/documents/sites`).
 - **Studio-Fixes (2026-12-17):** Rollen: Liste/Tab-Titel nach dem
   Speichern neu geladen (Umbenennung war erst nach Reload sichtbar).
   Benutzer: Admin kann die 2FA anderer Benutzer zurücksetzen

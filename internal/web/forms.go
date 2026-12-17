@@ -222,6 +222,7 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		return
 	}
 	formEditables, formBricks := service.ControllerEditableData(live.Editables)
+	flowIDs := s.readFlowIDs(r)
 	result, err := s.State.DocumentControllers.ExecuteFormResolved(r.Context(), themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller, site.DocumentFormRequest{
 		Document:   s.controllerDocumentInfo(r.Context(), currentSite, documentTemplate(live.Document), live.Document),
 		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language, SiteKey: themeSiteKey(currentSite),
@@ -229,6 +230,7 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		Assets:     service.NewPageAssetCreator(s.State.Assets),
 		Guard:      formGuard{security: security, token: postedToken, host: r.Host, client: client, captcha: s.State.Captcha, now: time.Now()},
 		Translate:  func(key string) string { return formLanguages.Lookup("messages", key) },
+		Flows:      s.loadFlows(r, flowIDs),
 		Email:      service.NewPageEmailSender(s.State.Mails),
 		Newsletter: service.NewPageNewsletterSubscriber(s.State.NewsletterConsents, s.State.Mails, currentSite, s.State.Config.CookieSecure),
 		Editables:  formEditables, Bricks: formBricks,
@@ -279,6 +281,7 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 	if result.Flash != "" {
 		s.setFlashCookie(w, result.Flash, time.Now())
 	}
+	s.writeFlows(w, flowIDs, result.Flows)
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 

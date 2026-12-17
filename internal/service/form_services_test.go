@@ -94,3 +94,36 @@ func TestCaptchaVerify(t *testing.T) {
 		t.Errorf("widget = %+v", widget)
 	}
 }
+
+func TestFlowCookieSigning(t *testing.T) {
+	security, err := NewFormSecurity(strings.Repeat("s", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	value, err := security.SignFlows(map[string]int64{"lead": 7, "quiz": 9}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flows := security.VerifyFlows(value, now.Add(time.Hour))
+	if flows["lead"] != 7 || flows["quiz"] != 9 {
+		t.Fatalf("flows = %v", flows)
+	}
+	if security.VerifyFlows(value, now.Add(FlowLifetime()+time.Minute)) != nil {
+		t.Fatal("expired flow cookie accepted")
+	}
+	tampered := value[:len(value)-1] + "0"
+	if tampered == value {
+		tampered = value[:len(value)-1] + "1"
+	}
+	if security.VerifyFlows(tampered, now) != nil {
+		t.Fatal("tampered flow cookie accepted")
+	}
+	other, _ := NewFormSecurity(strings.Repeat("t", 64))
+	if other.VerifyFlows(value, now) != nil {
+		t.Fatal("flow cookie of another secret accepted")
+	}
+	if _, err := security.SignFlows(map[string]int64{"Bad Name": 1}, now); err == nil {
+		t.Fatal("invalid flow name signed")
+	}
+}

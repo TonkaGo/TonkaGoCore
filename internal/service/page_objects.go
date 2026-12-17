@@ -205,3 +205,26 @@ func (c pageAssetCreator) Upload(ctx context.Context, upload site.AssetUpload) (
 	}
 	return site.CreatedAsset{ID: asset.ID, Path: asset.Path, MimeType: asset.MimeType}, nil
 }
+
+// LoadFlowObject reads the object of a running form flow: its working
+// data (unpublished drafts included, not localized). The caller has
+// verified the visitor's signed flow cookie; nil when the object is
+// gone (deleted) or not a data object.
+func LoadFlowObject(ctx context.Context, objects *ObjectService, id int64) (*site.FlowObject, error) {
+	if objects == nil || id < 1 {
+		return nil, nil
+	}
+	object, err := objects.objects.Get(ctx, id)
+	if err != nil || object == nil || object.Type != core.ObjectTypeObject {
+		return nil, err
+	}
+	data := map[string]any{}
+	if len(object.Data) > 0 {
+		decoder := json.NewDecoder(bytes.NewReader(object.Data))
+		decoder.UseNumber()
+		if err := decoder.Decode(&data); err != nil {
+			return nil, fmt.Errorf("decode flow object %d: %w", id, err)
+		}
+	}
+	return &site.FlowObject{ID: object.ID, Path: object.Path, Data: data}, nil
+}

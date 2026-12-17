@@ -18,7 +18,7 @@ var builtinMessages = map[string]map[string]string{
 		"captcha_unavailable": "Die Sicherheitsprüfung ist zurzeit nicht verfügbar.",
 		"js":                  "Bitte JavaScript aktivieren, um das Formular zu senden.",
 		"submit":              "Senden", "choose": "Bitte wählen …", "yes": "Ja", "no": "Nein",
-		"field": "Feld", "value": "Wert", "invalid_summary": "Bitte die markierten Felder prüfen.",
+		"field": "Feld", "value": "Wert", "invalid_summary": "Bitte die markierten Felder prüfen.", "failed": "Die Anfrage konnte nicht verarbeitet werden. Bitte später erneut versuchen.", "flow_expired": "Die Sitzung ist abgelaufen. Bitte von vorne beginnen.",
 	},
 	"en": {
 		"file_type": "This file type is not allowed. Allowed: {n}.", "file_size": "The file is too large (max. {n}).", "file_count": "At most {n} files.", "file_invalid": "The file is damaged or invalid.", "file_again": "Please choose the file again.",
@@ -34,7 +34,7 @@ var builtinMessages = map[string]map[string]string{
 		"captcha_unavailable": "The security check is currently unavailable.",
 		"js":                  "Please enable JavaScript to send the form.",
 		"submit":              "Send", "choose": "Please choose …", "yes": "Yes", "no": "No",
-		"field": "Field", "value": "Value", "invalid_summary": "Please check the highlighted fields.",
+		"field": "Field", "value": "Value", "invalid_summary": "Please check the highlighted fields.", "failed": "Your request could not be processed. Please try again later.", "flow_expired": "Your session has expired. Please start again.",
 	},
 	"fr": {
 		"file_type": "Ce type de fichier n'est pas autorisé. Autorisés : {n}.", "file_size": "Le fichier est trop volumineux (max. {n}).", "file_count": "Au plus {n} fichiers.", "file_invalid": "Le fichier est endommagé ou invalide.", "file_again": "Veuillez sélectionner le fichier à nouveau.",
@@ -50,7 +50,7 @@ var builtinMessages = map[string]map[string]string{
 		"captcha_unavailable": "La vérification de sécurité est momentanément indisponible.",
 		"js":                  "Veuillez activer JavaScript pour envoyer le formulaire.",
 		"submit":              "Envoyer", "choose": "Veuillez choisir …", "yes": "Oui", "no": "Non",
-		"field": "Champ", "value": "Valeur", "invalid_summary": "Veuillez vérifier les champs signalés.",
+		"field": "Champ", "value": "Valeur", "invalid_summary": "Veuillez vérifier les champs signalés.", "failed": "Votre demande n'a pas pu être traitée. Veuillez réessayer plus tard.", "flow_expired": "La session a expiré. Veuillez recommencer.",
 	},
 	"it": {
 		"file_type": "Questo tipo di file non è consentito. Consentiti: {n}.", "file_size": "Il file è troppo grande (max {n}).", "file_count": "Al massimo {n} file.", "file_invalid": "Il file è danneggiato o non valido.", "file_again": "Selezionare di nuovo il file.",
@@ -66,7 +66,7 @@ var builtinMessages = map[string]map[string]string{
 		"captcha_unavailable": "Il controllo di sicurezza non è al momento disponibile.",
 		"js":                  "Attivare JavaScript per inviare il modulo.",
 		"submit":              "Invia", "choose": "Scegliere …", "yes": "Sì", "no": "No",
-		"field": "Campo", "value": "Valore", "invalid_summary": "Controllare i campi evidenziati.",
+		"field": "Campo", "value": "Valore", "invalid_summary": "Controllare i campi evidenziati.", "failed": "La richiesta non ha potuto essere elaborata. Riprovare più tardi.", "flow_expired": "La sessione è scaduta. Ricominciare dall'inizio.",
 	},
 	"es": {
 		"file_type": "Este tipo de archivo no está permitido. Permitidos: {n}.", "file_size": "El archivo es demasiado grande (máx. {n}).", "file_count": "Como máximo {n} archivos.", "file_invalid": "El archivo está dañado o no es válido.", "file_again": "Vuelva a seleccionar el archivo.",
@@ -82,7 +82,7 @@ var builtinMessages = map[string]map[string]string{
 		"captcha_unavailable": "La comprobación de seguridad no está disponible en este momento.",
 		"js":                  "Active JavaScript para enviar el formulario.",
 		"submit":              "Enviar", "choose": "Elija …", "yes": "Sí", "no": "No",
-		"field": "Campo", "value": "Valor", "invalid_summary": "Revise los campos marcados.",
+		"field": "Campo", "value": "Valor", "invalid_summary": "Revise los campos marcados.", "failed": "No se pudo procesar la solicitud. Inténtelo de nuevo más tarde.", "flow_expired": "La sesión ha caducado. Vuelva a empezar.",
 	},
 }
 
