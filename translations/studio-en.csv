@@ -1878,3 +1878,13 @@ studio;objects.admin_mode_off;Leave admin mode
 studio;objects.admin_mode_banner;Admin mode: locked fields are editable.
 studio;objects.field_locked;Locked: change via code or in admin mode
 studio;documents.ai_menu;AI
+studio;documents.ai_builder_empty;Describe what the page should contain. The AI adds blocks as a draft.
+studio;documents.ai_builder_area;Area
+studio;documents.ai_builder_all_areas;All areas
+studio;documents.ai_builder_placeholder;e.g. landing page for a café with welcome, offer and contact button
+studio;documents.ai_builder_send;Build with AI
+studio;documents.ai_builder_busy;AI is working …
+studio;documents.ai_builder_working;Building area {area} …
+studio;documents.ai_builder_unsaved;The page could not be saved before the AI run.
+studio;documents.ai_builder_draft_hint;Results are drafts: review, adjust, then publish.
+studio;documents.ai_builder_request;Request

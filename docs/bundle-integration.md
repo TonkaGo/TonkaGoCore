@@ -48,6 +48,15 @@ Andockpunkten:
 | `EditorActions` | Fussleisten-Buttons im Dokument-/Objekt-Editor („Mehr"-Bereich) |
 | `WysiwygActions` | Buttons in der Rich-Text-Leiste (Objekt- und Dokument-Editor) |
 | `FieldWidgets` | Editor-Widget für einen eigenen Feldtyp |
+| `DocumentPanels` | Prompt-Panel in der rechten Seitenleiste des Seiteneditors (z. B. „Seitenbau mit KI“) |
+
+**DocumentPanels:** Das Studio zeigt das Panel als eigenen Abschnitt in der Seitenleiste von Seiten
+und Snippets (Verlauf, Bereichsauswahl, Eingabefeld). Vor jedem Lauf speichert der Editor die Seite.
+Danach sendet er pro Bereich `POST <ActionEndpoint>` mit
+`{id, prompt, area, language, areas: [{name, allowed, limit}], bricks: [{key, label, description, fields}], history}`.
+Antwort: `{message, changed}`. Bei `changed: true` lädt das Studio die Seite neu, das Ergebnis erscheint
+Bereich für Bereich im Editor. Das Bundle schreibt nur über `Host.SaveDocumentEditables` (Entwurf,
+mit Rechten, Sanitizing und Version wie ein Studio-Speichern), nie direkt in Core-Tabellen oder Dateien.
 
 Wer volles Custom-React braucht (eigene Formulare, Diagramme),
 liefert zusätzlich ein handgeschriebenes natives Studio-Modul
@@ -93,6 +102,7 @@ type Integration struct {
     EditorActions  []ElementActionSpec   `json:"editor_actions,omitempty"`
     WysiwygActions []WysiwygActionSpec   `json:"wysiwyg_actions,omitempty"`
     FieldWidgets   []FieldWidgetSpec     `json:"field_widgets,omitempty"`
+    DocumentPanels []DocumentPanelSpec   `json:"document_panels,omitempty"`
 }
 ```
 
