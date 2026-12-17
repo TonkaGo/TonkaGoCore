@@ -157,7 +157,7 @@ func TestFileUploads(t *testing.T) {
 	}
 	files := result.Values["cv"].([]File)
 	names := []string{files[0].Filename, files[1].Filename}
-	if !(containsString(names, "Lebenslauf-Mueller.pdf") && containsString(names, "photo.png")) {
+	if !containsString(names, "Lebenslauf-Mueller.pdf") || !containsString(names, "photo.png") {
 		t.Fatalf("filenames not sanitized: %v", names)
 	}
 

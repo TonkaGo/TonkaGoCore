@@ -49,7 +49,7 @@ func parseMigrateArgs(args []string) (migrateArgs, error) {
 		parsed.action = args[0]
 		args = args[1:]
 	case "help", "--help", "-h":
-		return parsed, errors.New(migrateHelp)
+		return parsed, errors.New(migrateHelp) //nolint:staticcheck // help text, printed as is
 	}
 	var positional []string
 	for i := 0; i < len(args); i++ {
