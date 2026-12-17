@@ -504,15 +504,20 @@ studio;link.title;Title
 studio;login.back;Back to sign-in
 studio;login.email_code;Email code
 studio;login.failed;Login failed.
+studio;login.language;Language
 studio;login.loading;Loading …
 studio;login.logout_csrf_missing;Cannot log out: CSRF token missing.
+studio;login.or;or
 studio;login.password;Password
+studio;login.security_key_hint;FIDO2 · WebAuthn
+studio;login.sso_hint;OpenID Connect
 studio;login.submit;Sign in
 studio;login.submitting;Signing in …
 studio;login.two_factor_hint;Second factor required. Enter the code from your email or use your passkey.
 studio;login.username;Username
 studio;login.verify;Verify
 studio;login.with_passkey;Sign in with passkey
+studio;login.with_security_key;Passkey or security key
 studio;login.with_sso;Sign in with SSO
 studio;notifications.mark_read;Mark as read
 studio;notifications.none;No entries.

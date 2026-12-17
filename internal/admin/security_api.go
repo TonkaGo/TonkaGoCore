@@ -59,6 +59,7 @@ func requireRecentAuth(state *service.AppState, w http.ResponseWriter, r *http.R
 // start/callback requires either a pending factor or a full session.
 func registerSecurityRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/auth/login-options", apiLoginOptions(state))
+	api.Get("/auth/login-translations", apiLoginTranslations(state))
 	api.Post("/auth/verify-email-code", apiVerifyEmailCode(state))
 	api.Post("/auth/passkey/login/begin", apiPasskeyLoginBegin(state))
 	api.Post("/auth/passkey/login/finish", apiPasskeyLoginFinish(state))
