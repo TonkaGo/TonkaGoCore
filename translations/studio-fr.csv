@@ -1727,3 +1727,7 @@ studio;website.type_object;Objet
 studio;website.drop_hint;Glissez un élément ici ou double-cliquez
 studio;website.drop_hint_footer;Glissez des pages, ressources et objets de l’arborescence dans « Valeur »
 studio;website.missing_element;introuvable
+studio;assets.versions;Versions
+studio;assets.storage_total;Stockage total
+studio;assets.storage_columns;Colonnes de stockage
+studio;assets.storage_hint;Total = toutes les versions, rendus vidéo et miniatures ; pour un dossier, la somme de tous ses fichiers

@@ -1727,3 +1727,7 @@ studio;website.type_object;Oggetto
 studio;website.drop_hint;Trascina qui un elemento o fai doppio clic
 studio;website.drop_hint_footer;Trascina pagine, risorse e oggetti dall’albero in «Valore»
 studio;website.missing_element;non trovato
+studio;assets.versions;Versioni
+studio;assets.storage_total;Spazio totale
+studio;assets.storage_columns;Colonne spazio
+studio;assets.storage_hint;Totale = tutte le versioni, rendition video e miniature; per le cartelle la somma di tutti i file

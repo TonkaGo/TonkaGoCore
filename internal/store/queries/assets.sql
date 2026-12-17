@@ -121,3 +121,22 @@ UNION ALL SELECT poster_key FROM video_renditions WHERE poster_key <> '';
 
 -- name: ListAssetIDs :many
 SELECT id FROM assets ORDER BY id;
+
+-- name: ListAssetStats :many
+-- Per-asset storage figures for the grid's size columns: current size,
+-- all distinct stored versions, version count and video renditions.
+-- Thumbnail caches are not in the database; the service adds them.
+SELECT a.id, a.path, a.type,
+  COALESCE(a.size_bytes, 0)::bigint AS size_bytes,
+  GREATEST(COALESCE(v.size, 0), COALESCE(a.size_bytes, 0))::bigint AS versions_size,
+  COALESCE(vc.cnt, 0)::bigint AS version_count,
+  COALESCE(r.size, 0)::bigint AS renditions_size
+FROM assets a
+LEFT JOIN (
+  SELECT asset_id, sum(size_bytes) AS size FROM (
+    SELECT DISTINCT ON (asset_id, storage_key) asset_id, size_bytes
+    FROM asset_versions ORDER BY asset_id, storage_key
+  ) d GROUP BY asset_id
+) v ON v.asset_id = a.id
+LEFT JOIN (SELECT asset_id, count(*) AS cnt FROM asset_versions GROUP BY asset_id) vc ON vc.asset_id = a.id
+LEFT JOIN (SELECT asset_id, sum(size_bytes) AS size FROM video_renditions GROUP BY asset_id) r ON r.asset_id = a.id;

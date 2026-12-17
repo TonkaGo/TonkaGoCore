@@ -1776,3 +1776,7 @@ studio;website.type_object;Objekt
 studio;website.drop_hint;Element hierher ziehen oder doppelklicken
 studio;website.drop_hint_footer;Seiten, Assets und Objekte lassen sich aus dem Baum in „Wert“ ziehen
 studio;website.missing_element;nicht gefunden
+studio;assets.versions;Versionen
+studio;assets.storage_total;Speicher gesamt
+studio;assets.storage_columns;Speicher-Spalten
+studio;assets.storage_hint;Gesamt = alle Versionen, Video-Renditions und Thumbnails; bei Ordnern die Summe aller Dateien darin

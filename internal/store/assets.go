@@ -347,6 +347,22 @@ func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, s
 	return mapAssets(rows), nil
 }
 
+// Stats returns the storage figures of every asset (grid size columns).
+func (r *Assets) Stats(ctx context.Context) ([]core.AssetStat, error) {
+	rows, err := r.queries.ListAssetStats(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	stats := make([]core.AssetStat, 0, len(rows))
+	for _, row := range rows {
+		stats = append(stats, core.AssetStat{
+			ID: row.ID, Path: row.Path, Type: row.Type, SizeBytes: row.SizeBytes,
+			VersionsSize: row.VersionsSize, VersionCount: int(row.VersionCount), RenditionsSize: row.RenditionsSize,
+		})
+	}
+	return stats, nil
+}
+
 // CountGrid counts the assets matching the grid filters.
 func (r *Assets) CountGrid(ctx context.Context, term, typeFilter string) (int64, error) {
 	count, err := r.queries.CountAssetGrid(ctx, sqlc.CountAssetGridParams{

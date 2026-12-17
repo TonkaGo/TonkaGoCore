@@ -411,7 +411,7 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 	// Whitelist the sort inputs for the query's CASE ordering.
 	column := "path"
 	switch sortColumn {
-	case "filename", "size", "updated":
+	case "filename", "size", "updated", "versions", "storage":
 		column = sortColumn
 	}
 	direction := "asc"
@@ -425,8 +425,27 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 	start := (page - 1) * perPage
 	items := []core.Asset{}
 	total := 0
+	// Usage columns (size incl. folder sums, versions, storage) are
+	// computed, not stored: those sorts collect every visible match and
+	// order it here; other sorts stream and paginate in the query.
+	var usage map[int64]core.AssetUsage
+	if statsStore, ok := s.assets.(assetStatsStore); ok {
+		stats, err := statsStore.Stats(ctx)
+		if err != nil {
+			return AssetGrid{}, err
+		}
+		usage = computeAssetUsage(stats, s.thumbnailSizes(ctx), func(p string) bool {
+			return access.Allows(core.ElementAsset, p, core.RightView)
+		})
+	}
+	usageSort := usage != nil && isAssetUsageSort(column)
+	sqlColumn := column
+	if usageSort {
+		sqlColumn = "path"
+	}
+	var collected []core.Asset
 	for offset := int32(0); ; offset += batchSize {
-		matched, err := s.assets.SearchGrid(ctx, term, typeFilter, column, direction, batchSize, offset)
+		matched, err := s.assets.SearchGrid(ctx, term, typeFilter, sqlColumn, direction, batchSize, offset)
 		if err != nil {
 			return AssetGrid{}, err
 		}
@@ -437,6 +456,11 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 			if !access.Allows(core.ElementAsset, item.Path, core.RightView) {
 				continue
 			}
+			if usageSort {
+				collected = append(collected, item)
+				total++
+				continue
+			}
 			if total >= start && len(items) < perPage {
 				items = append(items, item)
 			}
@@ -444,6 +468,17 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 		}
 		if len(matched) < batchSize {
 			break
+		}
+	}
+	if usageSort {
+		sortAssetsByUsage(collected, usage, column, direction)
+		if start < len(collected) {
+			items = collected[start:min(start+perPage, len(collected))]
+		}
+	}
+	for i := range items {
+		if u, ok := usage[items[i].ID]; ok {
+			items[i].Usage = &u
 		}
 	}
 	pages := total / perPage

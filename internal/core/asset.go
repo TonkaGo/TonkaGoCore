@@ -37,6 +37,31 @@ type Asset struct {
 	CreatedBy  *int64
 	CreatedAt  string
 	UpdatedAt  string
+	// Usage is filled by the studio grid only (nil elsewhere).
+	Usage *AssetUsage `json:"-"`
+}
+
+// AssetUsage is the storage footprint of an asset; for a folder the sum
+// of everything below it that the caller may view.
+type AssetUsage struct {
+	// SizeBytes is the current file content.
+	SizeBytes int64
+	// VersionCount is the number of stored versions.
+	VersionCount int
+	// StorageBytes is everything kept for it: all versions, video
+	// renditions and cached thumbnails.
+	StorageBytes int64
+}
+
+// AssetStat is the raw per-asset storage figure the usage is built from.
+type AssetStat struct {
+	ID             int64
+	Path           string
+	Type           string
+	SizeBytes      int64
+	VersionsSize   int64
+	VersionCount   int
+	RenditionsSize int64
 }
 
 // AssetVersion is one version of an asset (asset_versions table, §5.7).
