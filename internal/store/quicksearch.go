@@ -63,6 +63,26 @@ func (r *QuickSearch) SearchSelector(ctx context.Context, kind, pattern string, 
 	return hits, nil
 }
 
+// CurrentPath reads the stored path of one element, so index hits are
+// judged by where the element is now, not where it was indexed.
+func (r *QuickSearch) CurrentPath(ctx context.Context, kind string, id int64) (string, bool) {
+	switch kind {
+	case "document":
+		if row, err := r.queries.GetDocumentByID(ctx, id); err == nil {
+			return row.Path, true
+		}
+	case "asset":
+		if row, err := r.queries.GetAssetByID(ctx, id); err == nil {
+			return row.Path, true
+		}
+	case "object":
+		if row, err := r.queries.GetObjectByID(ctx, id); err == nil {
+			return row.Path, true
+		}
+	}
+	return "", false
+}
+
 // Search returns up to limit hits per element kind (documents, assets,
 // objects); term is already escaped/percent-wrapped by the service.
 func (r *QuickSearch) Search(ctx context.Context, pattern string, limit, offset int32) ([]QuickSearchHit, error) {

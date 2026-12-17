@@ -1,3 +1,9 @@
+{{- /* Behind the ingress every request comes from the controller pod:
+without trusted proxies, login throttling and form limits would lock
+out all clients at once. */ -}}
+{{- if and .Values.ingress.enabled (not .Values.tonkago.trustedProxies) }}
+{{- fail "tonkago.trustedProxies is required when ingress.enabled is true (CIDR of the ingress controller pods)" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

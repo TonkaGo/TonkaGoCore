@@ -114,11 +114,21 @@ func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess,
 		}
 		hits := make([]QuickSearchHit, 0, len(result.Hits))
 		for _, hit := range result.Hits {
-			if !visible(hit.Kind, hit.Path) {
+			// Judge the hit by its current path (a move may not be
+			// reindexed yet).
+			current := hit.Path
+			if !access.IsAdmin && s.quick != nil {
+				path, found := s.quick.CurrentPath(ctx, hit.Kind, hit.ID)
+				if !found {
+					continue
+				}
+				current = path
+			}
+			if !visible(hit.Kind, current) {
 				continue
 			}
 			hits = append(hits, QuickSearchHit{
-				Kind: hit.Kind, ID: hit.ID, Path: hit.Path, Title: hit.Title, Published: hit.Published,
+				Kind: hit.Kind, ID: hit.ID, Path: current, Title: hit.Title, Published: hit.Published,
 			})
 		}
 		return hits, nil

@@ -56,6 +56,11 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		return result, fmt.Errorf("begin studio object listing: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// The grid filters by free text over working data: bound the work
+	// of one listing so a request cannot hold a connection for long.
+	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '15s'"); err != nil {
+		return result, fmt.Errorf("limit studio object listing: %w", err)
+	}
 	queries := r.queries.WithTx(tx)
 	classes, err := queries.ListObjectClasses(ctx)
 	if err != nil {

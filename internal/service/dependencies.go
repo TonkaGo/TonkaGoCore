@@ -108,6 +108,24 @@ func (s *DependenciesService) guardDeletion(ctx context.Context, kind string, id
 // (the root is already held by the caller) so concurrent guards
 // cannot deadlock each other.
 func (s *DependenciesService) withMemberTargetLocks(ctx context.Context, rootKind string, rootID int64, members []subtreeMember, action func() error) error {
+	// One transaction on one connection for all member locks (the
+	// store sorts the keys): a large subtree must not open one
+	// database connection per member.
+	if locker, ok := s.store.(interface {
+		WithTargetLocks(context.Context, []store.TargetRef, func() error) error
+	}); ok {
+		targets := make([]store.TargetRef, 0, len(members))
+		for _, member := range members {
+			if member.kind == rootKind && member.id == rootID {
+				continue
+			}
+			targets = append(targets, store.TargetRef{Kind: member.kind, ID: member.id})
+		}
+		if len(targets) == 0 {
+			return action()
+		}
+		return locker.WithTargetLocks(ctx, targets, action)
+	}
 	sorted := append([]subtreeMember(nil), members...)
 	sort.Slice(sorted, func(i, j int) bool {
 		return core.RelationTargetLockKey(sorted[i].kind, sorted[i].id) < core.RelationTargetLockKey(sorted[j].kind, sorted[j].id)

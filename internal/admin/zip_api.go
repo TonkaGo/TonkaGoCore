@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -60,6 +61,9 @@ func sweepStaleZips(dataDir string) {
 	}
 }
 
+// activeZipBuilds holds the users with a running zip build.
+var activeZipBuilds sync.Map
+
 // zipIDPattern guards zip ids in the download URL (12 random bytes
 // hex, like the job ids).
 var zipIDPattern = regexp.MustCompile(`^[a-f0-9]{24}$`)
@@ -104,12 +108,28 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Zu viele IDs (max. 10000).", nil)
 			return
 		}
+		// Repeated ids would add the same file again and again.
+		seen := make(map[int64]bool, len(body.IDs))
+		unique := body.IDs[:0]
+		for _, id := range body.IDs {
+			if !seen[id] {
+				seen[id] = true
+				unique = append(unique, id)
+			}
+		}
+		body.IDs = unique
 		zipID, err := newZipID()
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
+		// One running zip build per user: each may write up to 1 GiB.
+		if _, busy := activeZipBuilds.LoadOrStore(userID, struct{}{}); busy {
+			writeAPIError(w, http.StatusTooManyRequests, "busy", "Es läuft bereits ein Zip-Download.", nil)
+			return
+		}
 		jobID, err := state.Jobs.StartOwned(userID, "Zip-Download erstellen", func(ctx context.Context, report jobs.Reporter) error {
+			defer activeZipBuilds.Delete(userID)
 			zipErr := buildAssetsZip(ctx, state, access, body.FolderID, body.IDs, zipID, report)
 			if state.Notifications != nil {
 				title := "Zip-Download fertig"
@@ -123,6 +143,7 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 			return zipErr
 		})
 		if err != nil {
+			activeZipBuilds.Delete(userID)
 			respondError(w, r, err)
 			return
 		}

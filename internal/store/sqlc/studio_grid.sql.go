@@ -137,7 +137,7 @@ func (q *Queries) ListStudioInheritanceNodesForIDs(ctx context.Context, arg List
 }
 
 const studioObjectCandidateIDs = `-- name: StudioObjectCandidateIDs :many
-WITH working AS (
+WITH RECURSIVE working AS (
     SELECT o.id, o.key, o.path, o.data,
            COALESCE(v.snapshot, o.data) AS work
     FROM objects o
@@ -151,19 +151,22 @@ WITH working AS (
       AND ($2::text = '' OR c.key = $2::text)
       AND (NOT $3::boolean OR o.published = $4::boolean)
       AND ($5::text = '' OR position($5::text || '/' IN o.path) = 1)
+),
+matched AS (
+    SELECT w.id FROM working w
+    WHERE $1::text <> ''
+      AND (w.key ILIKE '%' || $1::text || '%'
+        OR w.path ILIKE '%' || $1::text || '%'
+        OR w.work::text ILIKE '%' || $1::text || '%')
+),
+descendants(id) AS (
+    SELECT id FROM matched
+    UNION
+    SELECT o.id FROM objects o JOIN descendants d ON o.parent_id = d.id
 )
 SELECT w.id FROM working w
 WHERE $1::text = ''
-   OR w.key ILIKE '%' || $1::text || '%'
-   OR w.path ILIKE '%' || $1::text || '%'
-   OR w.work::text ILIKE '%' || $1::text || '%'
-   OR EXISTS (
-       SELECT 1 FROM working a
-       WHERE position(a.path || '/' IN w.path) = 1
-         AND (a.key ILIKE '%' || $1::text || '%'
-           OR a.path ILIKE '%' || $1::text || '%'
-           OR a.work::text ILIKE '%' || $1::text || '%')
-   )
+   OR w.id IN (SELECT id FROM descendants)
 `
 
 type StudioObjectCandidateIDsParams struct {
