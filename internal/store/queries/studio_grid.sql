@@ -29,7 +29,9 @@ SELECT EXISTS (
 -- matches, or any path ancestor's does — inherited values resolve
 -- from ancestors, so their matches must enter the candidate set.
 -- Rights, validity and exact filtering still run afterwards.
-WITH working AS (
+-- Linear: the matches are found once, their descendants follow
+-- parent_id (no correlated path comparison per row pair).
+WITH RECURSIVE working AS (
     SELECT o.id, o.key, o.path, o.data,
            COALESCE(v.snapshot, o.data) AS work
     FROM objects o
@@ -43,19 +45,22 @@ WITH working AS (
       AND (sqlc.arg('class_key')::text = '' OR c.key = sqlc.arg('class_key')::text)
       AND (NOT sqlc.arg('has_published')::boolean OR o.published = sqlc.arg('published')::boolean)
       AND (sqlc.arg('parent_path')::text = '' OR position(sqlc.arg('parent_path')::text || '/' IN o.path) = 1)
+),
+matched AS (
+    SELECT w.id FROM working w
+    WHERE sqlc.arg('query')::text <> ''
+      AND (w.key ILIKE '%' || sqlc.arg('query')::text || '%'
+        OR w.path ILIKE '%' || sqlc.arg('query')::text || '%'
+        OR w.work::text ILIKE '%' || sqlc.arg('query')::text || '%')
+),
+descendants(id) AS (
+    SELECT id FROM matched
+    UNION
+    SELECT o.id FROM objects o JOIN descendants d ON o.parent_id = d.id
 )
 SELECT w.id FROM working w
 WHERE sqlc.arg('query')::text = ''
-   OR w.key ILIKE '%' || sqlc.arg('query')::text || '%'
-   OR w.path ILIKE '%' || sqlc.arg('query')::text || '%'
-   OR w.work::text ILIKE '%' || sqlc.arg('query')::text || '%'
-   OR EXISTS (
-       SELECT 1 FROM working a
-       WHERE position(a.path || '/' IN w.path) = 1
-         AND (a.key ILIKE '%' || sqlc.arg('query')::text || '%'
-           OR a.path ILIKE '%' || sqlc.arg('query')::text || '%'
-           OR a.work::text ILIKE '%' || sqlc.arg('query')::text || '%')
-   );
+   OR w.id IN (SELECT id FROM descendants);
 
 -- name: ListStudioInheritanceNodesForIDs :many
 -- Node graph restricted to the candidates and their parent chains

@@ -11,6 +11,15 @@ import (
 	"github.com/tonkago/tonkago/internal/service"
 )
 
+// truncateRunes bounds a free-text filter to max characters.
+func truncateRunes(value string, limit int) string {
+	runes := []rune(value)
+	if len(runes) <= limit {
+		return value
+	}
+	return string(runes[:limit])
+}
+
 func apiObjectGrid(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
@@ -20,7 +29,7 @@ func apiObjectGrid(state *service.AppState) http.HandlerFunc {
 		query := r.URL.Query()
 		filter := core.ObjectGridFilter{
 			ClassKey: query.Get("class"),
-			Query:    query.Get("q"),
+			Query:    truncateRunes(query.Get("q"), 200),
 			Order:    query.Get("order"),
 		}
 		if raw := query.Get("parent"); raw != "" {

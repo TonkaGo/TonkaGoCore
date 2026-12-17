@@ -393,8 +393,14 @@ helm upgrade --install tonkago deploy/helm/tonkago \
   --set image.tag=0.1.0 \
   --set secrets.existingSecret=tonkago-secrets \
   --set ingress.enabled=true \
-  --set ingress.hosts[0].host=cms.example.com
+  --set ingress.hosts[0].host=cms.example.com \
+  --set tonkago.trustedProxies=10.0.0.0/8
 ```
+
+With the ingress enabled, `tonkago.trustedProxies` is required (the
+CIDR of the ingress controller pods): otherwise every request appears to
+come from the controller, and the per-client login and form limits
+would lock out all users together.
 
 The chart runs the container as UID/GID `10001` with a read-only root
 filesystem, drops all capabilities and mounts a PVC at `/data`. Probes use

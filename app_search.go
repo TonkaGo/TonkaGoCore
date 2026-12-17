@@ -6,6 +6,7 @@ package tonkago
 
 import (
 	"context"
+	"fmt"
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/search"
@@ -172,6 +173,16 @@ func wireSearch(ctx context.Context, state *service.AppState, hub *events.Hub) *
 				if err := indexElement(eventCtx, searchService, state, event.Kind, event.ID); err != nil {
 					slog.Warn("search index failed", "kind", event.Kind, "id", event.ID, "error", err)
 				}
+				// A move or rename rewrites every descendant path: the
+				// index must follow, or the rights filter of the search
+				// would judge descendants by their old paths.
+				if strings.HasSuffix(event.Type, ".moved") || strings.HasSuffix(event.Type, ".renamed") {
+					cancel()
+					eventCtx, cancel = context.WithTimeout(context.Background(), 5*time.Minute)
+					if err := indexDescendants(eventCtx, searchService, state, event.Kind, event.ID); err != nil {
+						slog.Warn("search subtree index failed", "kind", event.Kind, "id", event.ID, "error", err)
+					}
+				}
 			}
 			cancel()
 		}
@@ -179,8 +190,59 @@ func wireSearch(ctx context.Context, state *service.AppState, hub *events.Hub) *
 	return searchService
 }
 
-// indexElement loads one element (admin view) and stores its
-// projection in the index.
+// maxIndexedDescendants bounds one subtree reindex; larger trees need
+// a full reindex (studio settings).
+const maxIndexedDescendants = 100_000
+
+// indexDescendants reindexes every descendant of a moved or renamed
+// element, breadth first.
+func indexDescendants(ctx context.Context, searchService *search.Service, state *service.AppState, kind string, id int64) error {
+	adminAccess := core.UserAccess{IsAdmin: true}
+	queue := []int64{id}
+	for indexed := 0; len(queue) > 0; {
+		parent := queue[0]
+		queue = queue[1:]
+		var children []int64
+		switch kind {
+		case search.KindDocument:
+			rows, err := state.Documents.ListChildren(ctx, adminAccess, parent)
+			if err != nil {
+				return err
+			}
+			for _, row := range rows {
+				children = append(children, row.ID)
+			}
+		case search.KindObject:
+			rows, err := state.Objects.ListChildren(ctx, adminAccess, parent)
+			if err != nil {
+				return err
+			}
+			for _, row := range rows {
+				children = append(children, row.ID)
+			}
+		case search.KindAsset:
+			rows, err := state.Assets.ListChildren(ctx, adminAccess, parent)
+			if err != nil {
+				return err
+			}
+			for _, row := range rows {
+				children = append(children, row.ID)
+			}
+		default:
+			return nil
+		}
+		for _, child := range children {
+			if indexed++; indexed > maxIndexedDescendants {
+				return fmt.Errorf("subtree of %s %d exceeds %d elements, run a full reindex", kind, id, maxIndexedDescendants)
+			}
+			if err := indexElement(ctx, searchService, state, kind, child); err != nil {
+				return err
+			}
+			queue = append(queue, child)
+		}
+	}
+	return nil
+}
 
 // indexElement loads one element (admin view) and stores its
 // projection in the index.

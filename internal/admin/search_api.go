@@ -47,8 +47,19 @@ func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
 		fullPage := perPage > 0 && len(result.Hits) >= perPage
 		allowed := result.Hits[:0]
 		for _, hit := range result.Hits {
+			if access.IsAdmin {
+				allowed = append(allowed, hit)
+				continue
+			}
+			// The rights check uses the element's current path, not
+			// the indexed one (a move may not be reindexed yet).
+			current, found := currentElementPath(r.Context(), state, hit.Kind, hit.ID)
+			if !found {
+				continue
+			}
+			hit.Path = current
 			elementType, parseErr := core.ParseElementType(hit.Kind)
-			if access.IsAdmin || (parseErr == nil && access.Allows(elementType, hit.Path, core.RightView)) {
+			if parseErr == nil && access.Allows(elementType, current, core.RightView) {
 				allowed = append(allowed, hit)
 			}
 		}
@@ -62,6 +73,26 @@ func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
 		result.Hits = allowed
 		writeJSON(w, http.StatusOK, result)
 	}
+}
+
+// currentElementPath reads the stored path of an indexed element.
+func currentElementPath(ctx context.Context, state *service.AppState, kind string, id int64) (string, bool) {
+	adminAccess := core.UserAccess{IsAdmin: true}
+	switch kind {
+	case search.KindDocument:
+		if document, err := state.Documents.Get(ctx, adminAccess, id); err == nil && document != nil {
+			return document.Path, true
+		}
+	case search.KindObject:
+		if object, err := state.Objects.Get(ctx, adminAccess, id); err == nil && object != nil {
+			return object.Path, true
+		}
+	case search.KindAsset:
+		if asset, err := state.Assets.Get(ctx, adminAccess, id); err == nil && asset != nil {
+			return asset.Path, true
+		}
+	}
+	return "", false
 }
 
 // apiReindexSearch starts a full reindex as a background job.
