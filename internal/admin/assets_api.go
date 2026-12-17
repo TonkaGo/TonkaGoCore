@@ -192,7 +192,15 @@ func apiAssetGrid(state *service.AppState) http.HandlerFunc {
 		}
 		rows := make([]map[string]any, 0, len(grid.Items))
 		for _, asset := range grid.Items {
-			rows = append(rows, assetMap(asset))
+			row := assetMap(asset)
+			if asset.Usage != nil {
+				row["usage"] = map[string]any{
+					"size_bytes":    asset.Usage.SizeBytes,
+					"version_count": asset.Usage.VersionCount,
+					"storage_bytes": asset.Usage.StorageBytes,
+				}
+			}
+			rows = append(rows, row)
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"items":    rows,

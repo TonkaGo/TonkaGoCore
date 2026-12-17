@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -142,5 +143,32 @@ func TestSaveWithoutExtension(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, checksum[0:2], checksum[2:4], checksum+".bin")); err != nil {
 		t.Fatalf("file missing: %v", err)
+	}
+}
+
+func TestLocalDirSizes(t *testing.T) {
+	local, err := NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if sizes, err := local.DirSizes(ctx, "thumbs/"); err != nil || len(sizes) != 0 {
+		t.Fatalf("missing prefix = %v, %v", sizes, err)
+	}
+	for key, body := range map[string]string{
+		"thumbs/7/thumb/a.webp": "12345",
+		"thumbs/7/other/b.webp": "123",
+		"thumbs/9/thumb/c.webp": "1",
+	} {
+		if err := local.SaveKey(ctx, key, strings.NewReader(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sizes, err := local.DirSizes(ctx, "thumbs/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sizes["7"] != 8 || sizes["9"] != 1 || len(sizes) != 2 {
+		t.Fatalf("sizes = %v", sizes)
 	}
 }

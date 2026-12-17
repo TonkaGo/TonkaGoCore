@@ -188,6 +188,41 @@ func (s *Local) DeletePrefix(_ context.Context, prefix string) error {
 	return nil
 }
 
+// DirSizes returns the total bytes of every direct subdirectory under
+// prefix (e.g. "thumbs/" → asset id → thumbnail bytes). A missing
+// prefix yields an empty map.
+func (s *Local) DirSizes(_ context.Context, prefix string) (map[string]int64, error) {
+	if strings.Contains(prefix, "..") {
+		return nil, ErrNotFound
+	}
+	base := filepath.Join(s.root, filepath.FromSlash(prefix))
+	entries, err := os.ReadDir(base)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return map[string]int64{}, nil
+		}
+		return nil, err
+	}
+	sizes := make(map[string]int64, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		var total int64
+		_ = filepath.WalkDir(filepath.Join(base, entry.Name()), func(_ string, d os.DirEntry, walkErr error) error {
+			if walkErr != nil || d.IsDir() {
+				return nil
+			}
+			if info, err := d.Info(); err == nil {
+				total += info.Size()
+			}
+			return nil
+		})
+		sizes[entry.Name()] = total
+	}
+	return sizes, nil
+}
+
 // Size returns the stored size of one key.
 func (s *Local) Size(_ context.Context, key string) (int64, error) {
 	if strings.Contains(key, "..") {

@@ -1727,3 +1727,7 @@ studio;website.type_object;Objeto
 studio;website.drop_hint;Arrastra un elemento aquí o haz doble clic
 studio;website.drop_hint_footer;Arrastra páginas, recursos y objetos del árbol a «Valor»
 studio;website.missing_element;no encontrado
+studio;assets.versions;Versiones
+studio;assets.storage_total;Almacenamiento total
+studio;assets.storage_columns;Columnas de almacenamiento
+studio;assets.storage_hint;Total = todas las versiones, renditions de vídeo y miniaturas; en carpetas, la suma de todos los archivos

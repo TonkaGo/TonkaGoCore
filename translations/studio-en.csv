@@ -1776,3 +1776,7 @@ studio;website.type_object;Object
 studio;website.drop_hint;Drag an element here or double-click
 studio;website.drop_hint_footer;Drag pages, assets and objects from the tree into “Value”
 studio;website.missing_element;not found
+studio;assets.versions;Versions
+studio;assets.storage_total;Total storage
+studio;assets.storage_columns;Storage columns
+studio;assets.storage_hint;Total = all versions, video renditions and thumbnails; for folders the sum of every file inside
