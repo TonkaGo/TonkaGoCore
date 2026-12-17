@@ -211,7 +211,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Redirects (editor-style, ReferenceCMS parity): evaluated before the
+	// Redirects (editor-style): evaluated before the
 	// document resolution — exact source match, then regex on the
 	// path (source type "path") or the whole URI (source type "uri"),
 	// highest priority first. Passthrough serves the target document

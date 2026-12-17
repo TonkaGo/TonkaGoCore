@@ -70,8 +70,8 @@ func apiListRedirects(state *service.AppState) http.HandlerFunc {
 	}
 }
 
-// redirectBody is the shared create/update payload (ReferenceCMS parity:
-// source types, cross-site target, priority, regex, passthrough,
+// redirectBody is the shared create/update payload (source
+// types, cross-site target, priority, regex, passthrough,
 // active flag, expiry).
 type redirectBody struct {
 	SiteID       *int64  `json:"site_id"`
@@ -285,7 +285,7 @@ func registerRedirectRoutes(api chi.Router, state *service.AppState) {
 	registerWebsiteSettingRoutes(api, state)
 }
 
-// redirectCSVHeader mirrors the ReferenceCMS export columns.
+// redirectCSVHeader lists the export columns.
 var redirectCSVHeader = []string{
 	"id", "site_id", "source", "target", "status_code", "source_type",
 	"target_site_id", "priority", "is_regex", "passthrough", "active", "expires_at",

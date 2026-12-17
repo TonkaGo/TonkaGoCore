@@ -1,5 +1,5 @@
 -- Redirects: CRUD for the admin API, the public lookup engine and the
--- CSV import/export (ReferenceCMS-style: types, priority, regex,
+-- CSV import/export (types, priority, regex,
 -- passthrough, active flag, expiry).
 
 -- name: CreateRedirect :one

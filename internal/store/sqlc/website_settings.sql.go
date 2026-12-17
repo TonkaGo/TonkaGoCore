@@ -73,7 +73,7 @@ type FindWebsiteSettingParams struct {
 	Language *string
 }
 
-// Site row wins over the global one (ReferenceCMS-style site scoping).
+// Site row wins over the global one (site scoping).
 func (q *Queries) FindWebsiteSetting(ctx context.Context, arg FindWebsiteSettingParams) (WebsiteSetting, error) {
 	row := q.db.QueryRow(ctx, findWebsiteSetting, arg.SiteID, arg.Name, arg.Language)
 	var i WebsiteSetting

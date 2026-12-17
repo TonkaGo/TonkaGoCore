@@ -1,6 +1,6 @@
 package store
 
-// Redirects persistence (ReferenceCMS-style: source types, cross-site
+// Redirects persistence (source types, cross-site
 // targets, priority, regex, passthrough, active flag, expiry).
 
 import (
@@ -119,7 +119,7 @@ func (r *Redirects) DeleteExpired(ctx context.Context) (int, error) {
 // Import replaces the row with the given ID or creates it (CSV
 // import); created reports whether a new row was inserted.
 func (r *Redirects) Import(ctx context.Context, input RedirectInput, id int64) (*Redirect, bool, error) {
-	// The upsert keys on the explicit id: ReferenceCMS's CSV import keeps
+	// The upsert keys on the explicit id: the CSV import keeps
 	// the ids of exported rows when they are still free.
 	existsRow, err := r.queries.RedirectExists(ctx, id)
 	if err != nil {

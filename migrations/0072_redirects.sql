@@ -1,5 +1,5 @@
 -- +goose Up
--- ReferenceCMS-style redirects: source types (path, whole URI, auto-created
+-- Redirects: source types (path, whole URI, auto-created
 -- on document moves), cross-site targets, priority, regex matching,
 -- passthrough (serve the target content without URL change), active
 -- flag and expiry date. Status codes extend to the redirect family.
