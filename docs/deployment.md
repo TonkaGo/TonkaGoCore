@@ -290,7 +290,31 @@ server runs `docker login ghcr.io` once with a
 ## Updating and rolling back (Docker)
 
 Migrations are embedded in the binary and run when `tonkago serve` starts (and
-with `tonkago migrate`). They are forward-only.
+with `tonkago migrate`). Core and every bundle have their own version table
+(`goose_db_version`, `goose_bundle_<key>`).
+
+### Running migrations by hand
+
+```bash
+tonkago migrate status                      # applied (last 5) and pending, core + bundles
+tonkago migrate                             # apply everything pending (core, then bundles)
+tonkago migrate up --to 75                  # up to and including version 75 (core)
+tonkago migrate up --one --bundle shop      # only the next pending migration of a bundle
+tonkago migrate apply 75 up                 # run exactly one version (e.g. after a failed run)
+tonkago migrate down --yes                  # revert the latest migration (core)
+tonkago migrate down --to 70 --yes          # revert down to 70 (70 stays applied)
+tonkago migrate redo --yes                  # revert and re-apply the latest one
+```
+
+`down`, `redo` and `apply <v> down` revert schema changes and can lose
+data; they need `--yes`, so take a `pg_dump` backup first. The base schema
+(version 1) is never reverted, and migrations without a `Down` section
+cannot be reverted (the command reports the error). With
+`TONKAGO_AUTO_MIGRATE=false` the server does not migrate on start: run
+`tonkago migrate` yourself before starting a new version (the server then
+only warns).
+
+In Docker: `docker compose run --rm tonkago /app/tonkago migrate status`.
 
 ```bash
 # build or pull the new image tag

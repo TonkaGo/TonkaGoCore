@@ -22,8 +22,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pressly/goose/v3"
-
 	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/admin"
 	"github.com/tonkago/tonkago/internal/cache"
@@ -49,7 +47,7 @@ const helpText = `tonkago - self-hosted Go CMS
 
 Usage:
   tonkago serve
-  tonkago migrate [status]
+  tonkago migrate [status|up|down|redo|apply]   (tonkago migrate help)
   tonkago version
   tonkago user create <username> <email> <display-name> [--admin]
   tonkago user reset-password <username>
@@ -87,10 +85,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		}
 		return serve(context.Background(), controllers, runConfig.brickActions, runConfig.hooks, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
 	case "migrate":
-		if len(args) > 1 && args[1] == "status" {
-			return migrateStatus(context.Background(), stdout)
-		}
-		return migrate(context.Background(), stdout)
+		return migrateCommand(context.Background(), args[1:], stdout, runConfig.bundles)
 	case "user":
 		return userCommand(context.Background(), args[1:], stdout)
 	case "assets":
@@ -431,57 +426,6 @@ func translationsInstall(ctx context.Context, args []string, bundles []Bundle, s
 	return nil
 }
 
-func migrate(ctx context.Context, stdout io.Writer) error {
-	config, err := service.LoadDatabaseConfig()
-	if err != nil {
-		return err
-	}
-	pool, err := store.Connect(ctx, config.URL, int32(config.MaxConnections))
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-	if err := store.Migrate(ctx, config.URL, MigrationsFS); err != nil {
-		return fmt.Errorf("applying migrations: %w", err)
-	}
-	_, _ = fmt.Fprintln(stdout, "migrations applied")
-	return nil
-}
-
-func migrateStatus(ctx context.Context, stdout io.Writer) error {
-	config, err := service.LoadDatabaseConfig()
-	if err != nil {
-		return err
-	}
-	pool, err := store.Connect(ctx, config.URL, int32(config.MaxConnections))
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-
-	status, err := store.MigrationStatus(ctx, config.URL, MigrationsFS)
-	if err != nil {
-		return err
-	}
-	applied := 0
-	pending := 0
-	for _, entry := range status {
-		if entry.State == goose.StateApplied {
-			applied++
-			_, _ = fmt.Fprintf(stdout, "%4d  %-6s  %s  %s\n",
-				entry.Source.Version,
-				"ok",
-				entry.AppliedAt.UTC().Format("2006-01-02 15:04:05.999999999 UTC"),
-				entry.Source.Path,
-			)
-			continue
-		}
-		pending++
-	}
-	_, _ = fmt.Fprintf(stdout, "applied: %d, pending: %d\n", applied, pending)
-	return nil
-}
-
 func serve(ctx context.Context, controllers *site.Registry, brickActions map[string]site.BrickAction, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
@@ -521,13 +465,22 @@ func serve(ctx context.Context, controllers *site.Registry, brickActions map[str
 		return err
 	}
 	defer pool.Close()
-	if err := store.Migrate(ctx, config.DatabaseURL, MigrationsFS); err != nil {
-		return fmt.Errorf("applying migrations: %w", err)
+	autoMigrate := !strings.EqualFold(strings.TrimSpace(os.Getenv("TONKAGO_AUTO_MIGRATE")), "false")
+	if !autoMigrate {
+		slog.Warn("automatic migrations disabled (TONKAGO_AUTO_MIGRATE=false): run `tonkago migrate` before starting a new version")
+	}
+	if autoMigrate {
+		if err := store.Migrate(ctx, config.DatabaseURL, MigrationsFS); err != nil {
+			return fmt.Errorf("applying migrations: %w", err)
+		}
 	}
 	// Bundle migrations run after the core set (a bundle can build on
 	// core tables), each with its own version table so versions never
 	// collide with the core or another bundle.
 	for _, bundleImpl := range bundles {
+		if !autoMigrate {
+			break
+		}
 		provider, ok := bundleImpl.(bundle.MigrationProvider)
 		if !ok {
 			continue
