@@ -1771,3 +1771,8 @@ studio;notes.overview_element;Element
 studio;notes.overview_author;Author
 studio;notes.overview_date;Date
 studio;notes.overview_none;No notes yet.
+studio;website.type_asset;Asset
+studio;website.type_object;Object
+studio;website.drop_hint;Drag an element here or double-click
+studio;website.drop_hint_footer;Drag pages, assets and objects from the tree into “Value”
+studio;website.missing_element;not found

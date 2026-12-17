@@ -29,9 +29,10 @@ type URLResolver func(ctx context.Context, documentID int64, absolute bool) (str
 // (absolute includes scheme + main domain).
 type SiteURLBuilder func(path string, absolute bool) string
 
-// WebsiteResolver reads one website setting server-side: the text
-// value and whether it references a document id.
-type WebsiteResolver func(ctx context.Context, name string) (value string, isDocument bool, err error)
+// WebsiteResolver reads one website setting server-side: the stored
+// value and its type ("text", or "document"/"asset"/"object" when the
+// value is the id of the linked element).
+type WebsiteResolver func(ctx context.Context, name string) (value string, kind string, err error)
 
 // SetWebsiteResolver wires the website-settings read for the
 // .Doc.Website/.Doc.WebsiteURL template methods (server-side only —
@@ -40,52 +41,73 @@ func (v *DocumentView) SetWebsiteResolver(resolver WebsiteResolver) {
 	v.websiteResolver = resolver
 }
 
-// Website reads a website setting: the text for text settings, the
-// referenced document's path for document settings ("" when unset).
-func (v *DocumentView) Website(name string) string {
+// websiteValue resolves a setting: text as is; document → path (or
+// absolute URL), asset → its /asset/<id> link (or absolute URL);
+// object → "" (objects have no URL, use WebsiteID).
+func (v *DocumentView) websiteValue(name string, absolute bool) string {
 	if v.websiteResolver == nil {
 		return ""
 	}
-	value, isDocument, err := v.websiteResolver(v.ctx, name)
+	value, kind, err := v.websiteResolver(v.ctx, name)
 	if err != nil || value == "" {
 		return ""
 	}
-	if !isDocument {
+	if kind == "" || kind == "text" {
 		return value
 	}
-	documentID, parseErr := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-	if parseErr != nil || documentID <= 0 {
+	id, parseErr := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if parseErr != nil || id <= 0 {
 		return ""
 	}
-	path, err := v.urlResolver(v.ctx, documentID, false)
-	if err != nil {
-		return ""
+	switch kind {
+	case "document":
+		if v.urlResolver == nil {
+			return ""
+		}
+		url, err := v.urlResolver(v.ctx, id, absolute)
+		if err != nil {
+			return ""
+		}
+		return url
+	case "asset":
+		path := "/asset/" + strconv.FormatInt(id, 10)
+		if absolute && v.siteURLBuilder != nil {
+			return v.siteURLBuilder(path, true)
+		}
+		return path
 	}
-	return path
+	return ""
 }
 
-// WebsiteURL reads a website setting as an absolute URL (for
-// document-type settings: the document's URL on its site).
+// Website reads a website setting: the text for text settings, the
+// referenced document's path or the asset link for linked settings
+// ("" when unset).
+func (v *DocumentView) Website(name string) string {
+	return v.websiteValue(name, false)
+}
+
+// WebsiteURL reads a website setting as an absolute URL (for linked
+// settings: the document's URL on its site or the asset link).
 func (v *DocumentView) WebsiteURL(name string) string {
+	return v.websiteValue(name, true)
+}
+
+// WebsiteID returns the element id of a document, asset or object
+// setting (0 when unset or a text setting), e.g. to load the asset or
+// object in a template.
+func (v *DocumentView) WebsiteID(name string) int64 {
 	if v.websiteResolver == nil {
-		return ""
+		return 0
 	}
-	value, isDocument, err := v.websiteResolver(v.ctx, name)
-	if err != nil || value == "" {
-		return ""
+	value, kind, err := v.websiteResolver(v.ctx, name)
+	if err != nil || kind == "" || kind == "text" {
+		return 0
 	}
-	if !isDocument {
-		return value
+	id, parseErr := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if parseErr != nil || id <= 0 {
+		return 0
 	}
-	documentID, parseErr := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-	if parseErr != nil || documentID <= 0 {
-		return ""
-	}
-	url, err := v.urlResolver(v.ctx, documentID, true)
-	if err != nil {
-		return ""
-	}
-	return url
+	return id
 }
 
 // SetURLResolver wires the URL building for the .Doc.Path/.Doc.URL
