@@ -92,15 +92,20 @@ func (v *View) first() *Bound {
 func (v *View) Has(name string) bool { return v.Get(name) != nil }
 
 // Render, Start, Field, Submit, End and Error work on the first form.
-func (v *View) Render() template.HTML           { return v.first().Render() }
-func (v *View) Start() template.HTML            { return v.first().Start() }
-func (v *View) Field(name string) template.HTML { return v.first().Field(name) }
-func (v *View) Submit() template.HTML           { return v.first().Submit() }
-func (v *View) End() template.HTML              { return v.first().End() }
-func (v *View) Error(name string) string        { return v.Errors[name] }
-func (v *View) HasErrors() bool                 { return len(v.Errors) > 0 }
-func (v *View) Value(name string) string        { return v.Values.Get(name) }
-func (b *Bound) state() form.RenderState        { return b.view.state(b.use.Definition, b.use.Prefill) }
+func (v *View) Render() template.HTML                { return v.first().Render() }
+func (v *View) Start() template.HTML                 { return v.first().Start() }
+func (v *View) Field(name string) template.HTML      { return v.first().Field(name) }
+func (v *View) Submit() template.HTML                { return v.first().Submit() }
+func (v *View) Parts(name string) *form.FieldParts   { return v.first().Parts(name) }
+func (v *View) Label(name string) template.HTML      { return v.first().Label(name) }
+func (v *View) Widget(name string) template.HTML     { return v.first().Widget(name) }
+func (v *View) Help(name string) template.HTML       { return v.first().Help(name) }
+func (v *View) FieldError(name string) template.HTML { return v.first().FieldError(name) }
+func (v *View) End() template.HTML                   { return v.first().End() }
+func (v *View) Error(name string) string             { return v.Errors[name] }
+func (v *View) HasErrors() bool                      { return len(v.Errors) > 0 }
+func (v *View) Value(name string) string             { return v.Values.Get(name) }
+func (b *Bound) state() form.RenderState             { return b.view.state(b.use.Definition, b.use.Prefill) }
 func (b *Bound) Render() template.HTML {
 	if b == nil {
 		return ""
@@ -123,6 +128,38 @@ func (b *Bound) Field(name string) template.HTML {
 		return ""
 	}
 	return b.use.Definition.RenderField(name, b.state())
+}
+
+// Parts returns one field split into Label, Widget, Help and Error (plus
+// ID, Class, Required, Invalid, Value) for a custom layout; nil for an
+// unknown field.
+func (b *Bound) Parts(name string) *form.FieldParts {
+	if b == nil {
+		return nil
+	}
+	return b.use.Definition.RenderParts(name, b.state())
+}
+
+// Label, Widget, Help and FieldError render single building blocks of a
+// field, e.g. {{ .Form.Label "email" }}{{ .Form.Widget "email" }}.
+func (b *Bound) Label(name string) template.HTML {
+	return b.part(name, func(p *form.FieldParts) template.HTML { return p.Label })
+}
+func (b *Bound) Widget(name string) template.HTML {
+	return b.part(name, func(p *form.FieldParts) template.HTML { return p.Widget })
+}
+func (b *Bound) Help(name string) template.HTML {
+	return b.part(name, func(p *form.FieldParts) template.HTML { return p.Help })
+}
+func (b *Bound) FieldError(name string) template.HTML {
+	return b.part(name, func(p *form.FieldParts) template.HTML { return p.Error })
+}
+
+func (b *Bound) part(name string, pick func(*form.FieldParts) template.HTML) template.HTML {
+	if parts := b.Parts(name); parts != nil {
+		return pick(parts)
+	}
+	return ""
 }
 
 // Submit renders the submit button.

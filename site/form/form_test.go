@@ -220,3 +220,35 @@ func TestCheckConfiguration(t *testing.T) {
 		t.Error("external redirect accepted")
 	}
 }
+
+func TestFieldPartsComposeTheWholeField(t *testing.T) {
+	definition := contactDefinition().File("cv")
+	state := RenderState{
+		Token: "tok", Locale: Locale{Language: "de"},
+		Values:  url.Values{FieldForm: {"contact"}, "name": {"Eva"}},
+		Errors:  map[string]string{"name": "Bitte ausfüllen."},
+		Emitted: map[string]bool{},
+	}
+	for _, name := range []string{"name", "email", "cv"} {
+		parts := definition.RenderParts(name, state)
+		if parts == nil {
+			t.Fatalf("%s: no parts", name)
+		}
+		whole := string(definition.RenderField(name, state))
+		for label, piece := range map[string]string{"label": string(parts.Label), "widget": string(parts.Widget), "error": string(parts.Error)} {
+			if piece == "" || !strings.Contains(whole, piece) {
+				t.Errorf("%s: %s missing in the whole field", name, label)
+			}
+		}
+		if strings.Contains(string(parts.Widget), "<label") {
+			t.Errorf("%s: widget carries the label", name)
+		}
+	}
+	parts := definition.RenderParts("name", state)
+	if !strings.Contains(string(parts.Error), "Bitte ausfüllen.") || !parts.Invalid || parts.Value != "Eva" || !strings.Contains(parts.Class, "is-invalid") {
+		t.Errorf("parts state wrong: %+v", parts)
+	}
+	if definition.RenderParts("unknown", state) != nil {
+		t.Error("unknown field returned parts")
+	}
+}

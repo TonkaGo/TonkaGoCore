@@ -66,6 +66,47 @@ Layout:
 - Mehrere Formulare auf einer Seite: `{{ with .Form.Get "newsletter" }}{{ .Render }}{{ end }}`.
 - `.Form.Has "name"`, `.Form.Error "feld"` und `.Form.Value "feld"` sind ebenfalls verfügbar.
 
+### Felder in Einzelteile zerlegen
+
+`Field` liefert Label, Eingabe, Hilfe und Fehler in einem Block. Für
+ein völlig eigenes Markup gibt es die Teile einzeln (wie `form_label` und
+`form_widget` in Symfony):
+
+```html
+{{ .Form.Start }}
+  <div class="row">
+    {{ .Form.Label "email" }}
+    {{ .Form.Widget "email" }}
+    {{ .Form.Help "email" }}
+    {{ .Form.FieldError "email" }}
+  </div>
+{{ .Form.End }}
+```
+
+Oder alles in einer Variable, mit Zustand für die Klassen:
+
+```html
+{{ $f := .Form.Parts "email" }}
+<div class="my-field {{ if $f.Invalid }}has-error{{ end }}">
+  {{ $f.Label }}
+  <div class="my-input">{{ $f.Widget }}</div>
+  {{ $f.Help }}{{ $f.Error }}
+</div>
+```
+
+| Teil | Inhalt |
+|---|---|
+| `Label` | das `<label for=…>` (bei Radio/Checkboxen ein `<span class="tonkago-form-label">`) |
+| `Widget` | `input`, `select`, `textarea` bzw. die Liste der Auswahl-Optionen; bei einer einzelnen Checkbox nur die Checkbox |
+| `Help` | der Hilfetext, leer ohne Hilfe |
+| `Error` / `FieldError` | der Fehler-Absatz; auch leer ausgeben, die Browser-Prüfung füllt ihn |
+| `ID`, `Name`, `Kind`, `Class`, `Required`, `Invalid`, `Value` | nur in `Parts`: Id der Eingabe, Feldname, Art, die Wrapper-Klassen von `Field`, Pflicht, Fehlerzustand, aktueller Wert |
+
+`Label`, `Widget`, `Help` und `FieldError` gibt es auch pro Formular
+(`{{ (.Form.Get "newsletter").Widget "email" }}`). Die Teile behalten ihre
+ARIA-Verknüpfung (`aria-describedby`) und die Client-Prüfung. Ein
+unbekannter Feldname ergibt leere Ausgabe (`Parts`: `nil`).
+
 Die Definition sollte in GET und POST dieselbe Funktion liefern. Dafür
 ist `contactForm()` im Beispiel eine Funktion und keine globale Variable.
 Darin kann sie auch Seiten-Eigenschaften lesen (siehe Demo).
