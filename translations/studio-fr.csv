@@ -1763,3 +1763,32 @@ studio;dashboard.asset_type_video;Vidéos
 studio;dashboard.asset_type_document;Documents
 studio;dashboard.asset_type_audio;Audio
 studio;dashboard.asset_type_other;Autres
+studio;layout.group_seo;SEO
+studio;seo.robots_title;robots.txt
+studio;seo.robots_meta;Un fichier par site
+studio;seo.scopes;Sites
+studio;seo.scope_global;Tous les sites (global)
+studio;seo.status_own;Fichier propre
+studio;seo.status_global;Hérite du global
+studio;seo.status_default;Par défaut
+studio;seo.status_blocked;Bloqué
+studio;seo.templates;Modèles :
+studio;seo.template_allow;Tout autoriser
+studio;seo.template_admin;Bloquer l'admin
+studio;seo.template_block;Tout bloquer
+studio;seo.editor_label;Contenu du robots.txt
+studio;seo.preview;Ce que le site sert
+studio;seo.empty_hint;Vide = valeur du système : tout autorisé sauf /admin, avec ligne sitemap.
+studio;seo.blocked_warning;Ce fichier bloque tout le site pour les moteurs de recherche. Réservé aux sites de test.
+studio;seo.lint_ok;Aucun problème.
+studio;seo.lint_line;Ligne {line}
+studio;seo.lint_no_agent;Règle avant le premier User-agent
+studio;seo.lint_unknown;Directive inconnue
+studio;seo.lint_sitemap_absolute;Le sitemap exige une URL absolue (https://…)
+studio;seo.lint_path;Le chemin devrait commencer par /
+studio;seo.lint_no_colon;Attendu « directive : valeur »
+studio;seo.saved;robots.txt enregistré
+studio;seo.reset;Réinitialiser
+studio;seo.reset_confirm;Supprimer le robots.txt propre de « {name} » et reprendre la valeur par défaut ?
+studio;seo.reset_done;robots.txt réinitialisé
+studio;seo.served_at;Servi sur {url}

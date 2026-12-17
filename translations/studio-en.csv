@@ -1812,3 +1812,32 @@ studio;dashboard.asset_type_video;Videos
 studio;dashboard.asset_type_document;Documents
 studio;dashboard.asset_type_audio;Audio
 studio;dashboard.asset_type_other;Other
+studio;layout.group_seo;SEO
+studio;seo.robots_title;robots.txt
+studio;seo.robots_meta;One file per site
+studio;seo.scopes;Sites
+studio;seo.scope_global;All sites (global)
+studio;seo.status_own;Own file
+studio;seo.status_global;Inherits global
+studio;seo.status_default;Default
+studio;seo.status_blocked;Blocked
+studio;seo.templates;Templates:
+studio;seo.template_allow;Allow all
+studio;seo.template_admin;Block admin
+studio;seo.template_block;Block all
+studio;seo.editor_label;robots.txt content
+studio;seo.preview;What the site serves
+studio;seo.empty_hint;Empty = system default: everything allowed except /admin, with a sitemap line.
+studio;seo.blocked_warning;This file blocks the whole site for search engines. Meant for test and staging sites only.
+studio;seo.lint_ok;No problems found.
+studio;seo.lint_line;Line {line}
+studio;seo.lint_no_agent;Rule before the first User-agent
+studio;seo.lint_unknown;Unknown directive
+studio;seo.lint_sitemap_absolute;The sitemap needs an absolute URL (https://…)
+studio;seo.lint_path;The path should start with /
+studio;seo.lint_no_colon;Expected ’directive: value’
+studio;seo.saved;robots.txt saved
+studio;seo.reset;Reset to default
+studio;seo.reset_confirm;Delete the own robots.txt of ’{name}’ and use the default again?
+studio;seo.reset_done;robots.txt reset
+studio;seo.served_at;Served at {url}

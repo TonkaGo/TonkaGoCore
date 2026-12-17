@@ -1812,3 +1812,32 @@ studio;dashboard.asset_type_video;Videos
 studio;dashboard.asset_type_document;Dokumente
 studio;dashboard.asset_type_audio;Audio
 studio;dashboard.asset_type_other;Sonstige
+studio;layout.group_seo;SEO
+studio;seo.robots_title;robots.txt
+studio;seo.robots_meta;Je Site eine eigene Datei
+studio;seo.scopes;Sites
+studio;seo.scope_global;Alle Sites (global)
+studio;seo.status_own;Eigene Datei
+studio;seo.status_global;Erbt global
+studio;seo.status_default;Standard
+studio;seo.status_blocked;Gesperrt
+studio;seo.templates;Vorlagen:
+studio;seo.template_allow;Alles erlauben
+studio;seo.template_admin;Admin sperren
+studio;seo.template_block;Alles sperren
+studio;seo.editor_label;Inhalt der robots.txt
+studio;seo.preview;So liefert die Site die Datei aus
+studio;seo.empty_hint;Leer = Standard des Systems: alles erlaubt außer /admin, mit Sitemap-Zeile.
+studio;seo.blocked_warning;Diese Datei sperrt die ganze Site für Suchmaschinen. Nur für Test- und Staging-Sites gedacht.
+studio;seo.lint_ok;Keine Probleme gefunden.
+studio;seo.lint_line;Zeile {line}
+studio;seo.lint_no_agent;Regel vor dem ersten User-agent
+studio;seo.lint_unknown;Unbekannte Direktive
+studio;seo.lint_sitemap_absolute;Die Sitemap braucht eine absolute URL (https://…)
+studio;seo.lint_path;Der Pfad sollte mit / beginnen
+studio;seo.lint_no_colon;Erwartet „Direktive: Wert“
+studio;seo.saved;robots.txt gespeichert
+studio;seo.reset;Auf Standard zurücksetzen
+studio;seo.reset_confirm;Die eigene robots.txt von „{name}“ löschen und wieder den Standard verwenden?
+studio;seo.reset_done;robots.txt zurückgesetzt
+studio;seo.served_at;Wird ausgeliefert unter {url}
