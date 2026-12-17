@@ -62,6 +62,8 @@ tonkago:
   log: info,tonkago=debug
   extraEnv: []
   # Optional shared Redis cache (empty = in-process memory cache).
+  # Without credentials only; a URL with a password belongs in
+  # secrets.cacheUrl (or key cache-url of secrets.existingSecret).
   cacheUrl: ""
   # Optional: TTL of the public SSR output cache in seconds (0 = off).
   ssrCacheTTL: 300
@@ -77,6 +79,10 @@ secrets:
   existingSecret: ""
   databaseUrl: ""
   sessionSecret: ""
+  # Redis URL (may contain a password), stored as key cache-url.
+  cacheUrl: ""
+  # Set true when secrets.existingSecret carries a cache-url key.
+  existingSecretHasCacheUrl: false
 
 persistence:
   enabled: true

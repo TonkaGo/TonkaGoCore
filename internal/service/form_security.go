@@ -86,7 +86,20 @@ func (s *FormSecurity) VerifyToken(nonce, token, host string, documentID int64, 
 }
 
 func (s *FormSecurity) RateKey(address netip.Addr, documentID int64) string {
-	return s.sign("form-rate-limit", address.Unmap().String(), strconv.FormatInt(documentID, 10))
+	return s.sign("form-rate-limit", RateLimitAddress(address), strconv.FormatInt(documentID, 10))
+}
+
+// RateLimitAddress is the rate-limit identity of a client address: an
+// IPv4 address as is, an IPv6 address by its /64 network — one client
+// usually holds a whole /64 and could rotate through it otherwise.
+func RateLimitAddress(address netip.Addr) string {
+	address = address.Unmap()
+	if address.Is6() {
+		if prefix, err := address.Prefix(64); err == nil {
+			return prefix.String()
+		}
+	}
+	return address.String()
 }
 
 // FlashLifetime reports how long a flash cookie stays valid (cookie

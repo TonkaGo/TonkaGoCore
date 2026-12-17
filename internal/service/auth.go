@@ -153,6 +153,15 @@ func (s *AuthService) LoginWithSource(ctx context.Context, clientIP, username, p
 		// Burn the same verify time as wrong passwords so account state
 		// stays invisible to timing analysis.
 		_, _ = VerifyPassword(password, s.dummyHash)
+		// Count the attempt like a wrong password: guessing against a
+		// deactivated account must be throttled too.
+		if s.rateLimiter != nil {
+			for _, key := range keys {
+				if _, limiterErr := s.rateLimiter.RecordFailure(ctx, key); limiterErr != nil {
+					return core.User{}, limiterErr
+				}
+			}
+		}
 		return core.User{}, ErrInactiveUser
 	}
 	if s.passwordLoginDisabled || user.PasswordLoginDisabled {
@@ -182,9 +191,10 @@ func (s *AuthService) LoginWithSource(ctx context.Context, clientIP, username, p
 		return core.User{}, ErrInvalidCredentials
 	}
 	if s.rateLimiter != nil {
-		for _, key := range keys {
-			s.rateLimiter.Clear(ctx, key)
-		}
+		// Only the account's own counter is reset: a success on one
+		// account must not clear the failures a source address piled
+		// up against other accounts (the ip key decays on its own).
+		s.rateLimiter.Clear(ctx, keys[0])
 	}
 	if err := s.users.RecordLogin(ctx, user.ID); err != nil {
 		return core.User{}, err

@@ -148,7 +148,15 @@ func (s *SecurityService) VerifyEmailOTP(ctx context.Context, userID int64, code
 		}
 		return ErrInvalidCredentials
 	}
-	return s.store.DeleteChallenge(ctx, challenge.ID)
+	// Consuming the code is the decision: of two parallel requests with
+	// the right code only the one that deletes the challenge succeeds.
+	if err := s.store.DeleteChallenge(ctx, challenge.ID); err != nil {
+		if errors.Is(err, core.ErrNotFound) {
+			return ErrInvalidCredentials
+		}
+		return err
+	}
+	return nil
 }
 
 func hashOTP(code string) string {

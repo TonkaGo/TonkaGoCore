@@ -65,7 +65,14 @@ spec:
                 secretKeyRef:
                   name: {{ include "tonkago.secretName" . }}
                   key: session-secret
-            {{- if .Values.tonkago.cacheUrl }}
+            {{- if or .Values.secrets.cacheUrl .Values.secrets.existingSecretHasCacheUrl }}
+            # The Redis URL may carry a password: read it from the Secret.
+            - name: TONKAGO_CACHE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "tonkago.secretName" . }}
+                  key: cache-url
+            {{- else if .Values.tonkago.cacheUrl }}
             - name: TONKAGO_CACHE_URL
               value: {{ .Values.tonkago.cacheUrl | quote }}
             {{- end }}

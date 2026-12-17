@@ -2,6 +2,7 @@ package admin
 
 import (
 	"errors"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -78,6 +79,13 @@ func apiSetUserPerspective(state *service.AppState) http.HandlerFunc {
 func apiLogin(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		// Only JSON: a cross-site form cannot send application/json
+		// without a CORS preflight, so no foreign page can log the
+		// browser into an attacker's account (login CSRF).
+		if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
+			writeAPIError(w, http.StatusUnsupportedMediaType, "bad_request", "JSON erwartet.", nil)
+			return
+		}
 		var request struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
@@ -88,7 +96,7 @@ func apiLogin(state *service.AppState) http.HandlerFunc {
 		}
 		clientIP := ""
 		if addr, ipErr := service.FormClientIP(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), state.Config.TrustedProxies); ipErr == nil {
-			clientIP = addr.String()
+			clientIP = service.RateLimitAddress(addr)
 		}
 		user, err := state.Auth.LoginWithSource(r.Context(), clientIP, request.Username, request.Password)
 		if err != nil {

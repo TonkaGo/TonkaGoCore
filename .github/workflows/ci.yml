@@ -9,6 +9,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only token; checkouts do not keep it in .git/config (the docker
+# job sends the work tree as build context).
+permissions:
+  contents: read
+
 jobs:
   test:
     name: fmt, vet, lint, vulns, tests
@@ -33,6 +38,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -70,6 +76,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          persist-credentials: false
       - uses: docker/setup-buildx-action@v3
       - name: Build image (cached)
         uses: docker/build-push-action@v6
@@ -86,6 +93,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          persist-credentials: false
       - uses: azure/setup-helm@v4
         with:
           version: v3.14.4
@@ -101,6 +109,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
