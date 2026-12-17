@@ -110,6 +110,8 @@ type AppState struct {
 	// HeadContributors add markup to the <head> of public pages
 	// ({{ .Doc.SeoHead }}); filled by bundles (HeadProvider).
 	HeadContributors []core.HeadContributor
+	// StaticRoutes holds the named routes (pattern → document); nil in tests.
+	StaticRoutes *StaticRoutesService
 	// Dashboard builds the studio start page figures.
 	Dashboard *DashboardService
 	// GridPrefs keeps each user's table column layouts.

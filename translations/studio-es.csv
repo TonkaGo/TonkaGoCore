@@ -1792,3 +1792,33 @@ studio;seo.reset;Restablecer
 studio;seo.reset_confirm;¿Eliminar el robots.txt propio de «{name}» y volver al predeterminado?
 studio;seo.reset_done;robots.txt restablecido
 studio;seo.served_at;Se sirve en {url}
+studio;routes.title;Rutas
+studio;routes.hint;URLs con nombre y marcadores que apuntan a una página o controlador sin documento
+studio;routes.new;Nueva ruta
+studio;routes.edit;Editar ruta
+studio;routes.name;Nombre
+studio;routes.name_hint;"La plantilla genera el enlace con este nombre: .Doc.Route ""name"""
+studio;routes.pattern;Patrón de URL
+studio;routes.pattern_hint;Marcadores entre {llaves}, opcionalmente con expresión: /shop/{category}/{id:[0-9]+}
+studio;routes.pattern_hint_regex;"Expresión regular; cada grupo (…) es una variable, p. ej. /shop/([a-z-]+)/(\d+)"
+studio;routes.variables;Variables
+studio;routes.variables_hint;Opcional, separadas por comas (como Pimcore): nombra los grupos de una expresión regular, p. ej. category,id
+studio;routes.reverse;Patrón inverso
+studio;routes.reverse_hint;De él se generan los enlaces, p. ej. /shop/%category/%id
+studio;routes.target;Destino
+studio;routes.target_page;Documento
+studio;routes.target_code;Controlador / vista (sin documento)
+studio;routes.document;Página de destino
+studio;routes.pick_document;Elegir página
+studio;routes.controller;Controlador
+studio;routes.controller_hint;Clave del controlador de página registrado (vacío = solo la vista)
+studio;routes.view;Vista (plantilla)
+studio;routes.view_hint;Ruta relativa, p. ej. site/shop/product.html (vacío = la del controlador)
+studio;routes.site;Sitio
+studio;routes.site_all;Todos los sitios
+studio;routes.priority;Prioridad
+studio;routes.none;Aún no hay rutas
+studio;routes.saved;Ruta guardada
+studio;routes.deleted;Ruta eliminada
+studio;routes.delete_confirm;¿Eliminar la ruta «{name}»?
+studio;routes.example;Ejemplo en la plantilla

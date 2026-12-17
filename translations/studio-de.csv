@@ -1841,3 +1841,33 @@ studio;seo.reset;Auf Standard zurücksetzen
 studio;seo.reset_confirm;Die eigene robots.txt von „{name}“ löschen und wieder den Standard verwenden?
 studio;seo.reset_done;robots.txt zurückgesetzt
 studio;seo.served_at;Wird ausgeliefert unter {url}
+studio;routes.title;Routen
+studio;routes.hint;Benannte URLs mit Platzhaltern, die ohne Dokument auf eine Seite oder einen Controller zeigen
+studio;routes.new;Neue Route
+studio;routes.edit;Route bearbeiten
+studio;routes.name;Name
+studio;routes.name_hint;"Mit diesem Namen erzeugt das Template den Link: .Doc.Route ""name"""
+studio;routes.pattern;URL-Muster
+studio;routes.pattern_hint;Platzhalter in {geschweiften Klammern}, optional mit Ausdruck: /shop/{category}/{id:[0-9]+}
+studio;routes.pattern_hint_regex;"Regulärer Ausdruck; jede Gruppe (…) entspricht einer Variable, z. B. /shop/([a-z-]+)/(\d+)"
+studio;routes.variables;Variablen
+studio;routes.variables_hint;Optional, kommagetrennt (wie Pimcore): benennt die Gruppen eines regulären Ausdrucks, z. B. category,id
+studio;routes.reverse;Reverse-Muster
+studio;routes.reverse_hint;Daraus entstehen die Links, z. B. /shop/%category/%id
+studio;routes.target;Ziel
+studio;routes.target_page;Dokument
+studio;routes.target_code;Controller / View (ohne Dokument)
+studio;routes.document;Zielseite
+studio;routes.pick_document;Seite wählen
+studio;routes.controller;Controller
+studio;routes.controller_hint;Schlüssel des registrierten Seiten-Controllers (leer = nur die View)
+studio;routes.view;View (Template)
+studio;routes.view_hint;Relativer Pfad, z. B. site/shop/product.html (leer = Vorgabe des Controllers)
+studio;routes.site;Site
+studio;routes.site_all;Alle Sites
+studio;routes.priority;Priorität
+studio;routes.none;Noch keine Routen
+studio;routes.saved;Route gespeichert
+studio;routes.deleted;Route gelöscht
+studio;routes.delete_confirm;Route „{name}“ löschen?
+studio;routes.example;Beispiel im Template

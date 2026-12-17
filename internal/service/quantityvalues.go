@@ -104,6 +104,16 @@ func (s *QuantityValueService) ConvertToBase(ctx context.Context, unitKey string
 	return value*unit.Factor + unit.Offset, base, nil
 }
 
+// Unit returns one unit definition for the public render (no rights
+// check: unit names and factors are not confidential); nil when unknown.
+func (s *QuantityValueService) Unit(ctx context.Context, id string) *store.QuantityValue {
+	units, err := s.store.List(ctx)
+	if err != nil {
+		return nil
+	}
+	return findQuantityUnit(units, id)
+}
+
 func findQuantityUnit(units []store.QuantityValue, key string) *store.QuantityValue {
 	key = strings.TrimSpace(key)
 	for i := range units {

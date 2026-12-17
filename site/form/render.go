@@ -400,6 +400,14 @@ func (d *Definition) constraintAttributes(field *Field) string {
 	if field.Max != nil {
 		b.WriteString(` max="` + formatNumber(*field.Max) + `"`)
 	}
+	if field.Kind == KindDate {
+		if limit, ok := dateLimit(field.MinDate); ok {
+			b.WriteString(` min="` + limit.Format("2006-01-02") + `"`)
+		}
+		if limit, ok := dateLimit(field.MaxDate); ok {
+			b.WriteString(` max="` + limit.Format("2006-01-02") + `"`)
+		}
+	}
 	if field.Pattern != nil {
 		expression := strings.TrimSuffix(strings.TrimPrefix(field.Pattern.String(), `^(?:`), `)$`)
 		b.WriteString(` data-pattern="` + esc(expression) + `"`)

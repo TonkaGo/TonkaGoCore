@@ -5,6 +5,9 @@ Action → Seiten-Template → Layout. Eine Seite **ohne** Logik braucht
 keinen Controller. Das Dokument rendert sein Template direkt, und
 Editables und Areas stehen im Template zur Verfügung.
 
+Seiten ohne Dokument im Backend (Shop, Listen, Detailseiten) laufen über **Routen**
+mit festem URL-Muster, siehe [routes.md](routes.md). Die Platzhalter kommen als `c.Param(...)` an.
+
 ## Action-Controller (`site.Actions`)
 
 Ein Controller ist ein benanntes Struct, jede exportierte Methode mit
@@ -66,6 +69,8 @@ Das gilt auch für die `Registration`-API (`WithControllers`,
 |---|---|
 | `c.Document` | `DocumentInfo`: ID, Key, Path, Type, Template, Language, Title, Description, NavName, `Property("key")` (Dokument-Properties inkl. vererbter) |
 | `c.Param("x")` | Query-Parameter, sonst fester Registrierungs-Parameter |
+| `c.ParamInt("id")` | wie `Param`, als `int64` (0 bei fehlend/ungültig) |
+| `c.Pager(total, perPage)` | Seitenzahlen und Links für diese Anfrage (`pager.Param("seite")` ändert den Parameter); im Template `{{ .Controller.pager.Render }}` nach `c.Set("pager", p)` |
 | `c.Text("headline")` | Klartext eines Text-Editables der Seite |
 | `c.Set(k, v)` / `c.Render(site.Vars{…})` | Werte für das Template (`.Controller.<k>`) |
 | `c.RenderView("site/documents/x.html", …)` | andere View |

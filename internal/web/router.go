@@ -264,6 +264,66 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Named routes (pattern → document, like Pimcore's static routes): the
+	// target document renders under the request URL; the placeholder
+	// values join the query so the controller reads them with c.Param
+	// and the template with .Doc.Query.
+	routeDocumentPath := ""
+	var routeVirtual *core.Document
+	var routeMatch *routeInfo
+	if passthroughTo == "" && s.State.StaticRoutes != nil {
+		var routeSiteID *int64
+		if site != nil {
+			routeSiteID = &site.ID
+		}
+		route, values, routeErr := s.State.StaticRoutes.Match(r.Context(), routeSiteID, requestedPath)
+		if routeErr != nil {
+			slog.ErrorContext(r.Context(), "route lookup failed", "error", routeErr)
+		} else if route != nil {
+			matched := false
+			if route.DocumentID != nil {
+				if documentPath, err := s.State.Documents.DocumentPath(r.Context(), *route.DocumentID); err == nil {
+					routeDocumentPath = documentPath
+					matched = true
+				}
+			} else {
+				// No document in the backend: the page controller and
+				// view render a virtual, published page at this URL.
+				language := "en"
+				if site != nil && site.DefaultLanguage != "" {
+					language = site.DefaultLanguage
+				}
+				// The controller's own template (key <controller>.<action>)
+				// is the view unless the route names one.
+				template := route.View
+				if template == "" && route.Controller != "" {
+					for _, info := range s.State.DocumentControllers.ControllersFor(themeSiteKey(site), "") {
+						if info.Key == route.Controller {
+							template = info.Template
+							break
+						}
+					}
+				}
+				routeVirtual = &core.Document{
+					Path: requestedPath, Key: route.Name, Type: core.DocumentTypeDocument,
+					Template: template, Controller: route.Controller, Language: language, Published: true,
+				}
+				if site != nil {
+					routeVirtual.SiteID = site.ID
+				}
+				matched = true
+			}
+			if matched {
+				routeMatch = &routeInfo{Name: route.Name, Values: values, View: route.View}
+				query := r.URL.Query()
+				for name, value := range values {
+					query.Set(name, value)
+				}
+				r = r.Clone(context.WithValue(r.Context(), routeCtxKey{}, *routeMatch))
+				r.URL.RawQuery = query.Encode()
+			}
+		}
+	}
 	// Multi-site: on a site domain the path resolves below the site
 	// root (Startseite); the direct path lookup stays the fallback.
 	path := requestPath
@@ -298,6 +358,9 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			path = passthroughTo
 		}
 	}
+	if routeDocumentPath != "" {
+		path = routeDocumentPath
+	}
 	// Output cache (only for known sites or the local default host, and
 	// only for parameter-less GETs so attacker-controlled hosts cannot
 	// fill the cache and query variants do not collide).
@@ -315,7 +378,18 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Public delivery uses its own read path: published-only, no rights.
-	found, live, err := s.loadPublished(r, path)
+	var (
+		found bool
+		live  *publishedDocument
+	)
+	if routeVirtual != nil {
+		found, live = true, &publishedDocument{
+			Document: routeVirtual, Path: routeVirtual.Path, Template: routeVirtual.Template,
+			Language: routeVirtual.Language, Editables: []core.DocumentEditable{},
+		}
+	} else {
+		found, live, err = s.loadPublished(r, path)
+	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "document render failed", "error", err)
 		writePublicError(w, r, http.StatusInternalServerError)
@@ -969,6 +1043,10 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 			layout = resolution.Layout
 		}
 	}
+	route, hasRoute := r.Context().Value(routeCtxKey{}).(routeInfo)
+	if hasRoute && route.View != "" {
+		page = route.View
+	}
 	siteName := s.State.Settings.ValueOf(r.Context(), "site_name")
 	if site != nil && site.Name != "" {
 		siteName = site.Name
@@ -982,6 +1060,35 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 	s.configureSeo(r, view, document, site, siteName)
 	view.SetRequest(r.URL.Path, r.URL.Query())
+	if hasRoute {
+		view.SetRoute(route.Name, route.Values)
+	}
+	if s.State.QuantityValues != nil {
+		units := s.State.QuantityValues
+		ctx := r.Context()
+		cache := map[string]*render.QuantityUnit{}
+		view.SetQuantityLookup(func(id string) *render.QuantityUnit {
+			if unit, ok := cache[id]; ok {
+				return unit
+			}
+			var found *render.QuantityUnit
+			if row := units.Unit(ctx, id); row != nil {
+				found = &render.QuantityUnit{ID: row.ID, Abbreviation: row.Abbreviation, Name: row.Name, BaseUnit: row.BaseUnit, Factor: row.Factor, Offset: row.Offset}
+			}
+			cache[id] = found
+			return found
+		})
+	}
+	if s.State.StaticRoutes != nil {
+		var routeSiteID *int64
+		if site != nil {
+			routeSiteID = &site.ID
+		}
+		routes := s.State.StaticRoutes
+		view.SetRouteBuilder(func(name string, values map[string]string) (string, error) {
+			return routes.Build(r.Context(), routeSiteID, name, values)
+		})
+	}
 	languages := s.languageSupport(r.Context(), document.Language)
 	view.SetLanguageSupport(languages)
 	if form != nil {
@@ -1567,4 +1674,15 @@ func publicAssetURL(assetID, thumbnail string) string {
 		thumbnail = "thumb"
 	}
 	return "/thumb/" + thumbnail + "/" + assetID
+}
+
+// routeCtxKey carries the matched named route to the page render.
+type routeCtxKey struct{}
+
+// routeInfo is the matched route: name, placeholder values and the
+// explicit view of a route without document.
+type routeInfo struct {
+	Name   string
+	Values map[string]string
+	View   string
 }

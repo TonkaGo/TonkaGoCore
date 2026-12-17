@@ -85,18 +85,24 @@ func Choices(pairs ...string) []Choice {
 
 // Field is one input of a form.
 type Field struct {
-	Name         string
-	Kind         Kind
-	Label        string
-	Placeholder  string
-	Help         string
-	Required     bool
-	MinLen       int
-	MaxLen       int
-	Min          *float64
-	Max          *float64
-	Pattern      *regexp.Regexp
-	PatternText  string
+	Name        string
+	Kind        Kind
+	Label       string
+	Placeholder string
+	Help        string
+	Required    bool
+	MinLen      int
+	MaxLen      int
+	Min         *float64
+	Max         *float64
+	Pattern     *regexp.Regexp
+	PatternText string
+	// SameAs names the field this one must equal (password or e-mail
+	// confirmation); MinDate and MaxDate bound date fields
+	// (YYYY-MM-DD or "today").
+	SameAs       string
+	MinDate      string
+	MaxDate      string
 	Choices      []Choice
 	Default      any
 	MapTo        string
@@ -153,6 +159,16 @@ func Pattern(expression, message string) FieldOption {
 		f.PatternText = message
 	}
 }
+
+// SameAs requires this field to equal another field of the form (the
+// confirmation of a password or e-mail address). The error shows on this
+// field (code same_as).
+func SameAs(other string) FieldOption { return func(f *Field) { f.SameAs = other } }
+
+// MinDate and MaxDate bound a date field: "2026-01-31" or "today"
+// (checked on the server, and by the browser's date picker).
+func MinDate(date string) FieldOption { return func(f *Field) { f.MinDate = date } }
+func MaxDate(date string) FieldOption { return func(f *Field) { f.MaxDate = date } }
 
 // Default is the initial value (string, bool, float64 or []string).
 func Default(value any) FieldOption { return func(f *Field) { f.Default = value } }

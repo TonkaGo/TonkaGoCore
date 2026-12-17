@@ -1792,3 +1792,33 @@ studio;seo.reset;Réinitialiser
 studio;seo.reset_confirm;Supprimer le robots.txt propre de « {name} » et reprendre la valeur par défaut ?
 studio;seo.reset_done;robots.txt réinitialisé
 studio;seo.served_at;Servi sur {url}
+studio;routes.title;Routes
+studio;routes.hint;URL nommées avec paramètres, menant à une page ou un contrôleur sans document
+studio;routes.new;Nouvelle route
+studio;routes.edit;Modifier la route
+studio;routes.name;Nom
+studio;routes.name_hint;"Le template construit le lien avec ce nom : .Doc.Route ""name"""
+studio;routes.pattern;Modèle d’URL
+studio;routes.pattern_hint;Paramètres entre {accolades}, avec expression optionnelle : /shop/{category}/{id:[0-9]+}
+studio;routes.pattern_hint_regex;"Expression régulière ; chaque groupe (…) est une variable, p. ex. /shop/([a-z-]+)/(\d+)"
+studio;routes.variables;Variables
+studio;routes.variables_hint;Facultatif, séparées par des virgules (comme Pimcore) : nomme les groupes d’une expression régulière, p. ex. category,id
+studio;routes.reverse;Modèle inverse
+studio;routes.reverse_hint;Les liens en sont issus, p. ex. /shop/%category/%id
+studio;routes.target;Cible
+studio;routes.target_page;Document
+studio;routes.target_code;Contrôleur / vue (sans document)
+studio;routes.document;Page cible
+studio;routes.pick_document;Choisir une page
+studio;routes.controller;Contrôleur
+studio;routes.controller_hint;Clé du contrôleur de page enregistré (vide = vue seule)
+studio;routes.view;Vue (template)
+studio;routes.view_hint;Chemin relatif, p. ex. site/shop/product.html (vide = celui du contrôleur)
+studio;routes.site;Site
+studio;routes.site_all;Tous les sites
+studio;routes.priority;Priorité
+studio;routes.none;Aucune route
+studio;routes.saved;Route enregistrée
+studio;routes.deleted;Route supprimée
+studio;routes.delete_confirm;Supprimer la route « {name} » ?
+studio;routes.example;Exemple dans le template

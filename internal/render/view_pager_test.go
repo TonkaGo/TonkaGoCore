@@ -61,3 +61,51 @@ func TestAssetImageEmptyRendersNothing(t *testing.T) {
 		}
 	}
 }
+
+type routeObject struct {
+	ID  int64
+	Key string
+}
+
+func TestRouteBuildsFromDictObjectAndScalar(t *testing.T) {
+	view := NewDocumentView(context.Background(), nil, nil, nil, nil, false, nil)
+	var got map[string]string
+	view.SetRouteBuilder(func(name string, values map[string]string) (string, error) {
+		got = values
+		return "/" + name, nil
+	})
+	if _, err := view.Route("a", map[string]any{"id": routeObject{ID: 7}, "slug": "x"}); err != nil || got["id"] != "7" || got["slug"] != "x" {
+		t.Errorf("dict: %v %v", got, err)
+	}
+	if _, err := view.Route("a", &routeObject{ID: 9, Key: "k"}); err != nil || got["id"] != "9" || got["key"] != "k" {
+		t.Errorf("object: %v %v", got, err)
+	}
+	if _, err := view.Route("a", 5); err != nil || got["id"] != "5" {
+		t.Errorf("scalar: %v %v", got, err)
+	}
+	view.SetRoute("shop", map[string]string{"id": "3"})
+	if view.RouteName() != "shop" || view.RouteParam("id") != "3" || view.RouteParams()["id"] != "3" {
+		t.Error("route state wrong")
+	}
+	plain := NewDocumentView(context.Background(), nil, nil, nil, nil, false, nil)
+	if _, err := plain.Route("a"); err == nil {
+		t.Error("route without builder succeeded")
+	}
+}
+
+func TestPaginateCutsASlice(t *testing.T) {
+	view := NewDocumentView(context.Background(), nil, nil, nil, nil, false, nil)
+	view.SetRequest("/list", url.Values{"page": {"2"}})
+	items := []int{1, 2, 3, 4, 5, 6, 7}
+	page, err := view.Paginate(items, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := page.Items.([]int)
+	if len(got) != 3 || got[0] != 4 || page.Pager.Pages != 3 || page.Pager.Page != 2 {
+		t.Errorf("page: %v %+v", got, page.Pager)
+	}
+	if _, err := view.Paginate("nope", 3); err == nil {
+		t.Error("non-list accepted")
+	}
+}

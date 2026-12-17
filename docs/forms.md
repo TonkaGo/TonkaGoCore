@@ -136,11 +136,45 @@ Feld-Optionen:
 | `Min(x)`, `Max(x)` | Zahlenbereich |
 | `Pattern(regex, meldung)` | Regex, die den ganzen Wert treffen muss (Go-RE2, gleicher Ausdruck im Browser) |
 | `Check(func(any) string)` | eigene Prüfung; ein nicht leerer Rückgabewert ist die Fehlermeldung |
+| `SameAs("feld")` | muss dem anderen Feld entsprechen (Passwort- oder E-Mail-Bestätigung); Fehlercode `same_as` am bestätigenden Feld |
+| `MinDate(d)`, `MaxDate(d)` | Datumsgrenzen für `Date` (`"2026-01-31"` oder `"today"`); auch als `min`/`max` am Datumsfeld, Codes `min_date`/`max_date` |
 | `Message(code, text)` | eigene Meldung für einen Fehlercode, z. B. `min_len` |
 | `Default(v)` | Startwert |
 | `MapTo("feld")` | Name des Objektfelds; `"-"` = nicht speichern |
 | `Autocomplete`, `Class` | HTML-Attribute |
 | `Accept`, `MaxSize`, `MaxFiles`, `ToAsset` | nur für Datei-Felder, siehe unten |
+
+### Validierung und Fehlermeldungen
+
+Jede Regel wird **im Browser und auf dem Server** geprüft. Der Server entscheidet, die
+Browser-Prüfung ist nur Komfort. Eine Eingabe, die im Browser durchrutscht, wird beim Absenden
+trotzdem abgelehnt und das Formular mit den Werten und Fehlern neu angezeigt.
+
+```go
+form.New("signup").
+	Text("name", form.Required(), form.MinLen(2), form.MaxLen(60)).
+	Email("email", form.Required()).
+	Text("email2", form.SameAs("email"), form.Message("same_as", "Die Adressen stimmen nicht überein.")).
+	Number("menge", form.Min(1), form.Max(99)).
+	Text("plz", form.Pattern(`\d{4}`, "Bitte eine vierstellige PLZ angeben.")).
+	Date("start", form.MinDate("today")).
+	Text("code", form.Check(func(v any) string {
+		if strings.HasPrefix(v.(string), "X") { return "" }
+		return "Der Code muss mit X beginnen."
+	}))
+```
+
+- **Pflicht, Länge, Zahlenbereich, Regex, Datum, Auswahl, E-Mail, URL, Telefon** sind eingebaut. Eigene Regeln
+  gehen über `Check`, Abhängigkeiten zwischen Feldern über `SameAs` oder einen `Before`-Hook.
+- **Anzeige:** Jedes Feld hat seinen Fehler-Absatz (`.Form.Field` oder `.Form.FieldError "name"`, ARIA
+  verknüpft, `is-invalid` am Wrapper). Über dem Formular steht eine Meldung `role="alert"`
+  („Bitte die markierten Felder prüfen.“) mit allen Fehlern. Der Browser zeigt beim Tippen und Absenden
+  dieselben Texte.
+- **Texte:** Eingebaut sind `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`, `max_len`, `min`, `max`,
+  `min_date`, `max_date`, `pattern`, `choice`, `same_as`, `invalid` (de, en, fr, it, es). Überschreiben pro Feld mit
+  `Message(code, text)`, pro Formular mit `Messages(map)` oder für die ganze Site über die Übersetzung
+  `form.<code>` (Domain `messages`). `{n}` steht für die Grenze.
+- Ein eigener Fehler aus einem Hook oder Controller: `c.Fail("feld", "Text")`.
 
 Serverseitig gilt zusätzlich:
 

@@ -252,3 +252,33 @@ func TestFieldPartsComposeTheWholeField(t *testing.T) {
 		t.Error("unknown field returned parts")
 	}
 }
+
+func TestSameAsAndDateLimits(t *testing.T) {
+	definition := New("signup").
+		Text("password", Required()).
+		Text("repeat", SameAs("password")).
+		Date("start", MinDate("2026-01-10"), MaxDate("2026-12-31"))
+	locale := Locale{Language: "en"}
+	good := definition.Validate(Input{Values: url.Values{"password": {"abc"}, "repeat": {"abc"}, "start": {"2026-06-01"}}, Locale: locale})
+	if !good.Valid() {
+		t.Fatalf("valid submission rejected: %v", good.Errors)
+	}
+	bad := definition.Validate(Input{Values: url.Values{"password": {"abc"}, "repeat": {"abd"}, "start": {"2025-12-31"}}, Locale: locale})
+	if bad.Errors["repeat"] == "" || bad.Errors["start"] == "" {
+		t.Fatalf("errors missing: %v", bad.Errors)
+	}
+	if !strings.Contains(bad.Errors["start"], "2026-01-10") {
+		t.Errorf("date message lacks the limit: %q", bad.Errors["start"])
+	}
+	late := definition.Validate(Input{Values: url.Values{"password": {"a"}, "repeat": {"a"}, "start": {"2027-01-01"}}, Locale: locale})
+	if late.Errors["start"] == "" {
+		t.Error("max date ignored")
+	}
+	html := string(definition.RenderField("start", RenderState{Locale: locale, Emitted: map[string]bool{}}))
+	if !strings.Contains(html, `min="2026-01-10"`) || !strings.Contains(html, `max="2026-12-31"`) {
+		t.Errorf("date constraints not rendered: %s", html)
+	}
+	if !strings.Contains(string(definition.RenderField("repeat", RenderState{Locale: locale, Emitted: map[string]bool{}})), "repeat") {
+		t.Error("field not rendered")
+	}
+}

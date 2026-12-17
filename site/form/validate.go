@@ -1,6 +1,7 @@
 package form
 
 import (
+	"fmt"
 	"mime/multipart"
 	"net/mail"
 	"net/url"
@@ -177,8 +178,17 @@ func (d *Definition) Validate(input Input) Result {
 			}
 			typed = number
 		case KindDate:
-			if _, err := time.Parse("2006-01-02", value); err != nil {
+			day, err := time.Parse("2006-01-02", value)
+			if err != nil {
 				fail(field, "date")
+				continue
+			}
+			if limit, ok := dateLimit(field.MinDate); ok && day.Before(limit) {
+				fail(field, "min_date", limit.Format("2006-01-02"))
+				continue
+			}
+			if limit, ok := dateLimit(field.MaxDate); ok && day.After(limit) {
+				fail(field, "max_date", limit.Format("2006-01-02"))
 				continue
 			}
 		case KindSelect, KindRadio:
@@ -210,6 +220,22 @@ func (d *Definition) Validate(input Input) Result {
 			texts = append(texts, value)
 		}
 		result.Values[field.Name] = typed
+	}
+	// Confirmation fields compare with their counterpart after both are
+	// validated (an invalid counterpart already carries its own error).
+	for _, field := range d.fields {
+		if field.SameAs == "" {
+			continue
+		}
+		if _, failed := result.Errors[field.Name]; failed {
+			continue
+		}
+		if _, failed := result.Errors[field.SameAs]; failed {
+			continue
+		}
+		if fmt.Sprint(result.Values[field.Name]) != fmt.Sprint(result.Values[field.SameAs]) {
+			fail(field, "same_as")
+		}
 	}
 	if len(result.Errors) == 0 && d.spam(texts) {
 		result.Errors[FormError] = d.message(nil, locale, "spam")
@@ -254,6 +280,19 @@ func hasControl(value string, multiline bool) bool {
 		}
 	}
 	return false
+}
+
+// dateLimit reads a MinDate/MaxDate value ("today" or YYYY-MM-DD).
+func dateLimit(value string) (time.Time, bool) {
+	switch value {
+	case "":
+		return time.Time{}, false
+	case "today":
+		now := time.Now()
+		return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC), true
+	}
+	day, err := time.Parse("2006-01-02", value)
+	return day, err == nil
 }
 
 func formatNumber(value float64) string {

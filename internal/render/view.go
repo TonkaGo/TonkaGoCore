@@ -9,13 +9,16 @@ package render
 
 import (
 	"context"
+	"fmt"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/tonkago/tonkago/site/pager"
 )
 
 // AssetURL builds the URL for one asset, optionally through a named
@@ -59,6 +62,10 @@ type DocumentView struct {
 	seo                  *SeoInfo
 	requestPath          string
 	requestQuery         url.Values
+	routeBuilder         func(name string, values map[string]string) (string, error)
+	routeName            string
+	quantityLookup       QuantityLookup
+	routeValues          map[string]string
 	headContributors     []core.HeadContributor
 }
 
@@ -160,4 +167,154 @@ func (v *DocumentView) Query(name string) string {
 		return ""
 	}
 	return v.requestQuery.Get(name)
+}
+
+// SetRouteBuilder wires the named routes for {{ .Doc.Route }}.
+func (v *DocumentView) SetRouteBuilder(builder func(name string, values map[string]string) (string, error)) {
+	v.routeBuilder = builder
+}
+
+// Route builds the path of a named route (Admin → Weiterleitungen →
+// Routen), like Pimcore's path():
+//
+//	{{ .Doc.Route "news_detail" (dict "id" 5) }}
+//	{{ .Doc.Route "news_detail" .Item }}        object: {id}, {key}, {path}
+//	{{ .Doc.Route "news_detail" 5 }}            a plain value fills {id}
+//
+// A dict value that is an object contributes its ID. A missing value is
+// an error so a wrong link is noticed during development.
+func (v *DocumentView) Route(name string, args ...any) (string, error) {
+	if v.routeBuilder == nil {
+		return "", fmt.Errorf("route %q: routes are not available here", name)
+	}
+	values := map[string]string{}
+	for _, arg := range args {
+		switch typed := arg.(type) {
+		case nil:
+		case map[string]any:
+			for key, value := range typed {
+				values[key] = routeValue(value)
+			}
+		case Options:
+			for key, value := range typed {
+				values[key] = routeValue(value)
+			}
+		default:
+			if fields := routeObjectFields(arg); len(fields) > 0 {
+				for key, value := range fields {
+					values[key] = value
+				}
+			} else {
+				values["id"] = routeValue(arg)
+			}
+		}
+	}
+	return v.routeBuilder(name, values)
+}
+
+// routeObjectFields reads ID, Key and Path of an object, asset or
+// document value (struct or pointer to one).
+func routeObjectFields(value any) map[string]string {
+	item := reflect.ValueOf(value)
+	for item.IsValid() && (item.Kind() == reflect.Pointer || item.Kind() == reflect.Interface) {
+		if item.IsNil() {
+			return nil
+		}
+		item = item.Elem()
+	}
+	if !item.IsValid() || item.Kind() != reflect.Struct {
+		return nil
+	}
+	fields := map[string]string{}
+	for field, key := range map[string]string{"ID": "id", "Key": "key", "Path": "path"} {
+		if f := item.FieldByName(field); f.IsValid() && f.CanInterface() && !f.IsZero() {
+			fields[key] = fmt.Sprint(f.Interface())
+		}
+	}
+	return fields
+}
+
+// routeValue turns one argument into its path text: an object is its ID.
+func routeValue(value any) string {
+	if fields := routeObjectFields(value); len(fields) > 0 {
+		if id, ok := fields["id"]; ok {
+			return id
+		}
+	}
+	return strings.TrimSpace(fmt.Sprint(value))
+}
+
+// SetRoute records which named route matched the request.
+func (v *DocumentView) SetRoute(name string, values map[string]string) {
+	v.routeName, v.routeValues = name, values
+}
+
+// RouteName is the name of the route that matched the request ("" on a
+// normal document URL): {{ if eq .Doc.RouteName "shop_product" }}.
+func (v *DocumentView) RouteName() string { return v.routeName }
+
+// RouteParams are the placeholder values of the matched route.
+func (v *DocumentView) RouteParams() map[string]string {
+	if v.routeValues == nil {
+		return map[string]string{}
+	}
+	return v.routeValues
+}
+
+// RouteParam is one placeholder value of the matched route
+// ({{ .Doc.RouteParam "id" }}); empty when unset.
+func (v *DocumentView) RouteParam(name string) string { return v.routeValues[name] }
+
+// RouteURL is like Route, but absolute (scheme + domain of the site).
+func (v *DocumentView) RouteURL(name string, args ...any) (string, error) {
+	path, err := v.Route(name, args...)
+	if err != nil || v.siteURLBuilder == nil {
+		return path, err
+	}
+	return v.siteURLBuilder(path, true), nil
+}
+
+// Page is one page of a slice with its pager.
+type Page struct {
+	// Items is the slice section of the current page (range over it).
+	Items any
+	Pager *pager.Pager
+}
+
+// Paginate cuts any slice into pages for the current request
+// ({{ $p := .Doc.Paginate $items 12 }}): range over $p.Items and print
+// {{ $p.Pager.Render }}. Options: page_param, pager_window.
+func (v *DocumentView) Paginate(items any, perPage int, options ...Options) (*Page, error) {
+	slice := reflect.ValueOf(items)
+	for slice.IsValid() && (slice.Kind() == reflect.Pointer || slice.Kind() == reflect.Interface) && !slice.IsNil() {
+		slice = slice.Elem()
+	}
+	if !slice.IsValid() || (slice.Kind() != reflect.Slice && slice.Kind() != reflect.Array) {
+		return nil, fmt.Errorf("Paginate needs a list, got %T", items)
+	}
+	p := v.Pager(int64(slice.Len()), perPage, options...)
+	end := p.Offset() + p.PerPage
+	if end > slice.Len() {
+		end = slice.Len()
+	}
+	return &Page{Items: slice.Slice(p.Offset(), end).Interface(), Pager: p}, nil
+}
+
+// Pager builds the page links for a total and page size of the current
+// request ({{ $pager := .Doc.Pager 240 24 }}); the page comes from ?page=.
+func (v *DocumentView) Pager(total int64, perPage int, options ...Options) *pager.Pager {
+	param, window := "page", 2
+	for _, set := range options {
+		if name := stringOf(set["page_param"]); name != "" {
+			param = name
+		}
+		if n := v.numberOf("pager_window", []Options{{"pager_window": set["pager_window"]}}); n > 0 {
+			window = int(n)
+		}
+	}
+	query := v.requestQuery
+	if query == nil {
+		query = url.Values{}
+	}
+	return pager.New(total, perPage, pager.PageFrom(query, param), v.requestPath, query, pager.Param(param), pager.Window(window))
 }
