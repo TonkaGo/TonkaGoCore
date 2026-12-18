@@ -159,6 +159,11 @@ func LocalizeBricks(bricks []core.BrickType, rows []core.Translation, language s
 			return copyFields
 		}
 		result[i].Fields = localizeFields("fields", brick.Fields)
+		if result[i].Fields == nil {
+			// A brick without fields (gallery, slider) is sent as [] — the
+			// studio maps over the list.
+			result[i].Fields = []core.BrickField{}
+		}
 		result[i].Settings = localizeFields("settings", brick.Settings)
 	}
 	return result

@@ -1925,4 +1925,7 @@ studio;documents.ai_theme_deleted;Gelöscht
 studio;documents.ai_theme_discard;Verwerfen
 studio;documents.ai_theme_apply;Übernehmen
 studio;documents.ai_theme_undo;Rückgängig
+studio;documents.ai_theme_download_only;Nur Download
+studio;documents.ai_theme_download;Datei herunterladen
+studio;documents.ai_panel_modes;KI-Modus
 studio;documents.ai_builder_request;Auftrag

@@ -124,6 +124,13 @@ type DocumentPanelSpec struct {
 	// Permission hides the panel for users without this global
 	// permission (the endpoint checks it again).
 	Permission string `json:"permission,omitempty"`
+	// Group merges panels into one sidebar section with a mode switch
+	// (Label names the mode); GroupLabel and GroupIcon title the
+	// section. A user who may use only one panel of the group sees it
+	// without a switch.
+	Group      string `json:"group,omitempty"`
+	GroupLabel string `json:"group_label,omitempty"`
+	GroupIcon  string `json:"group_icon,omitempty"`
 }
 
 // TabSpec is one native studio tab backed by a bundle admin page.
@@ -331,6 +338,12 @@ func (in Integration) Validate() error {
 		}
 		if panel.Mode != "" && panel.Mode != "areas" && panel.Mode != "page" {
 			return fmt.Errorf("integration: document panel mode must be areas or page")
+		}
+		if panel.Group != "" && (!validIntegrationKey(panel.Group) || (panel.GroupLabel != "" && !validIntegrationLabel(panel.GroupLabel))) {
+			return fmt.Errorf("integration: document panel group needs a valid key and label")
+		}
+		if panel.GroupIcon != "" && !validIntegrationKey(panel.GroupIcon) {
+			return fmt.Errorf("integration: document panel group icon is invalid")
 		}
 	}
 	for _, tool := range in.ImageTools {
@@ -615,6 +628,9 @@ export function init(sdk) {
       placeholder: panel.placeholder || "",
       mode: panel.mode === "page" ? "page" : "areas",
       permission: panel.permission || "",
+      group: panel.group || "",
+      groupLabel: panel.group_label || "",
+      groupIcon: panel.group_icon || "",
       send(payload) { return postJSON(panel.action_endpoint, payload); },
     });
   }
