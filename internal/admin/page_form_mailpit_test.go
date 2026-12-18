@@ -186,7 +186,7 @@ func TestPageFormMailpit(t *testing.T) {
 	if message.Header.Get("To") != "sink@example.test" || !strings.Contains(string(body), "&lt;script&gt;") || strings.Contains(string(body), "<script>") {
 		t.Fatalf("unexpected recipients or body: %v, %q", message.Header, body)
 	}
-	logs, err := state.Mails.ListLog(db.Ctx, core.UserAccess{IsAdmin: true})
+	logs, _, err := state.Mails.ListLog(db.Ctx, core.UserAccess{IsAdmin: true}, store.EmailLogFilter{})
 	if err != nil || len(logs) != 1 || logs[0].ActorKind == nil || *logs[0].ActorKind != "system" ||
 		logs[0].SentBy != nil || logs[0].Status != "sent" || len(logs[0].Recipients) != 1 || logs[0].Recipients[0] != "sink@example.test" {
 		t.Fatalf("system mail log = %+v, %v", logs, err)

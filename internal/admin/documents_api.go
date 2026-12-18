@@ -96,6 +96,8 @@ func documentMap(document core.Document) map[string]any {
 		"email_from":              document.EmailFrom,
 		"email_to":                document.EmailTo,
 		"email_reply_to":          document.EmailReplyTo,
+		"email_cc":                document.EmailCc,
+		"email_bcc":               document.EmailBcc,
 		"child_count":             document.ChildCount,
 		"updated_at":              document.UpdatedAt,
 	}
@@ -188,7 +190,13 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 					rootPath = path
 				}
 			}
+			effectiveFrom := site.MailFrom
+			if effectiveFrom == "" && state.Mails != nil {
+				effectiveFrom = state.Mails.DefaultFrom()
+			}
 			rows = append(rows, map[string]any{
+				"mail_from":                site.MailFrom,
+				"effective_mail_from":      effectiveFrom,
 				"root_path":                rootPath,
 				"id":                       site.ID,
 				"key":                      site.Key,
@@ -284,20 +292,16 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
 			return
 		}
-		editables, err := state.Documents.Editables(r.Context(), access, id)
+		// ?editables=working: the saved draft the editor continues from;
+		// e-mail documents always show it.
+		load := state.Documents.Editables
+		if r.URL.Query().Get("editables") == "working" || document.Type == core.DocumentTypeEmail {
+			load = state.Documents.WorkingEditables
+		}
+		editables, err := load(r.Context(), access, id)
 		if err != nil {
 			respondError(w, r, err)
 			return
-		}
-		if document.Type == core.DocumentTypeEmail {
-			draft, err := state.Documents.ListEditablesDraft(r.Context(), access, id)
-			if err != nil {
-				respondError(w, r, err)
-				return
-			}
-			if len(draft) > 0 {
-				editables = draft
-			}
 		}
 		// The requesting user's autosave draft is their freshest state;
 		// editor state and editmode preview must agree on it (rule 3).
@@ -873,6 +877,8 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			EmailFrom             string `json:"email_from"`
 			EmailTo               string `json:"email_to"`
 			EmailReplyTo          string `json:"email_reply_to"`
+			EmailCc               string `json:"email_cc"`
+			EmailBcc              string `json:"email_bcc"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -898,6 +904,8 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			EmailFrom:             request.EmailFrom,
 			EmailTo:               request.EmailTo,
 			EmailReplyTo:          request.EmailReplyTo,
+			EmailCc:               request.EmailCc,
+			EmailBcc:              request.EmailBcc,
 		})
 		if err != nil {
 			respondError(w, r, err)

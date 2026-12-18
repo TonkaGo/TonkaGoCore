@@ -184,10 +184,11 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 		})
 	})
 	api.Get("/plugins", func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
+		language := userLanguage(r.Context(), state, userID)
 		// Plugins with manifest permissions are only visible to users
 		// who hold them (admins see everything); the route guard applies
 		// the same check at request time.
@@ -196,7 +197,8 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 			if !plugin.Allows(access) {
 				continue
 			}
-			plugin.Navigation = plugin.visibleNavigation(access)
+			plugin.Navigation = plugin.visibleNavigation(access, language)
+			plugin.Description = plugin.label(language, plugin.Description)
 			plugin.Handler = nil
 			payload = append(payload, plugin)
 		}

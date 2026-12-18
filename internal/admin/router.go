@@ -5,6 +5,7 @@
 package admin
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -22,13 +23,15 @@ import (
 )
 
 type PluginNavigationItem struct {
-	Key     string `json:"key"`
-	Label   string `json:"label"`
-	Icon    string `json:"icon,omitempty"`
-	Parent  string `json:"parent,omitempty"`
-	Route   string `json:"route"`
-	Sidebar bool   `json:"sidebar,omitempty"`
-	Group   string `json:"group,omitempty"`
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	// PageLabel names the page of an entry that is also a menu group.
+	PageLabel string `json:"page_label,omitempty"`
+	Icon      string `json:"icon,omitempty"`
+	Parent    string `json:"parent,omitempty"`
+	Route     string `json:"route"`
+	Sidebar   bool   `json:"sidebar,omitempty"`
+	Group     string `json:"group,omitempty"`
 	// Permission hides the entry from users without it (/plugins
 	// filters it out; the bundle endpoint checks it again). Alternatives
 	// are separated by "|" (one suffices).
@@ -70,8 +73,11 @@ type PluginRegistration struct {
 	// IntegrationProvider) instead of delegating to the bundle
 	// handler — bundle code never supplies this text. It receives the
 	// caller's rights, so declarations behind a permission the user
-	// lacks are never delivered.
-	IntegrationJS func(core.UserAccess) string `json:"-"`
+	// lacks are never delivered, and the language of the texts.
+	IntegrationJS func(access core.UserAccess, language string) string `json:"-"`
+	// Translate returns a declared text in the given language (nil = the
+	// bundle ships no translations).
+	Translate func(language, text string) string `json:"-"`
 	// RichTextEndpoints are the declared WYSIWYG action endpoints
 	// (relative to the plugin prefix). Their JSON "text" answer is
 	// sanitized by the host before it reaches the studio editor.
@@ -96,13 +102,33 @@ func (p PluginRegistration) PermissionKeys() []string {
 	return keys
 }
 
-// visibleNavigation drops the entries whose permission the user lacks.
-func (p PluginRegistration) visibleNavigation(access core.UserAccess) []PluginNavigationItem {
+// label translates one declared text of the plugin.
+func (p PluginRegistration) label(language, text string) string {
+	if p.Translate == nil || text == "" {
+		return text
+	}
+	return p.Translate(language, text)
+}
+
+// userLanguage is the studio language of a user ("" when unknown: the
+// declared texts are shown).
+func userLanguage(ctx context.Context, state *service.AppState, userID int64) string {
+	user, err := state.Auth.FindUser(ctx, userID)
+	if err != nil || user == nil {
+		return ""
+	}
+	return user.Language
+}
+
+// visibleNavigation drops the entries whose permission the user lacks
+// and translates the rest.
+func (p PluginRegistration) visibleNavigation(access core.UserAccess, language string) []PluginNavigationItem {
 	items := make([]PluginNavigationItem, 0, len(p.Navigation))
 	for _, item := range p.Navigation {
 		if !access.HasPermissionExpr(item.Permission) {
 			continue
 		}
+		item.Label, item.PageLabel = p.label(language, item.Label), p.label(language, item.PageLabel)
 		items = append(items, item)
 	}
 	return items
@@ -171,12 +197,15 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 			if plugin.IntegrationJS != nil && plugin.StudioModule != "" && r.URL.Path == prefix+plugin.StudioModule {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 				w.Header().Set("Cache-Control", "no-store")
-				_, _ = w.Write([]byte(plugin.IntegrationJS(access)))
+				_, _ = w.Write([]byte(plugin.IntegrationJS(access, userLanguage(r.Context(), state, userID))))
 				return
 			}
 			// The bundle reads the caller through host.AccessFromRequest:
 			// the resolved rights of this session user, never a
 			// self-declared identity.
+			// The studio language of the user for the bundle's own pages
+			// (always set here, never taken from the client).
+			r.Header.Set("X-Tonkago-Language", userLanguage(r.Context(), state, userID))
 			bundleRequest := r.WithContext(bundleaccess.WithRequest(r.Context(), bundleaccess.FromUser(access)))
 			for _, endpoint := range plugin.RichTextEndpoints {
 				// Cleaned comparison: //x, /x/ or /./x must not slip past

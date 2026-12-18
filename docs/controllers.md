@@ -90,6 +90,14 @@ Redirect), `RedirectTo("/danke")` (nur lokale Pfade), `Text(name)`.
 Mails: `c.Email.Send(c, site.EmailMessage{DocumentID: …})` mit einem
 E-Mail-Dokument aus dem Studio.
 
+- **Empfänger:** Ohne `Recipients` geht die Mail an die Adresse „An“ des
+  Dokuments, zum Beispiel für Systemmails an das Team. Angaben im Controller
+  (`Recipients`, `Cc`, `Bcc`, `ReplyTo`) ersetzen den jeweiligen Wert des Dokuments.
+- **Absender:** zuerst der des Dokuments, dann der Absender der Website
+  (Website-Dialog oder Systemeinstellungen), zuletzt `TONKAGO_SMTP_FROM`.
+- **Protokoll:** Jede Mail steht mit Parametern und Vorschau im E-Mail-Log.
+  Passwörter, Tokens und Einmal-Links werden dort ersetzt.
+
 Für Formulare mit Feldern, Validierung, Bot-Schutz, Uploads, Objekt-
 und Mail-Versand: `c.Form(def)` (GET) und `c.Handle(def)` (POST) mit
 einer `form.Definition`, siehe [forms.md](forms.md).

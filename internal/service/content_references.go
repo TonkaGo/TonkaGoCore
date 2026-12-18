@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"net"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -64,7 +63,7 @@ func absoluteURL(site *core.Site, path string) string {
 	}
 	host := site.Domains[0]
 	scheme := "https://"
-	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
+	if isLoopbackDomain(host) {
 		scheme = "http://"
 	}
 	return scheme + host + path

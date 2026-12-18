@@ -293,7 +293,7 @@ Pfad (`Document`) oder die ID (`DocumentID`).
 
 | Feld | Bedeutung |
 |---|---|
-| `To`, `Bcc` | feste Empfänger |
+| `To`, `Cc`, `Bcc` | feste Empfänger. Ohne `To` und `ToField` gilt die Adresse „An“ des E-Mail-Dokuments |
 | `ToField` | Adresse aus einem Email-Feld (Bestätigung an den Besucher) |
 | `ReplyToField` | Antworten gehen an die eingegebene Adresse |
 | `If` | Mail nur senden, wenn die Funktion `true` liefert (z. B. Checkbox „Kopie an mich“) |

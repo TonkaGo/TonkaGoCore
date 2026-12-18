@@ -1,0 +1,223 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/mail"
+	"github.com/tonkago/tonkago/internal/store"
+)
+
+// Mail log details: the log keeps the envelope, the parameters handed to
+// the template and the HTML that was sent. Whoever reads the log must not
+// be able to use it as a key: passwords, tokens and one-time links
+// (confirm, unsubscribe, reset) are masked before the entry is stored,
+// and login codes are never stored at all.
+
+const (
+	mailLogMask      = "•••"
+	mailLogMaxHTML   = 1 << 20
+	mailLogMaxParams = 256 << 10
+	mailLogMaxText   = 4000
+	// DefaultMailLogKeep is the number of mails the log keeps unless the
+	// setting versions.keep_steps_emails names another one.
+	DefaultMailLogKeep = 100000
+)
+
+var (
+	mailLogSecretKey = regexp.MustCompile(`(?i)^(code|pin|otp)$|token|secret|passwor[dt]|passwd|kennwort|geheim|api_?key|(login|verification|auth)_?code`)
+	mailLogURL       = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
+	mailLogToken     = regexp.MustCompile(`^[A-Za-z0-9_-]{24,}$`)
+)
+
+// mailLogDetails is what the log stores besides the message itself.
+type mailLogDetails struct {
+	params map[string]any
+	// hideContent keeps parameters and HTML out of the log (login codes).
+	hideContent bool
+}
+
+// mailLogContent returns params and HTML as they are stored.
+func mailLogContent(message mail.Message, details mailLogDetails) (json.RawMessage, string) {
+	if details.hideContent {
+		return json.RawMessage(`{}`), ""
+	}
+	params := map[string]any{}
+	for key, value := range details.params {
+		params[key] = plainJSON(value)
+	}
+	secrets := map[string]bool{}
+	collectParamSecrets(params, secrets)
+	collectURLSecrets(message.ListUnsubscribe, secrets)
+	collectURLSecrets(message.HTMLBody, secrets)
+	pairs := make([]string, 0, len(secrets)*2)
+	for secret := range secrets {
+		pairs = append(pairs, secret, mailLogMask)
+	}
+	mask := strings.NewReplacer(pairs...)
+
+	encoded, err := json.Marshal(maskParams(params, mask))
+	if err != nil || len(encoded) > mailLogMaxParams {
+		encoded = []byte(`{"_note":"parameters too large for the log"}`)
+	}
+	body := storableText(mask.Replace(message.HTMLBody))
+	if len(body) > mailLogMaxHTML {
+		body = strings.ToValidUTF8(body[:mailLogMaxHTML], "")
+	}
+	return encoded, body
+}
+
+// plainJSON reduces a template value to plain JSON types.
+func plainJSON(value any) any {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Sprintf("(%T)", value)
+	}
+	var out any
+	if json.Unmarshal(encoded, &out) != nil {
+		return fmt.Sprintf("(%T)", value)
+	}
+	return out
+}
+
+func collectParamSecrets(value any, secrets map[string]bool) {
+	switch typed := value.(type) {
+	case map[string]any:
+		for key, entry := range typed {
+			if mailLogSecretKey.MatchString(key) {
+				// Short values would mask unrelated text of the mail.
+				if text, ok := entry.(string); ok && len(text) >= 6 {
+					secrets[text] = true
+				}
+				continue
+			}
+			collectParamSecrets(entry, secrets)
+		}
+	case []any:
+		for _, entry := range typed {
+			collectParamSecrets(entry, secrets)
+		}
+	case string:
+		collectURLSecrets(typed, secrets)
+	}
+}
+
+// collectURLSecrets finds token-like path segments and query values in
+// the links of a text.
+func collectURLSecrets(text string, secrets map[string]bool) {
+	for _, raw := range mailLogURL.FindAllString(text, -1) {
+		target, err := url.Parse(strings.ReplaceAll(raw, "&amp;", "&"))
+		if err != nil {
+			continue
+		}
+		parts := append(strings.Split(target.Path, "/"), target.Fragment)
+		for _, values := range target.Query() {
+			parts = append(parts, values...)
+		}
+		for _, part := range parts {
+			if mailLogToken.MatchString(part) && strings.ContainsAny(part, "0123456789") {
+				secrets[part] = true
+			}
+		}
+	}
+}
+
+func maskParams(value any, mask *strings.Replacer) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(typed))
+		for key, entry := range typed {
+			if mailLogSecretKey.MatchString(key) && entry != nil && entry != "" {
+				out[storableText(key)] = mailLogMask
+				continue
+			}
+			out[storableText(key)] = maskParams(entry, mask)
+		}
+		return out
+	case []any:
+		out := make([]any, len(typed))
+		for index, entry := range typed {
+			out[index] = maskParams(entry, mask)
+		}
+		return out
+	case string:
+		text := storableText(mask.Replace(typed))
+		if runes := []rune(text); len(runes) > mailLogMaxText {
+			text = string(runes[:mailLogMaxText]) + "…"
+		}
+		return text
+	}
+	return value
+}
+
+// storableText drops what PostgreSQL rejects in text and jsonb.
+func storableText(text string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(text, ""), "\x00", "")
+}
+
+func mailLogAttachments(attachments []mail.Attachment) []store.EmailLogAttachment {
+	out := make([]store.EmailLogAttachment, 0, len(attachments))
+	for _, attachment := range attachments {
+		out = append(out, store.EmailLogAttachment{
+			Name: storableText(attachment.Filename), Type: storableText(attachment.ContentType), Size: len(attachment.Data),
+		})
+	}
+	return out
+}
+
+// MailLogRetention is the effective retention of the mail log: the
+// newest Keep mails, and every mail younger than Days (0 = only Keep).
+type MailLogRetention struct {
+	Keep int
+	Days int
+}
+
+// SetLogRetention wires the retention (settings versions.keep_*_emails).
+func (s *MailService) SetLogRetention(provider func(ctx context.Context) MailLogRetention) {
+	s.retention = provider
+}
+
+// CleanupLog deletes the log entries beyond the retention.
+func (s *MailService) CleanupLog(ctx context.Context) (int64, error) {
+	retention := MailLogRetention{}
+	if s.retention != nil {
+		retention = s.retention(ctx)
+	}
+	if retention.Keep < 1 {
+		retention.Keep = DefaultMailLogKeep
+	}
+	return s.logs.DeleteOld(ctx, int64(retention.Keep), time.Now().AddDate(0, 0, -max(retention.Days, 0)))
+}
+
+// ListLog returns log entries without their content, newest first
+// (settings.manage), and the number of matching entries.
+func (s *MailService) ListLog(ctx context.Context, access core.UserAccess, filter store.EmailLogFilter) ([]store.EmailLogEntry, int64, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return nil, 0, core.ErrForbidden
+	}
+	if filter.Limit < 1 || filter.Limit > 500 {
+		filter.Limit = 100
+	}
+	return s.logs.List(ctx, filter)
+}
+
+// LogEntry returns one entry with parameters and HTML (settings.manage).
+func (s *MailService) LogEntry(ctx context.Context, access core.UserAccess, id int64) (*store.EmailLogEntry, error) {
+	if !access.HasPermission(PermissionSettingsManage) {
+		return nil, core.ErrForbidden
+	}
+	entry, err := s.logs.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if entry == nil {
+		return nil, core.ErrNotFound
+	}
+	return entry, nil
+}

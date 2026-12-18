@@ -60,8 +60,7 @@ func (s *URLService) ForSite(site *core.Site, path string, absolute bool) string
 	if !absolute || site == nil || len(site.Domains) == 0 || site.Domains[0] == "" {
 		return path
 	}
-	domain := strings.SplitN(site.Domains[0], ":", 2)[0]
-	return fmt.Sprintf("%s://%s%s", s.scheme, domain, path)
+	return fmt.Sprintf("%s://%s%s", s.scheme, site.Domains[0], path)
 }
 
 // Base is the address of the main domain of a site without a path,

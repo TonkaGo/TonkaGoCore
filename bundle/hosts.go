@@ -59,6 +59,9 @@ type RenderedMail struct {
 	// mail programs (List-Unsubscribe, RFC 8058). It must accept a POST
 	// with the body "List-Unsubscribe=One-Click".
 	ListUnsubscribe string
+	// Data are the parameters shown in the mail log (optional). Secrets
+	// and one-time links are masked there.
+	Data map[string]any
 }
 
 // MailHost is an optional host extension (type assertion on the host)

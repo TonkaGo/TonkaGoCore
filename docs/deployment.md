@@ -22,6 +22,8 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_VERSIONS_KEEP_DAYS_ASSETS` | no | `30` | Age in days for asset versions outside the steps window |
 | `TONKAGO_VERSIONS_KEEP_STEPS_OBJECTS` | no | `10` | Newest object versions the cleanup job always keeps |
 | `TONKAGO_VERSIONS_KEEP_DAYS_OBJECTS` | no | `30` | Age in days for object versions outside the steps window |
+| `TONKAGO_VERSIONS_KEEP_STEPS_EMAILS` | no | `100000` | Mails the e-mail log keeps at most |
+| `TONKAGO_VERSIONS_KEEP_DAYS_EMAILS` | no | – | Age in days after which a logged mail is deleted; empty = no age limit |
 | `TONKAGO_OIDC_ISSUER` | no | – | OpenID Connect issuer URL; empty disables SSO login |
 | `TONKAGO_OIDC_CLIENT_ID` | no | – | OIDC client id (with issuer set) |
 | `TONKAGO_OIDC_CLIENT_SECRET` | no | – | OIDC client secret (empty for public PKCE clients) |
@@ -42,6 +44,27 @@ element are never deleted, regardless of their age, so a backup history
 always remains. The `KEEP_DAYS` age rule applies only to versions outside
 that window. Additionally protected (see ARCHITECTURE.md §5.7, rule 9)
 are pinned versions and the newest published version of an element.
+
+### E-mail log
+
+**Communication → E-mail log** stores every mail with sender, recipients,
+parameters, attachment names and the HTML as it was sent. Passwords, tokens
+and one-time links are replaced by `•••` before they are stored; mails with
+login codes are logged without content. Attachments are not stored.
+
+The log keeps the newest 100,000 mails. Change the number (and, if needed, an
+age in days) under **Settings → Versions** or with the two `EMAILS`
+variables above; the hourly job `core:emaillog-cleanup` deletes the rest. Plan
+storage for it: a typical HTML mail takes 10 to 50 KB.
+
+The log holds personal data. Set an age in days when your privacy rules
+require one.
+
+### Domains with a port
+
+A site can have a domain with a port, e.g. `localhost:8080` for a local
+installation. Requests are matched by host name only; the port is used for the
+links the system creates.
 
 ## Authentication (OIDC, passkeys, second factor)
 

@@ -54,10 +54,16 @@ Andockpunkten:
 **DocumentPanels:** Das Studio zeigt das Panel als eigenen Abschnitt in der Seitenleiste von Seiten
 und Snippets (Verlauf, Bereichsauswahl, Eingabefeld). Vor jedem Lauf speichert der Editor die Seite.
 Danach sendet er pro Bereich `POST <ActionEndpoint>` mit
-`{id, prompt, area, language, areas: [{name, allowed, limit}], bricks: [{key, label, description, fields}], history}`.
+`{id, prompt, area, language, run, areas: [{name, allowed, limit}], bricks: [{key, label, description, fields}], history}`.
+`run` ist für alle Bereiche eines Auftrags gleich.
 Antwort: `{message, changed}`. Bei `changed: true` lädt das Studio die Seite neu, das Ergebnis erscheint
 Bereich für Bereich im Editor. Das Bundle schreibt nur über `Host.SaveDocumentEditables` (Entwurf,
 mit Rechten, Sanitizing und Version wie ein Studio-Speichern), nie direkt in Core-Tabellen oder Dateien.
+
+Mit `HistoryEndpoint` bleibt der Verlauf erhalten: Beim Öffnen lädt das Panel
+`GET <HistoryEndpoint>?id=<Dokument>` mit der Antwort `{messages: [{role, text, user, at, proposal}]}`,
+älteste zuerst (`role`: `user`, `assistant` oder `error`). Das Bundle schreibt den Verlauf selbst und
+prüft dabei das Ansehen-Recht der Seite.
 
 **ImageTools:** Das Studio zeigt das Werkzeug als Knopf neben Drehen und Spiegeln.
 

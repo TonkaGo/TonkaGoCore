@@ -1829,7 +1829,7 @@ studio;objects.admin_mode_off;Esci dalla modalità admin
 studio;objects.admin_mode_banner;Modalità admin: i campi bloccati sono modificabili.
 studio;objects.field_locked;Bloccato: modificabile via codice o in modalità admin
 studio;documents.ai_menu;IA
-studio;documents.ai_builder_empty;Descrivi cosa deve contenere la pagina. L’IA aggiunge blocchi come bozza.
+studio;documents.ai_builder_empty;"Descrivi cosa deve mostrare la pagina. Ogni richiesta sviluppa il contenuto; la cronologia viene conservata."
 studio;documents.ai_builder_area;Area
 studio;documents.ai_builder_all_areas;Tutte le aree
 studio;documents.ai_builder_placeholder;ad es. landing page per un bar con benvenuto, offerta e pulsante contatto
@@ -1857,3 +1857,27 @@ studio;documents.ai_theme_discard;Scarta
 studio;documents.ai_theme_apply;Applica
 studio;documents.ai_theme_undo;Annulla
 studio;documents.ai_builder_request;Richiesta
+studio;common.sidebar_resize;Trascina per ridimensionare (doppio clic: larghezza predefinita)
+studio;documents.ai_history_loading;Caricamento cronologia …
+studio;documents.email_cc;CC
+studio;documents.email_bcc;CCN
+studio;documents.email_reply_to;Rispondi a
+studio;documents.email_from_hint;Vuoto: mittente del sito.
+studio;documents.email_to_hint;Destinatario predefinito, più indirizzi separati da virgole. Un controller può sostituirlo durante l'invio.
+studio;documents.send_now;Invia l'e-mail ora
+studio;documents.send_now_hint;Invia una volta ad A, CC e CCN. Le modifiche aperte vengono salvate prima.
+studio;documents.send_needs_recipient;Per inviare, inserisci un destinatario in «A».
+studio;emaillog.show;Mostra l'e-mail
+studio;emaillog.preview;Anteprima
+studio;emaillog.params;Parametri
+studio;emaillog.attachments;Allegati
+studio;emaillog.open_document;Apri documento
+studio;emaillog.no_content;Nessun contenuto salvato per questa e-mail (voce precedente o codice di accesso).
+studio;emaillog.no_params;Non sono stati passati parametri.
+studio;emaillog.masked_hint;Password, token e link monouso sono sostituiti da •••.
+studio;emaillog.shown;{shown} di {total} voci
+studio;emaillog.load_more;Carica altri
+studio;settings.kind_emails;E-mail
+studio;settings.emails_retention_hint;E-mail: numero di e-mail nel registro (predefinito 100 000). Lascia vuoti i giorni per limitare solo per numero.
+studio;settings.mail_from;Mittente delle e-mail
+studio;settings.mail_from_hint;Vale per tutte le e-mail di questo sito senza mittente proprio. Vuoto: mittente della configurazione SMTP.

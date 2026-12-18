@@ -302,6 +302,8 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 			snapshot["email_from"] = document.EmailFrom
 			snapshot["email_to"] = document.EmailTo
 			snapshot["email_reply_to"] = document.EmailReplyTo
+			snapshot["email_cc"] = document.EmailCc
+			snapshot["email_bcc"] = document.EmailBcc
 			snapshot["template"] = document.Template
 			snapshot["editables"] = emailContent
 		}

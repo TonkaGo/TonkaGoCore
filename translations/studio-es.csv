@@ -1863,7 +1863,7 @@ studio;objects.admin_mode_off;Salir del modo admin
 studio;objects.admin_mode_banner;Modo admin: los campos bloqueados son editables.
 studio;objects.field_locked;Bloqueado: solo por código o en modo admin
 studio;documents.ai_menu;IA
-studio;documents.ai_builder_empty;Describe lo que debe contener la página. La IA añade bloques como borrador.
+studio;documents.ai_builder_empty;"Describe lo que debe mostrar la página. Cada petición desarrolla el contenido; el historial se conserva."
 studio;documents.ai_builder_area;Área
 studio;documents.ai_builder_all_areas;Todas las áreas
 studio;documents.ai_builder_placeholder;p. ej. página de un café con bienvenida, oferta y botón de contacto
@@ -1894,3 +1894,27 @@ studio;documents.ai_theme_download_only;Solo descarga
 studio;documents.ai_theme_download;Descargar archivo
 studio;documents.ai_panel_modes;Modo de IA
 studio;documents.ai_builder_request;Solicitud
+studio;common.sidebar_resize;Arrastrar para cambiar el ancho (doble clic: ancho predeterminado)
+studio;documents.ai_history_loading;Cargando historial …
+studio;documents.email_cc;CC
+studio;documents.email_bcc;CCO
+studio;documents.email_reply_to;Responder a
+studio;documents.email_from_hint;Vacío: remitente del sitio web.
+studio;documents.email_to_hint;Destinatario predeterminado, varios separados por comas. Un controlador puede sustituirlo al enviar.
+studio;documents.send_now;Enviar correo ahora
+studio;documents.send_now_hint;Envía una vez a Para, CC y CCO. Los cambios pendientes se guardan antes.
+studio;documents.send_needs_recipient;Para enviar, indica un destinatario en «Para».
+studio;emaillog.show;Mostrar correo
+studio;emaillog.preview;Vista previa
+studio;emaillog.params;Parámetros
+studio;emaillog.attachments;Adjuntos
+studio;emaillog.open_document;Abrir documento
+studio;emaillog.no_content;No hay contenido guardado de este correo (entrada antigua o código de acceso).
+studio;emaillog.no_params;No se pasaron parámetros.
+studio;emaillog.masked_hint;Las contraseñas, los tokens y los enlaces de un solo uso se sustituyen por •••.
+studio;emaillog.shown;{shown} de {total} entradas
+studio;emaillog.load_more;Cargar más
+studio;settings.kind_emails;Correos
+studio;settings.emails_retention_hint;Correos: cantidad de correos en el registro (predeterminado 100 000). Deja los días vacíos para limitar solo por cantidad.
+studio;settings.mail_from;Remitente de los correos
+studio;settings.mail_from_hint;Se aplica a todos los correos de este sitio sin remitente propio. Vacío: remitente de la configuración SMTP.

@@ -16,6 +16,7 @@ import (
 	"net/smtp"
 	"net/textproto"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,6 +33,8 @@ type Attachment struct {
 type Message struct {
 	From string
 	To   []string
+	// Cc receives visible copies.
+	Cc []string
 	// Bcc receives blind copies: envelope recipients only, never a
 	// Bcc header (renderRFC822 omits it on purpose).
 	Bcc      []string
@@ -141,12 +144,7 @@ func (smtpSender) Send(ctx context.Context, config Config, message Message) erro
 	if err := client.Mail(message.From); err != nil {
 		return fmt.Errorf("smtp from: %w", err)
 	}
-	for _, recipient := range message.To {
-		if err := client.Rcpt(recipient); err != nil {
-			return fmt.Errorf("smtp rcpt %s: %w", recipient, err)
-		}
-	}
-	for _, recipient := range message.Bcc {
+	for _, recipient := range slices.Concat(message.To, message.Cc, message.Bcc) {
 		if err := client.Rcpt(recipient); err != nil {
 			return fmt.Errorf("smtp rcpt %s: %w", recipient, err)
 		}
@@ -179,6 +177,9 @@ func renderRFC822(message Message) []byte {
 	from := encodeHeaderWord(message.From)
 	out.WriteString("From: " + from + "\r\n")
 	out.WriteString("To: " + strings.Join(message.To, ", ") + "\r\n")
+	if len(message.Cc) > 0 {
+		out.WriteString("Cc: " + strings.Join(message.Cc, ", ") + "\r\n")
+	}
 	if len(message.ReplyTo) > 0 {
 		out.WriteString("Reply-To: " + strings.Join(message.ReplyTo, ", ") + "\r\n")
 	}

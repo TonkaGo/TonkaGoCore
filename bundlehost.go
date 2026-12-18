@@ -483,7 +483,7 @@ func (h *bundleHost) DocumentEditables(ctx context.Context, access bundle.Access
 	if h.documents == nil {
 		return nil, core.ErrNotFound
 	}
-	editables, err := h.documents.Editables(ctx, h.toCoreAccess(access), id)
+	editables, err := h.documents.WorkingEditables(ctx, h.toCoreAccess(access), id)
 	if err != nil {
 		return nil, err
 	}

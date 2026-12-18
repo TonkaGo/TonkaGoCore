@@ -203,6 +203,7 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			ErrorDocuments         *map[string]int64 `json:"error_documents"`
 			IsDefault              *bool             `json:"is_default"`
 			RedirectUnknownDomains *bool             `json:"redirect_unknown_domains"`
+			MailFrom               *string           `json:"mail_from"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -230,6 +231,7 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			RedirectToMainDomain:   request.RedirectToMainDomain,
 			IsDefault:              request.IsDefault,
 			RedirectUnknownDomains: request.RedirectUnknownDomains,
+			MailFrom:               request.MailFrom,
 			ErrorDocuments:         nil,
 		}
 		if request.Domains != nil {
@@ -254,6 +256,7 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			"error_document_id":        site.ErrorDocumentID,
 			"redirect_to_main_domain":  site.RedirectToMainDomain,
 			"redirect_unknown_domains": site.RedirectUnknownDomains,
+			"mail_from":                site.MailFrom,
 			"error_documents":          site.ErrorDocuments,
 		})
 	}
@@ -273,6 +276,7 @@ func apiCreateSite(state *service.AppState) http.HandlerFunc {
 			ErrorDocuments         map[string]int64 `json:"error_documents"`
 			IsDefault              *bool            `json:"is_default"`
 			RedirectUnknownDomains *bool            `json:"redirect_unknown_domains"`
+			MailFrom               *string          `json:"mail_from"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -282,6 +286,7 @@ func apiCreateSite(state *service.AppState) http.HandlerFunc {
 			Domains: &request.Domains, ErrorDocumentID: request.ErrorDocumentID,
 			RedirectToMainDomain: request.RedirectToMainDomain, ErrorDocuments: request.ErrorDocuments,
 			IsDefault: request.IsDefault, RedirectUnknownDomains: request.RedirectUnknownDomains,
+			MailFrom: request.MailFrom,
 		})
 		if err != nil {
 			respondError(w, r, err)

@@ -226,13 +226,13 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		// secondary-domain redirect.
 		if site != nil && site.RedirectUnknownDomains && len(site.Domains) > 0 {
 			if r.Method == http.MethodGet || r.Method == http.MethodHead {
-				if mainHost, ok := mainDomainOf(site); ok && !strings.EqualFold(mainHost, requestHost(r)) {
+				if mainDomain, ok := mainDomainOf(site); ok && !strings.EqualFold(core.DomainHost(mainDomain), requestHost(r)) {
 					scheme := "http://"
 					if r.TLS != nil {
 						scheme = "https://"
 					}
 					w.Header().Set("Cache-Control", "no-store")
-					http.Redirect(w, r, scheme+mainHost+requestPath, http.StatusFound)
+					http.Redirect(w, r, scheme+mainDomain+requestPath, http.StatusFound)
 					return
 				}
 			}
@@ -254,16 +254,14 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// Redirect to the main domain (editor-style site setting): every
 	// secondary domain sends the request to domains[0].
 	if matchedDomain && site.RedirectToMainDomain && len(site.Domains) > 0 {
-		mainHost := strings.SplitN(site.Domains[0], ":", 2)[0]
-		requestHost := strings.SplitN(r.Host, ":", 2)[0]
-		if mainHost != "" && !strings.EqualFold(requestHost, mainHost) {
+		if mainDomain, ok := mainDomainOf(site); ok && !strings.EqualFold(core.DomainHost(mainDomain), requestHost(r)) {
 			if r.Method == http.MethodPost {
 				http.Error(w, "form submissions require the main domain", http.StatusBadRequest)
 				return
 			}
-			target := "http://" + mainHost + requestPath
+			target := "http://" + mainDomain + requestPath
 			if r.TLS != nil {
-				target = "https://" + mainHost + requestPath
+				target = "https://" + mainDomain + requestPath
 			}
 			http.Redirect(w, r, target, http.StatusFound)
 			return
@@ -894,14 +892,13 @@ func requestHost(r *http.Request) string {
 	return strings.ToLower(host)
 }
 
-// mainDomainOf returns the main domain (first entry) of a site; ok is
-// false without one.
+// mainDomainOf returns the main domain (first entry, with its port when
+// it names one) of a site; ok is false without one.
 func mainDomainOf(site *core.Site) (string, bool) {
 	if len(site.Domains) == 0 {
 		return "", false
 	}
-	mainHost := strings.SplitN(site.Domains[0], ":", 2)[0]
-	return mainHost, mainHost != ""
+	return site.Domains[0], site.Domains[0] != ""
 }
 
 // makeSnippetResolver renders snippet/renderlet targets for public

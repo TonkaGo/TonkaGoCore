@@ -613,7 +613,9 @@ func (c *FormContext) sendFormMails(definition *form.Definition, submission *for
 				recipients = append(recipients, address)
 			}
 		}
-		if len(recipients) == 0 {
+		// An empty visitor address skips the confirmation; without any
+		// configured recipient the document's own address is used.
+		if len(recipients) == 0 && mail.ToField != "" {
 			continue
 		}
 		var replyTo []string
@@ -637,7 +639,7 @@ func (c *FormContext) sendFormMails(definition *form.Definition, submission *for
 		}
 		if _, err := c.Email.Send(c, EmailMessage{
 			DocumentID: mail.DocumentID, DocumentPath: mail.Document,
-			Recipients: recipients, Bcc: mail.Bcc, ReplyTo: replyTo, Data: data,
+			Recipients: recipients, Cc: mail.Cc, Bcc: mail.Bcc, ReplyTo: replyTo, Data: data,
 			Attachments: attachments,
 		}); err != nil {
 			return err

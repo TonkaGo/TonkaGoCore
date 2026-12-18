@@ -97,6 +97,8 @@ type Document struct {
 	StaticEnabled         bool
 	StaticLifetimeMinutes int32
 	StaticGeneratedAt     pgtype.Timestamptz
+	EmailCc               string
+	EmailBcc              string
 }
 
 type DocumentEditable struct {
@@ -176,15 +178,22 @@ type ElementWorkflowState struct {
 }
 
 type EmailLog struct {
-	ID         int64
-	DocumentID *int64
-	Subject    string
-	Recipients []string
-	Status     string
-	Error      *string
-	SentBy     *int64
-	SentAt     pgtype.Timestamptz
-	ActorKind  *string
+	ID          int64
+	DocumentID  *int64
+	Subject     string
+	Recipients  []string
+	Status      string
+	Error       *string
+	SentBy      *int64
+	SentAt      pgtype.Timestamptz
+	ActorKind   *string
+	Sender      string
+	ReplyTo     []string
+	Cc          []string
+	Bcc         []string
+	Params      []byte
+	Attachments []byte
+	Html        string
 }
 
 type EventCursor struct {
@@ -506,6 +515,7 @@ type Site struct {
 	IsDefault              bool
 	Revision               int64
 	RedirectUnknownDomains bool
+	MailFrom               string
 }
 
 type SiteDomain struct {

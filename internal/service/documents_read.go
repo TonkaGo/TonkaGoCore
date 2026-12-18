@@ -206,6 +206,18 @@ func (s *DocumentService) ListEditablesDraft(ctx context.Context, access core.Us
 	return s.documents.ListEditablesDraft(ctx, id)
 }
 
+// WorkingEditables is the state editors and bundles continue from: the
+// saved working draft, or the live state when nothing is drafted.
+// Starting from the live state instead would drop a saved draft with the
+// next save.
+func (s *DocumentService) WorkingEditables(ctx context.Context, access core.UserAccess, id int64) ([]core.DocumentEditable, error) {
+	draft, err := s.ListEditablesDraft(ctx, access, id)
+	if err != nil || len(draft) > 0 {
+		return draft, err
+	}
+	return s.documents.ListEditablesLive(ctx, id)
+}
+
 // GetPublishedByPath loads a published document by path for the public
 // delivery (no rights check — the published state is public).
 func (s *DocumentService) GetPublishedByPath(ctx context.Context, path string) (*core.Document, error) {

@@ -70,7 +70,7 @@ func (h *bundleHost) SendRenderedMail(ctx context.Context, message bundle.Render
 	}
 	entry, err := h.mails.SendRendered(ctx, service.RenderedMail{
 		DocumentID: message.DocumentID, From: message.From, To: message.To, ReplyTo: message.ReplyTo,
-		Subject: message.Subject, HTML: message.HTML, ListUnsubscribe: message.ListUnsubscribe,
+		Subject: message.Subject, HTML: message.HTML, ListUnsubscribe: message.ListUnsubscribe, Data: message.Data,
 	})
 	// The log entry exists for failed sends too.
 	receipt := site.EmailReceipt{LogID: entry.ID}

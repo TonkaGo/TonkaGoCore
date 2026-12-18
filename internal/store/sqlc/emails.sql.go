@@ -7,45 +7,50 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countEmailLog = `-- name: CountEmailLog :one
 SELECT count(*) FROM email_log
+WHERE ($1::text = '' OR subject ILIKE $1::text
+    OR sender ILIKE $1::text
+    OR array_to_string(recipients || cc || bcc, ' ') ILIKE $1::text)
 `
 
-func (q *Queries) CountEmailLog(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countEmailLog)
+func (q *Queries) CountEmailLog(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countEmailLog, search)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
-const insertEmailLog = `-- name: InsertEmailLog :one
-INSERT INTO email_log (document_id, subject, recipients, status, error, sent_by, actor_kind)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, document_id, subject, recipients, status, error, sent_by, sent_at, actor_kind
+const deleteOldEmailLog = `-- name: DeleteOldEmailLog :execrows
+DELETE FROM email_log
+WHERE id <= (SELECT id FROM email_log ORDER BY id DESC OFFSET $1::bigint LIMIT 1)
+  AND sent_at < $2::timestamptz
 `
 
-type InsertEmailLogParams struct {
-	DocumentID *int64
-	Subject    string
-	Recipients []string
-	Status     string
-	Error      *string
-	SentBy     *int64
-	ActorKind  *string
+type DeleteOldEmailLogParams struct {
+	Keep      int64
+	OlderThan pgtype.Timestamptz
 }
 
-func (q *Queries) InsertEmailLog(ctx context.Context, arg InsertEmailLogParams) (EmailLog, error) {
-	row := q.db.QueryRow(ctx, insertEmailLog,
-		arg.DocumentID,
-		arg.Subject,
-		arg.Recipients,
-		arg.Status,
-		arg.Error,
-		arg.SentBy,
-		arg.ActorKind,
-	)
+// Keeps the newest mails and every mail that is not older than older_than.
+func (q *Queries) DeleteOldEmailLog(ctx context.Context, arg DeleteOldEmailLogParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldEmailLog, arg.Keep, arg.OlderThan)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getEmailLog = `-- name: GetEmailLog :one
+SELECT id, document_id, subject, recipients, status, error, sent_by, sent_at, actor_kind, sender, reply_to, cc, bcc, params, attachments, html FROM email_log WHERE id = $1
+`
+
+func (q *Queries) GetEmailLog(ctx context.Context, id int64) (EmailLog, error) {
+	row := q.db.QueryRow(ctx, getEmailLog, id)
 	var i EmailLog
 	err := row.Scan(
 		&i.ID,
@@ -57,23 +62,114 @@ func (q *Queries) InsertEmailLog(ctx context.Context, arg InsertEmailLogParams) 
 		&i.SentBy,
 		&i.SentAt,
 		&i.ActorKind,
+		&i.Sender,
+		&i.ReplyTo,
+		&i.Cc,
+		&i.Bcc,
+		&i.Params,
+		&i.Attachments,
+		&i.Html,
 	)
 	return i, err
 }
 
-const listEmailLog = `-- name: ListEmailLog :many
-SELECT id, document_id, subject, recipients, status, error, sent_by, sent_at, actor_kind FROM email_log ORDER BY sent_at DESC, id DESC LIMIT 100
+const insertEmailLog = `-- name: InsertEmailLog :one
+INSERT INTO email_log (document_id, subject, recipients, status, error, sent_by, actor_kind,
+  sender, reply_to, cc, bcc, params, attachments, html)
+VALUES ($1, $2, $3, $4,
+  $5, $6, $7, $8,
+  $9, $10, $11, $12,
+  $13, $14)
+RETURNING id, sent_at
 `
 
-func (q *Queries) ListEmailLog(ctx context.Context) ([]EmailLog, error) {
-	rows, err := q.db.Query(ctx, listEmailLog)
+type InsertEmailLogParams struct {
+	DocumentID  *int64
+	Subject     string
+	Recipients  []string
+	Status      string
+	Error       *string
+	SentBy      *int64
+	ActorKind   *string
+	Sender      string
+	ReplyTo     []string
+	Cc          []string
+	Bcc         []string
+	Params      []byte
+	Attachments []byte
+	Html        string
+}
+
+type InsertEmailLogRow struct {
+	ID     int64
+	SentAt pgtype.Timestamptz
+}
+
+func (q *Queries) InsertEmailLog(ctx context.Context, arg InsertEmailLogParams) (InsertEmailLogRow, error) {
+	row := q.db.QueryRow(ctx, insertEmailLog,
+		arg.DocumentID,
+		arg.Subject,
+		arg.Recipients,
+		arg.Status,
+		arg.Error,
+		arg.SentBy,
+		arg.ActorKind,
+		arg.Sender,
+		arg.ReplyTo,
+		arg.Cc,
+		arg.Bcc,
+		arg.Params,
+		arg.Attachments,
+		arg.Html,
+	)
+	var i InsertEmailLogRow
+	err := row.Scan(&i.ID, &i.SentAt)
+	return i, err
+}
+
+const listEmailLog = `-- name: ListEmailLog :many
+SELECT id, document_id, subject, recipients, status, error, sent_by, sent_at, actor_kind,
+  sender, reply_to, cc, bcc, (html <> '')::boolean AS has_content
+FROM email_log
+WHERE ($1::bigint = 0 OR id < $1::bigint)
+  AND ($2::text = '' OR subject ILIKE $2::text
+    OR sender ILIKE $2::text
+    OR array_to_string(recipients || cc || bcc, ' ') ILIKE $2::text)
+ORDER BY id DESC LIMIT $3
+`
+
+type ListEmailLogParams struct {
+	Before   int64
+	Search   string
+	RowLimit int32
+}
+
+type ListEmailLogRow struct {
+	ID         int64
+	DocumentID *int64
+	Subject    string
+	Recipients []string
+	Status     string
+	Error      *string
+	SentBy     *int64
+	SentAt     pgtype.Timestamptz
+	ActorKind  *string
+	Sender     string
+	ReplyTo    []string
+	Cc         []string
+	Bcc        []string
+	HasContent bool
+}
+
+func (q *Queries) ListEmailLog(ctx context.Context, arg ListEmailLogParams) ([]ListEmailLogRow, error) {
+	rows, err := q.db.Query(ctx, listEmailLog, arg.Before, arg.Search, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []EmailLog{}
+	items := []ListEmailLogRow{}
 	for rows.Next() {
-		var i EmailLog
+		var i ListEmailLogRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.DocumentID,
@@ -84,6 +180,11 @@ func (q *Queries) ListEmailLog(ctx context.Context) ([]EmailLog, error) {
 			&i.SentBy,
 			&i.SentAt,
 			&i.ActorKind,
+			&i.Sender,
+			&i.ReplyTo,
+			&i.Cc,
+			&i.Bcc,
+			&i.HasContent,
 		); err != nil {
 			return nil, err
 		}

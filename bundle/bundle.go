@@ -248,7 +248,8 @@ type Host interface {
 	DeleteDocument(ctx context.Context, access Access, id int64) error
 
 	// Document reads beyond GetDocument: rights-scoped listing and the
-	// stored editables (working state as the studio shows it).
+	// stored editables (working state as the studio shows it: the saved
+	// draft, or the published state when there is none).
 	ListDocuments(ctx context.Context, access Access, filter DocumentFilter) (DocumentPage, error)
 	DocumentEditables(ctx context.Context, access Access, id int64) ([]Editable, error)
 

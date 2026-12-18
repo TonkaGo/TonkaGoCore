@@ -50,19 +50,11 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			respondError(w, r, err)
 			return
 		}
-		editables, err := state.Documents.Editables(r.Context(), access, id)
-		if err != nil {
-			respondError(w, r, err)
-			return
-		}
 		// Editors see the working draft on top of the live state.
-		draft, err := state.Documents.ListEditablesDraft(r.Context(), access, id)
+		editables, err := state.Documents.WorkingEditables(r.Context(), access, id)
 		if err != nil {
 			respondError(w, r, err)
 			return
-		}
-		if len(draft) > 0 {
-			editables = draft
 		}
 		// The user's own autosave draft wins over the shared working
 		// draft (rule 3, §5.7).
@@ -415,12 +407,9 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		if document == nil {
 			return "", false, nil
 		}
-		editables, err := state.Documents.Editables(ctx, access, id)
+		editables, err := state.Documents.WorkingEditables(ctx, access, id)
 		if err != nil {
 			return "", false, err
-		}
-		if draft, err := state.Documents.ListEditablesDraft(ctx, access, id); err == nil && len(draft) > 0 {
-			editables = draft
 		}
 		if ownDraft, own, err := state.Documents.AutoSaveDraftEditables(ctx, access, access.UserID, id); err == nil && ownDraft != nil && len(own) > 0 {
 			editables = overlayDraftEditables(editables, own)

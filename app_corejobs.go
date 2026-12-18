@@ -63,6 +63,28 @@ func registerCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 			},
 		})
 	}
+	if state.Mails != nil {
+		mails := state.Mails
+		coreJobs = append(coreJobs, jobs.CronJob{
+			Name: "core:emaillog-cleanup", Bundle: "core", Every: time.Hour,
+			Run: func(ctx context.Context) error {
+				if !state.Settings.BoolWithDefault(ctx, "versions.cleanup_enabled", true) {
+					return nil
+				}
+				cleanupCtx, cancel := context.WithTimeout(ctx, time.Minute)
+				defer cancel()
+				deleted, err := mails.CleanupLog(cleanupCtx)
+				if err != nil {
+					slog.ErrorContext(ctx, "mail log cleanup failed", "error", err)
+					return err
+				}
+				if deleted > 0 {
+					slog.Info("mail log cleanup executed", "deleted", deleted)
+				}
+				return nil
+			},
+		})
+	}
 	if state.FormLimits != nil {
 		limits := state.FormLimits
 		coreJobs = append(coreJobs, jobs.CronJob{

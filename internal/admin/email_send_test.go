@@ -15,6 +15,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/admin"
 	"github.com/tonkago/tonkago/internal/core"
@@ -171,7 +172,7 @@ func TestEmailUnknownDeliveryIsLoggedAndWarned(t *testing.T) {
 	if payload["code"] != "delivery_unknown" || !strings.Contains(payload["message"].(string), "Duplikat") {
 		t.Fatalf("warning = %v", response)
 	}
-	entries, err := logs.List(db.Ctx)
+	entries, _, err := logs.List(db.Ctx, store.EmailLogFilter{})
 	if err != nil || len(entries) != 1 || entries[0].Status != "unknown" || len(sender.messages) != 1 {
 		t.Fatalf("entries = %v, messages = %d, error = %v", entries, len(sender.messages), err)
 	}
@@ -286,10 +287,23 @@ func (s *testEmailLogStore) Insert(ctx context.Context, entry store.EmailLogEntr
 	return entry, nil
 }
 
-func (s *testEmailLogStore) List(ctx context.Context) ([]store.EmailLogEntry, error) {
+func (s *testEmailLogStore) List(context.Context, store.EmailLogFilter) ([]store.EmailLogEntry, int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]store.EmailLogEntry{}, s.entries...), nil
+	return append([]store.EmailLogEntry{}, s.entries...), int64(len(s.entries)), nil
+}
+
+func (s *testEmailLogStore) Get(_ context.Context, id int64) (*store.EmailLogEntry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id < 1 || int(id) > len(s.entries) {
+		return nil, nil
+	}
+	return &s.entries[id-1], nil
+}
+
+func (s *testEmailLogStore) DeleteOld(context.Context, int64, time.Time) (int64, error) {
+	return 0, nil
 }
 
 func newTestEmailLogs(t *testing.T) service.EmailLogStore {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/mail"
@@ -14,12 +15,25 @@ type failingMailSender struct{ err error }
 
 func (s failingMailSender) Send(context.Context, mail.Config, mail.Message) error { return s.err }
 
-type failingEmailLog struct{ err error }
+type failingEmailLog struct {
+	noLogReads
+	err error
+}
 
 func (s failingEmailLog) Insert(context.Context, store.EmailLogEntry) (store.EmailLogEntry, error) {
 	return store.EmailLogEntry{}, s.err
 }
-func (s failingEmailLog) List(context.Context) ([]store.EmailLogEntry, error) { return nil, s.err }
+
+// noLogReads is the read side of the log that these tests never use.
+type noLogReads struct{}
+
+func (noLogReads) List(context.Context, store.EmailLogFilter) ([]store.EmailLogEntry, int64, error) {
+	return nil, 0, nil
+}
+func (noLogReads) Get(context.Context, int64) (*store.EmailLogEntry, error) { return nil, nil }
+func (noLogReads) DeleteOld(context.Context, int64, time.Time) (int64, error) {
+	return 0, nil
+}
 
 type mailTestDocument struct{}
 
@@ -33,7 +47,7 @@ func (mailTestDocument) EmailBody(context.Context, *core.Document) ([]core.Docum
 func TestUnknownDeliverySurvivesLogFailure(t *testing.T) {
 	deliveryErr := &mail.DeliveryUnknown{Err: errors.New("connection lost")}
 	logErr := errors.New("log unavailable")
-	service := NewMailService(Config{SMTPHost: "fake"}, failingMailSender{deliveryErr}, failingEmailLog{logErr}, nil, mailTestDocument{})
+	service := NewMailService(Config{SMTPHost: "fake"}, failingMailSender{deliveryErr}, failingEmailLog{err: logErr}, nil, mailTestDocument{})
 	_, err := service.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "")
 	if !errors.Is(err, deliveryErr) || !errors.Is(err, logErr) {
 		t.Fatalf("send error = %v", err)
@@ -66,14 +80,16 @@ func (s capturingMailSender) Send(_ context.Context, _ mail.Config, message mail
 	return nil
 }
 
-type memoryEmailLog struct{ entry *store.EmailLogEntry }
+type memoryEmailLog struct {
+	noLogReads
+	entry *store.EmailLogEntry
+}
 
 func (s memoryEmailLog) Insert(_ context.Context, entry store.EmailLogEntry) (store.EmailLogEntry, error) {
 	entry.ID = 7
 	*s.entry = entry
 	return entry, nil
 }
-func (memoryEmailLog) List(context.Context) ([]store.EmailLogEntry, error) { return nil, nil }
 
 func TestPrepareAndSendRendered(t *testing.T) {
 	var sent mail.Message
@@ -81,7 +97,7 @@ func TestPrepareAndSendRendered(t *testing.T) {
 	render := func(_ context.Context, _ *core.Document, _ []core.DocumentEditable, _ string, data map[string]any) (string, error) {
 		return "<p>" + data["name"].(string) + "</p>", nil
 	}
-	service := NewMailService(Config{SMTPHost: "fake", SMTPFrom: "default@example.test"}, capturingMailSender{&sent}, memoryEmailLog{&logged}, render, mailTestDocument{})
+	service := NewMailService(Config{SMTPHost: "fake", SMTPFrom: "default@example.test"}, capturingMailSender{&sent}, memoryEmailLog{entry: &logged}, render, mailTestDocument{})
 	ctx := context.Background()
 	document := &core.Document{ID: 3, Type: core.DocumentTypeEmail, Template: "x", EmailSubject: "Hallo {{ name }}", EmailReplyTo: "reply@example.test"}
 	prepared, err := service.Prepare(ctx, document)

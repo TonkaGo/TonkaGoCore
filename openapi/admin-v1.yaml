@@ -463,6 +463,61 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /emails:
+    get:
+      summary: List the e-mail log, newest first
+      operationId: listEmails
+      security:
+        - sessionCookie: []
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: Search in subject and addresses }
+        - { name: before, in: query, schema: { type: integer, format: int64 }, description: Continue after this id }
+        - { name: limit, in: query, schema: { type: integer, maximum: 500 } }
+      responses:
+        "200":
+          description: Log entries
+          headers:
+            X-Total-Count: { schema: { type: integer }, description: Number of matching mails }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EmailLogEntry" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /emails/{id}:
+    get:
+      summary: One mail with parameters and attachments
+      operationId: getEmail
+      security:
+        - sessionCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Log entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailLogEntry" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /emails/{id}/preview:
+    get:
+      summary: HTML of the mail as it was sent (sandboxed, secrets masked)
+      operationId: previewEmail
+      security:
+        - sessionCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: HTML
+          content:
+            text/html:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /documents/sites:
     get:
       summary: List home sites and their domains
@@ -1135,6 +1190,8 @@ components:
         email_from: { type: string }
         email_to: { type: string }
         email_reply_to: { type: string }
+        email_cc: { type: string }
+        email_bcc: { type: string }
         child_count: { type: integer }
         updated_at: { type: string, format: date-time }
     ControllerInfo:
@@ -1168,6 +1225,7 @@ components:
           additionalProperties: { type: integer, format: int64 }
         redirect_to_main_domain: { type: boolean }
         is_default: { type: boolean }
+        mail_from: { type: string, description: "Sender of the site's mails; empty = SMTP default" }
     Site:
       type: object
       required: [id, key, name, default_language, root_document_id, domains, error_document_id, error_documents, redirect_to_main_domain, is_default]
@@ -1187,6 +1245,34 @@ components:
         redirect_to_main_domain: { type: boolean }
         is_default: { type: boolean }
         is_effective_default: { type: boolean }
+        mail_from: { type: string }
+        effective_mail_from: { type: string, description: "Sender that applies" }
+    EmailLogEntry:
+      type: object
+      required: [id, subject, recipients, status, sent_at, has_content]
+      properties:
+        id: { type: integer, format: int64 }
+        document_id: { type: integer, format: int64, nullable: true }
+        subject: { type: string }
+        sender: { type: string }
+        recipients: { type: array, items: { type: string } }
+        reply_to: { type: array, nullable: true, items: { type: string } }
+        cc: { type: array, nullable: true, items: { type: string } }
+        bcc: { type: array, nullable: true, items: { type: string } }
+        status: { type: string }
+        error: { type: string }
+        sent_at: { type: string, format: date-time }
+        has_content: { type: boolean }
+        params: { nullable: true, description: "Parameters of the mail, secrets masked (single entry only)" }
+        attachments:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              type: { type: string }
+              size: { type: integer }
     LoginRequest:
       type: object
       properties:

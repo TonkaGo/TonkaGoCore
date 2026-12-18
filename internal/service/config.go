@@ -481,6 +481,8 @@ var versionsEnvKeys = map[string]string{
 	"TONKAGO_VERSIONS_KEEP_DAYS_ASSETS":     "versions.keep_days_assets",
 	"TONKAGO_VERSIONS_KEEP_STEPS_OBJECTS":   "versions.keep_steps_objects",
 	"TONKAGO_VERSIONS_KEEP_DAYS_OBJECTS":    "versions.keep_days_objects",
+	"TONKAGO_VERSIONS_KEEP_STEPS_EMAILS":    "versions.keep_steps_emails",
+	"TONKAGO_VERSIONS_KEEP_DAYS_EMAILS":     "versions.keep_days_emails",
 }
 
 // VersionsEnvOverrides lists the explicitly set retention ENV values

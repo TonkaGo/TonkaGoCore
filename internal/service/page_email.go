@@ -27,7 +27,7 @@ func (s pageEmailSender) Send(ctx context.Context, message site.EmailMessage) (s
 	}
 	entry, err := s.mails.SendSystemMail(ctx, SystemMail{
 		DocumentID: message.DocumentID, DocumentPath: message.DocumentPath,
-		Recipients: message.Recipients, Bcc: message.Bcc, ReplyTo: message.ReplyTo,
+		Recipients: message.Recipients, Cc: message.Cc, Bcc: message.Bcc, ReplyTo: message.ReplyTo,
 		Data: message.Data, Attachments: attachments,
 	})
 	if err != nil {

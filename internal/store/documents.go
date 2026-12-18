@@ -201,6 +201,8 @@ func (r *Documents) UpdateSettings(ctx context.Context, id int64, settings core.
 		EmailFrom:             settings.EmailFrom,
 		EmailTo:               settings.EmailTo,
 		EmailReplyTo:          settings.EmailReplyTo,
+		EmailCc:               settings.EmailCc,
+		EmailBcc:              settings.EmailBcc,
 		Controller:            settings.Controller,
 		StaticEnabled:         settings.StaticEnabled,
 		StaticLifetimeMinutes: int32(settings.StaticLifetimeMinutes),
@@ -778,7 +780,7 @@ func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (
 			RootDocumentID: site.RootDocumentID, Domains: site.Domains,
 			ErrorDocumentID: site.ErrorDocumentID, RedirectToMainDomain: site.RedirectToMainDomain,
 			ErrorDocuments: errorDocuments, IsDefault: site.IsDefault,
-			RedirectUnknownDomains: site.RedirectUnknownDomains,
+			RedirectUnknownDomains: site.RedirectUnknownDomains, MailFrom: site.MailFrom,
 		})
 	} else {
 		row, err = queries.UpdateSite(ctx, sqlc.UpdateSiteParams{
@@ -786,7 +788,7 @@ func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (
 			RootDocumentID: site.RootDocumentID, Domains: site.Domains,
 			ErrorDocumentID: site.ErrorDocumentID, RedirectToMainDomain: site.RedirectToMainDomain,
 			ErrorDocuments: errorDocuments, IsDefault: site.IsDefault, Revision: site.Revision,
-			RedirectUnknownDomains: site.RedirectUnknownDomains,
+			RedirectUnknownDomains: site.RedirectUnknownDomains, MailFrom: site.MailFrom,
 		})
 	}
 	if err != nil {
@@ -799,7 +801,7 @@ func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (
 		return core.Site{}, mapError(err)
 	}
 	for _, domain := range site.Domains {
-		if err := queries.InsertSiteDomain(ctx, sqlc.InsertSiteDomainParams{SiteID: row.ID, Domain: domain}); err != nil {
+		if err := queries.InsertSiteDomain(ctx, sqlc.InsertSiteDomainParams{SiteID: row.ID, Domain: core.DomainHost(domain)}); err != nil {
 			return core.Site{}, mapError(err)
 		}
 	}
@@ -827,6 +829,7 @@ func mapSite(row sqlc.Site) core.Site {
 		RedirectToMainDomain:   row.RedirectToMainDomain,
 		ErrorDocuments:         errorDocuments,
 		RedirectUnknownDomains: row.RedirectUnknownDomains,
+		MailFrom:               row.MailFrom,
 	}
 }
 
@@ -864,6 +867,8 @@ func mapDocument(row sqlc.Document) core.Document {
 		EmailFrom:             row.EmailFrom,
 		EmailTo:               row.EmailTo,
 		EmailReplyTo:          row.EmailReplyTo,
+		EmailCc:               row.EmailCc,
+		EmailBcc:              row.EmailBcc,
 		CreatedBy:             row.CreatedBy,
 		CreatedAt:             row.CreatedAt.Time,
 		UpdatedAt:             row.UpdatedAt.Time,

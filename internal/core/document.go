@@ -70,6 +70,8 @@ type Document struct {
 	EmailFrom    string
 	EmailTo      string
 	EmailReplyTo string
+	EmailCc      string
+	EmailBcc     string
 	// ChildCount is the number of direct children; list queries fill
 	// it so the studio can hide the expand arrow for childless nodes.
 	ChildCount int
@@ -97,7 +99,8 @@ type Site struct {
 	IsDefault      bool
 	Revision       int64
 	// Domains are host names assigned to this site (multi-site); the
-	// first entry is the main domain (see RedirectToMainDomain).
+	// first entry is the main domain (see RedirectToMainDomain). An entry
+	// may name a port for links; hosts match without it (DomainHost).
 	Domains []string
 	// ErrorDocumentID links the 404 page of the site.
 	ErrorDocumentID *int64
@@ -111,6 +114,9 @@ type Site struct {
 	// site to the main domain of the default site (302, GET/HEAD
 	// only). Default off: unknown hosts render the default site home.
 	RedirectUnknownDomains bool
+	// MailFrom is the default sender of the site's e-mail documents
+	// ("" = TONKAGO_SMTP_FROM).
+	MailFrom string
 }
 
 // NewDocument holds the fields to create a document.

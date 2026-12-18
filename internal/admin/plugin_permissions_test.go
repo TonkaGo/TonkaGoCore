@@ -36,7 +36,7 @@ func TestPluginAnyPermissionsAndFilteredNavigation(t *testing.T) {
 				{Key: "help", Label: "Hilfe", Route: "/help"},
 			},
 			StudioModule: "/integration.js",
-			IntegrationJS: func(access core.UserAccess) string {
+			IntegrationJS: func(access core.UserAccess, _ string) string {
 				if access.HasPermission("multi.code") {
 					return "code"
 				}

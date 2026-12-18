@@ -929,6 +929,23 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// Debug mail redirect: an explicit ENV value always wins; the
 	// studio setting applies when no ENV redirect is set.
 	envDebugTo := config.MailDebugTo
+	state.Mails.SetSiteSender(func(ctx context.Context, siteID int64) (string, error) {
+		mailSite, err := documentStore.GetSite(ctx, siteID)
+		if err != nil || mailSite == nil {
+			return "", err
+		}
+		return mailSite.MailFrom, nil
+	})
+	state.Mails.SetLogRetention(func(ctx context.Context) service.MailLogRetention {
+		resolve := func(setting string) int {
+			if override, ok := envVersionOverrides[setting]; ok {
+				return override
+			}
+			value, _ := state.Settings.IntOf(ctx, setting)
+			return value
+		}
+		return service.MailLogRetention{Keep: resolve("versions.keep_steps_emails"), Days: resolve("versions.keep_days_emails")}
+	})
 	state.Mails.SetEvents(func(ctx context.Context, name string, data map[string]any) {
 		_ = bus.Emit(ctx, eventbus.Event{Name: name, Data: data})
 	})
@@ -1071,7 +1088,8 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			routes = append(routes, admin.PluginRoute{Method: route.Method, Path: route.Path})
 		}
 		studioModule := manifest.StudioModule
-		var integrationJS func(core.UserAccess) string
+		translate := labelTranslator(bundleImpl)
+		var integrationJS func(core.UserAccess, string) string
 		var richTextEndpoints []string
 		if provider, ok := bundleImpl.(IntegrationProvider); ok {
 			for _, action := range provider.Integration().WysiwygActions {
@@ -1089,8 +1107,12 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			}
 			studioModule = integrationModulePath
 			key, integration := manifest.Key, provider.Integration()
-			integrationJS = func(access core.UserAccess) string {
-				return StudioModuleJS(key, integration.ForUser(access.HasPermission))
+			integrationJS = func(access core.UserAccess, language string) string {
+				own := integration.ForUser(access.HasPermission)
+				if translate != nil {
+					own = own.Translate(func(text string) string { return translate(language, text) })
+				}
+				return StudioModuleJS(key, own)
 			}
 		}
 		pluginRegistrations = append(pluginRegistrations, admin.PluginRegistration{
@@ -1103,6 +1125,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			PermissionCatalog: pluginPermissionCatalog(manifest.PermissionCatalog),
 			StudioModule:      studioModule,
 			IntegrationJS:     integrationJS,
+			Translate:         translate,
 			Handler:           bundleImpl.AdminHandler(),
 
 			RichTextEndpoints: richTextEndpoints,

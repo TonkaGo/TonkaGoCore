@@ -232,10 +232,13 @@ type Mail struct {
 	Document   string
 	DocumentID int64
 	// To are fixed recipients; ToField adds the address entered in an
-	// email field (confirmation to the visitor).
+	// email field (confirmation to the visitor). Without both the mail
+	// goes to the "to" address of the e-mail document.
 	To      []string
 	ToField string
-	Bcc     []string
+	// Cc and Bcc replace the copies of the e-mail document.
+	Cc  []string
+	Bcc []string
 	// ReplyToField answers go to the address entered in this email
 	// field (typical for notifications to the office).
 	ReplyToField string
@@ -507,9 +510,6 @@ func (d *Definition) Check() error {
 		}
 		if mail.Document != "" && !strings.HasPrefix(mail.Document, "/") {
 			return fmt.Errorf("form %s: mail document path %q must start with /", d.name, mail.Document)
-		}
-		if len(mail.To) == 0 && mail.ToField == "" {
-			return fmt.Errorf("form %s: mail %d has no recipient", d.name, i+1)
 		}
 		for _, name := range mail.Attach {
 			if field, ok := d.byName[name]; !ok || field.Kind != KindFile {

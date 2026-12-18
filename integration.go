@@ -117,6 +117,11 @@ type DocumentPanelSpec struct {
 	Description    string `json:"description,omitempty"`
 	Placeholder    string `json:"placeholder,omitempty"`
 	ActionEndpoint string `json:"action_endpoint"`
+	// HistoryEndpoint (optional) answers GET ?id=<document> with
+	// {messages: [{role, text, user, at, proposal}]}, oldest first; the
+	// panel shows it when the page is opened. The bundle writes the
+	// history itself; requests of one prompt carry the same "run".
+	HistoryEndpoint string `json:"history_endpoint,omitempty"`
 	// Mode "areas" (default) sends one request per brick area; "page"
 	// sends one request for the whole page and shows file proposals
 	// with apply/undo (response "proposal", see docs).
@@ -335,6 +340,9 @@ func (in Integration) Validate() error {
 	for _, panel := range in.DocumentPanels {
 		if !validIntegrationKey(panel.Key) || !validIntegrationLabel(panel.Label) || !validRelativeEndpoint(panel.ActionEndpoint) {
 			return fmt.Errorf("integration: document panel needs a valid key, label and same-origin endpoint")
+		}
+		if panel.HistoryEndpoint != "" && !validRelativeEndpoint(panel.HistoryEndpoint) {
+			return fmt.Errorf("integration: document panel %q history endpoint must be a same-origin relative path", panel.Key)
 		}
 		if panel.Mode != "" && panel.Mode != "areas" && panel.Mode != "page" {
 			return fmt.Errorf("integration: document panel mode must be areas or page")
@@ -632,6 +640,10 @@ export function init(sdk) {
       groupLabel: panel.group_label || "",
       groupIcon: panel.group_icon || "",
       send(payload) { return postJSON(panel.action_endpoint, payload); },
+      history: panel.history_endpoint
+        ? (id) => fetch(base() + panel.history_endpoint + "?id=" + encodeURIComponent(id), { credentials: "same-origin" })
+          .then((res) => (res.ok ? res.json() : { messages: [] }))
+        : undefined,
     });
   }
   for (const tool of INTEGRATION.image_tools || []) {

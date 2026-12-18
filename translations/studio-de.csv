@@ -1912,7 +1912,7 @@ studio;objects.admin_mode_off;Admin-Modus beenden
 studio;objects.admin_mode_banner;Admin-Modus: gesperrte Felder sind editierbar.
 studio;objects.field_locked;Gesperrt: nur per Code oder im Admin-Modus änderbar
 studio;documents.ai_menu;KI
-studio;documents.ai_builder_empty;Beschreibe, was auf der Seite entstehen soll. Die KI legt Blöcke als Entwurf an.
+studio;documents.ai_builder_empty;"Beschreibe, was auf der Seite entstehen soll. Jeder weitere Auftrag entwickelt den Inhalt weiter; der Verlauf bleibt gespeichert."
 studio;documents.ai_builder_area;Bereich
 studio;documents.ai_builder_all_areas;Alle Bereiche
 studio;documents.ai_builder_placeholder;z. B. Landingpage für ein Café mit Begrüßung, Angebot und Kontakt-Button
@@ -1943,3 +1943,27 @@ studio;documents.ai_theme_download_only;Nur Download
 studio;documents.ai_theme_download;Datei herunterladen
 studio;documents.ai_panel_modes;KI-Modus
 studio;documents.ai_builder_request;Auftrag
+studio;common.sidebar_resize;Breite ziehen (Doppelklick: Standardbreite)
+studio;documents.ai_history_loading;Verlauf wird geladen …
+studio;documents.email_cc;CC
+studio;documents.email_bcc;BCC
+studio;documents.email_reply_to;Antwort an
+studio;documents.email_from_hint;Leer: Absender der Website.
+studio;documents.email_to_hint;Standardempfänger, mehrere mit Komma. Ein Versand aus einem Controller kann ihn überschreiben.
+studio;documents.send_now;E-Mail jetzt senden
+studio;documents.send_now_hint;Sendet einmal an An, CC und BCC. Offene Änderungen werden vorher gespeichert.
+studio;documents.send_needs_recipient;Zum Senden unter „An“ einen Empfänger eintragen.
+studio;emaillog.show;E-Mail anzeigen
+studio;emaillog.preview;Vorschau
+studio;emaillog.params;Parameter
+studio;emaillog.attachments;Anhänge
+studio;emaillog.open_document;Dokument öffnen
+studio;emaillog.no_content;Für diese E-Mail ist kein Inhalt gespeichert (älterer Eintrag oder Anmeldecode).
+studio;emaillog.no_params;Es wurden keine Parameter übergeben.
+studio;emaillog.masked_hint;Passwörter, Tokens und Einmal-Links sind durch ••• ersetzt.
+studio;emaillog.shown;{shown} von {total} Einträgen
+studio;emaillog.load_more;Weitere laden
+studio;settings.kind_emails;E-Mails
+studio;settings.emails_retention_hint;E-Mails: Anzahl der E-Mails im E-Mail-Log (Standard 100 000). Tage leer lassen, um nur nach Anzahl zu begrenzen.
+studio;settings.mail_from;Absender für E-Mails
+studio;settings.mail_from_hint;Gilt für alle E-Mails dieser Website ohne eigenen Absender. Leer: Absender der SMTP-Konfiguration.

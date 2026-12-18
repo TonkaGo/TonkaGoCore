@@ -31,6 +31,7 @@ func (s *recordingSender) Send(_ context.Context, _ mail.Config, message mail.Me
 }
 
 type recordingMailLog struct {
+	noLogReads
 	entries []store.EmailLogEntry
 	err     error
 }
@@ -39,9 +40,6 @@ func (l *recordingMailLog) Insert(_ context.Context, entry store.EmailLogEntry) 
 	l.entries = append(l.entries, entry)
 	entry.ID = 1
 	return entry, l.err
-}
-func (l *recordingMailLog) List(context.Context) ([]store.EmailLogEntry, error) {
-	return l.entries, l.err
 }
 
 func TestFormEmailUsesPublishedDocumentAndSystemIdentity(t *testing.T) {

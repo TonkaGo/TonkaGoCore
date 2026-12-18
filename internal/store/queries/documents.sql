@@ -50,6 +50,7 @@ UPDATE documents SET template = $2, language = $3, seo_title = $4, seo_descripti
        email_subject = $15, email_from = $16, email_to = $17, email_reply_to = $18,
        controller = $19,
        static_enabled = $20, static_lifetime_minutes = $21,
+       email_cc = $22, email_bcc = $23,
        updated_at = now()
 WHERE id = $1
 RETURNING *;
@@ -95,6 +96,7 @@ UPDATE sites SET
   error_documents = sqlc.arg('error_documents'),
   is_default = sqlc.arg('is_default'),
   redirect_unknown_domains = sqlc.arg('redirect_unknown_domains'),
+  mail_from = sqlc.arg('mail_from'),
   revision = revision + 1,
   name = COALESCE(sqlc.arg('name'), name),
   default_language = COALESCE(sqlc.arg('default_language'), default_language)
@@ -115,11 +117,11 @@ WHERE is_default AND id <> sqlc.arg('id');
 -- name: InsertSite :one
 INSERT INTO sites (key, name, default_language, root_document_id, domains,
   error_document_id, redirect_to_main_domain, error_documents, is_default,
-  redirect_unknown_domains)
+  redirect_unknown_domains, mail_from)
 VALUES (sqlc.arg('key'), sqlc.arg('name'), sqlc.arg('default_language'),
   sqlc.arg('root_document_id'), sqlc.arg('domains'), sqlc.arg('error_document_id'),
   sqlc.arg('redirect_to_main_domain'), sqlc.arg('error_documents'), sqlc.arg('is_default'),
-  sqlc.arg('redirect_unknown_domains'))
+  sqlc.arg('redirect_unknown_domains'), sqlc.arg('mail_from'))
 RETURNING *;
 
 -- name: DeleteSiteDomains :exec

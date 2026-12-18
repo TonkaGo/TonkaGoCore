@@ -12,7 +12,9 @@ import (
 	"fmt"
 	netmail "net/mail"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/net/html"
 
@@ -30,7 +32,9 @@ func decodeLoose(data json.RawMessage, target any) error {
 // EmailLogStore is the log persistence the service needs.
 type EmailLogStore interface {
 	Insert(ctx context.Context, entry store.EmailLogEntry) (store.EmailLogEntry, error)
-	List(ctx context.Context) ([]store.EmailLogEntry, error)
+	List(ctx context.Context, filter store.EmailLogFilter) ([]store.EmailLogEntry, int64, error)
+	Get(ctx context.Context, id int64) (*store.EmailLogEntry, error)
+	DeleteOld(ctx context.Context, keep int64, olderThan time.Time) (int64, error)
 }
 
 // EmailRenderer renders the email HTML: the caller wires the theme
@@ -54,6 +58,9 @@ type MailService struct {
 	debugRedirect DebugRedirectProvider
 	// events writes mail.sent / mail.failed to the event bus (optional).
 	events func(ctx context.Context, name string, data map[string]any)
+	// siteSender resolves the default sender of a site ("" = none).
+	siteSender func(ctx context.Context, siteID int64) (string, error)
+	retention  func(ctx context.Context) MailLogRetention
 }
 
 // SetEvents wires the event bus (mail.sent, mail.failed; recipient
@@ -124,7 +131,7 @@ func (s *MailService) SendPlain(ctx context.Context, to, subject, body string) e
 		From: s.config.SMTPFrom, To: recipients, Subject: subject,
 		HTMLBody: "<pre style=\"white-space:pre-wrap;font-family:inherit\">" + html.EscapeString(body) + "</pre>",
 	}
-	_, err := s.deliver(ctx, nil, nil, message, true)
+	_, err := s.deliver(ctx, nil, nil, message, true, mailLogDetails{hideContent: true})
 	return err
 }
 
@@ -134,16 +141,8 @@ func (s *MailService) Enabled() bool {
 	return s.config.SMTPHost != ""
 }
 
-// ListLog returns the newest log entries (settings.manage).
-func (s *MailService) ListLog(ctx context.Context, access core.UserAccess) ([]store.EmailLogEntry, error) {
-	if !access.HasPermission(PermissionSettingsManage) {
-		return nil, core.ErrForbidden
-	}
-	return s.logs.List(ctx)
-}
-
 // SendDocument sends an email document: envelope from the document
-// (subject/from/to/replyTo), body from the live editables, debug
+// (subject/from/to/cc/bcc/replyTo), body from the live editables, debug
 // redirect honored, attempt logged. testTo sends only to that address
 // (test send); without it the document recipients receive the mail.
 func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, userID int64, documentID int64, testTo string) (store.EmailLogEntry, error) {
@@ -172,7 +171,7 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 			return store.EmailLogEntry{}, fmt.Errorf("%w: maximal 5 Test-Empfänger", core.ErrInvalid)
 		}
 	}
-	return s.sendDocument(ctx, &userID, documentID, recipients, nil, nil, false, mailExtras{})
+	return s.sendDocument(ctx, &userID, documentID, recipients, nil, false, mailExtras{test: testTo != ""})
 }
 
 // SendSystemDocument sends a published email document to explicitly selected
@@ -186,7 +185,7 @@ func (s *MailService) SendSystemDocument(ctx context.Context, documentID int64, 
 			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Empfängeradresse", core.ErrInvalid)
 		}
 	}
-	return s.sendDocument(ctx, nil, documentID, recipients, bcc, data, true, mailExtras{})
+	return s.sendDocument(ctx, nil, documentID, recipients, data, true, mailExtras{bcc: bcc})
 }
 
 // maxAttachmentBytes caps the attachments of one mail together.
@@ -197,16 +196,23 @@ const maxAttachmentBytes = 20 << 20
 type SystemMail struct {
 	DocumentID   int64
 	DocumentPath string
-	Recipients   []string
-	Bcc          []string
-	ReplyTo      []string
-	Data         map[string]any
-	Attachments  []mail.Attachment
+	// Recipients, Cc, Bcc and ReplyTo replace the addresses of the
+	// document; an empty list keeps them.
+	Recipients  []string
+	Cc          []string
+	Bcc         []string
+	ReplyTo     []string
+	Data        map[string]any
+	Attachments []mail.Attachment
 }
 
+// mailExtras are the values of one send that replace the document's.
 type mailExtras struct {
+	cc, bcc     []string
 	replyTo     []string
 	attachments []mail.Attachment
+	// test sends only to the given recipients, without copies.
+	test bool
 }
 
 // SendSystemMail sends a published e-mail document with the system
@@ -229,10 +235,7 @@ func (s *MailService) SendSystemMail(ctx context.Context, message SystemMail) (s
 		}
 		documentID = document.ID
 	}
-	if len(message.Recipients) == 0 {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
-	}
-	for _, recipient := range append(append(append([]string{}, message.Recipients...), message.Bcc...), message.ReplyTo...) {
+	for _, recipient := range slices.Concat(message.Recipients, message.Cc, message.Bcc, message.ReplyTo) {
 		if !validMailbox(recipient) {
 			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Empfängeradresse", core.ErrInvalid)
 		}
@@ -244,11 +247,11 @@ func (s *MailService) SendSystemMail(ctx context.Context, message SystemMail) (s
 	if total > maxAttachmentBytes {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: Anhänge zu gross (max. 20 MiB)", core.ErrInvalid)
 	}
-	return s.sendDocument(ctx, nil, documentID, message.Recipients, message.Bcc, message.Data, true,
-		mailExtras{replyTo: message.ReplyTo, attachments: message.Attachments})
+	return s.sendDocument(ctx, nil, documentID, message.Recipients, message.Data, true,
+		mailExtras{cc: message.Cc, bcc: message.Bcc, replyTo: message.ReplyTo, attachments: message.Attachments})
 }
 
-func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, bcc []string, data map[string]any, system bool, extras mailExtras) (store.EmailLogEntry, error) {
+func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, data map[string]any, system bool, extras mailExtras) (store.EmailLogEntry, error) {
 	if !s.Enabled() {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP ist nicht konfiguriert (TONKAGO_SMTP_HOST)", core.ErrInvalid)
 	}
@@ -266,34 +269,44 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 		return store.EmailLogEntry{}, fmt.Errorf("%w: E-Mail-Dokument ist nicht veröffentlicht", core.ErrInvalid)
 	}
 
-	if recipients == nil {
+	// The addresses of the document are the default; the caller
+	// (controller, form, bundle) may replace each of them.
+	if len(recipients) == 0 {
 		recipients = parseAddresses(document.EmailTo)
+	}
+	cc, bcc := extras.cc, extras.bcc
+	if !extras.test {
+		if len(cc) == 0 {
+			cc = parseAddresses(document.EmailCc)
+		}
+		if len(bcc) == 0 {
+			bcc = parseAddresses(document.EmailBcc)
+		}
 	}
 	if len(recipients) == 0 {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
 	}
-	for _, recipient := range append(append([]string{}, recipients...), bcc...) {
+	for _, recipient := range slices.Concat(recipients, cc, bcc) {
 		if !validMailbox(recipient) {
 			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger Empfänger", core.ErrInvalid)
 		}
 	}
-	from := document.EmailFrom
-	if from == "" {
-		from = s.config.SMTPFrom
+	from, err := s.senderOf(ctx, document)
+	if err != nil {
+		return store.EmailLogEntry{}, err
 	}
 	if from == "" {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: Absender fehlt (Dokument oder TONKAGO_SMTP_FROM)", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: Absender fehlt (Dokument, Website oder TONKAGO_SMTP_FROM)", core.ErrInvalid)
 	}
 	if strings.ContainsAny(from+document.EmailSubject+document.EmailReplyTo, "\r\n") {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger E-Mail-Header", core.ErrInvalid)
 	}
-	recipients, err = s.deliveryRecipients(ctx, recipients)
+	redirect, err := s.DebugRedirect(ctx)
 	if err != nil {
 		return store.EmailLogEntry{}, err
 	}
-	bcc, err = s.deliveryRecipients(ctx, bcc)
-	if err != nil {
-		return store.EmailLogEntry{}, err
+	if len(redirect) > 0 {
+		recipients, cc, bcc = redirect, nil, nil
 	}
 
 	bodyHTML, err := s.renderBody(ctx, document, data)
@@ -308,13 +321,37 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 	message := mail.Message{
 		From:        from,
 		To:          recipients,
+		Cc:          cc,
 		Bcc:         bcc,
 		ReplyTo:     replyTo,
 		Subject:     ApplyPlaceholders(document.EmailSubject, data, false),
 		HTMLBody:    bodyHTML,
 		Attachments: extras.attachments,
 	}
-	return s.deliver(ctx, &document.ID, userID, message, system)
+	return s.deliver(ctx, &document.ID, userID, message, system, mailLogDetails{params: data})
+}
+
+// SetSiteSender wires the default sender of a site (site settings).
+func (s *MailService) SetSiteSender(resolve func(ctx context.Context, siteID int64) (string, error)) {
+	s.siteSender = resolve
+}
+
+// senderOf is the sender of an e-mail document: its own address, else
+// the one of its site, else TONKAGO_SMTP_FROM.
+func (s *MailService) senderOf(ctx context.Context, document *core.Document) (string, error) {
+	if document.EmailFrom != "" {
+		return document.EmailFrom, nil
+	}
+	if s.siteSender != nil && document.SiteID > 0 {
+		from, err := s.siteSender(ctx, document.SiteID)
+		if err != nil {
+			return "", fmt.Errorf("sender of site %d: %w", document.SiteID, err)
+		}
+		if from != "" {
+			return from, nil
+		}
+	}
+	return s.config.SMTPFrom, nil
 }
 
 func (s *MailService) deliveryRecipients(ctx context.Context, recipients []string) ([]string, error) {
@@ -355,9 +392,9 @@ type PreparedMail struct {
 // Prepare checks the envelope of an e-mail document and loads its
 // content once; Render then produces one mail per recipient.
 func (s *MailService) Prepare(ctx context.Context, document *core.Document) (*PreparedMail, error) {
-	from := document.EmailFrom
-	if from == "" {
-		from = s.config.SMTPFrom
+	from, err := s.senderOf(ctx, document)
+	if err != nil {
+		return nil, err
 	}
 	if !validMailbox(from) || strings.ContainsAny(document.EmailSubject, "\r\n") {
 		return nil, fmt.Errorf("%w: Absender oder Betreff der E-Mail ist ungültig", core.ErrInvalid)
@@ -390,6 +427,8 @@ type RenderedMail struct {
 	Subject         string
 	HTML            string
 	ListUnsubscribe string
+	// Data are the parameters shown in the mail log.
+	Data map[string]any
 }
 
 // SendRendered sends a finished mail with the system identity; debug
@@ -417,10 +456,10 @@ func (s *MailService) SendRendered(ctx context.Context, message RenderedMail) (s
 	return s.deliver(ctx, documentID, nil, mail.Message{
 		From: message.From, To: recipients, ReplyTo: message.ReplyTo,
 		Subject: message.Subject, HTMLBody: message.HTML, ListUnsubscribe: message.ListUnsubscribe,
-	}, true)
+	}, true, mailLogDetails{params: message.Data})
 }
 
-func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, message mail.Message, system bool) (store.EmailLogEntry, error) {
+func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, message mail.Message, system bool, details mailLogDetails) (store.EmailLogEntry, error) {
 	err := s.sender.Send(ctx, mail.Config{
 		Host:     s.config.SMTPHost,
 		Port:     s.config.SMTPPort,
@@ -430,12 +469,20 @@ func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, me
 		RequireTLS: s.config.SMTPRequireTLS,
 	}, message)
 
+	params, body := mailLogContent(message, details)
 	entry := store.EmailLogEntry{
-		DocumentID: documentID,
-		Subject:    message.Subject,
-		Recipients: message.To,
-		SentBy:     userID,
-		Status:     "sent",
+		DocumentID:  documentID,
+		Subject:     message.Subject,
+		Sender:      message.From,
+		Recipients:  message.To,
+		ReplyTo:     message.ReplyTo,
+		Cc:          message.Cc,
+		Bcc:         message.Bcc,
+		Params:      params,
+		Attachments: mailLogAttachments(message.Attachments),
+		HTML:        body,
+		SentBy:      userID,
+		Status:      "sent",
 	}
 	if system {
 		actor := "system"
@@ -460,7 +507,7 @@ func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, me
 			subject = string(runes[:200])
 		}
 		s.events(ctx, name, map[string]any{"document_id": documentID, "subject": subject,
-			"recipients": len(entry.Recipients), "status": entry.Status, "system": system})
+			"recipients": len(entry.Recipients) + len(entry.Cc) + len(entry.Bcc), "status": entry.Status, "system": system})
 	}
 	if logErr != nil {
 		if err == nil {

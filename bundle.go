@@ -15,12 +15,15 @@ import (
 
 // BundleNavigationItem describes one Studio navigation entry supplied by a bundle.
 type BundleNavigationItem struct {
-	Key     string `json:"key"`
-	Label   string `json:"label"`
-	Icon    string `json:"icon,omitempty"`
-	Parent  string `json:"parent,omitempty"`
-	Route   string `json:"route"`
-	Sidebar bool   `json:"sidebar,omitempty"`
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	// PageLabel names the entry's own page when the entry is also the
+	// heading of a menu group (an entry with children); default Label.
+	PageLabel string `json:"page_label,omitempty"`
+	Icon      string `json:"icon,omitempty"`
+	Parent    string `json:"parent,omitempty"`
+	Route     string `json:"route"`
+	Sidebar   bool   `json:"sidebar,omitempty"`
 	// Group places the entry in a studio navigation group (for example
 	// "seo") instead of the "Extensions" group. An unknown group falls
 	// back to Extensions.
@@ -44,7 +47,7 @@ func pluginNavigation(items []BundleNavigationItem) []admin.PluginNavigationItem
 	navigation := make([]admin.PluginNavigationItem, 0, len(items))
 	for _, item := range items {
 		navigation = append(navigation, admin.PluginNavigationItem{
-			Key: item.Key, Label: item.Label, Icon: item.Icon,
+			Key: item.Key, Label: item.Label, PageLabel: item.PageLabel, Icon: item.Icon,
 			Parent: item.Parent, Route: item.Route, Sidebar: item.Sidebar, Group: item.Group,
 			Permission: item.Permission,
 		})

@@ -1863,7 +1863,7 @@ studio;objects.admin_mode_off;Quitter le mode admin
 studio;objects.admin_mode_banner;Mode admin : les champs verrouillés sont modifiables.
 studio;objects.field_locked;Verrouillé : modifiable par code ou en mode admin
 studio;documents.ai_menu;IA
-studio;documents.ai_builder_empty;Décrivez le contenu souhaité. L’IA ajoute des blocs en brouillon.
+studio;documents.ai_builder_empty;"Décrivez ce que la page doit montrer. Chaque demande développe le contenu ; l'historique est conservé."
 studio;documents.ai_builder_area;Zone
 studio;documents.ai_builder_all_areas;Toutes les zones
 studio;documents.ai_builder_placeholder;p. ex. page d’accueil d’un café avec accueil, offre et bouton de contact
@@ -1894,3 +1894,27 @@ studio;documents.ai_theme_download_only;Téléchargement seul
 studio;documents.ai_theme_download;Télécharger le fichier
 studio;documents.ai_panel_modes;Mode IA
 studio;documents.ai_builder_request;Demande
+studio;common.sidebar_resize;Glisser pour redimensionner (double-clic : largeur par défaut)
+studio;documents.ai_history_loading;Chargement de l'historique …
+studio;documents.email_cc;CC
+studio;documents.email_bcc;CCI
+studio;documents.email_reply_to;Répondre à
+studio;documents.email_from_hint;Vide : expéditeur du site.
+studio;documents.email_to_hint;Destinataire par défaut, plusieurs séparés par des virgules. Un contrôleur peut le remplacer lors de l'envoi.
+studio;documents.send_now;Envoyer l'e-mail maintenant
+studio;documents.send_now_hint;Envoie une fois à À, CC et CCI. Les modifications en cours sont enregistrées avant.
+studio;documents.send_needs_recipient;Pour envoyer, indiquez un destinataire sous « À ».
+studio;emaillog.show;Afficher l'e-mail
+studio;emaillog.preview;Aperçu
+studio;emaillog.params;Paramètres
+studio;emaillog.attachments;Pièces jointes
+studio;emaillog.open_document;Ouvrir le document
+studio;emaillog.no_content;Aucun contenu enregistré pour cet e-mail (ancienne entrée ou code de connexion).
+studio;emaillog.no_params;Aucun paramètre n'a été transmis.
+studio;emaillog.masked_hint;Les mots de passe, jetons et liens à usage unique sont remplacés par •••.
+studio;emaillog.shown;{shown} sur {total} entrées
+studio;emaillog.load_more;Charger plus
+studio;settings.kind_emails;E-mails
+studio;settings.emails_retention_hint;E-mails : nombre d'e-mails dans le journal (100 000 par défaut). Laissez les jours vides pour limiter uniquement par nombre.
+studio;settings.mail_from;Expéditeur des e-mails
+studio;settings.mail_from_hint;S'applique à tous les e-mails de ce site sans expéditeur propre. Vide : expéditeur de la configuration SMTP.

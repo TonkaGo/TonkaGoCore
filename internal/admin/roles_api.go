@@ -257,7 +257,7 @@ func apiListUserRoles(state *service.AppState) http.HandlerFunc {
 // from the registered bundles extend the static core catalog.
 func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -265,13 +265,14 @@ func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistrati
 			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
 			return
 		}
+		language := userLanguage(r.Context(), state, userID)
 		catalog := service.RolePermissionCatalog()
 		known := make(map[string]bool, len(catalog))
 		for _, entry := range catalog {
 			known[entry.Key] = true
 		}
 		for _, plugin := range plugins {
-			group := plugin.PermissionGroup
+			group := plugin.label(language, plugin.PermissionGroup)
 			if group == "" {
 				group = plugin.Name
 			}
@@ -285,7 +286,7 @@ func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistrati
 					label = entry.Key
 				}
 				catalog = append(catalog, service.RolePermission{
-					Key: entry.Key, Label: label, Description: entry.Description, Group: group,
+					Key: entry.Key, Label: plugin.label(language, label), Description: plugin.label(language, entry.Description), Group: group,
 				})
 			}
 			for _, permission := range append(append([]string(nil), plugin.Permissions...), plugin.AnyPermissions...) {

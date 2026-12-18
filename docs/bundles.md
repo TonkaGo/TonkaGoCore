@@ -71,6 +71,24 @@ Ein Bundle mit mehreren Funktionen kann seine Rechte einzeln vergeben
 - **Rechte an einzelne Personen:** Eine Rolle anlegen und der Person
   zuweisen.
 
+### Übersetzte Bezeichnungen
+
+Bezeichnungen in Manifest, Rechte-Katalog und Integration schreibt ein Bundle
+auf Englisch. Mit `tonkago.LabelProvider` liefert es die Übersetzungen dazu:
+
+```go
+func (b *myBundle) Labels() map[string]map[string]string {
+	return map[string]map[string]string{"de": {"Providers": "Anbieter"}}
+}
+```
+
+Das Studio zeigt sie in der Sprache des Benutzers; ohne Eintrag bleibt der
+englische Text. Für eigene Admin-Seiten setzt der Host den Request-Header
+`X-Tonkago-Language` (zum Beispiel `de`).
+
+`PageLabel` an einem Navigationseintrag mit Unterpunkten benennt dessen eigene
+Seite im Menü: Die Gruppe heisst „KI“, ihr erster Eintrag „KI Studio“.
+
 **Achtung Routing:** Der Host mountet den Handler am Bundle-Prefix,
 reicht aber den **vollen Request-Pfad** durch
 (chi-`Mount`-Verhalten). Handler matchen volle Pfade
@@ -81,6 +99,7 @@ reicht aber den **vollen Request-Pfad** durch
 | Interface | Wirkung |
 |---|---|
 | `bundle.HostAware` | `BindHost(bundle.Host)` einmalig vor dem ersten Handler-Aufruf |
+| `tonkago.LabelProvider` | Übersetzungen der deklarierten Bezeichnungen (`Labels()`, siehe oben) |
 | `tonkago.HookProvider` | Lifecycle-Hooks (`Hooks() []tonkago.HookRegistration`) |
 | `tonkago.EventSubscriber` | Event-Bus-Abos (`EventSubscriptions() []tonkago.EventSubscription`; dauerhaft, in Reihenfolge, mit Wiederholung; docs/events.md) |
 | `bundle.EventHost` (am Host) | Eigene Events senden (`EmitEvent(ctx, "shop.order.paid", data)`) |
@@ -88,7 +107,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.WorkerProvider` | Hintergrund-Worker (`Start(ctx)`/`Stop(ctx)`; Start mit Server-Kontext, Stop beim Shutdown) |
 | `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session). `Aliases` hält alte Adressen unter `/_tonkago/<key>/` am Leben, zum Beispiel für Links in bereits verschickten Mails |
 | `bundle.NewsletterProvider` | liefert `c.Newsletter` der Seiten- und Brick-Formulare (`NewsletterSubscriber(siteID)`); ohne Bundle ist es `nil` |
-| `bundle.MailHost` | Host-Erweiterung für Versand an viele Empfänger: `MailStatus`, `MailDocument` (E-Mail-Dokument einmal laden, pro Empfänger rendern) und `SendRenderedMail` (fertige Mail senden, optional mit `ListUnsubscribe`). SMTP, Debug-Umleitung und Mail-Log bleiben im Core; Empfänger, Warteschlange und Tempo gehören dem Bundle |
+| `bundle.MailHost` | Host-Erweiterung für Versand an viele Empfänger: `MailStatus`, `MailDocument` (E-Mail-Dokument einmal laden, pro Empfänger rendern) und `SendRenderedMail` (fertige Mail senden, optional mit `ListUnsubscribe` und `Data` für die Parameter im E-Mail-Log). SMTP, Debug-Umleitung und Mail-Log bleiben im Core; Empfänger, Warteschlange und Tempo gehören dem Bundle |
 | `bundle.ObjectQueryHost` | Host-Erweiterung: `EachObject` liest beliebig viele Objekte seitenweise mit den Rechten des Aufrufers (Filter nach Klasse, IDs, Status, Daten), `ClassDetail` liefert die Felder einer Klasse |
 | `bundle.SiteHost` | Host-Erweiterung: `Site(id)` mit Domains und `BaseURL` (Protokoll aus `TONKAGO_PUBLIC_SCHEME`) für Links in Mails |
 | `bundle.RateLimitHost` | Host-Erweiterung: `AllowClient(r)` zählt öffentliche Aufrufe einer IP gegen das Formular-Limit |

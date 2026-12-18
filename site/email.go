@@ -9,8 +9,12 @@ type EmailMessage struct {
 	DocumentID int64
 	// DocumentPath may name the e-mail document instead of the id.
 	DocumentPath string
-	Recipients   []string
+	// Recipients replace the "to" address of the document. Without
+	// recipients the mail goes to the address set in the studio.
+	Recipients []string
+	// Cc and Bcc replace the copies set in the document when not empty.
 	// Bcc receives blind copies: envelope-only, no Bcc header.
+	Cc  []string
 	Bcc []string
 	// ReplyTo replaces the document's reply-to address.
 	ReplyTo []string

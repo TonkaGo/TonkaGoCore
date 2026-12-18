@@ -1912,7 +1912,7 @@ studio;objects.admin_mode_off;Leave admin mode
 studio;objects.admin_mode_banner;Admin mode: locked fields are editable.
 studio;objects.field_locked;Locked: change via code or in admin mode
 studio;documents.ai_menu;AI
-studio;documents.ai_builder_empty;Describe what the page should contain. The AI adds blocks as a draft.
+studio;documents.ai_builder_empty;"Describe what the page should show. Every further request develops the content; the history is kept."
 studio;documents.ai_builder_area;Area
 studio;documents.ai_builder_all_areas;All areas
 studio;documents.ai_builder_placeholder;e.g. landing page for a café with welcome, offer and contact button
@@ -1943,3 +1943,27 @@ studio;documents.ai_theme_download_only;Download only
 studio;documents.ai_theme_download;Download file
 studio;documents.ai_panel_modes;AI mode
 studio;documents.ai_builder_request;Request
+studio;common.sidebar_resize;Drag to resize (double-click: default width)
+studio;documents.ai_history_loading;Loading history …
+studio;documents.email_cc;CC
+studio;documents.email_bcc;BCC
+studio;documents.email_reply_to;Reply to
+studio;documents.email_from_hint;Empty: sender of the website.
+studio;documents.email_to_hint;Default recipient, separate several with commas. A controller can override it when sending.
+studio;documents.send_now;Send e-mail now
+studio;documents.send_now_hint;Sends once to To, CC and BCC. Open changes are saved first.
+studio;documents.send_needs_recipient;Enter a recipient under “To” to send.
+studio;emaillog.show;Show e-mail
+studio;emaillog.preview;Preview
+studio;emaillog.params;Parameters
+studio;emaillog.attachments;Attachments
+studio;emaillog.open_document;Open document
+studio;emaillog.no_content;No content is stored for this e-mail (older entry or login code).
+studio;emaillog.no_params;No parameters were passed.
+studio;emaillog.masked_hint;Passwords, tokens and one-time links are replaced by •••.
+studio;emaillog.shown;{shown} of {total} entries
+studio;emaillog.load_more;Load more
+studio;settings.kind_emails;E-mails
+studio;settings.emails_retention_hint;E-mails: number of e-mails in the e-mail log (default 100,000). Leave days empty to limit by number only.
+studio;settings.mail_from;Sender of e-mails
+studio;settings.mail_from_hint;Applies to all e-mails of this website without their own sender. Empty: sender of the SMTP configuration.

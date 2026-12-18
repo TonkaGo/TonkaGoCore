@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -65,7 +66,7 @@ func (s *DocumentService) documentURLForSite(ctx context.Context, path string, c
 		return relative, nil
 	}
 	scheme := "https://"
-	if selected.Domains[0] == "localhost" || net.ParseIP(selected.Domains[0]) != nil && net.ParseIP(selected.Domains[0]).IsLoopback() {
+	if isLoopbackDomain(selected.Domains[0]) {
 		scheme = "http://"
 	}
 	return scheme + selected.Domains[0] + relative, nil
@@ -92,6 +93,15 @@ type SiteUpdate struct {
 	ErrorDocuments         map[string]int64
 	IsDefault              *bool
 	RedirectUnknownDomains *bool
+	// MailFrom is the default sender of the site ("" clears it).
+	MailFrom *string
+}
+
+// isLoopbackDomain reports a local domain, which is served over http.
+func isLoopbackDomain(domain string) bool {
+	host := core.DomainHost(domain)
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
 
 const siteDomainPattern = `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`
@@ -105,13 +115,21 @@ func normalizeSiteDomains(domains []string) ([]string, error) {
 	}
 	for _, value := range domains {
 		domain := strings.ToLower(strings.TrimSpace(value))
-		if len(domain) > 253 || (net.ParseIP(domain) == nil && !pattern.MatchString(domain)) {
-			return nil, fmt.Errorf("%w: ungültige Domain %q (ohne Protokoll und Port)", core.ErrInvalid, value)
+		// A port is allowed for links (localhost:8080); requests match
+		// by host name only.
+		host := core.DomainHost(domain)
+		if port, found := strings.CutPrefix(domain, host+":"); found {
+			if number, err := strconv.Atoi(port); err != nil || number < 1 || number > 65535 {
+				return nil, fmt.Errorf("%w: ungültiger Port in %q", core.ErrInvalid, value)
+			}
 		}
-		if seen[domain] {
-			return nil, fmt.Errorf("%w: Domain %q mehrfach angegeben", core.ErrInvalid, domain)
+		if len(host) > 253 || (net.ParseIP(host) == nil && !pattern.MatchString(host)) {
+			return nil, fmt.Errorf("%w: ungültige Domain %q (ohne Protokoll)", core.ErrInvalid, value)
 		}
-		seen[domain] = true
+		if seen[host] {
+			return nil, fmt.Errorf("%w: Domain %q mehrfach angegeben", core.ErrInvalid, host)
+		}
+		seen[host] = true
 		result = append(result, domain)
 	}
 	return result, nil
@@ -211,6 +229,13 @@ func applySiteUpdate(site *core.Site, update SiteUpdate) error {
 	}
 	if update.RedirectUnknownDomains != nil {
 		site.RedirectUnknownDomains = *update.RedirectUnknownDomains
+	}
+	if update.MailFrom != nil {
+		from := strings.TrimSpace(*update.MailFrom)
+		if from != "" && !validMailbox(from) {
+			return &ValidationError{Message: "Ungültige Absenderadresse.", Fields: map[string][]string{"mail_from": {"invalid"}}}
+		}
+		site.MailFrom = from
 	}
 	if update.ErrorDocuments != nil {
 		site.ErrorDocuments = update.ErrorDocuments
