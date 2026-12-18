@@ -78,7 +78,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		return 0, err
 	}
 
-	snapshot := map[string]any{"editables": editablesMap}
+	snapshot := map[string]any{"editables": editablesMap, "editable_types": editableTypes(editables)}
 	hash, err := versioning.ContentHash(snapshot)
 	if err != nil {
 		return 0, err
@@ -329,6 +329,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 			snapshot["email_bcc"] = document.EmailBcc
 			snapshot["template"] = document.Template
 			snapshot["editables"] = emailContent
+			snapshot["editable_types"] = editableTypes(editables)
 		}
 		hash, err := versioning.ContentHash(snapshot)
 		if err != nil {
@@ -387,7 +388,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		}
 		editablesMap[editables[i].Name] = decoded
 	}
-	snapshot := map[string]any{"editables": editablesMap}
+	snapshot := map[string]any{"editables": editablesMap, "editable_types": editableTypes(editables)}
 	hash, err := versioning.ContentHash(snapshot)
 	if err != nil {
 		return 0, err
@@ -525,6 +526,16 @@ func (s *DocumentService) EmailBody(ctx context.Context, document *core.Document
 	return core.ResolveLinkValues(editables, s.MailReferenceResolver(ctx, site))
 }
 
+// editableTypes maps the editable names to their types for the version
+// snapshot, so a restored version keeps them.
+func editableTypes(editables []core.DocumentEditable) map[string]any {
+	types := make(map[string]any, len(editables))
+	for _, editable := range editables {
+		types[editable.Name] = editable.Type
+	}
+	return types
+}
+
 // normalizeEditableData unwraps a doubly-encoded JSON string: clients
 // sometimes send data as {"data": "{\"bricks\":...}"} (string instead of
 // object); both shapes store identically afterwards.
@@ -545,11 +556,16 @@ func normalizeEditableData(data json.RawMessage) json.RawMessage {
 // content never reach the store).
 func (s *DocumentService) sanitizeEditables(editables []core.DocumentEditable) {
 	for i := range editables {
-		if editables[i].Type == "wysiwyg" {
+		// Doubly-encoded data would pass the sanitizer as a plain string
+		// and be unwrapped later.
+		editables[i].Data = normalizeEditableData(editables[i].Data)
+		// Templates match rows without a type with any editable, so
+		// they get the same treatment as formatted text.
+		if editables[i].Type == "wysiwyg" || (editables[i].Type == "" && bytes.ContainsAny(editables[i].Data, "<\\")) {
 			editables[i].Data = sanitizeWysiwygText(editables[i].Data)
-			continue
 		}
-		if editables[i].Type != "block" || !strings.HasPrefix(editables[i].Name, "areas:") || s.bricks == nil {
+		// Area rows are recognized by name: the type is client input.
+		if !strings.HasPrefix(editables[i].Name, "areas:") || s.bricks == nil {
 			continue
 		}
 		var parsed struct {

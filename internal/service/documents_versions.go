@@ -101,13 +101,17 @@ func (s *DocumentService) decodeVersionEditables(ctx context.Context, access cor
 	if !ok {
 		return nil, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
 	}
+	types, err := s.versionEditableTypes(ctx, id, snapshot["editable_types"])
+	if err != nil {
+		return nil, err
+	}
 	editables := make([]core.DocumentEditable, 0, len(editablesMap))
 	for name, data := range editablesMap {
 		encoded, err := json.Marshal(data)
 		if err != nil {
 			return nil, fmt.Errorf("encode editable %s: %w", name, err)
 		}
-		editables = append(editables, core.DocumentEditable{Name: name, Data: encoded})
+		editables = append(editables, core.DocumentEditable{Name: name, Type: types[name], Data: encoded})
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return nil, err
@@ -117,6 +121,34 @@ func (s *DocumentService) decodeVersionEditables(ctx context.Context, access cor
 	}
 	s.sanitizeEditables(editables)
 	return editables, nil
+}
+
+// versionEditableTypes returns the editable types of a snapshot. Older
+// snapshots have none: the type of the current row with the same name
+// counts, and a name that exists nowhere stays without type (it is then
+// sanitized like formatted text).
+func (s *DocumentService) versionEditableTypes(ctx context.Context, id int64, stored any) (map[string]string, error) {
+	types := map[string]string{}
+	if recorded, ok := stored.(map[string]any); ok {
+		for name, value := range recorded {
+			if kind, ok := value.(string); ok {
+				types[name] = kind
+			}
+		}
+		return types, nil
+	}
+	for _, load := range []func(context.Context, int64) ([]core.DocumentEditable, error){s.documents.ListEditablesLive, s.documents.ListEditablesDraft} {
+		rows, err := load(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if row.Type != "" {
+				types[row.Name] = row.Type
+			}
+		}
+	}
+	return types, nil
 }
 
 // VersionEditables returns the sanitized editables of one version for

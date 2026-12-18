@@ -53,19 +53,20 @@ func (r *Redis) Set(ctx context.Context, key, value string, ttl time.Duration, t
 	if ttl <= 0 {
 		ttl = time.Hour
 	}
-	if err := r.client.Set(ctx, r.prefix+key, value, ttl).Err(); err != nil {
+	// Entry and tags in one transaction: an invalidation between the two
+	// writes would otherwise miss the fresh entry.
+	_, err := r.client.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		pipe.Set(ctx, r.prefix+key, value, ttl)
+		// Tag sets live slightly longer than the entries so the members
+		// can still be listed for invalidation after the entry expired.
+		for _, tag := range tags {
+			pipe.SAdd(ctx, r.prefix+"tag:"+tag, key)
+			pipe.Expire(ctx, r.prefix+"tag:"+tag, ttl+time.Minute)
+		}
+		return nil
+	})
+	if err != nil {
 		return fmt.Errorf("cache set: %w", err)
-	}
-	// Tag sets live slightly longer than the entries so the members can
-	// still be listed for invalidation after the entry expired.
-	tagTTL := ttl + time.Minute
-	for _, tag := range tags {
-		if err := r.client.SAdd(ctx, r.prefix+"tag:"+tag, key).Err(); err != nil {
-			return fmt.Errorf("cache tag: %w", err)
-		}
-		if err := r.client.Expire(ctx, r.prefix+"tag:"+tag, tagTTL).Err(); err != nil {
-			return fmt.Errorf("cache tag ttl: %w", err)
-		}
 	}
 	return nil
 }
@@ -77,19 +78,24 @@ func (r *Redis) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
+// invalidateTag drops the members of a tag and the tag itself in one
+// step: an entry added in between would lose its tag and survive. The
+// keys go in blocks, unpack() has a limit.
+var invalidateTag = redis.NewScript(`
+local members = redis.call("SMEMBERS", KEYS[1])
+for first = 1, #members, 1000 do
+  local block = {}
+  for index = first, math.min(first + 999, #members) do
+    block[#block + 1] = ARGV[1] .. members[index]
+  end
+  redis.call("DEL", unpack(block))
+end
+return redis.call("DEL", KEYS[1])
+`)
+
 func (r *Redis) InvalidateTags(ctx context.Context, tags ...string) error {
 	for _, tag := range tags {
-		tagKey := r.prefix + "tag:" + tag
-		members, err := r.client.SMembers(ctx, tagKey).Result()
-		if err != nil {
-			return fmt.Errorf("cache tag members: %w", err)
-		}
-		keys := make([]string, 0, len(members)+1)
-		for _, member := range members {
-			keys = append(keys, r.prefix+member)
-		}
-		keys = append(keys, tagKey)
-		if err := r.client.Del(ctx, keys...).Err(); err != nil {
+		if err := invalidateTag.Run(ctx, r.client, []string{r.prefix + "tag:" + tag}, r.prefix).Err(); err != nil {
 			return fmt.Errorf("cache invalidate: %w", err)
 		}
 	}

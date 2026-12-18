@@ -3,6 +3,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -576,6 +577,12 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(html))
 }
 
+// staticRevision is the first line of a stored rendering. Every publish
+// and settings change moves updated_at.
+func staticRevision(document *core.Document) string {
+	return "<!-- revision " + strconv.FormatInt(document.UpdatedAt.UnixNano(), 10) + " -->\n"
+}
+
 // staticPageKey is the storage key of a document's static rendering.
 func staticPageKey(documentID int64) string {
 	return fmt.Sprintf("static-pages/%d.html", documentID)
@@ -603,7 +610,13 @@ func (s *SiteRenderer) serveStaticIfFresh(w http.ResponseWriter, r *http.Request
 		}
 	}()
 	data, err := io.ReadAll(reader)
-	if err != nil || len(data) == 0 {
+	if err != nil {
+		return false
+	}
+	// A request that loaded the page before a publish may store its old
+	// rendering afterwards: only the current revision counts.
+	data, current := bytes.CutPrefix(data, []byte(staticRevision(document)))
+	if !current || len(data) == 0 {
 		return false
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -622,7 +635,7 @@ func (s *SiteRenderer) storeStaticRendering(ctx context.Context, document *core.
 	if s.State.StaticPages == nil {
 		return
 	}
-	if err := s.State.StaticPages.SaveKey(ctx, staticPageKey(document.ID), strings.NewReader(html)); err != nil {
+	if err := s.State.StaticPages.SaveKey(ctx, staticPageKey(document.ID), strings.NewReader(staticRevision(document)+html)); err != nil {
 		slog.WarnContext(ctx, "static page store failed", "document", document.ID, "error", err)
 		return
 	}
@@ -1346,37 +1359,13 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
 		}
-		ids, err := s.State.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
-		if err != nil {
-			return nil, err
-		}
-		filtered := make([]int64, 0, len(ids))
-		for _, assetID := range ids {
-			if public, err := s.State.Assets.HasPublicReference(ctx, assetID); err == nil && public {
-				filtered = append(filtered, assetID)
-			}
-		}
-		return filtered, nil
+		return s.State.Assets.PublicFolderImages(ctx, id)
 	})
 	view.SetAssetFolderAssets(func(ctx context.Context, id int64, recursive bool, kind string) ([]core.Asset, error) {
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
 		}
-		assets, err := s.State.Assets.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
-		if err != nil {
-			return nil, err
-		}
-		filtered := make([]core.Asset, 0, len(assets))
-		for _, asset := range assets {
-			if asset.Type == core.AssetTypeFolder {
-				filtered = append(filtered, asset)
-				continue
-			}
-			if public, err := s.State.Assets.HasPublicReference(ctx, asset.ID); err == nil && public {
-				filtered = append(filtered, asset)
-			}
-		}
-		return filtered, nil
+		return s.State.Assets.PublicFolderAssets(ctx, id, recursive, kind)
 	})
 	view.SetPropertyResolver(func(ctx context.Context, key string) (*render.PropertyValue, error) {
 		if s.State.ElementExtras == nil {

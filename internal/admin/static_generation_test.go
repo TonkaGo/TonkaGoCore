@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -113,5 +114,13 @@ func TestStaticPageGeneration(t *testing.T) {
 	}
 	if stamp() == nil {
 		t.Fatal("static_generated_at must be set again after regeneration")
+	}
+	// A slow request that loaded the page before the publish stores its
+	// old rendering last: it must not be served.
+	if err := staticStore.SaveKey(t.Context(), "static-pages/"+itoa(id)+".html", strings.NewReader("<!-- revision 1 -->\nOLD")); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := getPublic(); code != http.StatusOK || body != "STATICOK" {
+		t.Fatalf("late old rendering = %d, %q; want STATICOK", code, body)
 	}
 }
