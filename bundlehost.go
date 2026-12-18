@@ -15,6 +15,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/site"
 )
 
@@ -36,6 +37,9 @@ type bundleHost struct {
 	jobs      *jobs.Manager
 	// projectFiles backs bundle.ProjectFilesHost (theme files).
 	projectFiles *projectFiles
+	// users and roles back bundle.DirectoryHost.
+	users *store.Users
+	roles *store.Roles
 }
 
 // forBundle returns the host copy bound to one bundle key.

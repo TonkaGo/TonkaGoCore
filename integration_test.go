@@ -106,3 +106,33 @@ func TestIntegrationImageTools(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationForUserDropsForeignPermissions(t *testing.T) {
+	in := Integration{
+		ContextMenus:   []ElementActionSpec{{Key: "translate", Label: "Übersetzen", ActionEndpoint: "/t", Permission: "ai.translate"}},
+		EditorActions:  []ElementActionSpec{{Key: "check", Label: "Prüfen", ActionEndpoint: "/c"}},
+		WysiwygActions: []WysiwygActionSpec{{Key: "rewrite", Label: "Umschreiben", ActionEndpoint: "/r", Permission: "ai.content"}},
+		DocumentPanels: []DocumentPanelSpec{{Key: "build", Label: "Bauen", ActionEndpoint: "/b", Permission: "ai.code"}},
+		ImageTools:     []ImageToolSpec{{Key: "img", Label: "KI", ActionEndpoint: "/i", Permission: "ai.images"}},
+		Nav:            []NavSpec{{Key: "n", Label: "N", Module: "m", Permission: "ai.providers"}},
+	}
+	if err := in.Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	has := func(permission string) bool { return permission == "ai.images" || permission == "ai.content" }
+	got := in.ForUser(has)
+	if len(got.ContextMenus) != 0 || len(got.DocumentPanels) != 0 || len(got.Nav) != 0 {
+		t.Fatalf("ForUser kept entries without permission: %+v", got)
+	}
+	if len(got.EditorActions) != 1 || len(got.WysiwygActions) != 1 || len(got.ImageTools) != 1 {
+		t.Fatalf("ForUser dropped allowed entries: %+v", got)
+	}
+	js := StudioModuleJS("ai", got)
+	if strings.Contains(js, "/b\"") || strings.Contains(js, "\"/t\"") {
+		t.Fatalf("module still contains a hidden endpoint")
+	}
+	bad := Integration{Tabs: []TabSpec{{Kind: "x", Title: "X", Route: "/x", Permission: "bad key"}}}
+	if bad.Validate() == nil {
+		t.Fatal("invalid tab permission accepted")
+	}
+}

@@ -71,6 +71,9 @@ type AppState struct {
 	// BundlePermissions maps bundle keys to their manifest permission
 	// list (schedule visibility for non-admins); nil in tests.
 	BundlePermissions map[string][]string
+	// BundleAnyPermissions maps bundle keys to their manifest
+	// AnyPermissions (at least one needed besides BundlePermissions).
+	BundleAnyPermissions map[string][]string
 	// Search drives the element index (OpenSearch when configured);
 	// nil disables the index and the global search falls back to SQL.
 	Search *search.Service

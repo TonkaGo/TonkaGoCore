@@ -15,21 +15,25 @@ import (
 // RolePermission is one entry of the global permission catalog shown in
 // the studio (key + German label).
 type RolePermission struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+	// Group is the roles-editor heading (bundle permissions; empty for
+	// the core rights).
+	Group string `json:"group,omitempty"`
 }
 
 // rolePermissionCatalog lists every known global permission; unknown
 // keys are rejected on save so the role table never stores noise.
 var rolePermissionCatalog = []RolePermission{
-	{PermissionUsersManage, "Benutzerverwaltung"},
-	{PermissionClassesManage, "Klassen verwalten"},
-	{PermissionLanguagesManage, "Sprachen verwalten"},
-	{PermissionAssetsUpload, "Assets hochladen"},
-	{PermissionSettingsManage, "Systemeinstellungen verwalten"},
-	{PermissionNewslettersManage, "Newsletter verwalten"},
-	{PermissionObjectsAdminMode, "Gesperrte Objektfelder im Admin-Modus ändern"},
-	{PermissionThemeFiles, "Theme-Dateien bearbeiten (Templates, Layout, Theme-CSS/JS, Bricks)"},
+	{Key: PermissionUsersManage, Label: "Benutzerverwaltung"},
+	{Key: PermissionClassesManage, Label: "Klassen verwalten"},
+	{Key: PermissionLanguagesManage, Label: "Sprachen verwalten"},
+	{Key: PermissionAssetsUpload, Label: "Assets hochladen"},
+	{Key: PermissionSettingsManage, Label: "Systemeinstellungen verwalten"},
+	{Key: PermissionNewslettersManage, Label: "Newsletter verwalten"},
+	{Key: PermissionObjectsAdminMode, Label: "Gesperrte Objektfelder im Admin-Modus ändern"},
+	{Key: PermissionThemeFiles, Label: "Theme-Dateien bearbeiten (Templates, Layout, Theme-CSS/JS, Bricks)"},
 }
 
 // PermissionThemeFiles lets a user (or a bundle acting for the user,

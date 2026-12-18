@@ -48,6 +48,29 @@ Der Admin-Handler wird hinter einer harten Pipeline betrieben:
 Session-Prüfung, CSRF-Pflicht für alle nicht-lesenden Methoden
 (`X-CSRF-Token`) und die Manifest-Permissions vor jedem Aufruf.
 
+### Feine Rechte (eigene Rechte-Gruppe)
+
+Ein Bundle mit mehreren Funktionen kann seine Rechte einzeln vergeben
+(z. B. das KI-Bundle: Übersetzen, Inhalte, Bilder, Code …).
+
+- **`AnyPermissions`:** Mindestens eines dieser Rechte öffnet den
+  Plugin-Bereich (zusätzlich zu allen `Permissions`). Jeder Endpunkt
+  prüft sein eigenes Recht über `Access.Has`.
+- **`PermissionGroup` und `PermissionCatalog`:** Der Rollen-Editor zeigt
+  die Rechte als eigene Gruppe (z. B. „KI“), mit Bezeichnung und
+  Beschreibung. Beim Speichern einer Rolle sind alle Schlüssel aus
+  Katalog, `Permissions` und `AnyPermissions` erlaubt.
+- **`Permission` an Navigationseinträgen und Integrations-Deklarationen:**
+  - Gilt für `Tabs`, `Nav`, `ContextMenus`, `EditorActions`,
+    `WysiwygActions`, `DocumentPanels` und `ImageTools`.
+  - Der Eintrag erscheint nur bei Benutzern mit diesem Recht.
+    Alternativen trennt `|`; eines genügt (`"ai.images|ai.manage"`).
+  - `/plugins` filtert die Navigation pro Benutzer.
+  - Der Host erzeugt das Studio-Modul pro Anfrage. Deklarationen hinter
+    einem fehlenden Recht werden gar nicht ausgeliefert.
+- **Rechte an einzelne Personen:** Eine Rolle anlegen und der Person
+  zuweisen.
+
 **Achtung Routing:** Der Host mountet den Handler am Bundle-Prefix,
 reicht aber den **vollen Request-Pfad** durch
 (chi-`Mount`-Verhalten). Handler matchen volle Pfade
@@ -66,6 +89,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 | `bundle.ProjectFilesHost` | kein Provider, sondern eine Host-Erweiterung: Theme-Dateien lesen und schreiben (siehe Host-API) |
 | `bundle.ImageAssetHost` | Host-Erweiterung: Bild-Assets für externe Bearbeitung lesen und als neue Version speichern (siehe Host-API) |
+| `bundle.DirectoryHost` | Host-Erweiterung: Benutzer und Rollen auflisten (nur Admin-Zugriff, ohne E-Mail) und die Rollen-IDs des eigenen Benutzers, z. B. für Limits pro Person oder Rolle |
 | `bundle.BrickControllerProvider` | Go-Logik pro Brick-Typ (`BrickControllers() map[string]site.BrickController`): `Action` vor dem Template, `Submit` für das Formular im Brick (siehe `docs/controllers.md`, Brick-Controller). Zwei Bundles mit demselben Key brechen den Start ab; `tonkago.WithBrickController` im Projekt überschreibt |
 | `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |
 | `tonkago.HeadProvider` | Markup für den `<head>` öffentlicher Seiten (`HeadHTML(ctx, page)`, z. B. Analytics-Snippet oder Verifizierungs-Tag); erscheint dort, wo das Layout `{{ .Doc.SeoHead }}` ausgibt, nie in der Editor-Vorschau |

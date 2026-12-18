@@ -464,3 +464,28 @@ type BrickControllerProvider interface {
 type BrickProvider interface {
 	Bricks() BrickSource
 }
+
+// DirectoryUser is the public shape of a studio user in the directory
+// (no e-mail address, no credentials).
+type DirectoryUser struct {
+	ID          int64
+	Username    string
+	DisplayName string
+	IsAdmin     bool
+	Active      bool
+}
+
+// DirectoryRole is the public shape of a role.
+type DirectoryRole struct {
+	ID   int64
+	Name string
+}
+
+// DirectoryHost is an optional host extension (type assertion on the
+// host) for bundles that assign settings to people or roles, e.g. AI
+// usage limits. Directory needs admin access; UserRoleIDs answers only
+// for the calling user (or any user with admin access).
+type DirectoryHost interface {
+	Directory(ctx context.Context, access Access) ([]DirectoryUser, []DirectoryRole, error)
+	UserRoleIDs(ctx context.Context, access Access, userID int64) ([]int64, error)
+}

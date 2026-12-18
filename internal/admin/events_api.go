@@ -215,15 +215,11 @@ func scheduleVisible(state *service.AppState, access core.UserAccess, bundleKey 
 	// A bundle that declares no permissions gives non-admins no way to
 	// prove they may see (and start) its jobs: deny by default.
 	permissions := state.BundlePermissions[bundleKey]
-	if len(permissions) == 0 {
+	anyOf := state.BundleAnyPermissions[bundleKey]
+	if len(permissions) == 0 && len(anyOf) == 0 {
 		return false
 	}
-	for _, permission := range permissions {
-		if !access.HasPermission(permission) {
-			return false
-		}
-	}
-	return true
+	return access.HasAllPermissions(permissions) && access.HasAnyPermission(anyOf)
 }
 
 // apiListScheduleLogs returns the scheduler debug log (newest first),

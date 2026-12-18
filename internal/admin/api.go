@@ -193,9 +193,10 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 		// the same check at request time.
 		payload := make([]PluginRegistration, 0, len(plugins))
 		for _, plugin := range plugins {
-			if !access.HasAllPermissions(plugin.Permissions) {
+			if !plugin.Allows(access) {
 				continue
 			}
+			plugin.Navigation = plugin.visibleNavigation(access)
 			plugin.Handler = nil
 			payload = append(payload, plugin)
 		}

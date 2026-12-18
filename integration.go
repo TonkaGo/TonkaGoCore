@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/htmlsan"
 )
 
@@ -133,6 +134,10 @@ type TabSpec struct {
 	// relative to the plugin prefix (e.g. "/translate").
 	Route string `json:"route"`
 	Icon  string `json:"icon,omitempty"`
+	// Permission hides the entry for users without this global
+	// permission (the host leaves it out of their generated module; the
+	// endpoint checks it again).
+	Permission string `json:"permission,omitempty"`
 }
 
 // NavSpec mirrors a tab (or external route) into studio navigation.
@@ -148,6 +153,10 @@ type NavSpec struct {
 	// while this entry is registered — the bundle shows one native
 	// entry instead of duplicating its manifest menu.
 	ReplacesPlugin string `json:"replaces_plugin,omitempty"`
+	// Permission hides the entry for users without this global
+	// permission (the host leaves it out of their generated module; the
+	// endpoint checks it again).
+	Permission string `json:"permission,omitempty"`
 }
 
 // ElementActionSpec is one API-backed action on a tree node or in an
@@ -160,6 +169,10 @@ type ElementActionSpec struct {
 	Kind           string   `json:"kind,omitempty"`
 	OnlyKinds      []string `json:"only_kinds,omitempty"`
 	ActionEndpoint string   `json:"action_endpoint"`
+	// Permission hides the entry for users without this global
+	// permission (the host leaves it out of their generated module; the
+	// endpoint checks it again).
+	Permission string `json:"permission,omitempty"`
 }
 
 // WysiwygActionSpec is one rich-text toolbar action.
@@ -168,6 +181,10 @@ type WysiwygActionSpec struct {
 	Label          string `json:"label"`
 	Icon           string `json:"icon,omitempty"`
 	ActionEndpoint string `json:"action_endpoint"`
+	// Permission hides the entry for users without this global
+	// permission (the host leaves it out of their generated module; the
+	// endpoint checks it again).
+	Permission string `json:"permission,omitempty"`
 }
 
 // FieldWidgetSpec declares the widget of one field type.
@@ -251,6 +268,11 @@ func validIntegrationLabel(label string) bool {
 // same-origin relative paths inside the plugin prefix, labels are
 // bounded plain text (the studio renders them as text, never HTML).
 func (in Integration) Validate() error {
+	for _, permission := range in.permissions() {
+		if !validPermissionExpr(permission) {
+			return fmt.Errorf("integration: permission %q is invalid", permission)
+		}
+	}
 	kinds := map[string]bool{}
 	for _, tab := range in.Tabs {
 		if !validIntegrationKey(tab.Kind) || !validIntegrationLabel(tab.Title) || !validRelativeEndpoint(tab.Route) {
@@ -310,16 +332,10 @@ func (in Integration) Validate() error {
 		if panel.Mode != "" && panel.Mode != "areas" && panel.Mode != "page" {
 			return fmt.Errorf("integration: document panel mode must be areas or page")
 		}
-		if panel.Permission != "" && !validIntegrationKey(strings.ReplaceAll(panel.Permission, ".", "-")) {
-			return fmt.Errorf("integration: document panel permission is invalid")
-		}
 	}
 	for _, tool := range in.ImageTools {
 		if !validIntegrationKey(tool.Key) || !validIntegrationLabel(tool.Label) || !validRelativeEndpoint(tool.ActionEndpoint) {
 			return fmt.Errorf("integration: image tool needs a valid key, label and same-origin endpoint")
-		}
-		if tool.Permission != "" && !validIntegrationKey(strings.ReplaceAll(tool.Permission, ".", "-")) {
-			return fmt.Errorf("integration: image tool permission is invalid")
 		}
 		if len(tool.Presets) > 16 {
 			return fmt.Errorf("integration: image tool %q has too many presets", tool.Key)
@@ -336,6 +352,93 @@ func (in Integration) Validate() error {
 		}
 	}
 	return nil
+}
+
+// validPermissionExpr accepts "" or keys like "ai.images", optionally
+// several alternatives separated by "|".
+func validPermissionExpr(expr string) bool {
+	if expr == "" {
+		return true
+	}
+	parts := strings.Split(expr, "|")
+	if len(parts) > 8 {
+		return false
+	}
+	for _, part := range parts {
+		if !validIntegrationKey(strings.ReplaceAll(part, ".", "-")) {
+			return false
+		}
+	}
+	return true
+}
+
+// permissions lists the Permission value of every declaration.
+func (in Integration) permissions() []string {
+	var list []string
+	for _, tab := range in.Tabs {
+		list = append(list, tab.Permission)
+	}
+	for _, nav := range in.Nav {
+		list = append(list, nav.Permission)
+	}
+	for _, action := range append(append([]ElementActionSpec(nil), in.ContextMenus...), in.EditorActions...) {
+		list = append(list, action.Permission)
+	}
+	for _, action := range in.WysiwygActions {
+		list = append(list, action.Permission)
+	}
+	for _, panel := range in.DocumentPanels {
+		list = append(list, panel.Permission)
+	}
+	for _, tool := range in.ImageTools {
+		list = append(list, tool.Permission)
+	}
+	return list
+}
+
+// ForUser returns the declaration as one user sees it: entries whose
+// Permission the user lacks (has reports false) are dropped. The host
+// renders the studio module per request from this, so a user never
+// receives buttons or panels of functions they may not use.
+func (in Integration) ForUser(has func(string) bool) Integration {
+	allowed := func(permission string) bool { return core.PermissionExprAllows(permission, has) }
+	out := Integration{FieldWidgets: in.FieldWidgets}
+	for _, tab := range in.Tabs {
+		if allowed(tab.Permission) {
+			out.Tabs = append(out.Tabs, tab)
+		}
+	}
+	for _, nav := range in.Nav {
+		if allowed(nav.Permission) {
+			out.Nav = append(out.Nav, nav)
+		}
+	}
+	for _, action := range in.ContextMenus {
+		if allowed(action.Permission) {
+			out.ContextMenus = append(out.ContextMenus, action)
+		}
+	}
+	for _, action := range in.EditorActions {
+		if allowed(action.Permission) {
+			out.EditorActions = append(out.EditorActions, action)
+		}
+	}
+	for _, action := range in.WysiwygActions {
+		if allowed(action.Permission) {
+			out.WysiwygActions = append(out.WysiwygActions, action)
+		}
+	}
+	for _, panel := range in.DocumentPanels {
+		if allowed(panel.Permission) {
+			out.DocumentPanels = append(out.DocumentPanels, panel)
+		}
+	}
+	for _, tool := range in.ImageTools {
+		if allowed(tool.Permission) {
+			out.ImageTools = append(out.ImageTools, tool)
+		}
+	}
+	return out
 }
 
 // SanitizeIntegrationHTML runs a bundle-returned WYSIWYG replacement

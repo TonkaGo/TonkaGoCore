@@ -192,3 +192,16 @@ func TestMatchingIsCaseSensitive(t *testing.T) {
 		t.Fatalf("/news must match /news: %+v", got)
 	}
 }
+
+func TestHasAnyPermission(t *testing.T) {
+	access := UserAccess{GlobalPermissions: map[string]bool{"ai.images": true}}
+	if !access.HasAnyPermission(nil) || !access.HasAnyPermission([]string{"ai.code", "ai.images"}) {
+		t.Fatal("HasAnyPermission denied a held permission")
+	}
+	if access.HasAnyPermission([]string{"ai.code"}) {
+		t.Fatal("HasAnyPermission granted a missing permission")
+	}
+	if !(UserAccess{IsAdmin: true}).HasAnyPermission([]string{"ai.code"}) {
+		t.Fatal("admin must pass")
+	}
+}
