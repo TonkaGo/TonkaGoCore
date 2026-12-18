@@ -11,8 +11,8 @@
       "transitions": [
         { "from": "draft", "to": "review", "label": "Zum Review vorlegen" },
         { "from": "review", "to": "draft", "label": "Zurück zum Entwurf" },
-        { "from": "review", "to": "published", "label": "Freigeben" },
-        { "from": "published", "to": "draft", "label": "Zurückziehen" }
+        { "from": "review", "to": "published", "label": "Freigeben", "right": "publish" },
+        { "from": "published", "to": "draft", "label": "Zurückziehen", "right": "publish" }
       ],
       "element_kinds": ["object"]
     }

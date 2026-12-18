@@ -67,6 +67,7 @@ func LoadWorkflowDefinitions(path string) ([]core.WorkflowDefinition, error) {
 				From  string `json:"from"`
 				To    string `json:"to"`
 				Label string `json:"label"`
+				Right string `json:"right"`
 			} `json:"transitions"`
 			ElementKinds []string `json:"element_kinds"`
 		} `json:"workflows"`
@@ -81,9 +82,13 @@ func LoadWorkflowDefinitions(path string) ([]core.WorkflowDefinition, error) {
 			Places: workflow.Places, ElementKinds: workflow.ElementKinds,
 		}
 		for _, transition := range workflow.Transitions {
-			definition.Transitions = append(definition.Transitions, core.Transition{
-				From: transition.From, To: transition.To, Label: transition.Label,
-			})
+			parsed := core.Transition{
+				From: transition.From, To: transition.To, Label: transition.Label, Right: transition.Right,
+			}
+			if _, ok := parsed.RequiredRight(); !ok {
+				return nil, fmt.Errorf("parse workflows: workflow %q, %s → %s: unknown right %q (save, publish, rename, delete)", key, parsed.From, parsed.To, parsed.Right)
+			}
+			definition.Transitions = append(definition.Transitions, parsed)
 		}
 		definitions = append(definitions, definition)
 	}
@@ -128,7 +133,8 @@ func (s *WorkflowService) State(ctx context.Context, access core.UserAccess, kin
 
 // Transition moves an element along an allowed transition and returns
 // the new state; wrong place/kind or unknown transitions are conflicts.
-func (s *WorkflowService) Transition(ctx context.Context, access core.UserAccess, userID int64, kind, workflowKey string, id int64, toPlace string) (*core.WorkflowState, error) {
+// path is the element's path, for the right the transition asks for.
+func (s *WorkflowService) Transition(ctx context.Context, access core.UserAccess, userID int64, kind, workflowKey string, id int64, path, toPlace string) (*core.WorkflowState, error) {
 	definition, ok := s.definitions[workflowKey]
 	if !ok {
 		return nil, fmt.Errorf("%w: unbekannter Workflow %q", core.ErrNotFound, workflowKey)
@@ -149,6 +155,10 @@ func (s *WorkflowService) Transition(ctx context.Context, access core.UserAccess
 	}
 	for _, transition := range definition.Transitions {
 		if transition.From == current.Place && transition.To == toPlace {
+			right, ok := transition.RequiredRight()
+			if !ok || (!access.IsAdmin && !access.Allows(core.ElementType(kind), path, right)) {
+				return nil, core.ErrForbidden
+			}
 			newState, err := s.store.Set(ctx, kind, id, workflowKey, toPlace, &userID)
 			if err != nil {
 				return nil, err

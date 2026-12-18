@@ -177,7 +177,7 @@ func apiWorkflowTransition(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld to erwartet.", nil)
 			return
 		}
-		newState, err := state.Workflows.Transition(r.Context(), access, userID, kind, chi.URLParam(r, "key"), id, body.To)
+		newState, err := state.Workflows.Transition(r.Context(), access, userID, kind, chi.URLParam(r, "key"), id, path, body.To)
 		if err != nil {
 			respondError(w, r, err)
 			return

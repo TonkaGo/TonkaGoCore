@@ -154,11 +154,11 @@ func TestWorkflowTransitionRules(t *testing.T) {
 	workflows, ctx, userID := workflowFixture(t, workflowJSON)
 	access := adminAccess()
 	// draft → published is not a transition (fresh element 43).
-	if _, err := workflows.Transition(ctx, access, userID, "object", "publishing", 43, "published"); !errors.Is(err, core.ErrConflict) {
+	if _, err := workflows.Transition(ctx, access, userID, "object", "publishing", 43, "/x", "published"); !errors.Is(err, core.ErrConflict) {
 		t.Fatalf("illegal transition = %v, want ErrConflict", err)
 	}
 	// draft → review is allowed.
-	first, err := workflows.Transition(ctx, access, userID, "object", "publishing", 42, "review")
+	first, err := workflows.Transition(ctx, access, userID, "object", "publishing", 42, "/x", "review")
 	if err != nil {
 		t.Fatalf("transition draft→review: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestWorkflowTransitionRules(t *testing.T) {
 		t.Fatalf("place = %q, want review", first.Place)
 	}
 	// review → published works.
-	second, err := workflows.Transition(ctx, access, userID, "object", "publishing", 42, "published")
+	second, err := workflows.Transition(ctx, access, userID, "object", "publishing", 42, "/x", "published")
 	if err != nil {
 		t.Fatalf("transition review→published: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestWorkflowTransitionRules(t *testing.T) {
 		t.Fatalf("unknown workflow = %v, want ErrNotFound", err)
 	}
 	// Wrong element kind.
-	if _, err := workflows.Transition(ctx, access, userID, "document", "publishing", 42, "review"); !errors.Is(err, core.ErrConflict) {
+	if _, err := workflows.Transition(ctx, access, userID, "document", "publishing", 42, "/x", "review"); !errors.Is(err, core.ErrConflict) {
 		t.Fatalf("wrong kind = %v, want ErrConflict", err)
 	}
 }
@@ -206,4 +206,30 @@ func TestWorkflowDefinitionsParse(t *testing.T) {
 		t.Fatalf("state: %v", err)
 	}
 	_ = json.RawMessage{}
+}
+
+// A transition can ask for a stronger right than save, so editors
+// cannot approve their own review.
+func TestWorkflowTransitionRight(t *testing.T) {
+	workflows, ctx, userID := workflowFixture(t, `{"workflows": {"publishing": {
+		"label": "P", "initial_place": "review", "places": {"review": "R", "published": "P"},
+		"transitions": [{"from": "review", "to": "published", "label": "ok", "right": "publish"}],
+		"element_kinds": ["object"]}}}`)
+	editor := core.UserAccess{UserID: userID, Workspaces: []core.WorkspaceGrant{{
+		ElementType: core.ElementObject, PathPrefix: "/", Rights: core.PathRights{List: true, View: true, Save: true},
+	}}}
+	if _, err := workflows.Transition(ctx, editor, userID, "object", "publishing", 42, "/x", "published"); !errors.Is(err, core.ErrForbidden) {
+		t.Fatalf("editor approves = %v, want ErrForbidden", err)
+	}
+	editor.Workspaces[0].Rights.Publish = true
+	if _, err := workflows.Transition(ctx, editor, userID, "object", "publishing", 42, "/x", "published"); err != nil {
+		t.Fatalf("publisher approves = %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "workflows.json")
+	if err := os.WriteFile(path, []byte(`{"workflows": {"p": {"transitions": [{"from": "a", "to": "b", "right": "publsh"}]}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.LoadWorkflowDefinitions(path); err == nil {
+		t.Fatal("unknown right accepted")
+	}
 }

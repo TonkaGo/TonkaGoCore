@@ -35,6 +35,26 @@ type Transition struct {
 	From  string `json:"from"`
 	To    string `json:"to"`
 	Label string `json:"label"`
+	// Right is the element right the move needs: "save" (default),
+	// "publish", "rename" or "delete".
+	Right string `json:"right,omitempty"`
+}
+
+// RequiredRight maps the configured right of a transition; ok is false
+// for a name that does not exist.
+func (t Transition) RequiredRight() (right PathRight, ok bool) {
+	switch t.Right {
+	case "", "save":
+		return RightSave, true
+	case "publish":
+		return RightPublish, true
+	case "rename":
+		return RightRename, true
+	case "delete":
+		return RightDelete, true
+	default:
+		return RightSave, false
+	}
 }
 
 // WorkflowState is the current state of one element in one workflow.

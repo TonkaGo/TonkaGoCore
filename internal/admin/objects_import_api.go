@@ -28,7 +28,7 @@ func apiImportObjects(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Formulardaten.", nil)
 			return
 		}
-		defer r.MultipartForm.RemoveAll()
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
 		classKey := r.FormValue("class")
 		if classKey == "" {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "class fehlt.", nil)
