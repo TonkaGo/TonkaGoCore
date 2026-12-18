@@ -88,7 +88,9 @@ services:
       TONKAGO_SEARCH_URL: ${TONKAGO_SEARCH_URL:-http://opensearch:9200}
       TONKAGO_WORKFLOWS_FILE: /app/config/workflows.json
     ports:
-      - "${TONKAGO_PORT:-8080}:8080"
+      # Loopback by default: the stack runs over plain HTTP without the
+      # Secure cookie flag. TONKAGO_BIND=0.0.0.0 opens it to the network.
+      - "${TONKAGO_BIND:-127.0.0.1}:${TONKAGO_PORT:-8080}:8080"
     volumes:
       - tonkago-data:/data
       # Theme (TonkaGo/skeleton als Startpunkt) und Bricks
