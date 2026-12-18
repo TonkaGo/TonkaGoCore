@@ -183,6 +183,8 @@ type StudioObjectCandidateIDsParams struct {
 // matches, or any path ancestor's does — inherited values resolve
 // from ancestors, so their matches must enter the candidate set.
 // Rights, validity and exact filtering still run afterwards.
+// Linear: the matches are found once, their descendants follow
+// parent_id (no correlated path comparison per row pair).
 func (q *Queries) StudioObjectCandidateIDs(ctx context.Context, arg StudioObjectCandidateIDsParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, studioObjectCandidateIDs,
 		arg.Query,

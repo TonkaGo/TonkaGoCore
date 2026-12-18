@@ -1,0 +1,149 @@
+package bundle
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/site"
+)
+
+// Errors a host call can wrap; test them with errors.Is to choose the
+// HTTP status of an admin endpoint.
+var (
+	ErrForbidden = core.ErrForbidden
+	ErrNotFound  = core.ErrNotFound
+	ErrConflict  = core.ErrConflict
+	ErrInvalid   = core.ErrInvalid
+)
+
+// MailStatus describes the mail transport of the host.
+type MailStatus struct {
+	// Enabled reports whether SMTP is configured.
+	Enabled bool
+	// From is the default sender.
+	From string
+	// DebugRedirect lists the addresses every mail goes to instead of
+	// its recipients (empty = normal delivery).
+	DebugRedirect []string
+}
+
+// MailDocument is an e-mail document prepared for sending: the envelope
+// of the document and a renderer for its content.
+type MailDocument struct {
+	ID        int64
+	SiteID    int64
+	Path      string
+	Published bool
+	Subject   string
+	// From is the sender of the document, or the default sender.
+	From    string
+	ReplyTo []string
+	// Render returns subject and HTML for one recipient. data fills
+	// .Data of the template and the {{ name }} placeholders.
+	Render func(ctx context.Context, data map[string]any) (subject, html string, err error)
+}
+
+// RenderedMail is one finished mail (see MailDocument.Render).
+type RenderedMail struct {
+	// DocumentID is the e-mail document shown in the mail log (0 = none).
+	DocumentID int64
+	From       string
+	To         string
+	ReplyTo    []string
+	Subject    string
+	HTML       string
+	// ListUnsubscribe is the address behind the unsubscribe button of
+	// mail programs (List-Unsubscribe, RFC 8058). It must accept a POST
+	// with the body "List-Unsubscribe=One-Click".
+	ListUnsubscribe string
+}
+
+// MailHost is an optional host extension (type assertion on the host)
+// for bundles that send mail to many recipients: they render every mail
+// first and send it later. Transport, debug redirect and mail log stay
+// in the core. Host.SendMail remains the simple way to send one
+// document. An outcome that is not known (*site.DeliveryUnknown) must
+// not be retried automatically.
+type MailHost interface {
+	MailStatus(ctx context.Context) (MailStatus, error)
+	// MailDocument loads an e-mail document with the view right of
+	// access (nil, nil when the id is unknown or no e-mail document).
+	MailDocument(ctx context.Context, access Access, id int64) (*MailDocument, error)
+	SendRenderedMail(ctx context.Context, message RenderedMail) (site.EmailReceipt, error)
+}
+
+// SiteInfo is the public shape of a site.
+type SiteInfo struct {
+	ID      int64
+	Key     string
+	Name    string
+	Domains []string
+	// BaseURL is scheme and main domain without a trailing slash, for
+	// links in mails ("" when the site has no domain).
+	BaseURL string
+}
+
+// SiteHost is an optional host extension: sites by id (nil, nil when
+// unknown).
+type SiteHost interface {
+	Site(ctx context.Context, id int64) (*SiteInfo, error)
+}
+
+// ClassField is one field of an object class.
+type ClassField struct {
+	Name      string
+	Title     string
+	Type      string
+	Localized bool
+}
+
+// ClassDetail is an object class with its fields.
+type ClassDetail struct {
+	ID     int64
+	Key    string
+	Name   string
+	Fields []ClassField
+}
+
+// ObjectQuery selects objects for EachObject; empty fields do not
+// filter.
+type ObjectQuery struct {
+	IDs       []int64
+	ClassID   int64
+	Published *bool
+	// Data is a JSON object the object data must contain.
+	Data json.RawMessage
+	// WithoutData skips loading the object data (existence checks).
+	WithoutData bool
+}
+
+// ObjectQueryHost is an optional host extension to walk many objects
+// without paging.
+type ObjectQueryHost interface {
+	// ClassDetail returns a class the access may use (nil, nil when the
+	// id is unknown, ErrForbidden outside the class whitelist).
+	ClassDetail(ctx context.Context, access Access, id int64) (*ClassDetail, error)
+	// EachObject calls visit for every matching object the access may
+	// list and view, ordered by id, until visit returns false. Numbers in
+	// Data are json.Number; password fields are removed.
+	EachObject(ctx context.Context, access Access, query ObjectQuery, visit func(Object) bool) error
+}
+
+// RateLimitHost is an optional host extension that protects public
+// routes with the form rate limit of the site (TONKAGO_FORM_RATE_*).
+type RateLimitHost interface {
+	// AllowClient counts one request of the client address. A positive
+	// duration means the limit is reached; it is the time to wait.
+	AllowClient(r *http.Request) (time.Duration, error)
+}
+
+// NewsletterProvider is an optional Bundle extension point: the bundle
+// that manages newsletter subscriptions supplies the subscriber that
+// page forms and brick forms receive as c.Newsletter. Without such a
+// bundle c.Newsletter is nil. The first registered provider wins.
+type NewsletterProvider interface {
+	NewsletterSubscriber(siteID int64) site.NewsletterSubscriber
+}

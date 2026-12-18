@@ -11,6 +11,9 @@ type NewsletterSubscription struct {
 	Data                   map[string]any
 }
 
+// NewsletterSubscriber starts a double opt-in subscription. A bundle
+// supplies it (bundle.NewsletterProvider, e.g. TonkaGoNewsletter);
+// without one FormContext.Newsletter is nil.
 type NewsletterSubscriber interface {
 	Subscribe(context.Context, NewsletterSubscription) error
 }

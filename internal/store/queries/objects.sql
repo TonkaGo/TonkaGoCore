@@ -243,3 +243,16 @@ WHERE class_id = sqlc.arg('class_id')
 UPDATE object_classes SET icon = $2, updated_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- name: ListObjectsByQuery :many
+SELECT id, class_id, key, path, published,
+       CASE WHEN sqlc.arg(with_data)::boolean THEN data ELSE '{}'::jsonb END AS data
+FROM objects
+WHERE type = 'object'
+  AND id > sqlc.arg(after)
+  AND (sqlc.narg(ids)::bigint[] IS NULL OR id = ANY(sqlc.narg(ids)::bigint[]))
+  AND (sqlc.narg(class_id)::bigint IS NULL OR class_id = sqlc.narg(class_id)::bigint)
+  AND (sqlc.narg(published)::boolean IS NULL OR published = sqlc.narg(published)::boolean)
+  AND (sqlc.narg(data_filter)::jsonb IS NULL OR data @> sqlc.narg(data_filter)::jsonb)
+ORDER BY id
+LIMIT sqlc.arg(row_limit);

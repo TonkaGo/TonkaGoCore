@@ -129,9 +129,10 @@ ersetzt dabei alle tatsächlichen Empfänger. Bei unklarer SMTP-Bestätigung
 oder einem Logfehler nach SMTP-Annahme kann ein erneuter Versuch ein Duplikat
 erzeugen. Objektänderung und E-Mail-Versand bilden keine gemeinsame Transaktion.
 
-Weitere Objektänderungen sind noch offen. Der Newsletter-Massenversand
-läuft über das TonkaGoNewsletter-Bundle (Empfängerauswahl, Kampagnen,
-Queue und Dispatcher in dessen Admin-Bereich).
+Der Core versendet nur einzelne Mails (Formulare, Testmails, System- und
+Anmeldemails). Newsletter sind vollständig im Bundle TonkaGoNewsletter
+umgesetzt: Anmeldung, Empfängerauswahl, geplante Kampagnen und gedrosselter
+Versand.
 
 Area-Bricks können auch in kompilierten Bundles mitgeliefert werden
 (`bundle.BrickProvider`); ein Projekt-Ordner `bricks/<key>` in
@@ -141,8 +142,9 @@ Ein Controller wird im Projekt-Binary registriert; Änderungen erfordern
 einen Neubau. Konfiguration für Limits und vertrauenswürdige Proxys steht in
 `docs/deployment.md`.
 
-Als Newsletter-Zwischenstand kann ein geschützter Formular-Controller
-`FormRequest.Newsletter.Subscribe` verwenden. Der Projektcode muss zuvor
+Ist das Newsletter-Bundle installiert, kann ein geschützter
+Formular-Controller `FormRequest.Newsletter.Subscribe` verwenden (ohne Bundle
+ist `Newsletter` `nil`). Der Projektcode muss zuvor
 eine ausdrückliche Zustimmung prüfen und den angezeigten Text als
 `ConsentText` übergeben. Er wählt ein veröffentlichtes E-Mail-Dokument
 derselben Site, dessen Template `{{ .Data.ConfirmationURL }}` enthält.
@@ -150,8 +152,7 @@ Die Hauptdomain der Site muss eingerichtet sein. Einwilligungen sind pro
 Site und E-Mail-Adresse getrennt; die Bestätigungslinks gelten 48 Stunden.
 Bestätigung und Abmeldung erfolgen erst nach einem zusätzlichen Klick.
 Eine Debug-Umleitung auf eine andere Adresse wird für die Anmeldung
-abgewiesen, damit nur der tatsächliche Empfänger zustimmen kann. Empfängerauswahl, Kampagnenstart und Versand laufen über das
-TonkaGoNewsletter-Bundle mit eigenem Studio-Arbeitsbereich.
+abgewiesen, damit nur der tatsächliche Empfänger zustimmen kann.
 
 ## Tests
 

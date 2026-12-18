@@ -187,6 +187,30 @@ type EmailLog struct {
 	ActorKind  *string
 }
 
+type EventCursor struct {
+	Subscriber string
+	LastID     int64
+	Failures   int32
+	LastError  string
+	RetryAt    pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type EventLog struct {
+	ID        int64
+	Name      string
+	Kind      string
+	ElementID int64
+	Path      string
+	UserID    int64
+	Source    string
+	Origin    string
+	Depth     int32
+	Security  bool
+	Data      []byte
+	CreatedAt pgtype.Timestamptz
+}
+
 type FieldCollection struct {
 	Key       string
 	Title     string
@@ -489,6 +513,21 @@ type SiteDomain struct {
 	SiteID int64
 }
 
+type StaticRoute struct {
+	ID         int64
+	SiteID     *int64
+	Name       string
+	Pattern    string
+	Variables  string
+	Reverse    string
+	DocumentID *int64
+	Controller string
+	View       string
+	Priority   int32
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+}
+
 type StudioLanguage struct {
 	Code string
 }
@@ -556,6 +595,13 @@ type User struct {
 	PasswordLoginDisabled bool
 	OpenTabs              []byte
 	PersistTabs           bool
+}
+
+type UserGridPref struct {
+	UserID    int64
+	GridKey   string
+	Columns   []byte
+	UpdatedAt pgtype.Timestamptz
 }
 
 type UserNotification struct {

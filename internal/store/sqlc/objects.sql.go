@@ -561,6 +561,74 @@ func (q *Queries) ListObjectClasses(ctx context.Context) ([]ObjectClass, error) 
 	return items, nil
 }
 
+const listObjectsByQuery = `-- name: ListObjectsByQuery :many
+SELECT id, class_id, key, path, published,
+       CASE WHEN $1::boolean THEN data ELSE '{}'::jsonb END AS data
+FROM objects
+WHERE type = 'object'
+  AND id > $2
+  AND ($3::bigint[] IS NULL OR id = ANY($3::bigint[]))
+  AND ($4::bigint IS NULL OR class_id = $4::bigint)
+  AND ($5::boolean IS NULL OR published = $5::boolean)
+  AND ($6::jsonb IS NULL OR data @> $6::jsonb)
+ORDER BY id
+LIMIT $7
+`
+
+type ListObjectsByQueryParams struct {
+	WithData   bool
+	After      int64
+	Ids        []int64
+	ClassID    *int64
+	Published  *bool
+	DataFilter []byte
+	RowLimit   int32
+}
+
+type ListObjectsByQueryRow struct {
+	ID        int64
+	ClassID   *int64
+	Key       string
+	Path      string
+	Published bool
+	Data      []byte
+}
+
+func (q *Queries) ListObjectsByQuery(ctx context.Context, arg ListObjectsByQueryParams) ([]ListObjectsByQueryRow, error) {
+	rows, err := q.db.Query(ctx, listObjectsByQuery,
+		arg.WithData,
+		arg.After,
+		arg.Ids,
+		arg.ClassID,
+		arg.Published,
+		arg.DataFilter,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListObjectsByQueryRow{}
+	for rows.Next() {
+		var i ListObjectsByQueryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClassID,
+			&i.Key,
+			&i.Path,
+			&i.Published,
+			&i.Data,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRootObjects = `-- name: ListRootObjects :many
 SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE parent_id IS NULL
 ORDER BY sort_index, key
@@ -701,6 +769,39 @@ func (q *Queries) MigrateDropObjectField(ctx context.Context, arg MigrateDropObj
 	return result.RowsAffected(), nil
 }
 
+const migrateEscapeHTMLObjectField = `-- name: MigrateEscapeHTMLObjectField :execrows
+UPDATE objects
+SET data = jsonb_set(data, ARRAY[$1::text],
+  CASE jsonb_typeof(data -> $1::text)
+    WHEN 'string' THEN to_jsonb(replace(replace(replace(replace(replace(
+      data ->> $1::text, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'))
+    WHEN 'object' THEN COALESCE((
+      SELECT jsonb_object_agg(language,
+        CASE WHEN jsonb_typeof(value) = 'string' THEN to_jsonb(replace(replace(replace(replace(replace(
+          value #>> '{}', '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'))
+        ELSE value END)
+      FROM jsonb_each(data -> $1::text) AS localized_values(language, value)
+    ), '{}'::jsonb)
+    ELSE data -> $1::text
+  END)
+WHERE class_id = $2 AND data ? $1::text
+`
+
+type MigrateEscapeHTMLObjectFieldParams struct {
+	FieldName string
+	ClassID   *int64
+}
+
+// Text → wysiwyg: plain values (and each language of a localized
+// value) are HTML-escaped so stored text never becomes markup.
+func (q *Queries) MigrateEscapeHTMLObjectField(ctx context.Context, arg MigrateEscapeHTMLObjectFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateEscapeHTMLObjectField, arg.FieldName, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const migrateLocalizeObjectField = `-- name: MigrateLocalizeObjectField :execrows
 UPDATE objects
 SET data = jsonb_set(
@@ -799,39 +900,6 @@ type MigrateWrapLocalizedObjectFieldParams struct {
 
 func (q *Queries) MigrateWrapLocalizedObjectField(ctx context.Context, arg MigrateWrapLocalizedObjectFieldParams) (int64, error) {
 	result, err := q.db.Exec(ctx, migrateWrapLocalizedObjectField, arg.FieldName, arg.ClassID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const migrateEscapeHTMLObjectField = `-- name: MigrateEscapeHTMLObjectField :execrows
-UPDATE objects
-SET data = jsonb_set(data, ARRAY[$1::text],
-  CASE jsonb_typeof(data -> $1::text)
-    WHEN 'string' THEN to_jsonb(replace(replace(replace(replace(replace(
-      data ->> $1::text, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'))
-    WHEN 'object' THEN COALESCE((
-      SELECT jsonb_object_agg(language,
-        CASE WHEN jsonb_typeof(value) = 'string' THEN to_jsonb(replace(replace(replace(replace(replace(
-          value #>> '{}', '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'))
-        ELSE value END)
-      FROM jsonb_each(data -> $1::text) AS localized_values(language, value)
-    ), '{}'::jsonb)
-    ELSE data -> $1::text
-  END)
-WHERE class_id = $2 AND data ? $1::text
-`
-
-type MigrateEscapeHTMLObjectFieldParams struct {
-	FieldName string
-	ClassID   *int64
-}
-
-// Text → wysiwyg: plain values (and each language of a localized
-// value) are HTML-escaped so stored text never becomes markup.
-func (q *Queries) MigrateEscapeHTMLObjectField(ctx context.Context, arg MigrateEscapeHTMLObjectFieldParams) (int64, error) {
-	result, err := q.db.Exec(ctx, migrateEscapeHTMLObjectField, arg.FieldName, arg.ClassID)
 	if err != nil {
 		return 0, err
 	}

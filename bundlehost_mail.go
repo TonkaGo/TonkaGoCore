@@ -1,0 +1,195 @@
+package tonkago
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/tonkago/tonkago/bundle"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/mail"
+	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/site"
+)
+
+// Optional host extensions for bundles that send mail to many
+// recipients (bundle/hosts.go): transport and log stay in the core,
+// recipients, queue and timing belong to the bundle.
+
+var (
+	_ bundle.MailHost        = (*bundleHost)(nil)
+	_ bundle.SiteHost        = (*bundleHost)(nil)
+	_ bundle.ObjectQueryHost = (*bundleHost)(nil)
+	_ bundle.RateLimitHost   = (*bundleHost)(nil)
+)
+
+// MailStatus implements bundle.MailHost.
+func (h *bundleHost) MailStatus(ctx context.Context) (bundle.MailStatus, error) {
+	if h.mails == nil {
+		return bundle.MailStatus{}, nil
+	}
+	redirect, err := h.mails.DebugRedirect(ctx)
+	if err != nil {
+		return bundle.MailStatus{}, err
+	}
+	return bundle.MailStatus{Enabled: h.mails.Enabled(), From: h.mails.DefaultFrom(), DebugRedirect: redirect}, nil
+}
+
+// MailDocument implements bundle.MailHost.
+func (h *bundleHost) MailDocument(ctx context.Context, access bundle.Access, id int64) (*bundle.MailDocument, error) {
+	if h.mails == nil || h.documents == nil {
+		return nil, core.ErrNotFound
+	}
+	if !access.Valid() {
+		return nil, bundle.ErrNoAccess
+	}
+	document, err := h.documents.Get(ctx, h.toCoreAccess(access), id)
+	if err != nil || document == nil || document.Type != core.DocumentTypeEmail {
+		return nil, err
+	}
+	prepared, err := h.mails.Prepare(ctx, document)
+	if err != nil {
+		return nil, err
+	}
+	return &bundle.MailDocument{
+		ID: document.ID, SiteID: document.SiteID, Path: document.Path, Published: document.Published,
+		Subject: document.EmailSubject, From: prepared.From, ReplyTo: prepared.ReplyTo, Render: prepared.Render,
+	}, nil
+}
+
+// SendRenderedMail implements bundle.MailHost.
+func (h *bundleHost) SendRenderedMail(ctx context.Context, message bundle.RenderedMail) (site.EmailReceipt, error) {
+	if h.mails == nil {
+		return site.EmailReceipt{}, fmt.Errorf("%w: mail is unavailable", core.ErrInvalid)
+	}
+	entry, err := h.mails.SendRendered(ctx, service.RenderedMail{
+		DocumentID: message.DocumentID, From: message.From, To: message.To, ReplyTo: message.ReplyTo,
+		Subject: message.Subject, HTML: message.HTML, ListUnsubscribe: message.ListUnsubscribe,
+	})
+	// The log entry exists for failed sends too.
+	receipt := site.EmailReceipt{LogID: entry.ID}
+	var unknown *mail.DeliveryUnknown
+	if errors.As(err, &unknown) {
+		return receipt, &site.DeliveryUnknown{Err: err}
+	}
+	return receipt, err
+}
+
+// Site implements bundle.SiteHost.
+func (h *bundleHost) Site(ctx context.Context, id int64) (*bundle.SiteInfo, error) {
+	if h.urls == nil {
+		return nil, core.ErrNotFound
+	}
+	found, err := h.urls.SiteOf(ctx, id)
+	if err != nil || found == nil {
+		return nil, err
+	}
+	return &bundle.SiteInfo{
+		ID: found.ID, Key: found.Key, Name: found.Name, Domains: slices.Clone(found.Domains),
+		BaseURL: h.urls.Base(found),
+	}, nil
+}
+
+// ClassDetail implements bundle.ObjectQueryHost.
+func (h *bundleHost) ClassDetail(ctx context.Context, access bundle.Access, id int64) (*bundle.ClassDetail, error) {
+	class, err := h.classes.Get(ctx, id)
+	if err != nil || class == nil {
+		return nil, err
+	}
+	if !access.Valid() || !classAllowed(h.toCoreAccess(access), class) {
+		return nil, core.ErrForbidden
+	}
+	definition, err := service.ParsedDefinition(*class)
+	if err != nil {
+		return nil, err
+	}
+	detail := &bundle.ClassDetail{ID: class.ID, Key: class.Key, Name: class.Name}
+	for _, field := range definition.Fields {
+		detail.Fields = append(detail.Fields, bundle.ClassField{
+			Name: field.Name, Title: field.Title, Type: string(field.FieldType), Localized: field.Localized,
+		})
+	}
+	return detail, nil
+}
+
+// classAllowed applies the class whitelist of a role (key or name).
+func classAllowed(access core.UserAccess, class *core.ObjectClass) bool {
+	return access.IsAdmin || len(access.AllowedClasses) == 0 ||
+		slices.Contains(access.AllowedClasses, class.Key) || slices.Contains(access.AllowedClasses, class.Name)
+}
+
+// objectQueryPage is the page size of EachObject.
+const objectQueryPage = 500
+
+// EachObject implements bundle.ObjectQueryHost.
+func (h *bundleHost) EachObject(ctx context.Context, access bundle.Access, query bundle.ObjectQuery, visit func(bundle.Object) bool) error {
+	if h.objectQuery == nil {
+		return core.ErrNotFound
+	}
+	if !access.Valid() {
+		return bundle.ErrNoAccess
+	}
+	if len(query.Data) > 0 {
+		var filter map[string]json.RawMessage
+		if json.Unmarshal(query.Data, &filter) != nil || filter == nil {
+			return fmt.Errorf("%w: object filter must be a JSON object", core.ErrInvalid)
+		}
+	}
+	coreAccess := h.toCoreAccess(access)
+	classes := map[int64]*core.ObjectClass{}
+	for after := int64(0); ; {
+		rows, err := h.objectQuery.Page(ctx, store.ObjectQueryFilter{
+			IDs: query.IDs, ClassID: query.ClassID, Published: query.Published, Data: query.Data,
+			WithoutData: query.WithoutData, After: after, Limit: objectQueryPage,
+		})
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			after = row.ID
+			class, known := classes[row.ClassID]
+			if !known {
+				if class, err = h.classes.Get(ctx, row.ClassID); err != nil {
+					return err
+				}
+				classes[row.ClassID] = class
+			}
+			if class == nil || !classAllowed(coreAccess, class) ||
+				!coreAccess.Allows(core.ElementObject, row.Path, core.RightList) ||
+				!coreAccess.Allows(core.ElementObject, row.Path, core.RightView) {
+				continue
+			}
+			object := bundle.Object{ID: row.ID, Key: row.Key, Path: row.Path, ClassKey: class.Key, Published: row.Published}
+			if !query.WithoutData {
+				decoder := json.NewDecoder(bytes.NewReader(row.Data))
+				decoder.UseNumber()
+				if err := decoder.Decode(&object.Data); err != nil {
+					return fmt.Errorf("object %d data: %w", row.ID, err)
+				}
+				if err := h.objects.RedactPasswordFields(ctx, class.Key, object.Data); err != nil {
+					return err
+				}
+			}
+			if !visit(object) {
+				return nil
+			}
+		}
+		if len(rows) < objectQueryPage {
+			return nil
+		}
+	}
+}
+
+// AllowClient implements bundle.RateLimitHost.
+func (h *bundleHost) AllowClient(r *http.Request) (time.Duration, error) {
+	if h.allowClient == nil {
+		return 0, fmt.Errorf("rate limit is unavailable")
+	}
+	return h.allowClient(r)
+}

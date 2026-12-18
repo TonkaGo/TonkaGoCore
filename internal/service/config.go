@@ -87,10 +87,6 @@ type Config struct {
 	// (editor debug email addresses; comma separated). Empty sends to
 	// the envelope recipients.
 	MailDebugTo string
-	// NewsletterHourlyLimit is the global newsletter send rate in mails
-	// per hour (TONKAGO_NEWSLETTER_HOURLY_LIMIT, default 60; 0 disables
-	// the queue dispatcher entirely).
-	NewsletterHourlyLimit int32
 	// CacheURL points at a Redis instance for the shared cache
 	// (TONKAGO_CACHE_URL, e.g. redis://host:6379; empty = in-process
 	// memory cache).
@@ -302,14 +298,6 @@ func LoadConfig() (Config, error) {
 	if config.MailDebugTo, err = optionalEnv("TONKAGO_MAIL_DEBUG_TO", ""); err != nil {
 		return Config{}, err
 	}
-	newsletterLimit, err := parseNonNegativeIntEnv("TONKAGO_NEWSLETTER_HOURLY_LIMIT", 60)
-	if err != nil {
-		return Config{}, err
-	}
-	if newsletterLimit >= math.MaxInt32 || newsletterLimit > 3_600_000 {
-		return Config{}, ConfigError{Message: "TONKAGO_NEWSLETTER_HOURLY_LIMIT is too large"}
-	}
-	config.NewsletterHourlyLimit = int32(newsletterLimit)
 	if config.SSRCacheTTL, err = parseNonNegativeIntEnv("TONKAGO_SSR_CACHE_TTL", 300); err != nil {
 		return Config{}, err
 	}

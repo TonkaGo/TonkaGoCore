@@ -1,12 +1,14 @@
 package tonkago
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -40,6 +42,11 @@ type bundleHost struct {
 	jobs      *jobs.Manager
 	// projectFiles backs bundle.ProjectFilesHost (theme files).
 	projectFiles *projectFiles
+	// urls, objectQuery and allowClient back the optional host
+	// extensions in bundlehost_mail.go.
+	urls        *service.URLService
+	objectQuery *store.ObjectQuery
+	allowClient func(*http.Request) (time.Duration, error)
 	// users and roles back bundle.DirectoryHost.
 	users *store.Users
 	roles *store.Roles
@@ -272,12 +279,15 @@ func (h *bundleHost) GetObject(ctx context.Context, access bundle.Access, id int
 }
 
 func (h *bundleHost) CreateObject(ctx context.Context, access bundle.Access, newObject bundle.NewObject) (bundle.CreatedObject, error) {
+	data, err := jsonData(newObject.Data)
+	if err != nil {
+		return bundle.CreatedObject{}, err
+	}
 	var created core.Object
-	var err error
 	if h.system(access, "CreateObject", 0) {
-		created, err = h.objects.CreateSystemObject(ctx, newObject.ParentID, newObject.Key, newObject.ClassKey, newObject.Data, newObject.SortIndex)
+		created, err = h.objects.CreateSystemObject(ctx, newObject.ParentID, newObject.Key, newObject.ClassKey, data, newObject.SortIndex)
 	} else {
-		created, err = h.objects.CreateObject(ctx, h.toCoreAccess(access), access.UserID(), newObject.ParentID, newObject.Key, newObject.ClassKey, newObject.Data, newObject.SortIndex)
+		created, err = h.objects.CreateObject(ctx, h.toCoreAccess(access), access.UserID(), newObject.ParentID, newObject.Key, newObject.ClassKey, data, newObject.SortIndex)
 	}
 	if err != nil {
 		return bundle.CreatedObject{}, err
@@ -295,12 +305,32 @@ func (h *bundleHost) CreateObject(ctx context.Context, access bundle.Access, new
 }
 
 func (h *bundleHost) UpdateObject(ctx context.Context, access bundle.Access, id int64, data map[string]any) error {
+	data, err := jsonData(data)
+	if err != nil {
+		return err
+	}
 	if h.system(access, "UpdateObject", id) {
 		_, err := h.objects.UpdateSystemObject(ctx, id, data)
 		return err
 	}
-	_, err := h.objects.Save(ctx, h.toCoreAccess(access), access.UserID(), id, data, -1, nil)
+	_, err = h.objects.Save(ctx, h.toCoreAccess(access), access.UserID(), id, data, -1, nil)
 	return err
+}
+
+// jsonData turns the Go values of a bundle (int, int64, []string,
+// structs) into the decoded JSON form the field types check.
+func jsonData(data map[string]any) (map[string]any, error) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return nil, fmt.Errorf("%w: object data: %v", core.ErrInvalid, err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	decoded := map[string]any{}
+	if err := decoder.Decode(&decoded); err != nil {
+		return nil, fmt.Errorf("%w: object data: %v", core.ErrInvalid, err)
+	}
+	return decoded, nil
 }
 
 func (h *bundleHost) PublishObject(ctx context.Context, access bundle.Access, id int64) error {
@@ -369,11 +399,11 @@ func (h *bundleHost) Jobs() []jobs.Job {
 }
 
 func (h *bundleHost) SendMail(ctx context.Context, message site.EmailMessage) (site.EmailReceipt, error) {
-	entry, err := h.mails.SendSystemDocument(ctx, message.DocumentID, message.Recipients, message.Bcc, message.Data)
-	if err != nil {
-		return site.EmailReceipt{}, err
+	sender := service.NewPageEmailSender(h.mails)
+	if sender == nil {
+		return site.EmailReceipt{}, fmt.Errorf("%w: mail is unavailable", core.ErrInvalid)
 	}
-	return site.EmailReceipt{LogID: entry.ID}, nil
+	return sender.Send(ctx, message)
 }
 
 func (h *bundleHost) GetDocument(ctx context.Context, access bundle.Access, id int64) (*bundle.Document, error) {

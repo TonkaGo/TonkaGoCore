@@ -213,3 +213,25 @@ func TestRenderRFC822Attachments(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderRFC822DeliveryHeaders(t *testing.T) {
+	raw := string(renderRFC822(Message{
+		From: "News <news@example.com>", To: []string{"to@example.com"}, Subject: "Hi", HTMLBody: "x",
+		ListUnsubscribe: "https://example.com/u?token=a",
+	}))
+	for _, want := range []string{
+		"\r\nDate: ", "@example.com>\r\n", "\r\nMessage-ID: <",
+		"\r\nList-Unsubscribe: <https://example.com/u?token=a>\r\n",
+		"\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n",
+	} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("header %q missing in %q", want, raw)
+		}
+	}
+	for _, target := range []string{"", "mailto:a@example.com", "/u", "https://example.com/>\r\nBcc: x@example.com"} {
+		raw := string(renderRFC822(Message{From: "a@example.com", To: []string{"b@example.com"}, ListUnsubscribe: target}))
+		if strings.Contains(raw, "List-Unsubscribe") || strings.Contains(raw, "Bcc") {
+			t.Errorf("target %q reached the header: %q", target, raw)
+		}
+	}
+}

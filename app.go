@@ -948,21 +948,6 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	documents.SetBricks(bricksRegistry)
 	objects.SetSchedulesCleanup(state.Schedules.CleanupElement)
 
-	// Newsletter pipeline: recipient selection, campaign start (frozen
-	// snapshots) and the management view. The dispatcher below drains
-	// the queue; the global throttle enforces the hourly send rate.
-	if state.Mails != nil {
-		newsletterQueue := store.NewNewsletterQueue(pool, queries)
-		state.NewsletterSelector = service.NewNewsletterRecipientSelector(
-			store.NewNewsletterRecipientSource(pool, queries), classes, documents)
-		state.NewsletterCampaigns = service.NewNewsletterCampaignService(
-			state.NewsletterSelector, state.Mails, documentStore, newsletterQueue)
-		state.NewsletterManagement = service.NewNewsletterManagement(newsletterQueue, documents)
-		state.NewsletterWorker = service.NewNewsletterWorker(newsletterQueue, state.Mails)
-		state.NewsletterCampaigns.SetObjects(objects)
-		state.NewsletterManagement.SetObjects(objects)
-	}
-
 	// Bundle host: the public service surface bundles may call. Injected
 	// into HostAware bundles before any handler runs.
 	host := &bundleHost{
@@ -970,6 +955,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		objects: objects, classes: classes, mails: state.Mails, documents: documents,
 		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: pool,
 		scheduler: scheduler, jobs: jobManager, users: userStore, roles: state.Roles,
+		urls: state.URLs, objectQuery: store.NewObjectQuery(queries), allowClient: state.AllowClient,
 		projectFiles: &projectFiles{
 			themesDir: config.ThemesDir, bricksDir: config.BricksDir,
 			renderOptions: []render.Option{render.WithFuncs(templateFuncs)},
@@ -988,6 +974,9 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	for _, bundleImpl := range bundles {
 		if aware, ok := bundleImpl.(bundle.HostAware); ok {
 			aware.BindHost(host.forBundle(bundleImpl.Manifest().Key))
+		}
+		if provider, ok := bundleImpl.(bundle.NewsletterProvider); ok && state.NewsletterSubscriber == nil {
+			state.NewsletterSubscriber = provider.NewsletterSubscriber
 		}
 	}
 	// Edit locks: one advisory lock per element; the loader resolves
@@ -1060,9 +1049,6 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 
 	// Schedule dispatcher (element schedules): one pass every 30
 	// seconds on the core scheduler, visible in the job status.
-
-	// Newsletter dispatcher: drain the queue every 10 seconds while the
-	// hourly limit allows (0 disables the dispatcher entirely).
 
 	// Core periodic jobs (dispatchers + cleanups) are registered
 	// centrally in registerCoreJobs (app_corejobs.go).
@@ -1148,7 +1134,14 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 				if route.Handler == nil || route.Path == "" {
 					continue
 				}
-				root.Handle(publicRoutePattern(manifest.Key, route), publicMethodGuard(route.Method, route.Handler))
+				handler := publicMethodGuard(route.Method, route.Handler)
+				root.Handle(publicRoutePattern(manifest.Key, route), handler)
+				for _, alias := range route.Aliases {
+					if !strings.HasPrefix(alias, "/_tonkago/"+manifest.Key+"/") {
+						return fmt.Errorf("bundle %s: public route alias %s must start with /_tonkago/%s/", manifest.Key, alias, manifest.Key)
+					}
+					root.Handle(alias, handler)
+				}
 			}
 		}
 	}

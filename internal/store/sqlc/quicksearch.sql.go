@@ -13,17 +13,17 @@ const quickSearchAssets = `-- name: QuickSearchAssets :many
 SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
 WHERE filename ILIKE $1::text
    OR path ILIKE $1::text
-ORDER BY path, id LIMIT $2::int OFFSET $3::int
+ORDER BY path, id LIMIT $3::int OFFSET $2::int
 `
 
 type QuickSearchAssetsParams struct {
 	Pattern   string
-	MaxRows   int32
 	RowOffset int32
+	MaxRows   int32
 }
 
 func (q *Queries) QuickSearchAssets(ctx context.Context, arg QuickSearchAssetsParams) ([]Asset, error) {
-	rows, err := q.db.Query(ctx, quickSearchAssets, arg.Pattern, arg.MaxRows, arg.RowOffset)
+	rows, err := q.db.Query(ctx, quickSearchAssets, arg.Pattern, arg.RowOffset, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -65,17 +65,17 @@ SELECT id, site_id, parent_id, key, path, type, template, language, translation_
 WHERE key ILIKE $1::text
    OR path ILIKE $1::text
    OR seo_title ILIKE $1::text
-ORDER BY path, id LIMIT $2::int OFFSET $3::int
+ORDER BY path, id LIMIT $3::int OFFSET $2::int
 `
 
 type QuickSearchDocumentsParams struct {
 	Pattern   string
-	MaxRows   int32
 	RowOffset int32
+	MaxRows   int32
 }
 
 func (q *Queries) QuickSearchDocuments(ctx context.Context, arg QuickSearchDocumentsParams) ([]Document, error) {
-	rows, err := q.db.Query(ctx, quickSearchDocuments, arg.Pattern, arg.MaxRows, arg.RowOffset)
+	rows, err := q.db.Query(ctx, quickSearchDocuments, arg.Pattern, arg.RowOffset, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -139,19 +139,19 @@ WHERE key ILIKE $1::text
           jsonb_array_elements(COALESCE(c.definition -> 'fields', '[]'::jsonb)) f
         WHERE c.id = objects.class_id AND f ->> 'type' = 'password'
       ), '{}'::text[]))::text ILIKE $1::text
-ORDER BY path, id LIMIT $2::int OFFSET $3::int
+ORDER BY path, id LIMIT $3::int OFFSET $2::int
 `
 
 type QuickSearchObjectsParams struct {
 	Pattern   string
-	MaxRows   int32
 	RowOffset int32
+	MaxRows   int32
 }
 
 // Password-typed fields hold hashes that every read redacts: they
 // are removed before the data is matched.
 func (q *Queries) QuickSearchObjects(ctx context.Context, arg QuickSearchObjectsParams) ([]Object, error) {
-	rows, err := q.db.Query(ctx, quickSearchObjects, arg.Pattern, arg.MaxRows, arg.RowOffset)
+	rows, err := q.db.Query(ctx, quickSearchObjects, arg.Pattern, arg.RowOffset, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

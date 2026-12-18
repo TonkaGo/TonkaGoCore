@@ -86,8 +86,13 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.EventHost` (am Host) | Eigene Events senden (`EmitEvent(ctx, "shop.order.paid", data)`) |
 | `tonkago.FieldTypeProvider` | Eigene Objekt-Feldtypen (`FieldTypes() []tonkago.FieldTypeSpec`) |
 | `bundle.WorkerProvider` | Hintergrund-Worker (`Start(ctx)`/`Stop(ctx)`; Start mit Server-Kontext, Stop beim Shutdown) |
-| `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session) |
-| `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (Versionsnummern kollidieren nicht mit Core oder anderen Bundles) |
+| `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session). `Aliases` hält alte Adressen unter `/_tonkago/<key>/` am Leben, zum Beispiel für Links in bereits verschickten Mails |
+| `bundle.NewsletterProvider` | liefert `c.Newsletter` der Seiten- und Brick-Formulare (`NewsletterSubscriber(siteID)`); ohne Bundle ist es `nil` |
+| `bundle.MailHost` | Host-Erweiterung für Versand an viele Empfänger: `MailStatus`, `MailDocument` (E-Mail-Dokument einmal laden, pro Empfänger rendern) und `SendRenderedMail` (fertige Mail senden, optional mit `ListUnsubscribe`). SMTP, Debug-Umleitung und Mail-Log bleiben im Core; Empfänger, Warteschlange und Tempo gehören dem Bundle |
+| `bundle.ObjectQueryHost` | Host-Erweiterung: `EachObject` liest beliebig viele Objekte seitenweise mit den Rechten des Aufrufers (Filter nach Klasse, IDs, Status, Daten), `ClassDetail` liefert die Felder einer Klasse |
+| `bundle.SiteHost` | Host-Erweiterung: `Site(id)` mit Domains und `BaseURL` (Protokoll aus `TONKAGO_PUBLIC_SCHEME`) für Links in Mails |
+| `bundle.RateLimitHost` | Host-Erweiterung: `AllowClient(r)` zählt öffentliche Aufrufe einer IP gegen das Formular-Limit |
+| `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (eigener Nummernkreis, z. B. `930001`; Nummern des Core wie `0001` gelten beim ersten Start als bereits angewendet und werden übersprungen) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 | `bundle.ProjectFilesHost` | kein Provider, sondern eine Host-Erweiterung: Theme-Dateien lesen und schreiben (siehe Host-API) |
 | `bundle.ImageAssetHost` | Host-Erweiterung: Bild-Assets für externe Bearbeitung lesen und als neue Version speichern (siehe Host-API) |
@@ -566,7 +571,7 @@ plain ES-Module ohne Build-Schritt. Registries:
 | SDK-Aufruf | Wirkung |
 |---|---|
 | `registerTab({kind, title, render})` | eigener Workspace-Tab (URL `/admin/module/<kind>`) |
-| `registerNav({key, label, icon?, module, parent?, replacesPlugin?})` | Eintrag im Verwaltungs-/Erweiterungsmenü; `replacesPlugin` blendet die Iframe-Menüeinträge des angegebenen Bundle-Keys aus, solange der native Eintrag registriert ist |
+| `registerNav({key, label, icon?, module, parent?, group?, replacesPlugin?})` | Eintrag im Verwaltungs-/Erweiterungsmenü; `group` ordnet ihn einer Studio-Gruppe zu (`media`, `communication`, `seo`, …, wie im Manifest), sonst steht er unter „Extensions“; `replacesPlugin` blendet die Iframe-Menüeinträge des angegebenen Bundle-Keys aus, solange der native Eintrag registriert ist |
 | `registerContextMenu({kind: document\|asset\|object, label, action(node)})` | Eintrag im Baum-Kontextmenü |
 | `registerFieldWidget(fieldType, (field, value, onChange) => vdom)` | natives Widget für einen Objekt-Feldtyp (schlägt die generischen `editor_kind`-Widgets) |
 
@@ -651,7 +656,7 @@ Semantik:
 - **Status im Speicher**: letzter Lauf (Start, Dauer, Fehler),
   Lauf-Zähler und nächster Termin; nach einem Neustart zählt der
   Scheduler neu (persistente Queue-Zustände wie der
-  Newsletters-Versand liegen weiterhin in der Datenbank).
+  Newsletter-Versand liegen in der Datenbank).
 
 Überwachung:
 
@@ -662,11 +667,14 @@ Semantik:
 - **Bundle-seitig**: `Host.Scheduler()` (Registrierung und
   `Status()`/`RunNow(name)`) und `Host.Jobs()` (aktuelle
   Hintergrund-Jobs des Job-Managers, z. B. Fortschritt einzelner
-  Versand-Läufe). Der Newsletter-Versandfortschritt selbst liegt
-  im Queue-Zustand der Datenbank und ist über die
-  Newsletter-API lesbar; sein Dispatcher läuft als Core-Cron-Job
-  `core:newsletter-dispatch` (alle 10 s) und ist im
-  Scheduler-Status sichtbar.
+  Versand-Läufe). Beispiel: Das Newsletter-Bundle versendet über
+  seinen Cron-Job `newsletter:dispatch` (alle 10 s); der Fortschritt
+  steht in seinen eigenen Tabellen.
+
+Tests gegen eine echte Datenbank: `bundle/bundletest` legt pro Test
+eine Wegwerf-Datenbank mit Core- und Bundle-Migrationen an
+(`bundletest.DB(t, "shop", migrations.FS)`, nötig ist
+`TEST_DATABASE_URL`) und liefert Zugriffe für Benutzer und System.
 
 Projekt-eigene Jobs registriert das Projekt-Binary direkt auf
 einem eigenen Scheduler (`tonkago.NewScheduler()` +

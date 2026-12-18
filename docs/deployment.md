@@ -12,6 +12,7 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_SESSION_SECRET` | yes (serve) | – | ≥64 characters, random |
 | `TONKAGO_BIND_ADDR` | no | `0.0.0.0:8080` | HTTP listen address |
 | `TONKAGO_DB_MAX_CONNECTIONS` | no | `10` | Pool size |
+| `TONKAGO_PUBLIC_SCHEME` | no | `https` | Scheme of absolute links built without a request, e.g. in mails; set `http` only for local tests |
 | `TONKAGO_COOKIE_SECURE` | no | `true` | `Secure` session cookie; set `false` only for plain-HTTP local tests |
 | `TONKAGO_DATA_DIR` | no | `./data` | Mutable data root (`/data` in the image) |
 | `TONKAGO_LOG` | no | `info,tonkago=debug` | `slog` level; only the leading global level is applied, per-module directives are ignored |
@@ -246,15 +247,20 @@ retrying may produce duplicates.
 
 Newsletter confirmation and unsubscribe links contain bearer tokens in their
 query strings. Configure reverse proxies and access logs to omit or redact
-the query string for `/_tonkago/newsletter/confirm` and
-`/_tonkago/newsletter/unsubscribe`; do not place third-party resources on
+the query string for `/b/newsletter/confirm` and `/b/newsletter/unsubscribe`
+(older mails use `/_tonkago/newsletter/*`); do not place third-party resources on
 these pages. Public token actions use the form rate-limit and trusted-proxy
 settings above. Project forms must validate explicit consent and pass the
 displayed text to the newsletter helper. For confirmation mail the site's
-main domain is required and `TONKAGO_COOKIE_SECURE` determines whether links
-use HTTPS; enable secure cookies and TLS outside local development.
-Queue and personalized snapshot components are present but are not yet
-connected to Studio or automatic bulk delivery.
+main domain is required. Links in mails use `TONKAGO_PUBLIC_SCHEME` (default
+`https`; set `http` for local development only).
+
+Bulk delivery belongs to the TonkaGoNewsletter bundle. Its sending speed,
+daily limit and sending window are set in the Studio;
+`TONKAGO_NEWSLETTER_HOURLY_LIMIT` is the default hourly limit (60) and `0`
+turns bulk delivery off. Publish SPF, DKIM and DMARC records for the sender
+domain before the first campaign, otherwise mailbox providers file bulk mail
+as spam.
 
 The command recreates TonkaGo with the test SMTP configuration. Do not use
 this override in production or with real recipients. To return to the

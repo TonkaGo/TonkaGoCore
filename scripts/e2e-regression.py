@@ -93,7 +93,7 @@ for kind in ("documents", "assets", "objects"):
 # --- cron schedules registered ---
 code, schedules = req("GET", "/jobs/schedules")
 names = [job.get("name") for job in schedules] if isinstance(schedules, list) else []
-for expected in ("core:newsletter-dispatch", "core:schedule-dispatch", "core:version-cleanup",
+for expected in ("core:schedule-dispatch", "core:version-cleanup",
                  "core:editlock-janitor", "core:formlimit-cleanup", "core:loginattempt-cleanup"):
     check(f"cron job {expected}", expected in names, f"names={names}")
 

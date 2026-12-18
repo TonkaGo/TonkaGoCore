@@ -152,12 +152,13 @@ fehlgeschlagenes Log nach Annahme gilt als unklarer Versand; eine
 Wiederholung kann Duplikate erzeugen. Objekt- und Mailaktionen sind nicht
 transaktional miteinander verbunden.
 
-**Newsletter und Einwilligungen** sind Architektur-Bausteine (Consent
-pro Site und Adresse, Double-Opt-in, persistente Queue mit eingefrorenen
-Snapshots, personalisierter Massenversand): die verbindliche Semantik
-steht in den betroffenen Paketen (`site`, Newsletter-Services); der
-laufende Projektstatus inklusive Verdrahtungsstand lebt in `AGENTS.md` —
-dieses Dokument hält hier keine Statusprosa. Snapshot-Daten enthalten
+**Newsletter und Einwilligungen** gehören dem Bundle TonkaGoNewsletter
+(Consent pro Site und Adresse, Double-Opt-in, persistente Queue mit
+eingefrorenen Mails, Zeitplan, Drosselung). Der Core stellt dafür nur
+allgemeine Bausteine bereit: E-Mail-Dokumente rendern, einzelne Mails senden
+und protokollieren, Objekte mit Rechten lesen, Cron-Jobs, Events
+(`bundle/hosts.go`). Die ersten `newsletter_*`-Tabellen stammen noch aus
+Core-Migrationen, Änderungen daran liegen im Bundle. Die Mails enthalten
 personenbezogene Inhalte und müssen entsprechend geschützt und
 aufbewahrt werden.
 

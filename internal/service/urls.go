@@ -64,6 +64,15 @@ func (s *URLService) ForSite(site *core.Site, path string, absolute bool) string
 	return fmt.Sprintf("%s://%s%s", s.scheme, domain, path)
 }
 
+// Base is the address of the main domain of a site without a path,
+// with its port when the domain names one ("" without a domain).
+func (s *URLService) Base(site *core.Site) string {
+	if site == nil || len(site.Domains) == 0 || site.Domains[0] == "" {
+		return ""
+	}
+	return s.scheme + "://" + site.Domains[0]
+}
+
 // SiteOf loads a configured site by id (nil when unknown).
 func (s *URLService) SiteOf(ctx context.Context, siteID int64) (*core.Site, error) {
 	if s.sites == nil {

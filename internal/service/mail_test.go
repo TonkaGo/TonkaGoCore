@@ -58,3 +58,58 @@ func TestEmailTemplateURLs(t *testing.T) {
 		}
 	}
 }
+
+type capturingMailSender struct{ message *mail.Message }
+
+func (s capturingMailSender) Send(_ context.Context, _ mail.Config, message mail.Message) error {
+	*s.message = message
+	return nil
+}
+
+type memoryEmailLog struct{ entry *store.EmailLogEntry }
+
+func (s memoryEmailLog) Insert(_ context.Context, entry store.EmailLogEntry) (store.EmailLogEntry, error) {
+	entry.ID = 7
+	*s.entry = entry
+	return entry, nil
+}
+func (memoryEmailLog) List(context.Context) ([]store.EmailLogEntry, error) { return nil, nil }
+
+func TestPrepareAndSendRendered(t *testing.T) {
+	var sent mail.Message
+	var logged store.EmailLogEntry
+	render := func(_ context.Context, _ *core.Document, _ []core.DocumentEditable, _ string, data map[string]any) (string, error) {
+		return "<p>" + data["name"].(string) + "</p>", nil
+	}
+	service := NewMailService(Config{SMTPHost: "fake", SMTPFrom: "default@example.test"}, capturingMailSender{&sent}, memoryEmailLog{&logged}, render, mailTestDocument{})
+	ctx := context.Background()
+	document := &core.Document{ID: 3, Type: core.DocumentTypeEmail, Template: "x", EmailSubject: "Hallo {{ name }}", EmailReplyTo: "reply@example.test"}
+	prepared, err := service.Prepare(ctx, document)
+	if err != nil || prepared.From != "default@example.test" || len(prepared.ReplyTo) != 1 {
+		t.Fatalf("prepared = %+v, %v", prepared, err)
+	}
+	subject, html, err := prepared.Render(ctx, map[string]any{"name": "Anna"})
+	if err != nil || subject != "Hallo Anna" || html != "<p>Anna</p>" {
+		t.Fatalf("rendered = %q %q %v", subject, html, err)
+	}
+	entry, err := service.SendRendered(ctx, RenderedMail{DocumentID: 3, From: prepared.From, To: "anna@example.test", Subject: subject, HTML: html, ListUnsubscribe: "https://example.test/u"})
+	if err != nil || entry.ID != 7 || *logged.DocumentID != 3 || *logged.ActorKind != "system" {
+		t.Fatalf("entry = %+v, %v", logged, err)
+	}
+	if len(sent.To) != 1 || sent.To[0] != "anna@example.test" || sent.ListUnsubscribe != "https://example.test/u" {
+		t.Fatalf("sent = %+v", sent)
+	}
+	for _, bad := range []RenderedMail{
+		{From: "a@example.test", To: "b@example.test", Subject: "x\r\nBcc: c@example.test"},
+		{From: "a@example.test", To: "no address"},
+		{From: "", To: "b@example.test"},
+	} {
+		if _, err := service.SendRendered(ctx, bad); !errors.Is(err, core.ErrInvalid) {
+			t.Errorf("SendRendered(%+v) = %v", bad, err)
+		}
+	}
+	document.EmailFrom = "bad\r\naddress"
+	if _, err := service.Prepare(ctx, document); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("Prepare with a bad sender = %v", err)
+	}
+}

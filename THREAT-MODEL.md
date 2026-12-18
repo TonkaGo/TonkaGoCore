@@ -105,9 +105,9 @@ test fixtures, `docs/`.
   site redirects), cache writes.
 
 ### S2 Public forms and newsletter actions
-- paths: `internal/web/forms.go`, `internal/web/newsletter.go`,
-  `internal/service/form_security.go`, `internal/service/newsletter_consent.go`,
-  `site/**`
+- paths: `internal/web/forms.go`, `internal/service/form_security.go`,
+  `internal/service/client_limit.go`, `site/**`; newsletter: `consent.go` and
+  `links.go` in the TonkaGoNewsletter bundle
 - reached by: P1 (form values), P5 (controller code in `site/`, trusted)
 - input: POST form bodies, `_csrf` field, token query params, email addresses
 - invariants:
@@ -119,15 +119,17 @@ test fixtures, `docs/`.
     `X-Forwarded-For` honored only from configured trusted proxies.
     Enforced: `internal/web/forms.go` `submitForm`,
     `internal/service/form_security.go` `RateKey`,
-    `internal/service` `FormClientIP`.
+    `internal/service` `FormClientIP`, `internal/service/client_limit.go`
+    `AllowClient` (public bundle routes). Exception: the one-click
+    unsubscribe POST of mail programs (RFC 8058) is not limited, because
+    mailbox providers send it from few addresses; it needs a valid token.
   - I7 Newsletter confirm/unsubscribe: GET shows a form, the state change
     requires POST; tokens are 32 random bytes stored only as SHA-256
-    digests and are single-use. Enforced: `internal/web/newsletter.go`
-    `newsletterAction`, `internal/service/newsletter_consent.go`
-    `newNewsletterToken`/`Confirm`/`Unsubscribe`.
+    digests and are single-use. Enforced: TonkaGoNewsletter `consent.go`,
+    `store.go`.
   - I8 Form bodies are capped (64 KiB forms, 1 KiB newsletter) and
     `application/x-www-form-urlencoded` only. Enforced: `internal/web/forms.go`
-    `formBodyLimit`, `internal/web/newsletter.go`.
+    `formBodyLimit`, TonkaGoNewsletter `consent.go`.
 - sinks: object creation via system identity (`site/objects.go`), mail
   sending, consent rows.
 

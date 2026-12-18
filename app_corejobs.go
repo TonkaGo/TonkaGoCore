@@ -22,28 +22,6 @@ func registerCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 		return nil
 	}
 	coreJobs := []jobs.CronJob{}
-	if state.NewsletterWorker != nil && state.Config.NewsletterHourlyLimit > 0 {
-		limit := state.Config.NewsletterHourlyLimit
-		worker := state.NewsletterWorker
-		coreJobs = append(coreJobs, jobs.CronJob{
-			Name: "core:newsletter-dispatch", Bundle: "core", Every: 10 * time.Second,
-			Run: func(ctx context.Context) error {
-				runCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-				defer cancel()
-				sent, err := service.DrainNewsletterRound(runCtx, func(ctx context.Context) (bool, error) {
-					return worker.ProcessOne(ctx, limit)
-				})
-				if err != nil {
-					slog.Warn("newsletter dispatcher round failed", "error", err, "sent", sent)
-					return err
-				}
-				if sent > 0 {
-					slog.Info("newsletter deliveries sent", "count", sent)
-				}
-				return nil
-			},
-		})
-	}
 	if state.Schedules != nil {
 		schedules := state.Schedules
 		coreJobs = append(coreJobs, jobs.CronJob{

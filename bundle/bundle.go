@@ -390,6 +390,10 @@ type PublicRoute struct {
 	Method  string
 	Path    string
 	Handler http.Handler
+	// Aliases are further full paths of the same route below
+	// "/_tonkago/<key>/", for links that were mailed before the route
+	// moved into the bundle.
+	Aliases []string
 }
 
 // PublicRouteProvider is an optional Bundle extension point: bundles
@@ -402,8 +406,9 @@ type PublicRouteProvider interface {
 // goose-compatible migration FS applied at startup after the core
 // migrations. Each bundle has its own version table
 // (goose_bundle_<key>), so versions never collide with the core or
-// with other bundles; start at 0001. Versions a bundle applied before
-// (in the shared core table) are adopted on the first start.
+// with other bundles. Do not use numbers of the core (0001 and up) but
+// an own range such as 930001: on the first start, versions that the
+// shared core table already lists are adopted as applied and skipped.
 type MigrationProvider interface {
 	Migrations() fs.FS
 }
@@ -484,7 +489,7 @@ type DirectoryRole struct {
 // EventHost publishes events on the host's event bus (docs/events.md).
 // The name must be lower case with dots and outside the host namespaces
 // (document., object., asset., security., form., mail., page., search.,
-// job., newsletter., system., custom.), e.g. "shop.order.paid"; data must
+// job., system., custom.), e.g. "shop.order.paid"; data must
 // be JSON (≤16 KB). Subscribers and automations receive the event.
 type EventHost interface {
 	EmitEvent(ctx context.Context, name string, data map[string]any) error

@@ -31,7 +31,6 @@ var rolePermissionCatalog = []RolePermission{
 	{Key: PermissionLanguagesManage, Label: "Sprachen verwalten"},
 	{Key: PermissionAssetsUpload, Label: "Assets hochladen"},
 	{Key: PermissionSettingsManage, Label: "Systemeinstellungen verwalten"},
-	{Key: PermissionNewslettersManage, Label: "Newsletter verwalten"},
 	{Key: PermissionObjectsAdminMode, Label: "Gesperrte Objektfelder im Admin-Modus ändern"},
 	{Key: PermissionThemeFiles, Label: "Theme-Dateien bearbeiten (Templates, Layout, Theme-CSS/JS, Bricks)"},
 	{Key: PermissionEventsView, Label: "Ereignis-Log ansehen", Description: "Event-Bus-Log im Studio (ohne Sicherheitsereignisse; die sehen nur Admins)."},

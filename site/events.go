@@ -5,8 +5,8 @@ import (
 )
 
 // EventEmitter writes an event to the host's event bus (set by the
-// host on the request context). internal marks host events (form.*,
-// newsletter.*); otherwise the name is put under custom.*.
+// host on the request context). internal marks host events (form.*);
+// otherwise the name is put under custom.*.
 type EventEmitter func(ctx context.Context, name string, internal bool, data map[string]any) error
 
 type emitterKey struct{}
@@ -44,8 +44,8 @@ func (c *FormContext) Emit(name string, data map[string]any) error {
 	return emitEvent(c.Context, name, false, data)
 }
 
-// EmitHostEvent publishes a host event (form.*, newsletter.*) from the
-// site package and the host router.
+// EmitHostEvent publishes a host event (form.*) from the site package
+// and the host router.
 func EmitHostEvent(ctx context.Context, name string, data map[string]any) {
 	_ = emitEvent(ctx, name, true, data)
 }

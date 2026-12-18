@@ -34,7 +34,8 @@ verwerfen konnte.
 | `asset.*` (gleiche Aktionen) | Assets | `move`/`rename`: `old_path` |
 | `document.convert`, `document.lock` | Typwechsel, Bearbeitungssperre | wie im Studio-Event |
 | `form.submitted` | Formular abgeschickt | `form`, `object_id`, `path` (keine Feldwerte) |
-| `newsletter.confirmed`, `newsletter.unsubscribed` | Double-Opt-in bestätigt, Abmeldung | – |
+| `newsletter.confirmed`, `newsletter.unsubscribed` | Double-Opt-in bestätigt, Abmeldung (Newsletter-Bundle) | – |
+| `newsletter.campaign.scheduled`, `.started`, `.paused`, `.resumed`, `.completed`, `.cancelled`, `.failed` | Kampagne geplant, gestartet, pausiert, fortgesetzt, abgeschlossen, abgebrochen; `failed` = vom Versand selbst angehalten (Newsletter-Bundle) | `campaign_id`, `site_id`, `document_id`, `status`, `subject`, `recipients`, `sent`, `failed` (Anzahlen), `reason` (bei Pause), `scheduled_at` |
 | `mail.sent`, `mail.failed` | Mail versendet, fehlgeschlagen | `document_id`, `subject`, `recipients` (Anzahl), `status`, `system` |
 | `page.not_found` | Seite mit 404 beantwortet | `path`, `host` |
 | `search.no_results` | Suche ohne Treffer (erste Seite) | `query` (max. 100 Zeichen) |
@@ -55,7 +56,7 @@ und `time`.
 
 ### Schutz vor Missbrauch und Schleifen
 
-- **Rate-Limit:** Öffentliche Events (404, Suche, Formular, Newsletter)
+- **Rate-Limit:** Öffentliche Events (404, Suche, Formular)
   und Controller-Events sind pro Name begrenzt: Burst 120, danach 2 pro
   Sekunde. Mehr wird verworfen.
 - **Kettentiefe:** Arbeit, die ein Event auslöst, markiert ihren Kontext
@@ -88,7 +89,7 @@ func (Shop) Checkout(c *site.Context) error {
 - **Senden:** Über `bundle.EventHost` (Typprüfung auf den Host):
   `EmitEvent(ctx, "shop.order.paid", data)`. Die Host-Namensräume
   `document`, `object`, `asset`, `security`, `form`, `mail`, `page`,
-  `search`, `job`, `newsletter`, `system` und `custom` sind gesperrt.
+  `search`, `job`, `system` und `custom` sind gesperrt.
 - **Muster** sind eine Komma-Liste aus exakten Namen, `bereich.*` und
   `*`. Zum Prüfen gibt es `tonkago.MatchEventPattern`.
 - **Handler** sollen schnell sein, mit einem Timeout von 30 s.

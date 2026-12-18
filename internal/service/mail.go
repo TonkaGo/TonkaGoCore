@@ -341,23 +341,82 @@ func ParseDebugRecipients(value string) ([]string, error) {
 	return recipients, nil
 }
 
-func (s *MailService) sendNewsletterSnapshot(ctx context.Context, delivery store.NewsletterDelivery) (store.EmailLogEntry, error) {
-	if !s.Enabled() || !validMailbox(delivery.Recipient) || delivery.Sender == "" ||
-		strings.ContainsAny(delivery.Sender+delivery.Subject, "\r\n") {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: invalid newsletter email", core.ErrInvalid)
+// DefaultFrom is the sender of mails without their own sender address.
+func (s *MailService) DefaultFrom() string { return s.config.SMTPFrom }
+
+// PreparedMail is the checked envelope of an e-mail document and its
+// renderer, for callers that render now and send later (bundles).
+type PreparedMail struct {
+	From    string
+	ReplyTo []string
+	Render  func(ctx context.Context, data map[string]any) (subject, html string, err error)
+}
+
+// Prepare checks the envelope of an e-mail document and loads its
+// content once; Render then produces one mail per recipient.
+func (s *MailService) Prepare(ctx context.Context, document *core.Document) (*PreparedMail, error) {
+	from := document.EmailFrom
+	if from == "" {
+		from = s.config.SMTPFrom
 	}
-	for _, address := range delivery.ReplyTo {
+	if !validMailbox(from) || strings.ContainsAny(document.EmailSubject, "\r\n") {
+		return nil, fmt.Errorf("%w: Absender oder Betreff der E-Mail ist ungültig", core.ErrInvalid)
+	}
+	replyTo := parseAddresses(document.EmailReplyTo)
+	for _, address := range replyTo {
 		if !validMailbox(address) {
-			return store.EmailLogEntry{}, fmt.Errorf("%w: invalid reply-to address", core.ErrInvalid)
+			return nil, fmt.Errorf("%w: ungültige Antwortadresse", core.ErrInvalid)
 		}
 	}
-	recipients, err := s.deliveryRecipients(ctx, []string{delivery.Recipient})
+	editables, err := s.documents.EmailBody(ctx, document)
+	if err != nil {
+		return nil, fmt.Errorf("load email editables: %w", err)
+	}
+	return &PreparedMail{From: from, ReplyTo: replyTo, Render: func(ctx context.Context, data map[string]any) (string, string, error) {
+		body, err := s.renderBodyWithEditables(ctx, document, editables, data)
+		if err != nil {
+			return "", "", err
+		}
+		return ApplyPlaceholders(document.EmailSubject, data, false), body, nil
+	}}, nil
+}
+
+// RenderedMail is one finished mail to one recipient.
+type RenderedMail struct {
+	DocumentID      int64
+	From            string
+	To              string
+	ReplyTo         []string
+	Subject         string
+	HTML            string
+	ListUnsubscribe string
+}
+
+// SendRendered sends a finished mail with the system identity; debug
+// redirect and mail log apply like for every other mail.
+func (s *MailService) SendRendered(ctx context.Context, message RenderedMail) (store.EmailLogEntry, error) {
+	if !s.Enabled() {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP ist nicht konfiguriert (TONKAGO_SMTP_HOST)", core.ErrInvalid)
+	}
+	if strings.ContainsAny(message.Subject, "\r\n") {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger E-Mail-Header", core.ErrInvalid)
+	}
+	for _, address := range append([]string{message.From, message.To}, message.ReplyTo...) {
+		if !validMailbox(address) {
+			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige E-Mail-Adresse", core.ErrInvalid)
+		}
+	}
+	recipients, err := s.deliveryRecipients(ctx, []string{message.To})
 	if err != nil {
 		return store.EmailLogEntry{}, err
 	}
-	return s.deliver(ctx, delivery.DocumentID, nil, mail.Message{
-		From: delivery.Sender, To: recipients, ReplyTo: delivery.ReplyTo,
-		Subject: delivery.Subject, HTMLBody: delivery.HTMLBody,
+	var documentID *int64
+	if message.DocumentID > 0 {
+		documentID = &message.DocumentID
+	}
+	return s.deliver(ctx, documentID, nil, mail.Message{
+		From: message.From, To: recipients, ReplyTo: message.ReplyTo,
+		Subject: message.Subject, HTMLBody: message.HTML, ListUnsubscribe: message.ListUnsubscribe,
 	}, true)
 }
 

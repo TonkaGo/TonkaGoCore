@@ -30,14 +30,10 @@ type AppState struct {
 	FormLimits  *store.FormRateLimits
 	// Captcha verifies captcha tokens of site forms (nil = none
 	// configured).
-	Captcha            *Captcha
-	NewsletterConsents *NewsletterConsentService
-	// NewsletterWorker drains the newsletter queue (dispatcher); nil
-	// without SMTP or a database.
-	NewsletterWorker     *NewsletterWorker
-	NewsletterSelector   *NewsletterRecipientSelector
-	NewsletterCampaigns  *NewsletterCampaignService
-	NewsletterManagement *NewsletterManagement
+	Captcha *Captcha
+	// NewsletterSubscriber supplies c.Newsletter of form and brick
+	// requests (bundle.NewsletterProvider); nil without such a bundle.
+	NewsletterSubscriber func(siteID int64) site.NewsletterSubscriber
 	Config               Config
 	Pool                 *pgxpool.Pool
 	Auth                 *AuthService
@@ -175,7 +171,6 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	state.Captcha = NewCaptcha(config.Captcha)
 	if pool != nil {
 		state.FormLimits = store.NewFormRateLimits(sqlc.New(pool))
-		state.NewsletterConsents = NewNewsletterConsentService(store.NewNewsletterConsents(sqlc.New(pool)))
 	}
 	return state
 }

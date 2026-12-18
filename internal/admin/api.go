@@ -68,8 +68,8 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 	case errors.Is(err, core.ErrNotFound):
 		return http.StatusNotFound, "not_found", "Nicht gefunden.", nil
 	case errors.Is(err, core.ErrConflict):
-		// Conflicts carry the domain detail (e.g. a stale newsletter
-		// fingerprint); the sentinel prefix stays stripped.
+		// Conflicts carry the domain detail (e.g. a stale
+		// version); the sentinel prefix stays stripped.
 		return http.StatusConflict, "conflict", stripErrorPrefix(err), nil
 	case errors.As(err, new(*core.HookVetoError)):
 		// A before-hook veto: the hook's own message explains why.
@@ -230,7 +230,6 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	registerScheduleRoutes(api, state)
 	registerEditLockRoutes(api, state)
 	registerEmailRoutes(api, state)
-	registerNewsletterRoutes(api, state)
 	api.Post("/cache/clear", apiWithCSRF(state, apiClearCache(state, themes)))
 	api.Get("/jobs", apiListJobs(state))
 	api.Get("/event-log", apiEventLog(state))

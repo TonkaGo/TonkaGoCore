@@ -57,38 +57,6 @@ func (q *Queries) DeleteWebsiteSetting(ctx context.Context, id int64) error {
 	return err
 }
 
-const findWebsiteSettingExact = `-- name: FindWebsiteSettingExact :one
-SELECT id, site_id, name, type, language, value, created_at, updated_at
-FROM website_settings
-WHERE site_id IS NOT DISTINCT FROM $1::bigint
-  AND name = $2
-  AND COALESCE(language, '') = $3
-LIMIT 1
-`
-
-type FindWebsiteSettingExactParams struct {
-	SiteID   *int64
-	Name     string
-	Language string
-}
-
-// Exact scope only (site + name + language, no fallback): duplicate check.
-func (q *Queries) FindWebsiteSettingExact(ctx context.Context, arg FindWebsiteSettingExactParams) (WebsiteSetting, error) {
-	row := q.db.QueryRow(ctx, findWebsiteSettingExact, arg.SiteID, arg.Name, arg.Language)
-	var i WebsiteSetting
-	err := row.Scan(
-		&i.ID,
-		&i.SiteID,
-		&i.Name,
-		&i.Type,
-		&i.Language,
-		&i.Value,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const findWebsiteSetting = `-- name: FindWebsiteSetting :one
 SELECT id, site_id, name, type, language, value, created_at, updated_at
 FROM website_settings
@@ -108,6 +76,38 @@ type FindWebsiteSettingParams struct {
 // Site row wins over the global one (site scoping).
 func (q *Queries) FindWebsiteSetting(ctx context.Context, arg FindWebsiteSettingParams) (WebsiteSetting, error) {
 	row := q.db.QueryRow(ctx, findWebsiteSetting, arg.SiteID, arg.Name, arg.Language)
+	var i WebsiteSetting
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.Name,
+		&i.Type,
+		&i.Language,
+		&i.Value,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const findWebsiteSettingExact = `-- name: FindWebsiteSettingExact :one
+SELECT id, site_id, name, type, language, value, created_at, updated_at
+FROM website_settings
+WHERE site_id IS NOT DISTINCT FROM $1::bigint
+  AND name = $2
+  AND COALESCE(language, '') = $3::text
+LIMIT 1
+`
+
+type FindWebsiteSettingExactParams struct {
+	SiteID   *int64
+	Name     string
+	Language string
+}
+
+// Exact scope only (site + name + language, no fallback): duplicate check.
+func (q *Queries) FindWebsiteSettingExact(ctx context.Context, arg FindWebsiteSettingExactParams) (WebsiteSetting, error) {
+	row := q.db.QueryRow(ctx, findWebsiteSettingExact, arg.SiteID, arg.Name, arg.Language)
 	var i WebsiteSetting
 	err := row.Scan(
 		&i.ID,

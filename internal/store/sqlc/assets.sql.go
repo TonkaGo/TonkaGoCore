@@ -371,6 +371,64 @@ func (q *Queries) ListAssetIDs(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const listAssetStats = `-- name: ListAssetStats :many
+SELECT a.id, a.path, a.type,
+  COALESCE(a.size_bytes, 0)::bigint AS size_bytes,
+  GREATEST(COALESCE(v.size, 0), COALESCE(a.size_bytes, 0))::bigint AS versions_size,
+  COALESCE(vc.cnt, 0)::bigint AS version_count,
+  COALESCE(r.size, 0)::bigint AS renditions_size
+FROM assets a
+LEFT JOIN (
+  SELECT asset_id, sum(size_bytes) AS size FROM (
+    SELECT DISTINCT ON (asset_id, storage_key) asset_id, size_bytes
+    FROM asset_versions ORDER BY asset_id, storage_key
+  ) d GROUP BY asset_id
+) v ON v.asset_id = a.id
+LEFT JOIN (SELECT asset_id, count(*) AS cnt FROM asset_versions GROUP BY asset_id) vc ON vc.asset_id = a.id
+LEFT JOIN (SELECT asset_id, sum(size_bytes) AS size FROM video_renditions GROUP BY asset_id) r ON r.asset_id = a.id
+`
+
+type ListAssetStatsRow struct {
+	ID             int64
+	Path           string
+	Type           string
+	SizeBytes      int64
+	VersionsSize   int64
+	VersionCount   int64
+	RenditionsSize int64
+}
+
+// Per-asset storage figures for the grid's size columns: current size,
+// all distinct stored versions, version count and video renditions.
+// Thumbnail caches are not in the database; the service adds them.
+func (q *Queries) ListAssetStats(ctx context.Context) ([]ListAssetStatsRow, error) {
+	rows, err := q.db.Query(ctx, listAssetStats)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAssetStatsRow{}
+	for rows.Next() {
+		var i ListAssetStatsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.Type,
+			&i.SizeBytes,
+			&i.VersionsSize,
+			&i.VersionCount,
+			&i.RenditionsSize,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAssetVersions = `-- name: ListAssetVersions :many
 SELECT id, asset_id, version, kind, user_id, storage_key, checksum, size_bytes, width, height, metadata, created_at
 FROM asset_versions WHERE asset_id = $1
@@ -769,62 +827,4 @@ func (q *Queries) UpdateAssetMetadata(ctx context.Context, arg UpdateAssetMetada
 		&i.SortIndex,
 	)
 	return i, err
-}
-
-const listAssetStats = `-- name: ListAssetStats :many
-SELECT a.id, a.path, a.type,
-  COALESCE(a.size_bytes, 0)::bigint AS size_bytes,
-  GREATEST(COALESCE(v.size, 0), COALESCE(a.size_bytes, 0))::bigint AS versions_size,
-  COALESCE(vc.cnt, 0)::bigint AS version_count,
-  COALESCE(r.size, 0)::bigint AS renditions_size
-FROM assets a
-LEFT JOIN (
-  SELECT asset_id, sum(size_bytes) AS size FROM (
-    SELECT DISTINCT ON (asset_id, storage_key) asset_id, size_bytes
-    FROM asset_versions ORDER BY asset_id, storage_key
-  ) d GROUP BY asset_id
-) v ON v.asset_id = a.id
-LEFT JOIN (SELECT asset_id, count(*) AS cnt FROM asset_versions GROUP BY asset_id) vc ON vc.asset_id = a.id
-LEFT JOIN (SELECT asset_id, sum(size_bytes) AS size FROM video_renditions GROUP BY asset_id) r ON r.asset_id = a.id
-`
-
-type ListAssetStatsRow struct {
-	ID             int64
-	Path           string
-	Type           string
-	SizeBytes      int64
-	VersionsSize   int64
-	VersionCount   int64
-	RenditionsSize int64
-}
-
-// Per-asset storage figures for the grid's size columns: current size,
-// all distinct stored versions, version count and video renditions.
-// Thumbnail caches are not in the database; the service adds them.
-func (q *Queries) ListAssetStats(ctx context.Context) ([]ListAssetStatsRow, error) {
-	rows, err := q.db.Query(ctx, listAssetStats)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListAssetStatsRow{}
-	for rows.Next() {
-		var i ListAssetStatsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Path,
-			&i.Type,
-			&i.SizeBytes,
-			&i.VersionsSize,
-			&i.VersionCount,
-			&i.RenditionsSize,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

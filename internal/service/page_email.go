@@ -35,7 +35,7 @@ func (s pageEmailSender) Send(ctx context.Context, message site.EmailMessage) (s
 		if errors.As(err, &unknown) {
 			return site.EmailReceipt{}, &site.DeliveryUnknown{Err: err}
 		}
-		return site.EmailReceipt{}, fmt.Errorf("send form email: %w", err)
+		return site.EmailReceipt{}, fmt.Errorf("send email: %w", err)
 	}
 	return site.EmailReceipt{LogID: entry.ID}, nil
 }

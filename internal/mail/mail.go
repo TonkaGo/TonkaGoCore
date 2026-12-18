@@ -12,8 +12,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	netmail "net/mail"
 	"net/smtp"
 	"net/textproto"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +38,9 @@ type Message struct {
 	ReplyTo  []string
 	Subject  string
 	HTMLBody string
+	// ListUnsubscribe is the https address behind the unsubscribe button
+	// of mail programs (RFC 8058); it must accept a one-click POST.
+	ListUnsubscribe string
 	// Attachments are added as multipart/mixed parts.
 	Attachments []Attachment
 	// SkipTLS turns STARTTLS off for hosts without certificate support
@@ -178,6 +183,14 @@ func renderRFC822(message Message) []byte {
 		out.WriteString("Reply-To: " + strings.Join(message.ReplyTo, ", ") + "\r\n")
 	}
 	out.WriteString("Subject: " + encodeHeaderWord(message.Subject) + "\r\n")
+	// Date and Message-ID belong to every mail (RFC 5322); spam filters
+	// mark mails without them.
+	out.WriteString("Date: " + time.Now().Format(time.RFC1123Z) + "\r\n")
+	out.WriteString("Message-ID: <" + randomBoundary() + "@" + senderDomain(message.From) + ">\r\n")
+	if validListUnsubscribe(message.ListUnsubscribe) {
+		out.WriteString("List-Unsubscribe: <" + message.ListUnsubscribe + ">\r\n")
+		out.WriteString("List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n")
+	}
 	out.WriteString("MIME-Version: 1.0\r\n")
 	if len(message.Attachments) == 0 {
 		out.WriteString("Content-Type: text/html; charset=\"utf-8\"\r\n")
@@ -207,6 +220,33 @@ func renderRFC822(message Message) []byte {
 	}
 	out.WriteString("--" + boundary + "--\r\n")
 	return []byte(out.String())
+}
+
+// senderDomain is the domain of the sender address (Message-ID).
+func senderDomain(from string) string {
+	if address, err := netmail.ParseAddress(from); err == nil {
+		from = address.Address
+	}
+	domain := from[strings.LastIndexByte(from, '@')+1:]
+	for _, char := range domain {
+		if char != '.' && char != '-' && (char < '0' || char > '9') && (char < 'a' || char > 'z') && (char < 'A' || char > 'Z') {
+			return "localhost"
+		}
+	}
+	if domain == "" {
+		return "localhost"
+	}
+	return domain
+}
+
+// validListUnsubscribe accepts absolute web addresses that are safe in a
+// header line.
+func validListUnsubscribe(raw string) bool {
+	if raw == "" || len(raw) > 800 || strings.ContainsAny(raw, "<>\" \t\r\n") {
+		return false
+	}
+	target, err := url.Parse(raw)
+	return err == nil && (target.Scheme == "https" || target.Scheme == "http") && target.Host != ""
 }
 
 func writeBase64(out *strings.Builder, data []byte) {

@@ -156,22 +156,14 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	// Imported history 1-14 plus the post-consolidation migrations
-	// now in the FS (0047 rail_pinned, 0048 asset_sort_index, 0049
-	// security_auth, 0050 select_options, 0051 select_options_meta,
-	// 0052 quantity_values, 0053 video_thumbnails, 0054
-	// video_renditions, 0055 schedule_version, 0056 schedule_actions,
-	// 0057 video_default_config, 0058 newsletter_campaign_class,
-	// 0059 user_open_tabs, 0060 video_rendition_attempts,
-	// 0061 query_indexes, 0062 search_trgm_indexes,
-	// 0063 classification_store, 0064 notification_reads,
-	// 0065 class_icon, 0066 selectoption_source,
-	// 0067 fieldcollection_group_icon, 0068 drop_classification_store).
-	// 39 imported history entries plus the migrations added above the
-	// consolidated frontier since (0072 redirects, 0073 website settings,
-	// 0074 content references, 0075 website settings links, 0076 user grid prefs).
-	if applied != 45 {
-		t.Fatalf("applied migrations = %d, want 45 (imported history + migrations above the frontier; the consolidated file is below it)", applied)
+	// 14 imported history entries plus every migration after the
+	// consolidated 0001 file.
+	files, err := fs.Glob(fullFS, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 14 + len(files) - 1; applied != want {
+		t.Fatalf("applied migrations = %d, want %d (imported history + migrations above the frontier; the consolidated file is below it)", applied, want)
 	}
 	var copies int
 	if err := pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM translations WHERE key = $1 AND language = $2 AND text = $3 AND domain = 'messages') + (SELECT count(*) FROM studio_translations WHERE key = $1 AND language = $2 AND text = $3)", "legacy.label", "de", "Alt").Scan(&copies); err != nil || copies != 1 {

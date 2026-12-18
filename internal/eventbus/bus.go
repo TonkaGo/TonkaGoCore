@@ -63,7 +63,7 @@ var (
 )
 
 // Reserved namespaces: only the host emits these.
-var reserved = []string{"document", "object", "asset", "security", "form", "mail", "page", "search", "job", "newsletter", "system", "custom"}
+var reserved = []string{"document", "object", "asset", "security", "form", "mail", "page", "search", "job", "system", "custom"}
 
 // Event is one bus event.
 type Event struct {

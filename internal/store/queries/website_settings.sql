@@ -27,8 +27,8 @@ ORDER BY name, language NULLS LAST;
 SELECT id, site_id, name, type, language, value, created_at, updated_at
 FROM website_settings
 WHERE site_id IS NOT DISTINCT FROM sqlc.narg('site_id')::bigint
-  AND name = $2
-  AND COALESCE(language, '') = $3
+  AND name = sqlc.arg('name')
+  AND COALESCE(language, '') = sqlc.arg('language')::text
 LIMIT 1;
 
 -- name: FindWebsiteSetting :one

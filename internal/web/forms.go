@@ -253,7 +253,7 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		Translate:  func(key string) string { return formLanguages.Lookup("messages", key) },
 		Flows:      s.loadFlows(r, flowIDs),
 		Email:      service.NewPageEmailSender(s.State.Mails),
-		Newsletter: service.NewPageNewsletterSubscriber(s.State.NewsletterConsents, s.State.Mails, currentSite, s.State.Config.CookieSecure),
+		Newsletter: s.newsletterSubscriber(currentSite),
 		Editables:  formEditables, Bricks: formBricks,
 	}
 	var result site.FormResult
@@ -315,6 +315,15 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 	}
 	s.writeFlows(w, flowIDs, result.Flows)
 	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+// newsletterSubscriber is the subscriber of the newsletter bundle for
+// the resolved site (nil without a bundle.NewsletterProvider).
+func (s *SiteRenderer) newsletterSubscriber(currentSite *core.Site) site.NewsletterSubscriber {
+	if s.State.NewsletterSubscriber == nil || currentSite == nil {
+		return nil
+	}
+	return s.State.NewsletterSubscriber(currentSite.ID)
 }
 
 func validateFormRedirect(target string) error {

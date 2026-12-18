@@ -56,10 +56,6 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux.Get(render.ThemeAssetPrefix+"{file}", renderer.themeAsset)
 	mux.Get(siteform.AssetBase+".js", formAsset("assets/forms.js", "text/javascript; charset=utf-8"))
 	mux.Get(siteform.AssetBase+".css", formAsset("assets/forms.css", "text/css; charset=utf-8"))
-	mux.Get("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
-	mux.Post("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
-	mux.Get("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
-	mux.Post("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
 	mux.Get("/*", renderer.notFoundEvent(renderer.document))
 	mux.Head("/*", renderer.document)
 	mux.Post("/*", renderer.document)
@@ -69,7 +65,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 }
 
 // withSiteEvents puts the event bus emitter on the request context
-// (site.Context.Emit, form and newsletter events).
+// (site.Context.Emit, form events).
 func withSiteEvents(state *service.AppState, next http.Handler) http.Handler {
 	if state.SiteEvents == nil {
 		return next
