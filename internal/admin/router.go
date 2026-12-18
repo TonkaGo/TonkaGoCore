@@ -8,12 +8,13 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
-	"github.com/tonkago/tonkago/internal/bundleaccess"
 	"log/slog"
 	"net/http"
 	"path"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/tonkago/tonkago/internal/bundleaccess"
+	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/httpsec"
 
 	"github.com/tonkago/tonkago/internal/render"
@@ -28,6 +29,17 @@ type PluginNavigationItem struct {
 	Route   string `json:"route"`
 	Sidebar bool   `json:"sidebar,omitempty"`
 	Group   string `json:"group,omitempty"`
+	// Permission hides the entry from users without it (/plugins
+	// filters it out; the bundle endpoint checks it again). Alternatives
+	// are separated by "|" (one suffices).
+	Permission string `json:"permission,omitempty"`
+}
+
+// PluginPermission is one entry of a bundle's permission catalog.
+type PluginPermission struct {
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
 }
 
 type PluginRoute struct {
@@ -36,26 +48,64 @@ type PluginRoute struct {
 }
 
 type PluginRegistration struct {
-	Key          string                 `json:"key"`
-	Name         string                 `json:"name"`
-	Version      string                 `json:"version"`
-	Description  string                 `json:"description,omitempty"`
-	Navigation   []PluginNavigationItem `json:"navigation,omitempty"`
-	Routes       []PluginRoute          `json:"routes,omitempty"`
-	ClassKeys    []string               `json:"class_keys,omitempty"`
-	BrickKeys    []string               `json:"brick_keys,omitempty"`
-	Permissions  []string               `json:"permissions,omitempty"`
-	StudioModule string                 `json:"studio_module,omitempty"`
-	Handler      http.Handler           `json:"-"`
+	Key         string                 `json:"key"`
+	Name        string                 `json:"name"`
+	Version     string                 `json:"version"`
+	Description string                 `json:"description,omitempty"`
+	Navigation  []PluginNavigationItem `json:"navigation,omitempty"`
+	Routes      []PluginRoute          `json:"routes,omitempty"`
+	ClassKeys   []string               `json:"class_keys,omitempty"`
+	BrickKeys   []string               `json:"brick_keys,omitempty"`
+	Permissions []string               `json:"permissions,omitempty"`
+	// AnyPermissions: at least one of them is needed as well (empty =
+	// no such requirement).
+	AnyPermissions []string `json:"any_permissions,omitempty"`
+	// PermissionGroup and PermissionCatalog feed the roles editor.
+	PermissionGroup   string             `json:"-"`
+	PermissionCatalog []PluginPermission `json:"-"`
+	StudioModule      string             `json:"studio_module,omitempty"`
+	Handler           http.Handler       `json:"-"`
 	// IntegrationJS, when set, is served by the host itself at
 	// StudioModule (generated declarative module, tonkago
 	// IntegrationProvider) instead of delegating to the bundle
-	// handler — bundle code never supplies this text.
-	IntegrationJS string `json:"-"`
+	// handler — bundle code never supplies this text. It receives the
+	// caller's rights, so declarations behind a permission the user
+	// lacks are never delivered.
+	IntegrationJS func(core.UserAccess) string `json:"-"`
 	// RichTextEndpoints are the declared WYSIWYG action endpoints
 	// (relative to the plugin prefix). Their JSON "text" answer is
 	// sanitized by the host before it reaches the studio editor.
 	RichTextEndpoints []string `json:"-"`
+}
+
+// Allows reports whether a user may open the plugin area: every key
+// of Permissions and at least one of AnyPermissions (admins always).
+func (p PluginRegistration) Allows(access core.UserAccess) bool {
+	return access.HasAllPermissions(p.Permissions) && access.HasAnyPermission(p.AnyPermissions)
+}
+
+// PermissionKeys lists every permission key the plugin declares
+// (requirements and catalog), for the role editor and its validation.
+func (p PluginRegistration) PermissionKeys() []string {
+	keys := make([]string, 0, len(p.Permissions)+len(p.AnyPermissions)+len(p.PermissionCatalog))
+	keys = append(keys, p.Permissions...)
+	keys = append(keys, p.AnyPermissions...)
+	for _, entry := range p.PermissionCatalog {
+		keys = append(keys, entry.Key)
+	}
+	return keys
+}
+
+// visibleNavigation drops the entries whose permission the user lacks.
+func (p PluginRegistration) visibleNavigation(access core.UserAccess) []PluginNavigationItem {
+	items := make([]PluginNavigationItem, 0, len(p.Navigation))
+	for _, item := range p.Navigation {
+		if !access.HasPermissionExpr(item.Permission) {
+			continue
+		}
+		items = append(items, item)
+	}
+	return items
 }
 
 // Session keys used by the handlers.
@@ -107,7 +157,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
-			if len(plugin.Permissions) > 0 && !access.HasAllPermissions(plugin.Permissions) {
+			if !plugin.Allows(access) {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
@@ -118,10 +168,10 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 			// the host behind the same guard (session + stamp +
 			// CSRF for writes + manifest permissions), never by
 			// bundle handler code.
-			if plugin.IntegrationJS != "" && plugin.StudioModule != "" && r.URL.Path == prefix+plugin.StudioModule {
+			if plugin.IntegrationJS != nil && plugin.StudioModule != "" && r.URL.Path == prefix+plugin.StudioModule {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 				w.Header().Set("Cache-Control", "no-store")
-				_, _ = w.Write([]byte(plugin.IntegrationJS))
+				_, _ = w.Write([]byte(plugin.IntegrationJS(access)))
 				return
 			}
 			// The bundle reads the caller through host.AccessFromRequest:

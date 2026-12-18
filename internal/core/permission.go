@@ -146,6 +146,42 @@ func (u UserAccess) HasAllPermissions(permissions []string) bool {
 	return true
 }
 
+// HasAnyPermission reports whether at least one listed global
+// permission is granted (empty list means no restriction; admins pass
+// always).
+func (u UserAccess) HasAnyPermission(permissions []string) bool {
+	if len(permissions) == 0 || u.IsAdmin {
+		return true
+	}
+	for _, permission := range permissions {
+		if u.HasPermission(permission) {
+			return true
+		}
+	}
+	return false
+}
+
+// HasPermissionExpr checks a permission expression of a bundle
+// declaration: one key, or alternatives separated by "|" of which one
+// suffices (e.g. "ai.images|ai.manage"). Empty means no restriction.
+func (u UserAccess) HasPermissionExpr(expr string) bool {
+	return PermissionExprAllows(expr, u.HasPermission)
+}
+
+// PermissionExprAllows evaluates a permission expression (see
+// HasPermissionExpr) against a lookup.
+func PermissionExprAllows(expr string, has func(string) bool) bool {
+	if strings.TrimSpace(expr) == "" {
+		return true
+	}
+	for _, key := range strings.Split(expr, "|") {
+		if key = strings.TrimSpace(key); key != "" && has(key) {
+			return true
+		}
+	}
+	return false
+}
+
 // RightsFor returns the resolved rights for an element type and path.
 func (u UserAccess) RightsFor(elementType ElementType, path string) PathRights {
 	if u.IsAdmin {

@@ -108,7 +108,7 @@ func apiSaveRole(state *service.AppState, plugins ...PluginRegistration) http.Ha
 		}
 		extra := make([]string, 0, len(plugins))
 		for _, plugin := range plugins {
-			extra = append(extra, plugin.Permissions...)
+			extra = append(extra, plugin.PermissionKeys()...)
 		}
 		permissions, err := service.NormalizeRolePermissions(body.Permissions, extra...)
 		if err != nil {
@@ -271,7 +271,24 @@ func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistrati
 			known[entry.Key] = true
 		}
 		for _, plugin := range plugins {
-			for _, permission := range plugin.Permissions {
+			group := plugin.PermissionGroup
+			if group == "" {
+				group = plugin.Name
+			}
+			for _, entry := range plugin.PermissionCatalog {
+				if entry.Key == "" || known[entry.Key] {
+					continue
+				}
+				known[entry.Key] = true
+				label := entry.Label
+				if label == "" {
+					label = entry.Key
+				}
+				catalog = append(catalog, service.RolePermission{
+					Key: entry.Key, Label: label, Description: entry.Description, Group: group,
+				})
+			}
+			for _, permission := range append(append([]string(nil), plugin.Permissions...), plugin.AnyPermissions...) {
 				if known[permission] {
 					continue
 				}
@@ -279,6 +296,7 @@ func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistrati
 				catalog = append(catalog, service.RolePermission{
 					Key:   permission,
 					Label: "Plugin: " + plugin.Name,
+					Group: group,
 				})
 			}
 		}

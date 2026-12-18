@@ -951,7 +951,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	host := &bundleHost{
 		objects: objects, classes: classes, mails: state.Mails, documents: documents,
 		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: pool,
-		scheduler: scheduler, jobs: jobManager,
+		scheduler: scheduler, jobs: jobManager, users: userStore, roles: state.Roles,
 		projectFiles: &projectFiles{
 			themesDir: config.ThemesDir, bricksDir: config.BricksDir,
 			renderOptions: []render.Option{render.WithFuncs(templateFuncs)},
@@ -1053,19 +1053,21 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	webRouter := web.Router(state, themes)
 	pluginRegistrations := make([]admin.PluginRegistration, 0, len(bundles))
 	bundlePermissions := make(map[string][]string, len(bundles))
+	bundleAnyPermissions := make(map[string][]string, len(bundles))
 	var bundleWorkers []bundle.Worker
 	var headContributors []core.HeadContributor
 	var widgetSources []core.DashboardWidgetSource
 	for _, bundleImpl := range bundles {
 		manifest := bundleImpl.Manifest()
 		bundlePermissions[manifest.Key] = manifest.Permissions
+		bundleAnyPermissions[manifest.Key] = manifest.AnyPermissions
 		navigation := pluginNavigation(manifest.Navigation)
 		routes := make([]admin.PluginRoute, 0, len(manifest.Routes))
 		for _, route := range manifest.Routes {
 			routes = append(routes, admin.PluginRoute{Method: route.Method, Path: route.Path})
 		}
 		studioModule := manifest.StudioModule
-		integrationJS := ""
+		var integrationJS func(core.UserAccess) string
 		var richTextEndpoints []string
 		if provider, ok := bundleImpl.(IntegrationProvider); ok {
 			for _, action := range provider.Integration().WysiwygActions {
@@ -1082,16 +1084,22 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 				return fmt.Errorf("bundle %s integration: %w", manifest.Key, err)
 			}
 			studioModule = integrationModulePath
-			integrationJS = StudioModuleJS(manifest.Key, provider.Integration())
+			key, integration := manifest.Key, provider.Integration()
+			integrationJS = func(access core.UserAccess) string {
+				return StudioModuleJS(key, integration.ForUser(access.HasPermission))
+			}
 		}
 		pluginRegistrations = append(pluginRegistrations, admin.PluginRegistration{
 			Key: manifest.Key, Name: manifest.Name, Version: manifest.Version,
 			Description: manifest.Description, Navigation: navigation, Routes: routes,
 			ClassKeys: manifest.ClassKeys, BrickKeys: manifest.BrickKeys,
-			Permissions:   manifest.Permissions,
-			StudioModule:  studioModule,
-			IntegrationJS: integrationJS,
-			Handler:       bundleImpl.AdminHandler(),
+			Permissions:       manifest.Permissions,
+			AnyPermissions:    manifest.AnyPermissions,
+			PermissionGroup:   manifest.PermissionGroup,
+			PermissionCatalog: pluginPermissionCatalog(manifest.PermissionCatalog),
+			StudioModule:      studioModule,
+			IntegrationJS:     integrationJS,
+			Handler:           bundleImpl.AdminHandler(),
 
 			RichTextEndpoints: richTextEndpoints,
 		})
@@ -1127,6 +1135,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		}
 	}
 	state.BundlePermissions = bundlePermissions
+	state.BundleAnyPermissions = bundleAnyPermissions
 	state.HeadContributors = headContributors
 	state.Dashboard.SetWidgetSources(widgetSources)
 	adminRouter := admin.Router(state, themes, pluginRegistrations...)

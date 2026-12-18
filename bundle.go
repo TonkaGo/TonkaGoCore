@@ -25,6 +25,19 @@ type BundleNavigationItem struct {
 	// "seo") instead of the "Extensions" group. An unknown group falls
 	// back to Extensions.
 	Group string `json:"group,omitempty"`
+	// Permission hides the entry from users without this global
+	// permission (the bundle endpoint behind it checks it again).
+	// Alternatives are separated by "|": "ai.images|ai.manage".
+	Permission string `json:"permission,omitempty"`
+}
+
+// BundlePermission is one entry of a bundle's permission catalog: the
+// roles editor shows it with label and description in the bundle's
+// permission group.
+type BundlePermission struct {
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
 }
 
 func pluginNavigation(items []BundleNavigationItem) []admin.PluginNavigationItem {
@@ -33,9 +46,18 @@ func pluginNavigation(items []BundleNavigationItem) []admin.PluginNavigationItem
 		navigation = append(navigation, admin.PluginNavigationItem{
 			Key: item.Key, Label: item.Label, Icon: item.Icon,
 			Parent: item.Parent, Route: item.Route, Sidebar: item.Sidebar, Group: item.Group,
+			Permission: item.Permission,
 		})
 	}
 	return navigation
+}
+
+func pluginPermissionCatalog(entries []BundlePermission) []admin.PluginPermission {
+	catalog := make([]admin.PluginPermission, 0, len(entries))
+	for _, entry := range entries {
+		catalog = append(catalog, admin.PluginPermission{Key: entry.Key, Label: entry.Label, Description: entry.Description})
+	}
+	return catalog
 }
 
 // BundleRoute describes an HTTP route supplied by a bundle.
@@ -58,6 +80,18 @@ type BundleManifest struct {
 	// "newsletters.manage") a studio user needs for the plugin area.
 	// Empty means any logged-in user may open it.
 	Permissions []string `json:"permissions,omitempty"`
+	// AnyPermissions opens the plugin area to users holding at least
+	// one of these keys (in addition to all of Permissions). Bundles
+	// with fine-grained rights list them here and check the specific
+	// right in each endpoint themselves.
+	AnyPermissions []string `json:"any_permissions,omitempty"`
+	// PermissionGroup is the heading of the bundle's rights in the
+	// roles editor (e.g. "KI"); empty uses the bundle name.
+	PermissionGroup string `json:"permission_group,omitempty"`
+	// PermissionCatalog describes the bundle's permission keys for the
+	// roles editor. Keys listed here (and in Permissions or
+	// AnyPermissions) are accepted when saving a role.
+	PermissionCatalog []BundlePermission `json:"permission_catalog,omitempty"`
 	// StudioModule is the path of the bundle's native studio module JS
 	// (relative to the plugin prefix, e.g. "/studio-module.js"); the
 	// studio imports it at startup and runs init(sdk) (ARCHITECTURE.md
