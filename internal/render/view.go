@@ -63,6 +63,7 @@ type DocumentView struct {
 	requestPath          string
 	requestQuery         url.Values
 	brickForm            *BrickFormState
+	themeCSS, themeJS    []string
 	routeBuilder         func(name string, values map[string]string) (string, error)
 	routeName            string
 	quantityLookup       QuantityLookup

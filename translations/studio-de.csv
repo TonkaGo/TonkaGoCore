@@ -1887,4 +1887,22 @@ studio;documents.ai_builder_busy;KI arbeitet …
 studio;documents.ai_builder_working;Bereich {area} wird gestaltet …
 studio;documents.ai_builder_unsaved;Die Seite konnte vor dem KI-Lauf nicht gespeichert werden.
 studio;documents.ai_builder_draft_hint;Ergebnisse sind Entwürfe: prüfen, anpassen, dann veröffentlichen.
+studio;documents.ai_theme_working;KI entwirft und prüft den Vorschlag …
+studio;documents.ai_theme_applying;Wird übernommen …
+studio;documents.ai_theme_undoing;Wird rückgängig gemacht …
+studio;documents.ai_theme_discarding;Wird verworfen …
+studio;documents.ai_theme_empty;Beschreibe Layout, Template, CSS/JS oder einen neuen Brick. Du bekommst einen geprüften Vorschlag.
+studio;documents.ai_theme_hint;Nur Theme-Dateien. Jeder Vorschlag wird auf Sicherheit geprüft und ändert erst nach „Übernehmen“ etwas.
+studio;documents.ai_theme_status_pending;Vorschlag – noch nichts geändert
+studio;documents.ai_theme_status_applied;Übernommen
+studio;documents.ai_theme_status_discarded;Verworfen
+studio;documents.ai_theme_status_undone;Rückgängig gemacht
+studio;documents.ai_theme_review_ok;Sicherheitsprüfung bestanden
+studio;documents.ai_theme_review_blocked;Gesperrt: Sicherheitsprüfung nicht bestanden
+studio;documents.ai_theme_new;Neu
+studio;documents.ai_theme_changed;Geändert
+studio;documents.ai_theme_deleted;Gelöscht
+studio;documents.ai_theme_discard;Verwerfen
+studio;documents.ai_theme_apply;Übernehmen
+studio;documents.ai_theme_undo;Rückgängig
 studio;documents.ai_builder_request;Auftrag

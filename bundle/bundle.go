@@ -280,6 +280,40 @@ type Host interface {
 	Jobs() []jobs.Job
 }
 
+// ProjectFile is one theme file of the project (path relative to the
+// project, e.g. "templates/site/documents/angebot.html").
+type ProjectFile struct {
+	Path     string
+	Size     int64
+	Modified time.Time
+}
+
+// ProjectFileChange writes (Content) or removes (Delete) one theme file.
+type ProjectFileChange struct {
+	Path    string
+	Content string
+	Delete  bool
+}
+
+// ProjectFilesHost is implemented by the core host (type-assert the
+// Host): rights-checked access to the project's theme files. Only
+// these paths exist for it:
+//
+//	templates/site/layout.html
+//	templates/site/documents/<name>.html
+//	templates/site/assets/<name>.css|js   (theme.css/theme.js load on every page)
+//	bricks/<key>/brick.json|render.html|<name>.css|<name>.js
+//
+// Go code, configuration, core, studio and bundle files are out of
+// reach. ApplyProjectFiles checks every change first (templates parse,
+// bricks load), writes all or nothing and reloads templates and
+// bricks. It needs the permission "theme.files" (admins have it).
+type ProjectFilesHost interface {
+	ProjectFiles(ctx context.Context, access Access) ([]ProjectFile, error)
+	ReadProjectFile(ctx context.Context, access Access, path string) (content string, exists bool, err error)
+	ApplyProjectFiles(ctx context.Context, access Access, changes []ProjectFileChange) error
+}
+
 // DB is the query surface for a bundle's own tables (pgx semantics).
 type DB interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)

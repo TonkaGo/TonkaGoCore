@@ -34,6 +34,8 @@ type bundleHost struct {
 	pool      *pgxpool.Pool
 	scheduler *jobs.Scheduler
 	jobs      *jobs.Manager
+	// projectFiles backs bundle.ProjectFilesHost (theme files).
+	projectFiles *projectFiles
 }
 
 // forBundle returns the host copy bound to one bundle key.

@@ -2,6 +2,9 @@ package render
 
 import (
 	"html/template"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -13,6 +16,39 @@ type LayoutAssetLookup func(entry string) (css []string, js string)
 // SetLayoutAssets wires the layout asset lookup (site renderer).
 func (v *DocumentView) SetLayoutAssets(fn LayoutAssetLookup) {
 	v.layoutAssets = fn
+}
+
+// ThemeAssetPrefix is the URL prefix of the theme's own CSS/JS files
+// (TONKAGO_THEMES_DIR/site/assets/).
+const ThemeAssetPrefix = "/theme-assets/"
+
+// ThemeAssets returns the theme stylesheet and script that load on every
+// page after the frontend build (site/assets/theme.css and theme.js),
+// versioned by modification time. Missing files are left out.
+func ThemeAssets(themesDir string) (css, js []string) {
+	if themesDir == "" {
+		return nil, nil
+	}
+	url := func(name string) string {
+		info, err := os.Stat(filepath.Join(themesDir, "site", "assets", name))
+		if err != nil || !info.Mode().IsRegular() {
+			return ""
+		}
+		return ThemeAssetPrefix + name + "?v=" + strconv.FormatInt(info.ModTime().Unix(), 36)
+	}
+	if u := url("theme.css"); u != "" {
+		css = append(css, u)
+	}
+	if u := url("theme.js"); u != "" {
+		js = append(js, u)
+	}
+	return css, js
+}
+
+// SetThemeAssets adds the theme's own stylesheets and scripts (see
+// ThemeAssets) after the frontend build in LayoutStyles/LayoutScripts.
+func (v *DocumentView) SetThemeAssets(css, js []string) {
+	v.themeCSS, v.themeJS = css, js
 }
 
 // LayoutStyles renders the <link> tags of one build entry for the <head>
@@ -45,6 +81,9 @@ func (v *DocumentView) LayoutStyles(entry string, options ...string) template.HT
 		for _, url := range css {
 			link(url)
 		}
+	}
+	for _, url := range v.themeCSS {
+		link(url)
 	}
 	return template.HTML(b.String())
 }
@@ -108,6 +147,9 @@ func (v *DocumentView) LayoutScripts(entry string) template.HTML {
 		if _, js := v.layoutAssets(entry); js != "" {
 			b.WriteString(`<script type="module" src="` + template.HTMLEscapeString(js) + `"></script>`)
 		}
+	}
+	for _, url := range v.themeJS {
+		b.WriteString(`<script defer src="` + template.HTMLEscapeString(url) + `"></script>`)
 	}
 	for _, url := range v.BrickScripts() {
 		b.WriteString(`<script defer src="` + template.HTMLEscapeString(url) + `"></script>`)

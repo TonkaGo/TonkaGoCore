@@ -58,6 +58,15 @@ Antwort: `{message, changed}`. Bei `changed: true` lädt das Studio die Seite ne
 Bereich für Bereich im Editor. Das Bundle schreibt nur über `Host.SaveDocumentEditables` (Entwurf,
 mit Rechten, Sanitizing und Version wie ein Studio-Speichern), nie direkt in Core-Tabellen oder Dateien.
 
+`Mode: "page"` sendet einen Auftrag für die ganze Seite (ohne Bereichsschleife und ohne Speichern
+vorher). Die Antwort darf einen Vorschlag enthalten:
+`{message, changed, proposal: {id, status, blocked, review: {ok, findings}, files: [{path, change, added, removed, diff}]}}`.
+Das Studio zeigt die Dateien mit Diff, das Prüfergebnis und die Knöpfe Übernehmen/Verwerfen,
+nach dem Übernehmen „Rückgängig“. Diese Knöpfe senden `{id, action: "apply"|"discard"|"undo", proposal}`
+an denselben Endpoint. `Permission` blendet das Panel für Benutzer ohne dieses globale Recht aus
+(der Endpoint prüft selbst). Beispiel: „Theme & Bricks mit KI“ im KI-Bundle, das über
+`bundle.ProjectFilesHost` nur Theme-Dateien schreibt (siehe docs/bundles.md).
+
 Wer volles Custom-React braucht (eigene Formulare, Diagramme),
 liefert zusätzlich ein handgeschriebenes natives Studio-Modul
 (`BundleManifest.StudioModule`, SDK `registerTab` usw.) — ein

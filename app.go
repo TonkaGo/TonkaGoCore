@@ -952,6 +952,20 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		objects: objects, classes: classes, mails: state.Mails, documents: documents,
 		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: pool,
 		scheduler: scheduler, jobs: jobManager,
+		projectFiles: &projectFiles{
+			themesDir: config.ThemesDir, bricksDir: config.BricksDir,
+			renderOptions: []render.Option{render.WithFuncs(templateFuncs)},
+			reload: func() error {
+				themes.Reload()
+				if _, err := themes.Default(); err != nil {
+					return err
+				}
+				if state.Bricks == nil {
+					return nil
+				}
+				return state.Bricks.Reload(config.BricksDir)
+			},
+		},
 	}
 	for _, bundleImpl := range bundles {
 		if aware, ok := bundleImpl.(bundle.HostAware); ok {

@@ -540,6 +540,10 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 	if themeKey, err := state.Documents.SiteKey(ctx, document.SiteID); err == nil {
 		view.SetLayoutAssets(layoutAssetsFor(state, themeKey))
 	}
+	// Theme CSS shows in the studio preview; theme JS runs only on the
+	// public site, never inside the studio.
+	themeCSS, _ := render.ThemeAssets(state.Config.ThemesDir)
+	view.SetThemeAssets(themeCSS, nil)
 	view.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 	view.SetSnippetResolver(snippetResolverFor(state, templates, access))
 	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))

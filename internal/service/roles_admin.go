@@ -29,7 +29,14 @@ var rolePermissionCatalog = []RolePermission{
 	{PermissionSettingsManage, "Systemeinstellungen verwalten"},
 	{PermissionNewslettersManage, "Newsletter verwalten"},
 	{PermissionObjectsAdminMode, "Gesperrte Objektfelder im Admin-Modus ändern"},
+	{PermissionThemeFiles, "Theme-Dateien bearbeiten (Templates, Layout, Theme-CSS/JS, Bricks)"},
 }
+
+// PermissionThemeFiles lets a user (or a bundle acting for the user,
+// e.g. the AI theme assistant) write the project's theme files through
+// bundle.ProjectFilesHost: page templates, the layout, theme CSS/JS and
+// bricks. Never Go code, configuration, core or studio files.
+const PermissionThemeFiles = "theme.files"
 
 // RolePermissionCatalog returns the known permissions (order stable).
 func RolePermissionCatalog() []RolePermission {

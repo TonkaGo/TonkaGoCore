@@ -1838,4 +1838,22 @@ studio;documents.ai_builder_busy;L’IA travaille …
 studio;documents.ai_builder_working;Création de la zone {area} …
 studio;documents.ai_builder_unsaved;La page n’a pas pu être enregistrée avant l’exécution de l’IA.
 studio;documents.ai_builder_draft_hint;Les résultats sont des brouillons : vérifier, ajuster, publier.
+studio;documents.ai_theme_working;L'IA prépare et vérifie la proposition …
+studio;documents.ai_theme_applying;Application …
+studio;documents.ai_theme_undoing;Annulation …
+studio;documents.ai_theme_discarding;Rejet …
+studio;documents.ai_theme_empty;Décrivez une mise en page, un template, du CSS/JS ou une nouvelle brique. Vous recevez une proposition vérifiée.
+studio;documents.ai_theme_hint;Fichiers du thème uniquement. Chaque proposition est vérifiée et ne modifie rien avant « Appliquer ».
+studio;documents.ai_theme_status_pending;Proposition – rien n'est encore modifié
+studio;documents.ai_theme_status_applied;Appliquée
+studio;documents.ai_theme_status_discarded;Rejetée
+studio;documents.ai_theme_status_undone;Annulée
+studio;documents.ai_theme_review_ok;Contrôle de sécurité réussi
+studio;documents.ai_theme_review_blocked;Bloquée : contrôle de sécurité échoué
+studio;documents.ai_theme_new;Nouveau
+studio;documents.ai_theme_changed;Modifié
+studio;documents.ai_theme_deleted;Supprimé
+studio;documents.ai_theme_discard;Rejeter
+studio;documents.ai_theme_apply;Appliquer
+studio;documents.ai_theme_undo;Annuler
 studio;documents.ai_builder_request;Demande
