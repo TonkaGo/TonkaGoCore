@@ -4,6 +4,7 @@ FROM oven/bun:1 AS studio-build
 WORKDIR /app/studio
 COPY studio/package.json studio/bun.lock ./
 COPY openapi /app/openapi
+COPY translations /app/translations
 RUN bun install --frozen-lockfile
 COPY studio/ ./
 RUN bun run codegen && bun run build

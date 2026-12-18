@@ -45,6 +45,6 @@ Passwörter werden **nie** als Argument gelesen, sondern aus der
 Umgebungsvariable `TONKAGO_USER_PASSWORD`:
 
 ```bash
-TONKAGO_USER_PASSWORD='…' docker exec -i tonkago-demo-tonkago-1 \
+TONKAGO_USER_PASSWORD='…' docker exec -e TONKAGO_USER_PASSWORD tonkago-demo-tonkago-1 \
   /app/tonkago user create max max@example.com "Max Mustermann" --admin
 ```
