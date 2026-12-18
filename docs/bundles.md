@@ -521,6 +521,7 @@ nur von derselben Origin, nur mit Umschlag. Aktionen:
 | `ping` | – | `{ version: 1 }` |
 | `session` | – | `{user_id, username, display_name, is_admin, perspective, permissions: []}` — das CSRF-Token wird nie über die Bridge übergeben |
 | `toast` | `{message, kind?: "info"\|"success"\|"error"}` | zeigt einen Toast in der Studio-Shell |
+| `confirm` | `{message, title?, confirm_label?, danger?}` | fragt im Studio-Dialog nach und liefert `true`/`false`; `window.confirm` ist im Plugin-iframe gesperrt (ohne Zeitlimit aufrufen) |
 | `refresh` | – | aktualisiert die Bäume (dasselbe Signal wie der SSE-Hub) |
 | `open` | `{kind: "document"\|"asset"\|"object", id}` | öffnet das Element als Workspace-Tab |
 | `select` | `{kinds?: [...]}` | öffnet den Element-Selector und liefert `{kind, id, path}` oder `null` |
