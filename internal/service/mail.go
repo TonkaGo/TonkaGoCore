@@ -52,6 +52,14 @@ type MailService struct {
 	renderer      EmailRenderer
 	documents     EmailDocumentLookup
 	debugRedirect DebugRedirectProvider
+	// events writes mail.sent / mail.failed to the event bus (optional).
+	events func(ctx context.Context, name string, data map[string]any)
+}
+
+// SetEvents wires the event bus (mail.sent, mail.failed; recipient
+// count only, no addresses).
+func (s *MailService) SetEvents(emit func(ctx context.Context, name string, data map[string]any)) {
+	s.events = emit
 }
 
 // DebugRedirectProvider resolves the effective debug recipients and
@@ -383,6 +391,18 @@ func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, me
 		entry.Error = err.Error()
 	}
 	inserted, logErr := s.logs.Insert(ctx, entry)
+	if s.events != nil {
+		name := "mail.sent"
+		if entry.Status != "sent" {
+			name = "mail.failed"
+		}
+		subject := entry.Subject
+		if runes := []rune(subject); len(runes) > 200 {
+			subject = string(runes[:200])
+		}
+		s.events(ctx, name, map[string]any{"document_id": documentID, "subject": subject,
+			"recipients": len(entry.Recipients), "status": entry.Status, "system": system})
+	}
 	if logErr != nil {
 		if err == nil {
 			return inserted, &mail.DeliveryUnknown{Err: fmt.Errorf("message accepted but email log failed: %w", logErr)}

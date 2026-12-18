@@ -332,6 +332,20 @@ studio;emaillog.none_yet;No deliveries yet.
 studio;emaillog.recipient;Recipient
 studio;emaillog.sent;Sent
 studio;emaillog.title;E-mail log
+studio;eventlog.title;Event log
+studio;eventlog.time;Time
+studio;eventlog.event;Event
+studio;eventlog.element;Element
+studio;eventlog.source;Source
+studio;eventlog.user;User
+studio;eventlog.data;Data
+studio;eventlog.origin;Origin
+studio;eventlog.filter;Filter events
+studio;eventlog.filter_placeholder;Event name, e.g. document.* (Enter)
+studio;eventlog.load_more;Load more
+studio;eventlog.subscribers;Subscribers
+studio;eventlog.pending;{count} pending
+studio;eventlog.none_yet;No events yet.
 studio;errors.log_clear;Clear log
 studio;errors.log_empty;No errors in this session yet.
 studio;errors.log_hint;Errors stay here for this studio session so they can be re-read after the toast disappears.

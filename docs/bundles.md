@@ -82,6 +82,8 @@ reicht aber den **vollen Request-Pfad** durch
 |---|---|
 | `bundle.HostAware` | `BindHost(bundle.Host)` einmalig vor dem ersten Handler-Aufruf |
 | `tonkago.HookProvider` | Lifecycle-Hooks (`Hooks() []tonkago.HookRegistration`) |
+| `tonkago.EventSubscriber` | Event-Bus-Abos (`EventSubscriptions() []tonkago.EventSubscription`; dauerhaft, in Reihenfolge, mit Wiederholung; docs/events.md) |
+| `bundle.EventHost` (am Host) | Eigene Events senden (`EmitEvent(ctx, "shop.order.paid", data)`) |
 | `tonkago.FieldTypeProvider` | Eigene Objekt-Feldtypen (`FieldTypes() []tonkago.FieldTypeSpec`) |
 | `bundle.WorkerProvider` | Hintergrund-Worker (`Start(ctx)`/`Stop(ctx)`; Start mit Server-Kontext, Stop beim Shutdown) |
 | `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session) |
@@ -212,6 +214,10 @@ Für externe Bildbearbeitung, z. B. KI-Bildbearbeitung über `Integration.ImageT
   - Hooks (`asset × save`) und Studio-Events laufen wie bei einer Bearbeitung im Editor.
 
 ## Lebenszyklus-Hooks
+
+After-Events landen zusätzlich im Event-Bus (`event_log`, docs/events.md). Wer nur reagieren will,
+abonniert besser dort: Die Zustellung ist dauerhaft und wird wiederholt, Observe-Hooks dagegen sind
+best-effort.
 
 Events sind `Kind × Action` (document/object/asset ×
 create/save/publish/unpublish/delete/move/rename). `Before`-Hooks

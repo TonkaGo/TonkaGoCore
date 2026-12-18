@@ -111,6 +111,7 @@ func completeLogin(state *service.AppState, w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
+	emitSecurityEvent(state, r, "security.login", user.ID, map[string]any{"username": user.Username})
 	access, accessErr := state.Auth.Access(r.Context(), user.ID)
 	if accessErr != nil {
 		respondError(w, r, accessErr)

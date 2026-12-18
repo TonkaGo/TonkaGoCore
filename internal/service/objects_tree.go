@@ -40,7 +40,7 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 	renamed, err := s.objects.Rename(ctx, objectID, newKey, newPath, object.Path)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeObjectRenamed, Kind: events.KindObject, ID: objectID})
-		runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionRename, objectID, renamed.Path, access.UserID)
+		runHookAfterData(s.hooks, ctx, core.ElementKindObject, hooks.ActionRename, objectID, renamed.Path, access.UserID, movedData(object.Path, renamed.Path))
 	}
 	return renamed, err
 }
@@ -224,7 +224,7 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 		return core.Object{}, core.ErrNotFound
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectMoved, Kind: events.KindObject, ID: objectID})
-	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionMove, objectID, moved.Path, access.UserID)
+	runHookAfterData(s.hooks, ctx, core.ElementKindObject, hooks.ActionMove, objectID, moved.Path, access.UserID, movedData(object.Path, moved.Path))
 	return *moved, nil
 }
 

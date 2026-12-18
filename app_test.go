@@ -186,7 +186,7 @@ func TestServeSmoke(t *testing.T) {
 	defer cancel()
 
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, nil, nil, nil, nil, nil) }()
+	go func() { done <- serve(ctx, nil, nil, nil, nil, nil, nil) }()
 
 	client := &http.Client{Timeout: 2 * time.Second}
 	baseURL := "http://" + bindAddr

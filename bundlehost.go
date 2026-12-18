@@ -13,6 +13,7 @@ import (
 	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/bundleaccess"
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/eventbus"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
@@ -24,6 +25,8 @@ import (
 // (ARCHITECTURE.md §Erweiterbarkeit). Each bundle gets its own copy
 // (forBundle) so system writes are logged with the bundle key.
 type bundleHost struct {
+	// bus is the event bus (bundle.EventHost); nil disables EmitEvent.
+	bus       *eventbus.Bus
 	key       string
 	objects   *service.ObjectService
 	classes   *service.ClassService

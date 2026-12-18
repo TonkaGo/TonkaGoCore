@@ -167,6 +167,12 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	// Previous field values for the change list of the event log
+	// (best effort: without them the event carries no change list).
+	var previous map[string]any
+	if s.hooks != nil {
+		previous, _ = s.storedObjectData(ctx, object)
+	}
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -176,7 +182,11 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 		return core.ObjectVersionResult{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
-	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID)
+	var changes map[string]any
+	if previous != nil {
+		changes = changedData(previous, data)
+	}
+	runHookAfterData(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID, changes)
 	return result, nil
 }
 

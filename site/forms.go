@@ -316,6 +316,9 @@ func (c *FormContext) process(definition *form.Definition, submission *form.Subm
 			return nil, err
 		}
 	}
+	// Event bus: automations and subscribers react to the submission
+	// (field values stay in the stored object, not in the event).
+	EmitHostEvent(c, "form.submitted", map[string]any{"form": definition.Name(), "object_id": submission.ObjectID, "path": c.Path})
 	if flow := definition.FlowSettings(); flow != nil {
 		switch {
 		case flow.Finish:

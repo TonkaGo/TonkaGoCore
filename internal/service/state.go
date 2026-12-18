@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+
 	"github.com/alexedwards/scs/v2"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/cache"
 	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/tonkago/tonkago/internal/eventbus"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/search"
@@ -59,6 +62,11 @@ type AppState struct {
 	// Events fans element and job events out to the studio (SSE); nil
 	// in tests without a hub.
 	Events *events.Hub
+	// EventBus is the durable event bus (outbox event_log); nil-safe.
+	EventBus *eventbus.Bus
+	// SiteEvents lets page controllers and public handlers emit bus
+	// events (site.Context.Emit); nil disables them.
+	SiteEvents func(ctx context.Context, name string, internal bool, data map[string]any) error
 	// Cache holds the shared cache (memory or Redis); nil disables the
 	// SSR output cache.
 	Cache cache.Cache

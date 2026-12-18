@@ -100,6 +100,12 @@ func apiLogin(state *service.AppState) http.HandlerFunc {
 		}
 		user, err := state.Auth.LoginWithSource(r.Context(), clientIP, request.Username, request.Password)
 		if err != nil {
+			if errors.Is(err, service.ErrInvalidCredentials) || errors.Is(err, service.ErrInactiveUser) || errors.As(err, new(*service.RateLockedError)) {
+				emitSecurityEvent(state, r, "security.login_failed", 0, map[string]any{
+					"username": clipText(request.Username, 100), "ip": clientIP,
+					"locked": errors.As(err, new(*service.RateLockedError)),
+				})
+			}
 			respondError(w, r, err)
 			return
 		}
@@ -255,6 +261,7 @@ func apiChangeOwnPassword(state *service.AppState) http.HandlerFunc {
 		}
 		if err := state.Auth.ChangeOwnPassword(r.Context(), userID, request.CurrentPassword, request.NewPassword); err != nil {
 			if errors.Is(err, service.ErrInvalidCredentials) || errors.As(err, new(*service.RateLockedError)) {
+				emitSecurityEvent(state, r, "security.password_change_failed", userID, nil)
 				writeAPIError(w, http.StatusBadRequest, "invalid_credentials", "Ungültige Zugangsdaten.", nil)
 				return
 			}

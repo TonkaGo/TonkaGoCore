@@ -64,6 +64,15 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		editablesMap[editables[i].Name] = decoded
 	}
 
+	// Previous editables for the change list of the event log (draft,
+	// else live; best effort).
+	var previous []core.DocumentEditable
+	if s.hooks != nil {
+		previous, _ = s.documents.ListEditablesDraft(ctx, id)
+		if len(previous) == 0 {
+			previous, _ = s.documents.ListEditablesLive(ctx, id)
+		}
+	}
 	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
 		return 0, err
 	}
@@ -96,7 +105,8 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 	if _, err := s.versions.DeleteDraftBefore(ctx, core.ElementDocument, id, userID, result.CreatedAt); err != nil {
 		return 0, err
 	}
-	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID)
+	runHookAfterData(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID,
+		changedData(editableValues(previous), editableValues(editables)))
 	return result.Number, nil
 }
 
