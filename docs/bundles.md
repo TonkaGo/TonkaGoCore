@@ -89,6 +89,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 | `bundle.ProjectFilesHost` | kein Provider, sondern eine Host-Erweiterung: Theme-Dateien lesen und schreiben (siehe Host-API) |
 | `bundle.ImageAssetHost` | Host-Erweiterung: Bild-Assets für externe Bearbeitung lesen und als neue Version speichern (siehe Host-API) |
+| `bundle.DocumentSettingsHost` | Host-Erweiterung: einzelne Dokumenteinstellungen ändern (`PatchDocumentSettings`: SEO-Titel, SEO-Beschreibung, Navigationsname und -titel); alle anderen Einstellungen bleiben. Nötig sind das Speichern-Recht und bei veröffentlichten Seiten das Veröffentlichen-Recht |
 | `bundle.DirectoryHost` | Host-Erweiterung: Benutzer und Rollen auflisten (nur Admin-Zugriff, ohne E-Mail) und die Rollen-IDs des eigenen Benutzers, z. B. für Limits pro Person oder Rolle |
 | `bundle.BrickControllerProvider` | Go-Logik pro Brick-Typ (`BrickControllers() map[string]site.BrickController`): `Action` vor dem Template, `Submit` für das Formular im Brick (siehe `docs/controllers.md`, Brick-Controller). Zwei Bundles mit demselben Key brechen den Start ab; `tonkago.WithBrickController` im Projekt überschreibt |
 | `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |

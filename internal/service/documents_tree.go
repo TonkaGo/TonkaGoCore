@@ -114,6 +114,10 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	if err := s.validateControllerKey(ctx, document.SiteID, document.Type, settings.Controller); err != nil {
 		return core.Document{}, err
 	}
+	// The translation group is managed by LinkTranslation only: a
+	// settings save keeps it (the query writes the column, so an absent
+	// value would unlink the language versions).
+	settings.TranslationGroupID = document.TranslationGroupID
 	if settings.StaticLifetimeMinutes < 0 {
 		return core.Document{}, fmt.Errorf("%w: statische Lebensdauer darf nicht negativ sein", core.ErrInvalid)
 	}

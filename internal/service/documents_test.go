@@ -580,3 +580,38 @@ func TestDocumentGridSearchTypeAndPagination(t *testing.T) {
 		t.Fatalf("grid denied = %v, want ErrForbidden", err)
 	}
 }
+
+// A settings save must keep the translation group: the query writes the
+// column, and the editor payload does not carry it.
+func TestUpdateSettingsKeepsTranslationGroup(t *testing.T) {
+	db := dbtest.New(t)
+	ctx := t.Context()
+	languages := service.NewLanguageService(store.NewLanguages(db.Queries()))
+	if _, err := languages.Create(ctx, adminAccess(), core.Language{Code: "en", Name: "English", Active: true}); err != nil {
+		t.Fatalf("create language: %v", err)
+	}
+	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
+	sites, err := documents.ListSites(ctx)
+	if err != nil || len(sites) == 0 {
+		t.Fatalf("list sites: %v", err)
+	}
+	german := mustDocument(t, documents, sites[0].ID, 0, nil, "ueber-uns", core.DocumentTypeDocument)
+	english, err := documents.Create(ctx, adminAccess(), 0, core.NewDocument{SiteID: sites[0].ID, Key: "about-us", Type: core.DocumentTypeDocument, Language: "en"})
+	if err != nil {
+		t.Fatalf("create english: %v", err)
+	}
+	if err := documents.LinkTranslation(ctx, adminAccess(), german.ID, english.ID); err != nil {
+		t.Fatalf("link translation: %v", err)
+	}
+	linked, err := documents.Get(ctx, adminAccess(), german.ID)
+	if err != nil || linked == nil || linked.TranslationGroupID == nil {
+		t.Fatalf("translation group not set: %+v (%v)", linked, err)
+	}
+	updated, err := documents.UpdateSettings(ctx, adminAccess(), german.ID, core.Document{Language: "de", SeoTitle: "Über uns"})
+	if err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+	if updated.TranslationGroupID == nil || *updated.TranslationGroupID != *linked.TranslationGroupID {
+		t.Fatalf("settings save dropped the translation group: %v", updated.TranslationGroupID)
+	}
+}
