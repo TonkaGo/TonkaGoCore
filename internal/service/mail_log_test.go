@@ -79,7 +79,7 @@ func TestDocumentAddressesAreDefaults(t *testing.T) {
 	if _, err := page.Send(ctx, site.EmailMessage{DocumentID: 1, Recipients: []string{"visitor@example.test"}, Cc: []string{"c2@example.test"}, Bcc: []string{"b2@example.test"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.SendDocument(ctx, core.UserAccess{IsAdmin: true}, 1, 1, "test@example.test"); err != nil {
+	if _, err := service.SendDocument(ctx, core.UserAccess{IsAdmin: true}, 1, 1, "test@example.test", nil); err != nil {
 		t.Fatal(err)
 	}
 	service.SetDebugRedirect(func(context.Context) ([]string, string, error) { return []string{"debug@example.test"}, "env", nil })

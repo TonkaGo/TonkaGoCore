@@ -891,13 +891,15 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 					return state.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
 				})
 				view.SetAssetFolderImages(func(ctx context.Context, id int64) ([]int64, error) {
-					return state.Assets.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
+					// Recipients can only load publicly referenced files;
+					// others must not appear in the mail either.
+					return state.Assets.PublicFolderImages(ctx, id)
 				})
 				view.SetAssetFolderAssets(func(ctx context.Context, id int64, recursive bool, kind string) ([]core.Asset, error) {
 					if state.Assets == nil {
 						return nil, fmt.Errorf("asset service unavailable")
 					}
-					return state.Assets.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
+					return state.Assets.PublicFolderAssets(ctx, id, recursive, kind)
 				})
 				rendered, err := templates.Render(document.Template, map[string]any{
 					"Subject":    document.EmailSubject,

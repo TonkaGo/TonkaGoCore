@@ -19,6 +19,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/core/htmlsan"
 	"github.com/tonkago/tonkago/internal/mail"
 	"github.com/tonkago/tonkago/internal/store"
 )
@@ -145,7 +146,10 @@ func (s *MailService) Enabled() bool {
 // (subject/from/to/cc/bcc/replyTo), body from the live editables, debug
 // redirect honored, attempt logged. testTo sends only to that address
 // (test send); without it the document recipients receive the mail.
-func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, userID int64, documentID int64, testTo string) (store.EmailLogEntry, error) {
+//
+// confirmed (optional) are the addresses the user agreed to; the send is
+// refused when the document has others by now.
+func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, userID int64, documentID int64, testTo string, confirmed *ConfirmedRecipients) (store.EmailLogEntry, error) {
 	document, err := s.documents.Get(ctx, access, documentID)
 	if err != nil {
 		return store.EmailLogEntry{}, err
@@ -171,7 +175,23 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 			return store.EmailLogEntry{}, fmt.Errorf("%w: maximal 5 Test-Empfänger", core.ErrInvalid)
 		}
 	}
+	if testTo == "" && confirmed != nil && !confirmed.match(*document) {
+		return store.EmailLogEntry{}, fmt.Errorf("%w: Die Empfänger wurden inzwischen geändert, bitte das Dokument neu laden und prüfen", core.ErrConflict)
+	}
 	return s.sendDocument(ctx, &userID, documentID, recipients, nil, false, mailExtras{test: testTo != ""})
+}
+
+// ConfirmedRecipients are the envelope addresses a user confirmed.
+type ConfirmedRecipients struct {
+	To  string `json:"to"`
+	Cc  string `json:"cc"`
+	Bcc string `json:"bcc"`
+}
+
+func (c ConfirmedRecipients) match(document core.Document) bool {
+	return slices.Equal(parseAddresses(c.To), parseAddresses(document.EmailTo)) &&
+		slices.Equal(parseAddresses(c.Cc), parseAddresses(document.EmailCc)) &&
+		slices.Equal(parseAddresses(c.Bcc), parseAddresses(document.EmailBcc))
 }
 
 // SendSystemDocument sends a published email document to explicitly selected
@@ -538,7 +558,8 @@ func (s *MailService) renderBodyWithEditables(ctx context.Context, document *cor
 			return "", fmt.Errorf("decode email editable %s: %w", editable.Name, err)
 		}
 		if strings.TrimSpace(payload.Text) != "" {
-			builder.WriteString(payload.Text)
+			// Rows of any type end up as HTML here.
+			builder.WriteString(htmlsan.Sanitize(payload.Text))
 			builder.WriteString("\n")
 		}
 	}

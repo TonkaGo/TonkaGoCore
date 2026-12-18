@@ -36,12 +36,16 @@ func apiSendEmail(state *service.AppState) http.HandlerFunc {
 		}
 		var request struct {
 			TestTo string `json:"test_to"`
+			// Recipients are the addresses the user confirmed; a
+			// document changed by someone else in the meantime is
+			// not sent.
+			Recipients *service.ConfirmedRecipients `json:"recipients"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
-		entry, err := state.Mails.SendDocument(r.Context(), access, userID, id, request.TestTo)
+		entry, err := state.Mails.SendDocument(r.Context(), access, userID, id, request.TestTo, request.Recipients)
 		if err != nil {
 			var unknown *mail.DeliveryUnknown
 			if errors.As(err, &unknown) {

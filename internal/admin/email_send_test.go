@@ -72,7 +72,7 @@ func TestEmailTemplateRenderFailureDoesNotSend(t *testing.T) {
 		func(context.Context, *core.Document, []core.DocumentEditable, string, map[string]any) (string, error) {
 			return "", renderErr
 		}, documents)
-	_, err := mails.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "")
+	_, err := mails.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "", nil)
 	if !errors.Is(err, renderErr) || len(sender.messages) != 0 {
 		t.Fatalf("send on render error = %v, messages = %d", err, len(sender.messages))
 	}
@@ -80,7 +80,7 @@ func TestEmailTemplateRenderFailureDoesNotSend(t *testing.T) {
 		func(context.Context, *core.Document, []core.DocumentEditable, string, map[string]any) (string, error) {
 			return `<a href="/_tonkago/document/7">Link</a>`, nil
 		}, documents)
-	_, err = mails.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "")
+	_, err = mails.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "", nil)
 	if !errors.Is(err, core.ErrInvalid) || len(sender.messages) != 0 {
 		t.Fatalf("send on relative link = %v, messages = %d", err, len(sender.messages))
 	}
@@ -109,7 +109,7 @@ func TestEmailTemplateSendsRenderedPublishedContent(t *testing.T) {
 				"Doc": render.NewDocumentView(ctx, rows, nil, types, func(id, _ string) string { return "/asset/" + id }, false, nil),
 			})
 		}, documents)
-	result, err := mails.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "")
+	result, err := mails.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "", nil)
 	if err != nil || result.Status != "sent" || len(sender.messages) != 1 || !strings.Contains(sender.messages[0].HTMLBody, "Hallo") {
 		t.Fatalf("send result = %v, error = %v, messages = %v", result.Status, err, sender.messages)
 	}
@@ -399,8 +399,18 @@ func TestAPIEmailSend(t *testing.T) {
 		t.Fatalf("publish = %d, %v", code, published)
 	}
 
+	// Someone else changed the recipients after the confirmation: no mail.
+	code, refused := apiRequest(t, handler, cookies, http.MethodPost, idPath+"/email/send", token, map[string]any{
+		"recipients": map[string]any{"to": "reader@example.com", "cc": "", "bcc": ""},
+	})
+	if code != http.StatusConflict {
+		t.Fatalf("stale recipients = %d, %v", code, refused)
+	}
+
 	// Send it.
-	code, sent := apiRequest(t, handler, cookies, http.MethodPost, idPath+"/email/send", token, map[string]any{})
+	code, sent := apiRequest(t, handler, cookies, http.MethodPost, idPath+"/email/send", token, map[string]any{
+		"recipients": map[string]any{"to": "reader@example.com,second@example.com", "cc": "", "bcc": ""},
+	})
 	if code != http.StatusOK {
 		t.Fatalf("send = %d, %v", code, sent)
 	}

@@ -48,7 +48,7 @@ func TestUnknownDeliverySurvivesLogFailure(t *testing.T) {
 	deliveryErr := &mail.DeliveryUnknown{Err: errors.New("connection lost")}
 	logErr := errors.New("log unavailable")
 	service := NewMailService(Config{SMTPHost: "fake"}, failingMailSender{deliveryErr}, failingEmailLog{err: logErr}, nil, mailTestDocument{})
-	_, err := service.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "")
+	_, err := service.SendDocument(context.Background(), core.UserAccess{IsAdmin: true}, 1, 1, "", nil)
 	if !errors.Is(err, deliveryErr) || !errors.Is(err, logErr) {
 		t.Fatalf("send error = %v", err)
 	}
