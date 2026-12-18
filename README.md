@@ -9,7 +9,7 @@ und Aufräumen, Benutzer/Rollen mit Rechten pro Pfad.
 
 - **Backend:** Go · chi · PostgreSQL (pgx + sqlc) · goose-Migrationen · scs-Sessions · Argon2id
 - **TonkaGo-Studio:** React 18 · TypeScript · Vite · SCSS · zustand · bun
-- **Lizenz:** MIT (Open Source)
+- **Lizenz:** Apache License 2.0 (siehe [LICENSE](LICENSE), Marke siehe [TRADEMARK.md](TRADEMARK.md))
 
 ---
 
