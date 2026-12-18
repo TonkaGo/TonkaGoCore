@@ -2,210 +2,163 @@
   <img src="docs/git_header.jpg" alt="TonkaGo CMS – flexibel, performant, in Go" width="480">
 </p>
 
-**TonkaGo** ist ein selbst gehostetes CMS in **Go** mit einem React-basierten
-**TonkaGo-Studio** (Admin-Oberfläche): Dokumente, Assets und Datenobjekte in
-einem Baum, frei definierbare Klassen, Versionierung mit Wiederherstellen
-und Aufräumen, Benutzer/Rollen mit Rechten pro Pfad.
+**TonkaGo** ist ein CMS in Go zum Selbsthosten. Redakteure bearbeiten Seiten
+direkt in der Vorschau, Entwickler bauen Templates, Datenmodelle und eigene Logik
+in einem einzigen Binary.
 
-- **Backend:** Go · chi · PostgreSQL (pgx + sqlc) · goose-Migrationen · scs-Sessions · Argon2id
-- **TonkaGo-Studio:** React 18 · TypeScript · Vite · SCSS · zustand · bun
-- **Lizenz:** Apache License 2.0 (siehe [LICENSE](LICENSE), Marke siehe [TRADEMARK.md](TRADEMARK.md))
+[Schnellstart](#schnellstart) · [Funktionen](#funktionen) ·
+[So sieht das aus](#so-sieht-das-aus) · [Dokumentation](docs/README.md) ·
+[Bundles](#bundles) · [Mitentwickeln](#mitentwickeln)
 
----
+![Seite im Studio bearbeiten](https://raw.githubusercontent.com/TonkaGo/TonkaGoStudio/main/docs/images/dokument-editor.png)
 
-## Dokumentation
+## Schnellstart
 
-| Dokument | Inhalt |
-|---|---|
-| [`README.md`](README.md) | Überblick, Schnellstart, Tests (diese Datei) |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Verbindliche Architektur (Schichten, Datenmodell, Sicherheit) |
-| [`AGENTS.md`](AGENTS.md) | Arbeitsstand, Entscheidungen, Arbeitsregeln (für Entwicklung/Agents) |
-| [`docs/deployment.md`](docs/deployment.md) | Betrieb: Konfiguration, Docker, Helm, Backups |
-| [`docs/controllers.md`](docs/controllers.md) | Controller-Actions, Layout pro Seite, Area-Regeln, Brick-Manifest und Brick-Actions |
-| [`docs/forms.md`](docs/forms.md) | Formulare: Definition im Controller, Validierung, Bot-Schutz, Uploads, Objekt/Mail |
-| [`docs/class-fields.md`](docs/class-fields.md) | Gesperrte Klassenfelder (`locked`), Admin-Modus für Objekte |
-| [`docs/routes.md`](docs/routes.md) | Routen: benannte URLs mit Platzhaltern auf Controller/View oder Dokument (ohne Dokument im Backend), `.Doc.Route`, Pager |
-| [`docs/editables.md`](docs/editables.md) | Editables: Template-Aufrufe, Optionen und Erweiterungen |
-| [`docs/translations.md`](docs/translations.md) | Übersetzungen: Template-Funktion, Bereiche und Import/Export |
-| [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks) | Bricks: Aufbau, Manifest und eigene Bricks |
-| [`docs/git.md`](docs/git.md) | Git-Workflow: Repos, Submodule, Commits, Releases |
-| [`docs/studio-analyse.md`](docs/studio-analyse.md) | Studio-Funktionsanalyse & Umsetzungsplan |
-| [`studio/README.md`](studio/README.md) | Studio: Struktur, Dev-Server, Build |
-| [`studio/docs/architecture.md`](studio/docs/architecture.md) | Studio-Architektur (Routing, Stores, API, Editier-Flows) |
-| [`studio/docs/styles.md`](studio/docs/styles.md) | Studio-Styling (SCSS-Partials, Design-Tokens) |
-| [`studio/docs/conventions.md`](studio/docs/conventions.md) | Studio-Konventionen |
+**Neues Projekt:** Das [Skeleton](https://github.com/TonkaGo/skeleton) richtet
+Datenbank, App und Admin-Benutzer mit einem Befehl ein. Danach führt
+[Erste Schritte](docs/getting-started.md) zur ersten eigenen Seite.
 
----
-
-## Schnellstart (Docker)
+**Nur ausprobieren**, mit Docker:
 
 ```bash
-test -f .env.local || cp .env.example .env.local  # nur einmal; Secret sicher ersetzen
-bash ./scripts/dev.sh            # baut und startet Backend + TonkaGo-Studio
-bash ./scripts/dev.sh ps
-```
+git clone --recurse-submodules https://github.com/TonkaGo/TonkaGoCore.git tonkago
+cd tonkago
+cp .env.example .env.local        # TONKAGO_SESSION_SECRET ersetzen: openssl rand -hex 48
+bash ./scripts/dev.sh             # baut und startet alles
 
-Ersten Benutzer anlegen (Passwort kommt aus der Umgebung, nie als Argument):
-
-```bash
-bash ./scripts/dev.sh exec -e TONKAGO_USER_PASSWORD='change-me-please' tonkago \
+export TONKAGO_USER_PASSWORD='…'  # mindestens 12 Zeichen, mit Sonderzeichen
+bash ./scripts/dev.sh exec -e TONKAGO_USER_PASSWORD tonkago \
   /app/tonkago user create admin admin@example.com Administrator --admin
 ```
 
-TonkaGo-Studio öffnen: <http://localhost:8080/admin>
+Studio: <http://localhost:8080/admin>
 
-## Lokale Entwicklung
+## Funktionen
 
-### Backend
+| Bereich | Das ist drin |
+|---|---|
+| **Seiten** | Bearbeiten in der Vorschau, Bausteine (Bricks), Snippets, Navigation, SEO, statische Seiten |
+| **Datenobjekte** | eigene Klassen mit 32 Feldtypen, Relationen, Tabelle mit Filter, CSV-Import und -Export |
+| **Medien** | Bildeditor, Thumbnails mit Varianten pro Bildschirm, Videos in mehreren Grössen |
+| **Zusammenarbeit** | Versionen, Zeitplan, Bearbeitungssperre, Workflows, Notizen, Papierkorb |
+| **Sprachen** | Übersetzungen mit Ersatzsprachen, Import und Export als CSV oder XLIFF |
+| **Mehrere Websites** | eigene Domains, Vorlagen und Absender in einer Installation |
+| **Formulare und E-Mail** | Validierung, Bot-Schutz, Uploads, gestaltbare E-Mails mit Protokoll |
+| **Sicherheit** | Rechte pro Pfad, Passkeys, zweiter Faktor, OpenID Connect |
+| **Erweitern** | Controller, Template-Funktionen, Ereignisse, Cron-Jobs, Bundles |
+
+## So sieht das aus
+
+Ein Template mit bearbeitbarer Überschrift, freiem Inhaltsbereich und einer
+Liste von Produkten:
+
+```html
+{{ define "content" }}
+<h1>{{ .Doc.Editable.Input "headline" }}</h1>
+{{ .Doc.Editable.Area "content" }}
+
+{{ $list := .Doc.Object.List "product" (dict "status" "aktiv" "order" "title asc" "per_page" 12) }}
+{{ range $list.Items }}
+  {{ $.Doc.Asset.Image .Data.image "card" }}
+  <h2>{{ .Data.title }}</h2>
+  <p>{{ $.Doc.Money .Data.price "CHF" }}</p>
+{{ end }}
+{{ $list.Pager.Render }}
+{{ end }}
+```
+
+Eigene Logik schreibst du in Go. Eine Methode ist eine Seite:
+
+```go
+type News struct{ site.Controller }
+
+func (News) Detail(c *site.Context) error {
+	item, err := c.Objects.ByID(c, c.ParamInt("id"))
+	if err != nil || item == nil {
+		return c.NotFound()
+	}
+	return c.Render(site.Vars{"item": item})
+}
+```
+
+```go
+tonkago.Run(os.Args[1:], os.Stdout,
+	tonkago.WithActions(News{}),
+	tonkago.WithBundle(newsletter.Bundle()),
+)
+```
+
+## Bundles
+
+Fertige Erweiterungen, die ins Binary kompiliert werden:
+
+| Bundle | Zweck |
+|---|---|
+| [TonkaGoAI](https://github.com/TonkaGo/TonkaGoAI) | KI-Assistent für Seiten, Übersetzung, Bildbearbeitung, Automatisierungen |
+| [TonkaGoNewsletter](https://github.com/TonkaGo/TonkaGoNewsletter) | Anmeldung, Kampagnen, gedrosselter Versand |
+| [TonkaGoSEO](https://github.com/TonkaGo/TonkaGoSEO) | SEO-Prüfung, Analytics |
+| [TonkaGoShop](https://github.com/TonkaGo/TonkaGoShop) | Katalog, Warenkorb, Bestellungen, Vermietung |
+| [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks) | Bricks für den Start (kein Go-Code) |
+
+Eigene Bundles: [docs/bundles.md](docs/bundles.md).
+
+## Dokumentation
+
+Der [Index](docs/README.md) führt zu allen Themen. Am häufigsten gebraucht:
+
+- [Erste Schritte](docs/getting-started.md): in sechs Schritten zur News-Seite
+- [Editables](docs/editables.md), [Bricks](docs/bricks.md),
+  [Template-Funktionen](docs/template-helpers.md)
+- [Datenobjekte](docs/data-objects.md), [Formulare](docs/forms.md),
+  [E-Mails](docs/emails.md)
+- [Betrieb](docs/deployment.md): Konfiguration, Updates, Backups
+- Für Redakteure: [Anleitung zum Studio](https://github.com/TonkaGo/TonkaGoStudio#anleitung)
+
+## Mitentwickeln
+
+**Technik:** Go, chi, PostgreSQL (pgx, sqlc), goose; im Studio React, TypeScript,
+Vite und SASS. Optional Redis als Cache und OpenSearch für die Suche.
+
+Backend ohne Docker starten:
 
 ```bash
-export PATH="$HOME/.local/go/bin:$PATH"        # je nach Go-Installation
-go build -o /tmp/tonkago ./cmd/tonkago
-
-# Datenbank starten
 bash ./scripts/dev.sh up -d postgres
-
-# konfigurieren (Auswahl)
 export TONKAGO_DATABASE_URL='postgres://tonkago:tonkago@localhost:5432/tonkago'
-export TONKAGO_SESSION_SECRET='64+ zufällige Zeichen'
-export TONKAGO_COOKIE_SECURE=false              # nur für lokales HTTP
-
-# Server starten (migriert beim Start)
-/tmp/tonkago serve                              # http://localhost:8080
+export TONKAGO_SESSION_SECRET="$(openssl rand -hex 48)"
+export TONKAGO_COOKIE_SECURE=false        # nur für lokales HTTP
+go run ./cmd/tonkago serve                # http://localhost:8080
 ```
 
-### TonkaGo-Studio (React-Dev-Server)
+Das Studio mit Hot Reload beschreibt
+[studio/README.md](https://github.com/TonkaGo/TonkaGoStudio#entwicklung).
 
 ```bash
-cd studio
-bun install
-bun run dev                                    # http://localhost:5173
+./scripts/test.sh       # gofmt, go vet, Tests
+./scripts/test-db.sh    # zusätzlich Tests mit einer Wegwerf-Datenbank
+sqlc generate           # nach Änderungen an Abfragen oder Schema
 ```
 
-`studio/.env.local` (Vorlage: `studio/.env.example`):
-
 ```
-VITE_API_BASE_URL=http://localhost:8080
-```
-
-Der Studio-Login läuft über die JSON-API `/admin/api/v1` des Backends;
-CORS dafür mit `TONKAGO_CORS_ALLOWED_ORIGINS=http://localhost:5173` am
-Backend freigeben (siehe `docs/deployment.md`).
-
-### Seiten-Controller (Zwischenstand)
-
-Ein Projekt kann für ein Seitentemplate einen lesenden Controller über
-`tonkago.WithPageController` registrieren. Die Funktion erhält
-`site.PageRequest` und liefert Werte für `{{ .Controller.<Name> }}`.
-Auch die Studio-Vorschau ruft den Controller mit `Preview: true` auf;
-Controller dürfen bei GET und Vorschau keine Daten verändern. Sobald ein
-Controller registriert ist, werden Seiten nicht im SSR-Cache gespeichert
-und mit `Cache-Control: no-store` ausgeliefert. Fehler werden ausgegeben,
-nicht durch leere Daten ersetzt.
-
-`PageRequest.Objects` bietet paginierte Listen mit Feldfiltern sowie
-Einzelobjekte per ID oder Pfad. Es werden ausschließlich veröffentlichte
-Objekte gelesen; ungültige Filter und Datenbankfehler werden als Fehler
-zurückgegeben.
-
-Mit `WithPageFormController` kann zusätzlich ein POST-Controller registriert
-werden. Ein Template übergibt `{{ .Form.Token }}` in einem versteckten
-`_csrf`-Feld; die Vorschau setzt `.Form.Preview` und führt keine POSTs aus.
-Das Backend prüft ein browsergebundenes Token, beschränkt die Anfragen und
-akzeptiert höchstens 64 KiB URL-encoded Formulardaten. Feldfehler und
-Eingaben stehen unter `.Form.Errors` und `.Form.Values` zur Verfügung.
-`FormRequest.Objects` kann veröffentlichte Objekte lesen und validierte,
-unveröffentlichte Objekte mit Systemidentität anlegen. Projekt-Controller
-sind vertrauenswürdiger Code und müssen Daten und Zielklassen selbst prüfen.
-Weiterleitungen dürfen nur lokale absolute Pfade sein. Bei einem Fehler
-nach einer Schreibaktion kann diese bereits erfolgt sein; beim Wiederholen
-des Formulars sind Duplikate möglich.
-
-`FormRequest.Email.Send` versendet veröffentlichte E-Mail-Dokumente an
-explizit angegebene Empfänger; `EmailMessage.Data` steht dem Template als
-`.Data` zur Verfügung. Die Eingaben und Empfänger muss der Projekt-Controller
-prüfen. Der Versand wird als Systemaktion protokolliert; `TONKAGO_MAIL_DEBUG_TO`
-ersetzt dabei alle tatsächlichen Empfänger. Bei unklarer SMTP-Bestätigung
-oder einem Logfehler nach SMTP-Annahme kann ein erneuter Versuch ein Duplikat
-erzeugen. Objektänderung und E-Mail-Versand bilden keine gemeinsame Transaktion.
-
-Der Core versendet nur einzelne Mails (Formulare, Testmails, System- und
-Anmeldemails). Newsletter sind vollständig im Bundle TonkaGoNewsletter
-umgesetzt: Anmeldung, Empfängerauswahl, geplante Kampagnen und gedrosselter
-Versand.
-
-Area-Bricks können auch in kompilierten Bundles mitgeliefert werden
-(`bundle.BrickProvider`); ein Projekt-Ordner `bricks/<key>` in
-`TONKAGO_BRICKS_DIR` überschreibt den Bundle-Brick. Details in
-[`docs/bundles.md`](docs/bundles.md).
-Ein Controller wird im Projekt-Binary registriert; Änderungen erfordern
-einen Neubau. Konfiguration für Limits und vertrauenswürdige Proxys steht in
-`docs/deployment.md`.
-
-Ist das Newsletter-Bundle installiert, kann ein geschützter
-Formular-Controller `FormRequest.Newsletter.Subscribe` verwenden (ohne Bundle
-ist `Newsletter` `nil`). Der Projektcode muss zuvor
-eine ausdrückliche Zustimmung prüfen und den angezeigten Text als
-`ConsentText` übergeben. Er wählt ein veröffentlichtes E-Mail-Dokument
-derselben Site, dessen Template `{{ .Data.ConfirmationURL }}` enthält.
-Die Hauptdomain der Site muss eingerichtet sein. Einwilligungen sind pro
-Site und E-Mail-Adresse getrennt; die Bestätigungslinks gelten 48 Stunden.
-Bestätigung und Abmeldung erfolgen erst nach einem zusätzlichen Klick.
-Eine Debug-Umleitung auf eine andere Adresse wird für die Anmeldung
-abgewiesen, damit nur der tatsächliche Empfänger zustimmen kann.
-
-## Tests
-
-```bash
-./scripts/test.sh          # gofmt, go vet, go test (mit -race, wenn Compiler da)
-./scripts/test-db.sh       # wie test.sh + Throwaway-PostgreSQL für DB-Tests
-golangci-lint run
-sqlc generate              # nach Query-/Schema-Änderungen
+cmd/tonkago/            Einstieg des Binarys
+internal/core/          Fachtypen, Rechte, Feldtypen (ohne Ein- und Ausgabe)
+internal/service/       Anwendungsfälle und Konfiguration
+internal/store/         Datenbank (sqlc, pgx)
+internal/render/, web/  Website
+internal/admin/         JSON-API und Auslieferung des Studios
+site/                   Schnittstelle für Controller
+bundle/                 Schnittstelle für Bundles
+openapi/                Beschreibung der Admin-API
+migrations/             Datenbank-Migrationen
+deploy/helm/            Kubernetes
+studio/, bricks/        Submodule
 ```
 
-Frontend:
+Vor grösseren Änderungen lesen: [ARCHITECTURE.md](ARCHITECTURE.md) (verbindliche
+Regeln), [THREAT-MODEL.md](THREAT-MODEL.md) und
+[docs/git.md](docs/git.md) (Repos, Submodule, Commits).
 
-```bash
-cd studio
-bun run typecheck          # tsc --noEmit
-bun run build              # Produktionsbuild nach dist/
-```
+## Lizenz
 
-## CLI
-
-```
-tonkago serve                             # Server (mit Migrationen beim Start)
-tonkago migrate [status]                  # Migrationen ausführen/Status zeigen
-tonkago version
-tonkago user create <name> <email> <anzeigename> [--admin]
-tonkago user reset-password <name>
-tonkago user list
-tonkago cache clear
-```
-
-Passwörter werden immer über `TONKAGO_USER_PASSWORD` übergeben, nie als Argument.
-
-## Konfiguration
-
-Alle Einstellungen come als `TONKAGO_*`-Umgebungsvariablen; die komplette
-Tabelle und Betriebsthemen (Docker, Helm, Backups, Versionierung-Retention)
-stehen in [`docs/deployment.md`](docs/deployment.md). Die verbindliche
-Architektur beschreibt
-[`ARCHITECTURE.md`](ARCHITECTURE.md).
-
-## Projektstruktur
-
-```
-cmd/tonkago/          CLI (serve, migrate, user, …)
-internal/core/       Domänentypen, Rechte, Query-Builder, Versionierung (kein I/O)
-internal/core/fields Field-Registry (ein File pro Feldtyp)
-internal/store/      Repositories (sqlc/pgx), Migrator
-internal/service/    Use-Cases, Config, Rechteprüfungen
-internal/render/     Site-Templates (SSR)
-internal/admin/      JSON-API /admin/api/v1 + SPA-Auslieferung
-studio/              TonkaGo-Studio (React + Vite + SCSS, Submodule)
-bundle/              Öffentliches Bundle-SDK für kompilierte Erweiterungen
-openapi/             API-Spezifikation (Source of Truth)
-migrations/          goose-Migrationen
-deploy/helm/         Kubernetes-Chart
-```
+**Apache License 2.0** – siehe [LICENSE](LICENSE). Der Name "TonkaGo" und die
+Logos sind Marken, siehe [TRADEMARK.md](TRADEMARK.md). Beiträge:
+[CONTRIBUTING.md](CONTRIBUTING.md).

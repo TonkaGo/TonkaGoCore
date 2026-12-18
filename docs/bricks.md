@@ -1,112 +1,147 @@
-# Bricks (Area-Erweiterungen)
+# Bricks
 
-Ein Brick ist eine Wiederverwendbarkeits-Einheit für Seiteninhalte: ein
-Ordner mit Manifest (`brick.json`) und Render-Template (`render.html`),
-ohne eigenen Code. Redakteure setzen Bricks in Areas; der Core speichert
-sie als Daten, das Render-Template erzeugt das HTML.
+Ein **Brick** ist ein Inhaltsblock, den Redakteure in eine Seite einfügen: Bild,
+Galerie, Zitat, Anmeldeformular. Er besteht aus einem Ordner mit einer
+Beschreibung und einem Template. Go-Code ist nicht nötig.
 
-## Ordner und Ablage
+Diese Seite führt durch den eigenen Brick. Die vollständige Referenz mit allen
+Template-Werten, Brick-Actions und Formularen steht in
+[controllers.md](controllers.md#bricks).
+
+## Aufbau
 
 ```
-templates/areas/          # TONKAGO_BRICKS_DIR (Skeleton-Standard)
-  button/
-    brick.json            # Manifest, Pflicht
-    render.html           # Go-HTML-Template, Pflicht
-    button.css            # optionale Assets: einfache Dateinamen
-    button.js             # neben render.html, kein Unterverzeichnis
+bricks/                   # TONKAGO_BRICKS_DIR
+  quote/
+    brick.json            # Beschreibung, Pflicht
+    render.html           # Template, Pflicht
+    quote.css             # optional
+    quote.js              # optional
 ```
 
-- Der Ordnername ist der Brick-Key und muss mit `key` im Manifest
-  übereinstimmen.
-- Bundles können Bricks mitliefern (`fs.FS`-Quelle); Bundle-Bricks haben
-  Vorrang vor der Ablage auf der Platte.
-- Der Core überschreibt vorhandene Brick-Ordner nie (wichtig bei
-  Updates von `TonkaGoBricks` per Submodule/Kopie).
-- Änderungen werden vor dem Übernehmen validiert (Key-Konsistenz,
-  mindestens ein Feld, gültige Feldtypen, `render.html` vorhanden) und
-  danach ohne Neustart wirksam: `tonkago extensions reload` oder im
-  Studio Verwaltung → Erweiterungen neu laden.
+Der Schlüssel (`key`) besteht aus Kleinbuchstaben, Ziffern, `-` und `_` und
+entspricht dem Ordnernamen.
 
-## Manifest (`brick.json`)
+## Beispiel: Zitat
 
-| Feld | Typ | Bedeutung |
-|---|---|---|
-| `key` | string | Brick-Key, muss dem Ordnernamen entsprechen (Pflicht) |
-| `label` | string | Anzeigename in der Studio-Palette |
-| `description` | string | Beschreibung in der Palette |
-| `fields` | array | Editor-Felder, mindestens eines (Pflicht) |
-| `settings` | array | Gleiche Feldstruktur wie `fields`, für Brick-Optionen im Editor |
-| `css` | array | CSS-Dateinamen neben `render.html` |
-| `scripts` | array | JS-Dateinamen neben `render.html` |
-| `editor_kind` | string | Steuert das Studio-Widget für dieses Feld |
-| `icon` | string | Material-Symbols-Name für die Palette |
-| `category` | string | Kategorie/Gruppierung in der Palette |
-| `translations` | object | `{"<lang>": {"label": …, "description": …}}`, optional |
-
-### Feldtypen
-
-`input` | `textarea` | `wysiwyg` | `asset` | `assetlist` | `link`
-
-### Feld-Optionen
-
-| Option | Gilt für | Bedeutung |
-|---|---|---|
-| `label` | alle | Feldbeschriftung |
-| `options` | input, link | Auswahl als `{"value", "label"}`-Liste |
-| `toolbar` | wysiwyg | Whitelist der Toolbar-Aktionen |
-| `allowed` | wysiwyg | Erlaubte HTML-Bausteine |
-| `allowed_asset_types` | asset, assetlist | Erlaubte Asset-Typen (z. B. `image`) |
-| `allowed_document_types` | asset, assetlist | Erlaubte Dokument-Typen |
-| `allowed_object_types` | asset, assetlist | Erlaubte Objekt-Typen |
-| `allowed_classes` | asset, assetlist | Erlaubene CSS-Klassen |
-| `recursive` | assetlist | Unterordner einbeziehen |
-| `max_items` | assetlist | Maximale Anzahl |
-
-## `render.html`
-
-Go-HTML-Template. Der Kontext enthält:
-
-- jeden Feldwert **beim Namen** (`{{ .label }}`, `{{ .target }}`),
-- `.editmode` (bool): true in der Studio-Vorschau, false live,
-- `.Action`: zusätzliche Template-Werte, wenn das Projekt per
-  `tonkago.WithBrickAction` eine Action für den Brick registriert hat.
-
-Wysiwyg-Werte werden beim Render neu bereinigt (Sanitizer), auch wenn
-sie vorher ohne Sanitizer gespeichert wurden.
-
-## Areas in Seiten-Templates
-
-Seitentemplates platzieren Areas frei (Style wie Editables):
-
-```html
-<div>{{ .Doc.Editable.Area "content" }}</div>
-```
-
-Gespeichert wird pro Area eine Liste von Instanzen
-(`{"id", "type", "data"}`); im Backend erscheinen sie als Editable
-`areas:<name>` vom Typ `block`.
-
-## Beispiel (minimal)
-
-`brick.json`:
+`brick.json`
 
 ```json
 {
-  "key": "button",
-  "label": "Button",
-  "description": "Einzelner Schaltflächen-Link mit Beschriftung und Ziel.",
+  "key": "quote",
+  "label": "Quote",
+  "icon": "format_quote",
+  "category": "text",
+  "description": "Quotation with author and portrait.",
   "fields": [
-    { "name": "label", "type": "input", "label": "Beschriftung" },
-    { "name": "target", "type": "input", "label": "Ziel-URL" }
-  ]
+    { "name": "text", "type": "textarea", "label": "Text" },
+    { "name": "author", "type": "input", "label": "Author" },
+    { "name": "asset_id", "type": "asset", "label": "Portrait", "allowed_asset_types": ["image"] }
+  ],
+  "settings": [
+    { "name": "align", "type": "select", "label": "Alignment", "options": [
+      { "value": "left", "label": "Left" },
+      { "value": "center", "label": "Center" }
+    ] }
+  ],
+  "css": ["quote.css"],
+  "translations": {
+    "de": {
+      "label": "Zitat",
+      "fields.author.label": "Autor",
+      "settings.align.label": "Ausrichtung",
+      "settings.align.options.center.label": "Zentriert"
+    }
+  }
 }
 ```
 
-`render.html`:
+`render.html`
 
 ```html
-<a class="button" href="{{ .target }}">{{ .label }}</a>
+<figure class="quote quote--{{ or .align "left" }}">
+  {{ .Doc.Editable.Image "asset_id" (dict "thumbnail" "card") }}
+  <blockquote>{{ .Doc.Editable.Textarea "text" }}</blockquote>
+  <figcaption>{{ .Doc.Editable.Input "author" }}</figcaption>
+</figure>
 ```
 
-Starter-Set: `TonkaGoBricks` (button, gallery, grid, headline, image,
-link, richtext, slider, video, wysiwyg).
+`quote.css`
+
+```css
+.quote { margin: 2rem 0; }
+.quote--center { text-align: center; }
+```
+
+Mit `.Doc.Editable.…` ausgegebene Felder lassen sich direkt in der Vorschau
+bearbeiten. `.align` liest den gespeicherten Wert, ohne ihn bearbeitbar zu
+machen.
+
+> **Bildfelder heissen `asset_id`, Bildlisten `asset_ids`.** Nur an diesen Namen
+> erkennt der Core, dass eine Seite eine Datei verwendet, und gibt sie für
+> Besucher frei. Mit einem anderen Namen siehst du das Bild im Studio, Besucher
+> bekommen einen 404.
+
+## Manifest
+
+| Feld | Bedeutung |
+|---|---|
+| `key` | Schlüssel |
+| `label`, `description` | Texte in der Block-Auswahl, englisch |
+| `icon` | Name aus [Material Symbols](https://fonts.google.com/icons) |
+| `category` | `text`, `media`, `layout`, `navigation`, `form`, `commerce` oder eigene |
+| `fields` | Felder im Inhalt |
+| `settings` | Felder im Einstellungsdialog des Blocks |
+| `css`, `scripts` | Dateien neben `render.html`, laden nur, wenn der Brick auf der Seite steht |
+| `translations` | Texte in weiteren Sprachen |
+
+Mindestens ein Feld oder eine Einstellung ist nötig.
+
+| Typ | Feld | Einstellung |
+|---|---|---|
+| `input`, `textarea`, `wysiwyg`, `number`, `checkbox` | ja | – |
+| `select` | ja | ja |
+| `asset`, `relation`, `relations` | ja | – |
+| `assetlist`, `asset_folder` | ja | ja |
+| `thumbnail` (höchstens eine), `element` | – | ja |
+
+Optionen wie `allowed_asset_types`, `max_items` oder `toolbar`:
+[controllers.md](controllers.md#feldoptionen).
+
+## Im Template platzieren
+
+Bricks stehen in einer **Area** der Seite:
+
+```html
+{{ .Doc.Editable.Area "content" }}
+
+{{/* nur bestimmte Bricks, höchstens drei */}}
+{{ .Doc.Editable.Area "sidebar" (dict "allowed" (slice "quote" "button") "limit" 3) }}
+```
+
+## Neu laden
+
+Nach einer Änderung im Studio den **Cache leeren** oder:
+
+```bash
+tonkago extensions reload
+```
+
+Erscheint der Brick nicht, steht der Grund im Log (`extension … skipped`).
+Häufig sind es ungültiges JSON, ein unbekannter Feldtyp oder ein Fehler im
+Template. Die übrigen Bricks laden trotzdem.
+
+## Woher Bricks kommen
+
+1. **Bundles** bringen eigene mit, zum Beispiel `newsletter-signup`.
+2. Der **Projektordner** kommt danach. Ein Ordner mit demselben Schlüssel ersetzt
+   den Brick des Bundles. Ordner löschen, und der Brick des Bundles gilt wieder.
+
+Fertige Bricks für den Start: [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks).
+
+## Mit Logik
+
+| Ziel | Weg |
+|---|---|
+| Daten laden, bevor der Brick rendert | [Brick-Action](controllers.md#brick-action-go-logik-vor-dem-template) |
+| Formular im Brick verarbeiten | [Brick-Controller](controllers.md#brick-controller-formular-im-brick) |

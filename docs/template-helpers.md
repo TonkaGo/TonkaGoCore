@@ -65,10 +65,10 @@ they never fail a page render.
 Example (cards with thumbnail and automatic pager):
 
 ```
-{{ $list := .Doc.Object.List "news" (dict "per_page" 9 "order" "created_at desc") }}
+{{ $list := .Doc.Object.List "news" (dict "per_page" 9 "order" "updated_at desc") }}
 {{ range $list.Items }}
   <article>
-    {{ .Doc.Asset.Image .Data.image "card" (dict "class" "card-img" "alt" .Data.title) }}
+    {{ $.Doc.Asset.Image .Data.image "card" (dict "class" "card-img" "alt" .Data.title) }}
     <h3><a href="/news/{{ .Key }}">{{ .Data.title }}</a></h3>
   </article>
 {{ end }}

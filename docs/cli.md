@@ -29,13 +29,13 @@ tonkago help
 |---|---|
 | `serve` | Server starten (Web, Studio, Jobs). |
 | `migrate` | Migrationen anwenden/prüfen; `status`, `up`, `down`, `redo`, `apply`. Bundle-Migrationen werden automatisch mitgezogen. |
-| `version` | Binaries-Version (`-ldflags`-überschreibbar). |
+| `version` | Version des Binarys (per `-ldflags` überschreibbar). |
 | `user create` | Benutzer anlegen; `--admin` für Admin-Rechte. |
 | `user reset-password` | Passwort zurücksetzen. |
 | `user list` | Benutzer auflisten. |
 | `cache clear` | Redis-Cache leeren. |
 | `extensions reload` | Projekt-Dateien (Bricks, Templates) ohne Neustart neu laden; validiert vorab. |
-| `translations install [--overwrite]` | Ausgelieferte Übersungskataloge in die DB übernehmen; nur fehlende Keys, mit `--overwrite` auch vorhandene ersetzen. |
+| `translations install [--overwrite]` | Ausgelieferte Übersetzungskataloge in die DB übernehmen; nur fehlende Keys, mit `--overwrite` auch vorhandene ersetzen. |
 | `assets cleanup-orphans [--apply]` | Verwaiste Assets finden; erst mit `--apply` löschen. |
 | `references migrate` | Inhaltsreferenzen nachziehen. |
 

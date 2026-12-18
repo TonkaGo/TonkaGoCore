@@ -285,7 +285,7 @@ tonkago.WithBrickController("callback", site.BrickController{
 			return nil
 		}
 		_, err := c.Objects.Create(c, site.NewObject{
-			Key: "rueckruf-" + c.Field("phone"), ClassKey: "Callback",
+			Key: "rueckruf-" + c.Field("phone"), ClassKey: "callback",
 			Data: map[string]any{"phone": c.Field("phone"), "topic": c.Setting("topic")},
 		})
 		if err != nil {

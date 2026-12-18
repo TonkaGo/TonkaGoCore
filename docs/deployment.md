@@ -14,7 +14,23 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_DB_MAX_CONNECTIONS` | no | `10` | Pool size |
 | `TONKAGO_PUBLIC_SCHEME` | no | `https` | Scheme of absolute links built without a request, e.g. in mails; set `http` only for local tests |
 | `TONKAGO_COOKIE_SECURE` | no | `true` | `Secure` session cookie; set `false` only for plain-HTTP local tests |
-| `TONKAGO_DATA_DIR` | no | `./data` | Mutable data root (`/data` in the image) |
+| `TONKAGO_DATA_DIR` | no | `./var` | Mutable data root (`/data` in the image); project folders see [below](#project-folders) |
+| `TONKAGO_AUTO_MIGRATE` | no | `true` | Run migrations on start, see [Running migrations by hand](#running-migrations-by-hand) |
+| `TONKAGO_ADMIN_DIST_DIR` | no | – | Folder of the built studio, served under `/admin`; set in the image |
+| `TONKAGO_WORKFLOWS_FILE` | no | `<data>/config/workflows.json` | [Workflow definitions](documents.md#workflows) |
+| `TONKAGO_CACHE_URL` | no | – | Redis URL of the shared cache, see [Cache](#cache-redis); empty = cache in the process |
+| `TONKAGO_SSR_CACHE_TTL` | no | `300` | Lifetime of rendered pages in seconds; `0` = off |
+| `TONKAGO_SEARCH_URL` | no | – | OpenSearch URL, e.g. `http://opensearch:9200`; empty = no search engine |
+| `TONKAGO_CORS_ALLOWED_ORIGINS` | no | – | Comma-separated origins that may call the [admin API](api.md) from a browser; empty = none |
+| `TONKAGO_TRUSTED_PROXIES` | no | – | Comma-separated CIDR prefixes whose `X-Forwarded-For` is trusted |
+| `TONKAGO_FORM_RATE_LIMIT` | no | `10` | Form submissions per IP and page in one window |
+| `TONKAGO_FORM_RATE_WINDOW_SECONDS` | no | `60` | Length of that window |
+| `TONKAGO_SMTP_HOST` | no | – | Mail server; empty = no mail is sent |
+| `TONKAGO_SMTP_PORT` | no | `587` | Port of the mail server |
+| `TONKAGO_SMTP_USERNAME`, `TONKAGO_SMTP_PASSWORD` | no | – | Login at the mail server |
+| `TONKAGO_SMTP_FROM` | no | – | Sender when neither the mail nor the site sets one |
+| `TONKAGO_SMTP_REQUIRE_TLS` | no | `true` | Refuse unencrypted delivery; `false` only for local test servers |
+| `TONKAGO_MAIL_DEBUG_TO` | no | – | Send every mail to this address instead of its recipients |
 | `TONKAGO_LOG` | no | `info,tonkago=debug` | `slog` level; only the leading global level is applied, per-module directives are ignored |
 | `TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS` | no | `10` | Newest document versions the cleanup job always keeps |
 | `TONKAGO_VERSIONS_KEEP_DAYS_DOCUMENTS` | no | `30` | Age in days for document versions outside the steps window |
@@ -92,6 +108,7 @@ methods, all optional and disabled until configured:
   a 10-digit code is mailed (10 min valid, 5 attempts, single use,
   stored hashed). Either-factor policy: with both email code and a
   passkey configured, one verified factor completes the login.
+  SSO logins ask for the same second factor, passkeys included.
 - **Reset by an admin (lost device):** Studio → Users → user → "Reset 2FA"
   (`POST /admin/api/v1/users/{id}/twofa/reset`) switches the email code
   off and deletes all passkeys of that user. Admin only, never for the
@@ -114,6 +131,8 @@ Built-in templates are embedded in the binary; `TONKAGO_BUILTIN_TEMPLATES_DIR` i
 no longer used. Overriding them works through `data/templates` alone.
 
 Generate a session secret with `openssl rand -hex 48` (96 characters).
+
+### Project folders
 
 `TONKAGO_DATA_DIR` contains:
 
