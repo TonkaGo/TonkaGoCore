@@ -389,11 +389,12 @@ func (v *DocumentView) brickAt(id, brickType string, source map[string]any) (tem
 		return err == nil && asset != nil
 	}
 	if id := strings.TrimSpace(stringOf(sourceData["asset_id"])); id != "" && assetExists(id) {
-		// Videos play their original file; other assets keep the default thumbnail.
+		// Images use the default thumbnail, all other files (video, PDF)
+		// their original: they have no image thumbnail.
 		variant := ""
 		if v.assetLookup != nil {
 			if numericID, err := strconv.ParseInt(id, 10, 64); err == nil {
-				if asset, err := v.assetLookup(v.ctx, numericID); err == nil && asset != nil && asset.Type == core.AssetTypeVideo {
+				if asset, err := v.assetLookup(v.ctx, numericID); err == nil && asset != nil && asset.Type != core.AssetTypeImage {
 					variant = AssetContentURL
 				}
 			}

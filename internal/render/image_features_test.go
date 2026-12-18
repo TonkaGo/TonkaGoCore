@@ -218,6 +218,15 @@ func TestCoreVideoUsesRenditionsAndPoster(t *testing.T) {
 	}
 }
 
+// A PDF has no image thumbnail: the field embeds the original file.
+func TestCorePDFUsesTheOriginalFile(t *testing.T) {
+	view := testView(t, editableRows(row("p", "core/pdf", map[string]any{"asset_id": "25"})), false)
+	view.assetFor = func(assetID, thumbnail string) string { return "/" + thumbnail + "/" + assetID }
+	if markup := string(view.custom("core/pdf", "p")); !strings.Contains(markup, `data="/`+AssetContentURL+`/25"`) {
+		t.Fatalf("core/pdf must embed the original file: %s", markup)
+	}
+}
+
 func TestCustomVideoRelationSeedEditorAttributes(t *testing.T) {
 	view := testView(t, editableRows(
 		row("v", "core/video", map[string]any{"asset_id": "9"}),

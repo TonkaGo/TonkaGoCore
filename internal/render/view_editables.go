@@ -162,10 +162,10 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	// Relation editables render only their editmode placeholder;
 	// templates loop the resolved targets themselves via
 	// .Doc.Editable.Relation(s) (no backend link list).
-	// A video plays its original file: its asset_url is the content URL,
-	// not a thumbnail (public and preview alike).
+	// Videos and PDFs use their original file: their asset_url is the
+	// content URL, not a thumbnail (public and preview alike).
 	assetVariant := ""
-	if typeOf(kind) == "core/video" {
+	if key := typeOf(kind); key == "core/video" || key == "core/pdf" {
 		assetVariant = AssetContentURL
 	}
 	rendered := render(typeOf(kind), data, func(assetID string) string {
