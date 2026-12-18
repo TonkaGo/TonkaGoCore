@@ -8,6 +8,7 @@ package bundle
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"net/http"
 	"time"
@@ -373,6 +374,31 @@ type ImageImport struct {
 // public only once a published page uses it.
 type ImageImportHost interface {
 	ImportImage(ctx context.Context, access Access, image ImageImport) (*Asset, error)
+}
+
+// VideoImport is a video a bundle brings in from outside.
+type VideoImport struct {
+	// Folder is the absolute asset folder; missing levels are created.
+	Folder string
+	// Filename without folder; the extension follows the content.
+	Filename string
+	// Content is read once and streamed to the storage.
+	Content io.Reader
+	// Title is the text of Language ("" = every language).
+	Language  string
+	Title     string
+	Copyright string
+	// SourceURL is where the video came from. Importing the same source
+	// under the same name again returns the existing asset.
+	SourceURL string
+}
+
+// VideoImportHost is implemented by the core host (type-assert the Host):
+// it creates a video asset (MP4 or WebM, at most 100 MB) with its title
+// and copyright. The type is taken from the content; the file is not
+// re-encoded. Rights are the same as for ImageImportHost.
+type VideoImportHost interface {
+	ImportVideo(ctx context.Context, access Access, video VideoImport) (*Asset, error)
 }
 
 // DB is the query surface for a bundle's own tables (pgx semantics).

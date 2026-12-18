@@ -116,6 +116,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.ProjectFilesHost` | kein Provider, sondern eine Host-Erweiterung: Theme-Dateien lesen und schreiben (siehe Host-API) |
 | `bundle.DocumentDraftHost` | Host-Erweiterung: privater Editor-Entwurf eines Benutzers lesen und schreiben, ohne Version |
 | `bundle.ImageImportHost` | Host-Erweiterung: ein externes Bild mit Copyright und Quelle als Asset anlegen (siehe Host-API) |
+| `bundle.VideoImportHost` | Host-Erweiterung: ein externes Video mit Copyright und Quelle als Asset anlegen (siehe Host-API) |
 | `bundle.ImageAssetHost` | Host-Erweiterung: Bild-Assets für externe Bearbeitung lesen und als neue Version speichern (siehe Host-API) |
 | `bundle.DocumentSettingsHost` | Host-Erweiterung: einzelne Dokumenteinstellungen ändern (`PatchDocumentSettings`: SEO-Titel, SEO-Beschreibung, Navigationsname und -titel); alle anderen Einstellungen bleiben. Nötig sind das Speichern-Recht und bei veröffentlichten Seiten das Veröffentlichen-Recht |
 | `bundle.DirectoryHost` | Host-Erweiterung: Benutzer und Rollen auflisten (nur Admin-Zugriff, ohne E-Mail) und die Rollen-IDs des eigenen Benutzers, z. B. für Limits pro Person oder Rolle |
@@ -250,6 +251,16 @@ mit Alt-Text, Titel, Copyright und Quelle (`source_url` in den Asset-Metadaten).
 - Fehlende Ordner werden angelegt. Nötig sind `assets.upload` und das Erstellen-Recht des Benutzers im
   Ordner; Systemzugriff ist ausgeschlossen.
 - Dieselbe `SourceURL` unter demselben Namen liefert das vorhandene Asset statt einer Kopie.
+
+### Videos importieren (`bundle.VideoImportHost`)
+
+**`ImportVideo(ctx, access, bundle.VideoImport{...})`** legt ein von aussen geholtes Video als Asset an,
+mit Titel, Copyright und Quelle.
+
+- `Content` ist ein Reader und wird direkt in den Speicher geschrieben, nicht in den RAM.
+- Erlaubt sind MP4 und WebM bis 100 MB. Der Typ kommt aus dem Inhalt, nicht aus dem Dateinamen. Das
+  Video wird nicht neu kodiert. Ein zu grosses Video wird abgelehnt und nicht abgeschnitten.
+- Rechte, Ordner und doppelte Quellen wie bei `ImportImage`.
 
 ## Lebenszyklus-Hooks
 

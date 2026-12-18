@@ -62,62 +62,82 @@ func (s *AssetService) ImportImage(ctx context.Context, access core.UserAccess, 
 		base = strings.TrimSuffix(base, "."+ext)
 	}
 	filename := base + "." + extension
-	if err := validateFilename(filename); err != nil {
-		return core.Asset{}, err
-	}
-	folder, err := s.ensureFolderPath(ctx, access, userID, image.Folder)
+	target, err := s.importTarget(ctx, access, userID, image.Folder, filename, image.SourceURL, core.AssetTypeImage)
 	if err != nil {
 		return core.Asset{}, err
 	}
-	path, _, err := s.buildPath(ctx, &folder.ID, filename)
-	if err != nil {
-		return core.Asset{}, err
-	}
-	if err := requireRight(access, core.ElementAsset, parentPathOfAsset(&folder.ID, path), core.RightCreate); err != nil {
-		return core.Asset{}, err
-	}
-	existing, err := s.assets.GetByPath(ctx, path)
-	if err != nil {
-		return core.Asset{}, err
-	}
-	if existing != nil {
-		var stored struct {
-			SourceURL string `json:"source_url"`
-		}
-		_ = json.Unmarshal(existing.Metadata, &stored)
-		if image.SourceURL != "" && stored.SourceURL == image.SourceURL && existing.Type == core.AssetTypeImage {
-			if err := requireRight(access, core.ElementAsset, existing.Path, core.RightView); err == nil {
-				return *existing, nil
-			}
-		}
-		if filename, path, err = s.freeFilename(ctx, &folder.ID, filename); err != nil {
-			return core.Asset{}, err
-		}
+	if target.existing != nil {
+		return *target.existing, nil
 	}
 	out, err := imaging.ProcessContext(ctx, image.Data, op)
 	if err != nil {
 		return core.Asset{}, fmt.Errorf("%w: Bild konnte nicht gelesen werden", core.ErrInvalid)
 	}
-	metadata, err := json.Marshal(importMetadata(image))
+	metadata, err := json.Marshal(importMetadata(image.Language, image.Alt, image.Title, image.Copyright, image.SourceURL))
 	if err != nil {
 		return core.Asset{}, err
 	}
-	return s.storeUploadWith(ctx, &folder.ID, path, filename, bytes.NewReader(out), metadata, &userID, userID)
+	return s.storeUploadWith(ctx, &target.folderID, target.path, target.filename, bytes.NewReader(out), metadata, &userID, userID)
 }
 
-func importMetadata(image ImageImport) map[string]any {
+// importTarget is where an import is stored; existing is set when the same
+// source already lies there.
+type importTarget struct {
+	folderID int64
+	filename string
+	path     string
+	existing *core.Asset
+}
+
+// importTarget resolves folder and free filename with the rights of the
+// user.
+func (s *AssetService) importTarget(ctx context.Context, access core.UserAccess, userID int64, folderPath, filename, sourceURL, assetType string) (importTarget, error) {
+	if err := validateFilename(filename); err != nil {
+		return importTarget{}, err
+	}
+	folder, err := s.ensureFolderPath(ctx, access, userID, folderPath)
+	if err != nil {
+		return importTarget{}, err
+	}
+	path, _, err := s.buildPath(ctx, &folder.ID, filename)
+	if err != nil {
+		return importTarget{}, err
+	}
+	if err := requireRight(access, core.ElementAsset, parentPathOfAsset(&folder.ID, path), core.RightCreate); err != nil {
+		return importTarget{}, err
+	}
+	target := importTarget{folderID: folder.ID, filename: filename, path: path}
+	existing, err := s.assets.GetByPath(ctx, path)
+	if err != nil || existing == nil {
+		return target, err
+	}
+	var stored struct {
+		SourceURL string `json:"source_url"`
+	}
+	_ = json.Unmarshal(existing.Metadata, &stored)
+	if sourceURL != "" && stored.SourceURL == sourceURL && existing.Type == assetType {
+		if err := requireRight(access, core.ElementAsset, existing.Path, core.RightView); err == nil {
+			target.existing = existing
+			return target, nil
+		}
+	}
+	target.filename, target.path, err = s.freeFilename(ctx, &folder.ID, filename)
+	return target, err
+}
+
+func importMetadata(language, alt, title, copyright, sourceURL string) map[string]any {
 	metadata := map[string]any{}
-	if text := strings.TrimSpace(image.Alt); text != "" {
-		metadata["alt"] = map[string]string{image.Language: text}
+	if text := strings.TrimSpace(alt); text != "" {
+		metadata["alt"] = map[string]string{language: text}
 	}
-	if text := strings.TrimSpace(image.Title); text != "" {
-		metadata["title"] = map[string]string{image.Language: text}
+	if text := strings.TrimSpace(title); text != "" {
+		metadata["title"] = map[string]string{language: text}
 	}
-	if text := strings.TrimSpace(image.Copyright); text != "" {
+	if text := strings.TrimSpace(copyright); text != "" {
 		metadata["copyright"] = text
 	}
-	if strings.HasPrefix(image.SourceURL, "https://") || strings.HasPrefix(image.SourceURL, "http://") {
-		metadata["source_url"] = image.SourceURL
+	if strings.HasPrefix(sourceURL, "https://") || strings.HasPrefix(sourceURL, "http://") {
+		metadata["source_url"] = sourceURL
 	}
 	return metadata
 }

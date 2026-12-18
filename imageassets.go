@@ -61,6 +61,26 @@ func (h *bundleHost) ImportImage(ctx context.Context, access bundle.Access, imag
 	return imageAsset(asset), nil
 }
 
+// ImportVideo implements bundle.VideoImportHost: only on behalf of a real
+// user, with that user's upload and create rights.
+func (h *bundleHost) ImportVideo(ctx context.Context, access bundle.Access, video bundle.VideoImport) (*bundle.Asset, error) {
+	if h.assets == nil {
+		return nil, core.ErrNotFound
+	}
+	if !access.Valid() {
+		return nil, bundle.ErrNoAccess
+	}
+	if access.IsSystem() {
+		return nil, fmt.Errorf("%w: Videos nur im Auftrag eines Benutzers importieren", core.ErrForbidden)
+	}
+	asset, err := h.assets.ImportVideo(ctx, h.toCoreAccess(access), access.UserID(), service.VideoImport(video))
+	if err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "bundle video imported", "bundle", h.key, "user", access.UserID(), "asset", asset.ID)
+	return imageAsset(asset), nil
+}
+
 func imageAsset(asset core.Asset) *bundle.Asset {
 	out := &bundle.Asset{ID: asset.ID, Path: asset.Path, Filename: asset.Filename, Type: asset.Type, MimeType: asset.MimeType}
 	if asset.Width != nil {
@@ -75,4 +95,5 @@ func imageAsset(asset core.Asset) *bundle.Asset {
 var (
 	_ bundle.ImageAssetHost  = (*bundleHost)(nil)
 	_ bundle.ImageImportHost = (*bundleHost)(nil)
+	_ bundle.VideoImportHost = (*bundleHost)(nil)
 )
