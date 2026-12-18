@@ -31,48 +31,74 @@ func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
 		}
 		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 		perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
-		result, err := state.Search.Search(r.Context(), search.Query{
+		query := search.Query{
 			Term:   r.URL.Query().Get("q"),
 			Kinds:  search.KindsFromParam(r.URL.Query().Get("kinds")),
 			Limit:  perPage,
 			Offset: (page - 1) * perPage,
-		})
+		}
+		if !access.IsAdmin {
+			result, err := visibleSearch(r.Context(), state, access, query)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, result)
+			return
+		}
+		result, err := state.Search.Search(r.Context(), query)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
-		// The index spans all workspaces; hits outside the caller's
-		// view rights are dropped. The index total counts hidden hits
-		// too, so a non-admin only learns the number of visible ones.
-		fullPage := perPage > 0 && len(result.Hits) >= perPage
-		allowed := result.Hits[:0]
-		for _, hit := range result.Hits {
-			if access.IsAdmin {
-				allowed = append(allowed, hit)
-				continue
-			}
+		writeJSON(w, http.StatusOK, result)
+	}
+}
+
+// maxScannedHits bounds the index hits one restricted search reads.
+const maxScannedHits = 1000
+
+// visibleSearch answers a search of a non-admin. The index spans all
+// workspaces, so the hits are filtered by the caller's view rights
+// before paging: page and total come from visible hits alone and never
+// tell that a term matches something the caller may not see.
+func visibleSearch(ctx context.Context, state *service.AppState, access core.UserAccess, query search.Query) (search.Result, error) {
+	const batch = 100
+	if query.Limit <= 0 || query.Limit > batch {
+		query.Limit = 25
+	}
+	offset, limit := max(query.Offset, 0), query.Limit
+	result := search.Result{Hits: []search.Hit{}, Limit: limit, Offset: offset}
+	for scanned := 0; scanned < maxScannedHits; scanned += batch {
+		raw, err := state.Search.Search(ctx, search.Query{Term: query.Term, Kinds: query.Kinds, Limit: batch, Offset: scanned})
+		if err != nil {
+			return search.Result{}, err
+		}
+		for _, hit := range raw.Hits {
 			// The rights check uses the element's current path, not
 			// the indexed one (a move may not be reindexed yet).
-			current, found := currentElementPath(r.Context(), state, hit.Kind, hit.ID)
+			current, found := currentElementPath(ctx, state, hit.Kind, hit.ID)
 			if !found {
 				continue
 			}
 			hit.Path = current
-			elementType, parseErr := core.ParseElementType(hit.Kind)
-			if parseErr == nil && access.Allows(elementType, current, core.RightView) {
-				allowed = append(allowed, hit)
+			elementType, err := core.ParseElementType(hit.Kind)
+			if err != nil || !access.Allows(elementType, current, core.RightView) {
+				continue
+			}
+			result.Total++
+			if result.Total > offset && len(result.Hits) < limit {
+				result.Hits = append(result.Hits, hit)
+			}
+			if result.Total > offset+limit {
+				return result, nil // a next page exists
 			}
 		}
-		if !access.IsAdmin {
-			total := max(page-1, 0)*max(perPage, 0) + len(allowed)
-			if fullPage {
-				total++ // a next page may exist; its size stays hidden
-			}
-			result.Total = total
+		if len(raw.Hits) < batch {
+			break
 		}
-		result.Hits = allowed
-		writeJSON(w, http.StatusOK, result)
 	}
+	return result, nil
 }
 
 // currentElementPath reads the stored path of an indexed element.

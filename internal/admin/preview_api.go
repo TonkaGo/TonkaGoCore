@@ -375,7 +375,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		active[key] = true
 		defer func() { depth--; delete(active, key) }()
 		if kind == "object" {
-			summary, err := state.Objects.ObjectForTemplate(ctx, &id, "")
+			summary, err := previewObjects(state, access).ObjectForTemplate(ctx, &id, "")
 			if err != nil {
 				return "", false, err
 			}
@@ -384,7 +384,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			}
 			entryData := map[string]any{}
 			_ = json.Unmarshal(summary.Data, &entryData)
-			subView := render.NewDocumentView(ctx, nil, state.Bricks, state.Editables, previewAssetURL, false, state.Objects)
+			subView := render.NewDocumentView(ctx, nil, state.Bricks, state.Editables, previewAssetURL, false, previewObjects(state, access))
 			subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 			wirePreviewLookups(subView, state, access)
 			subView.SetSnippetResolver(resolver)
@@ -414,7 +414,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		if ownDraft, own, err := state.Documents.AutoSaveDraftEditables(ctx, access, access.UserID, id); err == nil && ownDraft != nil && len(own) > 0 {
 			editables = overlayDraftEditables(editables, own)
 		}
-		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, previewAssetURL, false, state.Objects)
+		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, previewAssetURL, false, previewObjects(state, access))
 		subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 		wirePreviewLookups(subView, state, access)
 		subView.SetSnippetResolver(resolver)
@@ -523,7 +523,7 @@ func previewEngine(ctx context.Context, state *service.AppState, themes *render.
 }
 
 func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
-	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, editmode, state.Objects)
+	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, editmode, previewObjects(state, access))
 	// The layout build (Vite) is served under /static/ from the public
 	// static dir — same origin, so the preview shows the styled page.
 	if themeKey, err := state.Documents.SiteKey(ctx, document.SiteID); err == nil {
