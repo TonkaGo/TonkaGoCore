@@ -578,18 +578,63 @@ func (h *bundleHost) UnpublishDocument(ctx context.Context, access bundle.Access
 	return err
 }
 
+// UpdateDocumentSettings changes SEO title and navigation name; every
+// other setting (template, language, description, controller …) stays.
 func (h *bundleHost) UpdateDocumentSettings(ctx context.Context, access bundle.Access, id int64, seoTitle, navName string) error {
+	return h.PatchDocumentSettings(ctx, access, id, bundle.DocumentSettingsPatch{SeoTitle: &seoTitle, NavName: &navName})
+}
+
+// maxSettingText bounds one patched settings text.
+const maxSettingText = 1000
+
+// PatchDocumentSettings implements bundle.DocumentSettingsHost: only the
+// fields set in the patch change, on top of the stored document.
+func (h *bundleHost) PatchDocumentSettings(ctx context.Context, access bundle.Access, id int64, patch bundle.DocumentSettingsPatch) error {
 	if h.documents == nil {
 		return core.ErrNotFound
 	}
-	settings := core.Document{SeoTitle: seoTitle, NavName: navName}
-	if h.system(access, "UpdateDocumentSettings", id) {
-		_, err := h.documents.UpdateSystemDocumentSettings(ctx, id, settings)
+	if !access.Valid() {
+		return bundle.ErrNoAccess
+	}
+	for _, value := range []*string{patch.SeoTitle, patch.SeoDescription, patch.NavName, patch.NavTitle} {
+		if value != nil && len([]rune(*value)) > maxSettingText {
+			return fmt.Errorf("%w: Text zu lang (max. %d Zeichen)", core.ErrInvalid, maxSettingText)
+		}
+	}
+	system := h.system(access, "PatchDocumentSettings", id)
+	readAccess := h.toCoreAccess(access)
+	if system {
+		readAccess = core.UserAccess{IsAdmin: true}
+	}
+	current, err := h.documents.Get(ctx, readAccess, id)
+	if err != nil {
 		return err
 	}
-	_, err := h.documents.UpdateSettings(ctx, h.toCoreAccess(access), id, settings)
+	if current == nil {
+		return core.ErrNotFound
+	}
+	settings := *current
+	if patch.SeoTitle != nil {
+		settings.SeoTitle = strings.TrimSpace(*patch.SeoTitle)
+	}
+	if patch.SeoDescription != nil {
+		settings.SeoDescription = strings.TrimSpace(*patch.SeoDescription)
+	}
+	if patch.NavName != nil {
+		settings.NavName = strings.TrimSpace(*patch.NavName)
+	}
+	if patch.NavTitle != nil {
+		settings.NavTitle = strings.TrimSpace(*patch.NavTitle)
+	}
+	if system {
+		_, err = h.documents.UpdateSystemDocumentSettings(ctx, id, settings)
+		return err
+	}
+	_, err = h.documents.UpdateSettings(ctx, h.toCoreAccess(access), id, settings)
 	return err
 }
+
+var _ bundle.DocumentSettingsHost = (*bundleHost)(nil)
 
 func (h *bundleHost) DeleteDocument(ctx context.Context, access bundle.Access, id int64) error {
 	if h.documents == nil {

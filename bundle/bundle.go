@@ -489,3 +489,21 @@ type DirectoryHost interface {
 	Directory(ctx context.Context, access Access) ([]DirectoryUser, []DirectoryRole, error)
 	UserRoleIDs(ctx context.Context, access Access, userID int64) ([]int64, error)
 }
+
+// DocumentSettingsPatch changes single settings of a document; nil
+// fields stay as stored.
+type DocumentSettingsPatch struct {
+	SeoTitle       *string
+	SeoDescription *string
+	NavName        *string
+	NavTitle       *string
+}
+
+// DocumentSettingsHost is an optional host extension (type assertion on
+// the host): PatchDocumentSettings changes only the given settings, with
+// the save right of the user (and the publish right on a published
+// document, settings have no draft). Texts are trimmed, at most 1000
+// characters.
+type DocumentSettingsHost interface {
+	PatchDocumentSettings(ctx context.Context, access Access, id int64, patch DocumentSettingsPatch) error
+}

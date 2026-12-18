@@ -196,6 +196,7 @@ func (r *Documents) UpdateSettings(ctx context.Context, id int64, settings core.
 		LinkTarget:            optionalPtr(settings.LinkTarget),
 		LinkDocumentID:        settings.LinkDocumentID,
 		LinkAssetID:           settings.LinkAssetID,
+		TranslationGroupID:    settings.TranslationGroupID,
 		EmailSubject:          settings.EmailSubject,
 		EmailFrom:             settings.EmailFrom,
 		EmailTo:               settings.EmailTo,
