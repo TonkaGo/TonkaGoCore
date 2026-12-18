@@ -9,11 +9,13 @@ package site
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"mime/multipart"
 	"net/url"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -53,6 +55,47 @@ type DocumentRequest struct {
 	// and decoded data incl. settings) for custom logic such as
 	// redirects based on configured brick values.
 	Bricks []BrickInstance
+	// AssetLink builds file addresses (set by the host); use AssetURL
+	// and ThumbnailURL.
+	AssetLink func(assetID, thumbnail string) string
+}
+
+// AssetURL is the public address of a file, e.g. a PDF of a data object:
+// c.AssetURL(object.Data["manual"]). Only files that get an address here
+// or in the template can be downloaded; a file of an object stays
+// reachable while a published object uses it. "" without a valid id.
+func (r DocumentRequest) AssetURL(assetID any) string { return r.assetLink(assetID, "content") }
+
+// ThumbnailURL is the public address of an image in a named thumbnail
+// configuration.
+func (r DocumentRequest) ThumbnailURL(assetID any, name string) string {
+	if name == "" {
+		return ""
+	}
+	return r.assetLink(assetID, name)
+}
+
+func (r DocumentRequest) assetLink(assetID any, thumbnail string) string {
+	if r.AssetLink == nil {
+		return ""
+	}
+	var id int64
+	switch value := assetID.(type) {
+	case int:
+		id = int64(value)
+	case int64:
+		id = value
+	case float64:
+		if value == float64(int64(value)) {
+			id = int64(value)
+		}
+	case string, json.Number:
+		id, _ = strconv.ParseInt(strings.TrimSpace(fmt.Sprint(value)), 10, 64)
+	}
+	if id < 1 {
+		return ""
+	}
+	return r.AssetLink(strconv.FormatInt(id, 10), thumbnail)
 }
 
 // BrickInstance is one placed area brick of the rendered document.

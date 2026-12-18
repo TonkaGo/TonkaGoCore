@@ -525,12 +525,13 @@ func (s *AssetService) ThumbnailPublicVariant(ctx context.Context, id int64, con
 // references — draft-only assets stay behind the session (the studio
 // preview uses the protected thumbnail endpoint instead).
 func (s *AssetService) ThumbnailPublicDensityVariant(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int, density float64) (string, io.ReadCloser, error) {
-	return s.ThumbnailPublicRegion(ctx, id, config, variantIndex, density, nil)
+	return s.ThumbnailPublicRegion(ctx, id, config, variantIndex, density, nil, false)
 }
 
 // ThumbnailPublicRegion is ThumbnailPublicDensityVariant with an image
-// editable crop (verified, signed region from the rendition URL).
-func (s *AssetService) ThumbnailPublicRegion(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int, density float64, region *imaging.Region) (string, io.ReadCloser, error) {
+// editable crop (verified, signed region from the rendition URL); signed
+// marks a request with a valid signed link (AssetLinkSigned).
+func (s *AssetService) ThumbnailPublicRegion(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int, density float64, region *imaging.Region, signed bool) (string, io.ReadCloser, error) {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
 		return "", nil, err
@@ -538,7 +539,7 @@ func (s *AssetService) ThumbnailPublicRegion(ctx context.Context, id int64, conf
 	if asset == nil || asset.Type != core.AssetTypeImage {
 		return "", nil, core.ErrNotFound
 	}
-	public, err := s.assets.HasPublicReference(ctx, id)
+	public, err := s.publiclyDeliverable(ctx, id, signed)
 	if err != nil {
 		return "", nil, err
 	}

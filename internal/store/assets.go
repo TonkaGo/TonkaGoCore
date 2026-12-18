@@ -360,6 +360,16 @@ func (r *Assets) HasPublicReference(ctx context.Context, id int64) (bool, error)
 	return public, nil
 }
 
+// UsedByPublishedObject reports whether the live data of a published
+// object refers to the asset.
+func (r *Assets) UsedByPublishedObject(ctx context.Context, id int64) (bool, error) {
+	used, err := r.queries.AssetUsedByPublishedObject(ctx, id)
+	if err != nil {
+		return false, mapError(err)
+	}
+	return used, nil
+}
+
 func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32) ([]core.Asset, error) {
 	rows, err := r.queries.SearchAssetGrid(ctx, sqlc.SearchAssetGridParams{
 		Column1: termPattern(term),

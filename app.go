@@ -859,19 +859,25 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			if themeErr != nil {
 				return "", themeErr
 			}
+			// Mails show the original files; those of data objects get
+			// a signed address like on a page.
+			signLink := service.AssetLinkSigner(ctx, state.Assets, config.SessionSecret)
+			assetLink := func(id, _ string) string {
+				assetID, _ := strconv.ParseInt(id, 10, 64)
+				return signLink("/asset/"+id, service.AssetLinkContent, assetID)
+			}
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(ctx, siteKey, document.Template, document.Controller, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey,
 				Params:    data,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks,
+				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: assetLink,
 			})
 			if controllerErr != nil {
 				return "", controllerErr
 			}
 			if strings.HasPrefix(document.Template, "site/emails/") {
-				view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables,
-					func(id, _ string) string { return "/asset/" + id }, false, state.Objects)
+				view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, assetLink, false, state.Objects)
 				emailLanguages, langErr := state.Languages.List(ctx)
 				if langErr != nil {
 					return "", fmt.Errorf("load email languages: %w", langErr)

@@ -1,0 +1,88 @@
+package service
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"strings"
+)
+
+// Files of published documents are public by their plain address. Files
+// that only data objects use are not: a page has to output them. The
+// renderer then signs the address, and the delivery accepts it while a
+// published object uses the file. So a template that shows the image of
+// a product does not open the other files of that product.
+
+const assetLinkParam = "s"
+
+// Delivery routes a signature is valid for: a signed thumbnail does not
+// open the original file or another configuration.
+const AssetLinkContent = "asset"
+
+// AssetLinkThumbnail is the link target of one thumbnail configuration.
+func AssetLinkThumbnail(config string) string { return "thumb/" + config }
+
+// AssetLinkVideo is the link target of one video configuration.
+func AssetLinkVideo(config string) string { return "video-thumb/" + config }
+
+func assetLinkSignature(secret, target string, assetID int64) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = fmt.Fprintf(mac, "asset-link\x00%s\x00%d", target, assetID)
+	return hex.EncodeToString(mac.Sum(nil))[:32]
+}
+
+// AssetLinkSigned reports whether a request carries the signature of
+// its file address.
+func AssetLinkSigned(secret, target string, assetID int64, query url.Values) bool {
+	signature := query.Get(assetLinkParam)
+	return secret != "" && signature != "" &&
+		hmac.Equal([]byte(signature), []byte(assetLinkSignature(secret, target, assetID)))
+}
+
+// AssetLinkSigner returns the function that signs the file addresses of
+// one render. Only files of published objects need a signature, all
+// others keep their plain address; the answer is remembered per file, a
+// page repeats its images.
+func AssetLinkSigner(ctx context.Context, assets *AssetService, secret string) func(address, target string, assetID int64) string {
+	used := map[int64]bool{}
+	return func(address, target string, assetID int64) string {
+		if assets == nil || secret == "" || assetID < 1 {
+			return address
+		}
+		sign, known := used[assetID]
+		if !known {
+			var err error
+			if sign, err = assets.assets.UsedByPublishedObject(ctx, assetID); err != nil {
+				slog.Warn("asset link not signed", "asset", assetID, "error", err)
+			}
+			used[assetID] = sign
+		}
+		if !sign {
+			return address
+		}
+		return AddQuery(address, assetLinkParam+"="+assetLinkSignature(secret, target, assetID))
+	}
+}
+
+// AddQuery appends a query to an address that may already have one.
+func AddQuery(address, query string) string {
+	if strings.Contains(address, "?") {
+		return address + "&" + query
+	}
+	return address + "?" + query
+}
+
+// publiclyDeliverable decides the anonymous access to a file: used by a
+// published document, or requested with a signed link while a published
+// object uses it.
+func (s *AssetService) publiclyDeliverable(ctx context.Context, id int64, signed bool) (bool, error) {
+	public, err := s.assets.HasPublicReference(ctx, id)
+	if err != nil || public || !signed {
+		return public, err
+	}
+	return s.assets.UsedByPublishedObject(ctx, id)
+}

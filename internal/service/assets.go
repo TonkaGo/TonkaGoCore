@@ -59,6 +59,8 @@ type AssetTreeStore interface {
 	DeleteSubtree(ctx context.Context, ids []int64) error
 	// HasPublicReference reports whether published content references the asset.
 	HasPublicReference(ctx context.Context, id int64) (bool, error)
+	// UsedByPublishedObject reports whether a published object uses the asset.
+	UsedByPublishedObject(ctx context.Context, id int64) (bool, error)
 }
 
 // AssetVersionsStore persists asset versions (§5.7).
@@ -399,8 +401,9 @@ func (s *AssetService) HasPublicReference(ctx context.Context, id int64) (bool, 
 
 // OpenContentPublic returns the binary content of an asset without a
 // rights check — for the public delivery of explicitly published asset
-// links (/asset/{id}). The caller is responsible for closing the reader.
-func (s *AssetService) OpenContentPublic(ctx context.Context, id int64) (core.Asset, io.ReadCloser, error) {
+// links (/asset/{id}). signed marks a request with a valid signed link
+// (AssetLinkSigned). The caller is responsible for closing the reader.
+func (s *AssetService) OpenContentPublic(ctx context.Context, id int64, signed bool) (core.Asset, io.ReadCloser, error) {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
 		return core.Asset{}, nil, err
@@ -409,8 +412,9 @@ func (s *AssetService) OpenContentPublic(ctx context.Context, id int64) (core.As
 		return core.Asset{}, nil, core.ErrNotFound
 	}
 	// Public delivery needs a published reference (asset link document
-	// or editable relation); everything else stays behind the session.
-	public, err := s.assets.HasPublicReference(ctx, id)
+	// or editable relation) or a signed link; everything else stays
+	// behind the session.
+	public, err := s.publiclyDeliverable(ctx, id, signed)
 	if err != nil {
 		return core.Asset{}, nil, err
 	}

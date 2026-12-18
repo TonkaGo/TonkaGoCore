@@ -284,6 +284,11 @@ func (a DocumentAssets) Image(asset any, thumbnail string, options ...Options) (
 	return a.v.assetImage(asset, thumbnail, options...)
 }
 
+// URL is the address of the original file, e.g. a PDF of an object:
+// <a href="{{ .Doc.Asset.URL .Data.manual }}">. "" for an empty value or
+// a missing file.
+func (a DocumentAssets) URL(asset any) (string, error) { return a.v.assetOriginalURL(asset) }
+
 func (a DocumentAssets) VideoThumbnail(assetID any, name string) (VideoThumbnail, error) {
 	return a.v.videoThumbnail(assetID, name)
 }
@@ -333,6 +338,9 @@ func (a BrickAssets) ByPath(path string) (*TemplateAsset, error) {
 func (a BrickAssets) Image(asset any, thumbnail string, options ...Options) (template.HTML, error) {
 	return a.b.view.assetImage(asset, thumbnail, options...)
 }
+
+// URL is the address of the original file (see DocumentAssets.URL).
+func (a BrickAssets) URL(asset any) (string, error) { return a.b.view.assetOriginalURL(asset) }
 
 func (a BrickAssets) VideoThumbnail(assetID any, name string) (VideoThumbnail, error) {
 	return a.b.view.videoThumbnail(assetID, name)

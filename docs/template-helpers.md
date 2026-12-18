@@ -36,6 +36,9 @@ See [editables.md](editables.md) for options and data shapes.
 
 - `Thumbnail <id> "<config>"` → thumbnail URL/srcset/sources for a
   named thumbnail configuration.
+- `URL <id>` → address of the original file, e.g. a PDF of an object
+  (`""` for an empty value). Files of data objects get a signed
+  address, see [assets.md](assets.md#dateien-von-datenobjekten).
 - `VideoThumbnail <id> "<config>"` → responsive `<video>` sources
   plus poster for a video rendition configuration.
 - `Children <folder-id or path> ["<type>"]` → direct children.

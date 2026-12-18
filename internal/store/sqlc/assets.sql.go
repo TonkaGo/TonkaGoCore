@@ -38,6 +38,22 @@ func (q *Queries) AssetHasPublicReference(ctx context.Context, assetID int64) (b
 	return column_1, err
 }
 
+const assetUsedByPublishedObject = `-- name: AssetUsedByPublishedObject :one
+SELECT EXISTS (
+  SELECT 1 FROM object_live_relations l JOIN objects o ON o.id = l.source_id
+  WHERE l.target_type = 'asset' AND l.target_id = $1::bigint AND o.published
+)::boolean
+`
+
+// A published object uses the asset in its live data (asset and
+// relation fields, field collections and all languages included).
+func (q *Queries) AssetUsedByPublishedObject(ctx context.Context, assetID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, assetUsedByPublishedObject, assetID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countAssetChildCounts = `-- name: CountAssetChildCounts :many
 SELECT a.parent_id, count(*) AS count FROM assets a
 WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id = $1)

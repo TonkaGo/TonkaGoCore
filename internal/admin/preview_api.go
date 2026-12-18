@@ -112,7 +112,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks, Response: previewResponse,
+				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL, Response: previewResponse,
 			})
 			if controllerErr != nil {
 				respondPreviewError(w, r, controllerErr)
@@ -128,7 +128,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks,
+				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL,
 			})
 			if controllerErr != nil {
 				respondPreviewError(w, r, controllerErr)
@@ -272,7 +272,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks, Response: previewResponse,
+				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL, Response: previewResponse,
 			})
 			if controllerErr != nil {
 				respondPreviewError(w, r, controllerErr)

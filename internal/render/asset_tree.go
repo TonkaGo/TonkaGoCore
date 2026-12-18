@@ -49,6 +49,17 @@ func (v *DocumentView) templateAsset(asset core.Asset) (TemplateAsset, error) {
 	return result, nil
 }
 
+func (v *DocumentView) assetOriginalURL(value any) (string, error) {
+	if value == nil || strings.TrimSpace(optionText(value)) == "" {
+		return "", nil
+	}
+	asset, err := v.assetByID(value)
+	if err != nil || asset == nil || asset.Type == core.AssetTypeFolder {
+		return "", err
+	}
+	return v.assetFor(strconv.FormatInt(asset.ID, 10), AssetContentURL), nil
+}
+
 func assetTreeID(value any) (int64, error) {
 	text := strings.TrimSpace(optionText(value))
 	id, err := strconv.ParseInt(text, 10, 64)

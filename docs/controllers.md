@@ -77,10 +77,37 @@ Das gilt auch für die `Registration`-API (`WithControllers`,
 | `c.Layout("site/layouts/landing.html")` | anderes Layout |
 | `c.Redirect(url)` / `c.RedirectPermanent(url)` | 302/301; nur lokale Pfade (`/…`, nicht `//`) oder http(s)-URLs |
 | `c.NotFound()` | 404-Seite der Site |
+| `c.AssetURL(id)` / `c.ThumbnailURL(id, "card")` | öffentliche Adresse einer Datei, siehe [unten](#dateien-von-objekten) |
 | `c.Status(410)`, `c.Header(k, v)` | Status und Header der Antwort |
 
 Setzt eine Action Status, Header, Redirect oder 404, wird die Antwort
 weder im SSR-Cache noch als statische Datei abgelegt.
+
+### Dateien von Objekten
+
+Der Controller darf alle Daten eines Objekts lesen. Besucher können nur die
+Dateien öffnen, für die er oder das Template eine Adresse erzeugt:
+
+```go
+func (Product) Show(c *site.Context) error {
+	product, err := c.Objects.ByID(c, c.ParamInt("id"))
+	if err != nil {
+		return err
+	}
+	if product == nil {
+		return c.NotFound()
+	}
+	// Nur die Anleitung bekommt einen Link, andere Dateien bleiben gesperrt.
+	return c.Render(site.Vars{
+		"title":  product.Data["title"],
+		"manual": c.AssetURL(product.Data["manual"]),
+	})
+}
+```
+
+Gib nicht das ganze Objekt an das Template, wenn es interne Felder hat, sondern
+nur die Werte, die die Seite braucht. Ist das Feld leer, liefert `AssetURL` `""`.
+Regeln und Grenzen: [assets.md](assets.md#dateien-von-datenobjekten).
 
 ### `site.FormContext` (POST)
 

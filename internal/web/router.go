@@ -4,6 +4,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -776,7 +777,7 @@ func (s *SiteRenderer) assetDownload(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	asset, reader, err := s.State.Assets.OpenContentPublic(r.Context(), assetID)
+	asset, reader, err := s.State.Assets.OpenContentPublic(r.Context(), assetID, service.AssetLinkSigned(s.State.Config.SessionSecret, service.AssetLinkContent, assetID, r.URL.Query()))
 	if err != nil || reader == nil {
 		http.NotFound(w, r)
 		return
@@ -950,7 +951,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 			}
 			entryData := map[string]any{}
 			_ = json.Unmarshal(summary.Data, &entryData)
-			subView := render.NewDocumentView(ctx, nil, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+			subView := render.NewDocumentView(ctx, nil, s.State.Bricks, s.State.Editables, s.assetURLs(ctx), false, s.State.Objects)
 			subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 			s.wirePublicLookups(subView)
 			subView.SetSnippetResolver(resolver)
@@ -981,7 +982,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 		if templateName == "" {
 			templateName = "site/documents/default.html"
 		}
-		subView := render.NewDocumentView(ctx, editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+		subView := render.NewDocumentView(ctx, editables, s.State.Bricks, s.State.Editables, s.assetURLs(ctx), false, s.State.Objects)
 		subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 		s.wirePublicLookups(subView)
 		subView.SetSnippetResolver(resolver)
@@ -1139,7 +1140,8 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	if err != nil {
 		return "", fmt.Errorf("site navigation: %w", err)
 	}
-	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
+	assetURL := s.assetURLs(r.Context())
+	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, assetURL, false, s.State.Objects)
 	view.SetLayoutAssets(s.layoutAssets(themeSiteKey(site)))
 	view.SetThemeAssets(render.ThemeAssets(s.State.Config.ThemesDir))
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
@@ -1295,20 +1297,20 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		if asset == nil || asset.Type != core.AssetTypeImage {
 			return render.AssetSources{}, fmt.Errorf("thumbnail image %d not found", id)
 		}
-		baseURL := publicAssetURL(assetID, thumbnail)
-		densitySet := func(url, separator string) string {
-			return url + separator + "density=1 1x, " + url + separator + "density=2 2x"
+		baseURL := assetURL(assetID, thumbnail)
+		densitySet := func(url string) string {
+			return service.AddQuery(url, "density=1") + " 1x, " + service.AddQuery(url, "density=2") + " 2x"
 		}
 		result := render.AssetSources{}
 		if service.ThumbnailDensitySafe(*config, -1, *asset, 2) {
-			result.SrcSet = densitySet(baseURL, "?")
+			result.SrcSet = densitySet(baseURL)
 		}
 		sources := make([]editabletypes.AssetSource, 0, len(config.Responsive))
 		for index, variant := range config.Responsive {
-			variantURL := baseURL + "?variant=" + strconv.Itoa(index)
+			variantURL := service.AddQuery(baseURL, "variant="+strconv.Itoa(index))
 			srcset := ""
 			if service.ThumbnailDensitySafe(*config, index, *asset, 2) {
-				srcset = densitySet(variantURL, "&")
+				srcset = densitySet(variantURL)
 			}
 			sources = append(sources, editabletypes.AssetSource{
 				Media:  variant.Media,
@@ -1334,7 +1336,8 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		if err != nil {
 			return nil, "", fmt.Errorf("list video renditions: %w", err)
 		}
-		base := "/video-thumb/" + configName + "/" + strconv.FormatInt(assetID, 10)
+		base := service.AssetLinkSigner(ctx, s.State.Assets, s.State.Config.SessionSecret)(
+			"/video-thumb/"+configName+"/"+strconv.FormatInt(assetID, 10), service.AssetLinkVideo(configName), assetID)
 		sources := make([]render.VideoSource, 0, len(renditions))
 		poster := ""
 		for _, rendition := range renditions {
@@ -1343,14 +1346,14 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 			}
 			url := base
 			if rendition.Variant >= 0 {
-				url = base + "?variant=" + strconv.Itoa(rendition.Variant)
+				url = service.AddQuery(base, "variant="+strconv.Itoa(rendition.Variant))
 			}
 			sources = append(sources, render.VideoSource{
 				Media: rendition.Media, URL: url,
 				Type: videoMimeType(rendition.Format),
 			})
 			if rendition.Variant == -1 && rendition.PosterKey != "" {
-				poster = "/video-thumb/" + configName + "/" + strconv.FormatInt(assetID, 10) + "?poster=1"
+				poster = service.AddQuery(base, "poster=1")
 			}
 		}
 		return sources, poster, nil
@@ -1497,7 +1500,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 			Response:  response,
 			Objects:   service.NewPageObjectReader(s.State.Objects, document.Language),
 			Flows:     s.loadFlows(r, s.readFlowIDs(r)),
-			Editables: controllerEditables, Bricks: controllerBricks,
+			Editables: controllerEditables, Bricks: controllerBricks, AssetLink: s.assetURLs(r.Context()),
 		})
 		if controllerErr != nil {
 			return "", controllerErr
@@ -1640,7 +1643,7 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 	}
 	// Public thumbnails only render images of image type; the full
 	// content stays behind the session.
-	mimeType, reader, renderErr := s.State.Assets.ThumbnailPublicRegion(r.Context(), assetID, *config, variantIndex, density, region)
+	mimeType, reader, renderErr := s.State.Assets.ThumbnailPublicRegion(r.Context(), assetID, *config, variantIndex, density, region, service.AssetLinkSigned(s.State.Config.SessionSecret, service.AssetLinkThumbnail(configName), assetID, r.URL.Query()))
 	if renderErr != nil {
 		slog.WarnContext(r.Context(), "public thumbnail not served", "asset_id", assetID, "config", configName, "variant", variantIndex, "error", renderErr)
 		http.NotFound(w, r)
@@ -1688,9 +1691,9 @@ func (s *SiteRenderer) videoThumbnail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Same visibility rule as image thumbnails / public asset
-	// content: only assets a published document references.
-	_, content, err := s.State.Assets.OpenContentPublic(r.Context(), assetID)
+	// Same visibility rule as image thumbnails and public asset
+	// content: a published document or a signed link.
+	_, content, err := s.State.Assets.OpenContentPublic(r.Context(), assetID, service.AssetLinkSigned(s.State.Config.SessionSecret, service.AssetLinkVideo(configName), assetID, r.URL.Query()))
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -1724,6 +1727,24 @@ func videoMimeType(format string) string {
 		return "video/webm"
 	}
 	return "video/mp4"
+}
+
+// assetURLs is publicAssetURL for one page render: files of
+// published objects get a signed address.
+func (s *SiteRenderer) assetURLs(ctx context.Context) render.AssetURL {
+	sign := service.AssetLinkSigner(ctx, s.State.Assets, s.State.Config.SessionSecret)
+	return func(assetID, thumbnail string) string {
+		address := publicAssetURL(assetID, thumbnail)
+		id, err := strconv.ParseInt(assetID, 10, 64)
+		if err != nil {
+			return address
+		}
+		target := service.AssetLinkContent
+		if thumbnail != render.AssetContentURL {
+			target = service.AssetLinkThumbnail(cmp.Or(thumbnail, "thumb"))
+		}
+		return sign(address, target, id)
+	}
 }
 
 // publicAssetURL serves the cached thumbnail for the public site; the

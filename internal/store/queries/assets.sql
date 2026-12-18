@@ -121,6 +121,14 @@ SELECT (
   )
 )::boolean;
 
+-- name: AssetUsedByPublishedObject :one
+-- A published object uses the asset in its live data (asset and
+-- relation fields, field collections and all languages included).
+SELECT EXISTS (
+  SELECT 1 FROM object_live_relations l JOIN objects o ON o.id = l.source_id
+  WHERE l.target_type = 'asset' AND l.target_id = sqlc.arg('asset_id')::bigint AND o.published
+)::boolean;
+
 -- name: ListReferencedStorageKeys :many
 -- Every storage key still referenced by the CMS (assets, their
 -- versions, video renditions and posters) — the complement on disk

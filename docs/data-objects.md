@@ -210,8 +210,9 @@ importiert.
 
 ## Gut zu wissen
 
-- **Bilder:** Eine Datei, die nur an einem Objekt hängt, ist nicht öffentlich.
-  Siehe [assets.md](assets.md#wer-eine-datei-abrufen-kann).
+- **Bilder und Dateien:** Öffentlich ist nur, was ein Template oder Controller
+  ausgibt. Die übrigen Dateien des Objekts bleiben gesperrt. Siehe
+  [assets.md](assets.md#dateien-von-datenobjekten).
 - **Versionen:** Jedes Speichern legt eine an. Ein gleicher Inhalt erzeugt keine
   neue. Aufbewahrung: [documents.md](documents.md#versionen).
 - **Gleichzeitiges Bearbeiten:** Wer einen veralteten Stand speichert, bekommt

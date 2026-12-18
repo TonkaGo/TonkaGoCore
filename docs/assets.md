@@ -29,10 +29,41 @@ sobald eine **veröffentlichte Seite** sie verwendet: in einem Bild-, Galerie- o
 Videofeld, in einem [Brick](bricks.md) mit dem Feld `asset_id` oder `asset_ids`,
 als Link im Text oder als Vorschaubild für soziale Medien.
 
-> **Datenobjekte zählen dabei nicht.** Ein Bild, das nur an einem Produkt oder
-> einer News hängt, bekommen Besucher nicht zu sehen, auch wenn das Objekt
-> veröffentlicht ist. Bis der Core das unterstützt, muss das Bild zusätzlich auf
-> einer veröffentlichten Seite vorkommen.
+### Dateien von Datenobjekten
+
+Dateien eines Produkts oder einer News werden **nicht** automatisch öffentlich,
+auch wenn das Objekt veröffentlicht ist. Abrufbar ist nur, was eine Seite
+wirklich ausgibt. TonkaGo hängt an diese Adressen eine Signatur an:
+
+```html
+{{ .Doc.Asset.Image .Data.image "card" }}            <!-- /thumb/card/26?s=… -->
+<a href="{{ .Doc.Asset.URL .Data.manual }}">Anleitung</a>   <!-- /asset/31?s=… -->
+```
+
+Im [Controller](controllers.md#dateien-von-objekten) geht es mit `c.AssetURL(…)`
+und `c.ThumbnailURL(…)`.
+
+| Aufruf | Ergebnis |
+|---|---|
+| Link aus der Seite | Datei wird ausgeliefert |
+| `/asset/27` geraten, ohne Signatur | 404 |
+| Signatur des Vorschaubilds für das Original oder eine andere Grösse | 404 |
+| Link aus der Seite, aber kein veröffentlichtes Objekt nutzt die Datei noch | 404 |
+
+Beispiel: Ein Produkt hat ein Bild und eine interne Kalkulation. Das Template
+zeigt nur das Bild, also bleibt die Kalkulation gesperrt, auch wenn der
+Controller sie liest.
+
+Was du wissen solltest:
+
+- Adressen immer von TonkaGo erzeugen lassen. Ein von Hand geschriebenes
+  `/asset/26` funktioniert bei Objektdateien nicht.
+- Ein signierter Link lässt sich weitergeben und läuft nicht ab. Dateien für
+  einzelne Personen darf der Controller erst nach einer Login-Prüfung ausgeben.
+- Ein neues `TONKAGO_SESSION_SECRET` macht alte Links ungültig. Statisch
+  erzeugte Seiten danach neu erzeugen.
+- Nutzt auch eine veröffentlichte Seite die Datei direkt, ist sie wie oben
+  beschrieben ohne Signatur öffentlich.
 
 ## Bilder bearbeiten
 
