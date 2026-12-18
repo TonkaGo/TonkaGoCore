@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -529,10 +530,18 @@ func passkeyJSON(key core.Passkey) map[string]any {
 
 // --- OIDC ---
 
-const (
-	oidcStateCookie = "tonkago_oidc_state"
-	oidcStateTTL    = 10 * time.Minute
-)
+const oidcStateTTL = 10 * time.Minute
+
+// oidcStateCookie names the state cookie and its path. Over HTTPS the
+// __Host- prefix makes the browser refuse a cookie set by a sibling
+// subdomain, so nobody can plant their own login round trip; plain
+// HTTP (local installations) cannot use the prefix.
+func oidcStateCookie(state *service.AppState) (name, path string) {
+	if state.Config.CookieSecure {
+		return "__Host-tonkago_oidc_state", "/"
+	}
+	return "tonkago_oidc_state", "/admin/api/v1/auth/oidc"
+}
 
 // oidcStateSignature integrity-protects the state payload so a
 // party that can merely set cookies (e.g. a sibling subdomain)
@@ -571,9 +580,10 @@ func apiOIDCLogin(state *service.AppState) http.HandlerFunc {
 		// cross-site GET back from the provider).
 		payload := stateValue + "." + verifier + "." + nonce + "." + fmt.Sprint(time.Now().Add(oidcStateTTL).Unix())
 		signedPayload := payload + "." + oidcStateSignature(state.Config.SessionSecret, payload)
+		cookieName, cookiePath := oidcStateCookie(state)
 		http.SetCookie(w, &http.Cookie{
-			Name: oidcStateCookie, Value: base64.RawURLEncoding.EncodeToString([]byte(signedPayload)),
-			Path: "/admin/api/v1/auth/oidc", MaxAge: int(oidcStateTTL.Seconds()),
+			Name: cookieName, Value: base64.RawURLEncoding.EncodeToString([]byte(signedPayload)),
+			Path: cookiePath, MaxAge: int(oidcStateTTL.Seconds()),
 			HttpOnly: true, Secure: state.Config.CookieSecure, SameSite: http.SameSiteLaxMode,
 		})
 		http.Redirect(w, r, authURL, http.StatusFound)
@@ -597,13 +607,14 @@ func apiOIDCCallback(state *service.AppState) http.HandlerFunc {
 			fail(fmt.Errorf("provider error: %s", providerErr))
 			return
 		}
-		cookie, err := r.Cookie(oidcStateCookie)
+		cookieName, cookiePath := oidcStateCookie(state)
+		cookie, err := r.Cookie(cookieName)
 		if err != nil {
 			fail(err)
 			return
 		}
 		http.SetCookie(w, &http.Cookie{
-			Name: oidcStateCookie, Value: "", Path: "/admin/api/v1/auth/oidc",
+			Name: cookieName, Value: "", Path: cookiePath,
 			MaxAge: -1, HttpOnly: true, Secure: state.Config.CookieSecure, SameSite: http.SameSiteLaxMode,
 		})
 		decoded, err := base64.RawURLEncoding.DecodeString(cookie.Value)
@@ -640,39 +651,48 @@ func apiOIDCCallback(state *service.AppState) http.HandlerFunc {
 			fail(err)
 			return
 		}
-		// OIDC is a strong first factor; a configured email code
-		// still applies when the user enabled it.
-		if user.TwoFAEmailEnabled {
-			methods, err := state.Security.SecondFactorMethods(r.Context(), user)
-			if err != nil {
+		completeOIDCLogin(state, w, r, user)
+	}
+}
+
+// completeOIDCLogin finishes a verified SSO login. SSO replaces the
+// password, not the second factor: an account with an email code or a
+// passkey continues with it, exactly like after a password login.
+func completeOIDCLogin(state *service.AppState, w http.ResponseWriter, r *http.Request, user core.User) {
+	fail := func(err error) {
+		slog.ErrorContext(r.Context(), "oidc login failed", "error", err)
+		http.Redirect(w, r, "/admin/login?error=oidc_failed", http.StatusFound)
+	}
+	if state.Security != nil {
+		methods, err := state.Security.SecondFactorMethods(r.Context(), user)
+		if err != nil {
+			fail(err)
+			return
+		}
+		if len(methods) > 0 {
+			// Park the pending login and bounce to the studio login,
+			// which continues with the second factor.
+			if err := state.Sessions.RenewToken(r.Context()); err != nil {
 				fail(err)
 				return
 			}
-			if len(methods) > 0 {
-				// Park the pending login and bounce to the studio
-				// login, which continues with the second factor.
-				if err := state.Sessions.RenewToken(r.Context()); err != nil {
-					fail(err)
-					return
+			state.Sessions.Put(r.Context(), sessionPendingUserID, user.ID)
+			state.Sessions.Put(r.Context(), sessionPendingStamp, user.PasswordHash)
+			if slices.Contains(methods, core.ChallengeEmailOTP) && state.Mails != nil && state.Mails.Enabled() {
+				if mailCode, mailErr := state.Security.BeginEmailOTP(r.Context(), user.ID); mailErr == nil {
+					_ = state.Mails.SendPlain(r.Context(), user.Email,
+						"Ihr TonkaGo-Anmeldecode",
+						fmt.Sprintf("Ihr Code für die zweistufige Anmeldung (10 Minuten gültig):\n\n%s\n", mailCode))
 				}
-				state.Sessions.Put(r.Context(), sessionPendingUserID, user.ID)
-				state.Sessions.Put(r.Context(), sessionPendingStamp, user.PasswordHash)
-				if state.Mails != nil && state.Mails.Enabled() {
-					if mailCode, mailErr := state.Security.BeginEmailOTP(r.Context(), user.ID); mailErr == nil {
-						_ = state.Mails.SendPlain(r.Context(), user.Email,
-							"Ihr TonkaGo-Anmeldecode",
-							fmt.Sprintf("Ihr Code für die zweistufige Anmeldung (10 Minuten gültig):\n\n%s\n", mailCode))
-					}
-				}
-				http.Redirect(w, r, "/admin/login?two_factor=1", http.StatusFound)
-				return
 			}
+			http.Redirect(w, r, "/admin/login?two_factor=1", http.StatusFound)
+			return
 		}
-		// Browser redirect flow: issue the session, then bounce to
-		// the studio (which reads it via /auth/me).
-		issueSession(state, w, r, user)
-		http.Redirect(w, r, "/admin", http.StatusFound)
 	}
+	// Browser redirect flow: issue the session, then bounce to the
+	// studio (which reads it via /auth/me).
+	issueSession(state, w, r, user)
+	http.Redirect(w, r, "/admin", http.StatusFound)
 }
 
 // jsonRaw wraps raw JSON so writeJSON embeds it instead of quoting.
