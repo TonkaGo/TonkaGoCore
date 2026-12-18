@@ -141,6 +141,27 @@ func (q *Queries) DeleteAsset(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteAssetVersion = `-- name: DeleteAssetVersion :execrows
+DELETE FROM asset_versions v
+WHERE v.asset_id = $1 AND v.version = $2
+  AND v.version < (SELECT MAX(m.version) FROM asset_versions m WHERE m.asset_id = $1)
+`
+
+type DeleteAssetVersionParams struct {
+	AssetID int64
+	Version int32
+}
+
+// The newest version is the current file and stays. The bytes are removed
+// by the cleanup once nothing references them.
+func (q *Queries) DeleteAssetVersion(ctx context.Context, arg DeleteAssetVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAssetVersion, arg.AssetID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteAssetsByIDs = `-- name: DeleteAssetsByIDs :execrows
 DELETE FROM assets WHERE id = ANY($1::bigint[])
 `

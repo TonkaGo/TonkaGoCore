@@ -45,6 +45,7 @@ type ObjectTreeStore interface {
 type ObjectVersionStore interface {
 	List(ctx context.Context, elementType core.ElementType, elementID int64) ([]versioning.Version, error)
 	Get(ctx context.Context, elementType core.ElementType, elementID int64, number int) (*versioning.Version, error)
+	DeleteOne(ctx context.Context, elementType core.ElementType, elementID int64, number int) (bool, error)
 	DeleteAll(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
 	DeleteDraftsForElement(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
 	DeleteDraft(ctx context.Context, elementType core.ElementType, elementID, userID int64) (bool, error)

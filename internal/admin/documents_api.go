@@ -792,6 +792,30 @@ func apiVersionNumberValue(r *http.Request) (int, bool) {
 	return number, true
 }
 
+// apiDeleteVersion removes one version from the history of an element
+// (save right, checked by the service).
+func apiDeleteVersion(state *service.AppState, remove func(ctx context.Context, access core.UserAccess, userID, id int64, number int) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		id, ok := apiID(w, r)
+		if !ok {
+			return
+		}
+		number, ok := apiVersionNumber(w, r)
+		if !ok {
+			return
+		}
+		if err := remove(r.Context(), access, userID, id, number); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // apiPublishDocumentVersion publishes one old version directly
 // (can_publish): the snapshot becomes live in one step.
 func apiPublishDocumentVersion(state *service.AppState) http.HandlerFunc {

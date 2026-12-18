@@ -1303,6 +1303,9 @@ studio;assets.share_message;Messaggio (opzionale)
 studio;assets.share_send;Invia
 studio;assets.share_sent;{count} notifiche inviate
 studio;assets.reload;Ricarica
+studio;versions.delete;Elimina versione
+studio;versions.delete_confirm;Eliminare definitivamente la versione {number}? Non si può annullare.
+studio;versions.deleted;Versione {number} eliminata.
 studio;versions.current;Corrente
 studio;versions.field;Campo
 studio;versions.size;Dimensione
@@ -1555,6 +1558,7 @@ studio;profile.twofa_enable_confirm;Dal prossimo accesso verrà inviato anche un
 studio;profile.applies_immediately;Effetto immediato
 studio;assets.meta_all_languages_value;Per tutte le lingue: {value}
 studio;assets.meta_copyright_hint;Valido per tutte le lingue.
+studio;assets.meta_source;Fonte
 studio;selector.folders;Cartelle
 studio;selector.folders_toggle;Mostra o nascondi la struttura delle cartelle
 studio;selector.drop_here;Rilascia qui per selezionare
@@ -1836,8 +1840,10 @@ studio;documents.ai_builder_placeholder;ad es. landing page per un bar con benve
 studio;documents.ai_builder_send;Crea con l’IA
 studio;documents.ai_builder_busy;L’IA sta lavorando …
 studio;documents.ai_builder_working;Creazione dell’area {area} …
-studio;documents.ai_builder_unsaved;Impossibile salvare la pagina prima dell’esecuzione dell’IA.
-studio;documents.ai_builder_draft_hint;I risultati sono bozze: verifica, modifica, poi pubblica.
+studio;documents.ai_builder_handover_failed;Impossibile passare il contenuto all'IA.
+studio;documents.ai_builder_unsaved_hint;I risultati restano non salvati nell’editor. Una versione nasce solo salvando la bozza o pubblicando.
+studio;documents.ai_builder_undo;Annulla ultima richiesta
+studio;documents.ai_builder_undone;Ultima richiesta annullata.
 studio;documents.ai_theme_working;L'IA prepara e verifica la proposta …
 studio;documents.ai_theme_applying;Applicazione …
 studio;documents.ai_theme_undoing;Annullamento …

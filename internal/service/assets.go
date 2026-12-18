@@ -65,6 +65,7 @@ type AssetTreeStore interface {
 type AssetVersionsStore interface {
 	InsertAssetVersion(ctx context.Context, assetID int64, version int, kind, checksum, storageKey string, sizeBytes int64, width, height *int32, userID *int64, metadata json.RawMessage) error
 	ListAssetVersions(ctx context.Context, assetID int64) ([]core.AssetVersion, error)
+	DeleteAssetVersion(ctx context.Context, assetID int64, version int) (bool, error)
 }
 
 // AssetService implements the asset use cases: folders, uploads with
@@ -628,6 +629,11 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 // storeUpload runs the content checks, stores the file and creates the
 // asset with its first version (createdBy nil = system).
 func (s *AssetService) storeUpload(ctx context.Context, parentID *int64, path, filename string, content io.Reader, createdBy *int64, userID int64) (core.Asset, error) {
+	return s.storeUploadWith(ctx, parentID, path, filename, content, json.RawMessage("{}"), createdBy, userID)
+}
+
+// storeUploadWith is storeUpload with the first metadata of the asset.
+func (s *AssetService) storeUploadWith(ctx context.Context, parentID *int64, path, filename string, content io.Reader, metadata json.RawMessage, createdBy *int64, userID int64) (core.Asset, error) {
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, 0, path, userID); err != nil {
 		return core.Asset{}, err
 	}
@@ -664,7 +670,7 @@ func (s *AssetService) storeUpload(ctx context.Context, parentID *int64, path, f
 		StorageKey: storageKey,
 		Width:      width,
 		Height:     height,
-		Metadata:   json.RawMessage("{}"),
+		Metadata:   metadata,
 		CreatedBy:  createdBy,
 	})
 	if err != nil {

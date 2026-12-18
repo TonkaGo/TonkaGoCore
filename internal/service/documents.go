@@ -58,6 +58,7 @@ type DocumentVersionStore interface {
 	Insert(ctx context.Context, version versioning.Version) (versioning.Version, error)
 	Get(ctx context.Context, elementType core.ElementType, elementID int64, number int) (*versioning.Version, error)
 	List(ctx context.Context, elementType core.ElementType, elementID int64) ([]versioning.Version, error)
+	DeleteOne(ctx context.Context, elementType core.ElementType, elementID int64, number int) (bool, error)
 	DeleteAll(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
 	DeleteDraftsForElement(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error)
 	UpsertDraft(ctx context.Context, draft versioning.Draft) error

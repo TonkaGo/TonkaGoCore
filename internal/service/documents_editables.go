@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -200,6 +201,28 @@ func (s *DocumentService) AutoSaveDraftEditables(ctx context.Context, access cor
 		return nil, nil, fmt.Errorf("decode autosave draft: %w", err)
 	}
 	return draft, body.Editables, nil
+}
+
+// DraftEditables returns what the calling user sees in the editor: the
+// working state with the own autosave draft on top.
+func (s *DocumentService) DraftEditables(ctx context.Context, access core.UserAccess, userID int64, id int64) ([]core.DocumentEditable, error) {
+	editables, err := s.WorkingEditables(ctx, access, id)
+	if err != nil {
+		return nil, err
+	}
+	_, draft, err := s.AutoSaveDraftEditables(ctx, access, userID, id)
+	if err != nil {
+		return nil, err
+	}
+	merged := slices.Clone(editables)
+	for _, row := range draft {
+		if index := slices.IndexFunc(merged, func(editable core.DocumentEditable) bool { return editable.Name == row.Name }); index >= 0 {
+			merged[index].Data = row.Data
+		} else {
+			merged = append(merged, row)
+		}
+	}
+	return merged, nil
 }
 
 // DiscardAutoSaveDraft removes the calling user's autosave draft

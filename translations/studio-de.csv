@@ -1317,6 +1317,9 @@ studio;assets.share_message;Nachricht (optional)
 studio;assets.share_send;Senden
 studio;assets.share_sent;{count} Benachrichtigungen gesendet
 studio;assets.reload;Neu laden
+studio;versions.delete;Version löschen
+studio;versions.delete_confirm;Version {number} endgültig löschen? Das lässt sich nicht rückgängig machen.
+studio;versions.deleted;Version {number} gelöscht.
 studio;versions.current;Aktuell
 studio;versions.field;Feld
 studio;versions.size;Größe
@@ -1618,6 +1621,7 @@ studio;profile.twofa_enable_confirm;Ab der nächsten Anmeldung wird zusätzlich 
 studio;profile.applies_immediately;Wirkt sofort
 studio;assets.meta_all_languages_value;Für alle Sprachen: {value}
 studio;assets.meta_copyright_hint;Gilt für alle Sprachen.
+studio;assets.meta_source;Quelle
 studio;selector.folders;Ordner
 studio;selector.folders_toggle;Ordnerstruktur ein-/ausblenden
 studio;selector.drop_here;Hier ablegen zum Auswählen
@@ -1919,8 +1923,10 @@ studio;documents.ai_builder_placeholder;z. B. Landingpage für ein Café mit Beg
 studio;documents.ai_builder_send;Mit KI gestalten
 studio;documents.ai_builder_busy;KI arbeitet …
 studio;documents.ai_builder_working;Bereich {area} wird gestaltet …
-studio;documents.ai_builder_unsaved;Die Seite konnte vor dem KI-Lauf nicht gespeichert werden.
-studio;documents.ai_builder_draft_hint;Ergebnisse sind Entwürfe: prüfen, anpassen, dann veröffentlichen.
+studio;documents.ai_builder_handover_failed;Der Inhalt konnte nicht an die KI übergeben werden.
+studio;documents.ai_builder_unsaved_hint;Ergebnisse stehen ungespeichert im Editor. Eine Version entsteht erst mit „Entwurf speichern“ oder „Speichern & Veröffentlichen“.
+studio;documents.ai_builder_undo;Letzten Auftrag rückgängig
+studio;documents.ai_builder_undone;Letzter Auftrag rückgängig gemacht.
 studio;documents.ai_theme_working;KI entwirft und prüft den Vorschlag …
 studio;documents.ai_theme_applying;Wird übernommen …
 studio;documents.ai_theme_undoing;Wird rückgängig gemacht …

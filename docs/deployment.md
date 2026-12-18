@@ -45,6 +45,12 @@ always remains. The `KEEP_DAYS` age rule applies only to versions outside
 that window. Additionally protected (see ARCHITECTURE.md §5.7, rule 9)
 are pinned versions and the newest published version of an element.
 
+Users with the save right can also delete single versions in the version
+history of documents, objects and assets. The newest version, the newest
+published version, pinned versions and versions a schedule waits for are
+protected. Deleting an asset version keeps its file on disk until
+`cleanup-orphans` runs.
+
 ### E-mail log
 
 **Communication → E-mail log** stores every mail with sender, recipients,

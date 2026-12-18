@@ -430,6 +430,15 @@ func (r *Assets) InsertAssetVersion(ctx context.Context, assetID int64, version 
 }
 
 // ListAssetVersions returns the version history, newest first.
+// DeleteAssetVersion removes one version; the newest one stays (false).
+func (r *Assets) DeleteAssetVersion(ctx context.Context, assetID int64, version int) (bool, error) {
+	affected, err := r.queries.DeleteAssetVersion(ctx, sqlc.DeleteAssetVersionParams{AssetID: assetID, Version: int32(version)})
+	if err != nil {
+		return false, mapError(err)
+	}
+	return affected > 0, nil
+}
+
 func (r *Assets) ListAssetVersions(ctx context.Context, assetID int64) ([]core.AssetVersion, error) {
 	rows, err := r.queries.ListAssetVersions(ctx, assetID)
 	if err != nil {

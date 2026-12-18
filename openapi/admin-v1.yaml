@@ -990,6 +990,69 @@ paths:
                 $ref: "#/components/schemas/VersionResult"
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /objects/{id}/versions/{version}:
+    delete:
+      summary: Delete one version from the history
+      description: >-
+        Needs the save right. The newest, the newest published, pinned and scheduled versions stay (409).
+      operationId: deleteObjectVersion
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /assets/{id}/versions/{version}:
+    delete:
+      summary: Delete one version from the history
+      description: >-
+        Needs the save right. The current version stays (409). The file is removed by cleanup-orphans once nothing references it.
+      operationId: deleteAssetVersion
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /documents/{id}/versions/{version}:
+    delete:
+      summary: Delete one version from the history
+      description: >-
+        Needs the save right. The newest, the newest published, pinned and scheduled versions stay (409).
+      operationId: deleteDocumentVersion
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /documents/{id}/versions/{version}/preview:
     get:
       summary: Render one snapshot version read-only (HTML)

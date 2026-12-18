@@ -114,6 +114,8 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (eigener Nummernkreis, z. B. `930001`; Nummern des Core wie `0001` gelten beim ersten Start als bereits angewendet und werden übersprungen) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 | `bundle.ProjectFilesHost` | kein Provider, sondern eine Host-Erweiterung: Theme-Dateien lesen und schreiben (siehe Host-API) |
+| `bundle.DocumentDraftHost` | Host-Erweiterung: privater Editor-Entwurf eines Benutzers lesen und schreiben, ohne Version |
+| `bundle.ImageImportHost` | Host-Erweiterung: ein externes Bild mit Copyright und Quelle als Asset anlegen (siehe Host-API) |
 | `bundle.ImageAssetHost` | Host-Erweiterung: Bild-Assets für externe Bearbeitung lesen und als neue Version speichern (siehe Host-API) |
 | `bundle.DocumentSettingsHost` | Host-Erweiterung: einzelne Dokumenteinstellungen ändern (`PatchDocumentSettings`: SEO-Titel, SEO-Beschreibung, Navigationsname und -titel); alle anderen Einstellungen bleiben. Nötig sind das Speichern-Recht und bei veröffentlichten Seiten das Veröffentlichen-Recht |
 | `bundle.DirectoryHost` | Host-Erweiterung: Benutzer und Rollen auflisten (nur Admin-Zugriff, ohne E-Mail) und die Rollen-IDs des eigenen Benutzers, z. B. für Limits pro Person oder Rolle |
@@ -236,6 +238,18 @@ Für externe Bildbearbeitung, z. B. KI-Bildbearbeitung über `Integration.ImageT
   - Nötig sind das Speichern-Recht des Benutzers und ein nicht gesperrtes Asset; Systemzugriff ist
     ausgeschlossen.
   - Hooks (`asset × save`) und Studio-Events laufen wie bei einer Bearbeitung im Editor.
+
+### Bilder importieren (`bundle.ImageImportHost`)
+
+**`ImportImage(ctx, access, bundle.ImageImport{...})`** legt ein von aussen geholtes Bild als Asset an,
+mit Alt-Text, Titel, Copyright und Quelle (`source_url` in den Asset-Metadaten).
+
+- Das Bundle lädt die Bytes selbst und ist dafür verantwortlich, keine internen Adressen abzurufen.
+- Formate und Grenzen sind dieselben wie bei `SaveImageVersion`. Der Core kodiert das Bild neu und
+  verkleinert die lange Seite auf höchstens 4096 px.
+- Fehlende Ordner werden angelegt. Nötig sind `assets.upload` und das Erstellen-Recht des Benutzers im
+  Ordner; Systemzugriff ist ausgeschlossen.
+- Dieselbe `SourceURL` unter demselben Namen liefert das vorhandene Asset statt einer Kopie.
 
 ## Lebenszyklus-Hooks
 

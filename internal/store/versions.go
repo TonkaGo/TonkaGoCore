@@ -116,6 +116,18 @@ func (r *Versions) Delete(ctx context.Context, elementType core.ElementType, ele
 	return affected, nil
 }
 
+// DeleteOne removes one version unless it is protected (newest, newest
+// published, pinned, scheduled); false = nothing was deleted.
+func (r *Versions) DeleteOne(ctx context.Context, elementType core.ElementType, elementID int64, number int) (bool, error) {
+	affected, err := r.queries.DeleteVersion(ctx, sqlc.DeleteVersionParams{
+		ElementType: string(elementType), ElementID: elementID, VersionNumber: int32(number),
+	})
+	if err != nil {
+		return false, mapError(err)
+	}
+	return affected > 0, nil
+}
+
 // DeleteAll removes every version of an element (element deletion, §5.7
 // rule 11) and reports how many rows went away.
 func (r *Versions) DeleteAll(ctx context.Context, elementType core.ElementType, elementID int64) (int64, error) {

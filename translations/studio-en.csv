@@ -1317,6 +1317,9 @@ studio;assets.share_message;Message (optional)
 studio;assets.share_send;Send
 studio;assets.share_sent;{count} notifications sent
 studio;assets.reload;Reload
+studio;versions.delete;Delete version
+studio;versions.delete_confirm;Delete version {number} permanently? This cannot be undone.
+studio;versions.deleted;Version {number} deleted.
 studio;versions.current;Current
 studio;versions.field;Field
 studio;versions.size;Size
@@ -1618,6 +1621,7 @@ studio;profile.twofa_enable_confirm;From the next sign-in, a code is also sent t
 studio;profile.applies_immediately;Applies immediately
 studio;assets.meta_all_languages_value;For all languages: {value}
 studio;assets.meta_copyright_hint;Applies to all languages.
+studio;assets.meta_source;Source
 studio;selector.folders;Folders
 studio;selector.folders_toggle;Show or hide the folder structure
 studio;selector.drop_here;Drop here to select
@@ -1919,8 +1923,10 @@ studio;documents.ai_builder_placeholder;e.g. landing page for a café with welco
 studio;documents.ai_builder_send;Build with AI
 studio;documents.ai_builder_busy;AI is working …
 studio;documents.ai_builder_working;Building area {area} …
-studio;documents.ai_builder_unsaved;The page could not be saved before the AI run.
-studio;documents.ai_builder_draft_hint;Results are drafts: review, adjust, then publish.
+studio;documents.ai_builder_handover_failed;The content could not be handed to the AI.
+studio;documents.ai_builder_unsaved_hint;Results are unsaved changes in the editor. A version is created only with “Save draft” or “Save & Publish”.
+studio;documents.ai_builder_undo;Undo last request
+studio;documents.ai_builder_undone;Last request undone.
 studio;documents.ai_theme_working;AI is drafting and checking the proposal …
 studio;documents.ai_theme_applying;Applying …
 studio;documents.ai_theme_undoing;Undoing …

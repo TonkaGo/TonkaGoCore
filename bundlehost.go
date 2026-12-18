@@ -487,6 +487,10 @@ func (h *bundleHost) DocumentEditables(ctx context.Context, access bundle.Access
 	if err != nil {
 		return nil, err
 	}
+	return bundleEditables(editables), nil
+}
+
+func bundleEditables(editables []core.DocumentEditable) []bundle.Editable {
 	out := make([]bundle.Editable, 0, len(editables))
 	for _, editable := range editables {
 		data := map[string]any{}
@@ -501,8 +505,44 @@ func (h *bundleHost) DocumentEditables(ctx context.Context, access bundle.Access
 		}
 		out = append(out, bundle.Editable{Name: editable.Name, Type: editable.Type, Data: data})
 	}
-	return out, nil
+	return out
 }
+
+// DraftEditables implements bundle.DocumentDraftHost.
+func (h *bundleHost) DraftEditables(ctx context.Context, access bundle.Access, id int64) ([]bundle.Editable, error) {
+	if err := h.draftAccess(access); err != nil {
+		return nil, err
+	}
+	editables, err := h.documents.DraftEditables(ctx, h.toCoreAccess(access), access.UserID(), id)
+	if err != nil {
+		return nil, err
+	}
+	return bundleEditables(editables), nil
+}
+
+// SaveDraftEditables implements bundle.DocumentDraftHost.
+func (h *bundleHost) SaveDraftEditables(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) error {
+	if err := h.draftAccess(access); err != nil {
+		return err
+	}
+	_, err := h.documents.SaveAutoSaveDraft(ctx, h.toCoreAccess(access), access.UserID(), id, editableDataJSON(editables))
+	return err
+}
+
+func (h *bundleHost) draftAccess(access bundle.Access) error {
+	if h.documents == nil {
+		return core.ErrNotFound
+	}
+	if !access.Valid() {
+		return bundle.ErrNoAccess
+	}
+	if access.IsSystem() {
+		return fmt.Errorf("%w: ein Editor-Entwurf gehört einem Benutzer", core.ErrForbidden)
+	}
+	return nil
+}
+
+var _ bundle.DocumentDraftHost = (*bundleHost)(nil)
 
 func (h *bundleHost) GetAsset(ctx context.Context, access bundle.Access, id int64) (*bundle.Asset, error) {
 	if h.assets == nil {

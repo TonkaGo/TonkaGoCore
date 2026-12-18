@@ -1317,6 +1317,9 @@ studio;assets.share_message;Message (optionnel)
 studio;assets.share_send;Envoyer
 studio;assets.share_sent;{count} notifications envoyées
 studio;assets.reload;Recharger
+studio;versions.delete;Supprimer la version
+studio;versions.delete_confirm;Supprimer définitivement la version {number} ? Cette action est irréversible.
+studio;versions.deleted;Version {number} supprimée.
 studio;versions.current;Actuel
 studio;versions.field;Champ
 studio;versions.size;Taille
@@ -1569,6 +1572,7 @@ studio;profile.twofa_enable_confirm;Dès la prochaine connexion, un code sera au
 studio;profile.applies_immediately;Effet immédiat
 studio;assets.meta_all_languages_value;Pour toutes les langues : {value}
 studio;assets.meta_copyright_hint;Valable pour toutes les langues.
+studio;assets.meta_source;Source
 studio;selector.folders;Dossiers
 studio;selector.folders_toggle;Afficher ou masquer l'arborescence
 studio;selector.drop_here;Déposer ici pour sélectionner
@@ -1870,8 +1874,10 @@ studio;documents.ai_builder_placeholder;p. ex. page d’accueil d’un café ave
 studio;documents.ai_builder_send;Créer avec l’IA
 studio;documents.ai_builder_busy;L’IA travaille …
 studio;documents.ai_builder_working;Création de la zone {area} …
-studio;documents.ai_builder_unsaved;La page n’a pas pu être enregistrée avant l’exécution de l’IA.
-studio;documents.ai_builder_draft_hint;Les résultats sont des brouillons : vérifier, ajuster, publier.
+studio;documents.ai_builder_handover_failed;Le contenu n'a pas pu être transmis à l'IA.
+studio;documents.ai_builder_unsaved_hint;Les résultats restent non enregistrés dans l’éditeur. Une version est créée seulement à l’enregistrement ou à la publication.
+studio;documents.ai_builder_undo;Annuler la dernière demande
+studio;documents.ai_builder_undone;Dernière demande annulée.
 studio;documents.ai_theme_working;L'IA prépare et vérifie la proposition …
 studio;documents.ai_theme_applying;Application …
 studio;documents.ai_theme_undoing;Annulation …

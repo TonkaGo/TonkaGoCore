@@ -52,13 +52,17 @@ Andockpunkten:
 | `ImageTools` | Werkzeug in der Leiste des Bild-Editors (Assets → Bearbeiten), z. B. „KI“-Bildbearbeitung |
 
 **DocumentPanels:** Das Studio zeigt das Panel als eigenen Abschnitt in der Seitenleiste von Seiten
-und Snippets (Verlauf, Bereichsauswahl, Eingabefeld). Vor jedem Lauf speichert der Editor die Seite.
-Danach sendet er pro Bereich `POST <ActionEndpoint>` mit
+und Snippets (Verlauf, Bereichsauswahl, Eingabefeld). Vor jedem Lauf legt der Editor seinen aktuellen Stand im
+privaten Entwurf des Benutzers ab, ohne eine Version anzulegen. Danach sendet er pro Bereich `POST <ActionEndpoint>` mit
 `{id, prompt, area, language, run, areas: [{name, allowed, limit}], bricks: [{key, label, description, fields}], history}`.
+`fields` enthält auch die Asset-Listen aus den Brick-Einstellungen (`type: "assetlist"`); `asset_types` nennt
+bei Asset-Feldern die erlaubten Asset-Typen.
 `run` ist für alle Bereiche eines Auftrags gleich.
-Antwort: `{message, changed}`. Bei `changed: true` lädt das Studio die Seite neu, das Ergebnis erscheint
-Bereich für Bereich im Editor. Das Bundle schreibt nur über `Host.SaveDocumentEditables` (Entwurf,
-mit Rechten, Sanitizing und Version wie ein Studio-Speichern), nie direkt in Core-Tabellen oder Dateien.
+Antwort: `{message, changed}`. Bei `changed: true` übernimmt der Editor den Bereich aus dem Entwurf als
+ungespeicherte Änderung. Das Bundle liest und schreibt dafür über `bundle.DocumentDraftHost`
+(`DraftEditables`, `SaveDraftEditables`: mit Rechten und Sanitizing wie ein Studio-Speichern), nie direkt in
+Core-Tabellen oder Dateien. Eine Version entsteht erst, wenn der Benutzer speichert oder veröffentlicht.
+„Letzten Auftrag rückgängig“ im Panel stellt den Editor-Stand von vor dem Auftrag wieder her.
 
 Mit `HistoryEndpoint` bleibt der Verlauf erhalten: Beim Öffnen lädt das Panel
 `GET <HistoryEndpoint>?id=<Dokument>` mit der Antwort `{messages: [{role, text, user, at, proposal}]}`,

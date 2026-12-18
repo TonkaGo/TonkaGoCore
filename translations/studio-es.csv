@@ -1317,6 +1317,9 @@ studio;assets.share_message;Mensaje (opcional)
 studio;assets.share_send;Enviar
 studio;assets.share_sent;{count} notificaciones enviadas
 studio;assets.reload;Recargar
+studio;versions.delete;Eliminar versión
+studio;versions.delete_confirm;¿Eliminar definitivamente la versión {number}? No se puede deshacer.
+studio;versions.deleted;Versión {number} eliminada.
 studio;versions.current;Actual
 studio;versions.field;Campo
 studio;versions.size;Tamaño
@@ -1569,6 +1572,7 @@ studio;profile.twofa_enable_confirm;A partir del próximo inicio de sesión se e
 studio;profile.applies_immediately;Se aplica al instante
 studio;assets.meta_all_languages_value;Para todos los idiomas: {value}
 studio;assets.meta_copyright_hint;Válido para todos los idiomas.
+studio;assets.meta_source;Fuente
 studio;selector.folders;Carpetas
 studio;selector.folders_toggle;Mostrar u ocultar la estructura de carpetas
 studio;selector.drop_here;Suelta aquí para seleccionar
@@ -1870,8 +1874,10 @@ studio;documents.ai_builder_placeholder;p. ej. página de un café con bienvenid
 studio;documents.ai_builder_send;Crear con IA
 studio;documents.ai_builder_busy;La IA está trabajando …
 studio;documents.ai_builder_working;Creando el área {area} …
-studio;documents.ai_builder_unsaved;No se pudo guardar la página antes de ejecutar la IA.
-studio;documents.ai_builder_draft_hint;Los resultados son borradores: revisa, ajusta y publica.
+studio;documents.ai_builder_handover_failed;No se pudo entregar el contenido a la IA.
+studio;documents.ai_builder_unsaved_hint;Los resultados quedan sin guardar en el editor. Solo se crea una versión al guardar el borrador o publicar.
+studio;documents.ai_builder_undo;Deshacer la última solicitud
+studio;documents.ai_builder_undone;Última solicitud deshecha.
 studio;documents.ai_theme_working;La IA prepara y revisa la propuesta …
 studio;documents.ai_theme_applying;Aplicando …
 studio;documents.ai_theme_undoing;Deshaciendo …

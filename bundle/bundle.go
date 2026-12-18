@@ -332,6 +332,49 @@ type ImageAssetHost interface {
 	SaveImageVersion(ctx context.Context, access Access, id int64, data []byte) (*Asset, error)
 }
 
+// DocumentDraftHost is implemented by the core host (type-assert the
+// Host): the private editor draft of a user. The page editor and its
+// preview show it as unsaved changes. Writing it creates no version and
+// changes nothing for other users; only an explicit save or publish of
+// the user does.
+//
+// DraftEditables returns that draft, or the working state when there is
+// none. SaveDraftEditables replaces it (complete set, validated and
+// sanitized like a save; needs the save right). System access is refused.
+type DocumentDraftHost interface {
+	DraftEditables(ctx context.Context, access Access, id int64) ([]Editable, error)
+	SaveDraftEditables(ctx context.Context, access Access, id int64, editables []Editable) error
+}
+
+// ImageImport is an image a bundle brings in from outside.
+type ImageImport struct {
+	// Folder is the absolute asset folder; missing levels are created.
+	Folder string
+	// Filename without folder; the extension follows the stored format.
+	Filename string
+	Data     []byte
+	// Alt and Title are the texts of Language ("" = every language).
+	Language  string
+	Alt       string
+	Title     string
+	Copyright string
+	// SourceURL is where the image came from. Importing the same source
+	// under the same name again returns the existing asset.
+	SourceURL string
+}
+
+// ImageImportHost is implemented by the core host (type-assert the Host):
+// it creates an image asset with its texts and copyright. The bytes
+// (PNG, JPEG, GIF, WebP, TIFF; at most 40 MB and 8192 px per side) are
+// decoded and re-encoded (long side at most 4096 px), so no embedded
+// metadata or second payload survives. It runs with the rights of the
+// user the access belongs to: "assets.upload" and the create right on
+// the folder (system access is refused). Like every asset the image is
+// public only once a published page uses it.
+type ImageImportHost interface {
+	ImportImage(ctx context.Context, access Access, image ImageImport) (*Asset, error)
+}
+
 // DB is the query surface for a bundle's own tables (pgx semantics).
 type DB interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)

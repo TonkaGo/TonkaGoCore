@@ -122,6 +122,36 @@ func (q *Queries) DeleteStaleDrafts(ctx context.Context, dollar_1 int32) (int64,
 	return result.RowsAffected(), nil
 }
 
+const deleteVersion = `-- name: DeleteVersion :execrows
+DELETE FROM versions v
+WHERE v.element_type = $1 AND v.element_id = $2 AND v.version_number = $3
+  AND NOT v.pinned
+  AND v.version_number < (SELECT MAX(m.version_number) FROM versions m
+                          WHERE m.element_type = $1 AND m.element_id = $2)
+  AND v.version_number IS DISTINCT FROM (SELECT MAX(p.version_number) FROM versions p
+                          WHERE p.element_type = $1 AND p.element_id = $2 AND p.kind = 'publish')
+  AND NOT EXISTS (SELECT 1 FROM element_schedules s
+                  WHERE s.element_kind = $1 AND s.element_id = $2
+                    AND s.version_number = $3 AND s.executed_at IS NULL)
+`
+
+type DeleteVersionParams struct {
+	ElementType   string
+	ElementID     int64
+	VersionNumber int32
+}
+
+// One version on request of a user. The newest version (working state and
+// conflict check), the newest published one, pinned versions and versions
+// a schedule waits for stay.
+func (q *Queries) DeleteVersion(ctx context.Context, arg DeleteVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteVersion, arg.ElementType, arg.ElementID, arg.VersionNumber)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteVersions = `-- name: DeleteVersions :execrows
 DELETE FROM versions
 WHERE element_type = $1 AND element_id = $2 AND version_number = ANY($3::int[])

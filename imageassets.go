@@ -7,6 +7,7 @@ import (
 
 	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/service"
 )
 
 // ImageForEdit implements bundle.ImageAssetHost (view right).
@@ -37,6 +38,30 @@ func (h *bundleHost) SaveImageVersion(ctx context.Context, access bundle.Access,
 		return nil, err
 	}
 	slog.InfoContext(ctx, "bundle image version saved", "bundle", h.key, "user", access.UserID(), "asset", id)
+	return imageAsset(asset), nil
+}
+
+// ImportImage implements bundle.ImageImportHost: only on behalf of a real
+// user, with that user's upload and create rights.
+func (h *bundleHost) ImportImage(ctx context.Context, access bundle.Access, image bundle.ImageImport) (*bundle.Asset, error) {
+	if h.assets == nil {
+		return nil, core.ErrNotFound
+	}
+	if !access.Valid() {
+		return nil, bundle.ErrNoAccess
+	}
+	if access.IsSystem() {
+		return nil, fmt.Errorf("%w: Bilder nur im Auftrag eines Benutzers importieren", core.ErrForbidden)
+	}
+	asset, err := h.assets.ImportImage(ctx, h.toCoreAccess(access), access.UserID(), service.ImageImport(image))
+	if err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "bundle image imported", "bundle", h.key, "user", access.UserID(), "asset", asset.ID)
+	return imageAsset(asset), nil
+}
+
+func imageAsset(asset core.Asset) *bundle.Asset {
 	out := &bundle.Asset{ID: asset.ID, Path: asset.Path, Filename: asset.Filename, Type: asset.Type, MimeType: asset.MimeType}
 	if asset.Width != nil {
 		out.Width = int(*asset.Width)
@@ -44,7 +69,10 @@ func (h *bundleHost) SaveImageVersion(ctx context.Context, access bundle.Access,
 	if asset.Height != nil {
 		out.Height = int(*asset.Height)
 	}
-	return out, nil
+	return out
 }
 
-var _ bundle.ImageAssetHost = (*bundleHost)(nil)
+var (
+	_ bundle.ImageAssetHost  = (*bundleHost)(nil)
+	_ bundle.ImageImportHost = (*bundleHost)(nil)
+)

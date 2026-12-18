@@ -93,6 +93,13 @@ SELECT id, asset_id, version, kind, user_id, storage_key, checksum, size_bytes, 
 FROM asset_versions WHERE asset_id = $1
 ORDER BY version DESC;
 
+-- name: DeleteAssetVersion :execrows
+-- The newest version is the current file and stays. The bytes are removed
+-- by the cleanup once nothing references them.
+DELETE FROM asset_versions v
+WHERE v.asset_id = $1 AND v.version = $2
+  AND v.version < (SELECT MAX(m.version) FROM asset_versions m WHERE m.asset_id = $1);
+
 -- name: AssetHasPublicReference :one
 -- An asset is publicly downloadable when a published document
 -- references it: a live editable (image, gallery, video, link or rich
