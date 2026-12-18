@@ -136,3 +136,21 @@ func TestIntegrationForUserDropsForeignPermissions(t *testing.T) {
 		t.Fatal("invalid tab permission accepted")
 	}
 }
+
+func TestIntegrationDocumentPanelGroups(t *testing.T) {
+	in := Integration{DocumentPanels: []DocumentPanelSpec{
+		{Key: "content", Label: "Inhalte", ActionEndpoint: "/a", Group: "ai-page", GroupLabel: "KI-Assistent", GroupIcon: "auto_awesome"},
+		{Key: "code", Label: "Design & Code", ActionEndpoint: "/b", Mode: "page", Group: "ai-page"},
+	}}
+	if err := in.Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	js := StudioModuleJS("ai", in)
+	if !strings.Contains(js, "groupLabel: panel.group_label") || !strings.Contains(js, `"group":"ai-page"`) {
+		t.Fatal("module misses the panel group")
+	}
+	bad := Integration{DocumentPanels: []DocumentPanelSpec{{Key: "x", Label: "X", ActionEndpoint: "/x", Group: "bad group"}}}
+	if bad.Validate() == nil {
+		t.Fatal("invalid group accepted")
+	}
+}

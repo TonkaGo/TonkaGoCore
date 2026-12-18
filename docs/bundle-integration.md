@@ -85,6 +85,14 @@ nach dem Übernehmen „Rückgängig“. Diese Knöpfe senden `{id, action: "app
 an denselben Endpoint. `Permission` blendet das Panel für Benutzer ohne dieses globale Recht aus
 (der Endpoint prüft selbst). Beispiel: „Theme & Bricks mit KI“ im KI-Bundle, das über
 `bundle.ProjectFilesHost` nur Theme-Dateien schreibt (siehe docs/bundles.md).
+Eine Datei mit `download: true` und `content` wird nicht geschrieben; das Studio zeigt dafür
+einen Download-Knopf (z. B. Go-Controller, die ein Entwickler einbaut). Enthält ein Vorschlag nur
+solche Dateien, fehlt der Knopf Übernehmen.
+
+**Gruppen:** Panels mit gleichem `Group` erscheinen als ein Abschnitt (`GroupLabel`, `GroupIcon`)
+mit Umschalter; `Label` benennt dann den Modus. Jedes Panel bleibt mit eigenem Verlauf montiert.
+Sieht ein Benutzer nur ein Panel der Gruppe, entfällt der Umschalter. Beispiel: „KI-Assistent“ mit
+den Modi „Inhalte“ und „Design & Code“ im KI-Bundle.
 
 Wer volles Custom-React braucht (eigene Formulare, Diagramme),
 liefert zusätzlich ein handgeschriebenes natives Studio-Modul

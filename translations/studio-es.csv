@@ -1876,4 +1876,7 @@ studio;documents.ai_theme_deleted;Eliminado
 studio;documents.ai_theme_discard;Descartar
 studio;documents.ai_theme_apply;Aplicar
 studio;documents.ai_theme_undo;Deshacer
+studio;documents.ai_theme_download_only;Solo descarga
+studio;documents.ai_theme_download;Descargar archivo
+studio;documents.ai_panel_modes;Modo de IA
 studio;documents.ai_builder_request;Solicitud

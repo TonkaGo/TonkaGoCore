@@ -1,7 +1,9 @@
 package service
 
 import (
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -103,5 +105,18 @@ func TestLocalizeBricksManifestTranslations(t *testing.T) {
 	}
 	if got := LocalizeBricks(bricks, nil, "fr")[0]; got.Label != "Headline" {
 		t.Fatalf("base text expected: %q", got.Label)
+	}
+}
+
+// A brick without fields must reach the studio as [] (it maps over the
+// list; null crashed the page builder with "reading 'map'").
+func TestLocalizeBricksSendsEmptyFieldsList(t *testing.T) {
+	out := LocalizeBricks([]core.BrickType{{Key: "gallery", Label: "Gallery"}}, nil, "de")
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if !strings.Contains(string(raw), `"fields":[]`) {
+		t.Fatalf("fields not an empty list: %s", raw)
 	}
 }
