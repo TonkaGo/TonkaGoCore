@@ -82,3 +82,27 @@ func TestSanitizeIntegrationHTMLStripsScripts(t *testing.T) {
 		t.Fatalf("safe markup lost: %s", out)
 	}
 }
+
+func TestIntegrationImageTools(t *testing.T) {
+	valid := Integration{ImageTools: []ImageToolSpec{{
+		Key: "ai-image", Label: "KI-Bearbeitung", ActionEndpoint: "/images/edit", Permission: "ai.manage",
+		Presets: []ImageToolPreset{{Key: "remove-object", Label: "Objekt entfernen", NeedsMask: true}},
+	}}}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid image tool refused: %v", err)
+	}
+	js := StudioModuleJS("ai", valid)
+	if !strings.Contains(js, "registerImageTool") || !strings.Contains(js, `url.startsWith(base() + "/")`) {
+		t.Fatalf("generated module lacks the image tool registration or preview check")
+	}
+	for name, tool := range map[string]ImageToolSpec{
+		"foreign endpoint": {Key: "x", Label: "X", ActionEndpoint: "https://evil.example/edit"},
+		"bad key":          {Key: "x y", Label: "X", ActionEndpoint: "/edit"},
+		"bad preset":       {Key: "x", Label: "X", ActionEndpoint: "/edit", Presets: []ImageToolPreset{{Key: "", Label: "Y"}}},
+		"bad permission":   {Key: "x", Label: "X", ActionEndpoint: "/edit", Permission: "a b"},
+	} {
+		if err := (Integration{ImageTools: []ImageToolSpec{tool}}).Validate(); err == nil {
+			t.Errorf("%s: invalid image tool accepted", name)
+		}
+	}
+}

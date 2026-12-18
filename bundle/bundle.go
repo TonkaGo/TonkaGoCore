@@ -314,6 +314,23 @@ type ProjectFilesHost interface {
 	ApplyProjectFiles(ctx context.Context, access Access, changes []ProjectFileChange) error
 }
 
+// ImageAssetHost is implemented by the core host (type-assert the Host):
+// external image edits (e.g. AI image editing) of image assets.
+//
+// ImageForEdit returns the upright pixels (EXIF orientation applied,
+// metadata stripped) as PNG, scaled so the long side is at most maxSide
+// (0 = 8192), with the resulting size. It needs the view right.
+//
+// SaveImageVersion stores an edited image as a new asset version: the
+// bytes (PNG, JPEG, GIF, WebP, TIFF; at most 40 MB and 8192 px per side)
+// are decoded and re-encoded in the asset's format, the original stays
+// in the version history. It needs the save right of the user the
+// access belongs to (system access is refused) and an unlocked asset.
+type ImageAssetHost interface {
+	ImageForEdit(ctx context.Context, access Access, id int64, maxSide int) (png []byte, width, height int, err error)
+	SaveImageVersion(ctx context.Context, access Access, id int64, data []byte) (*Asset, error)
+}
+
 // DB is the query surface for a bundle's own tables (pgx semantics).
 type DB interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)

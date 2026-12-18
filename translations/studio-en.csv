@@ -1659,6 +1659,26 @@ studio;assets.edit_tools;Image tools
 studio;assets.flip_horizontal;Flip horizontally
 studio;assets.flip_vertical;Flip vertically
 studio;assets.edit_reset;Reset
+studio;assets.ai_pending_changes;Save or reset the current changes first.
+studio;assets.ai_prompt_placeholder;Describe the change, e.g. make the sky bluer and remove the person on the right
+studio;assets.ai_generate;Generate preview
+studio;assets.ai_working;AI is working…
+studio;assets.ai_close;Close AI editing
+studio;assets.ai_quick;Quick actions
+studio;assets.ai_mark;Mark area
+studio;assets.ai_eraser;Eraser
+studio;assets.ai_brush_size;Brush size
+studio;assets.ai_clear_mask;Clear marking
+studio;assets.ai_compare;Hold to see the original
+studio;assets.ai_before;Before
+studio;assets.ai_continue_hint;A further prompt continues from this preview.
+studio;assets.ai_discard;Discard
+studio;assets.ai_apply;Apply as new version
+studio;assets.ai_prompt_required;Describe the change or choose a quick action.
+studio;assets.ai_mask_required;Mark the area on the image first.
+studio;assets.ai_no_result;The AI returned no image.
+studio;assets.ai_hint_mark;Paint over the area to change (optional). Without marking the whole image is edited.
+studio;assets.ai_applied;AI edit saved as a new version.
 studio;assets.crop_title;Crop
 studio;assets.aspect_ratio;Aspect ratio
 studio;assets.aspect_free;Free

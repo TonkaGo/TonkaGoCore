@@ -1610,6 +1610,26 @@ studio;assets.edit_tools;Outils d'image
 studio;assets.flip_horizontal;Retourner horizontalement
 studio;assets.flip_vertical;Retourner verticalement
 studio;assets.edit_reset;Réinitialiser
+studio;assets.ai_pending_changes;Enregistrez ou réinitialisez d'abord les modifications.
+studio;assets.ai_prompt_placeholder;Décrivez la modification, p. ex. ciel plus bleu et retirer la personne à droite
+studio;assets.ai_generate;Générer l'aperçu
+studio;assets.ai_working;L'IA travaille…
+studio;assets.ai_close;Fermer l'édition IA
+studio;assets.ai_quick;Actions rapides
+studio;assets.ai_mark;Marquer la zone
+studio;assets.ai_eraser;Gomme
+studio;assets.ai_brush_size;Taille du pinceau
+studio;assets.ai_clear_mask;Effacer le marquage
+studio;assets.ai_compare;Maintenir pour voir l'original
+studio;assets.ai_before;Avant
+studio;assets.ai_continue_hint;Une nouvelle consigne repart de cet aperçu.
+studio;assets.ai_discard;Rejeter
+studio;assets.ai_apply;Appliquer comme nouvelle version
+studio;assets.ai_prompt_required;Décrivez la modification ou choisissez une action rapide.
+studio;assets.ai_mask_required;Marquez d'abord la zone sur l'image.
+studio;assets.ai_no_result;L'IA n'a renvoyé aucune image.
+studio;assets.ai_hint_mark;Peignez la zone à modifier (facultatif). Sans marquage, toute l'image est modifiée.
+studio;assets.ai_applied;Modification IA enregistrée comme nouvelle version.
 studio;assets.crop_title;Recadrer
 studio;assets.aspect_ratio;Format
 studio;assets.aspect_free;Libre
