@@ -65,6 +65,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (Versionsnummern kollidieren nicht mit Core oder anderen Bundles) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
 | `bundle.ProjectFilesHost` | kein Provider, sondern eine Host-Erweiterung: Theme-Dateien lesen und schreiben (siehe Host-API) |
+| `bundle.ImageAssetHost` | Host-Erweiterung: Bild-Assets für externe Bearbeitung lesen und als neue Version speichern (siehe Host-API) |
 | `bundle.BrickControllerProvider` | Go-Logik pro Brick-Typ (`BrickControllers() map[string]site.BrickController`): `Action` vor dem Template, `Submit` für das Formular im Brick (siehe `docs/controllers.md`, Brick-Controller). Zwei Bundles mit demselben Key brechen den Start ab; `tonkago.WithBrickController` im Projekt überschreibt |
 | `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |
 | `tonkago.HeadProvider` | Markup für den `<head>` öffentlicher Seiten (`HeadHTML(ctx, page)`, z. B. Analytics-Snippet oder Verifizierungs-Tag); erscheint dort, wo das Layout `{{ .Doc.SeoHead }}` ausgibt, nie in der Editor-Vorschau |
@@ -169,6 +170,21 @@ Die Inhaltsprüfung (z. B. kein Netzwerkzugriff in JS) bleibt Sache des
 Bundles. Das KI-Bundle prüft statisch, lässt jeden Vorschlag zusätzlich
 von einem festen Sicherheits-Prompt bewerten und schreibt erst nach
 „Übernehmen“ durch den Benutzer.
+
+### Bild-Assets bearbeiten (`bundle.ImageAssetHost`)
+
+Für externe Bildbearbeitung, z. B. KI-Bildbearbeitung über `Integration.ImageTools`:
+
+- **`ImageForEdit(ctx, access, id, maxSide)`** liefert die Pixel aufrecht, mit angewendeter
+  EXIF-Ausrichtung und ohne Metadaten. Format ist PNG, die lange Seite ist höchstens `maxSide` lang
+  (0 = 8192). Nötig ist das Ansehen-Recht.
+- **`SaveImageVersion(ctx, access, id, data)`** speichert ein bearbeitetes Bild als neue Version.
+  - Erlaubte Formate sind PNG, JPEG, GIF, WebP und TIFF, bis 40 MB und 8192 px pro Seite.
+  - Der Core dekodiert das Bild und kodiert es im Format des Assets neu. Das Original bleibt im
+    Versionsverlauf.
+  - Nötig sind das Speichern-Recht des Benutzers und ein nicht gesperrtes Asset; Systemzugriff ist
+    ausgeschlossen.
+  - Hooks (`asset × save`) und Studio-Events laufen wie bei einer Bearbeitung im Editor.
 
 ## Lebenszyklus-Hooks
 

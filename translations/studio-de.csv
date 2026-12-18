@@ -1659,6 +1659,26 @@ studio;assets.edit_tools;Bildwerkzeuge
 studio;assets.flip_horizontal;Horizontal spiegeln
 studio;assets.flip_vertical;Vertikal spiegeln
 studio;assets.edit_reset;Zurücksetzen
+studio;assets.ai_pending_changes;Erst die aktuellen Änderungen speichern oder zurücksetzen.
+studio;assets.ai_prompt_placeholder;Beschreibe die Änderung, z. B. Himmel blauer machen und die Person rechts entfernen
+studio;assets.ai_generate;Vorschau erzeugen
+studio;assets.ai_working;KI arbeitet …
+studio;assets.ai_close;KI-Bearbeitung schließen
+studio;assets.ai_quick;Schnellaktionen
+studio;assets.ai_mark;Bereich markieren
+studio;assets.ai_eraser;Radierer
+studio;assets.ai_brush_size;Pinselgröße
+studio;assets.ai_clear_mask;Markierung löschen
+studio;assets.ai_compare;Gedrückt halten zeigt das Original
+studio;assets.ai_before;Vorher
+studio;assets.ai_continue_hint;Ein weiterer Auftrag arbeitet mit dieser Vorschau weiter.
+studio;assets.ai_discard;Verwerfen
+studio;assets.ai_apply;Als neue Version übernehmen
+studio;assets.ai_prompt_required;Beschreibe die Änderung oder wähle eine Schnellaktion.
+studio;assets.ai_mask_required;Markiere zuerst den Bereich im Bild.
+studio;assets.ai_no_result;Die KI hat kein Bild geliefert.
+studio;assets.ai_hint_mark;Male über den Bereich, der sich ändern soll (optional). Ohne Markierung wird das ganze Bild bearbeitet.
+studio;assets.ai_applied;KI-Bearbeitung als neue Version gespeichert.
 studio;assets.crop_title;Zuschneiden
 studio;assets.aspect_ratio;Seitenverhältnis
 studio;assets.aspect_free;Frei

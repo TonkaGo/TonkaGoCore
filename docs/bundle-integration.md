@@ -49,6 +49,7 @@ Andockpunkten:
 | `WysiwygActions` | Buttons in der Rich-Text-Leiste (Objekt- und Dokument-Editor) |
 | `FieldWidgets` | Editor-Widget für einen eigenen Feldtyp |
 | `DocumentPanels` | Prompt-Panel in der rechten Seitenleiste des Seiteneditors (z. B. „Seitenbau mit KI“) |
+| `ImageTools` | Werkzeug in der Leiste des Bild-Editors (Assets → Bearbeiten), z. B. „KI“-Bildbearbeitung |
 
 **DocumentPanels:** Das Studio zeigt das Panel als eigenen Abschnitt in der Seitenleiste von Seiten
 und Snippets (Verlauf, Bereichsauswahl, Eingabefeld). Vor jedem Lauf speichert der Editor die Seite.
@@ -57,6 +58,24 @@ Danach sendet er pro Bereich `POST <ActionEndpoint>` mit
 Antwort: `{message, changed}`. Bei `changed: true` lädt das Studio die Seite neu, das Ergebnis erscheint
 Bereich für Bereich im Editor. Das Bundle schreibt nur über `Host.SaveDocumentEditables` (Entwurf,
 mit Rechten, Sanitizing und Version wie ein Studio-Speichern), nie direkt in Core-Tabellen oder Dateien.
+
+**ImageTools:** Das Studio zeigt das Werkzeug als Knopf neben Drehen und Spiegeln.
+
+1. Ein Klick öffnet über dem Bild eine Prompt-Leiste mit den Schnellaktionen (`Presets`, Schlüssel und
+   Label; den Prompt kennt nur das Bundle) und einem Pinsel. Mit dem Pinsel markiert man direkt auf dem
+   Bild den Bereich.
+2. „Vorschau erzeugen“ sendet `POST <ActionEndpoint>` mit
+   `{action:"generate", asset_id, prompt, preset, mask, token}`.
+   - `mask` ist ein PNG als Data-URL, bemalte Pixel sind deckend.
+   - `token` setzt eine vorhandene Vorschau fort.
+   Antwort: `{token, preview_url, width, height, message}`.
+3. Die Vorschau ersetzt das Bild im selben Canvas. Das generierte Modul lädt `preview_url` nur aus dem
+   Plugin-Pfad des Bundles.
+4. `{action:"apply", asset_id, token}` speichert die Vorschau als neue Version,
+   `{action:"discard", asset_id, token}` verwirft sie.
+
+Lesen und Speichern laufen über `bundle.ImageAssetHost` (siehe `docs/bundles.md`). `Permission` blendet
+das Werkzeug für Benutzer ohne dieses Recht aus.
 
 `Mode: "page"` sendet einen Auftrag für die ganze Seite (ohne Bereichsschleife und ohne Speichern
 vorher). Die Antwort darf einen Vorschlag enthalten:
@@ -112,6 +131,7 @@ type Integration struct {
     WysiwygActions []WysiwygActionSpec   `json:"wysiwyg_actions,omitempty"`
     FieldWidgets   []FieldWidgetSpec     `json:"field_widgets,omitempty"`
     DocumentPanels []DocumentPanelSpec   `json:"document_panels,omitempty"`
+    ImageTools     []ImageToolSpec       `json:"image_tools,omitempty"`
 }
 ```
 

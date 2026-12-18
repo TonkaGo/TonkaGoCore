@@ -1610,6 +1610,26 @@ studio;assets.edit_tools;Herramientas de imagen
 studio;assets.flip_horizontal;Voltear horizontalmente
 studio;assets.flip_vertical;Voltear verticalmente
 studio;assets.edit_reset;Restablecer
+studio;assets.ai_pending_changes;Primero guarda o restablece los cambios actuales.
+studio;assets.ai_prompt_placeholder;Describe el cambio, p. ej. cielo más azul y quitar la persona de la derecha
+studio;assets.ai_generate;Generar vista previa
+studio;assets.ai_working;La IA está trabajando…
+studio;assets.ai_close;Cerrar edición con IA
+studio;assets.ai_quick;Acciones rápidas
+studio;assets.ai_mark;Marcar zona
+studio;assets.ai_eraser;Borrador
+studio;assets.ai_brush_size;Tamaño del pincel
+studio;assets.ai_clear_mask;Borrar marca
+studio;assets.ai_compare;Mantén pulsado para ver el original
+studio;assets.ai_before;Antes
+studio;assets.ai_continue_hint;Una nueva instrucción continúa desde esta vista previa.
+studio;assets.ai_discard;Descartar
+studio;assets.ai_apply;Aplicar como nueva versión
+studio;assets.ai_prompt_required;Describe el cambio o elige una acción rápida.
+studio;assets.ai_mask_required;Marca primero la zona en la imagen.
+studio;assets.ai_no_result;La IA no devolvió ninguna imagen.
+studio;assets.ai_hint_mark;Pinta sobre la zona que debe cambiar (opcional). Sin marca se edita toda la imagen.
+studio;assets.ai_applied;Edición con IA guardada como nueva versión.
 studio;assets.crop_title;Recortar
 studio;assets.aspect_ratio;Proporción
 studio;assets.aspect_free;Libre

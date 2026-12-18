@@ -72,6 +72,40 @@ type Integration struct {
 	// true the studio reloads the page, so the result shows in the
 	// editor. The bundle itself writes the draft through its host.
 	DocumentPanels []DocumentPanelSpec `json:"document_panels,omitempty"`
+	// ImageTools add a tool to the toolbar of the studio image editor
+	// (assets, "Bearbeiten"). The editor collects a prompt (or preset)
+	// and an optional mask painted on the image and POSTs
+	// {action:"generate", asset_id, prompt, preset, mask} to
+	// ActionEndpoint; the bundle answers {message, token, preview_url,
+	// width, height}. The editor shows the preview on its canvas;
+	// {action:"apply", asset_id, token} stores it as a new asset version
+	// (bundle.ImageAssetHost), {action:"discard", token} drops it.
+	// preview_url must stay inside the bundle's plugin prefix.
+	ImageTools []ImageToolSpec `json:"image_tools,omitempty"`
+}
+
+// ImageToolSpec is one tool of the studio image editor toolbar.
+type ImageToolSpec struct {
+	Key            string `json:"key"`
+	Label          string `json:"label"`
+	Icon           string `json:"icon,omitempty"`
+	Description    string `json:"description,omitempty"`
+	Placeholder    string `json:"placeholder,omitempty"`
+	ActionEndpoint string `json:"action_endpoint"`
+	// Permission hides the tool for users without this global
+	// permission (the endpoint checks it again).
+	Permission string            `json:"permission,omitempty"`
+	Presets    []ImageToolPreset `json:"presets,omitempty"`
+}
+
+// ImageToolPreset is a one-click edit of an image tool (the bundle
+// knows the prompt behind the key). NeedsMask asks the user to mark
+// the area on the image first.
+type ImageToolPreset struct {
+	Key       string `json:"key"`
+	Label     string `json:"label"`
+	Icon      string `json:"icon,omitempty"`
+	NeedsMask bool   `json:"needs_mask,omitempty"`
 }
 
 // DocumentPanelSpec is one prompt panel in the page editor sidebar.
@@ -280,6 +314,22 @@ func (in Integration) Validate() error {
 			return fmt.Errorf("integration: document panel permission is invalid")
 		}
 	}
+	for _, tool := range in.ImageTools {
+		if !validIntegrationKey(tool.Key) || !validIntegrationLabel(tool.Label) || !validRelativeEndpoint(tool.ActionEndpoint) {
+			return fmt.Errorf("integration: image tool needs a valid key, label and same-origin endpoint")
+		}
+		if tool.Permission != "" && !validIntegrationKey(strings.ReplaceAll(tool.Permission, ".", "-")) {
+			return fmt.Errorf("integration: image tool permission is invalid")
+		}
+		if len(tool.Presets) > 16 {
+			return fmt.Errorf("integration: image tool %q has too many presets", tool.Key)
+		}
+		for _, preset := range tool.Presets {
+			if !validIntegrationKey(preset.Key) || !validIntegrationLabel(preset.Label) {
+				return fmt.Errorf("integration: image tool %q preset needs a valid key and label", tool.Key)
+			}
+		}
+	}
 	for _, widget := range in.FieldWidgets {
 		if !validIntegrationKey(widget.FieldType) || !integrationFieldWidgets[widget.Widget] {
 			return fmt.Errorf("integration: field widget needs a valid field_type and an allowed widget kind")
@@ -463,6 +513,28 @@ export function init(sdk) {
       mode: panel.mode === "page" ? "page" : "areas",
       permission: panel.permission || "",
       send(payload) { return postJSON(panel.action_endpoint, payload); },
+    });
+  }
+  for (const tool of INTEGRATION.image_tools || []) {
+    if (typeof sdk.registerImageTool !== "function") break;
+    sdk.registerImageTool({
+      key: tool.key,
+      label: tool.label,
+      icon: tool.icon || "auto_awesome",
+      description: tool.description || "",
+      placeholder: tool.placeholder || "",
+      permission: tool.permission || "",
+      presets: (tool.presets || []).map((preset) => ({
+        key: preset.key, label: preset.label, icon: preset.icon || "", needsMask: !!preset.needs_mask,
+      })),
+      send(payload) {
+        return postJSON(tool.action_endpoint, payload).then((res) => {
+          // Previews load only from the bundle's own plugin prefix.
+          const url = typeof res.preview_url === "string" ? res.preview_url : "";
+          const safe = url.startsWith(base() + "/") && !url.includes("..") && !url.includes("//", 1) ? url : "";
+          return { ...res, preview_url: safe };
+        });
+      },
     });
   }
   for (const action of INTEGRATION.wysiwyg_actions || []) {

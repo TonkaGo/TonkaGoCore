@@ -1,0 +1,50 @@
+package tonkago
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	"github.com/tonkago/tonkago/bundle"
+	"github.com/tonkago/tonkago/internal/core"
+)
+
+// ImageForEdit implements bundle.ImageAssetHost (view right).
+func (h *bundleHost) ImageForEdit(ctx context.Context, access bundle.Access, id int64, maxSide int) ([]byte, int, int, error) {
+	if h.assets == nil {
+		return nil, 0, 0, core.ErrNotFound
+	}
+	if !access.Valid() {
+		return nil, 0, 0, bundle.ErrNoAccess
+	}
+	return h.assets.ImageForEdit(ctx, h.toCoreAccess(access), id, maxSide)
+}
+
+// SaveImageVersion implements bundle.ImageAssetHost: only on behalf of a
+// real user (never system access), with that user's save right.
+func (h *bundleHost) SaveImageVersion(ctx context.Context, access bundle.Access, id int64, data []byte) (*bundle.Asset, error) {
+	if h.assets == nil {
+		return nil, core.ErrNotFound
+	}
+	if !access.Valid() {
+		return nil, bundle.ErrNoAccess
+	}
+	if access.IsSystem() {
+		return nil, fmt.Errorf("%w: Bilder nur im Auftrag eines Benutzers ersetzen", core.ErrForbidden)
+	}
+	asset, err := h.assets.ReplaceImage(ctx, h.toCoreAccess(access), access.UserID(), id, data)
+	if err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "bundle image version saved", "bundle", h.key, "user", access.UserID(), "asset", id)
+	out := &bundle.Asset{ID: asset.ID, Path: asset.Path, Filename: asset.Filename, Type: asset.Type, MimeType: asset.MimeType}
+	if asset.Width != nil {
+		out.Width = int(*asset.Width)
+	}
+	if asset.Height != nil {
+		out.Height = int(*asset.Height)
+	}
+	return out, nil
+}
+
+var _ bundle.ImageAssetHost = (*bundleHost)(nil)
