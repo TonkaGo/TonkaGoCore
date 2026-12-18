@@ -481,6 +481,15 @@ type DirectoryRole struct {
 	Name string
 }
 
+// EventHost publishes events on the host's event bus (docs/events.md).
+// The name must be lower case with dots and outside the host namespaces
+// (document., object., asset., security., form., mail., page., search.,
+// job., newsletter., system., custom.), e.g. "shop.order.paid"; data must
+// be JSON (≤16 KB). Subscribers and automations receive the event.
+type EventHost interface {
+	EmitEvent(ctx context.Context, name string, data map[string]any) error
+}
+
 // DirectoryHost is an optional host extension (type assertion on the
 // host) for bundles that assign settings to people or roles, e.g. AI
 // usage limits. Directory needs admin access; UserRoleIDs answers only

@@ -12,6 +12,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
+	controllersite "github.com/tonkago/tonkago/site"
 )
 
 func (s *SiteRenderer) newsletterAction(action string) http.HandlerFunc {
@@ -77,6 +78,11 @@ func (s *SiteRenderer) newsletterAction(action string) http.HandlerFunc {
 			http.Error(w, "newsletter action unavailable", http.StatusServiceUnavailable)
 			return
 		}
+		event := "newsletter.confirmed"
+		if action == "unsubscribe" {
+			event = "newsletter.unsubscribed"
+		}
+		controllersite.EmitHostEvent(r.Context(), event, nil)
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		if action == "unsubscribe" {
 			_, _ = fmt.Fprintln(w, "Sie wurden abgemeldet.")

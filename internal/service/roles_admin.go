@@ -34,7 +34,12 @@ var rolePermissionCatalog = []RolePermission{
 	{Key: PermissionNewslettersManage, Label: "Newsletter verwalten"},
 	{Key: PermissionObjectsAdminMode, Label: "Gesperrte Objektfelder im Admin-Modus ändern"},
 	{Key: PermissionThemeFiles, Label: "Theme-Dateien bearbeiten (Templates, Layout, Theme-CSS/JS, Bricks)"},
+	{Key: PermissionEventsView, Label: "Ereignis-Log ansehen", Description: "Event-Bus-Log im Studio (ohne Sicherheitsereignisse; die sehen nur Admins)."},
 }
+
+// PermissionEventsView grants the event bus log in the studio (security
+// events stay admin only).
+const PermissionEventsView = "events.view"
 
 // PermissionThemeFiles lets a user (or a bundle acting for the user,
 // e.g. the AI theme assistant) write the project's theme files through

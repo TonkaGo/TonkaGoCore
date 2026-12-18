@@ -279,7 +279,7 @@ func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id
 	renamed, err := s.documents.Rename(ctx, id, newKey, newPath)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeDocumentRenamed, Kind: events.KindDocument, ID: id})
-		runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionRename, id, renamed.Path, access.UserID)
+		runHookAfterData(s.hooks, ctx, core.ElementKindDocument, hooks.ActionRename, id, renamed.Path, access.UserID, movedData(document.Path, renamed.Path))
 	}
 	return renamed, err
 }
@@ -730,7 +730,7 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 		return core.Document{}, core.ErrNotFound
 	}
 	s.emitEvent(events.Event{Type: events.TypeDocumentMoved, Kind: events.KindDocument, ID: id})
-	runHookAfter(s.hooks, ctx, core.ElementKindDocument, hooks.ActionMove, id, moved.Path, access.UserID)
+	runHookAfterData(s.hooks, ctx, core.ElementKindDocument, hooks.ActionMove, id, moved.Path, access.UserID, movedData(document.Path, moved.Path))
 	return *moved, nil
 }
 

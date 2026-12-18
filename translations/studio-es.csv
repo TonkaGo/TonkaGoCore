@@ -332,6 +332,20 @@ studio;emaillog.none_yet;Todavía no hay envíos.
 studio;emaillog.recipient;Destinatario
 studio;emaillog.sent;Enviado
 studio;emaillog.title;Registro de correos
+studio;eventlog.title;Registro de eventos
+studio;eventlog.time;Hora
+studio;eventlog.event;Evento
+studio;eventlog.element;Elemento
+studio;eventlog.source;Origen
+studio;eventlog.user;Usuario
+studio;eventlog.data;Datos
+studio;eventlog.origin;Origen
+studio;eventlog.filter;Filtrar eventos
+studio;eventlog.filter_placeholder;Nombre del evento, p. ej. document.* (Intro)
+studio;eventlog.load_more;Cargar más
+studio;eventlog.subscribers;Suscriptores
+studio;eventlog.pending;{count} pendientes
+studio;eventlog.none_yet;Aún no hay eventos.
 studio;errors.log_clear;Vaciar registro
 studio;errors.log_empty;Todavía no hay errores en esta sesión.
 studio;errors.log_hint;Los errores permanecen aquí durante esta sesión del estudio para poder volver a leerlos cuando desaparezca el aviso.

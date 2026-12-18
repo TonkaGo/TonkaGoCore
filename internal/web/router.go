@@ -60,12 +60,62 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux.Post("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
 	mux.Get("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
 	mux.Post("/_tonkago/newsletter/unsubscribe", renderer.newsletterAction("unsubscribe"))
-	mux.Get("/*", renderer.document)
+	mux.Get("/*", renderer.notFoundEvent(renderer.document))
 	mux.Head("/*", renderer.document)
 	mux.Post("/*", renderer.document)
 	// Baseline headers for every public response; a handler that sets its
 	// own value keeps it.
-	return httpsec.Headers("SAMEORIGIN")(mux)
+	return httpsec.Headers("SAMEORIGIN")(withSiteEvents(state, mux))
+}
+
+// withSiteEvents puts the event bus emitter on the request context
+// (site.Context.Emit, form and newsletter events).
+func withSiteEvents(state *service.AppState, next http.Handler) http.Handler {
+	if state.SiteEvents == nil {
+		return next
+	}
+	emit := controllersite.EventEmitter(state.SiteEvents)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(controllersite.WithEventEmitter(r.Context(), emit)))
+	})
+}
+
+// statusRecorder remembers the status code of a response.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	if r.status == 0 {
+		r.status = status
+	}
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *statusRecorder) Write(body []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.ResponseWriter.Write(body)
+}
+
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+// notFoundEvent emits page.not_found for page requests answered with
+// 404 (rate limited on the bus; path only, no query or visitor data).
+func (s *SiteRenderer) notFoundEvent(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		recorder := &statusRecorder{ResponseWriter: w}
+		next(recorder, r)
+		if recorder.status == http.StatusNotFound {
+			path := r.URL.Path
+			if len(path) > 300 {
+				path = path[:300]
+			}
+			controllersite.EmitHostEvent(r.Context(), "page.not_found", map[string]any{"path": strings.ToValidUTF8(path, ""), "host": strings.ToLower(r.Host)})
+		}
+	}
 }
 
 func healthz(w http.ResponseWriter, _ *http.Request) {
@@ -118,6 +168,12 @@ func (s *SiteRenderer) publicSearch(w http.ResponseWriter, r *http.Request) {
 		slog.ErrorContext(r.Context(), "public search failed", "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
+	}
+	if term := strings.TrimSpace(r.URL.Query().Get("q")); term != "" && result.Total == 0 && offset <= 0 {
+		if runes := []rune(term); len(runes) > 100 {
+			term = string(runes[:100])
+		}
+		controllersite.EmitHostEvent(r.Context(), "search.no_results", map[string]any{"query": strings.ToValidUTF8(term, "")})
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=30")

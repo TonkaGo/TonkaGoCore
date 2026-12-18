@@ -332,6 +332,20 @@ studio;emaillog.none_yet;Aucun envoi pour le moment.
 studio;emaillog.recipient;Destinataire
 studio;emaillog.sent;Envoyé
 studio;emaillog.title;Journal des e-mails
+studio;eventlog.title;Journal des événements
+studio;eventlog.time;Heure
+studio;eventlog.event;Événement
+studio;eventlog.element;Élément
+studio;eventlog.source;Source
+studio;eventlog.user;Utilisateur
+studio;eventlog.data;Données
+studio;eventlog.origin;Origine
+studio;eventlog.filter;Filtrer les événements
+studio;eventlog.filter_placeholder;Nom de l'événement, p. ex. document.* (Entrée)
+studio;eventlog.load_more;Charger plus
+studio;eventlog.subscribers;Abonnés
+studio;eventlog.pending;{count} en attente
+studio;eventlog.none_yet;Aucun événement pour l'instant.
 studio;errors.log_clear;Vider le journal
 studio;errors.log_empty;Aucune erreur dans cette session pour le moment.
 studio;errors.log_hint;Les erreurs restent ici pour cette session du studio afin de pouvoir les relire après la disparition de la notification.

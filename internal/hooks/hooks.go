@@ -40,6 +40,10 @@ type Event struct {
 	ID     int64
 	Path   string
 	UserID int64 // 0 = system identity
+	// Data carries details of the mutation (JSON values): old_path on
+	// move/rename, changed field or editable names on save. It is
+	// written to the event log with the after-event.
+	Data map[string]any
 }
 
 // Func is one lifecycle hook. A before hook vetoes the mutation by

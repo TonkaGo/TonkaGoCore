@@ -130,12 +130,14 @@ func ParseCatalogCSV(data []byte) ([]TranslationRow, error) {
 }
 
 type runOptions struct {
-	bundles          []Bundle
-	controllers      []site.Registration
-	hooks            []HookRegistration
-	templateFuncs    template.FuncMap
-	scheduler        *jobs.Scheduler
-	brickControllers map[string]site.BrickController
+	bundles     []Bundle
+	controllers []site.Registration
+	hooks       []HookRegistration
+	// eventSubscriptions are the project's bus subscriptions.
+	eventSubscriptions []EventSubscription
+	templateFuncs      template.FuncMap
+	scheduler          *jobs.Scheduler
+	brickControllers   map[string]site.BrickController
 	// errs collects option errors (e.g. a malformed action
 	// controller); Run reports them before any command runs.
 	errs []error

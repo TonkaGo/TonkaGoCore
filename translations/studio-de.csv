@@ -332,6 +332,20 @@ studio;emaillog.none_yet;Noch keine Versendungen.
 studio;emaillog.recipient;Empfänger
 studio;emaillog.sent;Gesendet
 studio;emaillog.title;E-Mail-Log
+studio;eventlog.title;Ereignis-Log
+studio;eventlog.time;Zeit
+studio;eventlog.event;Ereignis
+studio;eventlog.element;Element
+studio;eventlog.source;Quelle
+studio;eventlog.user;Benutzer
+studio;eventlog.data;Daten
+studio;eventlog.origin;Auslöser
+studio;eventlog.filter;Ereignisse filtern
+studio;eventlog.filter_placeholder;Ereignisname, z. B. document.* (Enter)
+studio;eventlog.load_more;Mehr laden
+studio;eventlog.subscribers;Abonnenten
+studio;eventlog.pending;{count} offen
+studio;eventlog.none_yet;Noch keine Ereignisse.
 studio;errors.log_clear;Log leeren
 studio;errors.log_empty;Noch keine Fehler in dieser Sitzung.
 studio;errors.log_hint;Fehler bleiben hier für diese Studio-Sitzung gespeichert, damit sie nach dem Verschwinden des Toasts nachgelesen werden können.

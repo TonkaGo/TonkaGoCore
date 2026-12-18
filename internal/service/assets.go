@@ -937,7 +937,7 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 	renamed, err := s.assets.Rename(ctx, id, newFilename, newPath)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeAssetRenamed, Kind: events.KindAsset, ID: id})
-		runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, renamed.Path, access.UserID)
+		runHookAfterData(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, renamed.Path, access.UserID, movedData(asset.Path, renamed.Path))
 	}
 	return renamed, err
 }
@@ -1075,7 +1075,7 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 		return core.Asset{}, core.ErrNotFound
 	}
 	s.emitEvent(events.Event{Type: events.TypeAssetMoved, Kind: events.KindAsset, ID: id})
-	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionMove, id, moved.Path, access.UserID)
+	runHookAfterData(s.hooks, ctx, core.ElementKindAsset, hooks.ActionMove, id, moved.Path, access.UserID, movedData(asset.Path, moved.Path))
 	return *moved, nil
 }
 

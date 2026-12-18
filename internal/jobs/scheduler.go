@@ -85,6 +85,13 @@ type LogEntry struct {
 // Scheduler runs registered CronJobs in the background. Run state is
 // kept in memory (last run, counters, next run, recent log entries);
 // job payloads that must survive restarts belong in the database.
+// SetFailureHook reports failed cron runs (event bus: job.failed).
+func (s *Scheduler) SetFailureHook(hook func(job, bundle string, err error)) {
+	s.mu.Lock()
+	s.onFailure = hook
+	s.mu.Unlock()
+}
+
 type Scheduler struct {
 	mu      sync.Mutex
 	entries map[string]*scheduledEntry
@@ -96,6 +103,7 @@ type Scheduler struct {
 	started bool
 
 	leaderProbe     func(ctx context.Context) bool
+	onFailure       func(job, bundle string, err error)
 	leader          bool
 	leaderCheckedAt time.Time
 }
@@ -268,6 +276,12 @@ func (s *Scheduler) launch(ctx context.Context, entry *scheduledEntry, now time.
 		s.mu.Unlock()
 		if runErr != nil {
 			slog.Warn("cron job failed", "job", job.Name, "error", runErr)
+			s.mu.Lock()
+			onFailure := s.onFailure
+			s.mu.Unlock()
+			if onFailure != nil {
+				onFailure(job.Name, job.Bundle, runErr)
+			}
 			s.recordLog(LogEntry{Time: time.Now(), Job: job.Name, Bundle: job.Bundle, Level: "error", Message: runErr.Error()})
 		} else {
 			s.recordLog(LogEntry{Time: time.Now(), Job: job.Name, Bundle: job.Bundle, Level: "info", Message: fmt.Sprintf("ok (%d ms)", time.Since(started).Milliseconds())})

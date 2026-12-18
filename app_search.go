@@ -6,9 +6,10 @@ package tonkago
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/events"
+	"github.com/tonkago/tonkago/internal/eventbus"
 	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
 	"log/slog"
@@ -17,9 +18,9 @@ import (
 )
 
 // wireSearch builds the search service (OpenSearch engine plus the
-// element loaders) and subscribes it to the event hub so the index
+// element loaders) and subscribes it to the event bus so the index
 // stays fresh without a full reindex.
-func wireSearch(ctx context.Context, state *service.AppState, hub *events.Hub) *search.Service {
+func wireSearch(ctx context.Context, state *service.AppState, bus *eventbus.Bus) *search.Service {
 	engine := search.NewOpenSearch(state.Config.SearchURL)
 	if err := engine.Ping(ctx); err != nil {
 		slog.Warn("opensearch not reachable, search disabled", "error", err)
@@ -153,41 +154,53 @@ func wireSearch(ctx context.Context, state *service.AppState, hub *events.Hub) *
 
 	searchService := search.NewService(engine, documentLoader, objectLoader, assetLoader)
 
-	// Index on events: publishes/saves/moves update, deletes remove.
-	subscription, eventStream := hub.Subscribe()
-	go func() {
-		defer hub.Unsubscribe(subscription)
-		for event := range eventStream {
-			if event.ID < 1 {
-				continue
-			}
-			eventCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			switch {
-			case strings.HasSuffix(event.Type, ".deleted"):
-				if err := searchService.RemoveElement(eventCtx, event.Kind, event.ID); err != nil {
-					slog.Warn("search remove failed", "kind", event.Kind, "id", event.ID, "error", err)
-				}
-			case strings.HasPrefix(event.Type, "document."),
-				strings.HasPrefix(event.Type, "object."),
-				strings.HasPrefix(event.Type, "asset."):
-				if err := indexElement(eventCtx, searchService, state, event.Kind, event.ID); err != nil {
-					slog.Warn("search index failed", "kind", event.Kind, "id", event.ID, "error", err)
-				}
-				// A move or rename rewrites every descendant path: the
-				// index must follow, or the rights filter of the search
-				// would judge descendants by their old paths.
-				if strings.HasSuffix(event.Type, ".moved") || strings.HasSuffix(event.Type, ".renamed") {
-					cancel()
-					eventCtx, cancel = context.WithTimeout(context.Background(), 5*time.Minute)
-					if err := indexDescendants(eventCtx, searchService, state, event.Kind, event.ID); err != nil {
-						slog.Warn("search subtree index failed", "kind", event.Kind, "id", event.ID, "error", err)
-					}
-				}
-			}
-			cancel()
-		}
-	}()
+	// Index on bus events (durable, in order, retried): publishes,
+	// object saves and moves update, deletes remove. Document saves are
+	// drafts and stay out of the index until published.
+	subscribeErr := bus.Subscribe(eventbus.Subscription{
+		Name: "core.search", Pattern: "document.*,object.*,asset.*",
+		Handle: func(ctx context.Context, event eventbus.Event) error {
+			return searchEvent(ctx, searchService, state, event)
+		},
+	})
+	if subscribeErr != nil {
+		slog.Warn("search event subscription failed", "error", subscribeErr)
+	}
 	return searchService
+}
+
+// searchEvent applies one bus event to the index. An element that is
+// gone by now is removed instead (a later delete event follows anyway).
+func searchEvent(ctx context.Context, searchService *search.Service, state *service.AppState, event eventbus.Event) error {
+	if event.ElementID < 1 || event.Kind == "" {
+		return nil
+	}
+	_, action, _ := strings.Cut(event.Name, ".")
+	switch action {
+	case "delete":
+		return searchService.RemoveElement(ctx, event.Kind, event.ElementID)
+	case "save":
+		if event.Kind == "document" {
+			return nil
+		}
+	case "lock":
+		return nil
+	}
+	if err := indexElement(ctx, searchService, state, event.Kind, event.ElementID); err != nil {
+		if errors.Is(err, core.ErrNotFound) {
+			return searchService.RemoveElement(ctx, event.Kind, event.ElementID)
+		}
+		return err
+	}
+	// A move or rename rewrites every descendant path: the index must
+	// follow, or the rights filter of the search would judge descendants
+	// by their old paths.
+	if action == "move" || action == "rename" {
+		subtreeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
+		defer cancel()
+		return indexDescendants(subtreeCtx, searchService, state, event.Kind, event.ElementID)
+	}
+	return nil
 }
 
 // maxIndexedDescendants bounds one subtree reindex; larger trees need

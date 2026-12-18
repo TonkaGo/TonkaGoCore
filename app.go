@@ -27,6 +27,7 @@ import (
 	"github.com/tonkago/tonkago/internal/cache"
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/tonkago/tonkago/internal/eventbus"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/hooks"
 	"github.com/tonkago/tonkago/internal/jobs"
@@ -83,7 +84,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		if err != nil {
 			return err
 		}
-		return serve(context.Background(), controllers, runConfig.brickControllers, runConfig.hooks, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
+		return serve(context.Background(), controllers, runConfig.brickControllers, runConfig.hooks, runConfig.eventSubscriptions, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
 	case "migrate":
 		return migrateCommand(context.Background(), args[1:], stdout, runConfig.bundles)
 	case "user":
@@ -426,7 +427,7 @@ func translationsInstall(ctx context.Context, args []string, bundles []Bundle, s
 	return nil
 }
 
-func serve(ctx context.Context, controllers *site.Registry, projectBricks map[string]site.BrickController, hookRegistrations []HookRegistration, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, projectBricks map[string]site.BrickController, hookRegistrations []HookRegistration, eventSubscriptions []EventSubscription, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -566,9 +567,13 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	documents := service.NewDocumentService(documentStore, store.NewVersions(queries))
 	documents.SetBrickAssets(assets)
 	documents.SetBrickObjects(objects, classes)
-	documents.SetHooks(hookRegistry)
-	objects.SetHooks(hookRegistry)
-	assets.SetHooks(hookRegistry)
+	// Event bus: after-events of the hooks go to the outbox (event_log)
+	// and are delivered durably to the subscriptions (docs/events.md).
+	bus := eventbus.New(pool)
+	elementHooks := eventHooks{registry: hookRegistry, bus: bus}
+	documents.SetHooks(elementHooks)
+	objects.SetHooks(elementHooks)
+	assets.SetHooks(elementHooks)
 
 	// Element extras (properties/tags/notes) shared by all element kinds;
 	// relation properties are validated against the three trees.
@@ -613,9 +618,13 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// clients receive them as SSE (Mercure-style).
 	hub := events.NewHub()
 	defer hub.Close()
-	objects.SetEmitter(hub.Publish)
-	documents.SetEmitter(hub.Publish)
-	assets.SetEmitter(hub.Publish)
+	publish := func(event events.Event) {
+		hub.Publish(event)
+		hubToBus(ctx, bus, event)
+	}
+	objects.SetEmitter(publish)
+	documents.SetEmitter(publish)
+	assets.SetEmitter(publish)
 
 	// Shared cache: Redis when configured, in-process memory otherwise.
 	var appCache cache.Cache
@@ -648,7 +657,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		}
 	}()
 
-	jobManager := jobs.NewManager(hub.Publish)
+	jobManager := jobs.NewManager(publish)
 	defer jobManager.Close()
 
 	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries))
@@ -676,11 +685,16 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	state.Bricks = bricksRegistry
 	state.Editables = editablesRegistry
 	state.Events = hub
+	state.EventBus = bus
+	state.SiteEvents = siteEmitter(bus)
 	state.Cache = appCache
 	state.Jobs = jobManager
 	if scheduler == nil {
 		scheduler = jobs.NewScheduler()
 	}
+	scheduler.SetFailureHook(func(job, bundleName string, err error) {
+		_ = bus.Emit(ctx, eventbus.Event{Name: "job.failed", Data: map[string]any{"job": job, "bundle": bundleName, "error": clipEventText(err.Error(), 500)}})
+	})
 	state.Scheduler = scheduler
 	if state.VideoThumbnails != nil {
 		state.VideoThumbnails.SetJobs(jobManager)
@@ -915,6 +929,9 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// Debug mail redirect: an explicit ENV value always wins; the
 	// studio setting applies when no ENV redirect is set.
 	envDebugTo := config.MailDebugTo
+	state.Mails.SetEvents(func(ctx context.Context, name string, data map[string]any) {
+		_ = bus.Emit(ctx, eventbus.Event{Name: name, Data: data})
+	})
 	state.Mails.SetDebugRedirect(func(ctx context.Context) ([]string, string, error) {
 		if envDebugTo != "" {
 			recipients, err := service.ParseDebugRecipients(envDebugTo)
@@ -949,6 +966,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// Bundle host: the public service surface bundles may call. Injected
 	// into HostAware bundles before any handler runs.
 	host := &bundleHost{
+		bus:     bus,
 		objects: objects, classes: classes, mails: state.Mails, documents: documents,
 		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: pool,
 		scheduler: scheduler, jobs: jobManager, users: userStore, roles: state.Roles,
@@ -1035,7 +1053,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// keeps the index fresh, /search/reindex reloads everything as a
 	// background job.
 	if config.SearchURL != "" {
-		state.Search = wireSearch(ctx, state, hub)
+		state.Search = wireSearch(ctx, state, bus)
 		slog.Info("opensearch search enabled", "url", redactURL(config.SearchURL))
 	}
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(queries), state.Search)
@@ -1175,6 +1193,13 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	for _, worker := range bundleWorkers {
 		worker.Start(ctx)
 	}
+
+	// Event bus delivery: project and bundle subscriptions (search was
+	// subscribed above) receive the outbox events in order.
+	if err := subscribeAll(bus, eventSubscriptions, bundles); err != nil {
+		return err
+	}
+	go bus.Run(ctx)
 
 	shutdownCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
