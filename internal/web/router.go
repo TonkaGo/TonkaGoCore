@@ -53,6 +53,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux.Get("/asset/{asset_id}", renderer.assetDownload)
 	mux.Get("/static/*", renderer.staticFiles)
 	mux.Get("/brick-assets/{brick_type}/{file}", renderer.brickAsset)
+	mux.Get(render.ThemeAssetPrefix+"{file}", renderer.themeAsset)
 	mux.Get(siteform.AssetBase+".js", formAsset("assets/forms.js", "text/javascript; charset=utf-8"))
 	mux.Get(siteform.AssetBase+".css", formAsset("assets/forms.css", "text/css; charset=utf-8"))
 	mux.Get("/_tonkago/newsletter/confirm", renderer.newsletterAction("confirm"))
@@ -1078,6 +1079,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	}
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, publicAssetURL, false, s.State.Objects)
 	view.SetLayoutAssets(s.layoutAssets(themeSiteKey(site)))
+	view.SetThemeAssets(render.ThemeAssets(s.State.Config.ThemesDir))
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 	s.configureSeo(r, view, document, site, siteName)
 	view.SetRequest(r.URL.Path, r.URL.Query())

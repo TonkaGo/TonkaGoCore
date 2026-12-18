@@ -1838,4 +1838,22 @@ studio;documents.ai_builder_busy;La IA está trabajando …
 studio;documents.ai_builder_working;Creando el área {area} …
 studio;documents.ai_builder_unsaved;No se pudo guardar la página antes de ejecutar la IA.
 studio;documents.ai_builder_draft_hint;Los resultados son borradores: revisa, ajusta y publica.
+studio;documents.ai_theme_working;La IA prepara y revisa la propuesta …
+studio;documents.ai_theme_applying;Aplicando …
+studio;documents.ai_theme_undoing;Deshaciendo …
+studio;documents.ai_theme_discarding;Descartando …
+studio;documents.ai_theme_empty;Describe un diseño, plantilla, CSS/JS o un nuevo brick. Recibes una propuesta revisada.
+studio;documents.ai_theme_hint;Solo archivos del tema. Cada propuesta se revisa y no cambia nada hasta «Aplicar».
+studio;documents.ai_theme_status_pending;Propuesta – aún sin cambios
+studio;documents.ai_theme_status_applied;Aplicada
+studio;documents.ai_theme_status_discarded;Descartada
+studio;documents.ai_theme_status_undone;Deshecha
+studio;documents.ai_theme_review_ok;Control de seguridad superado
+studio;documents.ai_theme_review_blocked;Bloqueada: control de seguridad no superado
+studio;documents.ai_theme_new;Nuevo
+studio;documents.ai_theme_changed;Modificado
+studio;documents.ai_theme_deleted;Eliminado
+studio;documents.ai_theme_discard;Descartar
+studio;documents.ai_theme_apply;Aplicar
+studio;documents.ai_theme_undo;Deshacer
 studio;documents.ai_builder_request;Solicitud

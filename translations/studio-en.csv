@@ -1887,4 +1887,22 @@ studio;documents.ai_builder_busy;AI is working …
 studio;documents.ai_builder_working;Building area {area} …
 studio;documents.ai_builder_unsaved;The page could not be saved before the AI run.
 studio;documents.ai_builder_draft_hint;Results are drafts: review, adjust, then publish.
+studio;documents.ai_theme_working;AI is drafting and checking the proposal …
+studio;documents.ai_theme_applying;Applying …
+studio;documents.ai_theme_undoing;Undoing …
+studio;documents.ai_theme_discarding;Discarding …
+studio;documents.ai_theme_empty;Describe a layout, template, CSS/JS or a new brick. You get a checked proposal.
+studio;documents.ai_theme_hint;Theme files only. Every proposal is security-checked and changes nothing until you apply it.
+studio;documents.ai_theme_status_pending;Proposal – nothing changed yet
+studio;documents.ai_theme_status_applied;Applied
+studio;documents.ai_theme_status_discarded;Discarded
+studio;documents.ai_theme_status_undone;Undone
+studio;documents.ai_theme_review_ok;Security check passed
+studio;documents.ai_theme_review_blocked;Blocked: security check failed
+studio;documents.ai_theme_new;New
+studio;documents.ai_theme_changed;Changed
+studio;documents.ai_theme_deleted;Deleted
+studio;documents.ai_theme_discard;Discard
+studio;documents.ai_theme_apply;Apply
+studio;documents.ai_theme_undo;Undo
 studio;documents.ai_builder_request;Request

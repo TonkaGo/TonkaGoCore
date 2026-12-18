@@ -64,6 +64,7 @@ reicht aber den **vollen Request-Pfad** durch
 | `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session) |
 | `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (Versionsnummern kollidieren nicht mit Core oder anderen Bundles) |
 | `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
+| `bundle.ProjectFilesHost` | kein Provider, sondern eine Host-Erweiterung: Theme-Dateien lesen und schreiben (siehe Host-API) |
 | `bundle.BrickControllerProvider` | Go-Logik pro Brick-Typ (`BrickControllers() map[string]site.BrickController`): `Action` vor dem Template, `Submit` für das Formular im Brick (siehe `docs/controllers.md`, Brick-Controller). Zwei Bundles mit demselben Key brechen den Start ab; `tonkago.WithBrickController` im Projekt überschreibt |
 | `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |
 | `tonkago.HeadProvider` | Markup für den `<head>` öffentlicher Seiten (`HeadHTML(ctx, page)`, z. B. Analytics-Snippet oder Verifizierungs-Tag); erscheint dort, wo das Layout `{{ .Doc.SeoHead }}` ausgibt, nie in der Editor-Vorschau |
@@ -144,6 +145,30 @@ Damit sind Systemaktionen im Log dem Bundle zugeordnet.
 `DeleteObject` verweigert im regulären Host auch bei Systemaktionen das
 Löschen referenzierter Objekte. Im Admin ist erzwungenes Löschen weiterhin
 ausdrücklich möglich.
+
+### Theme-Dateien (`bundle.ProjectFilesHost`)
+
+Der Core-Host implementiert zusätzlich `bundle.ProjectFilesHost`
+(per Type-Assertion auf den Host): `ProjectFiles`, `ReadProjectFile`,
+`ApplyProjectFiles`. Erreichbar sind nur Theme-Dateien:
+
+| Pfad | Datei |
+|---|---|
+| `templates/site/layout.html` | Layout |
+| `templates/site/documents/<name>.html` | Seiten-Templates |
+| `templates/site/assets/<name>.css\|js` | Theme-Assets unter `/theme-assets/`; `theme.css` und `theme.js` laden automatisch nach dem Frontend-Build (`theme.js` nur auf der öffentlichen Seite, nie im Studio) |
+| `bricks/<key>/brick.json\|render.html\|<name>.css\|<name>.js` | Projekt-Bricks |
+
+Go-Code, Konfiguration, E-Mail-Templates, Core-, Studio- und Bundle-Dateien
+sind nicht erreichbar, Symlinks aus den Verzeichnissen heraus werden
+abgelehnt. Nötig ist ein Benutzer mit dem Recht `theme.files` („Theme-Dateien
+bearbeiten“), Systemzugriff ist ausgeschlossen. `ApplyProjectFiles` prüft
+alle Änderungen vorher (Templates parsen, Bricks laden), schreibt alles oder
+nichts (max. 24 Dateien, je 256 KB) und lädt Templates und Bricks neu.
+Die Inhaltsprüfung (z. B. kein Netzwerkzugriff in JS) bleibt Sache des
+Bundles. Das KI-Bundle prüft statisch, lässt jeden Vorschlag zusätzlich
+von einem festen Sicherheits-Prompt bewerten und schreibt erst nach
+„Übernehmen“ durch den Benutzer.
 
 ## Lebenszyklus-Hooks
 

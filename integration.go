@@ -82,6 +82,13 @@ type DocumentPanelSpec struct {
 	Description    string `json:"description,omitempty"`
 	Placeholder    string `json:"placeholder,omitempty"`
 	ActionEndpoint string `json:"action_endpoint"`
+	// Mode "areas" (default) sends one request per brick area; "page"
+	// sends one request for the whole page and shows file proposals
+	// with apply/undo (response "proposal", see docs).
+	Mode string `json:"mode,omitempty"`
+	// Permission hides the panel for users without this global
+	// permission (the endpoint checks it again).
+	Permission string `json:"permission,omitempty"`
 }
 
 // TabSpec is one native studio tab backed by a bundle admin page.
@@ -266,6 +273,12 @@ func (in Integration) Validate() error {
 		if !validIntegrationKey(panel.Key) || !validIntegrationLabel(panel.Label) || !validRelativeEndpoint(panel.ActionEndpoint) {
 			return fmt.Errorf("integration: document panel needs a valid key, label and same-origin endpoint")
 		}
+		if panel.Mode != "" && panel.Mode != "areas" && panel.Mode != "page" {
+			return fmt.Errorf("integration: document panel mode must be areas or page")
+		}
+		if panel.Permission != "" && !validIntegrationKey(strings.ReplaceAll(panel.Permission, ".", "-")) {
+			return fmt.Errorf("integration: document panel permission is invalid")
+		}
 	}
 	for _, widget := range in.FieldWidgets {
 		if !validIntegrationKey(widget.FieldType) || !integrationFieldWidgets[widget.Widget] {
@@ -447,6 +460,8 @@ export function init(sdk) {
       icon: panel.icon || "auto_awesome",
       description: panel.description || "",
       placeholder: panel.placeholder || "",
+      mode: panel.mode === "page" ? "page" : "areas",
+      permission: panel.permission || "",
       send(payload) { return postJSON(panel.action_endpoint, payload); },
     });
   }

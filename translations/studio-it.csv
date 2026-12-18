@@ -1838,4 +1838,22 @@ studio;documents.ai_builder_busy;L’IA sta lavorando …
 studio;documents.ai_builder_working;Creazione dell’area {area} …
 studio;documents.ai_builder_unsaved;Impossibile salvare la pagina prima dell’esecuzione dell’IA.
 studio;documents.ai_builder_draft_hint;I risultati sono bozze: verifica, modifica, poi pubblica.
+studio;documents.ai_theme_working;L'IA prepara e verifica la proposta …
+studio;documents.ai_theme_applying;Applicazione …
+studio;documents.ai_theme_undoing;Annullamento …
+studio;documents.ai_theme_discarding;Scarto …
+studio;documents.ai_theme_empty;Descrivi layout, template, CSS/JS o un nuovo brick. Ricevi una proposta verificata.
+studio;documents.ai_theme_hint;Solo file del tema. Ogni proposta viene verificata e non cambia nulla prima di «Applica».
+studio;documents.ai_theme_status_pending;Proposta – ancora nessuna modifica
+studio;documents.ai_theme_status_applied;Applicata
+studio;documents.ai_theme_status_discarded;Scartata
+studio;documents.ai_theme_status_undone;Annullata
+studio;documents.ai_theme_review_ok;Controllo di sicurezza superato
+studio;documents.ai_theme_review_blocked;Bloccata: controllo di sicurezza non superato
+studio;documents.ai_theme_new;Nuovo
+studio;documents.ai_theme_changed;Modificato
+studio;documents.ai_theme_deleted;Eliminato
+studio;documents.ai_theme_discard;Scarta
+studio;documents.ai_theme_apply;Applica
+studio;documents.ai_theme_undo;Annulla
 studio;documents.ai_builder_request;Richiesta
