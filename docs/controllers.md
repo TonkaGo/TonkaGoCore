@@ -181,6 +181,73 @@ Ein Brick ist ein Ordner unter `TONKAGO_BRICKS_DIR` mit `brick.json`,
   arbeiten mit eigenen Feldern pro Spalte (Beispiel `grid`:
   `col_1`…`col_3`).
 
+### Laden, Überschreiben, Neuladen
+
+Reihenfolge: Bundle-Bricks (`bundle.BrickProvider`, im Binary) →
+Projekt-Ordner `TONKAGO_BRICKS_DIR/<key>/`. Ein Projekt-Ordner mit
+demselben `key` überschreibt den Bundle-Brick. Die eingebauten
+Editable-Typen des Cores sind geschützt und lassen sich nicht
+überschreiben. Ein fehlerhafter Brick (ungültiges JSON, unbekannter
+Feldtyp, Template-Fehler) wird mit einer Warnung im Log übersprungen.
+Die übrigen Bricks laden weiter.
+
+Änderungen an `brick.json` oder `render.html` wirken nach einem
+App-Neustart oder über Studio → Cache leeren (lädt Bricks, Editables und
+Templates neu).
+
+### Feldoptionen
+
+| Option | Wirkung |
+|---|---|
+| `options` | Auswahlwerte für `select` (`value`, `label`) |
+| `toolbar` | Werkzeugleiste eines `wysiwyg`-Felds |
+| `allowed` | Element-Setting/Relation: `asset`, `document`, `object` |
+| `allowed_asset_types` | `image`, `document`, `video`, `audio`, `other` (bei Element-Settings auch `folder`) |
+| `allowed_document_types` | `folder`, `document`, `snippet`, `link`, `email` |
+| `allowed_object_types`, `allowed_classes` | Objekt-Auswahl einschränken (`folder`/`object`, Klassen-Keys) |
+| `recursive` | Ordner-Felder: Unterordner einbeziehen |
+| `max_items` | Obergrenze für `assetlist` und `relations` |
+
+Die Auswahlfilter gelten nur für Element-Settings, Relationen und
+Asset-Felder. Ein falscher Wert lässt den Brick nicht laden.
+
+### Daten im Brick-Template
+
+| Wert | Inhalt |
+|---|---|
+| `.<feld>` | gespeicherter Wert eines Felds oder Settings (z. B. `.heading`). Ein Element-Setting ist `{"type":"document","id":12}` |
+| `.Doc.Editable.*` | wie auf der Seite, aber für Brick-Felder: `Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `LinkData`, `Select`, `Checkbox`, `Date`, `Numeric`, `Video`, `Relation(s)`, `Value`. Im Editmode sind sie inline bearbeitbar |
+| `.Doc.Asset.*` | `ByID`, `ByPath`, `Image`, `Images`, `Thumbnail`, `Children`, `Descendants`, `List` |
+| `.Doc.Object.*` | veröffentlichte Objekte: `List "Klasse" (dict …)`, `ByID`, `ByPath` |
+| `.Doc.Translation.Translate "Key"`, `.Doc.Property "name"` | Übersetzungen und Dokument-Properties |
+| `.asset_url`, `.asset_urls`, `.asset_ids_csv` | aufgelöste URLs von `asset_id`/`asset_ids` |
+| `.Action` | Werte der Brick-Action |
+| `.Form` | Formularzustand des Bricks (siehe Brick-Controller) |
+| `.BrickID` | ID des platzierten Bricks, z. B. für Anker oder `id`-Attribute |
+
+Template-Funktionen im Brick: `dict`, `slice`, `contains`, `html`
+(gibt einen Wert als HTML aus; nur für bereinigte Wysiwyg-Inhalte).
+Alles andere wird automatisch escaped.
+
+Für Besucher rendert ein Brick nur, wenn er sichtbaren Inhalt hat (Text
+oder ein Medienelement). Ein leerer Button oder ein Bild ohne Asset
+hinterlässt keinen Wrapper. Im Editmode bleibt jeder Brick sichtbar.
+
+### Eigenen Brick anlegen (Kurzanleitung)
+
+1. Ordner `bricks/<key>/` anlegen; `key` in Kleinbuchstaben, Ziffern,
+   `-` und `_`.
+2. `brick.json` mit `key`, `label`, `icon`, `category`, `fields`
+   (optional `settings`, `css`, `scripts`, `translations`).
+3. `render.html` mit dem Markup. Felder über `.Doc.Editable.*`
+   ausgeben, damit sie im Editor inline bearbeitbar sind.
+4. Styles in eine eigene Datei (z. B. `<key>.css`) und in `css`
+   eintragen.
+5. Logik bei Bedarf in Go: Brick-Action für Daten, Brick-Controller für
+   ein Formular (siehe unten).
+6. App neu starten oder im Studio den Cache leeren. Der Brick erscheint
+   in der Palette, sofern die Area ihn erlaubt.
+
 ### Brick-Action (Go-Logik vor dem Template)
 
 ```go
