@@ -152,6 +152,15 @@ func (r *Assets) AllAssetIDs(ctx context.Context) ([]int64, error) {
 	return ids, nil
 }
 
+// AssetIDsByType selects candidates for background media jobs.
+func (r *Assets) AssetIDsByType(ctx context.Context, kind string) ([]int64, error) {
+	ids, err := r.queries.ListAssetIDsByType(ctx, kind)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return ids, nil
+}
+
 // CountChildren reports how many children an asset has.
 func (r *Assets) CountChildren(ctx context.Context, id int64) (int, error) {
 	count, err := r.queries.CountAssetChildren(ctx, &id)

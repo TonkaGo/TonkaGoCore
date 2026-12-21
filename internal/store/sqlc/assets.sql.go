@@ -385,6 +385,30 @@ func (q *Queries) ListAssetIDs(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const listAssetIDsByType = `-- name: ListAssetIDsByType :many
+SELECT id FROM assets WHERE type = $1 ORDER BY id
+`
+
+func (q *Queries) ListAssetIDsByType(ctx context.Context, type_ string) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listAssetIDsByType, type_)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAssetStats = `-- name: ListAssetStats :many
 SELECT a.id, a.path, a.type,
   COALESCE(a.size_bytes, 0)::bigint AS size_bytes,

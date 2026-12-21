@@ -30,7 +30,7 @@ func followAllVideoThumbnails(ctx context.Context, state *service.AppState, user
 	}
 	job := context.WithoutCancel(ctx)
 	go func() {
-		ids, err := state.Assets.AllAssetIDs(job)
+		ids, err := state.Assets.AssetIDsByType(job, core.AssetTypeVideo)
 		if err != nil {
 			slog.ErrorContext(job, "list assets for video thumbnail refresh failed", "error", err)
 			return
@@ -104,7 +104,7 @@ func followVideoProbe(ctx context.Context, state *service.AppState, force bool, 
 func followAllVideoProbe(ctx context.Context, state *service.AppState) {
 	job := context.WithoutCancel(ctx)
 	go func() {
-		ids, err := state.Assets.AllAssetIDs(job)
+		ids, err := state.Assets.AssetIDsByType(job, core.AssetTypeVideo)
 		if err != nil {
 			slog.ErrorContext(job, "list assets for video probe failed", "error", err)
 			return

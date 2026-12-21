@@ -17,6 +17,38 @@ type thumbnailState struct {
 	Configs map[string]string
 }
 
+// thumbnailRenderConfig excludes delivery-only flags from both the state
+// marker and file key. Never mutate the shared responsive options.
+func thumbnailRenderConfig(config core.ThumbnailConfig) core.ThumbnailConfig {
+	config.Downloadable = false
+	// A responsive copy of an empty transformation list can be nil.
+	// Use the same JSON representation as an empty database list.
+	if config.Transformations == nil {
+		config.Transformations = []core.ThumbnailTransform{}
+	}
+	if config.Responsive == nil {
+		config.Responsive = []core.ThumbnailResponsiveVariant{}
+	}
+	copied := false
+	for i, v := range config.Responsive {
+		if v.Options == nil || v.Options.Downloadable == nil {
+			continue
+		}
+		if !copied {
+			config.Responsive = append([]core.ThumbnailResponsiveVariant(nil), config.Responsive...)
+			copied = true
+		}
+		options := *v.Options
+		options.Downloadable = nil
+		if options == (core.ThumbnailResponsiveOptions{}) {
+			config.Responsive[i].Options = nil
+		} else {
+			config.Responsive[i].Options = &options
+		}
+	}
+	return config
+}
+
 var thumbnailUpdates [64]sync.Mutex
 
 // PregenerateAssetThumbnails refreshes the base and responsive outputs.
@@ -38,6 +70,7 @@ func (s *AssetService) PregenerateAssetThumbnails(ctx context.Context, assetID i
 	}
 	state := thumbnailState{Source: asset.Checksum + ":" + thumbnailMetadataState(asset.Metadata), Configs: make(map[string]string, len(configs))}
 	for _, config := range configs {
+		config = thumbnailRenderConfig(config)
 		config.Description = nil
 		config.GroupName = nil
 		config.ID = 0
@@ -45,7 +78,8 @@ func (s *AssetService) PregenerateAssetThumbnails(ctx context.Context, assetID i
 		if err != nil {
 			return fmt.Errorf("encode thumbnail config: %w", err)
 		}
-		state.Configs[config.Name] = fmt.Sprintf("%x", sha256.Sum256(encoded))
+		// Refresh pre-normalization directories once, including obsolete keys.
+		state.Configs[config.Name] = fmt.Sprintf("v2:%x", sha256.Sum256(encoded))
 	}
 	prefix := fmt.Sprintf("thumbs/%d/", assetID)
 	marker := prefix + ".state"
@@ -100,10 +134,9 @@ func (s *AssetService) PregenerateAssetThumbnails(ctx context.Context, assetID i
 	return nil
 }
 
-// AllAssetIDs lists every asset id; PregenerateAssetThumbnails skips the
-// ones that are not images.
-func (s *AssetService) AllAssetIDs(ctx context.Context) ([]int64, error) {
-	return s.assets.AllAssetIDs(ctx)
+// AssetIDsByType selects background job candidates. Jobs still check the current asset before rendering.
+func (s *AssetService) AssetIDsByType(ctx context.Context, kind string) ([]int64, error) {
+	return s.assets.AssetIDsByType(ctx, kind)
 }
 
 // readMarker returns the stored state hash, empty when there is none.

@@ -46,6 +46,14 @@ func TestAssetDeleteRemovesWholeSubtree(t *testing.T) {
 		t.Fatalf("create sibling folder: %v", err)
 	}
 
+	images, err := assets.AssetIDsByType(ctx, "image")
+	if err != nil || len(images) != 1 || images[0] != childID {
+		t.Fatalf("image candidates: %v, %v", images, err)
+	}
+	videos, err := assets.AssetIDsByType(ctx, "video")
+	if err != nil || len(videos) != 0 {
+		t.Fatalf("video candidates: %v, %v", videos, err)
+	}
 	if err := assets.Delete(ctx, adminAccess(), folder.ID); err != nil {
 		t.Fatalf("delete subtree: %v", err)
 	}

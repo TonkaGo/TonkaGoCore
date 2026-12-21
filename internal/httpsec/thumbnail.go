@@ -15,6 +15,10 @@ func ThumbnailNotModified(w http.ResponseWriter, r *http.Request, key string) bo
 	if key == "" {
 		return false
 	}
+	// A browser must drop the old attachment header when delivery changes.
+	if disposition := w.Header().Get("Content-Disposition"); disposition != "" {
+		key += "\x00" + disposition
+	}
 	tag := fmt.Sprintf(`"%x"`, sha256.Sum256([]byte(key)))
 	w.Header().Set("ETag", tag)
 	for _, value := range r.Header.Values("If-None-Match") {

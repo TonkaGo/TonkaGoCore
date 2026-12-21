@@ -287,6 +287,7 @@ func (s *AssetService) renderThumbnail(ctx context.Context, asset *core.Asset, c
 	if config.HighResolution == 0 {
 		config.HighResolution = 1
 	}
+	config = thumbnailRenderConfig(config)
 	configJSON, err := json.Marshal(struct {
 		Transformations   []core.ThumbnailTransform         `json:"transformations"`
 		PipelineOnly      bool                              `json:"pipeline_only"`

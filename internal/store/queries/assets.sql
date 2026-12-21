@@ -151,6 +151,9 @@ UNION ALL SELECT poster_key FROM video_renditions WHERE poster_key <> '';
 -- name: ListAssetIDs :many
 SELECT id FROM assets ORDER BY id;
 
+-- name: ListAssetIDsByType :many
+SELECT id FROM assets WHERE type = $1 ORDER BY id;
+
 -- name: ListAssetStats :many
 -- Per-asset storage figures for the grid's size columns: current size,
 -- all distinct stored versions, version count and video renditions.

@@ -152,6 +152,27 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 		t.Fatalf("expected one source decode for 12 concurrent requests, got %d", count)
 	}
 
+	// The base and an equal responsive size must share one file, even
+	// when cloning an empty list turns it into a nil slice.
+	equal := config
+	equal.Name = "identical"
+	equal.Transformations = []core.ThumbnailTransform{}
+	equal.Responsive = []core.ThumbnailResponsiveVariant{{Width: equal.Width, Height: equal.Height}}
+	baseKey, _, baseReader, err := concurrent.Thumbnail(db.Ctx, adminAccess(), uploaded.ID, equal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = baseReader.Close()
+	reads := counter.reads.Load()
+	sameKey, _, sameReader, err := concurrent.ThumbnailVariant(db.Ctx, adminAccess(), uploaded.ID, equal, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = sameReader.Close()
+	if baseKey != sameKey || counter.reads.Load() != reads {
+		t.Fatal("identical responsive size generated twice")
+	}
+
 	// First call renders and caches; the bug used to 404 right here
 	// because the cache was written under a checksum key but read under
 	// the logical key.
@@ -218,6 +239,15 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 	if err := assets.PregenerateAssetThumbnails(db.Ctx, uploaded.ID, []core.ThumbnailConfig{config, other}); err != nil {
 		t.Fatal(err)
 	}
+	before := counter.reads.Load()
+	config.Downloadable = true
+	config.Responsive[0].Options.Downloadable = &config.Downloadable
+	if err := concurrent.PregenerateAssetThumbnails(db.Ctx, uploaded.ID, []core.ThumbnailConfig{config, other}); err != nil {
+		t.Fatal(err)
+	}
+	if counter.reads.Load() != before || config.Responsive[0].Options.Downloadable == nil {
+		t.Fatal("download change regenerated thumbnails or modified the shared options")
+	}
 	// An extra crop under the unrelated config must survive.
 	sentinel := "thumbs/" + strconv.FormatInt(uploaded.ID, 10) + "/unchanged/crop.png"
 	if err := binaryStore.SaveKey(db.Ctx, sentinel, bytes.NewReader(content)); err != nil {
@@ -264,6 +294,17 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 	originalSize, _, err := image.DecodeConfig(bytes.NewReader(original))
 	if err != nil || originalSize.Width != 8 || originalSize.Height != 8 || originalKey == changedKey {
 		t.Fatalf("original dimensions/cache key = %+v, %v", originalSize, err)
+	}
+	if err := assets.Delete(db.Ctx, adminAccess(), uploaded.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, cachedKey := range []string{changedKey, originalKey} {
+		if ok, err := binaryStore.Exists(db.Ctx, cachedKey); err != nil || ok {
+			t.Fatalf("deleted asset cache %q still exists: %v", cachedKey, err)
+		}
+	}
+	if ok, err := binaryStore.Exists(db.Ctx, uploaded.StorageKey); err != nil || !ok {
+		t.Fatal("original missing after cache cleanup", err)
 	}
 }
 
