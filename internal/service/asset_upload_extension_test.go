@@ -4,6 +4,9 @@ package service_test
 // refused by the extension blocklist before anything is stored.
 
 import (
+	"bytes"
+	"image"
+	"image/jpeg"
 	"strings"
 	"testing"
 
@@ -133,9 +136,13 @@ func TestAssetReorderSortsChildren(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var photo bytes.Buffer
+	if err := jpeg.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 2, 2)), nil); err != nil {
+		t.Fatal(err)
+	}
 	var ids []int64
 	for _, name := range []string{"a.jpg", "b.jpg", "c.jpg"} {
-		asset, err := assets.Upload(ctx, adminAccess(), user.ID, &parent.ID, name, strings.NewReader("Bildinhalt"))
+		asset, err := assets.Upload(ctx, adminAccess(), user.ID, &parent.ID, name, bytes.NewReader(photo.Bytes()))
 		if err != nil {
 			t.Fatalf("upload %s: %v", name, err)
 		}

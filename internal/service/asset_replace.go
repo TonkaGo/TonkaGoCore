@@ -46,7 +46,7 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, err
 	}
 	ext := filenameExtension(filename)
-	stream, head, mimeType, svgWidth, svgHeight, err := prepareUploadStream(content, ext)
+	stream, _, mimeType, width, height, err := prepareUploadStream(content, ext)
 	if err != nil {
 		return core.Asset{}, err
 	}
@@ -58,14 +58,6 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, err
 	}
 	storageKey := storageKeyFor(checksum, ext)
-	var width, height *int32
-	if asset.Type == core.AssetTypeImage {
-		if svgWidth != nil {
-			width, height = svgWidth, svgHeight
-		} else {
-			width, height = imageSize(head)
-		}
-	}
 	updated, err := s.assets.UpdateFile(ctx, id, checksum, storageKey, size, width, height)
 	if err != nil {
 		return core.Asset{}, err

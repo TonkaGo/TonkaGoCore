@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"unicode"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/events"
@@ -640,7 +641,7 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 // sanitizing needs the whole document, buffered with a 64 MiB
 // guard. head carries the bytes the checks ran on (image
 // dimensions for raster images).
-func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head []byte, mimeType string, svgWidth, svgHeight *int32, err error) {
+func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head []byte, mimeType string, width, height *int32, err error) {
 	// Keep the same 1 MiB inspection window without repeatedly copying
 	// a growing slice. Small files do not need the full allocation.
 	const initial = 32 << 10
@@ -660,6 +661,9 @@ func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head 
 		return nil, nil, "", nil, nil, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
 	}
 	mimeType = http.DetectContentType(headBuf)
+	if want := uploadTypes[strings.ToLower(ext)]; want != "" && want != mimeType {
+		return nil, nil, "", nil, nil, &ValidationError{Message: "Dateiinhalt passt nicht zur Endung.", Fields: map[string][]string{"file": {"blocked_content"}}}
+	}
 	// SVG content is sanitized based on the sniffed content, not the
 	// filename extension: an SVG document uploaded as .xml (or any
 	// other extension) must never reach storage unsanitized.
@@ -687,7 +691,11 @@ func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head 
 	if err := validateUploadContent(headBuf, mimeType); err != nil {
 		return nil, nil, "", nil, nil, err
 	}
-	return io.MultiReader(bytes.NewReader(headBuf), content), headBuf, mimeType, nil, nil, nil
+	width, height, err = uploadImageSize(headBuf, mimeType)
+	if err != nil {
+		return nil, nil, "", nil, nil, err
+	}
+	return io.MultiReader(bytes.NewReader(headBuf), content), headBuf, mimeType, width, height, nil
 }
 
 // isSVGContent reports whether the sniffed head looks like an SVG or
@@ -748,7 +756,7 @@ func (s *AssetService) storeUploadWith(ctx context.Context, parentID *int64, pat
 	}
 
 	ext := filenameExtension(filename)
-	stream, head, mimeType, svgWidth, svgHeight, err := prepareUploadStream(content, ext)
+	stream, _, mimeType, width, height, err := prepareUploadStream(content, ext)
 	if err != nil {
 		return core.Asset{}, err
 	}
@@ -758,14 +766,6 @@ func (s *AssetService) storeUploadWith(ctx context.Context, parentID *int64, pat
 		return core.Asset{}, err
 	}
 	assetType := classifyAsset(mimeType, filename)
-	var width, height *int32
-	if assetType == core.AssetTypeImage {
-		if svgWidth != nil {
-			width, height = svgWidth, svgHeight
-		} else {
-			width, height = imageSize(head)
-		}
-	}
 	storageKey := storageKeyFor(checksum, ext)
 
 	asset, err := s.assets.Create(ctx, core.NewAsset{
@@ -1629,6 +1629,9 @@ func parentPathOfAsset(parentID *int64, path string) string {
 
 // validateFilename requires a non-empty filename without path separators.
 func validateFilename(filename string) error {
+	if strings.IndexFunc(filename, unicode.IsControl) >= 0 || strings.TrimRight(filename, " .") != filename {
+		return &ValidationError{Message: "Ungültiger Dateiname.", Fields: map[string][]string{"filename": {"invalid"}}}
+	}
 	if filename == "" || len(filename) > 255 {
 		return &ValidationError{Message: "Dateiname muss 1 bis 255 Zeichen haben.", Fields: map[string][]string{"filename": {"invalid"}}}
 	}

@@ -4,7 +4,6 @@ package admin_test
 // chunked upload.
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -89,12 +88,7 @@ func TestAPIReplaceAsset(t *testing.T) {
 	}
 	folderID := int(apiMap(t, folder)["id"].(float64))
 
-	png := bytes.Join([][]byte{
-		{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
-		{0x00, 0x00, 0x00, 0x0D, 'I', 'H', 'D', 'R'},
-		{0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x08, 0x08, 0x02, 0x00, 0x00, 0x00},
-		{0x00, 0x00, 0x00, 0x00},
-	}, []byte{})
+	png := demoPNG(t, 16)
 	uploadRequest := httptestRequest(t, http.MethodPost, "/admin/api/v1/assets/upload", cookies, token,
 		"multipart/form-data; boundary=tonkagoboundary", multipartBody("logo.png", "image/png", png, folderID))
 	uploadRecorder := httptest.NewRecorder()
@@ -106,7 +100,7 @@ func TestAPIReplaceAsset(t *testing.T) {
 
 	// Replace with a different PNG (same family).
 	request := httptestRequest(t, http.MethodPost, "/admin/api/v1/assets/"+itoa(assetID)+"/replace", cookies, token,
-		"multipart/form-data; boundary=tonkagoboundary", multipartBody("logo.png", "image/png", append(png, 0x00, 0x01), folderID))
+		"multipart/form-data; boundary=tonkagoboundary", multipartBody("logo.png", "image/png", demoPNG(t, 12), folderID))
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK {
@@ -151,12 +145,7 @@ func TestAPIReplaceRefusesTypeChange(t *testing.T) {
 	}
 	folderID := int(apiMap(t, folder)["id"].(float64))
 
-	png := bytes.Join([][]byte{
-		{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
-		{0x00, 0x00, 0x00, 0x0D, 'I', 'H', 'D', 'R'},
-		{0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x08, 0x08, 0x02, 0x00, 0x00, 0x00},
-		{0x00, 0x00, 0x00, 0x00},
-	}, []byte{})
+	png := demoPNG(t, 16)
 	uploadRequest := httptestRequest(t, http.MethodPost, "/admin/api/v1/assets/upload", cookies, token,
 		"multipart/form-data; boundary=tonkagoboundary", multipartBody("pic.png", "image/png", png, folderID))
 	uploadRecorder := httptest.NewRecorder()
