@@ -286,3 +286,19 @@ func ResolvePathRights(workspaces []WorkspaceGrant, elementType ElementType, pat
 	}
 	return resolved
 }
+
+// ObjectViewBoundaries evaluates each distinct workspace boundary once.
+// Between boundaries the matching grants, including role overrides, are constant.
+func (u UserAccess) ObjectViewBoundaries() map[string]bool {
+	result := map[string]bool{"/": u.Allows(ElementObject, "/", RightView)}
+	if !u.IsAdmin {
+		for _, g := range u.Workspaces {
+			if g.ElementType != ElementObject {
+				continue
+			}
+			path := normalizePath(g.PathPrefix)
+			result[path] = u.Allows(ElementObject, path, RightView)
+		}
+	}
+	return result
+}

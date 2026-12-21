@@ -73,7 +73,7 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	}
 	passwordKeys := passwordFieldNames(definitions)
 	order := "o.key ASC"
-	metadata := filter.Query == ""
+	usePageIDs := filter.Query == ""
 	if orderPattern.MatchString(filter.Order) {
 		parts := splitOrder(filter.Order)
 		column, direction := parts[0], "ASC"
@@ -89,7 +89,7 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 			order = "o.published " + direction
 		default:
 			if !slices.Contains(passwordKeys, column) {
-				metadata = false
+				usePageIDs = false
 				order = fmt.Sprintf("o.data->>'%s' %s", column, direction)
 			}
 		}
@@ -122,13 +122,26 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		pageIDs = selected.PageIds
 		return nil
 	}
-	// Administrators have full path rights. Other users must first pass
-	// the shared visibility checks, including all inherited ancestors.
-	preselect := metadata && access.IsAdmin
-	if preselect {
-		if err := selectPage(nil); err != nil {
-			return result, err
+	// For inherited rows, searches and restricted listings must still resolve
+	// ancestor rights and working data before counting or slicing the result.
+	preselect := usePageIDs && access.IsAdmin
+	if !preselect {
+		var inherited bool
+		err := tx.QueryRow(ctx, `SELECT EXISTS (
+ SELECT FROM objects o JOIN object_classes c ON c.id=o.class_id
+ WHERE o.type='object' AND o.inherit_parent AND ($1::text='' OR c.key=$1)
+ )`, filter.ClassKey).Scan(&inherited)
+		if err != nil {
+			return result, fmt.Errorf("check studio inheritance: %w", err)
 		}
+		preselect = !inherited
+	}
+	if preselect {
+		pageIDs, result.Total, err = studioPageIDs(ctx, tx, access, filter, order, passwordKeys, perPage, offset)
+		if err != nil {
+			return result, fmt.Errorf("select studio object page: %w", err)
+		}
+		usePageIDs = true
 	}
 	type inheritanceNodeRow struct {
 		ID            int64
@@ -244,7 +257,7 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 			allowed = append(allowed, node.id)
 		}
 	}
-	if metadata {
+	if usePageIDs {
 		if !preselect {
 			if err := selectPage(allowed); err != nil {
 				return result, err
@@ -327,14 +340,14 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		args = append(args, likeEscape(filter.ParentPath)+"/%")
 		where += fmt.Sprintf(" AND o.path LIKE $%d ESCAPE '\\'", len(args))
 	}
-	if metadata {
+	if usePageIDs {
 		args = append(args, pageIDs)
 		where += fmt.Sprintf(" AND o.id = ANY($%d::bigint[])", len(args))
 	}
 	// Content filters require effective values before pagination. Count
 	// matches in the same pass instead of resolving every version twice.
 	countColumn := ""
-	if !metadata {
+	if !usePageIDs {
 		countColumn = ", count(*) OVER ()"
 	}
 	args = append(args, perPage, offset)
@@ -347,7 +360,7 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	for rows.Next() {
 		var item core.ObjectSummary
 		dest := []any{&item.ID, &item.Key, &item.Path, &item.ClassKey, &item.Published, &item.Data, &item.CreatedAt, &item.UpdatedAt}
-		if !metadata {
+		if !usePageIDs {
 			dest = append(dest, &result.Total)
 		}
 		if err := rows.Scan(dest...); err != nil {
@@ -362,7 +375,7 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	}
 	rows.Close()
 	// A page beyond the last match has no row carrying the window count.
-	if !metadata && offset > 0 && len(result.Items) == 0 {
+	if !usePageIDs && offset > 0 && len(result.Items) == 0 {
 		if err := tx.QueryRow(ctx, cte+"SELECT count(*) FROM resolved o"+where, args[:len(args)-2]...).Scan(&result.Total); err != nil {
 			return result, fmt.Errorf("count studio objects: %w", err)
 		}

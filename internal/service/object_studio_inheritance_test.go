@@ -193,12 +193,61 @@ func TestStudioGridLargePage(t *testing.T) {
 	}
 	for _, user := range []core.UserAccess{adminAccess(), {Workspaces: []core.WorkspaceGrant{{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/", Rights: core.PathRights{List: true, View: true}}}}} {
 		start := time.Now()
-		for i := 0; i < 3; i++ {
+		for i := 0; i < 5; i++ {
 			page, err := f.objects.GridForStudio(ctx, user, core.ObjectGridFilter{ClassKey: class.Key, Order: "id desc", Page: 2, PerPage: 25})
 			if err != nil || page.Total != 10000 || page.Pages != 400 || len(page.Items) != 25 || page.Items[0].Key != "row-9975" || page.Items[24].Key != "row-9951" {
 				t.Fatalf("invalid page: %d items, total %d, %v", len(page.Items), page.Total, err)
 			}
 		}
-		t.Logf("admin=%v, mean page time %v", user.IsAdmin, time.Since(start)/3)
+		t.Logf("admin=%v, mean page time %v", user.IsAdmin, time.Since(start)/5)
+		start = time.Now()
+		for i := 0; i < 3; i++ {
+			page, err := f.objects.GridForStudio(ctx, user, core.ObjectGridFilter{ClassKey: class.Key, Query: "row-99", Order: "title asc", Page: 2, PerPage: 25})
+			if err != nil || page.Total != 111 || len(page.Items) != 25 {
+				t.Fatal(page.Total, len(page.Items), err)
+			}
+		}
+		t.Logf("admin=%v, mean search time %v", user.IsAdmin, time.Since(start)/3)
+	}
+}
+
+func TestStudioGridWorkspaceBoundaries(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "GridRules", `{"fields":[{"name":"title","type":"input"},{"name":"secret","type":"password"}]}`)
+	_, err := f.db.Pool.Exec(ctx, `INSERT INTO objects(key,path,type,class_id,data,published)
+ SELECT k,p,'object',$1,jsonb_build_object('title',k,'secret','unsearchable'),true
+ FROM (VALUES ('a','/catalog/a'),('b','/catalog/private/b'),('c','/catalog/private/shared/c'),('d','/catalogue/d'),('e','/catalog/%_/e'),('f','/catalog/other/f')) AS entries(k,p)`, class.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewer := core.UserAccess{Workspaces: []core.WorkspaceGrant{
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/", Rights: core.PathRights{List: true}},
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "catalog/", Rights: core.RightsAll},
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/catalog/private", Rights: core.RightsNone},
+		{RoleID: 2, ElementType: core.ElementObject, PathPrefix: "/catalog/private/shared", Rights: core.RightsAll},
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/catalog/%_", Rights: core.RightsNone},
+	}}
+	published := true
+	for _, q := range []string{"", "catalog"} {
+		for i, key := range []string{"f", "c", "a", ""} {
+			page, err := f.objects.GridForStudio(ctx, viewer, core.ObjectGridFilter{ClassKey: class.Key, Query: q, Order: "title desc", Published: &published, Page: i + 1, PerPage: 1})
+			if err != nil || page.Total != 3 || page.Pages != 3 {
+				t.Fatalf("query %q page %d: %v %+v", q, i, err, page)
+			}
+			if key == "" {
+				if len(page.Items) != 0 {
+					t.Fatal("unexpected extra page")
+				}
+				continue
+			}
+			if len(page.Items) != 1 || page.Items[0].Key != key {
+				t.Fatal(page)
+			}
+		}
+	}
+	page, err := f.objects.GridForStudio(ctx, viewer, core.ObjectGridFilter{ClassKey: class.Key, Query: "unsearchable"})
+	if err != nil || page.Total != 0 {
+		t.Fatal(err, page.Total)
 	}
 }

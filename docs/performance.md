@@ -85,3 +85,38 @@ Avoid using bulk TRUNCATE or disabling triggers on a live system.
 Run `TestStaticPageGeneration`, `TestTranslationPublicRenderAndCacheInvalidation`
 and `TestPageCacheInFlight` with a disposable PostgreSQL test database to
 check cache reuse, site boundaries and changes committed during rendering.
+
+## Studio object grid
+
+The grid counts and selects a page in the same PostgreSQL snapshot used
+to read its working versions. For a class without inherited objects, the
+server evaluates the effective view grant at each distinct workspace
+boundary. SQL matches the longest segment prefix, applies the search,
+publication and folder filters, then sorts by the selected field and ID.
+Only the selected IDs travel back to Go for the existing visibility check
+and data loading. Literal percent and underscore characters in workspace
+paths have no wildcard meaning. Password fields stay excluded from search
+and ordering.
+
+For inherited data, metadata sorting by administrators can select a page
+before loading its ancestor chains. Other inherited queries retain the
+existing resolution of ancestor permissions, working versions and localized
+values before pagination. A mixed listing can therefore require more work.
+Text search and field ordering still need the matching data in PostgreSQL.
+
+Run `go test ./internal/service -run TestStudioGridLargePage -count=1 -v`
+with a disposable PostgreSQL test database. The fixture contains 10,000
+objects and requests page two with 25 rows. The search matches 111 rows.
+One local run measured these mean service times in milliseconds.
+
+| Request | Previous | Current |
+| --- | ---: | ---: |
+| Administrator, ID descending | 11.4 | 10.1 |
+| Editor with root view access, ID descending | 16.4 | 9.4 |
+| Administrator, text search and title ordering | 56.8 | 41.2 |
+| Editor with root view access, text search and title ordering | 54.7 | 38.1 |
+
+These measurements exclude browser and network time. They vary with the
+machine, data, permissions and database cache. `TestStudioGridWorkspaceBoundaries`
+checks overrides and combined roles. `TestInheritedStudioGridUsesWorkingValuesAndAncestorRights`
+covers inherited data.
