@@ -39,7 +39,25 @@ build fell from about 1.98 MB to 0.67 MB. This measures allocations during
 catalog construction, excluding database reads. Repeat on your own system
 to compare timing. Same-language snippets share their parent render's
 read-only translation data. Other languages load their own fallback chain.
-No catalog is shared across requests.
+The public renderer can reuse a read-only language catalog across requests.
+See [translation caching](translations.md#public-catalog-cache) for sizing
+and invalidation. The benchmark above measures a cold build.
+
+Migration `0081` adds indexes starting with the language column. In a
+PostgreSQL 16 check with 20,000 Studio rows in five languages, the planner
+switched from a sequential scan to a bitmap index scan for one language.
+The planner can still prefer a sequential scan on a small table. To inspect
+a local plan, use the following read-only query.
+
+```sql
+EXPLAIN SELECT key, text FROM studio_translations
+WHERE language = 'de' ORDER BY key;
+```
+
+Run `go test ./internal/web -run TestCatalog -count=1` with the disposable
+test database to check catalog reuse, retention limits and refresh across
+two renderers. A warm catalog lookup needs one pool acquisition for its
+change check. This count excludes routing and other page data.
 
 ## Repeated reads within one public page
 

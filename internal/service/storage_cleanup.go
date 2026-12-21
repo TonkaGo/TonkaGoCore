@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
+	"iter"
 	"os"
 	"path"
 	"regexp"
@@ -126,6 +128,36 @@ func (s *AppState) SweepTemps(ctx context.Context, only string) (StorageReport, 
 	return scanTemps(ctx, s.Config.DataDir, only, &s.sessionGuard, StorageReport{}, nil)
 }
 
+// Read a bounded batch at a time, including inside large upload sessions.
+func tempEntries(ctx context.Context, root *os.Root, key string) iter.Seq2[fs.DirEntry, error] {
+	return func(yield func(fs.DirEntry, error) bool) {
+		f, err := root.Open(key)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		defer func() { _ = f.Close() }()
+		for {
+			if err := ctx.Err(); err != nil {
+				yield(nil, err)
+				return
+			}
+			batch, err := f.ReadDir(128)
+			for _, d := range batch {
+				if !yield(d, nil) {
+					return
+				}
+			}
+			if err != nil {
+				if !errors.Is(err, io.EOF) {
+					yield(nil, err)
+				}
+				return
+			}
+		}
+	}
+}
+
 func scanTemps(ctx context.Context, dir, only string, sessionGuard *sync.RWMutex, report StorageReport, visit func(ExpiredTemp)) (StorageReport, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -141,11 +173,10 @@ func scanTemps(ctx context.Context, dir, only string, sessionGuard *sync.RWMutex
 		if !realDir(root, path.Dir(base)) || !realDir(root, base) {
 			continue
 		}
-		entries, e := fs.ReadDir(root.FS(), base)
-		if e != nil {
-			return report, e
-		}
-		for _, d := range entries {
+		for d, e := range tempEntries(ctx, root, base) {
+			if e != nil {
+				return report, e
+			}
 			if ctx.Err() != nil {
 				return report, ctx.Err()
 			}
@@ -156,7 +187,7 @@ func scanTemps(ctx context.Context, dir, only string, sessionGuard *sync.RWMutex
 				if !d.IsDir() || !sessionName.MatchString(d.Name()) {
 					continue
 				}
-				size, expired := sessionAge(root, key, now.Add(-24*time.Hour))
+				size, expired := sessionAge(ctx, root, key, now.Add(-24*time.Hour))
 				report.Uploads += size
 				if !expired {
 					continue
@@ -180,12 +211,15 @@ func scanTemps(ctx context.Context, dir, only string, sessionGuard *sync.RWMutex
 				default:
 					continue
 				}
-				info, e := d.Info()
+				info, e := root.Lstat(key)
 				if errors.Is(e, fs.ErrNotExist) {
 					continue
 				}
 				if e != nil {
 					return report, e
+				}
+				if !info.Mode().IsRegular() {
+					continue
 				}
 				report.Temporary += info.Size()
 				if !info.ModTime().Before(now.Add(-ttl)) {
@@ -198,7 +232,7 @@ func scanTemps(ctx context.Context, dir, only string, sessionGuard *sync.RWMutex
 					if !sessionGuard.TryLock() {
 						continue
 					}
-					_, ok := sessionAge(root, key, now.Add(-24*time.Hour))
+					_, ok := sessionAge(ctx, root, key, now.Add(-24*time.Hour))
 					if ok {
 						e = root.RemoveAll(key)
 					}
@@ -227,24 +261,23 @@ func realDir(root *os.Root, key string) bool {
 	return e == nil && info.IsDir()
 }
 
-func sessionAge(root *os.Root, key string, cutoff time.Time) (int64, bool) {
+func sessionAge(ctx context.Context, root *os.Root, key string, cutoff time.Time) (int64, bool) {
 	info, e := root.Lstat(key)
 	if e != nil || !info.IsDir() {
 		return 0, false
 	}
 	expired := info.ModTime().Before(cutoff)
-	entries, e := fs.ReadDir(root.FS(), key)
-	if e != nil {
-		return 0, false
-	}
 	var size int64
 	owner := false
-	for _, d := range entries {
+	for d, err := range tempEntries(ctx, root, key) {
+		if err != nil || ctx.Err() != nil {
+			return size, false
+		}
 		if !sessionFile.MatchString(d.Name()) || !d.Type().IsRegular() {
 			return size, false
 		}
-		fi, e := d.Info()
-		if e != nil {
+		fi, e := root.Lstat(path.Join(key, d.Name()))
+		if e != nil || !fi.Mode().IsRegular() {
 			return size, false
 		}
 		size += fi.Size()
@@ -255,5 +288,5 @@ func sessionAge(root *os.Root, key string, cutoff time.Time) (int64, bool) {
 			owner = true
 		}
 	}
-	return size, owner && expired
+	return size, owner && expired && ctx.Err() == nil
 }

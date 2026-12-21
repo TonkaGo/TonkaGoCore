@@ -13,8 +13,26 @@ website. `studio` contains the texts of the studio. Bundles can use further
 lowercase domains. Domain names may contain digits, underscores and dots. Keys
 are case-sensitive.
 
-The document language and its configured fallback chain decide the output (see
-below). When the key is missing completely, the given text is the output.
+The document language and its configured fallback chain decide the output.
+When the key is missing completely, the given text is the output.
+
+## Public catalog cache
+
+Each public renderer keeps up to four read-only language catalogs including
+fallbacks. The catalog contains database translations shared across sites.
+Placeholder values, user details and rendered form data stay with the request.
+A catalog exceeding 25,000 entries or 4 MiB of domain, key and text bytes
+still renders but is not retained. These are admission limits, not a ceiling
+on total process memory.
+
+Before reuse, the renderer checks the shared PostgreSQL change marker.
+Committed changes to translations, Studio texts, languages or settings
+invalidate older catalogs across application instances. A failed check
+causes a fresh read. Apply migration `0081` before serving traffic on an
+updated installation. After a database restore, restart the application
+instances and clear the HTML caches.
+
+## Recording missing keys
 
 Missing keys are created automatically in the default language when a
 **signed-in user opens the studio preview**. Public requests do not write
