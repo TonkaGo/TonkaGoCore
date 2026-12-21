@@ -55,6 +55,9 @@ func SanitizeSVG(data []byte) ([]byte, int32, int32, error) {
 		case xml.Directive:
 			return nil, 0, 0, fmt.Errorf("SVG directives and DTDs are not allowed")
 		case xml.StartElement:
+			if depth == 0 && rootSeen {
+				return nil, 0, 0, fmt.Errorf("multiple SVG roots")
+			}
 			depth++
 			nodes++
 			if depth > 64 || nodes > 100_000 {
@@ -125,6 +128,9 @@ func SanitizeSVG(data []byte) ([]byte, int32, int32, error) {
 				}
 			}
 		case xml.CharData:
+			if depth == 0 && len(bytes.TrimSpace(item)) != 0 {
+				return nil, 0, 0, fmt.Errorf("text outside SVG root")
+			}
 			if len(stack) > 0 && stack[len(stack)-1] {
 				if err := encoder.EncodeToken(item); err != nil {
 					return nil, 0, 0, fmt.Errorf("write sanitized SVG text: %w", err)

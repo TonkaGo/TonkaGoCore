@@ -50,3 +50,14 @@ func TestRasterizeSVGWhenEnabled(t *testing.T) {
 		t.Fatalf("unexpected rasterized SVG dimensions: %+v, %v", config, err)
 	}
 }
+
+func TestSVGDocumentBoundary(t *testing.T) {
+	for _, s := range []string{"<svg/><svg/>", "text<svg/>", "<svg/>text"} {
+		if _, _, _, err := SanitizeSVG([]byte(s)); err == nil {
+			t.Error(s)
+		}
+	}
+	if _, _, _, err := SanitizeSVG([]byte("  <svg/>  ")); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -30,8 +30,9 @@ const (
 
 // fileType is one accepted upload type: the content must match.
 type fileType struct {
-	mime  string
-	check func(head []byte) bool
+	mime    string
+	check   func(head []byte) bool
+	archive bool
 }
 
 func sniffed(prefix string) func([]byte) bool {
@@ -55,12 +56,12 @@ var uploadTypes = map[string]fileType{
 	"webp": {mime: "image/webp", check: sniffed("image/webp")},
 	"txt":  {mime: "text/plain", check: plainText},
 	"csv":  {mime: "text/csv", check: plainText},
-	"docx": {mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", check: zipContainer},
-	"xlsx": {mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", check: zipContainer},
-	"pptx": {mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", check: zipContainer},
-	"odt":  {mime: "application/vnd.oasis.opendocument.text", check: zipContainer},
-	"ods":  {mime: "application/vnd.oasis.opendocument.spreadsheet", check: zipContainer},
-	"zip":  {mime: "application/zip", check: zipContainer},
+	"docx": {mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", check: zipContainer, archive: true},
+	"xlsx": {mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", check: zipContainer, archive: true},
+	"pptx": {mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", check: zipContainer, archive: true},
+	"odt":  {mime: "application/vnd.oasis.opendocument.text", check: zipContainer, archive: true},
+	"ods":  {mime: "application/vnd.oasis.opendocument.spreadsheet", check: zipContainer, archive: true},
+	"zip":  {mime: "application/zip", check: zipContainer, archive: true},
 }
 
 var defaultAccept = []string{"pdf", "jpg", "jpeg", "png", "webp"}
@@ -227,12 +228,12 @@ func (d *Definition) readFiles(field *Field, headers []*multipart.FileHeader, lo
 		if len(head) > 4096 {
 			head = head[:4096]
 		}
-		if !kind.check(head) {
+		if !kind.check(head) || (kind.archive && !validArchive(data, extension)) {
 			return nil, d.message(field, locale, "file_type", readableAccept(field))
 		}
 		if strings.HasPrefix(kind.mime, "image/") {
 			config, _, err := image.DecodeConfig(bytes.NewReader(data))
-			if err != nil || config.Width < 1 || config.Height < 1 || config.Width*config.Height > maxImagePixels {
+			if err != nil || config.Width < 1 || config.Height < 1 || config.Width > maxImagePixels/config.Height {
 				return nil, d.message(field, locale, "file_invalid")
 			}
 		}

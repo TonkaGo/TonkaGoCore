@@ -17,7 +17,12 @@ Every upload is checked, no matter where it comes from:
 | HTML, PHP and files with an embedded script | rejected |
 | ZIP, JAR, APK | rejected |
 | Word, Excel, PowerPoint (`.docx`, `.xlsx`, `.pptx`) | currently rejected as well; upload them as PDF |
-| SVG | is sanitized, rejected if the content is unsafe |
+| SVG | sanitized, limited to 64 MiB, one root element, 64 nesting levels and 100,000 elements |
+
+Replacing a file requires upload permission and **Save** on the asset.
+Direct and chunked uploads share the same content checks. Bundle image
+imports through `ImportImage` use the Core permission and image processing
+services. [Form attachments](forms.md) have separate rules before storage.
 
 TonkaGo **does not include a virus scanner**. If you accept files from strangers,
 put one in front of it.

@@ -280,15 +280,27 @@ File("anhang",
 
 A form with file field is automatically sent as `multipart/form-data`.
 
-The server checks:
+The server checks the number, size, extension and content of each file.
+It checks the PDF signature, requires valid UTF-8 without NUL for text files
+and reads image headers before accepting images up to 50 megapixels.
 
-- number, size and ending;
-- to: **Content**: PDF signature, image sniffing, text files as valid UTF-8 without NUL, Office and ZIP containers;
-- in the case of images, additionally decoding the header with a limit of 50 megapixels.
+Supported extensions include pdf, jpg/jpeg, png, gif, webp, txt, csv, docx,
+xlsx, pptx, odt, ods and zip. Enable only the types your form needs.
 
-Allowed endings: pdf, jpg/jpeg, png, gif, webp, txt, csv, docx, xlsx, pptx, odt, ods, zip.
+ZIP-based attachments must have a readable directory with 1 to 10,000
+entries and a declared total uncompressed size of at most 512 MiB.
+Entries must use relative paths with forward slashes. Links and special
+files are rejected. Office files must contain their expected main parts.
+OpenDocument files must also declare the matching media type. Office
+attachments with a VBA project named `vbaProject.bin` are rejected.
 
-SVG and HTML are deliberately not allowed (script carriers). file names are cleaned up, e.g. `Lebenslauf Müller.pdf` → `Lebenslauf-Mueller.pdf`.
+These checks inspect metadata without extracting files to disk. They do
+not verify all entry contents or scan for malware. The stricter
+[asset upload rules](assets.md#upload) still apply to `ToAsset`. Use a
+different field for ZIP or ZIP-based Office attachments intended for email.
+
+SVG and HTML are excluded. File names are cleaned up automatically.
+For example, `Lebenslauf Müller.pdf` becomes `Lebenslauf-Mueller.pdf`.
 
 Use:
 
