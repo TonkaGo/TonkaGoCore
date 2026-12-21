@@ -1011,6 +1011,95 @@ func (q *Queries) ReplaceDocumentEditablesLive(ctx context.Context, documentID i
 	return err
 }
 
+const restoreDocument = `-- name: RestoreDocument :one
+INSERT INTO documents (id, site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by, seo_title, nav_name, controller)
+OVERRIDING SYSTEM VALUE
+SELECT rb.element_id, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+FROM recycle_bin rb
+WHERE rb.id = $14::bigint AND rb.element_kind = 'document'
+ AND rb.path = $4 AND rb.element_type = $5
+ AND NOT EXISTS (SELECT 1 FROM recycle_bin other WHERE other.element_kind = rb.element_kind
+                 AND other.element_id = rb.element_id AND other.id <> rb.id)
+RETURNING id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at, email_cc, email_bcc
+`
+
+type RestoreDocumentParams struct {
+	SiteID             int64
+	ParentID           *int64
+	Key                string
+	Path               string
+	Type               string
+	Template           *string
+	Language           *string
+	TranslationGroupID *int64
+	SortIndex          int32
+	CreatedBy          *int64
+	SeoTitle           *string
+	NavName            *string
+	Controller         string
+	BinID              int64
+}
+
+func (q *Queries) RestoreDocument(ctx context.Context, arg RestoreDocumentParams) (Document, error) {
+	row := q.db.QueryRow(ctx, restoreDocument,
+		arg.SiteID,
+		arg.ParentID,
+		arg.Key,
+		arg.Path,
+		arg.Type,
+		arg.Template,
+		arg.Language,
+		arg.TranslationGroupID,
+		arg.SortIndex,
+		arg.CreatedBy,
+		arg.SeoTitle,
+		arg.NavName,
+		arg.Controller,
+		arg.BinID,
+	)
+	var i Document
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.ParentID,
+		&i.Key,
+		&i.Path,
+		&i.Type,
+		&i.Template,
+		&i.Language,
+		&i.TranslationGroupID,
+		&i.Published,
+		&i.Locked,
+		&i.SortIndex,
+		&i.SeoTitle,
+		&i.SeoDescription,
+		&i.SeoCanonical,
+		&i.SeoRobots,
+		&i.OgImageAssetID,
+		&i.NavName,
+		&i.NavTitle,
+		&i.NavHidden,
+		&i.NavTarget,
+		&i.LinkTarget,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LinkDocumentID,
+		&i.LinkAssetID,
+		&i.EmailSubject,
+		&i.EmailFrom,
+		&i.EmailTo,
+		&i.EmailReplyTo,
+		&i.Controller,
+		&i.StaticEnabled,
+		&i.StaticLifetimeMinutes,
+		&i.StaticGeneratedAt,
+		&i.EmailCc,
+		&i.EmailBcc,
+	)
+	return i, err
+}
+
 const scanBundleDocuments = `-- name: ScanBundleDocuments :many
 SELECT id, site_id, parent_id, key, path, type, template, language, published,
        seo_title, seo_description, nav_name, link_target, translation_group_id, updated_at

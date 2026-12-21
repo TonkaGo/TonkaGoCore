@@ -153,8 +153,7 @@ func TestRecycleBinRestoreDocument(t *testing.T) {
 		t.Fatalf("entry = %+v", entries[0])
 	}
 
-	// Restore: back at the original path. The element is recreated (new
-	// ID), so the check resolves it by path.
+	// Restore at the original path with the original identity.
 	restored, err := f.recycleBin.Restore(f.db.Ctx, f.admin, entries[0].ID)
 	if err != nil {
 		t.Fatalf("restore: %v", err)

@@ -75,7 +75,7 @@ Deletion still requires delete rights for every element in the subtree.
 Automatic cleanup and the retention period (30 days by default) are configurable.
 
 Restore folders before their children. Documents, assets and objects use their
-original paths and receive new IDs. A missing parent or an occupied destination
+original paths and IDs. A missing parent or an occupied destination
 leaves the entry in the bin. New document snapshots also record the most specific
 website root at deletion. Restore stops if the website has changed. Older snapshots
 only have the stored document site ID, which may be shared by nested websites.
@@ -96,8 +96,19 @@ A failed restore retains the snapshot for another attempt. Restore each
 language separately. New snapshots reserve their translation group while
 in the bin. A duplicate language in that group blocks restoration.
 
-Review links before publishing. Existing target IDs are preserved. Restored
-targets receive new IDs, so references to those targets may need manual repair.
+### Restoring links and dependencies
+
+Restore referenced files, objects and documents before the pages that need
+them. If validation rejects a missing target, restore that target and retry
+the page. The snapshot remains available after the failed attempt.
+
+The database takes the original ID from the matching recycle bin entry.
+An occupied ID or multiple entries for the same kind and ID block restoration.
+Ordinary creation still assigns a fresh ID. References kept by bricks and
+bundles can therefore resolve again without rewriting their data. Review
+the draft before publishing. References removed at deletion, links already
+broken before this update and external records are not reconstructed.
+
 The bin does not archive version history, private autosaves, a separate live
 copy when a draft exists, or data stored in a bundle's own tables. Older
 entries cannot recover fields or properties never captured. Their old group

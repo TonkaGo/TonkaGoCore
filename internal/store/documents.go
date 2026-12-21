@@ -32,7 +32,7 @@ func NewDocuments(pool *pgxpool.Pool, queries *sqlc.Queries) *Documents {
 func (r *Documents) Create(ctx context.Context, document core.NewDocument) (core.Document, error) {
 	template := optionalPtr(document.Template)
 	language := optionalPtr(document.Language)
-	row, err := r.queries.InsertDocument(ctx, sqlc.InsertDocumentParams{
+	row, err := insertDocument(ctx, r.queries, sqlc.InsertDocumentParams{
 		SiteID:     document.SiteID,
 		ParentID:   document.ParentID,
 		Key:        document.Key,

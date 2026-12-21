@@ -3,6 +3,17 @@ INSERT INTO assets (parent_id, filename, path, type, mime_type, size_bytes, chec
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
+-- name: RestoreAsset :one
+INSERT INTO assets (id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by)
+OVERRIDING SYSTEM VALUE
+SELECT rb.element_id, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+FROM recycle_bin rb
+WHERE rb.id = sqlc.arg(bin_id)::bigint AND rb.element_kind = 'asset'
+ AND rb.path = $3 AND rb.element_type = $4
+ AND NOT EXISTS (SELECT 1 FROM recycle_bin other WHERE other.element_kind = rb.element_kind
+                 AND other.element_id = rb.element_id AND other.id <> rb.id)
+RETURNING *;
+
 -- name: GetAssetByID :one
 SELECT * FROM assets WHERE id = $1;
 

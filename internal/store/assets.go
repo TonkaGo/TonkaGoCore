@@ -23,7 +23,7 @@ func NewAssets(pool *pgxpool.Pool, queries *sqlc.Queries) *Assets {
 
 // Create inserts an asset row.
 func (r *Assets) Create(ctx context.Context, asset core.NewAsset) (core.Asset, error) {
-	row, err := r.queries.InsertAsset(ctx, sqlc.InsertAssetParams{
+	row, err := insertAsset(ctx, r.queries, sqlc.InsertAssetParams{
 		ParentID:   asset.ParentID,
 		Filename:   asset.Filename,
 		Path:       asset.Path,
@@ -49,7 +49,7 @@ func (r *Assets) CreateFolder(ctx context.Context, asset core.NewAsset) (core.As
 	sizeBytes := int64(0)
 	checksum := ""
 	storageKey := ""
-	row, err := r.queries.InsertAsset(ctx, sqlc.InsertAssetParams{
+	row, err := insertAsset(ctx, r.queries, sqlc.InsertAssetParams{
 		ParentID:   asset.ParentID,
 		Filename:   asset.Filename,
 		Path:       asset.Path,

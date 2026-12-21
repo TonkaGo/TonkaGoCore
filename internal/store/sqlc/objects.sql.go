@@ -946,6 +946,66 @@ func (q *Queries) ReorderObject(ctx context.Context, arg ReorderObjectParams) (i
 	return result.RowsAffected(), nil
 }
 
+const restoreObject = `-- name: RestoreObject :one
+INSERT INTO objects (id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, inherit_parent)
+OVERRIDING SYSTEM VALUE
+SELECT rb.element_id, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+FROM recycle_bin rb
+WHERE rb.id = $11::bigint AND rb.element_kind = 'object'
+ AND rb.path = $3 AND rb.element_type = $4
+ AND NOT EXISTS (SELECT 1 FROM recycle_bin other WHERE other.element_kind = rb.element_kind
+                 AND other.element_id = rb.element_id AND other.id <> rb.id)
+RETURNING id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent
+`
+
+type RestoreObjectParams struct {
+	ParentID      *int64
+	Key           string
+	Path          string
+	Type          string
+	ClassID       *int64
+	Published     bool
+	Data          []byte
+	SortIndex     int32
+	CreatedBy     *int64
+	InheritParent bool
+	BinID         int64
+}
+
+func (q *Queries) RestoreObject(ctx context.Context, arg RestoreObjectParams) (Object, error) {
+	row := q.db.QueryRow(ctx, restoreObject,
+		arg.ParentID,
+		arg.Key,
+		arg.Path,
+		arg.Type,
+		arg.ClassID,
+		arg.Published,
+		arg.Data,
+		arg.SortIndex,
+		arg.CreatedBy,
+		arg.InheritParent,
+		arg.BinID,
+	)
+	var i Object
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Key,
+		&i.Path,
+		&i.Type,
+		&i.ClassID,
+		&i.Published,
+		&i.Data,
+		&i.SortIndex,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Locked,
+		&i.InheritParent,
+	)
+	return i, err
+}
+
 const searchObjectClasses = `-- name: SearchObjectClasses :many
 SELECT id, name, definition, created_at, updated_at, key, group_name, icon FROM object_classes
 WHERE name ILIKE $1

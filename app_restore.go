@@ -27,7 +27,7 @@ func restoreDocument(ctx context.Context, state *service.AppState, payload strin
 	adminAccess := core.UserAccess{IsAdmin: true, UserID: userID}
 	var parentID *int64
 	if document.ParentID != nil {
-		// A restored parent has a new ID. Resolve the recorded location again.
+		// Resolve the recorded location even if the parent was recreated.
 		parent, err := state.Documents.GetByPath(ctx, adminAccess, path.Dir(document.Path))
 		if err != nil {
 			return "", err
@@ -66,7 +66,7 @@ func restoreAsset(ctx context.Context, state *service.AppState, payload string, 
 	adminAccess := core.UserAccess{IsAdmin: true, UserID: userID}
 	var parentID *int64
 	if asset.ParentID != nil {
-		// A restored parent has a new ID. Resolve the recorded location again.
+		// Resolve the recorded location even if the parent was recreated.
 		parent, err := state.Assets.GetByPath(ctx, adminAccess, path.Dir(asset.Path))
 		if err != nil {
 			return "", err
@@ -100,7 +100,7 @@ func restoreObject(ctx context.Context, state *service.AppState, payload string,
 	adminAccess := core.UserAccess{IsAdmin: true, UserID: userID}
 	var parentID *int64
 	if object.ParentID != nil {
-		// A restored parent has a new ID. Resolve the recorded location again.
+		// Resolve the recorded location even if the parent was recreated.
 		parent, err := state.Objects.GetByPath(ctx, adminAccess, path.Dir(object.Path))
 		if err != nil {
 			return "", err

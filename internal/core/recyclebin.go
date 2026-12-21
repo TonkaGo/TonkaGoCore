@@ -6,6 +6,7 @@ package core
 // edges between elements.
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 )
@@ -52,4 +53,24 @@ type DocumentSnapshot struct {
 	ContentVersion int
 	Editables      []DocumentEditable
 	Properties     []ElementProperty
+}
+
+// Restore scope is internal to the administrator's restore call. Nested
+// hook writes for other elements must still allocate fresh identities.
+type restoreKey struct{}
+type restoreScope struct {
+	binID      int64
+	kind, path string
+}
+
+func WithRecycleRestore(ctx context.Context, entry RecycleBinEntry) context.Context {
+	return context.WithValue(ctx, restoreKey{}, restoreScope{entry.ID, entry.ElementKind, entry.Path})
+}
+
+func RestoreBinID(ctx context.Context, kind, path string) int64 {
+	scope, ok := ctx.Value(restoreKey{}).(restoreScope)
+	if ok && scope.kind == kind && scope.path == path {
+		return scope.binID
+	}
+	return 0
 }

@@ -663,6 +663,73 @@ func (q *Queries) ReorderAsset(ctx context.Context, arg ReorderAssetParams) (int
 	return result.RowsAffected(), nil
 }
 
+const restoreAsset = `-- name: RestoreAsset :one
+INSERT INTO assets (id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by)
+OVERRIDING SYSTEM VALUE
+SELECT rb.element_id, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+FROM recycle_bin rb
+WHERE rb.id = $13::bigint AND rb.element_kind = 'asset'
+ AND rb.path = $3 AND rb.element_type = $4
+ AND NOT EXISTS (SELECT 1 FROM recycle_bin other WHERE other.element_kind = rb.element_kind
+                 AND other.element_id = rb.element_id AND other.id <> rb.id)
+RETURNING id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index
+`
+
+type RestoreAssetParams struct {
+	ParentID   *int64
+	Filename   string
+	Path       string
+	Type       string
+	MimeType   *string
+	SizeBytes  *int64
+	Checksum   *string
+	StorageKey *string
+	Width      *int32
+	Height     *int32
+	Metadata   []byte
+	CreatedBy  *int64
+	BinID      int64
+}
+
+func (q *Queries) RestoreAsset(ctx context.Context, arg RestoreAssetParams) (Asset, error) {
+	row := q.db.QueryRow(ctx, restoreAsset,
+		arg.ParentID,
+		arg.Filename,
+		arg.Path,
+		arg.Type,
+		arg.MimeType,
+		arg.SizeBytes,
+		arg.Checksum,
+		arg.StorageKey,
+		arg.Width,
+		arg.Height,
+		arg.Metadata,
+		arg.CreatedBy,
+		arg.BinID,
+	)
+	var i Asset
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Filename,
+		&i.Path,
+		&i.Type,
+		&i.MimeType,
+		&i.SizeBytes,
+		&i.Checksum,
+		&i.StorageKey,
+		&i.Width,
+		&i.Height,
+		&i.Metadata,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Locked,
+		&i.SortIndex,
+	)
+	return i, err
+}
+
 const searchAssetGrid = `-- name: SearchAssetGrid :many
 SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
 WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)

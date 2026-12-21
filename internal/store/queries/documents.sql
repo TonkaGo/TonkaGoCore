@@ -3,6 +3,17 @@ INSERT INTO documents (site_id, parent_id, key, path, type, template, language, 
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 RETURNING *;
 
+-- name: RestoreDocument :one
+INSERT INTO documents (id, site_id, parent_id, key, path, type, template, language, translation_group_id, sort_index, created_by, seo_title, nav_name, controller)
+OVERRIDING SYSTEM VALUE
+SELECT rb.element_id, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+FROM recycle_bin rb
+WHERE rb.id = sqlc.arg(bin_id)::bigint AND rb.element_kind = 'document'
+ AND rb.path = $4 AND rb.element_type = $5
+ AND NOT EXISTS (SELECT 1 FROM recycle_bin other WHERE other.element_kind = rb.element_kind
+                 AND other.element_id = rb.element_id AND other.id <> rb.id)
+RETURNING *;
+
 -- name: GetDocumentByID :one
 SELECT * FROM documents WHERE id = $1;
 

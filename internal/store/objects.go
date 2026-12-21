@@ -244,7 +244,7 @@ func (r *Objects) Create(ctx context.Context, object core.Object, firstVersion c
 		}
 	}
 
-	row, err := queries.InsertObject(ctx, sqlc.InsertObjectParams{
+	row, err := insertObject(ctx, queries, sqlc.InsertObjectParams{
 		ParentID:      object.ParentID,
 		Key:           object.Key,
 		Path:          object.Path,

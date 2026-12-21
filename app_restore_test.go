@@ -10,6 +10,7 @@ import (
 	"github.com/tonkago/tonkago/internal/storage"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -164,7 +165,7 @@ func TestRecycleDocumentContent(t *testing.T) {
 	check(err)
 	other, err := docs.Get(ctx, access, sibling.ID)
 	check(err)
-	if result == nil || result.Published || result.ID == page.ID || result.Template != page.Template || result.Controller != page.Controller || result.NavName != page.NavName || result.SeoDescription != page.SeoDescription || result.TranslationGroupID == nil || other.TranslationGroupID == nil || *result.TranslationGroupID != *other.TranslationGroupID {
+	if result == nil || result.Published || result.ID != page.ID || result.Template != page.Template || result.Controller != page.Controller || result.NavName != page.NavName || result.SeoDescription != page.SeoDescription || result.TranslationGroupID == nil || other.TranslationGroupID == nil || *result.TranslationGroupID != *other.TranslationGroupID {
 		t.Fatalf("settings: %+v", result)
 	}
 	fields, err := docs.WorkingEditables(ctx, access, result.ID)
@@ -200,5 +201,123 @@ func TestRecycleDocumentContent(t *testing.T) {
 	check(err)
 	if next <= *other.TranslationGroupID {
 		t.Fatal("reused a group from the recycle bin")
+	}
+}
+
+func TestRecycleReferenceIdentity(t *testing.T) {
+	db := dbtest.New(t)
+	q := db.Queries()
+	a := store.NewAssets(db.Pool, q)
+	disk, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := &service.AppState{Documents: service.NewDocumentService(store.NewDocuments(db.Pool, q), store.NewVersions(q)), Assets: service.NewAssetService(a, a, disk), Objects: service.NewObjectService(store.NewObjects(db.Pool, q), store.NewVersions(q), store.NewObjectClasses(q))}
+	ctx := db.Ctx
+	u, err := service.NewAuthService(store.NewUsers(q), store.NewAccess(q)).CreateUser(ctx, "admin", "admin@example.org", "Korrekt-Pferd-42-Batterie!", "Admin", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	access := core.UserAccess{IsAdmin: true, UserID: u.ID}
+
+	docs := state.Documents
+	docs.EnableRecycleBin()
+	docs.SetControllerKeyValidator(restoreController{})
+	state.ElementExtras = service.NewElementExtrasService(store.NewElementExtras(q, store.NewDocuments(db.Pool, q), a, nil), nil)
+	docs.SetExtrasCleanup(state.ElementExtras.CleanupElement)
+	bin := store.NewRecycleBin(q)
+	recycle := service.NewRecycleBinService(bin, map[string]service.ElementRestorer{
+		core.ElementKindAsset: func(ctx context.Context, _, _, payload string, userID int64) (string, error) {
+			return restoreAsset(ctx, state, payload, userID)
+		},
+		core.ElementKindObject: func(ctx context.Context, _, _, payload string, userID int64) (string, error) {
+			return restoreObject(ctx, state, payload, userID)
+		},
+		core.ElementKindDocument: func(ctx context.Context, _, _, payload string, userID int64) (string, error) {
+			return restoreDocument(ctx, state, payload, userID)
+		},
+	})
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	create := func(key, language string) core.Document {
+		d, e := docs.Create(ctx, access, u.ID, core.NewDocument{SiteID: 1, Key: key, Type: "document", Language: language, Template: "site/documents/example.html"})
+		check(e)
+		return d
+	}
+
+	save := func(ctx context.Context, e core.NewRecycleBinEntry) { _, err := bin.Insert(ctx, e); check(err) }
+	state.Assets.SetRecycleBin(save)
+	state.Objects.SetRecycleBin(save)
+	file, err := state.Assets.Upload(ctx, access, u.ID, nil, "example.txt", strings.NewReader("example"))
+	check(err)
+	obj, err := state.Objects.CreateFolder(ctx, access, u.ID, nil, "products", 0)
+	check(err)
+	source, target := create("source", "de"), create("target", "de")
+	fields := []core.DocumentEditable{
+		{Name: "areas:main", Type: "core/area", Data: json.RawMessage(fmt.Sprintf(`{"bricks":[{"type":"external/hero","data":{"asset_id":%d,"folder_id":%d}}]}`, file.ID, obj.ID))},
+		{Name: "related", Type: "core/relation", Data: json.RawMessage(fmt.Sprintf(`{"value":{"type":"document","id":%d}}`, target.ID))},
+	}
+	_, err = docs.SaveEditables(ctx, access, u.ID, source.ID, fields)
+	check(err)
+	check(docs.Delete(ctx, access, source.ID))
+	check(docs.Delete(ctx, access, target.ID))
+	check(state.Assets.Delete(ctx, access, file.ID))
+	check(state.Objects.Delete(ctx, access, obj.ID))
+	entries, err := bin.List(ctx)
+	check(err)
+	byPath := map[string]int64{}
+	for _, e := range entries {
+		byPath[e.Path] = e.ID
+	}
+	restore := func(path string) { t.Helper(); _, err := recycle.Restore(ctx, access, byPath[path]); check(err) }
+	// A duplicate snapshot must never win by insertion order.
+	dup, err := bin.Get(ctx, byPath[obj.Path])
+	check(err)
+	extra, err := bin.Insert(ctx, core.NewRecycleBinEntry{ElementKind: dup.ElementKind, ElementID: dup.ElementID, ElementType: dup.ElementType, Path: dup.Path, KeyName: dup.KeyName, Payload: dup.Payload, DeletedBy: u.ID})
+	check(err)
+	if _, err = recycle.Restore(ctx, access, byPath[obj.Path]); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("ambiguous object: %v", err)
+	}
+	check(bin.Delete(ctx, extra))
+	restore(obj.Path)
+	restore(file.Path)
+	if _, err = recycle.Restore(ctx, access, byPath[source.Path]); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("missing target: %v", err)
+	}
+	restore(target.Path)
+	restore(source.Path)
+	got, err := state.Assets.GetByPath(ctx, access, file.Path)
+	check(err)
+	folder, err := state.Objects.GetByPath(ctx, access, obj.Path)
+	check(err)
+	dest, err := docs.GetByPath(ctx, access, target.Path)
+	check(err)
+	if got == nil || got.ID != file.ID || folder == nil || folder.ID != obj.ID || dest == nil || dest.ID != target.ID {
+		t.Fatal("target identity changed")
+	}
+	saved, err := docs.WorkingEditables(ctx, access, source.ID)
+	check(err)
+	if len(saved) != 2 {
+		t.Fatal(saved)
+	}
+	for _, field := range saved {
+		var a, b any
+		index := 0
+		if field.Name == "related" {
+			index = 1
+		}
+		check(json.Unmarshal(field.Data, &a))
+		check(json.Unmarshal(fields[index].Data, &b))
+		if !reflect.DeepEqual(a, b) {
+			t.Fatalf("changed reference %v != %v", a, b)
+		}
+	}
+	next := create("next", "de")
+	if next.ID <= target.ID {
+		t.Fatal("ordinary ID allocation changed")
 	}
 }

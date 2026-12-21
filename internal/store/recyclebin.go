@@ -5,7 +5,10 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -189,4 +192,81 @@ func (r *Documents) archiveDocuments(ctx context.Context, ids []int64, snapshots
 		}
 	}
 	return nil
+}
+
+func insertAsset(ctx context.Context, q *sqlc.Queries, p sqlc.InsertAssetParams) (sqlc.Asset, error) {
+	id := core.RestoreBinID(ctx, core.ElementKindAsset, p.Path)
+	if id == 0 {
+		return q.InsertAsset(ctx, p)
+	}
+	row, err := q.RestoreAsset(ctx, sqlc.RestoreAssetParams{
+		BinID:      id,
+		ParentID:   p.ParentID,
+		Filename:   p.Filename,
+		Path:       p.Path,
+		Type:       p.Type,
+		MimeType:   p.MimeType,
+		SizeBytes:  p.SizeBytes,
+		Checksum:   p.Checksum,
+		StorageKey: p.StorageKey,
+		Width:      p.Width,
+		Height:     p.Height,
+		Metadata:   p.Metadata,
+		CreatedBy:  p.CreatedBy,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, core.ErrConflict
+	}
+	return row, err
+}
+
+func insertObject(ctx context.Context, q *sqlc.Queries, p sqlc.InsertObjectParams) (sqlc.Object, error) {
+	id := core.RestoreBinID(ctx, core.ElementKindObject, p.Path)
+	if id == 0 {
+		return q.InsertObject(ctx, p)
+	}
+	row, err := q.RestoreObject(ctx, sqlc.RestoreObjectParams{
+		BinID:         id,
+		ParentID:      p.ParentID,
+		Key:           p.Key,
+		Path:          p.Path,
+		Type:          p.Type,
+		ClassID:       p.ClassID,
+		Published:     p.Published,
+		Data:          p.Data,
+		SortIndex:     p.SortIndex,
+		CreatedBy:     p.CreatedBy,
+		InheritParent: p.InheritParent,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, core.ErrConflict
+	}
+	return row, err
+}
+
+func insertDocument(ctx context.Context, q *sqlc.Queries, p sqlc.InsertDocumentParams) (sqlc.Document, error) {
+	id := core.RestoreBinID(ctx, core.ElementKindDocument, p.Path)
+	if id == 0 {
+		return q.InsertDocument(ctx, p)
+	}
+	row, err := q.RestoreDocument(ctx, sqlc.RestoreDocumentParams{
+		BinID:              id,
+		SiteID:             p.SiteID,
+		ParentID:           p.ParentID,
+		Key:                p.Key,
+		Path:               p.Path,
+		Type:               p.Type,
+		Template:           p.Template,
+		Language:           p.Language,
+		TranslationGroupID: p.TranslationGroupID,
+		SortIndex:          p.SortIndex,
+		CreatedBy:          p.CreatedBy,
+		SeoTitle:           p.SeoTitle,
+		NavName:            p.NavName,
+		Controller:         p.Controller,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, core.ErrConflict
+	}
+	return row, err
 }

@@ -66,6 +66,8 @@ func (s *RecycleBinService) Restore(ctx context.Context, access core.UserAccess,
 		return core.RecycleBinEntry{}, fmt.Errorf("%w: kein Restore für %s", core.ErrConflict, entry.ElementKind)
 	}
 	var snapshot struct {
+		ID                  int64
+		Type                string
 		Path, Key, Filename string
 		ParentID            *int64
 	}
@@ -76,7 +78,7 @@ func (s *RecycleBinService) Restore(ctx context.Context, access core.UserAccess,
 	if entry.ElementKind == core.ElementKindAsset {
 		key = snapshot.Filename
 	}
-	if snapshot.Path != entry.Path || key != entry.KeyName || path.Base(entry.Path) != key ||
+	if entry.ElementID <= 0 || snapshot.ID != entry.ElementID || snapshot.Type != entry.ElementType || snapshot.Path != entry.Path || key != entry.KeyName || path.Base(entry.Path) != key ||
 		!path.IsAbs(entry.Path) || path.Clean(entry.Path) != entry.Path ||
 		(snapshot.ParentID == nil && path.Dir(entry.Path) != "/") {
 		return core.RecycleBinEntry{}, core.ErrConflict
@@ -88,7 +90,7 @@ func (s *RecycleBinService) Restore(ctx context.Context, access core.UserAccess,
 	if occupied {
 		return core.RecycleBinEntry{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, entry.Path)
 	}
-	newPath, err := restorer(ctx, entry.ElementKind, entry.ElementType, string(entry.Payload), access.UserID)
+	newPath, err := restorer(core.WithRecycleRestore(ctx, *entry), entry.ElementKind, entry.ElementType, string(entry.Payload), access.UserID)
 	if err != nil {
 		return core.RecycleBinEntry{}, err
 	}
