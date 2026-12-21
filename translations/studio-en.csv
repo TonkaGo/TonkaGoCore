@@ -292,6 +292,14 @@ studio;documents.target_fallback;Document #{id}
 studio;documents.template_save_hint;Apply the template change with “Save”.
 studio;documents.test_recipient_prompt;Test recipient (e-mail):
 studio;documents.this_document;this document
+studio;documents.no_target_language;No other active language is available.
+studio;documents.link_mismatch;Choose another document of the same type and site with a different saved language.
+studio;documents.save_language;Save the language before linking.
+studio;documents.translation_source;Source start document
+studio;documents.translation_target;Target start document
+studio;documents.translation_pick;Choose from the document tree
+studio;documents.translation_auto;Find or create the language root automatically
+studio;documents.translation_invalid_target;Check the language, site and document type. Unlink the existing translation before switching targets.
 studio;documents.translation;Translation
 studio;documents.translation_action_failed;Translation action failed
 studio;documents.translation_create_failed;Could not create translation

@@ -615,3 +615,101 @@ func TestUpdateSettingsKeepsTranslationGroup(t *testing.T) {
 		t.Fatalf("settings save dropped the translation group: %v", updated.TranslationGroupID)
 	}
 }
+
+func TestRegionalTranslationTree(t *testing.T) {
+	db := dbtest.New(t)
+	ctx := t.Context()
+	a := adminAccess()
+	if _, err := service.NewLanguageService(store.NewLanguages(db.Queries())).Create(ctx, a, core.Language{Code: "en_gb", Name: "English", Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	s := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
+	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
+	u, err := auth.CreateUser(ctx, "editor", "editor@example.com", "Korrekt-Pferd-42-Batterie!", "Editor", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uid := u.ID
+	home := int64(1)
+	de := mustDocument(t, s, 1, uid, &home, "DE", "document")
+	en, err := s.Create(ctx, a, uid, core.NewDocument{SiteID: 1, ParentID: &home, Key: "EN", Language: "en_gb", Type: "document"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.LinkTranslation(ctx, a, de.ID, en.ID); err != nil {
+		t.Fatal(err)
+	}
+	folder := mustDocument(t, s, 1, uid, &de.ID, "stories", "folder")
+	first := mustDocument(t, s, 1, uid, &folder.ID, "first", "document")
+	copied, err := s.CreateTranslation(ctx, a, uid, first.ID, "en_gb", true)
+	if err != nil || copied.Path != "/EN/stories/first" {
+		t.Fatal(copied.Path, err)
+	}
+	second := mustDocument(t, s, 1, uid, &folder.ID, "second", "document")
+	rows := []core.DocumentEditable{{Name: "title", Type: "input", Data: json.RawMessage(`{"text":"Hallo"}`)}}
+	if _, err = s.SaveEditables(ctx, a, uid, second.ID, rows); err != nil {
+		t.Fatal(err)
+	}
+	transform := func(src core.Document, r []core.DocumentEditable) ([]core.DocumentEditable, error) {
+		if src.ID == second.ID {
+			if len(r) != 1 {
+				t.Fatal(r)
+			}
+			r[0].Data = json.RawMessage(`{"text":"Hello"}`)
+		}
+		return r, nil
+	}
+	if _, _, err = s.TranslateBranch(ctx, noAccess(), uid, de.ID, "en_gb", true, en.ID, nil, transform); err == nil {
+		t.Fatal("unauthorized tree")
+	}
+	if _, _, err = s.TranslateBranch(ctx, a, uid, de.ID, "en_gb", true, folder.ID, nil, transform); err == nil {
+		t.Fatal("wrong target")
+	}
+	for range 2 {
+		if _, _, err = s.TranslateBranch(ctx, a, uid, de.ID, "en_gb", true, en.ID, nil, transform); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target, err := s.GetByPath(ctx, a, "/EN/stories/second")
+	if err != nil || target == nil || target.Published || target.Language != "en_gb" {
+		t.Fatal(target, err)
+	}
+	values, err := s.WorkingEditables(ctx, a, target.ID)
+	if err != nil || len(values) != 1 || !strings.Contains(string(values[0].Data), "Hello") {
+		t.Fatal(values, err)
+	}
+	members, err := s.Translations(ctx, a, second.ID)
+	if err != nil || len(members) != 2 {
+		t.Fatal(members, err)
+	}
+	if err = s.DetachTranslation(ctx, a, de.ID, target.ID); err == nil {
+		t.Fatal("unrelated unlink")
+	}
+	if _, err = s.Publish(ctx, a, uid, second.ID, rows); err != nil {
+		t.Fatal(err)
+	}
+	public, err := s.PublishedTranslations(ctx, second.ID)
+	if err != nil || len(public) != 1 {
+		t.Fatal(public, err)
+	}
+	if _, err = s.Publish(ctx, a, uid, target.ID, values); err != nil {
+		t.Fatal(err)
+	}
+	public, err = s.PublishedTranslations(ctx, second.ID)
+	if err != nil || len(public) != 2 {
+		t.Fatal(public, err)
+	}
+	if err = s.DetachTranslation(ctx, a, second.ID, target.ID); err != nil {
+		t.Fatal(err)
+	}
+	public, err = s.PublishedTranslations(ctx, second.ID)
+	if err != nil || len(public) != 1 {
+		t.Fatal(public, err)
+	}
+	if err = s.DetachTranslation(ctx, a, de.ID, en.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.TranslateBranch(ctx, a, uid, de.ID, "en_gb", true, en.ID, nil, transform); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -1271,6 +1271,9 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	// keys from anonymous renders would let request-derived keys
 	// create unbounded translation rows (recording stays in previews).
 	reads.bind(view)
+	view.SetDocumentTranslations(func(ctx context.Context) ([]core.Document, error) {
+		return s.State.Documents.PublishedTranslations(ctx, document.ID)
+	})
 	view.SetAssetByPath(func(ctx context.Context, path string) (*core.Asset, error) {
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")

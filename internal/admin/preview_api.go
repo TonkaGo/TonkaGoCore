@@ -542,6 +542,11 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 	languages := languageSupportForPreview(ctx, state, language)
 	view.SetSnippetResolver(snippetResolverFor(state, templates, access, languages))
 	view.SetLanguageSupport(languages)
+	if document != nil {
+		view.SetDocumentTranslations(func(ctx context.Context) ([]core.Document, error) {
+			return state.Documents.Translations(ctx, access, document.ID)
+		})
+	}
 	view.SetTranslationRecorder(state.Settings.RecordTranslation)
 	view.SetImageRegionSupport(service.ImageRegionSupport(state, state.Config.SessionSecret, ""))
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {

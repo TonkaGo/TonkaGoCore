@@ -292,6 +292,14 @@ studio;documents.target_fallback;Dokument #{id}
 studio;documents.template_save_hint;Template-Wechsel mit „Speichern“ übernehmen.
 studio;documents.test_recipient_prompt;Test-Empfänger (E-Mail):
 studio;documents.this_document;dieses Dokument
+studio;documents.no_target_language;Keine weitere aktive Sprache verfügbar.
+studio;documents.link_mismatch;Wähle ein anderes Dokument desselben Typs und derselben Site mit einer anderen gespeicherten Sprache.
+studio;documents.save_language;Speichere die Sprache vor dem Verknüpfen.
+studio;documents.translation_source;Startdokument der Quelle
+studio;documents.translation_target;Startdokument der Zielsprache
+studio;documents.translation_pick;Im Dokumentbaum auswählen
+studio;documents.translation_auto;Sprachstamm automatisch finden oder anlegen
+studio;documents.translation_invalid_target;Prüfe die Sprache, die Site und den Dokumenttyp. Löse eine bestehende Sprachverknüpfung vor dem Wechsel.
 studio;documents.translation;Übersetzung
 studio;documents.translation_action_failed;Aktion für Übersetzung fehlgeschlagen
 studio;documents.translation_create_failed;Übersetzung konnte nicht angelegt werden

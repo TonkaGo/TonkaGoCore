@@ -40,6 +40,7 @@ type DocumentTreeStore interface {
 	DeleteSubtree(ctx context.Context, ids []int64, snapshots []core.DocumentSnapshot, userID int64) error
 	LinkTranslation(ctx context.Context, id int64, groupID *int64) error
 	ListByTranslationGroup(ctx context.Context, groupID int64) ([]core.Document, error)
+	EmptyTranslation(ctx context.Context, id int64) (bool, error)
 	NextTranslationGroup(ctx context.Context) (int64, error)
 	ReplaceEditablesLive(ctx context.Context, documentID int64, editables []core.DocumentEditable) error
 	ListEditablesLive(ctx context.Context, documentID int64) ([]core.DocumentEditable, error)

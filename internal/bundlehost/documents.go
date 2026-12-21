@@ -346,3 +346,25 @@ func (h *Host) DeleteDocument(ctx context.Context, access bundle.Access, id int6
 	}
 	return h.documents.Delete(ctx, h.toCoreAccess(access), id)
 }
+
+func (h *Host) TranslateDocumentBranch(ctx context.Context, a bundle.Access, id int64, language string, tree bool, targetID int64, progress func(int, int, string), transform func(string, []bundle.Editable) ([]bundle.Editable, error)) (created, kept int, writeErr error) {
+	ctx = h.writeContext(ctx, a, "TranslateDocumentBranch")
+	defer h.deniedWrite(ctx, &writeErr)
+	if h.documents == nil || h.languages == nil || a.UserID() <= 0 || transform == nil {
+		return 0, 0, core.ErrForbidden
+	}
+	active, err := h.languages.IsActive(ctx, language)
+	if err != nil {
+		return 0, 0, err
+	}
+	if !active {
+		return 0, 0, core.ErrInvalid
+	}
+	return h.documents.TranslateBranch(ctx, h.toCoreAccess(a), a.UserID(), id, language, tree, targetID, progress, func(src core.Document, rows []core.DocumentEditable) ([]core.DocumentEditable, error) {
+		out, err := transform(src.Language, bundleEditables(rows))
+		if err != nil {
+			return nil, err
+		}
+		return editableDataJSON(out), nil
+	})
+}

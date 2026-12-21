@@ -99,3 +99,54 @@ func TestBundleHostDraftEditablesCreateNoVersion(t *testing.T) {
 		t.Errorf("versions = %d, %v", len(versions), err)
 	}
 }
+
+func TestBundleTranslationPreservesConcurrentEdit(t *testing.T) {
+	db := dbtest.New(t)
+	ctx := db.Ctx
+	q := db.Queries()
+	s := service.NewDocumentService(store.NewDocuments(db.Pool, q), store.NewVersions(q))
+	h := &Host{documents: s, languages: service.NewLanguageService(store.NewLanguages(q))}
+	var uid int64
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO users (username,email,password_hash,display_name) VALUES ('writer','w@example.test','x','W') RETURNING id`).Scan(&uid); err != nil {
+		t.Fatal(err)
+	}
+	a := core.UserAccess{UserID: uid, IsAdmin: true}
+	access := bundleaccess.FromUser(a)
+	if _, err := h.languages.Create(ctx, a, core.Language{Code: "en_gb", Name: "English", Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	home := int64(1)
+	src, err := s.Create(ctx, a, uid, core.NewDocument{SiteID: 1, ParentID: &home, Key: "DE", Language: "de", Type: "document"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := []bundle.Editable{{Name: "intro", Type: "input", Data: map[string]any{"text": "Hallo"}}}
+	if err = h.SaveDocumentEditables(ctx, access, src.ID, rows); err != nil {
+		t.Fatal(err)
+	}
+	translate := func(from string, items []bundle.Editable) ([]bundle.Editable, error) {
+		if from != "de" || items[0].Data["text"] != "Hallo" {
+			t.Fatal(from, items)
+		}
+		items[0].Data["text"] = "Hello"
+		return items, nil
+	}
+	if _, _, err = h.TranslateDocumentBranch(ctx, access, src.ID, "xx", true, 0, nil, translate); err == nil {
+		t.Fatal("unknown language")
+	}
+	made, _, err := h.TranslateDocumentBranch(ctx, access, src.ID, "en_gb", true, 0, nil, translate)
+	if err != nil || made != 1 {
+		t.Fatal(made, err)
+	}
+	target, err := s.GetByPath(ctx, a, "/EN")
+	if err != nil || target == nil || target.Published {
+		t.Fatal(target, err)
+	}
+	out, err := h.DocumentEditables(ctx, access, target.ID)
+	if err != nil || out[0].Data["text"] != "Hello" {
+		t.Fatal(out, err)
+	}
+	if err = h.SaveDocumentEditables(store.RequireEmptyTranslation(ctx), access, target.ID, rows); err == nil {
+		t.Fatal("overwrote editor")
+	}
+}

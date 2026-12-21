@@ -292,6 +292,14 @@ studio;documents.target_fallback;Documento #{id}
 studio;documents.template_save_hint;Aplica el cambio de plantilla con «Guardar».
 studio;documents.test_recipient_prompt;Destinatario de prueba (correo):
 studio;documents.this_document;este documento
+studio;documents.no_target_language;No hay otro idioma activo.
+studio;documents.link_mismatch;Selecciona otro documento del mismo sitio y tipo con otro idioma guardado.
+studio;documents.save_language;Guarda el idioma antes de vincular los documentos.
+studio;documents.translation_source;Documento de origen
+studio;documents.translation_target;Documento de destino
+studio;documents.translation_pick;Seleccionar del árbol de documentos
+studio;documents.translation_auto;Buscar o crear la raíz del idioma
+studio;documents.translation_invalid_target;Comprueba el idioma, el sitio y el tipo. Desvincula la traducción antes de cambiar de destino.
 studio;documents.translation;Traducción
 studio;documents.translation_action_failed;La acción de traducción falló
 studio;documents.translation_create_failed;No se pudo crear la traducción

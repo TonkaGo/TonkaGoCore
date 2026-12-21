@@ -292,6 +292,14 @@ studio;documents.target_fallback;Document #{id}
 studio;documents.template_save_hint;Appliquez le changement de modèle avec « Enregistrer ».
 studio;documents.test_recipient_prompt;Destinataire du test (e-mail) :
 studio;documents.this_document;ce document
+studio;documents.no_target_language;Aucune autre langue active.
+studio;documents.link_mismatch;Choisissez un autre document du même site et du même type avec une autre langue enregistrée.
+studio;documents.save_language;Enregistrez la langue avant de lier les documents.
+studio;documents.translation_source;Document de départ source
+studio;documents.translation_target;Document de départ cible
+studio;documents.translation_pick;Choisir dans les documents
+studio;documents.translation_auto;Trouver ou créer la racine de langue
+studio;documents.translation_invalid_target;Vérifiez la langue, le site et le type. Dissociez la traduction avant de changer de cible.
 studio;documents.translation;Traduction
 studio;documents.translation_action_failed;Échec de l’action de traduction
 studio;documents.translation_create_failed;Impossible de créer la traduction

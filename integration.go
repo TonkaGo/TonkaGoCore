@@ -175,12 +175,15 @@ type NavSpec struct {
 // editor header. OnlyKinds restricts it to element kinds
 // ("document"/"object"/"asset"); empty means all three.
 type ElementActionSpec struct {
-	Key            string   `json:"key"`
-	Label          string   `json:"label"`
-	Icon           string   `json:"icon,omitempty"`
-	Kind           string   `json:"kind,omitempty"`
-	OnlyKinds      []string `json:"only_kinds,omitempty"`
-	ActionEndpoint string   `json:"action_endpoint"`
+	// TargetLanguage asks Studio to select an active language before posting.
+	TargetLanguage  bool     `json:"target_language,omitempty"`
+	TranslationTree bool     `json:"translation_tree,omitempty"`
+	Key             string   `json:"key"`
+	Label           string   `json:"label"`
+	Icon            string   `json:"icon,omitempty"`
+	Kind            string   `json:"kind,omitempty"`
+	OnlyKinds       []string `json:"only_kinds,omitempty"`
+	ActionEndpoint  string   `json:"action_endpoint"`
 	// Permission hides the entry for users without this global
 	// permission (the host leaves it out of their generated module; the
 	// endpoint checks it again).
@@ -551,14 +554,31 @@ function toastText(sdk, value, kind) {
   const text = raw.slice(0, 300).replace(/[<>"'&]/g, "");
   sdk.toast(text || "OK", kind);
 }
-async function postJSON(path, payload) {
+async function postJSON(path, payload, progress) {
   const token = await csrf();
   const res = await fetch(base() + path, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...(token ? { "X-CSRF-Token": token } : {}) },
+    headers: { "Content-Type": "application/json", ...(progress ? { Accept: "application/x-ndjson" } : {}), ...(token ? { "X-CSRF-Token": token } : {}) },
     body: JSON.stringify(payload),
   });
+  if (progress && res.ok && res.body && (res.headers.get("content-type") || "").includes("application/x-ndjson")) {
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let pending = "";
+    while (true) {
+      const chunk = await reader.read();
+      pending += chunk.value || "";
+      const lines = pending.split(String.fromCharCode(10));
+      pending = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const update = JSON.parse(line);
+        if (update.error || update.message) return update;
+        progress.update(update);
+      }
+      if (chunk.done) throw new Error("Incomplete response");
+    }
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const message = typeof body.message === "string" ? body.message
@@ -567,6 +587,25 @@ async function postJSON(path, payload) {
     throw new Error(message.slice(0, 300));
   }
   return body;
+}
+async function runElementAction(sdk, action, kind, node) {
+  const payload = {kind: node.type || kind, id: node.id, key: node.key, path: node.path, type: node.type};
+  if (action.target_language) {
+    const selection = await sdk.chooseDocumentLanguage(node.id, action.label, action.translation_tree);
+    if (!selection) return;
+    Object.assign(payload, selection);
+  }
+  const progress = action.target_language ? sdk.actionProgress(action.label + " → " + payload.language, payload.path) : null;
+  try {
+    const res = await postJSON(action.action_endpoint, payload, progress);
+    if (res.changed) sdk.refreshTrees();
+    const message = res.message || res.error || action.label;
+    if (progress) progress.finish(message, !!res.error);
+    toastText(sdk, message, res.error ? "error" : "success");
+  } catch (error) {
+    if (progress) progress.finish(String(error.message || error), true);
+    throw error;
+  }
 }
 function kindOf(spec) { return spec.kind || (spec.only_kinds && spec.only_kinds[0]) || ""; }
 export function init(sdk) {
@@ -602,8 +641,7 @@ export function init(sdk) {
         kind,
         label: action.label,
         action(node) {
-          postJSON(action.action_endpoint, { kind: node.type || kind, id: node.id, key: node.key, path: node.path, type: node.type })
-            .then((res) => toastText(sdk, res.message || res.error || action.label + " erledigt", res.error ? "error" : "success"))
+          return runElementAction(sdk, action, kind, node)
             .catch((err) => toastText(sdk, String(err.message || err), "error"));
         },
       });
@@ -620,8 +658,7 @@ export function init(sdk) {
         label: action.label,
         icon: action.icon,
         action(node) {
-          return postJSON(action.action_endpoint, { kind: node.type || kind, id: node.id, key: node.key, path: node.path })
-            .then((res) => toastText(sdk, res.message || res.error || action.label + " erledigt", res.error ? "error" : "success"))
+          return runElementAction(sdk, action, kind, node)
             .catch((err) => toastText(sdk, String(err.message || err), "error"));
         },
       });

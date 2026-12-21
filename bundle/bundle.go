@@ -603,3 +603,9 @@ type DocumentSettingsPatch struct {
 type DocumentSettingsHost interface {
 	PatchDocumentSettings(ctx context.Context, access Access, id int64, patch DocumentSettingsPatch) error
 }
+
+// DocumentTranslationHost is optional. The transform receives working content
+// and must return draft content. The host owns paths, permissions and links.
+type DocumentTranslationHost interface {
+	TranslateDocumentBranch(context.Context, Access, int64, string, bool, int64, func(int, int, string), func(string, []Editable) ([]Editable, error)) (created, kept int, err error)
+}

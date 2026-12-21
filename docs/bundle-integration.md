@@ -441,3 +441,19 @@ Choose the client according to who controls the destination.
 
 All policies are opt-in for external bundles. Direct clients and third-party
 libraries retain their own network behaviour.
+
+## Language-aware editor actions
+
+Set `ElementActionSpec.TargetLanguage` on a document action to request a
+configured active language in Studio. Set `TranslationTree` for the source
+and destination pickers. The request contains `id`, `language` and optionally
+`target_id`. Recheck all three on the server. The menu declaration does
+not grant permission. Use the request access with the optional
+`bundle.DocumentTranslationHost` for linked drafts. Its callback transforms
+working content, and its progress callback receives the completed count,
+number of visible source nodes and current path.
+
+An action can return a single JSON result or respond to
+`Accept: application/x-ndjson` with newline-delimited progress records
+(`done`, `total`, `path`), followed by one result (`message` or `error`,
+and `changed` to refresh the tree). Do not forward raw provider responses.

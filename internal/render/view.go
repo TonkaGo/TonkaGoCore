@@ -48,6 +48,7 @@ type DocumentView struct {
 	assetByPathLookup    func(context.Context, string) (*core.Asset, error)
 	documentLookup       func(context.Context, int64) (*core.Document, error)
 	documentByPath       func(context.Context, string) (*core.Document, error)
+	documentTranslations func(context.Context) ([]core.Document, error)
 	documentChildren     func(context.Context, int64) ([]core.Document, error)
 	urlResolver          URLResolver
 	siteURLBuilder       SiteURLBuilder

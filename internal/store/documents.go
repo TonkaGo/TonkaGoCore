@@ -520,11 +520,48 @@ func (r *Documents) ListEditablesLive(ctx context.Context, documentID int64) ([]
 	return editables, nil
 }
 
+type emptyTranslationKey struct{}
+
+// RequireEmptyTranslation prevents a slow translator from replacing a
+// concurrent manual edit. Check again inside the editable write lock.
+func RequireEmptyTranslation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, emptyTranslationKey{}, true)
+}
+
+func (r *Documents) EmptyTranslation(ctx context.Context, id int64) (bool, error) {
+	row, err := r.queries.GetDocumentByID(ctx, id)
+	if err != nil {
+		return false, mapError(err)
+	}
+	if row.Published {
+		return false, nil
+	}
+	number, err := r.queries.GetLatestVersionNumber(ctx, sqlc.GetLatestVersionNumberParams{ElementType: "document", ElementID: id})
+	if err != nil || number != 0 {
+		return false, err
+	}
+	live, err := r.ListEditablesLive(ctx, id)
+	if err != nil || len(live) != 0 {
+		return false, err
+	}
+	draft, err := r.ListEditablesDraft(ctx, id)
+	return len(draft) == 0, err
+}
+
 // SaveEditablesDraft replaces the working draft of a document in one
 // clear + batch of upserts (rule 3, §5.7: exactly one draft per user
 // dimension is per document in v1).
 func (r *Documents) SaveEditablesDraft(ctx context.Context, documentID int64, editables []core.DocumentEditable) error {
 	return r.withEditablesLock(ctx, documentID, editables, func(queries *sqlc.Queries) error {
+		if ctx.Value(emptyTranslationKey{}) == true {
+			empty, err := NewDocuments(r.pool, queries).EmptyTranslation(ctx, documentID)
+			if err != nil {
+				return err
+			}
+			if !empty {
+				return core.ErrConflict
+			}
+		}
 		if err := queries.ReplaceDocumentEditablesDraft(ctx, documentID); err != nil {
 			return mapError(err)
 		}
@@ -969,4 +1006,21 @@ func (r *Documents) WorkingEditableBatch(ctx context.Context, ids []int64, visib
 		result[row.DocumentID] = append(result[row.DocumentID], core.DocumentEditable{Name: row.Name, Type: row.Type, Data: row.Data})
 	}
 	return result, nil
+}
+
+// WithTranslationLock serializes group allocation (MAX+1) and membership changes.
+func (r *Documents) WithTranslationLock(ctx context.Context, fn func(*Documents) error) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := r.queries.WithTx(tx)
+	if err := q.LockRelationTarget(ctx, core.RelationTargetLockKey("translation-groups", 0)); err != nil {
+		return mapError(err)
+	}
+	if err := fn(NewDocuments(r.pool, q)); err != nil {
+		return err
+	}
+	return mapError(tx.Commit(ctx))
 }

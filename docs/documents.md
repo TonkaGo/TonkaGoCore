@@ -188,3 +188,43 @@ and templates.
 
 `tonkago.WithSiteActions("<key>", …)` registers controllers for a single website.
 Details: [deployment.md](deployment.md#multisite-themes).
+
+## Link language trees
+
+Save the two language settings first. Under **More → Translation → Link
+existing document**, select the other start page and confirm both paths.
+For example, `/DE` can use `de` and `/EN` can use `en_gb`. Their URL
+segments need not match the language codes. Both pages must be in the same
+site, have the same type and different languages, and be writable by the
+editor. The server serializes group changes and rejects duplicate languages.
+
+Use **Open translation** to visit a counterpart. **Unlink** removes the
+selected member from the group, preserving both pages and their children.
+Unlinking the root does not unlink individual descendants.
+
+For a child page, choose **New document** and the language for an empty
+draft, or **Inherit from this document** to copy the saved working content.
+The closest linked ancestor determines the destination. With the example
+above, creating the English version of `/DE/stories/first` places it at
+`/EN/stories/first`. Existing misplaced copies are never moved automatically.
+Review them before linking or removing them.
+
+### Public language switcher
+
+The following template lists the published counterparts within the current
+site, including the current page. Preview uses the editor's view rights.
+URLs resolve by document ID, so links survive a rename or move.
+
+```html
+{{ $pages := .Doc.Document.Translations }}
+{{ if gt (len $pages) 1 }}
+<nav aria-label="Languages">
+  {{ range $pages }}
+    {{ $language := .Language }}
+    {{ with $.Doc.URL .ID }}<a href="{{ . }}">{{ $language }}</a>{{ end }}
+  {{ end }}
+</nav>
+{{ end }}
+```
+
+Both pages must be published before visitors can switch between them.

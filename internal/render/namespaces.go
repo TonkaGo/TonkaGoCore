@@ -1,6 +1,7 @@
 package render
 
 import (
+	"context"
 	"fmt"
 	"html/template"
 
@@ -502,4 +503,25 @@ func (v *DocumentView) TreeOptions(order string, descending bool, limit int, kin
 }
 func (b *BrickDocumentView) TreeOptions(order string, descending bool, limit int, kind string, menu bool) site.TreeOptions {
 	return b.view.TreeOptions(order, descending, limit, kind, menu)
+}
+
+// SetDocumentTranslations binds the current document in the rendering scope.
+func (v *DocumentView) SetDocumentTranslations(load func(context.Context) ([]core.Document, error)) {
+	v.documentTranslations = load
+}
+
+// Translations lists the visible language versions including the current page.
+func (d DocumentDocuments) Translations() ([]TemplateDocument, error) {
+	if d.v.documentTranslations == nil {
+		return nil, nil
+	}
+	rows, err := d.v.documentTranslations(d.v.ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]TemplateDocument, 0, len(rows))
+	for i := range rows {
+		result = append(result, d.v.templateDocument(&rows[i]))
+	}
+	return result, nil
 }

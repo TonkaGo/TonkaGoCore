@@ -837,7 +837,7 @@ func apiLinkDocumentTranslation(state *service.AppState) http.HandlerFunc {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 			return
 		}
-		if err := state.Documents.UnlinkTranslation(r.Context(), access, targetID); err != nil {
+		if err := state.Documents.DetachTranslation(r.Context(), access, id, targetID); err != nil {
 			respondError(w, r, err)
 			return
 		}

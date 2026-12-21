@@ -292,6 +292,14 @@ studio;documents.target_fallback;Documento #{id}
 studio;documents.template_save_hint;Applica il cambio di modello con “Salva”.
 studio;documents.test_recipient_prompt;Destinatario di test (e-mail):
 studio;documents.this_document;questo documento
+studio;documents.no_target_language;Nessuna altra lingua attiva.
+studio;documents.link_mismatch;Scegli un altro documento dello stesso sito e tipo con una lingua salvata diversa.
+studio;documents.save_language;Salva la lingua prima di collegare i documenti.
+studio;documents.translation_source;Documento di origine
+studio;documents.translation_target;Documento di destinazione
+studio;documents.translation_pick;Seleziona dai documenti
+studio;documents.translation_auto;Trova o crea la radice della lingua
+studio;documents.translation_invalid_target;Controlla lingua, sito e tipo. Scollega la traduzione prima di cambiare destinazione.
 studio;documents.translation;Traduzione
 studio;documents.translation_action_failed;Azione di traduzione non riuscita
 studio;documents.translation_create_failed;Impossibile creare la traduzione

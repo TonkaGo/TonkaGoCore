@@ -9,6 +9,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // validateLinkDocument enforces the editor-style link rules: exactly
@@ -182,7 +183,7 @@ func (s *DocumentService) Translations(ctx context.Context, access core.UserAcce
 	}
 	filtered := make([]core.Document, 0, len(members))
 	for _, member := range members {
-		if access.Allows(core.ElementDocument, member.Path, core.RightView) {
+		if member.SiteID == document.SiteID && access.Allows(core.ElementDocument, member.Path, core.RightView) {
 			filtered = append(filtered, member)
 		}
 	}
@@ -200,7 +201,7 @@ func (s *DocumentService) Translations(ctx context.Context, access core.UserAcce
 // translation group and is returned unpublished.
 func (s *DocumentService) CreateTranslation(ctx context.Context, access core.UserAccess, userID, sourceID int64, language string, inherit bool) (core.Document, error) {
 	language = strings.TrimSpace(language)
-	if language == "" {
+	if language == "" || strings.ContainsAny(language, "/\\\\.") {
 		return core.Document{}, fmt.Errorf("%w: Zielsprache fehlt", core.ErrInvalid)
 	}
 	source, err := s.documents.Get(ctx, sourceID)
@@ -229,8 +230,7 @@ func (s *DocumentService) CreateTranslation(ctx context.Context, access core.Use
 			return core.Document{}, fmt.Errorf("%w: Übersetzung (%s) existiert bereits: %s", core.ErrConflict, language, member.Path)
 		}
 	}
-	parentPath := translationTargetParentPath(source.Path, source.Language, language)
-	parentID, err := s.ensureDocumentPath(ctx, access, userID, source.SiteID, parentPath)
+	parentPath, parentID, err := s.translationParent(ctx, access, userID, *source, language)
 	if err != nil {
 		return core.Document{}, err
 	}
@@ -310,7 +310,7 @@ func translationTargetParentPath(sourcePath, sourceLanguage, targetLanguage stri
 	}
 	segments := strings.Split(strings.Trim(parent, "/"), "/")
 	for i, segment := range segments {
-		if segment == sourceLanguage {
+		if strings.EqualFold(segment, sourceLanguage) {
 			segments[i] = targetLanguage
 			return "/" + strings.Join(segments, "/")
 		}
@@ -338,7 +338,10 @@ func (s *DocumentService) ensureDocumentPath(ctx context.Context, access core.Us
 			return nil, err
 		}
 		if existing != nil {
-			if existing.Type != core.DocumentTypeFolder {
+			if existing.SiteID != siteID || !access.Allows(core.ElementDocument, existing.Path, core.RightView) {
+				return nil, core.ErrForbidden
+			}
+			if existing.Type != core.DocumentTypeFolder && existing.Type != core.DocumentTypeDocument {
 				return nil, fmt.Errorf("%w: %s ist kein Ordner", core.ErrConflict, current)
 			}
 			id := existing.ID
@@ -374,20 +377,37 @@ func segmentLanguageHint(segments []string, segment string) string {
 
 // LinkTranslation puts the target into the source's translation group
 // (save right on both). A source without group gets a fresh group;
-// both documents must be pages or snippets of the same type and
+// both documents must belong to the same site and type and use
 // different languages.
 func (s *DocumentService) LinkTranslation(ctx context.Context, access core.UserAccess, sourceID, targetID int64) error {
+	return s.changeTranslation(ctx, access, sourceID, targetID, false)
+}
+
+func (s *DocumentService) DetachTranslation(ctx context.Context, access core.UserAccess, sourceID, targetID int64) error {
+	return s.changeTranslation(ctx, access, sourceID, targetID, true)
+}
+
+func (s *DocumentService) changeTranslation(ctx context.Context, access core.UserAccess, sourceID, targetID int64, detach bool) error {
+	if db, ok := s.documents.(*store.Documents); ok {
+		return db.WithTranslationLock(ctx, func(tx *store.Documents) error {
+			return changeGroup(ctx, tx, access, sourceID, targetID, detach)
+		})
+	}
+	return changeGroup(ctx, s.documents, access, sourceID, targetID, detach)
+}
+
+func changeGroup(ctx context.Context, docs DocumentTreeStore, access core.UserAccess, sourceID, targetID int64, detach bool) error {
 	if sourceID == targetID {
 		return fmt.Errorf("%w: Quelle und Ziel sind dasselbe Dokument", core.ErrInvalid)
 	}
-	source, err := s.documents.Get(ctx, sourceID)
+	source, err := docs.Get(ctx, sourceID)
 	if err != nil {
 		return err
 	}
 	if source == nil {
 		return core.ErrNotFound
 	}
-	target, err := s.documents.Get(ctx, targetID)
+	target, err := docs.Get(ctx, targetID)
 	if err != nil {
 		return err
 	}
@@ -400,27 +420,71 @@ func (s *DocumentService) LinkTranslation(ctx context.Context, access core.UserA
 	if err := requireRight(access, core.ElementDocument, target.Path, core.RightSave); err != nil {
 		return err
 	}
+	if err := docs.CheckEditors(ctx, []int64{sourceID, targetID}, access.UserID); err != nil {
+		return err
+	}
+	if source.SiteID != target.SiteID {
+		return core.ErrForbidden
+	}
+	if detach {
+		if source.TranslationGroupID == nil || target.TranslationGroupID == nil || *source.TranslationGroupID != *target.TranslationGroupID {
+			return core.ErrConflict
+		}
+		return docs.LinkTranslation(ctx, targetID, nil)
+	}
 	if source.Type != target.Type {
 		return fmt.Errorf("%w: nur Dokumente desselben Typs verknüpfen", core.ErrInvalid)
 	}
-	if source.Type != core.DocumentTypeDocument && source.Type != core.DocumentTypeSnippet {
+	if !core.ValidDocumentType(source.Type) {
 		return fmt.Errorf("%w: nur Seiten und Snippets verknüpfen", core.ErrInvalid)
 	}
-	if source.Language == target.Language {
+	if strings.EqualFold(source.Language, target.Language) {
 		return fmt.Errorf("%w: beide Dokumente haben die Sprache %q", core.ErrInvalid, source.Language)
 	}
 	groupID := source.TranslationGroupID
+	if target.TranslationGroupID != nil {
+		if groupID != nil && *groupID == *target.TranslationGroupID {
+			return nil
+		}
+		// Never silently move a document away from its other counterparts.
+		group, err := docs.ListByTranslationGroup(ctx, *target.TranslationGroupID)
+		if err != nil {
+			return err
+		}
+		if len(group) > 1 {
+			if groupID != nil {
+				return core.ErrConflict
+			}
+			for _, m := range group {
+				if strings.EqualFold(m.Language, source.Language) {
+					return core.ErrConflict
+				}
+			}
+			return docs.LinkTranslation(ctx, sourceID, target.TranslationGroupID)
+		}
+	}
+	if groupID != nil {
+		group, err := docs.ListByTranslationGroup(ctx, *groupID)
+		if err != nil {
+			return err
+		}
+		for _, m := range group {
+			if strings.EqualFold(m.Language, target.Language) {
+				return core.ErrConflict
+			}
+		}
+	}
 	if groupID == nil {
-		next, err := s.documents.NextTranslationGroup(ctx)
+		next, err := docs.NextTranslationGroup(ctx)
 		if err != nil {
 			return err
 		}
 		groupID = &next
-		if err := s.documents.LinkTranslation(ctx, sourceID, groupID); err != nil {
+		if err := docs.LinkTranslation(ctx, sourceID, groupID); err != nil {
 			return err
 		}
 	}
-	return s.documents.LinkTranslation(ctx, targetID, groupID)
+	return docs.LinkTranslation(ctx, targetID, groupID)
 }
 
 // UnlinkTranslation removes the target from its translation group
@@ -437,4 +501,20 @@ func (s *DocumentService) UnlinkTranslation(ctx context.Context, access core.Use
 		return err
 	}
 	return s.documents.LinkTranslation(ctx, targetID, nil)
+}
+
+// PublishedTranslations filters the group before exposing it to public templates.
+func (s *DocumentService) PublishedTranslations(ctx context.Context, id int64) ([]core.Document, error) {
+	store.PageDependsOn(ctx, "documents")
+	rows, err := s.Translations(ctx, core.UserAccess{IsAdmin: true}, id)
+	if err != nil {
+		return nil, err
+	}
+	out := rows[:0]
+	for _, row := range rows {
+		if row.Published && row.Type == core.DocumentTypeDocument {
+			out = append(out, row)
+		}
+	}
+	return out, nil
 }
