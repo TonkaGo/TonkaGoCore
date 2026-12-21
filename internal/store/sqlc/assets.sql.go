@@ -689,6 +689,9 @@ SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, sto
 WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
   AND ($2 = '' OR type = $2)
 ORDER BY
+  CASE WHEN $3 = 'linked' THEN (type='folder') END ASC,
+  CASE WHEN $3 = 'linked' AND $4 = 'desc' THEN id IN (SELECT unnest($7::bigint[])) END DESC,
+  CASE WHEN $3 = 'linked' THEN id IN (SELECT unnest($7::bigint[])) END ASC,
   CASE WHEN $3 = 'filename' AND $4 = 'desc' THEN filename END DESC NULLS LAST,
   CASE WHEN $3 = 'filename' THEN filename END ASC NULLS LAST,
   CASE WHEN $3 = 'size' AND $4 = 'desc' THEN size_bytes END DESC NULLS LAST,
@@ -706,6 +709,7 @@ type SearchAssetGridParams struct {
 	Column4 interface{}
 	Limit   int32
 	Offset  int32
+	Column7 []int64
 }
 
 func (q *Queries) SearchAssetGrid(ctx context.Context, arg SearchAssetGridParams) ([]Asset, error) {
@@ -716,6 +720,7 @@ func (q *Queries) SearchAssetGrid(ctx context.Context, arg SearchAssetGridParams
 		arg.Column4,
 		arg.Limit,
 		arg.Offset,
+		arg.Column7,
 	)
 	if err != nil {
 		return nil, err

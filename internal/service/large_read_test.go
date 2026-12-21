@@ -63,7 +63,23 @@ func TestLargeReadBudget(t *testing.T) {
 	if err != nil || len(items) != 1000 {
 		t.Fatal(len(items), err)
 	}
-	budget("three trees", 3)
+	for _, node := range items {
+		if node.TreeClassKey == nil || *node.TreeClassKey != "FormEntry" || node.TreeClassName == nil {
+			t.Fatal("missing object tree class label")
+		}
+	}
+	budget("three trees including class labels", 3)
+	assetStore := store.NewAssets(db.Pool, q)
+	grid := service.NewAssetService(assetStore, nil, nil)
+	deps := service.NewDependenciesService(store.NewDependencies(q, docs, assetStore, store.NewObjects(db.Pool, q)))
+	deps.SetTreeServices(serviceDocs, grid)
+	for _, column := range []string{"filename", "linked"} {
+		result, e := grid.Grid(ctx, adminAccess(), "", "", column, "asc", 40, 25)
+		if e != nil || len(result.Items) != 25 || result.Total != 1000 {
+			t.Fatalf("asset grid %s: %d %d %v", column, len(result.Items), result.Total, e)
+		}
+		budget("asset page 40 by "+column, 4)
+	}
 	index := indexedPaths{hits: []search.Hit{
 		{Kind: "object", ID: items[0].ID, Path: "/old"},
 		{Kind: "asset", ID: assets[0].ID, Path: "/old"},

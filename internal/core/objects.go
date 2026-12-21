@@ -43,6 +43,9 @@ type NewObjectClass struct {
 
 // Object is one node of the object tree.
 type Object struct {
+	// Tree labels are selected with the nodes, never persisted in versions.
+	TreeClassName *string `json:"-"`
+	TreeClassKey  *string `json:"-"`
 	ID            int64
 	ParentID      *int64
 	Key           string

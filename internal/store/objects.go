@@ -398,6 +398,8 @@ func (r *Objects) ListChildren(ctx context.Context, parentID int64) ([]core.Obje
 	for i := range rows {
 		objects[i] = mapObject(rows[i].Object)
 		objects[i].ChildCount = int(rows[i].ChildCount)
+		objects[i].TreeClassName = rows[i].ClassName
+		objects[i].TreeClassKey = rows[i].ClassKey
 	}
 	return objects, nil
 }
@@ -412,6 +414,8 @@ func (r *Objects) ListRoots(ctx context.Context) ([]core.Object, error) {
 	for i := range rows {
 		objects[i] = mapObject(rows[i].Object)
 		objects[i].ChildCount = int(rows[i].ChildCount)
+		objects[i].TreeClassName = rows[i].ClassName
+		objects[i].TreeClassKey = rows[i].ClassKey
 	}
 	return objects, nil
 }

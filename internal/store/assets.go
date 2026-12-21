@@ -355,8 +355,9 @@ func (r *Assets) UsedByPublishedObject(ctx context.Context, id int64) (bool, err
 	return used, nil
 }
 
-func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32) ([]core.Asset, error) {
+func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32, linkedIDs []int64) ([]core.Asset, error) {
 	rows, err := r.queries.SearchAssetGrid(ctx, sqlc.SearchAssetGridParams{
+		Column7: linkedIDs,
 		Column1: termPattern(term),
 		Column2: typeFilter,
 		Column3: sortColumn,

@@ -44,7 +44,7 @@ type AssetTreeStore interface {
 	ListRoots(ctx context.Context) ([]core.Asset, error)
 	Search(ctx context.Context, term string) ([]core.Asset, error)
 	// Studio grid over all assets (recursively), paginated and sorted.
-	SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32) ([]core.Asset, error)
+	SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32, linkedIDs []int64) ([]core.Asset, error)
 	CountGrid(ctx context.Context, term, typeFilter string) (int64, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
@@ -472,12 +472,16 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 	// the caller's view rights and paginate while streaming (parity
 	// with the document grid).
 	const batchSize = 500
+	if page-1 > (1<<31-1)/perPage {
+		return AssetGrid{}, core.ErrInvalid
+	}
 	start := (page - 1) * perPage
 	items := []core.Asset{}
 	total := 0
 	// Usage columns (size incl. folder sums, versions, storage) are
 	// computed, not stored: those sorts collect every visible match and
 	// order it here; other sorts stream and paginate in the query.
+	var linkedIDs []int64
 	var usage map[int64]core.AssetUsage
 	if statsStore, ok := s.assets.(assetStatsStore); ok {
 		stats, err := statsStore.Stats(ctx)
@@ -500,6 +504,10 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 			}
 			if sortColumn == "linked" {
 				column = "linked"
+				linkedIDs = make([]int64, 0, len(targets))
+				for id := range targets {
+					linkedIDs = append(linkedIDs, id)
+				}
 			}
 		}
 	}
@@ -508,37 +516,53 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 	if usageSort {
 		sqlColumn = "path"
 	}
-	var collected []core.Asset
-	for offset := int32(0); ; offset += batchSize {
-		matched, err := s.assets.SearchGrid(ctx, term, typeFilter, sqlColumn, direction, batchSize, offset)
+	// Admins can see every row. For database sorts, count once and only
+	// hydrate the requested page. Restricted listings still filter before paging.
+	if access.IsAdmin && !usageSort {
+		count, err := s.assets.CountGrid(ctx, term, typeFilter)
 		if err != nil {
 			return AssetGrid{}, err
 		}
-		if len(matched) == 0 {
-			break
-		}
-		for _, item := range matched {
-			if !access.Allows(core.ElementAsset, item.Path, core.RightView) {
-				continue
+		total = int(count)
+		if start >= 0 && int64(start) < count {
+			items, err = s.assets.SearchGrid(ctx, term, typeFilter, sqlColumn, direction, int32(perPage), int32(start), linkedIDs)
+			if err != nil {
+				return AssetGrid{}, err
 			}
-			if usageSort {
-				collected = append(collected, item)
+		}
+	} else {
+		var collected []core.Asset
+		for offset := int32(0); ; offset += batchSize {
+			matched, err := s.assets.SearchGrid(ctx, term, typeFilter, sqlColumn, direction, batchSize, offset, nil)
+			if err != nil {
+				return AssetGrid{}, err
+			}
+			if len(matched) == 0 {
+				break
+			}
+			for _, item := range matched {
+				if !access.Allows(core.ElementAsset, item.Path, core.RightView) {
+					continue
+				}
+				if usageSort {
+					collected = append(collected, item)
+					total++
+					continue
+				}
+				if total >= start && len(items) < perPage {
+					items = append(items, item)
+				}
 				total++
-				continue
 			}
-			if total >= start && len(items) < perPage {
-				items = append(items, item)
+			if len(matched) < batchSize {
+				break
 			}
-			total++
 		}
-		if len(matched) < batchSize {
-			break
-		}
-	}
-	if usageSort {
-		sortAssetsByUsage(collected, usage, column, direction)
-		if start < len(collected) {
-			items = collected[start:min(start+perPage, len(collected))]
+		if usageSort {
+			sortAssetsByUsage(collected, usage, column, direction)
+			if start < len(collected) {
+				items = collected[start:min(start+perPage, len(collected))]
+			}
 		}
 	}
 	for i := range items {
