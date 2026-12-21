@@ -388,3 +388,17 @@ German, French, Italian and Spanish order. After rebuilding, run
 `tonkago translations install` to add missing keys and preserve edits.
 Studio stores these under `bundle.<bundle key>.<English message>`. Public
 site translations remain separate.
+
+### Handling technical failures
+
+Treat errors from storage, external providers and mail servers as internal
+diagnostics. Select a known catalog label for the caller. Never interpolate
+raw error strings into translated messages. Preserve the existing HTTP status,
+response fields and retry semantics. In particular, an unknown delivery
+outcome does not mean that sending failed.
+
+Apply the same rule to stored errors when reading history and to partial
+failures in otherwise successful responses. Log the operation and error type
+on the server. Avoid credentials, request bodies and URLs with tokens.
+Test with a simulated failure containing a unique private value and check
+that the serialized response omits it.
