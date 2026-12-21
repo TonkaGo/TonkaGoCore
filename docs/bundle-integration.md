@@ -419,3 +419,25 @@ Expose a presence flag to Studio. Never return plaintext or encrypted values.
 Keep migration policy in the owning bundle. Validate existing credentials
 before any upgrade and protect concurrent updates. Deploy the matching Core
 before building bundles that import this package.
+
+## Outbound HTTP requests
+
+Use `github.com/tonkago/tonkago/bundle/outbound` for HTTP integrations.
+Choose the client according to who controls the destination.
+
+- For anonymous public media, use `outbound.PublicClient(30*time.Second)`.
+  It dials directly, checks resolved addresses and rejects private targets.
+  Anonymous GET and HEAD requests can follow public redirects without
+  forwarding arbitrary headers. Validate the initial URL and reject embedded
+  credentials. Limit response size and close response bodies.
+- For a trusted service configured by an operator, set
+  `CheckRedirect: outbound.SameOriginRedirect` on a dedicated `http.Client`.
+  This is the policy used by OpenSearch and CAPTCHA verification.
+  It compares scheme, host and effective port and does not restrict the
+  initial address. Never derive that address from a public request.
+- Use `outbound.SameOrigin` to compare an expanded URL with its configured
+  origin. Keep access, site and role checks in the calling bundle.
+  Reject redirects entirely for signed media library requests.
+
+All policies are opt-in for external bundles. Direct clients and third-party
+libraries retain their own network behaviour.

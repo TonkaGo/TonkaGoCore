@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tonkago/tonkago/bundle/outbound"
 	"github.com/tonkago/tonkago/site/form"
 )
 
@@ -81,7 +82,7 @@ func NewCaptcha(config CaptchaConfig) *Captcha {
 	if config.MinScore <= 0 || config.MinScore > 1 {
 		config.MinScore = 0.5
 	}
-	return &Captcha{config: config, provider: provider, verifyURL: provider.verifyURL, client: &http.Client{Timeout: 5 * time.Second}}
+	return &Captcha{config: config, provider: provider, verifyURL: provider.verifyURL, client: &http.Client{CheckRedirect: outbound.SameOriginRedirect, Timeout: 5 * time.Second}}
 }
 
 // Widget describes the captcha for rendering.

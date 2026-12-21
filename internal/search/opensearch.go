@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/tonkago/tonkago/bundle/outbound"
 )
 
 // OpenSearch talks to an OpenSearch/Elasticsearch-compatible REST API.
@@ -28,7 +30,7 @@ func NewOpenSearch(baseURL string) *OpenSearch {
 	return &OpenSearch{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		index:   "tonkago-elements",
-		client:  &http.Client{Timeout: 10 * time.Second},
+		client:  &http.Client{CheckRedirect: outbound.SameOriginRedirect, Timeout: 10 * time.Second},
 	}
 }
 
