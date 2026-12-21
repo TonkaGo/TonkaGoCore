@@ -38,7 +38,7 @@ See [editables.md](editables.md) for options and data shapes.
   named thumbnail configuration.
 - `URL <id>` → address of the original file, e.g. a PDF of an object
   (`""` for an empty value). Files of data objects get a signed
-  address, see [assets.md](assets.md#dateien-von-datenobjekten).
+  address, see [assets.md](assets.md#files-of-data-objects).
 - `VideoThumbnail <id> "<config>"` → responsive `<video>` sources
   plus poster for a video rendition configuration.
 - `Children <folder-id or path> ["<type>"]` → direct children.
@@ -96,9 +96,9 @@ parameters stay, page 1 has no `?page=`).
 ```
 {{ with $list.Pager }}{{ if .Show }}
 <nav class="my-pager">
-  {{ if .Prev }}<a rel="prev" href="{{ .Prev.URL }}">Zurück</a>{{ end }}
+  {{ if .Prev }}<a rel="prev" href="{{ .Prev.URL }}">Previous</a>{{ end }}
   {{ range .Links }}{{ if .Gap }}<span>…</span>{{ else if .Current }}<b>{{ .Label }}</b>{{ else }}<a href="{{ .URL }}">{{ .Label }}</a>{{ end }}{{ end }}
-  {{ if .Next }}<a rel="next" href="{{ .Next.URL }}">Weiter</a>{{ end }}
+  {{ if .Next }}<a rel="next" href="{{ .Next.URL }}">Next</a>{{ end }}
 </nav>
 {{ end }}{{ end }}
 ```

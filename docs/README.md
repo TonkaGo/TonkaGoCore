@@ -1,75 +1,76 @@
-# Dokumentation
+# Documentation
 
-**Neu hier?** Mit [Erste Schritte](getting-started.md) entsteht in sechs
-Schritten ein News-Bereich mit Template, Brick, Klasse und Route.
+**New here?** [Getting started](getting-started.md) builds a news section in six
+steps, with a template, a brick, a class and a route.
 
-**Redaktion:** Die Bedienung erklärt die
-[Anleitung zum Studio](https://github.com/TonkaGo/TonkaGoStudio#anleitung).
+**Editors:** The
+[guide to the studio](https://github.com/TonkaGo/TonkaGoStudio#guide) explains how
+to use it.
 
-## Ich möchte …
+## I want to …
 
-| Ziel | Seite |
+| Goal | Page |
 |---|---|
-| ein bearbeitbares Feld in ein Template setzen | [editables.md](editables.md) |
-| einen eigenen Inhaltsblock bauen | [bricks.md](bricks.md) |
-| Produkte, Personen oder Termine verwalten | [data-objects.md](data-objects.md) |
-| ein Kontaktformular | [forms.md](forms.md) |
-| eine E-Mail verschicken | [emails.md](emails.md) |
-| tausend Seiten aus Daten erzeugen | [routes.md](routes.md) |
-| Bilder in passenden Grössen ausgeben | [assets.md](assets.md) |
-| jemandem nur einen Bereich freigeben | [permissions.md](permissions.md) |
-| Daten von aussen importieren | [CSV](data-objects.md#csv-import-und--export) oder [api.md](api.md) |
-| eine zweite Website betreiben | [documents.md](documents.md#mehrere-websites) |
-| auf ein neues Release aktualisieren | [deployment.md](deployment.md#updates-via-docker-pull) |
+| put an editable field into a template | [editables.md](editables.md) |
+| build my own content block | [bricks.md](bricks.md) |
+| manage products, people or dates | [data-objects.md](data-objects.md) |
+| add a contact form | [forms.md](forms.md) |
+| send an e-mail | [emails.md](emails.md) |
+| create a thousand pages from data | [routes.md](routes.md) |
+| output images in matching sizes | [assets.md](assets.md) |
+| give someone access to one section only | [permissions.md](permissions.md) |
+| import data from outside | [CSV](data-objects.md#csv-import-and-export) or [api.md](api.md) |
+| run a second website | [documents.md](documents.md#multiple-websites) |
+| update to a new release | [deployment.md](deployment.md#updates-via-docker-pull) |
 
-## Inhalte
+## Content
 
-| Seite | Inhalt |
+| Page | Content |
 |---|---|
-| [documents.md](documents.md) | Seiten, Entwürfe, Versionen, Zeitplan, Workflows, mehrere Websites |
-| [data-objects.md](data-objects.md) | Klassen, alle Feldtypen, Objekte in Template und Go, CSV |
-| [class-fields.md](class-fields.md) | gesperrte Felder und Admin-Modus |
-| [assets.md](assets.md) | Upload, Thumbnails, Videos, Metadaten |
-| [emails.md](emails.md) | Vorlagen, Versand, Protokoll |
-| [translations.md](translations.md) | Texte übersetzen, Ersatzsprachen, Kataloge |
-| [permissions.md](permissions.md) | Benutzer, Rollen, Rechte, Anmeldung |
+| [documents.md](documents.md) | pages, drafts, versions, schedule, workflows, multiple websites |
+| [data-objects.md](data-objects.md) | classes, all field types, objects in templates and Go, CSV |
+| [class-fields.md](class-fields.md) | locked fields and admin mode |
+| [assets.md](assets.md) | upload, thumbnails, videos, metadata |
+| [emails.md](emails.md) | templates, sending, log |
+| [translations.md](translations.md) | translating texts, fallback languages, catalogs |
+| [permissions.md](permissions.md) | users, roles, rights, sign-in |
 
-## Website bauen
+## Build a website
 
-| Seite | Inhalt |
+| Page | Content |
 |---|---|
-| [getting-started.md](getting-started.md) | Einstieg mit durchgehendem Beispiel |
-| [editables.md](editables.md) | bearbeitbare Felder und ihre Optionen |
-| [bricks.md](bricks.md) | eigene Inhaltsblöcke |
-| [controllers.md](controllers.md) | Go-Logik für Seiten und Bricks, Layouts, Areas |
-| [routes.md](routes.md) | Adressen mit Platzhaltern, Links, Seitenzahlen |
-| [forms.md](forms.md) | Formulare, Validierung, Bot-Schutz, Uploads |
-| [template-helpers.md](template-helpers.md) | alle Funktionen im Template (englisch) |
-| [image-editable-implementation.md](image-editable-implementation.md) | Bildfeld im Detail (englisch) |
+| [getting-started.md](getting-started.md) | introduction with one continuous example |
+| [editables.md](editables.md) | editable fields and their options |
+| [bricks.md](bricks.md) | your own content blocks |
+| [controllers.md](controllers.md) | Go logic for pages and bricks, layouts, areas |
+| [routes.md](routes.md) | addresses with placeholders, links, page numbers |
+| [forms.md](forms.md) | forms, validation, bot protection, uploads |
+| [template-helpers.md](template-helpers.md) | all functions in templates |
+| [image-editable-implementation.md](image-editable-implementation.md) | the image field in detail |
 
-## Erweitern
+## Extend
 
-| Seite | Inhalt |
+| Page | Content |
 |---|---|
-| [bundles.md](bundles.md) | Erweiterungen als Go-Modul |
-| [bundle-integration.md](bundle-integration.md) | Tabs, Menüs und Aktionen im Studio |
-| [events.md](events.md) | Ereignisse senden und empfangen |
-| [api.md](api.md) | JSON-API mit Beispielen |
-| [tonka-icon-system.md](tonka-icon-system.md) | Icons des Studios |
+| [bundles.md](bundles.md) | extensions as a Go module |
+| [bundle-integration.md](bundle-integration.md) | tabs, menus and actions in the studio |
+| [events.md](events.md) | sending and receiving events |
+| [api.md](api.md) | JSON API with examples |
+| [tonka-icon-system.md](tonka-icon-system.md) | icons of the studio |
 
-## Betreiben
+## Operate
 
-| Seite | Inhalt |
+| Page | Content |
 |---|---|
-| [deployment.md](deployment.md) | Konfiguration, Docker, Kubernetes, Updates, Backups (englisch) |
-| [cli.md](cli.md) | Befehle der Konsole |
-| [error-handling.md](error-handling.md) | Fehler, Statuscodes, Logging |
+| [deployment.md](deployment.md) | configuration, Docker, Kubernetes, updates, backups |
+| [cli.md](cli.md) | console commands |
+| [error-handling.md](error-handling.md) | errors, status codes, logging |
 
-## Am Core mitarbeiten
+## Work on the core
 
-| Seite | Inhalt |
+| Page | Content |
 |---|---|
-| [../ARCHITECTURE.md](../ARCHITECTURE.md) | verbindliche Architektur |
-| [../THREAT-MODEL.md](../THREAT-MODEL.md) | Bedrohungsmodell |
-| [git.md](git.md) | Repos, Submodule, Commits, Releases |
-| [studio-analyse.md](studio-analyse.md) | Arbeitsnotiz zum Funktionsumfang |
+| [../ARCHITECTURE.md](../ARCHITECTURE.md) | binding architecture |
+| [../THREAT-MODEL.md](../THREAT-MODEL.md) | threat model |
+| [git.md](git.md) | repositories, submodules, commits, releases |
+| [studio-analysis.md](studio-analysis.md) | working note on the range of functions |

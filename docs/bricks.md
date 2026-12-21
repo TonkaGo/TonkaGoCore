@@ -1,28 +1,23 @@
 # Bricks
 
-Ein **Brick** ist ein Inhaltsblock, den Redakteure in eine Seite einfügen: Bild,
-Galerie, Zitat, Anmeldeformular. Er besteht aus einem Ordner mit einer
-Beschreibung und einem Template. Go-Code ist nicht nötig.
+A **Brick** is a block of content that editors insert into a page: image, gallery, citation, registration form. It consists of a folder with a description and a template. Go code is not required.
 
-Diese Seite führt durch den eigenen Brick. Die vollständige Referenz mit allen
-Template-Werten, Brick-Actions und Formularen steht in
-[controllers.md](controllers.md#bricks).
+This page runs through your own Brick. The full reference with all template values, Brick actions and forms is in [controllers.md](controllers.md#bricks).
 
-## Aufbau
+## Structure
 
 ```
 bricks/                   # TONKAGO_BRICKS_DIR
   quote/
-    brick.json            # Beschreibung, Pflicht
-    render.html           # Template, Pflicht
-    quote.css             # optional
-    quote.js              # optional
+    brick.json            # Description, obligation
+    render.html           # Template, Mandatory
+    quote.css             # Optional
+    quote.js              # Optional
 ```
 
-Der Schlüssel (`key`) besteht aus Kleinbuchstaben, Ziffern, `-` und `_` und
-entspricht dem Ordnernamen.
+The key (`key`) consists of lowercase letters, digits, `-` and `_` and corresponds to the folder name.
 
-## Beispiel: Zitat
+## Example brick
 
 `brick.json`
 
@@ -73,75 +68,69 @@ entspricht dem Ordnernamen.
 .quote--center { text-align: center; }
 ```
 
-Mit `.Doc.Editable.…` ausgegebene Felder lassen sich direkt in der Vorschau
-bearbeiten. `.align` liest den gespeicherten Wert, ohne ihn bearbeitbar zu
-machen.
+Fields output with `.Doc.Editable.…` can be edited directly in the preview. `.align` reads the stored value without making it editable.
 
-> **Bildfelder heissen `asset_id`, Bildlisten `asset_ids`.** Nur an diesen Namen
-> erkennt der Core, dass eine Seite eine Datei verwendet, und gibt sie für
-> Besucher frei. Mit einem anderen Namen siehst du das Bild im Studio, Besucher
-> bekommen einen 404.
+> **Image fields are called `asset_id`, image lists `asset_ids`.** Only to this name
+> The core detects that a page is using a file and gives it to
+> Visitors free. With a different name you see the picture in the studio, visitors
+> Get a 404.
 
 ## Manifest
 
-| Feld | Bedeutung |
+| Field | Description |
 |---|---|
-| `key` | Schlüssel |
-| `label`, `description` | Texte in der Block-Auswahl, englisch |
-| `icon` | Name aus [Material Symbols](https://fonts.google.com/icons) |
-| `category` | `text`, `media`, `layout`, `navigation`, `form`, `commerce` oder eigene |
-| `fields` | Felder im Inhalt |
-| `settings` | Felder im Einstellungsdialog des Blocks |
-| `css`, `scripts` | Dateien neben `render.html`, laden nur, wenn der Brick auf der Seite steht |
-| `translations` | Texte in weiteren Sprachen |
+| `key` | Keys |
+| `label`, `description` | Texts in block selection, English |
+| `icon` | Icon name from [Material Symbols](https://fonts.google.com/icons) |
+| `category` | `text`, `media`, `layout`, `navigation`, `form`, `commerce` or own |
+| `fields` | Fields in content |
+| `settings` | Fields in the block settings dialog |
+| `css`, `scripts` | Files next to `render.html`, load only if the brick is on the page |
+| `translations` | Texts in other languages |
 
-Mindestens ein Feld oder eine Einstellung ist nötig.
+At least one field or setting is required.
 
-| Typ | Feld | Einstellung |
+| Type | Field | Recruitment |
 |---|---|---|
-| `input`, `textarea`, `wysiwyg`, `number`, `checkbox` | ja | – |
-| `select` | ja | ja |
-| `asset`, `relation`, `relations` | ja | – |
-| `assetlist`, `asset_folder` | ja | ja |
-| `thumbnail` (höchstens eine), `element` | – | ja |
+| `input`, `textarea`, `wysiwyg`, `number`, `checkbox` | Yes | – |
+| `select` | Yes | Yes |
+| `asset`, `relation`, `relations` | Yes | – |
+| `assetlist`, `asset_folder` | Yes | Yes |
+| `thumbnail` (maximum one), `element` | – | Yes |
 
-Optionen wie `allowed_asset_types`, `max_items` oder `toolbar`:
-[controllers.md](controllers.md#feldoptionen).
+Options such as `allowed_asset_types`, `max_items` or `toolbar`: [controllers.md](controllers.md#field-options).
 
-## Im Template platzieren
+## Placing a brick in a template
 
-Bricks stehen in einer **Area** der Seite:
+Bricks stand in a **area** of the site:
 
 ```html
 {{ .Doc.Editable.Area "content" }}
 
-{{/* nur bestimmte Bricks, höchstens drei */}}
+{{/* Allow up to three bricks of the listed types */}}
 {{ .Doc.Editable.Area "sidebar" (dict "allowed" (slice "quote" "button") "limit" 3) }}
 ```
 
-## Neu laden
+## Reloading
 
-Nach einer Änderung im Studio den **Cache leeren** oder:
+After a change in the studio, empty the **cache** or:
 
 ```bash
 tonkago extensions reload
 ```
 
-Erscheint der Brick nicht, steht der Grund im Log (`extension … skipped`).
-Häufig sind es ungültiges JSON, ein unbekannter Feldtyp oder ein Fehler im
-Template. Die übrigen Bricks laden trotzdem.
+If the brick does not appear, the reason is in log (`extension … skipped`), often it is an invalid JSON, an unknown field type or an error in the template.
 
-## Woher Bricks kommen
+## Brick sources
 
-1. **Bundles** bringen eigene mit, zum Beispiel `newsletter-signup`.
-2. Der **Projektordner** kommt danach. Ein Ordner mit demselben Schlüssel ersetzt
-   den Brick des Bundles. Ordner löschen, und der Brick des Bundles gilt wieder.
+1. **Bundles** bring their own, for example `newsletter-signup`.
+2. The **Project folder** comes after that. A folder with the same key replaces the brick of the bundle. Delete the folder, and the brick of the bundle is valid again.
 
-Fertige Bricks für den Start: [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks).
+Finished bricks for launch: [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks).
 
-## Mit Logik
+## Adding Go logic
 
-| Ziel | Weg |
+| Objective | Away |
 |---|---|
-| Daten laden, bevor der Brick rendert | [Brick-Action](controllers.md#brick-action-go-logik-vor-dem-template) |
-| Formular im Brick verarbeiten | [Brick-Controller](controllers.md#brick-controller-formular-im-brick) |
+| Load data before the brick renders | [Brick Action](controllers.md#brick-action-go-logic-before-the-template) |
+| Processing form in brick | [Brick-Controller](controllers.md#brick-controller-form-in-a-brick) |

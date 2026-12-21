@@ -1,90 +1,90 @@
-# Benutzer, Rollen und Rechte
+# Users, roles and rights
 
-Grundsatz: **Was nicht erlaubt ist, ist verboten.** Benutzer bekommen Rechte über
-Rollen. Wer mehrere Rollen hat, darf alles, was eine davon erlaubt.
-Administratoren dürfen alles.
+Principle: **what is not allowed is forbidden.** Users get rights through
+roles. A user with several roles may do everything that any of them allows.
+Administrators may do everything.
 
-## Zwei Arten von Rechten
+## Two kinds of rights
 
-### Arbeitsbereiche: was man an Inhalten darf
+### Workspaces: what a user may do with content
 
-Eine Rolle bekommt Rechte auf einen **Pfad** und alles darunter, getrennt für
-Dokumente, Assets und Objekte.
+A role gets rights on a **path** and everything below it, separately for
+documents, assets and objects. When a role has several matching paths, the
+longest one counts.
 
-| Recht | Erlaubt |
+| Right | Allows |
 |---|---|
-| Auflisten | Element im Baum sehen |
-| Ansehen | öffnen |
-| Erstellen | darunter neue anlegen |
-| Speichern | ändern, Versionen löschen |
-| Veröffentlichen | online stellen und zurückziehen |
-| Umbenennen | umbenennen und verschieben |
-| Löschen | in den Papierkorb legen |
+| List | see the element in the tree |
+| View | open it |
+| Create | create new elements below it |
+| Save | change it, delete versions |
+| Publish | put it online and take it offline |
+| Rename | rename and move it (moving also needs **Create** on the target folder) |
+| Delete | move it to the recycle bin |
 
-### Globale Rechte: welche Funktionen man nutzt
+### Global rights: which functions a user may use
 
-| Schlüssel | Erlaubt |
+| Key | Allows |
 |---|---|
-| `users.manage` | Benutzer und Rollen |
-| `classes.manage` | Klassen, Feldsammlungen |
-| `languages.manage` | Sprachen |
-| `assets.upload` | Dateien hochladen |
-| `settings.manage` | Systemeinstellungen, Routen, Weiterleitungen, Wartung |
-| `objects.admin_mode` | [gesperrte Objektfelder](class-fields.md) ändern |
-| `theme.files` | Templates, Layout, Theme-CSS/JS und Bricks bearbeiten |
-| `events.view` | Ereignis-Log ansehen (Sicherheitsereignisse sehen nur Admins) |
+| `users.manage` | users and roles |
+| `classes.manage` | classes, field collections |
+| `languages.manage` | languages |
+| `assets.upload` | upload files |
+| `settings.manage` | system settings, routes, redirects, maintenance |
+| `objects.admin_mode` | change [locked object fields](class-fields.md) |
+| `theme.files` | edit templates, layout, theme CSS/JS and bricks |
+| `events.view` | view the event log (only administrators see security events) |
 
-Bundles ergänzen eigene Rechte, zum Beispiel `newsletters.manage`, `seo.manage`
-oder `ai.content`. Sie erscheinen im Rollen-Editor in einer eigenen Gruppe.
+Bundles add their own rights, for example `newsletters.manage`, `seo.manage` or
+`ai.content`. The role editor shows them in a separate group.
 
-Zusätzlich kann eine Rolle festlegen, **welche Klassen** man anlegen darf. Ohne
-Angabe sind alle erlaubt.
+A role can also define **which classes** a user may create (**Allowed object
+classes**). Without an entry, all classes are allowed.
 
-## Beispiel: Redaktion für einen Bereich
+## Example: an editor for one section
 
-Eine Person soll News schreiben, aber nicht veröffentlichen:
+A person should write news but not publish them:
 
-| Bereich | Pfad | Rechte |
+| Workspace | Path | Rights |
 |---|---|---|
-| Dokumente | `/news` | Auflisten, Ansehen, Erstellen, Speichern |
-| Assets | `/news` | Auflisten, Ansehen, Erstellen |
-| Objekte | `/news` | Auflisten, Ansehen, Erstellen, Speichern |
+| Documents | `/news` | List, View, Create, Save |
+| Assets | `/news` | List, View, Create |
+| Objects | `/news` | List, View, Create, Save |
 
-Dazu das globale Recht **Assets hochladen** und als erlaubte Klasse `News`.
+Add the global right `assets.upload` and `News` as the allowed class.
 
-Für die Freigabe eine zweite Rolle mit **Veröffentlichen** auf denselben Pfaden
-anlegen. Den Stand der Abstimmung zeigt ein
-[Workflow](documents.md#workflows).
+For the approval, create a second role with **Publish** on the same paths. A
+[workflow](documents.md#workflows) shows the state of the review.
 
-## Benutzer anlegen
+## Create users
 
-Im Studio unter **Benutzer & Rechte** oder auf der Konsole:
+In the studio under **Users & rights**, or on the command line:
 
 ```bash
 export TONKAGO_USER_PASSWORD='…'
-tonkago user create anna anna@example.com "Anna Muster"          # normale Person
-tonkago user create root root@example.com "Admin" --admin        # Administrator
+tonkago user create anna anna@example.com "Anna Example"         # normal user
+tonkago user create root root@example.com "Admin" --admin        # administrator
 tonkago user reset-password anna
 ```
 
-**Passwörter** brauchen mindestens 12 Zeichen, ein Sonderzeichen und drei
-Zeichenarten. Häufige Passwörter, Tastaturmuster und der eigene Name werden
-abgelehnt.
+**Passwords** need at least 12 characters, a symbol and three character
+classes. Common passwords, keyboard patterns and the user's own name are
+rejected.
 
-## Anmeldung absichern
+## Secure the sign-in
 
-| Methode | Einrichten |
+| Method | Setup |
 |---|---|
-| Passkey (Fingerabdruck, Sicherheitsschlüssel) | jede Person im Profil; braucht eine echte Domain |
-| Code per E-Mail als zweiter Faktor | jede Person im Profil |
-| Firmenkonto (OpenID Connect) | `TONKAGO_OIDC_*`, siehe [deployment.md](deployment.md#authentication-oidc-passkeys-second-factor) |
-| Passwort ganz abschalten | `TONKAGO_PASSWORD_LOGIN_DISABLED=true` |
+| Passkey (fingerprint, security key) | each user in their profile; needs a real domain |
+| Code by e-mail as second factor | each user in their profile |
+| Company account (OpenID Connect) | `TONKAGO_OIDC_*`, see [deployment.md](deployment.md#authentication-oidc-passkeys-second-factor) |
+| Turn off password login | `TONKAGO_PASSWORD_LOGIN_DISABLED=true` |
 
-**Gerät verloren?** Ein Administrator setzt den zweiten Faktor unter
-**Benutzer → Person → 2FA zurücksetzen** zurück.
+**Lost device?** An administrator resets the second factor in the user
+administration: open the user, then **Reset 2FA**.
 
-## Rechte im eigenen Code
+## Rights in your own code
 
-Controller der Website laufen mit Systemrechten: Sie prüfen selbst, was ein
-Besucher darf. Bundle-Seiten im Studio prüfen mit `host.Can` bzw. den Rechten im
-Manifest, siehe [bundles.md](bundles.md#feine-rechte-eigene-rechte-gruppe).
+Controllers of the website run with system rights. They check themselves what a
+visitor may do. Bundle pages in the studio check with `host.Can` or with the
+rights in the manifest, see [bundles.md](bundles.md).

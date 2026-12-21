@@ -1,29 +1,21 @@
-# Bundle-Integration ins Studio (`tonkago.Integration`)
+# Integrating a bundle with Studio
 
-Anleitung für Bundle-Entwickler: Wie ein Bundle seine Funktionen
-deklarativ ins TonkaGo-Studio einhängt — **ohne Core- oder
-Studio-Änderung** und ohne eigenes Studio-JS zu schreiben. Alles
-bleibt im Bundle; der Host generiert das Studio-Modul aus der
-Deklaration. Mehrere Bundles registrieren über denselben Vertrag
-nebeneinander (z. B. Shop-Kundenaktionen, Newsletter-Versand,
-KI-Übersetzung). Grundlagen: [bundles.md](bundles.md),
-`ARCHITECTURE.md` §Erweiterbarkeit.
+Use `tonkago.Integration` to add tabs, menus, actions and widgets. The host generates a Studio module from the declaration. Multiple bundles can register independent contributions in the same installation. Start with the [bundle guide](bundles.md) for registration and host access.
 
-## Inhaltsverzeichnis
+## Table of contents
 
-1. [Überblick](#1-überblick)
-2. [Schnellstart](#2-schnellstart)
-3. [Die Deklaration `Integration`](#3-die-deklaration-integration)
-4. [Endpunkt-Vertrag](#4-endpunkt-vertrag)
-5. [Vollständiges Beispiel](#5-vollständiges-beispiel)
-6. [Sicherheit](#6-sicherheit)
-7. [Wann das native Studio-Modul nötig ist](#7-wann-das-native-studio-modul-nötig-ist)
-8. [Checkliste für Bundle-Autoren](#8-checkliste-für-bundle-autoren)
+1. [Overview](#1-overview)
+2. [Quick start](#2-quick-start)
+3. [The `Integration` declaration](#3-the-integration-declaration)
+4. [Endpoint contract](#4-endpoint-contract)
+5. [Complete example](#5-complete-example)
+6. [Security](#6-security)
+7. [When to use a native Studio module](#7-when-to-use-a-native-studio-module)
+8. [Checklist for bundle authors](#8-checklist-for-bundle-authors)
 
-## 1. Überblick
+## 1. Overview
 
-Ein Bundle implementiert das optionale Interface
-`tonkago.IntegrationProvider`:
+A bundle implements the optional interface `tonkago.IntegrationProvider`:
 
 ```go
 type IntegrationProvider interface {
@@ -31,94 +23,52 @@ type IntegrationProvider interface {
 }
 ```
 
-Beim Start validiert der Host die Deklaration
-(`Integration.Validate`, siehe Abschnitt 6) und serviert daraus
-unter `/admin/plugins/<key>/integration-module.js` das generierte
-Studio-Modul — hinter der Plugin-Guard (Session, Passwort-Stempel,
-CSRF für schreibende Methoden, Manifest-Permissions,
-`frame-ancestors 'self'`). Das Studio lädt es wie jedes
-Bundle-Modul und zeigt die registrierten Einträge an den
-Andockpunkten:
+At startup, the host calls `Integration.Validate` and generates a module at `/admin/plugins/<key>/integration-module.js`. The plugin guard checks the session, password stamp and manifest permissions. Write requests require CSRF validation. Studio loads the generated module and registers its contributions in the following areas.
 
-| Bereich | Wo im Studio |
+| Area | Where in the Studio |
 |---|---|
-| `Tabs` | Eigene Arbeits-Tabs (Iframe der Bundle-Seite) |
-| `Nav` | Navigation unter „Erweiterungen", optional Icon-Rail |
-| `ContextMenus` | Rechtsklick-Menüs der Dokument-/Objekt-/Asset-Bäume |
-| `EditorActions` | Fussleisten-Buttons im Dokument-/Objekt-Editor („Mehr"-Bereich) |
-| `WysiwygActions` | Buttons in der Rich-Text-Leiste (Objekt- und Dokument-Editor) |
-| `FieldWidgets` | Editor-Widget für einen eigenen Feldtyp |
-| `DocumentPanels` | Prompt-Panel in der rechten Seitenleiste des Seiteneditors (z. B. „Seitenbau mit KI“) |
-| `ImageTools` | Werkzeug in der Leiste des Bild-Editors (Assets → Bearbeiten), z. B. „KI“-Bildbearbeitung |
+| `Tabs` | Workspace tabs that embed bundle pages in iframes |
+| `Nav` | Navigation under "Extensions", optional icon-rail |
+| `ContextMenus` | Right-click menus of document/object/asset trees |
+| `EditorActions` | Footer buttons in the document/object editor (“More” area) |
+| `WysiwygActions` | Buttons in the rich text bar (object and document editor) |
+| `FieldWidgets` | Editor widget for its own field type |
+| `DocumentPanels` | Prompt panel in the right sidebar of the page editor (e.g. “AI page builder”) |
+| `ImageTools` | Tool in the bar of the image editor (assets → edit), e.g. “AI” image editing |
 
-**DocumentPanels:** Das Studio zeigt das Panel als eigenen Abschnitt in der Seitenleiste von Seiten
-und Snippets (Verlauf, Bereichsauswahl, Eingabefeld). Vor jedem Lauf legt der Editor seinen aktuellen Stand im
-privaten Entwurf des Benutzers ab, ohne eine Version anzulegen. Danach sendet er pro Bereich `POST <ActionEndpoint>` mit
-`{id, prompt, area, language, run, areas: [{name, allowed, limit}], bricks: [{key, label, description, fields}], history}`.
-`fields` enthält auch die Asset-Listen aus den Brick-Einstellungen (`type: "assetlist"`); `asset_types` nennt
-bei Asset-Feldern die erlaubten Asset-Typen.
-`run` ist für alle Bereiche eines Auftrags gleich.
-Antwort: `{message, changed}`. Bei `changed: true` übernimmt der Editor den Bereich aus dem Entwurf als
-ungespeicherte Änderung. Das Bundle liest und schreibt dafür über `bundle.DocumentDraftHost`
-(`DraftEditables`, `SaveDraftEditables`: mit Rechten und Sanitizing wie ein Studio-Speichern), nie direkt in
-Core-Tabellen oder Dateien. Eine Version entsteht erst, wenn der Benutzer speichert oder veröffentlicht.
-„Letzten Auftrag rückgängig“ im Panel stellt den Editor-Stand von vor dem Auftrag wieder her.
+**Document panels** appear in the sidebar for pages and snippets. Before a run, Studio saves the current editor state as a private draft without creating a version. For each selected area it sends `POST <ActionEndpoint>` with `{id, prompt, area, language, run, areas: [{name, allowed, limit}], bricks: [{key, label, description, fields}], history}`. All areas in one request share a run ID. Fields include asset lists (`type: "assetlist"`) and the permitted `asset_types`.
 
-Mit `HistoryEndpoint` bleibt der Verlauf erhalten: Beim Öffnen lädt das Panel
-`GET <HistoryEndpoint>?id=<Dokument>` mit der Antwort `{messages: [{role, text, user, at, proposal}]}`,
-älteste zuerst (`role`: `user`, `assistant` oder `error`). Das Bundle schreibt den Verlauf selbst und
-prüft dabei das Ansehen-Recht der Seite.
+Read and update the draft through `bundle.DocumentDraftHost` (`DraftEditables` and `SaveDraftEditables`). Return `{message, changed}`. If `changed` is true, Studio imports the area as an unsaved edit. The editor can undo the last run before saving or publishing a version.
 
-**ImageTools:** Das Studio zeigt das Werkzeug als Knopf neben Drehen und Spiegeln.
+Set `HistoryEndpoint` to persist panel history. When the panel opens, it calls `GET <HistoryEndpoint>?id=<document>`. Return `{messages: [{role, text, user, at, proposal}]}` in chronological order. Use `user`, `assistant` or `error` for `role`. The bundle stores the history and checks the caller's permission to view the document.
 
-1. Ein Klick öffnet über dem Bild eine Prompt-Leiste mit den Schnellaktionen (`Presets`, Schlüssel und
-   Label; den Prompt kennt nur das Bundle) und einem Pinsel. Mit dem Pinsel markiert man direkt auf dem
-   Bild den Bereich.
-2. „Vorschau erzeugen“ sendet `POST <ActionEndpoint>` mit
-   `{action:"generate", asset_id, prompt, preset, mask, token}`.
-   - `mask` ist ein PNG als Data-URL, bemalte Pixel sind deckend.
-   - `token` setzt eine vorhandene Vorschau fort.
-   Antwort: `{token, preview_url, width, height, message}`.
-3. Die Vorschau ersetzt das Bild im selben Canvas. Das generierte Modul lädt `preview_url` nur aus dem
-   Plugin-Pfad des Bundles.
-4. `{action:"apply", asset_id, token}` speichert die Vorschau als neue Version,
-   `{action:"discard", asset_id, token}` verwirft sie.
+**ImageTools:** The studio shows the tool as a button next to turning and mirroring.
 
-Lesen und Speichern laufen über `bundle.ImageAssetHost` (siehe `docs/bundles.md`). `Permission` blendet
-das Werkzeug für Benutzer ohne dieses Recht aus.
+1. A click opens a prompt bar above the image with the quick actions (`Presets`, key and label; the prompt is known only by the bundle) and a brush.
+2. “Create Preview” sends `POST <ActionEndpoint>` with `{action:"generate", asset_id, prompt, preset, mask, token}`.
+   - `mask` is a PNG as data URL, painted pixels are opaque.
+   - `token` continues with an existing preview. `{token, preview_url, width, height, message}`.
+3. The preview replaces the image in the same canvas, and the generated module only loads `preview_url` from the plugin path of the bundle.
+4. `{action:"apply", asset_id, token}` saves the preview as a new version, `{action:"discard", asset_id, token}` discards it.
 
-`Mode: "page"` sendet einen Auftrag für die ganze Seite (ohne Bereichsschleife und ohne Speichern
-vorher). Die Antwort darf einen Vorschlag enthalten:
-`{message, changed, proposal: {id, status, blocked, review: {ok, findings}, files: [{path, change, added, removed, diff}]}}`.
-Das Studio zeigt die Dateien mit Diff, das Prüfergebnis und die Knöpfe Übernehmen/Verwerfen,
-nach dem Übernehmen „Rückgängig“. Diese Knöpfe senden `{id, action: "apply"|"discard"|"undo", proposal}`
-an denselben Endpoint. `Permission` blendet das Panel für Benutzer ohne dieses globale Recht aus
-(der Endpoint prüft selbst). Beispiel: „Theme & Bricks mit KI“ im KI-Bundle, das über
-`bundle.ProjectFilesHost` nur Theme-Dateien schreibt (siehe docs/bundles.md).
-Eine Datei mit `download: true` und `content` wird nicht geschrieben; das Studio zeigt dafür
-einen Download-Knopf (z. B. Go-Controller, die ein Entwickler einbaut). Enthält ein Vorschlag nur
-solche Dateien, fehlt der Knopf Übernehmen.
+Reading and saving runs over `bundle.ImageAssetHost` (see `docs/bundles.md`). `Permission` hides the tool for users without this right.
 
-**Gruppen:** Panels mit gleichem `Group` erscheinen als ein Abschnitt (`GroupLabel`, `GroupIcon`)
-mit Umschalter; `Label` benennt dann den Modus. Jedes Panel bleibt mit eigenem Verlauf montiert.
-Sieht ein Benutzer nur ein Panel der Gruppe, entfällt der Umschalter. Beispiel: „KI-Assistent“ mit
-den Modi „Inhalte“ und „Design & Code“ im KI-Bundle.
+`Mode: "page"` sends an order for the whole page (without a range loop and without saving before). The answer may contain a suggestion: `{message, changed, proposal: {id, status, blocked, review: {ok, findings}, files: [{path, change, added, removed, diff}]}}`. The studio shows the files with diff, the check result and the Take/Down buttons, after the Take undo. These buttons send `{id, action: "apply"|"discard"|"undo", proposal}` to the same endpoint. `Permission` hides the panel for users without this global right (the endpoint checks itself). Example: "Theme & Bricks with AI" in the AI bundle, which writes only theme files via `bundle.ProjectFilesHost` (see docs/bundles.md). A file with `download: true` and `content` is not written; the studio displays a download button (e.g. Go controller built in by a developer).
+Such files, missing the Take button.
 
-Wer volles Custom-React braucht (eigene Formulare, Diagramme),
-liefert zusätzlich ein handgeschriebenes natives Studio-Modul
-(`BundleManifest.StudioModule`, SDK `registerTab` usw.) — ein
-deklarierter `StudioModule`-Pfad gewinnt immer; die generierte
-Deklaration füllt nur Lücken (Abschnitt 7).
+**Groups:** Panels with the same `Group` appear as a section (`GroupLabel`, `GroupIcon`) with switch; `Label` then names the mode. Each panel remains mounted with its own history. If a user sees only one panel of the group, the switch is omitted.
 
-## 2. Schnellstart
+If you need a full Custom-React (own forms, diagrams), you also have a handwritten native Studio module (`BundleManifest.StudioModule`, SDK `registerTab`, etc.) — a declared `StudioModule` path always wins; the generated declaration only fills gaps (section 7).
 
-**Schritt 1 — Deklarieren** (in eurem Bundle-Paket):
+## 2. Quick start
+
+**Step 1 — Declare** (in your bundle package):
 
 ```go
 func (b *Bundle) Integration() tonkago.Integration {
     return tonkago.Integration{
         ContextMenus: []tonkago.ElementActionSpec{{
-            Key: "translate-page", Label: "Seite übersetzen",
+            Key: "translate-page", Label: "Translate page",
             Icon: "translate",
             OnlyKinds: []string{tonkago.IntegrationKindDocument},
             ActionEndpoint: "/actions/translate-page",
@@ -127,18 +77,15 @@ func (b *Bundle) Integration() tonkago.Integration {
 }
 ```
 
-**Schritt 2 — Endpunkt im Admin-Handler** (voller Pfad, siehe
-„Routing" in [bundles.md](bundles.md)):
+**Step 2 — Endpoint in the admin handler** (full path, see routing in [bundles.md](bundles.md)):
 
 ```go
 mux.HandleFunc("POST /admin/plugins/<key>/actions/translate-page", b.translatePage)
 ```
 
-**Schritt 3 — Binary bauen, Studio neu laden.** Der Eintrag erscheint
-im Rechtsklick-Menü der Dokumente; ein Klick POSTet an euren
-Endpunkt.
+**Step 3 — Build Binary, Reload Studio.** The entry appears in the right-click menu of the documents; one click POSTet to your endpoint.
 
-## 3. Die Deklaration `Integration`
+## 3. The `Integration` declaration
 
 ```go
 type Integration struct {
@@ -155,112 +102,71 @@ type Integration struct {
 
 ### 3.1 Tabs
 
-`TabSpec{Kind, Title, Route, Icon}` — `Kind` ist der eindeutige
-Registry-Schlüssel (nur Bezeichnerzeichen), `Route` ein relativer
-Pfad unter eurem Plugin-Prefix (z. B. `"/translate"`). Der Tab rendert
-eure Admin-Seite als Iframe in der Studio-Oberfläche.
+`TabSpec{Kind, Title, Route, Icon}` — `Kind` is the unique registry key (identifier only), `Route` is a relative path under your plugin prefix (e.g. `"/translate"`), rendering your admin page as an iframe in the Studio interface.
 
 ### 3.2 Navigation
 
-`NavSpec{Key, Label, Icon, Module, Route, Parent, Sidebar}`.
-`Module` verweist auf einen Tab-`Kind` und öffnet ihn. `Route`
-(ohne `Module`) zeigt auf eine Bundle-Seite. `Parent` gruppiert
-(üblich `"extensions"`), `Sidebar: true` zeigt zusätzlich einen
-Button in der linken Icon-Rail.
+`NavSpec{Key, Label, Icon, Module, Route, Parent, Sidebar}`. `Module` It refers to a tab-`Kind` And open it up. `Route` (without) `Module`) points to a bundle page. `Parent` Grouped (usually) `"extensions"`), `Sidebar: true` shows an additional button in the left icon rail.
 
-### 3.3 Kontextmenüs & Editor-Aktionen
+### 3.3 Context menus & editor actions
 
-`ElementActionSpec{Key, Label, Icon, Kind, OnlyKinds,
-ActionEndpoint}`. `OnlyKinds` schränkt auf `"document"`, `"object"`
-und/oder `"asset"` ein (`tonkago.IntegrationKindDocument` usw.);
-leer = alle passenden Andockpunkte. Schlüssel müssen pro Bundle
-eindeutig sein. Dieselbe Aktion darf in beiden Listen stehen (z. B.
-Kontextmenü *und* Editor-Button) — dann dedupliziert der Host
-nicht, beide Einträge führen zum selben Endpunkt.
+`ElementActionSpec{Key, Label, Icon, Kind, OnlyKinds, ActionEndpoint}`. `OnlyKinds` restricts to `"document"`, `"object"` and/or `"asset"` (`tonkago.IntegrationKindDocument`, etc.); blank = all matching docking points. Keys must be unique per bundle. The same action may appear in both lists (e.g. context menu *and * editor button) — then the host does not deduplicate, both entries lead to the same endpoint.
 
-### 3.4 WYSIWYG-Aktionen
+### 3.4 WYSIWYG actions
 
-`WysiwygActionSpec{Key, Label, Icon, ActionEndpoint}` — Buttons in
-der gemeinsamen Rich-Text-Leiste. Siehe Vertrag in Abschnitt 4.3.
+`WysiwygActionSpec{Key, Label, Icon, ActionEndpoint}` — Shared rich text buttons, see contract in section 4.3.
 
-### 3.5 Feld-Widgets
+### 3.5 Field widgets
 
-`FieldWidgetSpec{FieldType, Widget}` wählt für einen Feldtyp ein
-deklaratives Widget: `select` (Optionen aus der Felddefinition),
-`text`, `textarea`, `checkbox`, `number`. Nur diese geschlossene
-Menge ist erlaubt. Für eigene Feldtypen kombiniert mit
-`FieldTypeProvider` deklarieren; reiche Custom-Widgets bleiben dem
-nativen Modul vorbehalten.
+`FieldWidgetSpec{FieldType, Widget}` selects a declarative widget for a field type: `select` (options from the field definition), `text`, `textarea`, `checkbox`, `number`; only this closed set is allowed; declare for own field types combined with `FieldTypeProvider`; rich custom widgets are reserved for the native module.
 
-## 4. Endpunkt-Vertrag
+## 4. Endpoint contract
 
-Alle Aktionen laufen als **POST** an
-`/admin/plugins/<key><ActionEndpoint>` — **same-origin**, mit
-Session-Cookie und `X-CSRF-Token` (das generierte Modul holt das
-Token von `/auth/me`). Die Plugin-Guard prüft vor jedem Aufruf
-Session, Passwort-Stempel (Passwortwechsel entwertet alte
-Sessions), CSRF im Constant-Time-Vergleich und die
-Manifest-Permissions. Ihr baut **keine** eigene Auth.
+All actions run as **POST** requests to `/admin/plugins/<key><ActionEndpoint>` — **same-origin** with session cookie and `X-CSRF-Token` (the generated module fetches the token from) `/auth/me`The plugin guard checks session before each call, password stamp (password change cancels old sessions), CSRF In the constant-time comparison and the manifest permissions. **None** My own Auth.
 
-### 4.1 Kontextmenü / Editor-Aktion
+### 4.1 Context menu / editor action
 
-Anfrage (JSON):
+Question (JSON):
 
 ```json
 { "kind": "document", "id": 239, "key": "ca-token", "path": "/login/ca-token", "type": "page" }
 ```
 
-Antwort (JSON, optional):
+Answer (JSON, optional):
 
 ```json
-{ "message": "Seite ins Englische übersetzt." }
+{ "message": "Page translated into English." }
 ```
 
-- `message` wird als Toast gezeigt — **reiner Text**, auf 300
-  Zeichen gekürzt, HTML-Zeichen werden entfernt. Nie HTML liefern.
-- Fehler: HTTP-Status ≥ 400 mit `{ "message": "…" }` oder
-  `{ "error": "…" }` → Fehler-Toast.
-- Body-Limit der Plugin-Pipeline gilt; grosse Nutzlasten gehören
-  hinter einen eigenen Prozess-Endpunkt mit Streaming.
+- `message` is shown as a toast — **pure text**, shortened to 300 characters, HTML characters removed.
+- Error: HTTP status ≥ 400 with `{ "message": "…" }` or `{ "error": "…" }` → Error toast.
+- Body limit of the plugin pipeline applies; large payloads belong behind its own process endpoint with streaming.
 
-### 4.2 Rechte im Bundle prüfen
+### 4.2 Check rights in the bundle
 
-Der eingeloggte Studio-Benutzer steht hinter dem Endpunkt; prüft
-zusätzlich mit `bundle.Host.Can(ctx, access, kind, path, right)`
-(`"view"`, `"save"`, `"publish"` …), bevor ihr lesend/schreibend
-eingreift. Das generierte Modul kennt eure Permissions nicht —
-die Durchsetzung bleibt Server-Aufgabe (eures Handlers bzw. des
-Host-API-Scope).
+The logged-in Studio user is behind the endpoint; additionally check with `bundle.Host.Can(ctx, access, kind, path, right)` (`"view"`, `"save"`, `"publish"` ...) before you intervene in read/write. The generated module does not know your permissions — enforcement remains a server task (your handler or host API scope).
 
-### 4.3 WYSIWYG-Aktion
+### 4.3 WYSIWYG action
 
-Anfrage:
+Question:
 
 ```json
 { "text": "<gesamter Feld-HTML>", "selection": "<markierter HTML-Ausschnitt>", "field": "beschreibung" }
 ```
 
-Antwort:
+Answer:
 
 ```json
-{ "text": "<Ersatz-HTML für die Markierung>" }
+{ "text": "<Replacement HTML for the selection>" }
 ```
 
-- Die Rückgabe läuft vor dem Einfügen durch den serverseitigen
-  Allowlist-Sanitizer (`tonkago.SanitizeIntegrationHTML`):
-  Tags/Attribute einer Rich-Text-Leiste bleiben, Skripte,
-  Event-Handler (`onclick` …) und unsichere URL-Schemata
-  (`javascript:`, `data:`) werden entfernt — auch wenn euer Bundle
-  sie liefert.
-- Maximal 200'000 Zeichen; darüber bleibt der Text unverändert und
-  das Studio zeigt eine Fehlernotiz.
-- Liefert bewusst **keine** Skripte, iframes oder Inline-Styles mit
-  URLs.
+- The return runs before being pasted by the server-side allowlist sanitizer (`tonkago.SanitizeIntegrationHTML`): tags/attributes of a rich text bar remain, scripts, event handlers (`onclick` ...) and insecure URL schemes (`javascript:`, `data:`) are removed — even if your bundle delivers them.
+- A maximum of 200,000 characters; above that, the text remains unchanged and the studio shows an error note.
+- Delivered consciously **None** Scripts, iframes or inline styles with URLs.
 
-## 5. Vollständiges Beispiel
+## 5. Complete example
 
-Ein Bundle „KI-Helfer" mit vier Tabs, Kontextmenüs, Editor- und
-WYSIWYG-Aktionen:
+An AI Helper bundle with four tabs, context menus, editor and WYSIWYG actions:
 
 ```go
 package kihelfer
@@ -283,33 +189,33 @@ func (b *Bundle) Manifest() tonkago.BundleManifest {
     return tonkago.BundleManifest{
         Key: "ki", Name: "KI-Helfer", Version: "1.0.0",
         Permissions: []string{"ki.manage"},
-        // kein StudioModule: die Deklaration unten generiert ihn
+        // no StudioModules: the declaration below generates it
     }
 }
 
 func (b *Bundle) Integration() tonkago.Integration {
     return tonkago.Integration{
         Tabs: []tonkago.TabSpec{
-            {Kind: "ki-translate", Title: "Übersetzung", Route: "/translate", Icon: "translate"},
-            {Kind: "ki-check", Title: "Website-Prüfung", Route: "/check", Icon: "fact_check"},
+            {Kind: "ki-translate", Title: "Translation", Route: "/translate", Icon: "translate"},
+            {Kind: "ki-check", Title: "Website check", Route: "/check", Icon: "fact_check"},
         },
         Nav: []tonkago.NavSpec{
-            {Key: "ki-translate", Label: "KI-Übersetzung", Icon: "translate", Module: "ki-translate", Parent: "extensions", Sidebar: true},
-            {Key: "ki-check", Label: "KI-Prüfung", Icon: "fact_check", Module: "ki-check", Parent: "extensions"},
+            {Key: "ki-translate", Label: "AI translation", Icon: "translate", Module: "ki-translate", Parent: "extensions", Sidebar: true},
+            {Key: "ki-check", Label: "AI check", Icon: "fact_check", Module: "ki-check", Parent: "extensions"},
         },
         ContextMenus: []tonkago.ElementActionSpec{
-            {Key: "translate-page", Label: "Seite mit KI übersetzen", Icon: "translate",
+            {Key: "translate-page", Label: "Translate page with AI", Icon: "translate",
                 OnlyKinds: []string{tonkago.IntegrationKindDocument}, ActionEndpoint: "/actions/translate-page"},
-            {Key: "check-page", Label: "Seite mit KI prüfen", Icon: "fact_check",
+            {Key: "check-page", Label: "Check page with AI", Icon: "fact_check",
                 OnlyKinds: []string{tonkago.IntegrationKindDocument}, ActionEndpoint: "/actions/check-page"},
         },
         EditorActions: []tonkago.ElementActionSpec{
-            {Key: "translate-page", Label: "Seite mit KI übersetzen", Icon: "translate",
+            {Key: "translate-page", Label: "Translate page with AI", Icon: "translate",
                 OnlyKinds: []string{tonkago.IntegrationKindDocument}, ActionEndpoint: "/actions/translate-page"},
         },
         WysiwygActions: []tonkago.WysiwygActionSpec{
-            {Key: "rewrite", Label: "Umschreiben", Icon: "auto_awesome", ActionEndpoint: "/actions/rewrite"},
-            {Key: "correct", Label: "Korrigieren", Icon: "spellcheck", ActionEndpoint: "/actions/correct"},
+            {Key: "rewrite", Label: "Rewrite", Icon: "auto_awesome", ActionEndpoint: "/actions/rewrite"},
+            {Key: "correct", Label: "Correct", Icon: "spellcheck", ActionEndpoint: "/actions/correct"},
         },
     }
 }
@@ -339,30 +245,30 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
     _ = json.NewEncoder(w).Encode(payload)
 }
 
-// translatePage nutzt die Host-API (rechte-gescoped) und euren
-// eigenen Übersetzungsservice.
+// translatePage uses the host API (right-scoped) and your
+// Our own translation service.
 func (b *Bundle) translatePage(w http.ResponseWriter, r *http.Request) {
     var req elementRequest
     if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID <= 0 {
-        writeJSON(w, http.StatusBadRequest, map[string]any{"message": "Ungültige Anfrage."})
+        writeJSON(w, http.StatusBadRequest, map[string]any{"message": "Invalid request."})
         return
     }
-    // Der Host hat Session + CSRF + Manifest-Permissions vor diesem
-    // Handler bereits geprüft. Für feinere Rechte baut ihr den
-    // Access aus dem Benutzerkontext eures Bundles (nie aus
-    // Client-Input) und prüft ihn vor dem Schreiben:
-    access := b.accessOf(r) // eure Session-Identität -> bundle.Access
+    // The host has session + CSRF + manifest permissions before this
+    // For finer rights you build the
+    // Access from the user context of your bundle (never off)
+    // Client input) and checks it before writing:
+    access := b.accessOf(r) // your session identity -> bundle.Access
     if ok, _ := b.host.Can(r.Context(), access, bundle.KindDocument, req.Path, bundle.RightSave); !ok {
-        writeJSON(w, http.StatusForbidden, map[string]any{"message": "Kein Recht zum Speichern."})
+        writeJSON(w, http.StatusForbidden, map[string]any{"message": "You do not have permission to save."})
         return
     }
-    // ... hier eure Logik (z. B. übersetzen, Entwurf schreiben) ...
-    writeJSON(w, http.StatusOK, map[string]any{"message": "Seite übersetzt."})
+    // ... here your logic (e.g. translating, writing draft) ...
+    writeJSON(w, http.StatusOK, map[string]any{"message": "Page translated."})
 }
 
 func (b *Bundle) checkPage(w http.ResponseWriter, r *http.Request) {
-    // Prüflogik, Ergebnis als message zurückgeben.
-    writeJSON(w, http.StatusOK, map[string]any{"message": "Prüfung abgeschlossen: keine Fehler."})
+    // Test logic, return the result as a message.
+    writeJSON(w, http.StatusOK, map[string]any{"message": "Check complete. No errors found."})
 }
 
 func (b *Bundle) rewriteText(w http.ResponseWriter, r *http.Request) {
@@ -372,123 +278,73 @@ func (b *Bundle) rewriteText(w http.ResponseWriter, r *http.Request) {
         Field     string `json:"field"`
     }
     if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-        writeJSON(w, http.StatusBadRequest, map[string]any{"message": "Ungültige Anfrage."})
+        writeJSON(w, http.StatusBadRequest, map[string]any{"message": "Invalid request."})
         return
     }
-    // Eure Texttransformation auf req.Selection anwenden und als
-    // HTML zurückgeben (wird serverseitig sanitisiert).
+    // Apply your text transformation to req.Selection and as
+    // Return HTML (will be sanitized on the server side).
     writeJSON(w, http.StatusOK, map[string]any{"text": req.Selection})
 }
 ```
 
-## 6. Sicherheit
+## 6. Security
 
-Die Schnittstelle ist so gebaut, dass ein Bundle das Studio und
-seine Daten nicht missbrauchen kann — auch nicht versehentlich:
+The interface is built in such a way that a bundle cannot misuse the studio and its data – even accidentally:
 
-### 6.1 Bestehende Plugin-Guard (gilt für jeden Endpunkt)
+### 6.1 Existing plugin guard (applies to each endpoint)
 
-- **Session + Passwort-Stempel:** Nur eingeloggte Benutzer;
-  Passwortwechsel entwertet alte Sessions sofort.
-- **CSRF:** Jede schreibende Methode verlangt `X-CSRF-Token`
-  (Constant-Time-Vergleich). Das generierte Modul schickt es
-  automatisch mit.
-- **Manifest-Permissions:** Jeder deklarierte globale Schlüssel
-  (z. B. `"ki.manage"`) muss dem Benutzer via Rolle gewährt sein —
-  im Studio *und* an der Route. Ohne Eintrag: jeder eingeloggte
-  Benutzer.
-- **`frame-ancestors 'self'`** auf Plugin-Seiten: keine
-  Einbettung in fremde Seiten.
+- **Session + Password Stamp:** Only logged-in users; Password change immediately cancels old sessions.
+- **CSRF:** Every writing method requires `X-CSRF-Token` (constant-time comparison) and the generated module automatically sends it along.
+- **Manifesto Permissions:** Every declared global key (e.g. `"ki.manage"`) must be granted to the user via role — in the studio *and* on the route.
+- **`frame-ancestors 'self'`** on plugin pages: no embedding in foreign pages.
 
-### 6.2 Validierung der Deklaration (`Integration.Validate`)
+### 6.2 Validation of the declaration (`Integration.Validate`)
 
-Der Host validiert beim Start und verweigert den Start bei
-Verstössen (kein stilles Ignorieren):
+The host validates on launch and refuses to start on breaches (no silent ignoring):
 
-- **Schlüssel** (`Kind`, `Key`, `Module`, `FieldType`): nur
-  `[A-Za-z0-9._-]{1,64}`, pro Bundle eindeutig.
-- **Endpunkte & Routen:** nur same-origin relative Pfade mit
-  Leading `/`, keine Schemata (`https://`, `javascript:`), kein
-  `//host`, kein Fragment (`#`), kein Backslash, kein `..`,
-  keine Steuerzeichen, max. 256 Zeichen. Ein Bundle kann das
-  Studio damit **nicht** auf fremde Hosts umleiten (kein
-  Cookie-/Session-Abfluss an Dritte).
-- **Labels:** begrenzter Klartext (UTF-8, ≤ 120 Zeichen, keine
-  Steuerzeichen). Das Studio rendert sie als Text, nie als HTML.
-- **Element-Kinds:** nur `document/object/asset`.
-- **Feld-Widgets:** geschlossene Menge
-  (`select/text/textarea/checkbox/number`).
+- **Keys** (`Kind`, `Key`, `Module`, `FieldType`): only `[A-Za-z0-9._-]{1,64}`, unique per bundle.
+- **Endpoints & Routes:** only same-origin relative paths with leading `/`, no schemes (`https://`, `javascript:`), not `//host`, no fragment (`#`)No backslash, no `..`, no control characters, max. 256 characters. **not** Redirect to third-party hosts (no cookie/session drain to third parties).
+- **Labels:** limited plain text (UTF-8, ≤ 120 characters, no control characters). The studio renders them as text, never as HTML.
+- **Element Kids:** only `document/object/asset`.
+- **Field widgets:** Closed set (`select/text/textarea/checkbox/number`).
 
-### 6.3 Generierter Client-Code
+### 6.3 Generated client code
 
-- Der Bundle-Key wird als Bezeichner validiert; der Payload wird
-  JSON-kodiert mit HTML-Escaping (`<`, `>`, `&`, U+2028/29) —
-  kein Ausbruch aus dem Script-Kontext (`</script>`-Injektionen
-  sind unmöglich).
-- Toast-Texte aus Bundle-Antworten werden auf 300 Zeichen gekürzt
-  und von HTML-Zeichen bereinigt — sie werden als Text angezeigt.
-- Fetches sind **POST same-origin** an
-  `/admin/plugins/<key><endpoint>`; ein deklarierter Endpunkt
-  kann die Studio-Origin nicht verlassen.
+- The bundle key is validated as an identifier; the payload is JSON-encoded with HTML escaping (`<`, `>`, `&`, U+2028/29) — no breakout from the script context (`</script>` injections are impossible).
+- Toast texts from bundle responses are shortened to 300 characters and cleared of HTML characters — they are displayed as text.
+- Fetches are **POST same-origin** at `/admin/plugins/<key><endpoint>`; a declared endpoint cannot leave the studio original.
 
-### 6.4 WYSIWYG-Rückgaben
+### 6.4 WYSIWYG returns
 
-Serverseitiger Allowlist-Sanitizer (`htmlsan`):
-nur Rich-Text-Tags/Attribute, URLs nur (`http/https/mailto`,
-relativ, Fragmente). Bundle-Antworten sind damit auch bei
-kompromittiertem KI-Output sicher; beim Speichern wird ohnehin
-erneut sanitisiert.
+Server-side allowlist sanitizer (`htmlsan`): only rich text tags/attributes, URLs only (`http/https/mailto`, relative, fragments). Bundle responses are therefore secure even with compromised AI output; re-sanitization is carried out anyway during storage.
 
-### 6.5 Was Bundles grundsätzlich nicht dürfen
+### 6.5 What bundles must not do
 
-- Keine Core-Interna importieren (`internal/store`,
-  `internal/service`, `internal/admin`); ausschliesslich
-  `bundle.Host` (rechte-gescoped, validierte Schreibpfade).
-- Keine eigene Auth (Login-Methoden sind Kernverantwortung);
-  Identität kommt aus der Host-Session, Rechte via
-  `bundle.Host.Can`.
-- Keine Secrets im Code (API-Keys nur per Env oder verschlüsselter
-  Provider-Konfiguration des Bundles).
-- Keine fremden Redirects/Origins aus deklarierten Pfaden;
-  keine HTML-Ausgabe aus Aktions-Antworten (nur `message`/`text`
-  nach Vertrag).
+- Do not import core internals (`internal/store`, `internal/service`, `internal/admin`); only `bundle.Host` (right-scoped, validated writing paths).
+- No own authenticity (login methods are core responsibility); identity comes from the host session, rights via `bundle.Host.Can`.
+- No secrets in the code (API keys only via Env or encrypted provider configuration of the bundle).
+- No foreign redirects/origins from declared paths; no HTML output from action responses (only `message`/`text` according to contract).
 
-### 6.6 Studio-Loader
+### 6.6 Studio loader
 
-Das Studio importiert Bundle-Module nur, wenn der deklarierte
-Pfad die Validierung besteht (same-origin im Plugin-Prefix). Ein
-fehlerhaftes Modul wird übersprungen und protokolliert — es kann
-das Studio nicht blockieren.
+The Studio imports bundle modules only if the declared path passes validation (same-origin in the plugin prefix). A faulty module is skipped and logged — it cannot block the Studio.
 
-## 7. Wann das native Studio-Modul nötig ist
+## 7. When to use a native Studio module
 
-Die Deklaration deckt die Standardfälle ab. Ein eigenes
-Modul-JS (`BundleManifest.StudioModule`) ist sinnvoll, wenn ihr
+The declaration covers the standard cases. A separate module JS (`BundleManifest.StudioModule`) is useful if you
 
-- eigene, komplexe Oberflächen im Studio ohne Iframe baut
-  (Formulare, Karten, Editoren mit `sdk.h`/`sdk.render`),
-- Feld-Widgets mit eigener Logik registriert (`sdk.registerFieldWidget`
-  mit JS-Funktion statt Deklaration),
-- Kontexte auslesen/steuern müsst, die die Deklaration nicht kennt.
+- builds own, complex interfaces in the studio without iframe (forms, maps, editors with `sdk.h`/`sdk.render`),
+- field widgets registered with their own logic (`sdk.registerFieldWidget` with JS function instead of declaration),
+- must read/control contexts that the declaration does not know.
 
-Beides darf kombiniert werden: Sobald `StudioModule` gesetzt ist,
-gewinnt es; die Deklaration wird dann **nicht** zusätzlich
-generiert. Faustregel: Deklaration zuerst, natives Modul nur bei
-echtem Bedarf.
+Both can be combined: as soon as `StudioModule` is set, it wins; the declaration is then **not** additionally generated. rule of thumb: declaration first, native module only if real need.
 
-## 8. Checkliste für Bundle-Autoren
+## 8. Checklist for bundle authors
 
-1. `Integration()` mit Tabs/Nav/Aktionen deklarieren; Schlüssel
-   eindeutig, Endpunkte relativ (`/actions/...`).
-2. Endpunkte im Admin-Handler mit **vollem Pfad** registrieren und
-   `bundle.Host.Can` für `view/save/publish` prüfen.
-3. Antworten exakt nach Vertrag: `{message}` bzw. `{text}` —
-   kein HTML in `message`, kein Script in `text`.
-4. Keine Secrets im Code; Keys per Env/Config des Bundles.
-5. Validierung beim Start muss durchlaufen (`go run` bzw. Binary
-   startet sonst nicht).
-6. Tests: Endpunkt ohne Recht → 403; ungültiger Endpunkt/Versuch
-   fremder Origin → Startfehler; WYSIWYG-Rückgabe mit
-   `javascript:` → sanitisiert.
-7. Doku des Bundles: Andockpunkte, erforderliche Permissions und
-   Endpunkt-Verhalten beschreiben.
+1. Declare `Integration()` with tabs/nav/actions; key unique, endpoints relative to (`/actions/...`).
+2. Register endpoints in the admin handler with **ful path** and check `bundle.Host.Can` for `view/save/publish`.
+3. Answers exactly by contract: `{message}` or `{text}` — no HTML in `message`, no script in `text`.
+4. No secrets in the code; keys per Env/Config of the bundle.
+5. Validation on startup must go through (`go run` or Binary does not start otherwise).
+6. Tests: Endpoint without right → 403; invalid endpoint / attempt of foreign origin → Start error; WYSIWYG return with `javascript:` → sanitized.
+7. Document of the bundle: Describe docking points, required permissions and endpoint behavior.

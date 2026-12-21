@@ -5,7 +5,7 @@ Arbeitseinheit aktualisiert: aktueller Stand, was erstellt wurde, was als
 Nächstes kommt, welche Entscheidungen gelten.
 
 > Verbindliche Architektur: `ARCHITECTURE.md` (bei Konflikt gilt das Dokument,
-> nicht der Code). Lizenz: MIT (Open Source).
+> nicht der Code). Lizenz laut `LICENSE`: Apache-2.0 (Open Source).
 >
 > **Git-Doku:** `docs/git.md` — wird bei jeder Änderung am
 > Branch-/Commit-/Release-Workflow mit gepflegt (siehe Arbeitsregeln).
@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **English documentation (2026-12-21)** — Translated the project guides, Studio reference, bundle documentation and demo instructions. Updated the document type, bundle compatibility notes, verification steps and renamed the Studio analysis and Shop feature guide. Keep API identifiers and localized UI examples intact. Next, resolve the documented legacy `page` filters in AI and SEO.
 - **Review 2026-12-21** — Demo-Binary enthält SEO, AI und Newsletter. Shop separat getestet. Go-Tests und Modulprüfung in Core, Skeleton und vier Bundles sowie 231 Studio-Tests und Typprüfung grün. Offen sind der veraltete Dokumenttyp page in SEO und AI (Demo mit fünf veröffentlichten Dokumenten vom Typ document), wiederholte Vollscans in ListDocuments sowie Integrationstests über Bundle-Grenzen. Keine Laufzeitänderung.
 - **Formular-Flows (2026-12-17):** `form.Definition.Flow(name, RequireFlow,
   FinishFlow, PublishOnFinish)` verbindet mehrere Formularseiten mit

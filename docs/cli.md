@@ -1,14 +1,12 @@
-# Konsole (CLI)
+# Command-line reference
 
-`tonkago` ist ein Single-Binary. Das Skeleton bootet dieselbe CLI über
-die öffentliche API `tonkago.Run`; jeder Befehl steht auch im Projekt-
-Binary zur Verfügung. In Docker:
+The skeleton exposes the same commands as the core through `tonkago.Run`. Replace `<command>` with one of the commands below. For the local demo, run
 
 ```bash
-docker exec tonkago-demo-tonkago-1 /app/tonkago <befehl>
+docker exec tonkago-demo-tonkago-1 /app/tonkago <command>
 ```
 
-## Befehle
+## Commands
 
 ```
 tonkago serve
@@ -25,24 +23,23 @@ tonkago references migrate
 tonkago help
 ```
 
-| Befehl | Bedeutung |
+| Command | Purpose |
 |---|---|
-| `serve` | Server starten (Web, Studio, Jobs). |
-| `migrate` | Migrationen anwenden/prüfen; `status`, `up`, `down`, `redo`, `apply`. Bundle-Migrationen werden automatisch mitgezogen. |
-| `version` | Version des Binarys (per `-ldflags` überschreibbar). |
-| `user create` | Benutzer anlegen; `--admin` für Admin-Rechte. |
-| `user reset-password` | Passwort zurücksetzen. |
-| `user list` | Benutzer auflisten. |
-| `cache clear` | Redis-Cache leeren. |
-| `extensions reload` | Projekt-Dateien (Bricks, Templates) ohne Neustart neu laden; validiert vorab. |
-| `translations install [--overwrite]` | Ausgelieferte Übersetzungskataloge in die DB übernehmen; nur fehlende Keys, mit `--overwrite` auch vorhandene ersetzen. |
-| `assets cleanup-orphans [--apply]` | Verwaiste Assets finden; erst mit `--apply` löschen. |
-| `references migrate` | Inhaltsreferenzen nachziehen. |
+| `serve` | Starting servers (web, studio, jobs). |
+| `migrate` | Inspect and apply core and bundle migrations. See `tonkago migrate help` for supported operations. |
+| `version` | Version of the binary (overwriteable via `-ldflags`). |
+| `user create` | Create user; `--admin` for admin rights. |
+| `user reset-password` | Reset the password. |
+| `user list` | Listing users. |
+| `cache clear` | Clear cached content and reload templates. |
+| `extensions reload` | Reload project files (bricks, templates) without restart; validated in advance. |
+| `translations install [--overwrite]` | Transfer delivered translation catalogues to the DB; only missing keys, with `--overwrite` also replacing existing ones. |
+| `assets cleanup-orphans [--apply]` | Find orphaned assets; only delete with `--apply`. |
+| `references migrate` | Follow up on content references. |
 
-## Passwort-Vergabe
+## Setting passwords
 
-Passwörter werden **nie** als Argument gelesen, sondern aus der
-Umgebungsvariable `TONKAGO_USER_PASSWORD`:
+Passwords are read **never** as an argument, but from the environment variable `TONKAGO_USER_PASSWORD`:
 
 ```bash
 TONKAGO_USER_PASSWORD='…' docker exec -e TONKAGO_USER_PASSWORD tonkago-demo-tonkago-1 \

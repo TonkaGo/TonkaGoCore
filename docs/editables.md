@@ -1,28 +1,18 @@
 # Editables
 
-Editables sind benannte, im Studio bearbeitbare Inhalte in Seiten- und
-E-Mail-Templates. Der Core stellt die folgenden Template-Methoden bereit.
-Alle sind nach Zweck in Namensräumen am Dokument gruppiert:
+Editables are named studio-editable content in page and email templates, and the core provides the following template methods, all grouped into namespaces on the document by purpose:
 
-| Namensraum | Inhalt |
+| Namespace | Content |
 |---|---|
-| `.Doc.Editable.*` | Editables platzieren: `Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `Select`, `Custom`, `Value`, auf Seiten zusätzlich `Area` und `Brick` |
+| `.Doc.Editable.*` | Place Editables: `Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `Select`, `Custom`, `Value`, on pages additionally `Area` and `Brick` |
 | `.Doc.Asset.*` | Assets: `Thumbnail`, `Children`, `Descendants`, `List`, `Images` |
-| `.Doc.Object.*` | Objekte: `List`, `ByID`, `ByPath` |
-| `.Doc.Translation.*` | Übersetzungen: `Translate`, `T` (siehe `translations.md`) |
-| `.Doc.Property` | Aufgelöste Element-Eigenschaft (inkl. Vererbung): `{{ .Doc.Property "key" }}` |
+| `.Doc.Object.*` | Objects: `List`, `ByID`, `ByPath` |
+| `.Doc.Translation.*` | Translations: `Translate`, `T` (see `translations.md`) |
+| `.Doc.Property` | Resolved element property (incl. inheritance): `{{ .Doc.Property "key" }}` |
 
-## Properties im Template
+## Properties in the template
 
-`{{ .Doc.Property "key" }}` gibt die aufgelöste Eigenschaft des
-Dokuments zurück (eigene + geerbte, nächster Vorfahre gewinnt;
-fehlend → `nil`). Felder: `Key`, `Type`, `Data`, `Inheritable`.
-Bei Referenz-Typen (`document`, `asset`, `object`) ist zusätzlich
-`ID` und der aufgelöste `Path` gesetzt. Zeigt eine Referenz auf
-einen **Ordner** (Seiten-/Asset-/Objekt-Ordner — im Studio per
-Drag&Drop oder Picker in die Eigenschaft ziehbar), ist
-`IsFolder` wahr und `Children` enthält die direkten Kinder
-(`ID`, `Key`, `Path`, `Type`, `Published`) zum Durchloopen:
+`{{ .Doc.Property "key" }}` returns the resolved property of the document (own + inherited, next ancestor wins; missing → `nil`). Fields: `Key`, `Type`, `Data`, `Inheritable`. For reference types (`document`, `asset`, `object`), additionally `ID` and the resolved `Path` is set. If a reference points to a **folder** (page/asset/object folder — pullable into the property in the studio via drag&drop or picker), `IsFolder` is true and `Children` contains the direct children (`ID`, `Key`, `Path`, `Type`, `Published`) for looping through:
 
 ```html
 {{ with .Doc.Property "gallery" }}
@@ -34,10 +24,7 @@ Drag&Drop oder Picker in die Eigenschaft ziehbar), ist
 {{ end }}
 ```
 
-Für optimierte Bilder (Thumbnail-Presets mit `srcset`/`<picture>`)
-die `.Doc.Asset.Thumbnail`-Funktion mit der Kinder-ID nutzen —
-`URL` allein genügt für ein simples `<img>`, `.HTML` rendert das
-vollständige responsive Markup:
+For optimized images (thumbnail presets with `srcset`/`<picture>`) use the `.Doc.Asset.Thumbnail` function with the child ID — `URL` alone is sufficient for a simple `<img>`, `.HTML` renders the complete responsive markup:
 
 ```html
 {{ with .Doc.Property "gallery" }}
@@ -51,140 +38,65 @@ vollständige responsive Markup:
 {{ end }}
 ```
 
-Alternativ direkt die URL (ohne `<picture>`):
+Alternatively, the URL directly (without `<picture>`):
 
 ```html
 {{ range .Children }}<img src="{{ ($.Doc.Asset.Thumbnail .ID "teaser").URL }}" alt="">{{ end }}
 ```
 
-Der Preset-Name (`"teaser"`) muss einer definierten Thumbnail-
-Konfiguration entsprechen.
+The preset name (`"teaser"`) must correspond to a defined thumbnail configuration.
 
-Auch in Brick-Templates verfügbar (``{{ .Doc.Property "key" }}``,
-gleicher Resolver wie auf Seiten).
+Also available in Brick templates (``{{ .Doc.Property "key" }}``, same resolver as on pages).
 
-Für Editables, Assets, Objekte und Übersetzungen gibt es keine flachen Aufrufe am Dokument; sie
-werden ausschließlich über ihren Namensraum angesprochen. Innerhalb von
-`range` oder `with` verweist `$.Doc` auf das Dokument; einfacher ist eine
-Variable wie `{{ $asset := .Doc.Asset }}` vor der Schleife.
+For editables, assets, objects and translations, there are no flat calls to the document; they are addressed solely through their namespace. Within `range` or `with`, `$.Doc` refers to the document; simpler is a variable such as `{{ $asset := .Doc.Asset }}` before the loop.
 
-| Editable | Template-Aufruf | Verwendung |
+| Editable | Template call | Utilisation |
 |---|---|---|
-| Input | `.Doc.Editable.Input` | Einzeiliger Text |
-| Textarea | `.Doc.Editable.Textarea` | Mehrzeiliger Text |
-| WYSIWYG | `.Doc.Editable.Wysiwyg` | Formatierter Text |
-| Image | `.Doc.Editable.Image` | Bild aus den Assets |
-| Link | `.Doc.Editable.Link` | Link mit Text und weiteren Eigenschaften |
-| Select | `.Doc.Editable.Select` | Auswahl für Template- oder Layouteinstellungen |
-| Custom | `.Doc.Editable.Custom` | Registrierter zusätzlicher Editable-Typ |
+| Input input | `.Doc.Editable.Input` | Single-line text |
+| Textarea | `.Doc.Editable.Textarea` | Multi-line text |
+| WYSIWYG | `.Doc.Editable.Wysiwyg` | Formatted text |
+| Image | `.Doc.Editable.Image` | Image from the assets |
+| Link | `.Doc.Editable.Link` | Link with text and other properties |
+| Selection | `.Doc.Editable.Select` | Selection for template or layout settings |
+| Customs | `.Doc.Editable.Custom` | Registered additional editable type |
 
-Checkbox, Multiselect, Table, Numeric, Date, PDF, Video, Snippet, Renderlet
-und Block sind keine eigenen Template-Methoden, sondern als eingebettete
-Core-Typen im Binary registriert (`internal/editables/embedded/editables/core_*`
-mit Slash-Schlüsseln `core/checkbox`, `core/multiselect`, `core/table`,
-`core/numeric`, `core/date`, `core/pdf`, `core/video`, `core/snippet`,
-`core/renderlet`, `core/relation`, `core/relations`, `core/block`) — sie
-stehen auf jeder frischen Installation zur Verfügung und überleben
-Volume-Verluste. Platzierung via `{{ .Doc.Editable.Custom "core/video" "name" }}`;
-das Studio bindet das jeweilige Widget an den Marker (das Studio erkennt
-die Typen an `data-tonkago-type="core/…"`). Die Templates rendern nur Inhalt
-(öffentlich z. B. Text/Zahlen, Multiselect-Werte als Text, PDF-Objekt);
-Dropzones, Menüs und Widgets baut der Studio-Editor selbst (Bild/Video/PDF/
-Snippet/Renderlet als gestrichelte Zonen mit ⋯-Menü oben rechts, Drag&Drop
-aus den Bäumen, Crop/Marker als nicht-destruktive Prozentdaten).
-Relation und Relationen rendern öffentlich **kein Markup mehr**
-(keine Backend-Linkliste): Templates lösen die Ziele selbst über
-`.Doc.Editable.Relation "name"` (einzeln, direkter Zugriff ohne
-Loop) bzw. `.Doc.Editable.Relations "name"` (Liste zum Loopen,
-`TemplateReference` mit `Type`/`ID`/`Key`/`Path`/`Label`/
-`Published` sowie `Document`/`Asset`/`Object`-Payload) auf —
-Details in `docs/template-helpers.md`. Im Editmode bleibt die
-Platzhalter-Zone wie bisher. Für eigenes Markup am Link (Button,
-Bild im Link) gibt es `.Doc.Editable.LinkData "name"` (aufgelöste
-URL/Titel/Target/Blank/Rel/Parameter/Anker) und
-`.Doc.Editable.LinkedImage "bild" "link"` für den Standardfall —
-Details in `docs/template-helpers.md`.
-Die gespeicherten Datenformen der eingebauten Custom-Typen (wie sie
-das Studio schreibt):
+Checkbox, Multiselect, Table, Numeric, Date, PDF, Video, Snippet, Renderlet and Block are not their own template methods, but are registered as embedded core types in the binary.`internal/editables/embedded/editables/core_*` With slash keys `core/checkbox`, `core/multiselect`, `core/table`, `core/numeric`, `core/date`, `core/pdf`, `core/video`, `core/snippet`, `core/renderlet`, `core/relation`, `core/relations`, `core/block`) — they are available on every fresh installation and survive volume losses. `{{ .Doc.Editable.Custom "core/video" "name" }}`; the studio binds the respective widget to the marker (the studio recognizes the types) `data-tonkago-type="core/…"`The templates only render content (public e.g. text/numbers, multi-select values as text, PDF object); drop zones, menus and widgets are built by the studio editor itself (image/video/PDF/).
+Snippet/renderlet as dashed zones with ⋯ menu at the top right, drag&drop from the trees, crop/marker as non-destructive percentage data. **No more markup** (no backend link list): Templates solve the goals themselves `.Doc.Editable.Relation "name"` (individual, direct access without loop) or `.Doc.Editable.Relations "name"` (Looping list), `TemplateReference` with `Type`/`ID`/`Key`/`Path`/`Label`/ `Published` and `Document`/`Asset`/`Object`-Payload on — Details in `docs/template-helpers.md`In the edit mode, the placeholder zone remains as before. For own markup on the link (button, picture in the link) `.Doc.Editable.LinkData "name"` (resolved URL/title/target/blank/rel/parameter/anchor) and `.Doc.Editable.LinkedImage "bild" "link"` for standard case — details in: `docs/template-helpers.md`.
+The stored data forms of the built-in custom types (as it writes the studio):
 
-| Typ | Datenform | Öffentlich gerendert |
+| Type | Data form | Public rendered |
 |---|---|---|
-| `core/checkbox` | `{ "checked": bool }` | Checkbox-Input (deaktiviert) |
-| `core/date` | `{ "value": "YYYY-MM-DD" }` | Datumstext |
-| `core/numeric` | `{ "value": number }` | Zahlentext |
-| `core/multiselect` | `{ "values": [string] }` | Werte als Text |
-| `core/video` | `{ "asset_id": string }` | `<video>` mit Poster/Renditions |
+| `core/checkbox` | `{ "checked": bool }` | Checkbox input (deactivated) |
+| `core/date` | `{ "value": "YYYY-MM-DD" }` | Date text |
+| `core/numeric` | `{ "value": number }` | Number text |
+| `core/multiselect` | `{ "values": [string] }` | Values as text |
+| `core/video` | `{ "asset_id": string }` | `<video>` with Poster/Renditions |
 | `core/pdf` | `{ "asset_id": string }` | PDF-`<object>` |
-| `core/snippet` | `{ "document_id": string }` | gerendertes Snippet-Dokument |
-| `core/renderlet` | `{ "document_id": string }` oder `{ "object_id": string }` | gerendertes Dokument/Objekt |
-| `core/relation` | `{ "value": { "type", "id" } \| null }` | nichts (Ziele über `.Doc.Editable.Relation`) |
-| `core/relations` | `{ "values": [{ "type", "id" }] }` | nichts (Ziele über `.Doc.Editable.Relations`) |
-| `core/embed` | `{ "url": string }` | responsives 16:9-Iframe (YouTube/Vimeo/Dailymotion) |
-| `core/table`, `core/block` | siehe eingebettete Templates | Tabellen-/Block-HTML |
+| `core/snippet` | `{ "document_id": string }` | Rendered snippet document |
+| `core/renderlet` | `{ "document_id": string }` or `{ "object_id": string }` | Rendered document/object |
+| `core/relation` | `{ "value": { "type", "id" } \| null }` | nothing (goals over `.Doc.Editable.Relation`) |
+| `core/relations` | `{ "values": [{ "type", "id" }] }` | nothing (goals over `.Doc.Editable.Relations`) |
+| `core/embed` | `{ "url": string }` | responsive 16:9 iframe (YouTube/Vimeo/Dailymotion) |
+| `core/table`, `core/block` | See embedded templates | Table/Block HTML |
 
-ScheduledBlock ist weiterhin keine Core-Methode.
+ScheduledBlock is still not a core method.
 
-## Darstellung im Studio (Editor-Abgleich)
+## Presentation in the studio (editor comparison)
 
-Im Editmode folgen die Felder der ruhigen Editor-Darstellung:
+In the edit mode, the fields of the quiet editor presentation follow:
 
-- Text-, Textarea- und WYSIWYG-Felder stehen in der Seitentypografie
-  ohne sichtbaren Kasten; eine dezente gestrichelte Umrandung und das
-  Feldname-Label erscheinen erst bei Hover/Fokus. Mit dem Auge-Schalter
-  („Editables anzeigen“) gilt dasselbe Verhalten in der Vorschau.
-- Leere Bild-, Video- und PDF-Felder sind helle, gestrichelte
-  Drop-Zonen (Icon über einer Textzeile: „Hochladen, hinzufügen oder
-  Bild direkt hier ablegen“, „Klicken, um ein Video hinzuzufügen“,
-  „Dokument-Asset hier ablegen“). Ein Klick öffnet die
-  Elementauswahl, Ziehen und Ablegen aus dem Asset-Baum füllt das
-  Feld; das •••-Menü oben rechts bietet Suche, Upload (nur Bild),
-  Crop/Marker (nur Bild), Öffnen/Im Baum (nur Bild) und Leeren.
-  Ein leeres Video zeigt **keinen** leeren Player – der Player mit
-  Standbild (`preload="metadata"`) erscheint erst mit gesetztem Video.
-- Snippet- und Renderlet-Zonen („Snippet hier ablegen“,
-  „Element hier ablegen“) öffnen per Klick die Auswahl; gefüllt
-  zeigen sie Statuszeile plus •••-Menü (Suche/Leeren). Beide
-  Zonen nehmen Elemente auch per Drag-and-Drop aus den Bäumen
-  entgegen: Snippet nur Snippet-Dokumente (als `document_id`
-  gespeichert, wie die Auswahl), Renderlet Dokumente und Objekte
-  (Ordner werden abgewiesen) – jeweils mit derselben Validierung
-  wie die Auswahl.
-- Das Bildmenü (•••) bietet bei gesetztem Bild Zuschneiden und
-  Marker/Hotspots als Dialoge mit Bildvorschau (Ziehen zum
-  Zuschneiden bzw. Marker setzen/Hotspot zeichnen, Name/Titel/
-  Link je Overlay, Entfernen, Übernehmen speichert `crop`/
-  `hotspots`/`marker` im Editable), Öffnen (Asset-Tab) und
-  „Im Baum“ – das wechselt die Sidebar in den Asset-Baum,
-  klappt den Pfad auf und hebt das Asset hervor.
-- Link-Felder nehmen interne Elemente per Drag-and-Drop aus den
-  Bäumen entgegen (Dokument/Asset): Das Ziel wird mit derselben
-  internen URL gefüllt und validiert wie bei der Auswahl im Dialog
-  (`/_tonkago/document/<id>` bzw. `/asset/<id>`). Externe
-  `https://`-Ziele werden weiterhin im Bearbeitungsdialog getippt;
-  die bestehende Eingabe- und Auswahlfunktion bleibt unverändert.
-  Die Drop-Handler der übrigen Felder (Bilder, Bricks, Areas,
-  ReferenceInput) sind davon nicht betroffen.
-- Das Auswahlfenster ist global für Seiten, Assets und Objekte
-  aufgebaut (eine Tabelle mit Vorschau/Icon, Name, Typ und Pfad,
-  Suche, Typ-Select und Pagination über die Grid-Endpunkte
-  `/documents/grid`, `/assets/grid`, `/objects/grid`; der Baum
-  bleibt als Navigation darunter). Die Typ-Filter der einzelnen
-  Editables sind fest gesetzt und lassen sich im Auswahlfenster
-  nicht aufweichen: Video-Editable nur `video`, Bild-Editable nur
-  `image`, PDF-Editable nur `document`, Snippet-Editable nur
-  `snippet`, Link-Ziel bei Dokumenten nur `page`/`link`. Ist ein
-  Picker auf genau einen Typ beschränkt, zeigt der Typ-Select nur
-  diese Option und ist gesperrt; die Auswahl-Validierung (Typ und
-  Rechte) greift beim Übernehmen wie bisher.
-- Der Auge-Schalter („Editables anzeigen“) umrandet bei aktivem
-  Zustand alle Editables gestrichelt und zeigt ihre Namen; ohne
-  aktiven Schalter bleiben die Felder ruhig und reagieren nur auf
-  Hover/Fokus. Das gilt im Editor wie in der Vorschau.
+- text, text area and WYSIWYG-fields are in the page typography without visible boxes; a subtle dashed border and the field name label appear only at Hover/Focus.
+- Blank image, video and PDF fields are bright dotted drop zones (icon above a line of text: “Upload, add or drop image right here”, “Click to add a video”, “Download a document asset here”). A click opens the element selection, drag and drop from the asset tree fills the field; the ••• menu at the top right provides search, upload (picture only), crop/marker (picture only), open/in-tree (picture only), and blank. **None** Empty player – the player with a still image (`preload="metadata"`) Appears only with set video.
+- Snippet and renderlet zones (“Snippet here”, “Shut element here”) open the selection by click; filled they show status line plus ••• menu (search/emptiness). Both zones also accept elements from the trees via drag-and-drop: Snippet only snippet documents (stored as `document_id`, such as the selection), renderlet documents and objects (folders are rejected) – each with the same validation as the selection.
+- The image menu (•••) offers cropping and markers/hotspots as dialogs with image preview (drawing to crop or setting markers/drawing hotspot, name/title/link per overlay, removing, transfer saves `crop`/`hotspots`/`marker` in the editable), opening (asset tab) and “In the tree” – this changes the sidebar into the asset tree, folds the path and highlights the asset.
+- Link fields receive internal elements from the trees via drag-and-drop (document/asset): The target is filled with the same internal URL and validated as when selected in the dialog (`/_tonkago/document/<id>` or `/asset/<id>`). External `https://` targets are still typed in the editing dialog; the existing input and selection function remains unchanged. The drop handlers of the remaining fields (images, bricks, areas, ReferenceInput) are not affected.
+- The selection window is global for pages, assets and objects (a table with preview/icon, name, type and path, search, type-select and pagination across the grid endpoints). `/documents/grid`, `/assets/grid`, `/objects/grid`The type filters of the individual editables are set and cannot be softened in the selection window: Video editable only `video`, picture-editable only `image`PDF-Editable only `document`, snippet-editable only `snippet`, link destination for documents only `page`/`link`If a picker is limited to exactly one type, the type select shows only this option and is locked; the selection validation (type and rights) takes effect as before.
+- The eye switch (“Show Editables”) surrounds all the editables with dashed lines and shows their names when active; without active switches, the fields remain calm and only respond to hover/focus.
 
-## Platzierung
+## Placement
 
 ```html
-{{ .Doc.Editable.Input "headline" (dict "placeholder" "Überschrift") }}
+{{ .Doc.Editable.Input "headline" (dict "placeholder" "Headline") }}
 {{ .Doc.Editable.Textarea "intro" (dict "placeholder" "Einleitung") }}
 {{ .Doc.Editable.Wysiwyg "body" }}
 {{ .Doc.Editable.Image "hero" (dict "thumbnail" "hero" "title" "Bild hierher ziehen") }}
@@ -193,49 +105,31 @@ Im Editmode folgen die Felder der ruhigen Editor-Darstellung:
 {{ .Doc.Editable.Brick "image" (dict "asset_id" "7") }}
 ```
 
-`dict` erzeugt die Optionen, `slice` Listen. Area-Optionen (`allowed`,
-`limit`, `label`) beschreibt `docs/controllers.md`. Im Editmode markiert der Core
-die Editables für die Studio-Vorschau; öffentlich wird der gespeicherte
-Inhalt ohne diese Marker ausgegeben.
+`dict` generates the options, `slice` lists. Area options (`allowed`, `limit`, `label`) describes `docs/controllers.md`. In edit mode, the core marks the editables for the studio preview; publicly, the stored content is output without these markers.
 
-## Input und Textarea
+## Input and Textarea
 
-Beide werden im Studio direkt im Layout bearbeitet. `placeholder` zeigt
-einen Hinweis für ein leeres Feld. Input ist einzeilig, Textarea mehrzeilig.
+Both are edited directly in the layout in the studio. `placeholder` shows a clue for an empty field. Input is single-line, text area multi-line.
 
 ## WYSIWYG
 
-Die Bearbeitung erfolgt direkt im Layout. Die Formatierungsleiste erscheint
-nahe am aktiven Feld und kann mit Alt+F10 erreicht werden; Escape führt
-zurück zum Text. Einfügen übernimmt im Inline-Modus nur Text.
+The editing is done directly in the layout. The formatting bar appears close to the active field and can be reached with Alt+F10; Escape leads back to text.
 
-Optional steuert `toolbar` die sichtbaren Funktionen:
+Optionally, `toolbar` controls the visible functions:
 
 ```html
 {{ .Doc.Editable.Wysiwyg "body" (dict "toolbar" (slice "bold" "italic" "link" "internalLink")) }}
 ```
 
-Ohne Option erscheint die vollständige Leiste; eine leere Liste
-`(slice)` blendet sie aus. Die Standardreihenfolge bleibt erhalten.
-Ungültige Werte oder Namen zeigen im Editmode einen Fehler und verhindern
-die Initialisierung des betroffenen Editors.
+Without an option, the full bar appears; an empty list `(slice)` hides it. The default order is preserved. Invalid values or names show an error in the edit mode and prevent initialization of the affected editor.
 
-Verfügbar sind `undo`, `redo`, `format`, `bold`, `italic`, `underline`,
-`strike`, `alignLeft`, `alignCenter`, `alignRight`, `alignJustify`,
-`orderedList`, `bulletList`, `outdent`, `indent`, `link`, `internalLink`,
-`unlink`, `copy`, `cut`, `paste` und `clear`. `link` öffnet die URL-Eingabe,
-`internalLink` die interne Elementauswahl.
+are available; `undo`, `redo`, `format`, `bold`, `italic`, `underline`, `strike`, `alignLeft`, `alignCenter`, `alignRight`, `alignJustify`, `orderedList`, `bulletList`, `outdent`, `indent`, `link`, `internalLink`, `unlink`, `copy`, `cut`, `paste` and `clear`. `link` opens the URL input, `internalLink` the internal element selection.
 
-Die Auswahl begrenzt nur Bedienelemente, nicht Tastatur, Einfügen oder
-erlaubtes HTML. Die serverseitige HTML-Allowlist gilt unabhängig davon.
-WYSIWYG-Felder in Bricks verwenden dieselbe Toolbar-Konfiguration im
-Feldmanifest oder ausdrücklich die `toolbar`-Option am Editable-Aufruf;
-eine Template-Option hat Vorrang. Siehe die Dokumentation im
-Brick-Repository.
+The selection only limits controls, not keyboard, paste or allowed HTML. The server-side HTML Allowlist applies regardless. WYSIWYG fields in Bricks use the same toolbar configuration in the field manifest or expressly the `toolbar` option on the editable call; a template option takes precedence.
 
-### Formatvorlagen
+### Format templates
 
-Zusätzliche Vorlagen können in `templates/site/wysiwyg-styles.json` stehen:
+Additional templates may be in `templates/site/wysiwyg-styles.json`:
 
 ```json
 {
@@ -245,38 +139,21 @@ Zusätzliche Vorlagen können in `templates/site/wysiwyg-styles.json` stehen:
 }
 ```
 
-Die Klasse muss mit `tonkago-rte-` beginnen; CSS-Regeln gehören ins
-Site-Theme. Erlaubt sind `p`, `h1`–`h6`, `blockquote` und `pre`.
-Die Datei wird beim Serverstart validiert und geladen. Der HTML-Sanitizer
-erhält diese Klassenfamilie und Textausrichtung; andere Klassen und
-Inline-CSS werden entfernt.
+The class must start with `tonkago-rte-`; CSS rules belong in the site theme; allowed are `p`, `h1`–`h6`, `blockquote` and `pre`; the file is validated and loaded at server startup; the HTML sanitizer receives this class family and text orientation; other classes and inline CSS are removed.
 
 ## Image
 
-`thumbnail` wählt eine Thumbnail-Konfiguration, `title` ist der Hinweis im
-Editmode. `uploadFolderID` oder `uploadPath` steuern das Upload-Ziel;
-andernfalls wird `uploads` im Asset-Wurzelverzeichnis verwendet. Leere Bilder
-zeigen im Editmode eine Drop-Fläche, öffentlich keinen Platzhalter.
-Das Upload-Ziel wird ausdrücklich über die Template-Option übergeben;
-gleichnamige gespeicherte Daten allein konfigurieren es nicht.
+`thumbnail` selects a thumbnail configuration, `title` is the note in the edit mode. `uploadFolderID` or `uploadPath` control the upload destination; otherwise, `uploads` is used in the asset root directory. Blank images show a drop surface in the edit mode, publicly no placeholder. The upload destination is expressly passed via the template option; data stored with the same name alone does not configure it.
 
-Alt-Text und Titel stammen aus den Asset-Metadaten; ein ausdrücklich
-gesetzter Alt-Text am Editable hat Vorrang. Das Bildmenü bietet Auswahl,
-Upload, Zuschneiden, Marker/Hotspots, Öffnen und Auffinden des Assets.
-Bildattribute können etwa mit `imgAttributes` angegeben werden:
+Alt text and title come from the asset metadata; an explicitly set alt text on the editable has priority. The image menu offers selection, upload, cropping, markers/hotspots, opening and finding of the asset. `imgAttributes` the following shall be indicated:
 
 ```html
 {{ .Doc.Editable.Image "hero" (dict "thumbnail" "hero" "imgAttributes" (dict "class" "hero" "loading" "lazy")) }}
 ```
 
-Unterstützt werden außerdem `pictureAttributes`, `sourceAttributes`,
-`useDataSrc`, `disableImgTag`, `alt` und die Go-Callbacks
-`pictureCallback`, `sourceCallback`, `imgCallback`. Übliche unkritische
-Attribute sowie `data-*` und `aria-*` sind erlaubt; URL- und
-Event-Handler-Attribute werden abgewiesen.
+Also supported are `pictureAttributes`, `sourceAttributes`, `useDataSrc`, `disableImgTag`, `alt` and the Go callbacks `pictureCallback`, `sourceCallback`, `imgCallback`. Usual non-critical attributes as well as `data-*` and `aria-*` are allowed; URL and event handler attributes are rejected.
 
-Für Asset-IDs aus Objektfeldern oder Controller-Daten ist dieselbe Ausgabe
-auch ohne Editable verfügbar:
+For asset IDs from object fields or controller data, the same output is also available without an editable:
 
 ```html
 {{ $image := .Doc.Asset.Thumbnail .Data.image "content" }}
@@ -284,54 +161,28 @@ auch ohne Editable verfügbar:
 {{ $image.HTML (dict "alt" "Beispiel" "imgAttributes" (dict "class" "teaser" "loading" "lazy")) }}
 ```
 
-`.URL` liefert die Standard-URL; `.Media "(max-width: 600px)"` liefert die
-URL einer konfigurierten Media Query. `.HTML` unterstützt dieselben
-Bildattribute und Callbacks wie das Image-Editable. Öffentliches HTML
-enthält 1x-/2x-`srcset`, soweit die 2x-Ausgabe sicher innerhalb der
-Pixelgrenze liegt; andernfalls bleibt die URL ohne 2x-Alternative.
-Bei Transformationsketten wird die Pixeldichte nach der Kette skaliert:
-Ein 2x-Bild gewinnt nach einer Verkleinerung keine zusätzlichen Bilddetails.
+`.URL` provides the standard URL; `.Media "(max-width: 600px)"` Provides the URL of a configured Media Query. `.HTML` Supports the same image attributes and callbacks as the Image Editor. Public HTML contains 1x/2x`srcset`, if the 2x output is safely within the pixel boundary; otherwise, the URL will remain without a 2x alternative. For transformation chains, the pixel density is scaled according to the chain: A 2x image does not gain any additional image detail after a reduction.
 
-Für Asset-Ordner liefern `.Doc.Asset.Children folderID` direkte Kinder und
-`.Doc.Asset.Descendants folderID` alle Nachfahren. Optional begrenzt ein
-zweites Argument den Typ (`folder`, `image`, `document`, `video`, `audio`,
-`other`). In der Vorschau werden nur lesbare Einträge und durchsuchbare
-Unterordner berücksichtigt. `.Doc.Asset.List` löst gespeicherte Asset-ID-Listen
-auf. Die zurückgegebenen Einträge besitzen `ID`, `Type`, `IsImage`, `Alt`
-und `Title` und können ausdrücklich an `.Doc.Asset.Thumbnail` übergeben werden.
+For asset folders, `.Doc.Asset.Children folderID` delivers direct children and `.Doc.Asset.Descendants folderID` all descendants. Optionally, a second argument limits the type (`folder`, `image`, `document`, `video`, `audio`, `other`). The preview takes into account only readable entries and searchable subfolders. `.Doc.Asset.List` resolves stored asset ID lists. The returned entries have `ID`, `Type`, `IsImage`, `Alt` and `Title` and can be expressly handed over to `.Doc.Asset.Thumbnail`.
 
 ## Link
 
-Der Editmode zeigt den Link und einen Bearbeitungsdialog. Der Dialog
-unterstützt Text, Zielpfad, Fensterziel, Parameter, Anker, Titel,
-Zugriffstaste, Relation, Tabindex und Klasse. Dokumente und Assets können
-intern ausgewählt werden – oder per Drag-and-Drop aus dem Baum auf das
-Link-Feld gezogen werden (siehe „Darstellung im Studio“). Die
-Template-Option `class` ergänzt die Klasse.
-Für `_blank` wird ohne explizite Relation `rel="noopener"` gesetzt.
+The edit mode shows the link and an edit dialog. The dialog supports text, destination path, window destination, parameters, anchor, title, access button, relation, tab index and class. Documents and assets can be selected internally - or dragged from the tree to the link field (see "Representation in the Studio"). The template option `class` complements the class. For `_blank` is set without explicit relation `rel="noopener"`.
 
-## Select
+## Selection
 
-`store` enthält Paare aus Wert und Beschriftung, `defaultValue` setzt die
-Vorauswahl im Editmode. Öffentlich rendert `Select` selbst nichts;
-`.Doc.Editable.Value` liest den gespeicherten Wert:
+`store` contains pairs of value and label, `defaultValue` sets the pre-selection in edit mode. Publicly, `Select` itself renders nothing; `.Doc.Editable.Value` reads the stored value:
 
 ```html
 {{ .Doc.Editable.Select "color" (dict "store" (slice (slice "light" "Hell") (slice "dark" "Dunkel")) "defaultValue" "light") }}
 <p>Farbe: {{ .Doc.Editable.Value "color" }}</p>
 ```
 
-## Eigene Editable-Typen
+## Own editable types
 
-Zusätzliche Typen liegen unter `TONKAGO_EDITABLES_DIR` und werden mit
-`{{ .Doc.Editable.Custom "typ" "name" }}` platziert. Das Manifest kann über
-`editor_kind` das Studio-Widget bestimmen. Die eingebauten Typen
-`input`, `textarea`, `wysiwyg`, `image` und `link` sind geschützt.
-Ein unbekannter Typ rendert öffentlich nichts. Weitere Informationen zur
-Erweiterung stehen in [bundles.md](bundles.md).
+Additional types are under `TONKAGO_EDITABLES_DIR` and are placed with `{{ .Doc.Editable.Custom "typ" "name" }}`. The manifest can control the studio widget via `editor_kind`. The built-in types `input`, `textarea`, `wysiwyg`, `image` and `link` are protected. An unknown type does not render anything publicly. More information about the extension can be found in [bundles.md](bundles.md).
 
-Beispiel – die Studio-Widgets für Video/PDF/Snippet zuständig machen
-(Ordnername beliebig, der Manifest-Schlüssel steuert den Marker-Typ):
+Example – make the studio widgets responsible for video / PDF / snippet (any folder name, the manifest key controls the marker type):
 
 ```text
 <editables>/core_video/brick.json   →  "key": "core/video"
@@ -345,6 +196,4 @@ Beispiel – die Studio-Widgets für Video/PDF/Snippet zuständig machen
 {{ .Doc.Editable.Custom "core/renderlet" "produkt_teaser" }}
 ```
 
-Multiselect und Checkbox brauchen im Editmode die Widgets, die das
-Studio erwartet: `<select multiple data-tonkago-values="[…]">` bzw.
-das `<input type="checkbox">` als Marker selbst.
+Multiselect and Checkbox need the widgets that the studio expects in Editmode: `<select multiple data-tonkago-values="[…]">` and the `<input type="checkbox">` as markers themselves.

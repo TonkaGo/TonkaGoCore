@@ -1,63 +1,65 @@
 <p align="center">
-  <img src="docs/git_header.jpg" alt="TonkaGo CMS – flexibel, performant, in Go" width="480">
+  <img src="docs/git_header.jpg" alt="TonkaGo CMS: flexible, fast, written in Go" width="480">
 </p>
 
-**TonkaGo** ist ein CMS in Go zum Selbsthosten. Redakteure bearbeiten Seiten
-direkt in der Vorschau, Entwickler bauen Templates, Datenmodelle und eigene Logik
-in einem einzigen Binary.
+**TonkaGo** is a self-hosted CMS written in Go. Editors change pages directly in
+the preview, developers build templates, data models and their own logic in a
+single binary.
 
-[Schnellstart](#schnellstart) · [Funktionen](#funktionen) ·
-[So sieht das aus](#so-sieht-das-aus) · [Dokumentation](docs/README.md) ·
-[Bundles](#bundles) · [Mitentwickeln](#mitentwickeln)
+[Quick start](#quick-start) · [Features](#features) ·
+[What it looks like](#what-it-looks-like) · [Documentation](docs/README.md) ·
+[Bundles](#bundles) · [Contributing](#contributing)
 
-![Seite im Studio bearbeiten](https://raw.githubusercontent.com/TonkaGo/TonkaGoStudio/main/docs/images/dokument-editor.png)
+![Editing a page in the studio](https://raw.githubusercontent.com/TonkaGo/TonkaGoStudio/main/docs/images/dokument-editor.png)
 
-## Schnellstart
+## Quick start
 
-**Neues Projekt:** Das [Skeleton](https://github.com/TonkaGo/skeleton) richtet
-Datenbank, App und Admin-Benutzer mit einem Befehl ein. Danach führt
-[Erste Schritte](docs/getting-started.md) zur ersten eigenen Seite.
+**New project:** The [skeleton](https://github.com/TonkaGo/skeleton) sets up the
+database, the app and the admin user with one command. After that,
+[Getting started](docs/getting-started.md) leads to your first own page.
 
-**Nur ausprobieren**, mit Docker:
+**Just trying it out**, with Docker:
 
 ```bash
 git clone --recurse-submodules https://github.com/TonkaGo/TonkaGoCore.git tonkago
 cd tonkago
-cp .env.example .env.local        # TONKAGO_SESSION_SECRET ersetzen: openssl rand -hex 48
-bash ./scripts/dev.sh             # baut und startet alles
+cp .env.example .env.local
+# In .env.local: replace TONKAGO_SESSION_SECRET (openssl rand -hex 48)
+# and set TONKAGO_COOKIE_SECURE=false for plain local HTTP
+bash ./scripts/dev.sh up -d --build   # builds and starts everything
 
-export TONKAGO_USER_PASSWORD='…'  # mindestens 12 Zeichen, mit Sonderzeichen
+export TONKAGO_USER_PASSWORD='…'      # at least 12 characters, with a special character
 bash ./scripts/dev.sh exec -e TONKAGO_USER_PASSWORD tonkago \
   /app/tonkago user create admin admin@example.com Administrator --admin
 ```
 
 Studio: <http://localhost:8080/admin>
 
-## Funktionen
+## Features
 
-| Bereich | Das ist drin |
+| Area | What is included |
 |---|---|
-| **Seiten** | Bearbeiten in der Vorschau, Bausteine (Bricks), Snippets, Navigation, SEO, statische Seiten |
-| **Datenobjekte** | eigene Klassen mit 32 Feldtypen, Relationen, Tabelle mit Filter, CSV-Import und -Export |
-| **Medien** | Bildeditor, Thumbnails mit Varianten pro Bildschirm, Videos in mehreren Grössen |
-| **Zusammenarbeit** | Versionen, Zeitplan, Bearbeitungssperre, Workflows, Notizen, Papierkorb |
-| **Sprachen** | Übersetzungen mit Ersatzsprachen, Import und Export als CSV oder XLIFF |
-| **Mehrere Websites** | eigene Domains, Vorlagen und Absender in einer Installation |
-| **Formulare und E-Mail** | Validierung, Bot-Schutz, Uploads, gestaltbare E-Mails mit Protokoll |
-| **Sicherheit** | Rechte pro Pfad, Passkeys, zweiter Faktor, OpenID Connect |
-| **Erweitern** | Controller, Template-Funktionen, Ereignisse, Cron-Jobs, Bundles |
+| **Pages** | editing in the preview, content blocks (bricks), snippets, navigation, SEO, static pages |
+| **Data objects** | your own classes with 32 field types, relations, table with filters, CSV import and export |
+| **Media** | image editor, thumbnails with variants per screen size, videos in several sizes |
+| **Collaboration** | versions, schedule, edit lock, workflows, notes, recycle bin |
+| **Languages** | translations with fallback languages, import and export as CSV or XLIFF |
+| **Multiple websites** | own domains, templates and senders in one installation |
+| **Forms and e-mail** | validation, bot protection, uploads, designed e-mails with a log |
+| **Security** | rights per path, passkeys, second factor, OpenID Connect |
+| **Extending** | controllers, template functions, events, cron jobs, bundles |
 
-## So sieht das aus
+## What it looks like
 
-Ein Template mit bearbeitbarer Überschrift, freiem Inhaltsbereich und einer
-Liste von Produkten:
+A template with an editable headline, a free content area and a list of
+products:
 
 ```html
 {{ define "content" }}
 <h1>{{ .Doc.Editable.Input "headline" }}</h1>
 {{ .Doc.Editable.Area "content" }}
 
-{{ $list := .Doc.Object.List "product" (dict "status" "aktiv" "order" "title asc" "per_page" 12) }}
+{{ $list := .Doc.Object.List "product" (dict "status" "active" "order" "title asc" "per_page" 12) }}
 {{ range $list.Items }}
   {{ $.Doc.Asset.Image .Data.image "card" }}
   <h2>{{ .Data.title }}</h2>
@@ -67,7 +69,7 @@ Liste von Produkten:
 {{ end }}
 ```
 
-Eigene Logik schreibst du in Go. Eine Methode ist eine Seite:
+You write your own logic in Go. One method is one page:
 
 ```go
 type News struct{ site.Controller }
@@ -90,75 +92,83 @@ tonkago.Run(os.Args[1:], os.Stdout,
 
 ## Bundles
 
-Fertige Erweiterungen, die ins Binary kompiliert werden:
+Ready-made extensions that are compiled into the binary:
 
-| Bundle | Zweck |
+| Bundle | Purpose |
 |---|---|
-| [TonkaGoAI](https://github.com/TonkaGo/TonkaGoAI) | KI-Assistent für Seiten, Übersetzung, Bildbearbeitung, Automatisierungen |
-| [TonkaGoNewsletter](https://github.com/TonkaGo/TonkaGoNewsletter) | Anmeldung, Kampagnen, gedrosselter Versand |
-| [TonkaGoSEO](https://github.com/TonkaGo/TonkaGoSEO) | SEO-Prüfung, Analytics |
-| [TonkaGoShop](https://github.com/TonkaGo/TonkaGoShop) | Katalog, Warenkorb, Bestellungen, Vermietung |
-| [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks) | Bricks für den Start (kein Go-Code) |
+| [TonkaGoAI](https://github.com/TonkaGo/TonkaGoAI) | AI assistant for pages, translation, image editing, automations |
+| [TonkaGoNewsletter](https://github.com/TonkaGo/TonkaGoNewsletter) | signup, campaigns, throttled sending |
+| [TonkaGoSEO](https://github.com/TonkaGo/TonkaGoSEO) | SEO check, analytics |
+| [TonkaGoShop](https://github.com/TonkaGo/TonkaGoShop) | catalog, cart, orders, rental |
+| [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks) | bricks to start with (no Go code) |
 
-Eigene Bundles: [docs/bundles.md](docs/bundles.md).
+Your own bundles: [docs/bundles.md](docs/bundles.md).
 
-## Dokumentation
+## Documentation
 
-Der [Index](docs/README.md) führt zu allen Themen. Am häufigsten gebraucht:
+The [index](docs/README.md) leads to all topics. Needed most often:
 
-- [Erste Schritte](docs/getting-started.md): in sechs Schritten zur News-Seite
-- [Editables](docs/editables.md), [Bricks](docs/bricks.md),
-  [Template-Funktionen](docs/template-helpers.md)
-- [Datenobjekte](docs/data-objects.md), [Formulare](docs/forms.md),
-  [E-Mails](docs/emails.md)
-- [Betrieb](docs/deployment.md): Konfiguration, Updates, Backups
-- Für Redakteure: [Anleitung zum Studio](https://github.com/TonkaGo/TonkaGoStudio#anleitung)
+- [Getting started](docs/getting-started.md): a news page in six steps
+- [Editables](docs/editables.md), [bricks](docs/bricks.md),
+  [template functions](docs/template-helpers.md)
+- [Data objects](docs/data-objects.md), [forms](docs/forms.md),
+  [e-mails](docs/emails.md)
+- [Operation](docs/deployment.md): configuration, updates, backups
+- For editors: [guide to the studio](https://github.com/TonkaGo/TonkaGoStudio#guide)
 
-## Mitentwickeln
+## Verify a project after an upgrade
 
-**Technik:** Go, chi, PostgreSQL (pgx, sqlc), goose; im Studio React, TypeScript,
-Vite und SASS. Optional Redis als Cache und OpenSearch für die Suche.
+Run `tonkago version` and `tonkago migrate status` in the project environment. Check a public URL, a Studio preview and a published document with a restricted test account. For each [compiled bundle](docs/bundles.md), test one operation against real project data in a staging copy. Pay particular attention to saved filters and automations when a document type changes.
 
-Backend ohne Docker starten:
+See the [deployment guide](docs/deployment.md) for backups and rollback, and the [CLI reference](docs/cli.md) for maintenance commands.
+
+## Contributing
+
+**Technology:** Go, chi, PostgreSQL (pgx, sqlc), goose; in the studio React,
+TypeScript, Vite and SASS. Optional: Redis as cache and OpenSearch for the search.
+
+Start the backend without Docker:
 
 ```bash
 bash ./scripts/dev.sh up -d postgres
 export TONKAGO_DATABASE_URL='postgres://tonkago:tonkago@localhost:5432/tonkago'
 export TONKAGO_SESSION_SECRET="$(openssl rand -hex 48)"
-export TONKAGO_COOKIE_SECURE=false        # nur für lokales HTTP
-go run ./cmd/tonkago serve                # http://localhost:8080
+export TONKAGO_COOKIE_SECURE=false            # only for local HTTP
+export TONKAGO_THEMES_DIR=./templates TONKAGO_BRICKS_DIR=./bricks
+export TONKAGO_ADMIN_DIST_DIR=./studio/dist   # the built studio
+go run ./cmd/tonkago serve                    # http://localhost:8080
 ```
 
-Das Studio mit Hot Reload beschreibt
-[studio/README.md](https://github.com/TonkaGo/TonkaGoStudio#entwicklung).
+[studio/README.md](https://github.com/TonkaGo/TonkaGoStudio#development)
+describes how to build the studio and run it with hot reload.
 
 ```bash
-./scripts/test.sh       # gofmt, go vet, Tests
-./scripts/test-db.sh    # zusätzlich Tests mit einer Wegwerf-Datenbank
-sqlc generate           # nach Änderungen an Abfragen oder Schema
+./scripts/test.sh       # gofmt, go vet, tests
+./scripts/test-db.sh    # additionally tests with a throwaway database
+sqlc generate           # after changes to queries or schema
 ```
 
 ```
-cmd/tonkago/            Einstieg des Binarys
-internal/core/          Fachtypen, Rechte, Feldtypen (ohne Ein- und Ausgabe)
-internal/service/       Anwendungsfälle und Konfiguration
-internal/store/         Datenbank (sqlc, pgx)
-internal/render/, web/  Website
-internal/admin/         JSON-API und Auslieferung des Studios
-site/                   Schnittstelle für Controller
-bundle/                 Schnittstelle für Bundles
-openapi/                Beschreibung der Admin-API
-migrations/             Datenbank-Migrationen
+cmd/tonkago/            entry point of the binary
+internal/core/          domain types, rights, field types (no input or output)
+internal/service/       use cases and configuration
+internal/store/         database (sqlc, pgx)
+internal/render/, web/  website
+internal/admin/         JSON API and delivery of the studio
+site/                   interface for controllers
+bundle/                 interface for bundles
+openapi/                description of the admin API
+migrations/             database migrations
 deploy/helm/            Kubernetes
-studio/, bricks/        Submodule
+studio/, bricks/        submodules
 ```
 
-Vor grösseren Änderungen lesen: [ARCHITECTURE.md](ARCHITECTURE.md) (verbindliche
-Regeln), [THREAT-MODEL.md](THREAT-MODEL.md) und
-[docs/git.md](docs/git.md) (Repos, Submodule, Commits).
+Read these before larger changes: [ARCHITECTURE.md](ARCHITECTURE.md) (binding
+rules), [THREAT-MODEL.md](THREAT-MODEL.md) and
+[docs/git.md](docs/git.md) (repositories, submodules, commits).
 
-## Lizenz
+## License
 
-**Apache License 2.0** – siehe [LICENSE](LICENSE). Der Name "TonkaGo" und die
-Logos sind Marken, siehe [TRADEMARK.md](TRADEMARK.md). Beiträge:
+**Apache License 2.0**, see [LICENSE](LICENSE). The name "TonkaGo" and the
+logos are trademarks, see [TRADEMARK.md](TRADEMARK.md). Contributions:
 [CONTRIBUTING.md](CONTRIBUTING.md).

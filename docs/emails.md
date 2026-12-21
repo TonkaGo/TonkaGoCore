@@ -1,10 +1,8 @@
-# E-Mails
+# Email documents
 
-E-Mails sind Dokumente: Redakteure gestalten sie im Studio, dein Code verschickt
-sie. Der Core sendet einzelne Mails. Newsletter an viele Empfänger übernimmt das
-Bundle [TonkaGoNewsletter](https://github.com/TonkaGo/TonkaGoNewsletter).
+Editors compose email documents in Studio. A controller or form sends a published document to individual recipients. Use [TonkaGoNewsletter](https://github.com/TonkaGo/TonkaGoNewsletter) for subscriber lists and campaigns.
 
-## Versand einrichten
+## SMTP configuration
 
 ```bash
 TONKAGO_SMTP_HOST=smtp.example.com
@@ -14,41 +12,32 @@ TONKAGO_SMTP_PASSWORD=…
 TONKAGO_SMTP_FROM=website@example.com
 ```
 
-Zum Testen:
+For testing:
 
-- `TONKAGO_MAIL_DEBUG_TO=ich@example.com` leitet **alle** Mails an diese Adresse
-  um, auch Kopien.
-- [Mailpit](deployment.md#local-email-tests-with-mailpit) fängt Mails lokal ab.
+- `TONKAGO_MAIL_DEBUG_TO=ich@example.com` redirects **all** mails to this address, including copies.
+- [Mailpit](deployment.md#local-email-tests-with-mailpit) intercepts mail locally.
 
-## Vorlage
+## Creating a template
 
 `templates/site/emails/welcome.html`:
 
 ```html
 <h1>{{ .Doc.Editable.Input "headline" }}</h1>
 {{ .Doc.Editable.Wysiwyg "text" }}
-<p>Ihre Bestellnummer: {{ .Data.order }}</p>
+<p>Your order number: {{ .Data.order }}</p>
 ```
 
-Im Studio ein Dokument vom Typ **E-Mail** anlegen, die Vorlage wählen und unter
-**E-Mail-Einstellungen** Betreff, Absender, Empfänger, CC, BCC und
-Antwortadresse eintragen.
+Create a document of type **Email** in the studio, select the template and enter the subject, sender, recipient, CC, BCC and reply address under **Email settings**.
 
-**Platzhalter:** Im Betreff und in den Texten ersetzt TonkaGo `{{ name }}` durch
-den Wert aus `Data`. Im Template steht derselbe Wert unter `.Data.name`. Werte
-werden maskiert, unbekannte Platzhalter bleiben leer. Beim Testversand
-aus dem Studio gibt es keine Daten, dort bleiben die Platzhalter sichtbar.
+**Placeholders:** In the subject and in the texts, TonkaGo replaces `{{ name }}` with the value from `Data`. In the template, the same value is below `.Data.name`. Values are masked, unknown placeholders remain empty.
 
-**Inky:** Tags wie `<container>`, `<row>` und `<button>` werden beim Versand in
-tabellenbasiertes HTML übersetzt, siehe
-[template-helpers.md](template-helpers.md#inky-email-markup-optional).
+**Inky:** Tags such as `<container>`, `<row>` and `<button>` are translated into table-based HTML when sent, see [template-helpers.md](template-helpers.md#inky-email-markup-optional).
 
-## Senden
+## Sending an email
 
-Aus einem Formular, ohne eigenen Code: siehe
-[forms.md](forms.md#mails-und-platzhalter).
+From a form, without its own code: see [forms.md](forms.md#email-and-placeholders).
 
-Aus einem Controller:
+From a controller:
 
 ```go
 _, err := c.Email.Send(c, site.EmailMessage{
@@ -61,41 +50,33 @@ _, err := c.Email.Send(c, site.EmailMessage{
 })
 ```
 
-| Feld | Ohne Angabe |
+| Field | Unspecified |
 |---|---|
-| `Recipients` | Empfänger „An“ des Dokuments |
-| `Cc`, `Bcc`, `ReplyTo` | Werte des Dokuments |
-| Absender | Dokument, dann Website, dann `TONKAGO_SMTP_FROM` |
+| `Recipients` | Recipient “To” of the document |
+| `Cc`, `Bcc`, `ReplyTo` | Values of the document |
+| Sender | Document, then Website, then `TONKAGO_SMTP_FROM` |
 
-Anhänge sind zusammen bis 20 MB möglich. Das Dokument muss veröffentlicht sein.
+Attachments together are possible up to 20 MB. The document must be published.
 
-**Unklarer Ausgang:** Bricht die Verbindung nach der Übergabe ab, meldet `Send`
-einen `*site.DeliveryUnknown`. Die Mail kann trotzdem angekommen sein. Sende in
-dem Fall nicht automatisch erneut.
+**Unknown delivery status.** If the connection breaks off after the transfer, `Send` reports a `*site.DeliveryUnknown`. The mail can still have arrived.
 
-Im Studio: **Mehr → Test senden** schickt an eine Testadresse, **E-Mail jetzt
-senden** an die eingetragenen Empfänger.
+In the studio: **More → Send test** Send to a test address, **Send email now** to the registered recipients.
 
-## E-Mail-Log
+## Email log
 
-**Verwaltung → Kommunikation → E-Mail-Log** zeigt jede Mail mit Status,
-Empfängern, Parametern und Vorschau. Passwörter, Tokens und Einmal-Links sind
-durch `•••` ersetzt, Anhänge nur mit Namen aufgeführt.
+**Administration → Communication → Email Log** shows each mail with status, recipients, parameters and preview. Passwords, tokens and one-time links are replaced by `•••`, attachments listed only by name.
 
-Aufbewahrt werden die neuesten 100 000 Mails. Anzahl und Alter lassen sich unter
-**Systemeinstellungen → Versionen** ändern. Das Log enthält personenbezogene
-Daten, setze bei Bedarf ein Höchstalter.
+The latest 100,000 mails are kept. Number and age can be changed under **System settings → versions**. The log contains personal data, set a maximum age if necessary.
 
-## Ereignisse
+## Events
 
-`mail.sent` und `mail.failed` stehen auf dem [Event-Bus](events.md) bereit, zum
-Beispiel für Benachrichtigungen.
+`mail.sent` and `mail.failed` are available on the [Event-Bus](events.md), for example for notifications.
 
-## Wenn nichts ankommt
+## Troubleshooting
 
-| Prüfen | Wo |
+| Testing | Where: |
 |---|---|
-| Steht die Mail im Log, mit welchem Status? | E-Mail-Log |
-| Ist eine Umleitung aktiv? | `TONKAGO_MAIL_DEBUG_TO` |
-| Lehnt der Server unverschlüsselte Verbindungen ab? | `TONKAGO_SMTP_REQUIRE_TLS` |
-| Landet sie im Spam? | SPF, DKIM und DMARC der Absenderdomain |
+| Is the mail in the log, with what status? | E-mail log |
+| Is a diversion active? | `TONKAGO_MAIL_DEBUG_TO` |
+| Does the server reject unencrypted connections? | `TONKAGO_SMTP_REQUIRE_TLS` |
+| Does it end up in spam? | SPF, DKIM and DMARC of the sender domain |

@@ -240,7 +240,7 @@ startup. See “Updating / rollback” below for backups and rollback.
 
 ```bash
 test -f .env.local || cp .env.example .env.local
-# TONKAGO_SESSION_SECRET sicher ersetzen; für Compose ist die DB-URL auf postgres gesetzt
+# TONKAGO_SESSION_SECRET must be set to a fresh secret. Compose uses postgres as the database host.
 bash ./scripts/dev.sh
 bash ./scripts/dev.sh ps
 ```

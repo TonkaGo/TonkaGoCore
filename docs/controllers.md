@@ -1,17 +1,18 @@
-# Controller, Layouts und Areas
+# Controllers, layouts and areas
 
-Wie eine Seite zu ihrem HTML kommt: Dokument → (optionale) Controller-
-Action → Seiten-Template → Layout. Eine Seite **ohne** Logik braucht
-keinen Controller. Das Dokument rendert sein Template direkt, und
-Editables und Areas stehen im Template zur Verfügung.
+How a page gets its HTML: document → (optional) controller action → page
+template → layout. A page **without** logic needs no controller. The document
+renders its template directly, and editables and areas are available in the
+template.
 
-Seiten ohne Dokument im Backend (Shop, Listen, Detailseiten) laufen über **Routen**
-mit festem URL-Muster, siehe [routes.md](routes.md). Die Platzhalter kommen als `c.Param(...)` an.
+Pages without a document in the backend (shop, lists, detail pages) use **routes**
+with a fixed URL pattern, see [routes.md](routes.md). The placeholders arrive as
+`c.Param(...)`.
 
-## Action-Controller (`site.Actions`)
+## Action controllers (`site.Actions`)
 
-Ein Controller ist ein benanntes Struct, jede exportierte Methode mit
-Action-Signatur ist eine Action:
+A controller is a named struct. Every exported method with an action signature is
+an action:
 
 ```go
 package controllers
@@ -28,65 +29,65 @@ func (News) Detail(c *site.Context) error {
 	return c.Render(site.Vars{"id": c.Param("id"), "title": c.Document.Title})
 }
 
-// POST derselben Seite (CSRF/Spam prüft der Core vorher)
+// POST of the same page (the core checks CSRF and spam first)
 func (News) DetailSubmit(c *site.FormContext) error {
 	if c.Field("email") == "" {
 		c.Fail("email", c.Text("error_email"))
 		return nil
 	}
-	c.Flash("Danke!")
+	c.Flash("Thank you!")
 	return nil
 }
 ```
 
-Verdrahtung in `cmd/tonkago/main.go`:
+Register it in `cmd/tonkago/main.go`:
 
 ```go
 tonkago.Run(os.Args[1:], os.Stdout,
 	tonkago.WithActions(controllers.News{}, controllers.Contact{}),
-	tonkago.WithSiteActions("shop", shopcontrollers.Cart{}), // nur Site "shop"
+	tonkago.WithSiteActions("shop", shopcontrollers.Cart{}), // only site "shop"
 )
 ```
 
-Konventionen:
+Conventions:
 
 | | |
 |---|---|
-| Schlüssel | `<controller>.<action>` in kebab-case (`EditablesTest` → `editables-test`). Im Studio wählt man ihn in den Seiteneinstellungen aus (Feld „Controller“). |
-| View | `site/documents/<action>.html`. Eine andere View geht per `ViewFor(action)` am Controller (`site.ViewNamer`) oder per `c.RenderView(...)`. |
-| Formular | `<Action>Submit(c *site.FormContext)` ist der POST derselben Seite. |
-| Fehler | Ein fehlerhafter Controller (falsche Signatur, doppelter Schlüssel) bricht den Start ab. |
+| Key | `<controller>.<action>` in kebab case (`EditablesTest` → `editables-test`). In the studio you select it in the page settings (field "Controller"). |
+| View | `site/documents/<action>.html`. For another view, use `ViewFor(action)` on the controller (`site.ViewNamer`) or `c.RenderView(...)`. |
+| Form | `<Action>Submit(c *site.FormContext)` is the POST of the same page. |
+| Errors | A faulty controller (wrong signature, duplicate key) aborts the start. |
 
-Die bisherigen Signaturen bleiben gültig:
-`Name(ctx, site.DocumentRequest) (map[string]any, error)` und
+The previous signatures remain valid:
+`Name(ctx, site.DocumentRequest) (map[string]any, error)` and
 `NameForm(ctx, site.DocumentFormRequest) (site.FormResult, error)`.
-Das gilt auch für die `Registration`-API (`WithControllers`,
+The same applies to the `Registration` API (`WithControllers`,
 `WithDocumentController`, …).
 
 ### `site.Context` (GET)
 
-| Aufruf | Wirkung |
+| Call | Effect |
 |---|---|
-| `c.Document` | `DocumentInfo`: ID, Key, Path, Type, Template, Language, Title, Description, NavName, `Property("key")` (Dokument-Properties inkl. vererbter) |
-| `c.Param("x")` | Query-Parameter, sonst fester Registrierungs-Parameter |
-| `c.ParamInt("id")` | wie `Param`, als `int64` (0 bei fehlend/ungültig) |
-| `c.Pager(total, perPage)` | Seitenzahlen und Links für diese Anfrage (`pager.Param("seite")` ändert den Parameter); im Template `{{ .Controller.pager.Render }}` nach `c.Set("pager", p)` |
-| `c.Text("headline")` | Klartext eines Text-Editables der Seite |
-| `c.Set(k, v)` / `c.Render(site.Vars{…})` | Werte für das Template (`.Controller.<k>`) |
-| `c.RenderView("site/documents/x.html", …)` | andere View |
-| `c.Layout("site/layouts/landing.html")` | anderes Layout |
-| `c.Redirect(url)` / `c.RedirectPermanent(url)` | 302/301; nur lokale Pfade (`/…`, nicht `//`) oder http(s)-URLs |
-| `c.NotFound()` | 404-Seite der Site |
-| `c.AssetURL(id)` / `c.ThumbnailURL(id, "card")` | öffentliche Adresse einer Datei, siehe [unten](#dateien-von-objekten) |
-| `c.Status(410)`, `c.Header(k, v)` | Status und Header der Antwort |
+| `c.Document` | `DocumentInfo`: ID, Key, Path, Type, Template, Language, Title, Description, NavName, `Property("key")` (document properties including inherited ones) |
+| `c.Param("x")` | query parameter, otherwise the fixed registration parameter |
+| `c.ParamInt("id")` | like `Param`, as `int64` (0 if missing or invalid) |
+| `c.Pager(total, perPage)` | page numbers and links for this request (`pager.Param("seite")` changes the parameter); in the template `{{ .Controller.pager.Render }}` after `c.Set("pager", p)` |
+| `c.Text("headline")` | plain text of a text editable of the page |
+| `c.Set(k, v)` / `c.Render(site.Vars{…})` | values for the template (`.Controller.<k>`) |
+| `c.RenderView("site/documents/x.html", …)` | another view |
+| `c.Layout("site/layouts/landing.html")` | another layout |
+| `c.Redirect(url)` / `c.RedirectPermanent(url)` | 302/301; only local paths (`/…`, not `//`) or http(s) URLs |
+| `c.NotFound()` | 404 page of the site |
+| `c.AssetURL(id)` / `c.ThumbnailURL(id, "card")` | public address of a file, see [below](#files-of-objects) |
+| `c.Status(410)`, `c.Header(k, v)` | status and headers of the response |
 
-Setzt eine Action Status, Header, Redirect oder 404, wird die Antwort
-weder im SSR-Cache noch als statische Datei abgelegt.
+If an action sets a status, header, redirect, 404, view or layout, the response is
+stored neither in the SSR cache nor as a static file.
 
-### Dateien von Objekten
+### Files of objects
 
-Der Controller darf alle Daten eines Objekts lesen. Besucher können nur die
-Dateien öffnen, für die er oder das Template eine Adresse erzeugt:
+The controller may read all data of an object. Visitors can only open the files for
+which the controller or the template creates an address:
 
 ```go
 func (Product) Show(c *site.Context) error {
@@ -97,7 +98,7 @@ func (Product) Show(c *site.Context) error {
 	if product == nil {
 		return c.NotFound()
 	}
-	// Nur die Anleitung bekommt einen Link, andere Dateien bleiben gesperrt.
+	// Only the manual gets a link, the other files stay blocked.
 	return c.Render(site.Vars{
 		"title":  product.Data["title"],
 		"manual": c.AssetURL(product.Data["manual"]),
@@ -105,70 +106,69 @@ func (Product) Show(c *site.Context) error {
 }
 ```
 
-Gib nicht das ganze Objekt an das Template, wenn es interne Felder hat, sondern
-nur die Werte, die die Seite braucht. Ist das Feld leer, liefert `AssetURL` `""`.
-Regeln und Grenzen: [assets.md](assets.md#dateien-von-datenobjekten).
+Do not pass the whole object to the template if it has internal fields. Pass only
+the values that the page needs. If the field is empty, `AssetURL` returns `""`.
+Rules and limits: [assets.md](assets.md#files-of-data-objects).
 
 ### `site.FormContext` (POST)
 
-`Field(name)` (getrimmt), `Fail(field, msg)` (Formular erneut mit den
-eingegebenen Werten), `Failed()`, `Flash(msg)` (Meldung nach dem
-Redirect), `RedirectTo("/danke")` (nur lokale Pfade), `Text(name)`.
-Mails: `c.Email.Send(c, site.EmailMessage{DocumentID: …})` mit einem
-E-Mail-Dokument aus dem Studio.
+`Field(name)` (trimmed), `Fail(field, msg)` (shows the form again with the entered
+values), `Failed()`, `Flash(msg)` (message after the redirect),
+`RedirectTo("/thanks")` (only local paths), `Text(name)`.
+Mails: `c.Email.Send(c, site.EmailMessage{DocumentID: …})` with an e-mail document
+from the studio.
 
-- **Empfänger:** Ohne `Recipients` geht die Mail an die Adresse „An“ des
-  Dokuments, zum Beispiel für Systemmails an das Team. Angaben im Controller
-  (`Recipients`, `Cc`, `Bcc`, `ReplyTo`) ersetzen den jeweiligen Wert des Dokuments.
-- **Absender:** zuerst der des Dokuments, dann der Absender der Website
-  (Website-Dialog oder Systemeinstellungen), zuletzt `TONKAGO_SMTP_FROM`.
-- **Protokoll:** Jede Mail steht mit Parametern und Vorschau im E-Mail-Log.
-  Passwörter, Tokens und Einmal-Links werden dort ersetzt.
+- **Recipients:** without `Recipients` the mail goes to the "To" address of the
+  document, for example for system mails to the team. Values in the controller
+  (`Recipients`, `Cc`, `Bcc`, `ReplyTo`) replace the corresponding value of the
+  document.
+- **Sender:** first the sender of the document, then the sender of the website
+  (website dialog or system settings), finally `TONKAGO_SMTP_FROM`.
+- **Log:** every mail is in the e-mail log with parameters and preview. Passwords,
+  tokens and one-time links are replaced there.
 
-Für Formulare mit Feldern, Validierung, Bot-Schutz, Uploads, Objekt-
-und Mail-Versand: `c.Form(def)` (GET) und `c.Handle(def)` (POST) mit
-einer `form.Definition`, siehe [forms.md](forms.md).
+For forms with fields, validation, bot protection, uploads, saved objects and
+mails, use `c.Form(def)` (GET) and `c.Handle(def)` (POST) with a
+`form.Definition`, see [forms.md](forms.md).
 
-## Layout pro Seite
+## Layout per page
 
-Standard ist `site/layout.html`. Ein Seiten-Template kann sein Layout
-selbst wählen:
+The default is `site/layout.html`. A page template can choose its own layout:
 
 ```html
 {{ define "extends" }}site/layouts/landing.html{{ end }}
 {{ define "content" }} … {{ end }}
 ```
 
-Der Pfad ist relativ zum Template-Verzeichnis (kein `/` am Anfang,
-kein `..`) und muss existieren. Ein Layout, das die Registrierung
-(`WithLayout`) oder die Action (`c.Layout`) festlegt, hat Vorrang.
+The path is relative to the template directory (no leading `/`, no `..`) and must
+exist. A layout set by the registration (`WithLayout`) or by the action
+(`c.Layout`) takes precedence.
 
-## Areas mit Regeln
+## Areas with rules
 
 ```html
 {{ .Doc.Editable.Area "sidebar" (dict
      "allowed" (slice "headline" "wysiwyg" "button")
      "limit" 3
-     "label" "Seitenleiste") }}
+     "label" "Sidebar") }}
 ```
 
-| Option | Bedeutung |
+| Option | Meaning |
 |---|---|
-| `allowed` (auch `bricks`) | erlaubte Brick-Schlüssel als Liste oder `"a,b,c"`; leer = alle |
-| `limit` (auch `max`) | höchstens so viele Bricks; `0` = unbegrenzt |
-| `label` | Anzeigename im Studio |
+| `allowed` (also `bricks`) | allowed brick keys as a list or `"a,b,c"`; empty = all |
+| `limit` (also `max`) | at most this many bricks; `0` = unlimited |
+| `label` | display name in the studio |
 
-Im Studio zeigt die Palette nur die erlaubten Bricks und sperrt
-weitere Einträge, sobald das Limit erreicht ist. Einfügen,
-Ziehen und Kopieren werden mit einem Hinweis abgewiesen. Nicht erlaubte
-Bricks, die schon gespeichert sind, rendert die öffentliche Seite nicht.
-Im Editor bleiben sie markiert sichtbar (`tonkago-brick-rejected`),
-damit sie entfernt werden können.
+In the studio the palette shows only the allowed bricks and blocks further entries
+as soon as the limit is reached. Inserting, dragging and copying are refused with a
+message. The public page does not render stored bricks that are no longer allowed or
+that exceed the limit. In the editor they stay visible and marked
+(`tonkago-brick-rejected`) so that you can remove them.
 
 ## Bricks
 
-Ein Brick ist ein Ordner unter `TONKAGO_BRICKS_DIR` mit `brick.json`,
-`render.html` und optional CSS/JS:
+A brick is a folder under `TONKAGO_BRICKS_DIR` with `brick.json`, `render.html` and
+optional CSS/JS:
 
 ```json
 {
@@ -188,102 +188,96 @@ Ein Brick ist ein Ordner unter `TONKAGO_BRICKS_DIR` mit `brick.json`,
 }
 ```
 
-- **Texte** im Manifest sind Englisch (Basis). `translations` enthält
-  sie pro Sprache mit relativen Schlüsseln: `label`, `description`,
-  `fields.<name>.label`, `settings.<name>.label`,
-  `<fields|settings>.<name>.options.<value>.label`. Reihenfolge: im
-  Studio bearbeitete Übersetzung (`brick.<key>.…`) → Manifest-Sprache
-  (bzw. Basissprache, `de-CH` → `de`) → englischer Basistext.
-  `translations install` legt nur fehlende englische Zeilen an. Ältere
-  Installationen können deshalb englische Zeilen mit altem Text haben,
-  die die neuen Manifest-Texte überdecken; diese Zeilen im Studio
-  korrigieren oder löschen.
-- **`icon`**: Material-Symbols-Name für die Palette. **`category`**
-  gruppiert die Palette: `text`, `media`, `layout`, `navigation`,
-  `form`, `commerce` sind übersetzt, andere Werte erscheinen wie
-  angegeben.
-- **CSS/JS** (`css`, `scripts`): Dateien neben `render.html`. Sie werden
-  unter `/brick-assets/<key>/<file>` ausgeliefert und von
-  `.Doc.LayoutStyles` / `.Doc.LayoutScripts` automatisch eingebunden,
-  wenn der Brick auf der Seite vorkommt (nach dem Site-Build, das Theme
-  kann also überschreiben). Keine Inline-Styles in `render.html`.
-- **Feldtypen**: `input`, `textarea`, `wysiwyg`, `asset`, `assetlist`,
-  `asset_folder`, `number`, `select`, `checkbox`, `relation`,
-  `relations`. **Settings** (Einstellungsdialog): `select`,
-  `asset_folder`, `thumbnail`, `element`, `assetlist`. Felder und
-  Settings liegen im selben Wertebereich (`.name` im Template).
-- **Verschachtelte Areas** in Bricks gibt es nicht. Spalten-Bricks
-  arbeiten mit eigenen Feldern pro Spalte (Beispiel `grid`:
-  `col_1`…`col_3`).
+- **Texts** in the manifest are English (base). `translations` contains them per
+  language with relative keys: `label`, `description`, `fields.<name>.label`,
+  `settings.<name>.label`,
+  `<fields|settings>.<name>.options.<value>.label`. Order: translation edited in
+  the studio (`brick.<key>.…`) → manifest language (or its base language, `de-CH` →
+  `de`) → English base text. `translations install` only creates missing English
+  rows. Older installations can therefore have English rows with old text that cover
+  the new manifest texts. Correct or delete these rows in the studio.
+- **`icon`**: Material Symbols name for the palette. **`category`** groups the
+  palette: `text`, `media`, `layout`, `navigation`, `form` and `commerce` are
+  translated, other values appear as given.
+- **CSS/JS** (`css`, `scripts`): files next to `render.html`. They are served under
+  `/brick-assets/<key>/<file>` and included automatically by `.Doc.LayoutStyles` /
+  `.Doc.LayoutScripts` when the brick is on the page. Brick styles come before the
+  site build and in the cascade layer `tonkago-bricks`, so every rule of the theme
+  wins over them. No inline styles in `render.html`.
+- **Field types**: `input`, `textarea`, `wysiwyg`, `asset`, `assetlist`,
+  `asset_folder`, `number`, `select`, `checkbox`, `relation`, `relations`.
+  **Settings** (settings dialog): `select`, `asset_folder`, `thumbnail`, `element`,
+  `assetlist`. Fields and settings share one set of values (`.name` in the
+  template).
+- There are no **nested areas** in bricks. Column bricks work with separate fields
+  per column (example `grid`: `col_1`…`col_3`).
 
-### Laden, Überschreiben, Neuladen
+### Load, override, reload
 
-Reihenfolge: Bundle-Bricks (`bundle.BrickProvider`, im Binary) →
-Projekt-Ordner `TONKAGO_BRICKS_DIR/<key>/`. Ein Projekt-Ordner mit
-demselben `key` überschreibt den Bundle-Brick. Die eingebauten
-Editable-Typen des Cores sind geschützt und lassen sich nicht
-überschreiben. Ein fehlerhafter Brick (ungültiges JSON, unbekannter
-Feldtyp, Template-Fehler) wird mit einer Warnung im Log übersprungen.
-Die übrigen Bricks laden weiter.
+Order: bundle bricks (`bundle.BrickProvider`, in the binary) → project folder
+`TONKAGO_BRICKS_DIR/<key>/`. A project folder with the same `key` overrides the
+bundle brick. The built-in editable types of the core are protected and cannot be
+overridden. A faulty brick (invalid JSON, unknown field type, template error) is
+skipped with a warning in the log. The other bricks still load.
 
-Änderungen an `brick.json` oder `render.html` wirken nach einem
-App-Neustart oder über Studio → Cache leeren (lädt Bricks, Editables und
-Templates neu).
+Changes to `brick.json` or `render.html` take effect after an app restart or with
+studio → **Clear cache** (reloads bricks, editables and templates).
 
-### Feldoptionen
+### Field options
 
-| Option | Wirkung |
+| Option | Effect |
 |---|---|
-| `options` | Auswahlwerte für `select` (`value`, `label`) |
-| `toolbar` | Werkzeugleiste eines `wysiwyg`-Felds |
-| `allowed` | Element-Setting/Relation: `asset`, `document`, `object` |
-| `allowed_asset_types` | `image`, `document`, `video`, `audio`, `other` (bei Element-Settings auch `folder`) |
+| `options` | values of a `select` (`value`, `label`) |
+| `toolbar` | toolbar of a `wysiwyg` field |
+| `allowed` | `element` setting: `asset`, `document`, `object` |
+| `allowed_asset_types` | `image`, `document`, `video`, `audio`, `other` (for `element` settings also `folder`) |
 | `allowed_document_types` | `folder`, `document`, `snippet`, `link`, `email` |
-| `allowed_object_types`, `allowed_classes` | Objekt-Auswahl einschränken (`folder`/`object`, Klassen-Keys) |
-| `recursive` | Ordner-Felder: Unterordner einbeziehen |
-| `max_items` | Obergrenze für `assetlist` und `relations` |
+| `allowed_object_types`, `allowed_classes` | restrict the choice of objects (`folder`/`object`, class keys) |
+| `recursive` | `asset_folder` settings: include subfolders |
+| `max_items` | upper limit for `assetlist` and `relations` |
 
-Die Auswahlfilter gelten nur für Element-Settings, Relationen und
-Asset-Felder. Ein falscher Wert lässt den Brick nicht laden.
+The selection filters work only for `element` settings. `allowed_asset_types` also
+works for `asset` and `assetlist`. A wrong value, or a filter on another type,
+prevents the brick from loading.
 
-### Daten im Brick-Template
+### Data in the brick template
 
-| Wert | Inhalt |
+| Value | Content |
 |---|---|
-| `.<feld>` | gespeicherter Wert eines Felds oder Settings (z. B. `.heading`). Ein Element-Setting ist `{"type":"document","id":12}` |
-| `.Doc.Editable.*` | wie auf der Seite, aber für Brick-Felder: `Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `LinkData`, `Select`, `Checkbox`, `Date`, `Numeric`, `Video`, `Relation(s)`, `Value`. Im Editmode sind sie inline bearbeitbar |
-| `.Doc.Asset.*` | `ByID`, `ByPath`, `Image`, `Images`, `Thumbnail`, `Children`, `Descendants`, `List` |
-| `.Doc.Object.*` | veröffentlichte Objekte: `List "Klasse" (dict …)`, `ByID`, `ByPath` |
-| `.Doc.Translation.Translate "Key"`, `.Doc.Property "name"` | Übersetzungen und Dokument-Properties |
-| `.asset_url`, `.asset_urls`, `.asset_ids_csv` | aufgelöste URLs von `asset_id`/`asset_ids` |
-| `.Action` | Werte der Brick-Action |
-| `.Form` | Formularzustand des Bricks (siehe Brick-Controller) |
-| `.BrickID` | ID des platzierten Bricks, z. B. für Anker oder `id`-Attribute |
+| `.<field>` | stored value of a field or setting (for example `.heading`). An `element` setting is `{"type":"document","id":12}` |
+| `.Doc.Editable.*` | as on the page, but for brick fields: `Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `LinkData`, `LinkedImage`, `Select`, `Checkbox`, `Multiselect`, `Date`, `Numeric`, `Video`, `PDF`, `Snippet`, `Renderlet`, `Embed`, `Custom`, `Relation(s)`, `Value`. In edit mode they can be edited inline |
+| `.Doc.Asset.*` | `ByID`, `ByPath`, `Image`, `Images`, `Thumbnail`, `VideoThumbnail`, `URL`, `Children`, `Descendants`, `List` |
+| `.Doc.Object.*` | published objects: `List "class" (dict …)`, `ByID`, `ByPath` |
+| `.Doc.Translation.Translate "Key"`, `.Doc.Property "name"` | translations and document properties |
+| `.asset_url`, `.asset_urls`, `.asset_ids_csv` | resolved URLs of `asset_id`/`asset_ids`. `.asset_url` is the default thumbnail of an image and the original file of every other type (video, PDF) |
+| `.Action` | values of the brick action |
+| `.Form` | form state of the brick (see brick controllers) |
+| `.BrickID` | ID of the placed brick, for example for anchors or `id` attributes |
 
-Template-Funktionen im Brick: `dict`, `slice`, `contains`, `html`
-(gibt einen Wert als HTML aus; nur für bereinigte Wysiwyg-Inhalte).
-Alles andere wird automatisch escaped.
+Template functions in a brick: `dict`, `slice`, `contains`, `html` (prints a value
+as HTML; only for sanitized WYSIWYG content). Everything else is escaped
+automatically.
 
-Für Besucher rendert ein Brick nur, wenn er sichtbaren Inhalt hat (Text
-oder ein Medienelement). Ein leerer Button oder ein Bild ohne Asset
-hinterlässt keinen Wrapper. Im Editmode bleibt jeder Brick sichtbar.
+For visitors a brick renders only if it has visible content (text or a media
+element). An empty button or an image without an asset leaves no wrapper behind. In
+edit mode every brick stays visible.
 
-### Eigenen Brick anlegen (Kurzanleitung)
+### Create your own brick (short guide)
 
-1. Ordner `bricks/<key>/` anlegen; `key` in Kleinbuchstaben, Ziffern,
-   `-` und `_`.
-2. `brick.json` mit `key`, `label`, `icon`, `category`, `fields`
-   (optional `settings`, `css`, `scripts`, `translations`).
-3. `render.html` mit dem Markup. Felder über `.Doc.Editable.*`
-   ausgeben, damit sie im Editor inline bearbeitbar sind.
-4. Styles in eine eigene Datei (z. B. `<key>.css`) und in `css`
-   eintragen.
-5. Logik bei Bedarf in Go: Brick-Action für Daten, Brick-Controller für
-   ein Formular (siehe unten).
-6. App neu starten oder im Studio den Cache leeren. Der Brick erscheint
-   in der Palette, sofern die Area ihn erlaubt.
+1. Create the folder `bricks/<key>/`; `key` in lower-case letters, digits, `-` and
+   `_`, starting with a letter.
+2. `brick.json` with `key`, `label`, `icon`, `category`, `fields` (optional
+   `settings`, `css`, `scripts`, `translations`).
+3. `render.html` with the markup. Print fields with `.Doc.Editable.*` so that they
+   can be edited inline in the editor.
+4. Put styles into a file of their own (for example `<key>.css`) and list it in
+   `css`.
+5. If you need logic, write it in Go: a brick action for data, a brick controller
+   for a form (see below).
+6. Restart the app or clear the cache in the studio. The brick appears in the
+   palette if the area allows it.
 
-### Brick-Action (Go-Logik vor dem Template)
+### Brick action (Go logic before the template)
 
 ```go
 tonkago.WithBrickAction("news-teaser", func(c *site.BrickContext) (site.Vars, error) {
@@ -292,62 +286,58 @@ tonkago.WithBrickAction("news-teaser", func(c *site.BrickContext) (site.Vars, er
 })
 ```
 
-Die Action bekommt Typ, eine Kopie der Brick-Werte und `Editmode`. Ihre
-Werte stehen im Template als `.Action.items` bereit. Liefert sie einen
-Fehler, schlägt der Render der Seite fehl. Für erwartbare Leerfälle
-deshalb leere Werte zurückgeben.
+The action receives the type, a copy of the brick values and `Editmode`. Its values
+are available in the template as `.Action.items`. If it returns an error, the render
+of the page fails. Return empty values for expected empty cases.
 
-### Brick-Controller (Formular im Brick)
+### Brick controller (form in a brick)
 
-Ein Brick kann sein Formular selbst verarbeiten, ohne Formular-Controller
-auf der Seite: Anmeldung, Kontakt, Objekt anlegen, Bestätigungs-E-Mail.
-`site.BrickController` bündelt `Action` (GET, wie oben) und `Submit`
-(POST):
+A brick can process its own form without a form controller on the page: sign-up,
+contact, create an object, confirmation e-mail. `site.BrickController` combines
+`Action` (GET, as above) and `Submit` (POST):
 
 ```go
 tonkago.WithBrickController("callback", site.BrickController{
 	Submit: func(c *site.BrickFormContext) error {
 		if c.Field("phone") == "" {
-			c.Fail("phone", "Bitte eine Telefonnummer angeben.")
+			c.Fail("phone", "Please enter a phone number.")
 			return nil
 		}
 		_, err := c.Objects.Create(c, site.NewObject{
-			Key: "rueckruf-" + c.Field("phone"), ClassKey: "callback",
+			Key: "callback-" + c.Field("phone"), ClassKey: "callback",
 			Data: map[string]any{"phone": c.Field("phone"), "topic": c.Setting("topic")},
 		})
 		if err != nil {
 			return err
 		}
-		c.Flash("Danke, wir rufen zurück.")
+		c.Flash("Thank you, we will call you back.")
 		return nil
 	},
 })
 ```
 
-Template des Bricks (`bricks/callback/render.html`):
+Template of the brick (`bricks/callback/render.html`):
 
 ```html
 <form method="post">
   {{ .Form.Hidden }}
   {{ with .Form.Error "_form" }}<p role="alert">{{ . }}</p>{{ end }}
   <input name="phone" value="{{ .Form.Value "phone" }}"> {{ .Form.Error "phone" }}
-  <button>Senden</button>
+  <button>Send</button>
 </form>
 {{ with .Form.Flash }}<p role="status">{{ . }}</p>{{ end }}
 ```
 
-- `{{ .Form.Hidden }}` gibt CSRF-Token und `_brick` (die Brick-ID) aus.
-  Der Core prüft vor dem Handler dasselbe wie bei Seitenformularen:
-  CSRF, Formular-Cookie, Rate-Limit und Body-Limits. Eine `_brick`-ID,
-  die auf der veröffentlichten Seite nicht als Brick mit Submit-Handler
-  steht, wird mit 400 abgelehnt.
-- `BrickFormContext` hat alles von `site.FormContext` (`Field`, `Fail`,
-  `Flash`, `RedirectTo`, `Handle`, `Objects`, `Assets`, `Email`,
-  `Newsletter`, `Language`) und zusätzlich `Brick` (ID, Typ, gespeicherte
-  Werte). `Setting("name")` liest ein Feld oder Setting des Bricks,
-  `SettingElement("name")` ein Element-Setting (`kind`, `id`, `ok`),
-  z. B. die im Studio gewählte Bestätigungs-E-Mail.
-- Werte, Fehler und Flash erscheinen nur im abgeschickten Brick. Zwei
-  Bricks desselben Typs auf einer Seite stören sich nicht.
-- Bundles liefern Brick-Controller über `bundle.BrickControllerProvider`.
-  Beispiel: `newsletter-signup` im Newsletter-Bundle (Double-Opt-in).
+- `{{ .Form.Hidden }}` prints the CSRF token and `_brick` (the brick ID). Before the
+  handler runs, the core checks the same as for page forms: CSRF, form cookie, rate
+  limit and body limits. A `_brick` ID that does not belong to a brick with a submit
+  handler on the published page is rejected with 400.
+- `BrickFormContext` has everything of `site.FormContext` (`Field`, `Fail`, `Flash`,
+  `RedirectTo`, `Handle`, `Objects`, `Assets`, `Email`, `Newsletter`, `Language`)
+  and also `Brick` (ID, type, stored values). `Setting("name")` reads a field or
+  setting of the brick, `SettingElement("name")` an `element` setting (`kind`, `id`,
+  `ok`), for example the confirmation e-mail chosen in the studio.
+- Values, errors and flash appear only in the submitted brick. Two bricks of the
+  same type on one page do not interfere with each other.
+- Bundles supply brick controllers through `bundle.BrickControllerProvider`.
+  Example: `newsletter-signup` in the newsletter bundle (double opt-in).

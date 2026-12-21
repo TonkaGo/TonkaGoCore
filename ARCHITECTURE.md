@@ -1,241 +1,179 @@
-# TonkaGo – Architektur
+# TonkaGo architecture
 
-> Status: v1.0 — Go-Backend mit TonkaGo-Studio als eigenständigem Frontend.
-> Zweck: Dieses Dokument ist die verbindliche Leitplanke für Entwicklung und KI-Unterstützung.
-> Bei Konflikten zwischen Code und diesem Dokument wird zuerst das Dokument bewusst geändert, dann der Code.
+This document governs development of the Go backend and the standalone TonkaGo Studio frontend. If the code conflicts with this document, agree on the architectural change and update this document before changing the implementation.
 
----
+The schema excerpts illustrate design decisions. Use the [versioned migrations](migrations) to set up a database. See the [documentation index](docs/README.md) for installation and feature guides.
 
-## 1. Vision und Scope
+## 1. Goals and scope
 
-TonkaGo ist ein selbst gehostetes, in Go geschriebenes CMS mit TonkaGo-Studio:
+TonkaGo is a self-hosted CMS written in Go with TonkaGo Studio:
 
-- **Dokumente (Pages)** in einem Baum, mit Inline-Bearbeitung direkt in der gerenderten Seite
-- **Assets** (Dateien, Bilder) mit Ordnerstruktur, Metadaten und Thumbnails
-- **Datenobjekte** mit frei definierbaren Klassen (Felddefinitionen)
-- **Benutzer- und Rollenverwaltung** mit Rechten pro Funktion und pro Pfad
-- **Mehrsprachigkeit** (Übersetzung von Dokumenten und Objekten, Texte)
+- **Documents (Pages)** in a tree, with inline editing directly in the rendered page
+- **Assets** (files, images) with folder structure, metadata and thumbnails
+- **Data objects** with freely definable classes (field definitions)
+- **User and role management** with rights per function and per path
+- **Multilingualism** (translation of documents and objects, texts)
 - **SEO** (Meta, Open Graph, Sitemap, Redirects)
-- **Navigation** (aus dem Dokumentenbaum generiert)
-- **Versionierung** für Dokumente, Assets und Datenobjekte (Versionsliste, Vergleich, Wiederherstellen, Entwürfe, Aufräumen), siehe 5.7
+- **Navigation** (generated from the document tree)
+- **Versioning** for documents, assets and data objects (version list, comparison, restore, drafts, clean-up), see 5.7
 
-### Nicht-Ziele (vorerst)
+### Non-goals (for now)
 
-Bewusst nicht Teil von v1, um den Scope klein zu halten:
+Deliberately not part of v1 to keep the scope small:
 
-- Kein Plugin-System zur Laufzeit: Bundles sind kompiliert in das Binary
-  eingebaut (§Erweiterbarkeit); kein WASM-/Subprozess-Plugin-Loader
-- Kein E-Commerce und keine Workflow-Engine; allgemeine
-  Objektvererbung ist davon unabhängig und gemäß §7 vorgesehen.
-- Kein Page-Builder mit Drag-and-drop-Layouts außerhalb definierter Editables
-- Keine Multi-Mandanten-Fähigkeit (eine Instanz = eine Site-Gruppe)
-- Kein GraphQL (REST/JSON reicht)
+- No plugin system at runtime: bundles are compiled into the binary (§extensibility); no WASM/subprocess plugin loader
+- No e-commerce and no workflow engine; general object inheritance is independent of this and provided for in §7.
+- No page builder with drag-and-drop layouts outside defined editables
+- No multi-tenant capability (one instance = one site group)
+- No GraphQL (REST/JSON is enough)
 
-### Erweiterbarkeit (§Erweiterbarkeit)
+### Extensibility (§Extensibility)
 
-TonkaGo ist ohne Kern-Änderung erweiterbar. Core und Studio bauen einmal
-die Erweiterungsmaschinerien (Registries, Deskriptoren, Bridges); jede
-weitere Erweiterung braucht danach keinen Core- und keinen Studio-Change
-mehr — wie andere Editoren-Plugins in dessen Registries, aber ohne deren vier
-Registrierungsschichten pro Feature (PHP-Klasse → Config-Map →
-Index-Adapter → React-Dynamic-Type). TonkaGo kürzt das auf **eine
-deskriptive Schicht** (JSON/Go-Descriptoren, wie `brick.json`).
+TonkaGo Core and Studio build the extension machinery (registries, descriptors, bridges); each additional extension does not need a core or studio change afterwards — like other editor plugins in its registries, but without their four registration layers per feature (PHP class → Config-Map → Index adapter →) React-Dynamic type. TonkaGo Cuts that down **A descriptive layer** (JSON/)Go-Descriptors, such as `brick.json`).
 
-**Erweiterungspunkte-Matrix** (verbindliche Leitplanke):
+**Extension points matrix** (mandatory guardrail):
 
-| Erweiterung | Mechanismus |
+| Enlargement | Mechanism |
 |---|---|
-| Bundle (kompiliert, `WithBundle`) | Manifest + `AdminHandler`, optionale Interfaces: `HookProvider`, `WorkerProvider`, `PublicRouteProvider`, `MigrationProvider`, `HostAware`, `BrickProvider` (eigene Bricks im Binary; Projekt-`bricks/<key>` überschreibt) |
-| Host-Zugriff | `bundle.Host` (öffentliches Paket `bundle`): rechte-scopedes Objekt-Lesen/Schreiben, `Can`, Klassen, Mails — kein `*AppState` |
-| Lebenszyklus-Hooks | `internal/hooks`-Registry; `WithHook(...)` und/oder `HookProvider`; Events `Kind×Action` (create/save/publish/unpublish/delete/move/rename) |
-| Objekt-Feldtypen | Öffentliche `tonkago.RegisterFieldType`-API; Deskriptor `{name, label, group, editor_kind, requires_options}` über `/admin/api/v1/fieldtypes` |
-| Editables/Bricks | Ordner-Bricks deklarativ (`brick.json`); Manifest-Felder `css`/`scripts` für Site-Assets; Editables-Registry (deskriptiv) |
-| Studio | Deskriptor-getriebene Widgets nach `editor_kind`; iframe-Seiten für Bundle-UIs; iframle-Bridge (`postMessage`-SDK) erst wenn D2 nicht reicht |
+| Bundle (compiled, `WithBundle`) | Manifest + `AdminHandler`, optional interfaces: `HookProvider`, `WorkerProvider`, `PublicRouteProvider`, `MigrationProvider`, `HostAware`, `BrickProvider` (own bricks in the binary; project-`bricks/<key>` overwritten) |
+| Host access | `bundle.Host` (public package `bundle`): right-scopedes object reading/writing, `Can`, classes, mails — no `*AppState` |
+| Life cycle hooks | `internal/hooks` Registry; `WithHook(...)` and/or `HookProvider`; Events `Kind×Action` (create/save/publish/unpublish/delete/move/rename) |
+| Object field types | Public `tonkago.RegisterFieldType` API; descriptor `{name, label, group, editor_kind, requires_options}` over `/admin/api/v1/fieldtypes` |
+| Editables/Bricks | Folder bricks declarative (`brick.json`); manifest fields `css`/`scripts` for site assets; Editables registry (descriptive) |
+| Studio | Descriptor-driven widgets according to `editor_kind`; iframe pages for bundle UIs; iframle bridge (`postMessage`-SDK) only when D2 is not enough |
 
-**Hook-Semantik:** `Before*`-Hooks laufen synchron in Registrierungsreihen-
-folge; der erste Fehler bricht die Mutation ab (`func(ctx, Event) error` —
-kein Exception-Cancel wie in Editor). `After*`-Hooks sind best-effort;
-Fehler werden geloggt und beeinflussen die abgeschlossene Mutation nicht.
-Die Reihenfolge ist deterministisch (Registrierungsreihenfolge,
-doppelte Namen abgelehnt). Der Studio-SSE-Hub (`internal/events`) bleibt
-getrennt. Versionen-Wiederherstellung zählt als `save`, Papierkorb-Restore
-als `create`; Systemaktionen tragen `UserID 0`.
+**Hook semantics:** `Before*` hooks run synchronously in registry sequence; the first error stops the mutation (`func(ctx, Event) error` — no exception cancel as in Editor). `After*` hooks are best-effort; errors are logged and do not affect the completed mutation. The order is deterministic (registration order, duplicate names rejected). The Studio SSE hub (`internal/events`) remains separated. Version recovery counts as `save`, Trash restore as `create`; System actions carry `UserID 0`.
 
-**Sicherheitsstand der Bundle-Admin-Routen:** Session-Prüfung
-(`GetInt64`-User-ID), CSRF-Pflicht für alle nicht-lesenden Methoden
-(`X-CSRF-Token`) und Manifest-`Permissions` (globale Rollenrechte) vor
-jedem Handler-Aufruf.
+** Security status of bundle admin routes:** Session check (`GetInt64` user ID), CSRF obligation for all non-reading methods (`X-CSRF-Token`) and Manifest-`Permissions` (global role rights) before each trader call.
 
-**Bewusst zurückgestellt:** native Studio-Module (SPA-seitiges
-Plugin-Loading à la Editor Registry) — erst wenn die iframe-Bridge plus
-Deskriptoren einen realen Bedarf nicht mehr decken. Kriterium für die
-Aufnahme: wiederkehrende Bundles, die Element-Selector, Nav-Einträge und
-Widgets im Studio nativ brauchen, ohne Iframe-Akzeptanz.
+** Deliberately deferred:** native Studio modules (SPA-side plugin loading à la editor registry) — only when the iframe bridge plus descriptors no longer meet a real need. Criterion for recording: recurring bundles that need element selector, Nav entries and widgets natively in the studio, without iframe acceptance.
 
-Das Go-Paket `plugin` bleibt ausgeschlossen (nur Linux/macOS, exakt
-gleiche Toolchain, nicht mit statischem Binary vereinbar).
+The Go package `plugin` remains excluded (only Linux/macOS, exactly the same toolchain, not compatible with static binary).
 
-### Leitprinzipien
+### Guiding principles
 
-1. **Einfach vor flexibel.** Lieber ein Feature weniger, dafür sauber.
-2. **Typsicherheit, wo es das Datenmodell stabil hält**, Flexibilität (JSONB), wo Inhalte variabel sind.
-3. **Ein Binary, eine Datenbank.** Betrieb per Docker Compose, keine Pflicht-Zusatzdienste.
-4. **Server-Side-Rendering für die Site, TonkaGo-Studio für das Backend.** Öffentliche Dokumente rendert die Go-Anwendung server-seitig; das Studio (Admin) ist eine eigenständige React-SPA, die ausschließlich über die JSON-API kommuniziert.
-5. **Sicherheit ist Standard**, nicht Zusatz (siehe Abschnitt 13).
-6. **Statisches Binary.** Build mit `CGO_ENABLED=0`; Abhängigkeiten, die cgo erzwingen, brauchen eine bewusste Entscheidung (§17).
+1. **Simply before flexible.** Better one feature less, but clean.
+2. **Type security where it keeps the data model stable**, flexibility (JSONB), where content is variable.
+3. **A Binary, a database.** Operation via Docker Compose, no mandatory additional services.
+4. **Server side rendering for the site, TonkaGo Studio for the backend.** Public documents render the Go application server-side; the Studio (Admin) is a standalone React SPA that communicates exclusively via the JSON API.
+5. **Security is standard**, not addition (see Section 13).
+6. **Static Binary.** Build with `CGO_ENABLED=0`; dependencies that force cgo require a conscious decision (§17).
 
 ---
 
-## 2. Technologie-Stack
+## 2. Technology stack
 
-| Bereich | Wahl | Anmerkung |
+| Area | Elections | Note: |
 |---|---|---|
-| Sprache | Go (aktuelle stabile Version) | Version in `go.mod` fixiert; `gofmt`, `go vet` und `golangci-lint` sind Pflicht |
-| HTTP-Router | `chi` | Middleware-Stack für Sessions, Logging, Rate-Limits, Request-ID |
-| Datenbank | PostgreSQL | JSONB, Volltext, optional `ltree` |
-| DB-Treiber | `pgx` v5 (`pgxpool`) | |
-| Queries | `sqlc` | SQL liegt in `internal/store/queries/`, generierter Code wird eingecheckt; `sqlc diff` in CI |
-| Migrationen | `goose` | Eingebettet per `embed`, nur vorwärts, siehe §15 |
-| Frontend-Templates | `html/template` | Zur Laufzeit ladbar (Override aus `data/templates`), kontextabhängiges Autoescaping |
-| Admin-Templates | – | Das Studio ist eine SPA und rendert client-seitig; `html/template` bleibt nur für die Site (§6) |
-| Admin-UI | React + TypeScript + Vite | SPA in `studio/`; `bun` als Paketmanager, `zustand` für Tabs/State; Kommunikation ausschließlich über `/admin/api/v1` (§14) |
-| API-Typen | `openapi/admin-v1.yaml` + `openapi-typescript` | Der typisierte Client wird aus der Spezifikation generiert |
-| Rich-Text-Editor | TipTap (JS) | Läuft im Studio (Browser), nicht selbst gebaut |
-| Passwörter | `golang.org/x/crypto/argon2` (Argon2id) | PHC-Hash-Format; die Parameter stehen im Hash und bleiben so erhalten |
-| Sessions | `scs` mit `pgxstore` | Cookie: HttpOnly, Secure, SameSite=Lax |
-| CSRF | Eigene kleine Implementierung | Token pro Session, Header + Formularfeld |
-| HTML-Bereinigung | `bluemonday` | Für gespeicherten Rich-Text |
-| Bilder | `imaging` / `golang.org/x/image` (reines Go) | Thumbnails; libvips (cgo) nur nach Entscheidung, §17 |
-| MIME-Erkennung | `mimetype` | Inhaltsbasiert, nicht per Dateiendung |
-| Datei-Speicher | Eigenes `Storage`-Interface | Lokale Implementierung zuerst, S3-kompatibel (`aws-sdk-go-v2`) später |
-| Serialisierung | `encoding/json` | |
-| Validierung | Eigene Schema-Validierung in `core`, `validator` für einfache Eingaben | |
-| Fehler | Standardbibliothek (`errors`, `fmt.Errorf` mit `%w`) | Sentinel- und Typfehler im `core` |
-| Logging | `log/slog` | Strukturiert, Request-ID pro Anfrage |
-| Cache | In-Memory (z. B. `otter` oder `ristretto`) | Dokumente, Navigation, Übersetzungstexte |
-| Rate-Limiting | `httprate` (chi) | Login pro IP und pro Benutzername |
-| Config | `knadh/koanf` | Env mit Präfix `TONKAGO_` + optionale `tonkago.toml` (M0 entschieden, §17), 12-Factor |
-| CLI | Standardbibliothek (`flag`) | Subcommand-Switch, in M0 entschieden (§17) |
-| Tests | `testing`, tabellengetriebene Tests, feste Test-Postgres (Skript lokal, Service-Container in CI, kein testcontainers) | API-Tests je Endpunkt; Golden Files nur für Site-HTML |
+| Language | Go (current stable version) | Version fixed in `go.mod`; `gofmt`, `go vet` and `golangci-lint` are mandatory |
+| HTTP router | `chi` | Middleware stack for sessions, logging, rate limits, request ID |
+| Database | PostgreSQL | JSONB, full text, optional `ltree` |
+| DB drivers | `pgx` v5 (`pgxpool`) | |
+| Queries | `sqlc` | SQL is in `internal/store/queries/`, generated code is checked in; `sqlc diff` in CI |
+| Migrations | `goose` | Embedded by `embed`, only forward, see §15 |
+| Front-end templates | `html/template` | Loadable at runtime (override from `data/templates`), context-dependent autoescaping |
+| Admin templates | – | The studio is a SPA and renders client-side; `html/template` remains only for the site (§6) |
+| Admin UI | React + TypeScript + Vite | SPA in `studio/`; `bun` as package manager, `zustand` for tabs/state; communication exclusively via `/admin/api/v1` (§14) |
+| API types | `openapi/admin-v1.yaml` + `openapi-typescript` | The typed client is generated from the specification |
+| Rich text editor | TipTap (JS) | Runs in studio (browser), not self-built |
+| Password | `golang.org/x/crypto/argon2` (Argon2id) | PHC hash format; the parameters are in the hash and are thus preserved |
+| Sessions | `scs` with `pgxstore` | Cookie: HttpOnly, Secure, SameSite=Lax |
+| CSRF | Own small implementation | Token per session, header + form field |
+| HTML cleanup | `bluemonday` | For stored rich text |
+| Pictures | `imaging` / `golang.org/x/image` (pure Go) | Thumbnails; libvips (cgo) only after decision, §17 |
+| MIME detection | `mimetype` | Content based, not by file extension |
+| File memory | Own `Storage` interface | Local implementation first, S3-compatible (`aws-sdk-go-v2`) later |
+| Serialisation | `encoding/json` | |
+| Validation | Own schema validation in `core`, `validator` for simple inputs | |
+| Error | Standard library (`errors`, `fmt.Errorf` with `%w`) | Sentinel and Type Defects in the `core` |
+| Logging | `log/slog` | Structured, request ID per request |
+| Caches | In-memory (e.g. `otter` or `ristretto`) | Documents, navigation, translation texts |
+| Rate limitation | `httprate` (chi) | Login per IP and per username |
+| Config | `knadh/koanf` | Env with prefix `TONKAGO_` + optional `tonkago.toml` (M0 decided, §17), 12-factor |
+| CLI | Standard library (`flag`) | Subcommand switch, decided in M0 (§17) |
+| Tests | `testing`, table-driven tests, fixed test postgres (script locally, service containers in CI, no test containers) | API testing per endpoint; Golden Files for site HTML only |
 
-Konkrete Versionen werden beim Anlegen per `go get` bestimmt und in `go.mod`/`go.sum` fixiert. Sie stehen bewusst nicht in diesem Dokument.
+Concrete versions are created by `go get` determined and in `go.mod`/`go.sum` They are deliberately not in this document.
 
 ---
 
-## 3. Projektstruktur
+## 3. Project structure
 
-TonkaGo ist editor-artig in **Bundles** gedacht: das **Core-Package**
-(dieses Repo, Go-Modul `github.com/tonkago/tonkago` — Clients require es
-als Abhängigkeit), das **TonkaGo-Studio** (React-SPA, hier unter
-`studio/`, im Image als `admin-dist`) und **Erweiterungen** (Bricks
-`TonkaGo/TonkaGoBricks`, Editables, Themes — projektspezifisch). Das
-Kundenprojekt startet mit `TonkaGo/skeleton`: `cmd/tonkago/main.go`
-bootstrapt `tonkago.Run`, das Theme liegt unter `templates/`, der
-Data-Dir ist `var/` (`TONKAGO_DATA_DIR`, editor-artig).
+TonkaGo is editor-like in **Bundles**: the **Core Package** (this Repo, Go module `github.com/tonkago/tonkago` — Clients require it as a dependency), the **TonkaGo-Studio** (React-SPA, here under `studio/`, in image as `admin-dist`) and **Extensions** (Bricks `TonkaGo/TonkaGoBricks`, Editables, Themes — project-specific). The customer project starts with `TonkaGo/skeleton`: `cmd/tonkago/main.go` bootstrapt `tonkago.Run`, the theme is under `templates/`, the Data-Dir is `var/` (`TONKAGO_DATA_DIR`, editor-like).
 
-Seiten-Controller werden beim Start mit `WithPageController` für einen
-Template-Pfad registriert. GET und Studio-Vorschau erhalten
-dokumentbezogene Daten unter `.Controller`;
-in der Vorschau ist `Preview` gesetzt. Registrierte Controller
-deaktivieren den SSR-Cache für Seiten und erzwingen `no-store`. Lesende
-Objekthelfer geben ausschließlich veröffentlichte Objekte zurück.
-Optional registrierte Formular-Controller erhalten POSTs erst nach Prüfung
-eines browsergebundenen CSRF-Tokens und eines datenbankgestützten
-Rate-Limits. Die Vorschau löst keine Formularaktionen aus. Formularhelfer
-können validierte unveröffentlichte Objekte als System anlegen; die
-Versionshistorie unterscheidet Systemaktionen von Benutzeraktionen und
-unbekannten Autoren. Formular-Controller können veröffentlichte
-E-Mail-Dokumente an explizite Empfänger mit Template-Daten (`.Data`)
-versenden; der E-Mail-Log kennzeichnet Systemaktionen. Ein Debug-Empfänger
-ersetzt die tatsächlichen Empfänger. Fehlende SMTP-Bestätigung oder
-fehlgeschlagenes Log nach Annahme gilt als unklarer Versand; eine
-Wiederholung kann Duplikate erzeugen. Objekt- und Mailaktionen sind nicht
-transaktional miteinander verbunden.
+Page controllers are registered for a template path at startup with `WithDocumentController`. GET and Studio preview receive document-related data under `.Controller`; the preview is set to `Preview`. Registered controllers deactivate the SSR cache for pages and enforce `no-store`. Reading object helpers return only published objects. Optionally registered form controllers receive POSTs only after checking a browser-bound CSRF token and a database-based rate limit. The preview does not trigger form actions. Form helpers can create validated unpublished objects as a system; the version history distinguishes system actions from user actions and unknown authors. Form controllers can release published email documents to explicit recipients with template data (`.Data`)
+Send; the email log identifies system actions; a debug recipient replaces the actual recipients; missing SMTP confirmation or failed log after acceptance is considered unclear; a repetition can create duplicates; object and mail actions are not transactionally linked.
 
-**Newsletter und Einwilligungen** gehören dem Bundle TonkaGoNewsletter
-(Consent pro Site und Adresse, Double-Opt-in, persistente Queue mit
-eingefrorenen Mails, Zeitplan, Drosselung). Der Core stellt dafür nur
-allgemeine Bausteine bereit: E-Mail-Dokumente rendern, einzelne Mails senden
-und protokollieren, Objekte mit Rechten lesen, Cron-Jobs, Events
-(`bundle/hosts.go`). Die ersten `newsletter_*`-Tabellen stammen noch aus
-Core-Migrationen, Änderungen daran liegen im Bundle. Die Mails enthalten
-personenbezogene Inhalte und müssen entsprechend geschützt und
-aufbewahrt werden.
+**Newsletters and consents** belong to Bundle TonkaGoNewsletter (consent per site and address, double opt-in, persistent queue with frozen mails, schedule, throttling). The Core provides only general components: rendering email documents, sending and logging individual mails, reading objects with rights, cron jobs, events (`bundle/hosts.go`). The first `newsletter_*` tables still come from core migrations, changes to them are in the bundle. The mails contain personal content and must be protected and stored accordingly.
 
 ```
-tonkago/                          # Core-Repo (= Go-Modul)
+tonkago/                          # Core repo (= Go module)
 ├── go.mod
-├── embed.go                      # Paket tonkago: exportiert eingebettete Dateisysteme (siehe unten)
-├── app.go                        # tonkago.Run: die öffentliche CLI-API (serve, migrate, user, cache)
+├── embed.go                      # Package tonkago: exported embedded file systems (see below)
+├── app.go                        # tonkago.Run: the public CLI API (serve, migrate, user, cache)
 ├── ARCHITECTURE.md
 ├── AGENTS.md
 ├── docker-compose.yml
 ├── sqlc.yaml
 ├── openapi/
-│   └── admin-v1.yaml         # API-Spezifikation des Studios (Source of Truth)
-├── migrations/               # goose-Migrationen (nur vorwärts, nummeriert)
+│   └── admin-v1.yaml         # API specification of the studio (Source of Truth)
+├── migrations/               # goose migrations (forward only, numbered)
 ├── templates/
-│   └── site/                 # Site-Templates (SSR; das Studio rendert client-seitig)
+│   └── site/                 # Site templates (SSR; the studio renders client-side)
 ├── static/
-│   └── site/                 # Logos, Favicons, Fonts (Auslieferung folgt)
-├── studio/                   # TonkaGo-Studio (Vite + TypeScript, bun)
+│   └── site/                 # Logos, favicons, fonts (delivery to follow)
+├── studio/                   # TonkaGo Studio (Vite + TypeScript, bun)
 │   ├── src/
-│   │   ├── styles/           # _variables.scss, _mixins.scss, _base.scss, main.scss
-│   │   ├── api/              # generierte Typen + fetch-Client (VITE_API_BASE_URL)
-│   │   ├── studio/           # StudioLayout, Baum, Multi-Tab-Workspace (zustand)
-│   │   └── ui/               # Modal-Dialoge, Icons, Material-Symbols-Subset
+│   │   ├── styles/           # _variables.scss, _mixins.scss, _base.scss main.scss
+│   │   ├── api/              # Types generated + fetch client (VITE_API_BASE_URL)
+│   │   ├── studio/           # StudioLayout, Tree, Multi-Tab Workspace (state)
+│   │   └── ui/               # Modal Dialogues, Icons, Material Symbol Subset
 │   └── vite.config.ts
 ├── cmd/
-│   └── tonkago/               # dünner main.go → tonkago.Run
+│   └── tonkago/               # thin main.go → tonkago.Run
 ├── internal/
-│   ├── core/                 # Domänentypen, Fehler, Berechtigungslogik (kein I/O)
-│   ├── core/fields/          # Schema-Welt: Field-Registry, ein File pro Feldtyp
-│   ├── core/versioning/      # kanonisches JSON, Hash, Diff, Aufräumregel
-│   ├── store/                # Repositories (sqlc/pgx), Pool, Migrator, alle SQL-Statements
-│   ├── service/              # Use-Cases, Config, AuthService, AppState; orchestriert Repos + Storage + Rechte
-│   ├── render/               # Template-Setup, Render-Kontext, Editables, Navigation, SEO-Helfer
-│   ├── web/                  # Site-Routing und Auslieferung (+ SSR-Output-Cache)
-│   ├── admin/                # Admin-JSON-API (/admin/api/v1) + SPA-Auslieferung + SSE/Jobs
-│   ├── cache/                # Cache-Interface: in-mem default, Redis (TONKAGO_CACHE_URL)
-│   ├── events/               # Studio-Event-Hub → SSE /admin/api/v1/events
-│   ├── jobs/                 # Hintergrund-Job-Engine (Progress, Cancel)
-│   ├── bricks/               # Loader/Seeds für Ordner-Erweiterungen
-│   ├── storage/              # Content-Addressed Storage (lokal, S3 später)
-│   └── imaging/              # Thumbnail-/Bildverarbeitung (reines Go)
+│   ├── core/                 # Domain types, errors, authorization logic (no I/O)
+│   ├── core/fields/          # Schema world: Field registry, one file per field type
+│   ├── core/versioning/      # Canon JSON, Hash, Diff, Cleanup Rule
+│   ├── store/                # Repositories (sqlc/pgx), pool, migrator, all SQL statements
+│   ├── service/              # Use-Cases, Config, AuthService, AppState; orchestrates Repos + Storage + Rights
+│   ├── render/               # Template Setup, Render Context, Editables, Navigation, SEO Helpers
+│   ├── web/                  # Site routing and delivery (+ SSR output cache)
+│   ├── admin/                # Admin JSON API (/admin/api/v1) + SPA delivery + SSE/Jobs
+│   ├── cache/                # Cache interface: in-mem default, Redis (TONKAGO_CACHE_URL)
+│   ├── events/               # Studio Event Hub SSE /admin/api/v1/events
+│   ├── jobs/                 # Background Job Engine (Progress, Cancel)
+│   ├── bricks/               # Loader/Seeds for folder extensions
+│   ├── storage/              # Content-Addressed Storage (local, S3 later)
+│   └── imaging/              # Thumbnail/image processing (pure Go)
 ├── deploy/helm/tonkago/
 ├── docs/
 ├── .github/workflows/
-└── tests/                    # Integrationstests über mehrere Pakete
+└── tests/                    # Integration tests over several packages
 ```
 
-**Hinweis zu `embed.go`:** `go:embed` kann nicht in übergeordnete Verzeichnisse greifen. Deshalb liegt
-`embed.go` im Repository-Root und exportiert `MigrationsFS` (einzige eingebettete Quelle); Site-Templates
-und Static-Assets laden zur Laufzeit von disk (`TONKAGO_THEMES_DIR`, Override `data/templates`), damit
-Projekte sie ohne Rebuild ändern können.
-Das gebaute Studio (`studio/dist/`) wird **nicht** eingebettet, sondern als Ordner im Image
-ausgeliefert und über `TONKAGO_ADMIN_DIST_DIR` gefunden (§15.1).
+**Note about `embed.go`:** `go:embed` cannot reach into parent directories. Therefore, `embed.go` is in the repository root and exports `MigrationsFS` (only embedded source); site templates and static assets load at disk runtime (`TONKAGO_THEMES_DIR`, Override `data/templates`) so that projects can modify them without rebuild. The built Studio (`studio/dist/`) is **not** embedded but shipped as a folder in the image and found via `TONKAGO_ADMIN_DIST_DIR` (§15.1).
 
-### Abhängigkeitsregeln (strikt)
+### Dependency rules (strict)
 
 ```
 core      ←  store
 core      ←  service  ←  render
 service   ←  web
 service   ←  admin
-cmd/tonkago →  alle (hier werden Konstruktoren und Implementierungen verdrahtet)
+cmd/tonkago →  all packages (wire constructors and implementations here)
 ```
 
-- `internal/core` importiert **keine** anderen Projektpakete und weder `pgx`, `chi` noch `html/template`.
-- SQL steht **nur** in `internal/store` (und `migrations/`).
-- Handler in `web`/`admin` enthalten **keine Geschäftslogik**, sie rufen Services auf.
-- Rechteprüfung passiert **im Service**, nicht im Handler.
-- `service` definiert die Repository-/Storage-Interfaces, die es braucht; `store` implementiert sie.
-  `service` importiert `store` nicht direkt, die Verdrahtung passiert in `cmd/tonkago`.
-- Alles unter `internal/` ist für Fremdprojekte nicht importierbar (gewollt, TonkaGo ist eine Anwendung).
+- `internal/core` Imported **None** other project packages and neither `pgx`, `chi` still `html/template`.
+- SQL is **only** in `internal/store` (and `migrations/`).
+- Handlers in `web`/`admin` include **no business logic**, they call services.
+- Rights verification happens **in the service**, not in the trader.
+- `service` defines the repository/storage interfaces it needs; `store` implements them. `service` does not import `store` directly, the wiring happens in `cmd/tonkago`.
+- Everything under `internal/` is not importable for third-party projects (wanted, TonkaGo is an application).
 
 ---
 
-## 4. Schichtenmodell
+## 4. Application layers
 
 ```
 HTTP-Handler  →  Service (internal/service)  →  Repository (internal/store)  →  PostgreSQL
@@ -243,29 +181,28 @@ HTTP-Handler  →  Service (internal/service)  →  Repository (internal/store) 
                  Storage (Interface)
 ```
 
-- **Handler:** Request parsen, `CurrentUser` aus dem Kontext lesen, Service aufrufen, Response bauen.
-- **Service:** Rechte prüfen, Validierung, Transaktionsgrenzen, Versionierung, Events.
-- **Repository:** Reine Datenzugriffe, gibt Domänentypen zurück, keine Rechte.
-- **Transaktionen:** Services starten sie über ein `TxRunner`-Interface; Repositories arbeiten mit den
-  `sqlc`-`Queries`, die entweder an den Pool oder an eine Transaktion gebunden sind.
-- **Context:** `context.Context` ist bei allem mit I/O der erste Parameter und wird durchgereicht.
+- **Handler:** Request parse, read `CurrentUser` from context, call service, build response.
+- **Service:** Check rights, validation, transaction limits, versioning, events.
+- **Repository:** Pure data access, returns domain types, no rights.
+- **Transactions:** Services launch them via a `TxRunner` interface; repositories work with the `sqlc`-`Queries`, which are tied either to the pool or to a transaction.
+- **Context:** `context.Context` is the first parameter for everything with I/O and is passed through.
 
-Abhängigkeiten werden per Konstruktor übergeben und in einem `AppState` gebündelt. Kein globaler veränderbarer Zustand.
+Dependencies are transferred by constructor and in a `AppState` It's not a global changeable state.
 
 ---
 
-## 5. Datenmodell (PostgreSQL)
+## 5. Data model (PostgreSQL)
 
-Allgemeine Konventionen:
+General conventions:
 
-- Primärschlüssel: `BIGINT GENERATED ALWAYS AS IDENTITY` (einfach für Bäume und Pfade)
-- Zeitstempel: `TIMESTAMPTZ`, immer UTC, Spalten `created_at`, `updated_at`
-- Baumelemente: `parent_id`, `key` (Segment), `path` (voller Pfad, z. B. `/news/2026/artikel`), `sort_index`
-- Pfad ist redundant gespeichert (Materialized Path) mit Index `text_pattern_ops` für Präfixabfragen
-- Beim Verschieben/Umbenennen werden alle Nachfahren-Pfade in **einer Transaktion** aktualisiert
-- Variable Inhalte: `JSONB`
+- Primary key: `BIGINT GENERATED ALWAYS AS IDENTITY` (simple for trees and paths)
+- Time stamps: `TIMESTAMPTZ`, always UTC, columns `created_at`, `updated_at`
+- Tree elements: `parent_id`, `key` (segment), `path` (full path, e.g. `/news/2026/artikel`), `sort_index`
+- Path is redundantly stored (Materialized Path) with Index `text_pattern_ops` for prefix queries
+- When moving/renaming, all descendant paths are updated in **a transaction**
+- Variable contents: `JSONB`
 
-### 5.1 Benutzer und Rechte
+### 5.1 Users and rights
 
 ```sql
 CREATE TABLE users (
@@ -274,8 +211,8 @@ CREATE TABLE users (
   email         TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   display_name  TEXT NOT NULL,
-  language      TEXT NOT NULL DEFAULT 'de',     -- Sprache der Admin-Oberfläche
-  is_admin      BOOLEAN NOT NULL DEFAULT FALSE, -- Superuser, umgeht alle Prüfungen
+  language      TEXT NOT NULL DEFAULT 'de',     -- Language of the admin interface
+  is_admin      BOOLEAN NOT NULL DEFAULT FALSE, -- Superuser, bypasses all exams
   active        BOOLEAN NOT NULL DEFAULT TRUE,
   last_login_at TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -301,12 +238,12 @@ CREATE TABLE role_permissions (
   PRIMARY KEY (role_id, permission)
 );
 
--- Rechte pro Elementtyp und Pfad (Workspaces)
+-- Rights per element type and path (workspaces)
 CREATE TABLE role_workspaces (
   id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   role_id      BIGINT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
   element_type TEXT   NOT NULL CHECK (element_type IN ('document','asset','object')),
-  path_prefix  TEXT   NOT NULL,                   -- z. B. '/' oder '/news'
+  path_prefix  TEXT   NOT NULL,                   -- e.g. '/' or '/news'
   can_list     BOOLEAN NOT NULL DEFAULT FALSE,
   can_view     BOOLEAN NOT NULL DEFAULT FALSE,
   can_create   BOOLEAN NOT NULL DEFAULT FALSE,
@@ -318,14 +255,14 @@ CREATE TABLE role_workspaces (
 );
 ```
 
-**Berechtigungsauflösung (in `internal/core`, rein funktional, vollständig getestet):**
+**Eligibility resolution (in `internal/core`, purely functional, fully tested):**
 
-1. `is_admin = true` → alles erlaubt.
-2. Globale Rechte: Vereinigung aller `role_permissions` der Rollen des Users.
-3. Elementrechte: Alle `role_workspaces` des passenden `element_type`, deren `path_prefix` ein Präfix des Elementpfads ist (an Segmentgrenzen: `/news` gilt nicht für `/newsletter`). Der **spezifischste** (längste) Präfix gewinnt **pro Rolle**; zwischen mehreren Rollen gilt die **Vereinigung** (ein Recht, das irgendeine Rolle gewährt, gilt).
-4. Kein passender Eintrag → verboten (Default Deny).
+1. `is_admin = true` Allows everything.
+2. Global rights: Uniting all `role_permissions` of the user’s roles.
+3. Element rights: All `role_workspaces` of the matching `element_type` whose `path_prefix` is a prefix of the element path (at segment boundaries: `/news` does not apply to `/newsletter`). The **most specific** (longest) prefix wins **per role**; between several roles, the **unification** applies (a right granting any role applies).
+4. No suitable entry → forbidden (Default Deny).
 
-### 5.2 Sprachen
+### 5.2 Languages
 
 ```sql
 CREATE TABLE languages (
@@ -333,48 +270,38 @@ CREATE TABLE languages (
   name         TEXT NOT NULL,
   is_default   BOOLEAN NOT NULL DEFAULT FALSE,
   active       BOOLEAN NOT NULL DEFAULT TRUE,
-  fallbacks    JSONB NOT NULL DEFAULT '[]', -- geordnete Ersatzsprachen
+  fallbacks    JSONB NOT NULL DEFAULT '[]', -- Ordered alternative languages
   is_mandatory BOOLEAN NOT NULL DEFAULT FALSE
 );
 ```
 
-**Fallbacks und Pflichtsprachen (Systemeinstellungen, §Erweiterbarkeit):**
-Fallback-Ketten dienen nur der **Anzeige** — fehlende lokalisierte
-Objektfeldwerte und Übersetzungstexte (`.T`) rendern aus den
-Ersatzsprachen, gespeicherte Werte bleiben unberührt; Selbstbezüge,
-fremde Codes und Zyklen lehnt der Service ab. Pflichtsprachen
-verlangen, dass lokalisierte Pflichtfelder **beim Veröffentlichen**
-in jeder Pflichtsprache gefüllt sind (Fehler mit Feld und Sprache).
-Die Übersetzungs-Debug-Ausgabe
-(`translations.debug`) stellt `[schlüssel]` vor den Text. Fehlende
-Übersetzungsinfrastruktur im Studio wird nicht vorgetäuscht — der
-Schalter wirkt auf die Site-Übersetzungen.
-### 5.3 Dokumente
+**Fallbacks and mandatory languages (system settings, §extensibility):** Fallback chains serve only the **Display** — Missing localized object field values and translation texts (`.T`) render from the substitute languages, stored values remain unaffected; self-references, foreign codes and cycles are rejected by the service. **When publishing** The translation debug output is filled in every mandatory language (error with field and language). (`translations.debug`) Identifies `[schlüssel]` Missing translation infrastructure in the studio is not faked — the switch affects the site translations.
+### 5.3 Documents
 
 ```sql
 CREATE TABLE documents (
   id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   parent_id            BIGINT REFERENCES documents(id),
-  key                  TEXT NOT NULL,                 -- URL-Segment
-  path                 TEXT NOT NULL UNIQUE,          -- '/de/ueber-uns'
-  type                 TEXT NOT NULL CHECK (type IN ('page','snippet','link','folder')),
-  template             TEXT,                          -- z. B. 'site/documents/default.html'
+  key                  TEXT NOT NULL,                 -- URL segment
+  path                 TEXT NOT NULL UNIQUE,          -- '/de/ueber-us'
+  type                 TEXT NOT NULL CHECK (type IN ('document','snippet','link','folder','email')),
+  template             TEXT,                          -- e.g. 'site/documents/default.html'
   language             TEXT REFERENCES languages(code),
-  translation_group_id BIGINT,                        -- gleiche Gruppe = Übersetzungen voneinander
+  translation_group_id BIGINT,                        -- same group = translations from each other
   published            BOOLEAN NOT NULL DEFAULT FALSE,
   sort_index           INTEGER NOT NULL DEFAULT 0,
   -- SEO
   seo_title            TEXT,
   seo_description      TEXT,
   seo_canonical        TEXT,
-  seo_robots           TEXT,                          -- z. B. 'index,follow'
-  og_image_asset_id    BIGINT,                        -- FK auf assets (später)
+  seo_robots           TEXT,                          -- e.g. 'index,follow'
+  og_image_asset_id    BIGINT,                        -- FK on assets (later)
   -- Navigation
   nav_name             TEXT,
   nav_title            TEXT,
   nav_hidden           BOOLEAN NOT NULL DEFAULT FALSE,
   nav_target           TEXT,
-  -- Link-Dokument
+  -- Link document
   link_target          TEXT,
   created_by           BIGINT REFERENCES users(id),
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -384,11 +311,11 @@ CREATE TABLE documents (
 CREATE INDEX documents_path_prefix ON documents (path text_pattern_ops);
 CREATE INDEX documents_translation ON documents (translation_group_id);
 
--- Inhalte der Editables (veröffentlichter Stand)
+-- Contents of the Editables (published status)
 CREATE TABLE document_editables (
   document_id BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-  name        TEXT   NOT NULL,                        -- z. B. 'headline' oder 'content:1.text'
-  type        TEXT   NOT NULL,                        -- 'input','textarea','wysiwyg','image','link','block',...
+  name        TEXT   NOT NULL,                        -- For example, 'headline' or 'content:1.text'
+  type        TEXT   NOT NULL,                        -- 'input', 'textarea', 'wysiwyg', 'image', 'link', 'block',...
   data        JSONB  NOT NULL,
   PRIMARY KEY (document_id, name)
 );
@@ -401,15 +328,15 @@ CREATE TABLE assets (
   id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   parent_id   BIGINT REFERENCES assets(id),
   filename    TEXT NOT NULL,
-  path        TEXT NOT NULL UNIQUE,                   -- logischer Pfad im Asset-Baum
+  path        TEXT NOT NULL UNIQUE,                   -- Logical path in the asset tree
   type        TEXT NOT NULL CHECK (type IN ('folder','image','document','video','audio','other')),
   mime_type   TEXT,
   size_bytes  BIGINT,
-  checksum    TEXT,                                   -- SHA-256, für Deduplizierung/Integrität
-  storage_key TEXT,                                   -- Schlüssel im Storage (nicht der Pfad!)
+  checksum    TEXT,                                   -- SHA-256, for deduplication/integrity
+  storage_key TEXT,                                   -- Key in storage (not the path!)
   width       INTEGER,
   height      INTEGER,
-  metadata    JSONB NOT NULL DEFAULT '{}',            -- Alt-Texte pro Sprache, Copyright, EXIF-Auszug
+  metadata    JSONB NOT NULL DEFAULT '{}',            -- Alt texts per language, copyright, EXIF extract
   created_by  BIGINT REFERENCES users(id),
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -418,24 +345,15 @@ CREATE TABLE assets (
 CREATE INDEX assets_path_prefix ON assets (path text_pattern_ops);
 ```
 
-Thumbnail-Konfigurationen (Name, Gruppe, Beschreibung, Breite/Höhe, Modus,
-Format, Qualität und responsive Varianten) liegen in `thumbnail_configs`.
-Im Pipeline-Modus können Transformationen pro Variante abweichen; eine
-leere Transformationsliste erhält bei 1× die Originalgröße. Qualität, Format,
-Pixeldichte und erweiterte Bildoptionen werden im Studio allgemein
-eingestellt. Alte Größen-/Moduseinstellungen und Varianten-Overrides dieser
-Optionen bleiben aus Kompatibilitätsgründen bis zu einer bestätigten
-Umstellung wirksam. Fehlende Varianten-Overrides erben die
-Standardverarbeitung. Erzeugte Thumbnails werden bei Bedarf generiert und
-im Storage gecacht.
+Thumbnail configurations (name, group, description, width/height, mode, format, quality and responsive variants) are in `thumbnail_configs`. In the pipeline mode, transformations per variant can differ; an empty transformation list is given 1× the original size. Quality, format, pixel density and extended image options are generally set in the studio. Old size/mode settings and variant overrides of these options remain effective for compatibility reasons until a confirmed conversion. Missing variant overrides inherit standard processing. Generated thumbnails are generated as required and cached in storage.
 
-### 5.5 Datenobjekte
+### 5.5 Data objects
 
 ```sql
 CREATE TABLE object_classes (
   id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name       TEXT NOT NULL UNIQUE,                    -- 'Product', 'NewsArticle'
-  definition JSONB NOT NULL,                          -- Felddefinitionen, siehe 7.
+  definition JSONB NOT NULL,                          -- Field definitions, see 7.
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -448,7 +366,7 @@ CREATE TABLE objects (
   type       TEXT NOT NULL CHECK (type IN ('folder','object')),
   class_id   BIGINT REFERENCES object_classes(id),
   published  BOOLEAN NOT NULL DEFAULT FALSE,
-  data       JSONB NOT NULL DEFAULT '{}',             -- Feldwerte, lokalisierte Felder verschachtelt
+  data       JSONB NOT NULL DEFAULT '{}',             -- Field values, localized fields nested
   sort_index INTEGER NOT NULL DEFAULT 0,
   created_by BIGINT REFERENCES users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -457,12 +375,12 @@ CREATE TABLE objects (
 );
 CREATE INDEX objects_data_gin ON objects USING GIN (data jsonb_path_ops);
 
--- Beziehungen, damit Rückwärts-Abfragen („wo wird X verwendet?") schnell sind
+-- Relationships so that backward queries (“where is X used?”) are fast
 CREATE TABLE relations (
-  source_type TEXT   NOT NULL,                        -- 'object','document'
+  source_type TEXT   NOT NULL,                        -- 'object', 'document'
   source_id   BIGINT NOT NULL,
   field_name  TEXT   NOT NULL,
-  target_type TEXT   NOT NULL,                        -- 'object','asset','document'
+  target_type TEXT   NOT NULL,                        -- 'object', 'asset', 'document'
   target_id   BIGINT NOT NULL,
   position    INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (source_type, source_id, field_name, target_type, target_id)
@@ -470,7 +388,7 @@ CREATE TABLE relations (
 CREATE INDEX relations_target ON relations (target_type, target_id);
 ```
 
-### 5.6 Übersetzungstexte, Redirects, Audit (Versionen siehe 5.7)
+### 5.6 Translation texts, redirects, audit (see versions 5.7)
 
 ```sql
 -- Statische UI-/Template-Texte (Shared Translations)
@@ -483,7 +401,7 @@ CREATE TABLE translations (
 
 CREATE TABLE redirects (
   id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  source      TEXT NOT NULL,                          -- Pfad oder Regex (siehe is_regex)
+  source      TEXT NOT NULL,                          -- Path or regex (see is_regex)
   is_regex    BOOLEAN NOT NULL DEFAULT FALSE,
   target      TEXT NOT NULL,
   status_code SMALLINT NOT NULL DEFAULT 301,
@@ -503,154 +421,100 @@ CREATE TABLE audit_log (
 );
 ```
 
-### 5.7 Versionierung
+### 5.7 Versioning
 
-Dokumente, Assets und Datenobjekte werden **einheitlich** versioniert:
-Jede Speicherung hinterlässt eine Version, Redakteure sehen die Historie, vergleichen Stände,
-stellen alte Stände wieder her, und ein Aufräumjob hält die Datenmenge klein. Die Infrastruktur
-ist für alle drei Elementtypen dieselbe und wird einmal gebaut (Phase 2, zuerst für Objekte).
+Documents, assets and data objects are **unified** versioned: each storage leaves a version, editors see the history, compare booths, restore old booths, and a cleanup job keeps the amount of data small. The infrastructure is the same for all three element types and is built once (Phase 2, first for objects).
 
 ```sql
 CREATE TABLE versions (
   id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   element_type   TEXT    NOT NULL CHECK (element_type IN ('document','object','asset')),
   element_id     BIGINT  NOT NULL,
-  version_number INTEGER NOT NULL,                    -- fortlaufend pro Element
+  version_number INTEGER NOT NULL,                    -- Consecutively per element
   kind           TEXT    NOT NULL CHECK (kind IN ('save','publish','unpublish')),
   user_id        BIGINT  REFERENCES users(id) ON DELETE SET NULL,
-  note           TEXT,                                -- optionale Notiz des Redakteurs
-  restored_from  INTEGER,                             -- Versionsnummer, aus der dieser Stand wiederhergestellt wurde
-  schema_version INTEGER NOT NULL,                    -- Format des Snapshots (für spätere Änderungen)
-  content_hash   TEXT    NOT NULL,                    -- SHA-256 des kanonischen Snapshots
+  note           TEXT,                                -- Optional editor’s note
+  restored_from  INTEGER,                             -- Version number from which this status was restored
+  schema_version INTEGER NOT NULL,                    -- Format of the snapshot (for later changes)
+  content_hash   TEXT    NOT NULL,                    -- SHA-256 of the canonical snapshot
   snapshot       JSONB   NOT NULL,
-  pinned         BOOLEAN NOT NULL DEFAULT FALSE,      -- vom Aufräumen ausgenommen
+  pinned         BOOLEAN NOT NULL DEFAULT FALSE,      -- Excluded from cleaning
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (element_type, element_id, version_number)
 );
 CREATE INDEX versions_element ON versions (element_type, element_id, version_number DESC);
 CREATE INDEX versions_created ON versions (created_at);
 
--- Autosave-Entwurf: genau einer pro Element und Benutzer, kein Teil der Versionshistorie
+-- Autosave design: exactly one per item and user, no part of the version history
 CREATE TABLE version_drafts (
   element_type TEXT   NOT NULL CHECK (element_type IN ('document','object','asset')),
   element_id   BIGINT NOT NULL,
   user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  base_version INTEGER,                               -- Version, auf der der Entwurf aufbaut
+  base_version INTEGER,                               -- Version on which the draft is based
   snapshot     JSONB  NOT NULL,
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (element_type, element_id, user_id)
 );
 ```
 
-**Was ein Snapshot enthält (und was nicht):**
+**What a snapshot contains (and does not contain):**
 
-| Typ | Im Snapshot | Nicht im Snapshot |
+| Type | In the snapshot | Not in the snapshot |
 |---|---|---|
-| Dokument | Typ, Template, Sprache, Veröffentlichungsstatus, SEO- und Navigationsfelder, Link-Ziel, **alle Editables** | Pfad, Schlüssel, Eltern-Element, Sortierung (Struktur) |
-| Datenobjekt | Klassenname, Veröffentlichungsstatus, `data` (inkl. lokalisierter Felder) | Pfad, Schlüssel, Eltern-Element, Sortierung |
-| Asset | Metadaten sowie **Dateiverweis** (`storage_key`, Prüfsumme, Größe, MIME-Typ, Maße) | Dateiname, Pfad, Eltern-Element |
+| Documentation | Type, template, language, publishing status, SEO and navigation fields, link destination, **all editables** | Path, key, parent element, sorting (structure) |
+| Data object | Class name, publication status, `data` (incl. localized fields) | Path, key, parent element, sorting |
+| Assets | Metadata and **File reference** (`storage_key`, checksum, size, MIME type, dimensions) | Filename, path, parent element |
 
-Struktur-Änderungen (Verschieben, Umbenennen) erzeugen **keine** Version, landen aber im Audit-Log.
-Eine Wiederherstellung ändert deshalb nie den Pfad eines Elements. Ordnerknoten
-(`type = 'folder'`) werden **nicht** versioniert; Link-Dokumente schon.
+Structural changes (displacement, renaming) **None** Version, but end up in the audit log, so a restore never changes an element's path. (`type = 'folder'`) shall be: **not** versioned; link documents already.
 
-Zwei Konventionen dazu:
+Two conventions on this:
 
-- Der Objekt-Snapshot speichert den **Klassennamen**, nicht die Klassen-ID. Beim Wiederherstellen
-  wird der Name gegen die aktuelle Klasse aufgelöst; eine unbekannte Klasse bricht die
-  Wiederherstellung mit einer verständlichen Meldung ab.
-- `schema_version` startet bei `1`. Die Konstante und das Snapshot-Format je Typ liegen in
-  `internal/core/versioning`; ein Formatwechsel erhöht die Version und braucht einen Lesepfad
-  für alte Stände.
+- The object snapshot saves the **class name**, not the class ID. When restored, the name is resolved against the current class; an unknown class cancels recovery with an understandable message.
+- `schema_version` starts at `1`. The constant and the snapshot format per type are in `internal/core/versioning`; a format change increases the version and requires a reading path for old statuses.
 
-**Regeln:**
+**Rules:**
 
-1. **Wann eine Version entsteht:** Bei jedem expliziten *Speichern* (`save`), *Veröffentlichen* (`publish`) und
-   *Zurückziehen* (`unpublish`). Die Nummer wird in derselben Transaktion vergeben, die die Element-Zeile
-   mit `FOR UPDATE` sperrt, damit parallele Speichervorgänge keine doppelten Nummern erzeugen.
-   Die neueste und die zuletzt veröffentlichte Version werden nie gelöscht, daher werden Nummern nie wiederverwendet.
-   Ein `unpublish`-Stand sichert den Live-Stand **im Moment des Zurückziehens** (den Stand, der damit
-   offline geht).
-2. **Live-Stand und Arbeitsstand:** Die Auslieferung zeigt immer den **Live-Stand**
-   (Dokument-/Objekt-/Asset-Tabellen). *Speichern* eines veröffentlichten Elements legt nur eine Version an und
-   lässt den Live-Stand unberührt. *Veröffentlichen* schreibt den Snapshot in den Live-Stand und legt eine
-   `publish`-Version an. Bei einem **nie veröffentlichten** Element (`published = false`) schreibt auch
-   *Speichern* in den Live-Stand, weil dadurch nichts Öffentliches überschrieben wird. Der Editor öffnet
-   immer die **neueste Version**, falls sie neuer ist als der Live-Stand. Die „Live“-Markierung im
-   Versionspanel entspricht bei Dokumenten und Objekten der neuesten Version mit `kind = 'publish'`
-   (eine eigene Spalte dafür ist nicht nötig), bei Assets der neuesten Version insgesamt.
-   **Ausnahme Assets:** Assets haben in v1 keinen Veröffentlichungs-Workflow (die Tabelle `assets`
-   kennt kein `published`). Jedes Speichern schreibt den Live-Stand direkt und erzeugt eine
-   `save`-Version; `unpublish` entfällt für Assets.
-3. **Entwürfe (Autosave):** Der Editor speichert periodisch in `version_drafts`, ein Entwurf pro Element und
-   Benutzer. Er ist privat, erscheint nicht in der Versionsliste und wird beim nächsten expliziten Speichern
-   verworfen. Beim Öffnen wird ein vorhandener, neuerer Entwurf angeboten („Entwurf fortsetzen oder verwerfen").
-4. **Keine Dubletten:** Ist der `content_hash` eines neuen Stands identisch mit dem der neuesten Version, wird
-   keine neue `save`-Version angelegt. Der Hash wird über kanonisches JSON berechnet (sortierte Schlüssel,
-   normalisierte Zahlen). Eine `publish`-/`unpublish`-Version entsteht immer, weil sie den Status dokumentiert.
-5. **Wiederherstellen:** Eine alte Version wird als **Arbeitsstand in den Editor geladen** (nicht sofort live).
-   Erst *Speichern* legt eine neue Version mit `restored_from = N` an, *Veröffentlichen* macht sie live.
-   Die Historie wird dabei nie umgeschrieben. Als Abkürzung gibt es „Diese Version veröffentlichen"
-   (Wiederherstellen + Veröffentlichen, braucht `can_publish`).
-6. **Kompatibilität:** Vor dem Wiederherstellen wird der Snapshot gegen das **aktuelle** Schema geprüft
-   (`internal/core`). Bei Datenobjekten gilt: Felder, die es in der Klasse nicht mehr gibt, werden verworfen,
-   neue Felder erhalten Standardwerte, bei Typkonflikten bricht die Wiederherstellung mit einer
-   verständlichen Meldung ab. Das Ergebnis der Prüfung wird in der UI vor dem Laden angezeigt.
-   Nach dem Wiederherstellen eines Objekts werden die `relations`-Einträge neu gespiegelt.
-7. **Vergleichen:** Ein Diff zweier Versionen (oder Version gegen Live-Stand) wird feldweise berechnet
-   (`internal/core/versioning`): hinzugefügt, entfernt, geändert, jeweils mit altem und neuem Wert.
-   Rich-Text wird in der UI als Wortvergleich dargestellt. Bei Assets werden Metadaten verglichen und
-   Dateiänderungen als altes/neues Vorschaubild gezeigt.
-8. **Vorschau:** Dokumentversionen lassen sich über `/__tonkago/preview/documents/{id}/versions/{n}` im Renderer
-   anzeigen (schreibgeschützt, `noindex`, nur mit `can_view`). Das Renderer-Setup entspricht dem Edit-Modus,
-   nur ohne Editoren. Objekt- und Asset-Versionen zeigen zunächst die Datenansicht.
-9. **Aufräumen:** Pro Elementtyp konfigurierbar sind `keep_steps` (Anzahl
-   neuester Versionen) und `keep_days` (Alter in Tagen), Vorschlag für Standardwerte: 10 Versionen, 30 Tage.
-   In der Konfiguration heißen sie `TONKAGO_VERSIONS_KEEP_STEPS_{DOCUMENTS,ASSETS,OBJECTS}` und
-   `TONKAGO_VERSIONS_KEEP_DAYS_{DOCUMENTS,ASSETS,OBJECTS}`.
-   Eine Version wird nur gelöscht, wenn sie **weder** zu den neuesten `keep_steps` gehört, **noch** jünger als
-   `keep_days` ist, **noch** angeheftet (`pinned`) ist, **noch** die zuletzt veröffentlichte Version ist.
-   Das `keep_steps`-Fenster ist absolut: Diese Versionen bleiben unabhängig vom Alter erhalten, `keep_days`
-   greift nur außerhalb des Fensters.
-   Der Job läuft periodisch im Prozess und per CLI (`tonkago versions cleanup --dry-run`). Bei mehreren
-   Instanzen sorgt ein Postgres-Advisory-Lock dafür, dass nur eine aufräumt.
-   Derselbe Job entfernt auch veraltete Entwürfe aus `version_drafts` (Standard: älter als 30 Tage).
-10. **Dateien von Assets:** Weil `storage_key` aus der Prüfsumme gebildet wird, verweisen Versionen einfach auf
-    vorhandene Dateien, eine ersetzte Datei bleibt also in der Historie erhalten. Nach dem Aufräumen löscht
-    eine **Garbage Collection** nur Dateien, auf die weder ein Asset noch eine Version verweist, mit einer
-    Karenzzeit gegen Race Conditions beim Upload.
-11. **Löschen von Elementen:** Der Service löscht die Versionen und Entwürfe des Elements in derselben
-    Transaktion (es gibt keinen Fremdschlüssel, weil `element_type` polymorph ist). Ob stattdessen ein
-    Papierkorb mit Wiederherstellung kommt, ist offen (§17).
-12. **Parallelität:** Speichern sendet die `base_version` mit. Gibt es inzwischen eine neuere Version eines
-    anderen Benutzers, antwortet der Server mit 409 und die UI bietet Vergleichen oder Überschreiben an
-    (Ergänzung zum Optimistic Locking aus §14).
-13. **Rechte:** Versionsliste und -ansicht erfordern `can_view`, Speichern und Wiederherstellen `can_save`,
-    Veröffentlichen `can_publish`, Anheften und Notizen `can_save`. Das Löschen einzelner Versionen erfordert das
-    globale Recht `versions.delete`. Die Prüfung erfolgt im Service (Default Deny).
+1. **When a version is created:** For each explicit *store* (`save`), *publish* (`publish`) and *withdraw* (`unpublish`). The number is assigned in the same transaction that locks the element line with `FOR UPDATE` so that parallel storage operations do not generate duplicate numbers. The latest and last released versions are never deleted, therefore numbers are never reused. A `unpublish` status secures the live status ** at the moment of withdrawal** (the status that goes offline with it).
+2. **Live status and employment status:** Delivery always shows the **Live stand** (document/object/asset tables). *Save* of a published item creates only one version and leaves the live status untouched. *Publish* writes the snapshot to the live status and puts a `publish`-Version on. **never published** Element (`published = false`) also writes *save* to the live stand, because it does not overwrite anything public. **Latest version**, if it is newer than the live stand. The "Live" marking in the version panel corresponds to the latest version for documents and objects with `kind = 'publish'` (a separate column for this is not necessary), for assets of the latest version in total. **Exception Assets:** Assets do not have a publish workflow in v1 (the table) `assets`
+   does not know `published`Each save writes the live stand directly and generates a `save`-version; `unpublish` Not applicable to assets.
+3. **Drafts (Autosave):** The editor stores periodically in `version_drafts`, one draft per item and user. It is private, does not appear in the version list and is discarded the next explicit save. When opened, an existing, newer draft is offered ("continue or discard").
+4. **Duplicate saves**. Compare `content_hash` with the latest version before recording a `save`. Hash the canonical content so that equivalent snapshots compare equal.
+5. **Recover:** An old version is loaded into the editor as a **working status** (not immediately live). *Save* creates a new version with `restored_from = N`, *publish* makes it live. The history is never rewritten. As an abbreviation there is "Publish this version" (Recover + Publish, needs `can_publish`).
+6. **Compatibility:** Before recovering, the snapshot is checked against the **current** scheme (`internal/core`). For data objects, fields that no longer exist in the class are discarded, new fields are given default values, in case of type conflicts, recovery is terminated with an understandable message. The result of the check is displayed in the UI before loading. After recovering an object, the `relations` entries are re-mirrored.
+7. **Compare:** A diff of two versions (or version against live stand) is calculated field by field (`internal/core/versioning`): added, removed, changed, with old and new values. Rich text is displayed in the UI as a word comparison. For assets, metadata is compared and file changes are shown as an old/new thumbnail image.
+8. **Preview:** Document versions can be displayed in the renderer via `/__tonkago/preview/documents/{id}/versions/{n}` (write-protected, `noindex`, only with `can_view`). The renderer setup corresponds to edit mode, only without editors. Object and asset versions show the data view first.
+9. **Clean up:** Per element type, `keep_steps` (number of newest versions) and `keep_days` (age in days), defaults are suggested: 10 versions, 30 days. In the configuration, they are called `TONKAGO_VERSIONS_KEEP_STEPS_{DOCUMENTS,ASSETS,OBJECTS}` and `TONKAGO_VERSIONS_KEEP_DAYS_{DOCUMENTS,ASSETS,OBJECTS}`. A version is only deleted if it **** is not among the latest `keep_steps`, **** is younger than `keep_days`, **** is pinned (`pinned`), **** is the last released version. The `keep_steps` window is absolute: These versions are preserved regardless of age, `keep_days` only reaches outside the window. The job runs periodically in the process and via CLI (`tonkago versions cleanup --dry-run`). For several instances, a Postgres advisory lock ensures that only one cleans up.
+   The same job also removes outdated designs from `version_drafts` (standard: older than 30 days).
+10. **Files of assets:** Because `storage_key` is formed from the checksum, versions simply refer to
+    Existing files, a replaced file is thus preserved in the history.
+    one of the following: **Garbage Collection** only files that are not referenced by an asset or version, with a
+    Waiting time against Race Conditions on upload.
+11. **Delete elements:** The service deletes the versions and drafts of the element in the same
+    Transaction (there is no foreign key because `element_type` is polymorphic).
+    Recycle bin comes with restoration, is open (§17).
+12. **Parallelism:** The store sends the `base_version` There is now a newer version of an
+    other user, the server responds with 409 and the UI offers comparison or overwriting
+    (Supplement to the Optimistic Locking from §14).
+13. **Rights:** Version List and View Require `can_view`, Save and Restore `can_save`,
+    Publish `can_publish`, pin and note `can_save`. Deleting individual versions requires that
+    Global law `versions.delete`. The examination is carried out in the service (Default Deny).
 
-**Umsetzung im Code:**
+**Implementation in the code:**
 
-- `internal/core/versioning`: Snapshot-Typen, kanonische Serialisierung und Hash, Diff, Aufräumregel
-  (reine Funktionen ohne I/O, tabellengetrieben getestet).
-- `internal/store`: `VersionRepository` (Anlegen, Lesen, Listen, Löschen, Entwürfe) mit `sqlc`-Queries.
-- `internal/service`: ein `VersionService` für alle drei Typen. Jeder Elementtyp implementiert ein kleines Interface
-  (z. B. `Versionable` mit `Snapshot()` und `ApplySnapshot()`), das der Service nutzt. Die Element-Services
-  (Dokumente, Objekte, Assets) rufen ihn bei jeder inhaltlichen Änderung auf.
-- Alle inhaltlichen Änderungen laufen **ausschließlich** über die Element-Services, damit keine Speicherung
-  an der Versionierung vorbeigeht (siehe §19).
+- `internal/core/versioning`: Snapshot types, canonical serialization and hash, diff, cleanup rule (pure functions without I/O, table-driven tested).
+- `internal/store`: `VersionRepository` (create, read, list, delete, draft) with `sqlc` queries.
+- `internal/service`: a `VersionService` for all three types; each element type implements a small interface (e.g. `Versionable` with `Snapshot()` and `ApplySnapshot()`) that the service uses; the element services (documents, objects, assets) call it every time the content changes.
+- All content changes run **exclusively** via the element services, so that no storage passes the versioning (see §19).
 
 ---
 
-## 6. Dokumente, Templates und Editables
+## 6. Documents, templates and editables
 
-### 6.1 Prinzip
+### 6.1 Principles
 
-**Das Template deklariert**, welche Stellen editierbar sind. Der Entwickler legt Templates an, Redakteure füllen die Editables.
+**The template declares** which positions are editable. The developer creates templates, editors fill the editables.
 
-Go-Templates kennen keine Vererbung per `extends`. Stattdessen wird pro Seitentemplate ein eigenes
-Template-Set aus `layout.html` und der Seitendatei geparst. Das Layout definiert Platzhalter mit
-`{{ block "content" . }}{{ end }}`, die Seitendatei füllt sie mit `{{ define "content" }}`.
+Go templates have no inheritance via `extends`. Instead, a separate template set of `layout.html` and the page file is parsed per page template. The layout defines placeholders with `{{ block "content" . }}{{ end }}`, the page file fills them with `{{ define "content" }}`.
 
 ```html
 {{/* templates/site/documents/default.html */}}
@@ -662,58 +526,42 @@ Template-Set aus `layout.html` und der Seitendatei geparst. Das Layout definiert
 {{ end }}
 ```
 
-### 6.2 Editable-Typen (v1)
+### 6.2 Editable types (v1)
 
-`input`, `textarea`, `wysiwyg`, `checkbox`, `select`, `image`, `link`, `relation` (zu Dokument/Asset/Objekt), `block` (wiederholbare Gruppe).
-Weitere (Areablock, Video, Tabelle) kommen später.
+`input`, `textarea`, `wysiwyg`, `checkbox`, `select`, `image`, `link`, `relation` (for document/asset/object), `block` Others (areablock, video, table) will come later.
 
-### 6.3 Umsetzung im Renderer
+### 6.3 Implementation in the renderer
 
-- **Helfer sind Methoden des Render-Kontexts** (`.Editable`, `.T`, `.Navigation`, `.Breadcrumbs`, `.SEOHead`),
-  nicht Einträge der globalen `FuncMap`. Grund: Funktionen in der `FuncMap` sind nicht an einen einzelnen
-  Request gebunden, der Render-Kontext (`*render.Context`) dagegen schon, und das Template-Set muss
-  nicht pro Request geklont werden. Nur zustandslose Helfer (z. B. `opts`) kommen in die `FuncMap`.
-- Der Render-Kontext kennt den **Modus**: `Live` oder `Edit`.
-  - **Live:** gibt den gespeicherten Wert aus. Rich-Text ist beim Speichern bereinigt worden und wird als `template.HTML` ausgegeben, alle anderen Werte werden von `html/template` escaped.
-  - **Edit:** gibt ein Wrapper-Element mit Datenattributen aus, z. B.
+- **Helpers are methods of render context** (`.Editable`, `.T`, `.Navigation`, `.Breadcrumbs`, `.SEOHead`), not entries of global `FuncMap`Reason: Functions in the `FuncMap` are not bound to a single request, the render context (`*render.Context`) The template set does not have to be cloned per request, but only stateless helpers (e.g. `opts`) Come into the `FuncMap`.
+- The render context knows the **mode**: `Live` or `Edit`.
+  - **Live:** outputs the stored value. Rich text has been cleaned up during storage and is output as `template.HTML`, all other values are escaped from `html/template`.
+  - **Edit:** outputs a wrapper element with data attributes, such as
     `<div data-tonkago-editable data-name="headline" data-type="input">…Wert…</div>`.
-    Namen, Typen und Werte werden dabei explizit escaped, weil die Methode `template.HTML` zurückgibt.
-- Editables in `block`-Wiederholungen bekommen hierarchische Namen (`sections:0.title`).
-- Area-Bricks können `settings` mit Select- und Asset-Ordnerfeldern
-  deklarieren; die Einstellungen liegen in den Brick-Daten und werden im
-  Studio separat bearbeitet. Das Brick-Template übergibt den Ordner
-  ausdrücklich an einen Render-Helfer, wenn es dessen direkte Bilder
-  benötigt; die Namen der Felder lösen keine automatische Bild- oder
-  Linkverarbeitung aus. Beim Speichern gelten die Asset-Zugriffsrechte.
-  Änderungen am Ordnerinhalt wirken auf die gerenderte Seite; entfernte
-  Ordner ergeben einen expliziten Renderfehler.
-- Dieselben Editable-Renderer und Optionen stehen in Seiten und Bricks
-  zur Verfügung. Die Speicherung und Wiedergabe vorhandener Brick-Daten
-  bleibt erhalten; Anpassungen an älteren Brick-Templates erfolgen explizit.
-  Auswahlfilter unterscheiden Elementarten und ihre jeweiligen Untertypen.
-  Navigationsknoten bleiben erreichbar, ohne automatisch auswählbar zu sein;
-  UI-Filter ersetzen keine serverseitige Prüfung und keine Zugriffsrechte.
-- Der Renderer sammelt während des Renderns, welche Editables das Template tatsächlich verwendet. Das ist die Grundlage für „unbenutzte Editables aufräumen".
-- **Template-Auflösung:** Standard-Templates stammen aus dem eingebetteten Dateisystem, gleichnamige Dateien in `data/templates` überschreiben sie (siehe §15.1). Geparste Template-Sets werden gecacht und beim Ändern von Override-Dateien neu geladen.
+    Names, types and values are explicitly escaped because the method returns `template.HTML`.
+- Editables in `block` repeats get hierarchical names (`sections:0.title`).
+- Area bricks can declare `settings` with select and asset folder fields; the settings are in the brick data and are edited separately in the studio. The brick template explicitly passes the folder to a render helper if it needs its direct images; the names of the fields do not trigger automatic image processing or link processing. Asset access rights apply when saving. Changes to the folder content affect the rendered page; remote folders result in an explicit render error.
+- The same editable renderers and options are available in pages and bricks. The storage and playback of existing Brick data is retained; adjustments to older Brick templates are made explicitly. Selection filters distinguish element types and their respective subtypes. Navigation nodes remain accessible without being automatically selectable; UI filters do not replace server-side checking or access rights.
+- During rendering, the renderer collects which editables the template actually uses, which is the basis for “cleaning up unused editables”.
+- **Template resolution:** Standard templates come from the embedded file system, files of the same name in `data/templates` overwrite them (see §15.1). Parsed template sets are cached and reloaded when changing override files.
 
-### 6.4 Inline-Bearbeitung (Ablauf)
+### 6.4 Inline processing (execution)
 
-1. Admin klickt ein Dokument im Baum → Admin-UI lädt einen **iframe** mit `GET /__tonkago/edit/{document_id}`.
-2. Dieser Endpunkt erfordert eine gültige Admin-Session und `can_view`; er rendert die Seite im **Edit-Modus** und bindet `editor.js` ein.
-3. `editor.js` initialisiert pro `data-tonkago-editable` den passenden Editor (contenteditable, TipTap, Bild-Auswahldialog, …).
-4. Änderungen werden **im Browser gesammelt**. Autosave sendet periodisch einen **Entwurf** (`PUT /admin/api/v1/documents/{id}/draft`) → gespeichert in `version_drafts` (ein Entwurf pro Dokument und Benutzer, siehe 5.7).
-5. **Speichern** (`POST …/save`) legt eine neue Version an (`save`) und verwirft den Entwurf. Bei einem veröffentlichten Dokument bleibt der Live-Stand unberührt.
-6. **Veröffentlichen** (`POST …/publish`) legt eine `publish`-Version an, schreibt den Snapshot nach `document_editables` und in die Dokumentfelder, setzt `published` und invalidiert den Cache.
-7. Die Live-Seite zeigt immer nur den Live-Stand aus `document_editables`. Beim Öffnen im Editor wird die neueste Version (oder ein neuerer eigener Entwurf) geladen.
-8. Das **Versions-Panel** im Admin zeigt die Historie (Nummer, Art, Benutzer, Zeit, Notiz, Live-Markierung) und bietet Vorschau, Vergleich, Wiederherstellen, „Diese Version veröffentlichen", Notiz und Anheften.
+1. Admin clicks a document in the tree → Admin UI loads an **iframe** with `GET /__tonkago/edit/{document_id}`.
+2. This endpoint requires a valid admin session and `can_view`; it renders the page in **Edit mode** and integrates `editor.js`.
+3. `editor.js` initializes the appropriate editor per `data-tonkago-editable` (contenteditable, TipTap, image selection dialog, ...).
+4. Changes are collected **in the browser**. Autosave periodically sends a **draft** (`PUT /admin/api/v1/documents/{id}/draft`) → stored in `version_drafts` (one draft per document and user, see 5.7).
+5. **Storage** (`POST …/save`) Creates a new version (`save`) and discards the draft. If a document is published, the live status is unaffected.
+6. **Publishing** (`POST …/publish`) lays down a `publish`-Version on, writes the snapshot `document_editables` and in the document fields, `published` It disables the cache.
+7. The live page only shows the live status from `document_editables`. When opened in the editor, the latest version (or a newer own draft) is loaded.
+8. The **Versions panel** in the admin shows the history (number, type, user, time, note, live marking) and offers preview, comparison, restore, “Publish this version”, note and pinning.
 
-Kommunikation iframe ↔ Admin-Shell über `postMessage` (mit Origin-Prüfung).
+Communication iframe ↔ admin shell over `postMessage` (with origin verification).
 
 ---
 
-## 7. Datenobjekte und Klassendefinitionen
+## 7. Data objects and classes
 
-Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
+Classes are defined in the admin UI and stored as JSON.
 
 ```json
 {
@@ -743,350 +591,287 @@ Klassen werden in der Admin-UI definiert und als JSON gespeichert. Beispiel:
 }
 ```
 
-- **Feldtypen v1:** `input`, `textarea`, `wysiwyg`, `number`, `checkbox`, `date`, `select`, `multiselect`, `asset`, `assets`, `relation`, `relations`. **Erweitert (Editor-Abgleich):** `firstname`, `lastname`, `email`, `gender`, `datetime`, `time`, `newsletteractive`, `newsletterconfirmed`, `fieldcollection`, `country`, `countries`, `password`, `slider` (Optionen `min`/`max`/`step`), `color` (RGBA), `urlslug`, `language`, `languages`, `daterange` (`{from,to}`), `quantityvalue` (`{value,unit}`), `link` (http(s)/site-relativ). Alle mit Registry-Deskriptor (`label`/`group`/`editor_kind`) und Studio-Widget.
-- **Lokalisierte Felder** werden in `objects.data` verschachtelt gespeichert: `{"title": {"de": "…", "en": "…"}}`.
-- **Klassenlayout:** `layout` ordnet Felder über Referenzen in Gruppen, Panels und Tabs an; Überschriften, Hinweise und Trenner sind ebenfalls möglich. Jedes Feld muss genau einmal vorkommen. Klassen ohne `layout` bleiben als flache Formulare darstellbar. Layoutänderungen verändern weder `objects.data` noch die Snapshot-Form.
-- **Lokalisierung der Darstellung:** Felder können ein statisches Fallback (`title`/`tooltip`) und Schlüssel (`title_key`/`tooltip_key`) aus der Tabelle `translations` verwenden. Der Objekteditor zeigt sprachabhängige Feldwerte nur für Felder mit `localized: true`; andere Werte bleiben sprachübergreifend gleich.
-- **Validierung** erfolgt serverseitig anhand der Klassendefinition (`internal/core/fields`), nie nur im Browser. Die Feldtypen werden in Go als geschlossene Menge modelliert (eigener Typ mit Konstanten und einer Validierungsfunktion pro Typ), unbekannte Typen werden abgelehnt.
-- **Klassenänderungen:** Entfernen/Typwechsel zeigen eine Datenverlustanalyse und benötigen eine explizite Bestätigung. Layoutänderungen sind reine Darstellungsänderungen und benötigen keine Datenmigration.
-- **Versionierung:** Jede Speicherung eines Objekts erzeugt eine Version (siehe 5.7). Beim Wiederherstellen alter Versionen nach einer Klassenänderung wird der Snapshot gegen die aktuelle Klassendefinition geprüft (entfernte Felder verworfen, neue Felder mit Standardwerten, Typkonflikte führen zu einer Meldung).
-- **Beziehungen** werden zusätzlich in `relations` gespiegelt (beim Speichern synchron aktualisiert).
-- Relationsfelder akzeptieren bisherige numerische Objekt-IDs und typisierte
-  Referenzen `{"type":"object|asset|document","id":123}`. Beim Anlegen,
-  Speichern, Veröffentlichen und Wiederherstellen werden Ziel, Leserecht
-  und konfigurierte Arten, Objektklassen bzw. Untertypen geprüft; fehlerhafte
-  Ziele verhindern die Aktion. Dies gilt auch für lokalisierte Felder und
-  Relationen in Feldsammlungen. Die gesonderte Prüfung von Bestandswerten
-  beim Ändern der Definition und die Migration gespeicherter Altwerte sind
-  noch nicht umgesetzt.
-- Asset-Felder speichern weiterhin numerische Asset-IDs; ihre erlaubten
-  Typen werden beim Speichern wie bei Relationen geprüft.
-- **Abfrage im Template/Code:** Ein `ObjectQuery`-Builder (Klasse, Pfad, Bedingungen auf JSONB, Sortierung, Limit), kein rohes SQL im Template.
+- **Field types v1:** `input`, `textarea`, `wysiwyg`, `number`, `checkbox`, `date`, `select`, `multiselect`, `asset`, `assets`, `relation`, `relations`. **Extended (Editor comparison):** `firstname`, `lastname`, `email`, `gender`, `datetime`, `time`, `newsletteractive`, `newsletterconfirmed`, `fieldcollection`, `country`, `countries`, `password`, `slider` (options) `min`/`max`/`step`), `color` (RGBA), `urlslug`, `language`, `languages`, `daterange` (`{from,to}`), `quantityvalue` (`{value,unit}`), `link` All with registry descriptor (http(s)/site-relative).`label`/`group`/`editor_kind`) and studio widget.
+- **Localized fields** are stored nested in `objects.data`: `{"title": {"de": "…", "en": "…"}}`.
+- **Class layout:** `layout` arranges fields via references in groups, panels and tabs; headings, hints and separators are also possible. Each field must occur exactly once. Classes without `layout` remain displayable as flat forms. Layout changes do not change the `objects.data` or snapshot form.
+- **Location of the representation:** Fields can use a static fallback (`title`/`tooltip`) and key (`title_key`/`tooltip_key`) from table `translations`. The object editor shows language-dependent field values only for fields with `localized: true`; other values remain the same across languages.
+- **Validation** takes place on the server side using the class definition (`internal/core/fields`), never only in the browser. The field types are modeled in Go as a closed set (own type with constants and a validation function per type), unknown types are rejected.
+- **Class changes:** Removal/Type change shows data loss analysis and requires explicit confirmation. Layout changes are pure display changes and do not require data migration.
+- **Versioning:** Each storage of an object generates a version (see 5.7). When restoring old versions after a class change, the snapshot is checked against the current class definition (discarded removed fields, new fields with default values, type conflicts lead to a message).
+- **Relationships** are also mirrored in `relations` (updated synchronously when saving).
+- Relation fields accept previous numerical object IDs and typed references `{"type":"object|asset|document","id":123}`. During creation, storage, publishing and restoration, target, reading rights and configured types, object classes or subtypes are checked; incorrect targets prevent the action. This also applies to localized fields and relations in field collections. Separate checking of stock values when changing the definition and migration of stored old values have not yet been implemented.
+- Asset fields continue to store numeric asset IDs; their allowed types are checked during storage as they are for relationships.
+- **Quest in template/code:** A `ObjectQuery` builder (class, path, conditions on JSONB, sorting, limit), no raw SQL in the template.
 
-### Objektvererbung
+### Object inheritance
 
-- Vererbung ist pro Klasse ausdrücklich freizuschalten und für bestehende
-  Klassen standardmäßig ausgeschaltet. Untergeordnete Objekte derselben
-  Klasse können einzelne Felder überschreiben. Die bestehende
-  Versionshistorie bleibt davon getrennt; Versionen speichern ausschließlich
-  die eigenen Overrides, nicht erneut kopierte Elternwerte.
-- Eigene Werte und geerbte Werte müssen unterscheidbar bleiben: Ein
-  ausdrücklich leerer Wert, `false` oder `0` ist eine Überschreibung.
-  Eine Aktion im Studio stellt für ein Feld die Vererbung wieder her.
-  Lokalisierte Felder werden für jede Sprache separat überschrieben.
-- Das Studio zeigt die Herkunft der Werte. Änderungen am Elternobjekt
-  wirken auf nicht überschriebene Kinderwerte; auch mehrstufige
-  Vererbung ist zu berücksichtigen. Öffentliche Lesewege dürfen
-  ausschließlich veröffentlichte Elternwerte verwenden und niemals
-  Entwürfe preisgeben.
-- Effektive Werte werden konsistent bei Einzelabruf, Listen, Filtern und
-Sortierung aufgelöst. Validierung, Pflichtsprachen, Beziehungen,
-Löschschutz, Zugriffsrechte und Wiederherstellen berücksichtigen die
-Elternkette. **Pflichtfelder und Pflichtsprachen werden nur beim
-Veröffentlichen geprüft** — Entwürfe (Anlegen, Speichern, Wieder-
-herstellen) dürfen unvollständig bleiben; Form und Typen (Shape,
-Optionen, Datumsformate) werden auch im Entwurf validiert, damit
-gültige Werte nicht versehentlich gespeichert werden. Das Verschieben vererbender Objekte wird abgewiesen, da sich
-ihr Elternbezug nicht durch einen Ordnerwechsel ändern darf. Ihre
-Sortierung kann ausschließlich innerhalb der vollständigen Geschwisterliste
-ihres festen Elternobjekts geändert werden; die Sortieroperation ändert
-niemals `parent_id`. Änderungen an
-Felddefinitionen einer Klasse mit vererbenden Objekten werden bis zur
-sicheren Migration ihrer Overrides abgewiesen; reine Layoutänderungen
-bleiben möglich.
+- Inheritance must be explicitly unlocked per class and turned off by default for existing classes. Subordinate objects of the same class can overwrite individual fields. The existing version history remains separate from them; versions store only their own overrides, not recopied parent values.
+- Own values and inherited values must remain distinguishable: an explicitly empty value, `false` or `0` is an overwrite. An action in the studio restores inheritance for a field. Localized fields are overwritten separately for each language.
+- The studio shows the origin of the values. Changes to the parent object affect unoverwritten child values; multi-level inheritance must also be considered. Public reading paths may only use published parent values and never disclose drafts.
+- Effective values are consistently resolved for single retrieval, lists, filtering and sorting. Validation, mandatory languages, relationships, erasure protection, access rights and restoration take into account the parent chain. ** Mandatory fields and mandatory languages are only checked at publishing** — Drafts (create, save, restore) may remain incomplete; shape and types (shape, options, date formats) shall also be validated in the draft so that valid values are not accidentally stored. Moving inherited objects shall be rejected because their parent reference may not change by changing their folder. Their sorting may only be changed within the full sibling list of their fixed parent object; the sorting operation never changes `parent_id`. Changes to field definitions of a class of inherited objects shall be made until
+secure migration of their overrides rejected; pure layout changes remain possible.
 
 ---
 
 ## 8. Assets
 
-- **Upload:** Multipart, Größenlimit konfigurierbar, Streaming in den Storage (kein komplettes Laden in den RAM).
-- **Validierung:** MIME-Typ per Inhaltserkennung (`mimetype`), nicht per Dateiendung. Erlaubnisliste konfigurierbar.
-- **Speicherung:** Dateien liegen unter `storage_key` (z. B. `ab/cd/<sha256>.<ext>`), der logische Pfad ist nur Datenbank-Sache. Umbenennen/Verschieben berührt den Storage nicht. Zugriff nur über das `Storage`-Interface.
-- **Metadaten:** Bildgröße, EXIF-Auszug, pro Sprache Alt-Text/Titel, Copyright.
-- **Thumbnails:** On-demand unter `/thumb/{config}/{asset_id}/{filename}`, gecacht im Storage. Konfigurationen in `thumbnail_configs`. Gleichzeitige Anfragen für dasselbe Thumbnail werden zusammengefasst (`singleflight`), damit nicht mehrfach gerechnet wird. Die Zahl paralleler Bildverarbeitungen ist begrenzt (Semaphor), um Speicherspitzen zu vermeiden.
-- **Auslieferung:** Über den Anwendungsserver mit korrekten Cache-Headern (ETag, `Cache-Control`). Optional später Auslieferung direkt über den Reverse Proxy oder CDN.
-- **Verwendungsnachweis:** Über die `relations`-Tabelle („wo wird dieses Asset verwendet?"). Löschen eines verwendeten Assets wird blockiert oder explizit bestätigt.
-- **SVG:** Nur mit Bereinigung (Skripte entfernen) oder ausgeschlossen.
-- **Versionen:** Das Ersetzen einer Datei und das Ändern von Metadaten erzeugt eine Asset-Version (siehe 5.7). Alte Dateien bleiben im Storage erhalten, solange eine Version auf sie verweist. Eine Garbage Collection entfernt nur Dateien ohne Verweis (weder Asset noch Version), mit Karenzzeit. Thumbnails sind an die Prüfsumme gebunden (ETag), eine wiederhergestellte Datei liefert daher sofort die passenden Vorschaubilder.
+- **Upload:** Multipart, size limit configurable, streaming to storage (no complete loading to RAM).
+- **Validation:** MIME type by content recognition (`mimetype`), not by file extension. Permission list configurable.
+- **Storage:** Files are located under `storage_key` (e.g. `ab/cd/<sha256>.<ext>`), the logical path is database-only thing. Renaming/moving does not affect storage. Access only via the `Storage` interface.
+- **Metadata:** Image size, EXIF statement, per language alt text/title, copyright.
+- **Thumbnails:** On-demand under `/thumb/{config}/{asset_id}/{filename}`, cached in storage. Configurations in `thumbnail_configs`. Simultaneous requests for the same thumbnail are summarized (`singleflight`) to avoid multiple counting. The number of parallel image processing is limited (semaphore) to avoid memory peaks.
+- **Delivery:** via the application server with correct cache headers (ETag), `Cache-Control`Optional later delivery directly via the reverse proxy or CDN.
+- **Proof of use:** Using the `relations` table (“Where is this asset used?”). Deletion of a used asset is blocked or explicitly confirmed.
+- **SVG:** Only with cleanup (remove scripts) or excluded.
+- **Versions:** Replacing a file and changing metadata creates an asset version (see 5.7). Old files remain in storage as long as a version refers to them. A garbage collection only removes files without reference (neither asset nor version), with waiting time. Thumbnails are tied to the checksum (ETag), so a restored file immediately provides the appropriate preview images.
 
 ---
 
-## 9. Mehrsprachigkeit
+## 9. Localization
 
-- **Sprachen** sind konfigurierte Datensätze (`languages`) mit Standardsprache und optionalem Fallback.
-- **Dokumente:** Jede Sprachversion ist ein eigenes Dokument im Baum (z. B. `/de/...`, `/en/...`). Verbundene Versionen teilen eine `translation_group_id`. Daraus entstehen `hreflang`-Links und der Sprachumschalter.
-- **Objekte/Assets-Metadaten:** Lokalisierte Felder im JSON (siehe 7).
-- **Statische Texte:** Tabelle `translations`, im Template via `{{ .Doc.Translation.T "footer.imprint" }}` mit Fallback auf die Standardsprache.
-- **Admin-Oberfläche:** Sprache pro User (`users.language`); UI-Texte in Sprachdateien (eingebettete TOML/JSON-Dateien oder `go-i18n`, Entscheidung beim Einbau der zweiten Admin-Sprache).
-- **Sprachermittlung im Frontend:** Aus dem Pfadpräfix, nie aus `Accept-Language` allein. Die Startseite `/` darf per Header zur passenden Sprache weiterleiten.
+- **Languages** are configured (`languages`) records with standard language and optional fallback.
+- **Documents:** Each language version is a separate document in the tree (e.g. `/de/...`, `/en/...`). Connected versions share a `translation_group_id`, resulting in `hreflang` links and the voice switch.
+- **Objects/asset metadata:** Localized fields in JSON (see 7).
+- **Static texts:** Table `translations`, in template via `{{ .Doc.Translation.T "footer.imprint" }}` with fallback to the standard language.
+- **Admin interface:** language per user (`users.language`); UI texts in language files (embedded TOML/JSON files or `go-i18n`, decision when installing the second admin language).
+- **Speech determination in the frontend:** From the path prefix, never from `Accept-Language` alone. The start page `/` may forward to the appropriate language via header.
 
 ---
 
 ## 10. SEO
 
-- Pro Dokument: Titel, Description, Canonical, Robots, Open-Graph-Bild.
-- Renderer erzeugt ein `<head>`-Fragment (`{{ .SEOHead }}`) mit Title, Meta, Canonical, Open Graph, Twitter Card, `hreflang`-Alternates.
-- **Sitemap:** `/sitemap.xml` aus allen veröffentlichten, indexierbaren Dokumenten (mit `lastmod`, Sprachalternativen). Bei großen Mengen als Sitemap-Index.
-- **robots.txt:** Aus der Konfiguration generiert.
-- **Redirects:** Tabelle `redirects`, geprüft **vor** der Dokumentauflösung. Automatischer Redirect-Eintrag beim Umbenennen/Verschieben eines veröffentlichten Dokuments.
-- **Strukturierte Daten (JSON-LD):** Später, über Render-Kontext-Helfer.
+- Per document: title, description, canonical, robots, open-graph image.
+- Renderer generates a `<head>` fragment (`{{ .SEOHead }}`) with Title, Meta, Canonical, Open Graph, Twitter Card, `hreflang` Alternates.
+- **Sitemap:** `/sitemap.xml` from all published, indexable documents (with `lastmod`, language alternatives. In large quantities as a sitemap index.
+- **robots.txt:** Generated from the configuration.
+- **Redirects:** Table `redirects`, checked **before** document resolution. Automatic redirect entry when renaming/moving a published document.
+- **Structured data (JSON-LD):** Later, via render context helpers.
 
 ---
 
 ## 11. Navigation
 
-- Die Navigation wird **aus dem Dokumentenbaum** erzeugt, nicht separat gepflegt.
-- Relevante Felder pro Dokument: `nav_name`, `nav_title`, `nav_hidden`, `nav_target`, `sort_index`.
-- Render-Kontext-Helfer: `{{ .Navigation "/de" 2 }}` liefert einen Baum (Struktur, die aktive Seite ist aus dem Kontext bekannt), das Markup bleibt im Template. Zusätzlich `{{ .Breadcrumbs }}`.
-- Nur **veröffentlichte, nicht versteckte** Dokumente erscheinen.
-- Der Navigationsbaum pro Sprache wird **gecacht** und bei jeder Änderung an Dokumenten invalidiert.
+- The navigation is generated **from the document tree**, not maintained separately.
+- Relevant fields per document: `nav_name`, `nav_title`, `nav_hidden`, `nav_target`, `sort_index`.
+- Render context helpers: `{{ .Navigation "/de" 2 }}` provides a tree (structure, the active side is known from context), the markup remains in the template. `{{ .Breadcrumbs }}`.
+- Only **published, non-hidden** documents appear.
+- The navigation tree per language is **cached** and invalidated with each change to documents.
 
 ---
 
-## 12. Frontend-Request-Ablauf
+## 12. Public request lifecycle
 
 ```
-Request GET /de/ueber-uns
-  1. Redirect-Regeln prüfen (exakt, dann Regex nach Priorität)
-  2. Dokument per path laden (Cache → DB)
-  3. Nicht gefunden / nicht veröffentlicht → 404 (außer Edit-Modus mit Rechten)
-  4. Sprache aus Dokument bestimmen
-  5. Template wählen (documents.template)
-  6. Kontext bauen: document, editables, navigation, seo, language, translations
-  7. Template ausführen (Live-Modus) in einen Puffer, erst bei Erfolg an den Client senden
-  8. Antwort mit Cache-Headern
+1. Match redirects by exact path and then by regex priority.
+2. Resolve the site and document for the requested path.
+3. Return 404 for missing or unpublished content outside authorized previews.
+4. Determine the document language.
+5. Resolve the document template and controller.
+6. Load the content needed to render the page.
+7. Render into a buffer and send the result only after successful rendering.
+8. Apply the appropriate cache headers.
 ```
 
-- **Sites und Domains:** Jede Home-Seite kann eine eigene Site mit
-  eindeutig zugeordneten Domains besitzen. Bei bekannter Domain wird
-  der Pfad unter deren Home-Seite aufgelöst. Nicht zugeordnete Domains
-  zeigen unabhängig vom angefragten Pfad die Standard-Home-Seite;
-  diese ist auswählbar, andernfalls gilt die erste Home-Seite in
-  Dokumentbaum-Reihenfolge. Die Navigation wird relativ zur
-  aufgerufenen Site erzeugt. ID-basierte Link-Dokumente zu einer anderen
-  Site verwenden deren Hauptdomain mit HTTPS (Loopback mit HTTP); ohne
-  Hauptdomain wird der site-relative Pfad verwendet.
-- **Caching:** In-Memory-Cache für Dokumente, Navigation, Übersetzungstexte; Invalidierung bei Publish/Move/Delete. Optional später ein Voll-Seiten-Cache.
-- **Fehlerseiten:** 404/500 sind Dokumente vom Typ `snippet` oder Templates, pro Sprache konfigurierbar.
-- **Panic-Schutz:** Eine Recover-Middleware fängt unerwartete Panics ab, loggt sie mit Request-ID und antwortet mit 500. Das ersetzt keine saubere Fehlerbehandlung.
+- **Sites and domains:** Each home page can have its own site with uniquely assigned domains. If the domain is known, the path is resolved under their home page. Unallocated domains show the default home page independently of the requested path; this is selectable; otherwise, the first home page in document tree order applies. The navigation is generated relative to the visited site. ID-based link documents to another site use their main domain with HTTPS (loopback with HTTP); without main domain, the site-relative path is used.
+- **Caching:** In-memory cache for documents, navigation, translation texts; disability at Publish/Move/Delete.
+- **Error pages:** 404/500 are documents of type `snippet` or templates, configurable per language.
+- **Panic protection:** A cover middleware intercepts unexpected panics, logs them with request ID and responds with 500.
 
 ---
 
-## 13. Sicherheit
+## 13. Security
 
-- **Passwörter:** Argon2id, Parameter konfigurierbar, PHC-Format. Kein Klartext, nirgends. Bei unbekanntem Benutzer wird ein Dummy-Hash verglichen, damit das Zeitverhalten gleich bleibt.
-- **Sessions:** Serverseitig gespeichert (`scs` + `pgxstore`), Cookie `HttpOnly; Secure; SameSite=Lax`. Session-Rotation (`RenewToken`) beim Login. Idle- und absolutes Timeout.
-- **CSRF:** Token bei allen zustandsändernden Studio-Requests (`X-CSRF-Token`-Header der SPA; für Site-Formulare Formularfeld), Vergleich in konstanter Zeit (`subtle.ConstantTimeCompare`).
-- **Login-Schutz:** Rate-Limit pro IP und pro Benutzername (`httprate`), generische Fehlermeldung, Audit-Log.
-- **Login-Methoden:** Passwort (Argon2id), OpenID Connect (Authorization Code + PKCE, `coreos/go-oidc`; Identität per Subject verlinkt, JIT nur über verifizierte E-Mail, provisionierte SSO-Konten ohne Passwort-Login), WebAuthn-Passkeys (`go-webauthn`; Registrierung/Login als 2. Faktor oder passwortlos — RP-ID muss eine Domain sein, keine IP) und E-Mail-Code als zweiter Faktor (gehasht, 10 min gültig, 5 Versuche, Single-use; Either-Factor-Policy mit Passkey). Zwischen erstem und zweitem Schritt existiert nur eine `pending_user_id` in der unauthentifizierten Session — geschützte Routen bleiben unerreichbar. Passwort-Policy zentral (`service.DefaultPasswordPolicy` + `AssessPasswordStrength`, Score 0–4): ≥12 Zeichen, Sonderzeichen Pflicht, ≥3 Zeichenklassen, Common-Passwort-Muster, keine Account-Token, keine offensichtlichen Muster (Sequenzen `123456`/`abcd`, Wiederholungen `aaaa`/`abcabc`, Tastaturläufe `qwertz`). Score <2 wird serverseitig abgewiesen; das Studio spiegelt die Regeln live im Stärkemeter (Policy-Werte via `password_policy` in `/auth/login-options`). Der Passwort-Login ist global (`TONKAGO_PASSWORD_LOGIN_DISABLED`) und pro Benutzer (`users.password_login_disabled`) abschaltbar.
-- **Rich-Text:** Beim **Speichern** mit `bluemonday` bereinigen (Erlaubnisliste von Tags/Attributen/Protokollen), nicht erst bei der Ausgabe.
-- **Template-Escaping:** `html/template` escaped kontextabhängig. Die Typen `template.HTML`, `template.JS`, `template.URL` usw. werden nur für bereits bereinigte Werte verwendet und in Code-Reviews gesondert geprüft.
-- **Uploads:** Inhaltsbasierte Typprüfung, Größenlimit, zufällige Storage-Keys, **keine** vom Benutzer kontrollierten Dateipfade im Dateisystem (Path-Traversal ausschließen, `filepath.Clean` allein reicht nicht). Schadcode-Schutz ist zweistufig und gilt für alle Upload-Wege (Einzel-, Chunk-, Replace- und Ordner-Upload): (1) Erweiterungs-Blockliste (inkl. Doppel-Endungen wie `job.php.txt`); (2) Inhaltsprüfung der gepufferten Bytes (`validateUploadContent`): native Executable-Magic (MZ/ELF/Mach-O), generische ZIP/JAR/APK-Container (nur echte Office-Open-XML-Typen passieren), Shebang-Skripte und Server-/HTML-Marker (`<?php`, `<%`, `<script`, `javascript:`) werden abgewiesen. SVG bleibt sanitisiert erlaubt.
-- **Auslieferung von Uploads:** `X-Content-Type-Options: nosniff`, passende `Content-Disposition` für nicht-darstellbare Typen.
-- **Header:** CSP (restriktiv, Editor-iframe ausgenommen und gesondert abgesichert), `X-Frame-Options`/`frame-ancestors` nur für die Admin-Origin erlaubt, HSTS (am Reverse Proxy), `Referrer-Policy`.
-- **SQL:** Ausschließlich parametrisierte Queries über `sqlc`/`pgx`. Kein String-Bauen mit Benutzereingaben (auch nicht für `ORDER BY`; dort Erlaubnisliste).
-- **Autorisierung:** Default Deny, geprüft im Service, mit Tests für jede Rechtekombination.
-- **Secrets:** Nur über Umgebungsvariablen/Secret-Dateien, nie im Repository, nie in Logs.
-- **Audit-Log:** Login, Fehlversuche, Publish, Löschen, Rechteänderungen.
-- **Abhängigkeiten:** `govulncheck` in CI, `go.sum` eingecheckt.
+- **Passwords:** Argon2id, parameters configurable, PHC format. No plain text, nowhere. For unknown users, a dummy hash is compared to keep the time behavior the same.
+- **Sessions:** Stored on the server side (`scs` + `pgxstore`), Cookie `HttpOnly; Secure; SameSite=Lax`. Session rotation (`RenewToken`) at login. Idle and absolute timeout.
+- **CSRF:** Token for all state-changing studio requests (`X-CSRF-Token` header of the SPA; for site forms form field), comparison in constant time (`subtle.ConstantTimeCompare`).
+- **Login protection:** Rate limit per IP and per username (`httprate`), generic error message, audit log.
+- **Login methods:** Password (Argon2id), OpenID Connect (Authorization Code + PKCE), `coreos/go-oidc`; identity linked by subject, JIT only via verified e-mail, provisioned SSO accounts without password login, WebAuthn passkeys`go-webauthn`; Registration/Login as a 2nd factor or passwordless — RP-ID must be a domain, not an IP) and email code as a second factor (hated, valid for 10 min, 5 attempts, single-use; Either Factor policy with passkey). `pending_user_id` in the unauthenticated session — protected routes remain unreachable.`service.DefaultPasswordPolicy` + `AssessPasswordStrength`, score 0–4): ≥12 characters, special characters mandatory, ≥3 character classes, common password patterns, no account tokens, no obvious patterns (sequences) `123456`/`abcd`, repetitions `aaaa`/`abcabc`, keyboard runs `qwertz`Score <2 is rejected on the server side; the studio reflects the rules live in the strength meter (policy values via `password_policy` in `/auth/login-options`The password login is global (`TONKAGO_PASSWORD_LOGIN_DISABLED`) and per user (`users.password_login_disabled`) switched off.
+- **Rich text:** Indicate **Storage** with `bluemonday` clean (permission list of tags/attributes/protocols), not only at the time of issue.
+- **Template escaping:** `html/template` escaped contextually. Types `template.HTML`, `template.JS`, `template.URL`, etc. are only used for already adjusted values and checked separately in code reviews.
+- **Uploads:** Content-based type checking, size limit, random storage keys, **None** user-controlled file paths in the file system (exclude path traversal), `filepath.Clean` Malicious code protection is two-stage and applies to all upload paths (single, chunk, replace and folder upload): (1) Extension block list (including double endings such as `job.php.txt`); (2) content testing of buffered bytes (`validateUploadContent`): native Executable Magic (MZ/ELF/Mach-O), generic ZIP/JAR/APK containers (only pass real Office Open XML types), Shebang scripts and Server/HTML markers (`<?php`, `<%`, `<script`, `javascript:`) are rejected. SVG remains allowed sanitized.
+- **Delivery of uploads:** `X-Content-Type-Options: nosniff`, matching `Content-Disposition` for non-representable types.
+- **Header:** CSP (restrictive, editor-iframe excluded and separately secured), `X-Frame-Options`/`frame-ancestors` only allowed for the admin original, HSTS (on reverse proxy), `Referrer-Policy`.
+- **SQL:** Exclusively parameterized queries over `sqlc`/`pgx`. No string building with user input (not even for `ORDER BY`; there permission list).
+- **Authorization:** Default Deny, checked in service, with tests for each rights combination.
+- **Secrets:** Only over environment variables/secret files, never in the repository, never in logs.
+- **Audit log:** Login, failed attempts, publishing, deletion, rights changes.
+- **Dependencies:** `govulncheck` in CI, `go.sum` checked in.
 
 ---
 
-## 14. API- und Routen-Konventionen
+## 14. API and routing conventions
 
-- **Site (SSR):** `/{pfad…}` (Catch-All, löst Dokumente auf), `/thumb/…`, `/sitemap.xml`, `/robots.txt`
-- **Studio (SPA):** `/admin/**` liefert das gebaute `studio/dist/` (History-Fallback auf `index.html`), wenn `TONKAGO_ADMIN_DIST_DIR` gesetzt ist
-- **Admin-API (JSON):** `/admin/api/v1/…`, versioniert — die einzige Quelle der Wahrheit für das Studio
-- **Auth im Studio:** Session-Cookie (`scs`, unverändert) + `X-CSRF-Token`-Header für alle Mutationen; `POST /auth/login` ist CSRF-frei und rotiert nach Erfolg das Session-Token
-- **CORS:** `TONKAGO_CORS_ALLOWED_ORIGINS` (default leer = aus) erlaubt der Vite-Dev-Instanz den API-Zugriff
-- **Editor-Iframe:** `/__tonkago/edit/{id}` (rendert server-seitig im Edit-Modus; die Studio-Shell drumherum ist React)
-- Ressourcen im Plural, JSON im `snake_case`.
-- **Fehlerformat (JSON):**
+- **Site (SSR):** `/{pfad…}` (Catch-All, resolves documents), `/thumb/…`, `/sitemap.xml`, `/robots.txt`
+- **Studio (SPA):** `/admin/**` delivers the built `studio/dist/` (history fallback to `index.html`) when `TONKAGO_ADMIN_DIST_DIR` is set
+- **Admin API (JSON):** `/admin/api/v1/…`, versioned — the only source of truth for the studio
+- **Auth in Studio:** Session cookie (`scs`, unchanged) + `X-CSRF-Token` header for all mutations; `POST /auth/login` is CSRF-free and rotates the session token after success
+- **CORS:** `TONKAGO_CORS_ALLOWED_ORIGINS` (default blank = off) allows the Vite-Dev instance to access the API
+- **Editor-iframe:** `/__tonkago/edit/{id}` (renders server-side in edit mode; the studio shell around it is React)
+- Resources in plural, JSON in `snake_case`.
+- **Fault format (JSON):**
   ```json
   { "error": { "code": "validation_failed", "message": "…", "fields": { "title": ["required"] } } }
   ```
-- HTTP-Status korrekt nutzen: 400 Validierung, 401 nicht eingeloggt, 403 keine Berechtigung, 404, 409 Konflikt (z. B. Schlüssel existiert), 422 semantisch ungültig.
-- **Optimistic Locking:** Bearbeitbare Elemente liefern ein `updated_at`/Versionsfeld; Speichern mit veraltetem Stand → 409.
-- **Paginierung:** Cursor- oder Offset-basiert, Standardlimit, Maximum erzwungen.
-- **Fehlerabbildung:** Services geben Fehler aus dem `core` zurück (`ErrNotFound`, `ErrForbidden`, `ErrConflict`, `ValidationError`); eine zentrale Funktion im Handler-Layer bildet sie per `errors.Is`/`errors.As` auf Status und JSON ab.
+- Use HTTP status correctly: 400 validation, 401 not logged in, 403 no permission, 404, 409 conflict (e.g. key exists), 422 semantically invalid.
+- **Optimistic Locking:** Editable elements deliver a `updated_at`/version field; Save with outdated status → 409.
+- **Pagination:** Cursor- or offset-based, standard limit, maximum enforced.
+- **Error mapping:** Services return errors from the `core` (`ErrNotFound`, `ErrForbidden`, `ErrConflict`, `ValidationError`); a central function in the handler layer maps them to status and JSON via `errors.Is`/`errors.As`.
 
 ---
 
-## 15. Konfiguration, Betrieb, Deployment
+## 15. Configuration, operations and deployment
 
-- **Konfiguration:** Umgebungsvariablen mit Präfix `TONKAGO_` (z. B. `TONKAGO_DATABASE_URL`, `TONKAGO_DATA_DIR`, `TONKAGO_SESSION_SECRET`). Optionale Datei `tonkago.toml` für Nicht-Geheimes. Kommandos, die nur die Datenbank brauchen (`migrate`, `user`), verlangen kein `TONKAGO_SESSION_SECRET`, nur `serve` tut das.
-- **Docker:** Mehrstufiges Image (Build mit `CGO_ENABLED=0` → schlankes Runtime-Image), Container läuft als Nicht-Root-User (UID/GID 10001), Root-Dateisystem read-only, `/data` als Volume, `/tmp` als tmpfs. `docker-compose.yml` mit `tonkago` + `postgres`; Volumes für Datenbank und Assets (oder S3-Konfiguration).
-- **Reverse Proxy:** TLS-Terminierung außerhalb der Anwendung. Anwendung vertraut `X-Forwarded-*` nur von konfigurierten Proxys.
-- **Migrationen:** Beim Start optional (`tonkago migrate` oder Flag). Nur vorwärts, nie bestehende Migrationen ändern. `goose` liest sie aus dem eingebetteten Dateisystem. Down-Migrationen sind optional und nie Teil eines Produktiv-Rollbacks (Rollback läuft über Image-Tag und Backup).
-- **Health:** `/healthz` (Prozess), `/readyz` (Datenbank erreichbar).
-- **Backups:** Datenbank-Dump plus Asset-Storage. Ein dokumentiertes Wiederherstellungsverfahren gehört zu v1.
-- **Observability:** `slog` mit strukturierten Logs, Request-ID pro Anfrage, optional Metriken (Prometheus).
-- **Graceful Shutdown:** `serve` fängt SIGTERM/SIGINT ab, beendet laufende Requests mit Timeout und schließt den Pool.
-- **Speicherlimits im Container:** `GOMEMLIMIT` knapp unter dem Container-Limit setzen.
-- **CLI:** `tonkago serve`, `tonkago migrate`, `tonkago migrate status`, `tonkago version`, `tonkago user create|reset-password|list`, `tonkago cache clear`, später `tonkago reindex`. Passwörter werden nur über `TONKAGO_USER_PASSWORD` übergeben, nie als Argument.
+- **Configuration:** Environment variables with prefix `TONKAGO_` (e.g. `TONKAGO_DATABASE_URL`, `TONKAGO_DATA_DIR`, `TONKAGO_SESSION_SECRET`). Optional file `tonkago.toml` for non-secret. Commands that only need the database (`migrate`, `user`) do not require `TONKAGO_SESSION_SECRET`, only `serve` does.
+- **Docker:** Multi-level image (build with `CGO_ENABLED=0` → slim runtime image), container runs as a non-root user (UID/GID 10001), root file system read-only, `/data` as volume, `/tmp` as tmpfs. `docker-compose.yml` with `tonkago` + `postgres`; volumes for database and assets (or S3 configuration).
+- **Reverse Proxy:** TLS termination outside the application. Application trusts `X-Forwarded-*` only from configured proxies.
+- **Migrations:** Optional at startup (`tonkago migrate` or Flag).Only forward, never change existing migrations. `goose` reads them from the embedded file system.Down migrations are optional and never part of a productive rollback (rollback runs via image tag and backup).
+- **Health:** `/healthz` (process), `/readyz` (database accessible).
+- **Backups:** Database dump plus asset storage. A documented recovery process belongs to v1.
+- **Observability:** `slog` with structured logs, request ID per request, optional metrics (Prometheus).
+- **Graceful Shutdown:** `serve` intercepts SIGTERM/SIGINT, ends running requests with timeout and closes the pool.
+- **Storage limits in the container:** Set `GOMEMLIMIT` just below the container limit.
+- **CLI:** `tonkago serve`, `tonkago migrate`, `tonkago migrate status`, `tonkago version`, `tonkago user create|reset-password|list`, `tonkago cache clear`, later `tonkago reindex`. Passwords are only passed over `TONKAGO_USER_PASSWORD`, never as an argument.
 
-### 15.1 Trennung von Anwendung, Templates und Erweiterungen
+### 15.1 Separation of Application, Templates and Extensions
 
-Damit Updates und spätere Migrationen sauber bleiben, sind **Code** und
-**veränderliche Daten** strikt getrennt:
+In order to keep updates and subsequent migrations clean, **code** and **changeable data** are strictly separated:
 
-- **Anwendung (Image):** unveränderlicher Code, inklusive der mitgelieferten
-  Standard-Templates (per `embed` **im Binary**) und des gebauten Studios
-  (`studio/dist/`, als Ordner im Image).
-  Das Image kann read-only laufen.
-- **Daten (`TONKAGO_DATA_DIR`, Standard `/data`):** persistente Volumes mit
-  `storage/` (Assets), `templates/` (überschreibbare **Site**-Templates),
-  `static/` (eigene Assets) und `extensions/` (Erweiterungen/Plugins, nach v1).
-- **Template-Auflösung:** Zuerst Standard-Templates aus dem eingebetteten Dateisystem, dann
-  Nutzer-Templates aus `data/templates` mit gleichem Namen (überschreiben).
-  Das Override betrifft nur die Site — das Studio ist eine SPA und wird über
-  neue Image-Releases aktualisiert. Nutzer-Templates werden nie durch ein Update überschrieben.
-- **Erweiterungen:** liegen ausschließlich in `data/extensions`, nicht im
-  Image. Der Plugin-Mechanismus wird nach v1 entschieden (§17), die
-  Verzeichnis- und API-Trennung steht aber schon.
-- **Updates:** neues Image ausrollen → `tonkago migrate` (eingebettet) →
-  Nutzerdaten und Templates bleiben unangetastet; Rollback über Image-Tag.
+- **Application (Image):** unchangeable code, including the supplied standard templates (per `embed` **In the binary**) and the built studio (`studio/dist/`The image can run read-only.
+- **Data (`TONKAGO_DATA_DIR`, standard `/data`):** persistent volumes with `storage/` (assets), `templates/` (rewriteable **site** templates), `static/` (own assets) and `extensions/` (extensions/plugins, after v1).
+- **Template resolution:** First standard templates from the embedded file system, then user templates from `data/templates` with the same name (overwrite). The override only affects the site — the studio is a SPA and is updated via new image releases. User templates are never overwritten by an update.
+- **Extensions:** are exclusively in `data/extensions`, not in the image. The plugin mechanism is decided according to v1 (§17), but the directory and API separation is already available.
+- **Updates:** roll out new image → `tonkago migrate` (embedded) → User data and templates remain untouched; rollback via image tag.
 
-### 15.2 Kompatibilität bestehender Installationen
+### 15.2 Compatibility of existing installations
 
-- **Migrationen:** Datenbanken älterer TonkaGo-Versionen migrieren automatisch — der erste
-  `tonkago migrate` überführt eine vorhandene Migrationshistorie in die goose-Versionstabelle
-  und setzt danach regulär fort (siehe `docs/deployment.md`).
-- **Passwort-Hashes:** Argon2id im PHC-Format; die Parameter stehen im Hash, alte Hashes bleiben gültig.
-- **Sessions:** Session-Daten liegen serverseitig; ein Wechsel der Session-Implementierung
-  macht alte Sessions ungültig, Benutzer melden sich erneut an.
+- **Migrations:** Databases of older TonkaGo versions migrate automatically — the first `tonkago migrate` transfers an existing migration history to the goose version table and then continues regularly (see `docs/deployment.md`).
+- **Password hashes:** Argon2id in PHC format; the parameters are in the hash, old hashes remain valid.
+- **Sessions:** Session data is on the server side; a change of session implementation makes old sessions invalid, users log in again.
 
 ---
 
-## 16. Teststrategie
+## 16. Testing strategy
 
-- **Unit-Tests:** Vor allem in `internal/core` (Berechtigungsauflösung, Schema-Validierung, Pfadlogik). Tabellengetrieben, hohe Abdeckung hier ist Pflicht.
-- **Repository-Tests:** Mit echter Postgres-Instanz (feste Instanz per Skript lokal, Service-Container in CI, kein testcontainers), jeder Test mit eigener Datenbank (Goose-Migrationen) oder Transaktion mit Rollback.
-- **Service-Tests:** Mit echter Datenbank, inklusive Rechteprüfung (erlaubt/verboten).
-- **HTTP-Tests:** Router direkt mit `net/http/httptest`, ohne Netzwerk.
-- **API-Tests:** Je Studio-Endpunkt (401 ohne Session, 403 ohne Recht/CSRF, 409 Konflikt, Happy-Path); Seiten-Tests der server-rendered Ära wanderten in API-Tests.
-- **Template-Tests:** Golden Files (`testdata/*.golden`) für gerenderte Site-HTML-Ausgaben (Live- und Edit-Modus).
-- **Frontend-Checks:** `bun run typecheck` (tsc) und `bun run build` in der CI; Komponenten-/E2E-Tests folgen mit dem Studio-Ausbau.
-- **Sicherheitstests:** Jeder Endpunkt hat mindestens einen Test „ohne Login → 401" und „ohne Recht → 403".
-- **Nebenläufigkeit:** Tests laufen mit `-race`.
-- **CI:** `gofmt -l .` (ohne Ausgabe), `go vet ./...`, `golangci-lint run`, `go test -race ./...`, `sqlc diff`, `govulncheck ./...`, Docker-Build mit Cache, Frontend-Job mit bun.
+- **Unit tests:** Especially in `internal/core` (Eligibility resolution, schema validation, path logic). Table transmissions, high coverage here is mandatory.
+- **Repository tests:** With real Postgres instance (fixed instance by script locally, service container in CI, no test containers), each test with its own database (Goose migrations) or transaction with rollback.
+- **Service testing:** With real database, including rights checking (allowed/forbidden).
+- **HTTP tests:** Router directly with `net/http/httptest`, without network.
+- **API tests:** Per studio endpoint (401 without session, 403 without right/CSRF, 409 conflict, happy path); page tests of the server-rendered era migrated into API tests.
+- **Template testing:** Golden Files (`testdata/*.golden`) for rendered site HTML outputs (Live and Edit mode).
+- **Frontend checks:** `bun run typecheck` (tsc) and `bun run build` in the CI; component/E2E tests follow with the studio expansion.
+- **Security testing:** Each endpoint has at least one test “without login → 401” and “without right → 403”.
+- ** Sideways:** Tests run with `-race`.
+- **CI:** `gofmt -l .` (without edition), `go vet ./...`, `golangci-lint run`, `go test -race ./...`, `sqlc diff`, `govulncheck ./...`, Docker build with cache, frontend job with bun.
 
 ---
 
-## 17. Entscheidungen
+## 17. Decisions
 
-### Offen (vor dem jeweiligen Start entscheiden)
+### Open (deciding before the respective start)
 
-| Thema | Optionen | Entscheidung bis |
+| Topic | Options | Decision until |
 |---|---|---|
-| Bildverarbeitung | Reines Go (`imaging`, statisches Binary) vs. libvips über cgo (schneller, WebP/AVIF, aber kein `CGO_ENABLED=0`) | Phase 3 |
-| Pfad-Speicherung | `text` + Präfixindex vs. `ltree` | Phase 2 |
-| Voll-Seiten-Cache | Anwendung vs. Reverse Proxy | Phase 6 |
-| Suche | Postgres-Volltext vs. Meilisearch | Phase 6 |
-| Zwei-Faktor-Login | v1 oder später | Phase 1 (offen geblieben) |
-| Plugin-Mechanismus | WASM (`wazero`) vs. Subprozess mit RPC | nach v1 |
+| Image processing | Pure Go (`imaging`, static binary) vs. libvips over cgo (faster, WebP/AVIF, but no `CGO_ENABLED=0`) | Phase 3 |
+| Path storage | `text` + prefix index vs. `ltree` | Phase 2 |
+| Full-page cache | Application vs. Reverse Proxy | Stage 6 |
+| Search | Postgres full text vs. Meilisearch | Stage 6 |
+| Two-factor login | v1 or later | Phase 1 (remained open) |
+| Plugin mechanism | WASM (`wazero`) vs. Subprocess with RPC | to v1 |
 
-### Entschieden
+### Decided
 
-| Thema | Entscheidung |
+| Topic | Decision |
 |---|---|
-| Studio-UX | Alles per Klick/Input editierbar: Listen-Übersichten mit Sortierung, Formulare aus der Klassendefinition, interner Suche im Baum; Assets mit Ordnerorganisation, Bildbearbeitung und Thumbnail-Fokuspunkt |
-| Editable-Bricks | Bricks als **separate Erweiterungen** (Template + Daten + optionale Komponenten-CSS/JS), im Seitentemplate per Name eingebaut; wiederholbar/sortierbar; Studio-Assets vollständig von der Kundenseite getrennt |
-| Implementierungssprache | Go |
-| Studio-UI | **React + TypeScript + Vite** als eigenständige SPA in `studio/`; `bun` als Paketmanager; `zustand` für Tabs/Dirty-State; der typisierte API-Client wird aus `openapi/admin-v1.yaml` generiert (`openapi-typescript`). Die server-seitigen Studio-Seiten (html/template) wurden entfernt; die Site rendert weiter server-seitig |
-| Studio-Auslieferung | `studio/dist/` als Ordner im Image (`TONKAGO_ADMIN_DIST_DIR`), nicht per `embed` — Studio-Updates erfordern ein neues Image oder einen dist-Mount (dev: `docker-compose.studio-dist.yml`), aber kein Go-Binary-Wachstum |
-| Template-Helfer | Methoden des Render-Kontexts statt globaler `FuncMap` (§6.3) |
-| Datenzugriff | `pgx` + `sqlc`, Migrationen mit `goose` |
-| Sessions | `scs` mit `pgxstore`; Cookie enthält nur die Session-ID (serverseitiger Store), eigene CSRF-Prüfung in konstanter Zeit |
-| Config | `koanf`: Env mit Präfix `TONKAGO_`, optional `tonkago.toml` (M0) |
-| CLI | Standardbibliothek `flag` mit Subcommand-Switch (M0) |
-| Plugin-Technik | Go-Paket `plugin` ausgeschlossen (§1) |
+| Studio UX | Everything can be edited by click/input: list overviews with sorting, forms from the class definition, internal search in the tree; assets with folder organization, image editing and thumbnail focus |
+| Editable bricks | Bricks as **separate extensions** (template + data + optional component CSS/JS), built into the page template by name; repeatable/sortable; studio assets completely separate from the customer side |
+| Implementation language | Go |
+| Studio UI | **React + TypeScript + Vite** as an independent SPA in `studio/`; `bun` as a package manager; `zustand` for Tabs/Dirty-State; the typed API client is switched off `openapi/admin-v1.yaml` Generated (`openapi-typescript`)The server-side studio pages (html/template) have been removed; the site continues to render on the server side |
+| Studio delivery | `studio/dist/` as a folder in the image (`TONKAGO_ADMIN_DIST_DIR`), not via `embed` — Studio updates require a new image or dist-mount (dev: `docker-compose.studio-dist.yml`), but no Go binary growth |
+| Template helpers | Methods of render context instead of global `FuncMap` (§6.3) |
+| Data access | `pgx` + `sqlc`, migrations with `goose` |
+| Sessions | `scs` with `pgxstore`; cookie contains only the session ID (server-side store), own CSRF check in constant time |
+| Config | `koanf`: Env with prefix `TONKAGO_`, optionally `tonkago.toml` (M0) |
+| CLI | Standard library `flag` with subcommand switch (M0) |
+| Plugin technology | Go package `plugin` excluded (§1) |
 
 ---
 
 ## 18. Roadmap
 
-**Phase 1: Fundament** (abgeschlossen)
-- [x] Migrationen, Datenbankanbindung, Konfiguration, Logging
-- [x] Benutzer, Rollen, Berechtigungslogik, Login/Logout, Session, CSRF
+**Phase 1: Foundation** (completed)
+- [x] Migrations, database connection, configuration, logging
+- [x] Users, roles, permission logic, login/logout, session, CSRF
 - [x] CLI `user create|reset-password|list`, `migrate`, `cache clear`
-- [x] Dockerfile, Compose, Helm-Chart, CI mit Schwachstellenprüfung
-- [ ] Audit-Log-Grundlage
+- [x] Dockerfile, Compose, Helm-Chart, CI with vulnerability check
+- [ ] Audit log basis
 
-**Phase 2: Datenobjekte**
-- [x] Klassendefinitionen (Validierung, Editor)
-- [x] Objektbaum, Validierung über das fields-Schema
-- [x] Beziehungen, Versionen (Speichern/Publish/Restore/Aufräumen)
-- [x] Studio-Ablösung React: `openapi/admin-v1.yaml` → JSON-API `/admin/api/v1` →
-      SPA (bun/Vite/SCSS/zustand) → Baum + Multi-Tab-Studio →
-      server-seitige Studio-Seiten entfernt → Docker/CI mit `dist/`
+**Phase 2: Data Objects**
+- [x] Class definitions (validation, editor)
+- [x] Object tree, validation via the fields scheme
+- [x] Relationships, versions (save/publish/restore/clean up)
+- [x] Studio Replacement React: `openapi/admin-v1.yaml` → JSON-API `/admin/api/v1` → SPA (bun/Vite/SCSS/condition) → Tree + Multi-Tab Studio → Server-side Studio Pages Removed → Docker/CI with `dist/`
 
 **Phase 3: Assets**
-- [x] Upload, Ordnerbaum, Listen-Übersichten, Storage-Abstraktion
-- [x] Metadaten: Alt-Text/Titel pro Sprache, Copyright, SEO-Texte
-- [x] Thumbnails mit **Fokuspunkt** pro Bild (Ausschnitt um den gesetzten Punkt) und Transformationsketten
-- [x] Direkte Bildbearbeitung im Studio (Zuschneiden/Drehen, neue Version statt Datei-Überschreibung)
-- [ ] Verwendungsnachweis
-- [ ] Interne Suche über den Asset-Baum (Name, Metadaten)
+- [x] Upload, folder tree, list overviews, storage abstraction
+- [x] Metadata: Alt text/title per language, copyright, SEO texts
+- [x] Thumbnails with **focus point** per image (detail around the set point) and transformation chains
+- [x] Direct image editing in the studio ( cropping/rotating, new version instead of file overwriting)
+- [ ] Proof of use
+- [ ] Internal search via the asset tree (name, metadata)
 
-**Phase 4: Dokumente und Inline-Editing**
-- [x] Dokumentenbaum, Templates, Editables (input, wysiwyg, image, link, block)
-- [x] **Bricks als eigene Erweiterungen:** Ordner-Bricks deklarativ
-      (Template + Daten + optional Settings/Felder), im Seitentemplate
-      per Name eingebaut; wiederholbar und sortierbar. Studio-CSS/JS
-      bleibt komplett getrennt von der Kundenseite
-- [x] Edit-Modus im Renderer, Editoren im TonkaGo-Studio, Entwürfe, Veröffentlichen
-- [x] Frontend-Auslieferung mit SSR-Cache
+**Phase 4: Documents and inline editing**
+- [x] Document Tree, Templates, Editables (input, wysiwyg, image, link, block)
+- [x] **Bricks as own extensions:** Folder Bricks declarative (template + data + optional settings/fields), built into the page template by name; repeatable and sortable. Studio-CSS/JS remains completely separate from the customer page
+- [x] Edit mode in renderer, editors in TonkaGo Studio, drafts, publishing
+- [x] Frontend delivery with SSR cache
 
-**Phase 4b: Klassen-Werkzeuge**
-- [x] Klassen-Export/Import als JSON-Paket (Definition + Feldtypen), inkl.
-      Warnung bei Typkonflikten
+**Phase 4b: Class Tools**
+- [x] Class export/import as JSON package (definition + field types), including warning in case of type conflicts
 
-**Phase 5: Mehrsprachigkeit, SEO, Navigation**
-- [x] Sprachen, Übersetzungsgruppen, Sprachumschalter
-- [x] SEO-Felder pro Dokument (Title, Description, Canonical, Robots, OG-Bild)
-- [x] Navigation, Breadcrumbs, Statische Übersetzungstexte
-- [ ] `hreflang`, Sitemap, robots.txt, Redirects aus dem Studio (Redirects existieren server-seitig)
+**Phase 5: Multilingualism, SEO, Navigation**
+- [x] Languages, translation groups, voice switches
+- [x] SEO fields per document (title, description, canonical, robots, OG image)
+- [x] Navigation, breadcrumbs, static translation texts
+- [ ] `hreflang`, Sitemap, robots.txt, redirects from the studio (redirects exist on the server side)
 
-**Phase 6: Feinschliff (laufend)**
-- [ ] Interne Suche (Dokumente/Objekte: OpenSearch-Qualität), Backups,
-      Metriken, Performance, Sicherheits-Review, Dokumentation
+**Phase 6: Fine grinding (continuous)**
+- [ ] Internal search (documents/objects: OpenSearch quality), backups, metrics, performance, security review, documentation
 
 ---
 
-## 19. Arbeitsregeln für KI-gestützte Entwicklung
+## 19. Rules for AI-assisted development
 
-Diese Regeln gelten für jeden Prompt/jede Session:
+These rules apply to every prompt/session:
 
-1. **Erst lesen, dann schreiben.** Vor jeder Änderung relevante Dateien und dieses Dokument lesen.
-2. **Kleine vertikale Scheiben.** Ein Feature komplett (Migration → sqlc-Query → Repository → Service → Handler → Template → Test), nicht ganze Module auf einmal.
-3. **Schichtenregeln einhalten** (Abschnitt 3 und 4). Kein SQL außerhalb von `internal/store`, keine Logik in Handlern, keine Projektimporte in `internal/core`.
-4. **Keine neuen Abhängigkeiten ohne Rückfrage.** Wenn ein Modul nötig ist, Begründung und Alternativen nennen. Die Standardbibliothek hat Vorrang.
-5. **Datenmodell-Änderungen nur per neuer Migration** und nur nach Abstimmung. Bestehende Migrationen nie bearbeiten. Nach SQL-Änderungen `sqlc generate` ausführen und den generierten Code mit einchecken.
-6. **Kein `panic` im Produktivcode** (außer bei Initialisierung mit klarer Begründung). Fehler werden mit `fmt.Errorf("…: %w", err)` umhüllt, erwartbare Fälle als Sentinel-/Typfehler im `core` modelliert, Fehler nie verschluckt.
-7. **Jeder Endpunkt und Service bekommt Tests**, inklusive Rechte-Fall (erlaubt/verboten), tabellengetrieben wo sinnvoll.
-8. **Vor dem Abschluss immer ausführen:** `gofmt -l .`, `go vet ./...`, `golangci-lint run`, `go test -race ./...`.
-9. **Sicherheitsrelevantes** (Auth, Sessions, Uploads, Rich-Text, SQL, `template.HTML`) wird besonders sorgfältig umgesetzt und im Pull Request explizit erwähnt.
-10. **Unklarheiten benennen, nicht raten.** Bei Konflikt mit diesem Dokument zuerst nachfragen.
-11. **Namen:** Code, Bezeichner und Commit-Nachrichten auf Englisch, Dokumentation und Benutzeroberfläche zweisprachig (Deutsch/Englisch).
-12. **Keine Geheimnisse** (Passwörter, Schlüssel, Tokens) in Code, Tests, Logs oder Beispielen.
-13. **Go-Konventionen:** `context.Context` als erster Parameter bei I/O, Interfaces dort definieren wo sie benutzt werden, Abhängigkeiten per Konstruktor, keine globalen veränderbaren Zustände, keine `init()`-Magie, Goroutinen immer mit klarem Ende (Kontext/`errgroup`).
-14. **Verhalten dokumentieren:** Verhaltensänderungen und bewusste Abweichungen werden zuerst in diesem Dokument festgehalten, dann im Code umgesetzt.
+1. **First read, then write.** Read this document and the relevant files before editing.
+2. **Small vertical slices.** One feature complete (Migration → sqlc-Query → Repository → Service → Handler → Template → Test), not entire modules at once.
+3. **Follow layer rules** (sections 3 and 4). No SQL outside of `internal/store`, no logic in handlers, no project imports in `internal/core`.
+4. **No new dependencies without question.** If a module is necessary, give reasons and alternatives. The standard library has priority.
+5. **Data model changes only per new migration** with prior agreement. Never edit existing migrations. Run `sqlc generate` after SQL changes and check in the generated code.
+6. **No `panic` in the production code** (except for initialization with clear justification). Errors are wrapped with `fmt.Errorf("…: %w", err)`, expected cases are modeled as sentinel/type errors in `core`, error never swallowed.
+7. **Every endpoint and service gets tests**, including rights case (allowed/forbidden), table-driven where appropriate.
+8. **Always execute before closing:** `gofmt -l .`, `go vet ./...`, `golangci-lint run`, `go test -race ./...`.
+9. **Security-relevant** (auth, sessions, uploads, rich text, SQL, `template.HTML`) is implemented particularly carefully and explicitly mentioned in the pull request.
+10. **Name ambiguities, do not guess.** In case of conflict with this document, ask first.
+11. Write source identifiers, commit messages and documentation in English. Localize user-facing messages through the translation catalogs.
+12. **No secrets** (passwords, keys, tokens) in code, tests, logs or examples.
+13. **Go conventions:** `context.Context` as the first parameter in I/O, define interfaces where they are used, dependencies per constructor, no global changeable states, no `init()` magic, goroutines always with a clear end (context/`errgroup`).
+14. **Documenting behavior:** Behavioral changes and deliberate deviations are first recorded in this document, then implemented in the code.
 
 ---
 
-## 20. Glossar
+## 20. Glossary
 
-| Begriff | Bedeutung |
+| Definitions | Description |
 |---|---|
-| TonkaGo-Studio | React-SPA unter `/admin` (Baum links, Multi-Tab-Workspace rechts); kommuniziert ausschließlich mit `/admin/api/v1` |
-| Tab | Im Studio geöffnete Bearbeitungseinheit; ungespeicherte Änderungen blockieren das Schließen (dirty-Flag) |
-| Dokument | Seite im Dokumentenbaum, hat Template, Editables, SEO- und Navigationsdaten |
-| Editable | Im Template deklarierte, vom Redakteur bearbeitbare Stelle |
-| Asset | Hochgeladene Datei (Bild, PDF, …) im Asset-Baum |
-| Datenobjekt | Strukturierter Datensatz einer frei definierten Klasse |
-| Klasse | Felddefinition für Datenobjekte, als JSON gespeichert |
-| Workspace | Rechteregel pro Rolle, Elementtyp und Pfadpräfix |
-| Entwurf | Autosave-Stand eines Benutzers in `version_drafts`, nicht Teil der Versionshistorie (§5.7) |
-| Snippet | Wiederverwendbares Dokument (z. B. Footer), in Seiten eingebunden |
-| Render-Kontext | Objekt, das beim Site-Rendern als `.` im Template liegt und die Helfer (`.Editable`, `.T`, …) bereitstellt |
+| TonkaGo Studio | React-SPA under `/admin` (tree left, multi-tab workspace right); communicates exclusively with `/admin/api/v1` |
+| Tabs | Editing unit open in the studio; unstored changes block closure (dirty flag) |
+| Documentation | Page in the document tree, has templates, editables, SEO and navigation data |
+| Editable | Declared in the template, workable by the editor |
+| Assets | Uploaded file (image, PDF, ...) in the asset tree |
+| Data object | Structured data set of a freely defined class |
+| Category | Field definition for data objects, stored as JSON |
+| Workspace | Rights rule per role, element type and path prefix |
+| Draft draft | AutoSave status of a user in `version_drafts`, not part of the version history (§5.7) |
+| Snippet | Reusable document (e.g. footer), embedded in pages |
+| Render context | Object that lies in the template as `.` when site rendering and provides the helpers (`.Editable`, `.T`, ...) |

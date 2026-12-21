@@ -1,21 +1,12 @@
-# Bundles als Erweiterungen
+# Extending TonkaGo with bundles
 
-Bundles sind **kompilierte Go-Bundles** (ARCHITECTURE.md
-§Erweiterbarkeit): Sie werden in das Projekt-Binary eingebaut
-(`WithBundle`), nicht aus Datenordnern geladen und nicht dynamisch
-ausgeführt. Core und Studio liefern keine Projekt-Bundles —
-wiederverwendbare Funktionalität gehört in eigene Repos
-(TonkaGoShop, TonkaGoNewsletter, TonkaGoAI). Ein Bundle braucht **keine
-Core-/Studio-Änderung**: alles läuft über die öffentliche API des
-Root-Pakets `tonkago` und des Pakets `github.com/tonkago/tonkago/bundle`.
+A bundle is a Go module compiled into a project with `tonkago.WithBundle`. Rebuild and restart the application after changing the bundle set. A template reload only refreshes project files.
 
-> **Bundle-Integration ins Studio:** Wie ein Bundle seine Funktionen
-> deklarativ ins Studio einhängt (Tabs, Menüs, Aktionen, Widgets) —
-> inklusive Endpunkt-Vertrag, Beispielen und Sicherheitsregeln —
-> beschreibt die Entwickler-Anleitung
-> [bundle-integration.md](bundle-integration.md).
+Use the public `tonkago` and `github.com/tonkago/tonkago/bundle` packages. See [Studio integration](bundle-integration.md) for tabs, menus, widgets and actions.
 
-## Registrierung
+Install only trusted modules. Bundle code runs in the same process as the core. The database handle shares the core connection pool. Reserve it for the bundle's own tables and use host methods for CMS data.
+
+## Registration
 
 ```go
 func main() {
@@ -27,54 +18,35 @@ func main() {
 }
 ```
 
-## Manifest und Plugin-Bereich
+## Manifest and admin routes
 
-`BundleManifest` beschreibt Key, Name, Version, Navigation
-(`parent` bildet Gruppen), Routen (`/admin/plugins/<key><path>`), die
-Klassen- und Brick-Whitelist sowie `permissions` — globale Rollenrechte
-(z. B. `"demo.manage"`), die jeder Studio-Benutzer für den
-Plugin-Bereich braucht.
+`BundleManifest` describes key, name, version, navigation (`parent` forms groups), routes (`/admin/plugins/<key><path>`), the class and brick whitelists, and `permissions` — global role rights (e.g. `"demo.manage"`) that every studio user needs for the plugin area.
 
-Mit `Group` (z. B. `"seo"`) landet ein Navigationseintrag direkt in der
-gleichnamigen Gruppe des Studio-Verwaltungsmenüs. Die Gruppe „Erweiterungen"
-nimmt nur Einträge ohne gültige Zuweisung auf und ist ausgeblendet, solange
-sie leer ist.
+With `Group` (e.g. `"seo"`), a navigation entry lands directly in the group of the same name on the Studio management menu. The group “Extensions” only takes entries without a valid assignment and is hidden as long as it is empty.
 
-Ein Navigationseintrag mit `Sidebar: true` erscheint zusätzlich in der
-Studio-Symbolleiste. Das gilt auch als Iframe-Fallback, wenn das native
-Studio-Modul des Bundles nicht geladen werden kann.
+A navigation entry with `Sidebar: true` also appears in the Studio toolbar, which is also considered an iframe fallback if the native Studio module of the bundle cannot be loaded.
 
-Der Admin-Handler wird hinter einer harten Pipeline betrieben:
-Session-Prüfung, CSRF-Pflicht für alle nicht-lesenden Methoden
-(`X-CSRF-Token`) und die Manifest-Permissions vor jedem Aufruf.
+The admin handler operates behind a hard pipeline: session check, CSRF mandatory for all non-reading methods (`X-CSRF-Token`) and the manifest permissions before each call.
 
-### Feine Rechte (eigene Rechte-Gruppe)
+### Custom permission groups
 
-Ein Bundle mit mehreren Funktionen kann seine Rechte einzeln vergeben
-(z. B. das KI-Bundle: Übersetzen, Inhalte, Bilder, Code …).
+A bundle with several functions can assign its rights individually (e.g. the AI bundle: translation, content, images, code ...).
 
-- **`AnyPermissions`:** Mindestens eines dieser Rechte öffnet den
-  Plugin-Bereich (zusätzlich zu allen `Permissions`). Jeder Endpunkt
-  prüft sein eigenes Recht über `Access.Has`.
-- **`PermissionGroup` und `PermissionCatalog`:** Der Rollen-Editor zeigt
-  die Rechte als eigene Gruppe (z. B. „KI“), mit Bezeichnung und
-  Beschreibung. Beim Speichern einer Rolle sind alle Schlüssel aus
-  Katalog, `Permissions` und `AnyPermissions` erlaubt.
-- **`Permission` an Navigationseinträgen und Integrations-Deklarationen:**
-  - Gilt für `Tabs`, `Nav`, `ContextMenus`, `EditorActions`,
-    `WysiwygActions`, `DocumentPanels` und `ImageTools`.
-  - Der Eintrag erscheint nur bei Benutzern mit diesem Recht.
-    Alternativen trennt `|`; eines genügt (`"ai.images|ai.manage"`).
-  - `/plugins` filtert die Navigation pro Benutzer.
-  - Der Host erzeugt das Studio-Modul pro Anfrage. Deklarationen hinter
-    einem fehlenden Recht werden gar nicht ausgeliefert.
-- **Rechte an einzelne Personen:** Eine Rolle anlegen und der Person
-  zuweisen.
+- **`AnyPermissions`** requires at least one listed permission in addition to every permission in `Permissions`. Check action-specific permissions inside each endpoint.
+- **`PermissionGroup` and `PermissionCatalog`:** The role editor shows the rights as a separate group (e.g. “AI”), with name and description. When storing a role, all keys from catalog, `Permissions` and `AnyPermissions` are allowed.
+- **`Permission` for navigation records and integration declarations:**
+  - Applies to `Tabs`, `Nav`, `ContextMenus`, `EditorActions`,
+    `WysiwygActions`, `DocumentPanels` and `ImageTools`.
+  - The entry appears only for users with this right.
+    Alternatives separate `|`; one is sufficient (`"ai.images|ai.manage"`).
+  - `/plugins` filters the navigation per user.
+  - The host generates the Studio module per request.
+    The generated module omits entries the current user cannot access.
+- **Granting access to one user.** Create a role and assign it to the individual.
 
-### Übersetzte Bezeichnungen
+### Translating labels
 
-Bezeichnungen in Manifest, Rechte-Katalog und Integration schreibt ein Bundle
-auf Englisch. Mit `tonkago.LabelProvider` liefert es die Übersetzungen dazu:
+Write manifest titles, permission labels and integration labels in English. Provide translations through `tonkago.LabelProvider`.
 
 ```go
 func (b *myBundle) Labels() map[string]map[string]string {
@@ -82,228 +54,148 @@ func (b *myBundle) Labels() map[string]map[string]string {
 }
 ```
 
-Das Studio zeigt sie in der Sprache des Benutzers; ohne Eintrag bleibt der
-englische Text. Für eigene Admin-Seiten setzt der Host den Request-Header
-`X-Tonkago-Language` (zum Beispiel `de`).
+The studio displays it in the language of the user; without an entry, the English text remains. For own admin pages, the host sets the request header `X-Tonkago-Language` (for example, `de`).
 
-`PageLabel` an einem Navigationseintrag mit Unterpunkten benennt dessen eigene
-Seite im Menü: Die Gruppe heisst „KI“, ihr erster Eintrag „KI Studio“.
+`PageLabel` on a navigation entry with sub-items names its own page in the menu: The group is called "AI", its first entry "KI Studio".
 
-**Achtung Routing:** Der Host mountet den Handler am Bundle-Prefix,
-reicht aber den **vollen Request-Pfad** durch
-(chi-`Mount`-Verhalten). Handler matchen volle Pfade
-(`/admin/plugins/<key>/...`).
+The handler receives the full request path. Match routes under `/admin/plugins/<key>`, including the prefix.
 
-## Optionale Erweiterungspunkte (Interfaces)
+## Optional interfaces
 
-| Interface | Wirkung |
+| Interface | Effects |
 |---|---|
-| `bundle.HostAware` | `BindHost(bundle.Host)` einmalig vor dem ersten Handler-Aufruf |
-| `tonkago.LabelProvider` | Übersetzungen der deklarierten Bezeichnungen (`Labels()`, siehe oben) |
-| `tonkago.HookProvider` | Lifecycle-Hooks (`Hooks() []tonkago.HookRegistration`) |
-| `tonkago.EventSubscriber` | Event-Bus-Abos (`EventSubscriptions() []tonkago.EventSubscription`; dauerhaft, in Reihenfolge, mit Wiederholung; docs/events.md) |
-| `bundle.EventHost` (am Host) | Eigene Events senden (`EmitEvent(ctx, "shop.order.paid", data)`) |
-| `tonkago.FieldTypeProvider` | Eigene Objekt-Feldtypen (`FieldTypes() []tonkago.FieldTypeSpec`) |
-| `bundle.WorkerProvider` | Hintergrund-Worker (`Start(ctx)`/`Stop(ctx)`; Start mit Server-Kontext, Stop beim Shutdown) |
-| `bundle.PublicRouteProvider` | Öffentliche Routen unter `/b/<key><path>` (ohne Session). `Aliases` hält alte Adressen unter `/_tonkago/<key>/` am Leben, zum Beispiel für Links in bereits verschickten Mails |
-| `bundle.NewsletterProvider` | liefert `c.Newsletter` der Seiten- und Brick-Formulare (`NewsletterSubscriber(siteID)`); ohne Bundle ist es `nil` |
-| `bundle.MailHost` | Host-Erweiterung für Versand an viele Empfänger: `MailStatus`, `MailDocument` (E-Mail-Dokument einmal laden, pro Empfänger rendern) und `SendRenderedMail` (fertige Mail senden, optional mit `ListUnsubscribe` und `Data` für die Parameter im E-Mail-Log). SMTP, Debug-Umleitung und Mail-Log bleiben im Core; Empfänger, Warteschlange und Tempo gehören dem Bundle |
-| `bundle.ObjectQueryHost` | Host-Erweiterung: `EachObject` liest beliebig viele Objekte seitenweise mit den Rechten des Aufrufers (Filter nach Klasse, IDs, Status, Daten), `ClassDetail` liefert die Felder einer Klasse |
-| `bundle.SiteHost` | Host-Erweiterung: `Site(id)` mit Domains und `BaseURL` (Protokoll aus `TONKAGO_PUBLIC_SCHEME`) für Links in Mails |
-| `bundle.RateLimitHost` | Host-Erweiterung: `AllowClient(r)` zählt öffentliche Aufrufe einer IP gegen das Formular-Limit |
-| `bundle.MigrationProvider` | goose-Migrations-FS, angewendet nach den Core-Migrationen in der eigenen Versionstabelle `goose_bundle_<key>` (eigener Nummernkreis, z. B. `930001`; Nummern des Core wie `0001` gelten beim ersten Start als bereits angewendet und werden übersprungen) |
-| `bundle.BrickProvider` | Eigene Area-Bricks im Binary (`Bricks() BrickSource`); Projekt-`bricks/<key>`-Ordner überschreibt sie (siehe Abschnitt unten) |
-| `bundle.ProjectFilesHost` | kein Provider, sondern eine Host-Erweiterung: Theme-Dateien lesen und schreiben (siehe Host-API) |
-| `bundle.DocumentDraftHost` | Host-Erweiterung: privater Editor-Entwurf eines Benutzers lesen und schreiben, ohne Version |
-| `bundle.ImageImportHost` | Host-Erweiterung: ein externes Bild mit Copyright und Quelle als Asset anlegen (siehe Host-API) |
-| `bundle.VideoImportHost` | Host-Erweiterung: ein externes Video mit Copyright und Quelle als Asset anlegen (siehe Host-API) |
-| `bundle.ImageAssetHost` | Host-Erweiterung: Bild-Assets für externe Bearbeitung lesen und als neue Version speichern (siehe Host-API) |
-| `bundle.DocumentSettingsHost` | Host-Erweiterung: einzelne Dokumenteinstellungen ändern (`PatchDocumentSettings`: SEO-Titel, SEO-Beschreibung, Navigationsname und -titel); alle anderen Einstellungen bleiben. Nötig sind das Speichern-Recht und bei veröffentlichten Seiten das Veröffentlichen-Recht |
-| `bundle.DirectoryHost` | Host-Erweiterung: Benutzer und Rollen auflisten (nur Admin-Zugriff, ohne E-Mail) und die Rollen-IDs des eigenen Benutzers, z. B. für Limits pro Person oder Rolle |
-| `bundle.BrickControllerProvider` | Go-Logik pro Brick-Typ (`BrickControllers() map[string]site.BrickController`): `Action` vor dem Template, `Submit` für das Formular im Brick (siehe `docs/controllers.md`, Brick-Controller). Zwei Bundles mit demselben Key brechen den Start ab; `tonkago.WithBrickController` im Projekt überschreibt |
-| `bundle.CronJobProvider` | Wiederkehrende Aufgaben (`CronJobs()` mit `Every` oder `DailyAt`); der Core registriert und führt sie über den Scheduler aus (siehe Abschnitt unten) |
-| `tonkago.HeadProvider` | Markup für den `<head>` öffentlicher Seiten (`HeadHTML(ctx, page)`, z. B. Analytics-Snippet oder Verifizierungs-Tag); erscheint dort, wo das Layout `{{ .Doc.SeoHead }}` ausgibt, nie in der Editor-Vorschau |
-| `tonkago.DashboardProvider` | Karten für das Studio-Dashboard (`DashboardWidgets(ctx, userID)`): deklarative Kennzahlen und kurze Listen ohne Bundle-JS; das Bundle prüft die Rechte selbst, ein Fehler blendet nur seine Karten aus |
-| `tonkago.IntegrationProvider` | Deklarative Studio-Integration (`Integration()`): Tabs, Navigation, Kontextmenüs, Editor-/WYSIWYG-Aktionen, Feld-Widgets — der Host generiert das Studio-Modul (siehe Abschnitt unten) |
+| `bundle.HostAware` | `BindHost(bundle.Host)` one time before the first trader call |
+| `tonkago.LabelProvider` | Translations of the declared designations (`Labels()`, see above) |
+| `tonkago.HookProvider` | Lifecycle hooks (`Hooks() []tonkago.HookRegistration`) |
+| `tonkago.EventSubscriber` | Event bus subscriptions (`EventSubscriptions() []tonkago.EventSubscription`; permanent, in order, with repetition; docs/events.md) |
+| `bundle.EventHost` (on host) | Send your own events (`EmitEvent(ctx, "shop.order.paid", data)`) |
+| `tonkago.FieldTypeProvider` | Own object field types (`FieldTypes() []tonkago.FieldTypeSpec`) |
+| `bundle.WorkerProvider` | Background worker (`Start(ctx)`/`Stop(ctx)`; start with server context, stop at shutdown) |
+| `bundle.PublicRouteProvider` | Public routes under `/b/<key><path>` (without session). `Aliases` keeps old addresses under `/_tonkago/<key>/` alive, for example for links in already sent mails |
+| `bundle.NewsletterProvider` | Supplies `c.Newsletter` of the Side and Brick Forms (`NewsletterSubscriber(siteID)`); without bundle it is `nil` |
+| `bundle.MailHost` | Host extension for shipping to many recipients: `MailStatus`, `MailDocument` (load email document once, render per recipient) and `SendRenderedMail` (Send finished mail, optionally with) `ListUnsubscribe` and `Data` SMTP, debug redirection and mail log remain in the core; recipients, queue and tempo belong to the bundle |
+| `bundle.ObjectQueryHost` | Host Extension: `EachObject` reads any number of objects pages with the rights of the caller (filter by class, IDs, status, data), `ClassDetail` provides the fields of a class |
+| `bundle.SiteHost` | Host extension: `Site(id)` with domains and `BaseURL` (protocol from `TONKAGO_PUBLIC_SCHEME`) for links in mails |
+| `bundle.RateLimitHost` | Host extension: `AllowClient(r)` counts public calls of an IP against the form limit |
+| `bundle.MigrationProvider` | goose migration FS, applied after the core migrations in the own version table `goose_bundle_<key>` (own number range, e.g. `930001`; numbers of the core such as `0001` are considered already applied on first start and skipped) |
+| `bundle.BrickProvider` | Own area bricks in the Binary (`Bricks() BrickSource`); Project `bricks/<key>` folder overrides them (see section below) |
+| `bundle.ProjectFilesHost` | not a provider, but a host extension: Read and write theme files (see Host API) |
+| `bundle.DocumentDraftHost` | Host Extension: Read and write a user’s private editor draft, without version |
+| `bundle.ImageImportHost` | Host Extension: Create an external image with copyright and source as an asset (see Host API) |
+| `bundle.VideoImportHost` | Host Extension: Create an external video with copyright and source as an asset (see Host API) |
+| `bundle.ImageAssetHost` | Host Extension: Read image assets for external editing and save them as a new version (see Host API) |
+| `bundle.DocumentSettingsHost` | Host extension: change individual document settings (`PatchDocumentSettings`: SEO title, SEO description, navigation name and title; all other settings remain. |
+| `bundle.DirectoryHost` | Host Extension: Listing users and roles (admin access only, without email) and your own user’s role IDs, such as limits per person or role |
+| `bundle.BrickControllerProvider` | `BrickControllers() map[string]site.BrickController` supplies `Action` for rendering and `Submit` for forms. Duplicate bundle keys fail at startup. Override in the project with `tonkago.WithBrickController`. |
+| `bundle.CronJobProvider` | Recurring tasks (`CronJobs()` with `Every` or `DailyAt`); the core registers and executes them via the scheduler (see section below) |
+| `tonkago.HeadProvider` | Markup for the `<head>` public pages (`HeadHTML(ctx, page)`, such as analytics snippet or verification tag); never appears in the editor preview where the layout outputs `{{ .Doc.SeoHead }}` |
+| `tonkago.DashboardProvider` | Cards for the (`DashboardWidgets(ctx, userID)`) studio dashboard: declarative metrics and short lists without bundle JS; the bundle checks the rights itself, an error only hides its cards |
+| `tonkago.IntegrationProvider` | Declarative Studio integration (`Integration()`): Tabs, navigation, context menus, editor/WYSIWYG actions, field widgets — the host generates the Studio module (see section below) |
 
-**Sicherheit der Bundles:** Bundles laufen ausschliesslich über die permission-gescopeten Host-APIs (Manifest-`Permissions` werden im Studio und an den Routen geprüft); sie importieren keine Core-Interna (`internal/store`, `internal/service`, `internal/admin`) und erhalten keine Session-, Passwort- oder Store-Zugriffe. Neue Login-Methoden (OIDC, Passkeys, E-Mail-Code) stehen Bundles nicht offen — Auth bleibt Kernverantwortung; Bundles dürfen sich per `bundle.Host.Can` auf Rechte prüfen, aber keine eigenen Auth-Flows bauen.
+**Access boundaries.** Keep authentication and sessions in the core. Use `bundle.Host.Can` for action-specific permissions. Bundles must use public interfaces for CMS operations and must keep SQL confined to their own tables.
 
-## Datenbankzugriff (über den Core)
+## Database access
 
-Bundles haben **keinen direkten Zugriff auf Core-Tabellen** — und
-das ist gewollt: Der Core bleibt die einzige Schreibstelle für
-Dokumente, Objekte, Klassen, Nutzer, Mail und Jobs. Die
-`internal/`-Pakete des Cores sind für Bundle-Module nicht
-importierbar (Go-Internal-Regel), es gibt keinen Pool und kein
-sqlc im Bundle.
+Bundles shall have: **No direct access to core tables** — and this is wanted: The core remains the only writing location for documents, objects, classes, users, mail and jobs. `internal/`-Packages of the core are not importable for bundle modulesGo-Internal rule), there is no pool and no sqlc in the bundle.
 
-- **Kerndaten über die Host-API:** `bundle.Host` bietet
-  rechte-gescopede Objekt-, Dokument- und Asset-Zugriffe,
-  Sprachen, Klassenliste, `Can`-Rechteprüfungen, Mailversand sowie
-  `Scheduler()`/`Jobs()` für Hintergrundaufgaben (siehe Host-API).
-  Bundle-Adminseiten rufen zusätzlich die Core-Admin-API mit der
-  Studio-Session auf (wie die Newsletter-UI).
-- **Eigene Tabellen nur für eigenen Zustand:** Braucht ein Bundle
-  transaktionale oder relationale Eigendaten, deklariert es sie
-  per `MigrationProvider` (eigene Goose-Dateien; die Versionen
-  landen in `goose_bundle_<key>`, nicht in `goose_db_version`) und
-  greift über **`Host.DB()`** darauf zu: Exec/Query/QueryRow/Begin
-  auf dem Pool des Cores, kein eigener Pool, keine eigene
-  Verbindungs-URL. Muster: TonkaGoAI (`ai_providers`, `ai_flows`,
-  `ai_translation_cache`). Core-Tabellen werden darüber per
-  Konvention nicht gelesen oder geschrieben — dafür ist die Host-API
-  da. Beim ersten Start übernimmt der Core Versionen, die das Bundle
-  früher in `goose_db_version` eingetragen hat, in die eigene Tabelle
-  (einmalig, advisory-gelockt).
-- **Hintergrundaufgaben** laufen über `CronJobProvider` bzw.
-  `Host.Scheduler()` statt eigener Goroutinen/Worker-Loops,
-  damit sie im Scheduler-Status (`GET /jobs/schedules`,
-  Studio → Verwaltung → Wartung → Cron-Jobs) sichtbar sind.
+- **Key data about the host API:** `bundle.Host` offers right-scoped object, document and asset accesses, languages, class list, `Can` rights checks, mailing as well as `Scheduler()`/`Jobs()` for background tasks (see Host API). Bundle admin pages also call up the core admin API with the studio session (such as the newsletter UI).
+- **Bundle-owned state.** If a bundle needs transactional or relational proprietary data, it declares it per `MigrationProvider` (own) GooseFiles; the versions land in `goose_bundle_<key>`not in `goose_db_version`) and reaches over **`Host.DB()`** to: Exec/Query/QueryRow/Begin on the pool of the core, no own pool, no own connection URL. TonkaGoAI (`ai_providers`, `ai_flows`, `ai_translation_cache`Core tables are not read or written about by convention — that's what the host API is for. `goose_db_version` entered in its own table (unique, advisory-lured).
+- **Background tasks** run on `CronJobProvider` or `Host.Scheduler()` instead of own goroutines/worker loops, so that they are visible in scheduler status (`GET /jobs/schedules`, Studio → Administration → Maintenance → Cron jobs).
 
-## Host-API (`bundle.Host`)
+## Host API (`bundle.Host`)
 
-Jede Host-Methode bekommt ein `bundle.Access`. Der Wert ist **nicht
-fälschbar**: Ein Bundle kann ihn nicht als Struct-Literal mit fremder
-User-ID oder Admin-Flag bauen. Es gibt genau drei Quellen:
+Each host method gets a `bundle.Access`. The value is **not forgeable**: a bundle cannot build it as a struct literal with a foreign user ID or admin flag.
 
-| Quelle | Verwendung |
+| Source | Utilisation |
 |---|---|
-| `host.AccessFromRequest(r)` | in Plugin-Handlern: der angemeldete Studio-Nutzer mit seinen Rechten (`bundle.ErrNoAccess` ausserhalb einer Plugin-Route) |
-| `host.UserAccess(ctx, userID)` | Hintergrundarbeit im Namen eines Nutzers, z. B. der Besitzer einer Automation; aktuelle Rechte aus der DB, deaktivierte Nutzer werden abgelehnt |
-| `host.SystemAccess("grund")` | echte Systemaufgaben (Cron, Webhooks); jede Schreiboperation damit wird mit Grund protokolliert |
+| `host.AccessFromRequest(r)` | in plugin handlers: the signed-in Studio user with their permissions (`bundle.ErrNoAccess` outside a plugin route) |
+| `host.UserAccess(ctx, userID)` | Background work on behalf of a user, e.g. the owner of an automation; current rights from the DB, deactivated users are rejected |
+| `host.SystemAccess("grund")` | real system tasks (cron, webhooks); every write operation is logged with reason |
 
-Ein leeres `bundle.Access{}` hat keinerlei Rechte.
-Lesende Aufrufe filtern nach den Rechten des Access. Schreibende
-Aufrufe werden gegen die Klassendefinition validiert.
+An empty `bundle.Access{}` has no rights whatsoever. Reading calls filter for access rights. Writing calls are validated against the class definition.
 
-- Objekte: `Can`, `ListObjects` (Filter inkl. `CreatedSince`),
-  `GetObject`, `CreateObject`, `UpdateObject`, `PublishObject`,
-  `UnpublishObject`, `DeleteObject`, `EnsureFolder`
-- Dokumente: `GetDocument`, `ListDocuments` (`DocumentFilter`: Typ,
-  Sprache, veröffentlicht, Pfad-Präfix, Suche, `UpdatedSince`,
-  Seiten bis 500), `DocumentEditables`, `CreateDocument`,
-  `SaveDocumentEditables`, `PublishDocument`, `UnpublishDocument`,
-  `UpdateDocumentSettings`, `DeleteDocument` (Editables werden wie
-  ein Studio-Save validiert und sanitisiert)
-- Assets: `GetAsset` (Metadaten, keine Binärdaten)
-- `Languages` (Standardsprache zuerst), `Classes`
-- `SendMail` (veröffentlichtes E-Mail-Dokument mit `.Data` und
-  expliziten Empfängern; Debug-Umleitung gilt)
-- `DB()`: Zugriff auf die **eigenen** Bundle-Tabellen (siehe oben)
-- Hintergrund: `Scheduler()` (Jobs registrieren, Status lesen,
-  Einzellauf auslösen) und `Jobs()` (aktuelle Hintergrund-Jobs für
-  Monitoring/Fortschritt)
+- Objects: `Can`, `ListObjects` (filter incl. `CreatedSince`), `GetObject`, `CreateObject`, `UpdateObject`, `PublishObject`, `UnpublishObject`, `DeleteObject`, `EnsureFolder`
+- Documents: `GetDocument`, `ListDocuments` (`DocumentFilter`: type, language, published, path prefix, search, `UpdatedSince`, pages up to 500), `DocumentEditables`, `CreateDocument`, `SaveDocumentEditables`, `PublishDocument`, `UnpublishDocument`, `UpdateDocumentSettings`, `DeleteDocument` (editables are validated and sanitized like a studio save)
+- Assets: `GetAsset` (metadata, not binary data)
+- `Languages` (standard language first), `Classes`
+- `SendMail` (published e-mail document with `.Data` and explicit recipients; debug redirection applies)
+- `DB()`: Access to the **own** bundle tables (see above)
+- Background: `Scheduler()` (register jobs, read status, trigger individual runs) and `Jobs()` (current background jobs for monitoring/progress)
 
-Jedes Bundle erhält per `HostAware.BindHost` eine eigene Host-Instanz.
-Damit sind Systemaktionen im Log dem Bundle zugeordnet.
+Each bundle receives its own host instance via `HostAware.BindHost`, so system actions in the log are assigned to the bundle.
 
-`DeleteObject` verweigert im regulären Host auch bei Systemaktionen das
-Löschen referenzierter Objekte. Im Admin ist erzwungenes Löschen weiterhin
-ausdrücklich möglich.
+`DeleteObject` refuses to delete referenced objects in the regular host even for system actions; forced deletion is still expressly possible in the admin.
 
-### Theme-Dateien (`bundle.ProjectFilesHost`)
+### Theme files (`bundle.ProjectFilesHost`)
 
-Der Core-Host implementiert zusätzlich `bundle.ProjectFilesHost`
-(per Type-Assertion auf den Host): `ProjectFiles`, `ReadProjectFile`,
-`ApplyProjectFiles`. Erreichbar sind nur Theme-Dateien:
+The core host also implements `bundle.ProjectFilesHost` (per Type-Assertion on the host): `ProjectFiles`, `ReadProjectFile`, `ApplyProjectFiles`Only theme files can be accessed:
 
-| Pfad | Datei |
+| Path | File |
 |---|---|
 | `templates/site/layout.html` | Layout |
-| `templates/site/documents/<name>.html` | Seiten-Templates |
-| `templates/site/assets/<name>.css\|js` | Theme-Assets unter `/theme-assets/`; `theme.css` und `theme.js` laden automatisch nach dem Frontend-Build (`theme.js` nur auf der öffentlichen Seite, nie im Studio) |
-| `bricks/<key>/brick.json\|render.html\|<name>.css\|<name>.js` | Projekt-Bricks |
+| `templates/site/documents/<name>.html` | Page templates |
+| `templates/site/assets/<name>.css\|js` | Theme assets under `/theme-assets/`; `theme.css` and `theme.js` automatically load after the frontend build (`theme.js` only on the public side, never in the studio) |
+| `bricks/<key>/brick.json\|render.html\|<name>.css\|<name>.js` | Project bricks |
 
-Go-Code, Konfiguration, E-Mail-Templates, Core-, Studio- und Bundle-Dateien
-sind nicht erreichbar, Symlinks aus den Verzeichnissen heraus werden
-abgelehnt. Nötig ist ein Benutzer mit dem Recht `theme.files` („Theme-Dateien
-bearbeiten“), Systemzugriff ist ausgeschlossen. `ApplyProjectFiles` prüft
-alle Änderungen vorher (Templates parsen, Bricks laden), schreibt alles oder
-nichts (max. 24 Dateien, je 256 KB) und lädt Templates und Bricks neu.
-Die Inhaltsprüfung (z. B. kein Netzwerkzugriff in JS) bleibt Sache des
-Bundles. Das KI-Bundle prüft statisch, lässt jeden Vorschlag zusätzlich
-von einem festen Sicherheits-Prompt bewerten und schreibt erst nach
-„Übernehmen“ durch den Benutzer.
+Go code, configuration, email templates, core, studio and bundle files are not reachable, symlinks from the directories are rejected. A user with the right `theme.files` ("edit theme files") is required, system access is excluded. `ApplyProjectFiles` checks all changes beforehand (parse templates, load bricks), writes everything or nothing (max. 24 files, 256 KB each) and reloads templates and bricks. The content check (e.g. no network access in JS) remains a matter of the bundle. The AI bundle checks statically, has each proposal additionally evaluated by a fixed security prompt and writes only after "takeover" by the user.
 
-### Bild-Assets bearbeiten (`bundle.ImageAssetHost`)
+### Editing image assets (`bundle.ImageAssetHost`)
 
-Für externe Bildbearbeitung, z. B. KI-Bildbearbeitung über `Integration.ImageTools`:
+For external image processing, e.g. AI image processing via `Integration.ImageTools`:
 
-- **`ImageForEdit(ctx, access, id, maxSide)`** liefert die Pixel aufrecht, mit angewendeter
-  EXIF-Ausrichtung und ohne Metadaten. Format ist PNG, die lange Seite ist höchstens `maxSide` lang
-  (0 = 8192). Nötig ist das Ansehen-Recht.
-- **`SaveImageVersion(ctx, access, id, data)`** speichert ein bearbeitetes Bild als neue Version.
-  - Erlaubte Formate sind PNG, JPEG, GIF, WebP und TIFF, bis 40 MB und 8192 px pro Seite.
-  - Der Core dekodiert das Bild und kodiert es im Format des Assets neu. Das Original bleibt im
-    Versionsverlauf.
-  - Nötig sind das Speichern-Recht des Benutzers und ein nicht gesperrtes Asset; Systemzugriff ist
-    ausgeschlossen.
-  - Hooks (`asset × save`) und Studio-Events laufen wie bei einer Bearbeitung im Editor.
+- **`ImageForEdit(ctx, access, id, maxSide)`** delivers the pixels with applied EXIF orientation and no metadata. format is PNG, the long page is maximum `maxSide` long (0 = 8192).
+- **`SaveImageVersion(ctx, access, id, data)`** saves an edited image as a new version.
+  - Allowed formats are PNG, JPEG, GIF, WebP and TIFF, up to 40 MB and 8192 px per page.
+  - The core decodes the image and re-encodes it in the format of the asset.
+    Version history.
+  - Necessary are the user's storage right and an unlocked asset; system access is
+    excluded.
+  - Hooks (`asset × save`) and Studio Events run like an edit in the editor.
 
-### Bilder importieren (`bundle.ImageImportHost`)
+### Importing images (`bundle.ImageImportHost`)
 
-**`ImportImage(ctx, access, bundle.ImageImport{...})`** legt ein von aussen geholtes Bild als Asset an,
-mit Alt-Text, Titel, Copyright und Quelle (`source_url` in den Asset-Metadaten).
+**`ImportImage(ctx, access, bundle.ImageImport{...})`** creates an externally fetched image as an asset, with alt text, title, copyright and source (`source_url` in the asset metadata.
 
-- Das Bundle lädt die Bytes selbst und ist dafür verantwortlich, keine internen Adressen abzurufen.
-- Formate und Grenzen sind dieselben wie bei `SaveImageVersion`. Der Core kodiert das Bild neu und
-  verkleinert die lange Seite auf höchstens 4096 px.
-- Fehlende Ordner werden angelegt. Nötig sind `assets.upload` und das Erstellen-Recht des Benutzers im
-  Ordner; Systemzugriff ist ausgeschlossen.
-- Dieselbe `SourceURL` unter demselben Namen liefert das vorhandene Asset statt einer Kopie.
+- The bundle loads the bytes itself and is responsible for not retrieving any internal addresses.
+- Formats and boundaries are the same as in `SaveImageVersion`, and the core re-encodes the image and reduces the long page to a maximum of 4096 px.
+- Missing folders are created. Necessary are `assets.upload` and the user's creation right in the folder; system access is excluded.
+- The same `SourceURL` under the same name delivers the existing asset instead of a copy.
 
-### Videos importieren (`bundle.VideoImportHost`)
+### Importing videos (`bundle.VideoImportHost`)
 
-**`ImportVideo(ctx, access, bundle.VideoImport{...})`** legt ein von aussen geholtes Video als Asset an,
-mit Titel, Copyright und Quelle.
+**`ImportVideo(ctx, access, bundle.VideoImport{...})`** creates an externally obtained video as an asset, with title, copyright and source.
 
-- `Content` ist ein Reader und wird direkt in den Speicher geschrieben, nicht in den RAM.
-- Erlaubt sind MP4 und WebM bis 100 MB. Der Typ kommt aus dem Inhalt, nicht aus dem Dateinamen. Das
-  Video wird nicht neu kodiert. Ein zu grosses Video wird abgelehnt und nicht abgeschnitten.
-- Rechte, Ordner und doppelte Quellen wie bei `ImportImage`.
+- `Content` is a reader and is written directly to memory, not RAM.
+- MP4 and WebM are allowed up to 100 MB. The type comes from the content, not the filename. The video is not recoded. A too large video is rejected and not cut off.
+- Rights, folders and duplicate sources as with `ImportImage`.
 
-## Lebenszyklus-Hooks
+## Lifecycle hooks
 
-After-Events landen zusätzlich im Event-Bus (`event_log`, docs/events.md). Wer nur reagieren will,
-abonniert besser dort: Die Zustellung ist dauerhaft und wird wiederholt, Observe-Hooks dagegen sind
-best-effort.
+After-events also end up in the event bus (`event_log`, docs/events.md). If you just want to react, subscribe better there: The delivery is permanent and repeated, Observe hooks are best-effort.
 
-Events sind `Kind × Action` (document/object/asset ×
-create/save/publish/unpublish/delete/move/rename). `Before`-Hooks
-laufen synchron in Registrierungsreihenfolge; der erste Fehler bricht
-die Mutation ab. Ein Veto wird als `&tonkago.HookVetoError{Message}`
-gemeldet — die API antwortet dann mit 409 und der Hook-Nachricht.
-`Observe: true` macht einen Hook zum `After`-Hook: best-effort, Fehler
-werden nur geloggt. Versions-Wiederherstellung zählt als `save`,
-Papierkorb-Restore als `create`, Systemaktionen tragen `UserID 0`.
+Events are `Kind × Action` (document/object/asset × create/save/publish/unpublish/delete/move/rename). `Before`-Hooks run synchronously in registry order; the first error terminates the mutation. A veto is reported as `&tonkago.HookVetoError{Message}` — the API then responds with 409 and the hook message. `Observe: true` makes a hook to the `After`-Hook: best-effort, errors are logged only. Version restore counts as `save`, Trash restore as `create`, System actions carry `UserID 0`.
 
-## Deklarative Studio-Integration (`tonkago.Integration`)
+## Declarative Studio integration (`tonkago.Integration`)
 
-Statt ein eigenes Studio-JS zu schreiben, deklariert ein Bundle in
-Go, wie es im Studio erscheinen soll. Der Host generiert daraus das
-native Studio-Modul (`StudioModuleJS`, vom Host unter
-`/admin/plugins/<key>/integration-module.js` ausgeliefert — hinter
-derselben Plugin-Guard-Pipeline) und lädt es wie jedes Bundle-Modul.
-Ein handgeschriebenes `StudioModule` gewinnt weiterhin; beides darf
-kombiniert werden.
+Instead of writing your own studio JS, declare a bundle in Go, as it should appear in the studio. The host generates from this the native Studio module (`StudioModuleJS`from the host under `/admin/plugins/<key>/integration-module.js` shipped behind the same plugin guard pipeline and loads it like any bundle module. `StudioModule` continues to win; both may be combined.
 
 ```go
 func (b *bundle) Integration() tonkago.Integration {
 	return tonkago.Integration{
 		Tabs: []tonkago.TabSpec{{
-			Kind: "ai-translate", Title: "Übersetzung", Route: "/translate",
+			Kind: "ai-translate", Title: "Translation", Route: "/translate",
 		}},
 		ContextMenus: []tonkago.ElementActionSpec{{
-			Key: "translate-page", Label: "Seite übersetzen",
+			Key: "translate-page", Label: "Translate page",
 			Icon: "translate", OnlyKinds: []string{tonkago.IntegrationKindDocument},
 			ActionEndpoint: "/actions/translate-page",
 		}},
 		EditorActions: []tonkago.ElementActionSpec{{
-			Key: "ai-check", Label: "KI-Prüfung",
+			Key: "ai-check", Label: "AI check",
 			ActionEndpoint: "/actions/check",
 		}},
 		WysiwygActions: []tonkago.WysiwygActionSpec{{
-			Key: "rewrite", Label: "Umschreiben", Icon: "auto_awesome",
+			Key: "rewrite", Label: "Rewrite", Icon: "auto_awesome",
 			ActionEndpoint: "/actions/rewrite",
 		}},
 		FieldWidgets: []tonkago.FieldWidgetSpec{{
@@ -313,188 +205,104 @@ func (b *bundle) Integration() tonkago.Integration {
 }
 ```
 
-Vertrag aller Aktionen: Das generierte Modul POSTet JSON an
-`ActionEndpoint` (relativ zum Plugin-Prefix, also
-`/admin/plugins/<key><endpoint>`) — mit Session-Cookie und
-`X-CSRF-Token` wie die Studio-API. Kontextmenü/Editor erhalten
-`{kind, id, key, path, type}`, die WYSIWYG-Leiste
-`{text, selection, field}`. Geantwortet wird JSON:
-`{message}` zeigt einen Toast (reiner Text, gekürzt), `{text}` ist
-der WYSIWYG-Ersatz. Die Plugin-Guard prüft vor jedem Aufruf Session,
-Passwort-Stempel, CSRF und Manifest-Permissions.
+Contract of all actions: The generated module POSTet JSON to `ActionEndpoint` (relative to the plugin prefix, i.e. `/admin/plugins/<key><endpoint>`) — with session cookie and `X-CSRF-Token` like the Studio API. Context menu/editor get `{kind, id, key, path, type}`, the WYSIWYG bar `{text, selection, field}`. JSON: `{message}` shows a toast (pure text, abbreviated), `{text}` is the WYSIWYG substitute. The plugin guard checks session, password stamp, CSRF and manifest permissions before each call.
 
-**Sicherheit der Schnittstelle:** `Integration.Validate()` läuft beim
-Start und lehnt ungültige Deklarationen ab — Schlüssel nur als
-Bezeichner, Endpunkte nur als same-origin relative Pfade innerhalb
-des Plugin-Prefixes (keine fremden Hosts, keine `..`-Traversals),
-Labels als begrenzter Klartext. Das generierte JS escapt
-HTML-Zeichen im Payload (`</script>`-Ausbruch unmöglich), Feld-
-Widgets sind eine geschlossene Menge (`select/text/textarea/
-checkbox/number`), und WYSIWYG-Rückgaben des Bundles durchlaufen
-vor dem Einfügen den serverseitigen Allowlist-Sanitizer
-(`tonkago.SanitizeIntegrationHTML`) — Skripte, Event-Handler und
-`javascript:`-URLs werden entfernt, auch wenn ein Bundle sie
-liefert. Der Studio-Loader importiert zudem nur Module, deren Pfad
-same-origin im Plugin-Prefix bleibt.
+`Integration.Validate()` checks identifiers, label length and endpoint paths at startup. Endpoints must stay within the plugin prefix. The host escapes embedded JSON, restricts field widgets to supported types and filters returned WYSIWYG HTML with `tonkago.SanitizeIntegrationHTML`.
 
-## Eigene Objekt-Feldtypen
+## Custom object field types
 
 ```go
 func FieldTypes() []tonkago.FieldTypeSpec {
 	return []tonkago.FieldTypeSpec{{
 		Name:            "demo_color",
-		Label:           "Farbe (Demo)",
+		Label:           "Color (demo)",
 		Group:           "Demo",
 		EditorKind:      tonkago.EditorKindSelect,
 		RequiresOptions: true,
 		Validate: func(field tonkago.FieldSpec, value any) (any, string) {
-			// (Wert, "") oder (nil, "type"|"option")
+			// (Value, "") or (nil, "type"|"option")
 		},
 	}}
 }
 ```
 
-Der Deskriptor erscheint über `/admin/api/v1/fieldtypes`
-(`{name, label, group, editor_kind, requires_options}`); das Studio
-wählt das generische Widget nach `editor_kind` (unbekannte Arten
-erhalten das Text-Widget und die Gruppe „Weitere").
+The descriptor appears via `/admin/api/v1/fieldtypes` (`{name, label, group, editor_kind, requires_options}`); the studio chooses the generic widget after `editor_kind` (unknown types receive the text widget and the group "Other").
 
-## Bundle-Bricks (im Binary) und Projekt-Override
+## Bundled bricks and project overrides
 
-Ein Bundle kann seine Area-Bricks **im kompilierten Binary** mitliefern
-(`bundle.BrickProvider`): `Bricks()` gibt ein FS zurück, das als
-`<Root>/<key>/brick.json` + `render.html` aufgebaut ist (Root `"."` =
-FS-Wurzel ist der Bricks-Ordner). Deklarierte `css`/`scripts` liegen als
-Dateien daneben und werden über `/brick-assets/<key>/<file>` aus dem FS
-ausgeliefert, solange kein Disk-Ordner den Brick überschreibt.
+A bundle can ship its area bricks** in the compiled binary** (`bundle.BrickProvider`): `Bricks()` returns an FS that is set up as `<Root>/<key>/brick.json` + `render.html` (root `"."` = FS root is the Bricks folder). declared `css`/`scripts` are next to it as files and will be shipped from the FS via `/brick-assets/<key>/<file>` as long as no disk folder overwrites the brick.
 
-Die Lade-Reihenfolge beim Start (und beim Studio-Reload) ist:
+The loading order at start (and studio reload) is:
 
-1. Bundle-Bricks aller registrierten Bundles (Registrierungsreihenfolge).
-2. Projekt-Bricks aus `TONKAGO_BRICKS_DIR` — ein Ordner mit demselben
-   Schlüssel **überschreibt** den Bundle-Brick vollständig (Manifest,
-   Template und Assets). So kann ein Projekt einen Bundle-Brick
-   umgestalten oder ersetzen, ohne das Bundle zu forken; löscht man den
-   Ordner, greift wieder der Bundle-Brick.
+1. Bundle bricks of all registered bundles (registration order).
+2. Project bricks from `TONKAGO_BRICKS_DIR` — a folder with the same key ***overwrites** the bundle brick completely (manifesto, template and assets) so a project can reconfigure or replace a bundle brick without forking the bundle; if you delete the folder, the bundle brick grabs again.
 
-Jeder Override wird ins Log geschrieben (`brick type overridden by a
-later source`). Die `BrickKeys` des Bundle-Manifests deklarieren die
-mitgelieferten Schlüssel; die Studio-Palette zeigt die effektive
-Registry (Disk gewinnt). Beispiel: Der Shop liefert
-`shop-product-list`, `shop-cart` und `shop-add-to-cart` im Binary mit;
-die TonkaGoBricks-Starter (`image`, `headline`, …) bleiben reine
-Disk-Erweiterungen des Projekts.
+Each override is written into the log (`brick type overridden by a later source`). The `BrickKeys` of the bundle manifesto declares the included keys; the studio palette shows the effective registry (disk wins). Example: The shop delivers `shop-product-list`, `shop-cart` and `shop-add-to-cart` in the binary; the TonkaGoBricks starters (`image`, `headline`, ...) remain pure disk extensions of the project.
 
-## Bricks mit eigenem CSS/JS
+## Brick styles and scripts
 
-Das Brick-Manifest (`brick.json`) akzeptiert `css` und `scripts`
-(einfache Dateinamen neben `render.html`, Muster
-`^[a-z0-9][a-z0-9_.-]*\.(css|js)$`). Die Site liefert nur deklarierte
-Dateien registrierter Brick-Typen unter
-`GET /brick-assets/<key>/<file>` (Whitelist, `nosniff`, kurze
-Cache-Zeit). `.Doc.LayoutStyles` / `.Doc.LayoutScripts` binden die
-Dateien der auf der Seite verwendeten Bricks automatisch ein; die
-Brick-Styles stehen vor dem Site-Build. `.Doc.BrickCSS` und
-`.Doc.BrickScripts` liefern die URLs weiterhin für Layouts ohne diese
-Helfer.
+The Brick Manifesto (`brick.json`) accepts `css` and `scripts` (simple file names next to `render.html`, sample `^[a-z0-9][a-z0-9_.-]*\.(css|js)$`). The site only delivers declared files of registered Brick types under `GET /brick-assets/<key>/<file>` (whitelist, `nosniff`, short cache time). `.Doc.LayoutStyles` / `.Doc.LayoutScripts` automatically embed the files of the bricks used on the site; the Brick styles are before the site build. `.Doc.BrickCSS` and `.Doc.BrickScripts` still provide the URLs for layouts without these helpers.
 
-**Brick-CSS und Theme (Multisite).** Brick-CSS wird im Cascade-Layer
-`tonkago-bricks` ausgeliefert (`@layer tonkago-bricks { … }`). Jede
-Regel des Site-Frontends ohne Layer gewinnt deshalb, unabhängig von
-Spezifität und Reihenfolge, ohne `!important`. Weil die Brick-Styles
-vor dem Site-Build eingebunden werden, ist der Layer auch gegenüber
-eigenen Layern des Themes (z. B. Tailwind) der schwächste. Brick-CSS enthält nur
-Struktur und Mechanik (Spalten, Scroll-Snap); Farben, Abstände und
-Radien sind CSS-Variablen mit Fallback, die ein Theme pro Site setzt,
-z. B. in `frontend/<site-key>/`:
+**Brick-CSS and Theme (Multisite).** Brick-CSS is shipped in the Cascade layer `tonkago-bricks` (`@layer tonkago-bricks { … }`). Every rule of the site frontend without layer therefore wins, regardless of specificity and order, without `!important`. Because the Brick styles are integrated before the site build, the layer is also the weakest compared to own layers of the theme (e.g. Tailwind). Brick-CSS contains only structure and mechanics (columns, scroll snap); colors, distances and radii are CSS variables with fallback, which sets one theme per site, e.g. in `frontend/<site-key>/`:
 
 ```css
 :root { --tonkago-button-primary-bg: #0a5; --tonkago-button-radius: 0; }
 ```
 
-Eine Site, die Bricks ganz im eigenen Frontend stylt, lässt die
-Brick-CSS im Layout weg, für alle oder für einzelne Bricks:
+A site that styles Bricks entirely in its own frontend omits the Brick CSS in the layout, for all or for individual bricks:
 
 ```html
 {{ .Doc.LayoutStyles "main" "no-brick-css" }}
 {{ .Doc.LayoutStyles "main" "no-brick-css:slider,grid" }}
 ```
 
-Dateien mit eigenem `@import`, `@charset` oder `@layer` werden
-unverändert ausgeliefert (lassen sich nicht verschachteln).
-Manifest-Felder `icon`,
-`category` und `translations` sowie Brick-Actions in Go
-(`tonkago.WithBrickAction`) sind in `docs/controllers.md` beschrieben.
+Files with their own `@import`, `@charset` or `@layer` are shipped unchanged (cannot be nested). Manifest fields `icon`, `category` and `translations` as well as brick actions in Go (`tonkago.WithBrickAction`) are described in `docs/controllers.md`.
 
-## Custom-Editables platzieren
+## Custom editables
 
-Zusätzlich zu den festen Methoden (`.Input`, `.Textarea`, `.Wysiwyg`,
-`.Image`, `.Link`, …) platziert `.Doc.Editable.Custom "<type>" "<name>"` jeden
-Registry-Typ — auch Ordner-Erweiterungen aus
-`TONKAGO_EDITABLES_DIR` (Beispiel im Skeleton:
-`scripts/ext-demo-setup.sh` legt `demo_quote` an). Das Editable-Manifest
-kann `editor_kind` setzen (`textarea`, `select`, …); der Renderer führt
-es im Editmode-Marker als `data-tonkago-editor-kind` mit, und der
-Studio-Iframe-Editor leitet daraus das generische Widget ab (unbekannte
-Typen ohne Angabe erhalten ein Textfeld).
+In addition to the fixed methods (`.Input`, `.Textarea`, `.Wysiwyg`, `.Image`, `.Link`, ...), `.Doc.Editable.Custom "<type>" "<name>"` places any registry type — including folder extensions from `TONKAGO_EDITABLES_DIR` (example in skeleton: `scripts/ext-demo-setup.sh` creates `demo_quote`). The Editable Manifesto can set `editor_kind` (`textarea`, `select`, ...); the renderer carries it as `data-tonkago-editor-kind` in the Editmode marker, and the Studio Iframe editor derives the generic widget from it (unknown types without indication get a text field).
 
-## Bundle-Seiten im Studio-Design
+## Styling bundle pages
 
-Plugin-Seiten (`/admin/plugins/<key>/...`) laufen in eigenen iframes und
-erben deshalb kein CSS der Studio-Shell. Der Core liefert dafür ein
-gemeinsames Stylesheet aus: **`/admin/plugin-ui.css`** (Go-Konstante
-`bundle.StudioStylesheet`). Es wird beim Studio-Build aus denselben
-SCSS-Tokens und Komponenten-Partials erzeugt wie das Studio selbst
-(`studio/src/styles/plugin-ui.scss`, `studio/scripts/build-plugin-ui.mjs`).
-Ändert sich das Studio-Design, ziehen die Bundle-Seiten nach dem
-nächsten Deploy ohne eigene Änderung mit.
+Plugin Sites (`/admin/plugins/<key>/...`) run in own iframes and therefore do not inherit CSS of the studio shell. **`/admin/plugin-ui.css`** (Go-Constant `bundle.StudioStylesheet`It is generated from the same SCSS tokens and component parts as the studio itself.`studio/src/styles/plugin-ui.scss`, `studio/scripts/build-plugin-ui.mjs`If the studio design changes, the bundle pages move with you after the next deploy without any change of their own.
 
-Einbinden:
+Incorporating:
 
 ```html
 <link rel="stylesheet" href="/admin/plugin-ui.css">
 <body class="plugin-page">
 ```
 
-`plugin-ui.css` wird mit `Cache-Control: no-cache` ausgeliefert
-(Revalidierung über `Last-Modified`), die Icon-Schrift unter
-`/admin/plugin-ui/` mit einem Tag Cache. Fehlt die Datei, weil das
-Studio nicht gebaut ist (z. B. im Vite-Dev-Modus), antwortet der Core
-mit 404. Dann einmal `bun run build` im Studio ausführen. Ein Dark Mode
-existiert im Studio nicht, deshalb auch nicht im Stylesheet.
+`plugin-ui.css` comes with `Cache-Control: no-cache` (revalidation via `Last-Modified`), the icon font under `/admin/plugin-ui/` with a tag cache. If the file is missing because the studio is not built (e.g. in Vite Dev mode), the core responds with 404 and then run `bun run build` in the studio. A dark mode does not exist in the studio, therefore not in the stylesheet.
 
-Eigenes Bundle-CSS bleibt erlaubt, sollte aber nur noch
-bundle-spezifische Regeln enthalten (z. B. Status-Farben, Canvas) und
-die Studio-Tokens nutzen (`var(--tonkago-color-primary)`,
-`var(--tonkago-space-3)`, `var(--tonkago-radius-md)` …), statt Farben
-und Abstände zu kopieren.
+Your own bundle CSS remains allowed, but should only contain bundle-specific rules (e.g. status colors, canvas) and use the studio tokens (`var(--tonkago-color-primary)`, `var(--tonkago-space-3)`, `var(--tonkago-radius-md)` ...), instead of copying colors and spacings.
 
-**Klassen-Konventionen**
+**Class conventions**
 
-| Bereich | Markup |
+| Area | Markup |
 |---|---|
-| Seitenrahmen | `body.plugin-page` > `header.page-head` + `#notice.plugin-notice` + `main.plugin-body` > `.studio-page` |
-| Kopf | `.page-head` mit `.page-head-icon` (Icon), `.page-head-titles` > `h1.page-head-title` + `.page-head-meta`, rechts `.page-head-actions` |
-| Bereichs-Tabs | `nav.document-subnav.document-subnav-labels-all` > `a.document-subnav-item` (+ `.document-subnav-item-active`) > Icon + `span.document-subnav-label`, als letztes Kind von `.page-head` |
-| Karten | `.studio-cards` (Raster) > `section.studio-card` (`.is-wide` = volle Breite) > `header` (Icon + `h2`) + Inhalt; `.studio-card-actions`, `.studio-card-fields` |
-| Buttons | `button` (Standard), `.primary`, `.danger`, `.danger-solid`, `.ghost`, `.icon-button`, `.is-small`; Links als `a.button` |
-| Formular | `.studio-field` > `label` + Eingabe + `small` (Hinweis); Zeilen mit `.plugin-inline`, Checkbox `label.checkbox`, Gruppen `.plugin-checks`, Schalter `.studio-switch` |
-| Listen | Toolbar `.plugin-toolbar`; Tabellen ohne Klasse bekommen den Data-Grid-Look, `.data-grid-wrap` > `table.data-grid` für scrollbare Raster |
-| Status | `.studio-pill` mit `.is-success`, `.is-danger`, `.is-warning`, `.is-primary`; Text `.hint`, `.muted`; Leerzustand `.studio-empty` |
-| Meldungen | `.plugin-notice` mit `.is-info`, `.is-success`, `.is-error`, `.is-warning`; leer = unsichtbar |
-| Dialoge | nativ: `dialog.studio-dialog` > `form` + `.plugin-actions`; oder wie im Studio: `.studio-modal-backdrop` > `.studio-modal` (`-header`, `-body`, `-footer`) |
-| Aktionsleiste | `.studio-action-footer` > `.studio-action-info` + `.studio-toolbar-actions` (sticky am Seitenende) |
-| Icons | `<span class="material-symbol" aria-hidden="true">settings</span>` (Material Symbols, Ligatur-Namen) |
-| Sonstiges | `.plugin-progress > span[style=width:…]`, `.plugin-stack`, `.plugin-actions`, `.hidden` |
+| Side frames | `body.plugin-page` > `header.page-head` + `#notice.plugin-notice` + `main.plugin-body` > `.studio-page` |
+| Head | `.page-head` with `.page-head-icon` (icon), `.page-head-titles` > `h1.page-head-title` + `.page-head-meta`, right `.page-head-actions` |
+| Area tabs | `nav.document-subnav.document-subnav-labels-all` > `a.document-subnav-item` (+ `.document-subnav-item-active`) > Icon + `span.document-subnav-label`, as last child of `.page-head` |
+| Cards | `.studio-cards` (raster) > `section.studio-card` (`.is-wide` = full width) > `header` (icon + `h2`) + content; `.studio-card-actions`, `.studio-card-fields` |
+| Buttons | `button` (standard), `.primary`, `.danger`, `.danger-solid`, `.ghost`, `.icon-button`, `.is-small`; left as `a.button` |
+| Form of the form | `.studio-field` > `label` + Entry + `small` (Note); rows with `.plugin-inline`, checkbox `label.checkbox`, groups `.plugin-checks`, switches `.studio-switch` |
+| Lists | Toolbar `.plugin-toolbar`; tables without class get the data grid look, `.data-grid-wrap` > `table.data-grid` for scrollable grid |
+| Status | `.studio-pill` with `.is-success`, `.is-danger`, `.is-warning`, `.is-primary`; text `.hint`, `.muted`; empty state `.studio-empty` |
+| Notifications | `.plugin-notice` with `.is-info`, `.is-success`, `.is-error`, `.is-warning`; blank = invisible |
+| Dialogues | native: `dialog.studio-dialog` > `form` + `.plugin-actions`; or as in the studio: `.studio-modal-backdrop` > `.studio-modal` (`-header`, `-body`, `-footer`) |
+| Action bar | `.studio-action-footer` > `.studio-action-info` + `.studio-toolbar-actions` (sticky at the side end) |
+| Icons | `<span class="material-symbol" aria-hidden="true">settings</span>` (Material Symbols, Ligature Names) |
+| Other | `.plugin-progress > span[style=width:…]`, `.plugin-stack`, `.plugin-actions`, `.hidden` |
 
-Beispiel:
+Example:
 
 ```html
 <!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <title>Beispiel</title>
+  <title>Example</title>
   <link rel="stylesheet" href="/admin/plugin-ui.css">
   <link rel="stylesheet" href="/admin/plugins/example/static/example.css">
 </head>
@@ -502,18 +310,18 @@ Beispiel:
   <header class="page-head">
     <span class="page-head-icon"><span class="material-symbol" aria-hidden="true">extension</span></span>
     <div class="page-head-titles">
-      <h1 class="page-head-title">Beispiel</h1>
+      <h1 class="page-head-title">Example</h1>
       <span class="page-head-meta">v1.2.0</span>
     </div>
-    <div class="page-head-actions"><button class="primary" id="create">Neu</button></div>
+    <div class="page-head-actions"><button class="primary" id="create">New</button></div>
     <nav class="document-subnav document-subnav-labels-all" aria-label="Bereiche">
       <a class="document-subnav-item document-subnav-item-active" href="./" aria-current="page">
         <span class="material-symbol" aria-hidden="true">dashboard</span>
-        <span class="document-subnav-label">Übersicht</span>
+        <span class="document-subnav-label">Overview</span>
       </a>
       <a class="document-subnav-item" href="./settings">
         <span class="material-symbol" aria-hidden="true">settings</span>
-        <span class="document-subnav-label">Einstellungen</span>
+        <span class="document-subnav-label">Settings</span>
       </a>
     </nav>
   </header>
@@ -521,16 +329,16 @@ Beispiel:
   <main class="plugin-body">
     <div class="studio-page">
       <section class="studio-card">
-        <header><span class="material-symbol" aria-hidden="true">list</span><h2>Einträge</h2></header>
+        <header><span class="material-symbol" aria-hidden="true">list</span><h2>Entries</h2></header>
         <div class="plugin-toolbar">
           <input type="search" id="q" placeholder="Suchen">
-          <button id="reload" class="is-small">Neu laden</button>
+          <button id="reload" class="is-small">Reload</button>
         </div>
         <table>
           <thead><tr><th>Name</th><th>Status</th><th></th></tr></thead>
           <tbody>
-            <tr><td>Erster</td><td><span class="studio-pill is-success">aktiv</span></td>
-                <td><button class="is-small">Bearbeiten</button> <button class="is-small danger">Löschen</button></td></tr>
+            <tr><td>First</td><td><span class="studio-pill is-success">active</span></td>
+                <td><button class="is-small">Edit</button> <button class="is-small danger">Delete</button></td></tr>
           </tbody>
         </table>
       </section>
@@ -538,39 +346,33 @@ Beispiel:
   </main>
   <dialog class="studio-dialog" id="edit-dialog">
     <form method="dialog">
-      <h2>Eintrag</h2>
-      <div class="studio-field"><label for="name">Name</label><input id="name" required><small>Pflichtfeld</small></div>
+      <h2>Entry</h2>
+      <div class="studio-field"><label for="name">Name</label><input id="name" required><small>Required</small></div>
       <label class="checkbox"><input type="checkbox" id="active"> aktiv</label>
-      <div class="plugin-actions"><button value="cancel">Abbrechen</button><button class="primary" value="save">Speichern</button></div>
+      <div class="plugin-actions"><button value="cancel">Cancel</button><button class="primary" value="save">Save</button></div>
     </form>
   </dialog>
 </body>
 </html>
 ```
 
-Meldungen aus JavaScript: `notice.className = "plugin-notice is-" + kind`
-und `notice.textContent = text`. Für Toasts in der Studio-Shell gibt es
-zusätzlich die Bridge-Aktion `toast` (siehe unten).
+Messages from JavaScript: `notice.className = "plugin-notice is-" + kind` and `notice.textContent = text`. For toasts in the studio shell, there is also the bridge action `toast` (see below).
 
-## iframe-Bridge (Studio-Dienste für Plugin-Seiten)
+## Studio services through the iframe bridge
 
-Bundle-Admin-Seiten laufen in same-origin iframes
-(`/admin/plugins/<key>/...`). Die Studio-Shell beantwortet
-postMessage-Anfragen mit dem Protokoll-Umschlag
-`{ "tonkago-bridge": true, version: 1, action, nonce, payload }` —
-nur von derselben Origin, nur mit Umschlag. Aktionen:
+Bundle admin pages run in same-origin iframes (`/admin/plugins/<key>/...`). The studio shell answers postMessage requests with the protocol envelope `{ "tonkago-bridge": true, version: 1, action, nonce, payload }` — only from the same origin, only with envelope. actions:
 
-| Action | Payload | Antwort |
+| Action | Payload | Answer |
 |---|---|---|
 | `ping` | – | `{ version: 1 }` |
-| `session` | – | `{user_id, username, display_name, is_admin, perspective, permissions: []}` — das CSRF-Token wird nie über die Bridge übergeben |
-| `toast` | `{message, kind?: "info"\|"success"\|"error"}` | zeigt einen Toast in der Studio-Shell |
-| `confirm` | `{message, title?, confirm_label?, danger?}` | fragt im Studio-Dialog nach und liefert `true`/`false`; `window.confirm` ist im Plugin-iframe gesperrt (ohne Zeitlimit aufrufen) |
-| `refresh` | – | aktualisiert die Bäume (dasselbe Signal wie der SSE-Hub) |
-| `open` | `{kind: "document"\|"asset"\|"object", id}` | öffnet das Element als Workspace-Tab |
-| `select` | `{kinds?: [...]}` | öffnet den Element-Selector und liefert `{kind, id, path}` oder `null` |
+| `session` | – | `{user_id, username, display_name, is_admin, perspective, permissions: []}` — the CSRF token will never be handed over via the bridge |
+| `toast` | `{message, kind?: "info"\|"success"\|"error"}` | shows a toast in the studio shell |
+| `confirm` | `{message, title?, confirm_label?, danger?}` | requests in the Studio dialogue and delivers `true`/`false`; `window.confirm` is locked in the plugin iframe (without calling time limit) |
+| `refresh` | – | updates the trees (same signal as the SSE hub) |
+| `open` | `{kind: "document"\|"asset"\|"object", id}` | opens the element as a workspace tab |
+| `select` | `{kinds?: [...]}` | opens the element selector and delivers `{kind, id, path}` or `null` |
 
-Hilfsfunktion für Plugin-Seiten (selbst in die Bundle-Seite kopieren):
+Help function for plugin pages (copy yourself to the bundle page):
 
 ```js
 function bridge(action, payload, timeoutMs = 15000) {
@@ -595,43 +397,26 @@ function bridge(action, payload, timeoutMs = 15000) {
 // bridge("select", { kinds: ["object"] }).then((picked) => { ... });
 ```
 
-Berechtigungen werden serverseitig über `bundle.Host.Can` geprüft, nicht
-im Iframe; `session` dient nur der Anzeige.
+Permissions are checked on the server side via `bundle.Host.Can`, not in the iframe; `session` is only for display.
 
-## Native Studio-Module (Studio-SDK)
+## Native Studio modules (Studio SDK)
 
-Bundles können zusätzlich zur Iframe-Seite ein **ES-Modul** ausliefern,
-das die Studio-Shell beim Start dynamisch importiert
-(`ARCHITECTURE.md §Erweiterbarkeit`, D4). Das Manifest zeigt den Pfad:
-`BundleManifest.StudioModule = "/studio-module.js"`; das Bundle bedient
-die Datei selbst (z. B. über seinen Admin-Handler). Die Studio-Shell
-holt `/admin/api/v1/plugins` und ruft für jedes Plugin mit
-`studio_module` dessen `init(sdk)` auf — ein kaputtes Modul wird mit
-Log-Warnung übersprungen.
+Bundles can deliver a **ES module** in addition to the iframe page, which dynamically imports the Studio shell at startup (`ARCHITECTURE.md §Erweiterbarkeit`, D4). The manifest shows the path: `BundleManifest.StudioModule = "/studio-module.js"`; the bundle operates the file itself (e.g. via its admin handler). The Studio shell fetches `/admin/api/v1/plugins` and calls up its `init(sdk)` for each plugin with `studio_module` — a broken module is skipped with log warning.
 
-Das SDK bindet die Host-React-Instanz (`sdk.h`, `sdk.Fragment`,
-`sdk.render`), damit Bundles kein zweites React bündeln; Module sind
-plain ES-Module ohne Build-Schritt. Registries:
+The SDK binds the host React instance (`sdk.h`, `sdk.Fragment`, `sdk.render`) so that bundles do not bundle a second React; modules are plain ES modules without build step.
 
-| SDK-Aufruf | Wirkung |
+| SDK call | Effects |
 |---|---|
-| `registerTab({kind, title, render})` | eigener Workspace-Tab (URL `/admin/module/<kind>`) |
-| `registerNav({key, label, icon?, module, parent?, group?, replacesPlugin?})` | Eintrag im Verwaltungs-/Erweiterungsmenü; `group` ordnet ihn einer Studio-Gruppe zu (`media`, `communication`, `seo`, …, wie im Manifest), sonst steht er unter „Extensions“; `replacesPlugin` blendet die Iframe-Menüeinträge des angegebenen Bundle-Keys aus, solange der native Eintrag registriert ist |
-| `registerContextMenu({kind: document\|asset\|object, label, action(node)})` | Eintrag im Baum-Kontextmenü |
-| `registerFieldWidget(fieldType, (field, value, onChange) => vdom)` | natives Widget für einen Objekt-Feldtyp (schlägt die generischen `editor_kind`-Widgets) |
+| `registerTab({kind, title, render})` | Own workspace tab (URL `/admin/module/<kind>`) |
+| `registerNav({key, label, icon?, module, parent?, group?, replacesPlugin?})` | Entry in the administration/extension menu; `group` assigns it to a studio group (`media`, `communication`, `seo`, ..., as in the manifest), otherwise it is under “Extensions”; `replacesPlugin` hides the iframe menu entries of the specified bundle key as long as the native entry is registered |
+| `registerContextMenu({kind: document\|asset\|object, label, action(node)})` | Entry in the tree context menu |
+| `registerFieldWidget(fieldType, (field, value, onChange) => vdom)` | native widget for an object field type (beats the generic `editor_kind` widgets) |
 
-Dienste: `session()` (Benutzerinfo ohne CSRF-Token), `openTab({module,
-title})`, `toast(message, kind)`, `refreshTrees()`. Beispiel im
-Skeleton-Demo (`demobundle/bundle.go`, `studioModuleJS`): registriert
-ein natives Tab, einen Menüeintrag, einen Kontextmenü-Eintrag und das
-Widget für `demo_color`.
+Services: `session()` (user info without CSRF tokens), `openTab({module, title})`, `toast(message, kind)`, `refreshTrees()`. example in the skeleton demo (`demobundle/bundle.go`, `studioModuleJS`): registers a native tab, a menu entry, a context menu entry and the widget for `demo_color`.
 
-### Eigene Untertabs mit Studio-UI
+### Custom subtabs in Studio
 
-Ein natives Modul definiert seine Unterseiten selbst und nutzt dafür
-`sdk.SectionSubnav`, dieselbe Tab-Leiste wie die Studio-Editoren. Der
-Zustand gehört dem Plugin; `sdk.useState` ist der React-Hook des Hosts
-und darf nur innerhalb einer React-Komponente aufgerufen werden:
+A native module defines its subscribers by itself, using `sdk.SectionSubnav`, the same tab bar as the studio editors, and the state belongs to the plugin; `sdk.useState` is the host's React hook and can only be accessed within a React component:
 
 ```js
 export function init(sdk) {
@@ -655,29 +440,16 @@ export function init(sdk) {
 }
 ```
 
-`items` enthält `{key, label, icon?}`; `onSelect` erhält den Schlüssel.
-`showLabels: "all"` empfiehlt sich für Tabs ohne Icons. Für mehrere
-Instanzen müssen `controlsId`-Werte eindeutig sein. Das Plugin entscheidet
-über Inhalt, Speicherung und Navigation seiner Unterseiten; bestehende
-Plugin-Menüpunkte werden nicht automatisch zusammengelegt. Iframe-Plugins
-verwalten ihre Tabs weiterhin selbst und können die React-Komponente nicht
-direkt verwenden. Native Module laufen als vertrauenswürdiger Code im Studio;
-serverseitige Rechteprüfungen bleiben erforderlich.
+`items` contains `{key, label, icon?}`; `onSelect` receives the key. `showLabels: "all"` is recommended for tabs without icons. For multiple instances, `controlsId` values must be unique. The plugin decides on the content, storage and navigation of its subpages; existing plugin menu points are not automatically merged. Iframe plugins still manage their tabs themselves and cannot use the React component directly. Native modules run as trusted code in the studio; server-side rights checks remain necessary.
 
-## Cron-Jobs (geplante Hintergrundaufgaben)
+## Scheduled jobs
 
-Der Core führt einen zentralen Scheduler (`jobs.Scheduler`), der
-wiederkehrende Aufgaben in eigenen Goroutinen ausführt. Bundles
-deklarieren ihre Jobs über das optionale Interface
-`bundle.CronJobProvider` (analog zu `WorkerProvider`); der Core
-registriert sie beim Start automatisch (Name wird mit dem
-Bundle-Key präfixiert, z. B. `shop:cleanup`), führt sie im
-Hintergrund aus und überwacht sie.
+The core runs a central scheduler (`jobs.Scheduler`) that performs recurring tasks in its own goroutines. Bundles declare their jobs via the optional interface `bundle.CronJobProvider` (analogous to `WorkerProvider`); the core registers them automatically on startup (name is prefixed with the bundle key, e.g. `shop:cleanup`), executes them in the background and monitors them.
 
 ```go
 type CronJob struct {
-    Name    string           // unique (bundle prefix is added by the core)
-    Every   time.Duration    // xor DailyAt
+    Name    string           // Bundle prefix is added by the core
+    Every   time.Duration    // xor DailyAtt
     DailyAt string           // local time "HH:MM"
     Run     func(ctx context.Context) error
 }
@@ -690,42 +462,20 @@ func (b *Bundle) CronJobs() []bundle.CronJob {
 }
 ```
 
-Semantik:
+Semantics:
 
-- **Intervall** (`Every`): erster Lauf beim Start, danach im
-  Intervall. **Täglich** (`DailyAt`): nächster Zeitpunkt HH:MM
-  lokaler Serverzeit.
-- **Keine Überlappung**: Läuft ein Job noch, wird der Tick
-  übersprungen (Zähler `skipped`); **Panics** werden abgefangen
-  und als Fehler im Status vermerkt.
-- **Status im Speicher**: letzter Lauf (Start, Dauer, Fehler),
-  Lauf-Zähler und nächster Termin; nach einem Neustart zählt der
-  Scheduler neu (persistente Queue-Zustände wie der
-  Newsletter-Versand liegen in der Datenbank).
+- **Interval** (`Every`): first run at start, then in interval. **Daily** (`DailyAt`): next time HH:MM local server time.
+- **No overlap**: If a job is still running, the tick is skipped (counter) `skipped`); **Panics** are intercepted and noted as an error in the status.
+- **Status in memory**: last run (start, duration, error), run counter and next appointment; after a restart, the scheduler counts again (persistent queue states such as newsletter dispatch are in the database).
 
-Überwachung:
+Monitoring:
 
-- **Admin-API**: `GET /admin/api/v1/jobs/schedules` (Admins sehen
-  alle Jobs; andere nur Jobs von Bundles, deren Manifest-Rechte
-  sie besitzen) und `POST /admin/api/v1/jobs/schedules/{name}/run`
-  (CSRF-pflichtig, sofortiger Lauf).
-- **Bundle-seitig**: `Host.Scheduler()` (Registrierung und
-  `Status()`/`RunNow(name)`) und `Host.Jobs()` (aktuelle
-  Hintergrund-Jobs des Job-Managers, z. B. Fortschritt einzelner
-  Versand-Läufe). Beispiel: Das Newsletter-Bundle versendet über
-  seinen Cron-Job `newsletter:dispatch` (alle 10 s); der Fortschritt
-  steht in seinen eigenen Tabellen.
+- **Admin API**: `GET /admin/api/v1/jobs/schedules` (Admins see all jobs; others only jobs from bundles whose manifest rights they own) and `POST /admin/api/v1/jobs/schedules/{name}/run` (CSRF-due, immediate run.
+- **Bundle-side**: `Host.Scheduler()` (registration); and `Status()`/`RunNow(name)`) and `Host.Jobs()` (current background jobs of the job manager, e.g. progress of individual mailing runs). `newsletter:dispatch` (every 10 s); the progress is in its own tables.
 
-Tests gegen eine echte Datenbank: `bundle/bundletest` legt pro Test
-eine Wegwerf-Datenbank mit Core- und Bundle-Migrationen an
-(`bundletest.DB(t, "shop", migrations.FS)`, nötig ist
-`TEST_DATABASE_URL`) und liefert Zugriffe für Benutzer und System.
+Testing against a real database: `bundle/bundletest` creates a disposable database with core and bundle migrations per test (`bundletest.DB(t, "shop", migrations.FS)`, required is `TEST_DATABASE_URL`) and provides access for users and system.
 
-Projekt-eigene Jobs registriert das Projekt-Binary direkt auf
-einem eigenen Scheduler (`tonkago.NewScheduler()` +
-`tonkago.WithScheduler(...)`); derselbe Instance-Zeiger kann in
-Template-Helfern (`tonkago.WithTemplateFuncs`) geschlossen und
-so der Status auf Seiten ausgegeben werden:
+Project-owned jobs register the project binary directly on their own scheduler (`tonkago.NewScheduler()` + `tonkago.WithScheduler(...)`); the same instance pointer can be closed in template helpers (`tonkago.WithTemplateFuncs`) and the status can be output on pages:
 
 ```go
 scheduler := tonkago.NewScheduler()
@@ -740,40 +490,26 @@ tonkago.Run(args, stdout,
     }), /* ... */)
 ```
 
-Im Template: `{{ range cronJobs }}…{{ .Name }} {{ .Running }}
-{{ .Last.Error }}…{{ end }}`.
+In the template: `{{ range cronJobs }}…{{ .Name }} {{ .Running }} {{ .Last.Error }}…{{ end }}`.
 
-## End-to-End-Nachweis
+## End-to-end verification
 
-Das Skeleton enthält das Demo-Bundle
-(`demobundle/`, nur öffentliche API) mit allen Punkten: Admin-Bereich
-mit Nav-Gruppe und Rechten, eigener Feldtyp, Custom-Editable,
-Brick mit CSS, Publish-Veto, Worker und öffentliche Route.
-`bash scripts/ext-demo-e2e.sh` baut, startet gegen eine Wegwerf-Postgres
-und prüft alles end-to-end.
+The skeleton contains the demo bundle (`demobundle/`, public API only) with all points: admin area with Nav group and rights, own field type, custom editable, brick with CSS, publish veto, worker and public route. `bash scripts/ext-demo-e2e.sh` builds, starts against a throwaway postgres and checks everything end-to-end.
 
-## Bestehende Bundles
+## Existing bundles
 
-| Repo | Key | Inhalt |
+| Module | Key | Purpose |
 |---|---|---|
-| TonkaGoShop | `shop` | Öffentlicher Shop (Katalog, Produktdetail, Direkt-Bestellung, Bestellungen als Objekte, Bestätigungsmail) |
-| TonkaGoNewsletter | `newsletter` | Newsletter (Empfänger, Kampagnen, Warteschlange, Versand) |
-| TonkaGoAI | `ai` | KI-Funktionen (Auto-Übersetzung, KI-Seitenbau, Website-Prüfung, Automatisierungen, WYSIWYG-Textoptimierung) — Grundgerüst, Sektionen Platzhalter |
+| [TonkaGoSEO](https://github.com/TonkaGo/TonkaGoSEO) | `seo` | Metadata audits and analytics |
+| [TonkaGoNewsletter](https://github.com/TonkaGo/TonkaGoNewsletter) | `newsletter` | Consent, subscriber lists and queued campaigns |
+| [TonkaGoAI](https://github.com/TonkaGo/TonkaGoAI) | `ai` | Content assistance, translation, media and automations |
+| TonkaGoShop | `shop` | Catalog, checkout and orders stored as objects |
 
-Alle drei folgen dem Shop-Muster (kompiliertes Bundle, Manifest +
-`/admin/plugins/<key>`-Handler, natives Studio-Modul) und arbeiten
-ausschließlich über die hier beschriebenen Erweiterungspunkte —
-keine direkten Eingriffe in Core, Studio oder andere Bundles.
+For a project using multiple modules, register each bundle once. Install the required project templates and assign permissions separately. A successful build verifies that the modules compile together. Verify their behavior against a published document and a restricted Studio account as well.
 
-## SEO-Head und Dashboard-Karten
+## SEO tags and dashboard cards
 
-**`{{ .Doc.SeoHead }}`** im Layout (`<head>`) gibt die Such- und Sharing-Tags des
-Dokuments aus: `description`, `canonical` (explizit oder die Seiten-URL), `robots`,
-Open Graph (`og:title/description/url/image/site_name/locale`) und Twitter-Card.
-Die Werte kommen aus den SEO-Feldern des Dokuments (`seo_title`, `seo_description`,
-`seo_canonical`, `seo_robots`, `og_image`); das OG-Bild ist öffentlich abrufbar,
-sobald das Dokument veröffentlicht ist. Danach hängt der Helfer die Beiträge der
-Bundles an (`tonkago.HeadProvider`).
+**`{{ .Doc.SeoHead }}`** in the (`<head>`) layout displays the document's search and sharing tags: `description`, `canonical` (explicit or the page URL), `robots`, Open Graph (`og:title/description/url/image/site_name/locale`) and Twitter Card. Values come from the document's SEO fields (`seo_title`, `seo_description`, `seo_canonical`, `seo_robots`, `og_image`); the OG image is publicly available as soon as the document is published, after which the helper attaches the bundles to (`tonkago.HeadProvider`).
 
 ```go
 func (b *Bundle) HeadHTML(ctx context.Context, page tonkago.HeadPage) template.HTML {
@@ -781,11 +517,6 @@ func (b *Bundle) HeadHTML(ctx context.Context, page tonkago.HeadPage) template.H
 }
 ```
 
-`/robots.txt` kommt vom Core: Standard ist „alles erlaubt außer `/admin`“ plus der
-`Sitemap:`-Zeile; die Website-Einstellung `robots_txt` (je Site oder global)
-ersetzt den Text.
+`/robots.txt` comes from the core: By default, “everything is allowed except `/admin`” plus the `Sitemap:` line; the website setting `robots_txt` (per site or global) replaces the text.
 
-**Dashboard-Karten** (`tonkago.DashboardProvider`): `DashboardWidgets(ctx, userID)`
-liefert `DashboardWidget{Key, Title, Icon, Link, Stats, Items}`. Der Core zeigt sie
-auf dem Studio-Dashboard; `Link` ist eine Admin-Route des Bundles. Zugriffsrechte
-prüft das Bundle über `host.UserAccess(ctx, userID)` und `host.Can`.
+**Dashboard cards** (`tonkago.DashboardProvider`): `DashboardWidgets(ctx, userID)` delivers `DashboardWidget{Key, Title, Icon, Link, Stats, Items}`. The core shows it on the studio dashboard; `Link` is an admin route of the bundle. Access rights check the bundle over `host.UserAccess(ctx, userID)` and `host.Can`.

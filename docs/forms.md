@@ -1,20 +1,18 @@
-# Formulare (`site/form`)
+# Forms (`site/form`)
 
-Formulare werden im Controller in Go definiert. Der Core übernimmt die
-übrigen Schritte:
+Forms are placed in the controller Go The core takes over the other steps:
 
-- Rendering im Template;
-- Vorvalidierung im Browser und Validierung auf dem Server;
-- Bot-Schutz;
-- Datei-Uploads;
-- optional: ein Objekt anlegen oder aktualisieren, E-Mails mit Platzhaltern versenden, Hooks ausführen.
+- rendering in the template;
+- pre-validation in the browser and validation on the server;
+- bot protection;
+- file uploads;
+- optional: create or update an object, send out emails with placeholders, run hooks.
 
-Alle Texte dürfen Übersetzungsschlüssel sein.
+All texts may be translation keys.
 
-Vollständiges Beispiel mit fast allen Optionen: `controllers/contact.go` +
-`templates/site/documents/contact.html` im Demo-Projekt.
+Full example with almost all options: `controllers/contact.go` + `templates/site/documents/contact.html` in the demo project.
 
-## Kurzbeispiel
+## Short example
 
 ```go
 import (
@@ -28,10 +26,10 @@ func contactForm() *form.Definition {
 	return form.New("contact").
 		Text("name", form.Label("form.contact.name"), form.Required(), form.Autocomplete("name")).
 		Email("email", form.Label("E-Mail"), form.Required()).
-		Select("topic", form.Choices("support", "Support", "sales", "Verkauf"), form.Required()).
+		Select("topic", form.Choices("support", "Support", "sales", "Sales"), form.Required()).
 		Textarea("message", form.Required(), form.MinLen(10)).
 		File("cv", form.Accept("pdf"), form.MaxSize(5<<20), form.ToAsset("/Formulare/{form}/{year}")).
-		Checkbox("privacy", form.Label("Ich akzeptiere die Datenschutzerklärung"), form.Required(), form.MapTo("-")).
+		Checkbox("privacy", form.Label("I accept the privacy policy"), form.Required(), form.MapTo("-")).
 		SaveObject("contact_request", "/Formulare/Kontakt/{year}", form.KeyFrom("name")).
 		Mail(form.Mail{Document: "/emails/anfrage", To: []string{"office@example.com"}, ReplyToField: "email", Attach: []string{"cv"}}).
 		Mail(form.Mail{Document: "/emails/danke", ToField: "email"}).
@@ -39,10 +37,10 @@ func contactForm() *form.Definition {
 		Redirect("/danke")
 }
 
-// GET: Formular bereitstellen.
+// GET: Prepare the form.
 func (Contact) Contact(c *site.Context) error { return c.Form(contactForm()) }
 
-// POST: prüfen und verarbeiten.
+// POST: checking and processing.
 func (Contact) ContactSubmit(c *site.FormContext) error { return c.Handle(contactForm()) }
 ```
 
@@ -50,8 +48,7 @@ func (Contact) ContactSubmit(c *site.FormContext) error { return c.Handle(contac
 {{ .Form.Render }}
 ```
 
-Ohne eigene Gestaltung reicht `{{ .Form.Render }}`. Für ein eigenes
-Layout:
+Without your own design, `{{ .Form.Render }}` is sufficient for your own layout:
 
 ```html
 {{ .Form.Start }}
@@ -61,16 +58,14 @@ Layout:
 {{ .Form.End }}
 ```
 
-- `Start` gibt `<form>`, das CSRF-Token, die Erfolgsmeldung und die Fehlerbox aus.
-- `End` gibt Honeypot, JS-Token und Captcha-Widget aus, danach `</form>`.
-- Mehrere Formulare auf einer Seite: `{{ with .Form.Get "newsletter" }}{{ .Render }}{{ end }}`.
-- `.Form.Has "name"`, `.Form.Error "feld"` und `.Form.Value "feld"` sind ebenfalls verfügbar.
+- `Start` outputs `<form>`, the CSRF token, the success message and the error box.
+- `End` issues honeypot, JS token and Captcha widget, then `</form>`.
+- Multiple forms on one page: `{{ with .Form.Get "newsletter" }}{{ .Render }}{{ end }}`.
+- `.Form.Has "name"`, `.Form.Error "feld"` and `.Form.Value "feld"` are also available.
 
-### Felder in Einzelteile zerlegen
+### Rendering individual fields
 
-`Field` liefert Label, Eingabe, Hilfe und Fehler in einem Block. Für
-ein völlig eigenes Markup gibt es die Teile einzeln (wie `form_label` und
-`form_widget` in Symfony):
+`Field` delivers label, input, help and errors in a block. For a completely separate markup, there are the parts one by one (such as `form_label` and `form_widget` in Symfony):
 
 ```html
 {{ .Form.Start }}
@@ -83,7 +78,7 @@ ein völlig eigenes Markup gibt es die Teile einzeln (wie `form_label` und
 {{ .Form.End }}
 ```
 
-Oder alles in einer Variable, mit Zustand für die Klassen:
+Or everything in a variable, with state for the classes:
 
 ```html
 {{ $f := .Form.Parts "email" }}
@@ -94,360 +89,287 @@ Oder alles in einer Variable, mit Zustand für die Klassen:
 </div>
 ```
 
-| Teil | Inhalt |
+| Particle | Content |
 |---|---|
-| `Label` | das `<label for=…>` (bei Radio/Checkboxen ein `<span class="tonkago-form-label">`) |
-| `Widget` | `input`, `select`, `textarea` bzw. die Liste der Auswahl-Optionen; bei einer einzelnen Checkbox nur die Checkbox |
-| `Help` | der Hilfetext, leer ohne Hilfe |
-| `Error` / `FieldError` | der Fehler-Absatz; auch leer ausgeben, die Browser-Prüfung füllt ihn |
-| `ID`, `Name`, `Kind`, `Class`, `Required`, `Invalid`, `Value` | nur in `Parts`: Id der Eingabe, Feldname, Art, die Wrapper-Klassen von `Field`, Pflicht, Fehlerzustand, aktueller Wert |
+| `Label` | the `<label for=…>` (for radio/checkboxes a `<span class="tonkago-form-label">`) |
+| `Widget` | `input`, `select`, `textarea` or the list of selection options; for a single checkbox only the checkbox |
+| `Help` | The help text, empty without help |
+| `Error` / `FieldError` | the error paragraph; also empty output, the browser check fills it |
+| `ID`, `Name`, `Kind`, `Class`, `Required`, `Invalid`, `Value` | only in `Parts`: Id of input, field name, type, wrapper classes of `Field`, duty, error state, current value |
 
-`Label`, `Widget`, `Help` und `FieldError` gibt es auch pro Formular
-(`{{ (.Form.Get "newsletter").Widget "email" }}`). Die Teile behalten ihre
-ARIA-Verknüpfung (`aria-describedby`) und die Client-Prüfung. Ein
-unbekannter Feldname ergibt leere Ausgabe (`Parts`: `nil`).
+`Label`, `Widget`, `Help` and `FieldError` are also available per form (`{{ (.Form.Get "newsletter").Widget "email" }}`). The parts retain their ARIA link (`aria-describedby`) and the client check. An unknown field name results in empty output (`Parts`: `nil`).
 
-Die Definition sollte in GET und POST dieselbe Funktion liefern. Dafür
-ist `contactForm()` im Beispiel eine Funktion und keine globale Variable.
-Darin kann sie auch Seiten-Eigenschaften lesen (siehe Demo).
+Use the same form definition for GET and POST. Calling `contactForm()` for each request keeps field names, validation and submission behavior in sync.
 
-## Felder
+## Fields
 
-| Methode | HTML | Wert nach der Validierung |
+| Methodology | HTML | Post-validation value |
 |---|---|---|
 | `Text`, `Tel`, `URL`, `Textarea`, `Hidden` | input/textarea | `string` |
-| `Email` | `type=email` | `string` (genau eine Adresse, ≤254 Zeichen) |
-| `Number` | `type=number` (Komma erlaubt) | `float64` |
+| `Email` | `type=email` | `string` (exactly one address, ≤254 characters) |
+| `Number` | `type=number` (comma allowed) | `float64` |
 | `Date` | `type=date` | `string` `YYYY-MM-DD` |
-| `Select`, `Radio` | select / fieldset | `string` (nur erlaubte Werte) |
-| `Checkbox` | einzelne Checkbox | `bool` |
-| `Checkboxes` | fieldset | `[]string` (nur erlaubte Werte, keine Duplikate) |
+| `Select`, `Radio` | select / fieldet | `string` (only permitted values) |
+| `Checkbox` | Single checkbox | `bool` |
+| `Checkboxes` | fieldset | `[]string` (only allowed values, no duplicates) |
 | `File` | `type=file` | `[]form.File` |
 
-`form.Choices("wert", "Beschriftung", …)` erzeugt die Auswahl.
+`form.Choices("wert", "Beschriftung", …)` generates the selection.
 
-Feld-Optionen:
+Field options:
 
-| Option | Wirkung |
+| Option | Effects |
 |---|---|
-| `Label`, `Placeholder`, `Help` | Texte (Übersetzungsschlüssel oder Klartext) |
-| `Required()` | Pflichtfeld |
-| `MinLen(n)`, `MaxLen(n)` | Länge. Standard-Maximum: 500 Zeichen, bei Textarea 10 000 |
-| `Min(x)`, `Max(x)` | Zahlenbereich |
-| `Pattern(regex, meldung)` | Regex, die den ganzen Wert treffen muss (Go-RE2, gleicher Ausdruck im Browser) |
-| `Check(func(any) string)` | eigene Prüfung; ein nicht leerer Rückgabewert ist die Fehlermeldung |
-| `SameAs("feld")` | muss dem anderen Feld entsprechen (Passwort- oder E-Mail-Bestätigung); Fehlercode `same_as` am bestätigenden Feld |
-| `MinDate(d)`, `MaxDate(d)` | Datumsgrenzen für `Date` (`"2026-01-31"` oder `"today"`); auch als `min`/`max` am Datumsfeld, Codes `min_date`/`max_date` |
-| `Message(code, text)` | eigene Meldung für einen Fehlercode, z. B. `min_len` |
-| `Default(v)` | Startwert |
-| `MapTo("feld")` | Name des Objektfelds; `"-"` = nicht speichern |
-| `Autocomplete`, `Class` | HTML-Attribute |
-| `Accept`, `MaxSize`, `MaxFiles`, `ToAsset` | nur für Datei-Felder, siehe unten |
+| `Label`, `Placeholder`, `Help` | Texts (translation key or plain text) |
+| `Required()` | Mandatory field |
+| `MinLen(n)`, `MaxLen(n)` | Standard maximum: 500 characters, in the case of Textarea 10 000 |
+| `Min(x)`, `Max(x)` | Number range |
+| `Pattern(regex, meldung)` | Regex, which must meet the whole value (Go-RE2, same expression in the browser) |
+| `Check(func(any) string)` | own check; a non-empty return value is the error message |
+| `SameAs("feld")` | must correspond to the other field (password or e-mail confirmation); error code `same_as` on the confirming field |
+| `MinDate(d)`, `MaxDate(d)` | Date limits for `Date` (`"2026-01-31"` or `"today"`); also as `min`/`max` on the date field, codes `min_date`/`max_date` |
+| `Message(code, text)` | own message for an error code, e.g. `min_len` |
+| `Default(v)` | Starting value |
+| `MapTo("feld")` | Name of the object field; `"-"` = do not save |
+| `Autocomplete`, `Class` | HTML attributes |
+| `Accept`, `MaxSize`, `MaxFiles`, `ToAsset` | only for file fields, see below |
 
-### Validierung und Fehlermeldungen
+### Validation and error messages
 
-Jede Regel wird **im Browser und auf dem Server** geprüft. Der Server entscheidet, die
-Browser-Prüfung ist nur Komfort. Eine Eingabe, die im Browser durchrutscht, wird beim Absenden
-trotzdem abgelehnt und das Formular mit den Werten und Fehlern neu angezeigt.
+Each rule is checked **in the browser and on the server**. The server decides, the browser check is only convenience. An input that slips in the browser is still rejected when submitted and the form with the values and errors is displayed again.
 
 ```go
 form.New("signup").
 	Text("name", form.Required(), form.MinLen(2), form.MaxLen(60)).
 	Email("email", form.Required()).
-	Text("email2", form.SameAs("email"), form.Message("same_as", "Die Adressen stimmen nicht überein.")).
+	Text("email2", form.SameAs("email"), form.Message("same_as", "The addresses do not match.")).
 	Number("menge", form.Min(1), form.Max(99)).
 	Text("plz", form.Pattern(`\d{4}`, "Bitte eine vierstellige PLZ angeben.")).
 	Date("start", form.MinDate("today")).
 	Text("code", form.Check(func(v any) string {
 		if strings.HasPrefix(v.(string), "X") { return "" }
-		return "Der Code muss mit X beginnen."
+		return "The code must start with X."
 	}))
 ```
 
-- **Pflicht, Länge, Zahlenbereich, Regex, Datum, Auswahl, E-Mail, URL, Telefon** sind eingebaut. Eigene Regeln
-  gehen über `Check`, Abhängigkeiten zwischen Feldern über `SameAs` oder einen `Before`-Hook.
-- **Anzeige:** Jedes Feld hat seinen Fehler-Absatz (`.Form.Field` oder `.Form.FieldError "name"`, ARIA
-  verknüpft, `is-invalid` am Wrapper). Über dem Formular steht eine Meldung `role="alert"`
-  („Bitte die markierten Felder prüfen.“) mit allen Fehlern. Der Browser zeigt beim Tippen und Absenden
-  dieselben Texte.
-- **Texte:** Eingebaut sind `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`, `max_len`, `min`, `max`,
-  `min_date`, `max_date`, `pattern`, `choice`, `same_as`, `invalid` (de, en, fr, it, es). Überschreiben pro Feld mit
-  `Message(code, text)`, pro Formular mit `Messages(map)` oder für die ganze Site über die Übersetzung
-  `form.<code>` (Domain `messages`). `{n}` steht für die Grenze.
-- Ein eigener Fehler aus einem Hook oder Controller: `c.Fail("feld", "Text")`.
+- **mandatory, length, number range, regex, date, selection, e-mail, URL, telephone** are built-in. Own rules go over `Check`, dependencies between fields over `SameAs` or a `Before` hook.
+- **Advertisement:** Each field has its error paragraph (`.Form.Field` or `.Form.FieldError "name"`, ARIA linked, `is-invalid` on the wrapper). Above the form is a message `role="alert"` ("Check the marked fields.") with all errors. The browser shows the same text when typing and submitting.
+- **Texts:** Built-in message codes: `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`, `max_len`, `min`, `max`, `min_date`, `max_date`, `pattern`, `choice`, `same_as`, `invalid` (de, en, fr, it, es). `Message(code, text)`, per form with `Messages(map)` or for the entire site via translation `form.<code>` (Domain) `messages`). `{n}` represents the validation limit.
+- A separate error from a hook or controller: `c.Fail("feld", "Text")`.
 
-Serverseitig gilt zusätzlich:
+On the server side, it also applies:
 
-- Werte werden getrimmt; Steuerzeichen werden abgelehnt.
-- Ein Feld darf nur einen Wert haben (außer `Checkboxes`).
-- Zeilenumbrüche werden vereinheitlicht.
+- Values are trimmed; control characters are rejected.
+- A field must have only one value (except `Checkboxes`).
+- Line breaks are standardized.
 
-Der Browser prüft vorab dieselben Regeln (`/_tonkago/forms.js`). Maßgeblich bleibt der Server.
+The browser checks the same rules (`/_tonkago/forms.js`) in advance. The server remains decisive.
 
-## Verarbeitung (`c.Handle`)
+## Processing (`c.Handle`)
 
-1. Bot-Prüfungen (siehe Sicherheit). Ein erkannter Bot bekommt eine scheinbare Erfolgsantwort. Verarbeitet wird nichts.
-2. Validierung. Bei Fehlern erscheint das Formular erneut mit den Eingaben und den Meldungen. Datei-Felder müssen dann neu gewählt werden.
-3. `Before`-Hooks. `s.Fail(feld, meldung)` bricht ab. Ein Hook darf `s.Values` ändern oder `s.SkipObject` bzw. `s.SkipMails` setzen.
-4. Datei-Felder mit `ToAsset` werden als Assets gespeichert.
-5. `SaveObject` legt ein Objekt an. Mit `site.WithObject(id)` wird stattdessen ein bestehendes, veröffentlichtes Objekt aktualisiert.
-6. Mails werden versendet.
-7. `After`-Hooks laufen, z. B. für Logging, CRM oder Webhooks.
-8. Flash-Meldung und Redirect (nur lokale Pfade). Ohne `Redirect` geht es zurück auf die Seite.
+1. A detected bot gets an apparent response to success, nothing is processed.
+2. Validate. If there are errors, the form will reappear with the inputs and messages, and file fields will have to be re-selected.
+3. `Before` hooks. `s.Fail(feld, meldung)` cancels. A hook may change `s.Values` or set `s.SkipObject` or `s.SkipMails`.
+4. File fields with `ToAsset` are stored as assets.
+5. `SaveObject` creates an object. `site.WithObject(id)` instead updates an existing, published object.
+6. Mails are sent.
+7. `After` hooks run, e.g. for logging, CRM or webhooks.
+8. Flash message and redirect (only local paths). Without `Redirect` it goes back to the page.
 
-`form.Submission` bietet:
+`form.Submission` offers:
 
 - `String(name)`, `Bool(name)`, `Files(name)`;
 - `Values` (map);
 - `Language`;
-- `ObjectID` und `ObjectPath` (nach dem Speichern);
-- `MailData` (zusätzliche Platzhalter);
-- `Flash` und `Redirect` (in Hooks überschreibbar).
+- `ObjectID` and `ObjectPath` (after storage);
+- `MailData` (additional placeholders);
+- `Flash` and `Redirect` (overwriteable in hooks).
 
-`Check()` prüft die Definition. Fehler zeigen sich deshalb schon beim
-ersten Aufruf und nicht erst bei einer Einsendung. Geprüft werden:
+`Check()` checks the definition. Errors therefore appear at the first call and not only at one submission.
 
-- Mail ohne Dokument oder ohne Empfänger;
-- `ToField`, das kein Email-Feld ist;
-- `Attach`, das auf ein Feld verweist, das kein Datei-Feld ist;
-- externer Redirect;
-- unbekanntes `KeyFrom`-Feld.
+- mail without document or recipient;
+- `ToField`, which is not an email field;
+- `Attach` referring to a field that is not a file field;
+- external redirect;
+- unknown `KeyFrom` field.
 
-### Umleitung je nach Ergebnis
+### Redirection depending on the result
 
-- **Erfolg:** `Redirect("/danke")`. In einem `After`-Hook kann die
-  Zielseite abhängig von den Werten gesetzt werden:
-  `s.Redirect = "/angebot"` (nur lokale Pfade).
-- **Fehler:** Standardmäßig erscheint das Formular erneut, mit den
-  Eingaben und den Meldungen. Mit `OnError("/fehler")` geht es
-  stattdessen auf eine Seite. Das gilt für Feldfehler, Bot-Prüfungen
-  und Verarbeitungsfehler (z. B. Mail-Versand). Die Meldung wird als
-  Flash mitgegeben; die Eingaben gehen dabei verloren.
+- **Success:** `Redirect("/danke")`. In a `After` hook, the landing page can be set depending on the values: `s.Redirect = "/angebot"` (only local paths).
+- **Error:** By default, the form will appear again, with the inputs and the messages. `OnError("/fehler")` Instead, it goes to one page, which applies to field errors, bot checks and processing errors (e.g. mailing), and the message is given as a flash; the input is lost.
 
-### Mehrstufige Formulare (Flow)
+### Multi-stage forms (flow)
 
-Mehrere Seiten arbeiten nacheinander am selben Objekt, z. B. für einen
-Generator oder Antragsstrecken:
+Use a shared flow name to let consecutive pages update one draft object.
 
 ```go
-// Seite /anfrage/1
+// Page /anfrage/1
 form.New("lead-1").Flow("lead").
 	Text("name", form.Required()).
-	SaveObject("lead", "/Leads/{year}").          // legt den Entwurf an
+	SaveObject("lead", "/Leads/{year}").          // submits the draft
 	Redirect("/anfrage/2")
 
-// Seite /anfrage/2
+// Page /anfrage/2
 form.New("lead-2").Flow("lead", form.RequireFlow("/anfrage/1")).
 	Number("budget", form.Required()).
 	Redirect("/anfrage/3")
 
-// Seite /anfrage/3 (letzter Schritt)
+// Page /anfrage/3 (last step)
 form.New("lead-3").Flow("lead", form.RequireFlow("/anfrage/1"), form.PublishOnFinish()).
 	Textarea("note").
 	Mail(form.Mail{Document: "/emails/lead", To: []string{"office@example.com"}}).
 	Redirect("/danke")
 ```
 
-- Der erste Schritt legt das Objekt als **unveröffentlichten Entwurf**
-  an. Jeder weitere Schritt ergänzt dessen Felder (gleiches Mapping wie
-  bei `SaveObject`, `MapTo`).
-- Folgeschritte sind beim Aufruf mit den gespeicherten Werten
-  vorbelegt; „Zurück“ zu einer früheren Seite funktioniert also.
-- `PublishOnFinish()` veröffentlicht den Entwurf am Ende,
-  `FinishFlow()` beendet den Ablauf ohne zu veröffentlichen.
-- `RequireFlow(start)`: Wer eine Folgeseite ohne laufenden Ablauf
-  aufruft (direkt verlinkt oder abgelaufen), landet auf der ersten
-  Seite; beim Absenden mit der Meldung `flow_expired`.
-- Platzhalter in Mails sehen nur die Werte des aktuellen Schritts.
-  Für alle Werte: `Mail.Data` oder `s.MailData` in einem Hook setzen.
+- The first step creates the object as an **unpublished draft**. Each further step adds to its fields (same mapping as in `SaveObject`, `MapTo`).
+- Subsequent steps are preset with the stored values when called; “Back” to an earlier page works.
+- `PublishOnFinish()` publishes the draft at the end, `FinishFlow()` ends the flow without publishing.
+- `RequireFlow(start)`: Whoever calls a following page without running sequence (linked directly or expired) lands on the first page; when sending with the message `flow_expired`.
+- Placeholders in mails only see the values of the current step. For all values: `Mail.Data` or `s.MailData` put in a hook.
 
-**Sicherheit:** Die Objekt-ID steht nie in der Seite oder in einem
-Formularfeld. Der Server merkt sie sich in einem signierten
-HttpOnly-Cookie (`tonkago-flow`, 6 Stunden ab dem letzten Schritt,
-max. 5 parallele Abläufe pro Besucher). So kann niemand durch Ändern
-einer ID den Entwurf eines anderen Besuchers lesen oder überschreiben.
-Eigene Mehrschritt-Logik im Controller nutzt dasselbe über
-`c.Flows[name]` (GET und POST) und `c.SetFlow(name, id)` (POST).
+**Security:** The object ID is never in the page or in a form field. The server remembers it in a signed HttpOnly cookie (`tonkago-flow`, 6 hours from the last step, max. 5 parallel sequences per visitor), so no one can read or overwrite another visitor's draft by changing an ID. Your own multi-step logic in the controller uses the same via `c.Flows[name]` (GET and POST) and `c.SetFlow(name, id)` (POST).
 
-### Objekt anlegen
+### Create an object
 
 `SaveObject(klasse, ordner, opts…)`:
 
-- Ordner: Platzhalter `{form}`, `{year}`, `{month}`, `{day}` (gilt auch für `ToAsset`). Fehlende Ordner werden angelegt.
-- Schlüssel: aus `KeyFrom(felder…)`, z. B. `muster-max`. Ohne `KeyFrom` gilt `form-JJJJMMTT-HHMMSS`. Der Schlüssel wird bei Bedarf eindeutig gemacht.
-- Status: unveröffentlicht. `Publish()` speichert das Objekt veröffentlicht.
-- Felder: Formularfeld = Objektfeld, umbenennbar mit `MapTo`.
-- Datei-Felder: die Asset-ID, oder eine Liste von IDs bei `MaxFiles > 1`.
+- Folders: placeholders `{form}`, `{year}`, `{month}`, `{day}` (applies also to `ToAsset`).
+- Key: from `KeyFrom(felder…)`, e.g. `muster-max`. Without `KeyFrom`, `form-JJJJMMTT-HHMMSS` applies. The key is made unique if necessary.
+- Status: unpublished. `Publish()` saves the object published.
+- Fields: Form field = Object field, renamable with `MapTo`.
+- File fields: the asset ID, or a list of IDs at `MaxFiles > 1`.
 
-Die Klasse muss existieren und die Felder kennen. Unbekannte Felder
-lehnt die Objekt-Validierung ab.
+The class must exist and know the fields, and unknown fields reject object validation.
 
-Vorbelegung aus einem Objekt: `c.Form(def, site.WithObject(id))` liest
-nur veröffentlichte Objekte. `site.WithValues(map)` belegt Felder direkt
-vor, z. B. aus Query-Parametern.
+Pre-occupation from an object: `c.Form(def, site.WithObject(id))` reads only published objects. `site.WithValues(map)` occupies fields directly, for example from query parameters.
 
-### Mails und Platzhalter
+### Email and placeholders
 
-`form.Mail` verweist auf ein E-Mail-Dokument aus dem Studio, über den
-Pfad (`Document`) oder die ID (`DocumentID`).
+`form.Mail` refers to an email document from the studio, via the path (`Document`) or the ID (`DocumentID`).
 
-| Feld | Bedeutung |
+| Field | Description |
 |---|---|
-| `To`, `Cc`, `Bcc` | feste Empfänger. Ohne `To` und `ToField` gilt die Adresse „An“ des E-Mail-Dokuments |
-| `ToField` | Adresse aus einem Email-Feld (Bestätigung an den Besucher) |
-| `ReplyToField` | Antworten gehen an die eingegebene Adresse |
-| `If` | Mail nur senden, wenn die Funktion `true` liefert (z. B. Checkbox „Kopie an mich“) |
-| `Attach` | Uploads dieser Datei-Felder als Anhang (zusammen max. 20 MB) |
-| `Data` | feste zusätzliche Platzhalter |
+| `To`, `Cc`, `Bcc` | Without `To` and `ToField`, the address “To” of the e-mail document applies |
+| `ToField` | Address from an email field (confirmation to the visitor) |
+| `ReplyToField` | Answers are sent to the entered address |
+| `If` | Send mail only if the `true` function delivers (e.g. checkbox “Copy to me”) |
+| `Attach` | Uploads of these file fields as an attachment (together max. 20 MB) |
+| `Data` | Fixed additional placeholders |
 
-Im Betreff und in den Texten des E-Mail-Dokuments wird `{{ name }}`
-ersetzt. Im Studio fügt der Button „Platzhalter“ der Wysiwyg-Toolbar
-einen Platzhalter ein.
+In the subject and text of the e-mail document, `{{ name }}` is replaced. In the studio, the button "placeholder" of the Wysiwyg toolbar inserts a placeholder.
 
-Verfügbare Platzhalter:
+Available placeholders:
 
-- jeder Feldname. Angezeigt wird das Label der Auswahl, Ja/Nein oder der Dateiname mit Größe.
-- `all_fields`: Tabelle aller Felder.
+- Each field name shows the label of the selection, yes/no or the file name with size.
+- `all_fields`: Table of all fields.
 - `form`, `date`, `page`, `page_path`, `object_id`, `object_path`.
-- alles aus `Mail.Data` und `Submission.MailData`.
+- Everything from `Mail.Data` and `Submission.MailData`.
 
-Werte werden HTML-escaped. Unbekannte Namen werden leer. Im Template des
-Mail-Dokuments stehen die Werte unter `.Data.<name>`.
+Values are HTML-escaped. Unknown names become empty. In the template of the mail document, the values are `.Data.<name>`.
 
-## Datei-Uploads
+## File uploads
 
 ```go
 File("anhang",
-	form.Label("Anhang"),
+	form.Label("Attachment"),
 	form.Accept("pdf", "jpg", "png"),   // Standard: pdf, jpg, jpeg, png, webp
-	form.MaxSize(5<<20),                 // Standard 5 MB, Obergrenze 25 MB
+	form.MaxSize(5<<20),                 // Standard 5 MB, upper limit 25 MB
 	form.MaxFiles(3),                    // Standard 1, max. 20
 	form.ToAsset("/Formulare/{form}/{year}"))
 ```
 
-Ein Formular mit Datei-Feld wird automatisch als
-`multipart/form-data` gesendet.
+A form with file field is automatically sent as `multipart/form-data`.
 
-Der Server prüft:
+The server checks:
 
-- Anzahl, Größe und Endung;
-- den **Inhalt**: PDF-Signatur, Bild-Sniffing, Textdateien als gültiges UTF-8 ohne NUL, Office- und ZIP-Container;
-- bei Bildern zusätzlich das Decodieren des Headers mit einer Grenze von 50 Megapixeln.
+- number, size and ending;
+- to: **Content**: PDF signature, image sniffing, text files as valid UTF-8 without NUL, Office and ZIP containers;
+- in the case of images, additionally decoding the header with a limit of 50 megapixels.
 
-Erlaubte Endungen: pdf, jpg/jpeg, png, gif, webp, txt, csv, docx, xlsx,
-pptx, odt, ods, zip.
+Allowed endings: pdf, jpg/jpeg, png, gif, webp, txt, csv, docx, xlsx, pptx, odt, ods, zip.
 
-SVG und HTML sind bewusst nicht erlaubt (Skript-Träger). Dateinamen
-werden bereinigt, z. B. `Lebenslauf Müller.pdf` → `Lebenslauf-Mueller.pdf`.
+SVG and HTML are deliberately not allowed (script carriers). file names are cleaned up, e.g. `Lebenslauf Müller.pdf` → `Lebenslauf-Mueller.pdf`.
 
-Verwendung:
+Use:
 
-- `ToAsset(ordner)` speichert die Datei als **privates** Asset. Fehlende Ordner werden angelegt, bei gleichem Namen wird ein Suffix (`-2`) angehängt. Assets ohne öffentlichen Verweis bleiben privat.
-- `Mail.Attach` schickt die Datei als Anhang. Das funktioniert auch ohne Asset.
-- Ohne beides bleibt die Datei nur für Hooks verfügbar (`s.Files("anhang")`).
+- `ToAsset(ordner)` saves the file as a **private** asset. Missing folders are created, with the same name a suffix (`-2`) is attached. Assets without public reference remain private.
+- `Mail.Attach` sends the file as an attachment, which also works without an asset.
+- Without both, the file remains available only for hooks (`s.Files("anhang")`).
 
-Die Gesamtgröße eines Requests begrenzt `TONKAGO_FORM_UPLOAD_MAX_MB`
-(Standard 20).
+The total size of a request is limited to `TONKAGO_FORM_UPLOAD_MAX_MB` (standard 20).
 
-### Assets und Objekte direkt im Controller
+### Assets and objects directly in the controller
 
-Auch ohne Formular-Definition stehen in der Submit-Action
-(`site.FormContext`) zur Verfügung:
+Also without form definition are available in the Submit-Action (`site.FormContext`):
 
-- `c.Assets.Upload(c, site.AssetUpload{Folder, Filename, Data})`: Upload als System. Endung und Inhalt werden wie oben geprüft. Das Asset ist privat.
-- `c.Objects`: `Create`, `Update`, `Publish`, `EnsureFolder`, `UniqueKey` und mehr, mit Klassen-Validierung.
+- `c.Assets.Upload(c, site.AssetUpload{Folder, Filename, Data})`: Upload as a system. Extension and content checked as above. Asset is private.
+- `c.Objects`: `Create`, `Update`, `Publish`, `EnsureFolder`, `UniqueKey` and more, with class validation.
 
-In der GET-Action (`site.Context`) ist `c.Objects` nur lesend.
+In the GET action (`site.Context`), `c.Objects` is only reading.
 
-Eingaben aus Requests müssen dabei selbst validiert werden. Am
-einfachsten über eine `form.Definition`.
+Entries from requests must be self-validated, most simply via a `form.Definition`.
 
-## Sicherheit gegen Bots
+## Security against bots
 
-| Schutz | Standard | Abschalten / Ändern |
+| Protection | Standard | Turn off/Change |
 |---|---|---|
-| CSRF-Token (signiert, an das Cookie gebunden) | immer | – |
-| Rate-Limit pro Client-IP | immer | – |
-| Honeypot (unsichtbares Feld, Name pro Formular per HMAC) | an | `NoHoneypot()` |
-| Zeitfalle (Zeitstempel aus dem signierten Token) | 3 s | `MinDuration(d)` |
-| JS-Token (setzt `forms.js` beim Absenden) | aus | `RequireJS()` (Besucher ohne JS können nicht senden) |
-| Link-Grenze in Texten | 3 | `MaxLinks(n)`, `-1` = aus |
-| Wortsperre | – | `Block("casino", …)` |
-| Captcha | aus | `Captcha()` |
+| CSRF token (signed, bound to the cookie) | always | – |
+| Rate limit per client IP | always | – |
+| Honeypot (invisible field, name per form by HMAC) | Amount | `NoHoneypot()` |
+| Time trap (time stamp from the signed token) | 3 s | `MinDuration(d)` |
+| JS-Token (sets `forms.js` when sending) | Excl. | `RequireJS()` (Visitors without JS cannot send) |
+| Link boundary in texts | 3 | `MaxLinks(n)`, `-1` = from |
+| Word lock | – | `Block("casino", …)` |
+| Captcha | Excl. | `Captcha()` |
 
-Reaktion auf einen Treffer:
+Response to a hit:
 
-- Honeypot: scheinbarer Erfolg, nichts wird verarbeitet, der Treffer wird geloggt.
-- Zeitfalle, JS, Captcha, Links und Wortsperre: eine Meldung an der Fehlerbox des Formulars.
-- Ist ein Captcha verlangt, aber nicht konfiguriert, wird nicht gesendet (fail closed) und ein Fehler geloggt.
+- Honeypot: apparent success, nothing is processed, the hit is logged.
+- Time Trap, JS, Captcha, Links and Word Lock: a message to the form error box.
+- If a captcha is requested but not configured, it is not sent (fail closed) and an error is logged.
 
 ### Captcha
 
-Die Prüfung läuft serverseitig beim Anbieter mit einem Timeout von 5 s.
-Geprüft werden Erfolg und Hostname, bei reCAPTCHA v3 zusätzlich Action
-(= Formularname) und Score.
+The check runs on the server side with the provider with a timeout of 5 s. Success and hostname are checked, with reCAPTCHA v3 additionally action (= form name) and score.
 
-| Variable | Werte |
+| Variables | Values |
 |---|---|
 | `TONKAGO_CAPTCHA_PROVIDER` | `recaptcha-v3`, `recaptcha-v2`, `turnstile`, `hcaptcha` |
-| `TONKAGO_CAPTCHA_SITE_KEY` | öffentlicher Schlüssel |
-| `TONKAGO_CAPTCHA_SECRET` | geheimer Schlüssel |
-| `TONKAGO_CAPTCHA_MIN_SCORE` | nur v3, Standard `0.5` |
+| `TONKAGO_CAPTCHA_SITE_KEY` | public key |
+| `TONKAGO_CAPTCHA_SECRET` | secret key |
+| `TONKAGO_CAPTCHA_MIN_SCORE` | only v3, standard `0.5` |
 
-Das Widget bzw. Skript des Anbieters bindet `End` automatisch ein.
-Hinweis: Die Content-Security-Policy muss die Domain des Anbieters
-erlauben, sofern eine gesetzt ist.
+The provider's widget or script automatically integrates `End`.Note: The content security policy must allow the provider's domain, if one is set.
 
-## Mehrsprachigkeit
+## Multilingualism
 
-Jeder Text (Label, Placeholder, Help, Meldungen, Flash, Submit-Label,
-`Pattern`-Meldung) wird für die Sprache des Dokuments nachgeschlagen.
-Gibt es den Schlüssel, gilt die Übersetzung; sonst wird der Text
-unverändert ausgegeben. `form.Label("form.contact.name")` und
-`form.Label("Name")` funktionieren also beide.
+Each text (label, placeholder, help, messages, flash, submit label, `Pattern` message) is looked up for the language of the document; if there is the key, the translation applies; otherwise the text will be output unchanged, so both `form.Label("form.contact.name")` and `form.Label("Name")` work.
 
-Fehlermeldungen, Reihenfolge:
+Error messages, order:
 
-1. `Message(code, …)` am Feld;
-2. `Messages(map)` an der Definition;
-3. Übersetzungsschlüssel `form.<code>` (z. B. `form.required`);
-4. eingebaute Texte (de, en, fr, it, es).
+1. `Message(code, …)` in the field;
+2. `Messages(map)` at the definition;
+3. translation key `form.<code>` (e.g. `form.required`);
+4. built-in texts (de, en, fr, it, es).
 
-`{n}` steht für die Grenze (Länge, Anzahl, Größe).
+`{n}` stands for the limit (length, number, size).
 
-Codes: `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`,
-`max_len`, `min`, `max`, `pattern`, `choice`, `invalid`, `spam`,
-`too_fast`, `captcha`, `captcha_unavailable`, `js`, `file_type`,
-`file_size`, `file_count`, `file_invalid`, `file_again`, sowie die
-UI-Texte `submit`, `choose`, `yes`, `no`, `invalid_summary`,
-`failed` (Verarbeitungsfehler bei `OnError`) und `flow_expired`.
+Codes: `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`, `max_len`, `min`, `max`, `pattern`, `choice`, `invalid`, `spam`, `too_fast`, `captcha`, `captcha_unavailable`, `js`, `file_type`, `file_size`, `file_count`, `file_invalid`, `file_again`, and the UI texts `submit`, `choose`, `yes`, `no`, `invalid_summary`, `failed` (processing error in the case of `OnError`) and `flow_expired`.
 
-## Gestaltung
+## Design
 
-`End` bindet `/_tonkago/forms.css` einmal pro Seite ein. Das CSS ist
-neutral und über Variablen anpassbar, z. B. `--tf-border`,
-`--tf-error`, `--tf-radius`, `--tf-gap`.
+`End` integrates `/_tonkago/forms.css` once per page. The CSS is neutral and adjustable via variables such as `--tf-border`, `--tf-error`, `--tf-radius`, `--tf-gap`.
 
-`Unstyled()` lässt das Stylesheet weg. `FormClass("…")` setzt eine
-Klasse auf `<form>`, `Class("…")` setzt eine Klasse auf den Feld-Wrapper.
+`Unstyled()` omits the stylesheet. `FormClass("…")` sets a class to `<form>`, `Class("…")` sets a class to the field wrapper.
 
-Feld-IDs folgen dem Schema `tf-<form>-<feld>`. Fehler werden über
-`aria-invalid` und `aria-describedby` angebunden. Die Fehlerbox hat
-`role=alert`.
+Field IDs follow the scheme `tf-<form>-<field>`. Errors are connected via `aria-invalid` and `aria-describedby`. The error box has `role=alert`.
 
-## Vorschau im Studio
+## Preview in the Studio
 
-In der Vorschau und im Editor wird das Formular deaktiviert dargestellt.
-Absenden ist dort nicht möglich.
+In the preview and in the editor, the form is shown deactivated.
 
-## Grenzen
+## Boundaries
 
-- POST ist nur auf Seiten möglich, deren Controller eine Submit-Action
-  hat. Auf unbekannten Hosts (Domain keiner Site zugeordnet) nimmt der
-  Core POST nur für `/` an. Für lokale Tests deshalb eine Domain der
-  Site verwenden, z. B. über `/etc/hosts`.
-- Das Template der Seite bestimmt das Dokument. Ein Action-Controller
-  liefert nur die Vorgabe `site/documents/<action>.html` für neue
-  Seiten.
-- Generator im Studio (Formulare ohne Go-Code zusammenklicken): nicht
-  im Core, später als Bundle denkbar.
+- POST is only possible on pages whose controller has a Submit Action. On unknown hosts (domain not associated with any site), the Core POST accepts only for `/`, so use a domain of the site for local tests, e.g. over `/etc/hosts`.
+- The template of the page determines the document. An action controller provides only the default `site/documents/<action>.html` for new pages.
+- Generator in the studio (click forms without Go code): not in the core, later conceivable as a bundle.

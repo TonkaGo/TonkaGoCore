@@ -1,131 +1,114 @@
-# Übersetzungen
+# Translations
 
-Texte in Seiten-, Layout-, E-Mail- und Brick-Templates können mit
-`html/template` übersetzt werden:
+Page, layout, e-mail and brick templates (`html/template`) can translate texts:
 
 ```html
-{{ .Doc.Translation.Translate "Keine Bilder gewählt." }}
-{{ .Doc.Translation.Translate "Warenkorb" "shop" }}
-{{ .Doc.Translation.Translate "Feldtitel" "studio" }}
+{{ .Doc.Translation.Translate "No images selected." }}
+{{ .Doc.Translation.Translate "Cart" "shop" }}
+{{ .Doc.Translation.Translate "Field title" "studio" }}
 ```
 
-Der optionale zweite Parameter ist der Bereich. `messages` ist die Vorgabe
-für die Website; `studio` enthält Studio-Texte, weitere klein geschriebene
-Bereiche können Bundles nutzen. Bereichsnamen dürfen Ziffern, Unterstriche
-und Punkte enthalten. Schlüssel sind groß-/kleinschreibungsabhängig.
+The optional second parameter is the domain. `messages` is the default for the
+website. `studio` contains the texts of the studio. Bundles can use further
+lowercase domains. Domain names may contain digits, underscores and dots. Keys
+are case-sensitive.
 
-Die Dokumentsprache und ihre konfigurierte Fallback-Kette bestimmen die
-Ausgabe (siehe unten). Fehlt der Schlüssel vollständig, wird der
-übergebene Text als Ausgabe verwendet. Das automatische Anlegen
-fehlender Schlüssel in der Default-Sprache passiert **nur in der
-angemeldeten Studio-Vorschau** — bei öffentlichen Aufrufen wird nichts
-geschrieben (sonst könnten Besucher über Schlüsseltexte unbegrenzt
-Zeilen erzeugen). Bestehende Übersetzungen werden dabei nicht
-überschrieben; Fehler beim Speichern brechen das Rendern ab. Pro Render
-werden höchstens 128 fehlende Schlüssel angelegt.
+The document language and its configured fallback chain decide the output (see
+below). When the key is missing completely, the given text is the output.
 
-Nur ausdrücklich an `Translate` übergebene Texte werden erfasst. Da diese
-auch beim öffentlichen Aufruf dauerhaft gespeichert werden, dürfen keine
-personenbezogenen Daten, Suchbegriffe oder sonstigen vom Besucher
-beeinflussten Werte als Schlüssel übergeben werden. Für dynamische Inhalte
-feste Schlüssel verwenden und die Inhalte getrennt ausgeben.
+Missing keys are created automatically in the default language when a
+**signed-in user opens the studio preview**. Public requests do not write
+anything, with one exception: texts in **embedded snippets** are also recorded
+on public requests. Existing translations are never overwritten. An error while
+saving stops the rendering. One render creates at most 128 missing keys.
 
-Unter **Übersetzungen** im Studio werden die Bereiche getrennt angezeigt;
-zusätzliche Bundle-Bereiche lassen sich auswählen. Ein CSV- oder
-XLIFF-Export umfasst den gewählten Bereich und trägt ihn in der Datei.
-Importe mit einem abweichenden Bereich werden abgewiesen. Ältere Dateien
-ohne Bereich werden in den ausgewählten Bereich importiert. Änderungen
-invalidieren den SSR-Cache.
+Only texts passed to `Translate` are recorded. They are stored permanently, so
+never pass personal data, search terms or other values a visitor can influence
+as a key. Use fixed keys for dynamic content and print the content separately.
 
-`.Doc.Translation.T "technischer.schluessel"` verwendet `messages` und
-erfasst keine fehlenden Schlüssel. Die früheren flachen Aufrufe `.Doc.T`
-und `.Doc.Translate` stehen nicht mehr zur Verfügung; bestehende Templates
-müssen auf den Namensraum umgestellt werden. Migration 0045 übernimmt bisher gemeinsam verwendete
-Übersetzungen in `messages` und kopiert sie für bestehende Studio-Labels
-auch nach `studio`. Danach sind beide Bereiche unabhängig.
+The studio shows the domains separately under **Translations**; you can select
+additional bundle domains there. A CSV or XLIFF export covers the selected
+domain and names it in the file. An import with a different domain is rejected.
+Older files without a domain are imported into the selected domain. Changes
+invalidate the SSR cache.
 
-## Studio-Oberfläche
+`.Doc.Translation.T "technical.key"` uses `messages` and does not record missing
+keys. The former flat calls `.Doc.T` and `.Doc.Translate` no longer exist;
+change existing templates to the namespace. Translations that were once shared
+between website and studio exist in `messages` and, for existing studio labels,
+also in `studio`. Both domains are independent of each other.
 
-Die Studio-Oberfläche verwendet saubere englische Schlüssel
-(dot-case-Identifier wie `common.cancel` oder `documents.publish`).
-Im Studio-Code dienen `t("key")` beziehungsweise `useT()`
-(`studio/src/studio/i18n`) mit Platzhaltern wie
-`t("objects.count", { count })`. Englisch ist die Fallback-Sprache:
-`studio/src/studio/i18n/catalog.ts` wird beim Build aus
-`translations/studio-en.csv` erzeugt (`bun scripts/build-catalog.mjs`)
-und enthält die englischen Texte. Fehlt ein Schlüssel überall, bleibt
-der Schlüssel selbst sichtbar.
+## Studio interface
 
-Die Texte der angemeldeten Benutzersprache kommen aus dem Bereich
-`studio` der Datenbank und liegen über dem englischen Fallback. Ein
-Sprachwechsel im Profil lädt die Texte neu. Die Studio-Sprachen sind
-unabhängig von den Seitensprachen; bereitgestellt sind Englisch,
-Deutsch, Französisch, Italienisch und Spanisch, weitere Sprachcodes
-werden bei Bedarf angelegt.
+The studio interface uses clean English keys (dot-case identifiers such as
+`common.cancel` or `documents.publish`). The studio code uses `t("key")` or
+`useT()` (`studio/src/studio/i18n`) with placeholders such as
+`t("objects.count", { count })`. English is the fallback language: the build
+generates `studio/src/studio/i18n/catalog.ts` with the English texts from
+`translations/studio-en.csv` (`bun scripts/build-catalog.mjs`). When a key is
+missing everywhere, the key itself stays visible.
 
-`bun scripts/extract-i18n.mjs > studio-keys.csv` (im Ordner `studio/`)
-listet alle verwendeten Schlüssel als CSV-Skelett; `bun run build`
-erzeugt den englischen Fallback neu.
+The texts in the language of the signed-in user come from the `studio` domain of
+the database and take precedence over the English fallback. Changing the
+language in the profile reloads the texts. The studio languages are independent
+of the page languages. English, German, French, Italian and Spanish are
+included; further language codes are created when needed.
 
-## Seiten-Sprachen und Fallback-Ketten
+`bun scripts/extract-i18n.mjs > studio-keys.csv` (in the `studio/` folder) lists
+all used keys as a CSV skeleton. `bun run build` generates the English fallback
+again.
 
-Es gibt zwei getrennte Sprachbegriffe:
+## Page languages and fallback chains
 
-- **Seiten-Sprachen** (Verwaltung → Sprachen; in den
-  Systemeinstellungen unter Lokalisierung dieselben Datensätze):
-  die Sprachen der Website (Codes wie `de`, `en`, `fr`, `de_CH`). Jede
-  Sprache hat Name, Aktiv-Flag, Default-Flag, Pflicht-Flag und eine
-  **geordnete Fallback-Kette** (z. B. `fr → de → en`). Der Code ist
-  nach dem Anlegen fest (Identität für Seiten, lokalisierte Felder und
-  Übersetzungszeilen) — änderbar sind Name, Aktiv/Default/Pflicht und
-  die Kette.
-- **Studio-Sprache**: die Oberflächensprache des angemeldeten Users
-  (Profil-Einstellung; fest die fünf Studio-Sprachen aus den
-  Katalogen) — unabhängig von den konfigurierten Seiten-Sprachen.
+There are two separate kinds of languages:
 
-Beim Rendern gilt für `Translate`/`T` und lokalisierte Objektfelder
-die Kette: **Sprache der Seite → ihre konfigurierten Fallbacks →
-Default-Sprache** (dedupliziert, Texte werden pro Request einmal
-vorgeladen). Fehlt ein Text in der ganzen Kette, greift der
-übergebene Schlüsseltext als Ausgabe.
+- **Page languages** (studio: **Localization → Languages**; the system settings
+  show the same records under **Localization & internationalization**): the
+  languages of the website (codes such as `de`, `en`, `fr`, `de_CH`). Each
+  language has a name, an active flag, a default flag, a mandatory flag and an
+  **ordered fallback chain** (e.g. `fr → de → en`). The code is fixed after
+  creation, because pages, localized fields and translation rows refer to it.
+  You can change the name, the flags and the chain.
+- **Studio language**: the interface language of the signed-in user (profile
+  setting, one of the five studio languages from the catalogs). It is
+  independent of the configured page languages.
 
-Neue Dokumente erben die Sprache automatisch: explizit gewählte
-Sprache gewinnt, sonst die des Eltern-Dokuments, sonst die
-Default-Sprache der Site. Es gibt dafür keine globale
-System-Auswahl — die Studio-Sprache bleibt eine reine
-Profil-Einstellung pro User.
+When rendering, `Translate`/`T` and localized object fields use this chain:
+**language of the page → its configured fallbacks → default language**
+(duplicates removed, texts are loaded once per request). When a text is missing
+in the whole chain, the given key text is the output of `Translate`.
 
-## Kataloge
+New documents inherit their language automatically: an explicitly chosen
+language wins, then the language of the parent document, then the default
+language of the site. There is no global system setting for this. The studio
+language remains a profile setting of each user.
 
-Mitgelieferte Kataloge installiert das Kommando
-`tonkago translations install` (fehlende Schlüssel, mit `--overwrite`
-werden bestehende Texte ersetzt); der Serve-Prozess liest Kataloge beim
-Start nicht mehr:
+## Catalogs
 
-- **Core:** `translations/studio-<sprache>.csv` für die fünf
-  CMS-Sprachen (embedded, wie MigrationsFS).
-- **Bricks:** Die Manifesttexte (Brick, Felder, Einstellungen, Optionen)
-  erhalten stabile Schlüssel wie `brick.<key>.label`,
-  `brick.<key>.fields.<feld>.label` und
-  `brick.<key>.settings.<feld>.options.<wert>.label` (Werte sind
-  URL-codiert). Ausgangssprache ist Englisch; ohne Übersetzung zeigt das
-  Studio den Manifesttext.
-- **Bundles:** Kompilierte Bundles können das Interface
-  `bundle.TranslationProvider` implementieren und eigene Kataloge
-  bereitstellen.
+The command `tonkago translations install` installs the shipped catalogs. The
+server process does not install catalogs at startup. There are three sources:
 
-Installation und Aktualisierung laufen über zwei Wege:
+- **Core:** `translations/studio-<language>.csv` for the five CMS languages
+  (embedded in the binary, like `MigrationsFS`).
+- **Bricks:** the texts of the manifests (brick, fields, settings, options) get
+  stable keys such as `brick.<key>.label`, `brick.<key>.fields.<field>.label`
+  and `brick.<key>.settings.<field>.options.<value>.label` (values are URL
+  encoded). The source language is English. Without a translation the studio
+  shows the manifest text.
+- **Bundles:** compiled bundles can implement the interface
+  `bundle.TranslationProvider` and provide their own catalogs.
 
-- **Kommandozeile:** `tonkago translations install` ergänzt fehlende
-  Schlüssel; `tonkago translations install --overwrite` ersetzt
-  bestehende Katalogtexte durch die mitgelieferten Werte.
-- **Studio:** Unter **Übersetzungen** im Bereich `studio` ersetzt die
-  Schaltfläche „Kataloge aktualisieren“ bestehende Katalogtexte durch
-  die mitgelieferten Werte (Bestätigungsdialog, `settings.manage`);
-  eigene Schlüssel bleiben unberührt. Ohne Überschreiben werden nur
-  fehlende Schlüssel ergänzt.
+You can install and update them in two ways:
 
-Katalogschlüssel können übersetzt, aber nicht gelöscht werden; für
-leere Zellen zeigt das Studio den mitgelieferten Katalogtext als
-Rückfall an. Katalogzeilen für nicht konfigurierte Seitensprachen
-werden übersprungen.
+- **Command line:** `tonkago translations install` adds missing keys;
+  `tonkago translations install --overwrite` replaces existing catalog texts
+  with the shipped values.
+- **Studio:** under **Translations**, domain `studio`, the button **Update
+  catalogs** replaces existing catalog texts with the shipped values (with a
+  confirmation dialog, right `settings.manage`). Your own keys stay untouched.
+  Over the API, `POST /admin/api/v1/translations/catalogs` without
+  `?overwrite=true` only adds missing keys.
+
+Catalog keys can be translated but not deleted. For empty cells the studio shows
+the shipped catalog text as a fallback. Catalog rows for page languages that are
+not configured are skipped.

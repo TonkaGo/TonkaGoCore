@@ -1,102 +1,102 @@
-# Assets: Dateien, Bilder, Videos
+# Assets: files, images, videos
 
-Alle hochgeladenen Dateien liegen im Bereich **Assets**. Das Original bleibt
-immer erhalten, Vorschaubilder werden daraus berechnet.
+All uploaded files are kept in the **Assets** area. The original always stays as
+it is, preview images are calculated from it.
 
-## Hochladen
+## Upload
 
-Dateien in den Baum oder die Übersicht ziehen. Grosse Dateien gehen in Teilen
-über die Leitung, bis 10 GB. Nötig sind das Recht **Assets hochladen** und
-**Erstellen** im Zielordner.
+Drag files into the tree or the overview. Large files are sent in parts, up to
+10 GB. You need the right **Assets hochladen** (upload assets, `assets.upload`)
+and **Create** in the target folder.
 
-Jeder Upload wird geprüft, egal woher er kommt:
+Every upload is checked, no matter where it comes from:
 
-| Prüfung | Ergebnis |
+| Check | Result |
 |---|---|
-| Programme (Windows, Linux, macOS), Skripte | abgelehnt |
-| HTML, PHP und Dateien mit eingebettetem Script | abgelehnt |
-| ZIP, JAR, APK | abgelehnt |
-| Word, Excel, PowerPoint (`.docx`, `.xlsx`, `.pptx`) | derzeit ebenfalls abgelehnt; als PDF hochladen |
-| SVG | wird bereinigt, bei unsicherem Inhalt abgelehnt |
+| Programs (Windows, Linux, macOS), scripts | rejected |
+| HTML, PHP and files with an embedded script | rejected |
+| ZIP, JAR, APK | rejected |
+| Word, Excel, PowerPoint (`.docx`, `.xlsx`, `.pptx`) | currently rejected as well; upload them as PDF |
+| SVG | is sanitized, rejected if the content is unsafe |
 
-Einen **Virenscanner enthält TonkaGo nicht**. Wer Dateien von Fremden annimmt,
-sollte einen vorschalten.
+TonkaGo **does not include a virus scanner**. If you accept files from strangers,
+put one in front of it.
 
-## Wer eine Datei abrufen kann
+## Who can open a file
 
-Eine hochgeladene Datei ist zunächst nur im Studio sichtbar. Öffentlich wird sie,
-sobald eine **veröffentlichte Seite** sie verwendet: in einem Bild-, Galerie- oder
-Videofeld, in einem [Brick](bricks.md) mit dem Feld `asset_id` oder `asset_ids`,
-als Link im Text oder als Vorschaubild für soziale Medien.
+At first, an uploaded file is only visible in the studio. It becomes public as
+soon as a **published page** uses it: in an image, gallery or video field, in a
+[brick](bricks.md) with the field `asset_id` or `asset_ids`, as a link in the
+text, or as the preview image for social media.
 
-### Dateien von Datenobjekten
+### Files of data objects
 
-Dateien eines Produkts oder einer News werden **nicht** automatisch öffentlich,
-auch wenn das Objekt veröffentlicht ist. Abrufbar ist nur, was eine Seite
-wirklich ausgibt. TonkaGo hängt an diese Adressen eine Signatur an:
+Files of a product or a news entry do **not** become public automatically, even
+if the object is published. Only what a page really outputs can be opened.
+TonkaGo adds a signature to these addresses:
 
 ```html
 {{ .Doc.Asset.Image .Data.image "card" }}            <!-- /thumb/card/26?s=… -->
-<a href="{{ .Doc.Asset.URL .Data.manual }}">Anleitung</a>   <!-- /asset/31?s=… -->
+<a href="{{ .Doc.Asset.URL .Data.manual }}">Manual</a>   <!-- /asset/31?s=… -->
 ```
 
-Im [Controller](controllers.md#dateien-von-objekten) geht es mit `c.AssetURL(…)`
-und `c.ThumbnailURL(…)`.
+In a [controller](controllers.md#files-of-objects), use `c.AssetURL(…)` and
+`c.ThumbnailURL(…)`.
 
-| Aufruf | Ergebnis |
+| Call | Result |
 |---|---|
-| Link aus der Seite | Datei wird ausgeliefert |
-| `/asset/27` geraten, ohne Signatur | 404 |
-| Signatur des Vorschaubilds für das Original oder eine andere Grösse | 404 |
-| Link aus der Seite, aber kein veröffentlichtes Objekt nutzt die Datei noch | 404 |
+| Link from the page | the file is delivered |
+| `/asset/27` guessed, without a signature | 404 |
+| Signature of the preview image used for the original or another size | 404 |
+| Link from the page, but no published object uses the file any more | 404 |
 
-Beispiel: Ein Produkt hat ein Bild und eine interne Kalkulation. Das Template
-zeigt nur das Bild, also bleibt die Kalkulation gesperrt, auch wenn der
-Controller sie liest.
+Example: a product has an image and an internal calculation. The template only
+shows the image, so the calculation stays locked, even if the controller reads
+it.
 
-Was du wissen solltest:
+What you should know:
 
-- Adressen immer von TonkaGo erzeugen lassen. Ein von Hand geschriebenes
-  `/asset/26` funktioniert bei Objektdateien nicht.
-- Ein signierter Link lässt sich weitergeben und läuft nicht ab. Dateien für
-  einzelne Personen darf der Controller erst nach einer Login-Prüfung ausgeben.
-- Ein neues `TONKAGO_SESSION_SECRET` macht alte Links ungültig. Statisch
-  erzeugte Seiten danach neu erzeugen.
-- Nutzt auch eine veröffentlichte Seite die Datei direkt, ist sie wie oben
-  beschrieben ohne Signatur öffentlich.
+- Always let TonkaGo create the addresses. A hand-written `/asset/26` does not
+  work for object files.
+- A signed link can be passed on and does not expire. The controller may only
+  output files for individual people after it has checked the login.
+- A new `TONKAGO_SESSION_SECRET` makes old links invalid. Regenerate statically
+  generated pages afterwards.
+- If a published page also uses the file directly, the file is public without a
+  signature, as described above.
 
-## Bilder bearbeiten
+## Edit images
 
-**Bearbeiten** öffnet den Bildeditor: zuschneiden, drehen, spiegeln, skalieren
-und Fokuspunkt setzen. Das Ergebnis ist eine neue Version. Der **Fokuspunkt**
-bleibt beim Zuschneiden immer im Bild. Mit dem
-[KI-Bundle](https://github.com/TonkaGo/TonkaGoAI) kommt die Bearbeitung per Text
-dazu.
+**Edit** opens the image editor: crop, rotate, mirror, scale and set the focus
+point. The result is a new version. The **focus point** always stays in the
+image when it is cropped. The [AI bundle](https://github.com/TonkaGo/TonkaGoAI)
+adds editing by text.
 
 ## Thumbnails
 
-Unter **Verwaltung → Medien** legst du benannte Grössen an, zum Beispiel `card`
-und `content`. Templates nennen nur den Namen:
+Under **Administration → Media** you create named sizes, for example `card` and
+`content`. Templates only mention the name:
 
 ```html
 {{ .Doc.Asset.Image 42 "card" }}
-{{ .Doc.Asset.Image .Data.image "card" (dict "class" "rounded" "alt" "Titel") }}
+{{ .Doc.Asset.Image .Data.image "card" (dict "class" "rounded" "alt" "Title") }}
 {{ .Doc.Editable.Image "hero" (dict "thumbnail" "content") }}
 ```
 
-Ausgegeben wird ein fertiges Bild für normale und scharfe Displays, mit Varianten
-pro Bildschirmgrösse als `<picture>`. Ändert sich die Konfiguration, werden die Bilder neu berechnet.
+The output is a complete image for normal and high-density displays, with
+variants per screen size as `<picture>`. When the configuration changes, the
+images are calculated again.
 
-| Einstellung | Werte |
+| Setting | Values |
 |---|---|
-| Modus | `focus` zuschneiden um den Fokuspunkt, `fit` einpassen, `stretch` strecken |
-| Format | `auto` (WebP, sonst JPEG), `jpeg`, `png`, `webp`, `avif`, `gif`, `tiff`, `original` |
-| Qualität | Kompression |
-| Hohe Auflösung | Faktor für scharfe Displays |
-| Varianten | eigene Grösse pro Media Query, zum Beispiel `(max-width: 600px)` |
-| Schritte | `cover`, `contain`, `resize`, `crop`, `scale_width`, `scale_height`, `trim`, `grayscale`, `sepia`, `sharpen` |
+| Mode | `focus` crop around the focus point, `fit` scale to fit, `stretch` stretch |
+| Format | `auto` (WebP, otherwise JPEG), `jpeg`, `png`, `webp`, `avif`, `gif`, `tiff`, `original` |
+| Quality | compression |
+| High resolution | factor for high-density displays |
+| Variants | own size per media query, for example `(max-width: 600px)` |
+| Steps | `cover`, `contain`, `resize`, `crop`, `scale_width`, `scale_height`, `trim`, `grayscale`, `sepia`, `sharpen` |
 
-Nur die Adresse statt des ganzen Bildes, zum Beispiel für einen Hintergrund:
+Only the address instead of the whole image, for example for a background:
 
 ```html
 {{ $t := .Doc.Asset.Thumbnail 42 "card" }}
@@ -105,17 +105,17 @@ Nur die Adresse statt des ganzen Bildes, zum Beispiel für einen Hintergrund:
 
 ## Videos
 
-Eigene Konfigurationen erzeugen Videos in mehreren Grössen (MP4, WebM) und ein
-Standbild:
+Separate configurations create videos in several sizes (MP4, WebM) and a still
+image:
 
 ```html
 {{ $v := .Doc.Asset.VideoThumbnail 43 "content" }}
 ```
 
-Das braucht `ffmpeg` und `ffprobe`, im offiziellen Image sind beide enthalten.
-Berechnet wird im Hintergrund, vergrössert wird nie.
+This needs `ffmpeg` and `ffprobe`; the official image contains both. The work is
+done in the background, and videos are never enlarged.
 
-## Ordner ausgeben
+## Output a folder
 
 ```html
 {{ range .Doc.Asset.Children 12 "image" }}
@@ -123,27 +123,27 @@ Berechnet wird im Hintergrund, vergrössert wird nie.
 {{ end }}
 ```
 
-`12` ist die ID des Ordners. `Children` liefert die direkten Einträge,
-`Descendants` auch die Unterordner, aber nur Dateien, die schon öffentlich sind.
+`12` is the ID of the folder. `Children` returns the direct entries,
+`Descendants` also the subfolders, but only files that are already public.
 
-## Metadaten, Ersetzen, Verwendung
+## Metadata, replacing, usage
 
-- **Metadaten:** Titel, Alt-Text, Copyright und eigene Felder. EXIF-Daten zeigt
-  das Studio an.
-- **Ersetzen:** neue Datei, gleiche Verknüpfungen. Alle Seiten zeigen danach das
-  neue Bild.
-- **Abhängigkeiten:** zeigt, wo eine Datei verwendet wird, bevor du sie löschst.
-- **Herunterladen:** einzeln oder als ZIP.
+- **Metadata:** title, alt text, copyright and custom fields. The studio shows
+  EXIF data.
+- **Replace** (**Upload new version**): new file, same links. All pages show the
+  new image afterwards.
+- **Dependencies:** shows where a file is used before you delete it.
+- **Download:** single files or several as ZIP.
 
-## Aufräumen
+## Clean up
 
 ```bash
-tonkago assets cleanup-orphans           # zeigt Dateien ohne Eintrag
-tonkago assets cleanup-orphans --apply   # löscht sie
+tonkago assets cleanup-orphans           # lists files without an entry
+tonkago assets cleanup-orphans --apply   # deletes them
 ```
 
-## Für Bundles
+## For bundles
 
-`bundle.ImageAssetHost` bearbeitet Bilder, `bundle.ImageImportHost` und
-`bundle.VideoImportHost` importieren Medien mit Copyright, siehe
-[bundles.md](bundles.md#bilder-importieren-bundleimageimporthost).
+`bundle.ImageAssetHost` edits images, `bundle.ImageImportHost` and
+`bundle.VideoImportHost` import media with copyright, see
+[bundles.md](bundles.md#importing-images-bundleimageimporthost).

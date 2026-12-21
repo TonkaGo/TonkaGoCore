@@ -1,94 +1,95 @@
-# Dokumente: Seiten, Versionen, Workflows
+# Documents: pages, versions, workflows
 
-Dokumente sind alles, was im Seitenbaum liegt.
+Documents are everything in the page tree.
 
-| Typ | Zweck |
+| Type | Purpose |
 |---|---|
-| `document` | Seite der Website |
-| `snippet` | wiederverwendbarer Inhalt, zum Beispiel ein Footer |
-| `email` | E-Mail-Vorlage, siehe [emails.md](emails.md) |
-| `link` | Navigationspunkt auf eine Seite, Datei oder URL |
-| `folder` | Ordner ohne eigene Seite |
+| `document` | page of the website |
+| `snippet` | reusable content, for example a footer |
+| `email` | e-mail template, see [emails.md](emails.md) |
+| `link` | navigation item that points to a page, file or URL |
+| `folder` | folder without a page of its own |
 
-## Einstellungen einer Seite
+## Settings of a page
 
-| Einstellung | Wirkung |
+| Setting | Effect |
 |---|---|
-| Vorlage | Template aus `templates/site/documents/` |
-| Controller | Go-Logik der Seite, siehe [controllers.md](controllers.md) |
-| Sprache | Sprache der Seite; Übersetzungen werden verknüpft |
-| Titel, Beschreibung, Canonical, Robots | Angaben für Suchmaschinen, ausgegeben von `{{ .Doc.SeoHead }}` |
-| Navigationsname, -titel, ausblenden | Darstellung in `.Navigation` |
-| Statische Seite | fertiges HTML ausliefern, mit Lebensdauer in Minuten |
-| Eigenschaften | freie Werte, vererbbar an Unterseiten: `{{ .Doc.Property "theme" }}` |
+| Template | template from `templates/site/documents/` |
+| Controller | Go logic of the page, see [controllers.md](controllers.md) |
+| Language | language of the page; translations are linked |
+| SEO title, SEO description, Canonical, Robots | data for search engines, printed by `{{ .Doc.SeoHead }}` |
+| Navigation name, Navigation title, Hide in navigation | how the page appears in `.Navigation` |
+| Static page generator | serve finished HTML, with a lifetime in minutes |
+| Properties | free values that subpages can inherit: `{{ .Doc.Property "theme" }}` |
 
-Navigation im Layout:
+Navigation in the layout:
 
 ```html
 <nav>
   {{ range .Navigation }}
-    <a href="{{ .Path }}">{{ .Label }}</a>
-    {{ range .Children }}<a href="{{ .Path }}">{{ .Label }}</a>{{ end }}
+    <a href="{{ .URL }}">{{ .Label }}</a>
+    {{ range .Children }}<a href="{{ .URL }}">{{ .Label }}</a>{{ end }}
   {{ end }}
 </nav>
 ```
 
-## Entwurf, Version, veröffentlicht
+`.Active` marks the open page and the pages above it. A folder has an empty `.URL`.
 
-| Stand | Entsteht durch | Sichtbar für |
+## Draft, version, published
+
+| State | Created by | Visible to |
 |---|---|---|
-| privater Entwurf | automatisches Speichern, KI-Assistent | nur dich |
-| Version | **Entwurf speichern** | alle mit Leserecht |
-| veröffentlicht | **Speichern & Veröffentlichen** | Besucher |
+| private draft | automatic saving, AI assistant | only you |
+| version | **Save draft** | everyone with the view right |
+| published | **Save & Publish** | visitors |
 
-Der private Entwurf ist keine Version. Weicht er beim nächsten Öffnen von der
-Seite ab, fragt das Studio, ob du weitermachen oder ihn verwerfen willst.
+The private draft is not a version. If it differs from the page the next time you
+open it, the studio asks whether you want to continue with it or discard it.
 
-### Versionen
+### Versions
 
-Jede Version lässt sich ansehen, wiederherstellen, direkt veröffentlichen und
-löschen. Nicht löschbar sind die neueste, die zuletzt veröffentlichte,
-angeheftete und eingeplante Versionen.
+You can view, restore, directly publish and delete every version. The newest
+version, the last published version, pinned versions and scheduled versions cannot
+be deleted.
 
-Ein stündlicher Job räumt auf. Standard: die neuesten 10 Versionen bleiben
-immer, ältere werden nach 30 Tagen gelöscht. Einstellbar unter
-**Systemeinstellungen → Versionen** oder per
-[Umgebungsvariable](deployment.md#configuration), getrennt für Dokumente, Assets
-und Objekte.
+An hourly job cleans up. By default the newest 10 versions always stay, and older
+ones are deleted after 30 days. You change this under **System settings → Versions**
+or with an [environment variable](deployment.md#configuration), separately for
+documents, assets and objects.
 
-### Zeitplan
+### Schedule
 
-Unter **Zeitplan** lässt sich ein Element zu einem Zeitpunkt (UTC)
-veröffentlichen oder zurückziehen. Der Job prüft alle 30 Sekunden.
+Under **Schedule** you can plan an action for an element at a point in time (UTC):
+publish, end the publication, publish a certain version, or delete. The job checks
+every 30 seconds.
 
-### Bearbeitungssperre
+### Edit lock
 
-Wer ein Element bearbeitet, sperrt es für 10 Minuten; die Sperre verlängert sich
-während der Arbeit. Andere sehen, wer daran arbeitet, und können übernehmen.
+Whoever edits an element locks it for 10 minutes. The lock is extended while you
+work. Others see who is working on it and can take over the lock.
 
-### Papierkorb
+### Recycle bin
 
-Gelöschte Elemente bleiben 30 Tage im Papierkorb und lassen sich
-wiederherstellen. Frist und automatisches Leeren stehen in den
-Systemeinstellungen.
+Deleted elements stay in the recycle bin for 30 days and can be restored. The
+period and the automatic purge are in the system settings.
 
 ## Workflows
 
-Ein Workflow gibt einem Element einen Status, zum Beispiel für eine Freigabe. Er
-steht in `config/workflows.json` im Datenverzeichnis (anderer Ort:
+A workflow gives an element a state, for example for an approval. It is defined in
+`config/workflows.json` in the data directory (another location:
 `TONKAGO_WORKFLOWS_FILE`):
 
 ```json
 {
   "workflows": {
     "review": {
-      "label": "Freigabe",
+      "label": "Approval",
       "initial_place": "draft",
-      "places": { "draft": "In Arbeit", "review": "Zur Prüfung", "approved": "Freigegeben" },
+      "places": { "draft": "In progress", "review": "In review", "approved": "Approved" },
       "transitions": [
-        { "from": "draft", "to": "review", "label": "Zur Prüfung geben" },
-        { "from": "review", "to": "approved", "label": "Freigeben", "right": "publish" },
-        { "from": "review", "to": "draft", "label": "Zurück an Redaktion" }
+        { "from": "draft", "to": "review", "label": "Send to review" },
+        { "from": "review", "to": "approved", "label": "Approve", "right": "publish" },
+        { "from": "review", "to": "draft", "label": "Back to the editors" }
       ],
       "element_kinds": ["document", "object"]
     }
@@ -96,24 +97,23 @@ steht in `config/workflows.json` im Datenverzeichnis (anderer Ort:
 }
 ```
 
-`right` legt fest, welches Recht der Übergang braucht: `save` (Standard),
-`publish`, `rename` oder `delete`. Oben darf also nur freigeben, wer auch
-veröffentlichen darf. Ein unbekannter Wert verhindert den Start.
+`right` sets the right that the transition needs: `save` (default), `publish`,
+`rename` or `delete`. In the example, only users who may publish can approve. An
+unknown value prevents the start.
 
-Der Status dient der Abstimmung im Team. Er verhindert das Veröffentlichen
-nicht; das steuern die [Rechte](permissions.md).
+The state helps the team to coordinate. It does not prevent publishing; the
+[rights](permissions.md) control that.
 
-## Mehrere Websites
+## Multiple websites
 
-Eine Installation bedient mehrere Websites mit eigenen Domains, Sprachen,
-Absendern und Vorlagen.
+One installation serves several websites with their own domains, languages, senders
+and templates.
 
-1. Im Dokumentenbaum eine Startseite für die neue Website anlegen.
-2. Im Kontextmenü die Seite als Website einrichten: Schlüssel, Domains,
-   Hauptdomain.
-3. Abweichende Vorlagen unter `templates/sites/<schlüssel>/` ablegen, mit
-   denselben Pfaden wie im Standard-Theme. Fehlt eine Datei, gilt der Standard.
+1. Create a home page for the new website in the document tree.
+2. Set the page up as a website in the context menu (**Convert to home page**): key,
+   domains, main domain.
+3. Put templates that differ under `templates/sites/<key>/`, with the same paths as
+   in the default theme. If a file is missing, the default applies.
 
-Controller für eine einzelne Website registriert
-`tonkago.WithSiteActions("<schlüssel>", …)`. Details:
-[deployment.md](deployment.md#multisite-themes).
+`tonkago.WithSiteActions("<key>", …)` registers controllers for a single website.
+Details: [deployment.md](deployment.md#multisite-themes).

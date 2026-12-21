@@ -1,43 +1,43 @@
-# Erste Schritte: vom leeren Projekt zur News-Seite
+# Getting started: from an empty project to a news page
 
-Diese Anleitung baut in sechs Schritten einen kleinen News-Bereich. Danach
-kennst du die vier Bausteine von TonkaGo: **Template**, **Brick**, **Klasse**
-und **Route**.
+This guide builds a small news section in six steps. Afterwards you know the
+four building blocks of TonkaGo: **template**, **brick**, **class** and
+**route**.
 
-| Baustein | Wofür | Liegt in |
+| Building block | Purpose | Location |
 |---|---|---|
-| Template | Aufbau einer Seite | `templates/site/documents/*.html` |
-| Brick | Inhaltsblock, den Redakteure einfügen | `bricks/<key>/` |
-| Klasse | Felder für wiederkehrende Daten (News, Produkte) | Studio, Datenbank |
-| Route | Adresse für viele gleich aufgebaute Seiten | Studio, Datenbank |
+| Template | structure of a page | `templates/site/documents/*.html` |
+| Brick | content block that editors insert | `bricks/<key>/` |
+| Class | fields for recurring data (news, products) | studio, database |
+| Route | address for many pages with the same structure | studio, database |
 
-Voraussetzung ist ein laufendes Projekt aus dem
-[Skeleton](https://github.com/TonkaGo/skeleton) mit einem Admin-Benutzer.
+You need a running project from the
+[skeleton](https://github.com/TonkaGo/skeleton) with an admin user.
 
-## 1. Seite mit eigenem Template
+## 1. A page with its own template
 
 `templates/site/documents/news.html`:
 
 ```html
 {{ define "content" }}
-<h1>{{ .Doc.Editable.Input "headline" (dict "placeholder" "Überschrift") }}</h1>
+<h1>{{ .Doc.Editable.Input "headline" (dict "placeholder" "Headline") }}</h1>
 {{ .Doc.Editable.Area "content" }}
 {{ end }}
 ```
 
-- `Input` ist ein Textfeld, das Redakteure direkt in der Vorschau ausfüllen.
-- `Area` ist ein Bereich für Bricks.
-- Das Layout drumherum kommt aus `templates/site/layout.html`.
+- `Input` is a text field that editors fill in directly in the preview.
+- `Area` is a section for bricks.
+- The layout around it comes from `templates/site/layout.html`.
 
-Die App neu starten (oder im Studio den Cache leeren). Dann im Studio unter
-**Dokumente** die Seite `news` anlegen und rechts unter
-**Inhaltseinstellungen** die Vorlage `news` wählen.
+Restart the app (or clear the cache in the studio). Then create the page `news`
+in the studio under **Documents** and choose the template `news` on the right
+under **Content settings**.
 
-Alle Feldarten: [editables.md](editables.md).
+All field types: [editables.md](editables.md).
 
-## 2. Eigener Brick
+## 2. Your own brick
 
-Ein Hinweis-Block mit Titel, Text und Farbe. `bricks/notice/brick.json`:
+A note block with title, text and color. `bricks/notice/brick.json`:
 
 ```json
 {
@@ -79,29 +79,30 @@ Ein Hinweis-Block mit Titel, Text und Farbe. `bricks/notice/brick.json`:
 .notice--warning { border-color: #d97706; }
 ```
 
-Nach **Cache leeren** steht „Hinweis“ in der Block-Auswahl. Das CSS lädt nur auf
-Seiten, die den Brick verwenden. Mehr: [bricks.md](bricks.md).
+After **Clear cache**, "Notice" appears in the block selection. The CSS only
+loads on pages that use the brick. More: [bricks.md](bricks.md).
 
-## 3. Klasse für die Daten
+## 3. A class for the data
 
-Im Studio unter **Verwaltung → Struktur → Klassen** die Klasse `News` anlegen:
+In the studio, create the class `News` under **Administration → Structure →
+Classes**:
 
-| Feld | Typ | |
+| Field | Type | |
 |---|---|---|
-| `title` | Einzeilige Eingabe | Pflicht |
-| `date` | Datum | |
-| `teaser` | Mehrzeiliger Text | |
-| `text` | WYSIWYG-Editor | |
-| `image` | Asset (einzeln) | nur Bilder |
+| `title` | Single-line input | required |
+| `date` | Date | |
+| `teaser` | Multi-line text | |
+| `text` | WYSIWYG editor | |
+| `image` | Asset (single) | images only |
 
-Dann unter **Objekte** zwei, drei Einträge erfassen und **veröffentlichen**. Nur
-veröffentlichte Objekte erscheinen auf der Website.
+Then add two or three entries under **Objects** and **publish** them. Only
+published objects appear on the website.
 
-Alle Feldtypen: [data-objects.md](data-objects.md).
+All field types: [data-objects.md](data-objects.md).
 
-## 4. Liste auf der Seite
+## 4. A list on the page
 
-In `news.html` vor `{{ end }}` ergänzen:
+Add this to `news.html` before `{{ end }}`:
 
 ```html
 {{ $news := .Doc.Object.List "news" (dict "per_page" 9 "order" "date desc") }}
@@ -112,21 +113,21 @@ In `news.html` vor `{{ end }}` ergänzen:
   <p>{{ .Data.teaser }}</p>
 </article>
 {{ else }}
-<p>Noch keine News.</p>
+<p>No news yet.</p>
 {{ end }}
 {{ $news.Pager.Render }}
 ```
 
-- `news` ist der **Schlüssel** der Klasse: ihr Name in Kleinbuchstaben.
-- `"order" "date desc"` zeigt die neueste News zuerst.
-- `$.Doc` statt `.Doc`: In der Schleife steht der Punkt für den Eintrag, `$`
-  für die Seite.
-- `card` ist eine Thumbnail-Konfiguration, siehe [assets.md](assets.md). Besucher
-  sehen das Bild nur, wenn auch eine veröffentlichte Seite es verwendet, siehe
-  [Wer eine Datei abrufen kann](assets.md#wer-eine-datei-abrufen-kann).
-- `Pager.Render` gibt die Seitenzahlen aus, sobald es mehr als eine Seite gibt.
+- `news` is the **key** of the class: its name in lower case.
+- `"order" "date desc"` shows the latest news first.
+- `$.Doc` instead of `.Doc`: inside the loop the dot stands for the entry, `$`
+  for the page.
+- `card` is a thumbnail configuration, see [assets.md](assets.md). Visitors see
+  the image because the page outputs it with a signed address, see
+  [Who can open a file](assets.md#who-can-open-a-file).
+- `Pager.Render` prints the page numbers as soon as there is more than one page.
 
-## 5. Detailseite über eine Route
+## 5. A detail page through a route
 
 `templates/site/documents/news-detail.html`:
 
@@ -140,46 +141,46 @@ In `news.html` vor `{{ end }}` ergänzen:
   {{ richtext .Data.text }}
 </article>
 {{ else }}
-<p>Diese News gibt es nicht mehr.</p>
+<p>This news entry no longer exists.</p>
 {{ end }}
 {{ end }}
 ```
 
-`richtext` ist eine eigene Template-Funktion. Templates geben Text aus
-Datenobjekten sicherheitshalber maskiert aus, `<p>` stünde also sichtbar auf der
-Seite. WYSIWYG-Felder bereinigt TonkaGo schon beim Speichern, darum darf ihr HTML
-unverändert auf die Seite. `helpers/richtext.go`:
+`richtext` is a template function of your own. Templates escape text from data
+objects for safety, so `<p>` would be visible on the page. TonkaGo already
+sanitizes WYSIWYG fields when they are saved, so their HTML may go onto the page
+unchanged. `helpers/richtext.go`:
 
 ```go
 package helpers
 
 import "html/template"
 
-// RichText gibt ein bereinigtes WYSIWYG-Feld eines Datenobjekts als HTML aus.
-// Nie für andere Felder oder Formulareingaben verwenden.
+// RichText outputs a sanitized WYSIWYG field of a data object as HTML.
+// Never use it for other fields or for form input.
 func RichText(value any) template.HTML {
 	text, _ := value.(string)
 	return template.HTML(text)
 }
 ```
 
-In `helpers/helpers.go` bei `Funcs()` eintragen: `"richtext": RichText,` und das
-Binary neu bauen.
+Add `"richtext": RichText,` to `Funcs()` in `helpers/helpers.go` and rebuild the
+binary.
 
-Im Studio unter **Verwaltung → Wartung → Routen** anlegen:
+In the studio, create this route under **Administration → Maintenance → Routes**:
 
-| Feld | Wert |
+| Field | Value |
 |---|---|
 | Name | `news_detail` |
-| URL-Muster | `/news/{id:[0-9]+}` |
-| Ziel | Controller / View |
-| View | `site/documents/news-detail.html` |
+| URL pattern | `/news/{id:[0-9]+}` |
+| Target | Controller / view (no document) |
+| View (template) | `site/documents/news-detail.html` |
 
-Ein Dokument pro News ist nicht nötig. Mehr: [routes.md](routes.md).
+You do not need one document per news entry. More: [routes.md](routes.md).
 
-## 6. Logik in Go
+## 6. Logic in Go
 
-Soll eine unbekannte News einen echten 404 liefern, kommt ein Controller dazu.
+If an unknown news entry should return a real 404, add a controller.
 `controllers/news.go`:
 
 ```go
@@ -189,7 +190,7 @@ import "github.com/tonkago/tonkago/site"
 
 type News struct{ site.Controller }
 
-// Detail: Schlüssel "news.detail".
+// Detail: key "news.detail".
 func (News) Detail(c *site.Context) error {
 	item, err := c.Objects.ByID(c, c.ParamInt("id"))
 	if err != nil || item == nil || item.ClassKey != "news" {
@@ -199,27 +200,27 @@ func (News) Detail(c *site.Context) error {
 }
 ```
 
-In `cmd/tonkago/main.go` registrieren und das Binary neu bauen:
+Register it in `cmd/tonkago/main.go` and rebuild the binary:
 
 ```go
 tonkago.WithActions(controllers.Default{}, controllers.Contact{}, controllers.News{}),
 ```
 
-In der Route jetzt den Controller `news.detail` wählen und im Template
-`{{ with .Controller.item }}` statt `ByID` verwenden.
+Now choose the controller `news.detail` in the route, and use
+`{{ with .Controller.item }}` instead of `ByID` in the template.
 
-## Was wirkt wann?
+## What takes effect when?
 
-| Änderung | Nötig |
+| Change | What you need to do |
 |---|---|
-| Inhalte, Klassen, Routen, Thumbnails im Studio | nichts, gilt sofort |
-| Templates, Bricks | Cache leeren im Studio oder App-Neustart |
-| Frontend (SASS, JS) | `bash scripts/build-layout.sh`, in Docker danach `docker compose cp var/static/. tonkago:/data/static/` |
-| Go-Code (Controller, Helper, Bundles) | Binary bzw. Image neu bauen |
-| Umgebungsvariablen | Container neu erstellen |
+| Content, classes, routes, thumbnails in the studio | nothing, takes effect at once |
+| Templates, bricks | clear the cache in the studio or restart the app |
+| Frontend (SASS, JS) | `bash scripts/build-layout.sh`, with Docker then `docker compose cp var/static/. tonkago:/data/static/` |
+| Go code (controllers, helpers, bundles) | rebuild the binary or the image |
+| Environment variables | recreate the container |
 
-Im Image des Skeletons sind Templates und Bricks eingebaut. Für die Entwicklung
-mountest du die Ordner, sonst wirkt eine Änderung erst nach einem neuen Build:
+The image of the skeleton contains the templates and bricks. For development,
+mount the folders, otherwise a change only takes effect after a new build:
 
 ```yaml
 # docker-compose.override.yml
@@ -230,8 +231,12 @@ services:
       - ./bricks:/app/bricks
 ```
 
-## Weiter
+Your `bricks` folder then takes the place of the
+[starter bricks](https://github.com/TonkaGo/TonkaGoBricks) in the image. Copy the
+ones you want to keep into it.
 
-- [Formulare](forms.md) mit Validierung, Bot-Schutz und E-Mail
-- [E-Mails](emails.md), [Übersetzungen](translations.md), [Rechte](permissions.md)
-- [Bundles](bundles.md) für wiederverwendbare Erweiterungen
+## Next
+
+- [Forms](forms.md) with validation, bot protection and e-mail
+- [E-mails](emails.md), [translations](translations.md), [rights](permissions.md)
+- [Bundles](bundles.md) for reusable extensions

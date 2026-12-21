@@ -1,154 +1,154 @@
-# Git-Workflow — TonkaGo
+# Git workflow
 
-Diese Datei beschreibt den verbindlichen Git-Workflow für Core, Studio
-und Skeleton. **Sie wird nach jeder Arbeitseinheit aktualisiert** — neue
-Workflows, neue Konventionen und entfernte Altlasten sofort nachziehen
-(siehe Arbeitsregel 11 in `AGENTS.md`).
+This file describes the binding Git workflow for core, studio and skeleton.
+**It is updated after every unit of work**: add new workflows and conventions
+and remove outdated ones right away (see working rule 11 in `AGENTS.md`).
 
-## Verzeichnis
+## Contents
 
-1. [Repositorien & Submodule](#1-repositorien--submodule)
+1. [Repositories and submodules](#1-repositories-and-submodules)
 2. [Branches](#2-branches)
-3. [Commit-Konventionen](#3-commit-konventionen)
-4. [Arbeitseinheit: der Standard-Loop](#4-arbeitseinheit-der-standard-loop)
-5. [Submodule: Studio & Bricks](#5-submodule-studio--bricks)
-6. [Skeleton (Kundenprojekt)](#6-skeleton-kundenprojekt)
-7. [Tests vor dem Commit](#7-tests-vor-dem-commit)
+3. [Commit conventions](#3-commit-conventions)
+4. [Unit of work: the standard loop](#4-unit-of-work-the-standard-loop)
+5. [Submodules: studio and bricks](#5-submodules-studio-and-bricks)
+6. [Skeleton (customer project)](#6-skeleton-customer-project)
+7. [Tests before the commit](#7-tests-before-the-commit)
 8. [Troubleshooting](#8-troubleshooting)
 
 ---
 
-## 1. Repositorien & Submodule
+## 1. Repositories and submodules
 
-| Repo | Pfad (lokal) | Remote | Zweck |
+| Repo | Path (local) | Remote | Purpose |
 |---|---|---|---|
-| **Core** | `/var/www/tonkago` | `github.com/TonkaGo/tonkago` | Go-Backend, Studio-Quellcode (als Submodule eingebettet), Migrationen, Bricks-Seeds, Doku |
-| **Studio** | `/var/www/tonkago/studio` | `github.com/TonkaGo/TonkaGoStudio` | React-SPA (eigene Repo-Historie, als Gitlink in den Core eingebettet) |
-| **Bricks** | `/var/www/tonkago/bricks` | `github.com/TonkaGo/TonkaGoBricks` | Mitgelieferte Brick-Seeds (Submodule) |
-| **Skeleton** | `/var/www/skeleton` | `github.com/TonkaGo/skeleton` | Kundenprojekt-Vorlage: eigenes Theme (`templates/site/`), `cmd`-Main, Demo-Setup — **getrennt vom Core** |
-| **Dev-Meta** | `/var/www/tonkago-dev` | `github.com/TonkaGo/TonkaGoDev` | Meta-Repo: pinnt Core/Studio/Skeleton/Bricks als Submodule (Übersicht/Demo an einem Ort, keine Duplikate) |
+| **Core** | `/var/www/tonkago` | `github.com/TonkaGo/TonkaGoCore` | Go backend, migrations, docs; embeds the studio and the starter bricks as submodules |
+| **Studio** | `/var/www/tonkago/studio` | `github.com/TonkaGo/TonkaGoStudio` | React SPA (its own repository history, embedded in the core as a gitlink) |
+| **Bricks** | `/var/www/tonkago/bricks` | `github.com/TonkaGo/TonkaGoBricks` | Starter bricks (submodule) |
+| **Skeleton** | `/var/www/skeleton` | `github.com/TonkaGo/skeleton` | Customer project template: its own theme (`templates/site/`), `cmd` main, controllers, install and update scripts. **Separate from the core** |
+| **Dev meta** | `/var/www/tonkago-dev` | `github.com/TonkaGo/TonkaGoDev` | Meta repository: pins core, studio, skeleton and bricks as submodules (overview in one place, no duplicates) |
 
-- Der Core bettet Studio und Bricks als **Submodule** ein: der Core-Commit
-  referenziert nur den Gitlink (`git add studio` nach einem Studio-Commit).
-- Das Skeleton ist ein **eigenständiges Repo** außerhalb des Cores; seine
-  Tests dürfen den Core über die `replace ../tonkago`-Direktive nutzen.
-- **Dev-Meta (`TonkaGoDev`)** pinnt nur die Gitlinks der Einzelrepos
-  (`git submodule update --remote` + Bump-Commit nach jedem Push in den
-  Einzelrepos). Die Quelle der Wahrheit bleiben die Einzelrepos selbst;
-  im Meta-Repo wird nie Code dupliziert (Arbeitsregel 15 in `AGENTS.md`).
+- The core embeds studio and bricks as **submodules**: the core commit only
+  references the gitlink (`git add studio` after a studio commit).
+- The skeleton is an **independent repository** outside the core. Its tests may
+  use the core through the `replace ../tonkago` directive in `go.mod`.
+- **Dev meta (`TonkaGoDev`)** only pins the gitlinks of the individual
+  repositories (`git submodule update --remote` plus a bump commit after every
+  push in one of them). The individual repositories remain the source of truth.
+  Code is never duplicated in the meta repository (working rule 15 in
+  `AGENTS.md`).
 
 ## 2. Branches
 
-- **`main`** — jederzeit auslieferbarer Stand. Direct pushes sind ok
-  (Solo-Projekt); jede Arbeitseinheit landet als eigener Commit auf `main`.
-- **Feature-Branches** optional für riskante Umbauten
-  (`git switch -c feat/<thema>`), Merge per Fast-Forward zurück auf `main`.
-- Ein unvollständiger Zwischenstand kann auf ausdrücklichen Wunsch auf einem
-  `snapshot/`-Branch lokal gesichert werden. Er ist nicht als auslieferbarer
-  `main`-Stand zu verstehen; ein Remote-Push ist ein separater Schritt.
-- **Kein Rebase von publizierten Historien**, kein Force-Push auf `main`.
-- Die Studio- und Bricks-Submodule haben eigene `main`-Branches und werden
-  **vor** dem Core-Commit gepusht/committet (siehe §5).
+- **`main`** can be shipped at any time. Direct pushes are fine (solo project);
+  every unit of work lands on `main` as its own commit.
+- **Feature branches** are optional for risky changes
+  (`git switch -c feat/<topic>`). Merge them back into `main` with a
+  fast-forward.
+- On explicit request, an incomplete intermediate state can be saved locally on
+  a `snapshot/` branch. It does not count as a shippable `main` state. Pushing
+  it to the remote is a separate step.
+- **No rebase of published history**, no force push to `main`.
+- The studio and bricks submodules have their own `main` branches. They are
+  committed and pushed **before** the core commit (see §5).
 
-## 3. Commit-Konventionen
+## 3. Commit conventions
 
-- **Englische Messages**, imperative Form, erste Zeile ≤ 72 Zeichen:
+- **English messages** in the imperative, first line ≤ 72 characters:
   ```
   Studio round 2: quick search endpoint, e2e script; docs status
   DB hardening: drop dead session table, role class whitelist, migration 0029
   ```
-- **Eine Arbeitseinheit = ein Commit** (vertikale Scheibe: Feature +
-  Tests + Doku-Update zusammen). Keine gemischten Commits („wip", „fixes").
-- Keine Geheimnisse (`.env.local`, Passwörter, Tokens) — `.gitignore`
-  deckt `.env.local` ab; `.env` nur mit Platzhalterwerten committen.
-- **Neutrale Autoren-Identity:** Commits erscheinen öffentlich — niemals
-  privaten Namen/Adressen verwenden. Pro Repo setzen (einmalig):
+- **One unit of work = one commit** (a vertical slice: feature, tests and doc
+  update together). No mixed commits ("wip", "fixes").
+- No secrets (`.env.local`, passwords, tokens). `.gitignore` excludes `.env`
+  and all `.env.*` files; only `.env.example` with placeholder values is
+  committed.
+- **Neutral author identity:** commits are public. Never use private names or
+  addresses. Set this once per repository:
   ```bash
   git config user.name "TonkaGo"
   git config user.email "dev@tonkago.dev"
   ```
 
-## 4. Arbeitseinheit: der Standard-Loop
+## 4. Unit of work: the standard loop
 
-1. **Stand prüfen:** `git status --short` in Core **und** `studio/` —
-   fremde/uncommittete Änderungen anderer Sessions zuerst klären.
-2. Implementieren (kleine vertikale Scheibe, siehe AGENTS-Arbeitsregeln).
-3. **DoD erfüllen:** `gofmt -l .` leer, `go vet ./...`,
-   `golangci-lint run`, Tests grün (`scripts/test.sh`, DB-Tests via
-   `scripts/test-db.sh`), Studio: `bun run typecheck && bun run build`.
-4. **Doku mitziehen:** `AGENTS.md` (Status) **und** `docs/git.md` (falls
-   der Workflow sich geändert hat) — Pflicht, nicht optional.
-5. **Commit-Reihenfolge bei Submodul-Änderungen:**
+1. **Check the state:** run `git status --short` in the core **and** in
+   `studio/`. Clarify foreign or uncommitted changes from other sessions first.
+2. Implement (a small vertical slice, see the working rules in `AGENTS.md`).
+3. **Meet the definition of done:** `gofmt -l .` prints nothing, `go vet ./...`,
+   `golangci-lint run`, tests pass (`scripts/test.sh`, database tests with
+   `scripts/test-db.sh`), studio: `bun run typecheck && bun run build`.
+4. **Update the docs:** `AGENTS.md` (status) **and** `docs/git.md` (if the
+   workflow changed). This is mandatory, not optional.
+5. **Commit order when submodules changed:**
    ```bash
-   cd studio && git add -A && git commit -m "..."   # 1. Submodule zuerst
-   cd .. && git add -A && git commit -m "..."       # 2. dann Core (Gitlink + Rest)
+   cd studio && git add -A && git commit -m "..."   # 1. submodule first
+   cd .. && git add -A && git commit -m "..."       # 2. then the core (gitlink + rest)
    ```
-6. **Sicherung in allen Repos (bis zum Beta-Ende verbindlich):** jede
-   Arbeitseinheit endet mit Commits **und Push** in allen berührten
-   Repos — Submodule zuerst (Studio, Bricks), danach Skeleton (falls
-   berührt) und Core (`main`/`master`); Zwischenstände auf
-   `snapshot/`-Branches werden mitgepusht. Damit ist der Stand über
-   einen Arbeitsplatzverlust hinaus gesichert.
+6. **Save in all repositories (mandatory until the end of the beta):** every
+   unit of work ends with commits **and a push** in all repositories it
+   touched. Submodules first (studio, bricks), then the skeleton (if touched)
+   and the core (`main`/`master`). Intermediate states on `snapshot/` branches
+   are pushed as well. This way the work survives the loss of a workstation.
 
-## 5. Submodule: Studio & Bricks
+## 5. Submodules: studio and bricks
 
-- Nach einem Studio-/Bricks-Commit zeigt der Core auf den **neuen
-  Gitlink**: `git status` zeigt `M studio` → im Core `git add studio`
-  + Commit (oder `git add -A` zieht den Pointer mit ein).
-- **Achtung:** ein Core-Commit ohne aktualisierten Studio-Pointer
-  deployed den alten Studio-Stand (das Image baut `studio/` aus dem
-  Arbeitsverzeichnis).
-- Submodule klonen/aktualisieren:
+- After a studio or bricks commit, the core work tree points to the **new
+  gitlink**: `git status` shows `M studio`. Run `git add studio` in the core
+  and commit (or let `git add -A` include the pointer).
+- **Caution:** the image builds `studio/` from the work tree. A core commit
+  without the updated studio pointer ships the old studio to everyone who
+  clones it, and to CI.
+- Clone or update the submodules:
   ```bash
   git submodule update --init --recursive
-  git submodule update --remote   # auf neuesten Submodule-Stand
+  git submodule update --remote   # to the latest submodule commit
   ```
-- Bricks sind **nie über den Core-Commit** zu ändern — sie sind
-  kundeneigen und werden per `TONKAGO_BRICKS_DIR`/Host-Mount geladen.
+- **Never change bricks through a core commit.** They belong to the customer
+  and are loaded through `TONKAGO_BRICKS_DIR` or the host mount.
 
-## 6. Skeleton (Kundenprojekt)
+## 6. Skeleton (customer project)
 
-- Liegt unter `/var/www/skeleton` (eigenes Repo, Branch `master`).
-- Theme, Demo-Seiten und Demo-Setup-Skript leben **ausschließlich hier** —
-  keine Theme-Dateien im Core.
-- Der Compose-Stack des Cores bindet das Skeleton-Theme optional ein:
+- Lives in `/var/www/skeleton` (its own repository, branch `master`).
+- The project theme, project controllers and the install and update scripts
+  live **only here**. Do not put project theme files into the core.
+- The compose stack of the core can mount the skeleton theme:
   ```bash
   # .env.local:
   TONKAGO_THEMES_HOST_DIR=../skeleton/templates
   TONKAGO_BRICKS_HOST_DIR=../tonkago/bricks
   ```
-- Die Demo-Seite ist per `skeleton/scripts/demo-setup.sh` reproduzierbar
-  anlegbar (verlangt laufenden Server + Zugangsdaten).
+- The skeleton contains no demo data. Its `scripts/` folder holds
+  `quickstart.sh` (first installation), `update.sh` and `build-layout.sh`.
 
-## 7. Tests vor dem Commit
+## 7. Tests before the commit
 
 ```bash
-# Core (ohne DB-Tests):
+# Core (without database tests):
 export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"
 cd /var/www/tonkago
-gofmt -l .          # muss leer sein
+gofmt -l .          # must print nothing
 go vet ./...
 golangci-lint run   # 0 issues
 ./scripts/test.sh   # gofmt + vet + tests
 
-# DB-Tests (Throwaway-Postgres via Docker):
+# Database tests (throwaway Postgres in Docker):
 ./scripts/test-db.sh
 
 # Studio:
 cd studio && bun run typecheck && bun run build
 
-# E2E gegen laufenden Server:
+# E2E against a running server:
 TONKAGO_BASE=http://127.0.0.1:8099 TONKAGO_USER=admin \
   TONKAGO_PASSWORD=... bash scripts/e2e-studio-check.sh
 ```
 
 ## 8. Troubleshooting
 
-| Problem | Ursache / Lösung |
+| Problem | Cause and solution |
 |---|---|
-| `Author identity unknown` beim Commit | WSL hat keine globale Git-Identity → `-c user.name=… -c user.email=…` pro Command setzen (siehe §3). |
-| Studio-Änderungen fehlen in der gebauten Instanz | Image neu bauen (`scripts/dev.sh up -d --build`) — `studio/dist` ist nicht Teil des Core-Repos; das Dockerfile baut das Studio selbst. |
-| `M studio` bleibt nach Commit stehen | Der Submodule-Pointer wurde im Core noch nicht committet → `git add studio && git commit`. |
-| Migrationszähler-Tests schlagen fehl | Neue Migration hinzugekommen → erwartete Zahl in `internal/store/migrator_test.go` und `migrator_legacy_test.go` erhöhen. |
-| Fremde/uncommittete Änderungen im Tree | Es kann eine parallele Session arbeiten: Änderungen **nicht** reverten oder übercommitten — Status klären, dann gemeinsam committen. |
-| Docker-Build schlägt mit TS-Fehler fehl | Der Build kompiliert den aktuellen Arbeitsstand — flüchtige Fehler einer laufenden anderen Session abwarten und erneut bauen. |
+| `Author identity unknown` on commit | WSL has no global Git identity. Pass `-c user.name=… -c user.email=…` per command or set it per repository (see §3). |
+| Studio changes are missing in the running instance | `scripts/dev.sh` without arguments mounts `studio/dist` from the host: run `cd studio && bun run build`. When the instance runs the built image, rebuild it (`scripts/dev.sh up -d --build`); the Dockerfile builds the studio itself. `studio/dist` is not part of the core repository. |
+| `M studio` stays after the commit | The submodule pointer is not committed in the core yet: `git add studio && git commit`. |
+| Foreign or uncommitted changes in the tree | A parallel session may be working. Do **not** revert or commit over the changes. Clarify the state first, then commit together. |
+| Docker build fails with a TypeScript error | The build compiles the current work tree. Wait for transient errors of another running session to disappear, then build again. |

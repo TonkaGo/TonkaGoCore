@@ -1,32 +1,40 @@
-# Tonka Icon System
+# Tonka icon system
 
-Das Tonka Icon System ist ein zentrales, erweiterbares Icon-Management für das TonkaGo CMS Studio.
+The Tonka icon system is the central, extensible icon management of the TonkaGo
+studio.
 
-## Übersicht
+## Overview
 
-Bedienicons verwenden die lokal ausgelieferte Material-Symbols-Schrift.
-React-Komponenten nutzen `Icon` mit dem Ligaturnamen; für die
-Dokumentvorschau stehen die Namen in `studio/src/studio/ui/tonka-icons.ts`.
-Projektinhalte und Werte wie Größenangaben bleiben davon unberührt.
+Interface icons use the Material Symbols Outlined font, which the studio ships
+itself (`studio/src/studio/ui/material-symbols-outlined.woff2`). React
+components use `Icon` with the ligature name. For the document preview, the
+names are registered in `studio/src/studio/ui/tonka-icons.ts`. Project content
+and values such as size specifications are not affected.
 
-## Aktuelle Icons
+## Registered icons
 
-| Name | Verwendung | Datei |
-|------|-----------|-------|
-| `pencil` | Link bearbeiten in Editables | IframeLayoutEditor.tsx |
-| `folder-open` | Internes Ziel öffnen in Link-Editables | IframeLayoutEditor.tsx |
+The registry maps a Tonka name to a ligature. Two examples from the link
+editable in the document editor:
 
-## Verwendung
+| Name | Use | File |
+|------|-----|------|
+| `pencil` | edit the link in the editable | `IframeLayoutEditor.tsx` |
+| `folder-open` | open the internal target of the link | `IframeLayoutEditor.tsx` |
 
-### In iframe-Editoren (direktes DOM)
+`tonka-icons.ts` contains the complete list. An unknown name does not throw an
+error; `getTonkaIcon()` then returns the name itself as the ligature.
+
+## Usage
+
+### In iframe editors (direct DOM)
 ```typescript
-// In IframeLayoutEditor.tsx
-button.textContent = getTonkaIcon("pencil");
+// In studio/src/studio/features/documents/editorChrome.ts
+icon.textContent = getTonkaIcon(name);
 ```
-Der Iframe muss die Schrift und Ligatur-Stile selbst laden; der
-Dokumenteditor verwendet dazu die von Vite aufgelöste Schrift-URL.
+The iframe must load the font and the ligature styles itself. The document
+editor uses the font URL resolved by Vite for this.
 
-### In React-Komponenten
+### In React components
 ```typescript
 import { TonkaIcon } from "../../ui/TonkaIcon";
 
@@ -35,10 +43,13 @@ export function MyComponent() {
 }
 ```
 
-## Icon hinzufügen
+## Add an icon
 
-1. Prüfen, ob die Ligatur in `material-symbols-subset.woff2` enthalten ist;
-   andernfalls die Schrift um das Symbol erweitern.
-2. In React `Icon` mit der Ligatur verwenden; für die Dokumentvorschau
-   zusätzlich Name und Ligatur in `tonka-icons.ts` eintragen.
-3. Iframe-Icons über `getTonkaIcon()` verwenden und Icon-Buttons beschriften.
+1. Check that the ligature exists in Material Symbols. The shipped font contains
+   the full set; `studio/src/studio/ui/materialSymbolNames.ts` lists all names.
+   To get newer symbols, refresh the font and the list with
+   `scripts/material-symbols-subset.sh`.
+2. In React, use `Icon` with the ligature. For the document preview, also add
+   the name and the ligature to `tonka-icons.ts` (or call
+   `registerTonkaIcon(name, { ligature })`).
+3. Use iframe icons through `getTonkaIcon()` and give icon buttons a label.

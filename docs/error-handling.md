@@ -1,51 +1,48 @@
-# Fehlerbehandlung in TonkaGo
+# Error handling in TonkaGo
 
-Dieses Dokument beschreibt, wie Fehler im TonkaGo CMS behandelt,
-gemappt und ausgegeben werden.
+This document describes how errors in the TonkaGo CMS are handled, mapped and output.
 
-## Inhaltsverzeichnis
+## Table of contents
 
-1. [Architektur-Übersicht](#1-architektur-übersicht)
-2. [Sentinel-Fehler im Core](#2-sentinel-fehler-im-core)
-3. [Service-Fehler](#3-service-fehler)
-4. [API-Fehlerformat (JSON)](#4-api-fehlerformat-json)
-5. [HTTP-Status-Mapping](#5-http-status-mapping)
-6. [Feld-Validierung](#6-feld-validierung)
-7. [Hook-Vetos](#7-hook-vetos)
-8. [Datenverlust-Warnungen](#8-datenverlust-warnungen)
-9. [Template-Fehler](#9-template-fehler)
+1. [Architecture](#1-architecture)
+2. [Core sentinel errors](#2-core-sentinel-errors)
+3. [Service errors](#3-service-errors)
+4. [API error format (JSON)](#4-api-error-format-json)
+5. [HTTP status mapping](#5-http-status-mapping)
+6. [Field validation](#6-field-validation)
+7. [Hook vetoes](#7-hook-vetoes)
+8. [Data loss warnings](#8-data-loss-warnings)
+9. [Template errors](#9-template-errors)
 10. [Logging](#10-logging)
 
----
+## 1. Architecture
 
-## 1. Architektur-Übersicht
-
-TonkaGo folgt einem klaren Schichtenmodell für Fehlerbehandlung:
+TonkaGo follows a clear layer model for error handling:
 
 ```
 ┌─────────────────────────────────────────┐
 │  HTTP Handler (admin/api.go)            │  ← mapServiceError()
-│  mappt Fehler auf Status + JSON         │
+│  maps errors to HTTP status and JSON         │
 ├─────────────────────────────────────────┤
 │  Services (internal/service/)           │  ← ValidationError, etc.
-│  geben domänenspezifische Fehler        │
+│  return domain-specific errors          │
 ├─────────────────────────────────────────┤
-│  Core (internal/core/)                  │  ← Sentinel-Fehler
+│  Core (internal/core/)                  │  ← sentinel errors
 │  ErrNotFound, ErrForbidden, etc.        │
 └─────────────────────────────────────────┘
 ```
 
-**Prinzipien:**
-- Services geben **Sentinel-Fehler** aus dem `core`-Paket zurück
-- Handler-Layer mappt Fehler per `errors.Is`/`errors.As` auf HTTP-Status
-- **Kein `panic`** im Produktivcode (außer bei Initialisierung)
-- Fehler werden mit `fmt.Errorf("…: %w", err)` umhüllt
+**Principles:**
+- Services return **Sentinel error** from the `core` package
+- Handler layer maps error via `errors.Is`/`errors.As` to HTTP status
+- **No `panic`** in the production code (except for initialization)
+- Errors are wrapped with `fmt.Errorf("…: %w", err)`
 
 ---
 
-## 2. Sentinel-Fehler im Core
+## 2. Core sentinel errors
 
-Das `core`-Paket definiert die zentralen Sentinel-Fehler:
+The `core` package defines the central sentinel errors:
 
 ```go
 // internal/core/errors.go
@@ -58,27 +55,27 @@ var (
 )
 ```
 
-**Verwendung in Services:**
+**Use in Services:**
 
 ```go
-// Objekt nicht gefunden
+// Object not found
 return nil, core.ErrNotFound
 
-// Keine Berechtigung
+// Permission denied
 return nil, core.ErrForbidden
 
-// Konflikt (z.B. Schlüssel existiert bereits)
-return nil, fmt.Errorf("%w: Schlüssel '%s' existiert bereits", core.ErrConflict, key)
+// Conflict (z.B. key already exists)
+return nil, fmt.Errorf("%w: Key '%s' already exists", core.ErrConflict, key)
 
-// Ungültige Eingabe
+// Invalidation
 return nil, fmt.Errorf("%w: Link-Ziel fehlt", core.ErrInvalid)
 ```
 
 ---
 
-## 3. Service-Fehler
+## 3. Service errors
 
-Das `service`-Paket definiert typisierte Fehler für spezifische Fälle:
+The `service` package defines typed errors for specific cases:
 
 ### ValidationError
 
@@ -92,7 +89,7 @@ type ValidationError struct {
 func (e *ValidationError) Error() string { return e.Message }
 ```
 
-**Verwendung:**
+**Use:**
 
 ```go
 return &ValidationError{
@@ -113,7 +110,7 @@ func (e *RateLockedError) Error() string {
 }
 ```
 
-**Verwendung:**
+**Use:**
 
 ```go
 return nil, service.ErrRateLocked(time.Now().Add(15 * time.Minute))
@@ -130,15 +127,15 @@ type RenderError struct { Message string }
 
 ---
 
-## 4. API-Fehlerformat (JSON)
+## 4. API error format (JSON)
 
-Jede API-Antwort mit Fehler folgt diesem Schema:
+Any API response with errors follows this scheme:
 
 ```json
 {
   "error": {
     "code": "validation_failed",
-    "message": "Titel ist erforderlich.",
+    "message": "Title is required.",
     "fields": {
       "title": ["required"]
     }
@@ -146,27 +143,27 @@ Jede API-Antwort mit Fehler folgt diesem Schema:
 }
 ```
 
-**Felder:**
-- `code`: Maschinell lesbarer Fehlercode (z.B. `not_found`, `forbidden`)
-- `message`: Menschlich lesbare Fehlermeldung (auf Deutsch)
-- `fields`: Optionale Feld-spezifische Fehler (bei Validierungsfehlern)
+**fields:**
+- `code`: Machine readable error code (z.B, `not_found`, `forbidden`)
+- `message`: Human readable error message (in German)
+- `fields`: Optional field-specific errors (for validation errors)
 
-**Beispiele:**
+**Examples:**
 
 ```json
 { "error": { "code": "not_found", "message": "Nicht gefunden." } }
-{ "error": { "code": "forbidden", "message": "Keine Berechtigung dafür." } }
-{ "error": { "code": "invalid_credentials", "message": "Ungültige Zugangsdaten." } }
-{ "error": { "code": "conflict", "message": "Schlüssel 'ueber-uns' existiert bereits." } }
+{ "error": { "code": "forbidden", "message": "Permission denied." } }
+{ "error": { "code": "invalid_credentials", "message": "Invalid credentials." } }
+{ "error": { "code": "conflict", "message": "Key 'about-us' already exists." } }
 ```
 
 ---
 
-## 5. HTTP-Status-Mapping
+## 5. HTTP status mapping
 
-Die zentrale Funktion `mapServiceError()` in `internal/admin/api.go` mappt Fehler:
+The central function `mapServiceError()` in `internal/admin/api.go` maps error:
 
-| Fehler | HTTP-Status | Code |
+| Error | HTTP status | Code code |
 |--------|-------------|------|
 | `core.ErrForbidden` | 403 | `forbidden` |
 | `core.ErrNotFound` | 404 | `not_found` |
@@ -176,15 +173,15 @@ Die zentrale Funktion `mapServiceError()` in `internal/admin/api.go` mappt Fehle
 | `service.RateLockedError` | 401 | `invalid_credentials` |
 | `fields.ValidationErrors` | 400 | `validation_failed` |
 | `service.ValidationError` | 400 | `validation_failed` |
-| Unbekannt | 500 | `internal_error` |
+| Unknown | 500 | `internal_error` |
 
-**Implementierung:**
+**Implementation:**
 
 ```go
 func mapServiceError(err error) (int, string, string, map[string][]string) {
     switch {
     case errors.Is(err, core.ErrForbidden):
-        return http.StatusForbidden, "forbidden", "Keine Berechtigung dafür.", nil
+        return http.StatusForbidden, "forbidden", "Permission denied.", nil
     case errors.Is(err, core.ErrNotFound):
         return http.StatusNotFound, "not_found", "Nicht gefunden.", nil
     // ...
@@ -195,9 +192,9 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 
 ---
 
-## 6. Feld-Validierung
+## 6. Field validation
 
-### ValidationErrors (fields-Paket)
+### ValidationErrors (fields package)
 
 ```go
 // internal/core/fields/schema.go
@@ -210,7 +207,7 @@ func (v *ValidationErrors) Push(field, code string) {
 }
 ```
 
-**Verwendung:**
+**Use:**
 
 ```go
 errs := &fields.ValidationErrors{Errors: make(map[string][]string)}
@@ -235,9 +232,9 @@ type SchemaError struct {
 
 ---
 
-## 7. Hook-Vetos
+## 7. Hook vetoes
 
-Bundles können Mutationen über `Before`-Hooks ablehnen:
+Bundles can reject mutations via `Before` hooks:
 
 ```go
 // internal/core/errors.go
@@ -249,35 +246,35 @@ func (e *HookVetoError) Error() string { return "hook veto: " + e.Message }
 func (e *HookVetoError) Unwrap() error { return ErrHookVeto }
 ```
 
-**Verwendung in einem Bundle:**
+**Use in a bundle:**
 
 ```go
 func (b *MyBundle) Before(ctx tonkago.Event) error {
     if ctx.Action == "delete" && ctx.Kind == "document" {
         return &tonkago.HookVetoError{
-            Message: "Seiten mit veröffentlichten Unterseiten können nicht gelöscht werden.",
+            Message: "Pages with published children cannot be deleted.",
         }
     }
     return nil
 }
 ```
 
-**API-Antwort:**
+**API response:**
 
 ```json
 {
   "error": {
     "code": "conflict",
-    "message": "Seiten mit veröffentlichten Unterseiten können nicht gelöscht werden."
+    "message": "Pages with published children cannot be deleted."
   }
 }
 ```
 
 ---
 
-## 8. Datenverlust-Warnungen
+## 8. Data loss warnings
 
-Bei Klassen-Updates, die gespeicherte Daten verlieren würden, antwortet die API mit **422 Unprocessable Entity**:
+For class updates that would lose stored data, the API responds with **422 Unprocessable Entity**:
 
 ```go
 type DataLossWarning struct {
@@ -287,26 +284,26 @@ type DataLossWarning struct {
 }
 ```
 
-**API-Antwort:**
+**API response:**
 
 ```json
 {
   "error": {
     "code": "data_loss",
-    "message": "Klassen-Update würde Daten verlieren."
+    "message": "Updating this class would discard data."
   },
-  "changes": ["field 'price' wird entfernt"],
-  "reasons": ["Feld wird in der neuen Klassendefinition nicht mehr benötigt"]
+  "changes": ["field 'price' will be removed"],
+  "reasons": ["The new class definition no longer needs the field"]
 }
 ```
 
-Das Studio zeigt diese Warnungen in einem Bestätigungsdialog an.
+The studio displays these warnings in a confirmation dialog.
 
 ---
 
-## 9. Template-Fehler
+## 9. Template errors
 
-### Fehlendes Template
+### Missing template
 
 ```go
 // internal/render/engine.go
@@ -314,10 +311,10 @@ var ErrTemplateMissing = fmt.Errorf("template missing")
 ```
 
 **Behavior:**
-- Öffentliche Route: **404 Not Found**
-- Studio-Vorschau: Fehlermeldung im Editor
+- Public Route: **404 Not Found**
+- Studio preview: error message in the editor
 
-### Render-Fehler
+### Render error
 
 ```go
 type Error struct {
@@ -328,13 +325,13 @@ type Error struct {
 
 **Behavior:**
 - **500 Internal Server Error**
-- Fehler wird geloggt, aber nicht dem Benutzer gezeigt
+- Error is logged, but not shown to the user
 
 ---
 
 ## 10. Logging
 
-Alle unerwarteten Fehler werden mit `slog` geloggt:
+All unexpected errors are logged with `slog`:
 
 ```go
 slog.ErrorContext(r.Context(), "admin request failed", "error", err)
@@ -342,46 +339,46 @@ slog.ErrorContext(r.Context(), "document render failed", "error", renderErr)
 slog.Warn("document template missing", "path", path, "template", template)
 ```
 
-**Was wird geloggt:**
-- Alle 500er-Fehler (mit Request-Kontext)
-- Unerwartete Fehler in Services
-- Template-Fehler (mit Pfad und Template-Name)
+**What is logged:**
+- All 500 errors (with request context)
+- Unexpected errors in services
+- Template error (with path and template name)
 
-**Was wird NICHT geloggt:**
-- Erwartbare 404er (fehlende Seiten)
-- Validierungsfehler (400er)
-- Berechtigungsfehler (403er)
+**What is NOT logged:**
+- Expected 404s (missing pages)
+- Validation error (400s)
+- Authorization error (403er)
 
 ---
 
-## Best Practices
+## Best practices
 
-### Für Service-Entwickler
+### For service developers
 
-1. **Sentinel-Fehler verwenden:**
+1. ** Use sentinel errors:**
    ```go
    return nil, core.ErrNotFound
    return nil, fmt.Errorf("%w: Details hier", core.ErrInvalid)
    ```
 
-2. **ValidationError für Eingabe-Validierung:**
+2. **ValidationError for input validation:**
    ```go
    return &ValidationError{
-       Message: "E-Mail ist erforderlich.",
+       Message: "Email is required.",
        Fields:  map[string][]string{"email": {"required"}},
    }
    ```
 
-3. **Fehler umhüllen, nicht ersetzen:**
+3. **Wrapping errors, not replacing them:**
    ```go
    if err != nil {
        return fmt.Errorf("objekt laden: %w", err)
    }
    ```
 
-### Für Handler-Entwickler
+### For handler authors
 
-1. **`respondError()` verwenden:**
+1. ** Use `respondError()`:**
    ```go
    if err != nil {
        respondError(w, r, err)
@@ -389,30 +386,30 @@ slog.Warn("document template missing", "path", path, "template", template)
    }
    ```
 
-2. **Nicht selbst Fehler mappen** — das übernimmt `mapServiceError()`
+2. **Don't fold errors yourself** - this is taken over by `mapServiceError()`
 
-### Für Bundle-Entwickler
+### For Bundle Developers
 
-1. **HookVetoError für Vetos:**
+1. **HookVetoError for Vetos:**
    ```go
-   return &tonkago.HookVetoError{Message: "Warum die Aktion abgelehnt wurde."}
+   return &tonkago.HookVetoError{Message: "Reason for rejecting the action."}
    ```
 
-2. **Fehler als JSON zurückgeben:**
+2. **Return errors as JSON:**
    ```go
    writeJSON(w, http.StatusBadRequest, map[string]any{
        "error": map[string]any{
            "code": "validation_failed",
-           "message": "Feld 'x' ist ungültig.",
+           "message": "Field 'x' is invalid.",
        },
    })
    ```
 
 ---
 
-## Siehe auch
+## Related documentation
 
-- `ARCHITECTURE.md` §14 (API-Konventionen)
-- `internal/core/errors.go` (Sentinel-Fehler)
-- `internal/service/errors.go` (Service-Fehler)
-- `internal/admin/api.go` (Fehler-Mapping)
+- `ARCHITECTURE.md` §14 (API Conventions)
+- `internal/core/errors.go` (Sentinel error)
+- `internal/service/errors.go` (Service Error)
+- `internal/admin/api.go` (error mapping)

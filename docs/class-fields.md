@@ -1,37 +1,31 @@
-# Gesperrte Klassenfelder und Admin-Modus
+# Locked class fields and admin mode
 
-Ein Feld einer Klasse kann **gesperrt** werden („nicht editierbar“). Das Studio zeigt es dann
-schreibgeschützt an, und die Studio-API lehnt Änderungen ab. Nur **Code** (Controller, Bundles,
-Importe über `bundlehost`) oder ein Admin im **Admin-Modus** darf es ändern.
+Lock a field when a controller or integration owns its value. Studio displays the field as read-only and the server rejects attempts to change it through the Studio API.
 
-## Sperren
+## Lock a field
 
-- Klasseneditor → Feld wählen → Häkchen **Gesperrt (nicht editierbar)**, oder in der Klassendefinition
-  `"locked": true`.
-- Felder vom Typ `newsletterconfirmed` (Double-Opt-in-Bestätigung) sind **immer** gesperrt. Die
-  Bestätigung soll nur der Bestätigungslink setzen.
+Select the field in the class editor and enable **Locked**. In a JSON class definition, set `locked` to `true`.
 
 ```json
 { "name": "sku", "type": "input", "locked": true }
 ```
 
-## Was gilt wo
+Fields of type `newsletterconfirmed` always remain locked in normal editing.
 
-| Schreibender | Gesperrtes Feld |
+## How writes work
+
+| Write path | Behavior |
 |---|---|
-| Code ohne Studio-Kontext (`bundlehost`, eigene Services) | frei änderbar |
-| Studio (Speichern, Patch, Neu anlegen, Grid, CSV-Import) | unverändert gespeichert; ein abweichender Wert ergibt einen Fehler |
-| Studio im Admin-Modus mit Recht `objects.admin_mode` | änderbar |
+| Studio save, patch, create, grid or CSV import | A new field must be empty. An update can omit the field or repeat its stored value. |
+| Studio in admin mode | A user with `objects.admin_mode` can edit locked fields. |
+| Controllers and services outside the Studio write path | Application code can set the field. |
 
-Ein fehlendes gesperrtes Feld im Speichern-Body wird mit dem gespeicherten Wert ergänzt. Beim Anlegen
-muss es leer bleiben. Ein Wiederherstellen einer alten Version und Vererbung (Overrides) gehen nicht durch
-diese Prüfung.
+Restoring an older version and applying inheritance overrides follow separate paths. A field lock does not replace object access checks.
 
-## Admin-Modus
+## Edit a locked field
 
-1. Im Rollen-Editor das Recht **Gesperrte Objektfelder im Admin-Modus ändern** (`objects.admin_mode`)
-   vergeben. Admins haben es immer.
-2. Im Objekt unten **Mehr → Admin-Modus aktivieren**. Ein Hinweis erscheint, die gesperrten Felder (und
-   Grid-Zellen) sind editierbar. **Mehr → Admin-Modus beenden** schaltet zurück.
-3. Der Modus gilt nur im Speicher des Browsers (nach einem Neuladen aus). Der Browser sendet den Header
-   `X-Tonkago-Admin-Mode: 1`. Der Server prüft zusätzlich das Recht, der Header allein genügt nicht.
+1. Grant `objects.admin_mode` to the appropriate role.
+2. Open the object and enable **Admin mode** in the **More** menu. Check that the indicator appears before editing.
+3. Save the changes and exit admin mode from the same menu.
+
+The browser keeps the mode in memory until reload and sends `X-Tonkago-Admin-Mode: 1`. The server checks the permission on each request.

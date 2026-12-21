@@ -1,74 +1,71 @@
-# Routen (benannte URLs)
+# Routes (named URLs)
 
-Eine **Route** ist eine feste URL mit Platzhaltern, zum Beispiel
-`/shop/{category}/{id}`. Sie wird im Studio unter **Admin → Routen**
-(`/admin/routes`) angelegt und zeigt auf
+A **route** is a fixed URL with placeholders, for example
+`/shop/{category}/{id}`. You create it in the studio under
+**Maintenance → Routes** (`/admin/routes`). It points to
 
-- ein **Dokument** (dessen Template und Controller rendern die Seite) oder
-- einen **Controller und/oder eine View**, ganz **ohne Dokument** im Backend.
+- a **document** (its template and controller render the page) or
+- a **controller and/or a view**, with **no document** in the backend at all.
 
-Das ist der Weg für Shops, Listen und Detailseiten, bei denen tausend
-Seiten gleich aussehen und nur die Daten wechseln. Es muss kein
-dynamisches Dokument pro Produkt angelegt werden. Links erzeugt das
-Template über den **Namen** der Route (wie `path()` in ReferenceCMS). Ändert
-sich die URL, ändert man sie an einer Stelle.
+Use routes for shops, lists and detail pages, where a thousand pages look the
+same and only the data changes. You do not need to create a dynamic document
+per product. The template builds links with the **name** of the route. When the URL changes, you change it in one place.
 
-## Route anlegen
+## Create a route
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| Name | Schlüssel der Route (`a-z 0-9 _ . -`), pro Site eindeutig. Damit baut das Template den Link. |
-| URL-Muster | Pfad mit Platzhaltern (siehe unten). |
-| Variablen | Optional, kommagetrennt, **ReferenceCMS-Stil**: das Muster ist dann ein regulärer Ausdruck, jede Gruppe `( … )` bekommt der Reihe nach einen Namen. |
-| Reverse-Muster | Nur mit Variablen: Vorlage, aus der Links entstehen, z. B. `/shop/%category/%id`. |
-| Ziel | **Controller / View (ohne Dokument)** oder **Dokument**. |
-| Controller | Schlüssel eines registrierten Seiten-Controllers (`<controller>.<action>`, siehe [controllers.md](controllers.md)), z. B. `shop.product`. Leer = nur die View. |
-| View | Relativer Pfad des Templates, z. B. `site/shop/product.html`. Leer = die Vorgabe des Controllers (`site/documents/<action>.html`). Eine angegebene View gewinnt gegenüber dem Controller. |
-| Site | Eine Site oder „Alle Sites“. Eine Route der aktuellen Site schlägt eine globale gleichen Namens. |
-| Priorität | Höher zuerst, bei Gleichstand die Route der Site, dann die ältere. |
+| Name | Key of the route (`a-z 0-9 _ . -`), unique per site. The template builds the link with it. |
+| URL pattern | Path with placeholders (see below). |
+| Variables | Optional, comma separated, **capture groups**: the pattern is then a regular expression, and each group `( … )` gets a name in order. |
+| Reverse pattern | Only with variables: the template that links are built from, e.g. `/shop/%category/%id`. |
+| Target | **Controller / view (no document)** or **Document**. |
+| Controller | Key of a registered page controller (`<controller>.<action>`, see [controllers.md](controllers.md)), e.g. `shop.product`. Empty = only the view. |
+| View (template) | Relative path of the template, e.g. `site/shop/product.html`. Empty = the default of the controller (`site/documents/<action>.html`). A view set here wins over the controller. |
+| Site | One site or **All sites**. A route of the current site beats a global route with the same name. |
+| Priority | Higher first. On a tie the route of the site wins, then the older one. |
 
-### Muster mit Platzhaltern (Standard)
-
-```
-/news/{id}                       ein Segment, alles außer /
-/shop/{category}/{id:[0-9]+}     mit eigenem Ausdruck für den Platzhalter
-/archiv/{year:[0-9]{4}}/{slug}
-```
-
-- Ein Platzhalter passt auf **ein** Pfadsegment, außer ein Ausdruck sagt etwas anderes
-  (`{path:.+}` nimmt auch Schrägstriche).
-- Jeder Name kommt einmal vor. Ein abschließender `/` in der Anfrage ist egal.
-- Dasselbe Muster dient zum **Erkennen** der URL und zum **Bauen** von Links. Ein Wert, der nicht zum
-  Ausdruck passt (`{id:[0-9]+}` mit `abc`), ergibt beim Bauen einen Fehler statt eines kaputten Links.
-
-### ReferenceCMS-Stil: Ausdruck, Variablen, Reverse
+### Patterns with placeholders (default)
 
 ```
-URL-Muster:     /shop/([a-z-]+)/(\d+)
-Variablen:      category,id
-Reverse-Muster: /shop/%category/%id
+/news/{id}                       one segment, everything except /
+/shop/{category}/{id:[0-9]+}     with its own expression for the placeholder
+/archive/{year:[0-9]{4}}/{slug}
 ```
 
-Das Muster wird als regulärer Ausdruck gelesen (ohne `^`/`$` wird es auf den ganzen Pfad
-verankert). Die Anzahl der Gruppen muss zur Variablenliste passen. `%name` und `{name}` sind im
-Reverse-Muster gleichwertig. Ohne Reverse-Muster erkennt die Route Anfragen, aber `Route` kann dafür
-keine Links bauen.
+- A placeholder matches **one** path segment, unless an expression says otherwise
+  (`{path:.+}` also accepts slashes).
+- Each name occurs once. A trailing `/` in the request does not matter.
+- The same pattern serves to **match** the URL and to **build** links. A value that does not match the
+  expression (`{id:[0-9]+}` with `abc`) causes an error while building instead of a broken link.
 
-## Im Controller: die Werte der Platzhalter
+### Regular expression, variables and reverse pattern
 
-Die Werte kommen wie Query-Parameter an, `?id=5` und `/shop/schuhe/5` sind für den Controller
-gleich. Der Besucher kann sie nicht per Query überschreiben, die URL-Werte gewinnen.
+```
+URL pattern:     /shop/([a-z-]+)/(\d+)
+Variables:       category,id
+Reverse pattern: /shop/%category/%id
+```
+
+The pattern is read as a regular expression (without `^`/`$` it is anchored to the whole path). The
+number of groups must match the list of variables. `%name` and `{name}` are equivalent in the reverse
+pattern. Without a reverse pattern the route matches requests, but `Route` cannot build links for it.
+
+## In the controller: the placeholder values
+
+The values arrive like query parameters: `?id=5` and `/shop/shoes/5` are the same for the controller.
+Visitors cannot override them with the query, the URL values win.
 
 ```go
 type Shop struct{ site.Controller }
 
-// key "shop.product", View site/documents/product.html (oder die der Route)
+// key "shop.product", view site/documents/product.html (or the view of the route)
 func (Shop) Product(c *site.Context) error {
-	id := c.ParamInt("id")          // int64, 0 bei fehlend/ungültig
+	id := c.ParamInt("id")          // int64, 0 when missing or invalid
 	if id == 0 {
 		return c.NotFound()
 	}
-	item, err := c.Objects.ByID(c, id) // das Objekt neu laden
+	item, err := c.Objects.ByID(c, id) // load the object
 	if err != nil || item == nil {
 		return c.NotFound()
 	}
@@ -79,44 +76,44 @@ func (Shop) Product(c *site.Context) error {
 }
 ```
 
-Registrierung wie jeder Action-Controller: `tonkago.WithActions(controllers.Shop{})`. Alles, was in
-`c.Render(site.Vars{…})` steht, ist im Template als `.Controller.<name>` erreichbar. Mit
-`c.Status(…)`, `c.Redirect(…)` oder `c.NotFound()` steuert der Controller die Antwort wie bei einem
-Dokument.
+Register it like any action controller: `tonkago.WithActions(controllers.Shop{})`. Everything in
+`c.Render(site.Vars{…})` is available in the template as `.Controller.<name>`. With
+`c.Status(…)`, `c.Redirect(…)` or `c.NotFound()` the controller decides about the response, as with a
+document.
 
-## Im Template
+## In the template
 
 ```gotemplate
-{{/* Link auf eine Route: Dict, Objekt oder einzelner Wert */}}
-<a href="{{ .Doc.Route "shop_product" (dict "category" "schuhe" "id" 42) }}">…</a>
-<a href="{{ .Doc.Route "shop_product" $product }}">…</a>   {{/* Objekt: {id}, {key}, {path} */}}
-<a href="{{ .Doc.Route "news_detail" 5 }}">…</a>            {{/* einzelner Wert → {id} */}}
-{{ .Doc.RouteURL "shop_product" (dict "category" "schuhe" "id" 42) }} {{/* absolut, mit Domain */}}
+{{/* link to a route: dict, object or single value */}}
+<a href="{{ .Doc.Route "shop_product" (dict "category" "shoes" "id" 42) }}">…</a>
+<a href="{{ .Doc.Route "shop_product" $product }}">…</a>   {{/* object: {id}, {key}, {path} */}}
+<a href="{{ .Doc.Route "news_detail" 5 }}">…</a>            {{/* single value → {id} */}}
+{{ .Doc.RouteURL "shop_product" (dict "category" "shoes" "id" 42) }} {{/* absolute, with domain */}}
 ```
 
-- Ist ein Wert im Dict ein **Objekt** (`ObjectEntry`, Asset, Dokument), zählt seine ID.
-- Wird der zweite Parameter ein Objekt statt eines Dicts, füllt es `{id}`, `{key}` und `{path}`.
-- Fehlt ein Wert oder passt er nicht zum Ausdruck, bricht das Rendern mit einem klaren Fehler ab. So fällt ein
-  falscher Link bei der Entwicklung auf.
+- When a value in the dict is an **object** (`ObjectEntry`, asset, document), its ID counts.
+- When the second parameter is an object instead of a dict, it fills `{id}`, `{key}` and `{path}`.
+- When a value is missing or does not match the expression, rendering stops with a clear error. This way you
+  notice a wrong link during development.
 
-Auf der Seite selbst (View der Route oder Dokument-Template):
+On the page itself (view of the route or document template):
 
-| Aufruf | Ergebnis |
+| Call | Result |
 |---|---|
-| `.Doc.RouteName` | Name der passenden Route, `""` bei einer normalen Dokument-URL |
-| `.Doc.RouteParam "id"` | ein Platzhalter-Wert |
-| `.Doc.RouteParams` | alle Werte (Map) |
-| `.Doc.Query "q"` | ein Query-Parameter der Anfrage |
-| `.Controller.<name>` | Werte aus `c.Render(site.Vars{…})` |
+| `.Doc.RouteName` | name of the matching route, `""` for a normal document URL |
+| `.Doc.RouteParam "id"` | one placeholder value |
+| `.Doc.RouteParams` | all values (map) |
+| `.Doc.Query "q"` | one query parameter of the request |
+| `.Controller.<name>` | values from `c.Render(site.Vars{…})` |
 
-Die Objekte lassen sich auch im Template laden: `{{ with .Doc.Object.ByID (.Doc.RouteParam "id") }}{{ .Data.title }}{{ end }}`.
-Bilder aus dem Objekt: `{{ .Doc.Asset.Image .Data.image "card" }}` ([template-helpers.md](template-helpers.md)).
+You can also load the objects in the template: `{{ with .Doc.Object.ByID (.Doc.RouteParam "id") }}{{ .Data.title }}{{ end }}`.
+Images of the object: `{{ .Doc.Asset.Image .Data.image "card" }}` ([template-helpers.md](template-helpers.md)).
 
-## Beispiel: Shop ohne Dokumente
+## Example: a shop without documents
 
-1. Controller `shop.product` und View `site/documents/product.html` anlegen (siehe oben).
-2. Route anlegen: Name `shop_product`, Muster `/shop/{category}/{id:[0-9]+}`, Controller `shop.product`.
-3. Liste (auf einem normalen Dokument):
+1. Create the controller `shop.product` and the view `site/documents/product.html` (see above).
+2. Create the route: name `shop_product`, pattern `/shop/{category}/{id:[0-9]+}`, controller `shop.product`.
+3. The list (on a normal document):
 
 ```gotemplate
 {{ $list := .Doc.Object.List "product" (dict "per_page" 12) }}
@@ -129,27 +126,26 @@ Bilder aus dem Objekt: `{{ .Doc.Asset.Image .Data.image "card" }}` ([template-he
 {{ $list.Pager.Render }}
 ```
 
-`/shop/schuhe/42` rendert den Controller `shop.product` mit dem Layout der Site. Es gibt dafür kein Dokument
-im Backend.
+`/shop/shoes/42` renders the controller `shop.product` with the layout of the site. There is no document for
+it in the backend.
 
-## Verhalten
+## Behavior
 
-- **Reihenfolge:** Weiterleitungen zuerst, dann Routen, dann Dokumente. Eine Route
-  überdeckt ein Dokument unter derselben URL.
-- **Ohne Dokument** ist die Seite eine virtuelle, veröffentlichte Seite mit dem Pfad der Anfrage.
-  Sprache ist die Standardsprache der Site, Navigation und Layout kommen aus der Site. Editables
-  gibt es nicht, die Inhalte kommen aus dem Controller.
-- **Mit Dokument** rendert dessen Template und Controller unter der Routen-URL. Die Platzhalter
-  stehen zusätzlich als Query-Parameter bereit.
-- **Cache:** Antworten von Routen werden nicht im SSR-Cache und nicht als statische Datei abgelegt
-  (die Anfrage trägt die Werte als Query).
-- **Mehrere Sites:** Eine Route gilt für die gewählte Site oder für alle. Die Link-Erzeugung nimmt die
-  Route der aktuellen Site, sonst die globale.
-- **Rechte:** Das Studio verlangt `settings.manage`. Anlegen prüft Muster, Namen, View-Pfad (nur
-  relative `.html`-Pfade, kein `..`) und ob das Zieldokument existiert. Ein doppelter Name ergibt `409`.
-- Die Routen werden bis zu 15 Sekunden zwischengespeichert, nach Änderungen im Studio gelten sie sofort.
+- **Order:** redirects first, then routes, then documents. A route covers a document at the same URL.
+- **Without a document** the page is a virtual, published page with the path of the request. Its language is
+  the default language of the site; navigation and layout come from the site. There are no editables, the
+  content comes from the controller.
+- **With a document**, its template and controller render under the URL of the route. The placeholders are
+  also available as query parameters.
+- **Cache:** responses of routes are stored neither in the SSR cache nor as a static file (the request carries
+  the values as a query).
+- **Several sites:** a route applies to the chosen site or to all sites. Links use the route of the current
+  site, otherwise the global one.
+- **Rights:** the studio requires `settings.manage`. Saving checks the pattern, the names, the view path (only
+  relative `.html` paths, no `..`) and whether the target document exists. A duplicate name returns `409`.
+- Routes are cached for up to 15 seconds. Changes made in the studio apply immediately.
 
 ## API
 
-`GET/POST /admin/api/v1/routes`, `PUT/DELETE /admin/api/v1/routes/{id}` (Recht `settings.manage`). Felder:
+`GET/POST /admin/api/v1/routes`, `PUT/DELETE /admin/api/v1/routes/{id}` (right `settings.manage`). Fields:
 `site_id`, `name`, `pattern`, `variables`, `reverse`, `document_id`, `controller`, `view`, `priority`.
