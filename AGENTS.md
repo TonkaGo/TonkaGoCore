@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Step 26.2 (2026-12-21)** — Introduced StudioButton for 128 actions with shared icon, disabled and busy behavior. StudioPager now serves standard, grid and tree views. Updated English docs. Typecheck, build, 247 tests and four Chrome fixtures passed. Local demo backed up, updated and verified over HTTP. No authenticated edits. Step 26.3 awaits approval.
 - **Step 26.1 (2026-12-21)** — Shared form controls in Studio feature editors, 24 select migrations, native thumbnail variant overlays retained. Fixed disabled actions, keyboard selection, repeated selection, required labels and inline tag errors. English docs updated. Typecheck, build, 247 tests and four Chrome fixtures passed. Local demo backed up, updated and checked over HTTP. No authenticated edits. Step 26.2 awaits approval.
 - **Shared element grids (2026-12-21)** — Studio shares the grid shell and pager across document folders, assets and objects. Documents default to a paged list with saved tile preferences respected. Updated English docs, typecheck, build, 247 tests and two Chrome fixtures passed. Local demo backed up and updated.
 - **Document folder overview (2026-12-21)** — Restore the overview tab in five languages. Locate clears sidebar search, follows the default home and selects the correct child page for documents, assets and objects. Updated Studio docs. Typecheck, build, 247 tests and two Chrome fixtures passed. Demo backed up and updated, folder 11 serves the new Studio.
