@@ -29,26 +29,31 @@ func bindTree[T any](s treeScope, kind core.ElementType, source treeSource[T], c
 		n, count, ok := convert(row)
 		return n, count, ok && s.user.Allows(kind, n.Path, core.RightView)
 	}
-	return site.NewTree(func(id int64, path string) *site.TreeNode {
+	type key struct {
+		id   int64
+		path string
+	}
+	lookup := func(ctx context.Context, k key) (*site.TreeNode, error) {
 		var row *T
 		var err error
-		if id > 0 {
-			row, err = source.Get(s.ctx, s.user, id)
+		if k.id > 0 {
+			row, err = source.Get(ctx, s.user, k.id)
 		} else {
-			row, err = source.GetByPath(s.ctx, s.user, path)
+			row, err = source.GetByPath(ctx, s.user, k.path)
 		}
 		if err != nil || row == nil {
-			return nil
+			return nil, err
 		}
 		n, _, ok := visible(row)
 		if !ok {
-			return nil
+			return nil, nil
 		}
-		return &n
-	}, func(id int64) []site.TreeNode {
-		rows, err := source.ListChildren(s.ctx, s.user, id)
+		return &n, nil
+	}
+	children := func(ctx context.Context, id int64) ([]site.TreeNode, error) {
+		rows, err := source.ListChildren(ctx, s.user, id)
 		if err != nil {
-			return nil
+			return nil, err
 		}
 		out := make([]site.TreeNode, 0, len(rows))
 		for i := range rows {
@@ -61,7 +66,23 @@ func bindTree[T any](s treeScope, kind core.ElementType, source treeSource[T], c
 			}
 			out = append(out, n)
 		}
-		return out
+		return out, nil
+	}
+	if !s.preview {
+		lookup = render.PageLookup(lookup)
+		children = render.PageLookup(children)
+	}
+	return site.NewTree(func(id int64, path string) *site.TreeNode {
+		n, err := lookup(s.ctx, key{id, path})
+		if err != nil || n == nil {
+			return nil
+		}
+		// Controller code may modify a returned node. Keep the cached value private.
+		copyNode := *n
+		return &copyNode
+	}, func(id int64) []site.TreeNode {
+		rows, _ := children(s.ctx, id)
+		return rows
 	}, func(key string) int64 {
 		v, err := s.view.Property(key)
 		if err != nil || v == nil || v.Type != string(kind) || v.Path == "" {

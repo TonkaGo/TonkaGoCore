@@ -48,6 +48,11 @@ func TestRenderTrees(t *testing.T) {
 	if err := tmpl.Execute(&out, map[string]any{"Doc": view}); err != nil || out.String() != "/beta /alpha " {
 		t.Fatal(err, out.String())
 	}
+	mark := db.Pool.Stat().AcquireCount()
+	docs.ByID(root.ID).Label = "changed by caller"
+	if docs.ByID(root.ID).Label == "changed by caller" {
+		t.Fatal("shared mutable tree node")
+	}
 	out.Reset()
 	example := template.Must(template.New("documented").Parse(`{{ with .Doc.Tree.Documents.Property "menu_root" }}
   {{ $options := $.Doc.TreeOptions "label" false 20 "" true }}
@@ -60,6 +65,9 @@ func TestRenderTrees(t *testing.T) {
 `))
 	if err := example.Execute(&out, map[string]any{"Doc": view}); err != nil || strings.Join(strings.Fields(out.String()), " ") != `<nav> <a href="/alpha">alpha</a><a href="/beta">beta</a> </nav>` {
 		t.Fatal(err, out.String())
+	}
+	if count := db.Pool.Stat().AcquireCount() - mark; count != 0 {
+		t.Fatalf("repeated navigation used %d extra database acquisitions", count)
 	}
 	c := site.NewContext(ctx, site.DocumentRequest{Tree: view.Tree})
 	if c.Tree.Assets.Property("menu_root") != nil {

@@ -983,8 +983,8 @@ func mainDomainOf(site *core.Site) (string, bool) {
 // makeSnippetResolver renders snippet/renderlet targets for public
 // pages: documents through their templates (live editables), objects
 // through objects/<class>.html when the theme provides one.
-func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.LanguageSupport) render.SnippetResolver {
-	admin := core.UserAccess{IsAdmin: true}
+func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.LanguageSupport, reads *pageReads) render.SnippetResolver {
+
 	depth := 0
 	// A depth limit alone lets self-referencing snippets fan out
 	// exponentially (5 levels × n references); the page gets a total
@@ -1007,7 +1007,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 			return "", false, err
 		}
 		if kind == "object" {
-			summary, err := s.State.Objects.ObjectForTemplate(ctx, &id, "")
+			summary, err := reads.ObjectForTemplate(ctx, &id, "")
 			if err != nil {
 				return "", false, err
 			}
@@ -1016,9 +1016,9 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 			}
 			entryData := map[string]any{}
 			_ = json.Unmarshal(summary.Data, &entryData)
-			subView := render.NewDocumentView(ctx, nil, s.State.Bricks, s.State.Editables, s.assetURLs(ctx), false, s.State.Objects)
+			subView := render.NewDocumentView(ctx, nil, s.State.Bricks, s.State.Editables, s.assetURLs(ctx), false, reads)
 			subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
-			s.wirePublicLookups(subView)
+			reads.bind(subView)
 			subView.SetSnippetResolver(resolver)
 			html, err := templates.Render("objects/"+summary.ClassKey+".html", map[string]any{"Object": entryData, "Data": entryData, "Doc": subView})
 			if errors.Is(err, render.ErrTemplateMissing) {
@@ -1029,7 +1029,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 			}
 			return html, true, nil
 		}
-		document, err := s.State.Documents.Get(ctx, admin, id)
+		document, err := reads.document(ctx, id)
 		if err != nil {
 			if errors.Is(err, core.ErrNotFound) {
 				return "", false, nil
@@ -1039,7 +1039,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 		if document == nil || !document.Published {
 			return "", false, nil
 		}
-		editables, err := s.State.Documents.Editables(ctx, admin, id)
+		editables, err := reads.editables(ctx, id)
 		if err != nil {
 			return "", false, err
 		}
@@ -1047,12 +1047,12 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 		if templateName == "" {
 			templateName = "site/documents/default.html"
 		}
-		subView := render.NewDocumentView(ctx, editables, s.State.Bricks, s.State.Editables, s.assetURLs(ctx), false, s.State.Objects)
+		subView := render.NewDocumentView(ctx, editables, s.State.Bricks, s.State.Editables, s.assetURLs(ctx), false, reads)
 		if site != nil {
 			service.BindTrees(ctx, s.State, subView, site.ID, nil)
 		}
 		subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
-		s.wirePublicLookups(subView)
+		reads.bind(subView)
 		subView.SetSnippetResolver(resolver)
 		support := languages
 		if document.Language != languages.Language {
@@ -1101,48 +1101,6 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 		return html, true, nil
 	}
 	return resolver
-}
-
-// wirePublicLookups supplies the asset/document lookups for snippet
-// sub-views. The admin access is only the internal read path: the
-// document lookups filter to published documents exactly like the
-// main page lookups in renderDocumentHTML, so a snippet template
-// listing documents cannot leak titles/paths of unpublished ones.
-func (s *SiteRenderer) wirePublicLookups(view *render.DocumentView) {
-	admin := core.UserAccess{IsAdmin: true}
-	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
-		if s.State.Assets == nil {
-			return nil, fmt.Errorf("asset service unavailable")
-		}
-		return s.State.Assets.Get(ctx, admin, id)
-	})
-	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
-		document, err := s.State.Documents.Get(ctx, admin, id)
-		if err != nil || document == nil || !document.Published {
-			return nil, err
-		}
-		return document, nil
-	})
-	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
-		document, err := s.State.Documents.GetByPath(ctx, admin, path)
-		if err != nil || document == nil || !document.Published {
-			return nil, err
-		}
-		return document, nil
-	})
-	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
-		children, err := s.State.Documents.ListChildren(ctx, admin, parentID)
-		if err != nil {
-			return nil, err
-		}
-		published := make([]core.Document, 0, len(children))
-		for _, child := range children {
-			if child.Published {
-				published = append(published, child)
-			}
-		}
-		return published, nil
-	})
 }
 
 // languageSupport assembles the render language resolution (§5.2):
@@ -1204,16 +1162,19 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	if hasRoute && route.View != "" {
 		page = route.View
 	}
-	siteName := s.State.Settings.ValueOf(r.Context(), "site_name")
+	siteName := ""
 	if site != nil && site.Name != "" {
 		siteName = site.Name
+	} else {
+		siteName = s.State.Settings.ValueOf(r.Context(), "site_name")
 	}
 	navigation, err := s.State.Documents.NavigationForSite(r.Context(), document, site)
 	if err != nil {
 		return "", fmt.Errorf("site navigation: %w", err)
 	}
+	reads := s.newPageReads()
 	assetURL := s.assetURLs(r.Context())
-	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, assetURL, false, s.State.Objects)
+	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, assetURL, false, reads)
 	if site != nil {
 		service.BindTrees(r.Context(), s.State, view, site.ID, nil)
 	}
@@ -1295,12 +1256,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	// No translation recorder on the public path: recording missing
 	// keys from anonymous renders would let request-derived keys
 	// create unbounded translation rows (recording stays in previews).
-	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
-		if s.State.Assets == nil {
-			return nil, fmt.Errorf("asset service unavailable")
-		}
-		return s.State.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
-	})
+	reads.bind(view)
 	view.SetAssetByPath(func(ctx context.Context, path string) (*core.Asset, error) {
 		if s.State.Assets == nil {
 			return nil, fmt.Errorf("asset service unavailable")
@@ -1318,34 +1274,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		}
 		return asset, nil
 	})
-	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
-		document, err := s.State.Documents.Get(ctx, core.UserAccess{IsAdmin: true}, id)
-		if err != nil || document == nil || !document.Published {
-			return nil, err
-		}
-		return document, nil
-	})
-	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
-		document, err := s.State.Documents.GetByPath(ctx, core.UserAccess{IsAdmin: true}, path)
-		if err != nil || document == nil || !document.Published {
-			return nil, err
-		}
-		return document, nil
-	})
-	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
-		children, err := s.State.Documents.ListChildren(ctx, core.UserAccess{IsAdmin: true}, parentID)
-		if err != nil {
-			return nil, err
-		}
-		published := make([]core.Document, 0, len(children))
-		for _, child := range children {
-			if child.Published {
-				published = append(published, child)
-			}
-		}
-		return published, nil
-	})
-	view.SetSnippetResolver(s.makeSnippetResolver(site, languages))
+	view.SetSnippetResolver(s.makeSnippetResolver(site, languages, reads))
 	view.SetImageRegionSupport(service.ImageRegionSupport(s.State, s.State.Config.SessionSecret, "thumb"))
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
 		if thumbnail == "" {
@@ -1354,7 +1283,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		if s.State.Thumbnails == nil {
 			return render.AssetSources{}, fmt.Errorf("thumbnail config service unavailable")
 		}
-		config, err := s.State.Thumbnails.GetByName(ctx, thumbnail)
+		config, err := reads.thumbnail(ctx, thumbnail)
 		if err != nil {
 			return render.AssetSources{}, fmt.Errorf("get thumbnail config %q: %w", thumbnail, err)
 		}
@@ -1365,7 +1294,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		if err != nil || id < 1 {
 			return render.AssetSources{}, fmt.Errorf("invalid thumbnail asset ID %q", assetID)
 		}
-		asset, err := s.State.Assets.Get(ctx, core.UserAccess{IsAdmin: true}, id)
+		asset, err := reads.asset(ctx, id)
 		if err != nil {
 			return render.AssetSources{}, fmt.Errorf("get thumbnail asset: %w", err)
 		}
@@ -1445,12 +1374,15 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		}
 		return s.State.Assets.PublicFolderAssets(ctx, id, recursive, kind)
 	})
+	properties := render.PageLookup(func(ctx context.Context, id int64) ([]core.ElementProperty, error) {
+		return s.State.ElementExtras.ListProperties(ctx, core.UserAccess{IsAdmin: true}, "document", id, document.Path)
+	})
 	view.SetPropertyResolver(func(ctx context.Context, key string) (*render.PropertyValue, error) {
 		if s.State.ElementExtras == nil {
 			return nil, fmt.Errorf("element extras unavailable")
 		}
 		admin := core.UserAccess{IsAdmin: true}
-		props, err := s.State.ElementExtras.ListProperties(ctx, admin, "document", document.ID, document.Path)
+		props, err := properties(ctx, document.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -1474,14 +1406,14 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		value.ID = id
 		switch found.Type {
 		case "document":
-			target, err := s.State.Documents.Get(ctx, admin, id)
+			target, err := reads.document(ctx, id)
 			if err != nil || target == nil || !target.Published {
 				return value, nil
 			}
 			value.Path = target.Path
 			value.IsFolder = target.Type == core.DocumentTypeFolder
 			if value.IsFolder {
-				children, err := s.State.Documents.ListChildren(ctx, admin, id)
+				children, err := reads.children(ctx, id)
 				if err == nil {
 					for _, child := range children {
 						if !child.Published {
@@ -1497,7 +1429,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 			if s.State.Assets == nil {
 				return value, nil
 			}
-			target, err := s.State.Assets.Get(ctx, admin, id)
+			target, err := reads.asset(ctx, id)
 			if err != nil || target == nil {
 				return value, nil
 			}
