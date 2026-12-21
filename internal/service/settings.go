@@ -85,9 +85,15 @@ func NewSettingsService(store SettingsStore) *SettingsService {
 
 // ValueOf reads one setting as string (empty when missing).
 func (s *SettingsService) ValueOf(ctx context.Context, key string) string {
+	value, _ := s.ReadValue(ctx, key)
+	return value
+}
+
+// ReadValue lets callers distinguish a failed read from a missing setting.
+func (s *SettingsService) ReadValue(ctx context.Context, key string) (string, error) {
 	rows, err := s.store.List(ctx)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	for _, row := range rows {
 		if row.Key != key {
@@ -95,10 +101,10 @@ func (s *SettingsService) ValueOf(ctx context.Context, key string) string {
 		}
 		var value string
 		if err := json.Unmarshal(row.Value, &value); err == nil {
-			return value
+			return value, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // Catalog returns the editable settings with their current values.

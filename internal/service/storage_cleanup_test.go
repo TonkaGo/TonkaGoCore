@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
 	"os"
 	"path/filepath"
@@ -88,5 +89,28 @@ func TestStorageReport(t *testing.T) {
 	report, e := state.StorageReport(t.Context())
 	if e != nil || report.Review != 6 || report.Video != 3 || report.Files != 3 || report.Images != 3 || report.Expired != 0 {
 		t.Fatalf("%+v %v", report, e)
+	}
+}
+
+func TestSweepTempBatches(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "cache")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	for i := range 300 {
+		name := filepath.Join(root, fmt.Sprintf("assemble-%d", i))
+		if err := os.WriteFile(name, []byte("x"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(name, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := AppState{Config: Config{DataDir: dir}}
+	report, err := s.SweepTemps(t.Context(), "cache")
+	if err != nil || report.Expired != 300 {
+		t.Fatal(report, err)
 	}
 }

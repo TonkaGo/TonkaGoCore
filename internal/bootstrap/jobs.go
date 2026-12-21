@@ -24,7 +24,9 @@ func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 			if !state.Settings.BoolWithDefault(ctx, "storage.cleanup_enabled", true) {
 				return nil
 			}
-			report, err := state.SweepTemps(ctx, "")
+			cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+			defer cancel()
+			report, err := state.SweepTemps(cleanupCtx, "")
 			if err == nil && report.Expired > 0 {
 				slog.InfoContext(ctx, "expired temporary files removed", "bytes", report.Expired)
 			}

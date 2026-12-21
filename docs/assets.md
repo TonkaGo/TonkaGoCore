@@ -266,7 +266,11 @@ owner and both the directory and all recognized files must have been idle for
 24 hours. Unknown entries prevent session removal. Assembly files, unfinished
 ZIP builds and video work files also expire after 24 hours. Completed ZIP
 downloads expire after 30 minutes and are also swept before a new ZIP build.
-The job leaves originals, versions, recycle bin contents and preview directories
+The scheduled sweep reads up to 128 directory entries at a time, including
+inside chunk sessions. It checks for cancellation between batches and files.
+The scheduler requests cancellation after ten minutes. Remaining eligible
+files can be processed on the next run. The job leaves originals, versions,
+recycle bin contents and preview directories
 alone. Image preset edits still refresh affected renditions through the
 thumbnail generator.
 

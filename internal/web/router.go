@@ -38,8 +38,9 @@ import (
 
 // SiteRenderer bundles everything the public site needs.
 type SiteRenderer struct {
-	State  *service.AppState
-	Themes *render.ThemeResolver
+	catalogs languageCache
+	State    *service.AppState
+	Themes   *render.ThemeResolver
 }
 
 // Router builds the public routes.
@@ -1105,16 +1106,20 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 
 // languageSupport assembles the render language resolution (§5.2):
 // fallback chains, translation texts of the chain and the debug flag.
-func (s *SiteRenderer) languageSupport(ctx context.Context, language string) render.LanguageSupport {
+func (s *SiteRenderer) loadLanguage(ctx context.Context, language string) render.LanguageSupport {
 	languages, err := s.State.Languages.List(ctx)
 	if err != nil {
 		return render.LanguageSupport{Language: language, LoadError: fmt.Errorf("load languages: %w", err)}
+	}
+	debug, err := s.State.Settings.ReadValue(ctx, "translations.debug")
+	if err != nil {
+		return render.LanguageSupport{Language: language, LoadError: err}
 	}
 	return render.BuildLanguageSupport(languages,
 		func(code string) ([]core.Translation, error) {
 			return s.State.Settings.TranslationsByLanguage(ctx, code)
 		},
-		func(key string) string { return s.State.Settings.ValueOf(ctx, key) },
+		func(string) string { return debug },
 		language,
 	)
 }
