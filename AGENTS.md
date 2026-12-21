@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Review 2026-12-21** — Demo-Binary enthält SEO, AI und Newsletter. Shop separat getestet. Go-Tests und Modulprüfung in Core, Skeleton und vier Bundles sowie 231 Studio-Tests und Typprüfung grün. Offen sind der veraltete Dokumenttyp page in SEO und AI (Demo mit fünf veröffentlichten Dokumenten vom Typ document), wiederholte Vollscans in ListDocuments sowie Integrationstests über Bundle-Grenzen. Keine Laufzeitänderung.
 - **Formular-Flows (2026-12-17):** `form.Definition.Flow(name, RequireFlow,
   FinishFlow, PublishOnFinish)` verbindet mehrere Formularseiten mit
   einem Entwurfsobjekt (ID nur im signierten Cookie `tonkago-flow`,
