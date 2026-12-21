@@ -1978,3 +1978,22 @@ studio;eventlog.message.security.recycle_purge_failed;Échec de la suppression d
 studio;common.page_of;Page {page} sur {pages}
 studio;objects.import_summary;Import terminé. Créations : {created}, mises à jour : {updated}, échecs : {failed}.
 studio;objects.import_row_error;Ligne {row} ({key}) : {error}
+studio;documents.cache_mode;Cache de la page publiée
+studio;documents.cache_static;Fichier statique
+studio;documents.cache_automatic;Automatique
+studio;documents.cache_after;Précharger après publication dans cet onglet
+studio;documents.cache_warm;Régénérer la page publiée
+studio;documents.cache_clear;Vider le cache de la page
+studio;documents.cache_site;Vider le cache du site
+studio;documents.cache_confirm;Vider le cache des pages de {site} ?
+studio;documents.cache_warmed;Page publiée mise en cache.
+studio;documents.cache_cleared;Les pages seront actualisées au prochain accès.
+studio;documents.cache_failed;Action de cache indisponible.
+studio;documents.cache_unpublished;Publiez cette page en premier.
+studio;documents.cache_domain;Vérifiez le domaine principal et la racine du site.
+studio;documents.cache_form;Les formulaires nécessitent de nouveaux jetons de sécurité.
+studio;documents.cache_controller;Un contrôleur génère du contenu dynamique.
+studio;documents.cache_brick;Un bloc exécute du code dynamique.
+studio;documents.cache_disabled;Cache désactivé ou stockage indisponible.
+studio;documents.cache_skipped;Page non mise en cache. Vérifiez le routage et le stockage.
+studio;documents.cache_route;Une route ou une redirection traite cette adresse.

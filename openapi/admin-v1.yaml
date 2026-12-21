@@ -12,6 +12,43 @@ servers:
   - url: /admin/api/v1
 
 paths:
+  /documents/{id}/cache:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      summary: Inspect the published page cache on the main domain
+      operationId: documentCache
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Cache eligibility and available actions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageCache' }
+        '403': { description: Missing document or site access }
+    post:
+      summary: Invalidate a page or site, or render the published page
+      operationId: manageDocumentCache
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [clear, site, warm] }
+      responses:
+        '200':
+          description: Updated status. Check stored after warming.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageCache' }
+        '400': { description: Unknown action }
+        '403': { description: Missing permission or CSRF token }
   /translations:
     get:
       summary: List translations in a domain, or list domains
@@ -1217,6 +1254,17 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
+    PageCache:
+      type: object
+      required: [mode, reason, generated_at, stored, can_page, can_site, site]
+      properties:
+        mode: { type: string, enum: [static, automatic] }
+        reason: { type: string }
+        generated_at: { type: string, format: date-time, nullable: true }
+        stored: { type: boolean }
+        can_page: { type: boolean }
+        can_site: { type: boolean }
+        site: { type: string }
     Document:
       type: object
       required: [id, key, path, type, published]

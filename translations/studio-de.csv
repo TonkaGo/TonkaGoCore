@@ -2027,3 +2027,22 @@ studio;eventlog.message.security.recycle_purge_failed;Endgültiges Löschen fehl
 studio;common.page_of;Seite {page} von {pages}
 studio;objects.import_summary;Import abgeschlossen. Erstellt {created}, aktualisiert {updated}, fehlgeschlagen {failed}.
 studio;objects.import_row_error;Zeile {row} ({key}): {error}
+studio;documents.cache_mode;Cache der veröffentlichten Seite
+studio;documents.cache_static;Statische Datei
+studio;documents.cache_automatic;Automatisch
+studio;documents.cache_after;Nach Veröffentlichung in diesem Tab vorwärmen
+studio;documents.cache_warm;Veröffentlichte Seite neu erzeugen
+studio;documents.cache_clear;Seitencache leeren
+studio;documents.cache_site;Website-Cache leeren
+studio;documents.cache_confirm;Seitencache der Website {site} leeren?
+studio;documents.cache_warmed;Veröffentlichte Seite im Cache gespeichert.
+studio;documents.cache_cleared;Seiten werden beim nächsten Aufruf aktualisiert.
+studio;documents.cache_failed;Cache-Aktion nicht verfügbar.
+studio;documents.cache_unpublished;Seite zuerst veröffentlichen.
+studio;documents.cache_domain;Hauptdomain und Startseite prüfen.
+studio;documents.cache_form;Formulare benötigen aktuelle Sicherheitstoken.
+studio;documents.cache_controller;Ein Seitencontroller erzeugt dynamische Inhalte.
+studio;documents.cache_brick;Ein Brick führt dynamischen Code aus.
+studio;documents.cache_disabled;Cache deaktiviert oder Speicher nicht verfügbar.
+studio;documents.cache_skipped;Seite konnte nicht gespeichert werden. Routing und Speicher prüfen.
+studio;documents.cache_route;Eine Route oder Weiterleitung verarbeitet diese Adresse.

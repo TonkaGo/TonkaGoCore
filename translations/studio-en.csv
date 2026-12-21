@@ -2027,3 +2027,22 @@ studio;eventlog.message.security.recycle_purge_failed;Permanent deletion failed
 studio;common.page_of;Page {page} of {pages}
 studio;objects.import_summary;Import complete. Created {created}, updated {updated}, failed {failed}.
 studio;objects.import_row_error;Row {row} ({key}): {error}
+studio;documents.cache_mode;Published page cache
+studio;documents.cache_static;Static file
+studio;documents.cache_automatic;Automatic
+studio;documents.cache_after;Warm after publishing in this tab
+studio;documents.cache_warm;Regenerate published page
+studio;documents.cache_clear;Clear page cache
+studio;documents.cache_site;Clear site cache
+studio;documents.cache_confirm;Clear cached pages for {site}?
+studio;documents.cache_warmed;Published page cached.
+studio;documents.cache_cleared;Pages will refresh on the next request.
+studio;documents.cache_failed;Cache action unavailable.
+studio;documents.cache_unpublished;Publish this page first.
+studio;documents.cache_domain;Check the main domain and site root.
+studio;documents.cache_form;Forms require fresh security tokens.
+studio;documents.cache_controller;A page controller generates dynamic content.
+studio;documents.cache_brick;A brick runs dynamic code.
+studio;documents.cache_disabled;Cache storage is disabled or unavailable.
+studio;documents.cache_skipped;The public page could not be cached. Check routing and storage.
+studio;documents.cache_route;A route or redirect handles this address.

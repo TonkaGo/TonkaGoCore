@@ -1955,3 +1955,22 @@ studio;eventlog.message.security.recycle_purge_failed;Eliminazione definitiva no
 studio;common.page_of;Pagina {page} di {pages}
 studio;objects.import_summary;Importazione completata. Creati {created}, aggiornati {updated}, non riusciti {failed}.
 studio;objects.import_row_error;Riga {row} ({key}): {error}
+studio;documents.cache_mode;Cache della pagina pubblicata
+studio;documents.cache_static;File statico
+studio;documents.cache_automatic;Automatica
+studio;documents.cache_after;Precarica dopo la pubblicazione in questa scheda
+studio;documents.cache_warm;Rigenera pagina pubblicata
+studio;documents.cache_clear;Svuota cache della pagina
+studio;documents.cache_site;Svuota cache del sito
+studio;documents.cache_confirm;Svuotare la cache delle pagine di {site}?
+studio;documents.cache_warmed;Pagina pubblicata salvata nella cache.
+studio;documents.cache_cleared;Le pagine saranno aggiornate alla prossima richiesta.
+studio;documents.cache_failed;Azione cache non disponibile.
+studio;documents.cache_unpublished;Pubblica prima la pagina.
+studio;documents.cache_domain;Verifica dominio principale e radice del sito.
+studio;documents.cache_form;I moduli richiedono nuovi token di sicurezza.
+studio;documents.cache_controller;Un controller genera contenuti dinamici.
+studio;documents.cache_brick;Un blocco esegue codice dinamico.
+studio;documents.cache_disabled;Cache disattivata o archivio non disponibile.
+studio;documents.cache_skipped;Pagina non memorizzata. Verifica percorsi e archivio.
+studio;documents.cache_route;Questo indirizzo usa una rotta o un reindirizzamento.

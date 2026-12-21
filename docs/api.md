@@ -139,3 +139,25 @@ TONKAGO_CORS_ALLOWED_ORIGINS=https://tools.example.com
 
 Separate several origins with a comma. Only allow origins you trust: they can act
 with the rights of the signed-in person.
+
+## Document cache
+
+`GET /documents/{id}/cache` requires a signed-in user with document view
+access in the matching site. The response includes `mode`, `generated_at`,
+`reason`, `site`, `can_page` and `can_site`. An empty reason means the
+initial eligibility checks passed. The renderer makes the final decision.
+
+`POST /documents/{id}/cache` requires the session CSRF token. Send one
+JSON action such as `{"action":"warm"}`. The server derives the domain,
+path and site from the stored document.
+
+| Action | Required rights | Effect |
+| --- | --- | --- |
+| `clear` | View and publish | Invalidate the document on all hosts |
+| `site` | View, publish and site-scoped `settings.manage` | Invalidate HTML for this site |
+| `warm` | View and publish | Regenerate the published page on the main domain |
+
+Only a successful warm returns `stored: true`. A skipped warm returns
+a reason such as `form`, `controller`, `brick`, `route`, `disabled`,
+`domain`, `unpublished` or `skipped`. The operation never publishes
+changes. Invalid actions return 400. Missing permissions or CSRF return 403.

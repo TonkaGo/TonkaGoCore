@@ -1978,3 +1978,22 @@ studio;eventlog.message.security.recycle_purge_failed;Error al eliminar definiti
 studio;common.page_of;Página {page} de {pages}
 studio;objects.import_summary;Importación finalizada. Creados {created}, actualizados {updated}, fallidos {failed}.
 studio;objects.import_row_error;Fila {row} ({key}): {error}
+studio;documents.cache_mode;Caché de la página publicada
+studio;documents.cache_static;Archivo estático
+studio;documents.cache_automatic;Automática
+studio;documents.cache_after;Precargar al publicar en esta pestaña
+studio;documents.cache_warm;Regenerar página publicada
+studio;documents.cache_clear;Vaciar caché de la página
+studio;documents.cache_site;Vaciar caché del sitio
+studio;documents.cache_confirm;¿Vaciar la caché de las páginas de {site}?
+studio;documents.cache_warmed;Página publicada guardada en caché.
+studio;documents.cache_cleared;Las páginas se actualizarán en la próxima solicitud.
+studio;documents.cache_failed;Acción de caché no disponible.
+studio;documents.cache_unpublished;Publica primero esta página.
+studio;documents.cache_domain;Comprueba el dominio principal y la raíz del sitio.
+studio;documents.cache_form;Los formularios requieren tokens de seguridad nuevos.
+studio;documents.cache_controller;Un controlador genera contenido dinámico.
+studio;documents.cache_brick;Un bloque ejecuta código dinámico.
+studio;documents.cache_disabled;Caché desactivada o almacenamiento no disponible.
+studio;documents.cache_skipped;No se pudo guardar la página. Comprueba las rutas y el almacenamiento.
+studio;documents.cache_route;Una ruta o redirección gestiona esta dirección.

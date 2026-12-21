@@ -201,6 +201,26 @@ public request after a publish renders the page, stores it under
 with a form controller always render dynamically (per-request CSRF
 tokens must never be baked into a shared file).
 
+### Studio cache actions
+
+Open the document content settings under **Static page generator**.
+Studio shows the last known generation time and the saved cache mode.
+Automatic entries use the main domain. Expired entries may have no timestamp.
+The page and site actions mark HTML stale using the same PostgreSQL markers
+as content changes. Existing files can remain until the next eligible render.
+Browser caches keep their normal lifetime.
+
+Regeneration runs the public renderer in process with a fresh anonymous
+GET for the configured main domain. It sends no network request. It checks
+the resolved site and document again before rendering. Forms, controllers,
+dynamic bricks, redirects and named routes can prevent warming. A successful
+write warms the configured backend. With process-local memory only the
+instance handling the request receives the new automatic entry.
+
+The optional warm switch applies to publications from that open Studio
+tab. Scheduled and API publications retain lazy generation. See the
+[cache API](api.md#document-cache).
+
 ## Cache (Redis)
 
 The server can reuse rendered HTML for plain GET requests on a configured

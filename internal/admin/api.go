@@ -235,6 +235,8 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	registerEditLockRoutes(api, state)
 	registerEmailRoutes(api, state)
 	api.Post("/cache/clear", apiWithCSRF(state, apiClearCache(state, themes)))
+	api.Get("/documents/{id}/cache", apiPageCache(state, themes))
+	api.Post("/documents/{id}/cache", apiWithCSRF(state, apiPageCache(state, themes)))
 	api.Get("/jobs", apiListJobs(state))
 	api.Get("/event-log", apiEventLog(state))
 	api.Get("/event-log/subscribers", apiEventSubscribers(state))

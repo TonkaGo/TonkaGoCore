@@ -467,6 +467,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	warm, _ := r.Context().Value(warmKey{}).(*warmRequest)
+	if warm != nil && (site == nil || site.ID != warm.site || live.Document.ID != warm.document) {
+		return
+	}
 	// Only brick form discovery and POST need the editable rows up front.
 	// For ordinary GETs a cache hit skips this query and the render.
 	loadEditables := func() bool {
@@ -514,19 +518,22 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		r.URL.RawQuery == "" && r.Header.Get("Authorization") == "" &&
 		w.Header().Get("Set-Cookie") == "" && !hasForm &&
 		!s.State.DocumentControllers.HasPageController(themeSiteKey(site), documentTemplate(doc), doc.Controller)
+	if warm != nil && !share {
+		return
+	}
 	cacheKey := ""
 	if share {
 		w.Header().Add("Vary", "Cookie")
 		w.Header().Add("Vary", "Authorization")
 		if doc.StaticEnabled {
-			if s.serveStaticIfFresh(w, r, doc) {
+			if warm == nil && s.serveStaticIfFresh(w, r, doc) {
 				return
 			}
 		} else {
 			cacheKey = s.ssrCacheKey(r, site, requestPath, doc)
 		}
 	}
-	if cacheKey != "" {
+	if cacheKey != "" && warm == nil {
 		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
 			if html, fresh := s.currentHTML(r.Context(), html); fresh {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -597,7 +604,9 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if share && !response.Custom() && w.Header().Get("Set-Cookie") == "" {
 		stored := trackedHTML(r.Context(), snapshot, html)
 		if cacheKey != "" && stored != "" {
-			_ = s.State.Cache.Set(r.Context(), cacheKey, stored, time.Duration(s.ssrTTL())*time.Second, "ssr")
+			if err := s.State.Cache.Set(r.Context(), cacheKey, stored, time.Duration(s.ssrTTL())*time.Second, "ssr"); err == nil {
+				markStored(r.Context())
+			}
 		}
 		if doc.StaticEnabled && stored != "" {
 			s.storeStaticRendering(r.Context(), doc, stored)
@@ -613,15 +622,17 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 }
 
 type pageStamp struct {
-	Snapshot string
-	Keys     []string
+	Generated *time.Time
+	Snapshot  string
+	Keys      []string
 }
 
 func trackedHTML(ctx context.Context, snapshot, html string) string {
 	if snapshot == "" || html == "" {
 		return ""
 	}
-	stamp, err := json.Marshal(pageStamp{snapshot, store.PageScopes(ctx)})
+	now := time.Now()
+	stamp, err := json.Marshal(pageStamp{&now, snapshot, store.PageScopes(ctx)})
 	if err != nil || len(stamp) > 65536 {
 		return ""
 	}
@@ -707,7 +718,9 @@ func (s *SiteRenderer) storeStaticRendering(ctx context.Context, document *core.
 	}
 	if err := s.State.Documents.MarkStaticGenerated(ctx, document.ID); err != nil {
 		slog.WarnContext(ctx, "static page stamp failed", "document", document.ID, "error", err)
+		return
 	}
+	markStored(ctx)
 }
 
 // writeSiteErrorDocument renders the site's error document

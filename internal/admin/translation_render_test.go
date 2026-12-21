@@ -111,6 +111,14 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkCache("translation.example", "", "", "", "hit", public)
+	endpoint := "/admin/api/v1/documents/" + itoa(id) + "/cache"
+	if code, body := apiRequest(t, handler, cookie, http.MethodPost, endpoint, token, map[string]any{"action": "warm"}); code != 200 || apiMap(t, body)["stored"] != true {
+		t.Fatal(code, body)
+	}
+	if code, body := apiRequest(t, handler, cookie, http.MethodGet, endpoint, "", nil); code != 200 || apiMap(t, body)["generated_at"] == nil {
+		t.Fatal(code, body)
+	}
+	checkCache("translation.example", "", "", "", "hit", public)
 	checkCache("alias.example", "", "", "", "", public)
 	checkCache("alias.example", "", "", "", "hit", public)
 	checkCache("translation.example", "?value=1", "", "", "", "no-store")

@@ -97,6 +97,16 @@ func TestStaticPageGeneration(t *testing.T) {
 		return payload["static_generated_at"]
 	}
 
+	endpoint := "/admin/api/v1/documents/" + itoa(id) + "/cache"
+	if code, body := apiRequest(t, handler, cookie, http.MethodGet, endpoint, "", nil); code != 200 || apiMap(t, body)["mode"] != "static" || apiMap(t, body)["can_page"] != true {
+		t.Fatal(code, body)
+	}
+	if code, _ := apiRequest(t, handler, cookie, http.MethodPost, endpoint, "", map[string]any{"action": "site"}); code != 403 {
+		t.Fatal("missing CSRF", code)
+	}
+	if code, _ := apiRequest(t, handler, cookie, http.MethodPost, endpoint, token, map[string]any{"action": "other"}); code != 400 {
+		t.Fatal("invalid action", code)
+	}
 	// First public request renders dynamically and stores the static file.
 	if code, body := getPublic(); code != http.StatusOK || body != "STATICOK" {
 		t.Fatalf("first render = %d, %q; want STATICOK", code, body)
@@ -113,6 +123,15 @@ func TestStaticPageGeneration(t *testing.T) {
 	}
 	if renders != 1 {
 		t.Fatalf("expected one template execution, got %d", renders)
+	}
+	for _, action := range []string{"clear", "site", "warm"} {
+		code, body := apiRequest(t, handler, cookie, http.MethodPost, endpoint, token, map[string]any{"action": action})
+		if code != 200 || apiMap(t, body)["stored"] != (action == "warm") {
+			t.Fatalf("%s: %d %v", action, code, body)
+		}
+		if code, text := getPublic(); code != 200 || text != "STATICOK" || (cacheStatus == "static-hit") != (action == "warm") {
+			t.Fatal(action, code, text, cacheStatus)
+		}
 	}
 	change := func(sql string) {
 		if _, err := db.Pool.Exec(db.Ctx, sql); err != nil {
