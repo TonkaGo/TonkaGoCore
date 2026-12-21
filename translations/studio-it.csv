@@ -1889,3 +1889,62 @@ studio;settings.mail_from;Mittente delle e-mail
 studio;settings.mail_from_hint;Vale per tutte le e-mail di questo sito senza mittente proprio. Vuoto: mittente della configurazione SMTP.
 studio;roles.site_scope;Limita il ruolo ai siti
 studio;roles.site_scope_hint;Nessuna selezione include tutti i siti. La scelta limita documenti e funzioni per sito. Gli altri ruoli conservano i propri diritti. Oggetti e risorse hanno permessi separati per cartella.
+studio;eventlog.title;Registro eventi
+studio;eventlog.time;Ora
+studio;eventlog.event;Evento
+studio;eventlog.element;Elemento
+studio;eventlog.source;Origine
+studio;eventlog.user;Utente
+studio;eventlog.data;Dati
+studio;eventlog.origin;Causa
+studio;eventlog.filter;Filtra eventi
+studio;eventlog.filter_placeholder;Nome evento, ad es. document.* (Invio)
+studio;eventlog.load_more;Carica altri
+studio;eventlog.subscribers;Sottoscrittori
+studio;eventlog.pending;{count} in attesa
+studio;eventlog.none_yet;Nessun evento.
+studio;eventlog.actor;Nome utente o ID
+studio;eventlog.bundle;Bundle
+studio;eventlog.site;Chiave del sito
+studio;eventlog.from;Dal
+studio;eventlog.to;Al
+studio;eventlog.reset;Azzera filtri
+studio;eventlog.details;Dettagli tecnici
+studio;eventlog.range_error;Controlla il periodo.
+studio;eventlog.no_results;Nessun evento corrispondente
+studio;eventlog.message.document.create;Documento creato
+studio;eventlog.message.document.save;Documento salvato
+studio;eventlog.message.document.publish;Documento pubblicato
+studio;eventlog.message.document.unpublish;Documento ritirato
+studio;eventlog.message.document.delete;Documento eliminato
+studio;eventlog.message.document.move;Documento spostato
+studio;eventlog.message.document.rename;Documento rinominato
+studio;eventlog.message.document.lock;Blocco modificato
+studio;eventlog.message.document.convert;Tipo di documento modificato
+studio;eventlog.message.security.login;Accesso riuscito
+studio;eventlog.message.security.login_failed;Accesso non riuscito
+studio;eventlog.message.security.password_change_failed;Cambio password non riuscito
+studio;eventlog.message.security.bundle_denied;Accesso al bundle negato
+studio;eventlog.message.security.bundle_theme;File del tema modificati
+studio;eventlog.message.security.bundle_draft;Bozza salvata dal bundle
+studio;eventlog.message.security.job_started;Avvio manuale richiesto
+studio;eventlog.message.job.failed;Attività non riuscita
+studio;eventlog.message.mail.sent;Email inviata
+studio;eventlog.message.mail.failed;Invio non riuscito
+studio;eventlog.message.form.submitted;Modulo inviato
+studio;eventlog.message.page.not_found;Pagina non trovata
+studio;eventlog.message.search.no_results;Ricerca senza risultati
+studio;eventlog.message.object.create;Oggetto creato
+studio;eventlog.message.asset.create;File creato
+studio;eventlog.message.object.save;Oggetto salvato
+studio;eventlog.message.asset.save;File salvato
+studio;eventlog.message.object.publish;Oggetto pubblicato
+studio;eventlog.message.asset.publish;File pubblicato
+studio;eventlog.message.object.unpublish;Oggetto ritirato
+studio;eventlog.message.asset.unpublish;File ritirato
+studio;eventlog.message.object.delete;Oggetto eliminato
+studio;eventlog.message.asset.delete;File eliminato
+studio;eventlog.message.object.move;Oggetto spostato
+studio;eventlog.message.asset.move;File spostato
+studio;eventlog.message.object.rename;Oggetto rinominato
+studio;eventlog.message.asset.rename;File rinominato

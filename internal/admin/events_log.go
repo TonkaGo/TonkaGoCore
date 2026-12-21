@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/eventbus"
@@ -53,8 +54,23 @@ func apiEventLog(state *service.AppState) http.HandlerFunc {
 		before, _ := strconv.ParseInt(query.Get("before"), 10, 64)
 		limit, _ := strconv.Atoi(query.Get("limit"))
 		filter := eventbus.Filter{
+			Actor: strings.TrimSpace(query.Get("user")), BundleKey: strings.TrimSpace(query.Get("bundle")), SiteKey: strings.TrimSpace(query.Get("site")),
 			Name: clipText(strings.TrimSpace(query.Get("name")), 120), Kind: clipText(query.Get("kind"), 20),
 			ElementID: element, BeforeID: before, Limit: limit, Security: access.IsAdmin,
+		}
+		for key, target := range map[string]*time.Time{"from": &filter.Since, "until": &filter.Until} {
+			if raw := query.Get(key); raw != "" {
+				parsed, err := time.Parse(time.RFC3339, raw)
+				if err != nil || parsed.IsZero() {
+					respondError(w, r, core.ErrInvalid)
+					return
+				}
+				*target = parsed
+			}
+		}
+		if !filter.Until.IsZero() && !filter.Since.Before(filter.Until) {
+			respondError(w, r, core.ErrInvalid)
+			return
 		}
 		list, err := visibleLogPage(r.Context(), state.EventBus, access, filter)
 		if err != nil {

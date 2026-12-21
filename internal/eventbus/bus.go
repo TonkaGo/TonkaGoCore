@@ -23,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/tonkago/tonkago/internal/store/sqlc"
@@ -69,6 +70,7 @@ var reserved = []string{"document", "object", "asset", "security", "form", "mail
 
 // Event is one bus event.
 type Event struct {
+	Username  string         `json:"username,omitempty"` // current name on log reads only
 	ID        int64          `json:"id"`
 	Name      string         `json:"name"`
 	Kind      string         `json:"kind,omitempty"`
@@ -442,11 +444,13 @@ func scanEvents(rows pgx.Rows) ([]Event, error) {
 
 // Filter selects events of the log (newest first).
 type Filter struct {
-	Name      string // exact name or "prefix.*"
-	Kind      string
-	ElementID int64
-	BeforeID  int64
-	Limit     int
+	Actor, BundleKey, SiteKey string
+	Since, Until              time.Time
+	Name                      string // exact name or "prefix.*"
+	Kind                      string
+	ElementID                 int64
+	BeforeID                  int64
+	Limit                     int
 	// Security includes security.* events (admins only).
 	Security bool
 }
@@ -459,42 +463,28 @@ func (b *Bus) List(ctx context.Context, filter Filter) ([]Event, error) {
 	if filter.Limit < 1 || filter.Limit > 500 {
 		filter.Limit = 100
 	}
-	where := []string{"TRUE"}
-	args := []any{}
-	add := func(clause string, value any) {
-		args = append(args, value)
-		where = append(where, fmt.Sprintf(clause, len(args)))
-	}
-	if !filter.Security {
-		where = append(where, "security = false")
-	}
-	if name := strings.TrimSpace(filter.Name); name != "" {
-		if prefix, ok := strings.CutSuffix(name, "*"); ok {
-			add("starts_with(name, $%d)", prefix)
-		} else {
-			add("name = $%d", name)
-		}
-	}
-	if filter.Kind != "" {
-		add("kind = $%d", filter.Kind)
-	}
-	if filter.ElementID > 0 {
-		add("element_id = $%d", filter.ElementID)
-	}
-	if filter.BeforeID > 0 {
-		add("id < $%d", filter.BeforeID)
-	}
-	args = append(args, filter.Limit)
-	rows, err := b.pool.Query(ctx, `SELECT id, name, kind, element_id, path, user_id, source, origin, depth, security, data, created_at
-		FROM event_log WHERE `+strings.Join(where, " AND ")+fmt.Sprintf(" ORDER BY id DESC LIMIT $%d", len(args)), args...)
+	name, prefix := strings.CutSuffix(strings.TrimSpace(filter.Name), "*")
+	rows, err := sqlc.New(b.pool).ListEventLog(ctx, sqlc.ListEventLogParams{
+		IncludeSecurity: filter.Security, EventName: name, IsPrefix: prefix, Kind: filter.Kind,
+		ElementID: filter.ElementID, BeforeID: filter.BeforeID, PageSize: int32(filter.Limit),
+		Actor: filter.Actor, BundleKey: filter.BundleKey, SiteKey: filter.SiteKey,
+		Since:     pgtype.Timestamptz{Time: filter.Since, Valid: !filter.Since.IsZero()},
+		UntilTime: pgtype.Timestamptz{Time: filter.Until, Valid: !filter.Until.IsZero()},
+	})
 	if err != nil {
 		return nil, err
 	}
-	events, err := scanEvents(rows)
-	if events == nil {
-		events = []Event{}
+	events := make([]Event, 0, len(rows))
+	for _, row := range rows {
+		event := Event{ID: row.ID, Name: row.Name, Kind: row.Kind, ElementID: row.ElementID, Path: row.Path,
+			UserID: row.UserID, Username: row.Username, Source: row.Source, Origin: row.Origin, Depth: int(row.Depth),
+			Security: row.Security, Time: row.CreatedAt.Time}
+		if len(row.Data) > 2 {
+			_ = json.Unmarshal(row.Data, &event.Data)
+		}
+		events = append(events, event)
 	}
-	return events, err
+	return events, nil
 }
 
 // SubscriberStatus is the delivery state of one subscription.

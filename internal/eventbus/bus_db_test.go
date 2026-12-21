@@ -107,3 +107,46 @@ func TestBusDeliversDurably(t *testing.T) {
 		}
 	}
 }
+
+func TestEventLogFiltersAndUsername(t *testing.T) {
+	db := dbtest.New(t)
+	bus := eventbus.New(db.Pool)
+	var userID int64
+	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO users (username,email,password_hash,display_name) VALUES ('rita','test@example.test','x','Rita') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	emit := func(user int64, key, site string) {
+		t.Helper()
+		if err := bus.Emit(db.Ctx, eventbus.Event{Name: "object.save", UserID: user, Data: map[string]any{"bundle": key, "site_key": site}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	emit(userID, "ai", "north")
+	emit(userID, "ai", "north")
+	emit(0, "ai", "north")
+	emit(userID, "seo", "north")
+	emit(userID, "ai", "south")
+	filter := eventbus.Filter{Name: "object.*", Actor: "RITA", BundleKey: "ai", SiteKey: "north", Limit: 1}
+	read := func(n int) []eventbus.Event {
+		t.Helper()
+		rows, err := bus.List(db.Ctx, filter)
+		if err != nil || len(rows) != n {
+			t.Fatalf("page %+v: %+v %v", filter, rows, err)
+		}
+		return rows
+	}
+	first := read(1)[0]
+	if first.Username != "rita" || first.UserID != userID {
+		t.Fatal(first)
+	}
+	filter.BeforeID = first.ID
+	if read(1)[0].ID >= first.ID {
+		t.Fatal("cursor ignored")
+	}
+	filter.BeforeID = 0
+	filter.Since = first.Time
+	filter.Until = first.Time.Add(time.Second)
+	read(1)
+	filter.Until = first.Time
+	read(0)
+}

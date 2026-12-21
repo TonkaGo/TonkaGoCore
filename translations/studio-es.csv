@@ -1926,3 +1926,48 @@ studio;settings.mail_from;Remitente de los correos
 studio;settings.mail_from_hint;Se aplica a todos los correos de este sitio sin remitente propio. Vacío: remitente de la configuración SMTP.
 studio;roles.site_scope;Limitar el rol a sitios
 studio;roles.site_scope_hint;Sin selección se incluyen todos los sitios. La selección limita los documentos y funciones por sitio. Los demás roles mantienen sus permisos. Los objetos y recursos tienen permisos de carpeta independientes.
+studio;eventlog.actor;Usuario o ID
+studio;eventlog.bundle;Bundle
+studio;eventlog.site;Clave del sitio
+studio;eventlog.from;Desde
+studio;eventlog.to;Hasta
+studio;eventlog.reset;Restablecer filtros
+studio;eventlog.details;Detalles técnicos
+studio;eventlog.range_error;Comprueba el período.
+studio;eventlog.no_results;No hay eventos coincidentes
+studio;eventlog.message.document.create;Documento creado
+studio;eventlog.message.document.save;Documento guardado
+studio;eventlog.message.document.publish;Documento publicado
+studio;eventlog.message.document.unpublish;Documento retirado
+studio;eventlog.message.document.delete;Documento eliminado
+studio;eventlog.message.document.move;Documento movido
+studio;eventlog.message.document.rename;Documento renombrado
+studio;eventlog.message.document.lock;Bloqueo modificado
+studio;eventlog.message.document.convert;Tipo de documento modificado
+studio;eventlog.message.security.login;Sesión iniciada
+studio;eventlog.message.security.login_failed;Error de inicio de sesión
+studio;eventlog.message.security.password_change_failed;Error al cambiar la contraseña
+studio;eventlog.message.security.bundle_denied;Acceso al bundle denegado
+studio;eventlog.message.security.bundle_theme;Archivos del tema modificados
+studio;eventlog.message.security.bundle_draft;Borrador guardado por el bundle
+studio;eventlog.message.security.job_started;Inicio manual solicitado
+studio;eventlog.message.job.failed;Error de tarea
+studio;eventlog.message.mail.sent;Correo enviado
+studio;eventlog.message.mail.failed;Error de envío
+studio;eventlog.message.form.submitted;Formulario enviado
+studio;eventlog.message.page.not_found;Página no encontrada
+studio;eventlog.message.search.no_results;Búsqueda sin resultados
+studio;eventlog.message.object.create;Objeto creado
+studio;eventlog.message.asset.create;Archivo creado
+studio;eventlog.message.object.save;Objeto guardado
+studio;eventlog.message.asset.save;Archivo guardado
+studio;eventlog.message.object.publish;Objeto publicado
+studio;eventlog.message.asset.publish;Archivo publicado
+studio;eventlog.message.object.unpublish;Objeto retirado
+studio;eventlog.message.asset.unpublish;Archivo retirado
+studio;eventlog.message.object.delete;Objeto eliminado
+studio;eventlog.message.asset.delete;Archivo eliminado
+studio;eventlog.message.object.move;Objeto movido
+studio;eventlog.message.asset.move;Archivo movido
+studio;eventlog.message.object.rename;Objeto renombrado
+studio;eventlog.message.asset.rename;Archivo renombrado

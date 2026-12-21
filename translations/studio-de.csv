@@ -1975,3 +1975,48 @@ studio;settings.mail_from;Absender für E-Mails
 studio;settings.mail_from_hint;Gilt für alle E-Mails dieser Website ohne eigenen Absender. Leer: Absender der SMTP-Konfiguration.
 studio;roles.site_scope;Rolle auf Websites begrenzen
 studio;roles.site_scope_hint;Leer lassen für alle Websites. Die Auswahl begrenzt Dokumentrechte und websitebezogene Funktionen. Andere Rollen behalten ihre Rechte. Für gemeinsame Objekte und Assets gelten eigene Ordnerrechte.
+studio;eventlog.actor;Benutzername oder ID
+studio;eventlog.bundle;Bundle
+studio;eventlog.site;Website-Schlüssel
+studio;eventlog.from;Von
+studio;eventlog.to;Bis
+studio;eventlog.reset;Filter zurücksetzen
+studio;eventlog.details;Technische Details
+studio;eventlog.range_error;Bitte den Zeitraum prüfen.
+studio;eventlog.no_results;Keine passenden Ereignisse
+studio;eventlog.message.document.create;Dokument erstellt
+studio;eventlog.message.document.save;Dokument gespeichert
+studio;eventlog.message.document.publish;Dokument veröffentlicht
+studio;eventlog.message.document.unpublish;Dokument zurückgezogen
+studio;eventlog.message.document.delete;Dokument gelöscht
+studio;eventlog.message.document.move;Dokument verschoben
+studio;eventlog.message.document.rename;Dokument umbenannt
+studio;eventlog.message.document.lock;Bearbeitungssperre geändert
+studio;eventlog.message.document.convert;Dokumenttyp geändert
+studio;eventlog.message.security.login;Anmeldung erfolgreich
+studio;eventlog.message.security.login_failed;Anmeldung fehlgeschlagen
+studio;eventlog.message.security.password_change_failed;Passwortänderung fehlgeschlagen
+studio;eventlog.message.security.bundle_denied;Bundle-Zugriff abgelehnt
+studio;eventlog.message.security.bundle_theme;Theme-Dateien geändert
+studio;eventlog.message.security.bundle_draft;Entwurf durch Bundle gespeichert
+studio;eventlog.message.security.job_started;Manueller Start angefordert
+studio;eventlog.message.job.failed;Aufgabe fehlgeschlagen
+studio;eventlog.message.mail.sent;E-Mail gesendet
+studio;eventlog.message.mail.failed;E-Mail-Versand fehlgeschlagen
+studio;eventlog.message.form.submitted;Formular gesendet
+studio;eventlog.message.page.not_found;Seite nicht gefunden
+studio;eventlog.message.search.no_results;Suche ohne Treffer
+studio;eventlog.message.object.create;Objekt erstellt
+studio;eventlog.message.asset.create;Asset erstellt
+studio;eventlog.message.object.save;Objekt gespeichert
+studio;eventlog.message.asset.save;Asset gespeichert
+studio;eventlog.message.object.publish;Objekt veröffentlicht
+studio;eventlog.message.asset.publish;Asset veröffentlicht
+studio;eventlog.message.object.unpublish;Objekt zurückgezogen
+studio;eventlog.message.asset.unpublish;Asset zurückgezogen
+studio;eventlog.message.object.delete;Objekt gelöscht
+studio;eventlog.message.asset.delete;Asset gelöscht
+studio;eventlog.message.object.move;Objekt verschoben
+studio;eventlog.message.asset.move;Asset verschoben
+studio;eventlog.message.object.rename;Objekt umbenannt
+studio;eventlog.message.asset.rename;Asset umbenannt

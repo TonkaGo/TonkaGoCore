@@ -7,6 +7,8 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const appendEvent = `-- name: AppendEvent :exec
@@ -53,4 +55,102 @@ func (q *Queries) AppendEvent(ctx context.Context, arg AppendEventParams) error 
 		arg.Payload,
 	)
 	return err
+}
+
+const listEventLog = `-- name: ListEventLog :many
+SELECT e.id, e.name, e.kind, e.element_id, e.path, e.user_id, e.source, e.origin, e.depth, e.security, e.data, e.created_at, COALESCE(u.username, '')::text AS username
+FROM event_log e LEFT JOIN users u ON u.id = e.user_id
+WHERE ($1::boolean OR NOT e.security)
+  AND ($2::text = '' OR
+       CASE WHEN $3::boolean THEN starts_with(e.name, $2::text)
+            ELSE e.name = $2::text END)
+  AND ($4::text = '' OR e.kind = $4::text)
+  AND ($5::bigint <= 0 OR e.element_id = $5::bigint)
+  AND ($6::bigint <= 0 OR e.id < $6::bigint)
+  AND ($7::text = '' OR lower(u.username) = lower($7::text)
+       OR e.user_id::text = $7::text)
+  AND ($8::text = '' OR e.data->>'bundle' = $8::text)
+  AND ($9::text = '' OR e.data->>'site_key' = $9::text)
+  AND ($10::timestamptz IS NULL OR e.created_at >= $10::timestamptz)
+  AND ($11::timestamptz IS NULL OR e.created_at < $11::timestamptz)
+ORDER BY e.id DESC LIMIT $12::int
+`
+
+type ListEventLogParams struct {
+	IncludeSecurity bool
+	EventName       string
+	IsPrefix        bool
+	Kind            string
+	ElementID       int64
+	BeforeID        int64
+	Actor           string
+	BundleKey       string
+	SiteKey         string
+	Since           pgtype.Timestamptz
+	UntilTime       pgtype.Timestamptz
+	PageSize        int32
+}
+
+type ListEventLogRow struct {
+	ID        int64
+	Name      string
+	Kind      string
+	ElementID int64
+	Path      string
+	UserID    int64
+	Source    string
+	Origin    string
+	Depth     int32
+	Security  bool
+	Data      []byte
+	CreatedAt pgtype.Timestamptz
+	Username  string
+}
+
+// Resolve current account names only for log reads, never on subscriber delivery.
+func (q *Queries) ListEventLog(ctx context.Context, arg ListEventLogParams) ([]ListEventLogRow, error) {
+	rows, err := q.db.Query(ctx, listEventLog,
+		arg.IncludeSecurity,
+		arg.EventName,
+		arg.IsPrefix,
+		arg.Kind,
+		arg.ElementID,
+		arg.BeforeID,
+		arg.Actor,
+		arg.BundleKey,
+		arg.SiteKey,
+		arg.Since,
+		arg.UntilTime,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventLogRow{}
+	for rows.Next() {
+		var i ListEventLogRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.ElementID,
+			&i.Path,
+			&i.UserID,
+			&i.Source,
+			&i.Origin,
+			&i.Depth,
+			&i.Security,
+			&i.Data,
+			&i.CreatedAt,
+			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

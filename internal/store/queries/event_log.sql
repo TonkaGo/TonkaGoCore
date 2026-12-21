@@ -13,3 +13,22 @@ VALUES (sqlc.arg(name), sqlc.arg(kind), sqlc.arg(element_id), left(sqlc.arg(path
             ORDER BY length(d.path) DESC, s.id LIMIT 1
         ), '{}'::jsonb)
         ELSE sqlc.arg(payload)::jsonb END);
+
+-- name: ListEventLog :many
+-- Resolve current account names only for log reads, never on subscriber delivery.
+SELECT e.*, COALESCE(u.username, '')::text AS username
+FROM event_log e LEFT JOIN users u ON u.id = e.user_id
+WHERE (sqlc.arg(include_security)::boolean OR NOT e.security)
+  AND (sqlc.arg(event_name)::text = '' OR
+       CASE WHEN sqlc.arg(is_prefix)::boolean THEN starts_with(e.name, sqlc.arg(event_name)::text)
+            ELSE e.name = sqlc.arg(event_name)::text END)
+  AND (sqlc.arg(kind)::text = '' OR e.kind = sqlc.arg(kind)::text)
+  AND (sqlc.arg(element_id)::bigint <= 0 OR e.element_id = sqlc.arg(element_id)::bigint)
+  AND (sqlc.arg(before_id)::bigint <= 0 OR e.id < sqlc.arg(before_id)::bigint)
+  AND (sqlc.arg(actor)::text = '' OR lower(u.username) = lower(sqlc.arg(actor)::text)
+       OR e.user_id::text = sqlc.arg(actor)::text)
+  AND (sqlc.arg(bundle_key)::text = '' OR e.data->>'bundle' = sqlc.arg(bundle_key)::text)
+  AND (sqlc.arg(site_key)::text = '' OR e.data->>'site_key' = sqlc.arg(site_key)::text)
+  AND (sqlc.narg(since)::timestamptz IS NULL OR e.created_at >= sqlc.narg(since)::timestamptz)
+  AND (sqlc.narg(until_time)::timestamptz IS NULL OR e.created_at < sqlc.narg(until_time)::timestamptz)
+ORDER BY e.id DESC LIMIT sqlc.arg(page_size)::int;

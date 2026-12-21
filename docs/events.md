@@ -108,10 +108,11 @@ In the project, this is possible with `tonkago.WithEventSubscription(...)`.
 
 ## Studio
 
-- **Administration → Maintenance → Event Log:**
-  - Shows the latest events, filterable by name (`document.*`,
-    `form.submitted`).
-  - A click opens the affected element.
+- Open **Administration → Maintenance → Event Log** to review recent activity.
+  Combine a technical event name (`document.*` or `form.submitted`), username
+  or ID, bundle key, site key and local dates. Both selected days are included.
+  A site or bundle filter only matches entries that recorded the corresponding key.
+  Expand the details to inspect the original event name, ID and payload.
 - Grant `events.view` in Roles & Rights. Non-admin readers also need view
   rights for recorded element paths, including both paths of a move.
   Document entries respect the current website permissions and the
@@ -123,3 +124,9 @@ In the project, this is possible with `tonkago.WithEventSubscription(...)`.
 
 - `GET /admin/api/v1/event-log?name=&kind=&element=&before=&limit=`
 - `GET /admin/api/v1/event-log/subscribers` (Admin only)
+
+The log endpoint also accepts `user` (current username, case insensitive, or numeric
+ID), `bundle` and `site` (exact keys), and RFC 3339 timestamps `from` (inclusive)
+and `until` (exclusive). Send the same filters with the last visible ID as
+`before` for older events. The optional `username` is resolved when reading
+the log. Subscriber payloads remain unchanged.

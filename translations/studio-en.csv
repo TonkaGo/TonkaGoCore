@@ -1975,3 +1975,48 @@ studio;settings.mail_from;Sender of e-mails
 studio;settings.mail_from_hint;Applies to all e-mails of this website without their own sender. Empty: sender of the SMTP configuration.
 studio;roles.site_scope;Limit this role to websites
 studio;roles.site_scope_hint;Leave empty for all websites. Selection limits document workspaces and site-aware features. Other roles still grant their own rights. Shared objects and assets require separate folder permissions.
+studio;eventlog.actor;Username or ID
+studio;eventlog.bundle;Bundle
+studio;eventlog.site;Site key
+studio;eventlog.from;From
+studio;eventlog.to;Through
+studio;eventlog.reset;Reset filters
+studio;eventlog.details;Technical details
+studio;eventlog.range_error;Check the date range.
+studio;eventlog.no_results;No matching events
+studio;eventlog.message.document.create;Document created
+studio;eventlog.message.document.save;Document saved
+studio;eventlog.message.document.publish;Document published
+studio;eventlog.message.document.unpublish;Document unpublished
+studio;eventlog.message.document.delete;Document deleted
+studio;eventlog.message.document.move;Document moved
+studio;eventlog.message.document.rename;Document renamed
+studio;eventlog.message.document.lock;Edit lock changed
+studio;eventlog.message.document.convert;Document type changed
+studio;eventlog.message.security.login;Signed in
+studio;eventlog.message.security.login_failed;Sign-in failed
+studio;eventlog.message.security.password_change_failed;Password change failed
+studio;eventlog.message.security.bundle_denied;Bundle access denied
+studio;eventlog.message.security.bundle_theme;Theme files changed
+studio;eventlog.message.security.bundle_draft;Draft saved by bundle
+studio;eventlog.message.security.job_started;Manual run requested
+studio;eventlog.message.job.failed;Job failed
+studio;eventlog.message.mail.sent;Email sent
+studio;eventlog.message.mail.failed;Email delivery failed
+studio;eventlog.message.form.submitted;Form submitted
+studio;eventlog.message.page.not_found;Page not found
+studio;eventlog.message.search.no_results;Search without results
+studio;eventlog.message.object.create;Object created
+studio;eventlog.message.asset.create;Asset created
+studio;eventlog.message.object.save;Object saved
+studio;eventlog.message.asset.save;Asset saved
+studio;eventlog.message.object.publish;Object published
+studio;eventlog.message.asset.publish;Asset published
+studio;eventlog.message.object.unpublish;Object unpublished
+studio;eventlog.message.asset.unpublish;Asset unpublished
+studio;eventlog.message.object.delete;Object deleted
+studio;eventlog.message.asset.delete;Asset deleted
+studio;eventlog.message.object.move;Object moved
+studio;eventlog.message.asset.move;Asset moved
+studio;eventlog.message.object.rename;Object renamed
+studio;eventlog.message.asset.rename;Asset renamed

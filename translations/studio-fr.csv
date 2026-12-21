@@ -1926,3 +1926,48 @@ studio;settings.mail_from;Expéditeur des e-mails
 studio;settings.mail_from_hint;S'applique à tous les e-mails de ce site sans expéditeur propre. Vide : expéditeur de la configuration SMTP.
 studio;roles.site_scope;Limiter ce rôle à des sites
 studio;roles.site_scope_hint;Sans sélection, tous les sites sont inclus. La sélection limite les documents et fonctions par site. Les autres rôles conservent leurs droits. Les objets et médias ont leurs propres droits de dossier.
+studio;eventlog.actor;Nom ou ID utilisateur
+studio;eventlog.bundle;Bundle
+studio;eventlog.site;Clé du site
+studio;eventlog.from;Du
+studio;eventlog.to;Au
+studio;eventlog.reset;Réinitialiser les filtres
+studio;eventlog.details;Détails techniques
+studio;eventlog.range_error;Vérifiez la période.
+studio;eventlog.no_results;Aucun événement correspondant
+studio;eventlog.message.document.create;Document créé
+studio;eventlog.message.document.save;Document enregistré
+studio;eventlog.message.document.publish;Document publié
+studio;eventlog.message.document.unpublish;Document dépublié
+studio;eventlog.message.document.delete;Document supprimé
+studio;eventlog.message.document.move;Document déplacé
+studio;eventlog.message.document.rename;Document renommé
+studio;eventlog.message.document.lock;Verrou modifié
+studio;eventlog.message.document.convert;Type de document modifié
+studio;eventlog.message.security.login;Connexion réussie
+studio;eventlog.message.security.login_failed;Échec de la connexion
+studio;eventlog.message.security.password_change_failed;Échec du changement de mot de passe
+studio;eventlog.message.security.bundle_denied;Accès au bundle refusé
+studio;eventlog.message.security.bundle_theme;Fichiers du thème modifiés
+studio;eventlog.message.security.bundle_draft;Brouillon enregistré par le bundle
+studio;eventlog.message.security.job_started;Lancement manuel demandé
+studio;eventlog.message.job.failed;Échec de la tâche
+studio;eventlog.message.mail.sent;Courriel envoyé
+studio;eventlog.message.mail.failed;Échec de l'envoi
+studio;eventlog.message.form.submitted;Formulaire envoyé
+studio;eventlog.message.page.not_found;Page introuvable
+studio;eventlog.message.search.no_results;Recherche sans résultat
+studio;eventlog.message.object.create;Objet créé
+studio;eventlog.message.asset.create;Fichier créé
+studio;eventlog.message.object.save;Objet enregistré
+studio;eventlog.message.asset.save;Fichier enregistré
+studio;eventlog.message.object.publish;Objet publié
+studio;eventlog.message.asset.publish;Fichier publié
+studio;eventlog.message.object.unpublish;Objet dépublié
+studio;eventlog.message.asset.unpublish;Fichier dépublié
+studio;eventlog.message.object.delete;Objet supprimé
+studio;eventlog.message.asset.delete;Fichier supprimé
+studio;eventlog.message.object.move;Objet déplacé
+studio;eventlog.message.asset.move;Fichier déplacé
+studio;eventlog.message.object.rename;Objet renommé
+studio;eventlog.message.asset.rename;Fichier renommé
