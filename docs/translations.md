@@ -112,3 +112,7 @@ You can install and update them in two ways:
 Catalog keys can be translated but not deleted. For empty cells the studio shows
 the shipped catalog text as a fallback. Catalog rows for page languages that are
 not configured are skipped.
+
+## Bundle translations
+
+Run `tonkago translations install` after installing or updating bundles. This adds missing entries and keeps saved edits. In Studio, open **Translations**, select `studio`, then choose **Bundle · <name>**. Edit a cell, save and reload the affected view. The explicit `--overwrite` option resets existing catalog entries across bundles and Core.

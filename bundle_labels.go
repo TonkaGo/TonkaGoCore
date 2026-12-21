@@ -1,6 +1,42 @@
 package tonkago
 
-import "strings"
+import (
+	"github.com/tonkago/tonkago/internal/core"
+	"sort"
+	"strings"
+)
+
+func bundleLabelRows(b Bundle) []core.Translation {
+	provider, ok := b.(LabelProvider)
+	if !ok {
+		return nil
+	}
+	prefix := "bundle." + b.Manifest().Key + "."
+	labels := provider.Labels()
+	keys := map[string]bool{}
+	var rows []core.Translation
+	for language, texts := range labels {
+		for key, text := range texts {
+			if text == "" {
+				continue
+			}
+			keys[key] = true
+			rows = append(rows, core.Translation{Domain: "studio", Key: prefix + key, Language: language, Text: text})
+		}
+	}
+	for key := range keys {
+		if labels["en"][key] == "" {
+			rows = append(rows, core.Translation{Domain: "studio", Key: prefix + key, Language: "en", Text: key})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Key == rows[j].Key {
+			return rows[i].Language < rows[j].Language
+		}
+		return rows[i].Key < rows[j].Key
+	})
+	return rows
+}
 
 // LabelProvider is an optional Bundle extension point: translations of
 // the texts a bundle declares in its manifest and its Integration (menu

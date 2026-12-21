@@ -118,6 +118,7 @@ func collectBundleBricks(bundles []Bundle) []fs.FS {
 func collectBundleCatalogs(bundles []Bundle) []core.Translation {
 	rows := make([]core.Translation, 0)
 	for _, bundleImpl := range bundles {
+		rows = append(rows, bundleLabelRows(bundleImpl)...)
 		provider, ok := bundleImpl.(bundle.TranslationProvider)
 		if !ok {
 			continue

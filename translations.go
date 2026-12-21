@@ -2,7 +2,7 @@ package tonkago
 
 // Shipped translation catalogs (ARCHITECTURE.md §5.2): the studio UI
 // texts as CSV in the import dialect, embedded like MigrationsFS and
-// installed at startup. Missing keys are added only; overwriting stays
+// installed via translations install. Missing keys are added only; overwriting stays
 // an explicit API action.
 
 import (

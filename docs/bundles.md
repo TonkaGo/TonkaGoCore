@@ -520,3 +520,9 @@ func (b *Bundle) HeadHTML(ctx context.Context, page tonkago.HeadPage) template.H
 `/robots.txt` comes from the core: By default, “everything is allowed except `/admin`” plus the `Sitemap:` line; the website setting `robots_txt` (per site or global) replaces the text.
 
 **Dashboard cards** (`tonkago.DashboardProvider`): `DashboardWidgets(ctx, userID)` delivers `DashboardWidget{Key, Title, Icon, Link, Stats, Items}`. The core shows it on the studio dashboard; `Link` is an admin route of the bundle. Access rights check the bundle over `host.UserAccess(ctx, userID)` and `host.Can`.
+
+## Bundle translations
+
+Core converts `tonkago.LabelProvider` labels to `studio` entries named `bundle.<key>.<English label>`. Keep English source labels stable because changing them creates new keys. Go templates can bind `bundle.Translator(r)` to `t` for the request. Native Studio modules use the existing Studio function via `sdk.t("bundle.shop.Orders")`. The filter derives bundle names from stored keys. No separate database table or startup import is required.
+
+Run `tonkago translations install` after installing or updating bundles. This adds missing entries and keeps saved edits. In Studio, open **Translations**, select `studio`, then choose **Bundle · <name>**. Edit a cell, save and reload the affected view. The explicit `--overwrite` option resets existing catalog entries across bundles and Core.

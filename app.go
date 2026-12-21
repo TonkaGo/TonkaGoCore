@@ -1097,7 +1097,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		}
 		studioModule := manifest.StudioModule
 		translate := labelTranslator(bundleImpl)
-		var integrationJS func(core.UserAccess, string) string
+		var integrationJS func(core.UserAccess, func(string) string) string
 		var richTextEndpoints []string
 		if provider, ok := bundleImpl.(IntegrationProvider); ok {
 			for _, action := range provider.Integration().WysiwygActions {
@@ -1115,11 +1115,9 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			}
 			studioModule = integrationModulePath
 			key, integration := manifest.Key, provider.Integration()
-			integrationJS = func(access core.UserAccess, language string) string {
+			integrationJS = func(access core.UserAccess, translateText func(string) string) string {
 				own := integration.ForUser(access.HasPermission)
-				if translate != nil {
-					own = own.Translate(func(text string) string { return translate(language, text) })
-				}
+				own = own.Translate(translateText)
 				return StudioModuleJS(key, own)
 			}
 		}

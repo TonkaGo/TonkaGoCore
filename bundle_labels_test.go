@@ -37,3 +37,15 @@ func TestBundleLabels(t *testing.T) {
 		t.Error("the declaration itself was changed")
 	}
 }
+
+func TestLabelCatalog(t *testing.T) {
+	rows := collectBundleCatalogs([]Bundle{labelBundle{}})
+	if len(rows) != 4 {
+		t.Fatalf("%+v", rows)
+	}
+	for _, row := range rows {
+		if row.Domain != "studio" || row.Key != "bundle.x.AI" && row.Key != "bundle.x.Check page" || row.Language == "en" && row.Key != "bundle.x."+row.Text {
+			t.Fatal(row)
+		}
+	}
+}

@@ -271,7 +271,9 @@ func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistrati
 		for _, entry := range catalog {
 			known[entry.Key] = true
 		}
+		texts := studioLanguage(r.Context(), state, language)
 		for _, plugin := range plugins {
+			plugin = plugin.localized(texts)
 			group := plugin.label(language, plugin.PermissionGroup)
 			if group == "" {
 				group = plugin.Name

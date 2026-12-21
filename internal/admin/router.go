@@ -12,6 +12,8 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"strings"
+	"sync"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/tonkago/tonkago/internal/bundleaccess"
@@ -74,7 +76,7 @@ type PluginRegistration struct {
 	// handler — bundle code never supplies this text. It receives the
 	// caller's rights, so declarations behind a permission the user
 	// lacks are never delivered, and the language of the texts.
-	IntegrationJS func(access core.UserAccess, language string) string `json:"-"`
+	IntegrationJS func(access core.UserAccess, translate func(string) string) string `json:"-"`
 	// Translate returns a declared text in the given language (nil = the
 	// bundle ships no translations).
 	Translate func(language, text string) string `json:"-"`
@@ -100,6 +102,34 @@ func (p PluginRegistration) PermissionKeys() []string {
 		keys = append(keys, entry.Key)
 	}
 	return keys
+}
+
+// Use the ordinary Core language resolver for server-rendered Studio
+// pages. Preload once per request, only when a label is actually needed.
+func studioLanguage(ctx context.Context, state *service.AppState, language string) func() render.LanguageSupport {
+	return sync.OnceValue(func() render.LanguageSupport {
+		if state.Settings == nil {
+			return render.LanguageSupport{}
+		}
+		base, _, _ := strings.Cut(strings.ReplaceAll(strings.ToLower(language), "_", "-"), "-")
+		return render.BuildLanguageSupport([]core.Language{{Code: "en", IsDefault: true}},
+			func(code string) ([]core.Translation, error) { return state.Settings.TranslationsByLanguage(ctx, code) },
+			func(string) string { return "" }, base)
+	})
+}
+
+func (p PluginRegistration) localized(load func() render.LanguageSupport) PluginRegistration {
+	fallback := p.Translate
+	p.Translate = func(language, text string) string {
+		if value := load().Lookup("studio", "bundle."+p.Key+"."+text); value != "" {
+			return value
+		}
+		if fallback != nil {
+			return fallback(language, text)
+		}
+		return text
+	}
+	return p
 }
 
 // label translates one declared text of the plugin.
@@ -194,10 +224,13 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 			// the host behind the same guard (session + stamp +
 			// CSRF for writes + manifest permissions), never by
 			// bundle handler code.
+			language := userLanguage(r.Context(), state, userID)
+			localized := plugin.localized(studioLanguage(r.Context(), state, language))
+			translate := func(text string) string { return localized.label(language, text) }
 			if plugin.IntegrationJS != nil && plugin.StudioModule != "" && r.URL.Path == prefix+plugin.StudioModule {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 				w.Header().Set("Cache-Control", "no-store")
-				_, _ = w.Write([]byte(plugin.IntegrationJS(access, userLanguage(r.Context(), state, userID))))
+				_, _ = w.Write([]byte(plugin.IntegrationJS(access, translate)))
 				return
 			}
 			// The bundle reads the caller through host.AccessFromRequest:
@@ -205,7 +238,8 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 			// self-declared identity.
 			// The studio language of the user for the bundle's own pages
 			// (always set here, never taken from the client).
-			r.Header.Set("X-Tonkago-Language", userLanguage(r.Context(), state, userID))
+			r.Header.Set("X-Tonkago-Language", language)
+			r = r.WithContext(bundleaccess.WithTranslator(r.Context(), translate))
 			bundleRequest := r.WithContext(bundleaccess.WithRequest(r.Context(), bundleaccess.FromUser(access)))
 			for _, endpoint := range plugin.RichTextEndpoints {
 				// Cleaned comparison: //x, /x/ or /./x must not slip past

@@ -193,10 +193,12 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 		// who hold them (admins see everything); the route guard applies
 		// the same check at request time.
 		payload := make([]PluginRegistration, 0, len(plugins))
+		texts := studioLanguage(r.Context(), state, language)
 		for _, plugin := range plugins {
 			if !plugin.Allows(access) {
 				continue
 			}
+			plugin = plugin.localized(texts)
 			plugin.Navigation = plugin.visibleNavigation(access, language)
 			plugin.Description = plugin.label(language, plugin.Description)
 			plugin.Handler = nil

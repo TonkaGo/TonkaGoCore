@@ -500,7 +500,7 @@ type TranslationCatalog struct {
 }
 
 // TranslationProvider is an optional Bundle extension point: bundles
-// installing UI translation catalogs at startup. Missing keys are
+// supplying catalogs for translations install. Missing keys are
 // added only; overwriting happens through the explicit translations
 // API. Invalid rows abort the server start.
 type TranslationProvider interface {
