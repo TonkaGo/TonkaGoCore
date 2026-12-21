@@ -422,7 +422,7 @@ func (v *DocumentView) brickAt(id, brickType string, source map[string]any) (tem
 		for key, value := range sourceData {
 			values[key] = value
 		}
-		extra, err := action(v.ctx, brickType, values, v.editmode)
+		extra, err := action(v.ctx, brickType, values, v.editmode, v.Translation().Translate)
 		if err != nil {
 			return "", fmt.Errorf("brick action %s: %w", brickType, err)
 		}

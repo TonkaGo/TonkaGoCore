@@ -93,7 +93,10 @@ func TestBrickFormSubmit(t *testing.T) {
 	submits := state.BrickSubmits
 	state.BrickSubmits = nil
 	calls := 0
-	registry.SetActions(map[string]editables.BrickAction{"signup": func(context.Context, string, map[string]any, bool) (map[string]any, error) { calls++; return nil, nil }})
+	registry.SetActions(map[string]editables.BrickAction{"signup": func(context.Context, string, map[string]any, bool, func(string, ...any) (string, error)) (map[string]any, error) {
+		calls++
+		return nil, nil
+	}})
 
 	for i := 1; i <= 2; i++ {
 		rec := httptest.NewRecorder()

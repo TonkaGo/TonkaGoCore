@@ -1,8 +1,10 @@
 package render
 
 import (
+	"fmt"
 	"html/template"
 
+	"github.com/tonkago/tonkago/i18n"
 	"github.com/tonkago/tonkago/internal/core"
 )
 
@@ -60,11 +62,33 @@ func (b *BrickDocumentView) Translation() DocumentTranslations {
 // DocumentTranslations resolves translated text for pages and bricks.
 type DocumentTranslations struct{ v *DocumentView }
 
-func (t DocumentTranslations) Translate(key string, domains ...string) (string, error) {
-	return t.v.translate(key, domains...)
+// Translate accepts an optional domain followed by an optional dict.
+// Lookup and registration always use the unexpanded, stable source key.
+func (t DocumentTranslations) Translate(key string, args ...any) (string, error) {
+	var domain []string
+	if len(args) > 0 {
+		if name, ok := args[0].(string); ok {
+			domain = []string{name}
+			args = args[1:]
+		}
+	}
+	if len(args) == 0 {
+		return t.v.translate(key, domain...)
+	}
+	values, ok := args[0].(map[string]any)
+	if !ok || len(args) != 1 {
+		return "", fmt.Errorf("Translate expects an optional domain followed by a dict")
+	}
+	text, err := t.v.translate(key, domain...)
+	if err != nil {
+		return "", err
+	}
+	return i18n.Format(text, values), nil
 }
 
-func (t DocumentTranslations) T(key string) string { return t.v.translationText(key) }
+func (t DocumentTranslations) T(key string, values ...map[string]any) string {
+	return i18n.Format(t.v.translationText(key), values...)
+}
 
 // DocumentEditables places page editables.
 type DocumentEditables struct{ v *DocumentView }

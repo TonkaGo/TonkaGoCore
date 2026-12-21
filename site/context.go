@@ -341,6 +341,8 @@ func (c *FormContext) Result() FormResult { return c.result }
 // renders it. Values returned by the action reach the brick template
 // as .Action.
 type BrickContext struct {
+	// Translate shares the surrounding document's language and catalog.
+	Translate func(key string, args ...any) (string, error)
 	context.Context
 	Type     string
 	Data     map[string]any

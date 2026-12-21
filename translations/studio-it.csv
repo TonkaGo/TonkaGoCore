@@ -1952,3 +1952,6 @@ studio;eventlog.message.security.recycle_restore;Elemento ripristinato
 studio;eventlog.message.security.recycle_restore_failed;Ripristino non riuscito
 studio;eventlog.message.security.recycle_purge;Elemento eliminato definitivamente
 studio;eventlog.message.security.recycle_purge_failed;Eliminazione definitiva non riuscita
+studio;common.page_of;Pagina {page} di {pages}
+studio;objects.import_summary;Importazione completata. Creati {created}, aggiornati {updated}, non riusciti {failed}.
+studio;objects.import_row_error;Riga {row} ({key}): {error}

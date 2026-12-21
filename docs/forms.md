@@ -364,7 +364,11 @@ Error messages, order:
 3. translation key `form.<code>` (e.g. `form.required`);
 4. built-in texts (de, en, fr, it, es).
 
-`{n}` stands for the limit (length, number, size).
+`{n}` stands for the limit (length, number, size). For an application message
+with several values, use the shared `github.com/tonkago/tonkago/i18n` formatter
+after the form locale lookup, for example
+`i18n.Format(c.Locale().T("Hello {name}, order {number} is ready."), site.Vars{"name": name, "number": number})`.
+Only pass display values. Keep the source key constant.
 
 Codes: `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`, `max_len`, `min`, `max`, `pattern`, `choice`, `invalid`, `spam`, `too_fast`, `captcha`, `captcha_unavailable`, `js`, `file_type`, `file_size`, `file_count`, `file_invalid`, `file_again`, and the UI texts `submit`, `choose`, `yes`, `no`, `invalid_summary`, `failed` (processing error in the case of `OnError`) and `flow_expired`.
 

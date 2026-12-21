@@ -102,8 +102,9 @@ func TestTranslationNamespaceInPageAndBrickTemplates(t *testing.T) {
 	view := testView(t, nil, false)
 	support := supportFixture(false)
 	support.DomainTexts = map[string]map[string]map[string]string{
-		"shop": {"en": {"Hello": "Shop"}},
+		"shop": {"en": {"Hello": "Shop"}, "fr": {"items": "{count} pour {name}"}},
 	}
+	support.Texts["fr"]["welcome"] = "Bonjour {name}"
 	view.SetLanguageSupport(support)
 	page := view
 	brick := &BrickDocumentView{view: view}
@@ -111,10 +112,14 @@ func TestTranslationNamespaceInPageAndBrickTemplates(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			for source, want := range map[string]string{
 				`{{ .Doc.Translation.Translate "Hello" "shop" }}|{{ .Doc.Translation.T "greeting" }}`: "Shop|Bonjour",
-				`{{ .Doc.Translate "Hello" }}`: "",
-				`{{ .Doc.T "greeting" }}`:      "",
+				`{{ .Doc.Translation.Translate "items" "shop" (dict "name" "<Sam>" "count" 0) }}`:     "0 pour &lt;Sam&gt;",
+				`{{ .Doc.Translation.T "welcome" (dict "name" "Sam") }}`:                              "Bonjour Sam",
+				`{{ .Doc.Translation.Translate "Hi {name} {unknown}" (dict "name" "{unknown}") }}`:    "Hi {unknown} {unknown}",
+				`{{ .Doc.Translation.Translate "Hello" "shop" "extra" }}`:                             "",
+				`{{ .Doc.Translate "Hello" }}`:                                                        "",
+				`{{ .Doc.T "greeting" }}`:                                                             "",
 			} {
-				tmpl := template.Must(template.New("translation").Parse(source))
+				tmpl := template.Must(template.New("translation").Funcs(TemplateFuncs()).Parse(source))
 				var output bytes.Buffer
 				err := tmpl.Execute(&output, map[string]any{"Doc": doc})
 				if want == "" {
@@ -141,6 +146,11 @@ func TestObjectLocalizedFallsBackForDisplay(t *testing.T) {
 		}),
 	}, view.languageSupport, nil, 0)
 
+	tmpl := template.Must(template.New("object").Funcs(TemplateFuncs()).Parse(`{{ with .Product }}{{ $.Doc.Translation.Translate "{title} ({count})" (dict "title" (.Localized "title") "count" .Data.count) }}{{ end }}`))
+	var output bytes.Buffer
+	if err := tmpl.Execute(&output, map[string]any{"Doc": view, "Product": entry}); err != nil || output.String() != "Hallo (5)" {
+		t.Fatalf("object translation: %q, %v", output.String(), err)
+	}
 	if got := entry.Localized("title"); got != "Hallo" {
 		t.Fatalf("title = %v, want Hallo (fallback)", got)
 	}
@@ -167,4 +177,26 @@ func mustJSON(t *testing.T, value any) []byte {
 		t.Fatal(err)
 	}
 	return encoded
+}
+
+func TestTranslateRecordsOnlyStaticKey(t *testing.T) {
+	view := testView(t, nil, false)
+	view.SetLanguageSupport(supportFixture(false))
+	calls := 0
+	view.SetTranslationRecorder(func(_ context.Context, domain, key, language string) error {
+		if domain != "messages" || key != "Hello {name}" || language != "de" {
+			t.Fatal(domain, key, language)
+		}
+		calls++
+		return nil
+	})
+	for _, name := range []string{"Alice", "Bob"} {
+		got, err := view.Translation().Translate("Hello {name}", map[string]any{"name": name})
+		if err != nil || got != "Hello "+name {
+			t.Fatal(got, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatal(calls)
+	}
 }

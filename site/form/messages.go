@@ -1,6 +1,10 @@
 package form
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/tonkago/tonkago/i18n"
+)
 
 // builtinMessages are the default texts per language ({n} = limit).
 var builtinMessages = map[string]map[string]string{
@@ -130,7 +134,7 @@ func (d *Definition) message(field *Field, locale Locale, code string, args ...s
 		text = builtinMessages["en"][code]
 	}
 	if len(args) > 0 {
-		text = strings.ReplaceAll(text, "{n}", args[0])
+		text = i18n.Format(text, map[string]any{"n": args[0]})
 	}
 	return text
 }

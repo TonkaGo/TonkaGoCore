@@ -58,7 +58,7 @@ type Manifest struct {
 // BrickAction prepares extra template values for one brick render
 // (exposed to the brick template as .Action). Registered by the project
 // (tonkago.WithBrickAction); data is a copy of the brick values.
-type BrickAction func(ctx context.Context, brickType string, data map[string]any, editmode bool) (map[string]any, error)
+type BrickAction func(ctx context.Context, brickType string, data map[string]any, editmode bool, translate func(string, ...any) (string, error)) (map[string]any, error)
 
 var (
 	iconPattern     = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)

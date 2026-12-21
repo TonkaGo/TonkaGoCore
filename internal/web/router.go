@@ -1506,6 +1506,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	if document.Type == core.DocumentTypeDocument {
 		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 		controllerData, controllerErr := s.State.DocumentControllers.ExecuteResolved(r.Context(), themeSiteKey(site), templateName, document.Controller, controllersite.DocumentRequest{
+			Translate:  view.Translation().Translate,
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: themeSiteKey(site), Query: r.URL.Query(),
 			Document:  s.controllerDocumentInfo(r.Context(), site, templateName, document),
 			Response:  response,

@@ -24,7 +24,52 @@ saving stops the rendering. One render creates at most 128 missing keys.
 
 Only texts passed to `Translate` are recorded. They are stored permanently, so
 never pass personal data, search terms or other values a visitor can influence
-as a key. Use fixed keys for dynamic content and print the content separately.
+as a key. Keep the key fixed and pass dynamic content as named values.
+
+## Named placeholders
+
+Use a single pair of braces around each name. A translator can reorder or
+repeat names to suit the language. For example, add a row to the `shop`
+domain with the key `product.summary` and enter the following texts.
+
+| Language | Text |
+| --- | --- |
+| English | {name} costs {price}. Product code {sku}. |
+| German | Artikel {sku} – {name} kostet {price}. |
+
+In a page, email or brick template, pass the values in a `dict` after the
+optional domain. The following page example reads a published product with
+a localized title, a numeric price and a product code.
+
+```html
+{{ with .Doc.Object.ByPath "/products/chair-1" }}
+  {{ $.Doc.Translation.Translate "product.summary" "shop" (dict
+      "name" (.Localized "title")
+      "price" ($.Doc.Money .Data.price "CHF")
+      "sku" .Data.sku) }}
+{{ end }}
+```
+
+For the default `messages` domain, omit the domain argument. `Translate`
+falls back to the source text. `T` takes a technical key and an optional
+dictionary without registering missing keys.
+
+```html
+{{ .Doc.Translation.Translate "Hello {name}, order {number} is ready." (dict "name" "Sam" "number" 42) }}
+{{ .Doc.Translation.T "order.ready" (dict "name" "Sam" "number" 42) }}
+```
+
+Use letters A–Z, a–z, digits and underscores in names. Names are case
+sensitive. Missing values keep their placeholder. Zero and empty strings
+are valid. Values are inserted once, so an input containing `{name}` does
+not trigger a second substitution. Double braces such as `{{name}}` remain
+available to the separate mail merge step. The template engine escapes
+the resulting string for its output context. Format money and dates before
+insertion. Pass only the fields intended for display.
+
+Language selection and fallback run before substitution. Recording a missing
+translation uses the original key, never its rendered values. See
+[controller examples](controllers.md#translated-object-values) for Go actions.
 
 The studio shows the domains separately under **Translations**; you can select
 additional bundle domains there. A CSV or XLIFF export covers the selected
@@ -43,7 +88,7 @@ also in `studio`. Both domains are independent of each other.
 The studio interface uses clean English keys (dot-case identifiers such as
 `common.cancel` or `documents.publish`). The studio code uses `t("key")` or
 `useT()` (`studio/src/studio/i18n`) with placeholders such as
-`t("objects.count", { count })`. English is the fallback language: the build
+`t("common.page_of", { page, pages })`. English is the fallback language: the build
 generates `studio/src/studio/i18n/catalog.ts` with the English texts from
 `translations/studio-en.csv` (`bun scripts/build-catalog.mjs`). When a key is
 missing everywhere, the key itself stays visible.

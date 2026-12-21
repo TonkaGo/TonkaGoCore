@@ -531,6 +531,15 @@ func (b *Bundle) HeadHTML(ctx context.Context, page tonkago.HeadPage) template.H
 
 Core converts `tonkago.LabelProvider` labels to `studio` entries named `bundle.<key>.<English label>`. Keep English source labels stable because changing them creates new keys. Go templates can bind `bundle.Translator(r)` to `t` for the request. Native Studio modules use the existing Studio function via `sdk.t("bundle.shop.Orders")`. The filter derives bundle names from stored keys. No separate database table or startup import is required.
 
+Keep dynamic messages in the bundle catalog. A native Studio module can use
+`sdk.t("bundle.shop.order_ready", { name, number })` for a catalog text such
+as `Hello {name}, order {number} is ready.` In Go, import
+`github.com/tonkago/tonkago/i18n` and use
+`i18n.Format(bundle.Translator(r)("order_ready"), map[string]any{"name": name, "number": number})`
+with the same label key. The formatter only substitutes values. Lookup,
+language fallback and overrides stay with the existing translator.
+Frontend templates and brick actions use [named placeholders](translations.md#named-placeholders).
+
 Run `tonkago translations install` after installing or updating bundles. This adds missing entries and keeps saved edits. In Studio, open **Translations**, select `studio`, then choose **Bundle · <name>**. Edit a cell, save and reload the affected view. The explicit `--overwrite` option resets existing catalog entries across bundles and Core.
 
 ### Shipping translations in an external bundle

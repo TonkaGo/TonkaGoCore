@@ -2024,3 +2024,6 @@ studio;eventlog.message.security.recycle_restore;Item restored
 studio;eventlog.message.security.recycle_restore_failed;Restore failed
 studio;eventlog.message.security.recycle_purge;Item permanently deleted
 studio;eventlog.message.security.recycle_purge_failed;Permanent deletion failed
+studio;common.page_of;Page {page} of {pages}
+studio;objects.import_summary;Import complete. Created {created}, updated {updated}, failed {failed}.
+studio;objects.import_row_error;Row {row} ({key}): {error}

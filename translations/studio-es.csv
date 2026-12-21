@@ -1975,3 +1975,6 @@ studio;eventlog.message.security.recycle_restore;Elemento restaurado
 studio;eventlog.message.security.recycle_restore_failed;Error al restaurar
 studio;eventlog.message.security.recycle_purge;Elemento eliminado definitivamente
 studio;eventlog.message.security.recycle_purge_failed;Error al eliminar definitivamente
+studio;common.page_of;Página {page} de {pages}
+studio;objects.import_summary;Importación finalizada. Creados {created}, actualizados {updated}, fallidos {failed}.
+studio;objects.import_row_error;Fila {row} ({key}): {error}

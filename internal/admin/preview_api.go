@@ -110,6 +110,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			previewResponse := site.NewResponse()
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
+				Translate:  view.Translation().Translate,
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
 				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL, Response: previewResponse,
@@ -126,6 +127,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 		if document.Type == core.DocumentTypeEmail {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
+				Translate:  view.Translation().Translate,
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
 				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL,
@@ -270,6 +272,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			previewResponse := site.NewResponse()
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
+				Translate:  view.Translation().Translate,
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
 				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL, Response: previewResponse,

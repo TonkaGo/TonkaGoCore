@@ -21,6 +21,9 @@ import (
 
 // DocumentRequest describes a page render. Preview requests must not modify data.
 type DocumentRequest struct {
+	// Translate uses the current template language and accepts an optional
+	// domain followed by a Vars dictionary of named placeholders.
+	Translate  func(key string, args ...any) (string, error)
 	DocumentID int64
 	Path       string
 	Language   string

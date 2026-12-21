@@ -527,8 +527,8 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		adapted := make(map[string]editables.BrickAction, len(brickActions))
 		for key, action := range brickActions {
 			action := action
-			adapted[key] = func(ctx context.Context, brickType string, data map[string]any, editmode bool) (map[string]any, error) {
-				return action(&site.BrickContext{Context: ctx, Type: brickType, Data: data, Editmode: editmode})
+			adapted[key] = func(ctx context.Context, brickType string, data map[string]any, editmode bool, translate func(string, ...any) (string, error)) (map[string]any, error) {
+				return action(&site.BrickContext{Translate: translate, Context: ctx, Type: brickType, Data: data, Editmode: editmode})
 			}
 		}
 		bricksRegistry.SetActions(adapted)
@@ -866,18 +866,9 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 				assetID, _ := strconv.ParseInt(id, 10, 64)
 				return signLink("/asset/"+id, service.AssetLinkContent, assetID)
 			}
-			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(ctx, siteKey, document.Template, document.Controller, site.DocumentRequest{
-				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey,
-				Params:    data,
-				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: assetLink,
-			})
-			if controllerErr != nil {
-				return "", controllerErr
-			}
-			if strings.HasPrefix(document.Template, "site/emails/") {
-				view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, assetLink, false, state.Objects)
+			view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, assetLink, false, state.Objects)
+			usesEmailView := strings.HasPrefix(document.Template, "site/emails/")
+			if usesEmailView || state.DocumentControllers.HasPageController(siteKey, document.Template, document.Controller) {
 				emailLanguages, langErr := state.Languages.List(ctx)
 				if langErr != nil {
 					return "", fmt.Errorf("load email languages: %w", langErr)
@@ -890,6 +881,19 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 					document.Language,
 				))
 				view.SetTranslationRecorder(state.Settings.RecordTranslation)
+			}
+			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
+			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(ctx, siteKey, document.Template, document.Controller, site.DocumentRequest{
+				Translate:  view.Translation().Translate,
+				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey,
+				Params:    data,
+				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
+				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: assetLink,
+			})
+			if controllerErr != nil {
+				return "", controllerErr
+			}
+			if usesEmailView {
 				view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
 					if state.Assets == nil {
 						return nil, fmt.Errorf("asset service unavailable")

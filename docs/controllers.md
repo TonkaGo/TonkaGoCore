@@ -9,6 +9,42 @@ Pages without a document in the backend (shop, lists, detail pages) use **routes
 with a fixed URL pattern, see [routes.md](routes.md). The placeholders arrive as
 `c.Param(...)`.
 
+## Translated object values
+
+Page actions, document requests and brick actions expose the same `Translate`
+callback as the surrounding template. It returns a string and an error.
+The host supplies the current document language, fallback chain and domains
+for public rendering, Studio previews and email controllers.
+
+```go
+func (Catalog) Detail(c *site.Context) error {
+    product, err := c.Objects.ByPath(c.Context, "/products/chair-1")
+    if err != nil {
+        return err
+    }
+    if product == nil {
+        return c.NotFound()
+    }
+    text, err := c.Translate("product.label", "shop", site.Vars{
+        "name": product.Data["title"],
+        "sku":  product.Data["sku"],
+    })
+    if err != nil {
+        return err
+    }
+    return c.Render(site.Vars{"label": text})
+}
+```
+
+Define `type Catalog struct{ site.Controller }` and register the action as
+described below. Set `product.label` to `{name} (SKU {sku})` in the `shop`
+domain. Display `{{ .Controller.label }}` in the view. The page object reader
+returns published objects and resolves localized fields. Use only fields the
+visitor should see. To use the default domain, call
+`c.Translate("Item {sku}", site.Vars{"sku": product.Data["sku"]})`.
+See [named placeholders](translations.md#named-placeholders) for formatting
+prices directly in a template.
+
 ## Action controllers (`site.Actions`)
 
 A controller is a named struct. Every exported method with an action signature is

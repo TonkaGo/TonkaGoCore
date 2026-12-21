@@ -160,6 +160,9 @@ an error — the same degradation rule as assets.
   The chain is the page's language, its configured fallbacks
   (see [translations.md](translations.md)) and finally the default
   language; texts are preloaded once per request.
+- Pass a final `dict` to insert multiple values, for example
+  `{{ .Doc.Translation.Translate "Page {page} of {total}" (dict "page" 2 "total" 6) }}`.
+  See [named placeholders](translations.md#named-placeholders) for object fields.
 - `Property "<key>"` returns the resolved element property (own and
   inherited). Reference properties carry `ID`, `Path`, `IsFolder`
   and, for folders, `Children` to loop over.
