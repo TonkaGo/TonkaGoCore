@@ -427,14 +427,16 @@ func (q *Queries) InsertObject(ctx context.Context, arg InsertObjectParams) (Obj
 }
 
 const listObjectChildren = `-- name: ListObjectChildren :many
-SELECT node.id, node.parent_id, node.key, node.path, node.type, node.class_id, node.published, node.data, node.sort_index, node.created_by, node.created_at, node.updated_at, node.locked, node.inherit_parent,
+SELECT node.id, node.parent_id, node.key, node.path, node.type, node.class_id, node.published, node.data, node.sort_index, node.created_by, node.created_at, node.updated_at, node.locked, node.inherit_parent, cls.name AS class_name, cls.key AS class_key,
        (SELECT count(*) FROM objects child WHERE child.parent_id = node.id) AS child_count
-FROM objects node WHERE node.parent_id = $1
-ORDER BY sort_index, key
+FROM objects node LEFT JOIN object_classes cls ON cls.id = node.class_id WHERE node.parent_id = $1
+ORDER BY node.sort_index, node.key
 `
 
 type ListObjectChildrenRow struct {
 	Object     Object
+	ClassName  *string
+	ClassKey   *string
 	ChildCount int64
 }
 
@@ -462,6 +464,8 @@ func (q *Queries) ListObjectChildren(ctx context.Context, parentID *int64) ([]Li
 			&i.Object.UpdatedAt,
 			&i.Object.Locked,
 			&i.Object.InheritParent,
+			&i.ClassName,
+			&i.ClassKey,
 			&i.ChildCount,
 		); err != nil {
 			return nil, err
@@ -576,14 +580,16 @@ func (q *Queries) ListObjectsByQuery(ctx context.Context, arg ListObjectsByQuery
 }
 
 const listRootObjects = `-- name: ListRootObjects :many
-SELECT node.id, node.parent_id, node.key, node.path, node.type, node.class_id, node.published, node.data, node.sort_index, node.created_by, node.created_at, node.updated_at, node.locked, node.inherit_parent,
+SELECT node.id, node.parent_id, node.key, node.path, node.type, node.class_id, node.published, node.data, node.sort_index, node.created_by, node.created_at, node.updated_at, node.locked, node.inherit_parent, cls.name AS class_name, cls.key AS class_key,
        (SELECT count(*) FROM objects child WHERE child.parent_id = node.id) AS child_count
-FROM objects node WHERE node.parent_id IS NULL
-ORDER BY sort_index, key
+FROM objects node LEFT JOIN object_classes cls ON cls.id = node.class_id WHERE node.parent_id IS NULL
+ORDER BY node.sort_index, node.key
 `
 
 type ListRootObjectsRow struct {
 	Object     Object
+	ClassName  *string
+	ClassKey   *string
 	ChildCount int64
 }
 
@@ -611,6 +617,8 @@ func (q *Queries) ListRootObjects(ctx context.Context) ([]ListRootObjectsRow, er
 			&i.Object.UpdatedAt,
 			&i.Object.Locked,
 			&i.Object.InheritParent,
+			&i.ClassName,
+			&i.ClassKey,
 			&i.ChildCount,
 		); err != nil {
 			return nil, err

@@ -1057,6 +1057,10 @@ func TestGridLinkedOrder(t *testing.T) {
 	f := newFixtures(t)
 	mustClass(t, f, "GridLink", `{"fields":[{"name":"title","type":"input"}]}`)
 	a := mustCreateObject(t, f, "a", "GridLink", `{"title":"match"}`)
+	roots, err := f.objects.ListRoots(t.Context(), adminAccess())
+	if err != nil || len(roots) != 1 || roots[0].TreeClassName == nil || *roots[0].TreeClassName != "GridLink" || roots[0].TreeClassKey == nil || *roots[0].TreeClassKey != "gridlink" {
+		t.Fatalf("tree labels %+v %v", roots, err)
+	}
 	b := mustCreateObject(t, f, "b", "GridLink", `{"title":"match"}`)
 	deps := service.NewDependenciesService(store.NewDependencies(f.db.Queries(), nil, nil, nil))
 	deps.SetObjectService(f.objects)

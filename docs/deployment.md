@@ -571,3 +571,18 @@ newer image is not supported; restore the matching image tag as well.
   repository.
 - The image runs as non-root (`10001`); do not override the security context.
 - Restrict database access to the application and backup jobs.
+
+## Repository boundaries
+
+Core owns the runtime, storage, APIs and built-in editable renderers.
+Studio and the optional starter bricks are separate repositories pinned
+as submodules. Project themes, site-specific controllers and sample content
+belong in the project or demo. Skeleton supplies a small runnable starting
+point. Bundles should provide their own domain logic and assets.
+
+The Core development Compose file currently mounts `./templates` by
+default. Its tracked layout, default page and home page support that setup.
+Before removing these files, configure `TONKAGO_THEMES_HOST_DIR` to point to
+a project theme and verify a fresh Compose start, including the default page.
+The built-in editable renderers under `internal/editables/embedded` are part
+of the runtime and must remain available without a project theme.

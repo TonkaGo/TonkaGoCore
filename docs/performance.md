@@ -142,3 +142,25 @@ Run `go test ./internal/service -run TestUploadStreamBoundaries -bench Benchmark
 For an 8 MiB binary input the local comparison measured 3,293,115 B/op
 before and 1,114,317 B/op after the change. The metric counts allocated
 bytes during inspection only. It excludes storage, network and decoding.
+
+## Studio tree and grid measurements
+
+Object root and child queries join the class name and key once. Folder
+rows without a class retain null labels. Opening a level with 1,000
+objects previously triggered 1,000 additional class lookups in the HTTP
+handler. That loop is gone. In `TestLargeReadBudget` loading all three
+root levels including object class labels takes three pool acquisitions.
+
+For unrestricted administrators, filename, path, modification time and
+incoming-link sorts now fetch one asset page from PostgreSQL. The fixture
+with 1,000 assets uses four pool acquisitions for page 40 of 25 rows for
+both filename and link sorting. These cover storage statistics, incoming
+links, count and page. Only 25 full asset records are fetched. Computing
+storage and link metadata still depends on the size of the installation.
+The measurements count pool acquisitions, not elapsed time or index hits.
+
+Restricted listings filter by workspace before pagination. Folder totals,
+version counts and storage sorts still require a global comparison.
+Object link detection limits its scan of document editables to brick areas.
+The parent and relation target indexes already cover the tree and reverse
+lookup keys. No new index or migration is needed for these changes.

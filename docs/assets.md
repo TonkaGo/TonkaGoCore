@@ -240,3 +240,12 @@ tonkago assets cleanup-orphans --apply   # deletes them
 `bundle.ImageAssetHost` edits images, `bundle.ImageImportHost` and
 `bundle.VideoImportHost` import media with copyright, see
 [bundles.md](bundles.md#importing-images-bundleimageimporthost).
+
+## Folder columns
+
+In an asset or document folder, switch to **List** and choose **Columns**.
+Select the columns and their order, then save. Each folder has its own
+layout and tile/list preference in your profile. Double-check the folder
+before resetting its layout. Reset affects only that layout. Object folders
+inherit the class layout until you save an override for that folder and
+class. Column widths are local to the current browser and user.

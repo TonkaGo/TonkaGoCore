@@ -110,16 +110,16 @@ SELECT EXISTS (
 )::boolean;
 
 -- name: ListObjectChildren :many
-SELECT sqlc.embed(node),
+SELECT sqlc.embed(node), cls.name AS class_name, cls.key AS class_key,
        (SELECT count(*) FROM objects child WHERE child.parent_id = node.id) AS child_count
-FROM objects node WHERE node.parent_id = $1
-ORDER BY sort_index, key;
+FROM objects node LEFT JOIN object_classes cls ON cls.id = node.class_id WHERE node.parent_id = $1
+ORDER BY node.sort_index, node.key;
 
 -- name: ListRootObjects :many
-SELECT sqlc.embed(node),
+SELECT sqlc.embed(node), cls.name AS class_name, cls.key AS class_key,
        (SELECT count(*) FROM objects child WHERE child.parent_id = node.id) AS child_count
-FROM objects node WHERE node.parent_id IS NULL
-ORDER BY sort_index, key;
+FROM objects node LEFT JOIN object_classes cls ON cls.id = node.class_id WHERE node.parent_id IS NULL
+ORDER BY node.sort_index, node.key;
 
 -- name: ReorderObject :execrows
 UPDATE objects SET sort_index = $2, updated_at = now()

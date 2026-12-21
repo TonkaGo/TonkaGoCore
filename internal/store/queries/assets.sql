@@ -65,6 +65,9 @@ SELECT * FROM assets
 WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
   AND ($2 = '' OR type = $2)
 ORDER BY
+  CASE WHEN $3 = 'linked' THEN (type='folder') END ASC,
+  CASE WHEN $3 = 'linked' AND $4 = 'desc' THEN id IN (SELECT unnest($7::bigint[])) END DESC,
+  CASE WHEN $3 = 'linked' THEN id IN (SELECT unnest($7::bigint[])) END ASC,
   CASE WHEN $3 = 'filename' AND $4 = 'desc' THEN filename END DESC NULLS LAST,
   CASE WHEN $3 = 'filename' THEN filename END ASC NULLS LAST,
   CASE WHEN $3 = 'size' AND $4 = 'desc' THEN size_bytes END DESC NULLS LAST,

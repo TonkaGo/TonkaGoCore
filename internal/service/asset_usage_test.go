@@ -72,6 +72,15 @@ func TestAssetGridUsage(t *testing.T) {
 	}
 
 	admin := core.UserAccess{UserID: 1, IsAdmin: true}
+	for _, tc := range []struct {
+		page int
+		id   int64
+	}{{1, smallID}, {2, bigID}, {3, 0}} {
+		got, e := assets.Grid(db.Ctx, admin, "jpg", "image", "filename", "desc", tc.page, 1)
+		if e != nil || got.Total != 2 || got.Pages != 2 || (tc.id == 0 && len(got.Items) != 0) || (tc.id != 0 && (len(got.Items) != 1 || got.Items[0].ID != tc.id)) {
+			t.Fatalf("page %d %+v %v", tc.page, got, e)
+		}
+	}
 	grid, err := assets.Grid(db.Ctx, admin, "", "", "storage", "desc", 1, 25)
 	if err != nil {
 		t.Fatal(err)

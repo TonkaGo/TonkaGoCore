@@ -132,19 +132,6 @@ func apiListObjects(state *service.AppState) http.HandlerFunc {
 		}
 		rows := make([]map[string]any, 0, len(nodes))
 		for _, node := range nodes {
-			className := any(nil)
-			classKey := any(nil)
-			if node.ClassID != nil {
-				class, err := state.Classes.Get(r.Context(), *node.ClassID)
-				if err != nil {
-					respondError(w, r, err)
-					return
-				}
-				if class != nil {
-					className = class.Name
-					classKey = class.Key
-				}
-			}
 			rows = append(rows, map[string]any{
 				"id":             node.ID,
 				"parent_id":      node.ParentID,
@@ -152,8 +139,8 @@ func apiListObjects(state *service.AppState) http.HandlerFunc {
 				"path":           node.Path,
 				"type":           node.Type,
 				"class_id":       node.ClassID,
-				"class_name":     className,
-				"class_key":      classKey,
+				"class_name":     node.TreeClassName,
+				"class_key":      node.TreeClassKey,
 				"inherit_parent": node.InheritParent,
 				"child_count":    node.ChildCount,
 				"published":      node.Published,

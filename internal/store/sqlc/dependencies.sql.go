@@ -541,7 +541,8 @@ const gridReferenceTargets = `-- name: GridReferenceTargets :many
 WITH editables AS (
  SELECT CASE WHEN jsonb_typeof(data)='string' AND pg_input_is_valid(data #>> '{}','jsonb')
  THEN (data #>> '{}')::jsonb ELSE data END AS data FROM (
- SELECT data FROM document_editables UNION ALL SELECT data FROM document_editables_draft
+ SELECT data FROM document_editables WHERE $1::text='asset' OR name LIKE 'areas:%'
+ UNION ALL SELECT data FROM document_editables_draft WHERE $1::text='asset' OR name LIKE 'areas:%'
  ) src
 ), bricks AS (
  SELECT brick FROM editables e CROSS JOIN LATERAL jsonb_array_elements(
