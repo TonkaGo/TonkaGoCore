@@ -64,6 +64,7 @@ ORDER BY path LIMIT 20;
 SELECT * FROM assets
 WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
   AND ($2 = '' OR type = $2)
+  AND (sqlc.narg(folder_id)::bigint IS NULL OR parent_id = sqlc.narg(folder_id))
 ORDER BY
   CASE WHEN $3 = 'linked' THEN (type='folder') END ASC,
   CASE WHEN $3 = 'linked' AND $4 = 'desc' THEN id IN (SELECT unnest($7::bigint[])) END DESC,
@@ -80,7 +81,8 @@ LIMIT $5 OFFSET $6;
 -- name: CountAssetGrid :one
 SELECT count(*) FROM assets
 WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
-  AND ($2 = '' OR type = $2);
+  AND ($2 = '' OR type = $2)
+  AND (sqlc.narg(folder_id)::bigint IS NULL OR parent_id = sqlc.narg(folder_id));
 
 -- name: RenameAsset :one
 UPDATE assets SET filename = $2, path = $3, updated_at = now()

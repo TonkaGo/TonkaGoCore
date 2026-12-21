@@ -36,8 +36,7 @@ RUN apt-get update \
 COPY --from=builder /out/tonkago /app/tonkago
 COPY --from=studio-build /app/studio/dist /app/admin-dist
 
-# Built-in templates are embedded in the binary; /data/templates holds the
-# user overrides (ARCHITECTURE_GO.md §15.1).
+# Set TONKAGO_THEMES_DIR to the project theme mounted at runtime.
 ENV TONKAGO_BIND_ADDR=0.0.0.0:8080 \
     TONKAGO_DATA_DIR=/data \
     TONKAGO_COOKIE_SECURE=true \

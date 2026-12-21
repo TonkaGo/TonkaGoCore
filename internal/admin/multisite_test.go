@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
@@ -16,7 +15,7 @@ import (
 
 func TestMultipleHomesAndDomainFallback(t *testing.T) {
 	adminHandler, auth, db, state := testState(t)
-	templates, err := render.LoadTemplateEngine(os.DirFS("../../templates"), "")
+	templates, err := render.LoadTemplateEngine(testSiteTheme(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

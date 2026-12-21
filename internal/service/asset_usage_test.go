@@ -72,6 +72,15 @@ func TestAssetGridUsage(t *testing.T) {
 	}
 
 	admin := core.UserAccess{UserID: 1, IsAdmin: true}
+	for _, sortKey := range []string{"filename", "storage"} {
+		scoped, e := assets.GridInFolder(db.Ctx, admin, &folderID, "", "", sortKey, "asc", 1, 1)
+		if e != nil || scoped.Total != 2 || scoped.Pages != 2 || len(scoped.Items) != 1 || scoped.Items[0].ID == folderID {
+			t.Fatalf("folder grid %+v %v", scoped, e)
+		}
+	}
+	if _, e := assets.GridInFolder(db.Ctx, core.UserAccess{}, &folderID, "", "", "", "", 1, 1); e != core.ErrForbidden {
+		t.Fatalf("folder access %v", e)
+	}
 	for _, tc := range []struct {
 		page int
 		id   int64

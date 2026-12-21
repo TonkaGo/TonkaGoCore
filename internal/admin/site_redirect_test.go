@@ -5,7 +5,6 @@ package admin_test
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/render"
@@ -14,7 +13,7 @@ import (
 
 func TestUnknownDomainRedirectOptional(t *testing.T) {
 	adminHandler, auth, db, state := testState(t)
-	templates, err := render.LoadTemplateEngine(os.DirFS("../../templates"), "")
+	templates, err := render.LoadTemplateEngine(testSiteTheme(), "")
 	if err != nil {
 		t.Fatalf("load templates: %v", err)
 	}

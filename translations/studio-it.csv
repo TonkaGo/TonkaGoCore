@@ -1989,3 +1989,4 @@ studio;storage.uploads;Caricamenti attivi e interrotti
 studio;storage.temporary;File temporanei e ZIP
 studio;storage.expired;Di cui scaduti
 studio;storage.review;Di cui anteprime da verificare
+studio;assets.export_folder;Esporta cartella in CSV

@@ -6,9 +6,9 @@ package admin_test
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/web"
@@ -18,9 +18,9 @@ func TestAPISiteRedirectAndErrorDocs(t *testing.T) {
 	adminHandler, auth, db, state := testState(t)
 	// The public delivery (redirects + error pages) lives in the web
 	// router; both share the same state behind a mux like app.go. The
-	// site templates come from the repository (the studio-less test
+	// site templates come from an isolated fixture (the studio-less test
 	// engine would have none).
-	templates, err := render.LoadTemplateEngine(os.DirFS("../../templates"), "")
+	templates, err := render.LoadTemplateEngine(testSiteTheme(), "")
 	if err != nil {
 		t.Fatalf("load templates: %v", err)
 	}
@@ -130,5 +130,12 @@ func TestAPISiteRedirectAndErrorDocs(t *testing.T) {
 		if code != http.StatusNoContent {
 			t.Fatalf("cleanup = %d", code)
 		}
+	}
+}
+
+func testSiteTheme() fstest.MapFS {
+	return fstest.MapFS{
+		"site/layout.html":            {Data: []byte(`<html><body>{{ template "nav" .Navigation }}{{ block "content" . }}{{ end }}</body></html>{{ define "nav" }}{{ range . }}<a href="{{ .URL }}">{{ .Label }}</a>{{ template "nav" .Children }}{{ end }}{{ end }}`)},
+		"site/documents/default.html": {Data: []byte(`{{ define "content" }}{{ .Doc.Editable.Input "headline" }}{{ end }}`)},
 	}
 }
