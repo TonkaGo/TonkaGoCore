@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,7 +33,7 @@ const (
 )
 
 var (
-	mailLogSecretKey = regexp.MustCompile(`(?i)^(code|pin|otp)$|token|secret|passwor[dt]|passwd|kennwort|geheim|api_?key|(login|verification|auth)_?code`)
+	mailLogSecretKey = regexp.MustCompile(`(?i)^(code|pin|otp)$|token|secret|passwor[dt]|passwd|kennwort|geheim|api[-_]?key|authorization|cookie|session[-_]?id|csrf|bearer|private[-_]?key|(login|verification|auth)_?code`)
 	mailLogURL       = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
 	mailLogToken     = regexp.MustCompile(`^[A-Za-z0-9_-]{24,}$`)
 )
@@ -56,8 +58,10 @@ func mailLogContent(message mail.Message, details mailLogDetails) (json.RawMessa
 	collectParamSecrets(params, secrets)
 	collectURLSecrets(message.ListUnsubscribe, secrets)
 	collectURLSecrets(message.HTMLBody, secrets)
+	// Match the longest value first when two credentials share a prefix.
+	keys := slices.SortedFunc(maps.Keys(secrets), func(a, b string) int { return len(b) - len(a) })
 	pairs := make([]string, 0, len(secrets)*2)
-	for secret := range secrets {
+	for _, secret := range keys {
 		pairs = append(pairs, secret, mailLogMask)
 	}
 	mask := strings.NewReplacer(pairs...)
@@ -117,7 +121,21 @@ func collectURLSecrets(text string, secrets map[string]bool) {
 			continue
 		}
 		parts := append(strings.Split(target.Path, "/"), target.Fragment)
-		for _, values := range target.Query() {
+		if target.User != nil {
+			secrets[raw] = true
+		}
+		for name, values := range target.Query() {
+			if mailLogSecretKey.MatchString(name) {
+				for _, value := range values {
+					if value != "" {
+						secrets[raw] = true
+						if len(value) >= 6 {
+							secrets[value] = true
+							secrets[url.QueryEscape(value)] = true
+						}
+					}
+				}
+			}
 			parts = append(parts, values...)
 		}
 		for _, part := range parts {

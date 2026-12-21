@@ -114,7 +114,7 @@ func TestJobCancellationAndError(t *testing.T) {
 	for {
 		job, _ := manager.Get(failedID)
 		if job.Status == jobs.StatusError {
-			if job.Error != "boom" {
+			if job.Error != "Job failed." {
 				t.Fatalf("error = %q", job.Error)
 			}
 			break

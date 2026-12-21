@@ -197,7 +197,7 @@ func (m *Manager) finish(state *jobState, err error) {
 		status = StatusCancelled
 	default:
 		status = StatusError
-		message = err.Error()
+		message = errText(err)
 	}
 	state.mu.Lock()
 	state.view.Status = status
