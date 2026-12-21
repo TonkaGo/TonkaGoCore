@@ -404,7 +404,9 @@ func (h *bundleHost) ReadProjectFile(_ context.Context, access bundle.Access, pa
 	return p.read(path)
 }
 
-func (h *bundleHost) ApplyProjectFiles(ctx context.Context, access bundle.Access, changes []bundle.ProjectFileChange) error {
+func (h *bundleHost) ApplyProjectFiles(ctx context.Context, access bundle.Access, changes []bundle.ProjectFileChange) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "ApplyProjectFiles")
+	defer h.deniedWrite(ctx, &writeErr)
 	if err := projectFilesAccess(access); err != nil {
 		return err
 	}
@@ -425,6 +427,9 @@ func (h *bundleHost) ApplyProjectFiles(ctx context.Context, access bundle.Access
 		if change.Delete {
 			paths[i] += " (gelöscht)"
 		}
+	}
+	if len(changes) > 0 {
+		h.securityWrite(ctx, "security.bundle_theme", map[string]any{"site_key": bundleaccess.ThemeSite(access), "file_count": len(changes), "files": paths[:min(20, len(paths))]})
 	}
 	slog.InfoContext(ctx, "theme files changed", "bundle", h.key, "user", access.UserID(), "site", bundleaccess.ThemeSite(access), "files", paths)
 	return nil

@@ -1,15 +1,19 @@
 package tonkago
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/bundleaccess"
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/eventbus"
+	"github.com/tonkago/tonkago/internal/hooks"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
@@ -63,7 +67,10 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 			t.Fatal(page)
 		}
 	}
-	if err := host.UpdateDocumentSettings(db.Ctx, editor, child.ID, "Updated", "Catalog"); err != nil {
+	host.bus = eventbus.New(db.Pool)
+	host.key = "example"
+	documents.SetHooks(eventHooks{registry: hooks.NewRegistry(), bus: host.bus})
+	if err := host.UpdateDocumentSettings(WithEventOrigin(db.Ctx, "flow", 2), editor, child.ID, "Updated", "Catalog"); err != nil {
 		t.Fatal(err)
 	}
 	if err := host.UpdateDocumentSettings(db.Ctx, editor, b.ID, "Denied", "Denied"); !errors.Is(err, core.ErrForbidden) {
@@ -73,6 +80,22 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 		t.Fatalf("publish: %v", err)
 	}
 
+	logged, err := host.bus.List(db.Ctx, eventbus.Filter{})
+	if err != nil || len(logged) != 1 {
+		t.Fatalf("visible events: %+v %v", logged, err)
+	}
+	saved := logged[0]
+	if saved.Name != "document.save" || saved.Source != "bundle" || saved.Data["bundle"] != "example" || saved.Data["operation"] != "PatchDocumentSettings" || saved.Data["site_key"] != site.Key || saved.UserID != userID || saved.ElementID != child.ID || saved.Origin != "flow" || saved.Depth != 2 {
+		t.Fatalf("save attribution: %+v", saved)
+	}
+	denied, err := host.bus.List(db.Ctx, eventbus.Filter{Name: "security.bundle_denied", Security: true})
+	if err != nil || len(denied) != 2 || denied[0].UserID != userID || denied[0].Data["operation"] != "PublishDocument" || denied[1].Data["operation"] != "PatchDocumentSettings" {
+		t.Fatalf("denials: %+v %v", denied, err)
+	}
+	raw, _ := json.Marshal(append(denied, saved))
+	if strings.Contains(string(raw), "Updated") || strings.Contains(string(raw), "Denied") {
+		t.Fatal("input values in log")
+	}
 	roles := store.NewRoles(db.Queries())
 	role, err := roles.Create(db.Ctx, "limited", "", []string{})
 	if err != nil {
@@ -137,6 +160,14 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	}
 	if err := host.ApplyProjectFiles(db.Ctx, target, change); err != nil {
 		t.Fatal(err)
+	}
+	themes, err := host.bus.List(db.Ctx, eventbus.Filter{Name: "security.bundle_theme", Security: true})
+	if err != nil || len(themes) != 1 || themes[0].Data["site_key"] != site.Key || themes[0].UserID != userID {
+		t.Fatalf("theme attribution: %+v %v", themes, err)
+	}
+	raw, _ = json.Marshal(themes)
+	if strings.Contains(string(raw), "Scoped") {
+		t.Fatal("template content in log")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "sites", site.Key, "site/documents/test.html")); err != nil {
 		t.Fatal(err)

@@ -212,6 +212,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 				return
 			}
 			if !plugin.Allows(access) {
+				emitSecurityEvent(state, r, "security.bundle_denied", userID, map[string]any{"bundle": plugin.Key, "operation": "manifest"})
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}

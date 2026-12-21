@@ -645,3 +645,12 @@ if checker, ok := host.(bundle.AssetCheckHost); ok {
 On other hosts use `GetAsset` and classify a reference as missing only when both the result and error are nil. Use `GetAsset` for metadata. Keep any cache local to one report and caller. Availability checks concern database records and do not inspect files on disk.
 
 To reproduce the comparison, point `TEST_DATABASE_URL` at a disposable PostgreSQL server and run `TONKAGO_ASSET_BENCH=1 go test . -run '^TestAssetAvailabilityCost$' -count=1 -v`. The fixture checks 10,000 distinct image records with administrator access. Median time across three runs in WSL with PostgreSQL 16 was 3.133 s for individual reads and 40.1 ms for batches. SQL reads fell from 10,000 to 100. Cumulative Go allocations fell from 30.4 to 2.7 MiB. This measures lookup cost, excluding report generation, disk access and AI calls.
+
+### Tracking bundle changes
+
+Pass the original request or scheduler context to every host operation.
+For work triggered by an event, preserve its origin and depth. The Core
+adds bundle attribution to existing element events. Avoid emitting a
+second event for the same change. Use the [event log guide](events.md#following-a-change-in-studio)
+to check the actor, website and operation. Keep credentials, request bodies
+and private content out of custom events and system access reasons.

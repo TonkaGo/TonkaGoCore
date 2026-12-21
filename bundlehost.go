@@ -278,7 +278,9 @@ func (h *bundleHost) GetObject(ctx context.Context, access bundle.Access, id int
 	}, nil
 }
 
-func (h *bundleHost) CreateObject(ctx context.Context, access bundle.Access, newObject bundle.NewObject) (bundle.CreatedObject, error) {
+func (h *bundleHost) CreateObject(ctx context.Context, access bundle.Access, newObject bundle.NewObject) (result bundle.CreatedObject, writeErr error) {
+	ctx = h.writeContext(ctx, access, "CreateObject")
+	defer h.deniedWrite(ctx, &writeErr)
 	data, err := jsonData(newObject.Data)
 	if err != nil {
 		return bundle.CreatedObject{}, err
@@ -304,7 +306,9 @@ func (h *bundleHost) CreateObject(ctx context.Context, access bundle.Access, new
 	return bundle.CreatedObject{ID: created.ID, Key: created.Key, Path: created.Path}, nil
 }
 
-func (h *bundleHost) UpdateObject(ctx context.Context, access bundle.Access, id int64, data map[string]any) error {
+func (h *bundleHost) UpdateObject(ctx context.Context, access bundle.Access, id int64, data map[string]any) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "UpdateObject")
+	defer h.deniedWrite(ctx, &writeErr)
 	data, err := jsonData(data)
 	if err != nil {
 		return err
@@ -333,7 +337,9 @@ func jsonData(data map[string]any) (map[string]any, error) {
 	return decoded, nil
 }
 
-func (h *bundleHost) PublishObject(ctx context.Context, access bundle.Access, id int64) error {
+func (h *bundleHost) PublishObject(ctx context.Context, access bundle.Access, id int64) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "PublishObject")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.system(access, "PublishObject", id) {
 		_, err := h.objects.PublishSystemObject(ctx, id)
 		return err
@@ -342,7 +348,9 @@ func (h *bundleHost) PublishObject(ctx context.Context, access bundle.Access, id
 	return err
 }
 
-func (h *bundleHost) UnpublishObject(ctx context.Context, access bundle.Access, id int64) error {
+func (h *bundleHost) UnpublishObject(ctx context.Context, access bundle.Access, id int64) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "UnpublishObject")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.system(access, "UnpublishObject", id) {
 		_, err := h.objects.UnpublishSystemObject(ctx, id)
 		return err
@@ -351,14 +359,18 @@ func (h *bundleHost) UnpublishObject(ctx context.Context, access bundle.Access, 
 	return err
 }
 
-func (h *bundleHost) DeleteObject(ctx context.Context, access bundle.Access, id int64) error {
+func (h *bundleHost) DeleteObject(ctx context.Context, access bundle.Access, id int64) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "DeleteObject")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.system(access, "DeleteObject", id) {
 		return h.objects.DeleteSystemObject(ctx, id)
 	}
 	return h.objects.Delete(ctx, h.toCoreAccess(access), id)
 }
 
-func (h *bundleHost) EnsureFolder(ctx context.Context, access bundle.Access, path string) (int64, error) {
+func (h *bundleHost) EnsureFolder(ctx context.Context, access bundle.Access, path string) (result int64, writeErr error) {
+	ctx = h.writeContext(ctx, access, "EnsureFolder")
+	defer h.deniedWrite(ctx, &writeErr)
 	if !h.system(access, "ensure_folder", 0) {
 		allowed, err := h.Can(ctx, access, bundle.KindObject, "/", bundle.RightCreate)
 		if err != nil {
@@ -564,11 +576,16 @@ func (h *bundleHost) DraftEditables(ctx context.Context, access bundle.Access, i
 }
 
 // SaveDraftEditables implements bundle.DocumentDraftHost.
-func (h *bundleHost) SaveDraftEditables(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) error {
+func (h *bundleHost) SaveDraftEditables(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "SaveDraftEditables")
+	defer h.deniedWrite(ctx, &writeErr)
 	if err := h.draftAccess(access); err != nil {
 		return err
 	}
 	_, err := h.documents.SaveAutoSaveDraft(ctx, h.toCoreAccess(access), access.UserID(), id, editableDataJSON(editables))
+	if err == nil {
+		h.securityWrite(ctx, "security.bundle_draft", map[string]any{"document_id": id})
+	}
 	return err
 }
 
@@ -638,7 +655,9 @@ func (h *bundleHost) Languages(ctx context.Context) ([]bundle.Language, error) {
 	return out, nil
 }
 
-func (h *bundleHost) CreateDocument(ctx context.Context, access bundle.Access, newDocument bundle.NewDocument) (bundle.CreatedDocument, error) {
+func (h *bundleHost) CreateDocument(ctx context.Context, access bundle.Access, newDocument bundle.NewDocument) (result bundle.CreatedDocument, writeErr error) {
+	ctx = h.writeContext(ctx, access, "CreateDocument")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.documents == nil {
 		return bundle.CreatedDocument{}, core.ErrNotFound
 	}
@@ -669,7 +688,9 @@ func editableDataJSON(editables []bundle.Editable) []core.DocumentEditable {
 	return out
 }
 
-func (h *bundleHost) SaveDocumentEditables(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) error {
+func (h *bundleHost) SaveDocumentEditables(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "SaveDocumentEditables")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.documents == nil {
 		return core.ErrNotFound
 	}
@@ -682,7 +703,9 @@ func (h *bundleHost) SaveDocumentEditables(ctx context.Context, access bundle.Ac
 	return err
 }
 
-func (h *bundleHost) PublishDocument(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) error {
+func (h *bundleHost) PublishDocument(ctx context.Context, access bundle.Access, id int64, editables []bundle.Editable) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "PublishDocument")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.documents == nil {
 		return core.ErrNotFound
 	}
@@ -695,7 +718,9 @@ func (h *bundleHost) PublishDocument(ctx context.Context, access bundle.Access, 
 	return err
 }
 
-func (h *bundleHost) UnpublishDocument(ctx context.Context, access bundle.Access, id int64) error {
+func (h *bundleHost) UnpublishDocument(ctx context.Context, access bundle.Access, id int64) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "UnpublishDocument")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.documents == nil {
 		return core.ErrNotFound
 	}
@@ -718,7 +743,9 @@ const maxSettingText = 1000
 
 // PatchDocumentSettings implements bundle.DocumentSettingsHost: only the
 // fields set in the patch change, on top of the stored document.
-func (h *bundleHost) PatchDocumentSettings(ctx context.Context, access bundle.Access, id int64, patch bundle.DocumentSettingsPatch) error {
+func (h *bundleHost) PatchDocumentSettings(ctx context.Context, access bundle.Access, id int64, patch bundle.DocumentSettingsPatch) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "PatchDocumentSettings")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.documents == nil {
 		return core.ErrNotFound
 	}
@@ -765,7 +792,9 @@ func (h *bundleHost) PatchDocumentSettings(ctx context.Context, access bundle.Ac
 
 var _ bundle.DocumentSettingsHost = (*bundleHost)(nil)
 
-func (h *bundleHost) DeleteDocument(ctx context.Context, access bundle.Access, id int64) error {
+func (h *bundleHost) DeleteDocument(ctx context.Context, access bundle.Access, id int64) (writeErr error) {
+	ctx = h.writeContext(ctx, access, "DeleteDocument")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.documents == nil {
 		return core.ErrNotFound
 	}

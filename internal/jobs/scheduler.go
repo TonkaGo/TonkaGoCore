@@ -290,13 +290,21 @@ func (s *Scheduler) launch(ctx context.Context, entry *scheduledEntry, now time.
 	return true
 }
 
+type cronNameKey struct{}
+
+// CronName associates mutations with an existing scheduler run.
+func CronName(ctx context.Context) string {
+	name, _ := ctx.Value(cronNameKey{}).(string)
+	return name
+}
+
 func callCronRun(ctx context.Context, job CronJob) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("panic: %v", recovered)
 		}
 	}()
-	return job.Run(ctx)
+	return job.Run(context.WithValue(ctx, cronNameKey{}, job.Name))
 }
 
 func errText(err error) string {

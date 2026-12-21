@@ -23,7 +23,9 @@ func (h *bundleHost) ImageForEdit(ctx context.Context, access bundle.Access, id 
 
 // SaveImageVersion implements bundle.ImageAssetHost: only on behalf of a
 // real user (never system access), with that user's save right.
-func (h *bundleHost) SaveImageVersion(ctx context.Context, access bundle.Access, id int64, data []byte) (*bundle.Asset, error) {
+func (h *bundleHost) SaveImageVersion(ctx context.Context, access bundle.Access, id int64, data []byte) (result *bundle.Asset, writeErr error) {
+	ctx = h.writeContext(ctx, access, "SaveImageVersion")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.assets == nil {
 		return nil, core.ErrNotFound
 	}
@@ -43,7 +45,9 @@ func (h *bundleHost) SaveImageVersion(ctx context.Context, access bundle.Access,
 
 // ImportImage implements bundle.ImageImportHost: only on behalf of a real
 // user, with that user's upload and create rights.
-func (h *bundleHost) ImportImage(ctx context.Context, access bundle.Access, image bundle.ImageImport) (*bundle.Asset, error) {
+func (h *bundleHost) ImportImage(ctx context.Context, access bundle.Access, image bundle.ImageImport) (result *bundle.Asset, writeErr error) {
+	ctx = h.writeContext(ctx, access, "ImportImage")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.assets == nil {
 		return nil, core.ErrNotFound
 	}
@@ -63,7 +67,9 @@ func (h *bundleHost) ImportImage(ctx context.Context, access bundle.Access, imag
 
 // ImportVideo implements bundle.VideoImportHost: only on behalf of a real
 // user, with that user's upload and create rights.
-func (h *bundleHost) ImportVideo(ctx context.Context, access bundle.Access, video bundle.VideoImport) (*bundle.Asset, error) {
+func (h *bundleHost) ImportVideo(ctx context.Context, access bundle.Access, video bundle.VideoImport) (result *bundle.Asset, writeErr error) {
+	ctx = h.writeContext(ctx, access, "ImportVideo")
+	defer h.deniedWrite(ctx, &writeErr)
 	if h.assets == nil {
 		return nil, core.ErrNotFound
 	}

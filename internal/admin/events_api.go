@@ -201,6 +201,7 @@ func apiRunSchedule(state *service.AppState) http.HandlerFunc {
 			}
 			return
 		}
+		emitSecurityEvent(state, r, "security.job_started", access.UserID, map[string]any{"job": name, "bundle": bundleKey})
 		w.WriteHeader(http.StatusAccepted)
 	}
 }

@@ -24,6 +24,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // Sources of an event.
@@ -225,6 +227,10 @@ func (b *Bus) Emit(ctx context.Context, event Event) error {
 	if (event.Source == SourcePublic || event.Source == SourceController) && !b.limiter.allow(event.Name) {
 		return nil
 	}
+	// A bulk operation can encounter many identical permission denials.
+	if event.Name == "security.bundle_denied" && !b.limiter.allow(fmt.Sprintf("%s:%d:%v", event.Name, event.UserID, event.Data["bundle"])) {
+		return nil
+	}
 	if strings.HasPrefix(event.Name, "security.") {
 		event.Security = true
 	}
@@ -237,10 +243,10 @@ func (b *Bus) Emit(ctx context.Context, event Event) error {
 	}
 	insertCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
-	if _, err := b.pool.Exec(insertCtx, `INSERT INTO event_log (name, kind, element_id, path, user_id, source, origin, depth, security, data)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-		event.Name, event.Kind, event.ElementID, clip(event.Path, 1000), event.UserID, event.Source,
-		clip(event.Origin, 120), event.Depth, event.Security, data); err != nil {
+	if err := sqlc.New(b.pool).AppendEvent(insertCtx, sqlc.AppendEventParams{
+		Name: event.Name, Kind: event.Kind, ElementID: event.ElementID, Path: event.Path, UserID: event.UserID,
+		Source: event.Source, Origin: clip(event.Origin, 120), Depth: int32(event.Depth), Security: event.Security, Payload: data,
+	}); err != nil {
 		slog.WarnContext(ctx, "event log write failed", "event", event.Name, "error", err)
 		return nil
 	}

@@ -18,10 +18,10 @@ The event bus distributes committed changes to search indexing, AI automations, 
 
 | Name of name | When | Data (`data`) |
 |---|---|---|
-| `document.create`, `document.save`, `document.publish`, `document.unpublish`, `document.delete`, `document.move`, `document.rename` | Side Life Cycle (same points as the hooks) | `save`: `changes` (modified editables); `move`/`rename`: `old_path` |
+| `document.create`, `document.save`, `document.publish`, `document.unpublish`, `document.delete`, `document.move`, `document.rename` | Document lifecycle | `save`: `changes` (modified editables); `move`/`rename`: `old_path` |
 | `object.*` (same actions) | Objects | `save`: `changes` (modified fields); `move`/`rename`: `old_path` |
 | `asset.*` (same actions) | Assets | `move`/`rename`: `old_path` |
-| `document.convert`, `document.lock` | Type change, machining lock | As in the studio event |
+| `document.convert`, `document.lock` | Type change, edit lock | As in the studio event |
 | `form.submitted` | Form sent | `form`, `object_id`, `path` (no cell values) |
 | `newsletter.confirmed`, `newsletter.unsubscribed` | Double opt-in confirmed, unsubscribed (newsletter bundle) | – |
 | `newsletter.campaign.scheduled`, `.started`, `.paused`, `.resumed`, `.completed`, `.cancelled`, `.failed` | Campaign planned, started, paused, continued, completed, cancelled; `failed` = stopped by the shipment itself (newsletter bundle) | `campaign_id`, `site_id`, `document_id`, `status`, `subject`, `recipients`, `sent`, `failed` (numbers), `reason` (at break), `scheduled_at` |
@@ -35,10 +35,42 @@ The event bus distributes committed changes to search indexing, AI automations, 
 
 Each event also has `kind`, `element_id`, `path`, `user_id`, `source` (`core`, `public`, `controller`, `bundle`), `origin`, `depth` and `time`.
 
+### Following a change in Studio
+
+Open **Administration → Maintenance → Event Log** and filter by an event
+name such as `document.save`. For a change made through the bundle host,
+look for `bundle` in the source column. The data column identifies the
+registered bundle key and host operation. The existing user ID identifies
+the actor, including an automation owner. A system operation has no user
+ID. The change list contains field names, without their values.
+
+For a document with a known path, the Core records `site_key` and
+`site_id` when a configured root matches. The most specific root wins.
+Shared assets and objects have their own workspace paths. The Core does
+not infer a website for them.
+
+Scheduled work that passes the scheduler context to the host also carries
+the job name. The original event origin and depth remain available for
+automations. Use the Cron jobs view for start times, duration, skipped runs
+and results. Regular successful runs do not add a second event for each
+scheduler tick. A manual start records acceptance, not completion.
+
 ### Security events
 
-- `security.*` only see admins in the studio.
-- They only go to subscriptions with `Security: true`. A `*` excludes them, so they never receive the automations.
+Only administrators can read `security.*` in Studio. Subscribers must
+explicitly opt in with `Security: true`.
+
+| Filter | What it records |
+|---|---|
+| `security.bundle_denied` | Rejected plugin manifest access or a permission denial from an instrumented host write. Repeated denials are rate limited by user and bundle. |
+| `security.bundle_theme` | Successful template changes, the site key (empty for shared files), the file count and up to 20 paths. No template content is included. |
+| `security.bundle_draft` | A private draft saved through the bundle host, including its document ID. |
+| `security.job_started` | The user who requested a manual scheduler run, the registered job and its bundle. |
+
+These entries cover host operations. They cannot track direct SQL in
+third-party code or decisions made entirely within a bundle. The event log
+uses the existing retention policy and best-effort inserts. It is not an
+immutable audit archive.
 
 ### Preventing abuse and event loops
 
@@ -80,7 +112,11 @@ In the project, this is possible with `tonkago.WithEventSubscription(...)`.
   - Shows the latest events, filterable by name (`document.*`,
     `form.submitted`).
   - A click opens the affected element.
-- **Right:** `events.view` (Roles & Rights).
+- Grant `events.view` in Roles & Rights. Non-admin readers also need view
+  rights for recorded element paths, including both paths of a move.
+  Document entries respect the current website permissions and the
+  recorded website when available. Events without an element scope
+  require project-wide log access.
 - **For admins only:** security events and the state of subscribers (open, error).
 
 ### API

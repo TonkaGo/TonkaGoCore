@@ -3,11 +3,13 @@ package tonkago
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/eventbus"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/hooks"
+	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/site"
 )
 
@@ -74,10 +76,28 @@ func (h eventHooks) RunBefore(ctx context.Context, event hooks.Event) error {
 
 func (h eventHooks) RunAfter(ctx context.Context, event hooks.Event) {
 	h.registry.RunAfter(ctx, event)
-	_ = h.bus.Emit(ctx, eventbus.Event{
+	record := eventbus.Event{
 		Name: event.Kind + "." + event.Action, Kind: event.Kind, ElementID: event.ID,
 		Path: event.Path, UserID: event.UserID, Data: event.Data,
-	})
+	}
+	write, fromBundle := ctx.Value(bundleWriteKey{}).(bundleWrite)
+	job := jobs.CronName(ctx)
+	if fromBundle || job != "" {
+		record.Data = make(map[string]any, len(event.Data)+3)
+		maps.Copy(record.Data, event.Data)
+		if fromBundle {
+			record.Source = eventbus.SourceBundle
+			record.Data["bundle"] = write.key
+			record.Data["operation"] = write.operation
+			if record.UserID == 0 {
+				record.UserID = write.userID
+			}
+		}
+		if job != "" {
+			record.Data["job"] = job
+		}
+	}
+	_ = h.bus.Emit(ctx, record)
 }
 
 // hubToBus forwards hub events the hooks do not cover (type conversion,

@@ -106,3 +106,16 @@ func TestSchedulerRecoversPanicsAndSkipsOverlaps(t *testing.T) {
 	}
 	scheduler.Stop()
 }
+
+func TestSchedulerJobNameInContext(t *testing.T) {
+	ctx := t.Context()
+	job := CronJob{Name: "example:sync", Run: func(run context.Context) error {
+		if CronName(run) != "example:sync" {
+			t.Fatal("missing job name")
+		}
+		return nil
+	}}
+	if err := callCronRun(ctx, job); err != nil || CronName(ctx) != "" {
+		t.Fatal("scheduler context leaked", err)
+	}
+}
