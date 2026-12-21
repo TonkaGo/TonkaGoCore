@@ -526,3 +526,9 @@ func (b *Bundle) HeadHTML(ctx context.Context, page tonkago.HeadPage) template.H
 Core converts `tonkago.LabelProvider` labels to `studio` entries named `bundle.<key>.<English label>`. Keep English source labels stable because changing them creates new keys. Go templates can bind `bundle.Translator(r)` to `t` for the request. Native Studio modules use the existing Studio function via `sdk.t("bundle.shop.Orders")`. The filter derives bundle names from stored keys. No separate database table or startup import is required.
 
 Run `tonkago translations install` after installing or updating bundles. This adds missing entries and keeps saved edits. In Studio, open **Translations**, select `studio`, then choose **Bundle · <name>**. Edit a cell, save and reload the affected view. The explicit `--overwrite` option resets existing catalog entries across bundles and Core.
+
+### Shipping translations in an external bundle
+
+Keep language files in the bundle repository. For example, the SEO bundle embeds `translations/studio.json` with Go's `//go:embed` directive. Its `Labels()` method returns the decoded labels grouped by language. The file layout is private to each bundle. The Core uses the manifest key and the public provider interface, so third-party packages require no Studio registration for individual labels.
+
+Studio uses the signed-in user's profile language across sites. Changes to Studio labels apply across the installation and require `settings.manage`. Use site-specific content for public copy. Check permissions on every server request, including calls from hidden menu entries. Pass the caller's access to document operations and scope site-specific queries to the intended site root. A user with access to multiple sites can otherwise see results from all allowed roots.

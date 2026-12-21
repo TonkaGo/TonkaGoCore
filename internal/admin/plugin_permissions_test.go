@@ -21,7 +21,17 @@ import (
 
 func TestPluginAnyPermissionsAndFilteredNavigation(t *testing.T) {
 	db := dbtest.New(t)
-	handler := admin.Router(spaState(t, db, ""), nil,
+	state := spaState(t, db, "")
+	state.Settings = service.NewSettingsService(store.NewSettings(db.Queries()))
+	for _, lang := range []string{"en", "de"} {
+		if _, err := state.Settings.InstallCatalog(db.Ctx, []core.Translation{
+			{Domain: "studio", Language: lang, Key: "bundle.multi.Images", Text: "edited-images"},
+			{Domain: "studio", Language: lang, Key: "bundle.multi.Code", Text: "edited-code"},
+		}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := admin.Router(state, nil,
 		admin.PluginRegistration{
 			Key: "multi", Name: "Multi", Version: "1.0.0",
 			AnyPermissions:  []string{"multi.images", "multi.code"},
@@ -36,11 +46,11 @@ func TestPluginAnyPermissionsAndFilteredNavigation(t *testing.T) {
 				{Key: "help", Label: "Hilfe", Route: "/help"},
 			},
 			StudioModule: "/integration.js",
-			IntegrationJS: func(access core.UserAccess, _ func(string) string) string {
+			IntegrationJS: func(access core.UserAccess, translate func(string) string) string {
 				if access.HasPermission("multi.code") {
-					return "code"
+					return translate("Code")
 				}
-				return "images"
+				return translate("Images")
 			},
 			Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(w, "multi-ok")
@@ -88,10 +98,10 @@ func TestPluginAnyPermissionsAndFilteredNavigation(t *testing.T) {
 	if got := get(plainCookie, "/admin/plugins/multi/index"); got.Code != http.StatusForbidden {
 		t.Fatalf("plain GET = %d, want 403", got.Code)
 	}
-	if got := get(painterCookie, "/admin/plugins/multi/integration.js"); got.Body.String() != "images" {
+	if got := get(painterCookie, "/admin/plugins/multi/integration.js"); got.Body.String() != "edited-images" {
 		t.Fatalf("painter module = %q, want the images-only module", got.Body.String())
 	}
-	if got := get(adminCookie, "/admin/plugins/multi/integration.js"); got.Body.String() != "code" {
+	if got := get(adminCookie, "/admin/plugins/multi/integration.js"); got.Body.String() != "edited-code" {
 		t.Fatalf("admin module = %q, want the full module", got.Body.String())
 	}
 

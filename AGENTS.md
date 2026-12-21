@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Bundle packaging (2026-12-21)** — Embedded JSON catalogs now live in each bundle. Tested saved Studio labels with an administrator, a limited role and a denied account. Preserve multisite boundaries, profile language and role checks in every change. Studio labels are installation-wide. AI and SEO listings still span all accessible roots.
 - **Step 1 (2026-12-21)** — Shared document types for SEO and AI, legacy automation handling, editable bundle labels in the existing Studio catalog. Skeleton installs missing translations during setup and updates. Core DB suite, vet, lint, sqlc, bundle tests and 233 Studio tests passed. Demo backed up and rebuilt with 1,930 AI, Newsletter and SEO entries across five languages. Shop tested separately. Remaining work includes dynamic messages and language review.
 - **History maintenance (2026-12-21)** — Removed external product references from route documentation, tests, catalogs and historical Git objects. English guides are included. After this coordinated rewrite, use fresh clones and verify pinned submodules before release.
 - **English documentation (2026-12-21)** — Translated the project guides, Studio reference, bundle documentation and demo instructions. Updated the document type, bundle compatibility notes, verification steps and renamed the Studio analysis and Shop feature guide. Keep API identifiers and localized UI examples intact. Next, resolve the documented legacy `page` filters in AI and SEO.
