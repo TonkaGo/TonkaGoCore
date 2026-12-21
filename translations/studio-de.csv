@@ -2061,3 +2061,4 @@ studio;storage.uploads;Laufende und abgebrochene Uploads
 studio;storage.temporary;Temporäre Dateien und ZIPs
 studio;storage.expired;Davon abgelaufen
 studio;storage.review;Davon zu prüfende Vorschauen
+studio;assets.export_folder;CSV-Export (Ordner)

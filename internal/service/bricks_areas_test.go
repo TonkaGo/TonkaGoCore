@@ -44,3 +44,11 @@ func TestTemplateAreasFromDirs(t *testing.T) {
 		t.Fatalf("TemplateAreasFromDirs missing = %v, want nil", got)
 	}
 }
+
+func TestStarterAreaNamesComeFromProject(t *testing.T) {
+	for _, name := range []string{"site/documents/default.html", "site/documents/home.html"} {
+		if TemplateAreasRegistered(name) {
+			t.Fatalf("Core must not override the project areas for %s", name)
+		}
+	}
+}

@@ -426,9 +426,7 @@ func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
 		}
 		areas := service.TemplateAreas(template)
 		if !service.TemplateAreasRegistered(template) {
-			// Templates outside the hardcoded registry (custom
-			// project templates) derive their areas from their
-			// .Editable.Area placements, like the editor templates do.
+			// Project templates, including the default, define their own areas.
 			dirs := []string{}
 			if raw := r.URL.Query().Get("site_id"); raw != "" {
 				if siteID, err := strconv.ParseInt(raw, 10, 64); err == nil && siteID > 0 {

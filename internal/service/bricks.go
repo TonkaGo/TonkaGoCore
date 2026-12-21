@@ -17,10 +17,7 @@ import (
 // areaRegistry maps a template name to its editable areas.
 var (
 	areaMu       sync.RWMutex
-	areaRegistry = map[string][]string{
-		"site/documents/default.html": {"content", "sidebar"},
-		"site/documents/home.html":    {"hero", "content", "sidebar"},
-	}
+	areaRegistry = make(map[string][]string)
 )
 
 // RegisterTemplateAreas defines the editable areas of a template

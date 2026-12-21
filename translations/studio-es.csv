@@ -2012,3 +2012,4 @@ studio;storage.uploads;Cargas activas e interrumpidas
 studio;storage.temporary;Archivos temporales y ZIP
 studio;storage.expired;De ellos caducados
 studio;storage.review;De ellas vistas previas por revisar
+studio;assets.export_folder;Exportar carpeta en CSV

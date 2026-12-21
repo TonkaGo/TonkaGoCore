@@ -6,7 +6,6 @@ package admin_test
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
@@ -19,9 +18,9 @@ import (
 func TestAPIDocumentVersions(t *testing.T) {
 	// testHandler builds an empty template engine; the version
 	// preview renders real HTML, so rebuild the handler with the
-	// shipped templates like the multisite tests do.
+	// test templates like the multisite tests do.
 	_, auth, db, state := testState(t)
-	templates, err := render.LoadTemplateEngine(os.DirFS("../../templates"), "")
+	templates, err := render.LoadTemplateEngine(testSiteTheme(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

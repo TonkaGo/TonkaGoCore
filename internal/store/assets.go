@@ -355,15 +355,16 @@ func (r *Assets) UsedByPublishedObject(ctx context.Context, id int64) (bool, err
 	return used, nil
 }
 
-func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32, linkedIDs []int64) ([]core.Asset, error) {
+func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32, linkedIDs []int64, folderID *int64) ([]core.Asset, error) {
 	rows, err := r.queries.SearchAssetGrid(ctx, sqlc.SearchAssetGridParams{
-		Column7: linkedIDs,
-		Column1: termPattern(term),
-		Column2: typeFilter,
-		Column3: sortColumn,
-		Column4: sortDirection,
-		Limit:   limit,
-		Offset:  offset,
+		FolderID: folderID,
+		Column7:  linkedIDs,
+		Column1:  termPattern(term),
+		Column2:  typeFilter,
+		Column3:  sortColumn,
+		Column4:  sortDirection,
+		Limit:    limit,
+		Offset:   offset,
 	})
 	if err != nil {
 		return nil, mapError(err)
@@ -388,10 +389,11 @@ func (r *Assets) Stats(ctx context.Context) ([]core.AssetStat, error) {
 }
 
 // CountGrid counts the assets matching the grid filters.
-func (r *Assets) CountGrid(ctx context.Context, term, typeFilter string) (int64, error) {
+func (r *Assets) CountGrid(ctx context.Context, term, typeFilter string, folderID *int64) (int64, error) {
 	count, err := r.queries.CountAssetGrid(ctx, sqlc.CountAssetGridParams{
-		Column1: termPattern(term),
-		Column2: typeFilter,
+		FolderID: folderID,
+		Column1:  termPattern(term),
+		Column2:  typeFilter,
 	})
 	if err != nil {
 		return 0, mapError(err)

@@ -98,15 +98,17 @@ const countAssetGrid = `-- name: CountAssetGrid :one
 SELECT count(*) FROM assets
 WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
   AND ($2 = '' OR type = $2)
+  AND ($3::bigint IS NULL OR parent_id = $3)
 `
 
 type CountAssetGridParams struct {
-	Column1 interface{}
-	Column2 interface{}
+	Column1  interface{}
+	Column2  interface{}
+	FolderID *int64
 }
 
 func (q *Queries) CountAssetGrid(ctx context.Context, arg CountAssetGridParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countAssetGrid, arg.Column1, arg.Column2)
+	row := q.db.QueryRow(ctx, countAssetGrid, arg.Column1, arg.Column2, arg.FolderID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -688,6 +690,7 @@ const searchAssetGrid = `-- name: SearchAssetGrid :many
 SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
 WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
   AND ($2 = '' OR type = $2)
+  AND ($8::bigint IS NULL OR parent_id = $8)
 ORDER BY
   CASE WHEN $3 = 'linked' THEN (type='folder') END ASC,
   CASE WHEN $3 = 'linked' AND $4 = 'desc' THEN id IN (SELECT unnest($7::bigint[])) END DESC,
@@ -703,13 +706,14 @@ LIMIT $5 OFFSET $6
 `
 
 type SearchAssetGridParams struct {
-	Column1 interface{}
-	Column2 interface{}
-	Column3 interface{}
-	Column4 interface{}
-	Limit   int32
-	Offset  int32
-	Column7 []int64
+	Column1  interface{}
+	Column2  interface{}
+	Column3  interface{}
+	Column4  interface{}
+	Limit    int32
+	Offset   int32
+	Column7  []int64
+	FolderID *int64
 }
 
 func (q *Queries) SearchAssetGrid(ctx context.Context, arg SearchAssetGridParams) ([]Asset, error) {
@@ -721,6 +725,7 @@ func (q *Queries) SearchAssetGrid(ctx context.Context, arg SearchAssetGridParams
 		arg.Limit,
 		arg.Offset,
 		arg.Column7,
+		arg.FolderID,
 	)
 	if err != nil {
 		return nil, err

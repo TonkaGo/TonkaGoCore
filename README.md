@@ -127,6 +127,10 @@ See the [deployment guide](docs/deployment.md) for backups and rollback, and the
 **Technology:** Go, chi, PostgreSQL (pgx, sqlc), goose; in the studio React,
 TypeScript, Vite and SASS. Optional: Redis as cache and OpenSearch for the search.
 
+For local development clone [the starter project](https://github.com/TonkaGo/skeleton)
+next to Core as `../skeleton`, or point the theme path at your own project.
+Compose uses `TONKAGO_THEMES_HOST_DIR` for the host path.
+
 Start the backend without Docker:
 
 ```bash
@@ -134,7 +138,7 @@ bash ./scripts/dev.sh up -d postgres
 export TONKAGO_DATABASE_URL='postgres://tonkago:tonkago@localhost:5432/tonkago'
 export TONKAGO_SESSION_SECRET="$(openssl rand -hex 48)"
 export TONKAGO_COOKIE_SECURE=false            # only for local HTTP
-export TONKAGO_THEMES_DIR=./templates TONKAGO_BRICKS_DIR=./bricks
+export TONKAGO_THEMES_DIR=../skeleton/templates TONKAGO_BRICKS_DIR=./bricks
 export TONKAGO_ADMIN_DIST_DIR=./studio/dist   # the built studio
 go run ./cmd/tonkago serve                    # http://localhost:8080
 ```

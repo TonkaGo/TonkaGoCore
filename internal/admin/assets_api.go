@@ -184,7 +184,16 @@ func apiAssetGrid(state *service.AppState) http.HandlerFunc {
 		query := r.URL.Query()
 		page, _ := strconv.Atoi(query.Get("page"))
 		perPage, _ := strconv.Atoi(query.Get("per_page"))
-		grid, err := state.Assets.Grid(r.Context(), access,
+		var folderID *int64
+		if query.Has("parent_id") {
+			id, err := parseIDString(query.Get("parent_id"))
+			if err != nil || id < 1 {
+				respondError(w, r, core.ErrInvalid)
+				return
+			}
+			folderID = &id
+		}
+		grid, err := state.Assets.GridInFolder(r.Context(), access, folderID,
 			query.Get("q"), query.Get("type"), query.Get("sort"), query.Get("dir"), page, perPage)
 		if err != nil {
 			respondError(w, r, err)

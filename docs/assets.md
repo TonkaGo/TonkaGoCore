@@ -249,3 +249,13 @@ layout and tile/list preference in your profile. Double-check the folder
 before resetting its layout. Reset affects only that layout. Object folders
 inherit the class layout until you save an override for that folder and
 class. Column widths are local to the current browser and user.
+
+## Folder exports
+
+Asset folder lists use the main asset grid. Choose **Export CSV (page)**
+for one page or **Export CSV (folder)** for all matching direct children.
+Both respect search, type and ordering. Subfolders appear as rows.
+Their descendants and binary files are excluded. Filter large folders
+before exporting as the browser builds the CSV in memory.
+The grid API accepts `parent_id`, requires list permission on that folder
+and checks row visibility. Without this parameter the grid is global.

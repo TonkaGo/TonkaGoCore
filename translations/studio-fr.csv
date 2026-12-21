@@ -2012,3 +2012,4 @@ studio;storage.uploads;Transferts actifs ou interrompus
 studio;storage.temporary;Fichiers temporaires et ZIP
 studio;storage.expired;Dont expirés
 studio;storage.review;Dont aperçus à vérifier
+studio;assets.export_folder;Exporter le dossier en CSV

@@ -580,9 +580,14 @@ as submodules. Project themes, site-specific controllers and sample content
 belong in the project or demo. Skeleton supplies a small runnable starting
 point. Bundles should provide their own domain logic and assets.
 
-The Core development Compose file currently mounts `./templates` by
-default. Its tracked layout, default page and home page support that setup.
-Before removing these files, configure `TONKAGO_THEMES_HOST_DIR` to point to
-a project theme and verify a fresh Compose start, including the default page.
-The built-in editable renderers under `internal/editables/embedded` are part
-of the runtime and must remain available without a project theme.
+Core does not ship a website theme. Development Compose mounts
+`../skeleton/templates` at `/app/templates` by default. Set
+`TONKAGO_THEMES_HOST_DIR` to the project directory containing `site/`
+to override it. For a standalone binary, set `TONKAGO_THEMES_DIR` to
+the path visible to the process. Before upgrading, copy customized
+layouts, pages and icons into your project. Retain the template names
+used by published pages.
+
+The built-in editable renderers under `internal/editables/embedded` stay
+in Core. Project templates declare their own brick areas, including the
+home and default pages. Site-specific overrides take precedence.
