@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"sync"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -39,27 +38,6 @@ func zipDir(dataDir string) string {
 // id is part of the name: only the user who built it can download it.
 func zipFilePath(dataDir string, userID int64, zipID string) string {
 	return filepath.Join(zipDir(dataDir), fmt.Sprintf("%d-%s.zip", userID, zipID))
-}
-
-// sweepStaleZips removes zip archives past the download window.
-func sweepStaleZips(dataDir string) {
-	entries, err := os.ReadDir(zipDir(dataDir))
-	if err != nil {
-		return
-	}
-	cutoff := time.Now().Add(-30 * time.Minute)
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		if info.ModTime().Before(cutoff) {
-			_ = os.Remove(filepath.Join(zipDir(dataDir), entry.Name()))
-		}
-	}
 }
 
 // activeZipBuilds holds the users with a running zip build.
@@ -195,7 +173,7 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 	}
 
 	report(40, "Dateien lesen")
-	sweepStaleZips(state.Config.DataDir)
+	_, _ = state.SweepTemps(ctx, "cache/zips")
 	// Stream to a temp file in the zip dir instead of buffering
 	// the whole archive in memory (selections are capped at
 	// 1 GiB above); the finished archive is renamed into place.

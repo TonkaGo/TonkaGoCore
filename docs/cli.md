@@ -34,7 +34,7 @@ tonkago help
 | `cache clear` | Clear cached content and reload templates. |
 | `extensions reload` | Reload project files (bricks, templates) without restart; validated in advance. |
 | `translations install [--overwrite]` | Transfer delivered translation catalogues to the DB; only missing keys, with `--overwrite` also replacing existing ones. |
-| `assets cleanup-orphans [--apply]` | Find orphaned assets; only delete with `--apply`. |
+| `assets cleanup-orphans [--apply]` | Review orphaned files and expired uploads. Read the [cleanup precautions](assets.md#manual-cleanup) before using `--apply`. |
 | `references migrate` | Follow up on content references. |
 
 ## Setting passwords

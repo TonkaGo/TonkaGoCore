@@ -65,7 +65,8 @@ func bindChunkSession(dir string, userID int64) error {
 		if ownerID != userID {
 			return core.ErrForbidden
 		}
-		return nil
+		now := time.Now()
+		return os.Chtimes(filepath.Join(dir, "owner"), now, now)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -89,6 +90,8 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
 			return
 		}
+		release := state.GuardChunkUpload()
+		defer release()
 		if err := bindChunkSession(chunkDir(state.Config.DataDir, session), userID); err != nil {
 			if errors.Is(err, core.ErrForbidden) {
 				writeAPIError(w, http.StatusForbidden, "forbidden", "Chunk-Session gehört zu einem anderen Benutzer.", nil)
@@ -125,7 +128,6 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		dir := chunkDir(state.Config.DataDir, session)
 
 		if !complete {
-			sweepStaleChunkSessions(state.Config.DataDir, session)
 			file, header, err := r.FormFile("file")
 			if err != nil {
 				writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld file fehlt.", nil)
@@ -281,31 +283,6 @@ func apiAssetChunkDelete(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
-	}
-}
-
-// sweepStaleChunkSessions removes session directories older than 24h
-// that were never finalized (client vanished mid-upload). Runs
-// opportunistically on every chunk POST; the current session is
-// always kept.
-func sweepStaleChunkSessions(dataDir, keep string) {
-	root := filepath.Join(dataDir, "cache", "chunks")
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return
-	}
-	cutoff := time.Now().Add(-24 * time.Hour)
-	for _, entry := range entries {
-		if !entry.IsDir() || entry.Name() == keep {
-			continue
-		}
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		if info.ModTime().Before(cutoff) {
-			_ = os.RemoveAll(filepath.Join(root, entry.Name()))
-		}
 	}
 }
 

@@ -1974,3 +1974,18 @@ studio;documents.cache_brick;Un blocco esegue codice dinamico.
 studio;documents.cache_disabled;Cache disattivata o archivio non disponibile.
 studio;documents.cache_skipped;Pagina non memorizzata. Verifica percorsi e archivio.
 studio;documents.cache_route;Questo indirizzo usa una rotta o un reindirizzamento.
+studio;grid.linked;Collegato
+studio;grid.linked_yes;Sì
+studio;grid.linked_no;No
+studio;grid.linked_hint;Collegamenti diretti di tutti i siti. Verifica i modelli e gli usi esterni prima di eliminare.
+studio;storage.title;Spazio su disco
+studio;storage.cleanup;Pulisci i file temporanei ogni ora
+studio;storage.hint;I caricamenti e i file di lavoro scadono dopo 24 ore di inattività, gli ZIP dopo 30 minuti. Le anteprime vengono solo controllate.
+studio;storage.measure;Misura lo spazio
+studio;storage.files;File e versioni
+studio;storage.images;Anteprime immagini
+studio;storage.video;Anteprime video
+studio;storage.uploads;Caricamenti attivi e interrotti
+studio;storage.temporary;File temporanei e ZIP
+studio;storage.expired;Di cui scaduti
+studio;storage.review;Di cui anteprime da verificare

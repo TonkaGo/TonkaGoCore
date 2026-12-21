@@ -22,6 +22,18 @@ func registerCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 		return nil
 	}
 	coreJobs := []jobs.CronJob{}
+	if state.Settings != nil && state.Config.DataDir != "" {
+		coreJobs = append(coreJobs, jobs.CronJob{Name: "core:storage-cleanup", Bundle: "core", Every: time.Hour, Run: func(ctx context.Context) error {
+			if !state.Settings.BoolWithDefault(ctx, "storage.cleanup_enabled", true) {
+				return nil
+			}
+			report, err := state.SweepTemps(ctx, "")
+			if err == nil && report.Expired > 0 {
+				slog.InfoContext(ctx, "expired temporary files removed", "bytes", report.Expired)
+			}
+			return err
+		}})
+	}
 	if state.Schedules != nil {
 		schedules := state.Schedules
 		coreJobs = append(coreJobs, jobs.CronJob{

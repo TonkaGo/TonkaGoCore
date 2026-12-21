@@ -81,6 +81,11 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 			direction = "DESC"
 		}
 		switch column {
+		case "grid_linked":
+			if access.IsAdmin && filter.LinkedIDs != nil {
+				usePageIDs = false
+				order = "grid_linked " + direction
+			}
 		case "id", "key", "path", "created_at", "updated_at":
 			order = "o." + column + " " + direction
 		case "class":
@@ -324,6 +329,10 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	) `
 	where := " WHERE true"
 	args := []any{allowed, localizedJSON}
+	if strings.HasPrefix(order, "grid_linked ") {
+		args = append(args, filter.LinkedIDs)
+		order = strings.Replace(order, "grid_linked", "(o.id IN (SELECT unnest($3::bigint[])))", 1)
+	}
 	if filter.Published != nil {
 		args = append(args, *filter.Published)
 		where += fmt.Sprintf(" AND o.published = $%d", len(args))

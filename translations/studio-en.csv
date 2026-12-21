@@ -2046,3 +2046,18 @@ studio;documents.cache_brick;A brick runs dynamic code.
 studio;documents.cache_disabled;Cache storage is disabled or unavailable.
 studio;documents.cache_skipped;The public page could not be cached. Check routing and storage.
 studio;documents.cache_route;A route or redirect handles this address.
+studio;grid.linked;Linked
+studio;grid.linked_yes;Yes
+studio;grid.linked_no;No
+studio;grid.linked_hint;Direct links across all sites. Check templates and external use before deleting.
+studio;storage.title;Storage
+studio;storage.cleanup;Clean up temporary files hourly
+studio;storage.hint;Uploads and work files expire after 24 hours of inactivity, finished ZIPs after 30 minutes. Previews are only reviewed.
+studio;storage.measure;Measure storage
+studio;storage.files;Files and versions
+studio;storage.images;Image previews
+studio;storage.video;Video previews
+studio;storage.uploads;Active and interrupted uploads
+studio;storage.temporary;Temporary files and ZIPs
+studio;storage.expired;Of which expired
+studio;storage.review;Of which previews to review

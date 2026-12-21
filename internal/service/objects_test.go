@@ -1052,3 +1052,21 @@ func TestEffectiveWorkingDataInheritance(t *testing.T) {
 		t.Fatalf("inheritance cycle: %v", err)
 	}
 }
+
+func TestGridLinkedOrder(t *testing.T) {
+	f := newFixtures(t)
+	mustClass(t, f, "GridLink", `{"fields":[{"name":"title","type":"input"}]}`)
+	a := mustCreateObject(t, f, "a", "GridLink", `{"title":"match"}`)
+	b := mustCreateObject(t, f, "b", "GridLink", `{"title":"match"}`)
+	deps := service.NewDependenciesService(store.NewDependencies(f.db.Queries(), nil, nil, nil))
+	deps.SetObjectService(f.objects)
+	if _, err := f.db.Pool.Exec(t.Context(), `INSERT INTO relations(source_type,source_id,field_name,target_type,target_id) VALUES('document',1,'link','object',$1)`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	for dir, id := range map[string]int64{"asc": b.ID, "desc": a.ID} {
+		got, e := f.objects.GridForStudio(t.Context(), adminAccess(), core.ObjectGridFilter{Order: "grid_linked " + dir, Query: "match", PerPage: 1})
+		if e != nil || len(got.Items) != 1 || got.Items[0].ID != id || got.Items[0].Linked == nil || *got.Items[0].Linked != (id == a.ID) {
+			t.Fatalf("%s %+v %v", dir, got, e)
+		}
+	}
+}

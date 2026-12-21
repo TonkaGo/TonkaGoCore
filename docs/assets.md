@@ -183,7 +183,52 @@ done in the background, and videos are never enlarged.
 - **Dependencies:** shows where a file is used before you delete it.
 - **Download:** single files or several as ZIP.
 
-## Clean up
+## Find content to review
+
+Administrators can sort **Linked** in both the asset and object grids. Click once
+to see **No** first or again for **Yes** first. Sorting runs before pagination.
+For a saved column layout, enable **Linked** in the column picker. Asset
+folders show a dash and sort last. A folder link does not individually link
+each file inside it.
+
+The check covers incoming relations across sites, published object relations,
+document asset links, editable asset IDs and registered brick references in
+drafts and live content. A **No** means that no direct link was found in these
+sources. Check dependencies, folder galleries, custom templates, controllers,
+external URLs and bundle queries before deleting. An object listed by class
+or a file loaded by path can still be in use. This column never deletes content
+and the usual deletion checks still run.
+
+Studio requests use `sort=linked&dir=asc` on `/assets/grid` (row field
+`usage.linked`) and `order=grid_linked%20asc` on `/objects/grid` (row field
+`grid_linked`). These indicators are null or absent for restricted users.
+
+## Storage and cleanup
+
+In **System settings → Storage**, administrators can select **Measure storage**
+to scan local storage across sites. Files include versions and other stored
+files outside the two preview directories. Uploads and temporary files cover
+recognized work files. Expired bytes and previews to review are subsets.
+The review figure includes image caches whose asset is missing and video
+files or posters without a current storage reference. A restored item may
+need a file again. Measurement never removes files.
+
+The hourly `core:storage-cleanup` job is enabled by default. Settings managers
+can disable it with `storage.cleanup_enabled`. Chunk sessions must have an
+owner and both the directory and all recognized files must have been idle for
+24 hours. Unknown entries prevent session removal. Assembly files, unfinished
+ZIP builds and video work files also expire after 24 hours. Completed ZIP
+downloads expire after 30 minutes and are also swept before a new ZIP build.
+The job leaves originals, versions, recycle bin contents and preview directories
+alone. Image preset edits still refresh affected renditions through the
+thumbnail generator.
+
+### Manual cleanup
+
+The separate CLI command can remove stored files, including orphaned binaries.
+Back up the database and storage, stop writers and review the dry run before
+applying it. Check pending restores and any files used outside the CMS.
+
 
 ```bash
 tonkago assets cleanup-orphans           # lists files without an entry

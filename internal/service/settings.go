@@ -61,6 +61,7 @@ var systemSettingCatalog = []SystemSetting{
 	{Key: "versions.keep_steps_emails", Label: "E-Mail-Log: neueste E-Mails behalten", Kind: "number", Min: intPointer(1), Max: intPointer(10000000), Default: DefaultMailLogKeep},
 	{Key: "versions.keep_days_emails", Label: "E-Mail-Log: Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
 	{Key: "versions.cleanup_enabled", Label: "Automatische Versionsbereinigung", Kind: "checkbox"},
+	{Key: "storage.cleanup_enabled", Label: "Clean expired temporary files", Kind: "checkbox", Default: true},
 	{Key: "recyclebin.cleanup_enabled", Label: "Automatische Papierkorb-Bereinigung", Kind: "checkbox", Default: true},
 	{Key: "recyclebin.keep_days", Label: "Papierkorb: Tage behalten", Kind: "number", Min: intPointer(0), Max: intPointer(3650), Default: 30},
 	{Key: "tree.page_size", Label: "Einträge pro Baumseite", Kind: "number", Min: intPointer(10), Max: intPointer(100)},

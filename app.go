@@ -287,39 +287,13 @@ func assetsCleanupOrphans(ctx context.Context, args []string, stdout io.Writer) 
 		return fmt.Errorf("walk storage: %w", walkErr)
 	}
 
-	// Abandoned chunk sessions and assemble temp files under cache/.
-	cacheDir := filepath.Join(dataDir, "cache")
-	if sessions, err := os.ReadDir(filepath.Join(cacheDir, "chunks")); err == nil {
-		for _, session := range sessions {
-			if !session.IsDir() {
-				continue
-			}
-			dirPath := filepath.Join(cacheDir, "chunks", session.Name())
-			var size int64
-			_ = filepath.WalkDir(dirPath, func(path string, entry fs.DirEntry, err error) error {
-				if err == nil && !entry.IsDir() {
-					if info, err := entry.Info(); err == nil {
-						size += info.Size()
-					}
-				}
-				return nil
-			})
-			orphans = append(orphans, orphan{path: dirPath, size: size, group: "chunk-sessions"})
-		}
+	expired, err := service.ExpiredUploads(ctx, dataDir)
+	if err != nil {
+		return err
 	}
-	if entries, err := os.ReadDir(cacheDir); err == nil {
-		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasPrefix(entry.Name(), "assemble-") {
-				continue
-			}
-			var size int64
-			if info, err := entry.Info(); err == nil {
-				size = info.Size()
-			}
-			orphans = append(orphans, orphan{path: filepath.Join(cacheDir, entry.Name()), size: size, group: "assemble-temps"})
-		}
+	for _, temp := range expired {
+		orphans = append(orphans, orphan{path: filepath.Join(dataDir, temp.Path), size: temp.Size, group: temp.Group})
 	}
-
 	groups := []string{"storage-blobs", "video-renditions", "thumbs-of-deleted-assets", "chunk-sessions", "assemble-temps"}
 	mode := "dry-run (nichts gelöscht, mit --apply ausführen)"
 	if apply {

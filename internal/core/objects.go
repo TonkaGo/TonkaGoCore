@@ -128,6 +128,7 @@ type ObjectVersionResult struct {
 // ObjectSummary is the render-facing shape of one object (template
 // listings carry no audit columns).
 type ObjectSummary struct {
+	Linked    *bool `json:"-"`
 	ID        int64
 	Key       string
 	Path      string
@@ -145,7 +146,8 @@ type ObjectSummary struct {
 // (or all), search term, published filter, order and pagination —
 // unlike the template listing it also serves unpublished objects.
 type ObjectGridFilter struct {
-	ClassKey  string // empty = all classes
+	LinkedIDs []int64 `json:"-"`
+	ClassKey  string  // empty = all classes
 	Query     string
 	Published *bool
 	Order     string // "<column> asc|desc", validated in the store

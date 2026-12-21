@@ -12,6 +12,28 @@ servers:
   - url: /admin/api/v1
 
 paths:
+  /settings/storage:
+    get:
+      summary: Measure local storage in bytes across all sites (administrators only)
+      operationId: storageReport
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Review and expired are subsets of the category totals
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files, images, video, uploads, temporary, expired, review]
+                properties:
+                  files: { type: integer, format: int64 }
+                  images: { type: integer, format: int64 }
+                  video: { type: integer, format: int64 }
+                  uploads: { type: integer, format: int64 }
+                  temporary: { type: integer, format: int64 }
+                  expired: { type: integer, format: int64 }
+                  review: { type: integer, format: int64 }
+        "403": { description: Administrator access required }
   /documents/{id}/cache:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
