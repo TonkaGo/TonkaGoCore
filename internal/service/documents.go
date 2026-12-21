@@ -33,6 +33,7 @@ type DocumentTreeStore interface {
 	ClearStaticGenerated(ctx context.Context, id int64) error
 	UpdateType(ctx context.Context, id int64, newType string) (core.Document, error)
 	Delete(ctx context.Context, id int64) error
+	CheckEditors(ctx context.Context, ids []int64, writer int64) error
 	// DeleteSubtree removes the whole subtree in one transaction
 	// (relations mirror rows sourced by the deleted documents go
 	// with them; referenced assets/objects are never touched).

@@ -25,6 +25,7 @@ func NewRedis(ctx context.Context, url, prefix string) (*Redis, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse redis url: %w", err)
 	}
+	options.ContextTimeoutEnabled = true
 	client := redis.NewClient(options)
 	ping, err := client.Ping(ctx).Result()
 	if err != nil {

@@ -542,6 +542,13 @@ func (r *Documents) SaveEditablesDraft(ctx context.Context, documentID int64, ed
 	})
 }
 
+type documentWriterKey struct{}
+
+// WithDocumentWriter carries the authenticated writer into the content transaction.
+func WithDocumentWriter(ctx context.Context, userID int64) context.Context {
+	return context.WithValue(ctx, documentWriterKey{}, userID)
+}
+
 func (r *Documents) withEditablesLock(ctx context.Context, documentID int64, editables []core.DocumentEditable, action func(*sqlc.Queries) error) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -551,6 +558,15 @@ func (r *Documents) withEditablesLock(ctx context.Context, documentID int64, edi
 	queries := r.queries.WithTx(tx)
 	if err := queries.LockRelationTarget(ctx, core.RelationTargetLockKey("document-editables", documentID)); err != nil {
 		return mapError(err)
+	}
+	if writer, ok := ctx.Value(documentWriterKey{}).(int64); ok {
+		owner, err := queries.DocumentEditorForUpdate(ctx, documentID)
+		if err != nil && mapError(err) != core.ErrNotFound {
+			return mapError(err)
+		}
+		if err == nil && owner != writer {
+			return &ConflictError{Message: "Element wird gerade von einem anderen Benutzer bearbeitet."}
+		}
 	}
 	if err := lockEditableRelationTargets(ctx, queries, editables); err != nil {
 		return err

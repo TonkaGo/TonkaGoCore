@@ -3,11 +3,14 @@ package storage
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"testing/iotest"
 )
 
 func TestSaveOpenSizeDeleteRoundtrip(t *testing.T) {
@@ -170,5 +173,40 @@ func TestLocalDirSizes(t *testing.T) {
 	}
 	if sizes["7"] != 8 || sizes["9"] != 1 || len(sizes) != 2 {
 		t.Fatalf("sizes = %v", sizes)
+	}
+}
+
+func TestInterruptedWritesKeepPreviousFile(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewLocal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := s.SaveKey(ctx, "file", strings.NewReader("original")); err != nil {
+		t.Fatal(err)
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	for _, write := range []func(context.Context, io.Reader) error{
+		func(c context.Context, r io.Reader) error { return s.SaveKey(c, "file", r) },
+		func(c context.Context, r io.Reader) error { _, _, e := s.SaveKeyWithChecksum(c, "file", r); return e },
+		func(c context.Context, r io.Reader) error { _, _, e := s.Save(c, r, "txt"); return e },
+	} {
+		if err := write(cancelled, strings.NewReader("new")); !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		partial := io.MultiReader(strings.NewReader("part"), iotest.ErrReader(syscall.ENOSPC))
+		if err := write(ctx, partial); !errors.Is(err, syscall.ENOSPC) {
+			t.Fatal(err)
+		}
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "file"))
+	if err != nil || string(data) != "original" {
+		t.Fatal(string(data), err)
 	}
 }

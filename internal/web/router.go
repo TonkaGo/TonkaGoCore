@@ -184,7 +184,9 @@ func (s *SiteRenderer) publicSearch(w http.ResponseWriter, r *http.Request) {
 
 func readiness(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := state.Pool.Ping(r.Context()); err != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := state.Pool.Ping(ctx); err != nil {
 			slog.WarnContext(r.Context(), "readiness check failed", "error", err)
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte("not ready"))
@@ -535,7 +537,11 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if cacheKey != "" && warm == nil {
-		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
+		html, ok, readErr := s.readPageCache(r.Context(), cacheKey)
+		if readErr != nil {
+			// A slow optional cache must not delay the response twice.
+			cacheKey = ""
+		} else if ok {
 			if html, fresh := s.currentHTML(r.Context(), html); fresh {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.Header().Set("Cache-Control", "public, max-age=60")
@@ -605,7 +611,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if share && !response.Custom() && w.Header().Get("Set-Cookie") == "" {
 		stored := trackedHTML(r.Context(), snapshot, html)
 		if cacheKey != "" && stored != "" {
-			if err := s.State.Cache.Set(r.Context(), cacheKey, stored, time.Duration(s.ssrTTL())*time.Second, "ssr"); err == nil {
+			cacheCtx, cancel := context.WithTimeout(r.Context(), pageCacheTimeout)
+			err := s.State.Cache.Set(cacheCtx, cacheKey, stored, time.Duration(s.ssrTTL())*time.Second, "ssr")
+			cancel()
+			if err == nil {
 				markStored(r.Context())
 			}
 		}

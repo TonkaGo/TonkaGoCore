@@ -4,12 +4,16 @@ package admin_test
 // conflict and admin takeover.
 
 import (
+	"errors"
 	"net/http"
 	"testing"
+
+	"github.com/tonkago/tonkago/internal/bundlehost"
+	"github.com/tonkago/tonkago/internal/core"
 )
 
 func TestAPIEditLocks(t *testing.T) {
-	handler, auth, db, _ := testState(t)
+	handler, auth, db, app := testState(t)
 	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
@@ -94,6 +98,39 @@ func TestAPIEditLocks(t *testing.T) {
 		t.Fatalf("takeover = %d, %v", code, body)
 	}
 
+	// The old owner must not overwrite the new editor, even as an admin.
+	path := "/admin/api/v1/documents/" + itoa(documentID)
+	payload := map[string]any{"editables": []any{map[string]any{"name": "title", "type": "input", "data": map[string]any{"text": "A"}}}}
+	for _, action := range []string{"/save", "/publish"} {
+		code, body = apiRequest(t, handler, cookies, http.MethodPost, path+action, token, payload)
+		if code != http.StatusConflict {
+			t.Fatalf("old editor %s = %d, %v", action, code, body)
+		}
+	}
+	code, body = apiRequest(t, handler, secondCookies, http.MethodPost, path+"/save", secondToken, payload)
+	if code != http.StatusOK || apiMap(t, body)["version"] != float64(1) {
+		t.Fatalf("new editor save = %d, %v", code, body)
+	}
+	host := bundlehost.New(app, nil, nil, nil, nil).ForBundle("test-automation")
+	system := host.SystemAccess("offline edit conflict test")
+	if err := host.SaveDocumentEditables(db.Ctx, system, int64(documentID), nil); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("automation save: %v", err)
+	}
+	if err := host.PublishDocument(db.Ctx, system, int64(documentID), nil); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("automation publish: %v", err)
+	}
+	code, body = apiRequest(t, handler, cookies, http.MethodPost, path+"/restore", token, map[string]any{"version": 1})
+	if code != http.StatusConflict {
+		t.Fatalf("restore while locked = %d, %v", code, body)
+	}
+	// Revoke the role while the editor still owns the lock and session.
+	if _, err := db.Pool.Exec(db.Ctx, "DELETE FROM user_roles WHERE role_id=$1", roleID); err != nil {
+		t.Fatal(err)
+	}
+	code, body = apiRequest(t, handler, secondCookies, http.MethodPost, path+"/save", secondToken, payload)
+	if code != http.StatusForbidden {
+		t.Fatalf("revoked editor = %d, %v", code, body)
+	}
 	// The owner releases the lock.
 	code, body = apiRequest(t, handler, secondCookies, http.MethodDelete, lockPath, secondToken, nil)
 	if code != http.StatusOK {

@@ -50,6 +50,14 @@ func (r *EditLocks) Get(ctx context.Context, kind string, id int64) (*ElementLoc
 // Acquire takes or renews the lock for a user; core.ErrConflict when
 // another user holds it.
 func (r *EditLocks) Acquire(ctx context.Context, kind string, id int64, userID int64, ttlMinutes int) (*ElementLock, error) {
+	return r.acquire(ctx, kind, id, userID, ttlMinutes, false)
+}
+
+func (r *EditLocks) Takeover(ctx context.Context, kind string, id, userID int64, ttlMinutes int) (*ElementLock, error) {
+	return r.acquire(ctx, kind, id, userID, ttlMinutes, true)
+}
+
+func (r *EditLocks) acquire(ctx context.Context, kind string, id, userID int64, ttlMinutes int, takeover bool) (*ElementLock, error) {
 	// Single conditional upsert: insert, or update only when the
 	// row is ours or expired. A concurrent holder therefore cannot
 	// be overwritten between check and write.
@@ -57,7 +65,7 @@ func (r *EditLocks) Acquire(ctx context.Context, kind string, id int64, userID i
 		ElementKind: kind,
 		ElementID:   id,
 		UserID:      userID,
-		Column4:     int32(ttlMinutes),
+		Takeover:    takeover, Column4: int32(ttlMinutes),
 	})
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
@@ -79,15 +87,6 @@ func (r *EditLocks) Release(ctx context.Context, kind string, id int64, userID i
 		return false, mapError(err)
 	}
 	return affected > 0, nil
-}
-
-// ForceRelease removes any lock (admin takeover after the confirm
-// modal).
-func (r *EditLocks) ForceRelease(ctx context.Context, kind string, id int64) error {
-	_, err := r.queries.DeleteElementLockForce(ctx, sqlc.DeleteElementLockForceParams{
-		ElementKind: kind, ElementID: id,
-	})
-	return mapError(err)
 }
 
 // DeleteForElement removes the lock of a deleted element.
@@ -115,4 +114,25 @@ func mapLock(row sqlc.ElementLock) ElementLock {
 		LockedAt:    row.LockedAt.Time,
 		ExpiresAt:   row.ExpiresAt.Time,
 	}
+}
+
+// CheckEditors checks the entire authorized subtree before delete hooks or recycling.
+func checkEditors(ctx context.Context, q *sqlc.Queries, kind string, ids []int64, writer int64) error {
+	busy, err := q.HasForeignEditor(ctx, sqlc.HasForeignEditorParams{ElementKind: kind, Ids: ids, Writer: writer})
+	if err != nil {
+		return mapError(err)
+	}
+	if busy {
+		return &ConflictError{Message: "Element wird gerade von einem anderen Benutzer bearbeitet."}
+	}
+	return nil
+}
+func (r *Assets) CheckEditors(ctx context.Context, ids []int64, writer int64) error {
+	return checkEditors(ctx, r.queries, core.ElementKindAsset, ids, writer)
+}
+func (r *Objects) CheckEditors(ctx context.Context, ids []int64, writer int64) error {
+	return checkEditors(ctx, r.queries, core.ElementKindObject, ids, writer)
+}
+func (r *Documents) CheckEditors(ctx context.Context, ids []int64, writer int64) error {
+	return checkEditors(ctx, r.queries, core.ElementKindDocument, ids, writer)
 }

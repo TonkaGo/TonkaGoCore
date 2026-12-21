@@ -8,6 +8,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/hooks"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // History returns the version list of a document, newest first.
@@ -58,7 +59,7 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionSave, id, document.Path, userID); err != nil {
 		return 0, err
 	}
-	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
+	if err := s.documents.SaveEditablesDraft(store.WithDocumentWriter(ctx, userID), id, editables); err != nil {
 		return 0, err
 	}
 	latest := s.latestVersion(ctx, id)

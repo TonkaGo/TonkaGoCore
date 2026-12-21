@@ -286,6 +286,13 @@ func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, a
 			return fmt.Errorf("%w: Objekt ist gesperrt: %s", core.ErrConflict, subtree[i].Path)
 		}
 	}
+	ids := make([]int64, len(subtree))
+	for i := range subtree {
+		ids[i] = subtree[i].ID
+	}
+	if err := s.objects.CheckEditors(ctx, ids, access.UserID); err != nil {
+		return err
+	}
 	for i := range subtree {
 		if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, userID); err != nil {
 			return err
@@ -293,10 +300,6 @@ func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, a
 	}
 	for i := range subtree {
 		s.recycleSnapshot(ctx, &subtree[i], userID)
-	}
-	ids := make([]int64, len(subtree))
-	for i := range subtree {
-		ids[i] = subtree[i].ID
 	}
 	if err := s.objects.DeleteSubtree(ctx, ids); err != nil {
 		return err

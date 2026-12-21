@@ -13,6 +13,14 @@ import (
 	"github.com/tonkago/tonkago/internal/service"
 )
 
+const pageCacheTimeout = 300 * time.Millisecond
+
+func (s *SiteRenderer) readPageCache(ctx context.Context, key string) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, pageCacheTimeout)
+	defer cancel()
+	return s.State.Cache.Get(ctx, key)
+}
+
 type warmKey struct{}
 type warmRequest struct {
 	document, site int64
@@ -127,7 +135,7 @@ func (s *SiteRenderer) PageCache(ctx context.Context, d *core.Document, current 
 		info.Generated = &now
 	} else if !d.StaticEnabled {
 		key := s.ssrCacheKey(req, current, path, d)
-		if entry, ok, err := s.State.Cache.Get(ctx, key); err == nil && ok {
+		if entry, ok, err := s.readPageCache(ctx, key); err == nil && ok {
 			header, _, _ := strings.Cut(entry, " -->\n")
 			var stamp pageStamp
 			if json.Unmarshal([]byte(strings.TrimPrefix(header, "<!-- deps ")), &stamp) == nil {
