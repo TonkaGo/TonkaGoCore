@@ -28,24 +28,6 @@ func (q *Queries) DeleteElementLock(ctx context.Context, arg DeleteElementLockPa
 	return result.RowsAffected(), nil
 }
 
-const deleteElementLockForce = `-- name: DeleteElementLockForce :execrows
-DELETE FROM element_locks
-WHERE element_kind = $1 AND element_id = $2
-`
-
-type DeleteElementLockForceParams struct {
-	ElementKind string
-	ElementID   int64
-}
-
-func (q *Queries) DeleteElementLockForce(ctx context.Context, arg DeleteElementLockForceParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteElementLockForce, arg.ElementKind, arg.ElementID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteExpiredLocks = `-- name: DeleteExpiredLocks :execrows
 DELETE FROM element_locks
 WHERE expires_at < now()
@@ -77,6 +59,19 @@ func (q *Queries) DeleteLocksForElement(ctx context.Context, arg DeleteLocksForE
 	return result.RowsAffected(), nil
 }
 
+const documentEditorForUpdate = `-- name: DocumentEditorForUpdate :one
+SELECT user_id FROM element_locks
+WHERE element_kind = 'document' AND element_id = $1 AND expires_at > clock_timestamp()
+FOR UPDATE
+`
+
+func (q *Queries) DocumentEditorForUpdate(ctx context.Context, elementID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, documentEditorForUpdate, elementID)
+	var user_id int64
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const getElementLock = `-- name: GetElementLock :one
 SELECT element_kind, element_id, user_id, locked_at, expires_at FROM element_locks
 WHERE element_kind = $1 AND element_id = $2
@@ -100,12 +95,32 @@ func (q *Queries) GetElementLock(ctx context.Context, arg GetElementLockParams) 
 	return i, err
 }
 
+const hasForeignEditor = `-- name: HasForeignEditor :one
+SELECT EXISTS (
+ SELECT FROM element_locks WHERE element_kind = $1 AND element_id = ANY($2::bigint[])
+ AND user_id <> $3::bigint AND expires_at > now()
+)
+`
+
+type HasForeignEditorParams struct {
+	ElementKind string
+	Ids         []int64
+	Writer      int64
+}
+
+func (q *Queries) HasForeignEditor(ctx context.Context, arg HasForeignEditorParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasForeignEditor, arg.ElementKind, arg.Ids, arg.Writer)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const upsertElementLock = `-- name: UpsertElementLock :one
 INSERT INTO element_locks (element_kind, element_id, user_id, locked_at, expires_at)
 VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4::int))
 ON CONFLICT (element_kind, element_id)
 DO UPDATE SET user_id = $3, locked_at = now(), expires_at = now() + make_interval(mins => $4::int)
-WHERE element_locks.user_id = $3 OR element_locks.expires_at < now()
+WHERE $5::boolean OR element_locks.user_id = $3 OR element_locks.expires_at < now()
 RETURNING element_kind, element_id, user_id, locked_at, expires_at
 `
 
@@ -114,6 +129,7 @@ type UpsertElementLockParams struct {
 	ElementID   int64
 	UserID      int64
 	Column4     int32
+	Takeover    bool
 }
 
 func (q *Queries) UpsertElementLock(ctx context.Context, arg UpsertElementLockParams) (ElementLock, error) {
@@ -122,6 +138,7 @@ func (q *Queries) UpsertElementLock(ctx context.Context, arg UpsertElementLockPa
 		arg.ElementID,
 		arg.UserID,
 		arg.Column4,
+		arg.Takeover,
 	)
 	var i ElementLock
 	err := row.Scan(

@@ -30,6 +30,7 @@ type ObjectTreeStore interface {
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Object, error)
 	Delete(ctx context.Context, id int64) error
+	CheckEditors(ctx context.Context, ids []int64, writer int64) error
 	// DeleteSubtree removes the whole subtree in one transaction
 	// (relations mirror rows sourced by the deleted objects go
 	// with them; referenced documents/assets are never touched).

@@ -13,6 +13,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/hooks"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // Publish writes the given editables to the live state and records a
@@ -74,7 +75,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 			previous, _ = s.documents.ListEditablesLive(ctx, id)
 		}
 	}
-	if err := s.documents.SaveEditablesDraft(ctx, id, editables); err != nil {
+	if err := s.documents.SaveEditablesDraft(store.WithDocumentWriter(ctx, userID), id, editables); err != nil {
 		return 0, err
 	}
 
@@ -303,7 +304,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 				emailContent[editable.Name] = value
 			}
 		}
-		if err := s.documents.ReplaceEditablesLive(ctx, id, editables); err != nil {
+		if err := s.documents.ReplaceEditablesLive(store.WithDocumentWriter(ctx, userID), id, editables); err != nil {
 			return 0, err
 		}
 		if _, err := s.documents.SetPublished(ctx, id, true); err != nil {
@@ -371,7 +372,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	if err := s.normalizeReferences(ctx, id, editables); err != nil {
 		return 0, err
 	}
-	if err := s.documents.ReplaceEditablesLive(ctx, id, editables); err != nil {
+	if err := s.documents.ReplaceEditablesLive(store.WithDocumentWriter(ctx, userID), id, editables); err != nil {
 		return 0, err
 	}
 	if _, err := s.documents.SetPublished(ctx, id, true); err != nil {

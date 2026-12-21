@@ -67,6 +67,20 @@ every 30 seconds.
 
 Whoever edits an element locks it for 10 minutes. The lock is extended while you
 work. Others see who is working on it and can take over the lock.
+Taking over changes ownership in one database operation. While a different
+user holds an active lock, saving, publishing or restoring document content
+returns a conflict (HTTP 409). Bundle writes through the same document
+services respect this check. Personal autosave drafts stay separate.
+
+After a conflict, preserve your unsaved text, reopen the current version
+and coordinate with the other editor before taking over. Avoid editing the
+same document in two tabs under one account. The lock identifies a user,
+not a tab. Without a current foreign lock there is no document version
+comparison. See [concurrent editing checks](concurrency.md).
+
+Deletion checks for another editor on the target and its descendants
+before running delete hooks. This applies to documents, objects and assets.
+The check does not reserve the entire subtree during deletion.
 
 ### Recycle bin
 

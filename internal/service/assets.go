@@ -54,6 +54,7 @@ type AssetTreeStore interface {
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error)
 	Delete(ctx context.Context, id int64) error
+	CheckEditors(ctx context.Context, ids []int64, writer int64) error
 	// DeleteSubtree removes the whole subtree in one transaction
 	// (relations mirror rows sourced by the deleted assets go
 	// with them; referenced documents/objects stay untouched).
@@ -1272,6 +1273,13 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 			return fmt.Errorf("%w: Asset ist gesperrt: %s", core.ErrConflict, subtree[i].Path)
 		}
 	}
+	ids := make([]int64, len(subtree))
+	for i := range subtree {
+		ids[i] = subtree[i].ID
+	}
+	if err := s.assets.CheckEditors(ctx, ids, access.UserID); err != nil {
+		return err
+	}
 	for i := range subtree {
 		if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, access.UserID); err != nil {
 			return err
@@ -1279,10 +1287,6 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	}
 	for i := range subtree {
 		s.recycleSnapshot(ctx, &subtree[i], access.UserID)
-	}
-	ids := make([]int64, len(subtree))
-	for i := range subtree {
-		ids[i] = subtree[i].ID
 	}
 	if err := s.assets.DeleteSubtree(ctx, ids); err != nil {
 		return err

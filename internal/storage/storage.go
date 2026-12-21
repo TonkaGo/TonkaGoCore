@@ -67,8 +67,29 @@ func NewLocal(root string) (*Local, error) {
 	return &Local{root: root}, nil
 }
 
+// Stop staging cancelled uploads between reads and before committing the file.
+type uploadReader struct {
+	ctx context.Context
+	src io.Reader
+}
+
+func (r uploadReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.src.Read(p)
+}
+
+func stage(ctx context.Context, dst io.Writer, src io.Reader) (int64, error) {
+	n, err := io.Copy(dst, uploadReader{ctx, src})
+	if err == nil {
+		err = ctx.Err()
+	}
+	return n, err
+}
+
 // Save stores the content under its checksum key.
-func (s *Local) Save(_ context.Context, r io.Reader, ext string) (string, int64, error) {
+func (s *Local) Save(ctx context.Context, r io.Reader, ext string) (string, int64, error) {
 	hash := sha256.New()
 	temp, err := os.CreateTemp(s.root, "upload-*")
 	if err != nil {
@@ -77,7 +98,7 @@ func (s *Local) Save(_ context.Context, r io.Reader, ext string) (string, int64,
 	tempPath := temp.Name()
 	defer func() { _ = os.Remove(tempPath) }()
 
-	size, err := io.Copy(io.MultiWriter(temp, hash), r)
+	size, err := stage(ctx, io.MultiWriter(temp, hash), r)
 	if closeErr := temp.Close(); err == nil {
 		err = closeErr
 	}
@@ -100,7 +121,7 @@ func (s *Local) Save(_ context.Context, r io.Reader, ext string) (string, int64,
 }
 
 // SaveKey stores the content under exactly the given logical key.
-func (s *Local) SaveKey(_ context.Context, key string, r io.Reader) error {
+func (s *Local) SaveKey(ctx context.Context, key string, r io.Reader) error {
 	if strings.Contains(key, "..") || key == "" {
 		return fmt.Errorf("invalid key %q", key)
 	}
@@ -111,7 +132,7 @@ func (s *Local) SaveKey(_ context.Context, key string, r io.Reader) error {
 	tempPath := temp.Name()
 	defer func() { _ = os.Remove(tempPath) }()
 
-	if _, err := io.Copy(temp, r); err != nil {
+	if _, err := stage(ctx, temp, r); err != nil {
 		_ = temp.Close()
 		return fmt.Errorf("write content: %w", err)
 	}
@@ -130,7 +151,7 @@ func (s *Local) SaveKey(_ context.Context, key string, r io.Reader) error {
 
 // SaveKeyWithChecksum stores the content under key and additionally
 // returns its SHA-256 checksum and size (video renditions).
-func (s *Local) SaveKeyWithChecksum(_ context.Context, key string, r io.Reader) (string, int64, error) {
+func (s *Local) SaveKeyWithChecksum(ctx context.Context, key string, r io.Reader) (string, int64, error) {
 	if strings.Contains(key, "..") || key == "" {
 		return "", 0, fmt.Errorf("invalid key %q", key)
 	}
@@ -142,7 +163,7 @@ func (s *Local) SaveKeyWithChecksum(_ context.Context, key string, r io.Reader) 
 	defer func() { _ = os.Remove(tempPath) }()
 
 	hash := sha256.New()
-	size, err := io.Copy(io.MultiWriter(temp, hash), r)
+	size, err := stage(ctx, io.MultiWriter(temp, hash), r)
 	if err != nil {
 		_ = temp.Close()
 		return "", 0, fmt.Errorf("write content: %w", err)

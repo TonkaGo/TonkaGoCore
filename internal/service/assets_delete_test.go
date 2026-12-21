@@ -4,7 +4,10 @@ package service_test
 // whole subtree including versions (cascade), nothing else.
 
 import (
+	"errors"
 	"testing"
+
+	"github.com/tonkago/tonkago/internal/core"
 
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/storage"
@@ -53,6 +56,16 @@ func TestAssetDeleteRemovesWholeSubtree(t *testing.T) {
 	videos, err := assets.AssetIDsByType(ctx, "video")
 	if err != nil || len(videos) != 0 {
 		t.Fatalf("video candidates: %v, %v", videos, err)
+	}
+	locks := store.NewEditLocks(db.Queries())
+	if _, err := locks.Acquire(ctx, "asset", childID, user.ID, 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := assets.Delete(ctx, core.UserAccess{IsAdmin: true, UserID: user.ID + 1}, folder.ID); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("locked descendant delete: %v", err)
+	}
+	if ok, err := locks.Release(ctx, "asset", childID, user.ID); err != nil || !ok {
+		t.Fatal(err)
 	}
 	if err := assets.Delete(ctx, adminAccess(), folder.ID); err != nil {
 		t.Fatalf("delete subtree: %v", err)

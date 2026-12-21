@@ -22,7 +22,7 @@ type EditLockStore interface {
 	Get(ctx context.Context, kind string, id int64) (*store.ElementLock, error)
 	Acquire(ctx context.Context, kind string, id int64, userID int64, ttlMinutes int) (*store.ElementLock, error)
 	Release(ctx context.Context, kind string, id int64, userID int64) (bool, error)
-	ForceRelease(ctx context.Context, kind string, id int64) error
+	Takeover(ctx context.Context, kind string, id, userID int64, ttlMinutes int) (*store.ElementLock, error)
 	DeleteForElement(ctx context.Context, kind string, id int64) error
 }
 
@@ -111,16 +111,13 @@ func (s *EditLockService) Release(ctx context.Context, userID int64, kind string
 	return err
 }
 
-// Takeover releases a foreign lock and immediately re-acquires it for
+// Takeover atomically transfers the lock to
 // the caller (save right required; the UI asks the user first).
 func (s *EditLockService) Takeover(ctx context.Context, access core.UserAccess, userID int64, kind string, id int64) (*store.ElementLock, error) {
 	if err := s.requireSave(ctx, access, kind, id); err != nil {
 		return nil, err
 	}
-	if err := s.store.ForceRelease(ctx, kind, id); err != nil {
-		return nil, err
-	}
-	return s.store.Acquire(ctx, kind, id, userID, int(EditLockTTL.Minutes()))
+	return s.store.Takeover(ctx, kind, id, userID, int(EditLockTTL.Minutes()))
 }
 
 // CleanupElement removes the lock of a deleted element (wired as

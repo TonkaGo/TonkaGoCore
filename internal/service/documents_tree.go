@@ -10,6 +10,7 @@ import (
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/events"
 	"github.com/tonkago/tonkago/internal/hooks"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // Create adds a document node (page/snippet/link/folder).
@@ -195,7 +196,7 @@ func (s *DocumentService) Convert(ctx context.Context, access core.UserAccess, u
 	}
 	// Link documents have no editables; clear live and draft.
 	if targetType == core.DocumentTypeLink {
-		if err := s.documents.ReplaceEditablesLive(ctx, id, nil); err != nil {
+		if err := s.documents.ReplaceEditablesLive(store.WithDocumentWriter(ctx, userID), id, nil); err != nil {
 			return core.Document{}, err
 		}
 		if err := s.documents.ClearEditablesDraft(ctx, id); err != nil {
@@ -362,6 +363,13 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 			return err
 		}
 	}
+	ids := make([]int64, len(subtree))
+	for i := range subtree {
+		ids[i] = subtree[i].ID
+	}
+	if err := s.documents.CheckEditors(ctx, ids, access.UserID); err != nil {
+		return err
+	}
 	for i := range subtree {
 		if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionDelete, subtree[i].ID, subtree[i].Path, access.UserID); err != nil {
 			return err
@@ -378,10 +386,6 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 			boundary := policy.Match(subtree[i].Path).ID
 			snapshots = append(snapshots, core.DocumentSnapshot{Document: subtree[i], BoundaryID: &boundary})
 		}
-	}
-	ids := make([]int64, len(subtree))
-	for i := range subtree {
-		ids[i] = subtree[i].ID
 	}
 	if err := s.documents.DeleteSubtree(ctx, ids, snapshots, access.UserID); err != nil {
 		return err

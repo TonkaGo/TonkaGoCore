@@ -47,6 +47,7 @@ to use it.
 | [forms.md](forms.md) | forms, validation, bot protection, uploads |
 | [template-helpers.md](template-helpers.md) | all functions in templates |
 | [trees.md](trees.md) | property menus, tree readers, sorting and filters for templates and controllers |
+| [concurrency.md](concurrency.md) | Concurrent editing, local load test and recovery results |
 | [performance.md](performance.md) | tree, listing, search and translation measurements |
 | [image-editable-implementation.md](image-editable-implementation.md) | the image field in detail |
 
