@@ -98,6 +98,10 @@ in the bin. A duplicate language in that group blocks restoration.
 
 ### Restoring links and dependencies
 
+Deleting a page removes its document subtree and the outgoing links stored
+on those documents. Linked assets and data objects remain in their own trees.
+They only need restoring if they were deleted separately.
+
 Restore referenced files, objects and documents before the pages that need
 them. If validation rejects a missing target, restore that target and retry
 the page. The snapshot remains available after the failed attempt.

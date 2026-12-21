@@ -10,6 +10,7 @@ import (
 	"github.com/tonkago/tonkago/internal/storage"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -253,6 +254,43 @@ func TestRecycleReferenceIdentity(t *testing.T) {
 	state.Assets.SetRecycleBin(save)
 	state.Objects.SetRecycleBin(save)
 	file, err := state.Assets.Upload(ctx, access, u.ID, nil, "example.txt", strings.NewReader("example"))
+	check(err)
+	classes := store.NewObjectClasses(q)
+	class, err := classes.Create(ctx, core.NewObjectClass{Key: "product", Name: "Product", Definition: json.RawMessage(`{"fields":[{"name":"title","type":"input"}]}`)})
+	check(err)
+	product, err := state.Objects.CreateObject(ctx, access, u.ID, nil, "item", class.Name, map[string]any{"title": "Keep me"}, 0)
+	check(err)
+	before, err := state.Objects.Get(ctx, access, product.ID)
+	check(err)
+	if before == nil {
+		t.Fatal("missing fixture object")
+	}
+	docs.SetBrickAssets(state.Assets)
+	docs.SetBrickObjects(state.Objects, classes)
+	linked := create("linked", "de")
+	refs := []core.DocumentEditable{{Name: "items", Type: "core/relations", Data: json.RawMessage(fmt.Sprintf(`{"values":[{"type":"asset","id":%d},{"type":"object","id":%d}]}`, file.ID, product.ID))}}
+	_, err = docs.Publish(ctx, access, u.ID, linked.ID, refs)
+	check(err)
+	check(docs.Delete(ctx, access, linked.ID))
+	remaining, err := bin.List(ctx)
+	check(err)
+	if len(remaining) != 1 || remaining[0].ElementKind != "document" || remaining[0].ElementID != linked.ID {
+		t.Fatalf("unexpected recycle entries: %+v", remaining)
+	}
+	after, err := state.Objects.Get(ctx, access, product.ID)
+	check(err)
+	if !reflect.DeepEqual(before, after) {
+		t.Fatal("linked object changed")
+	}
+	asset, reader, err := state.Assets.OpenContent(ctx, access, file.ID)
+	check(err)
+	data, err := io.ReadAll(reader)
+	check(err)
+	check(reader.Close())
+	if asset.ID != file.ID || asset.Checksum != file.Checksum || string(data) != "example" {
+		t.Fatal("linked file changed")
+	}
+	_, err = recycle.Restore(ctx, access, remaining[0].ID)
 	check(err)
 	obj, err := state.Objects.CreateFolder(ctx, access, u.ID, nil, "products", 0)
 	check(err)
