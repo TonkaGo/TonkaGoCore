@@ -71,6 +71,7 @@ func (r *Assets) CreateFolder(ctx context.Context, asset core.NewAsset) (core.As
 
 // Get returns nil when the asset does not exist.
 func (r *Assets) Get(ctx context.Context, id int64) (*core.Asset, error) {
+	PageDependsOn(ctx, "assets", id)
 	row, err := r.queries.GetAssetByID(ctx, id)
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
@@ -84,6 +85,7 @@ func (r *Assets) Get(ctx context.Context, id int64) (*core.Asset, error) {
 
 // GetByPath returns nil when no asset sits at that path.
 func (r *Assets) GetByPath(ctx context.Context, path string) (*core.Asset, error) {
+	PageDependsOn(ctx, "assets")
 	row, err := r.queries.GetAssetByPath(ctx, path)
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
@@ -97,6 +99,7 @@ func (r *Assets) GetByPath(ctx context.Context, path string) (*core.Asset, error
 
 // ListChildren returns the children of a node (folders first).
 func (r *Assets) ListChildren(ctx context.Context, parentID int64) ([]core.Asset, error) {
+	PageDependsOn(ctx, "assets")
 	rows, err := r.queries.ListAssetChildren(ctx, &parentID)
 	if err != nil {
 		return nil, mapError(err)
@@ -332,6 +335,9 @@ func (r *Assets) Search(ctx context.Context, term string) ([]core.Asset, error) 
 // HasPublicReference reports whether a published document references
 // the asset (relations mirror or published asset link).
 func (r *Assets) HasPublicReference(ctx context.Context, id int64) (bool, error) {
+	PageDependsOn(ctx, "references")
+	PageDependsOn(ctx, "documents")
+	PageDependsOn(ctx, "assets", id)
 	public, err := r.queries.AssetHasPublicReference(ctx, id)
 	if err != nil {
 		return false, mapError(err)

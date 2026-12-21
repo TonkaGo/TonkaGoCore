@@ -131,4 +131,6 @@ Only used readers perform lookups. Deep trees can still read each branch
 and validate file references individually. The limit bounds output, not
 the database work for one large folder. If you need the list itself, use
 `with` on Children to avoid a separate HasChildren call. For static HTML,
-republish dependent pages when linked content changes.
+[dependency checks](performance.md#html-cache-dependencies) cover tree
+reads, including empty listings. A list can be invalidated by a change
+elsewhere in the same collection.

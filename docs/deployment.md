@@ -194,7 +194,7 @@ resolve against that site's theme.
 ### Static page generation
 
 A document can opt into static rendering in its settings (toggle +
-lifetime in minutes; 0 = regenerate only on publish). The first
+lifetime in minutes; 0 = no time limit, dependency checks still apply). The first
 public request after a publish renders the page, stores it under
 `static-pages/<document-id>.html` in the asset storage and stamps
 `static_generated_at`; fresh requests serve the stored file. Pages
@@ -205,8 +205,11 @@ tokens must never be baked into a shared file).
 
 The server can reuse rendered HTML for plain GET requests on a configured
 domain. Each entry is scoped to the site, host, request path, document ID
-and published revision. Document, object and asset changes invalidate
-the shared SSR tag across sites so related content stays current.
+and published revision. Both the shared SSR cache and static files
+use [dependency checks](performance.md#html-cache-dependencies). The next
+eligible request rebuilds stale HTML. The server does not pre-render pages
+when content is saved. Browser and proxy caches can reuse previously
+served HTML for the advertised 60 seconds.
 
 To check a page, request the same URL twice without a query string.
 A server cache hit includes `X-Tonkago-Cache: hit`. Named routes,
@@ -222,8 +225,8 @@ rows before a hit to detect forms.
 Use the automatic cache for pages that depend on frequently updated
 content. Choose the static page generator for stable public pages. The
 first eligible request writes the file. A lifetime of zero keeps it until
-the page is invalidated. Republish the page after changing dependencies
-such as menus, referenced objects or translations. A positive lifetime
+the page is invalidated. Changes to tracked menus, CMS content and
+translations invalidate stored HTML even when the lifetime is zero. A positive lifetime
 in minutes bounds staleness. Avoid visitor-specific output in custom
 template helpers because the server cannot infer their dependencies.
 Clear cached output after changing templates or registering new brick

@@ -108,6 +108,26 @@ The Core tracks bundle migrations in `goose_bundle_<key>`. Register
 background work through `CronJobProvider` or `Host.Scheduler()` so that
 operators can monitor it under **Administration → Maintenance → Cron jobs**.
 
+### Refreshing public pages after a bundle write
+
+If your own table supplies content to a shared page, call
+`bundle.InvalidatePage` with the affected CMS document ID. Validate
+permissions and site membership before writing. Derive affected IDs
+from your authorized records. A bundle can pass the transaction that
+writes its data so rollback leaves the existing cache valid.
+
+```go
+// Inside the existing transaction, before committing.
+if err := bundle.InvalidatePage(ctx, tx, documentID); err != nil {
+    return err
+}
+```
+
+For a write already committed, pass `host.DB()`. The next eligible request
+rebuilds the page, including static HTML. Call once per affected document.
+This does not publish drafts or enable caching for personal content.
+The host interface is unchanged. See [HTML cache dependencies](performance.md#html-cache-dependencies).
+
 ## Host API (`bundle.Host`)
 
 Each host method gets a `bundle.Access`. The value is **not forgeable**: a bundle cannot build it as a struct literal with a foreign user ID or admin flag.

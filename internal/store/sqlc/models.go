@@ -377,6 +377,12 @@ type ObjectLiveRelation struct {
 	Position   int32
 }
 
+type PageCacheChange struct {
+	Scope   string
+	Writer  int32
+	Changed pgtype.Uint64
+}
+
 type Passkey struct {
 	ID         []byte
 	UserID     int64

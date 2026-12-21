@@ -215,6 +215,7 @@ func mapPredefined(row sqlc.PredefinedProperty) core.PredefinedProperty {
 // ListOwnProperties returns the properties stored directly on the
 // element (no inheritance resolution).
 func (r *ElementExtras) ListOwnProperties(ctx context.Context, kind string, id int64) ([]core.ElementProperty, error) {
+	PageDependsOn(ctx, "property:"+kind, id)
 	rows, err := r.queries.ListElementProperties(ctx, sqlc.ListElementPropertiesParams{
 		ElementKind: kind,
 		ElementID:   id,

@@ -54,6 +54,7 @@ func (r *Documents) Create(ctx context.Context, document core.NewDocument) (core
 
 // Get returns nil when the document does not exist.
 func (r *Documents) Get(ctx context.Context, id int64) (*core.Document, error) {
+	PageDependsOn(ctx, "doc", id)
 	row, err := r.queries.GetDocumentByID(ctx, id)
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
@@ -83,6 +84,7 @@ func (r *Documents) SiteRoot(ctx context.Context, documentID int64) (*core.Docum
 
 // GetByPath returns nil when no document sits at that path.
 func (r *Documents) GetByPath(ctx context.Context, path string) (*core.Document, error) {
+	PageDependsOn(ctx, "documents")
 	row, err := r.queries.GetDocumentByPath(ctx, path)
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
@@ -502,6 +504,7 @@ func replaceContentReferences(ctx context.Context, queries *sqlc.Queries, docume
 
 // ListEditablesLive returns the published editables of a document.
 func (r *Documents) ListEditablesLive(ctx context.Context, documentID int64) ([]core.DocumentEditable, error) {
+	PageDependsOn(ctx, "doc", documentID)
 	rows, err := r.queries.ListDocumentEditablesLive(ctx, documentID)
 	if err != nil {
 		return nil, mapError(err)

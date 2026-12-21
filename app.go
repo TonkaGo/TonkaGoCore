@@ -640,23 +640,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	}
 	defer func() { _ = appCache.Close() }()
 
-	// Every document/object mutation invalidates the SSR output cache
-	// (conservative: whole-site invalidation; per-path granularity can
-	// come later).
-	invalidateID, invalidateEvents := hub.Subscribe()
-	defer hub.Unsubscribe(invalidateID)
-	go func() {
-		for event := range invalidateEvents {
-			if strings.HasPrefix(event.Type, "document.") ||
-				strings.HasPrefix(event.Type, "object.") ||
-				strings.HasPrefix(event.Type, "asset.") {
-				if err := appCache.InvalidateTags(ctx, "ssr"); err != nil {
-					slog.Warn("ssr cache invalidation failed", "error", err)
-				}
-			}
-		}
-	}()
-
+	// Public HTML is validated against transactional dependency markers.
 	jobManager := jobs.NewManager(publish)
 	defer jobManager.Close()
 

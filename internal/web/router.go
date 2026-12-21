@@ -32,6 +32,7 @@ import (
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
 	controllersite "github.com/tonkago/tonkago/site"
 )
 
@@ -482,6 +483,10 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		return true
 	}
 	early := r.Method == http.MethodPost || len(s.State.BrickSubmits) > 0
+	var snapshot string
+	if early && r.Method == http.MethodGet {
+		snapshot = store.PageSnapshot(r.Context(), s.State.Pool)
+	}
 	if early && !loadEditables() {
 		return
 	}
@@ -523,12 +528,20 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	}
 	if cacheKey != "" {
 		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Cache-Control", "public, max-age=60")
-			w.Header().Set("X-Tonkago-Cache", "hit")
-			_, _ = w.Write([]byte(html))
-			return
+			if html, fresh := s.currentHTML(r.Context(), html); fresh {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.Header().Set("Cache-Control", "public, max-age=60")
+				w.Header().Set("X-Tonkago-Cache", "hit")
+				_, _ = w.Write([]byte(html))
+				return
+			}
 		}
+	}
+	if share && (cacheKey != "" || doc.StaticEnabled) {
+		if !early {
+			snapshot = store.PageSnapshot(r.Context(), s.State.Pool)
+		}
+		r = r.WithContext(store.ObservePage(r.Context(), site.ID, doc.ID))
 	}
 	if !early && !loadEditables() {
 		return
@@ -582,11 +595,12 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if share && !response.Custom() && w.Header().Get("Set-Cookie") == "" {
-		if cacheKey != "" {
-			_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
+		stored := trackedHTML(r.Context(), snapshot, html)
+		if cacheKey != "" && stored != "" {
+			_ = s.State.Cache.Set(r.Context(), cacheKey, stored, time.Duration(s.ssrTTL())*time.Second, "ssr")
 		}
-		if doc.StaticEnabled {
-			s.storeStaticRendering(r.Context(), doc, html)
+		if doc.StaticEnabled && stored != "" {
+			s.storeStaticRendering(r.Context(), doc, stored)
 		}
 		w.Header().Set("Cache-Control", "public, max-age=60")
 	}
@@ -598,10 +612,38 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(html))
 }
 
+type pageStamp struct {
+	Snapshot string
+	Keys     []string
+}
+
+func trackedHTML(ctx context.Context, snapshot, html string) string {
+	if snapshot == "" || html == "" {
+		return ""
+	}
+	stamp, err := json.Marshal(pageStamp{snapshot, store.PageScopes(ctx)})
+	if err != nil || len(stamp) > 65536 {
+		return ""
+	}
+	return "<!-- deps " + string(stamp) + " -->\n" + html
+}
+
+func (s *SiteRenderer) currentHTML(ctx context.Context, value string) (string, bool) {
+	header, body, ok := strings.Cut(value, " -->\n")
+	if !ok || body == "" || len(header) > 65550 || !strings.HasPrefix(header, "<!-- deps ") {
+		return "", false
+	}
+	var stamp pageStamp
+	if json.Unmarshal([]byte(strings.TrimPrefix(header, "<!-- deps ")), &stamp) != nil {
+		return "", false
+	}
+	return body, store.PageCurrent(ctx, s.State.Pool, stamp.Snapshot, stamp.Keys)
+}
+
 // staticRevision is the first line of a stored rendering. Every publish
 // and settings change moves updated_at.
 func staticRevision(document *core.Document) string {
-	return "<!-- revision v2 " + strconv.FormatInt(document.UpdatedAt.UnixNano(), 10) + " -->\n"
+	return "<!-- revision v3 " + strconv.FormatInt(document.UpdatedAt.UnixNano(), 10) + " -->\n"
 }
 
 // staticPageKey is the storage key of a document's static rendering.
@@ -637,14 +679,18 @@ func (s *SiteRenderer) serveStaticIfFresh(w http.ResponseWriter, r *http.Request
 	// A request that loaded the page before a publish may store its old
 	// rendering afterwards: only the current revision counts.
 	data, current := bytes.CutPrefix(data, []byte(staticRevision(document)))
-	if !current || len(data) == 0 {
+	if !current {
+		return false
+	}
+	html, fresh := s.currentHTML(r.Context(), string(data))
+	if !fresh {
 		return false
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	w.Header().Set("X-Tonkago-Cache", "static-hit")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	_, _ = io.WriteString(w, html)
 	return true
 }
 
@@ -715,7 +761,7 @@ func (s *SiteRenderer) ssrCacheKey(r *http.Request, site *core.Site, requestPath
 	if site == nil || s.State.Cache == nil || s.ssrTTL() <= 0 {
 		return ""
 	}
-	return fmt.Sprintf("ssr:v2:%d:%d:%d:%s:%s", site.ID, doc.ID, doc.UpdatedAt.UnixNano(), requestHost(r), requestPath)
+	return fmt.Sprintf("ssr:v3:%d:%d:%d:%s:%s", site.ID, doc.ID, doc.UpdatedAt.UnixNano(), requestHost(r), requestPath)
 }
 
 // ssrTTL returns the configured output cache TTL in seconds.

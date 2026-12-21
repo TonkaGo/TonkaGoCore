@@ -11,7 +11,9 @@ import (
 
 	"github.com/tonkago/tonkago/internal/admin"
 	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/storage"
+	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/web"
 )
 
@@ -19,7 +21,7 @@ func TestStaticPageGeneration(t *testing.T) {
 	_, auth, db, state := testState(t)
 	renders := 0
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ countRender }}{{ template "content" . }}`)},
+		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ countRender }}{{ template "content" . }}{{ with .Doc.Tree.Objects.ByPath "/offers" }}{{ .Key }}{{ end }}{{ with .Doc.Property "teaser" }}{{ .Data }}{{ end }}`)},
 		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}STATICOK{{ end }}`)},
 	}, "", render.WithFuncs(template.FuncMap{"countRender": func() string { renders++; return "" }}))
 	if err != nil {
@@ -30,6 +32,8 @@ func TestStaticPageGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 	state.StaticPages = staticStore
+	q := db.Queries()
+	state.ElementExtras = service.NewElementExtrasService(store.NewElementExtras(q, store.NewDocuments(db.Pool, q), store.NewAssets(db.Pool, q), store.NewObjects(db.Pool, q)), nil)
 	handler := http.NewServeMux()
 	handler.Handle("/admin/", admin.Router(state, render.NewThemeResolverFromEngine(templates)))
 	handler.Handle("/", web.Router(state, render.NewThemeResolverFromEngine(templates)))
@@ -109,6 +113,38 @@ func TestStaticPageGeneration(t *testing.T) {
 	}
 	if renders != 1 {
 		t.Fatalf("expected one template execution, got %d", renders)
+	}
+	change := func(sql string) {
+		if _, err := db.Pool.Exec(db.Ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	change("INSERT INTO element_properties(element_kind,element_id,key,type,data) VALUES ('asset',999,'teaser','text','Unrelated')")
+	if _, body := getPublic(); body != "STATICOK" || cacheStatus != "static-hit" {
+		t.Fatal("unrelated property evicted static page", body, cacheStatus)
+	}
+	change("INSERT INTO element_properties(element_kind,element_id,key,type,data) VALUES ('document'," + itoa(id) + ",'teaser','text','New')")
+	if _, body := getPublic(); body != "STATICOKNew" || cacheStatus != "" {
+		t.Fatal("property not refreshed", body, cacheStatus)
+	}
+	change("DELETE FROM element_properties WHERE element_id=" + itoa(id) + " AND key='teaser'")
+	if _, body := getPublic(); body != "STATICOK" || cacheStatus != "" {
+		t.Fatal("property removal not refreshed", body, cacheStatus)
+	}
+	change("INSERT INTO assets(filename,path,type) VALUES('unrelated','/unrelated','folder')")
+	if _, body := getPublic(); body != "STATICOK" || cacheStatus != "static-hit" {
+		t.Fatal("unrelated asset evicted static page", body, cacheStatus)
+	}
+	change("INSERT INTO objects(key,path,type,published) VALUES('offers','/offers','folder',true)")
+	if _, body := getPublic(); body != "STATICOKoffers" || cacheStatus != "" {
+		t.Fatal("new object not rendered", body, cacheStatus)
+	}
+	if _, body := getPublic(); body != "STATICOKoffers" || cacheStatus != "static-hit" {
+		t.Fatal("replacement not reused", body, cacheStatus)
+	}
+	change("DELETE FROM objects WHERE path='/offers'")
+	if _, body := getPublic(); body != "STATICOK" || cacheStatus != "" {
+		t.Fatal("deleted object still rendered", body, cacheStatus)
 	}
 	for _, url := range []string{"http://static.example/?filter=abc", "http://static.example/"} {
 		rec := httptest.NewRecorder()

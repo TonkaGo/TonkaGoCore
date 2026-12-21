@@ -1,8 +1,8 @@
 // Package cache abstracts key/value caching with tag based invalidation
 // (ARCHITECTURE.md §8): the in-process memory cache is the default, a
 // Redis cache is used when TONKAGO_CACHE_URL is set. The public site
-// renderer caches SSR output here and publishes document events to
-// invalidate it.
+// renderer caches SSR output here and validates its dependencies
+// against PostgreSQL before serving a hit.
 package cache
 
 import (

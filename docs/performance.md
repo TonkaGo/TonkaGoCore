@@ -40,3 +40,48 @@ catalog construction, excluding database reads. Repeat on your own system
 to compare timing. Same-language snippets share their parent render's
 read-only translation data. Other languages load their own fallback chain.
 No catalog is shared across requests.
+
+## HTML cache dependencies
+
+Migration `0080_page_cache.sql` installs transactional change markers.
+Each eligible render records a PostgreSQL snapshot and the scopes it
+read. Both memory/Redis entries and static files carry this metadata
+internally. It is removed before sending HTML. The server checks the
+recorded scopes with one indexed query per candidate hit. Capturing the
+snapshot adds a query on a miss and may happen earlier when brick submit
+handlers require form discovery. Existing routing, publication and form
+checks still run. This trades a small database check for fewer full renders
+and covers multiple application instances sharing the same database.
+
+| Dependency | What can cause a refresh |
+| --- | --- |
+| Document and snippet IDs | Content, published editables, settings or explicit invalidation |
+| Site navigation | Structural changes, publication, labels, ordering and links within the site |
+| Properties | Changes to properties on the selected element or a checked ancestor, including a previously absent value |
+| Direct asset or object ID | Changes to that element |
+| Lists, path searches, inherited objects | Collection changes, including new matches and removals |
+| Public file visibility | Live references and document changes that can affect access |
+| Shared configuration | Changes to sites, languages, translations, settings, thumbnail configuration or object classes |
+
+Shared dependencies can invalidate several sites. Direct ID reads offer
+finer granularity than paths and lists. A page using several readers is
+refreshed if any scope changes. Bricks use the surrounding render context.
+Dynamic brick actions and controllers still bypass shared output caching.
+
+A transaction that commits during rendering is absent from the original
+snapshot. Its marker prevents the late result from being reused on the
+next request. Failed checks, legacy entries or invalid metadata trigger
+a fresh render. The server skips storing entries with more than 64 KiB
+of metadata. Markers persist after deletion so removed targets invalidate
+old HTML. Shared markers use up to 64 writer slots to reduce contention.
+
+After restoring or replacing the database, clear shared caches and
+regenerate static files before resuming traffic. Snapshots belong to the
+originating database history. After changing templates or on-disk brick
+files, clear the output cache and republish affected static pages.
+Changes outside tracked CMS tables require [explicit invalidation](bundles.md#refreshing-public-pages-after-a-bundle-write).
+Avoid using bulk TRUNCATE or disabling triggers on a live system.
+
+Run `TestStaticPageGeneration`, `TestTranslationPublicRenderAndCacheInvalidation`
+and `TestPageCacheInFlight` with a disposable PostgreSQL test database to
+check cache reuse, site boundaries and changes committed during rendering.

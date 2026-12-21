@@ -288,6 +288,7 @@ func (r *Objects) Create(ctx context.Context, object core.Object, firstVersion c
 
 // GetByPath returns nil when no object sits at that path.
 func (r *Objects) GetByPath(ctx context.Context, path string) (*core.Object, error) {
+	PageDependsOn(ctx, "objects")
 	row, err := r.queries.GetObjectByPath(ctx, path)
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
@@ -301,6 +302,7 @@ func (r *Objects) GetByPath(ctx context.Context, path string) (*core.Object, err
 
 // Get returns nil when no object has that id.
 func (r *Objects) Get(ctx context.Context, id int64) (*core.Object, error) {
+	PageDependsOn(ctx, "objects", id)
 	row, err := r.queries.GetObjectByID(ctx, id)
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
@@ -387,6 +389,7 @@ func lockAndCheckInheritance(ctx context.Context, queries *sqlc.Queries, objectI
 // ListChildren returns the children of a parent ordered by sort index and
 // key.
 func (r *Objects) ListChildren(ctx context.Context, parentID int64) ([]core.Object, error) {
+	PageDependsOn(ctx, "objects")
 	rows, err := r.queries.ListObjectChildren(ctx, &parentID)
 	if err != nil {
 		return nil, mapError(err)

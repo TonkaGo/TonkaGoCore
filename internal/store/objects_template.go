@@ -31,6 +31,7 @@ var orderPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*( (asc|desc))?$`)
 // ListForTemplate runs one object listing for the page templates:
 // published objects of one class, filtered, ordered, paginated.
 func (r *Objects) ListForTemplate(ctx context.Context, filter core.ObjectListFilter) (core.ObjectListPage, error) {
+	PageDependsOn(ctx, "objects")
 	result := core.ObjectListPage{Page: filter.Page, PerPage: filter.PerPage}
 
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
@@ -262,6 +263,11 @@ func (r *Objects) ListForStudio(ctx context.Context, access core.UserAccess, fil
 // ObjectForTemplate returns one published object by id or path
 // (nil when missing or unpublished).
 func (r *Objects) ObjectForTemplate(ctx context.Context, id *int64, path string) (*core.ObjectSummary, error) {
+	if id != nil {
+		PageDependsOn(ctx, "objects", *id)
+	} else {
+		PageDependsOn(ctx, "objects")
+	}
 	var (
 		item     core.ObjectSummary
 		classID  int64
@@ -290,6 +296,7 @@ func (r *Objects) ObjectForTemplate(ctx context.Context, id *int64, path string)
 		return nil, fmt.Errorf("object for template: %w", err)
 	}
 	if inherits {
+		PageDependsOn(ctx, "objects")
 		filter := core.ObjectListFilter{ClassKey: item.ClassKey, ID: &item.ID, Page: 1, PerPage: 1}
 		if id == nil {
 			filter.Path = path

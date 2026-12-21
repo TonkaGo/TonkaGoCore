@@ -17,7 +17,7 @@ import (
 )
 
 func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
-	_, auth, _, state := testState(t)
+	_, auth, db, state := testState(t)
 	renders := 0
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
 		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ countRender }}{{ template "content" . }}`)},
@@ -94,6 +94,23 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 	if renders != 1 {
 		t.Fatalf("expected one template execution, got %d", renders)
 	}
+	if _, err := db.Pool.Exec(db.Ctx, `INSERT INTO sites(key,name,default_language) VALUES ('extra','Extra','de')`); err != nil {
+		t.Fatal(err)
+	}
+	checkCache("translation.example", "", "", "", "", public)
+	if _, err := db.Pool.Exec(db.Ctx, `INSERT INTO documents(site_id,key,path,type,published) SELECT id,'other','/other','document',true FROM sites WHERE key='extra'`); err != nil {
+		t.Fatal(err)
+	}
+	checkCache("translation.example", "", "", "", "hit", public)
+	if _, err := db.Pool.Exec(db.Ctx, `INSERT INTO documents(site_id,key,path,type,published) VALUES(1,'child','/child','document',true)`); err != nil {
+		t.Fatal(err)
+	}
+	checkCache("translation.example", "", "", "", "", public)
+	checkCache("translation.example", "", "", "", "hit", public)
+	if _, err := db.Pool.Exec(db.Ctx, `UPDATE documents SET seo_description='unrelated' WHERE path='/child'`); err != nil {
+		t.Fatal(err)
+	}
+	checkCache("translation.example", "", "", "", "hit", public)
 	checkCache("alias.example", "", "", "", "", public)
 	checkCache("alias.example", "", "", "", "hit", public)
 	checkCache("translation.example", "?value=1", "", "", "", "no-store")

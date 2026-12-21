@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/store"
 )
 
 // ListSites returns the configured sites (multi-site).
@@ -179,6 +180,7 @@ func (s *DocumentService) GetByPath(ctx context.Context, access core.UserAccess,
 }
 
 func (s *DocumentService) ListChildren(ctx context.Context, access core.UserAccess, parentID int64) ([]core.Document, error) {
+	store.PageDependsOn(ctx, "documents")
 	parent, err := s.documents.Get(ctx, parentID)
 	if err != nil {
 		return nil, err
