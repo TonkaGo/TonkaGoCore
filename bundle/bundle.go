@@ -119,6 +119,7 @@ type ClassInfo struct {
 
 // Document is the public shape of one document.
 type Document struct {
+	SiteKey        string // populated by ListDocuments with IncludeSite or SiteKey
 	ID             int64
 	ParentID       *int64
 	Key            string
@@ -140,6 +141,8 @@ type Document struct {
 // DocumentFilter selects the documents of a listing. Every field is
 // optional; the listing is ordered by path and rights-scoped (view).
 type DocumentFilter struct {
+	IncludeSite  bool   // resolve the most specific site root for each visible document
+	SiteKey      string // optional exact match after access checks, before pagination
 	Type         string // page | snippet | link | folder | email
 	ExcludeTypes []string
 	Language     string

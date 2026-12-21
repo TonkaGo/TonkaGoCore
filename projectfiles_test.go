@@ -174,3 +174,19 @@ func TestProjectFilesRefusesSymlinkEscape(t *testing.T) {
 		t.Fatalf("file written outside: %v", entries)
 	}
 }
+
+func TestTemplateEditWithDelegatedPermission(t *testing.T) {
+	host, _, _, _ := projectFilesFixture(t)
+	access := bundleaccess.FromUser(core.UserAccess{UserID: 7, GlobalPermissions: map[string]bool{service.PermissionThemeFiles: true}})
+	change := bundle.ProjectFileChange{Path: "templates/site/documents/delegated.html", Content: `{{ define "content" }}<h1>Updated</h1>{{ end }}`}
+	if err := host.ApplyProjectFiles(t.Context(), access, []bundle.ProjectFileChange{change}); err != nil {
+		t.Fatal(err)
+	}
+	if content, exists, err := host.ReadProjectFile(t.Context(), access, change.Path); err != nil || !exists || content != change.Content {
+		t.Fatal(content, exists, err)
+	}
+	restricted := bundleaccess.FromUser(core.UserAccess{UserID: 7})
+	if err := host.ApplyProjectFiles(t.Context(), restricted, []bundle.ProjectFileChange{change}); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal(err)
+	}
+}

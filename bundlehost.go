@@ -447,6 +447,14 @@ func (h *bundleHost) ListDocuments(ctx context.Context, access bundle.Access, fi
 	if page <= 0 {
 		page = 1
 	}
+	var resolveSite func(core.Document) string
+	if filter.IncludeSite || filter.SiteKey != "" {
+		var err error
+		resolveSite, err = h.documents.DocumentSiteResolver(ctx)
+		if err != nil {
+			return bundle.DocumentPage{}, err
+		}
+	}
 	excluded := map[string]bool{}
 	for _, kind := range filter.ExcludeTypes {
 		excluded[kind] = true
@@ -467,8 +475,17 @@ func (h *bundleHost) ListDocuments(ctx context.Context, access bundle.Access, fi
 		case !filter.UpdatedSince.IsZero() && !document.UpdatedAt.After(filter.UpdatedSince):
 			return true
 		}
+		siteKey := ""
+		if resolveSite != nil {
+			siteKey = resolveSite(document)
+			if filter.SiteKey != "" && siteKey != filter.SiteKey {
+				return true
+			}
+		}
 		if total >= start && len(items) < perPage {
-			items = append(items, toBundleDocument(document))
+			item := toBundleDocument(document)
+			item.SiteKey = siteKey
+			items = append(items, item)
 		}
 		total++
 		return true

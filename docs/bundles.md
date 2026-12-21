@@ -532,3 +532,9 @@ Run `tonkago translations install` after installing or updating bundles. This ad
 Keep language files in the bundle repository. For example, the SEO bundle embeds `translations/studio.json` with Go's `//go:embed` directive. Its `Labels()` method returns the decoded labels grouped by language. The file layout is private to each bundle. The Core uses the manifest key and the public provider interface, so third-party packages require no Studio registration for individual labels.
 
 Studio uses the signed-in user's profile language across sites. Changes to Studio labels apply across the installation and require `settings.manage`. Use site-specific content for public copy. Check permissions on every server request, including calls from hidden menu entries. Pass the caller's access to document operations and scope site-specific queries to the intended site root. A user with access to multiple sites can otherwise see results from all allowed roots.
+
+### Site-aware document lists
+
+Pass `bundle.DocumentFilter{IncludeSite: true}` to receive `Document.SiteKey` on visible results. Use `SiteKey: key` in the filter to select one site before pagination and counting. An empty filter keeps the original cross-site view. The most specific matching site root wins, with the stored site ID as a fallback. A site key never grants access. Always pass the authenticated caller and check write permissions on each target.
+
+The site selector scopes a report. Linked versions and shared project files can cross site boundaries. The `theme.files` permission applies to shared templates, layouts, assets and bricks. Assign it only to trusted project maintainers. Shop and Newsletter management rights (`shop.manage` and `newsletters.manage`) are also installation-wide. Document workspaces alone do not isolate their business data.
