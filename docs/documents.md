@@ -80,6 +80,29 @@ leaves the entry in the bin. New document snapshots also record the most specifi
 website root at deletion. Restore stops if the website has changed. Older snapshots
 only have the stored document site ID, which may be shared by nested websites.
 
+### What a restored document contains
+
+New document deletions save the working draft or, when there is no draft,
+the published fields. The archive includes editable names, types and data,
+including brick settings, plus directly assigned properties. Inherited values
+come from the current ancestors. The database commits the archive and the
+document tree deletion together. A failed archive leaves the tree in place.
+
+Restoration creates an unpublished document for review. The normal settings
+and save services apply the template, controller, navigation, SEO, link and
+email settings and validate references. A blank SEO title is valid. Restore
+the required controller or referenced resources first if validation fails.
+A failed restore retains the snapshot for another attempt. Restore each
+language separately. New snapshots reserve their translation group while
+in the bin. A duplicate language in that group blocks restoration.
+
+Review links before publishing. Existing target IDs are preserved. Restored
+targets receive new IDs, so references to those targets may need manual repair.
+The bin does not archive version history, private autosaves, a separate live
+copy when a draft exists, or data stored in a bundle's own tables. Older
+entries cannot recover fields or properties never captured. Their old group
+numbers may have been reused, so reconnect those translations manually.
+
 ## Workflows
 
 A workflow gives an element a state, for example for an approval. It is defined in

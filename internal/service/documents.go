@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"encoding/json"
+
 	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -36,7 +36,7 @@ type DocumentTreeStore interface {
 	// DeleteSubtree removes the whole subtree in one transaction
 	// (relations mirror rows sourced by the deleted documents go
 	// with them; referenced assets/objects are never touched).
-	DeleteSubtree(ctx context.Context, ids []int64) error
+	DeleteSubtree(ctx context.Context, ids []int64, snapshots []core.DocumentSnapshot, userID int64) error
 	LinkTranslation(ctx context.Context, id int64, groupID *int64) error
 	ListByTranslationGroup(ctx context.Context, groupID int64) ([]core.Document, error)
 	NextTranslationGroup(ctx context.Context) (int64, error)
@@ -79,7 +79,7 @@ type DocumentService struct {
 	extras          extrasCleaner
 	workflows       extrasCleaner
 	schedules       extrasCleaner
-	recycle         recycleBinWriter
+	recycle         bool
 	hooks           hookRunner
 	bricks          BrickTypeLookup
 	brickAssets     brickAssetLookup
@@ -154,32 +154,8 @@ func (s *DocumentService) SetBricks(bricks BrickTypeLookup) {
 // (wired after construction; nil-safe everywhere).
 type recycleBinWriter func(ctx context.Context, entry core.NewRecycleBinEntry)
 
-// SetRecycleBin wires the recycle bin snapshot writer (optional).
-func (s *DocumentService) SetRecycleBin(write recycleBinWriter) {
-	s.recycle = write
-}
-
-func (s *DocumentService) recycleSnapshot(ctx context.Context, document *core.Document, userID, boundaryID int64) {
-	if s.recycle == nil {
-		return
-	}
-	payload, err := json.Marshal(struct {
-		*core.Document
-		BoundaryID int64
-	}{document, boundaryID})
-	if err != nil {
-		return
-	}
-	s.recycle(ctx, core.NewRecycleBinEntry{
-		ElementKind: core.ElementKindDocument,
-		ElementID:   document.ID,
-		Path:        document.Path,
-		KeyName:     document.Key,
-		ElementType: document.Type,
-		Payload:     payload,
-		DeletedBy:   userID,
-	})
-}
+// EnableRecycleBin includes the snapshot in the document deletion transaction.
+func (s *DocumentService) EnableRecycleBin() { s.recycle = true }
 
 // extrasCleaner removes the element extras of deleted elements (wired
 // after construction; nil-safe everywhere).

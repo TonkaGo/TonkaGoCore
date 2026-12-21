@@ -89,12 +89,18 @@ func (q *Queries) ListDocumentsByTranslationGroup(ctx context.Context, translati
 }
 
 const nextTranslationGroup = `-- name: NextTranslationGroup :one
-SELECT COALESCE(max(translation_group_id), 0) + 1 AS next FROM documents
+SELECT (coalesce(max(group_id), 0) + 1)::bigint AS next FROM (
+ SELECT translation_group_id AS group_id FROM documents
+ UNION ALL
+ SELECT (payload->>'TranslationGroupID')::bigint FROM recycle_bin
+ WHERE element_kind = 'document' AND payload->>'TranslationGroupID' IS NOT NULL
+) AS reserved_groups
 `
 
-func (q *Queries) NextTranslationGroup(ctx context.Context) (int32, error) {
+// Reserve groups while all language variants are in the recycle bin.
+func (q *Queries) NextTranslationGroup(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, nextTranslationGroup)
-	var next int32
+	var next int64
 	err := row.Scan(&next)
 	return next, err
 }

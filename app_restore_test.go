@@ -1,13 +1,16 @@
 package tonkago
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/storage"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +70,135 @@ func TestRecycleRestoreOriginalLocation(t *testing.T) {
 		if path, err := restore(); err != nil || path != doc.Path {
 			t.Fatalf("restore %d: %s %v", i, path, err)
 		}
+	}
+}
+
+type restoreController struct{}
+
+func (restoreController) HasControllerKey(_, key string) bool { return key == "external.page" }
+
+func TestRecycleDocumentContent(t *testing.T) {
+	db := dbtest.New(t)
+	q := db.Queries()
+	a := store.NewAssets(db.Pool, q)
+	disk, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := &service.AppState{Documents: service.NewDocumentService(store.NewDocuments(db.Pool, q), store.NewVersions(q)), Assets: service.NewAssetService(a, a, disk), Objects: service.NewObjectService(store.NewObjects(db.Pool, q), store.NewVersions(q), store.NewObjectClasses(q))}
+	ctx := db.Ctx
+	u, err := service.NewAuthService(store.NewUsers(q), store.NewAccess(q)).CreateUser(ctx, "admin", "admin@example.org", "Korrekt-Pferd-42-Batterie!", "Admin", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	access := core.UserAccess{IsAdmin: true, UserID: u.ID}
+
+	docs := state.Documents
+	docs.EnableRecycleBin()
+	docs.SetControllerKeyValidator(restoreController{})
+	state.ElementExtras = service.NewElementExtrasService(store.NewElementExtras(q, store.NewDocuments(db.Pool, q), a, nil), nil)
+	docs.SetExtrasCleanup(state.ElementExtras.CleanupElement)
+	bin := store.NewRecycleBin(q)
+	recycle := service.NewRecycleBinService(bin, map[string]service.ElementRestorer{
+		core.ElementKindDocument: func(ctx context.Context, _, _, payload string, userID int64) (string, error) {
+			return restoreDocument(ctx, state, payload, userID)
+		},
+	})
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	create := func(key, language string) core.Document {
+		d, e := docs.Create(ctx, access, u.ID, core.NewDocument{SiteID: 1, Key: key, Type: "document", Language: language, Template: "site/documents/example.html"})
+		check(e)
+		return d
+	}
+	_, err = db.Pool.Exec(ctx, "INSERT INTO languages (code,name,is_default,active) VALUES ('en','English',false,true) ON CONFLICT DO NOTHING")
+	check(err)
+	page := create("content", "en")
+	sibling := create("inhalt", "de")
+	page.NavName = "Navigation"
+	page.Controller = "external.page"
+	page.SeoDescription = "Description without title"
+	_, err = docs.UpdateSettings(ctx, access, page.ID, page)
+	check(err)
+	check(docs.LinkTranslation(ctx, access, sibling.ID, page.ID))
+	check(state.ElementExtras.SetProperty(ctx, access, "document", page.ID, page.Path, core.ElementProperty{Key: "theme", Type: "text", Data: "blue", Inheritable: true}))
+	live := []core.DocumentEditable{{Name: "title", Type: "core/input", Data: json.RawMessage(`"published"`)}}
+	_, err = docs.Publish(ctx, access, u.ID, page.ID, live)
+	check(err)
+	draft := []core.DocumentEditable{{Name: "body", Type: "core/area", Data: json.RawMessage(`[{"type":"external/hero","id":"a","settings":{"title":"draft"}}]`)}}
+	draft = append(draft, core.DocumentEditable{Name: "related", Type: "core/relation", Data: json.RawMessage(fmt.Sprintf(`{"value":{"type":"document","id":%d}}`, sibling.ID))})
+	_, err = docs.SaveEditables(ctx, access, u.ID, page.ID, draft)
+	check(err)
+	if err = docs.Delete(ctx, access.WithUserID(9999999), page.ID); err == nil {
+		t.Fatal("invalid snapshot author accepted")
+	}
+	before, err := docs.GetByPath(ctx, access, page.Path)
+	check(err)
+	if before == nil || before.ID != page.ID {
+		t.Fatal("deletion not rolled back")
+	}
+	check(docs.Delete(ctx, access, page.ID))
+	entries, err := bin.List(ctx)
+	check(err)
+	if len(entries) != 1 {
+		t.Fatal(entries)
+	}
+	id := entries[0].ID
+	docs.SetControllerKeyValidator(nil)
+	if _, err = recycle.Restore(ctx, access, id); err == nil {
+		t.Fatal("missing controller accepted")
+	}
+	partial, err := docs.GetByPath(ctx, access, page.Path)
+	check(err)
+	if partial != nil {
+		t.Fatal("failed restore left a document")
+	}
+	docs.SetControllerKeyValidator(restoreController{})
+	_, err = recycle.Restore(ctx, access, id)
+	check(err)
+	result, err := docs.GetByPath(ctx, access, page.Path)
+	check(err)
+	other, err := docs.Get(ctx, access, sibling.ID)
+	check(err)
+	if result == nil || result.Published || result.ID == page.ID || result.Template != page.Template || result.Controller != page.Controller || result.NavName != page.NavName || result.SeoDescription != page.SeoDescription || result.TranslationGroupID == nil || other.TranslationGroupID == nil || *result.TranslationGroupID != *other.TranslationGroupID {
+		t.Fatalf("settings: %+v", result)
+	}
+	fields, err := docs.WorkingEditables(ctx, access, result.ID)
+	check(err)
+	if len(fields) == 2 && fields[0].Name == "related" {
+		fields[0], fields[1] = fields[1], fields[0]
+	}
+	if len(fields) != 2 || fields[1].Name != "related" || !strings.Contains(string(fields[1].Data), fmt.Sprint(sibling.ID)) || fields[0].Name != "body" || !strings.Contains(string(fields[0].Data), "external/hero") || !strings.Contains(string(fields[0].Data), "draft") {
+		t.Fatalf("fields: %+v", fields)
+	}
+	props, err := state.ElementExtras.ListProperties(ctx, access, "document", result.ID, result.Path)
+	check(err)
+	if len(props) != 1 || props[0].Data != "blue" || !props[0].Inheritable {
+		t.Fatal(props)
+	}
+	_, err = docs.Publish(ctx, access, u.ID, result.ID, live)
+	check(err)
+	check(docs.Delete(ctx, access, result.ID))
+	entries, err = bin.List(ctx)
+	check(err)
+	_, err = recycle.Restore(ctx, access, entries[0].ID)
+	check(err)
+	result, err = docs.GetByPath(ctx, access, page.Path)
+	check(err)
+	fields, err = docs.WorkingEditables(ctx, access, result.ID)
+	check(err)
+	if result.Published || len(fields) != 1 || fields[0].Name != "title" {
+		t.Fatal("live fallback missing", fields)
+	}
+	check(docs.Delete(ctx, access, sibling.ID))
+	check(docs.Delete(ctx, access, result.ID))
+	next, err := store.NewDocuments(db.Pool, q).NextTranslationGroup(ctx)
+	check(err)
+	if next <= *other.TranslationGroupID {
+		t.Fatal("reused a group from the recycle bin")
 	}
 }

@@ -205,3 +205,6 @@ SELECT e.document_id, e.name, e.type, e.data
 FROM permitted p JOIN document_editables e ON e.document_id = p.id
 WHERE NOT EXISTS (SELECT 1 FROM drafts WHERE drafts.document_id = p.id)
 ORDER BY document_id, name;
+
+-- name: LockDocumentsForRecycle :many
+SELECT * FROM documents WHERE id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY id FOR UPDATE;

@@ -16,10 +16,7 @@ import (
 // restoreDocument recreates a document from a recycle bin payload at
 // its original path and site.
 func restoreDocument(ctx context.Context, state *service.AppState, payload string, userID int64) (string, error) {
-	var snapshot struct {
-		core.Document
-		BoundaryID *int64
-	}
+	var snapshot core.DocumentSnapshot
 	if err := json.Unmarshal([]byte(payload), &snapshot); err != nil {
 		return "", fmt.Errorf("document payload: %w", err)
 	}
@@ -52,14 +49,8 @@ func restoreDocument(ctx context.Context, state *service.AppState, payload strin
 	if err != nil {
 		return "", fmt.Errorf("restore document: %w", err)
 	}
-	// SEO/Nav settings are not part of NewDocument: restore them via
-	// UpdateSettings.
-	if document.SeoTitle != "" {
-		document.ID = created.ID
-		document.Path = created.Path
-		if _, err := state.Documents.UpdateSettings(ctx, adminAccess, created.ID, document); err != nil {
-			return created.Path, nil // content restored; settings best-effort
-		}
+	if err := state.Documents.RestoreSnapshot(ctx, adminAccess, created, snapshot, state.ElementExtras); err != nil {
+		return "", fmt.Errorf("restore document content: %w", err)
 	}
 	return created.Path, nil
 }

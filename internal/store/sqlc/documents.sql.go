@@ -791,6 +791,68 @@ func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
 	return items, nil
 }
 
+const lockDocumentsForRecycle = `-- name: LockDocumentsForRecycle :many
+SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at, email_cc, email_bcc FROM documents WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) LockDocumentsForRecycle(ctx context.Context, ids []int64) ([]Document, error) {
+	rows, err := q.db.Query(ctx, lockDocumentsForRecycle, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Document{}
+	for rows.Next() {
+		var i Document
+		if err := rows.Scan(
+			&i.ID,
+			&i.SiteID,
+			&i.ParentID,
+			&i.Key,
+			&i.Path,
+			&i.Type,
+			&i.Template,
+			&i.Language,
+			&i.TranslationGroupID,
+			&i.Published,
+			&i.Locked,
+			&i.SortIndex,
+			&i.SeoTitle,
+			&i.SeoDescription,
+			&i.SeoCanonical,
+			&i.SeoRobots,
+			&i.OgImageAssetID,
+			&i.NavName,
+			&i.NavTitle,
+			&i.NavHidden,
+			&i.NavTarget,
+			&i.LinkTarget,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.LinkDocumentID,
+			&i.LinkAssetID,
+			&i.EmailSubject,
+			&i.EmailFrom,
+			&i.EmailTo,
+			&i.EmailReplyTo,
+			&i.Controller,
+			&i.StaticEnabled,
+			&i.StaticLifetimeMinutes,
+			&i.StaticGeneratedAt,
+			&i.EmailCc,
+			&i.EmailBcc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockSiteSettings = `-- name: LockSiteSettings :exec
 SELECT pg_advisory_xact_lock(190305601)
 `

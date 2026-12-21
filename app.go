@@ -778,7 +778,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// Recycle bin: element services write snapshots on delete, the
 	// service restores them at their original parent.
 	recycleStore := store.NewRecycleBin(queries)
-	documents.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
+	documents.EnableRecycleBin()
 	objects.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
 	assets.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
 	restorers := map[string]service.ElementRestorer{

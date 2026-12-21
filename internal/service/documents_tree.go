@@ -367,21 +367,23 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 			return err
 		}
 	}
-	if s.recycle != nil {
+	var snapshots []core.DocumentSnapshot
+	if s.recycle {
 		roots, err := s.documents.DocumentSitePaths(ctx)
 		if err != nil {
 			return err
 		}
 		policy := core.SitePolicy{Roots: roots}
 		for i := range subtree {
-			s.recycleSnapshot(ctx, &subtree[i], access.UserID, policy.Match(subtree[i].Path).ID)
+			boundary := policy.Match(subtree[i].Path).ID
+			snapshots = append(snapshots, core.DocumentSnapshot{Document: subtree[i], BoundaryID: &boundary})
 		}
 	}
 	ids := make([]int64, len(subtree))
 	for i := range subtree {
 		ids[i] = subtree[i].ID
 	}
-	if err := s.documents.DeleteSubtree(ctx, ids); err != nil {
+	if err := s.documents.DeleteSubtree(ctx, ids, snapshots, access.UserID); err != nil {
 		return err
 	}
 	for i := range subtree {

@@ -44,3 +44,12 @@ type DependencyEdge struct {
 	TargetPath string `json:"target_path,omitempty"`
 	FieldName  string `json:"field_name,omitempty"`
 }
+
+// DocumentSnapshot keeps the original flat document fields for older entries.
+type DocumentSnapshot struct {
+	Document
+	BoundaryID     *int64
+	ContentVersion int
+	Editables      []DocumentEditable
+	Properties     []ElementProperty
+}

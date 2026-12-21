@@ -67,7 +67,7 @@ func newBinFixture(t *testing.T) *binFixture {
 	assets := service.NewAssetService(assetStore, assetStore, mustLocalBinary(t))
 	objects := service.NewObjectService(store.NewObjects(db.Pool, queries), store.NewVersions(queries), store.NewObjectClasses(queries))
 
-	documents.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
+	documents.EnableRecycleBin()
 	assets.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
 	objects.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
 

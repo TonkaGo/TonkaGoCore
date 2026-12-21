@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -135,4 +136,57 @@ func (r *RecycleBin) ListExpired(ctx context.Context, cutoff time.Time) ([]core.
 		})
 	}
 	return result, nil
+}
+
+// archiveDocuments runs on the deletion transaction. A failed snapshot
+// rolls back the entire subtree, including entries already staged.
+func (r *Documents) archiveDocuments(ctx context.Context, ids []int64, snapshots []core.DocumentSnapshot, userID int64) error {
+	if len(ids) != len(snapshots) {
+		return core.ErrConflict
+	}
+	for _, id := range ids {
+		if err := r.queries.LockRelationTarget(ctx, core.RelationTargetLockKey("document-editables", id)); err != nil {
+			return mapError(err)
+		}
+	}
+	rows, err := r.queries.LockDocumentsForRecycle(ctx, ids)
+	if err != nil {
+		return mapError(err)
+	}
+	current := make(map[int64]core.Document, len(rows))
+	for _, row := range rows {
+		current[row.ID] = mapDocument(row)
+	}
+	paths := make(map[string]bool, len(ids))
+	for i, snap := range snapshots {
+		doc, ok := current[snap.ID]
+		if !ok || doc.Path != snap.Path || doc.SiteID != snap.SiteID {
+			return core.ErrConflict
+		}
+		snapshots[i].Document = doc
+		paths[doc.Path] = true
+	}
+	content, err := r.WorkingEditableBatch(ctx, ids, func(path string) bool { return paths[path] })
+	if err != nil {
+		return err
+	}
+	extras := NewElementExtras(r.queries, r, nil, nil)
+	bin := NewRecycleBin(r.queries)
+	for _, snap := range snapshots {
+		snap.ContentVersion = 1
+		snap.Editables = content[snap.ID]
+		snap.Properties, err = extras.ListOwnProperties(ctx, core.ElementKindDocument, snap.ID)
+		if err != nil {
+			return err
+		}
+		payload, err := json.Marshal(snap)
+		if err != nil {
+			return err
+		}
+		_, err = bin.Insert(ctx, core.NewRecycleBinEntry{ElementKind: core.ElementKindDocument, ElementID: snap.ID, Path: snap.Path, KeyName: snap.Key, ElementType: snap.Type, Payload: payload, DeletedBy: userID})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

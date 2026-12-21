@@ -405,7 +405,7 @@ func (r *Documents) NextTranslationGroup(ctx context.Context) (int64, error) {
 	if err != nil {
 		return 0, mapError(err)
 	}
-	return int64(next), nil
+	return next, nil
 }
 
 // Delete removes a document row.
@@ -424,7 +424,7 @@ func (r *Documents) Delete(ctx context.Context, id int64) error {
 // mirror rows sourced by them, then the rows themselves. FK
 // SET NULL / CASCADE dependents (sites, editables, email log) follow
 // their constraints; referenced assets and objects are never touched.
-func (r *Documents) DeleteSubtree(ctx context.Context, ids []int64) error {
+func (r *Documents) DeleteSubtree(ctx context.Context, ids []int64, snapshots []core.DocumentSnapshot, userID int64) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -434,6 +434,11 @@ func (r *Documents) DeleteSubtree(ctx context.Context, ids []int64) error {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
+	if len(snapshots) > 0 {
+		if err := NewDocuments(r.pool, queries).archiveDocuments(ctx, ids, snapshots, userID); err != nil {
+			return err
+		}
+	}
 	for _, id := range ids {
 		if _, err := queries.DeleteRelationsForSource(ctx, sqlc.DeleteRelationsForSourceParams{
 			SourceType: core.RelationTargetDocument, SourceID: id,
