@@ -1997,3 +1997,18 @@ studio;documents.cache_brick;Un bloc exécute du code dynamique.
 studio;documents.cache_disabled;Cache désactivé ou stockage indisponible.
 studio;documents.cache_skipped;Page non mise en cache. Vérifiez le routage et le stockage.
 studio;documents.cache_route;Une route ou une redirection traite cette adresse.
+studio;grid.linked;Lié
+studio;grid.linked_yes;Oui
+studio;grid.linked_no;Non
+studio;grid.linked_hint;Liens directs de tous les sites. Vérifiez les modèles et les usages externes avant suppression.
+studio;storage.title;Stockage
+studio;storage.cleanup;Nettoyer les fichiers temporaires chaque heure
+studio;storage.hint;Les transferts et fichiers de travail expirent après 24 h sans activité, les ZIP après 30 min. Les aperçus sont uniquement contrôlés.
+studio;storage.measure;Mesurer le stockage
+studio;storage.files;Fichiers et versions
+studio;storage.images;Aperçus des images
+studio;storage.video;Aperçus vidéo
+studio;storage.uploads;Transferts actifs ou interrompus
+studio;storage.temporary;Fichiers temporaires et ZIP
+studio;storage.expired;Dont expirés
+studio;storage.review;Dont aperçus à vérifier

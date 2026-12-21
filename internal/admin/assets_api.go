@@ -198,6 +198,7 @@ func apiAssetGrid(state *service.AppState) http.HandlerFunc {
 					"size_bytes":    asset.Usage.SizeBytes,
 					"version_count": asset.Usage.VersionCount,
 					"storage_bytes": asset.Usage.StorageBytes,
+					"linked":        asset.Usage.Linked,
 				}
 			}
 			rows = append(rows, row)

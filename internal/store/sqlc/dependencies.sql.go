@@ -536,3 +536,74 @@ func (q *Queries) DependencyRequiresFromRelations(ctx context.Context, arg Depen
 	}
 	return items, nil
 }
+
+const gridReferenceTargets = `-- name: GridReferenceTargets :many
+WITH editables AS (
+ SELECT CASE WHEN jsonb_typeof(data)='string' AND pg_input_is_valid(data #>> '{}','jsonb')
+ THEN (data #>> '{}')::jsonb ELSE data END AS data FROM (
+ SELECT data FROM document_editables UNION ALL SELECT data FROM document_editables_draft
+ ) src
+), bricks AS (
+ SELECT brick FROM editables e CROSS JOIN LATERAL jsonb_array_elements(
+ CASE WHEN jsonb_typeof(e.data->'bricks')='array' THEN e.data->'bricks' ELSE '[]'::jsonb END) brick
+), targets(kind,ref) AS (
+ SELECT target_type, target_id::text FROM relations
+ UNION ALL SELECT target_type, target_id::text FROM object_live_relations
+ UNION ALL SELECT 'asset', link_asset_id::text FROM documents WHERE link_asset_id IS NOT NULL
+ UNION ALL SELECT 'asset', data->>'asset_id' FROM editables
+ UNION ALL SELECT 'asset', jsonb_array_elements_text(CASE WHEN jsonb_typeof(data->'asset_ids')='array' THEN data->'asset_ids' ELSE '[]'::jsonb END) FROM editables
+ UNION ALL SELECT 'asset', brick->'data'->>definition.field FROM bricks
+ JOIN jsonb_to_recordset($2::jsonb) AS definition(type text,field text) ON brick->>'type'=definition.type
+ UNION ALL SELECT brick->'data'->definition.field->>'type', brick->'data'->definition.field->>'id' FROM bricks
+ JOIN jsonb_to_recordset($3::jsonb) AS definition(type text,field text) ON brick->>'type'=definition.type
+ UNION ALL SELECT 'asset', ref.value FROM bricks
+JOIN jsonb_to_recordset($4::jsonb) AS definition(type text, field text, field_type text)
+  ON brick ->> 'type' = definition.type
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN jsonb_typeof(brick -> 'data' -> definition.field) = 'object'
+    THEN brick -> 'data' -> definition.field ->> 'asset_id'
+    ELSE brick -> 'data' ->> definition.field END AS value
+  WHERE definition.field_type = 'asset'
+  UNION ALL
+  SELECT jsonb_array_elements_text(brick -> 'data' -> definition.field)
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'array'
+  UNION ALL
+  SELECT unnest(string_to_array(brick -> 'data' ->> definition.field, ','))
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'string'
+) ref
+)
+SELECT DISTINCT ltrim(btrim(ref), '+0')::text AS target FROM targets
+WHERE kind=$1::text AND btrim(ref) ~ '^\+?[0-9]+$'
+`
+
+type GridReferenceTargetsParams struct {
+	Kind     string
+	Folders  []byte
+	Elements []byte
+	Fields   []byte
+}
+
+func (q *Queries) GridReferenceTargets(ctx context.Context, arg GridReferenceTargetsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, gridReferenceTargets,
+		arg.Kind,
+		arg.Folders,
+		arg.Elements,
+		arg.Fields,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var target string
+		if err := rows.Scan(&target); err != nil {
+			return nil, err
+		}
+		items = append(items, target)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

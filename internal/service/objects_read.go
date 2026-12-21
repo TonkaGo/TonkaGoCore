@@ -38,7 +38,23 @@ func (s *ObjectService) GridForStudio(ctx context.Context, access core.UserAcces
 		}
 		filter.ParentPath = parent.Path
 	}
+	targets, err := s.dependencies.gridTargets(ctx, access, core.ElementKindObject)
+	if err != nil {
+		return core.ObjectListPage{}, err
+	}
+	filter.LinkedIDs = nil
+	if targets != nil && strings.HasPrefix(filter.Order, "grid_linked ") {
+		filter.LinkedIDs = make([]int64, 0, len(targets))
+		for id := range targets {
+			filter.LinkedIDs = append(filter.LinkedIDs, id)
+		}
+	}
 	page, err := s.objects.ListForStudio(ctx, access, filter)
+	if targets != nil {
+		for i := range page.Items {
+			page.Items[i].Linked = new(targets[page.Items[i].ID])
+		}
+	}
 	if err != nil {
 		return core.ObjectListPage{}, err
 	}

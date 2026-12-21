@@ -65,6 +65,9 @@ func (s *DependenciesService) SetObjectService(objects *ObjectService) {
 func (s *DependenciesService) SetTreeServices(documents *DocumentService, assets *AssetService) {
 	s.documents = documents
 	s.assets = assets
+	if assets != nil {
+		assets.dependencies = s
+	}
 }
 
 func (s *DependenciesService) guardDeletion(ctx context.Context, kind string, id int64, path string, action func() error) error {
@@ -391,4 +394,18 @@ func (s *DependenciesService) RequiredBy(ctx context.Context, access core.UserAc
 		edges = []core.DependencyEdge{}
 	}
 	return filterDependencyEdges(access, s.store.WithPaths(ctx, edges)), nil
+}
+
+// The absence of a link is meaningful only with unrestricted visibility.
+func (s *DependenciesService) gridTargets(ctx context.Context, access core.UserAccess, kind string) (map[int64]bool, error) {
+	if s == nil || !access.IsAdmin {
+		return nil, nil
+	}
+	source, ok := s.store.(interface {
+		GridTargets(context.Context, string) (map[int64]bool, error)
+	})
+	if !ok {
+		return nil, nil
+	}
+	return source.GridTargets(ctx, kind)
 }

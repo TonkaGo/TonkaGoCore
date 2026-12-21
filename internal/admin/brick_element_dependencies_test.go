@@ -47,6 +47,10 @@ func TestBrickElementDependenciesAllKinds(t *testing.T) {
 			kind string
 			id   int64
 		}{{"asset", assetID}, {"document", documentID}, {"object", objectID}} {
+			ids, err := dependencies.GridTargets(db.Ctx, target.kind)
+			if err != nil || !ids[target.id] {
+				t.Fatalf("%s grid %s = %v %v", stage, target.kind, ids, err)
+			}
 			edges, err := dependencies.RequiredBy(db.Ctx, target.kind, target.id)
 			if err != nil || len(edges) != 1 || edges[0].TargetID != sourceID {
 				t.Fatalf("%s %s dependency = %v, %v", stage, target.kind, edges, err)

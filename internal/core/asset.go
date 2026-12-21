@@ -44,6 +44,7 @@ type Asset struct {
 // AssetUsage is the storage footprint of an asset; for a folder the sum
 // of everything below it that the caller may view.
 type AssetUsage struct {
+	Linked *bool `json:"-"`
 	// SizeBytes is the current file content.
 	SizeBytes int64
 	// VersionCount is the number of stored versions.

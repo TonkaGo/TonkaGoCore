@@ -72,6 +72,9 @@ func studioPageIDs(ctx context.Context, tx pgx.Tx, access core.UserAccess, filte
 	}
 	column, direction, _ := strings.Cut(order, " ")
 	column = strings.Replace(column, "o.data", working, 1)
+	if column == "grid_linked" {
+		column = "(o.id IN (SELECT unnest(" + bind(filter.LinkedIDs) + "::bigint[])))"
+	}
 	if column == "o.class_key" {
 		column = "c.key"
 	}

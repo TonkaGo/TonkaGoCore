@@ -30,12 +30,23 @@ func TestAPIBrickAssetDependencies(t *testing.T) {
 	dependencies := store.NewDependencies(db.Queries(), store.NewDocuments(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), store.NewObjects(db.Pool, db.Queries()))
 	dependencies.SetBrickTypes(stubBrickTypes{
 		"photo":   {Key: "photo", Fields: []core.BrickField{{Name: "picture", Type: "asset"}}},
-		"gallery": {Key: "gallery", Fields: []core.BrickField{{Name: "pictures", Type: "assetlist"}}},
+		"gallery": {Key: "gallery", Settings: []core.BrickField{{Name: "pictures", Type: "assetlist"}}},
 	})
 	state.Dependencies = service.NewDependenciesService(dependencies)
+	state.Dependencies.SetTreeServices(state.Documents, state.Assets)
 	data := fmt.Sprintf(`{"bricks":[{"type":"photo","data":{"picture":{"asset_id":"%d"}}},{"type":"gallery","data":{"pictures":["%d","%d"],"unrelated":"%d"}}]}`, ids[0], ids[1], ids[2], ids[3])
 	if _, err := db.Pool.Exec(db.Ctx, `INSERT INTO document_editables_draft (document_id, name, type, data) VALUES ($1, 'areas:content', 'block', $2::jsonb)`, documentID, data); err != nil {
 		t.Fatal(err)
+	}
+	for _, dir := range []string{"asc", "desc"} {
+		code, result := apiRequest(t, handler, cookies, http.MethodGet, "/admin/api/v1/assets/grid?q=brick-asset&sort=linked&per_page=1&dir="+dir, "", nil)
+		if code != http.StatusOK {
+			t.Fatalf("grid %d %v", code, result)
+		}
+		items, _ := apiMap(t, result)["items"].([]any)
+		if len(items) != 1 || apiMap(t, apiMap(t, items[0])["usage"])["linked"] != (dir == "desc") {
+			t.Fatalf("grid link %s: %v", dir, result)
+		}
 	}
 	for _, id := range ids[:3] {
 		code, result := apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/assets/"+itoa(int(id)), token, nil)

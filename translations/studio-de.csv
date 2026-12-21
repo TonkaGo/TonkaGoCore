@@ -2046,3 +2046,18 @@ studio;documents.cache_brick;Ein Brick führt dynamischen Code aus.
 studio;documents.cache_disabled;Cache deaktiviert oder Speicher nicht verfügbar.
 studio;documents.cache_skipped;Seite konnte nicht gespeichert werden. Routing und Speicher prüfen.
 studio;documents.cache_route;Eine Route oder Weiterleitung verarbeitet diese Adresse.
+studio;grid.linked;Verknüpft
+studio;grid.linked_yes;Ja
+studio;grid.linked_no;Nein
+studio;grid.linked_hint;Direkte Verknüpfungen aller Websites. Templates und externe Zugriffe vor dem Löschen prüfen.
+studio;storage.title;Speicherplatz
+studio;storage.cleanup;Temporäre Dateien stündlich bereinigen
+studio;storage.hint;Uploads und Arbeitsdateien nach 24 Stunden Inaktivität, fertige ZIP-Dateien nach 30 Minuten. Vorschauen werden nur geprüft.
+studio;storage.measure;Speicherplatz messen
+studio;storage.files;Dateien und Versionen
+studio;storage.images;Bildvorschauen
+studio;storage.video;Videovorschauen
+studio;storage.uploads;Laufende und abgebrochene Uploads
+studio;storage.temporary;Temporäre Dateien und ZIPs
+studio;storage.expired;Davon abgelaufen
+studio;storage.review;Davon zu prüfende Vorschauen

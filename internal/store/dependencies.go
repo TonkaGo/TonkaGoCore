@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -54,7 +55,7 @@ func (r *Dependencies) brickAssetFields() ([]byte, error) {
 	fields := []assetField{}
 	if r.bricks != nil {
 		for _, brick := range r.bricks.Types() {
-			for _, field := range brick.Fields {
+			for _, field := range slices.Concat(brick.Fields, brick.Settings) {
 				if field.Type == "asset" || field.Type == "assetlist" {
 					fields = append(fields, assetField{Type: brick.Key, Field: field.Name, FieldType: field.Type})
 				}
@@ -384,4 +385,31 @@ func (r *Dependencies) WithPaths(ctx context.Context, edges []core.DependencyEdg
 		}
 	}
 	return edges
+}
+
+// GridTargets reads incoming links in bulk, including draft and live brick fields.
+func (r *Dependencies) GridTargets(ctx context.Context, kind string) (map[int64]bool, error) {
+	folders, err := r.brickFolderSettings()
+	if err != nil {
+		return nil, err
+	}
+	fields, err := r.brickAssetFields()
+	if err != nil {
+		return nil, err
+	}
+	elements, err := r.brickElementSettings()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.queries.GridReferenceTargets(ctx, sqlc.GridReferenceTargetsParams{Kind: kind, Folders: folders, Fields: fields, Elements: elements})
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[int64]bool, len(rows))
+	for _, raw := range rows {
+		if id, e := strconv.ParseInt(raw, 10, 64); e == nil && id > 0 {
+			ids[id] = true
+		}
+	}
+	return ids, nil
 }

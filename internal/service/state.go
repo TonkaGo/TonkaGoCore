@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sync"
 
 	"github.com/alexedwards/scs/v2"
 
@@ -23,6 +24,7 @@ import (
 // AppState bundles everything handlers need. Dependencies are wired in
 // cmd/tonkago; there is no mutable global state.
 type AppState struct {
+	sessionGuard        sync.RWMutex
 	DocumentControllers *site.Registry
 	// StaticPages stores generated static document renderings;
 	// nil disables static generation.

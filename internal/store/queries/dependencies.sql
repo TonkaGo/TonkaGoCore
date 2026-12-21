@@ -184,3 +184,41 @@ JOIN jsonb_to_recordset(sqlc.arg(settings)::jsonb) AS definition(type text, fiel
   ON brick ->> 'type' = definition.type
 WHERE btrim(brick -> 'data' ->> definition.field) ~ '^\+?[0-9]+$'
   AND ltrim(ltrim(btrim(brick -> 'data' ->> definition.field), '+'), '0') = sqlc.arg(asset_id)::text;
+
+-- name: GridReferenceTargets :many
+WITH editables AS (
+ SELECT CASE WHEN jsonb_typeof(data)='string' AND pg_input_is_valid(data #>> '{}','jsonb')
+ THEN (data #>> '{}')::jsonb ELSE data END AS data FROM (
+ SELECT data FROM document_editables UNION ALL SELECT data FROM document_editables_draft
+ ) src
+), bricks AS (
+ SELECT brick FROM editables e CROSS JOIN LATERAL jsonb_array_elements(
+ CASE WHEN jsonb_typeof(e.data->'bricks')='array' THEN e.data->'bricks' ELSE '[]'::jsonb END) brick
+), targets(kind,ref) AS (
+ SELECT target_type, target_id::text FROM relations
+ UNION ALL SELECT target_type, target_id::text FROM object_live_relations
+ UNION ALL SELECT 'asset', link_asset_id::text FROM documents WHERE link_asset_id IS NOT NULL
+ UNION ALL SELECT 'asset', data->>'asset_id' FROM editables
+ UNION ALL SELECT 'asset', jsonb_array_elements_text(CASE WHEN jsonb_typeof(data->'asset_ids')='array' THEN data->'asset_ids' ELSE '[]'::jsonb END) FROM editables
+ UNION ALL SELECT 'asset', brick->'data'->>definition.field FROM bricks
+ JOIN jsonb_to_recordset(sqlc.arg(folders)::jsonb) AS definition(type text,field text) ON brick->>'type'=definition.type
+ UNION ALL SELECT brick->'data'->definition.field->>'type', brick->'data'->definition.field->>'id' FROM bricks
+ JOIN jsonb_to_recordset(sqlc.arg(elements)::jsonb) AS definition(type text,field text) ON brick->>'type'=definition.type
+ UNION ALL SELECT 'asset', ref.value FROM bricks
+JOIN jsonb_to_recordset(sqlc.arg(fields)::jsonb) AS definition(type text, field text, field_type text)
+  ON brick ->> 'type' = definition.type
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN jsonb_typeof(brick -> 'data' -> definition.field) = 'object'
+    THEN brick -> 'data' -> definition.field ->> 'asset_id'
+    ELSE brick -> 'data' ->> definition.field END AS value
+  WHERE definition.field_type = 'asset'
+  UNION ALL
+  SELECT jsonb_array_elements_text(brick -> 'data' -> definition.field)
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'array'
+  UNION ALL
+  SELECT unnest(string_to_array(brick -> 'data' ->> definition.field, ','))
+  WHERE definition.field_type = 'assetlist' AND jsonb_typeof(brick -> 'data' -> definition.field) = 'string'
+) ref
+)
+SELECT DISTINCT ltrim(btrim(ref), '+0')::text AS target FROM targets
+WHERE kind=sqlc.arg(kind)::text AND btrim(ref) ~ '^\+?[0-9]+$';

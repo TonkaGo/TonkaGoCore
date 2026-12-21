@@ -92,4 +92,17 @@ func TestAssetGridUsage(t *testing.T) {
 	if bySize.Total != 3 || len(bySize.Items) != 2 || bySize.Items[0].ID != smallID {
 		t.Fatalf("size asc page = total %d %+v", bySize.Total, bySize.Items)
 	}
+
+	deps := NewDependenciesService(store.NewDependencies(db.Queries(), nil, nil, nil))
+	deps.SetTreeServices(nil, assets)
+	exec(`INSERT INTO relations(source_type,source_id,field_name,target_type,target_id) VALUES('document',10,'hero','asset',$1)`, bigID)
+	for dir, id := range map[string]int64{"asc": smallID, "desc": bigID} {
+		got, e := assets.Grid(db.Ctx, admin, "", "", "linked", dir, 1, 1)
+		if e != nil || len(got.Items) != 1 || got.Items[0].ID != id || got.Items[0].Usage.Linked == nil || *got.Items[0].Usage.Linked != (id == bigID) {
+			t.Fatalf("linked %s: %+v %v", dir, got, e)
+		}
+	}
+	if ids, e := deps.gridTargets(db.Ctx, core.UserAccess{}, "asset"); ids != nil || e != nil {
+		t.Fatal("restricted grid exposed references")
+	}
 }

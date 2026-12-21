@@ -105,6 +105,11 @@ func computeAssetUsage(stats []core.AssetStat, thumbs map[int64]int64, visible f
 // assetUsageValue is the sort value of a grid column key.
 func assetUsageValue(usage core.AssetUsage, column string) int64 {
 	switch column {
+	case "linked":
+		if usage.Linked != nil && *usage.Linked {
+			return 1
+		}
+		return 0
 	case "versions":
 		return int64(usage.VersionCount)
 	case "storage":
@@ -115,12 +120,15 @@ func assetUsageValue(usage core.AssetUsage, column string) int64 {
 
 // isAssetUsageSort reports sort columns that are computed, not stored.
 func isAssetUsageSort(column string) bool {
-	return column == "size" || column == "versions" || column == "storage"
+	return column == "linked" || column == "size" || column == "versions" || column == "storage"
 }
 
 // sortAssetsByUsage orders items by a usage column (ties by path).
 func sortAssetsByUsage(items []core.Asset, usage map[int64]core.AssetUsage, column, direction string) {
 	sort.SliceStable(items, func(i, j int) bool {
+		if column == "linked" && (items[i].Type == core.AssetTypeFolder) != (items[j].Type == core.AssetTypeFolder) {
+			return items[j].Type == core.AssetTypeFolder
+		}
 		a, b := assetUsageValue(usage[items[i].ID], column), assetUsageValue(usage[items[j].ID], column)
 		if a == b {
 			return items[i].Path < items[j].Path

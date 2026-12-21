@@ -341,6 +341,23 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	api.Get("/fieldtypes", apiFieldTypes(state))
 	api.Get("/languages", apiListLanguages(state))
 	api.Get("/settings", apiSettingsCatalog(state))
+	api.Get("/settings/storage", func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			respondError(w, r, core.ErrForbidden)
+			return
+		}
+		report, err := state.StorageReport(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, report)
+	})
 	api.Put("/settings/{key}", apiWithCSRF(state, apiUpdateSetting(state)))
 	api.Get("/translations", apiListTranslations(state))
 	api.Get("/translations/export", apiExportTranslations(state))

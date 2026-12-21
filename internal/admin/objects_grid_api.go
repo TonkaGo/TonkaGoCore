@@ -66,14 +66,15 @@ func apiObjectGrid(state *service.AppState) http.HandlerFunc {
 		rows := make([]map[string]any, 0, len(page.Items))
 		for _, item := range page.Items {
 			rows = append(rows, map[string]any{
-				"id":         item.ID,
-				"key":        item.Key,
-				"path":       item.Path,
-				"class":      item.ClassKey,
-				"published":  item.Published,
-				"data":       item.Data,
-				"created_at": item.CreatedAt,
-				"updated_at": item.UpdatedAt,
+				"id":          item.ID,
+				"key":         item.Key,
+				"path":        item.Path,
+				"class":       item.ClassKey,
+				"grid_linked": item.Linked,
+				"published":   item.Published,
+				"data":        item.Data,
+				"created_at":  item.CreatedAt,
+				"updated_at":  item.UpdatedAt,
 			})
 		}
 		writeJSON(w, http.StatusOK, map[string]any{

@@ -1997,3 +1997,18 @@ studio;documents.cache_brick;Un bloque ejecuta código dinámico.
 studio;documents.cache_disabled;Caché desactivada o almacenamiento no disponible.
 studio;documents.cache_skipped;No se pudo guardar la página. Comprueba las rutas y el almacenamiento.
 studio;documents.cache_route;Una ruta o redirección gestiona esta dirección.
+studio;grid.linked;Vinculado
+studio;grid.linked_yes;Sí
+studio;grid.linked_no;No
+studio;grid.linked_hint;Enlaces directos de todos los sitios. Revisa las plantillas y los usos externos antes de eliminar.
+studio;storage.title;Almacenamiento
+studio;storage.cleanup;Limpiar archivos temporales cada hora
+studio;storage.hint;Las cargas y archivos de trabajo caducan tras 24 horas de inactividad, los ZIP tras 30 minutos. Las vistas previas solo se revisan.
+studio;storage.measure;Medir almacenamiento
+studio;storage.files;Archivos y versiones
+studio;storage.images;Vistas previas de imágenes
+studio;storage.video;Vistas previas de vídeo
+studio;storage.uploads;Cargas activas e interrumpidas
+studio;storage.temporary;Archivos temporales y ZIP
+studio;storage.expired;De ellos caducados
+studio;storage.review;De ellas vistas previas por revisar

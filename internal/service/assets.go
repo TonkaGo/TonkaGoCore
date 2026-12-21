@@ -76,17 +76,18 @@ type AssetVersionsStore interface {
 // new versions, restore from the recycle bin and deletion with usage
 // check.
 type AssetService struct {
-	assets     AssetTreeStore
-	versions   AssetVersionsStore
-	binary     AssetBinaryStore
-	emit       func(events.Event)
-	extras     extrasCleaner
-	workflows  extrasCleaner
-	recycle    recycleBinWriter
-	hooks      hookRunner
-	renditions renditionCleaner
-	notifier   assetNotifier
-	userLookup assetUserLookup
+	dependencies *DependenciesService
+	assets       AssetTreeStore
+	versions     AssetVersionsStore
+	binary       AssetBinaryStore
+	emit         func(events.Event)
+	extras       extrasCleaner
+	workflows    extrasCleaner
+	recycle      recycleBinWriter
+	hooks        hookRunner
+	renditions   renditionCleaner
+	notifier     assetNotifier
+	userLookup   assetUserLookup
 }
 
 // renditionCleaner drops the derived renditions (poster frames and
@@ -486,6 +487,21 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, t
 		usage = computeAssetUsage(stats, s.thumbnailSizes(ctx), func(p string) bool {
 			return access.Allows(core.ElementAsset, p, core.RightView)
 		})
+	}
+	if usage != nil {
+		targets, err := s.dependencies.gridTargets(ctx, access, core.ElementKindAsset)
+		if err != nil {
+			return AssetGrid{}, err
+		}
+		if targets != nil {
+			for id, u := range usage {
+				u.Linked = new(targets[id])
+				usage[id] = u
+			}
+			if sortColumn == "linked" {
+				column = "linked"
+			}
+		}
 	}
 	usageSort := usage != nil && isAssetUsageSort(column)
 	sqlColumn := column
