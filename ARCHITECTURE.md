@@ -40,13 +40,13 @@ TonkaGo Core and Studio build the extension machinery (registries, descriptors, 
 | Life cycle hooks | `internal/hooks` Registry; `WithHook(...)` and/or `HookProvider`; Events `Kind×Action` (create/save/publish/unpublish/delete/move/rename) |
 | Object field types | Public `tonkago.RegisterFieldType` API; descriptor `{name, label, group, editor_kind, requires_options}` over `/admin/api/v1/fieldtypes` |
 | Editables/Bricks | Folder bricks declarative (`brick.json`); manifest fields `css`/`scripts` for site assets; Editables registry (descriptive) |
-| Studio | Descriptor-driven widgets according to `editor_kind`; iframe pages for bundle UIs; iframle bridge (`postMessage`-SDK) only when D2 is not enough |
+| Studio | Descriptor-driven widgets, iframe pages with the `postMessage` bridge and trusted native modules using the Studio SDK |
 
 **Hook semantics:** `Before*` hooks run synchronously in registry sequence; the first error stops the mutation (`func(ctx, Event) error` — no exception cancel as in Editor). `After*` hooks are best-effort; errors are logged and do not affect the completed mutation. The order is deterministic (registration order, duplicate names rejected). The Studio SSE hub (`internal/events`) remains separated. Version recovery counts as `save`, Trash restore as `create`; System actions carry `UserID 0`.
 
 ** Security status of bundle admin routes:** Session check (`GetInt64` user ID), CSRF obligation for all non-reading methods (`X-CSRF-Token`) and Manifest-`Permissions` (global role rights) before each trader call.
 
-** Deliberately deferred:** native Studio modules (SPA-side plugin loading à la editor registry) — only when the iframe bridge plus descriptors no longer meet a real need. Criterion for recording: recurring bundles that need element selector, Nav entries and widgets natively in the studio, without iframe acceptance.
+**Native Studio modules (D4).** Trusted bundles may register native tabs, actions and widgets through the existing Studio SDK when descriptors or iframe pages cannot provide the integration. The host supplies React and an independently versioned `sdk.ui` component catalog. Studio owns the components. Bundles own their views, translations and server logic. Existing SDK v1 modules and iframe pages remain supported. A native module executes in the Studio origin. Treat it as trusted application code and enforce permissions, workspace boundaries and site scope on the server.
 
 The Go package `plugin` remains excluded (only Linux/macOS, exactly the same toolchain, not compatible with static binary).
 
