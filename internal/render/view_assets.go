@@ -220,7 +220,7 @@ func (v *DocumentView) imageHTML(assetID, thumbnail, altOverride, altFallback, u
 		image = image.withQuery(urlQuery)
 	}
 	imageOptions := []Options{{"imgAttributes": map[string]any{
-		"alt": alt, "title": assetTitle, "style": "max-width:100%",
+		"alt": alt, "title": assetTitle, "style": "max-width:100%", "loading": "lazy",
 	}}}
 	imageOptions = append(imageOptions, options...)
 	markup, err := image.HTML(imageOptions...)

@@ -88,9 +88,26 @@ Under **Administration → Media** you create named sizes, for example `card` an
 {{ .Doc.Editable.Image "hero" (dict "thumbnail" "content") }}
 ```
 
-The output is a complete image for normal and high-density displays, with
-variants per screen size as `<picture>`. When the configuration changes, the
-images are calculated again.
+The image helpers emit native lazy loading by default. For a prominent
+image visible immediately on page load, request eager loading explicitly.
+
+```html
+{{ .Doc.Editable.Image "hero" (dict "thumbnail" "content" "imgAttributes" (dict "loading" "eager" "fetchpriority" "high")) }}
+{{ .Doc.Asset.Image 42 "card" (dict "loading" "eager") }}
+```
+
+Responsive configurations emit `<picture>` sources for their media queries.
+At standard density the frontend offers 1× and 2× URLs when the pixel
+limit allows it. An explicit non-standard multiplier uses the configured
+size directly so automatic density selection cannot replace it. A direct
+request with `density=1` or `density=2` still selects that density.
+
+Studio uses shared output options such as format, quality and resolution
+for the configuration. Variants can define their own processing steps.
+The rendering API also honors stored per-variant overrides. Studio
+normalizes legacy output overrides to the shared settings when saving.
+An empty transformation list in pipeline-only mode preserves the source
+dimensions before applying the resolution factor.
 
 | Setting | Values |
 |---|---|
@@ -107,6 +124,32 @@ Only the address instead of the whole image, for example for a background:
 {{ $t := .Doc.Asset.Thumbnail 42 "card" }}
 <div style="background-image: url('{{ $t.URL }}')"></div>
 ```
+
+### Updating and checking thumbnails
+
+After a configuration change, Studio schedules background generation
+of the base image and responsive variants. The next public request can
+also generate a missing rendition immediately. The storage key covers
+the source checksum, focus and crop metadata, region, size, format,
+quality, transformations and output flags. A changed or removed preset
+clears its own directory. Replacing the source or changing the focus or
+crop clears all its derived sizes. The older single-hash marker triggers
+one full refresh per asset when the background job next runs.
+
+The Studio and public image thumbnail endpoints send an `ETag` and
+`Cache-Control: private, no-cache, must-revalidate`. An unchanged request
+with `If-None-Match` can receive `304` with no body after access checks.
+A changed rendition returns new bytes and a new tag. A public file that
+loses its last valid public reference cannot be retrieved using the old tag.
+Old browser entries from before this update can remain fresh for their
+previous one-hour lifetime. Reload without cache to check immediately.
+
+Thumbnail configuration changes also invalidate shared and static page
+HTML through the [page cache](performance.md#html-cache-dependencies).
+The next eligible page request rebuilds the markup. Shared settings can
+affect more than one site. Browser HTML caching can still last 60 seconds.
+Use Studio's asset thumbnail clearing action to discard generated images
+for one asset. Keep the original file in place.
 
 ## Videos
 

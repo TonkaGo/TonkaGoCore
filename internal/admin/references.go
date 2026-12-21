@@ -43,6 +43,9 @@ func runThumbnailJob(ctx context.Context, state *service.AppState, assetIDs []in
 		return
 	}
 	for _, id := range assetIDs {
+		if jobCtx.Err() != nil {
+			return
+		}
 		if err := state.Assets.PregenerateAssetThumbnails(jobCtx, id, configs); err != nil {
 			slog.ErrorContext(jobCtx, "pregenerate thumbnails failed", "asset_id", id, "error", err)
 		}

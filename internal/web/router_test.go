@@ -161,6 +161,56 @@ func TestPublicThumbnailResponsiveVariantAndDownloadHeader(t *testing.T) {
 	if recorder.Code != http.StatusNotFound {
 		t.Fatalf("invalid density: status=%d", recorder.Code)
 	}
+	get := func(tag string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if tag != "" {
+			req.Header.Set("If-None-Match", tag)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	first := get("")
+	tag := first.Header().Get("ETag")
+	if tag == "" || first.Header().Get("Cache-Control") != "private, no-cache, must-revalidate" {
+		t.Fatal(first.Header())
+	}
+	if same := get(tag); same.Code != 304 || same.Body.Len() != 0 {
+		t.Fatalf("unchanged image: %d", same.Code)
+	}
+	saved, err := thumbnails.GetByName(db.Ctx, "responsive")
+	if err != nil || saved == nil {
+		t.Fatal(err)
+	}
+	if service.AutomaticThumbnailDensity(*saved, 0, asset) {
+		t.Fatal("automatic density overrides explicit multiplier")
+	}
+	snapshot := store.PageSnapshot(db.Ctx, db.Pool)
+	saved.Responsive[0].Width = 4
+	saved.Responsive[0].Height = 2
+	saved.Responsive[0].Options.HighResolution = 1.5
+	if _, err = thumbnails.Update(db.Ctx, core.UserAccess{IsAdmin: true}, *saved); err != nil {
+		t.Fatal(err)
+	}
+	if store.PageCurrent(db.Ctx, db.Pool, snapshot, []string{"shared"}) {
+		t.Fatal("thumbnail edit must invalidate cached HTML")
+	}
+	changed := get(tag)
+	size, _, err := image.DecodeConfig(bytes.NewReader(changed.Body.Bytes()))
+	next := changed.Header().Get("ETag")
+	if err != nil || changed.Code != 200 || next == tag || next == "" || size.Width != 6 || size.Height != 3 {
+		t.Fatal(changed.Code, size, err, next)
+	}
+	if get(next).Code != 304 {
+		t.Fatal("updated image not reused")
+	}
+	if _, err = documents.Unpublish(db.Ctx, core.UserAccess{IsAdmin: true}, user.ID, page.ID); err != nil {
+		t.Fatal(err)
+	}
+	if blocked := get(next); blocked.Code != 404 || blocked.Header().Get("ETag") != "" {
+		t.Fatal("unpublished thumbnail was reused", blocked.Code)
+	}
+
 }
 
 func TestHealthzReturnsOK(t *testing.T) {

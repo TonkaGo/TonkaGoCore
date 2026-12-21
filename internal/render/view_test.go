@@ -534,7 +534,14 @@ func TestImageRendersResponsivePictureSources(t *testing.T) {
 				SrcSet: "/thumb/small/7?density=1 1x, /thumb/small/7?density=2 2x"}},
 		}, nil
 	})
+	eager, err := view.image("hero", Options{"thumbnail": "large", "imgAttributes": map[string]any{"loading": "eager"}})
+	if err != nil || !strings.Contains(string(eager), `loading="eager"`) {
+		t.Fatal(err, eager)
+	}
 	image, err := view.image("hero", Options{"thumbnail": "large"})
+	if err == nil && !strings.Contains(string(image), `loading="lazy"`) {
+		t.Fatal("missing native lazy loading", image)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

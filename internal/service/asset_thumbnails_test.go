@@ -6,11 +6,15 @@ package service_test
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/png"
 	"io"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -49,6 +53,19 @@ func TestThumbnailDensitySafe(t *testing.T) {
 	if !service.ThumbnailDensitySafe(config, -1, asset, 2) {
 		t.Fatal("fixed resize should restore a known bound")
 	}
+}
+
+type thumbnailReadCounter struct {
+	*storage.Local
+	original string
+	reads    atomic.Int32
+}
+
+func (c *thumbnailReadCounter) Open(ctx context.Context, key string) (io.ReadCloser, error) {
+	if key == c.original {
+		c.reads.Add(1)
+	}
+	return c.Local.Open(ctx, key)
 }
 
 func TestThumbnailCacheIsReadable(t *testing.T) {
@@ -106,6 +123,33 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 				},
 			},
 		},
+	}
+
+	counter := &thumbnailReadCounter{Local: binaryStore, original: uploaded.StorageKey}
+	concurrent := service.NewAssetService(store.NewAssets(db.Pool, db.Queries()), store.NewAssets(db.Pool, db.Queries()), counter)
+	preset := config
+	preset.Name = "parallel"
+	var group sync.WaitGroup
+	start := make(chan struct{})
+	for range 12 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			<-start
+			_, _, reader, err := concurrent.Thumbnail(db.Ctx, adminAccess(), uploaded.ID, preset)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if _, err = readAll(reader); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	close(start)
+	group.Wait()
+	if count := counter.reads.Load(); count != 1 {
+		t.Fatalf("expected one source decode for 12 concurrent requests, got %d", count)
 	}
 
 	// First call renders and caches; the bug used to 404 right here
@@ -169,8 +213,33 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 		t.Fatalf("invalid variant error = %v", err)
 	}
 
+	other := config
+	other.Name = "unchanged"
+	if err := assets.PregenerateAssetThumbnails(db.Ctx, uploaded.ID, []core.ThumbnailConfig{config, other}); err != nil {
+		t.Fatal(err)
+	}
+	// An extra crop under the unrelated config must survive.
+	sentinel := "thumbs/" + strconv.FormatInt(uploaded.ID, 10) + "/unchanged/crop.png"
+	if err := binaryStore.SaveKey(db.Ctx, sentinel, bytes.NewReader(content)); err != nil {
+		t.Fatal(err)
+	}
 	config.Width = 2
 	config.Transformations = nil
+	if err := assets.PregenerateAssetThumbnails(db.Ctx, uploaded.ID, []core.ThumbnailConfig{other, config}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := binaryStore.Exists(db.Ctx, sentinel); err != nil || !ok {
+		t.Fatal("unrelated rendition removed", err)
+	}
+	if ok, err := binaryStore.Exists(db.Ctx, key); err != nil || ok {
+		t.Fatal("old thumbnail not removed", err)
+	}
+	if err := assets.PregenerateAssetThumbnails(db.Ctx, uploaded.ID, []core.ThumbnailConfig{config}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := binaryStore.Exists(db.Ctx, sentinel); err != nil || ok {
+		t.Fatal("removed config still cached", err)
+	}
 	changedKey, _, changedReader, err := assets.Thumbnail(db.Ctx, adminAccess(), uploaded.ID, config)
 	if err != nil {
 		t.Fatalf("changed thumbnail: %v", err)

@@ -1383,14 +1383,14 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 			return service.AddQuery(url, "density=1") + " 1x, " + service.AddQuery(url, "density=2") + " 2x"
 		}
 		result := render.AssetSources{}
-		if service.ThumbnailDensitySafe(*config, -1, *asset, 2) {
+		if service.AutomaticThumbnailDensity(*config, -1, *asset) {
 			result.SrcSet = densitySet(baseURL)
 		}
 		sources := make([]editabletypes.AssetSource, 0, len(config.Responsive))
 		for index, variant := range config.Responsive {
 			variantURL := service.AddQuery(baseURL, "variant="+strconv.Itoa(index))
 			srcset := ""
-			if service.ThumbnailDensitySafe(*config, index, *asset, 2) {
+			if service.AutomaticThumbnailDensity(*config, index, *asset) {
 				srcset = densitySet(variantURL)
 			}
 			sources = append(sources, editabletypes.AssetSource{
@@ -1721,7 +1721,7 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 	}
 	// Public thumbnails only render images of image type; the full
 	// content stays behind the session.
-	mimeType, reader, renderErr := s.State.Assets.ThumbnailPublicRegion(r.Context(), assetID, *config, variantIndex, density, region, service.AssetLinkSigned(s.State.Config.SessionSecret, service.AssetLinkThumbnail(configName), assetID, r.URL.Query()))
+	key, mimeType, reader, renderErr := s.State.Assets.ThumbnailPublicRendition(r.Context(), assetID, *config, variantIndex, density, region, service.AssetLinkSigned(s.State.Config.SessionSecret, service.AssetLinkThumbnail(configName), assetID, r.URL.Query()))
 	if renderErr != nil {
 		slog.WarnContext(r.Context(), "public thumbnail not served", "asset_id", assetID, "config", configName, "variant", variantIndex, "error", renderErr)
 		http.NotFound(w, r)
@@ -1730,7 +1730,6 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = reader.Close() }()
 	w.Header().Set("Content-Type", mimeType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
 	downloadable := config.Downloadable
 	if variantIndex >= 0 && variantIndex < len(config.Responsive) {
 		if override := config.Responsive[variantIndex].Options; override != nil && override.Downloadable != nil {
@@ -1746,6 +1745,9 @@ func (s *SiteRenderer) thumbnail(w http.ResponseWriter, r *http.Request) {
 			extension = ".img"
 		}
 		w.Header().Set("Content-Disposition", `attachment; filename="thumbnail`+extension+`"`)
+	}
+	if httpsec.ThumbnailNotModified(w, r, key) {
+		return
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, reader)

@@ -41,7 +41,7 @@ func (s *AssetService) ThumbnailVariant(ctx context.Context, access core.UserAcc
 // width/height/mode/format/quality from the request, rendered
 // through the same pipeline (and cache) as named thumbnails. The
 // synthesized config carries no transformations, so the legacy
-// size/mode path applies; results are cached per asset+parameters.
+// size/mode path applies. Custom download outputs are not persisted.
 func (s *AssetService) DownloadVariant(ctx context.Context, access core.UserAccess, id int64, width, height int, mode, format string, quality int) (string, string, io.ReadCloser, error) {
 	if width < 1 || width > 8192 || height < 1 || height > 8192 {
 		return "", "", nil, fmt.Errorf("%w: invalid download size", core.ErrInvalid)
@@ -193,7 +193,14 @@ func readImageSource(reader io.Reader, storedSize int64) ([]byte, error) {
 	if storedSize > maxImageSourceBytes {
 		return nil, fmt.Errorf("%w: Bilddatei ist zu groß für die Verarbeitung", core.ErrInvalid)
 	}
-	source, err := io.ReadAll(io.LimitReader(reader, maxImageSourceBytes+1))
+	var buffer bytes.Buffer
+	// Reserve space for the known file size plus ReadFrom's final EOF probe.
+	// Keep the hard read limit even if the stored size is inaccurate.
+	if storedSize > 0 {
+		buffer.Grow(int(storedSize) + bytes.MinRead)
+	}
+	_, err := buffer.ReadFrom(io.LimitReader(reader, maxImageSourceBytes+1))
+	source := buffer.Bytes()
 	if err != nil {
 		return nil, err
 	}
@@ -206,6 +213,15 @@ func readImageSource(reader io.Reader, storedSize int64) ([]byte, error) {
 // thumbnailGate bounds concurrent heavy image processing.
 var thumbnailGate = make(chan struct{}, 4)
 
+// Keep identical misses on one lane without retaining a lock per asset.
+var thumbnailLanes = func() [128]chan struct{} {
+	var lanes [128]chan struct{}
+	for i := range lanes {
+		lanes[i] = make(chan struct{}, 1)
+	}
+	return lanes
+}()
+
 func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, variantIndex int, density float64) (string, string, io.ReadCloser, error) {
 	return s.thumbnailRendition(ctx, access, id, config, variantIndex, density, nil)
 }
@@ -214,6 +230,17 @@ func (s *AssetService) thumbnailVariant(ctx context.Context, access core.UserAcc
 // region pre-crops the source for an image editable crop and becomes
 // part of the cache key.
 func (s *AssetService) thumbnailRendition(ctx context.Context, access core.UserAccess, id int64, config core.ThumbnailConfig, variantIndex int, density float64, region *imaging.Region) (string, string, io.ReadCloser, error) {
+	asset, err := s.Get(ctx, access, id)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if asset == nil {
+		return "", "", nil, core.ErrNotFound
+	}
+	return s.renderThumbnail(ctx, asset, config, variantIndex, density, region)
+}
+
+func (s *AssetService) renderThumbnail(ctx context.Context, asset *core.Asset, config core.ThumbnailConfig, variantIndex int, density float64, region *imaging.Region) (string, string, io.ReadCloser, error) {
 	config, err := thumbnailVariantConfig(config, variantIndex)
 	if err != nil {
 		return "", "", nil, err
@@ -223,13 +250,6 @@ func (s *AssetService) thumbnailRendition(ctx context.Context, access core.UserA
 			return "", "", nil, fmt.Errorf("%w: invalid thumbnail density", core.ErrInvalid)
 		}
 		config.HighResolution = density
-	}
-	asset, err := s.Get(ctx, access, id)
-	if err != nil {
-		return "", "", nil, err
-	}
-	if asset == nil {
-		return "", "", nil, core.ErrNotFound
 	}
 	if asset.Type != core.AssetTypeImage {
 		return "", "", nil, fmt.Errorf("%w: nur Bilder haben Thumbnails", core.ErrConflict)
@@ -263,6 +283,9 @@ func (s *AssetService) thumbnailRendition(ctx context.Context, access core.UserA
 	}
 	if config.ForceICC && config.PreserveColor {
 		return "", "", nil, fmt.Errorf("%w: ICC conversion and copying the source profile cannot be combined", core.ErrInvalid)
+	}
+	if config.HighResolution == 0 {
+		config.HighResolution = 1
 	}
 	configJSON, err := json.Marshal(struct {
 		Transformations   []core.ThumbnailTransform         `json:"transformations"`
@@ -299,7 +322,18 @@ func (s *AssetService) thumbnailRendition(ctx context.Context, access core.UserA
 
 	// Bound concurrent decodes: requests queue on the gate and re-check
 	// the cache, so a thundering herd of cache misses generates once.
-	thumbnailGate <- struct{}{}
+	lane := thumbnailLanes[(uint64(asset.ID)^uint64(fingerprint[0]))%uint64(len(thumbnailLanes))]
+	select {
+	case lane <- struct{}{}:
+	case <-ctx.Done():
+		return "", "", nil, ctx.Err()
+	}
+	defer func() { <-lane }()
+	select {
+	case thumbnailGate <- struct{}{}:
+	case <-ctx.Done():
+		return "", "", nil, ctx.Err()
+	}
 	defer func() { <-thumbnailGate }()
 	if reader, err := s.binary.Open(ctx, cacheKey); err == nil {
 		return cacheKey, thumbnailMime(format), reader, nil
@@ -325,9 +359,6 @@ func (s *AssetService) thumbnailRendition(ctx context.Context, access core.UserA
 		}
 	}
 	highResolution := config.HighResolution
-	if highResolution == 0 {
-		highResolution = 1
-	}
 	out, err := imaging.ProcessContext(ctx, source, imaging.Operation{
 		// High resolution multiplies the target size (retina 2x …).
 		Width:             int(float64(config.Width) * highResolution),
@@ -364,11 +395,7 @@ func (s *AssetService) thumbnailRendition(ctx context.Context, access core.UserA
 	if err := s.binary.SaveKey(ctx, cacheKey, bytes.NewReader(out)); err != nil {
 		return "", "", nil, err
 	}
-	outReader, err := s.binary.Open(ctx, cacheKey)
-	if err != nil {
-		return "", "", nil, err
-	}
-	return cacheKey, thumbnailMime(format), outReader, nil
+	return cacheKey, thumbnailMime(format), io.NopCloser(bytes.NewReader(out)), nil
 }
 
 func cropboxFromMetadata(metadata json.RawMessage) (core.ImageEditOperation, error) {
@@ -532,25 +559,27 @@ func (s *AssetService) ThumbnailPublicDensityVariant(ctx context.Context, id int
 // editable crop (verified, signed region from the rendition URL); signed
 // marks a request with a valid signed link (AssetLinkSigned).
 func (s *AssetService) ThumbnailPublicRegion(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int, density float64, region *imaging.Region, signed bool) (string, io.ReadCloser, error) {
+	_, mime, reader, err := s.ThumbnailPublicRendition(ctx, id, config, variantIndex, density, region, signed)
+	return mime, reader, err
+}
+
+// ThumbnailPublicRendition returns the authorized rendition with its storage key.
+func (s *AssetService) ThumbnailPublicRendition(ctx context.Context, id int64, config core.ThumbnailConfig, variantIndex int, density float64, region *imaging.Region, signed bool) (string, string, io.ReadCloser, error) {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	if asset == nil || asset.Type != core.AssetTypeImage {
-		return "", nil, core.ErrNotFound
+		return "", "", nil, core.ErrNotFound
 	}
 	public, err := s.publiclyDeliverable(ctx, id, signed)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	if !public {
-		return "", nil, core.ErrNotFound
+		return "", "", nil, core.ErrNotFound
 	}
-	_, mimeType, reader, err := s.thumbnailRendition(ctx, core.UserAccess{IsAdmin: true}, id, config, variantIndex, density, region)
-	if err != nil {
-		return "", nil, err
-	}
-	return mimeType, reader, nil
+	return s.renderThumbnail(ctx, asset, config, variantIndex, density, region)
 }
 
 // focusFromMetadata reads the focus point (percent) from the
@@ -608,4 +637,14 @@ func thumbnailMetadataState(metadata json.RawMessage) string {
 		return ""
 	}
 	return string(encoded)
+}
+
+// AutomaticThumbnailDensity advertises 1x/2x only for standard-density
+// output. An explicit multiplier on a responsive variant wins over its base.
+func AutomaticThumbnailDensity(config core.ThumbnailConfig, index int, asset core.Asset) bool {
+	effective, err := thumbnailVariantConfig(config, index)
+	if err != nil || effective.HighResolution != 0 && effective.HighResolution != 1 {
+		return false
+	}
+	return ThumbnailDensitySafe(effective, -1, asset, 2)
 }

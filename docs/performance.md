@@ -120,3 +120,25 @@ These measurements exclude browser and network time. They vary with the
 machine, data, permissions and database cache. `TestStudioGridWorkspaceBoundaries`
 checks overrides and combined roles. `TestInheritedStudioGridUsesWorkingValuesAndAncestorRights`
 covers inherited data.
+
+## Image processing and upload memory
+
+Named thumbnails use the existing storage cache. Concurrent requests for
+the same missing rendition wait for the first render within one process.
+The service uses 128 bounded synchronization slots and a separate limit of
+four simultaneous image processing operations. Unrelated keys can share
+a slot. Separate server instances can still render the same miss.
+`TestThumbnailCacheIsReadable` checks that twelve concurrent requests
+read the original once. `TestPublicThumbnailResponsiveVariantAndDownloadHeader`
+checks changed dimensions, conditional requests, HTML invalidation and
+removal of public access. See [thumbnail settings](assets.md#thumbnails).
+
+The upload inspector buffers up to 32 KiB initially and extends to the same
+1 MiB inspection window for larger inputs. SVG sanitization keeps its
+separate 64 MiB guard. Processing an original image reserves its recorded
+size and still enforces the 256 MiB read limit.
+
+Run `go test ./internal/service -run TestUploadStreamBoundaries -bench BenchmarkUploadHead -benchtime=20x -benchmem`.
+For an 8 MiB binary input the local comparison measured 3,293,115 B/op
+before and 1,114,317 B/op after the change. The metric counts allocated
+bytes during inspection only. It excludes storage, network and decoding.

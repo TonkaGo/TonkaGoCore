@@ -56,6 +56,16 @@ func TestAPIClearAssetThumbnails(t *testing.T) {
 	folderID := int(apiMap(t, folder)["id"].(float64))
 
 	imageID := mustUpload(t, handler, cookies, token, "pic.png", "image/png", png1x1Bytes(t), folderID)
+	preview := func(tag string) *httptest.ResponseRecorder {
+		request := httptestRequest(t, http.MethodGet, "/admin/api/v1/assets/"+itoa(imageID)+"/thumb/thumb", cookies, "", "", "")
+		request.Header.Set("If-None-Match", tag)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, request)
+		return rec
+	}
+	if tag := preview("").Header().Get("ETag"); tag == "" || preview(tag).Code != 304 {
+		t.Fatal("studio thumbnail revalidation failed")
+	}
 	getThumb := func() int {
 		request := httptestRequest(t, http.MethodGet, "/admin/api/v1/assets/"+itoa(imageID)+"/thumb/thumb", cookies, "", "", "")
 		recorder := httptest.NewRecorder()

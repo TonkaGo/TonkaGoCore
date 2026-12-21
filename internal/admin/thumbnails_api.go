@@ -12,11 +12,12 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/httpsec"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
 // apiAssetThumb renders a thumbnail by config name; cached in the
-// storage, ETag from the asset checksum.
+// storage, ETag from the full rendition key.
 func apiAssetThumb(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
@@ -41,7 +42,7 @@ func apiAssetThumb(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		_, mimeType, reader, err := state.Assets.ThumbnailRegion(r.Context(), access, id, *config, region)
+		key, mimeType, reader, err := state.Assets.ThumbnailRegion(r.Context(), access, id, *config, region)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -49,6 +50,9 @@ func apiAssetThumb(state *service.AppState) http.HandlerFunc {
 		defer func() { _ = reader.Close() }()
 		w.Header().Set("Content-Type", mimeType)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if httpsec.ThumbnailNotModified(w, r, key) {
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = copyReader(w, reader)
 	}

@@ -585,7 +585,18 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 // guard. head carries the bytes the checks ran on (image
 // dimensions for raster images).
 func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head []byte, mimeType string, svgWidth, svgHeight *int32, err error) {
-	headBuf, err := io.ReadAll(io.LimitReader(content, 1<<20))
+	// Keep the same 1 MiB inspection window without repeatedly copying
+	// a growing slice. Small files do not need the full allocation.
+	const initial = 32 << 10
+	const maximum = 1 << 20
+	var prefix bytes.Buffer
+	prefix.Grow(initial + bytes.MinRead)
+	_, err = prefix.ReadFrom(io.LimitReader(content, initial))
+	if err == nil && prefix.Len() == initial {
+		prefix.Grow(maximum - initial + bytes.MinRead)
+		_, err = prefix.ReadFrom(io.LimitReader(content, maximum-initial))
+	}
+	headBuf := prefix.Bytes()
 	if err != nil {
 		return nil, nil, "", nil, nil, fmt.Errorf("read upload: %w", err)
 	}
@@ -627,13 +638,15 @@ func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head 
 // XML document (XML prolog, <svg root, or an XML MIME type whose head
 // contains an <svg element).
 func isSVGContent(head []byte, mimeType string) bool {
-	lower := strings.ToLower(string(head))
-	trimmed := strings.TrimSpace(strings.TrimPrefix(lower, "\xef\xbb\xbf"))
-	if strings.HasPrefix(trimmed, "<?xml") || strings.HasPrefix(trimmed, "<svg") {
+	// Only XML needs the full case-insensitive scan. Binary image uploads
+	// can check the opening tag without allocating a lowercase copy of the head.
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(head, []byte{0xef, 0xbb, 0xbf}))
+	opening := strings.ToLower(string(trimmed[:min(len(trimmed), 16)]))
+	if strings.HasPrefix(opening, "<?xml") || strings.HasPrefix(opening, "<svg") {
 		return true
 	}
 	if mimeType == "text/xml" || mimeType == "image/svg+xml" {
-		return strings.Contains(lower, "<svg")
+		return strings.Contains(strings.ToLower(string(head)), "<svg")
 	}
 	return false
 }
