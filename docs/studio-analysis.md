@@ -115,7 +115,7 @@ This comparison records the December 2026 design review. See the [Studio guide](
 5. Document versions: Backend-Endpoint `GET /documents/{id}/versions` (+Restore) + Version Subnav in the DocumentTab.
 
 **Round 2 — Grid 2.0, Search, AutoSave:**
-1. Grid 2.0 for AssetGrid/ObjectGrid: column selection (persistent in localStorage), field filter, batch delete, CSV export; backend: `/assets/grid` + `/objects/grid` with `columns`/`filters`-body.
+1. Asset and object grids support per-user column selection, filtering and batch deletion. CSV actions are visible for objects and hidden for assets. Assets use file uploads and downloads.
 2. Global search modal (quick search via `/search` + `/search/index`, hits → open tab).
 3. Document-AutoSave (Debounce 800 ms, draft flush before publish), unpublish action for pages.
 4. Element selector modal (pages/assets/objects) for relation/brick fields.
