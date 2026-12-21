@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"html/template"
 	"strings"
 	"testing"
@@ -126,5 +127,36 @@ func TestNormalizeSiteDomainsAllowsPorts(t *testing.T) {
 	}
 	if _, err := normalizeSiteDomains([]string{"a.ch:80", "a.ch"}); err == nil {
 		t.Error("the same host with two ports was accepted")
+	}
+}
+
+func TestMailLogCredentialsAndTransport(t *testing.T) {
+	params, html := mailLogContent(mail.Message{HTMLBody: "https://admin:PRIVATE@host/?token=ABCDEFZ&amp;api-key=A%2FB"}, mailLogDetails{params: map[string]any{
+		"authorization": "ABCDEF", "Cookie": "PRIVATE", "session_id": "PRIVATE", "private_key": "PRIVATE",
+	}})
+	for _, value := range []string{"PRIVATE", "ABCDEF", "A%2FB", mailLogMask + "Z"} {
+		if strings.Contains(string(params)+html, value) {
+			t.Fatalf("credential fragment in %s %s", params, html)
+		}
+	}
+	logs := &recordingMailLog{}
+	cause := errors.New("PRIVATE smtp detail")
+	svc := NewMailService(Config{}, &recordingSender{err: cause}, logs, nil, nil)
+	entry, err := svc.deliver(t.Context(), nil, nil, mail.Message{}, true, mailLogDetails{})
+	if !errors.Is(err, cause) || entry.Status != "error" || entry.Error != "Delivery failed." {
+		t.Fatalf("unexpected delivery outcome %v %v", entry, err)
+	}
+}
+
+func TestMailLogRejectsSiteOnlySettingsGrant(t *testing.T) {
+	access := core.UserAccess{GlobalPermissions: map[string]bool{PermissionSettingsManage: true}, Sites: &core.SitePolicy{
+		Roles: map[int64]map[int64]bool{7: {1: true}}, Permissions: map[string][]int64{PermissionSettingsManage: {7}},
+	}}
+	svc := NewMailService(Config{}, nil, &recordingMailLog{}, nil, nil)
+	if _, _, err := svc.ListLog(t.Context(), access, store.EmailLogFilter{}); err != core.ErrForbidden {
+		t.Fatal(err)
+	}
+	if _, err := svc.LogEntry(t.Context(), access, 1); err != core.ErrForbidden {
+		t.Fatal(err)
 	}
 }

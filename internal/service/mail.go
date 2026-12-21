@@ -514,7 +514,10 @@ func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, me
 		if errors.As(err, &unknown) {
 			entry.Status = "unknown"
 		}
-		entry.Error = err.Error()
+		entry.Error = "Delivery failed."
+		if entry.Status == "unknown" {
+			entry.Error = "Delivery status unknown."
+		}
 	}
 	inserted, logErr := s.logs.Insert(ctx, entry)
 	if s.events != nil {

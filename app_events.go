@@ -92,14 +92,6 @@ func siteEmitter(bus *eventbus.Bus) site.EventEmitter {
 	}
 }
 
-// clipEventText bounds a text for event data.
-func clipEventText(value string, max int) string {
-	if runes := []rune(value); len(runes) > max {
-		return string(runes[:max])
-	}
-	return value
-}
-
 // subscribeAll registers the project and bundle subscriptions.
 func subscribeAll(bus *eventbus.Bus, project []EventSubscription, bundles []Bundle) error {
 	for _, subscription := range project {

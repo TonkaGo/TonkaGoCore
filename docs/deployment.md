@@ -67,12 +67,38 @@ published version, pinned versions and versions a schedule waits for are
 protected. Deleting an asset version keeps its file on disk until
 `cleanup-orphans` runs.
 
+### Server diagnostics
+
+The CMS service writes structured events to stdout. The supplied Compose
+configuration rotates the application container's JSON log at 10 MB and
+keeps up to three files, including the active one. Recreate the application
+container to apply the settings. Other services, external collectors and
+backups have independent retention rules. Restrict Docker and log reader
+access to trusted operators. Studio roles do not control Docker access.
+
+The Core handler keeps static event messages, selected IDs, counts, audit
+identifiers and error types. It omits raw errors, panic values, request
+payloads, paths and arbitrary structured fields. HTTP server diagnostics
+use a fixed message. Background job failures use a generic status in
+Studio and the event bus. Scheduler history holds up to 200 entries in
+memory. Core schedules require an administrator. Bundle schedules follow
+the permissions declared by the bundle.
+
+Use constant `slog` messages and stable, non-sensitive identifiers for jobs,
+events, operations and system access reasons. Never put secrets in messages
+or progress reports. Direct writes to stdout or stderr, separate loggers
+and custom storage bypass the Core handler. Rotation does not remove
+sensitive data already copied to another system.
+
 ### E-mail log
 
 **Communication → E-mail log** stores every mail with sender, recipients,
-parameters, attachment names and the HTML as it was sent. Passwords, tokens
-and one-time links are replaced by `•••` before they are stored; mails with
-login codes are logged without content. Attachments are not stored.
+parameters, attachment names and rendered HTML. Access requires installation-wide
+`settings.manage`. A grant restricted to one site is insufficient. Recognized
+credential fields and sensitive links are masked before storage. Login code
+messages omit content. New delivery failures store a fixed status message.
+Attachments are not stored. Free text, addresses and subjects may still
+contain personal information. Existing database records are unchanged.
 
 The log keeps the newest 100,000 mails. Change the number (and, if needed, an
 age in days) under **Settings → Versions** or with the two `EMAILS`

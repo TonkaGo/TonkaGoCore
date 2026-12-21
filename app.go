@@ -611,7 +611,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			return fmt.Errorf("cache: %w", cacheErr)
 		}
 		appCache = redisCache
-		slog.Info("redis cache connected", "url", bootstrap.RedactURL(config.CacheURL))
+		slog.Info("redis cache connected")
 	} else {
 		appCache = cache.NewMemory()
 	}
@@ -654,7 +654,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		scheduler = jobs.NewScheduler()
 	}
 	scheduler.SetFailureHook(func(job, bundleName string, err error) {
-		_ = bus.Emit(ctx, eventbus.Event{Name: "job.failed", Data: map[string]any{"job": job, "bundle": bundleName, "error": clipEventText(err.Error(), 500)}})
+		_ = bus.Emit(ctx, eventbus.Event{Name: "job.failed", Data: map[string]any{"job": job, "bundle": bundleName, "error": "Job failed."}})
 	})
 	state.Scheduler = scheduler
 	if state.VideoThumbnails != nil {
@@ -1009,7 +1009,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// background job.
 	if config.SearchURL != "" {
 		state.Search = bootstrap.WireSearch(ctx, state, bus)
-		slog.Info("opensearch search enabled", "url", bootstrap.RedactURL(config.SearchURL))
+		slog.Info("opensearch search enabled")
 	}
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(queries), state.Search)
 
@@ -1124,6 +1124,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	server := &http.Server{
 		Addr:              config.BindAddr,
 		Handler:           root,
+		ErrorLog:          bootstrap.HTTPErrorLog(slog.Default()),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
@@ -1196,6 +1197,6 @@ func initLogging(filter string) error {
 	default:
 		return fmt.Errorf("invalid TONKAGO_LOG filter")
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
+	slog.SetDefault(bootstrap.ServerLogger(os.Stdout, level))
 	return nil
 }

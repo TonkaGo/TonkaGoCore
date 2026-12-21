@@ -25,7 +25,7 @@ func TestSchedulerLogsLifecycle(t *testing.T) {
 		entries := scheduler.Logs(10)
 		found := false
 		for _, entry := range entries {
-			if entry.Job == "failer" && entry.Level == "error" && entry.Message == "boom" {
+			if entry.Job == "failer" && entry.Level == "error" && entry.Message == "Job failed." {
 				found = true
 			}
 		}

@@ -54,6 +54,11 @@ services:
       start_period: 40s
 
   tonkago:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: .
       dockerfile: Dockerfile

@@ -282,7 +282,7 @@ func (s *Scheduler) launch(ctx context.Context, entry *scheduledEntry, now time.
 			if onFailure != nil {
 				onFailure(job.Name, job.Bundle, runErr)
 			}
-			s.recordLog(LogEntry{Time: time.Now(), Job: job.Name, Bundle: job.Bundle, Level: "error", Message: runErr.Error()})
+			s.recordLog(LogEntry{Time: time.Now(), Job: job.Name, Bundle: job.Bundle, Level: "error", Message: errText(runErr)})
 		} else {
 			s.recordLog(LogEntry{Time: time.Now(), Job: job.Name, Bundle: job.Bundle, Level: "info", Message: fmt.Sprintf("ok (%d ms)", time.Since(started).Milliseconds())})
 		}
@@ -311,7 +311,7 @@ func errText(err error) string {
 	if err == nil {
 		return ""
 	}
-	return err.Error()
+	return "Job failed."
 }
 
 // RunNow triggers one immediate run of a registered job.
