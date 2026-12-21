@@ -18,6 +18,7 @@ import (
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/tonkago/tonkago/site"
 	"github.com/tonkago/tonkago/site/pager"
 )
 
@@ -28,6 +29,7 @@ type AssetURL func(assetID, thumbnail string) string
 // DocumentView carries the document's editables plus the extension
 // registries into the template.
 type DocumentView struct {
+	Tree                 site.Trees
 	editables            map[string]core.DocumentEditable
 	bricks               *editables.Registry
 	types                *editables.Registry
@@ -319,4 +321,12 @@ func (v *DocumentView) Pager(total int64, perPage int, options ...Options) *page
 		query = url.Values{}
 	}
 	return pager.New(total, perPage, pager.PageFrom(query, param), v.requestPath, query, pager.Param(param), pager.Window(window))
+}
+
+type brickTreeKey struct{}
+
+// BrickTrees returns the page's scoped lookups for the brick action adapter.
+func BrickTrees(ctx context.Context) site.Trees {
+	t, _ := ctx.Value(brickTreeKey{}).(site.Trees)
+	return t
 }

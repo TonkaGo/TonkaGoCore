@@ -11,14 +11,11 @@ with a fixed URL pattern, see [routes.md](routes.md). The placeholders arrive as
 
 ## Reading children from a property
 
-On a public page, `c.Document.Property("menu_root")` returns the stored
-property text, which is a numeric ID for a document reference. The current
-page controller API does not expose a document or asset child reader.
-Use [the template helpers](template-helpers.md#custom-navigation-from-a-document-property)
-to list those children. For published objects, use
-`c.Objects.List(c.Context, site.ObjectFilter{ClassKey: "product", ParentID: &folderID})`
-with a validated positive `int64` folder ID. A property from the controller
-is raw data and does not itself verify that the referenced element is visible.
+Use `c.Tree.Documents.Property("menu_root")` to resolve a document
+reference and `c.Tree.Documents.Children(root.ID)` after a nil check.
+Page and brick actions share the [tree readers and sorting options](trees.md).
+`c.Document.Property` reads the raw stored value on public pages.
+For object fields use `c.Objects.List` with a class and parent filter.
 
 ## Translated object values
 

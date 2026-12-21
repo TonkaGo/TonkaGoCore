@@ -1,0 +1,188 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/render"
+	"github.com/tonkago/tonkago/site"
+)
+
+type treeSource[T any] interface {
+	Get(context.Context, core.UserAccess, int64) (*T, error)
+	GetByPath(context.Context, core.UserAccess, string) (*T, error)
+	ListChildren(context.Context, core.UserAccess, int64) ([]T, error)
+}
+
+type treeScope struct {
+	ctx     context.Context
+	user    core.UserAccess
+	preview bool
+	view    *render.DocumentView
+}
+
+func bindTree[T any](s treeScope, kind core.ElementType, source treeSource[T], convert func(*T) (site.TreeNode, int, bool)) site.Tree {
+	visible := func(row *T) (site.TreeNode, int, bool) {
+		n, count, ok := convert(row)
+		return n, count, ok && s.user.Allows(kind, n.Path, core.RightView)
+	}
+	return site.NewTree(func(id int64, path string) *site.TreeNode {
+		var row *T
+		var err error
+		if id > 0 {
+			row, err = source.Get(s.ctx, s.user, id)
+		} else {
+			row, err = source.GetByPath(s.ctx, s.user, path)
+		}
+		if err != nil || row == nil {
+			return nil
+		}
+		n, _, ok := visible(row)
+		if !ok {
+			return nil
+		}
+		return &n
+	}, func(id int64) []site.TreeNode {
+		rows, err := source.ListChildren(s.ctx, s.user, id)
+		if err != nil {
+			return nil
+		}
+		out := make([]site.TreeNode, 0, len(rows))
+		for i := range rows {
+			n, count, ok := visible(&rows[i])
+			if !ok {
+				continue
+			}
+			if count == 0 {
+				n = n.AsLeaf()
+			}
+			out = append(out, n)
+		}
+		return out
+	}, func(key string) int64 {
+		v, err := s.view.Property(key)
+		if err != nil || v == nil || v.Type != string(kind) || v.Path == "" {
+			return 0
+		}
+		return v.ID
+	})
+}
+
+func treeParent(id *int64) int64 {
+	if id != nil {
+		return *id
+	}
+	return 0
+}
+
+// BindTrees installs lazy lookups. A nil caller selects published content.
+func BindTrees(ctx context.Context, state *AppState, view *render.DocumentView, siteID int64, caller *core.UserAccess) {
+	s := treeScope{ctx: ctx, user: core.UserAccess{IsAdmin: true}, view: view}
+	if caller != nil {
+		s.user = *caller
+		s.preview = true
+	}
+	if state.Documents != nil && siteID > 0 {
+		root := sync.OnceValues(func() (string, bool) {
+			sites, err := state.Documents.ListSites(ctx)
+			if err != nil {
+				return "", false
+			}
+			for _, current := range sites {
+				if current.ID != siteID {
+					continue
+				}
+				if current.RootDocumentID == nil {
+					return "", true
+				}
+				path, err := state.Documents.DocumentPath(ctx, *current.RootDocumentID)
+				return strings.TrimSuffix(path, "/"), err == nil && path != ""
+			}
+			return "", false
+		})
+		view.Tree.Documents = bindTree(s, core.ElementDocument, state.Documents, func(d *core.Document) (site.TreeNode, int, bool) {
+			prefix, ok := root()
+			if !ok || d.SiteID != siteID || (!s.preview && !d.Published) || d.Path != prefix && !strings.HasPrefix(d.Path, prefix+"/") {
+				return site.TreeNode{}, 0, false
+			}
+			n := site.TreeNode{ID: d.ID, Key: d.Key, Path: d.Path, Type: d.Type, Published: d.Published, NavHidden: d.NavHidden, Label: d.NavName}
+			if d.Path != prefix {
+				n.ParentID = treeParent(d.ParentID)
+			}
+			if n.Label == "" {
+				n.Label = d.SeoTitle
+			}
+			if n.Label == "" {
+				n.Label = d.Key
+			}
+			if d.Type == core.DocumentTypeDocument {
+				n.URL = strings.TrimPrefix(d.Path, prefix)
+				if n.URL == "" {
+					n.URL = "/"
+				}
+			}
+			if d.Type == core.DocumentTypeLink {
+				n.URL = s.link(state, d, prefix, siteID)
+			}
+			return n, d.ChildCount, true
+		})
+	}
+	if state.Assets != nil {
+		view.Tree.Assets = bindTree(s, core.ElementAsset, state.Assets, func(a *core.Asset) (site.TreeNode, int, bool) {
+			n := site.TreeNode{ID: a.ID, ParentID: treeParent(a.ParentID), Key: a.Filename, Label: a.Filename, Path: a.Path, Type: a.Type}
+			if a.Type != core.AssetTypeFolder {
+				if !s.preview {
+					ok, err := state.Assets.HasPublicReference(ctx, a.ID)
+					if err != nil || !ok {
+						return n, 0, false
+					}
+				}
+				n.URL = fmt.Sprintf("/asset/%d", a.ID)
+			}
+			return n, a.ChildCount, true
+		})
+	}
+	if state.Objects != nil {
+		view.Tree.Objects = bindTree(s, core.ElementObject, state.Objects, func(o *core.Object) (site.TreeNode, int, bool) {
+			return site.TreeNode{ID: o.ID, ParentID: treeParent(o.ParentID), Key: o.Key, Label: o.Key, Type: o.Type, Path: o.Path, Published: o.Published}, o.ChildCount, s.preview || o.Published
+		})
+	}
+}
+
+func (s treeScope) link(state *AppState, d *core.Document, prefix string, siteID int64) string {
+	for i := 0; i < 32; i++ {
+		if d.LinkDocumentID == nil {
+			if d.LinkAssetID != nil {
+				if n := s.view.Tree.Assets.ByID(*d.LinkAssetID); n != nil {
+					return n.URL
+				}
+				return ""
+			}
+			if site.ValidRedirect(d.LinkTarget) {
+				return d.LinkTarget
+			}
+			return ""
+		}
+		target, err := state.Documents.Get(s.ctx, s.user, *d.LinkDocumentID)
+		if err != nil || target == nil || target.SiteID != siteID || !target.Published {
+			return ""
+		}
+		if target.Path != prefix && !strings.HasPrefix(target.Path, prefix+"/") {
+			return ""
+		}
+		if target.Type == core.DocumentTypeDocument {
+			if target.Path == prefix {
+				return "/"
+			}
+			return strings.TrimPrefix(target.Path, prefix)
+		}
+		if target.Type != core.DocumentTypeLink {
+			return ""
+		}
+		d = target
+	}
+	return ""
+}

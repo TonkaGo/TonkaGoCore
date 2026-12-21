@@ -6,6 +6,7 @@ import (
 
 	"github.com/tonkago/tonkago/i18n"
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/site"
 )
 
 // Template namespaces group the document view by purpose; there are no
@@ -493,4 +494,12 @@ func (d DocumentDocuments) Descendants(parent any) []TemplateDocument {
 		}
 	}
 	return result
+}
+
+func (b *BrickDocumentView) Tree() site.Trees { return b.view.Tree }
+func (v *DocumentView) TreeOptions(order string, descending bool, limit int, kind string, menu bool) site.TreeOptions {
+	return site.TreeOptions{Sort: order, Descending: descending, Limit: limit, Type: kind, Navigation: menu}
+}
+func (b *BrickDocumentView) TreeOptions(order string, descending bool, limit int, kind string, menu bool) site.TreeOptions {
+	return b.view.TreeOptions(order, descending, limit, kind, menu)
 }

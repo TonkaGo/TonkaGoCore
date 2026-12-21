@@ -3,6 +3,7 @@ package admin_test
 import (
 	"context"
 	"github.com/tonkago/tonkago/site"
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,10 +18,11 @@ import (
 
 func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 	_, auth, _, state := testState(t)
+	renders := 0
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ countRender }}{{ template "content" . }}`)},
 		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}{{ .Doc.Translation.Translate "Keine Bilder gewählt." "shop" }}{{ end }}`)},
-	}, "")
+	}, "", render.WithFuncs(template.FuncMap{"countRender": func() string { renders++; return "" }}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,6 +91,9 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 	}
 	const public = "public, max-age=60"
 	checkCache("translation.example", "", "", "", "hit", public)
+	if renders != 1 {
+		t.Fatalf("expected one template execution, got %d", renders)
+	}
 	checkCache("alias.example", "", "", "", "", public)
 	checkCache("alias.example", "", "", "", "hit", public)
 	checkCache("translation.example", "?value=1", "", "", "", "no-store")

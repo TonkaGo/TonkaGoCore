@@ -2,6 +2,7 @@ package admin_test
 
 import (
 	"encoding/json"
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,10 +17,11 @@ import (
 
 func TestStaticPageGeneration(t *testing.T) {
 	_, auth, db, state := testState(t)
+	renders := 0
 	templates, err := render.LoadTemplateEngine(fstest.MapFS{
-		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
+		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ countRender }}{{ template "content" . }}`)},
 		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}STATICOK{{ end }}`)},
-	}, "")
+	}, "", render.WithFuncs(template.FuncMap{"countRender": func() string { renders++; return "" }}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,9 +71,11 @@ func TestStaticPageGeneration(t *testing.T) {
 		t.Fatalf("site = %d: %v", code, body)
 	}
 
+	var cacheStatus string
 	getPublic := func() (int, string) {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://static.example/", nil))
+		cacheStatus = rec.Header().Get("X-Tonkago-Cache")
 		return rec.Code, rec.Body.String()
 	}
 	stamp := func() any {
@@ -99,6 +103,23 @@ func TestStaticPageGeneration(t *testing.T) {
 	// Second request serves the stored rendering (still 200 + content).
 	if code, body := getPublic(); code != http.StatusOK || body != "STATICOK" {
 		t.Fatalf("static render = %d, %q; want STATICOK", code, body)
+	}
+	if cacheStatus != "static-hit" {
+		t.Fatalf("expected static hit, got %q", cacheStatus)
+	}
+	if renders != 1 {
+		t.Fatalf("expected one template execution, got %d", renders)
+	}
+	for _, url := range []string{"http://static.example/?filter=abc", "http://static.example/"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		if req.URL.RawQuery == "" {
+			req.Header.Set("Authorization", "Bearer example")
+		}
+		handler.ServeHTTP(rec, req)
+		if rec.Header().Get("X-Tonkago-Cache") != "" || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal(rec.Header())
+		}
 	}
 	// Re-publishing invalidates the stamp; the next request regenerates.
 	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/"+itoa(id)+"/publish", token,

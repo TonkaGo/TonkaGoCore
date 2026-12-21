@@ -213,6 +213,19 @@ A server cache hit includes `X-Tonkago-Cache: hit`. Named routes,
 passthroughs, authorization headers, form flows, flash messages and
 [dynamic controllers](controllers.md) bypass the output cache. Pages
 with static generation enabled use their own file and lifetime.
+A file hit returns `X-Tonkago-Cache: static-hit`. Both hit paths skip
+template rendering, including tree helpers, brick rendering and object
+lookups performed by the template. Routing and publication checks still
+run. If brick submit handlers are registered the server can read editable
+rows before a hit to detect forms.
+
+Use the automatic cache for pages that depend on frequently updated
+content. Choose the static page generator for stable public pages. The
+first eligible request writes the file. A lifetime of zero keeps it until
+the page is invalidated. Republish the page after changing dependencies
+such as menus, referenced objects or translations. A positive lifetime
+in minutes bounds staleness. Avoid visitor-specific output in custom
+template helpers because the server cannot infer their dependencies.
 Clear cached output after changing templates or registering new brick
 actions. Regenerate affected static pages by republishing them.
 

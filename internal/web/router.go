@@ -642,6 +642,7 @@ func (s *SiteRenderer) serveStaticIfFresh(w http.ResponseWriter, r *http.Request
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=60")
+	w.Header().Set("X-Tonkago-Cache", "static-hit")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
 	return true
@@ -994,6 +995,9 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 			templateName = "site/documents/default.html"
 		}
 		subView := render.NewDocumentView(ctx, editables, s.State.Bricks, s.State.Editables, s.assetURLs(ctx), false, s.State.Objects)
+		if site != nil {
+			service.BindTrees(ctx, s.State, subView, site.ID, nil)
+		}
 		subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 		s.wirePublicLookups(subView)
 		subView.SetSnippetResolver(resolver)
@@ -1157,6 +1161,9 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	}
 	assetURL := s.assetURLs(r.Context())
 	view := render.NewDocumentView(r.Context(), editables, s.State.Bricks, s.State.Editables, assetURL, false, s.State.Objects)
+	if site != nil {
+		service.BindTrees(r.Context(), s.State, view, site.ID, nil)
+	}
 	view.SetLayoutAssets(s.layoutAssets(themeSiteKey(site)))
 	view.SetThemeAssets(render.ThemeAssets(s.State.Config.ThemesDir))
 	view.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
@@ -1510,6 +1517,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	if document.Type == core.DocumentTypeDocument {
 		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 		controllerData, controllerErr := s.State.DocumentControllers.ExecuteResolved(r.Context(), themeSiteKey(site), templateName, document.Controller, controllersite.DocumentRequest{
+			Tree:       view.Tree,
 			Translate:  view.Translation().Translate,
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: themeSiteKey(site), Query: r.URL.Query(),
 			Document:  s.controllerDocumentInfo(r.Context(), site, templateName, document),

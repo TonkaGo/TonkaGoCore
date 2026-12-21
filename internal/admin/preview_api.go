@@ -110,6 +110,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			previewResponse := site.NewResponse()
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
+				Tree:       view.Tree,
 				Translate:  view.Translation().Translate,
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
@@ -127,6 +128,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 		if document.Type == core.DocumentTypeEmail {
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
+				Tree:       view.Tree,
 				Translate:  view.Translation().Translate,
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
@@ -272,6 +274,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
 			previewResponse := site.NewResponse()
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
+				Tree:       view.Tree,
 				Translate:  view.Translation().Translate,
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
 				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
@@ -418,6 +421,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			editables = overlayDraftEditables(editables, own)
 		}
 		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, previewAssetURL, false, previewObjects(state, access))
+		service.BindTrees(ctx, state, subView, document.SiteID, &access)
 		subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 		wirePreviewLookups(subView, state, access)
 		subView.SetSnippetResolver(resolver)
@@ -531,6 +535,9 @@ func previewEngine(ctx context.Context, state *service.AppState, themes *render.
 
 func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
 	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, editmode, previewObjects(state, access))
+	if document != nil {
+		service.BindTrees(ctx, state, view, document.SiteID, &access)
+	}
 	// The layout build (Vite) is served under /static/ from the public
 	// static dir — same origin, so the preview shows the styled page.
 	if themeKey, err := state.Documents.SiteKey(ctx, document.SiteID); err == nil {

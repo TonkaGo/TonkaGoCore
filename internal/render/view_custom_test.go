@@ -5,6 +5,7 @@ package render
 
 import (
 	"context"
+	"github.com/tonkago/tonkago/site"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,5 +150,18 @@ func TestWrapBrickCSS(t *testing.T) {
 		if got := string(WrapBrickCSS([]byte(raw))); got != raw {
 			t.Fatalf("%q must stay unwrapped, got %q", raw, got)
 		}
+	}
+}
+
+func TestBrickTreeContext(t *testing.T) {
+	v := testViewWithBrick(t, nil, false)
+	v.Tree.Documents = site.NewTree(func(id int64, _ string) *site.TreeNode { return &site.TreeNode{ID: id} }, nil, nil)
+	called := false
+	v.bricks.SetActions(map[string]editablesLoader.BrickAction{"banner": func(ctx context.Context, _ string, _ map[string]any, _ bool, _ func(string, ...any) (string, error)) (map[string]any, error) {
+		called = BrickTrees(ctx).Documents.ByID(42) != nil
+		return nil, nil
+	}})
+	if _, err := v.brick("banner", map[string]any{"text": "Example"}); err != nil || !called {
+		t.Fatal(err, called)
 	}
 }

@@ -169,6 +169,10 @@ an error — the same degradation rule as assets.
 
 ### Custom navigation from a document property
 
+For multisite menus use [Tree.Documents with navigation mode](trees.md#build-a-menu-from-a-property).
+It supports sorting and site-relative URLs. The simpler example below
+illustrates the original document reader.
+
 Create a property named `menu_root` of type `document` and select a published
 parent page. Enable inheritance if descendants should share the same menu.
 The following example assumes a site whose public paths match its tree paths.
