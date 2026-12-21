@@ -1758,6 +1758,7 @@ studio;languages.default_hint;Wird verwendet, wenn keine andere Sprache passt.
 studio;languages.mandatory_hint;Pflichtfelder von Objekten müssen in dieser Sprache ausgefüllt sein.
 studio;folder.items_count;{count} Einträge
 studio;folder.filter_placeholder;In diesem Ordner filtern …
+studio;folder.overview;Übersicht
 studio;folder.view;Ansicht
 studio;folder.view_tiles;Kacheln
 studio;folder.view_list;Liste

@@ -1675,6 +1675,7 @@ studio;languages.default_hint;Usata quando nessun’altra lingua corrisponde.
 studio;languages.mandatory_hint;I campi obbligatori degli oggetti devono essere compilati in questa lingua.
 studio;folder.items_count;{count} elementi
 studio;folder.filter_placeholder;Filtra questa cartella …
+studio;folder.overview;Panoramica
 studio;folder.view;Vista
 studio;folder.view_tiles;Riquadri
 studio;folder.view_list;Elenco

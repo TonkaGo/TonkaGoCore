@@ -1758,6 +1758,7 @@ studio;languages.default_hint;Used when no other language matches.
 studio;languages.mandatory_hint;Required object fields must be filled in this language.
 studio;folder.items_count;{count} items
 studio;folder.filter_placeholder;Filter this folder …
+studio;folder.overview;Overview
 studio;folder.view;View
 studio;folder.view_tiles;Tiles
 studio;folder.view_list;List

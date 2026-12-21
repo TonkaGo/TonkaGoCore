@@ -1709,6 +1709,7 @@ studio;languages.default_hint;Se usa cuando ningún otro idioma coincide.
 studio;languages.mandatory_hint;Los campos obligatorios de los objetos deben rellenarse en este idioma.
 studio;folder.items_count;{count} elementos
 studio;folder.filter_placeholder;Filtrar esta carpeta …
+studio;folder.overview;Vista general
 studio;folder.view;Vista
 studio;folder.view_tiles;Mosaico
 studio;folder.view_list;Lista
