@@ -1709,6 +1709,7 @@ studio;languages.default_hint;Utilisée lorsqu’aucune autre langue ne correspo
 studio;languages.mandatory_hint;Les champs obligatoires des objets doivent être remplis dans cette langue.
 studio;folder.items_count;{count} éléments
 studio;folder.filter_placeholder;Filtrer ce dossier …
+studio;folder.overview;Vue d'ensemble
 studio;folder.view;Affichage
 studio;folder.view_tiles;Vignettes
 studio;folder.view_list;Liste
