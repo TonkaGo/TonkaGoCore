@@ -295,7 +295,12 @@ The interface is built in such a way that a bundle cannot misuse the studio and 
 
 - **Session + Password Stamp:** Only logged-in users; Password change immediately cancels old sessions.
 - **CSRF:** Every writing method requires `X-CSRF-Token` (constant-time comparison) and the generated module automatically sends it along.
-- **Manifesto Permissions:** Every declared global key (e.g. `"ki.manage"`) must be granted to the user via role — in the studio *and* on the route.
+- The handler receives the [manifest's site restrictions](bundles.md#site-checks-in-third-party-bundles)
+  through the request identity. Each site must satisfy all required permissions
+  and at least one declared alternative when alternatives are present.
+  Check the specific action in the handler, including on bundle-owned records.
+- Plugin responses default to `Cache-Control: no-store` because their
+  contents may depend on the current user's roles and site permissions.
 - **`frame-ancestors 'self'`** on plugin pages: no embedding in foreign pages.
 
 ### 6.2 Validation of the declaration (`Integration.Validate`)

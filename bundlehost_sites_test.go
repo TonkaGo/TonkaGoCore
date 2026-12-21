@@ -88,13 +88,15 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	if err := roles.SetPermissions(db.Ctx, role.ID, []string{scope, "example.edit", service.PermissionThemeFiles}); err != nil {
 		t.Fatal(err)
 	}
+	// Background jobs resolve the owner's current permissions on each run.
+	users := store.NewUsers(db.Queries())
+	host.auth = service.NewAuthService(users, store.NewAccess(db.Queries()))
 	load := func() bundle.Access {
-		user, err := store.NewAccess(db.Queries()).Load(db.Ctx, userID)
-		if err != nil {
-			t.Fatal(err)
+		caller, err := host.UserAccess(db.Ctx, userID)
+		if err != nil || caller.UserID() != userID || caller.IsSystem() {
+			t.Fatalf("background identity: user %d, error %v", caller.UserID(), err)
 		}
-		user.UserID = userID
-		return bundleaccess.FromUser(user)
+		return caller
 	}
 	scoped := load()
 	roots, err := documents.ListRoots(db.Ctx, bundleaccess.Core(scoped))
@@ -151,5 +153,11 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	}
 	if _, err := host.GetDocument(db.Ctx, unrestricted, b.ID); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := users.Update(db.Ctx, userID, "w@example.test", "W", "de", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.UserAccess(db.Ctx, userID); !errors.Is(err, bundle.ErrNoAccess) {
+		t.Fatalf("inactive owner: %v", err)
 	}
 }

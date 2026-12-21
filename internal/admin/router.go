@@ -205,9 +205,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 					return
 				}
 			}
-			// Manifest permissions: every listed global permission key
-			// must be granted to the session user (empty list = open to
-			// every logged-in user).
+			// Check entry permissions before binding their site scope.
 			access, err := state.Auth.Access(r.Context(), userID)
 			if err != nil {
 				http.Error(w, "forbidden", http.StatusForbidden)
@@ -217,6 +215,14 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
+			// The same site must satisfy every required key and at least
+			// one alternative. Retain the workspace checks and allow the
+			// handler to narrow the caller further for a specific action.
+			for _, key := range plugin.Permissions {
+				access = access.ForSitePermission(key)
+			}
+			access = access.ForSitePermission(plugin.AnyPermissions...)
+			w.Header().Set("Cache-Control", "no-store")
 			// Plugin pages render HTML inside the studio: same-origin
 			// framing only.
 			w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
@@ -229,7 +235,6 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 			translate := func(text string) string { return localized.label(language, text) }
 			if plugin.IntegrationJS != nil && plugin.StudioModule != "" && r.URL.Path == prefix+plugin.StudioModule {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-				w.Header().Set("Cache-Control", "no-store")
 				_, _ = w.Write([]byte(plugin.IntegrationJS(access, translate)))
 				return
 			}

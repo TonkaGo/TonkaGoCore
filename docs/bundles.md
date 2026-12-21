@@ -96,11 +96,17 @@ The handler receives the full request path. Match routes under `/admin/plugins/<
 
 ## Database access
 
-Bundles shall have: **No direct access to core tables** — and this is wanted: The core remains the only writing location for documents, objects, classes, users, mail and jobs. `internal/`-Packages of the core are not importable for bundle modulesGo-Internal rule), there is no pool and no sqlc in the bundle.
+Use the Core host APIs for documents, objects, assets, classes, users,
+mail and jobs. These methods apply the corresponding service checks.
+Go restricts imports of Core internal packages. A compiled bundle still
+runs as trusted application code and shares the process and database
+privileges of the application.
 
-- **Key data about the host API:** `bundle.Host` offers right-scoped object, document and asset accesses, languages, class list, `Can` rights checks, mailing as well as `Scheduler()`/`Jobs()` for background tasks (see Host API). Bundle admin pages also call up the core admin API with the studio session (such as the newsletter UI).
-- **Bundle-owned state.** If a bundle needs transactional or relational proprietary data, it declares it per `MigrationProvider` (own) GooseFiles; the versions land in `goose_bundle_<key>`not in `goose_db_version`) and reaches over **`Host.DB()`** to: Exec/Query/QueryRow/Begin on the pool of the core, no own pool, no own connection URL. TonkaGoAI (`ai_providers`, `ai_flows`, `ai_translation_cache`Core tables are not read or written about by convention — that's what the host API is for. `goose_db_version` entered in its own table (unique, advisory-lured).
-- **Background tasks** run on `CronJobProvider` or `Host.Scheduler()` instead of own goroutines/worker loops, so that they are visible in scheduler status (`GET /jobs/schedules`, Studio → Administration → Maintenance → Cron jobs).
+Use `Host.DB()` only for the bundle's own tables. It shares the Core
+connection pool and provides `Exec`, `Query`, `QueryRow` and `Begin`.
+The Core tracks bundle migrations in `goose_bundle_<key>`. Register
+background work through `CronJobProvider` or `Host.Scheduler()` so that
+operators can monitor it under **Administration → Maintenance → Cron jobs**.
 
 ## Host API (`bundle.Host`)
 
@@ -110,7 +116,7 @@ Each host method gets a `bundle.Access`. The value is **not forgeable**: a bundl
 |---|---|
 | `host.AccessFromRequest(r)` | in plugin handlers: the signed-in Studio user with their permissions (`bundle.ErrNoAccess` outside a plugin route) |
 | `host.UserAccess(ctx, userID)` | Background work on behalf of a user, e.g. the owner of an automation; current rights from the DB, deactivated users are rejected |
-| `host.SystemAccess("grund")` | real system tasks (cron, webhooks); every write operation is logged with reason |
+| `host.SystemAccess("reason")` | real system tasks (cron, webhooks); every write operation is logged with reason |
 
 An empty `bundle.Access{}` has no rights whatsoever. Reading calls filter for access rights. Writing calls are validated against the class definition.
 
@@ -546,6 +552,23 @@ Leaving the list empty preserves access to all sites within the existing workspa
 The selection covers document paths and features that check website permissions. Manage shared objects and assets with explicit workspace paths. Keep user administration and system settings in unrestricted roles. Restricting a role does not create a separate tenant or database.
 
 ### Site checks in third-party bundles
+
+On an authenticated Studio plugin route, `host.AccessFromRequest(r)` and
+`bundle.RequestAccess(r)` carry the current user's manifest restrictions.
+For a document to qualify, its site must grant every key in `Permissions`
+and at least one key in `AnyPermissions` when that list is populated.
+An empty list adds no restriction. Ordinary workspace rights still apply.
+
+For example, a role granting document access on two sites and a separate
+role granting `example.edit` only on site A allow editing through a bundle
+requiring `example.edit` on site A alone. A bundle offering several tools
+must also check the specific tool permission. Pass the narrowed identity
+to all related host methods.
+
+For background work, resolve `host.UserAccess(ctx, ownerID)` from the
+stored owner on each run. Check the current action permission and apply
+`ForSitePermission` explicitly. Stop on a missing grant or inactive owner.
+Reserve `SystemAccess` for trusted system tasks.
 
 Read the identity from `host.AccessFromRequest(r)`. Check the feature permission first. For document operations, pass `access.ForSitePermission("example.edit")` to the host. It narrows existing workspaces. Multiple permission arguments are alternatives. For records stored by the bundle, check `access.HasSite("example.edit", record.SiteID)` or `HasSiteKey` against the server-owned record on reads and writes. ID zero and the empty key mean project-wide access. Always check the proposed destination too. Client filters cannot establish ownership.
 
