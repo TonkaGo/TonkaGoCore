@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Step 39 — Thumbnail cache** Image and video jobs select matching IDs in SQL. Equivalent responsive sizes and download-only changes reuse cached files. HTTP validators account for attachment delivery. The next background refresh rebuilds old marked preset folders once. See docs/assets.md. Next step subject to review.
 - **Step 38 — Asset uploads and delivery** Shared signature and dimension checks before storage, bounded bundle image decoding, sandboxed SVG and consistent download headers for public and Studio assets including versions. See docs/assets.md. Next step subject to review.
 - **Step 37 — Outbound HTTP** — Moved public network checks into bundle/outbound. Core CAPTCHA, OpenSearch and AI provider requests restrict redirects to the configured origin. AI HTTP nodes require fixed origins for custom headers and private targets. Anonymous media imports check resolved addresses. Local fixture tests, Core and AI builds, vet and installed bundle permission checks passed. No external AI requests.
 - **Step 36 — AI server key rotation** — The AI bundle supports temporary TONKAGO_AI_PREVIOUS_SECRET_KEY during deployment. It authenticates the original provider row and verifies replacement credentials before one conditional update. Tested rotation, repeated reads, mixed keys, wrong or missing keys, damaged credentials and rejected database writes on disposable PostgreSQL. No Core runtime changes or live secret replacement.

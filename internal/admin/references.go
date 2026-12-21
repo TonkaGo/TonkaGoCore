@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
@@ -25,7 +26,7 @@ func followThumbnails(ctx context.Context, state *service.AppState, assetIDs ...
 func followAllThumbnails(ctx context.Context, state *service.AppState) {
 	job := context.WithoutCancel(ctx)
 	state.ThumbnailJobs.Go(func() {
-		ids, err := state.Assets.AllAssetIDs(job)
+		ids, err := state.Assets.AssetIDsByType(job, core.AssetTypeImage)
 		if err != nil {
 			slog.ErrorContext(job, "list assets for thumbnail refresh failed", "error", err)
 			return

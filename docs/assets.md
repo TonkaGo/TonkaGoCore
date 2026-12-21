@@ -165,6 +165,24 @@ clears its own directory. Replacing the source or changing the focus or
 crop clears all its derived sizes. The older single-hash marker triggers
 one full refresh per asset when the background job next runs.
 
+Full rebuilds select image and video IDs separately. Folders, PDFs and
+other unrelated assets are skipped before loading individual records.
+Each job checks the current asset type again. Public and Studio requests
+still check visibility or permissions before serving cached bytes.
+
+Within a preset, the base image and a responsive variant with identical
+effective settings share a file. An empty transformation list and a missing
+list are equivalent after resolving variant overrides. Changing only
+**Downloadable** also reuses the file. The HTTP validator changes when the
+response switches between an inline preview and a download.
+
+On the first background refresh after upgrading to the v2 cache marker,
+Core rebuilds older marked preset directories once to retire redundant
+keys. Use the Studio thumbnail rebuild action to trigger a refresh.
+This may temporarily increase CPU usage. No manual file deletion is needed.
+Deleting an image or its parent folder clears its preview directory.
+The original remains available for restoration through the recycle bin.
+
 The Studio and public image thumbnail endpoints send an `ETag` and
 `Cache-Control: private, no-cache, must-revalidate`. An unchanged request
 with `If-None-Match` can receive `304` with no body after access checks.
