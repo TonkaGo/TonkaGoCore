@@ -8,6 +8,24 @@ versions and are published like pages.
 [Field options](#field-options) · [In templates](#in-templates) ·
 [In Go](#in-go) · [CSV](#csv-import-and-export) · [Limits](#good-to-know)
 
+## Browsing large object lists
+
+The Studio shows 25 entries per page by default and supports up to 100.
+Both the total and the page contents respect workspace rights. An inherited
+object also requires access to the parents that supply its values.
+
+For fast browsing, use the folder, class and publication filters and sort by
+key, ID, path, class, publication status or creation and modification time.
+Without a text search, the Core selects the page before loading working
+versions and inherited field values. Restricted accounts still require path
+checks across candidate rows. Equal sort values use the object ID as a
+stable tie-breaker.
+
+Text search and sorting by a custom field can take longer because the
+result depends on draft and inherited values. A child can match text
+inherited from a parent outside the selected folder or with a different
+publication status. Only matching objects within the selected scope appear.
+
 ## Create a class
 
 **Administration → Structure → Classes**: enter a name, add fields with a right

@@ -136,37 +136,108 @@ func (q *Queries) ListStudioInheritanceNodesForIDs(ctx context.Context, arg List
 	return items, nil
 }
 
+const studioMetadataPage = `-- name: StudioMetadataPage :one
+WITH eligible AS (
+    SELECT o.id, o.key, o.path, c.key AS class_key, o.published, o.created_at, o.updated_at
+    FROM objects o JOIN object_classes c ON c.id = o.class_id
+    WHERE o.type = 'object'
+      AND ($4::boolean OR o.id = ANY($5::bigint[]))
+      AND ($6::text = '' OR c.key = $6::text)
+      AND (NOT $7::boolean OR o.published = $8::boolean)
+      AND ($9::text = '' OR position($9::text || '/' IN o.path) = 1)
+)
+SELECT count(*)::bigint AS total,
+    ARRAY(SELECT id FROM eligible ORDER BY
+        CASE WHEN $1::text = 'id desc' THEN id END DESC,
+        CASE WHEN $1::text = 'key asc' THEN key END ASC,
+        CASE WHEN $1::text = 'key desc' THEN key END DESC,
+        CASE WHEN $1::text = 'path asc' THEN path END ASC,
+        CASE WHEN $1::text = 'path desc' THEN path END DESC,
+        CASE WHEN $1::text = 'class_key asc' THEN class_key END ASC,
+        CASE WHEN $1::text = 'class_key desc' THEN class_key END DESC,
+        CASE WHEN $1::text = 'published asc' THEN published END ASC,
+        CASE WHEN $1::text = 'published desc' THEN published END DESC,
+        CASE WHEN $1::text = 'created_at asc' THEN created_at END ASC,
+        CASE WHEN $1::text = 'created_at desc' THEN created_at END DESC,
+        CASE WHEN $1::text = 'updated_at asc' THEN updated_at END ASC,
+        CASE WHEN $1::text = 'updated_at desc' THEN updated_at END DESC,
+        id ASC
+        LIMIT $3::int OFFSET $2::bigint
+    )::bigint[] AS page_ids
+FROM eligible
+`
+
+type StudioMetadataPageParams struct {
+	SortBy       string
+	PageOffset   int64
+	PageSize     int32
+	IsAdmin      bool
+	VisibleIds   []int64
+	ClassKey     string
+	HasPublished bool
+	Published    bool
+	ParentPath   string
+}
+
+type StudioMetadataPageRow struct {
+	Total   int64
+	PageIds []int64
+}
+
+// Only non-content sorts with no text search qualify. The caller passes
+// visible IDs after the shared workspace and inheritance checks for editors.
+func (q *Queries) StudioMetadataPage(ctx context.Context, arg StudioMetadataPageParams) (StudioMetadataPageRow, error) {
+	row := q.db.QueryRow(ctx, studioMetadataPage,
+		arg.SortBy,
+		arg.PageOffset,
+		arg.PageSize,
+		arg.IsAdmin,
+		arg.VisibleIds,
+		arg.ClassKey,
+		arg.HasPublished,
+		arg.Published,
+		arg.ParentPath,
+	)
+	var i StudioMetadataPageRow
+	err := row.Scan(&i.Total, &i.PageIds)
+	return i, err
+}
+
 const studioObjectCandidateIDs = `-- name: StudioObjectCandidateIDs :many
-WITH RECURSIVE working AS (
-    SELECT o.id, o.key, o.path, o.data,
-           COALESCE(v.snapshot, o.data) AS work
-    FROM objects o
-    JOIN object_classes c ON c.id = o.class_id
-    LEFT JOIN LATERAL (
-        SELECT snapshot FROM versions
-        WHERE element_type = 'object' AND element_id = o.id
-        ORDER BY version_number DESC LIMIT 1
-    ) v ON true
+WITH RECURSIVE scoped AS (
+    SELECT o.id, o.parent_id
+    FROM objects o JOIN object_classes c ON c.id = o.class_id
     WHERE o.type = 'object'
       AND ($2::text = '' OR c.key = $2::text)
       AND (NOT $3::boolean OR o.published = $4::boolean)
       AND ($5::text = '' OR position($5::text || '/' IN o.path) = 1)
 ),
+sources(id, parent_id) AS (
+    SELECT id, parent_id FROM scoped WHERE $1::text <> ''
+    UNION
+    SELECT p.id, p.parent_id FROM sources s
+    JOIN objects child ON child.id = s.id AND child.inherit_parent
+    JOIN objects p ON p.id = s.parent_id
+),
 matched AS (
-    SELECT w.id FROM working w
-    WHERE $1::text <> ''
-      AND (w.key ILIKE '%' || $1::text || '%'
-        OR w.path ILIKE '%' || $1::text || '%'
-        OR w.work::text ILIKE '%' || $1::text || '%')
+    SELECT o.id FROM sources s JOIN objects o ON o.id = s.id
+    LEFT JOIN LATERAL (
+        SELECT snapshot FROM versions
+        WHERE element_type = 'object' AND element_id = o.id
+        ORDER BY version_number DESC LIMIT 1
+    ) v ON true
+    WHERE o.key ILIKE '%' || $1::text || '%'
+       OR o.path ILIKE '%' || $1::text || '%'
+       OR COALESCE(v.snapshot, o.data)::text ILIKE '%' || $1::text || '%'
 ),
 descendants(id) AS (
     SELECT id FROM matched
     UNION
     SELECT o.id FROM objects o JOIN descendants d ON o.parent_id = d.id
+    WHERE o.inherit_parent
 )
-SELECT w.id FROM working w
-WHERE $1::text = ''
-   OR w.id IN (SELECT id FROM descendants)
+SELECT id FROM scoped
+WHERE $1::text = '' OR id IN (SELECT id FROM descendants)
 `
 
 type StudioObjectCandidateIDsParams struct {
@@ -185,6 +256,8 @@ type StudioObjectCandidateIDsParams struct {
 // Rights, validity and exact filtering still run afterwards.
 // Linear: the matches are found once, their descendants follow
 // parent_id (no correlated path comparison per row pair).
+// Only text search needs working versions. Include inheritance parents
+// outside the folder or publication filter before testing the text.
 func (q *Queries) StudioObjectCandidateIDs(ctx context.Context, arg StudioObjectCandidateIDsParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, studioObjectCandidateIDs,
 		arg.Query,

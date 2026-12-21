@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -70,11 +71,65 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	for _, class := range classes {
 		definitions[class.ID] = class.Definition
 	}
-	// Scoped listings (search text and/or parent folder) first
-	// narrow to SQL candidates — a superset of the final matches
-	// that already accounts for inherited ancestor values — and
-	// load only the candidates' parent chains. Unscoped listings
-	// walk the full class graph (the grid's default view).
+	passwordKeys := passwordFieldNames(definitions)
+	order := "o.key ASC"
+	metadata := filter.Query == ""
+	if orderPattern.MatchString(filter.Order) {
+		parts := splitOrder(filter.Order)
+		column, direction := parts[0], "ASC"
+		if len(parts) > 1 && parts[1] == "desc" {
+			direction = "DESC"
+		}
+		switch column {
+		case "id", "key", "path", "created_at", "updated_at":
+			order = "o." + column + " " + direction
+		case "class":
+			order = "o.class_key " + direction
+		case "published":
+			order = "o.published " + direction
+		default:
+			if !slices.Contains(passwordKeys, column) {
+				metadata = false
+				order = fmt.Sprintf("o.data->>'%s' %s", column, direction)
+			}
+		}
+	}
+	perPage, page := filter.PerPage, filter.Page
+	if perPage < 1 {
+		perPage = 25
+	}
+	if perPage > 100 {
+		perPage = 100
+	}
+	if page < 1 {
+		page = 1
+	}
+
+	offset := int64(page-1) * int64(perPage)
+	published := filter.Published != nil && *filter.Published
+	var pageIDs []int64
+	selectPage := func(visible []int64) error {
+		selected, err := queries.StudioMetadataPage(ctx, sqlc.StudioMetadataPageParams{
+			SortBy:     strings.ToLower(strings.TrimPrefix(order, "o.")),
+			PageOffset: offset, PageSize: int32(perPage), IsAdmin: access.IsAdmin,
+			VisibleIds: visible, ClassKey: filter.ClassKey, HasPublished: filter.Published != nil,
+			Published: published, ParentPath: filter.ParentPath,
+		})
+		if err != nil {
+			return fmt.Errorf("select studio metadata page: %w", err)
+		}
+		result.Total = selected.Total
+		pageIDs = selected.PageIds
+		return nil
+	}
+	// Administrators have full path rights. Other users must first pass
+	// the shared visibility checks, including all inherited ancestors.
+	preselect := metadata && access.IsAdmin
+	if preselect {
+		if err := selectPage(nil); err != nil {
+			return result, err
+		}
+	}
 	type inheritanceNodeRow struct {
 		ID            int64
 		ParentID      *int64
@@ -83,21 +138,16 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		InheritParent bool
 	}
 	var nodeRows []inheritanceNodeRow
-	if filter.Query != "" || filter.ParentPath != "" {
-		published := false
-		hasPublished := filter.Published != nil
-		if hasPublished {
-			published = *filter.Published
-		}
-		candidateIDs, candErr := queries.StudioObjectCandidateIDs(ctx, sqlc.StudioObjectCandidateIDsParams{
-			ClassKey:     filter.ClassKey,
-			HasPublished: hasPublished,
-			Published:    published,
-			ParentPath:   filter.ParentPath,
-			Query:        filter.Query,
-		})
-		if candErr != nil {
-			return result, fmt.Errorf("load studio object candidates: %w", candErr)
+	if preselect || filter.Query != "" || filter.ParentPath != "" {
+		candidateIDs := pageIDs
+		if !preselect {
+			candidateIDs, err = queries.StudioObjectCandidateIDs(ctx, sqlc.StudioObjectCandidateIDsParams{
+				ClassKey: filter.ClassKey, HasPublished: filter.Published != nil, Published: published,
+				ParentPath: filter.ParentPath, Query: filter.Query,
+			})
+			if err != nil {
+				return result, fmt.Errorf("load studio object candidates: %w", err)
+			}
 		}
 		rows, loadErr := queries.ListStudioInheritanceNodesForIDs(ctx, sqlc.ListStudioInheritanceNodesForIDsParams{
 			ObjectIds: candidateIDs,
@@ -194,6 +244,32 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 			allowed = append(allowed, node.id)
 		}
 	}
+	if metadata {
+		if !preselect {
+			if err := selectPage(allowed); err != nil {
+				return result, err
+			}
+		}
+		// Load working versions only for the page and the parents needed
+		// to resolve it. A parent may contribute data without being a row.
+		needed := make(map[int64]bool, len(pageIDs))
+		allowed = allowed[:0]
+		for _, id := range pageIDs {
+			for !needed[id] {
+				node := nodes[id]
+				if node == nil || !visibility[id] {
+					return result, fmt.Errorf("%w: invalid studio page selection", core.ErrConflict)
+				}
+				needed[id] = true
+				allowed = append(allowed, id)
+				if !node.inherits {
+					break
+				}
+				id = *node.parentID
+			}
+		}
+		offset = 0
+	}
 	localizedJSON, err := json.Marshal(localized)
 	if err != nil {
 		return result, fmt.Errorf("encode studio localized fields: %w", err)
@@ -241,7 +317,6 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	}
 	// Password-typed fields hold hashes that the response removes:
 	// they must not be searchable or sortable either (an oracle).
-	passwordKeys := passwordFieldNames(definitions)
 	if filter.Query != "" {
 		args = append(args, "%"+filter.Query+"%", passwordKeys)
 		where += fmt.Sprintf(" AND (o.key ILIKE $%d OR o.path ILIKE $%d OR (o.data - $%d::text[])::text ILIKE $%d)", len(args)-1, len(args)-1, len(args), len(args)-1)
@@ -252,41 +327,18 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		args = append(args, likeEscape(filter.ParentPath)+"/%")
 		where += fmt.Sprintf(" AND o.path LIKE $%d ESCAPE '\\'", len(args))
 	}
-	if err := tx.QueryRow(ctx, cte+"SELECT count(*) FROM resolved o"+where, args...).Scan(&result.Total); err != nil {
-		return result, fmt.Errorf("count studio objects: %w", err)
+	if metadata {
+		args = append(args, pageIDs)
+		where += fmt.Sprintf(" AND o.id = ANY($%d::bigint[])", len(args))
 	}
-	order := "o.key ASC"
-	if orderPattern.MatchString(filter.Order) {
-		parts := splitOrder(filter.Order)
-		column, direction := parts[0], "ASC"
-		if len(parts) > 1 && parts[1] == "desc" {
-			direction = "DESC"
-		}
-		switch column {
-		case "id", "key", "path", "created_at", "updated_at":
-			order = "o." + column + " " + direction
-		case "class":
-			order = "o.class_key " + direction
-		case "published":
-			order = "o.published " + direction
-		default:
-			if !slices.Contains(passwordKeys, column) {
-				order = fmt.Sprintf("o.data->>'%s' %s", column, direction)
-			}
-		}
+	// Content filters require effective values before pagination. Count
+	// matches in the same pass instead of resolving every version twice.
+	countColumn := ""
+	if !metadata {
+		countColumn = ", count(*) OVER ()"
 	}
-	perPage, page := filter.PerPage, filter.Page
-	if perPage < 1 {
-		perPage = 25
-	}
-	if perPage > 100 {
-		perPage = 100
-	}
-	if page < 1 {
-		page = 1
-	}
-	args = append(args, perPage, (page-1)*perPage)
-	rows, err := tx.Query(ctx, cte+`SELECT o.id, o.key, o.path, o.class_key, o.published, o.data, o.created_at, o.updated_at
+	args = append(args, perPage, offset)
+	rows, err := tx.Query(ctx, cte+`SELECT o.id, o.key, o.path, o.class_key, o.published, o.data, o.created_at, o.updated_at`+countColumn+`
 		FROM resolved o`+where+fmt.Sprintf(" ORDER BY %s, o.id ASC LIMIT $%d OFFSET $%d", order, len(args)-1, len(args)), args...)
 	if err != nil {
 		return result, fmt.Errorf("list studio objects: %w", err)
@@ -294,7 +346,11 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	result.Items = []core.ObjectSummary{}
 	for rows.Next() {
 		var item core.ObjectSummary
-		if err := rows.Scan(&item.ID, &item.Key, &item.Path, &item.ClassKey, &item.Published, &item.Data, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		dest := []any{&item.ID, &item.Key, &item.Path, &item.ClassKey, &item.Published, &item.Data, &item.CreatedAt, &item.UpdatedAt}
+		if !metadata {
+			dest = append(dest, &result.Total)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			rows.Close()
 			return result, fmt.Errorf("scan studio object: %w", err)
 		}
@@ -305,6 +361,12 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		return result, fmt.Errorf("iterate studio objects: %w", err)
 	}
 	rows.Close()
+	// A page beyond the last match has no row carrying the window count.
+	if !metadata && offset > 0 && len(result.Items) == 0 {
+		if err := tx.QueryRow(ctx, cte+"SELECT count(*) FROM resolved o"+where, args[:len(args)-2]...).Scan(&result.Total); err != nil {
+			return result, fmt.Errorf("count studio objects: %w", err)
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return result, fmt.Errorf("commit studio object listing: %w", err)
 	}

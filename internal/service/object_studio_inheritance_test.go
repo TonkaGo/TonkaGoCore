@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
 )
@@ -59,12 +60,38 @@ func TestInheritedStudioGridUsesWorkingValuesAndAncestorRights(t *testing.T) {
 	if err != nil || page.Total != 0 || len(page.Items) != 0 {
 		t.Fatalf("grid leaked inaccessible ancestor values = %+v, %v", page, err)
 	}
+	for _, user := range []core.UserAccess{adminAccess(), childOnly} {
+		for _, query := range []string{"", "Needle"} {
+			unpublished := false
+			filter := core.ObjectGridFilter{ClassKey: "gridproduct", ParentID: parent.ID, Published: &unpublished, Query: query, Page: 2, PerPage: 1}
+			got, err := f.objects.GridForStudio(ctx, user, filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if user.IsAdmin {
+				if got.Total != 2 || len(got.Items) != 1 || got.Items[0].ID != second.ID {
+					t.Fatalf("inherited page %q: %+v", query, got)
+				}
+				filter.Page = 3
+				got, err = f.objects.GridForStudio(ctx, user, filter)
+				if err != nil || got.Total != 2 || got.Pages != 2 || len(got.Items) != 0 {
+					t.Fatalf("past end %q: %+v, %v", query, got, err)
+				}
+			} else if got.Total != 0 || len(got.Items) != 0 {
+				t.Fatalf("restricted count %q: %+v", query, got)
+			}
+		}
+	}
 	childOnly.Workspaces = append(childOnly.Workspaces, core.WorkspaceGrant{
 		RoleID: 2, ElementType: core.ElementObject, PathPrefix: parent.Path, Rights: core.PathRights{View: true},
 	})
 	page, err = f.objects.GridForStudio(ctx, childOnly, core.ObjectGridFilter{ClassKey: "gridproduct", Query: "Needle"})
 	if err != nil || page.Total != 3 {
 		t.Fatalf("grid did not union ancestor rights across roles = %+v, %v", page, err)
+	}
+	page, err = f.objects.GridForStudio(ctx, childOnly, core.ObjectGridFilter{ClassKey: "gridproduct", Page: 2, PerPage: 1, Order: "id asc"})
+	if err != nil || page.Total != 3 || len(page.Items) != 1 || page.Items[0].ID != first.ID {
+		t.Fatalf("union rights page: %+v, %v", page, err)
 	}
 	published := true
 	page, err = f.objects.GridForStudio(ctx, adminAccess(), core.ObjectGridFilter{ClassKey: "gridproduct", Published: &published})
@@ -129,7 +156,49 @@ func TestGridForStudioListsSubtreeBelowParent(t *testing.T) {
 	if err != nil || page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != deep.ID {
 		t.Fatalf("nested subtree grid = %+v, %v", page, err)
 	}
+	// Compare early pagination with a text search matching the same visible
+	// subtree, even when an inaccessible object sorts between the two rows.
+	editor := core.UserAccess{Workspaces: []core.WorkspaceGrant{
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/", Rights: core.PathRights{List: true}},
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: folder.Path, Rights: core.PathRights{View: true}},
+	}}
+	for _, order := range []string{"key asc", "key desc", "class desc", "published asc", "path desc", "updated_at asc", "created_at desc", "id asc"} {
+		for n := 1; n <= 3; n++ {
+			filter := core.ObjectGridFilter{ClassKey: "gridproduct", Order: order, Page: n, PerPage: 1}
+			got, err := f.objects.GridForStudio(ctx, editor, filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			filter.Query = "orders"
+			want, err := f.objects.GridForStudio(ctx, editor, filter)
+			if err != nil || got.Total != 2 || !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s page %d: %+v vs %+v, %v", order, n, got, want, err)
+			}
+		}
+	}
 	if _, err := f.objects.GridForStudio(ctx, adminAccess(), core.ObjectGridFilter{ParentID: 999999}); err == nil {
 		t.Fatal("missing parent unexpectedly accepted")
+	}
+}
+
+func TestStudioGridLargePage(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "GridLarge", `{"fields":[{"name":"title","type":"input"}]}`)
+	_, err := f.db.Pool.Exec(ctx, `INSERT INTO objects (key,path,type,class_id,data)
+ SELECT 'row-'||n, '/row-'||n,'object',$1,jsonb_build_object('title',repeat('x',256))
+ FROM generate_series(1,10000) n`, class.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, user := range []core.UserAccess{adminAccess(), {Workspaces: []core.WorkspaceGrant{{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/", Rights: core.PathRights{List: true, View: true}}}}} {
+		start := time.Now()
+		for i := 0; i < 3; i++ {
+			page, err := f.objects.GridForStudio(ctx, user, core.ObjectGridFilter{ClassKey: class.Key, Order: "id desc", Page: 2, PerPage: 25})
+			if err != nil || page.Total != 10000 || page.Pages != 400 || len(page.Items) != 25 || page.Items[0].Key != "row-9975" || page.Items[24].Key != "row-9951" {
+				t.Fatalf("invalid page: %d items, total %d, %v", len(page.Items), page.Total, err)
+			}
+		}
+		t.Logf("admin=%v, mean page time %v", user.IsAdmin, time.Since(start)/3)
 	}
 }
