@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 
 	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/cache"
 	"github.com/tonkago/tonkago/internal/editables"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/web"
@@ -54,13 +55,9 @@ func TestBrickFormSubmit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
-		Template:   "site/documents/default.html",
-		Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) { return nil, nil },
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	state.Cache = cache.NewMemory()
+	state.Config.SSRCacheTTL = 60
+	t.Cleanup(func() { _ = state.Cache.Close() })
 	handler := http.NewServeMux()
 	handler.Handle("/admin/", admin.Router(state, render.NewThemeResolverFromEngine(templates)))
 	handler.Handle("/", web.Router(state, render.NewThemeResolverFromEngine(templates)))
@@ -91,10 +88,26 @@ func TestBrickFormSubmit(t *testing.T) {
 		t.Fatalf("site = %d, %v", code, body)
 	}
 
+	// Render the same placements first with GET actions alone, then
+	// submit handlers alone. Neither requires a page controller.
+	submits := state.BrickSubmits
+	state.BrickSubmits = nil
+	calls := 0
+	registry.SetActions(map[string]editables.BrickAction{"signup": func(context.Context, string, map[string]any, bool) (map[string]any, error) { calls++; return nil, nil }})
+
+	for i := 1; i <= 2; i++ {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://bricks.example.test/", nil))
+		if rec.Code != 200 || calls != 2*i || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("brick render %d: status %d calls %d headers %v", i, rec.Code, calls, rec.Header())
+		}
+	}
+	registry.SetActions(nil)
+	state.BrickSubmits = submits
 	get := httptest.NewRecorder()
 	handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "http://bricks.example.test/", nil))
 	matches := regexp.MustCompile(`name="_csrf" value="([^"]+)"`).FindStringSubmatch(get.Body.String())
-	if get.Code != http.StatusOK || len(matches) != 2 || len(get.Result().Cookies()) != 1 ||
+	if get.Header().Get("Cache-Control") != "no-store" || get.Code != http.StatusOK || len(matches) != 2 || len(get.Result().Cookies()) != 1 ||
 		!strings.Contains(get.Body.String(), `name="_brick" value="b1"`) || !strings.Contains(get.Body.String(), `name="_brick" value="b2"`) {
 		t.Fatalf("GET = %d, %q", get.Code, get.Body.String())
 	}

@@ -198,9 +198,7 @@ func readiness(state *service.AppState) http.HandlerFunc {
 // page renders are cached in the shared cache (tag "ssr") and served
 // from there; every document event invalidates the tag.
 func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
-	if s.State.DocumentControllers.HasControllers() {
-		w.Header().Set("Cache-Control", "no-store")
-	}
+	w.Header().Set("Cache-Control", "no-store")
 	requestPath := "/" + strings.Trim(chi.URLParam(r, "*"), "/")
 	// requestedPath keeps the raw request path for the redirect
 	// matching: the unknown-host handling below may normalize
@@ -414,22 +412,6 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	if routeDocumentPath != "" {
 		path = routeDocumentPath
 	}
-	// Output cache (only for known sites or the local default host, and
-	// only for parameter-less GETs so attacker-controlled hosts cannot
-	// fill the cache and query variants do not collide).
-	cacheKey := ""
-	if matchedDomain && !s.State.DocumentControllers.HasControllers() {
-		cacheKey = s.ssrCacheKey(r, site, requestPath)
-	}
-	if cacheKey != "" {
-		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Cache-Control", "public, max-age=60")
-			w.Header().Set("X-Tonkago-Cache", "hit")
-			_, _ = w.Write([]byte(html))
-			return
-		}
-	}
 	// Public delivery uses its own read path: published-only, no rights.
 	var (
 		found bool
@@ -484,6 +466,25 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// Only brick form discovery and POST need the editable rows up front.
+	// For ordinary GETs a cache hit skips this query and the render.
+	loadEditables := func() bool {
+		if routeVirtual != nil {
+			return true
+		}
+		rows, loadErr := s.State.Documents.ListEditablesPublished(r.Context(), live.Document.ID)
+		if loadErr != nil {
+			slog.ErrorContext(r.Context(), "document editables unavailable", "error", loadErr)
+			writePublicError(w, r, http.StatusInternalServerError)
+			return false
+		}
+		live.Editables = rows
+		return true
+	}
+	early := r.Method == http.MethodPost || len(s.State.BrickSubmits) > 0
+	if early && !loadEditables() {
+		return
+	}
 	if r.Method == http.MethodPost {
 		s.submitForm(w, r, live, site)
 		return
@@ -499,13 +500,38 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// A page has a form when its controller handles one or a placed
 	// brick has a brick controller with Submit.
 	hasForm := live.Document.Type == core.DocumentTypeDocument && (s.State.DocumentControllers.HasFormResolved(themeSiteKey(site), documentTemplate(live.Document), live.Document.Controller) || len(s.brickForms(live.Editables)) > 0)
-	// Static generation: serve the stored rendering while fresh.
-	// Form documents stay dynamic (per-request CSRF tokens must
-	// never be baked into a shared static file).
-	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && form.Flash == "" && form.BrickFlash == "" && r.URL.RawQuery == "" {
-		if s.serveStaticIfFresh(w, r, live.Document) {
+	// Resolve the published revision, site-specific controller and placed
+	// forms before looking up HTML. Never replay a visitor's cookies.
+	doc := live.Document
+	_, flowErr := r.Cookie(s.flowCookieName())
+	share := matchedDomain && site != nil && doc.SiteID == site.ID && flowErr == http.ErrNoCookie && doc.Type == core.DocumentTypeDocument &&
+		routeMatch == nil && passthroughTo == "" && r.Method == http.MethodGet &&
+		r.URL.RawQuery == "" && r.Header.Get("Authorization") == "" &&
+		w.Header().Get("Set-Cookie") == "" && !hasForm &&
+		!s.State.DocumentControllers.HasPageController(themeSiteKey(site), documentTemplate(doc), doc.Controller)
+	cacheKey := ""
+	if share {
+		w.Header().Add("Vary", "Cookie")
+		w.Header().Add("Vary", "Authorization")
+		if doc.StaticEnabled {
+			if s.serveStaticIfFresh(w, r, doc) {
+				return
+			}
+		} else {
+			cacheKey = s.ssrCacheKey(r, site, requestPath, doc)
+		}
+	}
+	if cacheKey != "" {
+		if html, ok, err := s.State.Cache.Get(r.Context(), cacheKey); err == nil && ok {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "public, max-age=60")
+			w.Header().Set("X-Tonkago-Cache", "hit")
+			_, _ = w.Write([]byte(html))
 			return
 		}
+	}
+	if !early && !loadEditables() {
+		return
 	}
 	if hasForm {
 		// The fresh token view must keep the message read above.
@@ -519,6 +545,9 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		form.Flash, form.BrickFlash, form.FlashBrick = flash, brickFlash, flashBrick
 	}
 	response := controllersite.NewResponse()
+	if share {
+		r = r.WithContext(render.OnBrickAction(r.Context(), func() { share = false }))
+	}
 	html, renderErr := s.renderDocumentPage(r, live.Document, live.Editables, site, form, response)
 	if renderErr == nil && response.Handled() {
 		if target, status, ok := response.RedirectTarget(); ok {
@@ -551,23 +580,14 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		writePublicError(w, r, http.StatusInternalServerError)
 		return
 	}
-	// A rendering produced for this visitor only (query string or
-	// flash message in play) must never be stored for everyone:
-	// controllers may echo query values, and a form success flash
-	// would otherwise be baked into the shared static page / SSR
-	// cache entry. The SSR cache key already excludes query
-	// strings; the static store gets the same guard.
-	if cacheKey != "" && form.Flash == "" && form.BrickFlash == "" && !response.Custom() {
-		_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
-	}
-	// Only a plain GET on a configured domain is stored: a request on an
-	// unknown host renders with a fallback site context that must not
-	// become the shared page of the canonical site.
-	if live.Document.Type == core.DocumentTypeDocument && live.Document.StaticEnabled && !hasForm && r.Method == http.MethodGet && matchedDomain && r.URL.RawQuery == "" && form.Flash == "" && form.BrickFlash == "" && !response.Custom() {
-		s.storeStaticRendering(r.Context(), live.Document, html)
-	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if !s.State.DocumentControllers.HasControllers() {
+	if share && !response.Custom() && w.Header().Get("Set-Cookie") == "" {
+		if cacheKey != "" {
+			_ = s.State.Cache.Set(r.Context(), cacheKey, html, time.Duration(s.ssrTTL())*time.Second, "ssr")
+		}
+		if doc.StaticEnabled {
+			s.storeStaticRendering(r.Context(), doc, html)
+		}
 		w.Header().Set("Cache-Control", "public, max-age=60")
 	}
 	// Controller headers last: they win over the defaults above.
@@ -581,7 +601,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 // staticRevision is the first line of a stored rendering. Every publish
 // and settings change moves updated_at.
 func staticRevision(document *core.Document) string {
-	return "<!-- revision " + strconv.FormatInt(document.UpdatedAt.UnixNano(), 10) + " -->\n"
+	return "<!-- revision v2 " + strconv.FormatInt(document.UpdatedAt.UnixNano(), 10) + " -->\n"
 }
 
 // staticPageKey is the storage key of a document's static rendering.
@@ -621,9 +641,7 @@ func (s *SiteRenderer) serveStaticIfFresh(w http.ResponseWriter, r *http.Request
 		return false
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if !s.State.DocumentControllers.HasControllers() {
-		w.Header().Set("Cache-Control", "public, max-age=60")
-	}
+	w.Header().Set("Cache-Control", "public, max-age=60")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
 	return true
@@ -691,19 +709,12 @@ func writePublicError(w http.ResponseWriter, r *http.Request, status int) {
 	_, _ = fmt.Fprintf(w, "<!doctype html><html lang=%q><head><meta charset=\"utf-8\"><title>%s</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f8fafc;color:#1e293b}.card{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.5rem}p{color:#475569}</style></head><body><main class=\"card\"><h1>%s</h1><p>%s</p></main></body></html>", lang, title, heading, text)
 }
 
-// ssrCacheKey builds the output cache key; empty when caching does not
-// apply (no cache configured, query parameters, unknown host).
-func (s *SiteRenderer) ssrCacheKey(r *http.Request, site *core.Site, requestPath string) string {
-	if s.State.Cache == nil || s.ssrTTL() <= 0 || r.URL.RawQuery != "" || r.Method != http.MethodGet {
+// ssrCacheKey scopes eligible requests to the current site and revision.
+func (s *SiteRenderer) ssrCacheKey(r *http.Request, site *core.Site, requestPath string, doc *core.Document) string {
+	if site == nil || s.State.Cache == nil || s.ssrTTL() <= 0 {
 		return ""
 	}
-	host := strings.ToLower(strings.SplitN(r.Host, ":", 2)[0])
-	// Only cache known sites and the local default host: arbitrary Host
-	// headers must not be able to fill the cache.
-	if site == nil && host != "localhost" && host != "127.0.0.1" {
-		return ""
-	}
-	return "ssr:" + host + ":" + requestPath
+	return fmt.Sprintf("ssr:v2:%d:%d:%d:%s:%s", site.ID, doc.ID, doc.UpdatedAt.UnixNano(), requestHost(r), requestPath)
 }
 
 // ssrTTL returns the configured output cache TTL in seconds.
@@ -1588,19 +1599,14 @@ func (s *SiteRenderer) loadPublished(r *http.Request, path string) (bool, *publi
 	if document == nil {
 		return false, nil, nil
 	}
-	editables, err := s.State.Documents.ListEditablesPublished(r.Context(), document.ID)
-	if err != nil {
-		return false, nil, err
-	}
 	return true, &publishedDocument{
-		Document:  document,
-		ID:        document.ID,
-		Path:      document.Path,
-		Template:  document.Template,
-		Language:  document.Language,
-		SeoTitle:  document.SeoTitle,
-		NavName:   document.NavName,
-		Editables: editables,
+		Document: document,
+		ID:       document.ID,
+		Path:     document.Path,
+		Template: document.Template,
+		Language: document.Language,
+		SeoTitle: document.SeoTitle,
+		NavName:  document.NavName,
 	}, nil
 }
 

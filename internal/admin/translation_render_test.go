@@ -1,6 +1,8 @@
 package admin_test
 
 import (
+	"context"
+	"github.com/tonkago/tonkago/site"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,6 +21,17 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 		"site/layout.html":            &fstest.MapFile{Data: []byte(`{{ template "content" . }}`)},
 		"site/documents/default.html": &fstest.MapFile{Data: []byte(`{{ define "content" }}{{ .Doc.Translation.Translate "Keine Bilder gewählt." "shop" }}{{ end }}`)},
 	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same template is dynamic on a different site only.
+	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
+		SiteKey: "other", Template: "site/documents/default.html",
+		Controller: func(context.Context, site.DocumentRequest) (map[string]any, error) {
+			t.Fatal("wrong site controller")
+			return nil, nil
+		},
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +57,7 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 		t.Fatalf("publish = %d: %v", code, body)
 	}
 	code, body = apiRequest(t, handler, cookie, http.MethodPut, "/admin/api/v1/sites/1", token,
-		map[string]any{"root_document_id": id, "domains": []string{"translation.example"}})
+		map[string]any{"root_document_id": id, "domains": []string{"translation.example", "alias.example"}})
 	if code != http.StatusOK {
 		t.Fatalf("site = %d: %v", code, body)
 	}
@@ -56,12 +69,32 @@ func TestTranslationPublicRenderAndCacheInvalidation(t *testing.T) {
 		}
 		return recorder.Body.String()
 	}
+	checkCache := func(host, query, header, value, want, policy string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "http://"+host+"/"+query, nil)
+		if header != "" {
+			req.Header.Set(header, value)
+		}
+		handler.ServeHTTP(rec, req)
+		if rec.Code != 200 || rec.Header().Get("X-Tonkago-Cache") != want || rec.Header().Get("Cache-Control") != policy {
+			t.Fatalf("%s %s %s: status %d, headers %v", host, query, header, rec.Code, rec.Header())
+		}
+	}
 	// Public rendering no longer records missing keys (recording is
 	// an authenticated-preview feature): the page shows the key as
 	// fallback text, but no translation row is registered.
 	if got := renderPage(); !strings.Contains(got, "Keine Bilder gewählt.") {
 		t.Fatalf("initial = %q", got)
 	}
+	const public = "public, max-age=60"
+	checkCache("translation.example", "", "", "", "hit", public)
+	checkCache("alias.example", "", "", "", "", public)
+	checkCache("alias.example", "", "", "", "hit", public)
+	checkCache("translation.example", "?value=1", "", "", "", "no-store")
+	checkCache("translation.example", "", "Authorization", "Bearer example", "", "no-store")
+	checkCache("translation.example", "", "Cookie", "tonkago-flash=expired; __Host-tonkago-flash=expired", "", "no-store")
+	checkCache("translation.example", "", "", "", "hit", public)
 	code, body = apiRequest(t, handler, cookie, http.MethodGet, "/admin/api/v1/translations?domain=shop", "", nil)
 	if code != http.StatusOK || len(body.([]any)) != 0 {
 		t.Fatalf("registered = %d: %v", code, body)

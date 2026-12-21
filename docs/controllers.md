@@ -81,8 +81,17 @@ The same applies to the `Registration` API (`WithControllers`,
 | `c.AssetURL(id)` / `c.ThumbnailURL(id, "card")` | public address of a file, see [below](#files-of-objects) |
 | `c.Status(410)`, `c.Header(k, v)` | status and headers of the response |
 
-If an action sets a status, header, redirect, 404, view or layout, the response is
-stored neither in the SSR cache nor as a static file.
+The Core resolves the controller for the current site and published document
+before looking up cached HTML. A matching page or form controller keeps
+the response dynamic even when it only supplies template variables.
+The same applies to a placed form brick or a brick action that runs
+during rendering, including inside snippets. This also applies to bundle
+registrations. No additional cache API is needed.
+
+Dynamic pages bypass the static page generator and default to
+`Cache-Control: no-store`. Keep that default for personalized responses.
+Registering a controller for one site or template leaves unrelated pages
+eligible for [output caching](deployment.md#cache-redis).
 
 ### Files of objects
 

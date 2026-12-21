@@ -8,6 +8,7 @@
 package render
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -414,6 +415,9 @@ func (v *DocumentView) brickAt(id, brickType string, source map[string]any) (tem
 	// Project brick action (Go logic before the template, exposed as
 	// .Action): gets a copy of the brick values.
 	if action := v.bricks.Action(brickType); action != nil {
+		if notify, ok := v.ctx.Value(brickActionObserver{}).(func()); ok {
+			notify()
+		}
 		values := make(map[string]any, len(sourceData))
 		for key, value := range sourceData {
 			values[key] = value
@@ -429,4 +433,12 @@ func (v *DocumentView) brickAt(id, brickType string, source map[string]any) (tem
 		return "", fmt.Errorf("render brick %s: %w", brickType, err)
 	}
 	return template.HTML(rendered), nil
+}
+
+type brickActionObserver struct{}
+
+// OnBrickAction reports dynamic output during synchronous rendering,
+// including actions in nested snippets that share this context.
+func OnBrickAction(ctx context.Context, notify func()) context.Context {
+	return context.WithValue(ctx, brickActionObserver{}, notify)
 }

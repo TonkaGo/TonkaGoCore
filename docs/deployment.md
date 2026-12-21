@@ -203,8 +203,19 @@ tokens must never be baked into a shared file).
 
 ## Cache (Redis)
 
-The public SSR output is cached in a shared cache with tag based
-invalidation: every document, object or asset mutation invalidates it.
+The server can reuse rendered HTML for plain GET requests on a configured
+domain. Each entry is scoped to the site, host, request path, document ID
+and published revision. Document, object and asset changes invalidate
+the shared SSR tag across sites so related content stays current.
+
+To check a page, request the same URL twice without a query string.
+A server cache hit includes `X-Tonkago-Cache: hit`. Named routes,
+passthroughs, authorization headers, form flows, flash messages and
+[dynamic controllers](controllers.md) bypass the output cache. Pages
+with static generation enabled use their own file and lifetime.
+Clear cached output after changing templates or registering new brick
+actions. Regenerate affected static pages by republishing them.
+
 Without configuration an in-process memory cache is used; set
 `TONKAGO_CACHE_URL=redis://host:6379` to share the cache across
 instances. `TONKAGO_SSR_CACHE_TTL` (seconds, default 300, 0 = off)
