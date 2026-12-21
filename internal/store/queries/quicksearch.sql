@@ -1,12 +1,12 @@
 -- name: QuickSearchDocuments :many
-SELECT * FROM documents
+SELECT id, path, seo_title, published FROM documents
 WHERE key ILIKE sqlc.arg('pattern')::text
    OR path ILIKE sqlc.arg('pattern')::text
    OR seo_title ILIKE sqlc.arg('pattern')::text
 ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset')::int;
 
 -- name: QuickSearchAssets :many
-SELECT * FROM assets
+SELECT id, path, filename FROM assets
 WHERE filename ILIKE sqlc.arg('pattern')::text
    OR path ILIKE sqlc.arg('pattern')::text
 ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset')::int;
@@ -14,7 +14,7 @@ ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset'):
 -- name: QuickSearchObjects :many
 -- Password-typed fields hold hashes that every read redacts: they
 -- are removed before the data is matched.
-SELECT * FROM objects
+SELECT id, path, key, published FROM objects
 WHERE key ILIKE sqlc.arg('pattern')::text
    OR path ILIKE sqlc.arg('pattern')::text
    OR (data - COALESCE((
@@ -49,3 +49,10 @@ WHERE sqlc.arg(kind)::text = 'object'
        OR c.key = ANY(sqlc.arg(classes)::text[]) OR c.name = ANY(sqlc.arg(classes)::text[]))
 ORDER BY path
 LIMIT sqlc.arg(max_rows)::int OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CurrentSearchPaths :many
+SELECT 'document'::text AS kind, id, path FROM documents WHERE id = ANY(sqlc.arg(document_ids)::bigint[])
+UNION ALL
+SELECT 'asset'::text, id, path FROM assets WHERE id = ANY(sqlc.arg(asset_ids)::bigint[])
+UNION ALL
+SELECT 'object'::text, id, path FROM objects WHERE id = ANY(sqlc.arg(object_ids)::bigint[]);

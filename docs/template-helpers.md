@@ -41,8 +41,8 @@ See [editables.md](editables.md) for options and data shapes.
   address, see [assets.md](assets.md#files-of-data-objects).
 - `VideoThumbnail <id> "<config>"` → responsive `<video>` sources
   plus poster for a video rendition configuration.
-- `Children <folder-id or path> ["<type>"]` → direct children.
-- `Descendants <folder-id or path> ["<type>"]` → the whole subtree.
+- `Children <folder-id> ["<type>"]` → direct children.
+- `Descendants <folder-id> ["<type>"]` → the whole subtree.
 - `List <ids>` → assets for an ID list.
 - `ByID <id>` / `ByPath "<path>"` → one asset by id or path or nil.
 - `Images <ids or folder>` → rendered `<picture>` markup per asset;
@@ -167,6 +167,39 @@ an error — the same degradation rule as assets.
   inherited). Reference properties carry `ID`, `Path`, `IsFolder`
   and, for folders, `Children` to loop over.
 
+### Custom navigation from a document property
+
+Create a property named `menu_root` of type `document` and select a published
+parent page. Enable inheritance if descendants should share the same menu.
+The following example assumes a site whose public paths match its tree paths.
+It also works with a published folder. Check the resolved path before using
+the ID, since a missing target can leave its stored ID behind.
+
+```html
+{{ with .Doc.Property "menu_root" }}
+  {{ if and (eq .Type "document") .Path }}
+    <nav>
+      {{ range $.Doc.Document.Children .ID }}
+        {{ if and .Published (eq .Type "document") }}
+          <a href="{{ .Path }}">{{ or .NavName .Title .Key }}</a>
+        {{ end }}
+      {{ end }}
+    </nav>
+  {{ end }}
+{{ end }}
+```
+
+Use `Descendants` instead of `Children` for a flat breadth-first list of
+up to 1,000 descendants. These methods read the tree. They do not apply
+navigation visibility, link resolution or a site root prefix adjustment.
+For a site mounted under a different tree path, use the public
+`.Navigation` entries and their `.URL`, `.Label` and `.Children` fields.
+
+For an asset folder property, use `$.Doc.Asset.Children .ID "image"` inside
+the property block. For objects of a known class, use
+`$.Doc.Object.List "product" (dict "parent_id" .ID "per_page" 20)` and
+loop over `.Items`. Check the property type and resolved path first.
+
 ### `.Doc.BrickCSS()` / `.Doc.BrickScripts()`
 
 Collect CSS/JS of the brick types used on the page (declared in the
@@ -286,8 +319,9 @@ Options: `alt`, `class`, `loading` (default `lazy`), `width`, `height`,
 
 Listings paginate/filter where it matters: `.Doc.Object.List`
 accepts `page`/`per_page`/`order` and field conditions,
-`.Doc.Document.Children/Descendants` and `.Doc.Asset.Children/
-Descendants` take type filters (results are capped).
+`.Doc.Asset.Children` and `.Doc.Asset.Descendants` accept an optional type
+and return up to 1,000 items. Document listings take only the parent ID.
+Filter document types in the loop.
 
 ## Custom link markup (LinkData)
 

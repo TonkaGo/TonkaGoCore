@@ -46,6 +46,7 @@ to use it.
 | [routes.md](routes.md) | addresses with placeholders, links, page numbers |
 | [forms.md](forms.md) | forms, validation, bot protection, uploads |
 | [template-helpers.md](template-helpers.md) | all functions in templates |
+| [performance.md](performance.md) | tree, listing, search and translation measurements |
 | [image-editable-implementation.md](image-editable-implementation.md) | the image field in detail |
 
 ## Extend

@@ -391,18 +391,11 @@ func (r *Objects) ListChildren(ctx context.Context, parentID int64) ([]core.Obje
 	if err != nil {
 		return nil, mapError(err)
 	}
-	objects := mapObjects(rows)
-	countRows, err := r.queries.CountObjectChildCounts(ctx, &parentID)
-	if err != nil {
-		return nil, mapError(err)
+	objects := make([]core.Object, len(rows))
+	for i := range rows {
+		objects[i] = mapObject(rows[i].Object)
+		objects[i].ChildCount = int(rows[i].ChildCount)
 	}
-	counts := make(map[int64]int, len(countRows))
-	for _, row := range countRows {
-		if row.ParentID != nil {
-			counts[*row.ParentID] = int(row.Count)
-		}
-	}
-	applyObjectChildCounts(objects, counts)
 	return objects, nil
 }
 
@@ -412,26 +405,12 @@ func (r *Objects) ListRoots(ctx context.Context) ([]core.Object, error) {
 	if err != nil {
 		return nil, mapError(err)
 	}
-	objects := mapObjects(rows)
-	countRows, err := r.queries.CountRootObjectChildCounts(ctx)
-	if err != nil {
-		return nil, mapError(err)
+	objects := make([]core.Object, len(rows))
+	for i := range rows {
+		objects[i] = mapObject(rows[i].Object)
+		objects[i].ChildCount = int(rows[i].ChildCount)
 	}
-	counts := make(map[int64]int, len(countRows))
-	for _, row := range countRows {
-		if row.ParentID != nil {
-			counts[*row.ParentID] = int(row.Count)
-		}
-	}
-	applyObjectChildCounts(objects, counts)
 	return objects, nil
-}
-
-// applyObjectChildCounts fills the ChildCount of the listed objects.
-func applyObjectChildCounts(objects []core.Object, counts map[int64]int) {
-	for i := range objects {
-		objects[i].ChildCount = counts[objects[i].ID]
-	}
 }
 
 // CountChildren reports how many children an object has.

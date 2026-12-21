@@ -21,26 +21,20 @@ SELECT * FROM assets WHERE id = $1;
 SELECT * FROM assets WHERE path = $1;
 
 -- name: ListAssetChildren :many
-SELECT * FROM assets WHERE parent_id = $1
+SELECT sqlc.embed(node),
+       (SELECT count(*) FROM assets child WHERE child.parent_id = node.id) AS child_count
+FROM assets node WHERE node.parent_id = $1
 ORDER BY (type = 'folder') DESC, sort_index, filename;
 
 -- name: ListRootAssets :many
-SELECT * FROM assets WHERE parent_id IS NULL
+SELECT sqlc.embed(node),
+       (SELECT count(*) FROM assets child WHERE child.parent_id = node.id) AS child_count
+FROM assets node WHERE node.parent_id IS NULL
 ORDER BY (type = 'folder') DESC, sort_index, filename;
 
 -- name: ReorderAsset :execrows
 UPDATE assets SET sort_index = $2, updated_at = now()
 WHERE id = $1 AND parent_id IS NOT DISTINCT FROM sqlc.narg('parent_id');
-
--- name: CountAssetChildCounts :many
-SELECT a.parent_id, count(*) AS count FROM assets a
-WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id = $1)
-GROUP BY a.parent_id;
-
--- name: CountRootAssetChildCounts :many
-SELECT a.parent_id, count(*) AS count FROM assets a
-WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id IS NULL)
-GROUP BY a.parent_id;
 
 -- name: CountAssetChildren :one
 SELECT count(*) FROM assets WHERE parent_id = $1;

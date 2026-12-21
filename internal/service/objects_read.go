@@ -119,24 +119,24 @@ func (s *ObjectService) RedactPasswordFields(ctx context.Context, classKey strin
 	return nil
 }
 
-// ResolveLocalizedTemplateData flattens localized object values for the
-// public template output: localized fields (per the class definition)
-// become the value of the requested language, falling back to the
-// configured default language and then to any stored value.
-func (s *ObjectService) ResolveLocalizedTemplateData(ctx context.Context, classKey string, data map[string]any, language string) error {
-	if len(data) == 0 {
-		return nil
-	}
+// A page contains objects of one class. Resolve its fields and fallback
+// once per listing without retaining configuration across requests.
+type templateLocale struct {
+	fields             []string
+	language, fallback string
+}
+
+func (s *ObjectService) templateLocale(ctx context.Context, classKey, language string) (templateLocale, error) {
 	class, err := s.classes.GetByKey(ctx, classKey)
 	if err != nil {
-		return err
+		return templateLocale{}, err
 	}
 	if class == nil {
-		return nil
+		return templateLocale{}, nil
 	}
 	definition, err := ParsedDefinition(*class)
 	if err != nil {
-		return err
+		return templateLocale{}, err
 	}
 	var localized []string
 	for _, field := range definition.Fields {
@@ -145,10 +145,14 @@ func (s *ObjectService) ResolveLocalizedTemplateData(ctx context.Context, classK
 		}
 	}
 	if len(localized) == 0 {
-		return nil
+		return templateLocale{}, nil
 	}
 	fallback, _ := s.defaultLanguageCode(ctx)
-	for _, name := range localized {
+	return templateLocale{fields: localized, language: language, fallback: fallback}, nil
+}
+
+func (l templateLocale) apply(data map[string]any) {
+	for _, name := range l.fields {
 		value, present := data[name]
 		if !present {
 			continue
@@ -158,13 +162,13 @@ func (s *ObjectService) ResolveLocalizedTemplateData(ctx context.Context, classK
 			continue
 		}
 		picked := ""
-		if stored, hasLanguage := localizedValues[language]; hasLanguage {
+		if stored, hasLanguage := localizedValues[l.language]; hasLanguage {
 			if text, isText := stored.(string); isText {
 				picked = text
 			}
 		}
-		if picked == "" && fallback != "" {
-			if stored, hasLanguage := localizedValues[fallback]; hasLanguage {
+		if picked == "" && l.fallback != "" {
+			if stored, hasLanguage := localizedValues[l.fallback]; hasLanguage {
 				if text, isText := stored.(string); isText {
 					picked = text
 				}
@@ -180,7 +184,6 @@ func (s *ObjectService) ResolveLocalizedTemplateData(ctx context.Context, classK
 		}
 		data[name] = picked
 	}
-	return nil
 }
 
 func (s *ObjectService) defaultLanguageCode(ctx context.Context) (string, error) {

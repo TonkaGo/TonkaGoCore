@@ -9,8 +9,48 @@ import (
 	"context"
 )
 
+const currentSearchPaths = `-- name: CurrentSearchPaths :many
+SELECT 'document'::text AS kind, id, path FROM documents WHERE id = ANY($1::bigint[])
+UNION ALL
+SELECT 'asset'::text, id, path FROM assets WHERE id = ANY($2::bigint[])
+UNION ALL
+SELECT 'object'::text, id, path FROM objects WHERE id = ANY($3::bigint[])
+`
+
+type CurrentSearchPathsParams struct {
+	DocumentIds []int64
+	AssetIds    []int64
+	ObjectIds   []int64
+}
+
+type CurrentSearchPathsRow struct {
+	Kind string
+	ID   int64
+	Path string
+}
+
+func (q *Queries) CurrentSearchPaths(ctx context.Context, arg CurrentSearchPathsParams) ([]CurrentSearchPathsRow, error) {
+	rows, err := q.db.Query(ctx, currentSearchPaths, arg.DocumentIds, arg.AssetIds, arg.ObjectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CurrentSearchPathsRow{}
+	for rows.Next() {
+		var i CurrentSearchPathsRow
+		if err := rows.Scan(&i.Kind, &i.ID, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const quickSearchAssets = `-- name: QuickSearchAssets :many
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
+SELECT id, path, filename FROM assets
 WHERE filename ILIKE $1::text
    OR path ILIKE $1::text
 ORDER BY path, id LIMIT $3::int OFFSET $2::int
@@ -22,34 +62,22 @@ type QuickSearchAssetsParams struct {
 	MaxRows   int32
 }
 
-func (q *Queries) QuickSearchAssets(ctx context.Context, arg QuickSearchAssetsParams) ([]Asset, error) {
+type QuickSearchAssetsRow struct {
+	ID       int64
+	Path     string
+	Filename string
+}
+
+func (q *Queries) QuickSearchAssets(ctx context.Context, arg QuickSearchAssetsParams) ([]QuickSearchAssetsRow, error) {
 	rows, err := q.db.Query(ctx, quickSearchAssets, arg.Pattern, arg.RowOffset, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Asset{}
+	items := []QuickSearchAssetsRow{}
 	for rows.Next() {
-		var i Asset
-		if err := rows.Scan(
-			&i.ID,
-			&i.ParentID,
-			&i.Filename,
-			&i.Path,
-			&i.Type,
-			&i.MimeType,
-			&i.SizeBytes,
-			&i.Checksum,
-			&i.StorageKey,
-			&i.Width,
-			&i.Height,
-			&i.Metadata,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Locked,
-			&i.SortIndex,
-		); err != nil {
+		var i QuickSearchAssetsRow
+		if err := rows.Scan(&i.ID, &i.Path, &i.Filename); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -61,7 +89,7 @@ func (q *Queries) QuickSearchAssets(ctx context.Context, arg QuickSearchAssetsPa
 }
 
 const quickSearchDocuments = `-- name: QuickSearchDocuments :many
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at, email_cc, email_bcc FROM documents
+SELECT id, path, seo_title, published FROM documents
 WHERE key ILIKE $1::text
    OR path ILIKE $1::text
    OR seo_title ILIKE $1::text
@@ -74,53 +102,27 @@ type QuickSearchDocumentsParams struct {
 	MaxRows   int32
 }
 
-func (q *Queries) QuickSearchDocuments(ctx context.Context, arg QuickSearchDocumentsParams) ([]Document, error) {
+type QuickSearchDocumentsRow struct {
+	ID        int64
+	Path      string
+	SeoTitle  *string
+	Published bool
+}
+
+func (q *Queries) QuickSearchDocuments(ctx context.Context, arg QuickSearchDocumentsParams) ([]QuickSearchDocumentsRow, error) {
 	rows, err := q.db.Query(ctx, quickSearchDocuments, arg.Pattern, arg.RowOffset, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Document{}
+	items := []QuickSearchDocumentsRow{}
 	for rows.Next() {
-		var i Document
+		var i QuickSearchDocumentsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.SiteID,
-			&i.ParentID,
-			&i.Key,
 			&i.Path,
-			&i.Type,
-			&i.Template,
-			&i.Language,
-			&i.TranslationGroupID,
-			&i.Published,
-			&i.Locked,
-			&i.SortIndex,
 			&i.SeoTitle,
-			&i.SeoDescription,
-			&i.SeoCanonical,
-			&i.SeoRobots,
-			&i.OgImageAssetID,
-			&i.NavName,
-			&i.NavTitle,
-			&i.NavHidden,
-			&i.NavTarget,
-			&i.LinkTarget,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.LinkDocumentID,
-			&i.LinkAssetID,
-			&i.EmailSubject,
-			&i.EmailFrom,
-			&i.EmailTo,
-			&i.EmailReplyTo,
-			&i.Controller,
-			&i.StaticEnabled,
-			&i.StaticLifetimeMinutes,
-			&i.StaticGeneratedAt,
-			&i.EmailCc,
-			&i.EmailBcc,
+			&i.Published,
 		); err != nil {
 			return nil, err
 		}
@@ -133,7 +135,7 @@ func (q *Queries) QuickSearchDocuments(ctx context.Context, arg QuickSearchDocum
 }
 
 const quickSearchObjects = `-- name: QuickSearchObjects :many
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects
+SELECT id, path, key, published FROM objects
 WHERE key ILIKE $1::text
    OR path ILIKE $1::text
    OR (data - COALESCE((
@@ -150,32 +152,29 @@ type QuickSearchObjectsParams struct {
 	MaxRows   int32
 }
 
+type QuickSearchObjectsRow struct {
+	ID        int64
+	Path      string
+	Key       string
+	Published bool
+}
+
 // Password-typed fields hold hashes that every read redacts: they
 // are removed before the data is matched.
-func (q *Queries) QuickSearchObjects(ctx context.Context, arg QuickSearchObjectsParams) ([]Object, error) {
+func (q *Queries) QuickSearchObjects(ctx context.Context, arg QuickSearchObjectsParams) ([]QuickSearchObjectsRow, error) {
 	rows, err := q.db.Query(ctx, quickSearchObjects, arg.Pattern, arg.RowOffset, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Object{}
+	items := []QuickSearchObjectsRow{}
 	for rows.Next() {
-		var i Object
+		var i QuickSearchObjectsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.ParentID,
-			&i.Key,
 			&i.Path,
-			&i.Type,
-			&i.ClassID,
+			&i.Key,
 			&i.Published,
-			&i.Data,
-			&i.SortIndex,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Locked,
-			&i.InheritParent,
 		); err != nil {
 			return nil, err
 		}

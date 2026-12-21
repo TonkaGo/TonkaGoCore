@@ -112,13 +112,27 @@ func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess,
 		if err != nil {
 			return nil, err
 		}
+		var paths map[store.SearchTarget]string
+		if !access.IsAdmin && len(result.Hits) > 0 {
+			if s.quick == nil {
+				return nil, core.ErrForbidden
+			}
+			targets := make([]store.SearchTarget, len(result.Hits))
+			for i, hit := range result.Hits {
+				targets[i] = store.SearchTarget{Kind: hit.Kind, ID: hit.ID}
+			}
+			paths, err = s.quick.CurrentPaths(ctx, targets)
+			if err != nil {
+				return nil, err
+			}
+		}
 		hits := make([]QuickSearchHit, 0, len(result.Hits))
 		for _, hit := range result.Hits {
 			// Judge the hit by its current path (a move may not be
 			// reindexed yet).
 			current := hit.Path
-			if !access.IsAdmin && s.quick != nil {
-				path, found := s.quick.CurrentPath(ctx, hit.Kind, hit.ID)
+			if !access.IsAdmin {
+				path, found := paths[store.SearchTarget{Kind: hit.Kind, ID: hit.ID}]
 				if !found {
 					continue
 				}

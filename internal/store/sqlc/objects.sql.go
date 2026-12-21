@@ -9,37 +9,6 @@ import (
 	"context"
 )
 
-const countObjectChildCounts = `-- name: CountObjectChildCounts :many
-SELECT o.parent_id, count(*) AS count FROM objects o
-WHERE o.parent_id IN (SELECT s.id FROM objects s WHERE s.parent_id = $1)
-GROUP BY o.parent_id
-`
-
-type CountObjectChildCountsRow struct {
-	ParentID *int64
-	Count    int64
-}
-
-func (q *Queries) CountObjectChildCounts(ctx context.Context, parentID *int64) ([]CountObjectChildCountsRow, error) {
-	rows, err := q.db.Query(ctx, countObjectChildCounts, parentID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CountObjectChildCountsRow{}
-	for rows.Next() {
-		var i CountObjectChildCountsRow
-		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const countObjectChildren = `-- name: CountObjectChildren :one
 SELECT count(*) FROM objects WHERE parent_id = $1
 `
@@ -77,37 +46,6 @@ func (q *Queries) CountObjectsOfClass(ctx context.Context, classID *int64) (int6
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const countRootObjectChildCounts = `-- name: CountRootObjectChildCounts :many
-SELECT o.parent_id, count(*) AS count FROM objects o
-WHERE o.parent_id IN (SELECT s.id FROM objects s WHERE s.parent_id IS NULL)
-GROUP BY o.parent_id
-`
-
-type CountRootObjectChildCountsRow struct {
-	ParentID *int64
-	Count    int64
-}
-
-func (q *Queries) CountRootObjectChildCounts(ctx context.Context) ([]CountRootObjectChildCountsRow, error) {
-	rows, err := q.db.Query(ctx, countRootObjectChildCounts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CountRootObjectChildCountsRow{}
-	for rows.Next() {
-		var i CountRootObjectChildCountsRow
-		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const createObjectClass = `-- name: CreateObjectClass :one
@@ -489,34 +427,42 @@ func (q *Queries) InsertObject(ctx context.Context, arg InsertObjectParams) (Obj
 }
 
 const listObjectChildren = `-- name: ListObjectChildren :many
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE parent_id = $1
+SELECT node.id, node.parent_id, node.key, node.path, node.type, node.class_id, node.published, node.data, node.sort_index, node.created_by, node.created_at, node.updated_at, node.locked, node.inherit_parent,
+       (SELECT count(*) FROM objects child WHERE child.parent_id = node.id) AS child_count
+FROM objects node WHERE node.parent_id = $1
 ORDER BY sort_index, key
 `
 
-func (q *Queries) ListObjectChildren(ctx context.Context, parentID *int64) ([]Object, error) {
+type ListObjectChildrenRow struct {
+	Object     Object
+	ChildCount int64
+}
+
+func (q *Queries) ListObjectChildren(ctx context.Context, parentID *int64) ([]ListObjectChildrenRow, error) {
 	rows, err := q.db.Query(ctx, listObjectChildren, parentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Object{}
+	items := []ListObjectChildrenRow{}
 	for rows.Next() {
-		var i Object
+		var i ListObjectChildrenRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.ParentID,
-			&i.Key,
-			&i.Path,
-			&i.Type,
-			&i.ClassID,
-			&i.Published,
-			&i.Data,
-			&i.SortIndex,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Locked,
-			&i.InheritParent,
+			&i.Object.ID,
+			&i.Object.ParentID,
+			&i.Object.Key,
+			&i.Object.Path,
+			&i.Object.Type,
+			&i.Object.ClassID,
+			&i.Object.Published,
+			&i.Object.Data,
+			&i.Object.SortIndex,
+			&i.Object.CreatedBy,
+			&i.Object.CreatedAt,
+			&i.Object.UpdatedAt,
+			&i.Object.Locked,
+			&i.Object.InheritParent,
+			&i.ChildCount,
 		); err != nil {
 			return nil, err
 		}
@@ -630,34 +576,42 @@ func (q *Queries) ListObjectsByQuery(ctx context.Context, arg ListObjectsByQuery
 }
 
 const listRootObjects = `-- name: ListRootObjects :many
-SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects WHERE parent_id IS NULL
+SELECT node.id, node.parent_id, node.key, node.path, node.type, node.class_id, node.published, node.data, node.sort_index, node.created_by, node.created_at, node.updated_at, node.locked, node.inherit_parent,
+       (SELECT count(*) FROM objects child WHERE child.parent_id = node.id) AS child_count
+FROM objects node WHERE node.parent_id IS NULL
 ORDER BY sort_index, key
 `
 
-func (q *Queries) ListRootObjects(ctx context.Context) ([]Object, error) {
+type ListRootObjectsRow struct {
+	Object     Object
+	ChildCount int64
+}
+
+func (q *Queries) ListRootObjects(ctx context.Context) ([]ListRootObjectsRow, error) {
 	rows, err := q.db.Query(ctx, listRootObjects)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Object{}
+	items := []ListRootObjectsRow{}
 	for rows.Next() {
-		var i Object
+		var i ListRootObjectsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.ParentID,
-			&i.Key,
-			&i.Path,
-			&i.Type,
-			&i.ClassID,
-			&i.Published,
-			&i.Data,
-			&i.SortIndex,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Locked,
-			&i.InheritParent,
+			&i.Object.ID,
+			&i.Object.ParentID,
+			&i.Object.Key,
+			&i.Object.Path,
+			&i.Object.Type,
+			&i.Object.ClassID,
+			&i.Object.Published,
+			&i.Object.Data,
+			&i.Object.SortIndex,
+			&i.Object.CreatedBy,
+			&i.Object.CreatedAt,
+			&i.Object.UpdatedAt,
+			&i.Object.Locked,
+			&i.Object.InheritParent,
+			&i.ChildCount,
 		); err != nil {
 			return nil, err
 		}

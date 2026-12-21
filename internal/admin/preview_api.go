@@ -356,7 +356,7 @@ func apiPreviewVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool)
 // snippetResolverFor renders snippet/renderlet targets (documents
 // through their templates, objects through objects/<class>.html)
 // for the preview and version-preview views.
-func snippetResolverFor(state *service.AppState, templates *render.TemplateEngine, access core.UserAccess) render.SnippetResolver {
+func snippetResolverFor(state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, languages render.LanguageSupport) render.SnippetResolver {
 	if templates == nil {
 		return func(context.Context, string, int64) (string, bool, error) {
 			return "", false, nil
@@ -421,7 +421,11 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 		wirePreviewLookups(subView, state, access)
 		subView.SetSnippetResolver(resolver)
-		subView.SetLanguageSupport(languageSupportForPreview(ctx, state, document.Language))
+		support := languages
+		if document.Language != languages.Language {
+			support = languageSupportForPreview(ctx, state, document.Language)
+		}
+		subView.SetLanguageSupport(support)
 		subView.SetTranslationRecorder(state.Settings.RecordTranslation)
 		templateName := document.Template
 		if templateName == "" {
@@ -537,8 +541,9 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 	themeCSS, _ := render.ThemeAssets(state.Config.ThemesDir)
 	view.SetThemeAssets(themeCSS, nil)
 	view.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
-	view.SetSnippetResolver(snippetResolverFor(state, templates, access))
-	view.SetLanguageSupport(languageSupportForPreview(ctx, state, language))
+	languages := languageSupportForPreview(ctx, state, language)
+	view.SetSnippetResolver(snippetResolverFor(state, templates, access, languages))
+	view.SetLanguageSupport(languages)
 	view.SetTranslationRecorder(state.Settings.RecordTranslation)
 	view.SetImageRegionSupport(service.ImageRegionSupport(state, state.Config.SessionSecret, ""))
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {

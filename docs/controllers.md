@@ -9,6 +9,17 @@ Pages without a document in the backend (shop, lists, detail pages) use **routes
 with a fixed URL pattern, see [routes.md](routes.md). The placeholders arrive as
 `c.Param(...)`.
 
+## Reading children from a property
+
+On a public page, `c.Document.Property("menu_root")` returns the stored
+property text, which is a numeric ID for a document reference. The current
+page controller API does not expose a document or asset child reader.
+Use [the template helpers](template-helpers.md#custom-navigation-from-a-document-property)
+to list those children. For published objects, use
+`c.Objects.List(c.Context, site.ObjectFilter{ClassKey: "product", ParentID: &folderID})`
+with a validated positive `int64` folder ID. A property from the controller
+is raw data and does not itself verify that the referenced element is visible.
+
 ## Translated object values
 
 Page actions, document requests and brick actions expose the same `Translate`

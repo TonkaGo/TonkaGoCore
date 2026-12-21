@@ -101,18 +101,11 @@ func (r *Assets) ListChildren(ctx context.Context, parentID int64) ([]core.Asset
 	if err != nil {
 		return nil, mapError(err)
 	}
-	assets := mapAssets(rows)
-	countRows, err := r.queries.CountAssetChildCounts(ctx, &parentID)
-	if err != nil {
-		return nil, mapError(err)
+	assets := make([]core.Asset, len(rows))
+	for i := range rows {
+		assets[i] = mapAsset(rows[i].Asset)
+		assets[i].ChildCount = int(rows[i].ChildCount)
 	}
-	counts := make(map[int64]int, len(countRows))
-	for _, row := range countRows {
-		if row.ParentID != nil {
-			counts[*row.ParentID] = int(row.Count)
-		}
-	}
-	applyAssetChildCounts(assets, counts)
 	return assets, nil
 }
 
@@ -122,18 +115,11 @@ func (r *Assets) ListRoots(ctx context.Context) ([]core.Asset, error) {
 	if err != nil {
 		return nil, mapError(err)
 	}
-	assets := mapAssets(rows)
-	countRows, err := r.queries.CountRootAssetChildCounts(ctx)
-	if err != nil {
-		return nil, mapError(err)
+	assets := make([]core.Asset, len(rows))
+	for i := range rows {
+		assets[i] = mapAsset(rows[i].Asset)
+		assets[i].ChildCount = int(rows[i].ChildCount)
 	}
-	counts := make(map[int64]int, len(countRows))
-	for _, row := range countRows {
-		if row.ParentID != nil {
-			counts[*row.ParentID] = int(row.Count)
-		}
-	}
-	applyAssetChildCounts(assets, counts)
 	return assets, nil
 }
 
@@ -161,13 +147,6 @@ func (r *Assets) AllAssetIDs(ctx context.Context) ([]int64, error) {
 		return nil, mapError(err)
 	}
 	return ids, nil
-}
-
-// applyAssetChildCounts fills the ChildCount of the listed assets.
-func applyAssetChildCounts(assets []core.Asset, counts map[int64]int) {
-	for i := range assets {
-		assets[i].ChildCount = counts[assets[i].ID]
-	}
 }
 
 // CountChildren reports how many children an asset has.

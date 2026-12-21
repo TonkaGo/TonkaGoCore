@@ -83,37 +83,6 @@ func (q *Queries) AssetUsedByPublishedObject(ctx context.Context, assetID int64)
 	return column_1, err
 }
 
-const countAssetChildCounts = `-- name: CountAssetChildCounts :many
-SELECT a.parent_id, count(*) AS count FROM assets a
-WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id = $1)
-GROUP BY a.parent_id
-`
-
-type CountAssetChildCountsRow struct {
-	ParentID *int64
-	Count    int64
-}
-
-func (q *Queries) CountAssetChildCounts(ctx context.Context, parentID *int64) ([]CountAssetChildCountsRow, error) {
-	rows, err := q.db.Query(ctx, countAssetChildCounts, parentID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CountAssetChildCountsRow{}
-	for rows.Next() {
-		var i CountAssetChildCountsRow
-		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const countAssetChildren = `-- name: CountAssetChildren :one
 SELECT count(*) FROM assets WHERE parent_id = $1
 `
@@ -141,37 +110,6 @@ func (q *Queries) CountAssetGrid(ctx context.Context, arg CountAssetGridParams) 
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const countRootAssetChildCounts = `-- name: CountRootAssetChildCounts :many
-SELECT a.parent_id, count(*) AS count FROM assets a
-WHERE a.parent_id IN (SELECT s.id FROM assets s WHERE s.parent_id IS NULL)
-GROUP BY a.parent_id
-`
-
-type CountRootAssetChildCountsRow struct {
-	ParentID *int64
-	Count    int64
-}
-
-func (q *Queries) CountRootAssetChildCounts(ctx context.Context) ([]CountRootAssetChildCountsRow, error) {
-	rows, err := q.db.Query(ctx, countRootAssetChildCounts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CountRootAssetChildCountsRow{}
-	for rows.Next() {
-		var i CountRootAssetChildCountsRow
-		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const deleteAsset = `-- name: DeleteAsset :execrows
@@ -371,37 +309,45 @@ func (q *Queries) InsertAssetVersion(ctx context.Context, arg InsertAssetVersion
 }
 
 const listAssetChildren = `-- name: ListAssetChildren :many
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets WHERE parent_id = $1
+SELECT node.id, node.parent_id, node.filename, node.path, node.type, node.mime_type, node.size_bytes, node.checksum, node.storage_key, node.width, node.height, node.metadata, node.created_by, node.created_at, node.updated_at, node.locked, node.sort_index,
+       (SELECT count(*) FROM assets child WHERE child.parent_id = node.id) AS child_count
+FROM assets node WHERE node.parent_id = $1
 ORDER BY (type = 'folder') DESC, sort_index, filename
 `
 
-func (q *Queries) ListAssetChildren(ctx context.Context, parentID *int64) ([]Asset, error) {
+type ListAssetChildrenRow struct {
+	Asset      Asset
+	ChildCount int64
+}
+
+func (q *Queries) ListAssetChildren(ctx context.Context, parentID *int64) ([]ListAssetChildrenRow, error) {
 	rows, err := q.db.Query(ctx, listAssetChildren, parentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Asset{}
+	items := []ListAssetChildrenRow{}
 	for rows.Next() {
-		var i Asset
+		var i ListAssetChildrenRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.ParentID,
-			&i.Filename,
-			&i.Path,
-			&i.Type,
-			&i.MimeType,
-			&i.SizeBytes,
-			&i.Checksum,
-			&i.StorageKey,
-			&i.Width,
-			&i.Height,
-			&i.Metadata,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Locked,
-			&i.SortIndex,
+			&i.Asset.ID,
+			&i.Asset.ParentID,
+			&i.Asset.Filename,
+			&i.Asset.Path,
+			&i.Asset.Type,
+			&i.Asset.MimeType,
+			&i.Asset.SizeBytes,
+			&i.Asset.Checksum,
+			&i.Asset.StorageKey,
+			&i.Asset.Width,
+			&i.Asset.Height,
+			&i.Asset.Metadata,
+			&i.Asset.CreatedBy,
+			&i.Asset.CreatedAt,
+			&i.Asset.UpdatedAt,
+			&i.Asset.Locked,
+			&i.Asset.SortIndex,
+			&i.ChildCount,
 		); err != nil {
 			return nil, err
 		}
@@ -565,37 +511,45 @@ func (q *Queries) ListReferencedStorageKeys(ctx context.Context) ([]*string, err
 }
 
 const listRootAssets = `-- name: ListRootAssets :many
-SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets WHERE parent_id IS NULL
+SELECT node.id, node.parent_id, node.filename, node.path, node.type, node.mime_type, node.size_bytes, node.checksum, node.storage_key, node.width, node.height, node.metadata, node.created_by, node.created_at, node.updated_at, node.locked, node.sort_index,
+       (SELECT count(*) FROM assets child WHERE child.parent_id = node.id) AS child_count
+FROM assets node WHERE node.parent_id IS NULL
 ORDER BY (type = 'folder') DESC, sort_index, filename
 `
 
-func (q *Queries) ListRootAssets(ctx context.Context) ([]Asset, error) {
+type ListRootAssetsRow struct {
+	Asset      Asset
+	ChildCount int64
+}
+
+func (q *Queries) ListRootAssets(ctx context.Context) ([]ListRootAssetsRow, error) {
 	rows, err := q.db.Query(ctx, listRootAssets)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Asset{}
+	items := []ListRootAssetsRow{}
 	for rows.Next() {
-		var i Asset
+		var i ListRootAssetsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.ParentID,
-			&i.Filename,
-			&i.Path,
-			&i.Type,
-			&i.MimeType,
-			&i.SizeBytes,
-			&i.Checksum,
-			&i.StorageKey,
-			&i.Width,
-			&i.Height,
-			&i.Metadata,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Locked,
-			&i.SortIndex,
+			&i.Asset.ID,
+			&i.Asset.ParentID,
+			&i.Asset.Filename,
+			&i.Asset.Path,
+			&i.Asset.Type,
+			&i.Asset.MimeType,
+			&i.Asset.SizeBytes,
+			&i.Asset.Checksum,
+			&i.Asset.StorageKey,
+			&i.Asset.Width,
+			&i.Asset.Height,
+			&i.Asset.Metadata,
+			&i.Asset.CreatedBy,
+			&i.Asset.CreatedAt,
+			&i.Asset.UpdatedAt,
+			&i.Asset.Locked,
+			&i.Asset.SortIndex,
+			&i.ChildCount,
 		); err != nil {
 			return nil, err
 		}

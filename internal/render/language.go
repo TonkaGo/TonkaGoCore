@@ -55,24 +55,30 @@ func BuildLanguageSupport(
 		if len(rows) == 0 {
 			continue
 		}
-		texts := make(map[string]string, len(rows))
+		// Size each domain independently. The technical-key lookup shares
+		// the read-only messages map instead of copying the entire catalog.
+		sizes := map[string]int{}
+		for _, row := range rows {
+			sizes[row.Domain]++
+		}
+		sizes["messages"] += sizes[""]
+		for domain, size := range sizes {
+			if domain == "" || size == 0 {
+				continue
+			}
+			if support.DomainTexts[domain] == nil {
+				support.DomainTexts[domain] = map[string]map[string]string{}
+			}
+			support.DomainTexts[domain][code] = make(map[string]string, size)
+		}
 		for _, row := range rows {
 			domain := row.Domain
 			if domain == "" {
 				domain = "messages"
 			}
-			if support.DomainTexts[domain] == nil {
-				support.DomainTexts[domain] = map[string]map[string]string{}
-			}
-			if support.DomainTexts[domain][code] == nil {
-				support.DomainTexts[domain][code] = map[string]string{}
-			}
 			support.DomainTexts[domain][code][row.Key] = row.Text
-			if domain == "messages" {
-				texts[row.Key] = row.Text
-			}
 		}
-		support.Texts[code] = texts
+		support.Texts[code] = support.DomainTexts["messages"][code]
 	}
 	return support
 }

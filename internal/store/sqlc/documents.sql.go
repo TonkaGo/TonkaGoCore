@@ -80,37 +80,6 @@ func (q *Queries) ClearStaticGenerated(ctx context.Context, id int64) (Document,
 	return i, err
 }
 
-const countDocumentChildCounts = `-- name: CountDocumentChildCounts :many
-SELECT d.parent_id, count(*) AS count FROM documents d
-WHERE d.parent_id IN (SELECT s.id FROM documents s WHERE s.parent_id = $1)
-GROUP BY d.parent_id
-`
-
-type CountDocumentChildCountsRow struct {
-	ParentID *int64
-	Count    int64
-}
-
-func (q *Queries) CountDocumentChildCounts(ctx context.Context, parentID *int64) ([]CountDocumentChildCountsRow, error) {
-	rows, err := q.db.Query(ctx, countDocumentChildCounts, parentID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CountDocumentChildCountsRow{}
-	for rows.Next() {
-		var i CountDocumentChildCountsRow
-		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const countDocumentChildren = `-- name: CountDocumentChildren :one
 SELECT count(*) FROM documents WHERE parent_id = $1
 `
@@ -138,37 +107,6 @@ func (q *Queries) CountDocumentGrid(ctx context.Context, arg CountDocumentGridPa
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const countRootChildCounts = `-- name: CountRootChildCounts :many
-SELECT d.parent_id, count(*) AS count FROM documents d
-WHERE d.parent_id IN (SELECT s.id FROM documents s WHERE s.parent_id IS NULL)
-GROUP BY d.parent_id
-`
-
-type CountRootChildCountsRow struct {
-	ParentID *int64
-	Count    int64
-}
-
-func (q *Queries) CountRootChildCounts(ctx context.Context) ([]CountRootChildCountsRow, error) {
-	rows, err := q.db.Query(ctx, countRootChildCounts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CountRootChildCountsRow{}
-	for rows.Next() {
-		var i CountRootChildCountsRow
-		if err := rows.Scan(&i.ParentID, &i.Count); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const deleteDocument = `-- name: DeleteDocument :execrows
@@ -536,57 +474,65 @@ func (q *Queries) InsertSiteDomain(ctx context.Context, arg InsertSiteDomainPara
 }
 
 const listDocumentChildren = `-- name: ListDocumentChildren :many
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at, email_cc, email_bcc FROM documents WHERE parent_id = $1
+SELECT node.id, node.site_id, node.parent_id, node.key, node.path, node.type, node.template, node.language, node.translation_group_id, node.published, node.locked, node.sort_index, node.seo_title, node.seo_description, node.seo_canonical, node.seo_robots, node.og_image_asset_id, node.nav_name, node.nav_title, node.nav_hidden, node.nav_target, node.link_target, node.created_by, node.created_at, node.updated_at, node.link_document_id, node.link_asset_id, node.email_subject, node.email_from, node.email_to, node.email_reply_to, node.controller, node.static_enabled, node.static_lifetime_minutes, node.static_generated_at, node.email_cc, node.email_bcc,
+       (SELECT count(*) FROM documents child WHERE child.parent_id = node.id) AS child_count
+FROM documents node WHERE node.parent_id = $1
 ORDER BY sort_index, key
 `
 
-func (q *Queries) ListDocumentChildren(ctx context.Context, parentID *int64) ([]Document, error) {
+type ListDocumentChildrenRow struct {
+	Document   Document
+	ChildCount int64
+}
+
+func (q *Queries) ListDocumentChildren(ctx context.Context, parentID *int64) ([]ListDocumentChildrenRow, error) {
 	rows, err := q.db.Query(ctx, listDocumentChildren, parentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Document{}
+	items := []ListDocumentChildrenRow{}
 	for rows.Next() {
-		var i Document
+		var i ListDocumentChildrenRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.SiteID,
-			&i.ParentID,
-			&i.Key,
-			&i.Path,
-			&i.Type,
-			&i.Template,
-			&i.Language,
-			&i.TranslationGroupID,
-			&i.Published,
-			&i.Locked,
-			&i.SortIndex,
-			&i.SeoTitle,
-			&i.SeoDescription,
-			&i.SeoCanonical,
-			&i.SeoRobots,
-			&i.OgImageAssetID,
-			&i.NavName,
-			&i.NavTitle,
-			&i.NavHidden,
-			&i.NavTarget,
-			&i.LinkTarget,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.LinkDocumentID,
-			&i.LinkAssetID,
-			&i.EmailSubject,
-			&i.EmailFrom,
-			&i.EmailTo,
-			&i.EmailReplyTo,
-			&i.Controller,
-			&i.StaticEnabled,
-			&i.StaticLifetimeMinutes,
-			&i.StaticGeneratedAt,
-			&i.EmailCc,
-			&i.EmailBcc,
+			&i.Document.ID,
+			&i.Document.SiteID,
+			&i.Document.ParentID,
+			&i.Document.Key,
+			&i.Document.Path,
+			&i.Document.Type,
+			&i.Document.Template,
+			&i.Document.Language,
+			&i.Document.TranslationGroupID,
+			&i.Document.Published,
+			&i.Document.Locked,
+			&i.Document.SortIndex,
+			&i.Document.SeoTitle,
+			&i.Document.SeoDescription,
+			&i.Document.SeoCanonical,
+			&i.Document.SeoRobots,
+			&i.Document.OgImageAssetID,
+			&i.Document.NavName,
+			&i.Document.NavTitle,
+			&i.Document.NavHidden,
+			&i.Document.NavTarget,
+			&i.Document.LinkTarget,
+			&i.Document.CreatedBy,
+			&i.Document.CreatedAt,
+			&i.Document.UpdatedAt,
+			&i.Document.LinkDocumentID,
+			&i.Document.LinkAssetID,
+			&i.Document.EmailSubject,
+			&i.Document.EmailFrom,
+			&i.Document.EmailTo,
+			&i.Document.EmailReplyTo,
+			&i.Document.Controller,
+			&i.Document.StaticEnabled,
+			&i.Document.StaticLifetimeMinutes,
+			&i.Document.StaticGeneratedAt,
+			&i.Document.EmailCc,
+			&i.Document.EmailBcc,
+			&i.ChildCount,
 		); err != nil {
 			return nil, err
 		}
@@ -691,57 +637,65 @@ func (q *Queries) ListDocumentSitePaths(ctx context.Context) ([]ListDocumentSite
 }
 
 const listRootDocuments = `-- name: ListRootDocuments :many
-SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at, email_cc, email_bcc FROM documents WHERE parent_id IS NULL
+SELECT node.id, node.site_id, node.parent_id, node.key, node.path, node.type, node.template, node.language, node.translation_group_id, node.published, node.locked, node.sort_index, node.seo_title, node.seo_description, node.seo_canonical, node.seo_robots, node.og_image_asset_id, node.nav_name, node.nav_title, node.nav_hidden, node.nav_target, node.link_target, node.created_by, node.created_at, node.updated_at, node.link_document_id, node.link_asset_id, node.email_subject, node.email_from, node.email_to, node.email_reply_to, node.controller, node.static_enabled, node.static_lifetime_minutes, node.static_generated_at, node.email_cc, node.email_bcc,
+       (SELECT count(*) FROM documents child WHERE child.parent_id = node.id) AS child_count
+FROM documents node WHERE node.parent_id IS NULL
 ORDER BY sort_index, key
 `
 
-func (q *Queries) ListRootDocuments(ctx context.Context) ([]Document, error) {
+type ListRootDocumentsRow struct {
+	Document   Document
+	ChildCount int64
+}
+
+func (q *Queries) ListRootDocuments(ctx context.Context) ([]ListRootDocumentsRow, error) {
 	rows, err := q.db.Query(ctx, listRootDocuments)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Document{}
+	items := []ListRootDocumentsRow{}
 	for rows.Next() {
-		var i Document
+		var i ListRootDocumentsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.SiteID,
-			&i.ParentID,
-			&i.Key,
-			&i.Path,
-			&i.Type,
-			&i.Template,
-			&i.Language,
-			&i.TranslationGroupID,
-			&i.Published,
-			&i.Locked,
-			&i.SortIndex,
-			&i.SeoTitle,
-			&i.SeoDescription,
-			&i.SeoCanonical,
-			&i.SeoRobots,
-			&i.OgImageAssetID,
-			&i.NavName,
-			&i.NavTitle,
-			&i.NavHidden,
-			&i.NavTarget,
-			&i.LinkTarget,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.LinkDocumentID,
-			&i.LinkAssetID,
-			&i.EmailSubject,
-			&i.EmailFrom,
-			&i.EmailTo,
-			&i.EmailReplyTo,
-			&i.Controller,
-			&i.StaticEnabled,
-			&i.StaticLifetimeMinutes,
-			&i.StaticGeneratedAt,
-			&i.EmailCc,
-			&i.EmailBcc,
+			&i.Document.ID,
+			&i.Document.SiteID,
+			&i.Document.ParentID,
+			&i.Document.Key,
+			&i.Document.Path,
+			&i.Document.Type,
+			&i.Document.Template,
+			&i.Document.Language,
+			&i.Document.TranslationGroupID,
+			&i.Document.Published,
+			&i.Document.Locked,
+			&i.Document.SortIndex,
+			&i.Document.SeoTitle,
+			&i.Document.SeoDescription,
+			&i.Document.SeoCanonical,
+			&i.Document.SeoRobots,
+			&i.Document.OgImageAssetID,
+			&i.Document.NavName,
+			&i.Document.NavTitle,
+			&i.Document.NavHidden,
+			&i.Document.NavTarget,
+			&i.Document.LinkTarget,
+			&i.Document.CreatedBy,
+			&i.Document.CreatedAt,
+			&i.Document.UpdatedAt,
+			&i.Document.LinkDocumentID,
+			&i.Document.LinkAssetID,
+			&i.Document.EmailSubject,
+			&i.Document.EmailFrom,
+			&i.Document.EmailTo,
+			&i.Document.EmailReplyTo,
+			&i.Document.Controller,
+			&i.Document.StaticEnabled,
+			&i.Document.StaticLifetimeMinutes,
+			&i.Document.StaticGeneratedAt,
+			&i.Document.EmailCc,
+			&i.Document.EmailBcc,
+			&i.ChildCount,
 		); err != nil {
 			return nil, err
 		}

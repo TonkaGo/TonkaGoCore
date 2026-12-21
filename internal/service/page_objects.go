@@ -132,8 +132,15 @@ func (r pageObjectReader) List(ctx context.Context, filter site.ObjectFilter) (s
 		return site.ObjectPage{}, fmt.Errorf("list published objects: %w", err)
 	}
 	result := site.ObjectPage{Items: make([]site.Object, 0, len(page.Items)), Page: page.Page, PerPage: page.PerPage, Total: page.Total, Pages: page.Pages}
+	if len(page.Items) == 0 {
+		return result, nil
+	}
+	locale, err := r.objects.templateLocale(ctx, filter.ClassKey, r.language)
+	if err != nil {
+		return site.ObjectPage{}, err
+	}
 	for _, summary := range page.Items {
-		object, err := r.pageObject(ctx, summary)
+		object, err := locale.pageObject(summary)
 		if err != nil {
 			return site.ObjectPage{}, err
 		}
@@ -164,14 +171,18 @@ func (r pageObjectReader) get(ctx context.Context, id *int64, path string) (*sit
 	if summary == nil {
 		return nil, nil
 	}
-	object, err := r.pageObject(ctx, *summary)
+	locale, err := r.objects.templateLocale(ctx, summary.ClassKey, r.language)
+	if err != nil {
+		return nil, err
+	}
+	object, err := locale.pageObject(*summary)
 	if err != nil {
 		return nil, err
 	}
 	return &object, nil
 }
 
-func (r pageObjectReader) pageObject(ctx context.Context, summary core.ObjectSummary) (site.Object, error) {
+func (l templateLocale) pageObject(summary core.ObjectSummary) (site.Object, error) {
 	var data map[string]any
 	if err := json.Unmarshal(summary.Data, &data); err != nil {
 		return site.Object{}, fmt.Errorf("decode object %d data: %w", summary.ID, err)
@@ -179,9 +190,7 @@ func (r pageObjectReader) pageObject(ctx context.Context, summary core.ObjectSum
 	if data == nil {
 		return site.Object{}, fmt.Errorf("decode object %d data: expected an object", summary.ID)
 	}
-	if err := r.objects.ResolveLocalizedTemplateData(ctx, summary.ClassKey, data, r.language); err != nil {
-		return site.Object{}, fmt.Errorf("resolve localized object %d: %w", summary.ID, err)
-	}
+	l.apply(data)
 	return site.Object{ID: summary.ID, Key: summary.Key, Path: summary.Path, ClassKey: summary.ClassKey, InheritParent: summary.InheritParent, Data: data}, nil
 }
 

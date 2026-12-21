@@ -408,7 +408,9 @@ func (s *DocumentService) navEntry(ctx context.Context, document *core.Document,
 			return core.NavEntry{}, false
 		}
 	case core.DocumentTypeFolder:
-		entry.Children = s.navChildren(ctx, document, activePath)
+		if document.ChildCount > 0 {
+			entry.Children = s.navChildren(ctx, document, activePath)
+		}
 		if len(entry.Children) == 0 {
 			return core.NavEntry{}, false
 		}
@@ -417,7 +419,9 @@ func (s *DocumentService) navEntry(ctx context.Context, document *core.Document,
 	default:
 		entry.URL = document.Path
 		entry.Active = document.Path == activePath
-		entry.Children = s.navChildren(ctx, document, activePath)
+		if document.ChildCount > 0 {
+			entry.Children = s.navChildren(ctx, document, activePath)
+		}
 		// Ancestors of the open page count as active.
 		if !entry.Active && document.Path != "/" && strings.HasPrefix(activePath, document.Path+"/") {
 			entry.Active = true

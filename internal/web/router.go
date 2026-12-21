@@ -929,7 +929,7 @@ func mainDomainOf(site *core.Site) (string, bool) {
 // makeSnippetResolver renders snippet/renderlet targets for public
 // pages: documents through their templates (live editables), objects
 // through objects/<class>.html when the theme provides one.
-func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolver {
+func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.LanguageSupport) render.SnippetResolver {
 	admin := core.UserAccess{IsAdmin: true}
 	depth := 0
 	// A depth limit alone lets self-referencing snippets fan out
@@ -997,7 +997,11 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site) render.SnippetResolv
 		subView.SetSourcedSelectResolver(s.State.Objects.ResolveSourcedSelects)
 		s.wirePublicLookups(subView)
 		subView.SetSnippetResolver(resolver)
-		subView.SetLanguageSupport(s.languageSupport(ctx, document.Language))
+		support := languages
+		if document.Language != languages.Language {
+			support = s.languageSupport(ctx, document.Language)
+		}
+		subView.SetLanguageSupport(support)
 		subView.SetTranslationRecorder(s.State.Settings.RecordTranslation)
 		navigation, err := s.State.Documents.NavigationForSite(ctx, document, site)
 		if err != nil {
@@ -1281,7 +1285,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		}
 		return published, nil
 	})
-	view.SetSnippetResolver(s.makeSnippetResolver(site))
+	view.SetSnippetResolver(s.makeSnippetResolver(site, languages))
 	view.SetImageRegionSupport(service.ImageRegionSupport(s.State, s.State.Config.SessionSecret, "thumb"))
 	view.SetResponsiveAssetSources(func(ctx context.Context, assetID, thumbnail string) (render.AssetSources, error) {
 		if thumbnail == "" {

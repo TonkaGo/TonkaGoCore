@@ -21,22 +21,16 @@ SELECT * FROM documents WHERE id = $1;
 SELECT * FROM documents WHERE path = $1;
 
 -- name: ListDocumentChildren :many
-SELECT * FROM documents WHERE parent_id = $1
+SELECT sqlc.embed(node),
+       (SELECT count(*) FROM documents child WHERE child.parent_id = node.id) AS child_count
+FROM documents node WHERE node.parent_id = $1
 ORDER BY sort_index, key;
 
 -- name: ListRootDocuments :many
-SELECT * FROM documents WHERE parent_id IS NULL
+SELECT sqlc.embed(node),
+       (SELECT count(*) FROM documents child WHERE child.parent_id = node.id) AS child_count
+FROM documents node WHERE node.parent_id IS NULL
 ORDER BY sort_index, key;
-
--- name: CountDocumentChildCounts :many
-SELECT d.parent_id, count(*) AS count FROM documents d
-WHERE d.parent_id IN (SELECT s.id FROM documents s WHERE s.parent_id = $1)
-GROUP BY d.parent_id;
-
--- name: CountRootChildCounts :many
-SELECT d.parent_id, count(*) AS count FROM documents d
-WHERE d.parent_id IN (SELECT s.id FROM documents s WHERE s.parent_id IS NULL)
-GROUP BY d.parent_id;
 
 -- name: CountDocumentChildren :one
 SELECT count(*) FROM documents WHERE parent_id = $1;

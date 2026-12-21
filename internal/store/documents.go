@@ -100,18 +100,11 @@ func (r *Documents) ListChildren(ctx context.Context, parentID int64) ([]core.Do
 	if err != nil {
 		return nil, mapError(err)
 	}
-	documents := mapDocuments(rows)
-	countRows, err := r.queries.CountDocumentChildCounts(ctx, &parentID)
-	if err != nil {
-		return nil, mapError(err)
+	documents := make([]core.Document, len(rows))
+	for i := range rows {
+		documents[i] = mapDocument(rows[i].Document)
+		documents[i].ChildCount = int(rows[i].ChildCount)
 	}
-	counts := make(map[int64]int, len(countRows))
-	for _, row := range countRows {
-		if row.ParentID != nil {
-			counts[*row.ParentID] = int(row.Count)
-		}
-	}
-	applyChildCounts(documents, counts)
 	return documents, nil
 }
 
@@ -121,26 +114,12 @@ func (r *Documents) ListRoots(ctx context.Context) ([]core.Document, error) {
 	if err != nil {
 		return nil, mapError(err)
 	}
-	documents := mapDocuments(rows)
-	countRows, err := r.queries.CountRootChildCounts(ctx)
-	if err != nil {
-		return nil, mapError(err)
+	documents := make([]core.Document, len(rows))
+	for i := range rows {
+		documents[i] = mapDocument(rows[i].Document)
+		documents[i].ChildCount = int(rows[i].ChildCount)
 	}
-	counts := make(map[int64]int, len(countRows))
-	for _, row := range countRows {
-		if row.ParentID != nil {
-			counts[*row.ParentID] = int(row.Count)
-		}
-	}
-	applyChildCounts(documents, counts)
 	return documents, nil
-}
-
-// applyChildCounts fills the ChildCount of the listed documents.
-func applyChildCounts(documents []core.Document, counts map[int64]int) {
-	for i := range documents {
-		documents[i].ChildCount = counts[documents[i].ID]
-	}
 }
 
 // CountChildren reports how many children a document has.
