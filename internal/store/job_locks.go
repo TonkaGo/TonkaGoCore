@@ -1,4 +1,4 @@
-package tonkago
+package store
 
 // Multi-instance cron leader election: periodic jobs run on exactly
 // one instance of a deployment. The leader holds a session advisory
@@ -16,25 +16,28 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// cronLeaderLockID keys the scheduler leader advisory lock
-// (190305602 is the version-cleanup lock).
-const cronLeaderLockID = 190305603
+const (
+	versionCleanupLockID = 190305602
+	cronLeaderLockID     = 190305603
+)
 
-type cronLeaderLock struct {
+// CronLeaderLock holds the scheduler advisory lock on a dedicated connection.
+type CronLeaderLock struct {
 	conn *pgxpool.Conn
 	held bool
 }
 
-func acquireCronLeader(ctx context.Context, pool *pgxpool.Pool) *cronLeaderLock {
+// AcquireCronLeader starts a leadership probe for the running scheduler.
+func AcquireCronLeader(ctx context.Context, pool *pgxpool.Pool) *CronLeaderLock {
 	if pool == nil {
-		return &cronLeaderLock{held: true}
+		return &CronLeaderLock{held: true}
 	}
 	conn, err := pool.Acquire(ctx)
 	if err != nil {
 		slog.Warn("cron leader lock acquire failed; leading by default", "error", err)
-		return &cronLeaderLock{held: true}
+		return &CronLeaderLock{held: true}
 	}
-	lock := &cronLeaderLock{conn: conn}
+	lock := &CronLeaderLock{conn: conn}
 	lock.tryAcquire(ctx)
 	if lock.held {
 		slog.Info("cron leader acquired")
@@ -42,7 +45,7 @@ func acquireCronLeader(ctx context.Context, pool *pgxpool.Pool) *cronLeaderLock 
 	return lock
 }
 
-func (l *cronLeaderLock) tryAcquire(ctx context.Context) {
+func (l *CronLeaderLock) tryAcquire(ctx context.Context) {
 	if l.conn == nil || l.held {
 		return
 	}
@@ -54,8 +57,8 @@ func (l *cronLeaderLock) tryAcquire(ctx context.Context) {
 	l.held = acquired
 }
 
-// probe reports whether this instance currently leads the cron jobs.
-func (l *cronLeaderLock) probe(ctx context.Context) bool {
+// Probe reports whether this instance currently leads the cron jobs.
+func (l *CronLeaderLock) Probe(ctx context.Context) bool {
 	if l == nil || l.conn == nil {
 		return true
 	}
@@ -63,8 +66,8 @@ func (l *cronLeaderLock) probe(ctx context.Context) bool {
 	return l.held
 }
 
-// release drops the lock and returns the connection (shutdown).
-func (l *cronLeaderLock) release() {
+// Release drops the lock and returns the connection (shutdown).
+func (l *CronLeaderLock) Release() {
 	if l == nil || l.conn == nil {
 		return
 	}
@@ -77,4 +80,25 @@ func (l *cronLeaderLock) release() {
 	}
 	l.conn.Release()
 	l.conn = nil
+}
+
+// TryVersionCleanupLock returns a release function, or nil if another
+// instance already owns the cleanup window.
+func TryVersionCleanupLock(ctx context.Context, pool *pgxpool.Pool) (func(), error) {
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var locked bool
+	err = conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", versionCleanupLockID).Scan(&locked)
+	if err != nil || !locked {
+		conn.Release()
+		return nil, err
+	}
+	return func() {
+		defer conn.Release()
+		if _, err := conn.Exec(ctx, "SELECT pg_advisory_unlock($1)", versionCleanupLockID); err != nil {
+			slog.Warn("version cleanup unlock failed", "error", err)
+		}
+	}, nil
 }

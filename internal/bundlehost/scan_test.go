@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"context"
@@ -45,7 +45,7 @@ func TestDocumentScanCost(t *testing.T) {
 	}
 	counter := &scanCounter{DBTX: db.Pool}
 	q := sqlc.New(counter)
-	host := &bundleHost{documents: service.NewDocumentService(store.NewDocuments(db.Pool, q), store.NewVersions(q))}
+	host := &Host{documents: service.NewDocumentService(store.NewDocuments(db.Pool, q), store.NewVersions(q))}
 	access := bundleaccess.FromUser(core.UserAccess{IsAdmin: true})
 	published := true
 	filter := bundle.DocumentFilter{Type: bundle.DocumentTypeDocument, IncludeSite: true, Published: &published, PerPage: 500}
@@ -81,7 +81,7 @@ func TestDocumentScanVisibilityAndPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := store.NewDocuments(db.Pool, db.Queries())
-	host := &bundleHost{documents: service.NewDocumentService(repo, store.NewVersions(db.Queries()))}
+	host := &Host{documents: service.NewDocumentService(repo, store.NewVersions(db.Queries()))}
 	all, err := repo.SearchGrid(db.Ctx, "", "", 2000, 0)
 	if err != nil {
 		t.Fatal(err)

@@ -118,10 +118,8 @@ tonkago/                          # Core repo (= Go module)
 ├── openapi/
 │   └── admin-v1.yaml         # API specification of the studio (Source of Truth)
 ├── migrations/               # goose migrations (forward only, numbered)
-├── templates/
-│   └── site/                 # Site templates (SSR; the studio renders client-side)
-├── static/
-│   └── site/                 # Logos, favicons, fonts (delivery to follow)
+├── bundle/                  # Public contracts for independently maintained bundles
+├── site/                    # Public template and controller APIs
 ├── studio/                   # TonkaGo Studio (Vite + TypeScript, bun)
 │   ├── src/
 │   │   ├── styles/           # _variables.scss, _mixins.scss, _base.scss main.scss
@@ -132,6 +130,9 @@ tonkago/                          # Core repo (= Go module)
 ├── cmd/
 │   └── tonkago/               # thin main.go → tonkago.Run
 ├── internal/
+│   ├── bootstrap/            # Search, scheduler, identity and recycle bin wiring
+│   ├── bundlehost/           # Internal implementations of bundle services and access checks
+│   ├── cli/                  # Account and migration commands
 │   ├── core/                 # Domain types, errors, authorization logic (no I/O)
 │   ├── core/fields/          # Schema world: Field registry, one file per field type
 │   ├── core/versioning/      # Canon JSON, Hash, Diff, Cleanup Rule
@@ -143,14 +144,15 @@ tonkago/                          # Core repo (= Go module)
 │   ├── cache/                # Cache interface: in-mem default, Redis (TONKAGO_CACHE_URL)
 │   ├── events/               # Studio Event Hub SSE /admin/api/v1/events
 │   ├── jobs/                 # Background Job Engine (Progress, Cancel)
-│   ├── bricks/               # Loader/Seeds for folder extensions
+│   ├── editables/            # Editable definitions and brick loading
 │   ├── storage/              # Content-Addressed Storage (local, S3 later)
 │   └── imaging/              # Thumbnail/image processing (pure Go)
 ├── deploy/helm/tonkago/
 ├── docs/
-├── .github/workflows/
-└── tests/                    # Integration tests over several packages
+└── .github/workflows/
 ```
+
+Keep the root package as the public entry point for projects. It owns run options, bundle declarations and registration. Group implementation details and their tests in the internal package responsible for each feature. The public `bundle/` package defines contracts. The internal `bundlehost/` package implements them. Applications and external bundles keep their existing import paths. Site-specific assets and templates belong to the project repository.
 
 **Note about `embed.go`:** `go:embed` cannot reach into parent directories. Therefore, `embed.go` is in the repository root and exports `MigrationsFS` (only embedded source); site templates and static assets load at disk runtime (`TONKAGO_THEMES_DIR`, Override `data/templates`) so that projects can modify them without rebuild. The built Studio (`studio/dist/`) is **not** embedded but shipped as a folder in the image and found via `TONKAGO_ADMIN_DIST_DIR` (§15.1).
 
@@ -161,14 +163,14 @@ core      ←  store
 core      ←  service  ←  render
 service   ←  web
 service   ←  admin
-cmd/tonkago →  all packages (wire constructors and implementations here)
+cmd/tonkago → tonkago.Run → internal/bootstrap, internal/cli, internal/bundlehost
 ```
 
 - `internal/core` Imported **None** other project packages and neither `pgx`, `chi` still `html/template`.
 - SQL is **only** in `internal/store` (and `migrations/`).
 - Handlers in `web`/`admin` include **no business logic**, they call services.
 - Rights verification happens **in the service**, not in the trader.
-- `service` defines the repository/storage interfaces it needs; `store` implements them. `service` does not import `store` directly, the wiring happens in `cmd/tonkago`.
+- `service` defines the repository/storage interfaces it needs; `store` implements them. `service` does not import `store` directly, the application wires these services in `app.go` and `internal/bootstrap/`.
 - Everything under `internal/` is not importable for third-party projects (wanted, TonkaGo is an application).
 
 ---

@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"encoding/json"
@@ -21,7 +21,7 @@ func TestBundleHostEachObject(t *testing.T) {
 	db := dbtest.New(t)
 	queries := db.Queries()
 	classes := service.NewClassServiceWithMigration(store.NewObjectClasses(queries), store.NewObjects(db.Pool, queries))
-	host := &bundleHost{
+	host := &Host{
 		objects:     service.NewObjectService(store.NewObjects(db.Pool, queries), store.NewVersions(queries), store.NewObjectClasses(queries)),
 		classes:     classes,
 		objectQuery: store.NewObjectQuery(queries),

@@ -1,9 +1,4 @@
-package tonkago
-
-// Core periodic jobs, registered centrally on the cron scheduler
-// (see registerCoreJobs). Bundle and project jobs register through
-// their own providers/options; this file owns only the core set so
-// serve() stays wiring-only.
+package bootstrap
 
 import (
 	"context"
@@ -14,10 +9,12 @@ import (
 
 	"github.com/tonkago/tonkago/internal/jobs"
 	"github.com/tonkago/tonkago/internal/service"
+	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
-func registerCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, queries *sqlc.Queries) error {
+// RegisterCoreJobs adds the built-in periodic tasks to the project scheduler.
+func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, queries *sqlc.Queries) error {
 	if scheduler == nil || state == nil {
 		return nil
 	}
@@ -152,26 +149,16 @@ func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries
 	if !state.Settings.BoolWithDefault(ctx, "versions.cleanup_enabled", true) {
 		return
 	}
-	conn, err := state.Pool.Acquire(ctx)
+	unlock, err := store.TryVersionCleanupLock(ctx, state.Pool)
 	if err != nil {
 		slog.Warn("version cleanup lock failed", "error", err)
 		return
 	}
-	defer conn.Release()
-	var locked bool
-	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", versionCleanupLockID).Scan(&locked); err != nil {
-		slog.Warn("version cleanup lock failed", "error", err)
-		return
-	}
-	if !locked {
+	if unlock == nil {
 		slog.Info("version cleanup skipped: another instance holds the lock")
 		return
 	}
-	defer func() {
-		if _, err := conn.Exec(ctx, "SELECT pg_advisory_unlock($1)", versionCleanupLockID); err != nil {
-			slog.Warn("version cleanup unlock failed", "error", err)
-		}
-	}()
+	defer unlock()
 
 	// The first run reports the candidates without deleting anything.
 	var firstRun bool

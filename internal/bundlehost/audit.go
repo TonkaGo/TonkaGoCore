@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"context"
@@ -18,11 +18,11 @@ type bundleWrite struct {
 
 // Only host-controlled metadata crosses the service boundary. Never put
 // input values, free-form system reasons or error text in audit data.
-func (h *bundleHost) writeContext(ctx context.Context, access bundle.Access, operation string) context.Context {
+func (h *Host) writeContext(ctx context.Context, access bundle.Access, operation string) context.Context {
 	return context.WithValue(ctx, bundleWriteKey{}, bundleWrite{h.key, operation, access.UserID()})
 }
 
-func (h *bundleHost) deniedWrite(ctx context.Context, err *error) {
+func (h *Host) deniedWrite(ctx context.Context, err *error) {
 	if !errors.Is(*err, core.ErrForbidden) && !errors.Is(*err, bundle.ErrNoAccess) {
 		return
 	}
@@ -31,7 +31,7 @@ func (h *bundleHost) deniedWrite(ctx context.Context, err *error) {
 
 // Operations with no lifecycle event (theme files and private drafts)
 // use the existing administrator-only event stream.
-func (h *bundleHost) securityWrite(ctx context.Context, name string, data map[string]any) {
+func (h *Host) securityWrite(ctx context.Context, name string, data map[string]any) {
 	if h.bus == nil {
 		return
 	}

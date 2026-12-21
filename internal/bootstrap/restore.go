@@ -1,7 +1,4 @@
-package tonkago
-
-// Recycle-bin restore payloads extracted from app.go
-// (document/asset/object restore-by-payload helpers).
+package bootstrap
 
 import (
 	"context"
@@ -12,6 +9,21 @@ import (
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 )
+
+// Restorers bind recycle bin handlers to the current application services.
+func Restorers(state *service.AppState) map[string]service.ElementRestorer {
+	return map[string]service.ElementRestorer{
+		core.ElementKindDocument: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
+			return restoreDocument(ctx, state, payload, userID)
+		},
+		core.ElementKindAsset: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
+			return restoreAsset(ctx, state, payload, userID)
+		},
+		core.ElementKindObject: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
+			return restoreObject(ctx, state, payload, userID)
+		},
+	}
+}
 
 // restoreDocument recreates a document from a recycle bin payload at
 // its original path and site.

@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"context"
@@ -374,7 +374,7 @@ func (p *projectFiles) checkBricks(changes []bundle.ProjectFileChange) error {
 
 // bundle.ProjectFilesHost on the bundle host.
 
-func (h *bundleHost) ProjectFiles(_ context.Context, access bundle.Access) ([]bundle.ProjectFile, error) {
+func (h *Host) ProjectFiles(_ context.Context, access bundle.Access) ([]bundle.ProjectFile, error) {
 	if err := projectFilesAccess(access); err != nil {
 		return nil, err
 	}
@@ -385,7 +385,7 @@ func (h *bundleHost) ProjectFiles(_ context.Context, access bundle.Access) ([]bu
 	return p.list()
 }
 
-func (h *bundleHost) ReadProjectFile(_ context.Context, access bundle.Access, path string) (string, bool, error) {
+func (h *Host) ReadProjectFile(_ context.Context, access bundle.Access, path string) (string, bool, error) {
 	if err := projectFilesAccess(access); err != nil {
 		return "", false, err
 	}
@@ -404,7 +404,7 @@ func (h *bundleHost) ReadProjectFile(_ context.Context, access bundle.Access, pa
 	return p.read(path)
 }
 
-func (h *bundleHost) ApplyProjectFiles(ctx context.Context, access bundle.Access, changes []bundle.ProjectFileChange) (writeErr error) {
+func (h *Host) ApplyProjectFiles(ctx context.Context, access bundle.Access, changes []bundle.ProjectFileChange) (writeErr error) {
 	ctx = h.writeContext(ctx, access, "ApplyProjectFiles")
 	defer h.deniedWrite(ctx, &writeErr)
 	if err := projectFilesAccess(access); err != nil {
@@ -435,9 +435,9 @@ func (h *bundleHost) ApplyProjectFiles(ctx context.Context, access bundle.Access
 	return nil
 }
 
-var _ bundle.ProjectFilesHost = (*bundleHost)(nil)
+var _ bundle.ProjectFilesHost = (*Host)(nil)
 
-func (h *bundleHost) ThemeAccess(ctx context.Context, a bundle.Access, id int64) (bundle.Access, string, error) {
+func (h *Host) ThemeAccess(ctx context.Context, a bundle.Access, id int64) (bundle.Access, string, error) {
 	if err := projectFilesAccess(a); err != nil {
 		return bundle.Access{}, "", err
 	}
@@ -461,7 +461,7 @@ func (h *bundleHost) ThemeAccess(ctx context.Context, a bundle.Access, id int64)
 
 // Use the same logical paths as the shared theme, rooted under sites/<key>.
 // Shared bricks never belong to a site override.
-func (h *bundleHost) themeFiles(a bundle.Access, write bool) (*projectFiles, error) {
+func (h *Host) themeFiles(a bundle.Access, write bool) (*projectFiles, error) {
 	p := h.projectFiles
 	if p == nil {
 		return nil, core.ErrForbidden
@@ -497,7 +497,7 @@ func (h *bundleHost) themeFiles(a bundle.Access, write bool) (*projectFiles, err
 
 // ReadThemeSource exposes default templates as read-only context. The
 // proposal still records the actual override so undo restores inheritance.
-func (h *bundleHost) ReadThemeSource(ctx context.Context, a bundle.Access, path string) (string, bool, error) {
+func (h *Host) ReadThemeSource(ctx context.Context, a bundle.Access, path string) (string, bool, error) {
 	text, exists, err := h.ReadProjectFile(ctx, a, path)
 	if err != nil || exists || bundleaccess.ThemeSite(a) == "" {
 		return text, exists, err

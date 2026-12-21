@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 // PatchDocumentSettings changes only the given settings (the former
 // UpdateDocumentSettings wiped language, template, description …), and
@@ -33,7 +33,7 @@ func TestBundleHostPatchDocumentSettingsKeepsOtherFields(t *testing.T) {
 	if _, err := documents.UpdateSettings(ctx, admin, page.ID, core.Document{Language: "de", SeoTitle: "Alt", SeoDescription: "Beschreibung", NavName: "Nav"}); err != nil {
 		t.Fatalf("seed settings: %v", err)
 	}
-	host := &bundleHost{documents: documents}
+	host := &Host{documents: documents}
 	system := bundleaccess.System("test")
 
 	title := "Neuer Titel"
@@ -80,7 +80,7 @@ func TestBundleHostDirectoryIsAdminOnly(t *testing.T) {
 	if err := roles.AssignUser(ctx, user.ID, role.ID); err != nil {
 		t.Fatalf("assign: %v", err)
 	}
-	host := &bundleHost{users: store.NewUsers(queries), roles: roles}
+	host := &Host{users: store.NewUsers(queries), roles: roles}
 	self := bundleaccess.FromUser(core.UserAccess{UserID: user.ID})
 	if _, _, err := host.Directory(ctx, self); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("non-admin directory: %v", err)

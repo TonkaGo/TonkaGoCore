@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"github.com/tonkago/tonkago/internal/service"
 )
 
-func projectFilesFixture(t *testing.T) (*bundleHost, string, string, *int) {
+func projectFilesFixture(t *testing.T) (*Host, string, string, *int) {
 	t.Helper()
 	root := t.TempDir()
 	themes := filepath.Join(root, "templates")
@@ -31,7 +31,7 @@ func projectFilesFixture(t *testing.T) (*bundleHost, string, string, *int) {
 		t.Fatal(err)
 	}
 	reloads := 0
-	host := &bundleHost{key: "ai", projectFiles: &projectFiles{
+	host := &Host{key: "ai", projectFiles: &projectFiles{
 		themesDir: themes, bricksDir: bricks,
 		reload: func() error { reloads++; return nil },
 	}}

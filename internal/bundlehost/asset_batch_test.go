@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"context"
@@ -19,7 +19,7 @@ import (
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
-func assetCheckFixture(t *testing.T, n int) (*bundleHost, *scanCounter, []int64) {
+func assetCheckFixture(t *testing.T, n int) (*Host, *scanCounter, []int64) {
 	t.Helper()
 	db := dbtest.New(t)
 	rows, err := db.Pool.Query(db.Ctx, `INSERT INTO assets(filename,path,type,mime_type,width,height)
@@ -40,7 +40,7 @@ func assetCheckFixture(t *testing.T, n int) (*bundleHost, *scanCounter, []int64)
 	}
 	c := &scanCounter{DBTX: db.Pool}
 	assets := store.NewAssets(db.Pool, sqlc.New(c))
-	return &bundleHost{assets: service.NewAssetService(assets, assets, nil)}, c, ids
+	return &Host{assets: service.NewAssetService(assets, assets, nil)}, c, ids
 }
 
 func TestAssetAvailabilityMatchesGet(t *testing.T) {

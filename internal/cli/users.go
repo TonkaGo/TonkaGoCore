@@ -1,20 +1,18 @@
-package tonkago
-
-// User CLI + identity helpers extracted from app.go.
+package cli
 
 import (
 	"context"
 	"fmt"
-	"github.com/tonkago/tonkago/internal/core"
+	"io"
+	"os"
+
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/sqlc"
-	"io"
-	"os"
-	"strings"
 )
 
-func userCommand(ctx context.Context, args []string, stdout io.Writer) error {
+// User runs the account management subcommands.
+func User(ctx context.Context, args []string, stdout io.Writer) error {
 	if len(args) == 0 {
 		//nolint:staticcheck // the trailing dots belong to the usage text
 		return fmt.Errorf("usage: tonkago user create|reset-password|list ...")
@@ -96,40 +94,3 @@ func userPassword() (string, error) {
 	}
 	return password, nil
 }
-
-// initLogging applies TONKAGO_LOG. Only the leading global level is applied
-// (per-module directives are not supported).
-
-// usernameLookup resolves lock holder names for the studio (admin
-// read; failures leave the name empty).
-func usernameLookup(state *service.AppState) service.UserNameLookup {
-	return service.UserNameLookupFunc(func(ctx context.Context, id int64) (string, error) {
-		user, err := state.Users.Get(ctx, core.UserAccess{IsAdmin: true}, id)
-		if err != nil || user == nil {
-			return "", err
-		}
-		return user.Username, nil
-	})
-}
-
-// oidcRedirectURL derives the OIDC callback from the same origin the
-// passkey relying party uses (falls back to the bind address).
-
-// oidcRedirectURL derives the OIDC callback from the same origin the
-// passkey relying party uses (falls back to the bind address).
-func oidcRedirectURL(origin, bindAddr string, secure bool) string {
-	base := origin
-	if base == "" {
-		scheme := "http"
-		if secure {
-			scheme = "https"
-		}
-		base = scheme + "://" + bindAddr
-	}
-	return strings.TrimSuffix(base, "/") + "/admin/api/v1/auth/oidc/callback"
-}
-
-// collectBundleBricks returns the brick FSs of bundle brick
-// providers, rooted at each bundle's bricks folder. They load before
-// the project bricks directory, so a disk folder with the same key
-// overrides the bundle brick.

@@ -17,21 +17,21 @@ func followThumbnails(ctx context.Context, state *service.AppState, assetIDs ...
 		return
 	}
 	job := context.WithoutCancel(ctx)
-	go runThumbnailJob(job, state, assetIDs)
+	state.ThumbnailJobs.Go(func() { runThumbnailJob(job, state, assetIDs) })
 }
 
 // followAllThumbnails refreshes every image's thumbnails after a thumbnail
 // config changed: the config set is part of each rendition's state.
 func followAllThumbnails(ctx context.Context, state *service.AppState) {
 	job := context.WithoutCancel(ctx)
-	go func() {
+	state.ThumbnailJobs.Go(func() {
 		ids, err := state.Assets.AllAssetIDs(job)
 		if err != nil {
 			slog.ErrorContext(job, "list assets for thumbnail refresh failed", "error", err)
 			return
 		}
 		runThumbnailJob(job, state, ids)
-	}()
+	})
 }
 
 func runThumbnailJob(ctx context.Context, state *service.AppState, assetIDs []int64) {

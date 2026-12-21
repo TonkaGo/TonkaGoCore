@@ -1,19 +1,20 @@
-package tonkago
+package bootstrap
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"reflect"
+	"strings"
+	"testing"
+
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/storage"
 	"github.com/tonkago/tonkago/internal/store"
 	"github.com/tonkago/tonkago/internal/store/dbtest"
-	"io"
-	"reflect"
-	"strings"
-	"testing"
 )
 
 func TestRecycleRestoreOriginalLocation(t *testing.T) {
@@ -101,11 +102,7 @@ func TestRecycleDocumentContent(t *testing.T) {
 	state.ElementExtras = service.NewElementExtrasService(store.NewElementExtras(q, store.NewDocuments(db.Pool, q), a, nil), nil)
 	docs.SetExtrasCleanup(state.ElementExtras.CleanupElement)
 	bin := store.NewRecycleBin(q)
-	recycle := service.NewRecycleBinService(bin, map[string]service.ElementRestorer{
-		core.ElementKindDocument: func(ctx context.Context, _, _, payload string, userID int64) (string, error) {
-			return restoreDocument(ctx, state, payload, userID)
-		},
-	})
+	recycle := service.NewRecycleBinService(bin, Restorers(state))
 	check := func(e error) {
 		t.Helper()
 		if e != nil {
@@ -227,17 +224,7 @@ func TestRecycleReferenceIdentity(t *testing.T) {
 	state.ElementExtras = service.NewElementExtrasService(store.NewElementExtras(q, store.NewDocuments(db.Pool, q), a, nil), nil)
 	docs.SetExtrasCleanup(state.ElementExtras.CleanupElement)
 	bin := store.NewRecycleBin(q)
-	recycle := service.NewRecycleBinService(bin, map[string]service.ElementRestorer{
-		core.ElementKindAsset: func(ctx context.Context, _, _, payload string, userID int64) (string, error) {
-			return restoreAsset(ctx, state, payload, userID)
-		},
-		core.ElementKindObject: func(ctx context.Context, _, _, payload string, userID int64) (string, error) {
-			return restoreObject(ctx, state, payload, userID)
-		},
-		core.ElementKindDocument: func(ctx context.Context, _, _, payload string, userID int64) (string, error) {
-			return restoreDocument(ctx, state, payload, userID)
-		},
-	})
+	recycle := service.NewRecycleBinService(bin, Restorers(state))
 	check := func(e error) {
 		t.Helper()
 		if e != nil {
