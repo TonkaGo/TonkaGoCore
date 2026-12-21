@@ -130,3 +130,5 @@ ID), `bundle` and `site` (exact keys), and RFC 3339 timestamps `from` (inclusive
 and `until` (exclusive). Send the same filters with the last visible ID as
 `before` for older events. The optional `username` is resolved when reading
 the log. Subscriber payloads remain unchanged.
+
+Manual recycle bin actions emit admin-only `security.recycle_restore` and `security.recycle_purge` events. Failed actions append `_failed`. The log includes the bin ID and actor. Successful restores also include the original element ID, kind and path. Snapshot contents stay out of these events.

@@ -84,9 +84,11 @@ func apiRestoreRecycleBinEntry(state *service.AppState) http.HandlerFunc {
 		}
 		entry, err := state.RecycleBin.Restore(r.Context(), access, binID)
 		if err != nil {
+			emitSecurityEvent(state, r, "security.recycle_restore_failed", access.UserID, map[string]any{"bin_id": binID})
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, "security.recycle_restore", access.UserID, map[string]any{"bin_id": binID, "kind": entry.ElementKind, "path": entry.Path, "original_id": entry.ElementID})
 		writeJSON(w, http.StatusOK, entry)
 	}
 }
@@ -103,9 +105,11 @@ func apiPurgeRecycleBinEntry(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if err := state.RecycleBin.Purge(r.Context(), access, binID); err != nil {
+			emitSecurityEvent(state, r, "security.recycle_purge_failed", access.UserID, map[string]any{"bin_id": binID})
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, "security.recycle_purge", access.UserID, map[string]any{"bin_id": binID})
 		writeJSON(w, http.StatusOK, map[string]any{"purged": true})
 	}
 }

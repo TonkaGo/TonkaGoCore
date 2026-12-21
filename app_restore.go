@@ -7,23 +7,38 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
+
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
 // restoreDocument recreates a document from a recycle bin payload at
-// its original parent (root when the parent is gone).
+// its original path and site.
 func restoreDocument(ctx context.Context, state *service.AppState, payload string, userID int64) (string, error) {
-	var document core.Document
-	if err := json.Unmarshal([]byte(payload), &document); err != nil {
+	var snapshot struct {
+		core.Document
+		BoundaryID *int64
+	}
+	if err := json.Unmarshal([]byte(payload), &snapshot); err != nil {
 		return "", fmt.Errorf("document payload: %w", err)
 	}
-	adminAccess := core.UserAccess{IsAdmin: true}
+	document := snapshot.Document
+	if err := state.Documents.CheckRestoreSite(ctx, document, snapshot.BoundaryID); err != nil {
+		return "", err
+	}
+	adminAccess := core.UserAccess{IsAdmin: true, UserID: userID}
 	var parentID *int64
 	if document.ParentID != nil {
-		if _, err := state.Documents.DocumentPath(ctx, *document.ParentID); err == nil {
-			parentID = document.ParentID
+		// A restored parent has a new ID. Resolve the recorded location again.
+		parent, err := state.Documents.GetByPath(ctx, adminAccess, path.Dir(document.Path))
+		if err != nil {
+			return "", err
 		}
+		if parent == nil || parent.SiteID != document.SiteID {
+			return "", fmt.Errorf("%w: ursprünglicher übergeordneter Pfad fehlt", core.ErrConflict)
+		}
+		parentID = &parent.ID
 	}
 	created, err := state.Documents.Create(ctx, adminAccess, userID, core.NewDocument{
 		SiteID:    document.SiteID,
@@ -52,21 +67,23 @@ func restoreDocument(ctx context.Context, state *service.AppState, payload strin
 // restoreAsset recreates an asset (folder or file) from a bin payload;
 // file content stays content-addressed in the storage (no GC yet), so
 // the row simply points at the same key.
-
-// restoreAsset recreates an asset (folder or file) from a bin payload;
-// file content stays content-addressed in the storage (no GC yet), so
-// the row simply points at the same key.
 func restoreAsset(ctx context.Context, state *service.AppState, payload string, userID int64) (string, error) {
 	var asset core.Asset
 	if err := json.Unmarshal([]byte(payload), &asset); err != nil {
 		return "", fmt.Errorf("asset payload: %w", err)
 	}
-	adminAccess := core.UserAccess{IsAdmin: true}
+	adminAccess := core.UserAccess{IsAdmin: true, UserID: userID}
 	var parentID *int64
 	if asset.ParentID != nil {
-		if _, err := state.Assets.Get(ctx, adminAccess, *asset.ParentID); err == nil {
-			parentID = asset.ParentID
+		// A restored parent has a new ID. Resolve the recorded location again.
+		parent, err := state.Assets.GetByPath(ctx, adminAccess, path.Dir(asset.Path))
+		if err != nil {
+			return "", err
 		}
+		if parent == nil {
+			return "", fmt.Errorf("%w: ursprünglicher übergeordneter Pfad fehlt", core.ErrConflict)
+		}
+		parentID = &parent.ID
 	}
 	if asset.Type == core.AssetTypeFolder {
 		created, err := state.Assets.CreateFolder(ctx, adminAccess, userID, parentID, asset.Filename)
@@ -75,7 +92,7 @@ func restoreAsset(ctx context.Context, state *service.AppState, payload string, 
 		}
 		return created.Path, nil
 	}
-	created, err := state.Assets.RestoreFile(ctx, adminAccess.WithUserID(userID), parentID, asset)
+	created, err := state.Assets.RestoreFile(ctx, adminAccess, parentID, asset)
 	if err != nil {
 		return "", fmt.Errorf("restore asset file: %w", err)
 	}
@@ -84,20 +101,23 @@ func restoreAsset(ctx context.Context, state *service.AppState, payload string, 
 
 // restoreObject recreates an object (folder or class instance) from a
 // bin payload.
-
-// restoreObject recreates an object (folder or class instance) from a
-// bin payload.
 func restoreObject(ctx context.Context, state *service.AppState, payload string, userID int64) (string, error) {
 	var object core.Object
 	if err := json.Unmarshal([]byte(payload), &object); err != nil {
 		return "", fmt.Errorf("object payload: %w", err)
 	}
-	adminAccess := core.UserAccess{IsAdmin: true}
+	adminAccess := core.UserAccess{IsAdmin: true, UserID: userID}
 	var parentID *int64
 	if object.ParentID != nil {
-		if _, err := state.Objects.Get(ctx, adminAccess, *object.ParentID); err == nil {
-			parentID = object.ParentID
+		// A restored parent has a new ID. Resolve the recorded location again.
+		parent, err := state.Objects.GetByPath(ctx, adminAccess, path.Dir(object.Path))
+		if err != nil {
+			return "", err
 		}
+		if parent == nil {
+			return "", fmt.Errorf("%w: ursprünglicher übergeordneter Pfad fehlt", core.ErrConflict)
+		}
+		parentID = &parent.ID
 	}
 	if object.Type == "folder" {
 		created, err := state.Objects.CreateFolder(ctx, adminAccess, userID, parentID, object.Key, object.SortIndex)

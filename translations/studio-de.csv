@@ -2020,3 +2020,7 @@ studio;eventlog.message.object.move;Objekt verschoben
 studio;eventlog.message.asset.move;Asset verschoben
 studio;eventlog.message.object.rename;Objekt umbenannt
 studio;eventlog.message.asset.rename;Asset umbenannt
+studio;eventlog.message.security.recycle_restore;Element wiederhergestellt
+studio;eventlog.message.security.recycle_restore_failed;Wiederherstellung fehlgeschlagen
+studio;eventlog.message.security.recycle_purge;Element endgültig gelöscht
+studio;eventlog.message.security.recycle_purge_failed;Endgültiges Löschen fehlgeschlagen

@@ -337,6 +337,21 @@ func (s *DocumentService) ClearStaticGenerated(ctx context.Context, id int64) er
 	return s.documents.ClearStaticGenerated(ctx, id)
 }
 
+// CheckRestoreSite compares the current website with the boundary recorded
+// at deletion. Older snapshots only carry the stored document site.
+func (s *DocumentService) CheckRestoreSite(ctx context.Context, doc core.Document, boundaryID *int64) error {
+	roots, err := s.documents.DocumentSitePaths(ctx)
+	if err != nil {
+		return err
+	}
+	policy := core.SitePolicy{Roots: roots}
+	current := policy.Match(doc.Path).ID
+	if (boundaryID != nil && current != *boundaryID) || (boundaryID == nil && current != 0 && current != doc.SiteID) {
+		return core.ErrConflict
+	}
+	return nil
+}
+
 // DocumentSiteResolver snapshots site roots once per listing. Call it only
 // on visible documents. A new nested site can retain its parent's stored ID.
 func (s *DocumentService) DocumentSiteResolver(ctx context.Context) (func(core.Document) string, error) {

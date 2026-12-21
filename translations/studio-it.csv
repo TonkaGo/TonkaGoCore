@@ -1948,3 +1948,7 @@ studio;eventlog.message.object.move;Oggetto spostato
 studio;eventlog.message.asset.move;File spostato
 studio;eventlog.message.object.rename;Oggetto rinominato
 studio;eventlog.message.asset.rename;File rinominato
+studio;eventlog.message.security.recycle_restore;Elemento ripristinato
+studio;eventlog.message.security.recycle_restore_failed;Ripristino non riuscito
+studio;eventlog.message.security.recycle_purge;Elemento eliminato definitivamente
+studio;eventlog.message.security.recycle_purge_failed;Eliminazione definitiva non riuscita

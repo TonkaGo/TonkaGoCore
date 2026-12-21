@@ -159,11 +159,14 @@ func (s *DocumentService) SetRecycleBin(write recycleBinWriter) {
 	s.recycle = write
 }
 
-func (s *DocumentService) recycleSnapshot(ctx context.Context, document *core.Document, userID int64) {
+func (s *DocumentService) recycleSnapshot(ctx context.Context, document *core.Document, userID, boundaryID int64) {
 	if s.recycle == nil {
 		return
 	}
-	payload, err := json.Marshal(document)
+	payload, err := json.Marshal(struct {
+		*core.Document
+		BoundaryID int64
+	}{document, boundaryID})
 	if err != nil {
 		return
 	}

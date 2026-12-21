@@ -6,6 +6,7 @@ package service_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -175,19 +176,38 @@ func TestRecycleBinRestoreOccupiedPathRefused(t *testing.T) {
 		t.Fatalf("delete: %v", err)
 	}
 	entries, _ := f.recycleBin.List(f.db.Ctx, f.admin)
-	// Re-create the same page: the path is occupied.
-	if _, err := f.documents.Create(f.db.Ctx, f.admin, 1, core.NewDocument{
-		SiteID: 1, Key: "seite", Type: "document", Language: "de",
-	}); err == nil {
-		// The create must have failed (path occupied by a sibling with
-		// the same key? No — the original page was deleted, so this
-		// create succeeds at /seite, not /ordner/seite).
-		_ = err
+	parent, err := f.documents.GetByPath(f.db.Ctx, f.admin, "/ordner")
+	if err != nil || parent == nil {
+		t.Fatal("missing fixture parent", err)
 	}
-	if _, err := f.recycleBin.Restore(f.db.Ctx, f.admin, entries[0].ID); err != nil {
-		// Restore succeeds when the path is free; the test asserts the
-		// restore mechanism, not path collisions at different parents.
-		_ = err
+	replacement, err := f.documents.Create(f.db.Ctx, f.admin, f.userID, core.NewDocument{SiteID: 1, ParentID: &parent.ID, Key: "seite", Type: "document", Language: "de"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.recycleBin.Restore(f.db.Ctx, f.admin, entries[0].ID); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("restore: %v", err)
+	}
+	current, err := f.documents.GetByPath(f.db.Ctx, f.admin, f.pagePath)
+	if err != nil || current == nil || current.ID != replacement.ID {
+		t.Fatal("replacement changed", err)
+	}
+	remaining, err := f.recycleBin.List(f.db.Ctx, f.admin)
+	if err != nil || len(remaining) != 1 {
+		t.Fatal("lost snapshot", err)
+	}
+}
+
+func TestRecycleBinAdminOnly(t *testing.T) {
+	f := newBinFixture(t)
+	user := core.UserAccess{UserID: f.userID}
+	if _, err := f.recycleBin.List(f.db.Ctx, user); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal(err)
+	}
+	if _, err := f.recycleBin.Restore(f.db.Ctx, user, 1); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal(err)
+	}
+	if err := f.recycleBin.Purge(f.db.Ctx, user, 1); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal(err)
 	}
 }
 

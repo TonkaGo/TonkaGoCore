@@ -2020,3 +2020,7 @@ studio;eventlog.message.object.move;Object moved
 studio;eventlog.message.asset.move;Asset moved
 studio;eventlog.message.object.rename;Object renamed
 studio;eventlog.message.asset.rename;Asset renamed
+studio;eventlog.message.security.recycle_restore;Item restored
+studio;eventlog.message.security.recycle_restore_failed;Restore failed
+studio;eventlog.message.security.recycle_purge;Item permanently deleted
+studio;eventlog.message.security.recycle_purge_failed;Permanent deletion failed

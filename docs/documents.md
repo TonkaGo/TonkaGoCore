@@ -70,8 +70,15 @@ work. Others see who is working on it and can take over the lock.
 
 ### Recycle bin
 
-Deleted elements stay in the recycle bin for 30 days and can be restored. The
-period and the automatic purge are in the system settings.
+Only administrators can list, restore or permanently delete recycle bin entries.
+Deletion still requires delete rights for every element in the subtree.
+Automatic cleanup and the retention period (30 days by default) are configurable.
+
+Restore folders before their children. Documents, assets and objects use their
+original paths and receive new IDs. A missing parent or an occupied destination
+leaves the entry in the bin. New document snapshots also record the most specific
+website root at deletion. Restore stops if the website has changed. Older snapshots
+only have the stored document site ID, which may be shared by nested websites.
 
 ## Workflows
 

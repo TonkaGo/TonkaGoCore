@@ -3,12 +3,13 @@ package service
 // RecycleBinService restores and purges deleted elements (editor
 // style): the element services write snapshots into the bin before the
 // tree row is removed; restore recreates the element at its original
-// parent (or root when the parent is gone).
+// parent.
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
 	"time"
 
 	"github.com/tonkago/tonkago/internal/core"
@@ -39,7 +40,7 @@ func NewRecycleBinService(store RecycleBinStore, restorers map[string]ElementRes
 	return &RecycleBinService{store: store, restorers: restorers}
 }
 
-// List returns the bin entries (any authenticated studio user).
+// List returns the bin entries (administrators only).
 func (s *RecycleBinService) List(ctx context.Context, access core.UserAccess) ([]core.RecycleBinEntry, error) {
 	if !access.IsAdmin {
 		return nil, core.ErrForbidden
@@ -48,7 +49,7 @@ func (s *RecycleBinService) List(ctx context.Context, access core.UserAccess) ([
 }
 
 // Restore recreates the element of a bin entry at its original parent
-// (root when the parent is gone); the bin entry is removed afterwards.
+// and removes the entry after successful creation.
 func (s *RecycleBinService) Restore(ctx context.Context, access core.UserAccess, binID int64) (core.RecycleBinEntry, error) {
 	if !access.IsAdmin {
 		return core.RecycleBinEntry{}, core.ErrForbidden
@@ -64,21 +65,28 @@ func (s *RecycleBinService) Restore(ctx context.Context, access core.UserAccess,
 	if !ok {
 		return core.RecycleBinEntry{}, fmt.Errorf("%w: kein Restore für %s", core.ErrConflict, entry.ElementKind)
 	}
-	var payload map[string]any
-	if err := json.Unmarshal(entry.Payload, &payload); err != nil {
+	var snapshot struct {
+		Path, Key, Filename string
+		ParentID            *int64
+	}
+	if err := json.Unmarshal(entry.Payload, &snapshot); err != nil {
 		return core.RecycleBinEntry{}, fmt.Errorf("payload: %w", err)
 	}
-	// The original parent must exist (restore at root otherwise) and
-	// the target path must be free.
-	parentID := int64FromAny(payload["parent_id"])
-	if parentID > 0 {
-		occupied, err := s.store.PathOccupied(ctx, entry.ElementKind, entry.Path)
-		if err != nil {
-			return core.RecycleBinEntry{}, err
-		}
-		if occupied {
-			return core.RecycleBinEntry{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, entry.Path)
-		}
+	key := snapshot.Key
+	if entry.ElementKind == core.ElementKindAsset {
+		key = snapshot.Filename
+	}
+	if snapshot.Path != entry.Path || key != entry.KeyName || path.Base(entry.Path) != key ||
+		!path.IsAbs(entry.Path) || path.Clean(entry.Path) != entry.Path ||
+		(snapshot.ParentID == nil && path.Dir(entry.Path) != "/") {
+		return core.RecycleBinEntry{}, core.ErrConflict
+	}
+	occupied, err := s.store.PathOccupied(ctx, entry.ElementKind, entry.Path)
+	if err != nil {
+		return core.RecycleBinEntry{}, err
+	}
+	if occupied {
+		return core.RecycleBinEntry{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, entry.Path)
 	}
 	newPath, err := restorer(ctx, entry.ElementKind, entry.ElementType, string(entry.Payload), access.UserID)
 	if err != nil {
@@ -97,23 +105,6 @@ func (s *RecycleBinService) Purge(ctx context.Context, access core.UserAccess, b
 		return core.ErrForbidden
 	}
 	return s.store.Delete(ctx, binID)
-}
-
-// int64FromAny extracts an int64 from a decoded JSON value (missing or
-// wrong type → 0).
-func int64FromAny(value any) int64 {
-	switch typed := value.(type) {
-	case float64:
-		return int64(typed)
-	case int64:
-		return typed
-	case int:
-		return int64(typed)
-	case json.Number:
-		number, _ := typed.Int64()
-		return number
-	}
-	return 0
 }
 
 // CleanupExpired purges bin entries older than cutoff (dryRun

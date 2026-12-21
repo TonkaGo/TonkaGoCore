@@ -1971,3 +1971,7 @@ studio;eventlog.message.object.move;Objet déplacé
 studio;eventlog.message.asset.move;Fichier déplacé
 studio;eventlog.message.object.rename;Objet renommé
 studio;eventlog.message.asset.rename;Fichier renommé
+studio;eventlog.message.security.recycle_restore;Élément restauré
+studio;eventlog.message.security.recycle_restore_failed;Échec de la restauration
+studio;eventlog.message.security.recycle_purge;Élément supprimé définitivement
+studio;eventlog.message.security.recycle_purge_failed;Échec de la suppression définitive
