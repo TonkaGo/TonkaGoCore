@@ -7,7 +7,7 @@ one connection. These numbers do not measure total page load time.
 
 | Operation | Before | After |
 | --- | ---: | ---: |
-| Public navigation with 500 direct leaf pages | 1,003 | 2 |
+| Public navigation from the loaded root with 500 direct leaf pages | 1,003 | 1 |
 | Controller listing with 100 localized objects | 201 | 3 |
 | Loading the root level of all three trees | 6 | 3 |
 
@@ -40,6 +40,35 @@ catalog construction, excluding database reads. Repeat on your own system
 to compare timing. Same-language snippets share their parent render's
 read-only translation data. Other languages load their own fallback chain.
 No catalog is shared across requests.
+
+## Repeated reads within one public page
+
+A public page and its snippets reuse document, asset ID and individual
+template object lookups during rendering. The page also reuses its property
+list and image presets. The current site name and canonical address use
+already loaded records when available. Cross-site URLs still resolve the
+owning site. Each public tree binding keeps its own visible nodes and child
+lists. Sorting and filtering run on each call. Studio preview trees continue
+to evaluate the caller's permissions directly.
+
+Each lookup retains up to 128 keys for the lifetime of that render.
+Additional keys still work. Failed loads can be retried. A new request
+starts with empty lookups, including after an unpublish. This also helps
+dynamic pages without sharing form data, controller output or HTML across
+visitors. The rules for storing complete pages remain unchanged.
+
+Run these checks with a disposable PostgreSQL database.
+
+```sh
+go test ./internal/web -run 'TestPageReads|TestPageLookupRetries' -count=1 -v
+go test ./internal/service -run 'TestRenderTrees|TestLargeReadBudget' -count=1 -v
+```
+
+The six sample lookups in `TestPageReads` used six pool acquisitions on
+the first pass and zero on the second. The tree test renders the same menu
+in different orders without additional reads. Loading a root navigation
+with 500 direct leaves previously needed two acquisitions, now one.
+Rendering a different page may still require loading its site root.
 
 ## HTML cache dependencies
 

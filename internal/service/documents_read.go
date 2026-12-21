@@ -335,12 +335,16 @@ func (s *DocumentService) NavigationForSite(ctx context.Context, document *core.
 	if site == nil || site.RootDocumentID == nil {
 		return s.Navigation(ctx, document), nil
 	}
-	root, err := s.documents.Get(ctx, *site.RootDocumentID)
-	if err != nil {
-		return nil, err
-	}
-	if root == nil {
-		return nil, core.ErrNotFound
+	root := document
+	if document.ID != *site.RootDocumentID {
+		var err error
+		root, err = s.documents.Get(ctx, *site.RootDocumentID)
+		if err != nil {
+			return nil, err
+		}
+		if root == nil {
+			return nil, core.ErrNotFound
+		}
 	}
 	entries := s.navChildren(ctx, root, document.Path)
 	var makeRelative func([]core.NavEntry) error

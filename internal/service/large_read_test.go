@@ -45,7 +45,7 @@ func TestLargeReadBudget(t *testing.T) {
 	if err != nil || len(rows) != 500 {
 		t.Fatal(len(rows), err)
 	}
-	budget("navigation", 2)
+	budget("navigation", 1)
 	page, err := service.NewPageObjectReader(objects, "de").List(ctx, site.ObjectFilter{ClassKey: "FormEntry", PerPage: 100})
 	if err != nil || len(page.Items) != 100 || page.Items[99].Data["title"] != "Stuhl" {
 		t.Fatal(len(page.Items), err)

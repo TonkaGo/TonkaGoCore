@@ -24,7 +24,9 @@ func (s *SiteRenderer) configureSeo(r *http.Request, view *render.DocumentView, 
 		Robots: document.SeoRobots, SiteName: siteName, Language: document.Language,
 	}
 	if s.State.URLs != nil {
-		if absolute, err := s.State.URLs.Document(r.Context(), document.ID, true); err == nil {
+		if site != nil && site.ID > 0 && site.ID == document.SiteID && document.ID > 0 && document.Path != "" {
+			info.URL = s.State.URLs.ForSite(site, document.Path, true)
+		} else if absolute, err := s.State.URLs.Document(r.Context(), document.ID, true); err == nil {
 			info.URL = absolute
 		}
 		if document.OgImageAssetID != nil {
