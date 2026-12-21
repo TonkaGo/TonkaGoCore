@@ -427,9 +427,11 @@ Permissions are checked on the server side via `bundle.Host.Can`, not in the ifr
 
 ## Native Studio modules (Studio SDK)
 
-Bundles can deliver a **ES module** in addition to the iframe page, which dynamically imports the Studio shell at startup (`ARCHITECTURE.md §Erweiterbarkeit`, D4). The manifest shows the path: `BundleManifest.StudioModule = "/studio-module.js"`; the bundle operates the file itself (e.g. via its admin handler). The Studio shell fetches `/admin/api/v1/plugins` and calls up its `init(sdk)` for each plugin with `studio_module` — a broken module is skipped with log warning.
+A trusted bundle can serve an ES module from its own admin handler alongside an iframe page. Set `BundleManifest.StudioModule = "/studio-module.js"`. Studio reads the permission-filtered registry at `/admin/api/v1/plugins` and imports registered modules from their bundle paths. It calls `init(sdk)` for each module. A failed import is logged and the loader continues.
 
-The SDK binds the host React instance (`sdk.h`, `sdk.Fragment`, `sdk.render`) so that bundles do not bundle a second React; modules are plain ES modules without build step.
+The SDK supplies the host React instance via `sdk.h`, `sdk.Fragment`, `sdk.useState` and `sdk.render`. Use the [shared UI v1 catalog and example](https://github.com/TonkaGo/TonkaGoStudio/blob/main/docs/sdk-ui.md) for forms, grids, menus, dialogs and drag-and-drop references. Check `sdk.ui?.version === 1` before registering a replacement for existing iframe navigation. The base SDK stays at version 1.
+
+Native modules execute with the Studio origin's privileges. Install only trusted modules. Server handlers must enforce the current user's permissions, workspace and site boundaries on each request.
 
 | SDK call | Effects |
 |---|---|
@@ -438,19 +440,19 @@ The SDK binds the host React instance (`sdk.h`, `sdk.Fragment`, `sdk.render`) so
 | `registerContextMenu({kind: document\|asset\|object, label, action(node)})` | Entry in the tree context menu |
 | `registerFieldWidget(fieldType, (field, value, onChange) => vdom)` | native widget for an object field type (beats the generic `editor_kind` widgets) |
 
-Services: `session()` (user info without CSRF tokens), `openTab({module, title})`, `toast(message, kind)`, `refreshTrees()`. example in the skeleton demo (`demobundle/bundle.go`, `studioModuleJS`): registers a native tab, a menu entry, a context menu entry and the widget for `demo_color`.
+Services include `session()` for display information, `openTab({module, title})`, `toast(message, kind)` and `refreshTrees()`.
 
 ### Custom subtabs in Studio
 
-A native module defines its subscribers by itself, using `sdk.SectionSubnav`, the same tab bar as the studio editors, and the state belongs to the plugin; `sdk.useState` is the host's React hook and can only be accessed within a React component:
+Use `sdk.SectionSubnav` for the same tab bar as the Studio editors. The module owns the selection state. Call `sdk.useState` inside a React component.
 
 ```js
 export function init(sdk) {
   function ShopPage() {
     const [active, setActive] = sdk.useState("products");
     const items = [
-      { key: "products", label: "Produkte" },
-      { key: "orders", label: "Bestellungen" },
+      { key: "products", label: sdk.t("bundle.shop.Products") },
+      { key: "orders", label: sdk.t("bundle.shop.Orders") },
     ];
     return sdk.h(sdk.Fragment, null,
       sdk.h(sdk.SectionSubnav, {
@@ -458,7 +460,7 @@ export function init(sdk) {
         ariaLabel: "Shop", controlsId: "shop-panel", showLabels: "all",
       }),
       sdk.h("div", { id: "shop-panel", role: "tabpanel" },
-        active === "products" ? "Produkte" : "Bestellungen"),
+        items.find(item => item.key === active)?.label),
     );
   }
   sdk.registerTab({ kind: "shop", title: "Shop", render: () => sdk.h(ShopPage) });
