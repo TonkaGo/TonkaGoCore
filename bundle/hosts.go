@@ -150,3 +150,13 @@ type RateLimitHost interface {
 type NewsletterProvider interface {
 	NewsletterSubscriber(siteID int64) site.NewsletterSubscriber
 }
+
+// AssetCheckBatchSize limits one availability request.
+const AssetCheckBatchSize = 100
+
+// AssetCheckHost optionally checks references without returning file details.
+// Check map membership: true means readable, false means missing, an
+// absent key means unknown (for example, view permission denied).
+type AssetCheckHost interface {
+	AssetAvailability(context.Context, Access, []int64) (map[int64]bool, error)
+}

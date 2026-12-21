@@ -587,6 +587,19 @@ func (h *bundleHost) draftAccess(access bundle.Access) error {
 
 var _ bundle.DocumentDraftHost = (*bundleHost)(nil)
 
+func (h *bundleHost) AssetAvailability(ctx context.Context, access bundle.Access, ids []int64) (map[int64]bool, error) {
+	if h.assets == nil {
+		return nil, core.ErrNotFound
+	}
+	if len(ids) > bundle.AssetCheckBatchSize {
+		return nil, core.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return h.assets.AssetAvailability(ctx, h.toCoreAccess(access), ids)
+}
+
 func (h *bundleHost) GetAsset(ctx context.Context, access bundle.Access, id int64) (*bundle.Asset, error) {
 	if h.assets == nil {
 		return nil, core.ErrNotFound

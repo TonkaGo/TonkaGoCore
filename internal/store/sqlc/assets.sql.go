@@ -38,6 +38,35 @@ func (q *Queries) AssetHasPublicReference(ctx context.Context, assetID int64) (b
 	return column_1, err
 }
 
+const assetPathsByID = `-- name: AssetPathsByID :many
+SELECT id, path FROM assets WHERE id = ANY($1::bigint[])
+`
+
+type AssetPathsByIDRow struct {
+	ID   int64
+	Path string
+}
+
+func (q *Queries) AssetPathsByID(ctx context.Context, ids []int64) ([]AssetPathsByIDRow, error) {
+	rows, err := q.db.Query(ctx, assetPathsByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AssetPathsByIDRow{}
+	for rows.Next() {
+		var i AssetPathsByIDRow
+		if err := rows.Scan(&i.ID, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const assetUsedByPublishedObject = `-- name: AssetUsedByPublishedObject :one
 SELECT EXISTS (
   SELECT 1 FROM object_live_relations l JOIN objects o ON o.id = l.source_id

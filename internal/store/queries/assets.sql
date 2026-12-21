@@ -159,3 +159,6 @@ LEFT JOIN (
 ) v ON v.asset_id = a.id
 LEFT JOIN (SELECT asset_id, count(*) AS cnt FROM asset_versions GROUP BY asset_id) vc ON vc.asset_id = a.id
 LEFT JOIN (SELECT asset_id, sum(size_bytes) AS size FROM video_renditions GROUP BY asset_id) r ON r.asset_id = a.id;
+
+-- name: AssetPathsByID :many
+SELECT id, path FROM assets WHERE id = ANY(sqlc.arg(ids)::bigint[]);

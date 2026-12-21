@@ -33,6 +33,7 @@ type AssetBinaryStore interface {
 
 // AssetTreeStore is the asset persistence the service needs.
 type AssetTreeStore interface {
+	AssetPathsByID(ctx context.Context, ids []int64) (map[int64]string, error)
 	// AllAssetIDs lists the ids of all asset rows (thumbnail refresh).
 	AllAssetIDs(ctx context.Context) ([]int64, error)
 	Create(ctx context.Context, asset core.NewAsset) (core.Asset, error)
@@ -1757,4 +1758,24 @@ func (s *AssetService) RestoreFile(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, err
 	}
 	return asset, nil
+}
+
+// AssetAvailability mirrors Get: true for readable assets, false for
+// confirmed misses and no result for denied paths.
+func (s *AssetService) AssetAvailability(ctx context.Context, access core.UserAccess, ids []int64) (map[int64]bool, error) {
+	results := make(map[int64]bool, len(ids))
+	if len(ids) == 0 {
+		return results, nil
+	}
+	paths, err := s.assets.AssetPathsByID(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		path, exists := paths[id]
+		if !exists || access.Allows(core.ElementAsset, path, core.RightView) {
+			results[id] = exists
+		}
+	}
+	return results, nil
 }

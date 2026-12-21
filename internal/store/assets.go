@@ -517,3 +517,16 @@ func derefInt64(value *int64) int64 {
 	}
 	return *value
 }
+
+// AssetPathsByID skips file metadata and binaries for existence checks.
+func (r *Assets) AssetPathsByID(ctx context.Context, ids []int64) (map[int64]string, error) {
+	rows, err := r.queries.AssetPathsByID(ctx, ids)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	paths := make(map[int64]string, len(rows))
+	for _, row := range rows {
+		paths[row.ID] = row.Path
+	}
+	return paths, nil
+}
