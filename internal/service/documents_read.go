@@ -455,3 +455,10 @@ func (s *DocumentService) PublishedDocumentWithEditables(ctx context.Context, id
 	}
 	return document, editables, nil
 }
+
+// WorkingEditableBatch uses the same view check as WorkingEditables.
+func (s *DocumentService) WorkingEditableBatch(ctx context.Context, access core.UserAccess, ids []int64) (map[int64][]core.DocumentEditable, error) {
+	return s.documents.WorkingEditableBatch(ctx, ids, func(path string) bool {
+		return access.Allows(core.ElementDocument, path, core.RightView)
+	})
+}

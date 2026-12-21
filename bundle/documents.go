@@ -42,3 +42,13 @@ func EachDocument(ctx context.Context, host Host, access Access, filter Document
 		filter.Page++
 	}
 }
+
+// EditableBatchSize bounds the number of IDs in a single request.
+const EditableBatchSize = 100
+
+// EditableBatchHost optionally provides saved working content in bulk.
+// A draft replaces the whole live set. Missing, moved, unreadable and
+// empty documents all yield no entry. Fields are ordered by name.
+type EditableBatchHost interface {
+	DocumentEditablesBatch(context.Context, Access, []int64) (map[int64][]Editable, error)
+}

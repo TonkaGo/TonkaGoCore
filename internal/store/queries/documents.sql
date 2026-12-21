@@ -184,3 +184,24 @@ LIMIT sqlc.arg(batch_size)::int;
 SELECT s.id, s.key, coalesce(d.path, '')::text AS root_path
 FROM sites s LEFT JOIN documents d ON d.id = s.root_document_id
 ORDER BY s.id;
+
+-- name: EditableDocumentPaths :many
+SELECT id, path FROM documents WHERE id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: WorkingEditableBatch :many
+-- Reject documents moved between permission evaluation and content retrieval.
+-- A draft replaces the entire live set, even for fields absent from the draft.
+WITH requested AS (
+  SELECT unnest(sqlc.arg(ids)::bigint[]) AS id, unnest(sqlc.arg(paths)::text[]) AS path
+), permitted AS (
+  SELECT d.id FROM documents d JOIN requested r ON d.id = r.id AND d.path = r.path
+), drafts AS (
+  SELECT e.document_id, e.name, e.type, e.data
+  FROM permitted p JOIN document_editables_draft e ON e.document_id = p.id
+)
+SELECT document_id, name, type, data FROM drafts
+UNION ALL
+SELECT e.document_id, e.name, e.type, e.data
+FROM permitted p JOIN document_editables e ON e.document_id = p.id
+WHERE NOT EXISTS (SELECT 1 FROM drafts WHERE drafts.document_id = p.id)
+ORDER BY document_id, name;

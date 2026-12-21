@@ -204,6 +204,35 @@ func (q *Queries) DeleteSiteDomains(ctx context.Context, siteID int64) error {
 	return err
 }
 
+const editableDocumentPaths = `-- name: EditableDocumentPaths :many
+SELECT id, path FROM documents WHERE id = ANY($1::bigint[])
+`
+
+type EditableDocumentPathsRow struct {
+	ID   int64
+	Path string
+}
+
+func (q *Queries) EditableDocumentPaths(ctx context.Context, ids []int64) ([]EditableDocumentPathsRow, error) {
+	rows, err := q.db.Query(ctx, editableDocumentPaths, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EditableDocumentPathsRow{}
+	for rows.Next() {
+		var i EditableDocumentPathsRow
+		if err := rows.Scan(&i.ID, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findSiteByDomain = `-- name: FindSiteByDomain :one
 SELECT sites.id, sites.key, sites.name, sites.default_language, sites.root_document_id, sites.domains, sites.error_document_id, sites.redirect_to_main_domain, sites.error_documents, sites.is_default, sites.revision, sites.redirect_unknown_domains, sites.mail_from FROM sites JOIN site_domains ON site_domains.site_id = sites.id
 WHERE site_domains.domain = lower($1::text)
@@ -1472,4 +1501,60 @@ func (q *Queries) UpsertDocumentEditableLive(ctx context.Context, arg UpsertDocu
 		arg.Data,
 	)
 	return err
+}
+
+const workingEditableBatch = `-- name: WorkingEditableBatch :many
+WITH requested AS (
+  SELECT unnest($1::bigint[]) AS id, unnest($2::text[]) AS path
+), permitted AS (
+  SELECT d.id FROM documents d JOIN requested r ON d.id = r.id AND d.path = r.path
+), drafts AS (
+  SELECT e.document_id, e.name, e.type, e.data
+  FROM permitted p JOIN document_editables_draft e ON e.document_id = p.id
+)
+SELECT document_id, name, type, data FROM drafts
+UNION ALL
+SELECT e.document_id, e.name, e.type, e.data
+FROM permitted p JOIN document_editables e ON e.document_id = p.id
+WHERE NOT EXISTS (SELECT 1 FROM drafts WHERE drafts.document_id = p.id)
+ORDER BY document_id, name
+`
+
+type WorkingEditableBatchParams struct {
+	Ids   []int64
+	Paths []string
+}
+
+type WorkingEditableBatchRow struct {
+	DocumentID int64
+	Name       string
+	Type       string
+	Data       []byte
+}
+
+// Reject documents moved between permission evaluation and content retrieval.
+// A draft replaces the entire live set, even for fields absent from the draft.
+func (q *Queries) WorkingEditableBatch(ctx context.Context, arg WorkingEditableBatchParams) ([]WorkingEditableBatchRow, error) {
+	rows, err := q.db.Query(ctx, workingEditableBatch, arg.Ids, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkingEditableBatchRow{}
+	for rows.Next() {
+		var i WorkingEditableBatchRow
+		if err := rows.Scan(
+			&i.DocumentID,
+			&i.Name,
+			&i.Type,
+			&i.Data,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -936,3 +936,34 @@ func (r *Documents) DocumentSitePaths(ctx context.Context) ([]core.SiteBoundary,
 	}
 	return roots, nil
 }
+
+// WorkingEditableBatch loads payloads only for paths accepted by the service.
+// The second statement matches IDs to those exact paths again.
+func (r *Documents) WorkingEditableBatch(ctx context.Context, ids []int64, visible func(string) bool) (map[int64][]core.DocumentEditable, error) {
+	result := make(map[int64][]core.DocumentEditable)
+	if len(ids) == 0 {
+		return result, nil
+	}
+	candidates, err := r.queries.EditableDocumentPaths(ctx, ids)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	var params sqlc.WorkingEditableBatchParams
+	for _, candidate := range candidates {
+		if visible(candidate.Path) {
+			params.Ids = append(params.Ids, candidate.ID)
+			params.Paths = append(params.Paths, candidate.Path)
+		}
+	}
+	if len(params.Ids) == 0 {
+		return result, nil
+	}
+	rows, err := r.queries.WorkingEditableBatch(ctx, params)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	for _, row := range rows {
+		result[row.DocumentID] = append(result[row.DocumentID], core.DocumentEditable{Name: row.Name, Type: row.Type, Data: row.Data})
+	}
+	return result, nil
+}

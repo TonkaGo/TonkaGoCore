@@ -508,6 +508,31 @@ func (h *bundleHost) DocumentEditables(ctx context.Context, access bundle.Access
 	return bundleEditables(editables), nil
 }
 
+// DocumentEditablesBatch implements bundle.EditableBatchHost without changing Host.
+func (h *bundleHost) DocumentEditablesBatch(ctx context.Context, access bundle.Access, ids []int64) (map[int64][]bundle.Editable, error) {
+	if h.documents == nil {
+		return nil, core.ErrNotFound
+	}
+	if len(ids) > bundle.EditableBatchSize {
+		return nil, core.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	rows, err := h.documents.WorkingEditableBatch(ctx, h.toCoreAccess(access), ids)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[int64][]bundle.Editable, len(rows))
+	for id, fields := range rows {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		result[id] = bundleEditables(fields)
+	}
+	return result, nil
+}
+
 func bundleEditables(editables []core.DocumentEditable) []bundle.Editable {
 	out := make([]bundle.Editable, 0, len(editables))
 	for _, editable := range editables {

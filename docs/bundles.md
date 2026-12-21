@@ -586,3 +586,15 @@ With `TEST_DATABASE_URL` pointing to a disposable PostgreSQL test server, run `T
 | Cumulative Go allocations | 506.4 MiB | 21.3 MiB |
 
 These numbers cover document retrieval only. Cumulative allocation counts include temporary objects and do not measure peak memory. Rendering, individual editable reads, report analysis and AI requests have separate costs.
+
+## Reading working content in batches
+
+For checks covering many documents, type-assert `host.(bundle.EditableBatchHost)` and call `DocumentEditablesBatch(ctx, access, ids)` with up to `bundle.EditableBatchSize` IDs (100). Keep the caller's feature-scoped access. Use `DocumentEditables` for individual documents or hosts without the optional interface. Existing implementations of `bundle.Host` require no changes.
+
+The Core loads current paths, checks view rights per document and retrieves content only for permitted ID and path pairs. A move between the two queries invalidates the old pair. The result maps IDs to fields sorted by name. A saved draft replaces the entire live set, including when a field exists only in the live version. Private editor drafts are excluded as in the single read.
+
+Missing, unreadable and empty documents have no entry. Treat absence as no content available for this read. Never use an empty batch result as an instruction to clear saved content. Check errors and cancellation before processing a batch. The limit bounds the number of documents, not their byte size.
+
+For a local comparison, point `TEST_DATABASE_URL` at a disposable PostgreSQL test server and run `TONKAGO_EDITABLE_BENCH=1 go test . -run '^TestEditableReadCost$' -count=1 -v`. Both modes read the same 10,000 documents. Each has two live fields and half have a single-field working draft. The expected result is 15,000 fields.
+
+On the local WSL PostgreSQL 16 fixture, the median of three single-read runs was 7.830 s with 25,000 SQL reads and 79.0 MiB of cumulative Go allocations. Batches took 116.8 ms with 200 reads and 17.6 MiB allocated. This measures editable retrieval only. Peak memory and complete report latency depend on the content.

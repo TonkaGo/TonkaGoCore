@@ -12,6 +12,7 @@ import (
 
 // DocumentTreeStore is the document persistence the service needs.
 type DocumentTreeStore interface {
+	WorkingEditableBatch(ctx context.Context, ids []int64, visible func(string) bool) (map[int64][]core.DocumentEditable, error)
 	DocumentBatch(ctx context.Context, filter core.DocumentScan, after string, size int32) ([]core.Document, error)
 	Create(ctx context.Context, document core.NewDocument) (core.Document, error)
 	Get(ctx context.Context, id int64) (*core.Document, error)
