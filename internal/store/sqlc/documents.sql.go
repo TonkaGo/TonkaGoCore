@@ -629,6 +629,38 @@ func (q *Queries) ListDocumentEditablesLive(ctx context.Context, documentID int6
 	return items, nil
 }
 
+const listDocumentSitePaths = `-- name: ListDocumentSitePaths :many
+SELECT s.id, s.key, coalesce(d.path, '')::text AS root_path
+FROM sites s LEFT JOIN documents d ON d.id = s.root_document_id
+ORDER BY s.id
+`
+
+type ListDocumentSitePathsRow struct {
+	ID       int64
+	Key      string
+	RootPath string
+}
+
+func (q *Queries) ListDocumentSitePaths(ctx context.Context) ([]ListDocumentSitePathsRow, error) {
+	rows, err := q.db.Query(ctx, listDocumentSitePaths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDocumentSitePathsRow{}
+	for rows.Next() {
+		var i ListDocumentSitePathsRow
+		if err := rows.Scan(&i.ID, &i.Key, &i.RootPath); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRootDocuments = `-- name: ListRootDocuments :many
 SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at, email_cc, email_bcc FROM documents WHERE parent_id IS NULL
 ORDER BY sort_index, key
@@ -886,6 +918,96 @@ DELETE FROM document_editables WHERE document_id = $1
 func (q *Queries) ReplaceDocumentEditablesLive(ctx context.Context, documentID int64) error {
 	_, err := q.db.Exec(ctx, replaceDocumentEditablesLive, documentID)
 	return err
+}
+
+const scanBundleDocuments = `-- name: ScanBundleDocuments :many
+SELECT id, site_id, parent_id, key, path, type, template, language, published,
+       seo_title, seo_description, nav_name, link_target, translation_group_id, updated_at
+FROM documents
+WHERE path > $1::text
+  AND ($2::text = '' OR key ILIKE $2 OR path ILIKE $2 OR nav_name ILIKE $2)
+  AND ($3::text = '' OR type = $3)
+  AND NOT (type = ANY($4::text[]))
+  AND ($5::text = '' OR language = $5)
+  AND ($6::boolean IS NULL OR published = $6)
+  AND starts_with(path, $7::text)
+ORDER BY path
+LIMIT $8::int
+`
+
+type ScanBundleDocumentsParams struct {
+	AfterPath string
+	Term      string
+	Kind      string
+	Excluded  []string
+	Lang      string
+	Live      *bool
+	Prefix    string
+	BatchSize int32
+}
+
+type ScanBundleDocumentsRow struct {
+	ID                 int64
+	SiteID             int64
+	ParentID           *int64
+	Key                string
+	Path               string
+	Type               string
+	Template           *string
+	Language           *string
+	Published          bool
+	SeoTitle           *string
+	SeoDescription     *string
+	NavName            *string
+	LinkTarget         *string
+	TranslationGroupID *int64
+	UpdatedAt          pgtype.Timestamptz
+}
+
+// Path is unique. Resume at the last candidate even if access denied every row.
+func (q *Queries) ScanBundleDocuments(ctx context.Context, arg ScanBundleDocumentsParams) ([]ScanBundleDocumentsRow, error) {
+	rows, err := q.db.Query(ctx, scanBundleDocuments,
+		arg.AfterPath,
+		arg.Term,
+		arg.Kind,
+		arg.Excluded,
+		arg.Lang,
+		arg.Live,
+		arg.Prefix,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ScanBundleDocumentsRow{}
+	for rows.Next() {
+		var i ScanBundleDocumentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SiteID,
+			&i.ParentID,
+			&i.Key,
+			&i.Path,
+			&i.Type,
+			&i.Template,
+			&i.Language,
+			&i.Published,
+			&i.SeoTitle,
+			&i.SeoDescription,
+			&i.NavName,
+			&i.LinkTarget,
+			&i.TranslationGroupID,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const searchDocumentGrid = `-- name: SearchDocumentGrid :many

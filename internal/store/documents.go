@@ -899,3 +899,40 @@ func timestamptzPtr(value pgtype.Timestamptz) *time.Time {
 }
 
 // trimPathPrefix is used by services to normalize document paths.
+
+// DocumentBatch reads only listing fields. The query releases its connection
+// before any bundle callback runs, including callbacks doing further reads.
+func (r *Documents) DocumentBatch(ctx context.Context, filter core.DocumentScan, after string, size int32) ([]core.Document, error) {
+	excluded := filter.ExcludeTypes
+	if excluded == nil {
+		excluded = []string{}
+	}
+	rows, err := r.queries.ScanBundleDocuments(ctx, sqlc.ScanBundleDocumentsParams{
+		AfterPath: after, Term: termPattern(filter.Query), Kind: filter.Type, Excluded: excluded,
+		Lang: filter.Language, Live: filter.Published, Prefix: filter.PathPrefix, BatchSize: size,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	batch := make([]core.Document, len(rows))
+	for i, row := range rows {
+		batch[i] = core.Document{ID: row.ID, SiteID: row.SiteID, ParentID: row.ParentID, Key: row.Key, Path: row.Path, Type: row.Type,
+			Template: derefString(row.Template), Language: derefString(row.Language), Published: row.Published,
+			SeoTitle: derefString(row.SeoTitle), SeoDescription: derefString(row.SeoDescription), NavName: derefString(row.NavName),
+			LinkTarget: derefString(row.LinkTarget), TranslationGroupID: row.TranslationGroupID, UpdatedAt: row.UpdatedAt.Time}
+	}
+	return batch, nil
+}
+
+// DocumentSitePaths retains sites without a root for ID-based fallback.
+func (r *Documents) DocumentSitePaths(ctx context.Context) ([]core.SiteBoundary, error) {
+	rows, err := r.queries.ListDocumentSitePaths(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	roots := make([]core.SiteBoundary, len(rows))
+	for i, row := range rows {
+		roots[i] = core.SiteBoundary{ID: row.ID, Key: row.Key, Path: row.RootPath}
+	}
+	return roots, nil
+}

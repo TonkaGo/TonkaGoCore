@@ -447,53 +447,54 @@ func (h *bundleHost) ListDocuments(ctx context.Context, access bundle.Access, fi
 	if page <= 0 {
 		page = 1
 	}
-	var resolveSite func(core.Document) string
-	if filter.IncludeSite || filter.SiteKey != "" {
-		var err error
-		resolveSite, err = h.documents.DocumentSiteResolver(ctx)
-		if err != nil {
-			return bundle.DocumentPage{}, err
+	result := bundle.DocumentPage{Items: []bundle.Document{}, Page: page, PerPage: perPage}
+	err := h.EachDocument(ctx, access, filter, func(item bundle.Document) bool {
+		// Divide to avoid overflowing a user-supplied page offset.
+		if result.Total/int64(perPage) == int64(page-1) {
+			result.Items = append(result.Items, item)
 		}
-	}
-	excluded := map[string]bool{}
-	for _, kind := range filter.ExcludeTypes {
-		excluded[kind] = true
-	}
-	start := (page - 1) * perPage
-	items := []bundle.Document{}
-	total := 0
-	err := h.documents.EachVisible(ctx, h.toCoreAccess(access), filter.Query, filter.Type, func(document core.Document) bool {
-		switch {
-		case excluded[document.Type]:
-			return true
-		case filter.Language != "" && document.Language != filter.Language:
-			return true
-		case filter.Published != nil && document.Published != *filter.Published:
-			return true
-		case filter.PathPrefix != "" && !strings.HasPrefix(document.Path, filter.PathPrefix):
-			return true
-		case !filter.UpdatedSince.IsZero() && !document.UpdatedAt.After(filter.UpdatedSince):
-			return true
-		}
-		siteKey := ""
-		if resolveSite != nil {
-			siteKey = resolveSite(document)
-			if filter.SiteKey != "" && siteKey != filter.SiteKey {
-				return true
-			}
-		}
-		if total >= start && len(items) < perPage {
-			item := toBundleDocument(document)
-			item.SiteKey = siteKey
-			items = append(items, item)
-		}
-		total++
+		result.Total++
 		return true
 	})
 	if err != nil {
 		return bundle.DocumentPage{}, err
 	}
-	return bundle.DocumentPage{Items: items, Page: page, PerPage: perPage, Total: int64(total)}, nil
+	return result, nil
+}
+
+// EachDocument implements the optional bundle.DocumentIterator.
+func (h *bundleHost) EachDocument(ctx context.Context, access bundle.Access, filter bundle.DocumentFilter, visit func(bundle.Document) bool) error {
+	if h.documents == nil {
+		return core.ErrNotFound
+	}
+	if visit == nil {
+		return core.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var resolveSite func(core.Document) string
+	if filter.IncludeSite || filter.SiteKey != "" {
+		var err error
+		resolveSite, err = h.documents.DocumentSiteResolver(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	scan := core.DocumentScan{Query: filter.Query, Type: filter.Type, Language: filter.Language, PathPrefix: filter.PathPrefix, Published: filter.Published, ExcludeTypes: filter.ExcludeTypes}
+	return h.documents.EachVisible(ctx, h.toCoreAccess(access), scan, func(document core.Document) bool {
+		if !filter.UpdatedSince.IsZero() && !document.UpdatedAt.After(filter.UpdatedSince) {
+			return true
+		}
+		item := toBundleDocument(document)
+		if resolveSite != nil {
+			item.SiteKey = resolveSite(document)
+			if filter.SiteKey != "" && item.SiteKey != filter.SiteKey {
+				return true
+			}
+		}
+		return visit(item)
+	})
 }
 
 func (h *bundleHost) DocumentEditables(ctx context.Context, access bundle.Access, id int64) ([]bundle.Editable, error) {

@@ -12,6 +12,7 @@ import (
 
 // DocumentTreeStore is the document persistence the service needs.
 type DocumentTreeStore interface {
+	DocumentBatch(ctx context.Context, filter core.DocumentScan, after string, size int32) ([]core.Document, error)
 	Create(ctx context.Context, document core.NewDocument) (core.Document, error)
 	Get(ctx context.Context, id int64) (*core.Document, error)
 	GetByPath(ctx context.Context, path string) (*core.Document, error)
@@ -46,6 +47,7 @@ type DocumentTreeStore interface {
 	ContentReferenceSources(ctx context.Context, targetType string, targetID int64) ([]core.ContentReferenceSource, error)
 	ListAllDocumentIDs(ctx context.Context) ([]int64, error)
 	ListSites(ctx context.Context) ([]core.Site, error)
+	DocumentSitePaths(ctx context.Context) ([]core.SiteBoundary, error)
 	GetSite(ctx context.Context, id int64) (*core.Site, error)
 	FindSiteByDomain(ctx context.Context, host string) (*core.Site, error)
 	UpdateSite(ctx context.Context, site core.Site) (core.Site, error)

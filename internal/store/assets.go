@@ -415,7 +415,7 @@ func (r *Assets) CountGrid(ctx context.Context, term, typeFilter string) (int64,
 
 // termPattern wraps a search term into the ILIKE pattern (empty stays
 // empty so the query skips the filter).
-func termPattern(term string) any {
+func termPattern(term string) string {
 	if term == "" {
 		return ""
 	}

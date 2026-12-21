@@ -143,7 +143,7 @@ type Document struct {
 type DocumentFilter struct {
 	IncludeSite  bool   // resolve the most specific site root for each visible document
 	SiteKey      string // optional exact match after access checks, before pagination
-	Type         string // page | snippet | link | folder | email
+	Type         string // document | snippet | link | folder | email
 	ExcludeTypes []string
 	Language     string
 	Published    *bool
@@ -186,7 +186,7 @@ type Asset struct {
 type NewDocument struct {
 	ParentID  *int64
 	Key       string
-	Type      string // page | snippet | link | folder | email
+	Type      string // document | snippet | link | folder | email
 	Template  string
 	Language  string
 	SeoTitle  string

@@ -164,3 +164,23 @@ RETURNING *;
 -- name: ClearStaticGenerated :one
 UPDATE documents SET static_generated_at = NULL WHERE id = $1
 RETURNING *;
+
+-- name: ScanBundleDocuments :many
+-- Path is unique. Resume at the last candidate even if access denied every row.
+SELECT id, site_id, parent_id, key, path, type, template, language, published,
+       seo_title, seo_description, nav_name, link_target, translation_group_id, updated_at
+FROM documents
+WHERE path > sqlc.arg(after_path)::text
+  AND (sqlc.arg(term)::text = '' OR key ILIKE sqlc.arg(term) OR path ILIKE sqlc.arg(term) OR nav_name ILIKE sqlc.arg(term))
+  AND (sqlc.arg(kind)::text = '' OR type = sqlc.arg(kind))
+  AND NOT (type = ANY(sqlc.arg(excluded)::text[]))
+  AND (sqlc.arg(lang)::text = '' OR language = sqlc.arg(lang))
+  AND (sqlc.narg(live)::boolean IS NULL OR published = sqlc.narg(live))
+  AND starts_with(path, sqlc.arg(prefix)::text)
+ORDER BY path
+LIMIT sqlc.arg(batch_size)::int;
+
+-- name: ListDocumentSitePaths :many
+SELECT s.id, s.key, coalesce(d.path, '')::text AS root_path
+FROM sites s LEFT JOIN documents d ON d.id = s.root_document_id
+ORDER BY s.id;

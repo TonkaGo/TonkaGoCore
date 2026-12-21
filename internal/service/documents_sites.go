@@ -340,33 +340,33 @@ func (s *DocumentService) ClearStaticGenerated(ctx context.Context, id int64) er
 // DocumentSiteResolver snapshots site roots once per listing. Call it only
 // on visible documents. A new nested site can retain its parent's stored ID.
 func (s *DocumentService) DocumentSiteResolver(ctx context.Context) (func(core.Document) string, error) {
-	sites, err := s.ListSites(ctx)
+	sites, err := s.documents.DocumentSitePaths(ctx)
 	if err != nil {
 		return nil, err
 	}
-	keys := map[int64]string{}
-	type siteRoot struct{ path, key string }
-	var roots []siteRoot
+	keys := make(map[int64]string, len(sites))
+	roots := make(map[string]string, len(sites))
 	for _, site := range sites {
 		keys[site.ID] = site.Key
-		if site.RootDocumentID == nil {
-			continue
-		}
-		root, err := s.documents.Get(ctx, *site.RootDocumentID)
-		if err != nil {
-			return nil, err
-		}
-		if root != nil {
-			roots = append(roots, siteRoot{strings.TrimSuffix(root.Path, "/"), site.Key})
+		if site.Path != "" {
+			path := strings.TrimSuffix(site.Path, "/")
+			if _, exists := roots[path]; !exists {
+				roots[path] = site.Key
+			}
 		}
 	}
 	return func(doc core.Document) string {
-		key, best := keys[doc.SiteID], -1
-		for _, root := range roots {
-			if len(root.path) > best && (doc.Path == root.path || strings.HasPrefix(doc.Path, root.path+"/")) {
-				key, best = root.key, len(root.path)
+		// Walk path segments, most specific first. A root at / maps to "".
+		path := doc.Path
+		for {
+			if key, ok := roots[path]; ok {
+				return key
 			}
+			end := strings.LastIndexByte(path, '/')
+			if end < 0 {
+				return keys[doc.SiteID]
+			}
+			path = path[:end]
 		}
-		return key
 	}, nil
 }

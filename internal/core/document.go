@@ -148,3 +148,10 @@ type NavEntry struct {
 	// pages nest their subpages).
 	Children []NavEntry
 }
+
+// DocumentScan describes the candidate set before workspace and site checks.
+type DocumentScan struct {
+	Query, Type, Language, PathPrefix string
+	ExcludeTypes                      []string
+	Published                         *bool
+}

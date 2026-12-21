@@ -1,0 +1,44 @@
+package bundle
+
+import "context"
+
+// DocumentIterator is an optional host extension for full reports.
+type DocumentIterator interface {
+	EachDocument(context.Context, Access, DocumentFilter, func(Document) bool) error
+}
+
+// EachDocument visits visible matches in path order. Page and PerPage are
+// ignored. Return false to stop. The traversal is not a database snapshot.
+// Hosts without DocumentIterator use the existing paginated API.
+func EachDocument(ctx context.Context, host Host, access Access, filter DocumentFilter, visit func(Document) bool) error {
+	if host == nil || visit == nil {
+		return ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	filter.Page, filter.PerPage = 1, 500
+	if it, ok := host.(DocumentIterator); ok {
+		return it.EachDocument(ctx, access, filter, visit)
+	}
+	var seen int64
+	for {
+		page, err := host.ListDocuments(ctx, access, filter)
+		if err != nil {
+			return err
+		}
+		for _, item := range page.Items {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if !visit(item) {
+				return nil
+			}
+		}
+		seen += int64(len(page.Items))
+		if len(page.Items) == 0 || seen >= page.Total {
+			return nil
+		}
+		filter.Page++
+	}
+}

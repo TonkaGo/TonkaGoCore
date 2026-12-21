@@ -552,3 +552,37 @@ Read the identity from `host.AccessFromRequest(r)`. Check the feature permission
 `bundle.DocumentThemeHost.ThemeAccess` binds an authorized template action to a document. Use the returned access for all project file operations and validate the returned key again before applying stored proposals. Site-specific edits go under `templates/sites/<key>/site/`. Shared bricks require unrestricted access.
 
 Site selections are stored as reserved `scope.site.<id>` entries in the existing role permission list. Preserve these entries when replacing role permissions over the API. Scope markers and feature permissions are replaced in one SQL statement. Removed roots stop matching scoped grants.
+
+## Reading a complete document list
+
+Use `host.ListDocuments` for one result page with an exact visible total. For reports that need every matching document, use `bundle.EachDocument`. The Core reads up to 500 candidates per batch, continues after the last path and checks view rights before invoking the callback. Site roots are loaded once per traversal when requested. The existing `bundle.Host` interface remains unchanged. The helper uses the optional `bundle.DocumentIterator` when available and falls back to pages on other hosts.
+
+```go
+access, err := host.AccessFromRequest(r)
+if err != nil {
+    return err
+}
+published := true
+filter := bundle.DocumentFilter{
+    Type: bundle.DocumentTypeDocument, Published: &published, IncludeSite: true,
+}
+return bundle.EachDocument(r.Context(), host, access.ForSitePermission("example.read"), filter,
+    func(doc bundle.Document) bool {
+        counts[doc.SiteKey]++
+        return true
+    })
+```
+
+Check the feature right before entering this handler and initialize `counts` as a map of site keys to counts. The iterator ignores `Page` and `PerPage`. Return false to stop early. Discard partial results on error. A traversal uses the supplied access and reads successive batches from live data. Concurrent moves can change which paths are visited. Avoid renaming or moving documents during a scan when consistent results matter.
+
+### Local performance check
+
+With `TEST_DATABASE_URL` pointing to a disposable PostgreSQL test server, run `TONKAGO_SCAN_BENCH=1 go test . -run '^TestDocumentScanCost$' -count=1 -v`. The fixture uses one site, 10,000 published documents and administrator access. The test collects the document list in memory as the SEO report does.
+
+| Local WSL measurement, median of three runs | Previous page loop | Single traversal |
+| --- | ---: | ---: |
+| SQL reads including site resolution | 460 | 22 |
+| Elapsed time | 3.719 s | 69.8 ms |
+| Cumulative Go allocations | 506.4 MiB | 21.3 MiB |
+
+These numbers cover document retrieval only. Cumulative allocation counts include temporary objects and do not measure peak memory. Rendering, individual editable reads, report analysis and AI requests have separate costs.
