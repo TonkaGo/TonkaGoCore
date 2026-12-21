@@ -24,6 +24,7 @@ import (
 // AppState bundles everything handlers need. Dependencies are wired in
 // cmd/tonkago; there is no mutable global state.
 type AppState struct {
+	DocumentWriteSlots  chan struct{}
 	sessionGuard        sync.RWMutex
 	DocumentControllers *site.Registry
 	// StaticPages stores generated static document renderings;
@@ -155,7 +156,8 @@ type AppState struct {
 // registries when nil is passed (tests without extension folders).
 func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions *scs.SessionManager, classes *ClassService, objects *ObjectService, languages *LanguageService, users *UserService, settings *SettingsService, assets *AssetService, documents *DocumentService, thumbnails *ThumbnailConfigService) *AppState {
 	state := &AppState{
-		Config: config, Pool: pool, Auth: auth, Sessions: sessions,
+		DocumentWriteSlots: documentWriteSlots(pool),
+		Config:             config, Pool: pool, Auth: auth, Sessions: sessions,
 		Classes: classes, Objects: objects, Languages: languages, Users: users,
 		Settings: settings, Assets: assets, Documents: documents, Thumbnails: thumbnails,
 	}
@@ -178,4 +180,12 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 		state.FormLimits = store.NewFormRateLimits(sqlc.New(pool))
 	}
 	return state
+}
+
+// Reserve pool capacity for the service queries made while a document is locked.
+func documentWriteSlots(pool *pgxpool.Pool) chan struct{} {
+	if pool == nil {
+		return nil
+	}
+	return make(chan struct{}, max(1, pool.Stat().MaxConns()/2))
 }

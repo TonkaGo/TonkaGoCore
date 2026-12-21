@@ -1383,6 +1383,7 @@ studio;errors.unauthorized;Sitzung abgelaufen — bitte erneut anmelden.
 studio;errors.bad_request;Ungültige Anfrage.
 studio;errors.forbidden;Keine Berechtigung.
 studio;errors.not_found;Nicht gefunden.
+studio;errors.document_version_conflict;Eine neuere Version liegt vor. Kopiere deine Änderungen vor dem Neuladen und vergleiche sie mit der aktuellen Version.
 studio;errors.conflict;Konflikt — bitte erneut versuchen.
 studio;errors.unavailable;Nicht verfügbar.
 studio;errors.invalid_credentials;Ungültige Zugangsdaten.

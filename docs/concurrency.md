@@ -7,7 +7,7 @@ fixture creates a private database and uses in-process HTTP handlers.
 It takes no external target. The larger run is opt-in.
 
 ```sh
-go test -race ./internal/admin -run 'TestConcurrentEditors|TestAPIEditLocks' -count=2
+go test -race ./internal/admin -run 'TestSameAccountDocumentTabs|TestConcurrentEditors|TestAPIEditLocks' -count=2
 TONKAGO_TEST_LOAD=1 go test ./internal/admin -run '^TestConcurrentEditors$' -count=1 -timeout 6m -v
 go test ./internal/storage -run TestInterruptedWritesKeepPreviousFile
 ```
@@ -79,8 +79,13 @@ No real disk was filled.
 
 ## Limits
 
-A lock belongs to an account. Two tabs of the same account or writes
-without an active lock still need coordination. A subtree deletion checks
+A lock belongs to an account. Two Studio tabs saving the same document
+version compete under a PostgreSQL advisory lock. The second receives
+HTTP 409 and retains its local edits. The same-account test also checks
+stale publishing, restore, settings and autosave requests and a successful
+publish after reloading. The lock serializes Studio API writes across
+instances. Direct service calls and clients omitting the base version
+need separate coordination. A subtree deletion checks
 current locks before starting and can race a new acquisition. See
 [document editing](documents.md#edit-lock). The tests do not cover a
 multi-hour soak, real browser sessions, a process killed mid-write,

@@ -1383,6 +1383,7 @@ studio;errors.unauthorized;Session expired — please log in again.
 studio;errors.bad_request;Invalid request data.
 studio;errors.forbidden;Insufficient permissions.
 studio;errors.not_found;Not found.
+studio;errors.document_version_conflict;A newer version exists. Copy your changes before reloading, then compare them with the latest version.
 studio;errors.conflict;Conflict — please try again.
 studio;errors.unavailable;Not available.
 studio;errors.invalid_credentials;Invalid credentials.
