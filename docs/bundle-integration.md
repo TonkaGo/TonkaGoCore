@@ -402,3 +402,20 @@ failures in otherwise successful responses. Log the operation and error type
 on the server. Avoid credentials, request bodies and URLs with tokens.
 Test with a simulated failure containing a unique private value and check
 that the serialized response omits it.
+
+## Protecting stored credentials
+
+Import `github.com/tonkago/tonkago/bundle/secret` for encrypted database fields.
+Give each bundle its own stable, random 32-byte key, supplied by the deployment
+secret store. All instances of that bundle need the same key. Keep a separate
+protected backup. Do not put the key in database settings or version control.
+
+- `secret.Seal(key, value)` returns a versioned AES-256-GCM envelope for a non-empty value.
+- `secret.Open(key, envelope)` verifies and decrypts the envelope. Stop on error.
+- Empty strings represent absent credentials. `secret.IsSealed` only checks
+  the format marker. Always authenticate with `Open` before using stored data.
+
+Expose a presence flag to Studio. Never return plaintext or encrypted values.
+Keep migration policy in the owning bundle. Validate existing credentials
+before any upgrade and protect concurrent updates. Deploy the matching Core
+before building bundles that import this package.
