@@ -353,3 +353,12 @@ Both can be combined: as soon as `StudioModule` is set, it wins; the declaration
 5. Validation on startup must go through (`go run` or Binary does not start otherwise).
 6. Tests: Endpoint without right → 403; invalid endpoint / attempt of foreign origin → Start error; WYSIWYG return with `javascript:` → sanitized.
 7. Document of the bundle: Describe docking points, required permissions and endpoint behavior.
+
+## Testing site boundaries
+
+With `TEST_DATABASE_URL` pointing to a disposable PostgreSQL test database,
+run `go test -count=1 -run TestBundleSiteSelectionRespectsWorkspaces .`.
+The test checks access to nested sites with overlapping paths, independent
+view and save rights, mixed-site batches and revoked feature permissions.
+The regular database CI job includes this test. For real bundle handlers
+see [the TonkaGoDev integration suite](https://github.com/TonkaGo/TonkaGoDev#role-and-multisite-integration-test).

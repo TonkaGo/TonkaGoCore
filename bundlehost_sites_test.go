@@ -114,14 +114,15 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	// Background jobs resolve the owner's current permissions on each run.
 	users := store.NewUsers(db.Queries())
 	host.auth = service.NewAuthService(users, store.NewAccess(db.Queries()))
-	load := func() bundle.Access {
+	load := func(t *testing.T) bundle.Access {
+		t.Helper()
 		caller, err := host.UserAccess(db.Ctx, userID)
 		if err != nil || caller.UserID() != userID || caller.IsSystem() {
 			t.Fatalf("background identity: user %d, error %v", caller.UserID(), err)
 		}
 		return caller
 	}
-	scoped := load()
+	scoped := load(t)
 	roots, err := documents.ListRoots(db.Ctx, bundleaccess.Core(scoped))
 	if err != nil || len(roots) != 1 || roots[0].ID != a.ID {
 		t.Fatal("site tree", roots, err)
@@ -175,10 +176,66 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "site/documents/test.html")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("shared template changed")
 	}
+	t.Run("independent roles across nested sites", func(t *testing.T) {
+		reader, err := roles.Create(db.Ctx, "reader", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		otherScope := core.SiteScopePrefix + strconv.FormatInt(parentSite.ID, 10)
+		if err := roles.SetPermissions(db.Ctx, reader.ID, []string{otherScope, "example.read"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := roles.AddWorkspace(db.Ctx, reader.ID, core.WorkspaceGrant{PathPrefix: "/", ElementType: core.ElementDocument, Rights: core.PathRights{View: true}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := roles.AssignUser(db.Ctx, userID, reader.ID); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := roles.UnassignUser(db.Ctx, userID, reader.ID); err != nil {
+				t.Error(err)
+			}
+		})
+
+		ids := []int64{child.ID, b.ID}
+		if _, err := db.Pool.Exec(db.Ctx, `INSERT INTO document_editables(document_id,name,type,data)
+ SELECT id,'body','input',jsonb_build_object('text',path) FROM documents WHERE id=ANY($1)`, ids); err != nil {
+			t.Fatal(err)
+		}
+		current := load(t)
+		for _, tc := range []struct {
+			permission      string
+			visible, hidden int64
+		}{
+			{"example.edit", child.ID, b.ID}, {"example.read", b.ID, child.ID},
+		} {
+			access := current.ForSitePermission(tc.permission)
+			batch, err := host.DocumentEditablesBatch(db.Ctx, access, ids)
+			if err != nil || len(batch) != 1 || len(batch[tc.visible]) != 1 {
+				t.Fatalf("%s batch: %v %v", tc.permission, batch, err)
+			}
+			if _, err := host.GetDocument(db.Ctx, access, tc.hidden); !errors.Is(err, core.ErrForbidden) {
+				t.Fatalf("%s hidden document: %v", tc.permission, err)
+			}
+		}
+		if err := host.UpdateDocumentSettings(db.Ctx, current, b.ID, "Blocked", "Blocked"); !errors.Is(err, core.ErrForbidden) {
+			t.Fatalf("view-only role saved a document: %v", err)
+		}
+		if err := host.UpdateDocumentSettings(db.Ctx, current, child.ID, "Allowed", "Allowed"); err != nil {
+			t.Fatal(err)
+		}
+		if err := roles.SetPermissions(db.Ctx, role.ID, []string{scope}); err != nil {
+			t.Fatal(err)
+		}
+		revoked := load(t).ForSitePermission("example.edit")
+		if _, err := host.GetDocument(db.Ctx, revoked, child.ID); !errors.Is(err, core.ErrForbidden) {
+			t.Fatalf("revoked feature: %v", err)
+		}
+	})
 	if err := roles.SetPermissions(db.Ctx, role.ID, []string{"example.edit"}); err != nil {
 		t.Fatal(err)
 	}
-	unrestricted := load()
+	unrestricted := load(t)
 	if !unrestricted.HasSite("example.edit", 0) || unrestricted.Has(service.PermissionThemeFiles) {
 		t.Fatal("permission replacement")
 	}
