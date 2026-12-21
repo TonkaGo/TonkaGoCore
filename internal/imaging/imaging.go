@@ -267,12 +267,18 @@ func DecodeDimensions(data []byte) (int, int, error) {
 	if err != nil {
 		return 0, 0, fmt.Errorf("decode dimensions: %w", err)
 	}
+	if err := validThumbnailDimensions(source.Width, source.Height); err != nil {
+		return 0, 0, err
+	}
 	return source.Width, source.Height, nil
 }
 
 // Supported reports whether the buffer decodes with this package
 // (PNG, JPEG, GIF).
 func Supported(data []byte) bool {
+	if _, _, err := DecodeDimensions(data); err != nil {
+		return false
+	}
 	_, _, err := image.Decode(bytes.NewReader(data))
 	return err == nil
 }

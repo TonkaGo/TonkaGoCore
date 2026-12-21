@@ -19,6 +19,25 @@ Every upload is checked, no matter where it comes from:
 | Word, Excel, PowerPoint (`.docx`, `.xlsx`, `.pptx`) | currently rejected as well; upload them as PDF |
 | SVG | sanitized, limited to 64 MiB, one root element, 64 nesting levels and 100,000 elements |
 
+### File checks and browser previews
+
+For `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` and `.pdf`, the file signature
+must match the supplied extension. Renaming a file does not convert it.
+Names containing control characters or ending in a space or dot are rejected.
+
+For detected JPEG, PNG, GIF and WebP files, Core reads the dimensions from
+the first 1 MiB before saving. The limits are 150 million pixels and 65,535
+pixels per side. If a valid photo has too much metadata before its dimensions,
+export a copy with less metadata. These checks do not decode every frame or
+validate every byte of a PDF. Public forms keep their stricter 50 million
+pixel limit. Bundle image imports and edits check dimensions before decoding
+the full image and retain their 8,192 pixel side limit.
+
+Public originals, Studio originals and previous versions disable browser
+type guessing. SVG responses use a sandbox that blocks scripts and external
+resources. HTML, generic XML and JavaScript responses are served as downloads.
+These response rules also apply to existing files without rewriting them.
+
 Replacing a file requires upload permission and **Save** on the asset.
 Direct and chunked uploads share the same content checks. Bundle image
 imports through `ImportImage` use the Core permission and image processing
@@ -124,6 +143,16 @@ Only the address instead of the whole image, for example for a background:
 {{ $t := .Doc.Asset.Thumbnail 42 "card" }}
 <div style="background-image: url('{{ $t.URL }}')"></div>
 ```
+
+### Where previews are stored
+
+Generated image files live in asset storage under
+`thumbs/<asset ID>/<preset>/`. In the local Docker demo this is
+`/data/storage/thumbs/` on the persistent data volume. Video previews use
+`video-thumbs/`. The database holds settings and asset metadata. It does
+not store the generated image bytes. Keeping the cache across restarts
+avoids regenerating every size on the first visit. Custom download sizes
+are generated on demand and are never saved to this cache.
 
 ### Updating and checking thumbnails
 

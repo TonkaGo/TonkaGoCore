@@ -9,11 +9,11 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/httpsec"
 	"github.com/tonkago/tonkago/internal/service"
 )
 
@@ -265,20 +265,7 @@ func apiAssetContent(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		defer func() { _ = reader.Close() }()
-		if asset.MimeType != "" {
-			w.Header().Set("Content-Type", asset.MimeType)
-		}
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if strings.HasPrefix(asset.MimeType, "text/html") || r.URL.Query().Get("download") == "1" {
-			// Legacy rows with a stale HTML declaration render as a
-			// download, never inline; the download panel's original
-			// download asks for an attachment explicitly.
-			name := asset.Filename
-			if name == "" {
-				name = "download"
-			}
-			w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(name, `"`, "")+`"`)
-		}
+		httpsec.AssetHeaders(w.Header(), asset.MimeType, asset.Filename, r.URL.Query().Get("download") == "1")
 		w.Header().Set("ETag", `"`+asset.Checksum+`"`)
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.WriteHeader(http.StatusOK)
@@ -356,19 +343,11 @@ func apiAssetVersionContent(state *service.AppState) http.HandlerFunc {
 				mimeType = asset.MimeType
 			}
 		}
-		if mimeType != "" {
-			w.Header().Set("Content-Type", mimeType)
+		name := "download"
+		if asset != nil && asset.Filename != "" {
+			name = asset.Filename
 		}
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if strings.HasPrefix(mimeType, "text/html") {
-			// Same guard as apiAssetContent: legacy HTML rows render
-			// as a download, never inline in the admin origin.
-			name := "download"
-			if asset != nil && asset.Filename != "" {
-				name = asset.Filename
-			}
-			w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(name, `"`, "")+`"`)
-		}
+		httpsec.AssetHeaders(w.Header(), mimeType, name, false)
 		w.Header().Set("ETag", `"`+version.Checksum+`"`)
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.WriteHeader(http.StatusOK)

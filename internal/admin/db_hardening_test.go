@@ -5,22 +5,10 @@ package admin_test
 // whitelist (users.classes parity).
 
 import (
-	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
-
-// demoPNG is a minimal valid PNG (full IHDR chunk) as used by the
-// asset tests.
-func demoPNG() []byte {
-	return bytes.Join([][]byte{
-		{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
-		{0x00, 0x00, 0x00, 0x0D, 'I', 'H', 'D', 'R'},
-		{0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x08, 0x08, 0x02, 0x00, 0x00, 0x00},
-		{0x00, 0x00, 0x00, 0x00},
-	}, []byte{})
-}
 
 func TestAPIDependenciesCoverEditables(t *testing.T) {
 	handler, auth, db, _ := testState(t)
@@ -30,7 +18,7 @@ func TestAPIDependenciesCoverEditables(t *testing.T) {
 	cookies, token := loggedInAPISession(t, handler)
 
 	// Upload a demo image (multipart as the studio does).
-	png := demoPNG()
+	png := demoPNG(t, 16)
 	boundary := "tonkagoboundary"
 	uploadRequest := httptestRequest(t, http.MethodPost, "/admin/api/v1/assets/upload", cookies, token,
 		"multipart/form-data; boundary="+boundary,

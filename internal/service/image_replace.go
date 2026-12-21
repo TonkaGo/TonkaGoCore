@@ -106,9 +106,6 @@ func (s *AssetService) ReplaceImage(ctx context.Context, access core.UserAccess,
 	if len(data) == 0 || len(data) > MaxReplaceImageBytes {
 		return core.Asset{}, fmt.Errorf("%w: Bild fehlt oder ist zu groß", core.ErrInvalid)
 	}
-	if !imaging.Supported(data) {
-		return core.Asset{}, fmt.Errorf("%w: kein unterstütztes Bildformat", core.ErrInvalid)
-	}
 	width, height, err := imaging.DecodeDimensions(data)
 	if err != nil || width < 1 || height < 1 || width > maxEditImageSide || height > maxEditImageSide {
 		return core.Asset{}, fmt.Errorf("%w: ungültige Bildgröße", core.ErrInvalid)

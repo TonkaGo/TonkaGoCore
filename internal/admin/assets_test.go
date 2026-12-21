@@ -3,11 +3,22 @@ package admin_test
 import (
 	"bytes"
 	"encoding/json"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func demoPNG(t *testing.T, width int) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, width, 8))); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
 
 func TestAPIAssetsLifecycle(t *testing.T) {
 	handler, auth, db := testHandler(t)
@@ -27,14 +38,7 @@ func TestAPIAssetsLifecycle(t *testing.T) {
 		t.Fatalf("folder = %v", folder)
 	}
 
-	// Upload a PNG into the folder (content-based type detection). The
-	// minimal buffer carries the full IHDR chunk (13 data bytes + CRC).
-	png := bytes.Join([][]byte{
-		{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
-		{0x00, 0x00, 0x00, 0x0D, 'I', 'H', 'D', 'R'},
-		{0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x08, 0x08, 0x02, 0x00, 0x00, 0x00},
-		{0x00, 0x00, 0x00, 0x00},
-	}, []byte{})
+	png := demoPNG(t, 16)
 	uploadBody := &strings.Builder{}
 	boundary := "tonkagoboundary"
 	_ = json.NewEncoder(uploadBody)
