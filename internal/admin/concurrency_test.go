@@ -285,3 +285,64 @@ func burst(t *testing.T, label string, n int, run func(int) error) {
 		t.FailNow()
 	}
 }
+
+func TestSameAccountDocumentTabs(t *testing.T) {
+	h, auth, db, _ := testState(t)
+	const password = "Local-Editors-Only-42!"
+	if _, err := auth.CreateUser(db.Ctx, "tabs", "tabs@example.test", password, "Tabs", true); err != nil {
+		t.Fatal(err)
+	}
+	cookie, token := loginAs(t, h, "tabs", password)
+	call := func(method, path string, data any) (int, any) {
+		return apiRequest(t, h, cookie, method, "/admin/api/v1/documents"+path, token, data)
+	}
+	c, b := call("POST", "", map[string]any{"parent_id": 1, "site_id": 1, "key": "tabs", "type": "document", "language": "de"})
+	if c != 201 {
+		t.Fatal(c, b)
+	}
+	path := "/" + itoa(int(apiMap(t, b)["id"].(float64)))
+	read := func() map[string]any {
+		c, b := call("GET", path+"?editables=working", nil)
+		if c != 200 {
+			t.Fatal(c, b)
+		}
+		return apiMap(t, b)
+	}
+	base := read()["base_version"]
+	if base == nil || read()["base_version"] != base {
+		t.Fatal(base)
+	}
+	payload := func(i int) map[string]any {
+		return map[string]any{"base_version": base, "editables": []any{map[string]any{"type": "input", "name": "title", "data": map[string]any{"text": itoa(i)}}}}
+	}
+	codes := [2]int{}
+	burst(t, "two tabs", 2, func(i int) error { codes[i], _ = call("POST", path+"/save", payload(i)); return nil })
+	winner := slices.Index(codes[:], 200)
+	if winner < 0 || codes[1-winner] != 409 {
+		t.Fatal(codes)
+	}
+	for _, op := range []string{"save", "publish", "draft", "settings", "restore"} {
+		method := "POST"
+		if op == "draft" || op == "settings" {
+			method = "PUT"
+		}
+		data := payload(1 - winner)
+		if op == "restore" || op == "settings" {
+			delete(data, "editables")
+		}
+		if op == "restore" {
+			data["version"] = 1
+		}
+		if c, b := call(method, path+"/"+op, data); c != 409 {
+			t.Fatal(op, c, b)
+		}
+	}
+	current := read()
+	if current["base_version"] == base || current["editables"].([]any)[0].(map[string]any)["data"].(map[string]any)["text"] != itoa(winner) {
+		t.Fatal(current)
+	}
+	base = current["base_version"]
+	if c, b := call("POST", path+"/publish", payload(winner)); c != 200 {
+		t.Fatal(c, b)
+	}
+}

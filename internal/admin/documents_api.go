@@ -12,12 +12,14 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/core/versioning"
 	"github.com/tonkago/tonkago/internal/render"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // createAutoRedirect records a system redirect for a moved or
@@ -291,6 +293,74 @@ func apiCreateDocument(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+func documentBase(id int64) sqlc.GetLatestVersionNumberParams {
+	return sqlc.GetLatestVersionNumberParams{ElementType: string(core.ElementDocument), ElementID: id}
+}
+
+// Serialize Studio writes across processes, including the interval between
+// updating editables and recording the history entry. Never advance a stale
+// client's base implicitly. Older clients may omit the precondition.
+func guardDocumentWrite(state *service.AppState, w http.ResponseWriter, r *http.Request, access core.UserAccess, id int64, base *int64) (func(), bool) {
+	ctx := r.Context()
+	if base != nil {
+		doc, err := state.Documents.Get(ctx, access, id)
+		if err != nil {
+			respondError(w, r, err)
+			return nil, false
+		}
+		if doc == nil {
+			writeAPIError(w, 404, "not_found", "Nicht gefunden.", nil)
+			return nil, false
+		}
+	}
+	select {
+	case state.DocumentWriteSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, false
+	}
+	var tx pgx.Tx
+	var conn *pgx.Conn
+	var err error
+	if state.Pool.Stat().MaxConns() == 1 {
+		// A pool with one connection cannot lend it to a long-lived lock.
+		conn, err = pgx.ConnectConfig(ctx, state.Pool.Config().ConnConfig)
+		if err == nil {
+			tx, err = conn.Begin(ctx)
+		}
+	} else {
+		tx, err = state.Pool.Begin(ctx)
+	}
+	release := func() {
+		defer func() {
+			if conn != nil {
+				_ = conn.Close(context.Background())
+			}
+		}()
+		if tx != nil {
+			_ = tx.Rollback(context.Background())
+		}
+		<-state.DocumentWriteSlots
+	}
+	if err == nil {
+		err = sqlc.New(tx).LockRelationTarget(ctx, core.RelationTargetLockKey("document-studio-write", id))
+	}
+	if err == nil && base != nil {
+		var current int64
+		current, err = sqlc.New(tx).GetLatestVersionNumber(ctx, documentBase(id))
+		if err == nil && current != *base {
+			release()
+			writeAPIError(w, 409, "document_version_conflict", "Eine neuere Version liegt vor. Kopiere deine Änderungen vor dem Neuladen und vergleiche sie mit der aktuellen Version.", nil)
+			return nil, false
+		}
+	}
+	if err != nil {
+		release()
+		respondError(w, r, err)
+		return nil, false
+	}
+	return release, true
+}
+
 func apiGetDocument(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID, access, ok := apiUser(state, w, r)
@@ -299,6 +369,11 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 		}
 		id, ok := apiID(w, r)
 		if !ok {
+			return
+		}
+		base, err := sqlc.New(state.Pool).GetLatestVersionNumber(r.Context(), documentBase(id))
+		if err != nil {
+			respondError(w, r, err)
 			return
 		}
 		document, err := state.Documents.Get(r.Context(), access, id)
@@ -340,6 +415,10 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 			})
 		}
 		payload := documentMap(*document)
+		if ownDraft != nil && len(own) > 0 && ownDraft.BaseVersion != nil {
+			base = int64(*ownDraft.BaseVersion)
+		}
+		payload["base_version"] = base
 		payload["editables"] = editableRows
 		writeJSON(w, http.StatusOK, payload)
 	}
@@ -458,7 +537,8 @@ func apiSaveDocument(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Editables []struct {
+			BaseVersion *int64 `json:"base_version"`
+			Editables   []struct {
 				Name string          `json:"name"`
 				Type string          `json:"type"`
 				Data json.RawMessage `json:"data"`
@@ -476,6 +556,11 @@ func apiSaveDocument(state *service.AppState) http.HandlerFunc {
 				Data: editable.Data,
 			})
 		}
+		release, ok := guardDocumentWrite(state, w, r, access, id, request.BaseVersion)
+		if !ok {
+			return
+		}
+		defer release()
 		version, err := state.Documents.SaveEditables(r.Context(), access, userID, id, editables)
 		if err != nil {
 			respondError(w, r, err)
@@ -500,7 +585,8 @@ func apiPutDocumentDraft(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Editables []struct {
+			BaseVersion *int64 `json:"base_version"`
+			Editables   []struct {
 				Name string          `json:"name"`
 				Type string          `json:"type"`
 				Data json.RawMessage `json:"data"`
@@ -518,6 +604,11 @@ func apiPutDocumentDraft(state *service.AppState) http.HandlerFunc {
 				Data: editable.Data,
 			})
 		}
+		release, ok := guardDocumentWrite(state, w, r, access, id, request.BaseVersion)
+		if !ok {
+			return
+		}
+		defer release()
 		draft, err := state.Documents.SaveAutoSaveDraft(r.Context(), access, userID, id, editables)
 		if err != nil {
 			respondError(w, r, err)
@@ -848,6 +939,11 @@ func apiPublishDocumentVersion(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		release, ok := guardDocumentWrite(state, w, r, access, id, nil)
+		if !ok {
+			return
+		}
+		defer release()
 		version, err := state.Documents.PublishVersion(r.Context(), access, userID, id, number)
 		if err != nil {
 			respondError(w, r, err)
@@ -868,7 +964,8 @@ func apiRestoreDocumentVersion(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Version int `json:"version"`
+			BaseVersion *int64 `json:"base_version"`
+			Version     int    `json:"version"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -878,6 +975,11 @@ func apiRestoreDocumentVersion(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "version muss eine positive Zahl sein.", nil)
 			return
 		}
+		release, ok := guardDocumentWrite(state, w, r, access, id, request.BaseVersion)
+		if !ok {
+			return
+		}
+		defer release()
 		version, err := state.Documents.RestoreVersion(r.Context(), access, userID, id, request.Version)
 		if err != nil {
 			respondError(w, r, err)
@@ -889,7 +991,7 @@ func apiRestoreDocumentVersion(state *service.AppState) http.HandlerFunc {
 
 func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, access, ok := apiUser(state, w, r)
+		userID, access, ok := apiUser(state, w, r)
 		if !ok {
 			return
 		}
@@ -898,6 +1000,7 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
+			BaseVersion           *int64 `json:"base_version"`
 			Template              string `json:"template"`
 			Controller            string `json:"controller"`
 			StaticEnabled         bool   `json:"static_enabled"`
@@ -923,6 +1026,22 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
+		}
+		release, ok := guardDocumentWrite(state, w, r, access, id, request.BaseVersion)
+		if !ok {
+			return
+		}
+		defer release()
+		if state.EditLocks != nil {
+			lock, err := state.EditLocks.Get(r.Context(), access, userID, "document", id)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if lock.Locked && !lock.Mine {
+				writeAPIError(w, 409, "conflict", "Element wird gerade von einem anderen Benutzer bearbeitet.", nil)
+				return
+			}
 		}
 		document, err := state.Documents.UpdateSettings(r.Context(), access, id, core.Document{
 			Template:              request.Template,
@@ -966,6 +1085,11 @@ func apiUnpublishDocument(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		release, ok := guardDocumentWrite(state, w, r, access, id, nil)
+		if !ok {
+			return
+		}
+		defer release()
 		version, err := state.Documents.Unpublish(r.Context(), access, userID, id)
 		if err != nil {
 			respondError(w, r, err)
@@ -987,7 +1111,8 @@ func apiPublishDocument(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Editables []struct {
+			BaseVersion *int64 `json:"base_version"`
+			Editables   []struct {
 				Name string          `json:"name"`
 				Type string          `json:"type"`
 				Data json.RawMessage `json:"data"`
@@ -1005,6 +1130,11 @@ func apiPublishDocument(state *service.AppState) http.HandlerFunc {
 				Data: editable.Data,
 			})
 		}
+		release, ok := guardDocumentWrite(state, w, r, access, id, request.BaseVersion)
+		if !ok {
+			return
+		}
+		defer release()
 		version, err := state.Documents.Publish(r.Context(), access, userID, id, editables)
 		if err != nil {
 			respondError(w, r, err)

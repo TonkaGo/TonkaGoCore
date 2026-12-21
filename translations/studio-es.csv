@@ -1383,6 +1383,7 @@ studio;errors.unauthorized;Sesión caducada — inicia sesión de nuevo.
 studio;errors.bad_request;Datos de la solicitud no válidos.
 studio;errors.forbidden;Permisos insuficientes.
 studio;errors.not_found;No encontrado.
+studio;errors.document_version_conflict;Hay una versión más reciente. Copia tus cambios antes de recargar y compáralos con la última versión.
 studio;errors.conflict;Conflicto — inténtalo de nuevo.
 studio;errors.unavailable;No disponible.
 studio;errors.invalid_credentials;Credenciales no válidas.

@@ -1383,6 +1383,7 @@ studio;errors.unauthorized;Session expirée — veuillez vous reconnecter.
 studio;errors.bad_request;Données de requête invalides.
 studio;errors.forbidden;Permissions insuffisantes.
 studio;errors.not_found;Introuvable.
+studio;errors.document_version_conflict;Une version plus récente existe. Copiez vos modifications avant de recharger, puis comparez-les à la dernière version.
 studio;errors.conflict;Conflit — veuillez réessayer.
 studio;errors.unavailable;Indisponible.
 studio;errors.invalid_credentials;Identifiants invalides.

@@ -1369,6 +1369,7 @@ studio;errors.unauthorized;Sessione scaduta — accedi di nuovo.
 studio;errors.bad_request;Dati della richiesta non validi.
 studio;errors.forbidden;Autorizzazione insufficiente.
 studio;errors.not_found;Non trovato.
+studio;errors.document_version_conflict;Esiste una versione più recente. Copia le modifiche prima di ricaricare, poi confrontale con la versione più recente.
 studio;errors.conflict;Conflitto — riprova.
 studio;errors.unavailable;Non disponibile.
 studio;errors.invalid_credentials;Credenziali non valide.

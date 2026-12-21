@@ -74,9 +74,21 @@ services respect this check. Personal autosave drafts stay separate.
 
 After a conflict, preserve your unsaved text, reopen the current version
 and coordinate with the other editor before taking over. Avoid editing the
-same document in two tabs under one account. The lock identifies a user,
-not a tab. Without a current foreign lock there is no document version
-comparison. See [concurrent editing checks](concurrency.md).
+same document in two tabs under one account. Both tabs share a personal
+autosave draft until a version is committed.
+
+The document detail response carries `base_version`. When a personal
+draft is overlaid, the number follows that draft's original version.
+Studio sends this number with save, publish, restore, draft and settings
+requests. A stale number returns HTTP 409 (`document_version_conflict`).
+Copy local edits before reloading. If an old personal draft is offered,
+keep a copy before discarding it to start from the current version.
+
+Clients should send the number they loaded, including zero, then use
+the version returned after a successful content write. Older API clients
+may omit the number and will skip the comparison. Settings and properties
+are separate requests and do not increment the content version by themselves.
+See [concurrent editing checks](concurrency.md).
 
 Deletion checks for another editor on the target and its descendants
 before running delete hooks. This applies to documents, objects and assets.
