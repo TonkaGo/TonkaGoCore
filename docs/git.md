@@ -48,6 +48,7 @@ and remove outdated ones right away (see working rule 11 in `AGENTS.md`).
   a `snapshot/` branch. It does not count as a shippable `main` state. Pushing
   it to the remote is a separate step.
 - **No rebase of published history**, no force push to `main`.
+- The project owner approved a one-time history rewrite on 2026-12-21. For this transition, save unpublished work separately and clone the affected repositories again with `--recurse-submodules`. Review local changes before applying them to the new history. Do not merge old branches back. Existing release tags may point to different commit IDs. The normal push rules still apply.
 - The studio and bricks submodules have their own `main` branches. They are
   committed and pushed **before** the core commit (see §5).
 

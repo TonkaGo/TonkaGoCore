@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **History maintenance (2026-12-21)** — Removed external product references from route documentation, tests, catalogs and historical Git objects. English guides are included. After this coordinated rewrite, use fresh clones and verify pinned submodules before release.
 - **English documentation (2026-12-21)** — Translated the project guides, Studio reference, bundle documentation and demo instructions. Updated the document type, bundle compatibility notes, verification steps and renamed the Studio analysis and Shop feature guide. Keep API identifiers and localized UI examples intact. Next, resolve the documented legacy `page` filters in AI and SEO.
 - **Review 2026-12-21** — Demo-Binary enthält SEO, AI und Newsletter. Shop separat getestet. Go-Tests und Modulprüfung in Core, Skeleton und vier Bundles sowie 231 Studio-Tests und Typprüfung grün. Offen sind der veraltete Dokumenttyp page in SEO und AI (Demo mit fünf veröffentlichten Dokumenten vom Typ document), wiederholte Vollscans in ListDocuments sowie Integrationstests über Bundle-Grenzen. Keine Laufzeitänderung.
 - **Formular-Flows (2026-12-17):** `form.Definition.Flow(name, RequireFlow,
