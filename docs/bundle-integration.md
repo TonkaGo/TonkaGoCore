@@ -362,3 +362,29 @@ The test checks access to nested sites with overlapping paths, independent
 view and save rights, mixed-site batches and revoked feature permissions.
 The regular database CI job includes this test. For real bundle handlers
 see [the TonkaGoDev integration suite](https://github.com/TonkaGo/TonkaGoDev#role-and-multisite-integration-test).
+
+## Localizing Studio errors
+
+Use the authenticated request in a Studio handler. Declare English messages
+in the bundle label catalog alongside the UI labels. Keep HTTP status codes,
+JSON field names and machine-readable error codes stable.
+
+```go
+t := bundle.Translator(r)
+message := i18n.Format(t("Row {row}: {reason}."), map[string]any{
+    "row": index + 1,
+    "reason": t("Name missing or too long."),
+})
+http.Error(w, message, http.StatusBadRequest)
+```
+
+Import `github.com/tonkago/tonkago/bundle` and `github.com/tonkago/tonkago/i18n`.
+Translate a stable message before inserting runtime values. Keep the same
+placeholder names in every language. Only include details safe for the caller.
+Without a Studio translator the English source text is returned.
+
+For bundles using `translations/studio.json` the four translations follow
+German, French, Italian and Spanish order. After rebuilding, run
+`tonkago translations install` to add missing keys and preserve edits.
+Studio stores these under `bundle.<bundle key>.<English message>`. Public
+site translations remain separate.
