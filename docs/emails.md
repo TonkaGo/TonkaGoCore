@@ -80,3 +80,17 @@ The latest 100,000 mails are kept. Number and age can be changed under **System 
 | Is a diversion active? | `TONKAGO_MAIL_DEBUG_TO` |
 | Does the server reject unencrypted connections? | `TONKAGO_SMTP_REQUIRE_TLS` |
 | Does it end up in spam? | SPF, DKIM and DMARC of the sender domain |
+
+## Optional Foundation Inky v2 templates
+
+Use the official [Foundation Inky compiler](https://github.com/foundation/inky) at build time for its components, CSS inlining, responsive styles, layouts and includes. Keep trusted source files outside the theme. The Skeleton and demo include a ready-to-use Dispatch example. To regenerate it with v2.0.0-beta.11, run:
+
+```sh
+./inky/build.sh
+```
+
+The script runs Inky with `--hybrid --bulletproof-buttons` and writes `templates/site/emails/dispatch.inky.html`. Reload templates, choose **Foundation Inky - Dispatch** in an email document and save. Replace the example.org URL in the source before real delivery.
+
+Core uses the same renderer for Studio editing, version previews and delivery. The suffix `.inky.html` under `site/emails/` identifies compiled HTML. It bypasses the legacy converter and preserves static Outlook conditional comments. Keep VML buttons static. Dynamic Go actions inside conditional comments cause a template load error. For dynamic buttons compile without `--bulletproof-buttons`. Use normal Go expressions and editable fields in the visible HTML. Runtime rich text is inserted after CSS inlining. Recipient data stays on the server and never goes to the compiler.
+
+No compiler runs in Studio or during delivery. Projects using ordinary HTML or the built-in Inky subset need no setup. To opt out, choose an ordinary template.

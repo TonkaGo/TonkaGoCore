@@ -138,7 +138,12 @@ func LoadTemplateEngine(builtinFS fs.FS, overrideDir string, opts ...Option) (*T
 		opt(engine)
 	}
 	for _, name := range sortedKeys(sources) {
-		parsed, err := template.New(name).Funcs(engine.funcs()).Parse(sources[name])
+		funcs := engine.funcs()
+		source, err := prepareEmail(name, sources[name], funcs)
+		if err != nil {
+			return nil, err
+		}
+		parsed, err := template.New(name).Funcs(funcs).Parse(source)
 		if err != nil {
 			return nil, &Error{Message: "template error", Err: fmt.Errorf("%s: %w", name, err)}
 		}

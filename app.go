@@ -861,17 +861,13 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 					}
 					return state.Assets.PublicFolderAssets(ctx, id, recursive, kind)
 				})
-				rendered, err := templates.Render(document.Template, map[string]any{
+				return templates.RenderEmail(document.Template, map[string]any{
 					"Subject":    document.EmailSubject,
 					"Data":       data,
 					"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
 					"Controller": controllerData,
 					"Doc":        view,
 				})
-				if err != nil {
-					return "", err
-				}
-				return render.MaybeConvertInky(rendered), nil
 			}
 			output, err := templates.Render("site/email.html", map[string]any{
 				"Subject":    document.EmailSubject,

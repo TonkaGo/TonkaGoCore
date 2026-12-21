@@ -143,10 +143,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
-			html, err = templates.Render(templateName, data)
-			if err == nil {
-				html = render.MaybeConvertInky(html)
-			}
+			html, err = templates.RenderEmail(templateName, data)
 		} else {
 			html, err = templates.RenderLayout(layoutName, viewName, data)
 		}
@@ -291,10 +288,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 		}
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
-			html, err = templates.Render(templateName, data)
-			if err == nil {
-				html = render.MaybeConvertInky(html)
-			}
+			html, err = templates.RenderEmail(templateName, data)
 		} else {
 			html, err = templates.RenderLayout(layoutName, viewName, data)
 		}
@@ -461,10 +455,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		}
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
-			html, err = templates.Render(templateName, data)
-			if err == nil {
-				html = render.MaybeConvertInky(html)
-			}
+			html, err = templates.RenderEmail(templateName, data)
 		} else {
 			html, err = templates.RenderLayout(layoutName, pageName, data)
 		}
