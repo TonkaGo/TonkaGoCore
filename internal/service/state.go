@@ -47,12 +47,15 @@ type AppState struct {
 	// templates, sitemap, cross-site redirects); nil in bare tests.
 	URLs *URLService
 	// Versions runs the retention cleanup (nil-safe job wiring).
-	Versions        *VersionService
-	Users           *UserService
-	Settings        *SettingsService
-	Assets          *AssetService
-	Documents       *DocumentService
-	Thumbnails      *ThumbnailConfigService
+	Versions   *VersionService
+	Users      *UserService
+	Settings   *SettingsService
+	Assets     *AssetService
+	Documents  *DocumentService
+	Thumbnails *ThumbnailConfigService
+	// ThumbnailJobs tracks asynchronous renders so callers can drain them
+	// after the last request and before releasing the database or storage.
+	ThumbnailJobs   sync.WaitGroup
 	VideoThumbnails *VideoThumbnailService
 	WysiwygStyles   []WysiwygStyle
 	Bricks          *editables.Registry

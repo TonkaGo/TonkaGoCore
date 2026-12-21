@@ -238,7 +238,7 @@ test fixtures, `docs/`.
   bundle studio modules.
 
 ### S7 Bundles and plugins
-- paths: `bundle/bundle.go`, `bundlehost.go`, `integration.go`,
+- paths: `bundle/bundle.go`, `internal/bundlehost/`, `integration.go`,
   `fieldtype.go`, `hooks.go`, `internal/admin/router.go` (plugin guard),
   `internal/editables/**`
 - reached by: P4 (code), P2/P3 (requests to plugin routes)
@@ -254,7 +254,7 @@ test fixtures, `docs/`.
     only via `AccessFromRequest`, `UserAccess` (current rights of an
     existing, active user) or `SystemAccess(reason)` (logged per write);
     a zero value is rejected. Enforced: `internal/bundleaccess`,
-    `bundle/bundle.go` `Host`, `bundlehost.go`.
+    `bundle/bundle.go` `Host`, `internal/bundlehost/`.
   - I29 Plugin HTML is framed same-origin only; generated integration JS is
     served by the host, never by bundle handler code. Enforced:
     `internal/admin/router.go` (CSP `frame-ancestors 'self'`,

@@ -1,26 +1,23 @@
-package tonkago
-
-// Search wiring extracted from app.go: OpenSearch service
-// construction and per-element index updates. serve() only
-// calls wireSearch.
+package bootstrap
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/eventbus"
 	"github.com/tonkago/tonkago/internal/search"
 	"github.com/tonkago/tonkago/internal/service"
-	"log/slog"
-	"strings"
-	"time"
 )
 
-// wireSearch builds the search service (OpenSearch engine plus the
+// WireSearch builds the search service (OpenSearch engine plus the
 // element loaders) and subscribes it to the event bus so the index
 // stays fresh without a full reindex.
-func wireSearch(ctx context.Context, state *service.AppState, bus *eventbus.Bus) *search.Service {
+func WireSearch(ctx context.Context, state *service.AppState, bus *eventbus.Bus) *search.Service {
 	engine := search.NewOpenSearch(state.Config.SearchURL)
 	if err := engine.Ping(ctx); err != nil {
 		slog.Warn("opensearch not reachable, search disabled", "error", err)

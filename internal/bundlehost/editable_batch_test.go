@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"os"
@@ -17,7 +17,7 @@ import (
 	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
-func editableFixture(t *testing.T, n int) (*dbtest.DB, *bundleHost, *scanCounter, []int64) {
+func editableFixture(t *testing.T, n int) (*dbtest.DB, *Host, *scanCounter, []int64) {
 	t.Helper()
 	db := dbtest.New(t)
 	rows, err := db.Pool.Query(db.Ctx, `INSERT INTO documents(site_id,key,path,type,language,published)
@@ -46,7 +46,7 @@ func editableFixture(t *testing.T, n int) (*dbtest.DB, *bundleHost, *scanCounter
 	}
 	counter := &scanCounter{DBTX: db.Pool}
 	q := sqlc.New(counter)
-	return db, &bundleHost{documents: service.NewDocumentService(store.NewDocuments(db.Pool, q), store.NewVersions(q))}, counter, ids
+	return db, &Host{documents: service.NewDocumentService(store.NewDocuments(db.Pool, q), store.NewVersions(q))}, counter, ids
 }
 
 func TestEditableReadCost(t *testing.T) {

@@ -1,4 +1,4 @@
-package tonkago
+package cli
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/service"
 	"github.com/tonkago/tonkago/internal/store"
 )
@@ -113,20 +112,6 @@ func parseMigrateArgs(args []string) (migrateArgs, error) {
 	return parsed, nil
 }
 
-// migrationSets returns the core set plus one set per bundle that
-// ships migrations.
-func migrationSets(bundles []Bundle) []store.MigrationSet {
-	sets := []store.MigrationSet{{Name: "core", FS: MigrationsFS}}
-	for _, bundleImpl := range bundles {
-		provider, ok := bundleImpl.(bundle.MigrationProvider)
-		if !ok {
-			continue
-		}
-		sets = append(sets, store.MigrationSet{Name: bundleImpl.Manifest().Key, Bundle: true, FS: provider.Migrations()})
-	}
-	return sets
-}
-
 // selectSets picks the sets an action works on. Reverting and exact
 // versions always need one set (core by default).
 func selectSets(all []store.MigrationSet, parsed migrateArgs) ([]store.MigrationSet, error) {
@@ -158,7 +143,8 @@ func bundleNames(sets []store.MigrationSet) string {
 	return strings.Join(names, ", ")
 }
 
-func migrateCommand(ctx context.Context, args []string, stdout io.Writer, bundles []Bundle) error {
+// Migrate resolves project migrations after validating the command and configuration.
+func Migrate(ctx context.Context, args []string, stdout io.Writer, loadSets func() []store.MigrationSet) error {
 	parsed, err := parseMigrateArgs(args)
 	if err != nil {
 		return err
@@ -167,7 +153,7 @@ func migrateCommand(ctx context.Context, args []string, stdout io.Writer, bundle
 	if err != nil {
 		return err
 	}
-	sets, err := selectSets(migrationSets(bundles), parsed)
+	sets, err := selectSets(loadSets(), parsed)
 	if err != nil {
 		return err
 	}

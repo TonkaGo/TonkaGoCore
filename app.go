@@ -24,7 +24,10 @@ import (
 
 	"github.com/tonkago/tonkago/bundle"
 	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/tonkago/tonkago/internal/bootstrap"
+	"github.com/tonkago/tonkago/internal/bundlehost"
 	"github.com/tonkago/tonkago/internal/cache"
+	"github.com/tonkago/tonkago/internal/cli"
 	"github.com/tonkago/tonkago/internal/core"
 	"github.com/tonkago/tonkago/internal/editables"
 	"github.com/tonkago/tonkago/internal/eventbus"
@@ -86,9 +89,9 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		}
 		return serve(context.Background(), controllers, runConfig.brickControllers, runConfig.hooks, runConfig.eventSubscriptions, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
 	case "migrate":
-		return migrateCommand(context.Background(), args[1:], stdout, runConfig.bundles)
+		return cli.Migrate(context.Background(), args[1:], stdout, func() []store.MigrationSet { return migrationSets(runConfig.bundles) })
 	case "user":
-		return userCommand(context.Background(), args[1:], stdout)
+		return cli.User(context.Background(), args[1:], stdout)
 	case "assets":
 		if len(args) > 1 && args[1] == "cleanup-orphans" {
 			return assetsCleanupOrphans(context.Background(), args[2:], stdout)
@@ -544,7 +547,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// Event bus: after-events of the hooks go to the outbox (event_log)
 	// and are delivered durably to the subscriptions (docs/events.md).
 	bus := eventbus.New(pool)
-	elementHooks := eventHooks{registry: hookRegistry, bus: bus}
+	elementHooks := bundlehost.NewEventHooks(hookRegistry, bus)
 	documents.SetHooks(elementHooks)
 	objects.SetHooks(elementHooks)
 	assets.SetHooks(elementHooks)
@@ -608,7 +611,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			return fmt.Errorf("cache: %w", cacheErr)
 		}
 		appCache = redisCache
-		slog.Info("redis cache connected", "url", redactURL(config.CacheURL))
+		slog.Info("redis cache connected", "url", bootstrap.RedactURL(config.CacheURL))
 	} else {
 		appCache = cache.NewMemory()
 	}
@@ -696,7 +699,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		oidcService, oidcErr := service.NewOIDCService(ctx, service.OIDCConfig{
 			Issuer: config.OIDCIssuer, ClientID: config.OIDCClientID,
 			ClientSecret: config.OIDCClientSecret, ProviderKey: config.OIDCProviderKey,
-			RedirectURL:   oidcRedirectURL(config.WebAuthnRPOrigin, config.BindAddr, config.CookieSecure),
+			RedirectURL:   bootstrap.OIDCRedirectURL(config.WebAuthnRPOrigin, config.BindAddr, config.CookieSecure),
 			AllowEmailJIT: config.OIDCAllowEmailJIT,
 		}, securityService, userStore)
 		if oidcErr != nil {
@@ -739,18 +742,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	documents.EnableRecycleBin()
 	objects.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
 	assets.SetRecycleBin(func(ctx context.Context, entry core.NewRecycleBinEntry) { _, _ = recycleStore.Insert(ctx, entry) })
-	restorers := map[string]service.ElementRestorer{
-		core.ElementKindDocument: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
-			return restoreDocument(ctx, state, payload, userID)
-		},
-		core.ElementKindAsset: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
-			return restoreAsset(ctx, state, payload, userID)
-		},
-		core.ElementKindObject: func(ctx context.Context, kind, elementType, payload string, userID int64) (string, error) {
-			return restoreObject(ctx, state, payload, userID)
-		},
-	}
-	state.RecycleBin = service.NewRecycleBinService(recycleStore, restorers)
+	state.RecycleBin = service.NewRecycleBinService(recycleStore, bootstrap.Restorers(state))
 	dependencies := store.NewDependencies(queries, store.NewDocuments(pool, queries), assetVersions, store.NewObjects(pool, queries))
 	dependencies.SetBrickTypes(bricksRegistry)
 	state.Dependencies = service.NewDependenciesService(dependencies)
@@ -937,30 +929,19 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 
 	// Bundle host: the public service surface bundles may call. Injected
 	// into HostAware bundles before any handler runs.
-	host := &bundleHost{
-		bus:     bus,
-		objects: objects, classes: classes, mails: state.Mails, documents: documents,
-		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: pool,
-		scheduler: scheduler, jobs: jobManager, users: userStore, roles: state.Roles,
-		urls: state.URLs, objectQuery: store.NewObjectQuery(queries), allowClient: state.AllowClient,
-		projectFiles: &projectFiles{
-			themesDir: config.ThemesDir, bricksDir: config.BricksDir,
-			renderOptions: []render.Option{render.WithFuncs(templateFuncs)},
-			reload: func() error {
-				themes.Reload()
-				if _, err := themes.Default(); err != nil {
-					return err
-				}
-				if state.Bricks == nil {
-					return nil
-				}
-				return state.Bricks.Reload(config.BricksDir)
-			},
-		},
-	}
+	host := bundlehost.New(state, userStore, store.NewObjectQuery(queries), render.WithFuncs(templateFuncs), func() error {
+		themes.Reload()
+		if _, err := themes.Default(); err != nil {
+			return err
+		}
+		if state.Bricks == nil {
+			return nil
+		}
+		return state.Bricks.Reload(config.BricksDir)
+	})
 	for _, bundleImpl := range bundles {
 		if aware, ok := bundleImpl.(bundle.HostAware); ok {
-			aware.BindHost(host.forBundle(bundleImpl.Manifest().Key))
+			aware.BindHost(host.ForBundle(bundleImpl.Manifest().Key))
 		}
 		if provider, ok := bundleImpl.(bundle.NewsletterProvider); ok && state.NewsletterSubscriber == nil {
 			state.NewsletterSubscriber = provider.NewsletterSubscriber
@@ -999,7 +980,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			return object.Path, nil
 		}
 	}
-	state.EditLocks = service.NewEditLockService(store.NewEditLocks(queries), usernameLookup(state), elementPathLoader)
+	state.EditLocks = service.NewEditLockService(store.NewEditLocks(queries), bootstrap.UsernameLookup(state), elementPathLoader)
 	locksCleanup := state.EditLocks.CleanupElement
 	documents.SetExtrasCleanup(func(ctx context.Context, kind string, id int64) error {
 		if err := elementExtras.CleanupElement(ctx, kind, id); err != nil {
@@ -1019,8 +1000,6 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		}
 		return locksCleanup(ctx, kind, id)
 	})
-	// Lock janitor and the other core periodic jobs are registered
-	// centrally in registerCoreJobs (app_corejobs.go).
 	documents.SetWorkflowCleanup(state.Workflows.CleanupElement)
 	objects.SetWorkflowCleanup(state.Workflows.CleanupElement)
 	assets.SetWorkflowCleanup(state.Workflows.CleanupElement)
@@ -1029,16 +1008,10 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// keeps the index fresh, /search/reindex reloads everything as a
 	// background job.
 	if config.SearchURL != "" {
-		state.Search = wireSearch(ctx, state, bus)
-		slog.Info("opensearch search enabled", "url", redactURL(config.SearchURL))
+		state.Search = bootstrap.WireSearch(ctx, state, bus)
+		slog.Info("opensearch search enabled", "url", bootstrap.RedactURL(config.SearchURL))
 	}
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(queries), state.Search)
-
-	// Schedule dispatcher (element schedules): one pass every 30
-	// seconds on the core scheduler, visible in the job status.
-
-	// Core periodic jobs (dispatchers + cleanups) are registered
-	// centrally in registerCoreJobs (app_corejobs.go).
 
 	root := http.NewServeMux()
 	webRouter := web.Router(state, themes)
@@ -1163,12 +1136,12 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	}
 	slog.Info("tonkago listening", "addr", config.BindAddr)
 
-	if err := registerCoreJobs(scheduler, state, queries); err != nil {
+	if err := bootstrap.RegisterCoreJobs(scheduler, state, queries); err != nil {
 		return err
 	}
-	leader := acquireCronLeader(ctx, state.Pool)
-	scheduler.SetLeaderProbe(leader.probe)
-	defer leader.release()
+	leader := store.AcquireCronLeader(ctx, state.Pool)
+	scheduler.SetLeaderProbe(leader.Probe)
+	defer leader.Release()
 	scheduler.Start(ctx)
 	defer scheduler.Stop()
 
@@ -1202,20 +1175,6 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	}
 	return nil
 }
-
-const versionCleanupLockID = 190305602
-
-// runVersionCleanup executes the retention cleanup hourly (system
-// settings). The first run after startup reports the candidates only;
-// a marker then enables the deletion.
-// runVersionCleanupOnce runs one advisory-locked cleanup pass; the
-// core:version-cleanup cron job calls it hourly (first pass reports
-// only, decided by the versions.cleanup_state marker).
-// runVersionCleanupOnce lives in app_corejobs.go (registered there
-// as the core:version-cleanup cron job).
-
-// The form-limit and login-attempt cleanups run as the
-// core:formlimit-cleanup and core:loginattempt-cleanup cron jobs.
 
 func initLogging(filter string) error {
 	global := filter

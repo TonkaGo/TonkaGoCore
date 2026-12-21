@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"testing"
@@ -16,7 +16,7 @@ import (
 func TestBundleHostDocumentEditablesAreTheWorkingState(t *testing.T) {
 	db := dbtest.New(t)
 	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
-	host := &bundleHost{documents: documents}
+	host := &Host{documents: documents}
 	var userID, siteID int64
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO users (username,email,password_hash,display_name) VALUES ('w','w@example.test','x','W') RETURNING id`).Scan(&userID); err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestBundleHostDocumentEditablesAreTheWorkingState(t *testing.T) {
 func TestBundleHostDraftEditablesCreateNoVersion(t *testing.T) {
 	db := dbtest.New(t)
 	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
-	host := &bundleHost{documents: documents}
+	host := &Host{documents: documents}
 	var siteID int64
 	if err := db.Pool.QueryRow(db.Ctx, `SELECT id FROM sites ORDER BY id LIMIT 1`).Scan(&siteID); err != nil {
 		t.Fatal(err)

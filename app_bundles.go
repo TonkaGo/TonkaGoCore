@@ -1,20 +1,19 @@
 package tonkago
 
-// Bundle wiring helpers extracted from app.go (public
-// routes, workers, hooks, brick/catalog collection).
-
 import (
 	"context"
 	"fmt"
-	"github.com/tonkago/tonkago/bundle"
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/hooks"
-	"github.com/tonkago/tonkago/site"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/tonkago/tonkago/bundle"
+	"github.com/tonkago/tonkago/internal/core"
+	"github.com/tonkago/tonkago/internal/hooks"
+	"github.com/tonkago/tonkago/internal/store"
+	"github.com/tonkago/tonkago/site"
 )
 
 // publicRoutePattern builds the ServeMux pattern of one bundle public
@@ -58,10 +57,6 @@ func stopBundleWorkers(workers []bundle.Worker) {
 // registerHooks adds host/bundle hook registrations to the registry
 // (before by default, after with Observe); duplicate names abort the
 // startup.
-
-// registerHooks adds host/bundle hook registrations to the registry
-// (before by default, after with Observe); duplicate names abort the
-// startup.
 func registerHooks(registry *hooks.Registry, registrations []HookRegistration) error {
 	for _, registration := range registrations {
 		entry := hooks.Registration{Name: registration.Name, Hook: registration.Hook}
@@ -77,9 +72,6 @@ func registerHooks(registry *hooks.Registry, registrations []HookRegistration) e
 	}
 	return nil
 }
-
-// versionCleanupLockID keys the advisory lock of the cleanup job
-// (multi-instance: one instance cleans, the others skip the hour).
 
 // collectBundleBricks returns the brick FSs of bundle brick
 // providers, rooted at each bundle's bricks folder. They load before
@@ -161,4 +153,18 @@ func collectBrickControllers(project map[string]site.BrickController, bundles []
 		merged[key] = controller
 	}
 	return merged, nil
+}
+
+// migrationSets returns the core set plus one set per bundle that
+// ships migrations.
+func migrationSets(bundles []Bundle) []store.MigrationSet {
+	sets := []store.MigrationSet{{Name: "core", FS: MigrationsFS}}
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.MigrationProvider)
+		if !ok {
+			continue
+		}
+		sets = append(sets, store.MigrationSet{Name: bundleImpl.Manifest().Key, Bundle: true, FS: provider.Migrations()})
+	}
+	return sets
 }

@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"bytes"
@@ -23,14 +23,14 @@ import (
 // recipients, queue and timing belong to the bundle.
 
 var (
-	_ bundle.MailHost        = (*bundleHost)(nil)
-	_ bundle.SiteHost        = (*bundleHost)(nil)
-	_ bundle.ObjectQueryHost = (*bundleHost)(nil)
-	_ bundle.RateLimitHost   = (*bundleHost)(nil)
+	_ bundle.MailHost        = (*Host)(nil)
+	_ bundle.SiteHost        = (*Host)(nil)
+	_ bundle.ObjectQueryHost = (*Host)(nil)
+	_ bundle.RateLimitHost   = (*Host)(nil)
 )
 
 // MailStatus implements bundle.MailHost.
-func (h *bundleHost) MailStatus(ctx context.Context) (bundle.MailStatus, error) {
+func (h *Host) MailStatus(ctx context.Context) (bundle.MailStatus, error) {
 	if h.mails == nil {
 		return bundle.MailStatus{}, nil
 	}
@@ -42,7 +42,7 @@ func (h *bundleHost) MailStatus(ctx context.Context) (bundle.MailStatus, error) 
 }
 
 // MailDocument implements bundle.MailHost.
-func (h *bundleHost) MailDocument(ctx context.Context, access bundle.Access, id int64) (*bundle.MailDocument, error) {
+func (h *Host) MailDocument(ctx context.Context, access bundle.Access, id int64) (*bundle.MailDocument, error) {
 	if h.mails == nil || h.documents == nil {
 		return nil, core.ErrNotFound
 	}
@@ -64,7 +64,7 @@ func (h *bundleHost) MailDocument(ctx context.Context, access bundle.Access, id 
 }
 
 // SendRenderedMail implements bundle.MailHost.
-func (h *bundleHost) SendRenderedMail(ctx context.Context, message bundle.RenderedMail) (site.EmailReceipt, error) {
+func (h *Host) SendRenderedMail(ctx context.Context, message bundle.RenderedMail) (site.EmailReceipt, error) {
 	if h.mails == nil {
 		return site.EmailReceipt{}, fmt.Errorf("%w: mail is unavailable", core.ErrInvalid)
 	}
@@ -82,7 +82,7 @@ func (h *bundleHost) SendRenderedMail(ctx context.Context, message bundle.Render
 }
 
 // Site implements bundle.SiteHost.
-func (h *bundleHost) Site(ctx context.Context, id int64) (*bundle.SiteInfo, error) {
+func (h *Host) Site(ctx context.Context, id int64) (*bundle.SiteInfo, error) {
 	if h.urls == nil {
 		return nil, core.ErrNotFound
 	}
@@ -97,7 +97,7 @@ func (h *bundleHost) Site(ctx context.Context, id int64) (*bundle.SiteInfo, erro
 }
 
 // ClassDetail implements bundle.ObjectQueryHost.
-func (h *bundleHost) ClassDetail(ctx context.Context, access bundle.Access, id int64) (*bundle.ClassDetail, error) {
+func (h *Host) ClassDetail(ctx context.Context, access bundle.Access, id int64) (*bundle.ClassDetail, error) {
 	class, err := h.classes.Get(ctx, id)
 	if err != nil || class == nil {
 		return nil, err
@@ -128,7 +128,7 @@ func classAllowed(access core.UserAccess, class *core.ObjectClass) bool {
 const objectQueryPage = 500
 
 // EachObject implements bundle.ObjectQueryHost.
-func (h *bundleHost) EachObject(ctx context.Context, access bundle.Access, query bundle.ObjectQuery, visit func(bundle.Object) bool) error {
+func (h *Host) EachObject(ctx context.Context, access bundle.Access, query bundle.ObjectQuery, visit func(bundle.Object) bool) error {
 	if h.objectQuery == nil {
 		return core.ErrNotFound
 	}
@@ -187,7 +187,7 @@ func (h *bundleHost) EachObject(ctx context.Context, access bundle.Access, query
 }
 
 // AllowClient implements bundle.RateLimitHost.
-func (h *bundleHost) AllowClient(r *http.Request) (time.Duration, error) {
+func (h *Host) AllowClient(r *http.Request) (time.Duration, error) {
 	if h.allowClient == nil {
 		return 0, fmt.Errorf("rate limit is unavailable")
 	}

@@ -631,7 +631,7 @@ Check the feature right before entering this handler and initialize `counts` as 
 
 ### Local performance check
 
-With `TEST_DATABASE_URL` pointing to a disposable PostgreSQL test server, run `TONKAGO_SCAN_BENCH=1 go test . -run '^TestDocumentScanCost$' -count=1 -v`. The fixture uses one site, 10,000 published documents and administrator access. The test collects the document list in memory as the SEO report does.
+With `TEST_DATABASE_URL` pointing to a disposable PostgreSQL test server, run `TONKAGO_SCAN_BENCH=1 go test ./internal/bundlehost -run '^TestDocumentScanCost$' -count=1 -v`. The fixture uses one site, 10,000 published documents and administrator access. The test collects the document list in memory as the SEO report does.
 
 | Local WSL measurement, median of three runs | Previous page loop | Single traversal |
 | --- | ---: | ---: |
@@ -649,7 +649,7 @@ The Core loads current paths, checks view rights per document and retrieves cont
 
 Missing, unreadable and empty documents have no entry. Treat absence as no content available for this read. Never use an empty batch result as an instruction to clear saved content. Check errors and cancellation before processing a batch. The limit bounds the number of documents, not their byte size.
 
-For a local comparison, point `TEST_DATABASE_URL` at a disposable PostgreSQL test server and run `TONKAGO_EDITABLE_BENCH=1 go test . -run '^TestEditableReadCost$' -count=1 -v`. Both modes read the same 10,000 documents. Each has two live fields and half have a single-field working draft. The expected result is 15,000 fields.
+For a local comparison, point `TEST_DATABASE_URL` at a disposable PostgreSQL test server and run `TONKAGO_EDITABLE_BENCH=1 go test ./internal/bundlehost -run '^TestEditableReadCost$' -count=1 -v`. Both modes read the same 10,000 documents. Each has two live fields and half have a single-field working draft. The expected result is 15,000 fields.
 
 On the local WSL PostgreSQL 16 fixture, the median of three single-read runs was 7.830 s with 25,000 SQL reads and 79.0 MiB of cumulative Go allocations. Batches took 116.8 ms with 200 reads and 17.6 MiB allocated. This measures editable retrieval only. Peak memory and complete report latency depend on the content.
 
@@ -675,7 +675,7 @@ if checker, ok := host.(bundle.AssetCheckHost); ok {
 
 On other hosts use `GetAsset` and classify a reference as missing only when both the result and error are nil. Use `GetAsset` for metadata. Keep any cache local to one report and caller. Availability checks concern database records and do not inspect files on disk.
 
-To reproduce the comparison, point `TEST_DATABASE_URL` at a disposable PostgreSQL server and run `TONKAGO_ASSET_BENCH=1 go test . -run '^TestAssetAvailabilityCost$' -count=1 -v`. The fixture checks 10,000 distinct image records with administrator access. Median time across three runs in WSL with PostgreSQL 16 was 3.133 s for individual reads and 40.1 ms for batches. SQL reads fell from 10,000 to 100. Cumulative Go allocations fell from 30.4 to 2.7 MiB. This measures lookup cost, excluding report generation, disk access and AI calls.
+To reproduce the comparison, point `TEST_DATABASE_URL` at a disposable PostgreSQL server and run `TONKAGO_ASSET_BENCH=1 go test ./internal/bundlehost -run '^TestAssetAvailabilityCost$' -count=1 -v`. The fixture checks 10,000 distinct image records with administrator access. Median time across three runs in WSL with PostgreSQL 16 was 3.133 s for individual reads and 40.1 ms for batches. SQL reads fell from 10,000 to 100. Cumulative Go allocations fell from 30.4 to 2.7 MiB. This measures lookup cost, excluding report generation, disk access and AI calls.
 
 ### Tracking bundle changes
 

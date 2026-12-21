@@ -77,26 +77,6 @@ func TestUnknownCommandPrintsHelp(t *testing.T) {
 	}
 }
 
-func TestUserPasswordComesFromEnv(t *testing.T) {
-	clearTonkaGoEnv(t)
-	_, err := userPassword()
-	if err == nil || !strings.Contains(err.Error(), "set TONKAGO_USER_PASSWORD") {
-		t.Fatalf("missing password = %v", err)
-	}
-
-	t.Setenv("TONKAGO_USER_PASSWORD", "short")
-	_, err = userPassword()
-	if err == nil || !strings.Contains(err.Error(), "TONKAGO_USER_PASSWORD must be at least 8 characters") {
-		t.Fatalf("short password = %v", err)
-	}
-
-	t.Setenv("TONKAGO_USER_PASSWORD", "long-enough-password")
-	password, err := userPassword()
-	if err != nil || password != "long-enough-password" {
-		t.Fatalf("valid password = %q, err %v", password, err)
-	}
-}
-
 func TestMigrateAndStatus(t *testing.T) {
 	db := dbtest.New(t)
 	t.Setenv("TONKAGO_DATABASE_URL", db.URL)

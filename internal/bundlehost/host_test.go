@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 // Bundle host adapter tests: rights-scoped object access through the
 // public bundle.Host (db-backed; skipped without TEST_DATABASE_URL).
@@ -21,7 +21,7 @@ const bundleTestClass = `{
 	]
 }`
 
-func bundleHostFixtures(t *testing.T) (*bundleHost, bundle.Access, bundle.Access) {
+func bundleHostFixtures(t *testing.T) (*Host, bundle.Access, bundle.Access) {
 	t.Helper()
 	db := dbtest.New(t)
 	queries := db.Queries()
@@ -30,7 +30,7 @@ func bundleHostFixtures(t *testing.T) (*bundleHost, bundle.Access, bundle.Access
 	if _, err := classes.Create(db.Ctx, core.UserAccess{IsAdmin: true}, "DemoItem", "DemoItem", []byte(bundleTestClass)); err != nil {
 		t.Fatalf("create class: %v", err)
 	}
-	host := &bundleHost{objects: objects, classes: classes}
+	host := &Host{objects: objects, classes: classes}
 	system := bundleaccess.System("test")
 	user := bundleaccess.FromUser(core.UserAccess{UserID: 42})
 	return host, system, user

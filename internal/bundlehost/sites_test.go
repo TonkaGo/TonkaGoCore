@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"encoding/json"
@@ -22,7 +22,7 @@ import (
 func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	db := dbtest.New(t)
 	documents := service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))
-	host := &bundleHost{documents: documents}
+	host := &Host{documents: documents}
 	var userID, siteID int64
 	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO users (username,email,password_hash,display_name) VALUES ('w','w@example.test','x','W') RETURNING id`).Scan(&userID); err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	host.bus = eventbus.New(db.Pool)
 	host.key = "example"
 	documents.SetHooks(eventHooks{registry: hooks.NewRegistry(), bus: host.bus})
-	if err := host.UpdateDocumentSettings(WithEventOrigin(db.Ctx, "flow", 2), editor, child.ID, "Updated", "Catalog"); err != nil {
+	if err := host.UpdateDocumentSettings(eventbus.WithOrigin(db.Ctx, "flow", 2), editor, child.ID, "Updated", "Catalog"); err != nil {
 		t.Fatal(err)
 	}
 	if err := host.UpdateDocumentSettings(db.Ctx, editor, b.ID, "Denied", "Denied"); !errors.Is(err, core.ErrForbidden) {

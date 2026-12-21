@@ -1,4 +1,4 @@
-package tonkago
+package cli
 
 import (
 	"strings"

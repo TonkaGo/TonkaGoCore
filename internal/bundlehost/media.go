@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 )
 
 // ImageForEdit implements bundle.ImageAssetHost (view right).
-func (h *bundleHost) ImageForEdit(ctx context.Context, access bundle.Access, id int64, maxSide int) ([]byte, int, int, error) {
+func (h *Host) ImageForEdit(ctx context.Context, access bundle.Access, id int64, maxSide int) ([]byte, int, int, error) {
 	if h.assets == nil {
 		return nil, 0, 0, core.ErrNotFound
 	}
@@ -23,7 +23,7 @@ func (h *bundleHost) ImageForEdit(ctx context.Context, access bundle.Access, id 
 
 // SaveImageVersion implements bundle.ImageAssetHost: only on behalf of a
 // real user (never system access), with that user's save right.
-func (h *bundleHost) SaveImageVersion(ctx context.Context, access bundle.Access, id int64, data []byte) (result *bundle.Asset, writeErr error) {
+func (h *Host) SaveImageVersion(ctx context.Context, access bundle.Access, id int64, data []byte) (result *bundle.Asset, writeErr error) {
 	ctx = h.writeContext(ctx, access, "SaveImageVersion")
 	defer h.deniedWrite(ctx, &writeErr)
 	if h.assets == nil {
@@ -45,7 +45,7 @@ func (h *bundleHost) SaveImageVersion(ctx context.Context, access bundle.Access,
 
 // ImportImage implements bundle.ImageImportHost: only on behalf of a real
 // user, with that user's upload and create rights.
-func (h *bundleHost) ImportImage(ctx context.Context, access bundle.Access, image bundle.ImageImport) (result *bundle.Asset, writeErr error) {
+func (h *Host) ImportImage(ctx context.Context, access bundle.Access, image bundle.ImageImport) (result *bundle.Asset, writeErr error) {
 	ctx = h.writeContext(ctx, access, "ImportImage")
 	defer h.deniedWrite(ctx, &writeErr)
 	if h.assets == nil {
@@ -67,7 +67,7 @@ func (h *bundleHost) ImportImage(ctx context.Context, access bundle.Access, imag
 
 // ImportVideo implements bundle.VideoImportHost: only on behalf of a real
 // user, with that user's upload and create rights.
-func (h *bundleHost) ImportVideo(ctx context.Context, access bundle.Access, video bundle.VideoImport) (result *bundle.Asset, writeErr error) {
+func (h *Host) ImportVideo(ctx context.Context, access bundle.Access, video bundle.VideoImport) (result *bundle.Asset, writeErr error) {
 	ctx = h.writeContext(ctx, access, "ImportVideo")
 	defer h.deniedWrite(ctx, &writeErr)
 	if h.assets == nil {
@@ -99,7 +99,38 @@ func imageAsset(asset core.Asset) *bundle.Asset {
 }
 
 var (
-	_ bundle.ImageAssetHost  = (*bundleHost)(nil)
-	_ bundle.ImageImportHost = (*bundleHost)(nil)
-	_ bundle.VideoImportHost = (*bundleHost)(nil)
+	_ bundle.ImageAssetHost  = (*Host)(nil)
+	_ bundle.ImageImportHost = (*Host)(nil)
+	_ bundle.VideoImportHost = (*Host)(nil)
 )
+
+func (h *Host) AssetAvailability(ctx context.Context, access bundle.Access, ids []int64) (map[int64]bool, error) {
+	if h.assets == nil {
+		return nil, core.ErrNotFound
+	}
+	if len(ids) > bundle.AssetCheckBatchSize {
+		return nil, core.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return h.assets.AssetAvailability(ctx, h.toCoreAccess(access), ids)
+}
+
+func (h *Host) GetAsset(ctx context.Context, access bundle.Access, id int64) (*bundle.Asset, error) {
+	if h.assets == nil {
+		return nil, core.ErrNotFound
+	}
+	asset, err := h.assets.Get(ctx, h.toCoreAccess(access), id)
+	if err != nil || asset == nil {
+		return nil, err
+	}
+	out := &bundle.Asset{ID: asset.ID, Path: asset.Path, Filename: asset.Filename, Type: asset.Type, MimeType: asset.MimeType}
+	if asset.Width != nil {
+		out.Width = int(*asset.Width)
+	}
+	if asset.Height != nil {
+		out.Height = int(*asset.Height)
+	}
+	return out, nil
+}

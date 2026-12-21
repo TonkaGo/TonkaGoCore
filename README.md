@@ -154,6 +154,9 @@ sqlc generate           # after changes to queries or schema
 
 ```
 cmd/tonkago/            entry point of the binary
+internal/bootstrap/     search, scheduler, identity and restore wiring
+internal/bundlehost/    Core implementation of public bundle services
+internal/cli/           user and database migration commands
 internal/core/          domain types, rights, field types (no input or output)
 internal/service/       use cases and configuration
 internal/store/         database (sqlc, pgx)

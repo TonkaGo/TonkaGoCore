@@ -1,4 +1,4 @@
-package tonkago
+package bundlehost
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 // Directory implements bundle.DirectoryHost: users and roles for admin
 // screens of bundles (limits per person or role). Admin access only;
 // system access counts as admin. E-mail addresses never leave the core.
-func (h *bundleHost) Directory(ctx context.Context, access bundle.Access) ([]bundle.DirectoryUser, []bundle.DirectoryRole, error) {
+func (h *Host) Directory(ctx context.Context, access bundle.Access) ([]bundle.DirectoryUser, []bundle.DirectoryRole, error) {
 	if !access.Valid() {
 		return nil, nil, bundle.ErrNoAccess
 	}
@@ -44,7 +44,7 @@ func (h *bundleHost) Directory(ctx context.Context, access bundle.Access) ([]bun
 
 // UserRoleIDs implements bundle.DirectoryHost: the role ids of the
 // calling user, or of any user for admin access.
-func (h *bundleHost) UserRoleIDs(ctx context.Context, access bundle.Access, userID int64) ([]int64, error) {
+func (h *Host) UserRoleIDs(ctx context.Context, access bundle.Access, userID int64) ([]int64, error) {
 	if !access.Valid() {
 		return nil, bundle.ErrNoAccess
 	}
@@ -65,4 +65,4 @@ func (h *bundleHost) UserRoleIDs(ctx context.Context, access bundle.Access, user
 	return ids, nil
 }
 
-var _ bundle.DirectoryHost = (*bundleHost)(nil)
+var _ bundle.DirectoryHost = (*Host)(nil)
