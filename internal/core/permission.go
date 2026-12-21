@@ -108,6 +108,7 @@ type WorkspaceGrant struct {
 // UserAccess holds everything needed to answer authorization questions for
 // one user.
 type UserAccess struct {
+	Sites *SitePolicy `json:"-"`
 	// UserID identifies the user (audit fields like deleted_by).
 	UserID            int64
 	IsAdmin           bool
@@ -129,6 +130,10 @@ func (u UserAccess) WithUserID(userID int64) UserAccess {
 // HasPermission reports whether a global permission (e.g. "users.manage")
 // is granted.
 func (u UserAccess) HasPermission(permission string) bool {
+	// User administration and system settings affect the entire installation.
+	if u.Sites != nil && (permission == "users.manage" || permission == "settings.manage") {
+		return u.AllowsSite(permission, 0)
+	}
 	return u.IsAdmin || u.GlobalPermissions[permission]
 }
 
@@ -187,7 +192,20 @@ func (u UserAccess) RightsFor(elementType ElementType, path string) PathRights {
 	if u.IsAdmin {
 		return RightsAll
 	}
-	return ResolvePathRights(u.Workspaces, elementType, path)
+	grants := u.Workspaces
+	if elementType == ElementDocument && u.Sites != nil {
+		site := u.Sites.Match(path)
+		if !u.SiteMatches(site.ID) {
+			return RightsNone
+		}
+		grants = make([]WorkspaceGrant, 0, len(u.Workspaces))
+		for _, g := range u.Workspaces {
+			if ids, limited := u.Sites.Roles[g.RoleID]; !limited || ids[site.ID] {
+				grants = append(grants, g)
+			}
+		}
+	}
+	return ResolvePathRights(grants, elementType, path)
 }
 
 // Allows reports whether a specific right is granted for an element type

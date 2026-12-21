@@ -1924,3 +1924,5 @@ studio;settings.kind_emails;Correos
 studio;settings.emails_retention_hint;Correos: cantidad de correos en el registro (predeterminado 100 000). Deja los días vacíos para limitar solo por cantidad.
 studio;settings.mail_from;Remitente de los correos
 studio;settings.mail_from_hint;Se aplica a todos los correos de este sitio sin remitente propio. Vacío: remitente de la configuración SMTP.
+studio;roles.site_scope;Limitar el rol a sitios
+studio;roles.site_scope_hint;Sin selección se incluyen todos los sitios. La selección limita los documentos y funciones por sitio. Los demás roles mantienen sus permisos. Los objetos y recursos tienen permisos de carpeta independientes.

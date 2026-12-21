@@ -100,6 +100,12 @@ func TestAPIRoleLifecycle(t *testing.T) {
 		t.Fatalf("duplicate workspace = %d, %v", code, body)
 	}
 
+	code, _ = apiRequest(t, handler, cookies, http.MethodPost, "/admin/api/v1/roles", token, map[string]any{
+		"name": "Unknown website", "permissions": []string{"scope.site.999999999"},
+	})
+	if code != http.StatusBadRequest {
+		t.Fatalf("unknown site = %d", code)
+	}
 	// Update replaces permissions and workspaces.
 	code, updated := apiRequest(t, handler, cookies, http.MethodPut, "/admin/api/v1/roles/"+itoa(int(roleID)), token, map[string]any{
 		"name": "Redakteure", "description": "Inhalte + Medien",

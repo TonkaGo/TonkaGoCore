@@ -6,7 +6,9 @@ package admin
 // they are admin-only).
 
 import (
+	"github.com/tonkago/tonkago/internal/core"
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -107,6 +109,14 @@ func apiSaveRole(state *service.AppState, plugins ...PluginRegistration) http.Ha
 			return
 		}
 		extra := make([]string, 0, len(plugins))
+		sites, err := roleSites(state, r)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		for _, site := range sites {
+			extra = append(extra, site.Key)
+		}
 		for _, plugin := range plugins {
 			extra = append(extra, plugin.PermissionKeys()...)
 		}
@@ -267,6 +277,12 @@ func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistrati
 		}
 		language := userLanguage(r.Context(), state, userID)
 		catalog := service.RolePermissionCatalog()
+		sites, err := roleSites(state, r)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		catalog = append(catalog, sites...)
 		known := make(map[string]bool, len(catalog))
 		for _, entry := range catalog {
 			known[entry.Key] = true
@@ -318,4 +334,23 @@ func registerRoleRoutes(api chi.Router, state *service.AppState, plugins ...Plug
 	api.Get("/users/{userId}/roles", apiListUserRoles(state))
 	api.Post("/users/{userId}/roles/{roleId}", apiWithCSRF(state, apiAssignUserRole(state)))
 	api.Delete("/users/{userId}/roles/{roleId}", apiWithCSRF(state, apiAssignUserRole(state)))
+}
+
+// roleSites uses the existing role catalog and persistence. Only configured
+// roots can constrain document paths. A removed root leaves its grant inert.
+func roleSites(state *service.AppState, r *http.Request) ([]service.RolePermission, error) {
+	if state.Documents == nil {
+		return nil, nil
+	}
+	sites, err := state.Documents.ListSites(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	var options []service.RolePermission
+	for _, site := range sites {
+		if site.RootDocumentID != nil {
+			options = append(options, service.RolePermission{Key: core.SiteScopePrefix + strconv.FormatInt(site.ID, 10), Label: site.Name + " (" + site.Key + ")", Group: "scope.site"})
+		}
+	}
+	return options, nil
 }

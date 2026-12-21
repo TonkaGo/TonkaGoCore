@@ -13,3 +13,9 @@ func Translator(r *http.Request) func(string) string {
 	}
 	return func(text string) string { return text }
 }
+
+// RequestAccess reads only the identity installed by the Core plugin guard.
+// The second result is false outside an authenticated plugin request.
+func RequestAccess(r *http.Request) (Access, bool) {
+	return bundleaccess.FromRequest(r.Context())
+}

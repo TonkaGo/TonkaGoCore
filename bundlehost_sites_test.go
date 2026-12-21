@@ -2,6 +2,9 @@ package tonkago
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/tonkago/tonkago/bundle"
@@ -68,5 +71,85 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	}
 	if err := host.PublishDocument(db.Ctx, editor, child.ID, nil); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("publish: %v", err)
+	}
+
+	roles := store.NewRoles(db.Queries())
+	role, err := roles.Create(db.Ctx, "limited", "", []string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Pool.Exec(db.Ctx, "INSERT INTO user_roles (user_id,role_id) VALUES ($1,$2)", userID, role.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := roles.AddWorkspace(db.Ctx, role.ID, core.WorkspaceGrant{PathPrefix: "/", ElementType: core.ElementDocument, Rights: core.RightsAll}); err != nil {
+		t.Fatal(err)
+	}
+	scope := core.SiteScopePrefix + strconv.FormatInt(site.ID, 10)
+	if err := roles.SetPermissions(db.Ctx, role.ID, []string{scope, "example.edit", service.PermissionThemeFiles}); err != nil {
+		t.Fatal(err)
+	}
+	load := func() bundle.Access {
+		user, err := store.NewAccess(db.Queries()).Load(db.Ctx, userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		user.UserID = userID
+		return bundleaccess.FromUser(user)
+	}
+	scoped := load()
+	roots, err := documents.ListRoots(db.Ctx, bundleaccess.Core(scoped))
+	if err != nil || len(roots) != 1 || roots[0].ID != a.ID {
+		t.Fatal("site tree", roots, err)
+	}
+	if !scoped.HasSiteKey("example.edit", site.Key) || scoped.HasSiteKey("example.edit", parentSite.Key) || scoped.HasSite("example.edit", 0) {
+		t.Fatal("unexpected site grants")
+	}
+	page, err := host.ListDocuments(db.Ctx, scoped, bundle.DocumentFilter{})
+	if err != nil || page.Total != 2 {
+		t.Fatal(page, err)
+	}
+	if _, err := host.GetDocument(db.Ctx, scoped, b.ID); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal(err)
+	}
+	files, dir, _, _ := projectFilesFixture(t)
+	host.projectFiles = files.projectFiles
+	if _, _, err := host.ThemeAccess(db.Ctx, scoped, b.ID); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal(err)
+	}
+	target, key, err := host.ThemeAccess(db.Ctx, scoped, child.ID)
+	if err != nil || key != site.Key {
+		t.Fatal(key, err)
+	}
+	if _, exists, err := host.ReadThemeSource(db.Ctx, target, "templates/site/layout.html"); err != nil || !exists {
+		t.Fatal("inherited layout", err)
+	}
+	if _, exists, err := host.ReadProjectFile(db.Ctx, target, "templates/site/layout.html"); err != nil || exists {
+		t.Fatal("inheritance is not an override", err)
+	}
+	if _, _, err := host.ReadThemeSource(db.Ctx, target, "bricks/test/render.html"); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal("shared brick", err)
+	}
+	change := []bundle.ProjectFileChange{{Path: "templates/site/documents/test.html", Content: "<h1>Scoped</h1>"}}
+	if err := host.ApplyProjectFiles(db.Ctx, scoped, change); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal(err)
+	}
+	if err := host.ApplyProjectFiles(db.Ctx, target, change); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sites", site.Key, "site/documents/test.html")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "site/documents/test.html")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("shared template changed")
+	}
+	if err := roles.SetPermissions(db.Ctx, role.ID, []string{"example.edit"}); err != nil {
+		t.Fatal(err)
+	}
+	unrestricted := load()
+	if !unrestricted.HasSite("example.edit", 0) || unrestricted.Has(service.PermissionThemeFiles) {
+		t.Fatal("permission replacement")
+	}
+	if _, err := host.GetDocument(db.Ctx, unrestricted, b.ID); err != nil {
+		t.Fatal(err)
 	}
 }

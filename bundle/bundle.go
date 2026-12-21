@@ -300,6 +300,15 @@ type ProjectFileChange struct {
 	Delete  bool
 }
 
+// DocumentThemeHost binds site-specific edits to a visible document.
+type DocumentThemeHost interface {
+	// ReadThemeSource includes inherited templates for proposal context.
+	// Use ReadProjectFile for the actual override state and undo.
+	ReadThemeSource(ctx context.Context, access Access, path string) (string, bool, error)
+	// ThemeAccess validates a proposal target and selects its isolated theme.
+	ThemeAccess(ctx context.Context, access Access, documentID int64) (Access, string, error)
+}
+
 // ProjectFilesHost is implemented by the core host (type-assert the
 // Host): rights-checked access to the project's theme files. Only
 // these paths exist for it:

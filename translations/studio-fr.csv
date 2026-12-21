@@ -1924,3 +1924,5 @@ studio;settings.kind_emails;E-mails
 studio;settings.emails_retention_hint;E-mails : nombre d'e-mails dans le journal (100 000 par défaut). Laissez les jours vides pour limiter uniquement par nombre.
 studio;settings.mail_from;Expéditeur des e-mails
 studio;settings.mail_from_hint;S'applique à tous les e-mails de ce site sans expéditeur propre. Vide : expéditeur de la configuration SMTP.
+studio;roles.site_scope;Limiter ce rôle à des sites
+studio;roles.site_scope_hint;Sans sélection, tous les sites sont inclus. La sélection limite les documents et fonctions par site. Les autres rôles conservent leurs droits. Les objets et médias ont leurs propres droits de dossier.

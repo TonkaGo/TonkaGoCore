@@ -16,9 +16,10 @@ import (
 // Access is the opaque caller identity of a bundle host call. The zero
 // value grants nothing (reads see nothing, writes are refused).
 type Access struct {
-	user   core.UserAccess
-	system string
-	valid  bool
+	themeSite string
+	user      core.UserAccess
+	system    string
+	valid     bool
 }
 
 // FromUser wraps the resolved rights of a studio user (roles,
@@ -85,3 +86,33 @@ func FromRequest(ctx context.Context) (Access, bool) {
 	access, ok := ctx.Value(requestKey{}).(Access)
 	return access, ok && access.valid
 }
+
+// ForSitePermission narrows document access to sites allowed by at least
+// one of the supplied rights. Subsequent calls can only narrow it further.
+func (a Access) ForSitePermission(keys ...string) Access {
+	a.user = a.user.ForSitePermission(keys...)
+	return a
+}
+
+// HasSite checks a server-resolved site ID. Zero means project-wide access.
+func (a Access) HasSite(permission string, id int64) bool {
+	return a.valid && a.user.AllowsSite(permission, id) && a.user.SiteMatches(id)
+}
+
+// HasSiteKey checks an exact configured site key. Empty means project-wide.
+func (a Access) HasSiteKey(permission, key string) bool {
+	if a.HasSite(permission, 0) {
+		return true
+	}
+	if key != "" && a.user.Sites != nil {
+		for _, root := range a.user.Sites.Roots {
+			if root.Key == key {
+				return a.HasSite(permission, root.ID)
+			}
+		}
+	}
+	return false
+}
+
+func WithThemeSite(a Access, key string) Access { a.themeSite = key; return a }
+func ThemeSite(a Access) string                 { return a.themeSite }

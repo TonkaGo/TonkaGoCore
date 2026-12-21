@@ -378,21 +378,45 @@ func (h *bundleHost) ProjectFiles(_ context.Context, access bundle.Access) ([]bu
 	if err := projectFilesAccess(access); err != nil {
 		return nil, err
 	}
-	return h.projectFiles.list()
+	p, err := h.themeFiles(access, false)
+	if err != nil {
+		return nil, err
+	}
+	return p.list()
 }
 
 func (h *bundleHost) ReadProjectFile(_ context.Context, access bundle.Access, path string) (string, bool, error) {
 	if err := projectFilesAccess(access); err != nil {
 		return "", false, err
 	}
-	return h.projectFiles.read(path)
+	p, err := h.themeFiles(access, false)
+	if err != nil {
+		return "", false, err
+	}
+	if p != h.projectFiles {
+		if !strings.HasPrefix(path, "templates/") {
+			return "", false, core.ErrForbidden
+		}
+		if _, err := os.Stat(p.themesDir); errors.Is(err, fs.ErrNotExist) {
+			return "", false, nil
+		}
+	}
+	return p.read(path)
 }
 
 func (h *bundleHost) ApplyProjectFiles(ctx context.Context, access bundle.Access, changes []bundle.ProjectFileChange) error {
 	if err := projectFilesAccess(access); err != nil {
 		return err
 	}
-	if err := h.projectFiles.apply(changes); err != nil {
+	p, err := h.themeFiles(access, true)
+	if err != nil {
+		return err
+	}
+	if p != h.projectFiles {
+		h.projectFiles.mu.Lock()
+		defer h.projectFiles.mu.Unlock()
+	}
+	if err := p.apply(changes); err != nil {
 		return err
 	}
 	paths := make([]string, len(changes))
@@ -402,8 +426,76 @@ func (h *bundleHost) ApplyProjectFiles(ctx context.Context, access bundle.Access
 			paths[i] += " (gelöscht)"
 		}
 	}
-	slog.InfoContext(ctx, "theme files changed", "bundle", h.key, "user", access.UserID(), "files", paths)
+	slog.InfoContext(ctx, "theme files changed", "bundle", h.key, "user", access.UserID(), "site", bundleaccess.ThemeSite(access), "files", paths)
 	return nil
 }
 
 var _ bundle.ProjectFilesHost = (*bundleHost)(nil)
+
+func (h *bundleHost) ThemeAccess(ctx context.Context, a bundle.Access, id int64) (bundle.Access, string, error) {
+	if err := projectFilesAccess(a); err != nil {
+		return bundle.Access{}, "", err
+	}
+	if a.HasSite(service.PermissionThemeFiles, 0) {
+		return a, "", nil
+	}
+	doc, err := h.GetDocument(ctx, a, id)
+	if err != nil || doc == nil {
+		return bundle.Access{}, "", core.ErrForbidden
+	}
+	user := bundleaccess.Core(a)
+	if user.Sites == nil {
+		return bundle.Access{}, "", core.ErrForbidden
+	}
+	root := user.Sites.Match(doc.Path)
+	if root.ID == 0 || !a.HasSite(service.PermissionThemeFiles, root.ID) {
+		return bundle.Access{}, "", core.ErrForbidden
+	}
+	return bundleaccess.WithThemeSite(a, root.Key), root.Key, nil
+}
+
+// Use the same logical paths as the shared theme, rooted under sites/<key>.
+// Shared bricks never belong to a site override.
+func (h *bundleHost) themeFiles(a bundle.Access, write bool) (*projectFiles, error) {
+	p := h.projectFiles
+	if p == nil {
+		return nil, core.ErrForbidden
+	}
+	key := bundleaccess.ThemeSite(a)
+	if key == "" {
+		if !a.HasSite(service.PermissionThemeFiles, 0) {
+			return nil, core.ErrForbidden
+		}
+		return p, nil
+	}
+	if !a.HasSiteKey(service.PermissionThemeFiles, key) || !fs.ValidPath(key) || key == "." || strings.Contains(key, "/") || strings.ContainsRune(key, 92) || p.themesDir == "" {
+		return nil, core.ErrForbidden
+	}
+	dir := p.themesDir
+	for _, segment := range []string{"sites", key} {
+		dir = filepath.Join(dir, segment)
+		if write {
+			if err := os.Mkdir(dir, 0755); err != nil && !errors.Is(err, fs.ErrExist) {
+				return nil, err
+			}
+		}
+		info, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) && !write {
+			continue
+		}
+		if err != nil || !info.IsDir() {
+			return nil, core.ErrForbidden
+		}
+	}
+	return &projectFiles{themesDir: dir, renderOptions: p.renderOptions, reload: p.reload}, nil
+}
+
+// ReadThemeSource exposes default templates as read-only context. The
+// proposal still records the actual override so undo restores inheritance.
+func (h *bundleHost) ReadThemeSource(ctx context.Context, a bundle.Access, path string) (string, bool, error) {
+	text, exists, err := h.ReadProjectFile(ctx, a, path)
+	if err != nil || exists || bundleaccess.ThemeSite(a) == "" {
+		return text, exists, err
+	}
+	return h.projectFiles.read(path)
+}

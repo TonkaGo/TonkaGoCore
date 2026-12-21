@@ -101,6 +101,51 @@ func (s *DocumentService) EachVisible(ctx context.Context, access core.UserAcces
 
 // ListRoots returns the root documents.
 func (s *DocumentService) ListRoots(ctx context.Context, access core.UserAccess) ([]core.Document, error) {
+	if access.Sites != nil && !access.IsAdmin {
+		// A site can start below an invisible parent. Expose only the
+		// listable roots, never synthetic rights on the parent.
+		var visible []core.Document
+		if access.Allows(core.ElementDocument, "/", core.RightList) {
+			roots, err := s.documents.ListRoots(ctx)
+			if err != nil {
+				return nil, err
+			}
+			visible = listableOnly(access, core.ElementDocument, roots, func(d core.Document) string { return d.Path })
+		}
+		for _, root := range access.Sites.Roots {
+			if !access.Allows(core.ElementDocument, root.Path, core.RightList) {
+				continue
+			}
+			already := false
+			for _, d := range visible {
+				if d.Path == root.Path {
+					already = true
+					break
+				}
+			}
+			if already {
+				continue
+			}
+			doc, err := s.documents.GetByPath(ctx, root.Path)
+			if err != nil {
+				return nil, err
+			}
+			if doc == nil {
+				continue
+			}
+			if doc.ParentID != nil {
+				parent, err := s.documents.Get(ctx, *doc.ParentID)
+				if err != nil {
+					return nil, err
+				}
+				if parent != nil && access.Allows(core.ElementDocument, parent.Path, core.RightList) {
+					continue
+				}
+			}
+			visible = append(visible, *doc)
+		}
+		return visible, nil
+	}
 	if err := requireRight(access, core.ElementDocument, "/", core.RightList); err != nil {
 		return nil, err
 	}

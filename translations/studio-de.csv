@@ -1973,3 +1973,5 @@ studio;settings.kind_emails;E-Mails
 studio;settings.emails_retention_hint;E-Mails: Anzahl der E-Mails im E-Mail-Log (Standard 100 000). Tage leer lassen, um nur nach Anzahl zu begrenzen.
 studio;settings.mail_from;Absender für E-Mails
 studio;settings.mail_from_hint;Gilt für alle E-Mails dieser Website ohne eigenen Absender. Leer: Absender der SMTP-Konfiguration.
+studio;roles.site_scope;Rolle auf Websites begrenzen
+studio;roles.site_scope_hint;Leer lassen für alle Websites. Die Auswahl begrenzt Dokumentrechte und websitebezogene Funktionen. Andere Rollen behalten ihre Rechte. Für gemeinsame Objekte und Assets gelten eigene Ordnerrechte.

@@ -130,13 +130,12 @@ func (r *Roles) Permissions(ctx context.Context, id int64) ([]string, error) {
 
 // SetPermissions replaces the global permission set of a role.
 func (r *Roles) SetPermissions(ctx context.Context, id int64, permissions []string) error {
-	if err := r.queries.ReplaceRolePermissions(ctx, id); err != nil {
-		return mapError(err)
+	// Keep scope markers and the permissions they restrict in a single statement.
+	if permissions == nil {
+		permissions = []string{}
 	}
-	for _, permission := range permissions {
-		if err := r.queries.InsertRolePermission(ctx, sqlc.InsertRolePermissionParams{RoleID: id, Permission: permission}); err != nil {
-			return mapError(err)
-		}
+	if err := r.queries.ReplaceRolePermissions(ctx, sqlc.ReplaceRolePermissionsParams{RoleID: id, Keys: permissions}); err != nil {
+		return mapError(err)
 	}
 	return nil
 }

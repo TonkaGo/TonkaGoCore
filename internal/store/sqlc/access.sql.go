@@ -20,25 +20,56 @@ func (q *Queries) GetUserIsAdmin(ctx context.Context, id int64) (bool, error) {
 	return is_admin, err
 }
 
+const listSiteBoundaries = `-- name: ListSiteBoundaries :many
+SELECT s.id, s.key, d.path FROM sites s JOIN documents d ON d.id = s.root_document_id
+ORDER BY length(d.path) DESC, s.id
+`
+
+type ListSiteBoundariesRow struct {
+	ID   int64
+	Key  string
+	Path string
+}
+
+func (q *Queries) ListSiteBoundaries(ctx context.Context) ([]ListSiteBoundariesRow, error) {
+	rows, err := q.db.Query(ctx, listSiteBoundaries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSiteBoundariesRow{}
+	for rows.Next() {
+		var i ListSiteBoundariesRow
+		if err := rows.Scan(&i.ID, &i.Key, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserPermissions = `-- name: ListUserPermissions :many
-SELECT DISTINCT rp.permission
+SELECT rp.role_id, rp.permission
 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id
 WHERE ur.user_id = $1
 `
 
-func (q *Queries) ListUserPermissions(ctx context.Context, userID int64) ([]string, error) {
+func (q *Queries) ListUserPermissions(ctx context.Context, userID int64) ([]RolePermission, error) {
 	rows, err := q.db.Query(ctx, listUserPermissions, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []RolePermission{}
 	for rows.Next() {
-		var permission string
-		if err := rows.Scan(&permission); err != nil {
+		var i RolePermission
+		if err := rows.Scan(&i.RoleID, &i.Permission); err != nil {
 			return nil, err
 		}
-		items = append(items, permission)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

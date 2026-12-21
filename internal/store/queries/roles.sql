@@ -29,7 +29,13 @@ DELETE FROM roles WHERE id = $1;
 SELECT permission FROM role_permissions WHERE role_id = $1 ORDER BY permission;
 
 -- name: ReplaceRolePermissions :exec
-DELETE FROM role_permissions WHERE role_id = $1;
+WITH removed AS (
+  DELETE FROM role_permissions
+  WHERE role_id = $1 AND NOT (permission = ANY(sqlc.arg(keys)::text[]))
+)
+INSERT INTO role_permissions (role_id, permission)
+SELECT $1, unnest(sqlc.arg(keys)::text[])
+ON CONFLICT DO NOTHING;
 
 -- name: InsertRolePermission :exec
 INSERT INTO role_permissions (role_id, permission) VALUES ($1, $2);

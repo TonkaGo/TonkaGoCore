@@ -333,11 +333,22 @@ func (q *Queries) ListUserRoles(ctx context.Context, userID int64) ([]ListUserRo
 }
 
 const replaceRolePermissions = `-- name: ReplaceRolePermissions :exec
-DELETE FROM role_permissions WHERE role_id = $1
+WITH removed AS (
+  DELETE FROM role_permissions
+  WHERE role_id = $1 AND NOT (permission = ANY($2::text[]))
+)
+INSERT INTO role_permissions (role_id, permission)
+SELECT $1, unnest($2::text[])
+ON CONFLICT DO NOTHING
 `
 
-func (q *Queries) ReplaceRolePermissions(ctx context.Context, roleID int64) error {
-	_, err := q.db.Exec(ctx, replaceRolePermissions, roleID)
+type ReplaceRolePermissionsParams struct {
+	RoleID int64
+	Keys   []string
+}
+
+func (q *Queries) ReplaceRolePermissions(ctx context.Context, arg ReplaceRolePermissionsParams) error {
+	_, err := q.db.Exec(ctx, replaceRolePermissions, arg.RoleID, arg.Keys)
 	return err
 }
 

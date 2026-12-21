@@ -1887,3 +1887,5 @@ studio;settings.kind_emails;E-mail
 studio;settings.emails_retention_hint;E-mail: numero di e-mail nel registro (predefinito 100 000). Lascia vuoti i giorni per limitare solo per numero.
 studio;settings.mail_from;Mittente delle e-mail
 studio;settings.mail_from_hint;Vale per tutte le e-mail di questo sito senza mittente proprio. Vuoto: mittente della configurazione SMTP.
+studio;roles.site_scope;Limita il ruolo ai siti
+studio;roles.site_scope_hint;Nessuna selezione include tutti i siti. La scelta limita documenti e funzioni per sito. Gli altri ruoli conservano i propri diritti. Oggetti e risorse hanno permessi separati per cartella.

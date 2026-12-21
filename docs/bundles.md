@@ -537,4 +537,18 @@ Studio uses the signed-in user's profile language across sites. Changes to Studi
 
 Pass `bundle.DocumentFilter{IncludeSite: true}` to receive `Document.SiteKey` on visible results. Use `SiteKey: key` in the filter to select one site before pagination and counting. An empty filter keeps the original cross-site view. The most specific matching site root wins, with the stored site ID as a fallback. A site key never grants access. Always pass the authenticated caller and check write permissions on each target.
 
-The site selector scopes a report. Linked versions and shared project files can cross site boundaries. The `theme.files` permission applies to shared templates, layouts, assets and bricks. Assign it only to trusted project maintainers. Shop and Newsletter management rights (`shop.manage` and `newsletters.manage`) are also installation-wide. Document workspaces alone do not isolate their business data.
+## Website limits for roles
+
+In Studio, open **Roles**, choose a role and select its websites under **Limit this role to websites**. Sites need a configured root document. Save the role and assign it under **Users**. For an individual exception, assign a separate role to just that user.
+
+Leaving the list empty preserves access to all sites within the existing workspace grants. Selecting a site grants no extra rights. The deepest matching root determines the site. For example, grant editing on A and reading on B with two roles, each with its own document workspace. Roles add their grants together. Check every membership for broader rights. Administrators retain full access.
+
+The selection covers document paths and features that check website permissions. Manage shared objects and assets with explicit workspace paths. Keep user administration and system settings in unrestricted roles. Restricting a role does not create a separate tenant or database.
+
+### Site checks in third-party bundles
+
+Read the identity from `host.AccessFromRequest(r)`. Check the feature permission first. For document operations, pass `access.ForSitePermission("example.edit")` to the host. It narrows existing workspaces. Multiple permission arguments are alternatives. For records stored by the bundle, check `access.HasSite("example.edit", record.SiteID)` or `HasSiteKey` against the server-owned record on reads and writes. ID zero and the empty key mean project-wide access. Always check the proposed destination too. Client filters cannot establish ownership.
+
+`bundle.DocumentThemeHost.ThemeAccess` binds an authorized template action to a document. Use the returned access for all project file operations and validate the returned key again before applying stored proposals. Site-specific edits go under `templates/sites/<key>/site/`. Shared bricks require unrestricted access.
+
+Site selections are stored as reserved `scope.site.<id>` entries in the existing role permission list. Preserve these entries when replacing role permissions over the API. Scope markers and feature permissions are replaced in one SQL statement. Removed roots stop matching scoped grants.

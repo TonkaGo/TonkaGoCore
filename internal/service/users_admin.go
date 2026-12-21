@@ -67,7 +67,7 @@ func (s *UserService) requireDominates(ctx context.Context, caller core.UserAcce
 		return err
 	}
 	for permission, granted := range targetAccess.GlobalPermissions {
-		if granted && !caller.HasPermission(permission) {
+		if granted && !caller.AllowsSite(permission, 0) {
 			return core.ErrForbidden
 		}
 	}
