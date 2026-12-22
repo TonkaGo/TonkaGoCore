@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Website benchmark
+
+Private site 1f12090 compares three list renderers with byte-checked
+HTML. Two local runs, site checks and bilingual browser checks at four
+widths passed. The test does not measure CMS or page load speed.
+Production is unchanged.
+
 ### 2026-12-22 — Localized site
 
 Private site 7ee0d51 uses linked English and German homepages and four
