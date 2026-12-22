@@ -5,6 +5,18 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22: Security round, Core v0.2.0-beta.5 and AI v0.2.0-beta.3
+
+- Roles are saved in one transaction. Account, role and sign-in changes
+  write `security.*` events. The threat model covers AI features.
+- AI flows: approval after AI steps, also across chained flows (migration
+  `910012`), send rights for mail nodes, webhook limits.
+- All texts of the AI bundle are English in the code with catalogs for
+  four more languages. Studio, Bricks and the bundles have a CI workflow.
+- Checked: Core and bundle tests with PostgreSQL, lint, sqlc diff,
+  govulncheck and a security review of the diff. CI of the private
+  repositories (Shop, Demo) does not start because of GitHub billing.
+
 - **English demo content** The private demo uses SeoHead, a project favicon, inherited properties, linked route objects, tags, editorial notes and two inactive role examples. Verified seven English pages and their photo URLs, German page separation, repeat seed, role assignments, demo tests and Dispatch text colors in Chrome with dark styles enabled and disabled. No Core runtime changes, mail delivery or documentation screenshots. The next review is the English demo before taking screenshots.
 - **Dispatch and inline editing** Hybrid mail rows inherited zero font size. Skeleton and the private demo set explicit type sizes. Studio reserves 80px for empty inline rich text, handles zero-size text and keeps hidden input measurements outside the preview. Updated docs/emails.md. Verified 255 Studio tests, type checking, the Chrome editing fixture, focused renderer tests, Skeleton and demo builds. The Alpine Journal sample stays a draft. Real mail clients and optional theme packaging remain open.
 - **Template styling** Added an editor-only CSS example and a test for Studio and public markup. The private demo uses Alpine Journal colors for Dispatch, including the Outlook button fallback. No delivery to real recipients.

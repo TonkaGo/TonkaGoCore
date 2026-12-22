@@ -31,8 +31,13 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   mit Code haben einen CI-Workflow.
 - **AI v0.2.0-beta.3:** `mail.send` verlangt Veröffentlichungsrecht und
   SMTP-Profilrecht. Nach einem KI-Schritt braucht jede Aktion mit
-  Aussenwirkung die Freigabe `allow_ai` im Knoten. Webhooks sind begrenzt.
-- **Offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
+  Aussenwirkung die Freigabe `allow_ai` im Knoten. Das gilt auch für
+  Abläufe, die eine solche Änderung auslöst. Webhooks sind begrenzt. Texte
+  im Code sind Englisch, die Kataloge liegen in `translations/*.json`.
+- **Offen, nächste Einheit:** Rund 650 Fehlermeldungen der Core-API sind
+  fest auf Deutsch. Ziel: Englisch im Code, Übersetzung in `writeAPIError`
+  nach Benutzersprache, Zeilen in den fünf Studio-Katalogen.
+- **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
   Dokumentations-Screenshots nach Freigabe der englischen Demo,
   Theme-Assistent ohne Rollback bei mehreren Dateien, kein
   Anbieter-Fallback bei langen KI-Antworten (`completeLong`).
