@@ -206,6 +206,12 @@ the property block. For objects of a known class, use
 `$.Doc.Object.List "product" (dict "parent_id" .ID "per_page" 20)` and
 loop over `.Items`. Check the property type and resolved path first.
 
+### `.Doc.Editmode`
+
+Returns a boolean indicating whether the template is rendering editable
+markers. Use it to [load editor-only CSS](template-cookbook.md#load-css-only-while-editing)
+or display hints in the Studio editing frame.
+
 ### `.Doc.BrickCSS()` / `.Doc.BrickScripts()`
 
 Collect CSS/JS of the brick types used on the page (declared in the

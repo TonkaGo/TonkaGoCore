@@ -1,5 +1,7 @@
 # Editables
 
+[Style editable fields only in Studio](template-cookbook.md#load-css-only-while-editing)
+
 Editables are named studio-editable content in page and email templates, and the core provides the following template methods, all grouped into namespaces on the document by purpose:
 
 | Namespace | Content |

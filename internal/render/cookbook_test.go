@@ -15,8 +15,8 @@ func TestTemplateCookbook(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := regexp.MustCompile("(?s)```html\\n(.*?)```").FindAllSubmatch(data, -1)
-	if len(blocks) != 3 {
-		t.Fatal("expected three examples")
+	if len(blocks) != 4 {
+		t.Fatal("expected four examples")
 	}
 	for i, block := range blocks {
 		tmpl, err := template.New("example").Funcs(TemplateFuncs()).Parse(string(block[1]))
@@ -24,6 +24,17 @@ func TestTemplateCookbook(t *testing.T) {
 			t.Fatal(err)
 		}
 		if i == 0 {
+			for _, editing := range []bool{true, false} {
+				var b bytes.Buffer
+				if err := tmpl.Execute(&b, map[string]any{"Doc": testView(t, nil, editing)}); err != nil {
+					t.Fatal(err)
+				}
+				if strings.Contains(b.String(), "/static/editables.css") != editing {
+					t.Fatalf("unexpected stylesheet in edit mode %t: %s", editing, b.String())
+				}
+			}
+		}
+		if i == 1 {
 			var b bytes.Buffer
 			if err := tmpl.Execute(&b, nil); err != nil {
 				t.Fatal(err)

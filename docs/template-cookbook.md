@@ -3,6 +3,56 @@
 Work in the project checkout. A controller selects the data, the template
 presents it and Studio editors fill in the editables and publish the page.
 
+## Load CSS only while editing
+
+Use `.Doc.Editmode` in the head of `templates/site/layout.html` to load
+extra styles inside the Studio page editor. Place the conditional link
+after your normal styles so the editor rules can override them.
+
+```html
+{{ .Doc.LayoutStyles "main" }}
+{{ if .Doc.Editmode }}
+  <link rel="stylesheet" href="/static/editables.css">
+{{ end }}
+```
+
+Put `editables.css` in the static directory served by the application.
+In the default Compose setup that is `/data/static/editables.css`.
+For a local development installation you can copy it from your project
+with `docker compose cp frontend/editables.css tonkago:/data/static/editables.css`.
+Include this file in your asset deployment. The link is absent on public
+pages, but the static URL itself remains public. Keep secrets out of CSS.
+
+For example, make a header image editable fill its container when the
+image inside it is absolutely positioned. The cover needs a defined
+height, minimum height or aspect ratio.
+
+```css
+.cover {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.cover > [data-tonkago-editable="cover"] {
+  outline: 2px dashed #986118;
+  outline-offset: -2px;
+}
+```
+
+Replace `cover` with your own class and editable name. These rules
+affect the page inside the editor. They do not style the Studio sidebar
+or the administration menus.
+
+For Vite, add `default/editables.js` as a second build input and import
+`./editables.scss` there. Replace only the conditional link above with
+`{{ .Doc.LayoutStyles "editables" "no-brick-css" }}`. This avoids repeating
+brick styles. If the theme also has `site/assets/theme.css`, the helper
+includes that stylesheet again. For one small change you can instead use
+`<body class="{{ if .Doc.Editmode }}editmode{{ end }}">` with scoped
+rules in your regular stylesheet.
+
+Check the network panel in the editor and in a public tab. Only the
+editor should request the dedicated CSS file.
+
 ## Lists, loops and conditions
 
 Start in `templates/site/documents/catalog.html`. Build a list with `slice`

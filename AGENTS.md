@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Template styling** Added an editor-only CSS example and a test for Studio and public markup. The private demo uses Alpine Journal colors for Dispatch, including the Outlook button fallback. No delivery to real recipients.
 - **Named SMTP transports** Added site preferences, role keys and trusted mail routing. Newsletter pins profile names to campaigns. Studio shares a profile selector. Legacy single-server settings remain available. Verified the permission and campaign tests, PostgreSQL migrations, Studio build and 255 tests. The private demo uses beta.4. Seven bilingual page pairs, 15 public pages, 12 image URLs, an authenticated preview and four bundle views passed. Chrome checked narrow and desktop layouts. The mail example is inactive and no external email was sent.
 - **Documentation search and mail design** Added a two-site sender example and a clearly marked transport proposal. Runtime SMTP remains installation-wide. The documentation site owns search and builds its index from the public manual.
 - **Project guides** Added a full Inky source example, a minimal Go bundle and brick installation steps. Skeleton documents Vite, Sass and theme entries. The current SMTP transport is global. Tests cover sender precedence and site lookup errors. No external email delivery. Next decision is whether to add per-site SMTP profiles.
