@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Output channels (step 6b of the PIM and DAM plan)
+
+Core beta.19, PIM beta.4 with its first migration (940001), AI beta.5, Shop
+beta.8, Skeleton and Demo beta.17. Published variants store only their own
+values, so the core got a switch that adds the inherited ones. The same gap
+made the shop stock list show variants as always available. The AI object
+translation replaced source texts and started from the published state; it
+now fills only empty languages of the saved draft.
+
 ### 2026-12-22 — Website platform copy
 
 Removed the expandable roadmap from the English and German landing pages. Verified the platform example, links, language navigation and redirect locally. The three descriptions remain editable. No content migration.

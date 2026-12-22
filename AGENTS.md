@@ -78,8 +78,15 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   (`docs/documents.md`, `THREAT-MODEL.md` I45).
 - **Core v0.2.0-beta.18:** `bundle.ObjectStateHost` liefert Bundles den gespeicherten
   Stand mit geerbten Werten. Der Probelauf prüft auch veröffentlichte Eltern.
-- **PIM v0.2.0-beta.3** (neues öffentliches Repo TonkaGoPIM): Import aus CSV,
-  Excel und JSON mit Zuordnung und Vorschau, im Menü unter Struktur. Variantenmatrix (`variants.go`), löscht nie Varianten. Excel
+- **Core v0.2.0-beta.19:** `ObjectQuery.Inherited` liefert Bundles die veröffentlichten
+  Werte samt geerbten. Ohne den Schalter enthält eine Variante nur ihre eigenen Werte.
+- **AI v0.2.0-beta.5:** Objekte übersetzen füllt nur leere Sprachen und geht vom
+  gespeicherten Entwurf aus (`object_state.go`). **Shop v0.2.0-beta.8:** Bestandsliste
+  mit geerbtem Bestand, Abfragen je Klasse.
+- **PIM v0.2.0-beta.4** (neues öffentliches Repo TonkaGoPIM): Import aus CSV,
+  Excel und JSON mit Zuordnung und Vorschau, im Menü unter Struktur. Variantenmatrix (`variants.go`), löscht nie Varianten.
+  Ausgabekanäle (`channels.go`, Tabelle `pim_channels`, Migrationen ab 940001) mit
+  Vollständigkeit und Export als CSV oder JSON, ohne öffentliche Adresse. Excel
   liest `excelize`, vom Benutzer freigegeben, nur in diesem Bundle.
 - **Shop v0.2.0-beta.5** (Repo ist öffentlich): Kundenkonto per Mail-Link,
   Gutscheine, Retouren, Bewertungen, Rechnung als PDF mit QR-Zahlteil.
@@ -87,7 +94,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.16:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.17:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
@@ -96,8 +103,8 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Schritte, jeder einzeln getestet und veröffentlicht. Erledigt: 1 Filter
   und Massenbearbeitung, 2 Feldregeln und Vollständigkeit je Sprache,
   3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM),
-  5 befristete Links. Offen:
-  6b Ausgabekanäle (6a Variantenmatrix ist erledigt), 7 Übersetzungsstatus und visueller
+  5 befristete Links, 6 Variantenmatrix und Ausgabekanäle. Offen:
+  7 Übersetzungsstatus und visueller
   Versionsvergleich, 8 KI-Verschlagwortung. Nicht bauen: eigene
   Suchmaschine, XML-Import, eigenes DAM-Bundle, Rechte je Feld.
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
