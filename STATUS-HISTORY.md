@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Grid filters and bulk edits (step 1 of the PIM and DAM plan)
+
+Core beta.12, Studio 85270f5, Demo beta.9 and Skeleton beta.10. Migration
+0086 adds `user_grid_filters`. The full Core suite with PostgreSQL, the
+Studio tests and browser checks on a disposable demo copy passed: filter,
+save, reload, bulk field, unpublish, missing alternative text. The export
+calls the listing directly and therefore checks conditions itself. The
+local Demo was migrated after a backup, element counts are unchanged.
+
 ### 2026-12-22 — Interactive platform example
 
 Website release 25a88e7 shows how product data and images feed a page.

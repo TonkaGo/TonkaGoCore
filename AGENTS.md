@@ -26,7 +26,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Repos:** Core, Studio, Bricks, die Bundles (AI, Newsletter, SEO, Shop),
   Skeleton, Docs und die private Demo sind eigenständig. `TonkaGoDev` pinnt
   sie gemeinsam. Der Release-Ablauf steht in `docs/git.md`.
-- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0086.
+- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0087.
 - **v0.2.0-beta.5, Sicherheitsrunde:** Rollen werden in einer Transaktion
   gespeichert (`store.Roles.Save`). Konto- und Rollenänderungen erzeugen
   `security.*`-Ereignisse (`docs/events.md`). `THREAT-MODEL.md` enthält die
@@ -57,19 +57,30 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Core v0.2.0-beta.11:** Standard-Farbstil in den Systemeinstellungen oder
   über `TONKAGO_STUDIO_STYLE`. Hooks nennen bei jedem Speichern eines Objekts
   die geänderten Felder. Ausnahme: vererbte Objekte (Varianten).
+- **Core v0.2.0-beta.12:** Filter in Objekt- und Assetliste, je Benutzer
+  speicherbar (Migration 0086), und Bearbeiten mehrerer Einträge über
+  `/objects/bulk` und `/assets/bulk`. Bedingungen prüft
+  `service/grid_conditions.go` für Liste und Export, Passwortfelder sind
+  ausgeschlossen (`docs/data-objects.md`).
 - **Shop v0.2.0-beta.5** (Repo ist öffentlich): Kundenkonto per Mail-Link,
   Gutscheine, Retouren, Bewertungen, Rechnung als PDF mit QR-Zahlteil.
   Für Karte und TWINT gibt es nur die Schnittstelle (`docs/payment.md` im
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.8:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.9:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
-- **PIM/DAM/CMS-Ausbau:** Bestand geprüft, Plan liegt beim Benutzer. Erst nach
-  seiner Freigabe umsetzen.
+- **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen
+  Schritte, jeder einzeln getestet und veröffentlicht. Erledigt: 1 Filter
+  und Massenbearbeitung. Offen: 2 Feldregeln und Vollständigkeit je Sprache,
+  3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM,
+  Excel-Bibliothek vorher freigeben lassen), 5 befristete Links,
+  6 Variantenmatrix und Ausgabekanäle, 7 Übersetzungsstatus und visueller
+  Versionsvergleich, 8 KI-Verschlagwortung. Nicht bauen: eigene
+  Suchmaschine, XML-Import, eigenes DAM-Bundle, Rechte je Feld.
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
   Dokumentations-Screenshots nach Freigabe der englischen Demo.
 
