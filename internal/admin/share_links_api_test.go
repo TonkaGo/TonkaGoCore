@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/admin"
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -17,6 +18,9 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 	"github.com/TonkaGo/TonkaGoCore/site"
 )
+
+// in is the end of a link some days ahead.
+func in(days int) time.Time { return time.Now().AddDate(0, 0, days) }
 
 func TestShareLinks(t *testing.T) {
 	handler, auth, db, state := testState(t)
@@ -89,23 +93,25 @@ func TestShareLinks(t *testing.T) {
 	links := fmt.Sprintf("/assets/%d/share-links", file)
 
 	for name, body := range map[string]map[string]any{
-		"no days": {"days": 0}, "too long": {"days": 91}, "short password": {"days": 1, "password": "1234567"},
-		"label": {"days": 1, "label": strings.Repeat("x", 121)},
+		"no end": {}, "past": {"expires_at": time.Now().Add(-time.Minute)}, "too long": {"expires_at": in(92)}, "no date": {"expires_at": "tomorrow"}, "short password": {"expires_at": in(1), "password": "1234567"},
+		"label": {"expires_at": in(1), "label": strings.Repeat("x", 121)},
 	} {
 		if code, _ := apiRequest(t, handler, cookies, http.MethodPost, api+links, token, body); code != http.StatusBadRequest {
 			t.Errorf("%s = %d", name, code)
 		}
 	}
-	call(http.MethodPost, fmt.Sprintf("/assets/%d/share-links", folder), map[string]any{"days": 1}, http.StatusBadRequest)
-	call(http.MethodPost, "/assets/99999/share-links", map[string]any{"days": 1}, http.StatusNotFound)
-	if code, _ := apiRequest(t, handler, cookies, http.MethodPost, api+links, "", map[string]any{"days": 1}); code != http.StatusForbidden {
+	call(http.MethodPost, fmt.Sprintf("/assets/%d/share-links", folder), map[string]any{"expires_at": in(1)}, http.StatusBadRequest)
+	call(http.MethodPost, "/assets/99999/share-links", map[string]any{"expires_at": in(1)}, http.StatusNotFound)
+	if code, _ := apiRequest(t, handler, cookies, http.MethodPost, api+links, "", map[string]any{"expires_at": in(1)}); code != http.StatusForbidden {
 		t.Fatalf("without CSRF token = %d", code)
 	}
 	if code, _ := apiRequest(t, handler, "", http.MethodGet, api+links, "", nil); code != http.StatusUnauthorized {
 		t.Fatalf("without session = %d", code)
 	}
 
-	open := call(http.MethodPost, links, map[string]any{"days": 7, "label": "Agency"}, http.StatusCreated)
+	last := call(http.MethodPost, links, map[string]any{"expires_at": in(90)}, http.StatusCreated)
+	call(http.MethodDelete, fmt.Sprintf("/share-links/%v", last["id"]), nil, http.StatusNoContent)
+	open := call(http.MethodPost, links, map[string]any{"expires_at": in(7), "label": "Agency"}, http.StatusCreated)
 	address := open["path"].(string)
 	if open["created_by"] != "admin" {
 		t.Fatalf("creator = %v", open["created_by"])
@@ -143,7 +149,7 @@ func TestShareLinks(t *testing.T) {
 	}
 
 	// Password: form first, a cookie for this link afterwards.
-	locked := call(http.MethodPost, links, map[string]any{"days": 1, "password": "open sesame"}, http.StatusCreated)
+	locked := call(http.MethodPost, links, map[string]any{"expires_at": in(1), "password": "open sesame"}, http.StatusCreated)
 	lockedAddress := locked["path"].(string)
 	if page := visit(http.MethodGet, lockedAddress, nil, nil); page.Code != http.StatusOK || strings.Contains(page.Body.String(), "content of") || !strings.Contains(page.Body.String(), `type="password"`) {
 		t.Fatalf("locked = %d %s", page.Code, page.Body)
@@ -179,7 +185,7 @@ func TestShareLinks(t *testing.T) {
 	// A draft page: its files get addresses of the link, not of the admin API.
 	document := call(http.MethodPost, "/documents", map[string]any{"site_id": 1, "parent_id": 1, "key": "draft", "type": "document", "language": "de"}, http.StatusCreated)
 	pageLinks := fmt.Sprintf("/documents/%v/share-links", document["id"])
-	page := call(http.MethodPost, pageLinks, map[string]any{"days": 1}, http.StatusCreated)
+	page := call(http.MethodPost, pageLinks, map[string]any{"expires_at": in(1)}, http.StatusCreated)
 	shown := visit(http.MethodGet, page["path"].(string), nil, nil)
 	target := regexp.MustCompile(`href="([^"]+)"`).FindStringSubmatch(shown.Body.String())
 	if shown.Code != http.StatusOK || !strings.Contains(shown.Body.String(), "page "+document["path"].(string)+" true") || target == nil || !strings.HasPrefix(target[1], page["path"].(string)+"/file/") {
@@ -191,7 +197,7 @@ func TestShareLinks(t *testing.T) {
 
 	// Sharing needs the publish right, and the link ends with the account.
 	viewer := core.UserAccess{UserID: owner.ID}
-	if _, _, err := state.ShareLinks.Create(db.Ctx, viewer, owner.ID, service.NewShareLink{Kind: core.ElementAsset, ID: file, Days: 1}); err == nil {
+	if _, _, err := state.ShareLinks.Create(db.Ctx, viewer, owner.ID, service.NewShareLink{Kind: core.ElementAsset, ID: file, ExpiresAt: in(1)}); err == nil {
 		t.Fatal("a link was created without the publish right")
 	}
 	if _, err := db.Pool.Exec(db.Ctx, `UPDATE users SET active = false WHERE id = $1`, owner.ID); err != nil {

@@ -1,5 +1,10 @@
 # Changes
 
+## v0.2.0-beta.17
+
+- A time-limited link ends on a day chosen in the calendar, at most 90 days ahead. The API takes `expires_at` (RFC 3339) instead of `days`.
+- The date picker of the Studio shows months and weekdays in the language of the user.
+
 ## v0.2.0-beta.16
 
 Run the migrations: `0088_share_links` adds one table.

@@ -68,8 +68,8 @@ every 30 seconds.
 **More > Time-limited link** creates an address that shows a page or an email
 without an account, for example for an agency or a customer.
 
-- A link is valid for 1, 7, 30 or 90 days. A label and a password of at least 8
-  characters are optional.
+- **Valid until** is the last day of the link, at most 90 days ahead. A label and a
+  password of at least 8 characters are optional.
 - The address is shown once, right after creating it. TonkaGo stores only a hash.
 - Visitors see the saved draft at the moment they open the link. Changes that are
   not saved yet stay hidden. Links inside the page lead to the public website.

@@ -62,9 +62,9 @@ func apiCreateShareLink(state *service.AppState, kind core.ElementType) http.Han
 			return
 		}
 		var request struct {
-			Label    string `json:"label"`
-			Password string `json:"password"`
-			Days     int    `json:"days"`
+			Label     string    `json:"label"`
+			Password  string    `json:"password"`
+			ExpiresAt time.Time `json:"expires_at"`
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 		if err := decodeJSON(r, &request); err != nil {
@@ -72,7 +72,7 @@ func apiCreateShareLink(state *service.AppState, kind core.ElementType) http.Han
 			return
 		}
 		link, token, err := state.ShareLinks.Create(r.Context(), access, userID, service.NewShareLink{
-			Kind: kind, ID: id, Label: request.Label, Password: request.Password, Days: request.Days,
+			Kind: kind, ID: id, Label: request.Label, Password: request.Password, ExpiresAt: request.ExpiresAt,
 		})
 		if err != nil {
 			respondError(w, r, err)

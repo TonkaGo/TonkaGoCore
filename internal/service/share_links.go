@@ -70,7 +70,8 @@ type NewShareLink struct {
 	ID       int64
 	Label    string
 	Password string
-	Days     int
+	// ExpiresAt is chosen by the user, at most ShareLinkMaxDays ahead.
+	ExpiresAt time.Time
 }
 
 // authorize requires the publish right: a link makes content available
@@ -116,10 +117,12 @@ func (s *ShareLinkService) List(ctx context.Context, access core.UserAccess, kin
 
 // Create stores a link and returns its token, which is not kept.
 func (s *ShareLinkService) Create(ctx context.Context, access core.UserAccess, userID int64, input NewShareLink) (core.ShareLink, string, error) {
-	label := strings.TrimSpace(input.Label)
+	label, now := strings.TrimSpace(input.Label), time.Now()
+	// The last day counts completely in every time zone, also when the clock changes.
+	latest := now.Add((ShareLinkMaxDays+1)*24*time.Hour + time.Hour)
 	switch {
-	case input.Days < 1 || input.Days > ShareLinkMaxDays:
-		return core.ShareLink{}, "", fmt.Errorf("%w: A link is valid for 1 to 90 days", core.ErrInvalid)
+	case !input.ExpiresAt.After(now) || input.ExpiresAt.After(latest):
+		return core.ShareLink{}, "", fmt.Errorf("%w: The link must end in the future and within 90 days", core.ErrInvalid)
 	case utf8.RuneCountInString(label) > shareLinkMaxLabel || !utf8.ValidString(label):
 		return core.ShareLink{}, "", fmt.Errorf("%w: The label is too long", core.ErrInvalid)
 	case input.Password != "" && (utf8.RuneCountInString(input.Password) < shareLinkMinPassword || len(input.Password) > shareLinkMaxPassword):
@@ -149,7 +152,7 @@ func (s *ShareLinkService) Create(ctx context.Context, access core.UserAccess, u
 	token := base64.RawURLEncoding.EncodeToString(random)
 	link, err := s.Store.Create(ctx, core.ShareLink{
 		TokenHash: shareTokenHash(token), DocumentID: documentID, AssetID: assetID, Label: label, PasswordHash: passwordHash,
-		CreatedBy: userID, ExpiresAt: time.Now().Add(time.Duration(input.Days) * 24 * time.Hour),
+		CreatedBy: userID, ExpiresAt: input.ExpiresAt,
 	})
 	return link, token, err
 }
