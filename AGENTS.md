@@ -54,16 +54,22 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   (`service/avatar.go`, Migration 0084), Zuschnitt im Studio über
   `ui/ImageCropDialog` (für alle Bilduploads nutzbar). Formular-Controller
   dürfen gelesene Objekte mit Zahlen zurückschreiben.
-- **Shop v0.2.0-beta.4** (Repo ist öffentlich): Seiten, Mails, Controller,
-  Bricks und eigene Navigation liegen im Bundle. **Shop > Setup** legt
-  Klassen, Ordner und Seiten an. **Entscheidung:** Objekte, Klassen und
-  Bricks löscht nur der Betreiber selbst, nie das Bundle. Bestand wird
-  durchgesetzt, Steuern je Land, Rechnung und Statusmails sind dabei.
-- **Demo v0.2.0-beta.7:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Core v0.2.0-beta.11:** Standard-Farbstil in den Systemeinstellungen oder
+  über `TONKAGO_STUDIO_STYLE`. Hooks nennen bei jedem Speichern eines Objekts
+  die geänderten Felder. Ausnahme: vererbte Objekte (Varianten).
+- **Shop v0.2.0-beta.5** (Repo ist öffentlich): Kundenkonto per Mail-Link,
+  Gutscheine, Retouren, Bewertungen, Rechnung als PDF mit QR-Zahlteil.
+  Für Karte und TWINT gibt es nur die Schnittstelle (`docs/payment.md` im
+  Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
+  Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
+  Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
+- **Demo v0.2.0-beta.8:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
-- **Shop, noch nicht enthalten:** Online-Zahlung (Karte, TWINT), Kundenkonto,
-  Bewertungen, Merkliste, Retourenportal, Gutscheine, QR-Rechnung.
+- **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
+  Gutschriften, Retourenetiketten, QR-IBAN.
+- **PIM/DAM/CMS-Ausbau:** Bestand geprüft, Plan liegt beim Benutzer. Erst nach
+  seiner Freigabe umsetzen.
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
   Dokumentations-Screenshots nach Freigabe der englischen Demo.
 

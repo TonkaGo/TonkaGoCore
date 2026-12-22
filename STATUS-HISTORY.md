@@ -5,6 +5,18 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Shop beta.5 with accounts, vouchers, returns and invoices
+
+Core v0.2.0-beta.11, Shop v0.2.0-beta.5, Demo v0.2.0-beta.8 and Skeleton
+v0.2.0-beta.9. Tested on a throwaway copy of the demo with a test-only
+payment gateway: sign-in by mail, voucher sale and use, paid, failed and
+mismatching payments, shipping, return, review, cancellation, refund, PDF
+invoice, German and English pages, 390 px width, and the upgrade of a beta.4
+shop. The QR code was read by an independent decoder. No real payment service
+was used. The browser test found two defects that unit tests had missed: two
+simultaneous orders could collide on their key, and hooks did not learn about
+changes saved by a bundle.
+
 ### 2026-12-22 — Shop beta.4 and demo menu
 
 Shop v0.2.0-beta.4 ships its pages, mails, controllers and setup. The setup
