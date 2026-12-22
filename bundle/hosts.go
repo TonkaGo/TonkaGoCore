@@ -112,6 +112,16 @@ type ClassField struct {
 	Type      string
 	Localized bool
 	Required  bool
+	// Locked fields cannot be changed by an import or in the studio.
+	Locked bool
+	// Options are the choices of a select field, in their order.
+	Options []ClassOption
+}
+
+// ClassOption is one choice of a select field.
+type ClassOption struct {
+	Value string
+	Label string
 }
 
 // ClassDetail is an object class with its fields.
@@ -120,6 +130,9 @@ type ClassDetail struct {
 	Key    string
 	Name   string
 	Fields []ClassField
+	// AllowInheritance tells that an object created below an object of the
+	// same class inherits its values.
+	AllowInheritance bool
 }
 
 // ObjectQuery selects objects for EachObject; empty fields do not
@@ -179,6 +192,30 @@ type ObjectImportHost interface {
 	// nothing is written and no hook runs. Locked fields cannot be changed
 	// and SystemAccess is refused: an import acts for a person.
 	ImportObject(ctx context.Context, access Access, row ObjectImport, dryRun bool) (ObjectImportResult, error)
+}
+
+// ObjectState is the saved state of an object, which can be newer than the
+// published one. Data holds the values with the inherited ones, Own only
+// what the object stores itself. Numbers are json.Number, password fields
+// are removed.
+type ObjectState struct {
+	Object
+	// Inherits tells that missing values come from the parent object.
+	Inherits bool
+	// Locked objects are write-protected.
+	Locked bool
+	Own    map[string]any
+}
+
+// ObjectStateHost is an optional host extension for editors that work
+// with drafts and with objects that inherit values (variants).
+type ObjectStateHost interface {
+	// ObjectState returns nil when the object is missing, is a folder or
+	// the access may not view it.
+	ObjectState(ctx context.Context, access Access, id int64) (*ObjectState, error)
+	// ChildStates returns the direct children of an object that the
+	// access may list and view, in tree order without folders.
+	ChildStates(ctx context.Context, access Access, id int64) ([]ObjectState, error)
 }
 
 // RateLimitHost is an optional host extension that protects public

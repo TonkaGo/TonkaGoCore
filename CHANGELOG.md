@@ -1,5 +1,10 @@
 # Changes
 
+## v0.2.0-beta.18
+
+- Bundles can read drafts and inherited values with `bundle.ObjectStateHost`. `bundle.ClassDetail` tells whether a class allows inheritance, `bundle.ClassField` has the choices of select fields and marks locked fields. See [bundles](docs/bundles.md#drafts-and-variants-bundleobjectstatehost).
+- The dry run of an import notices that an object which inherits values cannot be published before its parent.
+
 ## v0.2.0-beta.17
 
 - A time-limited link ends on a day chosen in the calendar, at most 90 days ahead. The API takes `expires_at` (RFC 3339) instead of `days`.

@@ -182,7 +182,14 @@ func (s *ObjectService) checkImportData(ctx context.Context, access core.UserAcc
 		command := core.ObjectVersionCommand{UserID: userID, ObjectID: objectID, Kind: kind, BaseVersion: -1}
 		var err error
 		if inherited != nil {
-			_, err = s.prepareInheritedCommand(ctx, access, definition, inherited.parentData, maps.Clone(data), command)
+			parentData := inherited.parentData
+			if kind == versioning.KindPublish {
+				// Publishing works with the published values of the parents.
+				if parentData, err = publishedInheritance(ctx, inherited.chain[1:], definition); err != nil {
+					return err
+				}
+			}
+			_, err = s.prepareInheritedCommand(ctx, access, definition, parentData, maps.Clone(data), command)
 		} else {
 			_, err = s.prepareCommand(ctx, access, definition, maps.Clone(data), command)
 		}
@@ -226,7 +233,9 @@ func (s *ObjectService) importCreate(ctx context.Context, access core.UserAccess
 		if err != nil {
 			return result, err
 		}
-		inherited = &InheritedWorkingState{parentData: working.EffectiveData}
+		// The chain starts with the new object, which has no snapshot yet.
+		chain := append([]core.ObjectInheritanceSnapshot{{Object: *object}}, working.chain...)
+		inherited = &InheritedWorkingState{parentData: working.EffectiveData, chain: chain}
 	}
 	if err := s.checkImportCreate(ctx, access, userID, object, creation.definition, values, inherited, row.Publish); err != nil || dryRun {
 		return result, err

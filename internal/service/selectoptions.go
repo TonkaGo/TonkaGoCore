@@ -156,25 +156,33 @@ func (s *SelectOptionService) Get(ctx context.Context, access core.UserAccess, k
 	return s.store.Get(ctx, key)
 }
 
-// ValuesFor returns the values of one list for validation; a
-// missing list yields an empty slice (validation then rejects
-// every submitted value, fail-closed like unknown collections).
-func (s *SelectOptionService) ValuesFor(ctx context.Context, key string) []string {
+// EntriesFor returns the values of one list with their labels, nil for a
+// missing list.
+func (s *SelectOptionService) EntriesFor(ctx context.Context, key string) []OptionEntry {
 	list, err := s.store.Get(ctx, key)
 	if err != nil || list == nil {
 		return nil
 	}
-	if list.SourceClassKey != "" {
-		resolved := s.resolvedForList(ctx, list, nil)
-		values := make([]string, 0, len(resolved))
-		for _, entry := range resolved {
-			values = append(values, entry.Value)
-		}
-		return values
-	}
 	entries := []OptionEntry{}
+	if list.SourceClassKey != "" {
+		for _, option := range s.resolvedForList(ctx, list, nil) {
+			entries = append(entries, OptionEntry(option))
+		}
+		return entries
+	}
 	if len(list.Options) > 0 {
 		_ = json.Unmarshal(list.Options, &entries)
+	}
+	return entries
+}
+
+// ValuesFor returns the values of one list for validation; a
+// missing list yields an empty slice (validation then rejects
+// every submitted value, fail-closed like unknown collections).
+func (s *SelectOptionService) ValuesFor(ctx context.Context, key string) []string {
+	entries := s.EntriesFor(ctx, key)
+	if entries == nil {
+		return nil
 	}
 	values := make([]string, 0, len(entries))
 	for _, entry := range entries {

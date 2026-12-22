@@ -265,6 +265,24 @@ For external image processing, e.g. AI image processing via `Integration.ImageTo
 - `Problems` names the error codes per field when a row is refused.
 - The rights of the user apply. System access is excluded, and locked fields cannot be changed.
 
+A row below an object of the same class inherits its values when the class allows it
+(`bundle.ClassDetail.AllowInheritance`). Give only the values that differ.
+
+### Drafts and variants (`bundle.ObjectStateHost`)
+
+`GetObject` and `EachObject` return the published data. Editors need the saved state,
+which can be newer:
+
+- `ObjectState(ctx, access, id)` returns one object, or nil when it is missing or hidden.
+- `ChildStates(ctx, access, id)` returns the direct children of an object, for example its variants.
+
+`Data` holds all values with the inherited ones, `Own` only what the object stores
+itself, and `Inherits` tells whether it has a parent that passes on values. The view
+right is needed for the object and for every object it inherits from.
+
+`ClassDetail` lists the choices of a select field in `Options` and marks fields that
+an import cannot change as `Locked`.
+
 ### Shipping templates (`bundle.TemplateProvider`)
 
 `Templates() fs.FS` returns page and email templates named like project

@@ -2,6 +2,7 @@ package bundlehost
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/fields"
 	"github.com/TonkaGo/TonkaGoCore/internal/mail"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 	"github.com/TonkaGo/TonkaGoCore/internal/store"
@@ -129,13 +131,32 @@ func (h *Host) ClassDetail(ctx context.Context, access bundle.Access, id int64) 
 	if err != nil {
 		return nil, err
 	}
-	detail := &bundle.ClassDetail{ID: class.ID, Key: class.Key, Name: class.Name}
+	detail := &bundle.ClassDetail{ID: class.ID, Key: class.Key, Name: class.Name, AllowInheritance: definition.AllowInheritance}
 	for _, field := range definition.Fields {
 		detail.Fields = append(detail.Fields, bundle.ClassField{
 			Name: field.Name, Title: field.Title, Type: string(field.FieldType), Localized: field.Localized, Required: field.Required,
+			Locked: field.StudioLocked(), Options: h.fieldOptions(ctx, field),
 		})
 	}
 	return detail, nil
+}
+
+// fieldOptions lists the choices of a select field with their labels.
+func (h *Host) fieldOptions(ctx context.Context, field fields.FieldDefinition) []bundle.ClassOption {
+	var options []bundle.ClassOption
+	if field.OptionsProvider == "" {
+		for _, value := range field.Options {
+			options = append(options, bundle.ClassOption{Value: value, Label: value})
+		}
+		return options
+	}
+	if h.options == nil {
+		return nil
+	}
+	for _, entry := range h.options.EntriesFor(ctx, field.OptionsProvider) {
+		options = append(options, bundle.ClassOption{Value: entry.Value, Label: cmp.Or(entry.Label, entry.Value)})
+	}
+	return options
 }
 
 // classAllowed applies the class whitelist of a role (key or name).

@@ -196,6 +196,26 @@ func (s *ObjectService) publishInheritedObject(ctx context.Context, access core.
 	return s.publishInheritedObjectActor(ctx, access, userID, objectID, baseVersion, false)
 }
 
+// publishedInheritance resolves the published values that the first object
+// of the chain passes on to its children.
+func publishedInheritance(ctx context.Context, chain []core.ObjectInheritanceSnapshot, definition fields.ClassDefinition) (map[string]any, error) {
+	nodes := make(map[int64]*core.Object, len(chain))
+	for i := range chain {
+		nodes[chain[i].Object.ID] = &chain[i].Object
+	}
+	load := func(_ context.Context, id int64) (*core.Object, error) {
+		if node := nodes[id]; node != nil {
+			return node, nil
+		}
+		return nil, core.ErrNotFound
+	}
+	values, err := resolveObjectInheritance(ctx, &chain[0].Object, definition, true, load, nil)
+	if errors.Is(err, core.ErrNotFound) {
+		return nil, fmt.Errorf("%w: Inheritance parents are not published", core.ErrConflict)
+	}
+	return values, err
+}
+
 func (s *ObjectService) publishInheritedObjectActor(ctx context.Context, access core.UserAccess, userID, objectID int64, baseVersion int, systemActor bool) (core.ObjectVersionResult, error) {
 	working, err := s.InheritedWorkingState(ctx, access, objectID)
 	if err != nil {
@@ -211,23 +231,8 @@ func (s *ObjectService) publishInheritedObjectActor(ctx context.Context, access 
 	if !object.InheritParent || !working.Definition.AllowInheritance || len(working.chain) < 2 {
 		return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not enabled", core.ErrConflict)
 	}
-	nodes := make(map[int64]*core.Object, len(working.chain))
-	for i := range working.chain {
-		node := &working.chain[i].Object
-		nodes[node.ID] = node
-	}
-	load := func(_ context.Context, id int64) (*core.Object, error) {
-		node := nodes[id]
-		if node == nil {
-			return nil, core.ErrNotFound
-		}
-		return node, nil
-	}
-	parent, err := resolveObjectInheritance(ctx, &working.chain[1].Object, working.Definition, true, load, nil)
+	parent, err := publishedInheritance(ctx, working.chain[1:], working.Definition)
 	if err != nil {
-		if errors.Is(err, core.ErrNotFound) {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Inheritance parents are not published", core.ErrConflict)
-		}
 		return core.ObjectVersionResult{}, err
 	}
 	published := true
