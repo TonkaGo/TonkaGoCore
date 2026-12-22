@@ -5,6 +5,10 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Object footer
+
+Separated language picker spacing from the multi-select popover. Studio cad47ee shows saved completeness beside the picker. Tested 281 Studio cases and checked complete and mixed language scores in Chromium.
+
 ### 2026-12-22 — Shared tab scrolling
 
 Studio b4cdb8c shares wheel handling and hidden scrollbars between workspace tabs and section navigation. Tested vertical wheel input in both directions and a simulated touch swipe in the rebuilt demo.

@@ -151,6 +151,8 @@ language that has a value.
 
 ### Completeness
 
+Open the status icon beside the language picker in the object footer. A green check means all scored languages are complete. A warning indicates missing or invalid fields. The panel shows saved values. Save changes to update the score. Press Escape or click outside to close. Objects without a language picker show the icon beside the path. Objects without a score omit it.
+
 The object editor shows for each active language how many of the counted fields have
 a valid value, and lists the fields that are empty or break a rule. The object list
 has a **Completeness** column for the chosen language. Fields without languages count
