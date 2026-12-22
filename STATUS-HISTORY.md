@@ -5,6 +5,10 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Bundle section navigation
+
+Shop beta.7 uses the shared horizontal navigation. Studio reveals the active section when loading bundle pages. Demo 37a77cb retains Core beta.16. Checked the setup summary at three widths and simulated a touch swipe at 390 px. All 279 Studio tests passed.
+
 ### 2026-12-22 — Time-limited links (step 5 of the PIM and DAM plan)
 
 Core beta.16 with migration 0088, Studio 69d77e0, Skeleton beta.14 and Demo
