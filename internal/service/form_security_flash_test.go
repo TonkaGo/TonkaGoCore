@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 const testSecret = "0123456789012345678901234567890123456789012345678901234567890123456"

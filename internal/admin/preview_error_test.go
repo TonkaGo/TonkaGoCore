@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
 )
 
 func TestWritePreviewErrorTemplateMissing(t *testing.T) {

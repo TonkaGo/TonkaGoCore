@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/staticroute"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/staticroute"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 var staticRouteName = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,63}$`)

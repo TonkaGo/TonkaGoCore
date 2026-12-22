@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestLocalizeBricksPreservesRegistryAndOptionValues(t *testing.T) {

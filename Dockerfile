@@ -2,11 +2,10 @@
 
 FROM oven/bun:1 AS studio-build
 WORKDIR /app/studio
-COPY studio/package.json studio/bun.lock ./
+ADD https://github.com/TonkaGo/TonkaGoStudio.git#9a4f38a6a0c26b3f83faa6ab43386dec3ffc890e ./
 COPY openapi /app/openapi
 COPY translations /app/translations
 RUN bun install --frozen-lockfile
-COPY studio/ ./
 RUN bun run codegen && bun run build
 
 FROM golang:1.27.5-bookworm AS builder
@@ -16,6 +15,7 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY *.go ./
 COPY bundle/ ./bundle/
 COPY cmd ./cmd
+COPY i18n ./i18n
 COPY site ./site
 COPY internal ./internal
 COPY migrations ./migrations

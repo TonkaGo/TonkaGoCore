@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // Permission guarding system settings and translations (ARCHITECTURE.md

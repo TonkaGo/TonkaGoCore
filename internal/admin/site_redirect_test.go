@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/web"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/web"
 )
 
 func TestUnknownDomainRedirectOptional(t *testing.T) {

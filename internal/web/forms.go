@@ -3,8 +3,8 @@ package web
 import (
 	"errors"
 	"fmt"
-	"github.com/tonkago/tonkago/internal/formview"
-	siteform "github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/internal/formview"
+	siteform "github.com/TonkaGo/TonkaGoCore/site/form"
 	"log/slog"
 	"mime"
 	"mime/multipart"
@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 const formBodyLimit = 64 * 1024

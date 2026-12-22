@@ -1,6 +1,6 @@
 package fields
 
-import "github.com/tonkago/tonkago/internal/core/htmlsan"
+import "github.com/TonkaGo/TonkaGoCore/internal/core/htmlsan"
 
 // FieldWysiwyg is a rich text field; the validator enforces the string
 // type and sanitizes the HTML with the shared allowlist (script,

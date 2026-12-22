@@ -101,7 +101,7 @@ services:
       # Mount a project theme. The default assumes a sibling Skeleton checkout.
       # Existing projects may set TONKAGO_THEMES_HOST_DIR to their own templates.
       - ${TONKAGO_THEMES_HOST_DIR:-../skeleton/templates}:/app/templates
-      - ${TONKAGO_BRICKS_HOST_DIR:-./bricks}:/app/bricks
+      - ${TONKAGO_BRICKS_HOST_DIR:-../TonkaGoBricks}:/app/bricks
       # Workflows (Plätze/Übergänge) sind projektkonfigurierbar.
       - ./config:/app/config:ro
     read_only: true

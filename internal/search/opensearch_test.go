@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/search"
+	"github.com/TonkaGo/TonkaGoCore/internal/search"
 )
 
 // fakeOpenSearch wraps the handler: index creation (PUT /<index>) is

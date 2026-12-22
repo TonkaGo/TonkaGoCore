@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/tonkago/tonkago/internal/eventbus"
-	"github.com/tonkago/tonkago/internal/hooks"
-	"github.com/tonkago/tonkago/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/eventbus"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
+	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
 )
 
 // NewEventHooks preserves the registry veto and attaches bundle attribution

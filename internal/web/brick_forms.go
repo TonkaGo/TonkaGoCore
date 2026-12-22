@@ -3,10 +3,10 @@ package web
 import (
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // brickFlashPrefix marks a flash message that belongs to one brick

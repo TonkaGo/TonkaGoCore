@@ -3,10 +3,10 @@ package service_test
 import (
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
 )
 
 func TestInstallBrickTranslationsKeepsExistingEdits(t *testing.T) {

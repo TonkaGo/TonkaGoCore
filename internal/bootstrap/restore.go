@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"path"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 // Restorers bind recycle bin handlers to the current application services.

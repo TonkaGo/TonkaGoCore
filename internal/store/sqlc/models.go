@@ -149,16 +149,15 @@ type ElementProperty struct {
 }
 
 type ElementSchedule struct {
-	ID          int64
-	ElementKind string
-	ElementID   int64
-	Action      string
-	ScheduledAt pgtype.Timestamptz
-	UserID      *int64
-	ExecutedAt  pgtype.Timestamptz
-	Error       *string
-	CreatedAt   pgtype.Timestamptz
-	// Optional pinned version to publish at execution time; NULL = latest working state.
+	ID            int64
+	ElementKind   string
+	ElementID     int64
+	Action        string
+	ScheduledAt   pgtype.Timestamptz
+	UserID        *int64
+	ExecutedAt    pgtype.Timestamptz
+	Error         *string
+	CreatedAt     pgtype.Timestamptz
 	VersionNumber *int32
 }
 

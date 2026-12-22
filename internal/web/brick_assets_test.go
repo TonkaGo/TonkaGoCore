@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/editables"
-	"github.com/tonkago/tonkago/internal/web"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/web"
 )
 
 func brickAssetFixtures(t *testing.T) (http.Handler, string) {

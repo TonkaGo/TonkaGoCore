@@ -1,7 +1,7 @@
 package admin
 
 import (
-	"github.com/tonkago/tonkago/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
 	"testing"
 )
 

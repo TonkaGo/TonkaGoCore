@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/bundle/outbound"
-	"github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/bundle/outbound"
+	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
 // CaptchaConfig selects the captcha of site forms

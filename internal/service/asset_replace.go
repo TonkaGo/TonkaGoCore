@@ -10,8 +10,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
 )
 
 // ReplaceFile stores the uploaded content as the new current version

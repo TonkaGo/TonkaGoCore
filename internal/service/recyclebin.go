@@ -12,7 +12,7 @@ import (
 	"path"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // RecycleBinStore is the persistence the service needs.

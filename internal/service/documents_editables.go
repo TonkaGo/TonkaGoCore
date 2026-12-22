@@ -8,12 +8,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/htmlsan"
-	"github.com/tonkago/tonkago/internal/core/versioning"
-	"github.com/tonkago/tonkago/internal/events"
-	"github.com/tonkago/tonkago/internal/hooks"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/htmlsan"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 // Publish writes the given editables to the live state and records a

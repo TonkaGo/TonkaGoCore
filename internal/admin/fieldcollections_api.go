@@ -11,8 +11,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 func fieldCollectionMap(collection store.FieldCollection) map[string]any {

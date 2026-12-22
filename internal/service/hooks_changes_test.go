@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestChangedData(t *testing.T) {

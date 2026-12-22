@@ -11,8 +11,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 func mustUpload(t *testing.T, handler http.Handler, cookies, token, filename, contentType string, content []byte, folderID int) int {

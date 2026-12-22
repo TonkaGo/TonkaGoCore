@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 type thumbnailState struct {

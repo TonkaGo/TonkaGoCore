@@ -14,12 +14,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/versioning"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
 // createAutoRedirect records a system redirect for a moved or

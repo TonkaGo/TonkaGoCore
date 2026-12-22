@@ -11,8 +11,8 @@ import (
 	"html/template"
 	"net/url"
 
-	"github.com/tonkago/tonkago/site"
-	"github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/site"
+	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
 // Security derives the per-form protection values.

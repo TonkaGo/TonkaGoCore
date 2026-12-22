@@ -5,12 +5,12 @@ import (
 	"html/template"
 	"net/http"
 
-	"github.com/tonkago/tonkago/bundle"
-	"github.com/tonkago/tonkago/internal/admin"
-	"github.com/tonkago/tonkago/internal/jobs"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/internal/admin"
+	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // BundleNavigationItem describes one Studio navigation entry supplied by a bundle.

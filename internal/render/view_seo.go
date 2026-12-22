@@ -10,7 +10,7 @@ import (
 	"html/template"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // SeoInfo is the search/sharing data of the page being rendered.

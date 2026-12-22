@@ -6,9 +6,9 @@ import (
 	"io"
 	"os"
 
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
 // User runs the account management subcommands.

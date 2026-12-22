@@ -14,12 +14,12 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/tonkago/tonkago/bundle"
-	"github.com/tonkago/tonkago/internal/bundleaccess"
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/editables"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/internal/bundleaccess"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 // Limits of one ApplyProjectFiles call.

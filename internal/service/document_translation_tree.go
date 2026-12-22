@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 func (s *DocumentService) counterpart(ctx context.Context, a core.UserAccess, d core.Document, lang string) (*core.Document, error) {

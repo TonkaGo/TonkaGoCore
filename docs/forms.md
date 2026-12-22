@@ -16,8 +16,8 @@ Full example with almost all options: `controllers/contact.go` + `templates/site
 
 ```go
 import (
-	"github.com/tonkago/tonkago/site"
-	"github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/site"
+	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
 type Contact struct{ site.Controller }
@@ -365,7 +365,7 @@ Error messages, order:
 4. built-in texts (de, en, fr, it, es).
 
 `{n}` stands for the limit (length, number, size). For an application message
-with several values, use the shared `github.com/tonkago/tonkago/i18n` formatter
+with several values, use the shared `github.com/TonkaGo/TonkaGoCore/i18n` formatter
 after the form locale lookup, for example
 `i18n.Format(c.Locale().T("Hello {name}, order {number} is ready."), site.Vars{"name": name, "number": number})`.
 Only pass display values. Keep the source key constant.

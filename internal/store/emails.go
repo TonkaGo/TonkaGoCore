@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
 // EmailLogEntry is one send attempt.

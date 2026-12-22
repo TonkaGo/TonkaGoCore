@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 func TestWysiwygStylesAPIRequiresSession(t *testing.T) {

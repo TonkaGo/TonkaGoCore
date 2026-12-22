@@ -3,8 +3,8 @@ package admin
 import (
 	"net/http"
 
-	"github.com/tonkago/tonkago/internal/core/fields"
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/fields"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 // --- search and field types ---

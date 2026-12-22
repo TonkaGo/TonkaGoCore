@@ -7,7 +7,7 @@ import (
 	"image/gif"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestAnimatedGIFPipelinePreservesFramesAndTiming(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/jackc/pgx/v5"
-	"github.com/tonkago/tonkago/internal/core"
 )
 
 // Studio page selection uses the same repeatable-read snapshot as hydration.

@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
 )
 
 // Job status values.

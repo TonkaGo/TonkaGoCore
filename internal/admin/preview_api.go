@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/tonkago/tonkago/internal/formview"
-	siteform "github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/internal/formview"
+	siteform "github.com/TonkaGo/TonkaGoCore/site/form"
 	"html"
 	"log/slog"
 	"net/http"
@@ -19,11 +19,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/htmlsan"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/htmlsan"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) http.HandlerFunc {

@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // ExportCSV renders one domain as CSV (header: domain,key,<lang>...).

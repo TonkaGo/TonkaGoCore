@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // Errors a host call can wrap; test them with errors.Is to choose the

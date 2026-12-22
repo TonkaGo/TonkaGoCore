@@ -16,9 +16,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/tonkago/tonkago/internal/bundleaccess"
-	"github.com/tonkago/tonkago/internal/jobs"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/bundleaccess"
+	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // StudioStylesheet is the studio design for bundle pages (plugin

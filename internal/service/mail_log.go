@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/mail"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/mail"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 // Mail log details: the log keeps the envelope, the parameters handed to

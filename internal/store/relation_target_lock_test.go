@@ -10,11 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/versioning"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
 func TestRelationTargetLockWithSingleConnectionPool(t *testing.T) {

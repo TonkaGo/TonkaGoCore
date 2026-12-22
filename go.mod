@@ -1,4 +1,4 @@
-module github.com/tonkago/tonkago
+module github.com/TonkaGo/TonkaGoCore
 
 go 1.27.5
 

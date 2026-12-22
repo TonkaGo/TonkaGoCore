@@ -186,7 +186,7 @@ If an unknown news entry should return a real 404, add a controller.
 ```go
 package controllers
 
-import "github.com/tonkago/tonkago/site"
+import "github.com/TonkaGo/TonkaGoCore/site"
 
 type News struct{ site.Controller }
 

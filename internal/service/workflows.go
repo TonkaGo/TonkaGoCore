@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // WorkflowStore is the persistence the service needs.

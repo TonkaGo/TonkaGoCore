@@ -42,9 +42,15 @@ type MigrationStep struct {
 }
 
 // MinRevertVersion is the lowest version `migrate down` may revert to:
-// version 1 creates the base schema, reverting it would drop the
-// whole database.
-const MinRevertVersion = 1
+// version 81 includes the entire Core schema.
+const MinRevertVersion = 81
+
+func (set MigrationSet) minimumVersion() int64 {
+	if set.Bundle {
+		return 1
+	}
+	return MinRevertVersion
+}
 
 type migrationRunner struct {
 	provider *goose.Provider
@@ -177,8 +183,8 @@ func MigrateUp(ctx context.Context, databaseURL string, set MigrationSet, target
 // the target version itself stays applied) or, with target 0, the
 // latest applied one.
 func MigrateDown(ctx context.Context, databaseURL string, set MigrationSet, target int64) ([]MigrationStep, error) {
-	if target != 0 && target < MinRevertVersion {
-		return nil, fmt.Errorf("target version %d is below %d: the base schema cannot be reverted", target, MinRevertVersion)
+	if target != 0 && target < set.minimumVersion() {
+		return nil, fmt.Errorf("target version %d is below %d: the base schema cannot be reverted", target, set.minimumVersion())
 	}
 	runner, err := openRunner(ctx, databaseURL, set)
 	if err != nil {
@@ -190,7 +196,7 @@ func MigrateDown(ctx context.Context, databaseURL string, set MigrationSet, targ
 		if err != nil {
 			return nil, fmt.Errorf("read migration version: %w", err)
 		}
-		if current <= MinRevertVersion {
+		if current <= set.minimumVersion() {
 			return nil, fmt.Errorf("version %d is the base schema and cannot be reverted", current)
 		}
 		result, err := runner.provider.Down(ctx)
@@ -212,7 +218,7 @@ func MigrateDown(ctx context.Context, databaseURL string, set MigrationSet, targ
 // MigrateApplyVersion runs exactly one migration in the given
 // direction, whatever the current state (re-run of a failed one).
 func MigrateApplyVersion(ctx context.Context, databaseURL string, set MigrationSet, version int64, up bool) (MigrationStep, error) {
-	if !up && version < MinRevertVersion+1 {
+	if !up && version < set.minimumVersion()+1 {
 		return MigrationStep{}, fmt.Errorf("version %d is the base schema and cannot be reverted", version)
 	}
 	runner, err := openRunner(ctx, databaseURL, set)

@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
 )
 
 func TestFormRateLimitConcurrentAndExpiry(t *testing.T) {

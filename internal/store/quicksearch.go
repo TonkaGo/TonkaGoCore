@@ -6,7 +6,7 @@ package store
 import (
 	"context"
 
-	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
 // QuickSearchHit is one element match (kind + location).

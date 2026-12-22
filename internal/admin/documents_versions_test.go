@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/admin"
-	"github.com/tonkago/tonkago/internal/core/versioning"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/admin"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 func TestAPIDocumentVersions(t *testing.T) {

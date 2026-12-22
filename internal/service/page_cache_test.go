@@ -3,8 +3,8 @@ package service_test
 import (
 	"testing"
 
-	"github.com/tonkago/tonkago/bundle"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 func TestPageCacheInFlight(t *testing.T) {

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/mail"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/mail"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 type systemMailDocuments struct{ document core.Document }

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func brickTranslationKey(parts ...string) string {

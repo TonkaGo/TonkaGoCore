@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
 type fakeGuard struct{ verdict form.Verdict }

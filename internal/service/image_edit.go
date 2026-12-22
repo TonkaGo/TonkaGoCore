@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
 )
 
 // editOutputFormat keeps the format of an edited image: the encoder

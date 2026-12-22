@@ -11,8 +11,8 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 //go:embed translations/studio-*.csv

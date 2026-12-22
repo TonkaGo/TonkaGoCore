@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/admin"
+	"github.com/TonkaGo/TonkaGoCore/internal/admin"
 )
 
 func TestPluginsEndpointFiltersByPermissions(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func (s *DocumentService) validateBrickAssetField(ctx context.Context, access core.UserAccess, field core.BrickField, raw json.RawMessage) error {

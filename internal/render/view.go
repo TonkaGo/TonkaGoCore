@@ -16,10 +16,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/editables"
-	"github.com/tonkago/tonkago/site"
-	"github.com/tonkago/tonkago/site/pager"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/site"
+	"github.com/TonkaGo/TonkaGoCore/site/pager"
 )
 
 // AssetURL builds the URL for one asset, optionally through a named

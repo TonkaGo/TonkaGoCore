@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
 )
 
 // TestDashboardOverviewRespectsRights: admins see every figure; a user

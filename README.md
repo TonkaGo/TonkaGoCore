@@ -21,16 +21,9 @@ database, the app and the admin user with one command. After that,
 **Just trying it out**, with Docker:
 
 ```bash
-git clone --recurse-submodules https://github.com/TonkaGo/TonkaGoCore.git tonkago
-cd tonkago
-cp .env.example .env.local
-# In .env.local: replace TONKAGO_SESSION_SECRET (openssl rand -hex 48)
-# and set TONKAGO_COOKIE_SECURE=false for plain local HTTP
-bash ./scripts/dev.sh up -d --build   # builds and starts everything
-
-export TONKAGO_USER_PASSWORD='…'      # at least 12 characters, with a special character
-bash ./scripts/dev.sh exec -e TONKAGO_USER_PASSWORD tonkago \
-  /app/tonkago user create admin admin@example.com Administrator --admin
+git clone --branch v0.2.0-beta.1 https://github.com/TonkaGo/skeleton.git my-site
+cd my-site
+bash scripts/quickstart.sh
 ```
 
 Studio: <http://localhost:8080/admin>
@@ -167,7 +160,7 @@ bundle/                 interface for bundles
 openapi/                description of the admin API
 migrations/             database migrations
 deploy/helm/            Kubernetes
-studio/, bricks/        submodules
+Studio and Bricks       separate repositories
 ```
 
 Read these before larger changes: [ARCHITECTURE.md](ARCHITECTURE.md) (binding

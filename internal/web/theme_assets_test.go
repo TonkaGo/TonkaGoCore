@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/web"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/web"
 )
 
 // /theme-assets serves only css/js files of TONKAGO_THEMES_DIR/site/assets.

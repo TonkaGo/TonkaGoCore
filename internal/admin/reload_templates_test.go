@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/admin"
-	"github.com/tonkago/tonkago/internal/cache"
-	"github.com/tonkago/tonkago/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/admin"
+	"github.com/TonkaGo/TonkaGoCore/internal/cache"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
 )
 
 func TestExtensionsReloadPicksUpTemplatesFromDisk(t *testing.T) {

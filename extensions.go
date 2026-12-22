@@ -7,7 +7,7 @@ import (
 	"context"
 	"html/template"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // Types of the head and dashboard extension points.

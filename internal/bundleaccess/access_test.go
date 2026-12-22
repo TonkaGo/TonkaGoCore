@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestZeroAccessGrantsNothing(t *testing.T) {

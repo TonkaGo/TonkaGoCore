@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 // Only the read-only catalog is shared. Placeholder values, form data and

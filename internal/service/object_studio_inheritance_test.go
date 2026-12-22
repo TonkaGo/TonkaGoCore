@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestInheritedStudioGridUsesWorkingValuesAndAncestorRights(t *testing.T) {

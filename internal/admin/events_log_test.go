@@ -3,9 +3,9 @@ package admin
 import (
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/eventbus"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/eventbus"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
 )
 
 func TestEventLogWorkspaceAndSitePagination(t *testing.T) {

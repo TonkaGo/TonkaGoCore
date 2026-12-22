@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
 )
 
 func TestNamespacedTemplateAccess(t *testing.T) {

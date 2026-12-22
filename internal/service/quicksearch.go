@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/search"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/search"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 // QuickSearchService answers global element searches.

@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 const (

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/events"
-	"github.com/tonkago/tonkago/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
 )
 
 func TestJobLifecycleWithProgressAndEvents(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // RestoreSnapshot applies the saved content to the new unpublished document.

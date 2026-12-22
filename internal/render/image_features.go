@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/editables"
-	"github.com/tonkago/tonkago/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
 )
 
 type imageCrop struct {

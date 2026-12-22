@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/bundle"
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/hooks"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // publicRoutePattern builds the ServeMux pattern of one bundle public

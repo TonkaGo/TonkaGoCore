@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 // followVideoThumbnails queues the video renditions of the given assets for

@@ -1,7 +1,7 @@
 package bundle
 
 import (
-	"github.com/tonkago/tonkago/internal/bundleaccess"
+	"github.com/TonkaGo/TonkaGoCore/internal/bundleaccess"
 	"net/http"
 )
 

@@ -73,7 +73,7 @@ The Go package `plugin` remains excluded (only Linux/macOS, exactly the same too
 | Migrations | `goose` | Embedded by `embed`, only forward, see §15 |
 | Front-end templates | `html/template` | Loadable at runtime (override from `data/templates`), context-dependent autoescaping |
 | Admin templates | – | The studio is a SPA and renders client-side; `html/template` remains only for the site (§6) |
-| Admin UI | React + TypeScript + Vite | SPA in `studio/`; `bun` as package manager, `zustand` for tabs/state; communication exclusively via `/admin/api/v1` (§14) |
+| Admin UI | React + TypeScript + Vite | SPA in `TonkaGoStudio/`; `bun` as package manager, `zustand` for tabs/state; communication exclusively via `/admin/api/v1` (§14) |
 | API types | `openapi/admin-v1.yaml` + `openapi-typescript` | The typed client is generated from the specification |
 | Rich text editor | TipTap (JS) | Runs in studio (browser), not self-built |
 | Password | `golang.org/x/crypto/argon2` (Argon2id) | PHC hash format; the parameters are in the hash and are thus preserved |
@@ -99,7 +99,7 @@ Concrete versions are created by `go get` determined and in `go.mod`/`go.sum` Th
 
 ## 3. Project structure
 
-TonkaGo is editor-like in **Bundles**: the **Core Package** (this Repo, Go module `github.com/tonkago/tonkago` — Clients require it as a dependency), the **TonkaGo-Studio** (React-SPA, here under `studio/`, in image as `admin-dist`) and **Extensions** (Bricks `TonkaGo/TonkaGoBricks`, Editables, Themes — project-specific). The customer project starts with `TonkaGo/skeleton`: `cmd/tonkago/main.go` bootstrapt `tonkago.Run`, the theme is under `templates/`, the Data-Dir is `var/` (`TONKAGO_DATA_DIR`, editor-like).
+TonkaGo is editor-like in **Bundles**: the **Core Package** (this Repo, Go module `github.com/TonkaGo/TonkaGoCore` — Clients require it as a dependency), the **TonkaGo-Studio** (React-SPA, in the separate TonkaGoStudio repository, in image as `admin-dist`) and **Extensions** (Bricks `TonkaGo/TonkaGoBricks`, Editables, Themes — project-specific). The customer project starts with `TonkaGo/skeleton`: `cmd/tonkago/main.go` bootstrapt `tonkago.Run`, the theme is under `templates/`, the Data-Dir is `var/` (`TONKAGO_DATA_DIR`, editor-like).
 
 Page controllers are registered for a template path at startup with `WithDocumentController`. GET and Studio preview receive document-related data under `.Controller`; the preview is set to `Preview`. The public renderer resolves the effective page and form controllers per site and published document before cache lookup. Matching controllers, form bricks and rendered brick actions keep that page dynamic with a default of `no-store`. Unrelated pages remain eligible for caching. Reading object helpers return only published objects. Optionally registered form controllers receive POSTs only after checking a browser-bound CSRF token and a database-based rate limit. The preview does not trigger form actions. Form helpers can create validated unpublished objects as a system; the version history distinguishes system actions from user actions and unknown authors. Form controllers can release published email documents to explicit recipients with template data (`.Data`)
 Send; the email log identifies system actions; a debug recipient replaces the actual recipients; missing SMTP confirmation or failed log after acceptance is considered unclear; a repetition can create duplicates; object and mail actions are not transactionally linked.
@@ -787,7 +787,7 @@ In order to keep updates and subsequent migrations clean, **code** and **changea
 | Studio UX | Everything can be edited by click/input: list overviews with sorting, forms from the class definition, internal search in the tree; assets with folder organization, image editing and thumbnail focus |
 | Editable bricks | Bricks as **separate extensions** (template + data + optional component CSS/JS), built into the page template by name; repeatable/sortable; studio assets completely separate from the customer side |
 | Implementation language | Go |
-| Studio UI | **React + TypeScript + Vite** as an independent SPA in `studio/`; `bun` as a package manager; `zustand` for Tabs/Dirty-State; the typed API client is switched off `openapi/admin-v1.yaml` Generated (`openapi-typescript`)The server-side studio pages (html/template) have been removed; the site continues to render on the server side |
+| Studio UI | **React + TypeScript + Vite** as an independent SPA in `TonkaGoStudio/`; `bun` as a package manager; `zustand` for Tabs/Dirty-State; the typed API client is switched off `openapi/admin-v1.yaml` Generated (`openapi-typescript`)The server-side studio pages (html/template) have been removed; the site continues to render on the server side |
 | Studio delivery | `studio/dist/` as a folder in the image (`TONKAGO_ADMIN_DIST_DIR`), not via `embed` — Studio updates require a new image or dist-mount (dev: `docker-compose.studio-dist.yml`), but no Go binary growth |
 | Template helpers | Methods of render context instead of global `FuncMap` (§6.3) |
 | Data access | `pgx` + `sqlc`, migrations with `goose` |

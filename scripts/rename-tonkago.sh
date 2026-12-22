@@ -11,7 +11,7 @@ echo "files: $(echo "$files" | wc -l)"
 
 for f in $files; do
   sed -i \
-    -e 's#github\.com/tonkago-cms/tonkago#github.com/tonkago/tonkago#g' \
+    -e 's#github\.com/tonkago-cms/tonkago#github.com/TonkaGo/TonkaGoCore#g' \
     -e 's/TONKAGO_/TONKAGO_/g' \
     -e 's/tonkago\.toml/tonkago.toml/g' \
     -e 's/TonkaGo-Studio/TonkaGo-Studio/g' \

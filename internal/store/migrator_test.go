@@ -4,8 +4,8 @@ import (
 	"io/fs"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
 )
 
 func TestMigrationsAreApplied(t *testing.T) {
@@ -62,5 +62,16 @@ func TestRunningMigrationsAgainIsIdempotent(t *testing.T) {
 	}
 	if before != after {
 		t.Fatalf("idempotent run changed history: %d -> %d", before, after)
+	}
+}
+
+func TestCoreBaselineCannotBeReverted(t *testing.T) {
+	db := dbtest.New(t)
+	set := store.MigrationSet{Name: "core", FS: dbtest.MigrationsFS()}
+	if _, err := store.MigrateApplyVersion(db.Ctx, db.URL, set, 81, false); err == nil {
+		t.Fatal("base schema is irreversible")
+	}
+	if _, err := store.MigrateDown(db.Ctx, db.URL, set, 80); err == nil {
+		t.Fatal("target below baseline accepted")
 	}
 }

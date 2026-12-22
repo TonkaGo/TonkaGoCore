@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func validateSelectorFilters(field core.BrickField) error {

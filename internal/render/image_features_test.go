@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	editablesLoader "github.com/tonkago/tonkago/internal/editables"
-	"github.com/tonkago/tonkago/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	editablesLoader "github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
 )
 
 func TestDecorateImageMarkupRendersCropAndSafeClickableHotspots(t *testing.T) {
@@ -242,7 +242,7 @@ func TestCustomVideoRelationSeedEditorAttributes(t *testing.T) {
 }
 
 func TestAreaImageBrickRendersSharedEditableMarkerAndUploadFolder(t *testing.T) {
-	registry, err := editablesLoader.LoadAreaBricks("../../bricks")
+	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,7 @@ func TestBrickImageUsesExplicitTemplateOptions(t *testing.T) {
 }
 
 func TestEmptyImageBrickRendersDropPlaceholderInEditmode(t *testing.T) {
-	registry, err := editablesLoader.LoadAreaBricks("../../bricks")
+	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t))
 	if err != nil {
 		t.Fatal(err)
 	}

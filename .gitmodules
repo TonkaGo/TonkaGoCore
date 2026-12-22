@@ -1,6 +1,0 @@
-[submodule "bricks"]
-	path = bricks
-	url = https://github.com/TonkaGo/TonkaGoBricks.git
-[submodule "studio"]
-	path = studio
-	url = https://github.com/TonkaGo/TonkaGoStudio.git

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/fields"
 )
 
 // checkRelations enforces allowed_classes (ARCHITECTURE.md §7) and

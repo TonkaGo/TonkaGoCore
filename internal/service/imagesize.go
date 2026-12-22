@@ -1,6 +1,6 @@
 package service
 
-import "github.com/tonkago/tonkago/internal/imaging"
+import "github.com/TonkaGo/TonkaGoCore/internal/imaging"
 
 var uploadTypes = map[string]string{
 	"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif", "webp": "image/webp", "pdf": "application/pdf",

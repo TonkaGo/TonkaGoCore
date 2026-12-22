@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
 )
 
 // Thumbnail is the template-facing representation of a named image preset.

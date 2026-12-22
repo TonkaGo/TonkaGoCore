@@ -4,7 +4,7 @@ import (
 	"context"
 	"regexp"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // ThumbnailConfigStore is the persistence the thumbnail config service

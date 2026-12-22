@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"path"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/jackc/pgx/v5"
-	"github.com/tonkago/tonkago/internal/core"
 )
 
 // lockMove locks the moved row and its new parent inside the move

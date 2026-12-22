@@ -17,8 +17,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 	"github.com/jackc/pgx/v5"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 // Rate limit defaults (ENV-overridable via the service constructor).

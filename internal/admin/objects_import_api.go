@@ -5,12 +5,12 @@ package admin
 // response reports per-row outcomes.
 
 import (
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"io"
 	"net/http"
 	"strconv"
 
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 func apiImportObjects(state *service.AppState) http.HandlerFunc {

@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 // Schedule kinds and actions (validated; the DB CHECKs back them).

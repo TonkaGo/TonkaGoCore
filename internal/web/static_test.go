@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 func testStateWithStatic(t *testing.T) (*service.AppState, string) {

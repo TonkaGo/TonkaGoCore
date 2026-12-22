@@ -11,11 +11,11 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/admin"
-	"github.com/tonkago/tonkago/internal/cache"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/web"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/admin"
+	"github.com/TonkaGo/TonkaGoCore/internal/cache"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/web"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 func TestPageControllerPublicAndPreview(t *testing.T) {

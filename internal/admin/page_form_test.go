@@ -10,11 +10,11 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/tonkago/tonkago/internal/admin"
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/web"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/admin"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/web"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 func TestProtectedPageForm(t *testing.T) {

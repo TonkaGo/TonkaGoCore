@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
 )
 
 func TestAPIBrickPreviewUsesTemplateAndRequiresSessionAndCSRF(t *testing.T) {

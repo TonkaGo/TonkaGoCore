@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/tonkago/tonkago/internal/mail"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/mail"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 type pageEmailSender struct {

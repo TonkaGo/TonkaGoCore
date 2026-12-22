@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/tonkago/tonkago/internal/core/htmlsan"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/htmlsan"
 )
 
 // maxRichTextActionResponse bounds a buffered WYSIWYG action answer; the

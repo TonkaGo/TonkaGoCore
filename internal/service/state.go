@@ -6,19 +6,19 @@ import (
 
 	"github.com/alexedwards/scs/v2"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/tonkago/tonkago/internal/core"
 
-	"github.com/tonkago/tonkago/internal/cache"
-	"github.com/tonkago/tonkago/internal/editables"
-	"github.com/tonkago/tonkago/internal/eventbus"
-	"github.com/tonkago/tonkago/internal/events"
-	"github.com/tonkago/tonkago/internal/jobs"
-	"github.com/tonkago/tonkago/internal/search"
-	"github.com/tonkago/tonkago/internal/storage"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/cache"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/eventbus"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/search"
+	"github.com/TonkaGo/TonkaGoCore/internal/storage"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // AppState bundles everything handlers need. Dependencies are wired in

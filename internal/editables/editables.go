@@ -33,8 +33,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/htmlsan"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/htmlsan"
 )
 
 // Manifest is the brick.json file of an extension folder.

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
 )
 
 func newRateLimiter(t *testing.T) (*service.LoginRateLimiter, context.Context) {

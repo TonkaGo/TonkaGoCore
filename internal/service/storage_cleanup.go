@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
 // Reports expose aggregate sizes only. Unreferenced previews are a subset

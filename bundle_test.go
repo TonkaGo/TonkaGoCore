@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/bundle"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
 )
 
 type testBundle struct{}

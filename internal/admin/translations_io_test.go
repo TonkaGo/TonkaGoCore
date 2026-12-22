@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestTranslationImportRejectsDifferentDomain(t *testing.T) {

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // Version is one row of the versions history as used by services.

@@ -7,9 +7,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 func languageSupportForPreview(ctx context.Context, state *service.AppState, language string) render.LanguageSupport {

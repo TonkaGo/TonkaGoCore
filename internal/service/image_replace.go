@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/events"
-	"github.com/tonkago/tonkago/internal/hooks"
-	"github.com/tonkago/tonkago/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
 )
 
 // Limits for images bundles read for an external edit (e.g. AI image

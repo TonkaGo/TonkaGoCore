@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 const migrateHelp = `Usage:

@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/versioning"
-	"github.com/tonkago/tonkago/internal/hooks"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 // History returns the version list of a document, newest first.

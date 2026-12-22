@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestClassSetIconValidatesAndPersists(t *testing.T) {

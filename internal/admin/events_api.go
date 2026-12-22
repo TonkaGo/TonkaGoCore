@@ -16,10 +16,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/events"
-	"github.com/tonkago/tonkago/internal/jobs"
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 // apiEvents streams the hub events as SSE; closed when the client goes

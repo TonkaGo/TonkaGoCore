@@ -453,7 +453,7 @@ docker compose logs -f tonkago
 Rollback by starting the previous image tag:
 
 ```bash
-TONKAGO_IMAGE_TAG=0.1.0 docker compose up -d tonkago
+TONKAGO_IMAGE_TAG=0.2.0-beta.1 docker compose up -d tonkago
 ```
 
 Migrations are not reversed automatically. Keep the previous database backup
@@ -478,18 +478,13 @@ Bundle migrations keep their own registry per bundle
 `tonkago migrate status` lists the imported versions as `ok`. Failed legacy
 entries are not imported; if any exist, inspect them before migrating.
 
-The embedded migration set is consolidated (`migrations/0001_init.sql`,
-squash of the historical 0001-0046 files). A fresh database applies this
-single file. Databases already migrated past the frontier are skipped:
-the consolidated file's version sits below their registry version.
-`Migrate` runs goose with `WithAllowOutofOrder(true)`: registry rows
-from the pre-squash era (versions 2-46, possibly with gaps from the
-legacy import, e.g. a missing version 3) no longer have files, and
-goose must not refuse to start over them — it applies only genuinely
-new files (0047+) and treats the rest as squashed history. A legacy
-sqlx database must therefore first be upgraded with the last release
-that still shipped the historical migration files (goose frontier
-0046), and only afterwards to a consolidated release.
+Core ships one baseline, `migrations/0081_init.sql`. Empty databases apply
+it once. An existing version 81 database retains its history and data.
+Older installations must back up and finish migration 81 with Core commit
+`4569abb` before upgrading. Never delete migration records to force a rerun.
+The baseline cannot be reverted. Start future Core migrations at 0082.
+Each bundle retains its own migration directory and version table.
+
 Password hashes stay valid: Argon2id PHC hashes are read back with the
 parameters stored in the hash. If a session-store schema changed between
 releases, existing sessions become invalid and users log in once more.
@@ -502,8 +497,8 @@ are embedded); `data/templates` overrides keep working.
 Build and push the image, then create the secrets:
 
 ```bash
-docker build -t registry.example.com/tonkago:0.1.0 .
-docker push registry.example.com/tonkago:0.1.0
+docker build -t registry.example.com/tonkago:0.2.0-beta.1 .
+docker push registry.example.com/tonkago:0.2.0-beta.1
 
 kubectl create namespace tonkago
 kubectl -n tonkago create secret generic tonkago-secrets \
@@ -517,7 +512,7 @@ Install the chart:
 helm upgrade --install tonkago deploy/helm/tonkago \
   --namespace tonkago \
   --set image.repository=registry.example.com/tonkago \
-  --set image.tag=0.1.0 \
+  --set image.tag=0.2.0-beta.1 \
   --set secrets.existingSecret=tonkago-secrets \
   --set ingress.enabled=true \
   --set ingress.hosts[0].host=cms.example.com \
@@ -602,7 +597,7 @@ newer image is not supported; restore the matching image tag as well.
 
 Core owns the runtime, storage, APIs and built-in editable renderers.
 Studio and the optional starter bricks are separate repositories pinned
-as submodules. Project themes, site-specific controllers and sample content
+by commit in the build configuration. Project themes, site-specific controllers and sample content
 belong in the project or demo. Skeleton supplies a small runnable starting
 point. Bundles should provide their own domain logic and assets.
 

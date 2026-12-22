@@ -9,8 +9,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/hooks"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
 )
 
 // hookRecorder records hook calls and can veto one kind/action pair.

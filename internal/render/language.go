@@ -8,7 +8,7 @@ package render
 
 import (
 	"fmt"
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // BuildLanguageSupport assembles the render language resolution from

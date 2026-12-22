@@ -175,8 +175,8 @@ import (
     "encoding/json"
     "net/http"
 
-    "github.com/tonkago/tonkago"
-    "github.com/tonkago/tonkago/bundle"
+    "github.com/TonkaGo/TonkaGoCore"
+    "github.com/TonkaGo/TonkaGoCore/bundle"
 )
 
 type Bundle struct {
@@ -378,7 +378,7 @@ message := i18n.Format(t("Row {row}: {reason}."), map[string]any{
 http.Error(w, message, http.StatusBadRequest)
 ```
 
-Import `github.com/tonkago/tonkago/bundle` and `github.com/tonkago/tonkago/i18n`.
+Import `github.com/TonkaGo/TonkaGoCore/bundle` and `github.com/TonkaGo/TonkaGoCore/i18n`.
 Translate a stable message before inserting runtime values. Keep the same
 placeholder names in every language. Only include details safe for the caller.
 Without a Studio translator the English source text is returned.
@@ -405,7 +405,7 @@ that the serialized response omits it.
 
 ## Protecting stored credentials
 
-Import `github.com/tonkago/tonkago/bundle/secret` for encrypted database fields.
+Import `github.com/TonkaGo/TonkaGoCore/bundle/secret` for encrypted database fields.
 Give each bundle its own stable, random 32-byte key, supplied by the deployment
 secret store. All instances of that bundle need the same key. Keep a separate
 protected backup. Do not put the key in database settings or version control.
@@ -422,7 +422,7 @@ before building bundles that import this package.
 
 ## Outbound HTTP requests
 
-Use `github.com/tonkago/tonkago/bundle/outbound` for HTTP integrations.
+Use `github.com/TonkaGo/TonkaGoCore/bundle/outbound` for HTTP integrations.
 Choose the client according to who controls the destination.
 
 - For anonymous public media, use `outbound.PublicClient(30*time.Second)`.

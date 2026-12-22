@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 func TestParseMigrateArgs(t *testing.T) {

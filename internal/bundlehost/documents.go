@@ -7,9 +7,9 @@ import (
 
 	"strings"
 
-	"github.com/tonkago/tonkago/bundle"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func (h *Host) GetDocument(ctx context.Context, access bundle.Access, id int64) (*bundle.Document, error) {

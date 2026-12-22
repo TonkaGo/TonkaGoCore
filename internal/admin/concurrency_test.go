@@ -17,12 +17,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/cache"
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/web"
+	"github.com/TonkaGo/TonkaGoCore/internal/cache"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/web"
 )
 
 // This fixture has no configurable target: it only uses the local test handler

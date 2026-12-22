@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/jobs"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
 // RegisterCoreJobs adds the built-in periodic tasks to the project scheduler.

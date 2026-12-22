@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/fields"
 )
 
 func TestProtectLockedFields(t *testing.T) {

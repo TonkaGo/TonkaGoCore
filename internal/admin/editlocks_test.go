@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/bundlehost"
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/bundlehost"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestAPIEditLocks(t *testing.T) {

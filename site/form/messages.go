@@ -3,7 +3,7 @@ package form
 import (
 	"strings"
 
-	"github.com/tonkago/tonkago/i18n"
+	"github.com/TonkaGo/TonkaGoCore/i18n"
 )
 
 // builtinMessages are the default texts per language ({n} = limit).

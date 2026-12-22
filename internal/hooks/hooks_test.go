@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/hooks"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
 )
 
 func TestRunBeforeRunsInRegistrationOrderAndAborts(t *testing.T) {

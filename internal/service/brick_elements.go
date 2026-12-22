@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func (s *DocumentService) validateBrickElementSetting(ctx context.Context, access core.UserAccess, field core.BrickField, raw json.RawMessage) error {

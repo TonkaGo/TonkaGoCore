@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
-	siteform "github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	siteform "github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
 // formGuard runs the bot checks of one submission (site.FormGuard):

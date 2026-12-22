@@ -9,8 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/tonkago/tonkago/internal/formview"
-	siteform "github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/internal/formview"
+	siteform "github.com/TonkaGo/TonkaGoCore/site/form"
 	"io"
 	"log/slog"
 	"net"
@@ -24,16 +24,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/httpsec"
 	"github.com/go-chi/chi/v5"
-	"github.com/tonkago/tonkago/internal/httpsec"
 
-	"github.com/tonkago/tonkago/internal/core"
-	editabletypes "github.com/tonkago/tonkago/internal/editables"
-	"github.com/tonkago/tonkago/internal/render"
-	"github.com/tonkago/tonkago/internal/search"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
-	controllersite "github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	editabletypes "github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
+	"github.com/TonkaGo/TonkaGoCore/internal/search"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	controllersite "github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // SiteRenderer bundles everything the public site needs.

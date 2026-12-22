@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 // embeddedMetadataTimeout caps one exiftool run (large videos).

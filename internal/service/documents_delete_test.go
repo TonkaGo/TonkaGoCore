@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestDocumentDeleteRemovesWholeSubtree(t *testing.T) {

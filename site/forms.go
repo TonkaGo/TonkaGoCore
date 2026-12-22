@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
 // FormGuard runs the host's bot checks for one submission: honeypot,

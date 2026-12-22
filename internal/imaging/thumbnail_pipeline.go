@@ -6,7 +6,7 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // maxThumbnailPixels bounds decode/transform work (DoS guard). Modern

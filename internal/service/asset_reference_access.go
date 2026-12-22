@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sort"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // validateAssetReferences requires the view right on every asset the

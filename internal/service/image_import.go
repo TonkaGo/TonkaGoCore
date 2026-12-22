@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
 )
 
 // maxImportImageSide caps the long side of an imported image.

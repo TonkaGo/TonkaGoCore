@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	editablesLoader "github.com/tonkago/tonkago/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	editablesLoader "github.com/TonkaGo/TonkaGoCore/internal/editables"
 )
 
 func editableRows(rows ...core.DocumentEditable) []core.DocumentEditable {
@@ -338,11 +338,11 @@ func TestImageBrickUsesSharedAssetMarkup(t *testing.T) {
 	if err := os.MkdirAll(imageDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest, err := os.ReadFile(filepath.Join("..", "..", "bricks", "image", "brick.json"))
+	manifest, err := os.ReadFile(filepath.Join(starterBricks(t), "image", "brick.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	viewTemplate, err := os.ReadFile(filepath.Join("..", "..", "bricks", "image", "render.html"))
+	viewTemplate, err := os.ReadFile(filepath.Join(starterBricks(t), "image", "render.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,7 +394,7 @@ func TestImageBrickUsesSharedAssetMarkup(t *testing.T) {
 }
 
 func TestLinkBrickUsesSharedLinkEditable(t *testing.T) {
-	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
+	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestLinkBrickUsesSharedLinkEditable(t *testing.T) {
 }
 
 func TestTextBrickRendersWysiwygMarker(t *testing.T) {
-	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
+	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,7 +470,7 @@ func TestTextBrickRendersWysiwygMarker(t *testing.T) {
 }
 
 func TestWysiwygBrickRendersSharedWysiwygMarker(t *testing.T) {
-	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
+	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestWysiwygBrickRendersSharedWysiwygMarker(t *testing.T) {
 }
 
 func TestStarterTextBricksUseSharedEditables(t *testing.T) {
-	bricks, err := editablesLoader.LoadAreaBricks(filepath.Join("..", "..", "bricks"))
+	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -706,7 +706,7 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 }
 
 func TestRealGalleryBrickRendersAssetList(t *testing.T) {
-	registry, err := editablesLoader.LoadAreaBricks("../../bricks")
+	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -813,4 +813,16 @@ func (v *DocumentView) editablesAsRows() []core.DocumentEditable {
 
 func contains(haystack, needle string) bool {
 	return strings.Contains(haystack, needle)
+}
+
+func starterBricks(t *testing.T) string {
+	t.Helper()
+	if dir := os.Getenv("TONKAGO_TEST_BRICKS"); dir != "" {
+		return dir
+	}
+	dir := filepath.Join("..", "..", "..", "TonkaGoBricks")
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		t.Skip("set TONKAGO_TEST_BRICKS for the external brick suite")
+	}
+	return dir
 }

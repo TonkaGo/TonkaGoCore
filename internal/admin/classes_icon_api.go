@@ -7,7 +7,7 @@ package admin
 import (
 	"net/http"
 
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 func apiSetClassIcon(state *service.AppState) http.HandlerFunc {

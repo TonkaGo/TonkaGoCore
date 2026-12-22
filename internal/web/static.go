@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/render"
 	"github.com/go-chi/chi/v5"
-	"github.com/tonkago/tonkago/internal/render"
 )
 
 // manifestEntry is one Vite manifest record (hashed output files).

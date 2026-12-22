@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // UserStore is the persistence the auth service needs; internal/store

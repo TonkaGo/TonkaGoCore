@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/internal/bundleaccess"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 	"github.com/jackc/pgx/v5"
-	"github.com/tonkago/tonkago/bundle"
-	"github.com/tonkago/tonkago/internal/bundleaccess"
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
-	"github.com/tonkago/tonkago/internal/store/sqlc"
 )
 
 type scanCounter struct {

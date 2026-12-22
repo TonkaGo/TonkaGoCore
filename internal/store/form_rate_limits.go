@@ -6,7 +6,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/store/sqlc"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
 // FormRateLimits stores fixed-window counters shared by all application instances.

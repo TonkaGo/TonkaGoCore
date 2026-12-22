@@ -3,7 +3,7 @@ package editables
 import (
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestSelectorFilterValidation(t *testing.T) {

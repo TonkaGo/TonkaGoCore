@@ -14,6 +14,8 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Database baseline** Replaced Core migrations through 81 with 0081_init.sql. Compared PostgreSQL 16 schema dumps, checked repeat installs and existing version 81. Bundle migrations stay independent. Continue at 0082.
+- **Beta v0.2.0-beta.1** Core is a standalone Go module. Studio and Bricks are independent repositories. Use TonkaGoDev for joint work and Skeleton for installations. The old local demo was stopped and archived separately. Release order and test environment are in docs/git.md. Next verify the standalone customer installation.
 - **Git maintenance (2026-12-22)** Archived previous local worktrees, refs and stashes before cleanup. Synced the standalone Studio checkout and Dev submodule branches. Demo tracks its brick files directly and has no remote. Its startup and logging changes are committed locally. Keep historical backups private and review individual changes before reuse.
 - **Step 48 — Language trees and shared menus** Linked ancestors determine copy paths, regional language roots can be chosen explicitly, and public templates can list published counterparts. Studio uses a shared side menu for documents, assets and objects. AI reports per-node progress and keeps existing content. Local provider proxy returned HTTP 502. Test translations used a local stub, and existing demo documents were left untouched by the tests.
 - **Optional Foundation Inky email** - Shared Core preview and delivery for precompiled .inky.html templates with static Outlook fallbacks. Studio identifies compiled templates. Skeleton and the local demo include Dispatch and its optional build script. Core tests, vet, Skeleton, Studio typecheck, 254 tests, Docker build and both examples in edit and delivery modes passed. Demo backed up and updated. Next, verify actual mail clients before campaigns. No real mail sent.
@@ -3076,7 +3078,7 @@ erhalten. Benutzer können die Backend-Sprache im Profil ändern.
 
 | Thema | Entscheidung |
 |---|---|
-| Modulpfad | `github.com/tonkago/tonkago` |
+| Modulpfad | `github.com/TonkaGo/TonkaGoCore` |
 | HTTP | `go-chi/chi/v5` |
 | DB-Treiber | `jackc/pgx/v5` (+pgxpool) |
 | SQL | **nur sqlc** (Queries in `internal/store/queries/`, generierter Code committet, `sql_package: pgx/v5`) |

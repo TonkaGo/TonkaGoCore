@@ -1,7 +1,7 @@
 package tonkago
 
 import (
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"sort"
 	"strings"
 )

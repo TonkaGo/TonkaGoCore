@@ -1,8 +1,8 @@
 package tonkago
 
 import (
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/fields"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/fields"
 )
 
 // ErrHookVeto is the sentinel a before-hook rejects a mutation with;

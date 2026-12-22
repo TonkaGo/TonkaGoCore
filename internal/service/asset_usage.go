@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // assetStatsStore is the optional per-asset figure source of the grid.

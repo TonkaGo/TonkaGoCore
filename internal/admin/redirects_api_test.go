@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 func TestAPIRedirectTargetMustBeLocal(t *testing.T) {

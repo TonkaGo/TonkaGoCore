@@ -1,41 +1,24 @@
-# Git workflow
+# Git and release workflow
 
-This file describes the binding Git workflow for core, studio and skeleton.
-**It is updated after every unit of work**: add new workflows and conventions
-and remove outdated ones right away (see working rule 11 in `AGENTS.md`).
+## Repository ownership
 
-## Contents
+Core is the Go library, command, migrations, contracts, catalogs, tests and
+operational tooling. Keep generated sites, runtime data, credentials, Studio,
+Bricks and customer code outside it. Its root allowlist requires new top-level
+packages to be reviewed in `.gitignore`. Only TonkaGoDev pins repositories
+with submodules. The Skeleton is copied once per project. Each bundle owns
+its translations, migrations and tests. Preserve site, workspace and role checks.
 
-1. [Repositories and submodules](#1-repositories-and-submodules)
-2. [Branches](#2-branches)
-3. [Commit conventions](#3-commit-conventions)
-4. [Unit of work: the standard loop](#4-unit-of-work-the-standard-loop)
-5. [Submodules: studio and bricks](#5-submodules-studio-and-bricks)
-6. [Skeleton (customer project)](#6-skeleton-customer-project)
-7. [Tests before the commit](#7-tests-before-the-commit)
-8. [Troubleshooting](#8-troubleshooting)
+## Beta upgrades
 
----
-
-## 1. Repositories and submodules
-
-| Repo | Path (local) | Remote | Purpose |
-|---|---|---|---|
-| **Core** | `/var/www/tonkago` | `github.com/TonkaGo/TonkaGoCore` | Go backend, migrations, docs; embeds the studio and the starter bricks as submodules |
-| **Studio** | `/var/www/tonkago/studio` | `github.com/TonkaGo/TonkaGoStudio` | React SPA (its own repository history, embedded in the core as a gitlink) |
-| **Bricks** | `/var/www/tonkago/bricks` | `github.com/TonkaGo/TonkaGoBricks` | Starter bricks (submodule) |
-| **Skeleton** | `/var/www/skeleton` | `github.com/TonkaGo/skeleton` | Customer project template: its own theme (`templates/site/`), `cmd` main, controllers, install and update scripts. **Separate from the core** |
-| **Dev meta** | `/var/www/tonkago-dev` | `github.com/TonkaGo/TonkaGoDev` | Meta repository: pins core, studio, skeleton and bricks as submodules (overview in one place, no duplicates) |
-
-- The core embeds studio and bricks as **submodules**: the core commit only
-  references the gitlink (`git add studio` after a studio commit).
-- The skeleton is an **independent repository** outside the core. Its tests may
-  use the core through the `replace ../tonkago` directive in `go.mod`.
-- **Dev meta (`TonkaGoDev`)** only pins the gitlinks of the individual
-  repositories (`git submodule update --remote` plus a bump commit after every
-  push in one of them). The individual repositories remain the source of truth.
-  Code is never duplicated in the meta repository (working rule 15 in
-  `AGENTS.md`).
+For v0.2.0-beta.1, start with fresh sibling clones. Save local data and
+uncommitted edits first. Keep old credentials outside source control.
+Use `github.com/TonkaGo/TonkaGoCore` as the Go import path (package name
+`tonkago`). Replace legacy imports, drop sibling replacements and run
+`go get github.com/TonkaGo/TonkaGoCore@v0.2.0-beta.1` followed by
+`go mod tidy`. Pin compatible bundles in the same change. Run release
+checks with `GOWORK=off` to exercise the exact published dependencies.
+Use a development workspace only for coordinated edits.
 
 ## 2. Branches
 
@@ -49,9 +32,6 @@ and remove outdated ones right away (see working rule 11 in `AGENTS.md`).
   it to the remote is a separate step.
 - **No rebase of published history**, no force push to `main`.
 - The project owner approved a one-time history rewrite on 2026-12-21. For this transition, save unpublished work separately and clone the affected repositories again with `--recurse-submodules`. Review local changes before applying them to the new history. Do not merge old branches back. Existing release tags may point to different commit IDs. The normal push rules still apply.
-- The studio and bricks submodules have their own `main` branches. They are
-  committed and pushed **before** the core commit (see §5).
-
 ## 3. Commit conventions
 
 - **English messages** in the imperative, first line ≤ 72 characters:
@@ -71,85 +51,20 @@ and remove outdated ones right away (see working rule 11 in `AGENTS.md`).
   git config user.email "dev@tonkago.dev"
   ```
 
-## 4. Unit of work: the standard loop
+## Release checks and order
 
-1. **Check the state:** run `git status --short` in the core **and** in
-   `studio/`. Clarify foreign or uncommitted changes from other sessions first.
-2. Implement (a small vertical slice, see the working rules in `AGENTS.md`).
-3. **Meet the definition of done:** `gofmt -l .` prints nothing, `go vet ./...`,
-   `golangci-lint run`, tests pass (`scripts/test.sh`, database tests with
-   `scripts/test-db.sh`), studio: `bun run typecheck && bun run build`.
-4. **Update the docs:** `AGENTS.md` (status) **and** `docs/git.md` (if the
-   workflow changed). This is mandatory, not optional.
-5. **Commit order when submodules changed:**
-   ```bash
-   cd studio && git add -A && git commit -m "..."   # 1. submodule first
-   cd .. && git add -A && git commit -m "..."       # 2. then the core (gitlink + rest)
-   ```
-6. **Save in all repositories (mandatory until the end of the beta):** every
-   unit of work ends with commits **and a push** in all repositories it
-   touched. Submodules first (studio, bricks), then the skeleton (if touched)
-   and the core (`main`/`master`). Intermediate states on `snapshot/` branches
-   are pushed as well. This way the work survives the loss of a workstation.
-
-## 5. Submodules: studio and bricks
-
-- After a studio or bricks commit, the core work tree points to the **new
-  gitlink**: `git status` shows `M studio`. Run `git add studio` in the core
-  and commit (or let `git add -A` include the pointer).
-- **Caution:** the image builds `studio/` from the work tree. A core commit
-  without the updated studio pointer ships the old studio to everyone who
-  clones it, and to CI.
-- Clone or update the submodules:
-  ```bash
-  git submodule update --init --recursive
-  git submodule update --remote   # to the latest submodule commit
-  ```
-- **Never change bricks through a core commit.** They belong to the customer
-  and are loaded through `TONKAGO_BRICKS_DIR` or the host mount.
-
-## 6. Skeleton (customer project)
-
-- Lives in `/var/www/skeleton` (its own repository, branch `master`).
-- The project theme, project controllers and the install and update scripts
-  live **only here**. Do not put project theme files into the core.
-- The compose stack of the core can mount the skeleton theme:
-  ```bash
-  # .env.local:
-  TONKAGO_THEMES_HOST_DIR=../skeleton/templates
-  TONKAGO_BRICKS_HOST_DIR=../tonkago/bricks
-  ```
-- The skeleton contains no demo data. Its `scripts/` folder holds
-  `quickstart.sh` (first installation), `update.sh` and `build-layout.sh`.
-
-## 7. Tests before the commit
-
-```bash
-# Core (without database tests):
-export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"
-cd /var/www/tonkago
-gofmt -l .          # must print nothing
-go vet ./...
-golangci-lint run   # 0 issues
-./scripts/test.sh   # gofmt + vet + tests
-
-# Database tests (throwaway Postgres in Docker):
-./scripts/test-db.sh
-
-# Studio:
-cd studio && bun run typecheck && bun run build
-
-# E2E against a running server:
-TONKAGO_BASE=http://127.0.0.1:8099 TONKAGO_USER=admin \
-  TONKAGO_PASSWORD=... bash scripts/e2e-studio-check.sh
-```
-
-## 8. Troubleshooting
-
-| Problem | Cause and solution |
-|---|---|
-| `Author identity unknown` on commit | WSL has no global Git identity. Pass `-c user.name=… -c user.email=…` per command or set it per repository (see §3). |
-| Studio changes are missing in the running instance | `scripts/dev.sh` without arguments mounts `studio/dist` from the host: run `cd studio && bun run build`. When the instance runs the built image, rebuild it (`scripts/dev.sh up -d --build`); the Dockerfile builds the studio itself. `studio/dist` is not part of the core repository. |
-| `M studio` stays after the commit | The submodule pointer is not committed in the core yet: `git add studio && git commit`. |
-| Foreign or uncommitted changes in the tree | A parallel session may be working. Do **not** revert or commit over the changes. Clarify the state first, then commit together. |
-| Docker build fails with a TypeScript error | The build compiles the current work tree. Wait for transient errors of another running session to disappear, then build again. |
+1. Inspect the diff in every affected repository. Keep unrelated changes out.
+2. Test Studio with Bun, refresh schema and catalogs against the proposed
+   Core, run TypeScript checks, tests and the production build. Publish
+   Studio and Bricks independently. Pin their full commits in Docker and CI.
+3. Run `go test ./...`, `go vet ./...` and CI with a disposable PostgreSQL
+   database. Set `TONKAGO_TEST_BRICKS` and `TONKAGO_TEST_STUDIO` to absolute
+   paths for the starter bricks and built Studio dist. Without external
+   assets the smoke test serves a minimal SPA fixture and external brick
+   cases require a sibling TonkaGoBricks checkout.
+4. Update AGENTS.md, changelogs and affected documentation, including Studio
+   guides for UI changes. Commit and push each affected repository.
+5. Publish an immutable Core prerelease tag, verify fresh module resolution,
+   test and publish bundles and Skeleton, then update TonkaGoDev pins.
+   Validate an isolated project build before deployment. Use a new version
+   for corrections to published tags. Keep production deployments separate.

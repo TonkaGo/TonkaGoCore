@@ -12,7 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"strconv"
 
-	"github.com/tonkago/tonkago/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 // apiExportClass serves the class definition as a JSON download.

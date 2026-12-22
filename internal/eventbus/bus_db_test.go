@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/eventbus"
-	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/eventbus"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
 )
 
 // TestBusDeliversDurably covers the outbox: a new subscriber starts

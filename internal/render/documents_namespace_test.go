@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	editablesLoader "github.com/tonkago/tonkago/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	editablesLoader "github.com/TonkaGo/TonkaGoCore/internal/editables"
 )
 
 func TestDocumentNamespaceResolvesAndLists(t *testing.T) {

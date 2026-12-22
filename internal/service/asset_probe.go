@@ -7,8 +7,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
 )
 
 // ProbeVideoMetadata reads the dimensions and the duration of a video with

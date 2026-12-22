@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 // EditLockTTL is the lock lifetime; renewal happens well below it.

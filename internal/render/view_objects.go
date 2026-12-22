@@ -14,8 +14,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/site/pager"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/site/pager"
 )
 
 // ObjectLister is the read API the template object placements use

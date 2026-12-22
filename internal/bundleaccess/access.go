@@ -10,7 +10,7 @@ package bundleaccess
 import (
 	"context"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // Access is the opaque caller identity of a bundle host call. The zero

@@ -1,6 +1,6 @@
 package tonkago
 
-import "github.com/tonkago/tonkago/internal/hooks"
+import "github.com/TonkaGo/TonkaGoCore/internal/hooks"
 
 // Hook kinds (same values as the studio event hub element kinds).
 const (

@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/fields"
-	"github.com/tonkago/tonkago/internal/core/versioning"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/fields"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
 )
 
 // GridForStudio backs the studio object grid: objects of one class (or

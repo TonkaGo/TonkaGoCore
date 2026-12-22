@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
 )
 
 func TestHubFansOutToSubscribers(t *testing.T) {

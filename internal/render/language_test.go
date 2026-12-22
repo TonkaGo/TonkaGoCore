@@ -9,7 +9,7 @@ import (
 	"html/template"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func supportFixture(debug bool) LanguageSupport {

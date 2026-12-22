@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/core/versioning"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
 )
 
 // ElementVersionsStore is the version persistence the cleanup job needs.

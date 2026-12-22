@@ -2,7 +2,7 @@
 
 A bundle is a Go module compiled into a project with `tonkago.WithBundle`. Rebuild and restart the application after changing the bundle set. A template reload only refreshes project files.
 
-Use the public `tonkago` and `github.com/tonkago/tonkago/bundle` packages. See [Studio integration](bundle-integration.md) for tabs, menus, widgets and actions.
+Use the public `tonkago` and `github.com/TonkaGo/TonkaGoCore/bundle` packages. See [Studio integration](bundle-integration.md) for tabs, menus, widgets and actions.
 
 Install only trusted modules. Bundle code runs in the same process as the core. The database handle shares the core connection pool. Reserve it for the bundle's own tables and use host methods for CMS data.
 
@@ -556,7 +556,7 @@ Core converts `tonkago.LabelProvider` labels to `studio` entries named `bundle.<
 Keep dynamic messages in the bundle catalog. A native Studio module can use
 `sdk.t("bundle.shop.order_ready", { name, number })` for a catalog text such
 as `Hello {name}, order {number} is ready.` In Go, import
-`github.com/tonkago/tonkago/i18n` and use
+`github.com/TonkaGo/TonkaGoCore/i18n` and use
 `i18n.Format(bundle.Translator(r)("order_ready"), map[string]any{"name": name, "number": number})`
 with the same label key. The formatter only substitutes values. Lookup,
 language fallback and overrides stay with the existing translator.

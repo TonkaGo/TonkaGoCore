@@ -11,11 +11,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/events"
-	"github.com/tonkago/tonkago/internal/hooks"
-	"github.com/tonkago/tonkago/internal/imaging"
-	"github.com/tonkago/tonkago/internal/storage"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/storage"
 )
 
 // Permission guarding asset uploads and deletion (ARCHITECTURE.md §5.1);

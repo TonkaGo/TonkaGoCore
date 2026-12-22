@@ -21,7 +21,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./bin/tonkago:/app/tonkago:ro
-      - ./studio/dist:/app/admin-dist:ro
+      - ../TonkaGoStudio/dist:/app/admin-dist:ro
     environment:
       # Shop: order confirmation email document (the demo setup prints
       # the id; set it here to enable the confirmation mail locally).

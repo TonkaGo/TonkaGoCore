@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/cache"
+	"github.com/TonkaGo/TonkaGoCore/internal/cache"
 )
 
 func TestMemoryRoundtripAndTagInvalidation(t *testing.T) {

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/eventbus"
-	"github.com/tonkago/tonkago/internal/events"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/eventbus"
+	"github.com/TonkaGo/TonkaGoCore/internal/events"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // Event bus (docs/events.md): every after-event is written to the

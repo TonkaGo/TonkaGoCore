@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
-	siteform "github.com/tonkago/tonkago/site/form"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	siteform "github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
 func TestFormGuard(t *testing.T) {

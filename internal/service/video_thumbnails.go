@@ -20,9 +20,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/imaging"
-	"github.com/tonkago/tonkago/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
 )
 
 // VideoThumbnailStore is the persistence the video thumbnail service needs.

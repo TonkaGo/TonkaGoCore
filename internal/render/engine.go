@@ -15,7 +15,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/tonkago/tonkago/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
 )
 
 // Error reports template loading or rendering failure.

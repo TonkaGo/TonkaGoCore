@@ -1,6 +1,6 @@
 package bundle
 
-import "github.com/tonkago/tonkago/internal/core"
+import "github.com/TonkaGo/TonkaGoCore/internal/core"
 
 // Document types for document filters, results and writes.
 // The element kind and pagination fields are separate concepts.

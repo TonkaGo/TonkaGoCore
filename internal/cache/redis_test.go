@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/cache"
+	"github.com/TonkaGo/TonkaGoCore/internal/cache"
 )
 
 func TestRedisRoundtripAndTagInvalidation(t *testing.T) {

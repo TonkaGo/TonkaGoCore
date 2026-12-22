@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
-	"github.com/tonkago/tonkago/internal/store"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 func TestRecycleBinCleanupExpired(t *testing.T) {

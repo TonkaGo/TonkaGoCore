@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tonkago/tonkago/site/pager"
+	"github.com/TonkaGo/TonkaGoCore/site/pager"
 )
 
 // DocumentInfo describes the rendered document for controllers: the

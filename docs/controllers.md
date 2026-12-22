@@ -61,7 +61,7 @@ an action:
 ```go
 package controllers
 
-import "github.com/tonkago/tonkago/site"
+import "github.com/TonkaGo/TonkaGoCore/site"
 
 type News struct{ site.Controller }
 

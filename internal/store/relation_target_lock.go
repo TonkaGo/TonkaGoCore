@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/jackc/pgx/v5"
-	"github.com/tonkago/tonkago/internal/core"
 )
 
 // TargetRef names one relation target for WithTargetLocks.

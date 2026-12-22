@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/service"
-	controllersite "github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	controllersite "github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // Form flows (form.Definition.Flow): the visitor's running flows

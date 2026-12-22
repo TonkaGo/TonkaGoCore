@@ -6,4 +6,4 @@
 services:
   tonkago:
     volumes:
-      - ./studio/dist:/app/admin-dist:ro
+      - ../TonkaGoStudio/dist:/app/admin-dist:ro

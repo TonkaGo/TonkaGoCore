@@ -3,7 +3,7 @@ package service_test
 import (
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 func TestNotificationsBroadcastReadAndDismissPerUser(t *testing.T) {

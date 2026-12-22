@@ -21,3 +21,9 @@ env.local
 # Database dumps (password hashes, e-mail addresses) must never
 # enter a build context — neither here nor via the skeleton build.
 backups/
+
+!openapi/admin-v1.yaml
+var/
+templates/
+studio/
+bricks/

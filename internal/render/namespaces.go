@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"html/template"
 
-	"github.com/tonkago/tonkago/i18n"
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/site"
+	"github.com/TonkaGo/TonkaGoCore/i18n"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // Template namespaces group the document view by purpose; there are no

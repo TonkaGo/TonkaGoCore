@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/tonkago/tonkago/internal/core"
-	"github.com/tonkago/tonkago/internal/imaging"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
 )
 
 func TestThumbnailRegionQueryIsSignedPerAssetAndConfig(t *testing.T) {

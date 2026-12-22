@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tonkago/tonkago/internal/store/dbtest"
+	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
 )
 
 func clearTonkaGoEnv(t *testing.T) {
@@ -160,7 +160,14 @@ func TestServeSmoke(t *testing.T) {
 	t.Setenv("TONKAGO_BIND_ADDR", bindAddr)
 	t.Setenv("TONKAGO_COOKIE_SECURE", "false")
 	t.Setenv("TONKAGO_DATA_DIR", filepath.Join(t.TempDir(), "data"))
-	t.Setenv("TONKAGO_ADMIN_DIST_DIR", "studio/dist")
+	dist := os.Getenv("TONKAGO_TEST_STUDIO")
+	if dist == "" {
+		dist = t.TempDir()
+		if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte("<title>TonkaGo-Studio</title>"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("TONKAGO_ADMIN_DIST_DIR", dist)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
