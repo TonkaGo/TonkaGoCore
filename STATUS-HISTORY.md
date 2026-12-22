@@ -5,6 +5,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Documentation favicon
+
+TonkaGoDocs 8ded728 adds the original Studio icon to all 66 manual pages.
+Checked the generated Newsletter guide and the project base path.
+
 ### 2026-12-22 — Error log, colour styles and saved tabs
 
 Core v0.2.0-beta.8. The error log stores records behind the privacy filter of
