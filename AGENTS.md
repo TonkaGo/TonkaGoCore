@@ -54,10 +54,16 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   (`service/avatar.go`, Migration 0084), Zuschnitt im Studio über
   `ui/ImageCropDialog` (für alle Bilduploads nutzbar). Formular-Controller
   dürfen gelesene Objekte mit Zahlen zurückschreiben.
-- **Shop, Entscheidung:** Objekte, Klassen und Bricks löscht nur der
-  Betreiber selbst, nie das Bundle. Alles andere liegt im Bundle.
-- **In Arbeit:** Shop-Bundle mit eigener Navigation, Installation und
-  Deinstallation, danach Demo-Shop für Wandermaterial und Reisen.
+- **Shop v0.2.0-beta.4** (Repo ist öffentlich): Seiten, Mails, Controller,
+  Bricks und eigene Navigation liegen im Bundle. **Shop > Setup** legt
+  Klassen, Ordner und Seiten an. **Entscheidung:** Objekte, Klassen und
+  Bricks löscht nur der Betreiber selbst, nie das Bundle. Bestand wird
+  durchgesetzt, Steuern je Land, Rechnung und Statusmails sind dabei.
+- **Demo v0.2.0-beta.7:** Das Hauptmenü folgt dem Dokumentenbaum
+  (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
+  das Administrator-Passwort.
+- **Shop, noch nicht enthalten:** Online-Zahlung (Karte, TWINT), Kundenkonto,
+  Bewertungen, Merkliste, Retourenportal, Gutscheine, QR-Rechnung.
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
   Dokumentations-Screenshots nach Freigabe der englischen Demo.
 

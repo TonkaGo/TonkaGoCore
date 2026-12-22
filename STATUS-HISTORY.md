@@ -5,6 +5,16 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Shop beta.4 and demo menu
+
+Shop v0.2.0-beta.4 ships its pages, mails, controllers and setup. The setup
+never deletes objects, classes or bricks. Purchases in German and English,
+stock return, status mails, invoice, rental request and the setup were tested
+on a throwaway copy of the demo. The demo runs Core beta.10 and Shop beta.4 and
+builds its menu from the page tree. Record counts were unchanged by the update.
+The shop content is not in the demo database yet: `scripts/shop.py` needs the
+administrator password. Skeleton v0.2.0-beta.7 uses Core beta.10.
+
 ### 2026-12-22 — Language page renames
 
 The private website now assigns its landing template to linked language documents. Local renames preserved all 42 stored fields. A PostgreSQL integration test verifies rendered content, links and editor markers across changes of case and a new slug. Studio manages the root redirect.
