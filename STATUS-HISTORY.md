@@ -13,7 +13,8 @@ stock return, status mails, invoice, rental request and the setup were tested
 on a throwaway copy of the demo. The demo runs Core beta.10 and Shop beta.4 and
 builds its menu from the page tree. Record counts were unchanged by the update.
 The shop content is not in the demo database yet: `scripts/shop.py` needs the
-administrator password. Skeleton v0.2.0-beta.7 uses Core beta.10.
+administrator password. Skeleton v0.2.0-beta.8 uses Core beta.10. The example
+emails were checked at 360 and 700 px in light and dark mode.
 
 ### 2026-12-22 — Language page renames
 
