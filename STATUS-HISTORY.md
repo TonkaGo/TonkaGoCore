@@ -7,6 +7,9 @@ work, paths and versions can be outdated. The current state is in
 
 ### 2026-12-22 — Documentation favicon
 
+TonkaGoDocs 83a9fd6 switches every route to the black mark on a white tile.
+Checked browser rendering at 16, 32 and 80 pixels.
+
 TonkaGoDocs 8ded728 adds the original Studio icon to all 66 manual pages.
 Checked the generated Newsletter guide and the project base path.
 
