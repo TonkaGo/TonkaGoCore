@@ -91,3 +91,4 @@ Keep one-time editorial imports separate from recurring deployments.
 Include device-bound and synced passkeys in browser upgrade tests.
 When changing a project template, test a document rename in the editor and public view. Keep URL redirects in site configuration.
 For login form changes, test browser autofill across language changes.
+Check interactive website examples in both page languages, including reduced motion and small screens.

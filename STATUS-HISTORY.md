@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Interactive platform example
+
+Website release 25a88e7 shows how product data and images feed a page.
+Both languages passed local PostgreSQL, Studio preview, responsive layout
+and reduced-motion checks. No Shop dependency or database change.
+
 ### 2026-12-22 — Shop beta.5 with accounts, vouchers, returns and invoices
 
 Core v0.2.0-beta.11, Shop v0.2.0-beta.5, Demo v0.2.0-beta.8 and Skeleton
