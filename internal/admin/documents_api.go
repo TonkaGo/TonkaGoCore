@@ -519,6 +519,8 @@ func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
 			dirs = append(dirs, state.Config.ThemesDir)
 			if parsed := service.TemplateAreasFromDirs(dirs, template); len(parsed) > 0 {
 				areas = parsed
+			} else if parsed := service.TemplateAreasFromFS(state.BundleTemplates, template); len(parsed) > 0 {
+				areas = parsed
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{

@@ -473,7 +473,8 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		}
 	}
 
-	themes := render.NewThemeResolver(nil, config.ThemesDir, render.WithFuncs(templateFuncs))
+	bundleTemplates := collectBundleTemplates(bundles)
+	themes := render.NewThemeResolver(bundleTemplates, config.ThemesDir, render.WithFuncs(templateFuncs))
 	if _, err := themes.Default(); err != nil {
 		return fmt.Errorf("loading templates: %w", err)
 	}
@@ -645,6 +646,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 
 	state := service.NewAppState(config, pool, auth, sessions, classes, objects, languages, users, settings, assets, documents, thumbnails)
 	state.DocumentControllers = controllers
+	state.BundleTemplates = bundleTemplates
 	documents.SetControllerKeyValidator(controllers)
 	state.StaticPages = binaryStore
 	state.WysiwygStyles = wysiwygStyles

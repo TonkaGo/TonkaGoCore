@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"io/fs"
 	"sync"
 
 	"github.com/alexedwards/scs/v2"
@@ -27,6 +28,8 @@ type AppState struct {
 	DocumentWriteSlots  chan struct{}
 	sessionGuard        sync.RWMutex
 	DocumentControllers *site.Registry
+	// BundleTemplates are the template sets of the bundles.
+	BundleTemplates []fs.FS
 	// StaticPages stores generated static document renderings;
 	// nil disables static generation.
 	StaticPages storage.Storage

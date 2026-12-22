@@ -191,7 +191,7 @@ func (s *SelectOptionService) Create(ctx context.Context, access core.UserAccess
 	if err != nil {
 		return store.SelectOption{}, err
 	}
-	return s.store.Create(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options, strings.TrimSpace(sourceClassKey), strings.TrimSpace(sourceField), sourceFilter)
+	return s.store.Create(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options, strings.TrimSpace(sourceClassKey), strings.TrimSpace(sourceField), filterOrEmpty(sourceFilter))
 }
 
 // Update replaces title and options (the key is immutable).
@@ -210,7 +210,7 @@ func (s *SelectOptionService) Update(ctx context.Context, access core.UserAccess
 	if err != nil {
 		return store.SelectOption{}, err
 	}
-	return s.store.Update(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options, strings.TrimSpace(sourceClassKey), strings.TrimSpace(sourceField), sourceFilter)
+	return s.store.Update(ctx, normalized.key, normalized.title, normalized.groupName, normalized.adminOnly, normalized.options, strings.TrimSpace(sourceClassKey), strings.TrimSpace(sourceField), filterOrEmpty(sourceFilter))
 }
 
 // Delete removes a list; fields may still reference the key — the
@@ -232,6 +232,14 @@ func ParseOptionEntries(raw json.RawMessage) ([]OptionEntry, error) {
 		return nil, err
 	}
 	return entries, nil
+}
+
+// filterOrEmpty stores a missing filter as an empty one.
+func filterOrEmpty(filter json.RawMessage) json.RawMessage {
+	if len(filter) == 0 {
+		return json.RawMessage(`{}`)
+	}
+	return filter
 }
 
 // normalizedOptions is the validated create/update payload.

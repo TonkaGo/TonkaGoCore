@@ -253,6 +253,29 @@ For external image processing, e.g. AI image processing via `Integration.ImageTo
 - MP4 and WebM are allowed up to 100 MB. The type comes from the content, not the filename. The video is not recoded. A too large video is rejected and not cut off.
 - Rights, folders and duplicate sources as with `ImportImage`.
 
+### Shipping templates (`bundle.TemplateProvider`)
+
+`Templates() fs.FS` returns page and email templates named like project
+templates, for example `site/documents/shop-cart.html`. The core loads them
+below the project templates: a file with the same name in the project replaces
+the one of the bundle. Nothing is copied, so removing the bundle from
+`cmd/tonkago/main.go` also removes its templates. Prefix the file names with the
+bundle key.
+
+### Setting up and removing data (`bundle.SchemaHost`)
+
+A bundle with its own classes can install and remove them from its admin page:
+
+| Call | Effect |
+|---|---|
+| `InstallSchema` | Creates missing classes, field collections and select lists. An existing class or collection only gets the fields it lacks. Changes of the operator stay. |
+| `RemoveSchema` | Deletes the entries of the schema. A class that still has objects gives `bundle.ErrConflict`; delete the objects first. |
+| `DocumentLinkHost.LinkTranslation` | Joins two pages as language versions. |
+
+`bundle.Schema` has the JSON form of the schema export in Studio. The calls
+check the rights of the given `Access`: classes need `classes.manage`. Pass the
+access of the request, not `SystemAccess`, when a user starts the setup.
+
 ## Lifecycle hooks
 
 After-events also end up in the event bus (`event_log`, docs/events.md). If you just want to react, subscribe better there: The delivery is permanent and repeated, Observe hooks are best-effort.

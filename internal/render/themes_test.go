@@ -2,9 +2,12 @@ package render
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func writeThemeFile(t *testing.T, root, name, content string) {
@@ -142,6 +145,32 @@ func TestThemeResolverFromEngine(t *testing.T) {
 		}
 		if got != engine {
 			t.Fatalf("key %q: got different engine, want the single wrapped engine", key)
+		}
+	}
+}
+
+func TestBundleTemplatesLieBelowTheProject(t *testing.T) {
+	base := t.TempDir()
+	writeThemeFile(t, base, "site/b.html", "project")
+	writeThemeFile(t, base, "sites/alpine/site/c.html", "site")
+	resolver := NewThemeResolver([]fs.FS{fstest.MapFS{
+		"site/a.html": {Data: []byte("bundle")}, "site/b.html": {Data: []byte("bundle")}, "site/c.html": {Data: []byte("bundle")},
+	}}, base)
+	for key, want := range map[string]string{"": "bundle project bundle", "alpine": "bundle project site"} {
+		engine, err := resolver.Engine(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, name := range []string{"site/a.html", "site/b.html", "site/c.html"} {
+			text, err := engine.Render(name, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, text)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("site %q: %v, want %s", key, got, want)
 		}
 	}
 }

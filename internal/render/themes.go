@@ -2,7 +2,6 @@ package render
 
 import (
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -16,9 +15,9 @@ import (
 // built lazily on first use and cached; themes do not change at
 // runtime (same lifecycle as the single engine before).
 type ThemeResolver struct {
-	builtinFS fs.FS
-	baseDir   string
-	opts      []Option
+	builtins []fs.FS
+	baseDir  string
+	opts     []Option
 	// single, when set, is served for every site key (tests and
 	// embedded themes without a directory layout).
 	single *TemplateEngine
@@ -33,10 +32,10 @@ type themeEntry struct {
 }
 
 // NewThemeResolver creates a resolver over a base theme directory
-// (TONKAGO_THEMES_DIR); builtinFS may be nil (the core ships no
-// templates). Site themes live in <baseDir>/sites/<site-key>/.
-func NewThemeResolver(builtinFS fs.FS, baseDir string, opts ...Option) *ThemeResolver {
-	return &ThemeResolver{builtinFS: builtinFS, baseDir: baseDir, opts: opts, engines: make(map[string]themeEntry)}
+// (TONKAGO_THEMES_DIR). builtins are the template sets of the bundles;
+// a project template with the same name replaces them. Site themes live in <baseDir>/sites/<site-key>/.
+func NewThemeResolver(builtins []fs.FS, baseDir string, opts ...Option) *ThemeResolver {
+	return &ThemeResolver{builtins: builtins, baseDir: baseDir, opts: opts, engines: make(map[string]themeEntry)}
 }
 
 // NewThemeResolverFromEngine wraps one already-loaded engine as the
@@ -78,15 +77,11 @@ func (r *ThemeResolver) Reload() {
 }
 
 func (r *ThemeResolver) load(key string) (*TemplateEngine, error) {
-	if key == "" {
-		return LoadTemplateEngine(r.builtinFS, r.baseDir, r.opts...)
+	dirs := []string{r.baseDir}
+	if key != "" && r.baseDir != "" {
+		dirs = append(dirs, filepath.Join(r.baseDir, "sites", key))
 	}
-	if r.baseDir == "" {
-		// No directory theme: every site shares the built-in set.
-		return LoadTemplateEngine(r.builtinFS, "", r.opts...)
-	}
-	siteDir := filepath.Join(r.baseDir, "sites", key)
-	return LoadTemplateEngine(os.DirFS(r.baseDir), siteDir, r.opts...)
+	return loadTemplateLayers(r.builtins, dirs, r.opts...)
 }
 
 // validThemeSiteKey reports whether key is usable as a directory

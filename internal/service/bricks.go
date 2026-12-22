@@ -7,6 +7,7 @@ package service
 // templates.
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -77,6 +78,17 @@ func validAreaName(name string) bool {
 		}
 	}
 	return true
+}
+
+// TemplateAreasFromFS is TemplateAreasFromDirs for the templates that
+// ship inside bundles.
+func TemplateAreasFromFS(sources []fs.FS, template string) []string {
+	for _, source := range sources {
+		if content, err := fs.ReadFile(source, template); err == nil {
+			return ParseTemplateAreas(content)
+		}
+	}
+	return nil
 }
 
 // TemplateAreasFromDirs derives a template's areas by scanning its

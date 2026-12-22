@@ -102,6 +102,18 @@ func collectBundleBricks(bundles []Bundle) []fs.FS {
 	return sources
 }
 
+// collectBundleTemplates returns the template sets of the bundles; the
+// project templates replace them by name.
+func collectBundleTemplates(bundles []Bundle) []fs.FS {
+	var sources []fs.FS
+	for _, bundleImpl := range bundles {
+		if provider, ok := bundleImpl.(bundle.TemplateProvider); ok {
+			sources = append(sources, provider.Templates())
+		}
+	}
+	return sources
+}
+
 // collectBundleCatalogs flattens the translation catalog rows of bundle
 // translation providers.
 

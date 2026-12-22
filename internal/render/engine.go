@@ -125,12 +125,22 @@ func templateFuncs() template.FuncMap {
 // the embedded filesystem) and applies user overrides: files under
 // overrideDir with the same relative name win. Both may be empty.
 func LoadTemplateEngine(builtinFS fs.FS, overrideDir string, opts ...Option) (*TemplateEngine, error) {
+	return loadTemplateLayers([]fs.FS{builtinFS}, []string{overrideDir}, opts...)
+}
+
+// loadTemplateLayers reads the built-in sets, then the directories; a
+// later layer replaces templates of the same name.
+func loadTemplateLayers(builtins []fs.FS, dirs []string, opts ...Option) (*TemplateEngine, error) {
 	sources := make(map[string]string)
-	if err := collectTemplatesFS(builtinFS, sources); err != nil {
-		return nil, err
+	for _, builtin := range builtins {
+		if err := collectTemplatesFS(builtin, sources); err != nil {
+			return nil, err
+		}
 	}
-	if err := collectTemplatesDir(overrideDir, sources); err != nil {
-		return nil, err
+	for _, dir := range dirs {
+		if err := collectTemplatesDir(dir, sources); err != nil {
+			return nil, err
+		}
 	}
 
 	engine := &TemplateEngine{templates: make(map[string]*template.Template, len(sources)), sources: sources}
