@@ -15,7 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
-- **Demo and screenshots** Always use light mode for the demo and all documentation captures. Keep the Studio interface in English for screenshots. Dark mode is optional per user and browser.
+- **Demo and screenshots** Always use light mode for the demo and all documentation captures. Keep the Studio interface in English for screenshots. Dark mode uses slate blue and is optional per user and browser.
 - **SMTP documentation** Named transports and single-server mode are documented separately. The example for shop and magazine passed six routing and permission checks.
 - **Demo and public manual** The manual has 40 English screenshots including a focused view of the revised AI flow, three linked previews and eight independent Shop pages. See `TonkaGoDocs/figures.json` and `screens.json`. The private demo CI is blocked by GitHub billing. Local PostgreSQL 16 end-to-end tests passed. No campaigns or AI provider calls were started.
 

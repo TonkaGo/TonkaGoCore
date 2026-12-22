@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Studio dark palette
+
+Studio bd02475 uses slate blue surfaces, cool shadows and blue actions.
+Verified the unchanged light tokens, contrast on common surfaces, production
+build, 257 tests and browser checks for Studio and bundle frames.
+
 ### 2026-12-22 — Studio appearance
 
 Studio 7ef4d22 shares a dark palette with same-origin bundle pages.
