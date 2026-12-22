@@ -5,6 +5,14 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Studio appearance
+
+Studio 7ef4d22 shares a dark palette with same-origin bundle pages.
+Checked 255 tests, the production build and browser behavior including
+profile persistence, plugin switching and content preview isolation.
+The demo was backed up and updated. Verified light mode after reload.
+The manual retains its existing light screenshots.
+
 ### 2026-12-22 — SMTP configuration
 
 Updated email, deployment and Newsletter guides. Checked the documented YAML
