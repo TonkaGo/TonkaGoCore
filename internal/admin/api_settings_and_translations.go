@@ -41,6 +41,13 @@ func apiSettingsCatalog(state *service.AppState) http.HandlerFunc {
 			}
 			catalog = rows
 		}
+		if state.Config.StudioStyles.Fixed {
+			for _, row := range catalog {
+				if row["key"] == "studio.style" {
+					row["effective_source"] = "env"
+				}
+			}
+		}
 		// The debug mail redirect shows its effective source (ENV wins
 		// over the studio value); nil-safe for test states without a
 		// mail service.

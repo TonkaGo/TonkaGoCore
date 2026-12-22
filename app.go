@@ -544,6 +544,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	objects.SetMandatoryLanguages(languages)
 	users := service.NewUserService(store.NewUsers(queries), store.NewAccess(queries))
 	settings := service.NewSettingsService(store.NewSettings(queries))
+	settings.UseStudioStyles(config.StudioStyles)
 
 	binaryStore, err := storage.NewLocal(config.StorageDir())
 	if err != nil {

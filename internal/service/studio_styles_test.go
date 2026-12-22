@@ -58,3 +58,16 @@ func TestLoadStudioStylesFile(t *testing.T) {
 		t.Fatalf("unexpected styles: %+v, %v", config, err)
 	}
 }
+
+func TestStudioStyleEnvironment(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("TONKAGO_STUDIO_STYLE", "forest")
+	config, err := loadStudioStyles()
+	if err != nil || config.Default != "forest" || !config.Fixed {
+		t.Fatalf("unexpected styles: %+v, %v", config, err)
+	}
+	t.Setenv("TONKAGO_STUDIO_STYLE", "missing")
+	if _, err := loadStudioStyles(); err == nil {
+		t.Fatal("an unknown style must stop the start")
+	}
+}

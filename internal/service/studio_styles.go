@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -30,11 +31,36 @@ type StudioStyles struct {
 	Default     string        `yaml:"default" json:"default,omitempty"`
 	HideBuiltin bool          `yaml:"hide_builtin" json:"hide_builtin,omitempty"`
 	Styles      []StudioStyle `yaml:"styles" json:"styles,omitempty"`
+	// Fixed reports that TONKAGO_STUDIO_STYLE sets the default.
+	Fixed bool `yaml:"-" json:"-"`
+}
+
+// Selectable reports whether users can choose the style with this key.
+func (s StudioStyles) Selectable(key string) bool {
+	if slices.ContainsFunc(s.Styles, func(style StudioStyle) bool { return style.Key == key }) {
+		return true
+	}
+	return !s.HideBuiltin && slices.Contains(builtinStudioStyles, key)
+}
+
+// StudioStyles returns the styles with the default that applies now:
+// TONKAGO_STUDIO_STYLE, then the system setting, then config/studio.yaml.
+// A stored style that no longer exists is ignored.
+func (s *AppState) StudioStyles(ctx context.Context) StudioStyles {
+	styles := s.Config.StudioStyles
+	if styles.Fixed || s.Settings == nil {
+		return styles
+	}
+	if key := s.Settings.ValueOf(ctx, settingStudioStyle); styles.Selectable(key) {
+		styles.Default = key
+	}
+	return styles
 }
 
 const (
-	studioStylesFile = "config/studio.yaml"
-	maxStudioStyles  = 24
+	settingStudioStyle = "studio.style"
+	studioStylesFile   = "config/studio.yaml"
+	maxStudioStyles    = 24
 )
 
 var (
@@ -52,8 +78,23 @@ var (
 )
 
 // loadStudioStyles reads TONKAGO_STUDIO_CONFIG (default
-// config/studio.yaml). Only the default file may be missing.
+// config/studio.yaml) and TONKAGO_STUDIO_STYLE. Only the default file may
+// be missing.
 func loadStudioStyles() (StudioStyles, error) {
+	styles, err := loadStudioStylesFile()
+	if err != nil {
+		return StudioStyles{}, err
+	}
+	if key := strings.TrimSpace(os.Getenv("TONKAGO_STUDIO_STYLE")); key != "" {
+		if !styles.Selectable(key) {
+			return StudioStyles{}, fmt.Errorf("TONKAGO_STUDIO_STYLE: unknown style %q", key)
+		}
+		styles.Default, styles.Fixed = key, true
+	}
+	return styles, nil
+}
+
+func loadStudioStylesFile() (StudioStyles, error) {
 	path := os.Getenv("TONKAGO_STUDIO_CONFIG")
 	optional := path == ""
 	if optional {
@@ -101,10 +142,7 @@ func parseStudioStyles(source io.Reader) (StudioStyles, error) {
 	if config.HideBuiltin && len(keys) == 0 {
 		return StudioStyles{}, errors.New("hide_builtin needs at least one own style")
 	}
-	if !config.HideBuiltin {
-		keys = append(keys, builtinStudioStyles...)
-	}
-	if config.Default != "" && !slices.Contains(keys, config.Default) {
+	if config.Default != "" && !config.Selectable(config.Default) {
 		return StudioStyles{}, fmt.Errorf("unknown default style %q", config.Default)
 	}
 	return config, nil

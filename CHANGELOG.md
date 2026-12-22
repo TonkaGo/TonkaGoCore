@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Administrators choose the default colour style of the Studio in the system settings. `TONKAGO_STUDIO_STYLE` sets it for an installation and takes precedence.
+
 ## v0.2.0-beta.10
 
 - Migration 0085 preserves passkey backup eligibility and supports existing synced credentials. The last-used date also updates for authenticators with a zero counter.

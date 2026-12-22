@@ -30,8 +30,8 @@ type SettingsStore interface {
 type SystemSetting struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
-	// Kind limits the input: "text", "checkbox", "number", "mail_list"
-	// or "date_format".
+	// Kind limits the input: "text", "checkbox", "number", "mail_list",
+	// "date_format" or "studio_style".
 	Kind string `json:"kind"`
 	// Min/Max bound number settings (nil = unbounded).
 	Min *int `json:"min,omitempty"`
@@ -49,6 +49,7 @@ func intPointer(value int) *int { return &value }
 var systemSettingCatalog = []SystemSetting{
 	{Key: "site_name", Label: "Site name", Kind: "text"},
 	{Key: "date_format", Label: "Date format", Kind: "date_format"},
+	{Key: settingStudioStyle, Label: "Default colour style", Kind: "studio_style"},
 	{Key: "translations.debug", Label: "Mark translations (debug)", Kind: "checkbox"},
 	{Key: "documents.autosave_enabled", Label: "Save documents automatically", Kind: "checkbox", Default: true},
 	{Key: "mail.debug_to", Label: "Debug email addresses", Kind: "mail_list"},
@@ -76,8 +77,12 @@ func SystemSettingCatalog() []SystemSetting {
 // Reads are open to logged in users (the site renderer needs the
 // texts); writes require settings.manage.
 type SettingsService struct {
-	store SettingsStore
+	store  SettingsStore
+	styles StudioStyles
 }
+
+// UseStudioStyles sets the colour styles that the setting accepts.
+func (s *SettingsService) UseStudioStyles(styles StudioStyles) { s.styles = styles }
 
 func NewSettingsService(store SettingsStore) *SettingsService {
 	return &SettingsService{store: store}
@@ -157,6 +162,10 @@ func (s *SettingsService) UpdateSetting(ctx context.Context, access core.UserAcc
 	if err := validateSettingValue(entry, value); err != nil {
 		return err
 	}
+	// An empty value follows config/studio.yaml.
+	if key, _ := value.(string); entry.Kind == "studio_style" && key != "" && !s.styles.Selectable(key) {
+		return &ValidationError{Message: "Invalid value.", Fields: map[string][]string{"value": {"invalid"}}}
+	}
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return &ValidationError{Message: "Invalid value.", Fields: map[string][]string{"value": {"invalid"}}}
@@ -168,6 +177,10 @@ func (s *SettingsService) UpdateSetting(ctx context.Context, access core.UserAcc
 func validateSettingValue(entry *SystemSetting, value any) error {
 	fields := map[string][]string{}
 	switch entry.Kind {
+	case "studio_style":
+		if _, ok := value.(string); !ok {
+			fields["value"] = []string{"invalid"}
+		}
 	case "date_format":
 		if text, ok := value.(string); !ok || text == "" {
 			fields["value"] = []string{"required"}

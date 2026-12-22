@@ -186,6 +186,7 @@
   "Manage languages": ["Sprachen verwalten", "Gérer les langues", "Gestire le lingue", "Gestionar idiomas"],
   "Manage system settings": ["Systemeinstellungen verwalten", "Gérer les paramètres système", "Gestire le impostazioni di sistema", "Gestionar la configuración del sistema"],
   "Manage users": ["Benutzerverwaltung", "Gérer les utilisateurs", "Gestire gli utenti", "Gestionar usuarios"],
+  "Default colour style": ["Standard-Farbstil", "Style de couleurs par défaut", "Stile di colori predefinito", "Estilo de color predeterminado"],
   "Mark translations (debug)": ["Übersetzungen markieren (Debug)", "Marquer les traductions (débogage)", "Evidenzia le traduzioni (debug)", "Marcar traducciones (depuración)"],
   "Measured value with unit": ["Messwert mit Einheit", "Valeur mesurée avec unité", "Valore misurato con unità", "Valor medido con unidad"],
   "Media": ["Medien", "Médias", "Media", "Medios"],

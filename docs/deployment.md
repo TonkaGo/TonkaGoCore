@@ -18,6 +18,7 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_AUTO_MIGRATE` | no | `true` | Run migrations on start, see [Running migrations by hand](#running-migrations-by-hand) |
 | `TONKAGO_ADMIN_DIST_DIR` | no | – | Folder of the built studio, served under `/admin`; set in the image |
 | `TONKAGO_STUDIO_CONFIG` | no | `config/studio.yaml` | [Colour styles of the Studio](#studio-colour-styles). An explicitly configured path must exist. |
+| `TONKAGO_STUDIO_STYLE` | no | – | Key of the default colour style. Takes precedence over the system setting and `config/studio.yaml`; an unknown key stops the start. |
 | `TONKAGO_WORKFLOWS_FILE` | no | `<data>/config/workflows.json` | [Workflow definitions](documents.md#workflows) |
 | `TONKAGO_CACHE_URL` | no | – | Redis URL of the shared cache, see [Cache](#cache-redis); empty = cache in the process |
 | `TONKAGO_SSR_CACHE_TTL` | no | `300` | Lifetime of rendered pages in seconds; `0` = off |
@@ -660,6 +661,14 @@ mode from `accent`. It darkens or lightens the accent until text on it is
 readable (WCAG AA). Values under `light` and `dark` are used as written, so
 check their contrast. Their names are the `--tonkago-color-*` properties of
 the Studio without the prefix. Colours have the form `#rrggbb`.
+
+The default applies on the login page and to every user who has not chosen a
+style. It comes from the first of these that is set:
+
+1. `TONKAGO_STUDIO_STYLE`, for example `forest` or `acme`
+2. **Default colour style** in the system settings of the Studio
+3. `default` in `config/studio.yaml`
+4. TonkaGo
 
 A style with the key of a shipped one replaces it. The file is read at the
 start; an invalid file stops the start with the reason. The values are
