@@ -94,6 +94,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 				"Path":      document.Path,
 				"Title":     document.SeoTitle,
 				"NavName":   document.NavName,
+				"Language":  document.Language,
 				"Published": document.Published,
 			},
 			// editor-style placements: {{ .Doc.Editable.Input "headline" }},
@@ -260,6 +261,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 				"Path":      document.Path,
 				"Title":     document.SeoTitle,
 				"NavName":   document.NavName,
+				"Language":  document.Language,
 				"Published": false,
 			},
 			"Doc":        view,
@@ -434,7 +436,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID": document.ID, "Path": document.Path, "Title": document.SeoTitle,
-				"NavName": document.NavName, "Published": false,
+				"NavName": document.NavName, "Language": document.Language, "Published": false,
 			},
 			"Doc":        subView,
 			"Navigation": state.Documents.Navigation(ctx, document),

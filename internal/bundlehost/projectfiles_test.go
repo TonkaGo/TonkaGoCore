@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -157,6 +158,79 @@ func TestProjectFilesApply(t *testing.T) {
 	if err := host.ApplyProjectFiles(ctx, admin, []bundle.ProjectFileChange{{Path: "bricks/hero/brick.json", Delete: true}}); err == nil {
 		t.Fatal("brick without brick.json accepted")
 	}
+}
+
+// A failure after the first write takes every file back.
+func TestProjectFilesRestoreAfterFailure(t *testing.T) {
+	admin := bundleaccess.FromUser(core.UserAccess{UserID: 1, IsAdmin: true})
+	assets := func(themes, name string) string { return filepath.Join(themes, "site", "assets", name) }
+	setup := func(t *testing.T) (*Host, string, string) {
+		host, themes, bricks, _ := projectFilesFixture(t)
+		if err := host.ApplyProjectFiles(context.Background(), admin, []bundle.ProjectFileChange{
+			{Path: "templates/site/assets/theme.css", Content: "old{}"},
+			{Path: "templates/site/assets/old.js", Content: "old()"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(assets(themes, "old.js"), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		return host, themes, bricks
+	}
+	changes := []bundle.ProjectFileChange{
+		{Path: "templates/site/assets/theme.css", Content: "new{}"},
+		{Path: "bricks/teaser/brick.json", Content: `{"key":"teaser","label":"T","fields":[{"name":"title","type":"input"}]}`},
+		{Path: "bricks/teaser/render.html", Content: `<p>x</p>`},
+		{Path: "templates/site/assets/old.js", Delete: true},
+	}
+	check := func(t *testing.T, themes, bricks string) {
+		t.Helper()
+		if css, err := os.ReadFile(assets(themes, "theme.css")); err != nil || string(css) != "old{}" {
+			t.Errorf("theme.css = %q, %v", css, err)
+		}
+		if js, err := os.ReadFile(assets(themes, "old.js")); err != nil || string(js) != "old()" {
+			t.Errorf("old.js = %q, %v", js, err)
+		}
+		if info, err := os.Stat(assets(themes, "old.js")); err != nil || info.Mode().Perm() != 0o640 {
+			t.Errorf("old.js mode = %v, %v", info, err)
+		}
+		if _, err := os.Stat(filepath.Join(bricks, "teaser")); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("new brick left behind: %v", err)
+		}
+	}
+	t.Run("reload", func(t *testing.T) {
+		host, themes, bricks := setup(t)
+		calls := 0
+		host.projectFiles.reload = func() error {
+			if calls++; calls == 1 {
+				return errors.New("broken theme")
+			}
+			return nil
+		}
+		if err := host.ApplyProjectFiles(context.Background(), admin, changes); err == nil || calls != 2 {
+			t.Fatalf("err = %v, reloads = %d", err, calls)
+		}
+		check(t, themes, bricks)
+	})
+	t.Run("write", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root ignores directory permissions")
+		}
+		host, themes, bricks := setup(t)
+		locked := filepath.Join(themes, "site", "documents")
+		if err := os.MkdirAll(locked, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(locked, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+		failing := append(slices.Clone(changes), bundle.ProjectFileChange{Path: "templates/site/documents/offer.html", Content: `{{ define "content" }}x{{ end }}`})
+		if err := host.ApplyProjectFiles(context.Background(), admin, failing); err == nil {
+			t.Fatal("write into a read-only folder succeeded")
+		}
+		check(t, themes, bricks)
+	})
 }
 
 func TestProjectFilesRefusesSymlinkEscape(t *testing.T) {

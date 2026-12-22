@@ -867,6 +867,11 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 					return state.Assets.PublicFolderAssets(ctx, id, recursive, kind)
 				})
 				return templates.RenderEmail(document.Template, map[string]any{
+					"Document": map[string]any{
+						"ID": document.ID, "Path": document.Path, "Title": document.SeoTitle,
+						"NavName": document.NavName, "Published": document.Published,
+						"Language": document.Language,
+					},
 					"Subject":    document.EmailSubject,
 					"Data":       data,
 					"SiteName":   state.Settings.ValueOf(ctx, "site_name"),

@@ -1,5 +1,11 @@
 # Changes
 
+## v0.2.0-beta.7
+
+- Theme changes from bundles are all or nothing: when a file cannot be written or the theme does not load, all files of the change get their previous content back.
+- `.Document` is available in sent emails, too, and has the field `Language` in all previews and emails.
+- All assets can be shown as tiles, like asset folders. Folders come first in the default order of a folder.
+
 ## v0.2.0-beta.6
 
 - Every message of the Admin API is English in the code. Studio users get errors, job names, setting, permission and field type labels in their profile language (German, French, Italian, Spanish), the sign-in page follows the browser. See [error messages](docs/error-handling.md#message-language).

@@ -40,10 +40,11 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Studio-Katalogen). Ein Test verlangt für jede Meldung alle Sprachen
   (`docs/error-handling.md`). Ordner im Studio nutzen für Kacheln und Liste
   denselben Rahmen (`ElementGrid`).
+- **Core v0.2.0-beta.7:** `ApplyProjectFiles` stellt bei einem Fehler alle
+  Dateien wieder her. Asset-Übersicht und Ordner nutzen dieselbe Kachel-
+  und Listenansicht (`AssetGridTab`, `useGridView`, `FolderTiles`).
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
-  Dokumentations-Screenshots nach Freigabe der englischen Demo,
-  Theme-Assistent ohne Rollback bei mehreren Dateien, kein
-  Anbieter-Fallback bei langen KI-Antworten (`completeLong`).
+  Dokumentations-Screenshots nach Freigabe der englischen Demo.
 
 ## Dev-Umgebung (WSL, kein sudo)
 

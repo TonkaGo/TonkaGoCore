@@ -725,6 +725,7 @@ ORDER BY
   CASE WHEN $3 = 'size' THEN size_bytes END ASC NULLS LAST,
   CASE WHEN $3 = 'updated' AND $4 = 'desc' THEN updated_at END DESC NULLS LAST,
   CASE WHEN $3 = 'updated' THEN updated_at END ASC NULLS LAST,
+  CASE WHEN $8::bigint IS NOT NULL THEN type = 'folder' END DESC,
   path ASC
 LIMIT $5 OFFSET $6
 `

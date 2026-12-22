@@ -12,7 +12,7 @@ live in the core or the studio.
 
 | Key | Content |
 | --- | --- |
-| `.Document` | Current document (`ID`, `Path`, `Title`, `NavName`, `Published`) |
+| `.Document` | Current document (`ID`, `Path`, `Title`, `NavName`, `Published`, `Language`), also in emails |
 | `.Doc` | The document view (namespaces below) |
 | `.Navigation` | Site navigation tree for the current site (loopable, nested `Children`) |
 | `.Controller` | Result map of the template's page controller (if registered) |

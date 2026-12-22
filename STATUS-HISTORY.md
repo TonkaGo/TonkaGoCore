@@ -29,6 +29,17 @@ The public docs do not import the private Shop repository.
 
 - **Bilingual team and project frontend** Demo controllers live under controllers/. Both language pages use localized Employee profiles with shared outdoor images. Added linked legal documents and a bilingual footer. Vite builds separate template, editor and Dispatch SCSS in Demo and Skeleton. Verified manifest installation, repeated mail builds, Docker builds, public and Studio views, controller and renderer tests. First six English screenshots prepared in the public manual. Remaining captures are tracked in screens.json. No Studio or Core runtime changes in this work.
 
+### 2026-12-22: Open items closed, Core v0.2.0-beta.7
+
+- Theme changes restore all files after a failed write or reload.
+- AI v0.2.0-beta.4: long answers use the provider fallback chain, theme
+  change codes are English, the French, Italian and Spanish texts of the AI
+  pages were corrected.
+- Shop v0.2.0-beta.3: page, mail and brick templates in five languages and
+  an optional email document per language.
+- Studio: tiles in the global asset grid through the components of the
+  asset folders.
+
 ### 2026-12-22: Server messages in the reader's language, Core v0.2.0-beta.6
 
 - The German texts of Core are English now, with a catalog of 676 rows for four

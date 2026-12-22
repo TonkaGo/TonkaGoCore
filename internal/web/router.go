@@ -1077,7 +1077,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 		data := map[string]any{
 			"Document": map[string]any{
 				"ID": document.ID, "Path": document.Path, "Title": document.SeoTitle,
-				"NavName": document.NavName, "Published": document.Published,
+				"NavName": document.NavName, "Language": document.Language, "Published": document.Published,
 			},
 			"Doc":        subView,
 			"Navigation": navigation,

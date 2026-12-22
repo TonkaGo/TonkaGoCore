@@ -321,7 +321,7 @@ type DocumentThemeHost interface {
 // Go code, configuration, core, studio and bundle files are out of
 // reach. ApplyProjectFiles checks every change first (templates parse,
 // bricks load), writes all or nothing and reloads templates and
-// bricks. It needs the permission "theme.files" (admins have it).
+// bricks. A failed write or reload restores the previous files. It needs the permission "theme.files" (admins have it).
 type ProjectFilesHost interface {
 	ProjectFiles(ctx context.Context, access Access) ([]ProjectFile, error)
 	ReadProjectFile(ctx context.Context, access Access, path string) (content string, exists bool, err error)

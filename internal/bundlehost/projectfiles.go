@@ -209,17 +209,72 @@ func (p *projectFiles) apply(changes []bundle.ProjectFileChange) error {
 	if err := p.checkBricks(changes); err != nil {
 		return err
 	}
+	before := make([]projectFileState, len(changes))
+	for i, change := range changes {
+		state, err := readProjectFileState(targets[i])
+		if err != nil {
+			return fmt.Errorf("%s: %w", change.Path, err)
+		}
+		before[i] = state
+	}
 	for i, change := range changes {
 		if err := writeProjectFile(targets[i], change); err != nil {
-			return fmt.Errorf("%s: %w", change.Path, err)
+			// The failed write may have left half a file.
+			return errors.Join(fmt.Errorf("%s: %w", change.Path, err), restoreProjectFiles(targets[:i+1], changes, before))
 		}
 	}
 	if p.reload != nil {
 		if err := p.reload(); err != nil {
-			return fmt.Errorf("reload: %w", err)
+			err = errors.Join(fmt.Errorf("reload: %w", err), restoreProjectFiles(targets, changes, before))
+			if again := p.reload(); again != nil {
+				err = errors.Join(err, fmt.Errorf("reload after restore: %w", again))
+			}
+			return err
 		}
 	}
 	return nil
+}
+
+// projectFileState is a theme file before a change set.
+type projectFileState struct {
+	exists  bool
+	content []byte
+	mode    fs.FileMode
+}
+
+func readProjectFileState(target string) (projectFileState, error) {
+	info, err := os.Lstat(target)
+	if errors.Is(err, fs.ErrNotExist) {
+		return projectFileState{}, nil
+	}
+	if err != nil {
+		return projectFileState{}, err
+	}
+	content, err := os.ReadFile(target)
+	if err != nil {
+		return projectFileState{}, err
+	}
+	return projectFileState{exists: true, content: content, mode: info.Mode().Perm()}, nil
+}
+
+// restoreProjectFiles takes a failed change set back, last file first.
+// It continues after an error, so as much as possible is restored.
+func restoreProjectFiles(targets []string, changes []bundle.ProjectFileChange, before []projectFileState) error {
+	var failed error
+	for i := len(targets) - 1; i >= 0; i-- {
+		state := before[i]
+		_, statErr := os.Lstat(targets[i])
+		err := writeProjectFile(targets[i], bundle.ProjectFileChange{
+			Path: changes[i].Path, Content: string(state.content), Delete: !state.exists,
+		})
+		if err == nil && state.exists && errors.Is(statErr, fs.ErrNotExist) {
+			err = os.Chmod(targets[i], state.mode)
+		}
+		if err != nil {
+			failed = errors.Join(failed, fmt.Errorf("restore %s: %w", changes[i].Path, err))
+		}
+	}
+	return failed
 }
 
 func writeProjectFile(target string, change bundle.ProjectFileChange) error {
