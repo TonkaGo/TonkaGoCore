@@ -112,5 +112,10 @@ func (in Integration) Translate(translate func(text string) string) Integration 
 			tool.Presets[j].Label = text(tool.Presets[j].Label)
 		}
 	}
+	out.AssetTextTools = append([]AssetTextToolSpec(nil), in.AssetTextTools...)
+	for i := range out.AssetTextTools {
+		tool := &out.AssetTextTools[i]
+		tool.Label, tool.Description = text(tool.Label), text(tool.Description)
+	}
 	return out
 }

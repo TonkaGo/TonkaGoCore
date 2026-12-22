@@ -35,6 +35,7 @@ At startup, the host calls `Integration.Validate` and generates a module at `/ad
 | `FieldWidgets` | Editor widget for its own field type |
 | `DocumentPanels` | Prompt panel in the right sidebar of the page editor (e.g. “AI page builder”) |
 | `ImageTools` | Tool in the bar of the image editor (assets → edit), e.g. “AI” image editing |
+| `AssetTextTools` | Button in the metadata of an image that suggests texts and tags |
 
 **Document panels** appear in the sidebar for pages and snippets. Before a run, Studio saves the current editor state as a private draft without creating a version. For each selected area it sends `POST <ActionEndpoint>` with `{id, prompt, area, language, run, areas: [{name, allowed, limit}], bricks: [{key, label, description, fields}], history}`. All areas in one request share a run ID. Fields include asset lists (`type: "assetlist"`) and the permitted `asset_types`.
 
@@ -52,6 +53,14 @@ Set `HistoryEndpoint` to persist panel history. When the panel opens, it calls `
 4. `{action:"apply", asset_id, token}` saves the preview as a new version, `{action:"discard", asset_id, token}` discards it.
 
 Reading and saving runs over `bundle.ImageAssetHost` (see `docs/bundles.md`). `Permission` hides the tool for users without this right.
+
+**AssetTextTools:** The studio shows the tool in the metadata of an image.
+
+1. A click sends `POST <ActionEndpoint>` with `{asset_id, tags: [{id, name}]}`. `tags` holds the tags that the user may list and is empty otherwise. `name` includes the parent tags.
+2. The answer is `{texts: {<language>: {alt, title, description}}, tags: [id]}`.
+3. The user chooses suggestions in a dialog. Texts go into the form and are saved with it. Chosen tags are assigned with the rights of the user. The studio ignores unknown languages, fields and tags.
+
+The bundle reads the image through `bundle.ImageAssetHost`, which checks the view right.
 
 `Mode: "page"` sends an order for the whole page (without a range loop and without saving before). The answer may contain a suggestion: `{message, changed, proposal: {id, status, blocked, review: {ok, findings}, files: [{path, change, added, removed, diff}]}}`. The studio shows the files with diff, the check result and the Take/Down buttons, after the Take undo. These buttons send `{id, action: "apply"|"discard"|"undo", proposal}` to the same endpoint. `Permission` hides the panel for users without this global right (the endpoint checks itself). Example: "Theme & Bricks with AI" in the AI bundle, which writes only theme files via `bundle.ProjectFilesHost` (see docs/bundles.md). A file with `download: true` and `content` is not written; the studio displays a download button (e.g. Go controller built in by a developer).
 Such files, missing the Take button.
@@ -97,6 +106,7 @@ type Integration struct {
     FieldWidgets   []FieldWidgetSpec     `json:"field_widgets,omitempty"`
     DocumentPanels []DocumentPanelSpec   `json:"document_panels,omitempty"`
     ImageTools     []ImageToolSpec       `json:"image_tools,omitempty"`
+    AssetTextTools []AssetTextToolSpec   `json:"asset_text_tools,omitempty"`
 }
 ```
 

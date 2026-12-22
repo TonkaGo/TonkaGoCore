@@ -94,7 +94,7 @@ A bundle with several functions can assign its rights individually (e.g. the AI 
 - **`PermissionGroup` and `PermissionCatalog`:** The role editor shows the rights as a separate group (e.g. “AI”), with name and description. When storing a role, all keys from catalog, `Permissions` and `AnyPermissions` are allowed.
 - **`Permission` for navigation records and integration declarations:**
   - Applies to `Tabs`, `Nav`, `ContextMenus`, `EditorActions`,
-    `WysiwygActions`, `DocumentPanels` and `ImageTools`.
+    `WysiwygActions`, `DocumentPanels`, `ImageTools` and `AssetTextTools`.
   - The entry appears only for users with this right.
     Alternatives separate `|`; one is sufficient (`"ai.images|ai.manage"`).
   - `/plugins` filters the navigation per user.

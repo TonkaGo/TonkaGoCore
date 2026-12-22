@@ -107,6 +107,35 @@ func TestIntegrationImageTools(t *testing.T) {
 	}
 }
 
+func TestIntegrationAssetTextTools(t *testing.T) {
+	valid := AssetTextToolSpec{Key: "ai-texts", Label: "Suggest texts", ActionEndpoint: "/assets/describe", Permission: "ai.content|ai.manage"}
+	in := Integration{AssetTextTools: []AssetTextToolSpec{valid}}
+	if err := in.Validate(); err != nil {
+		t.Fatalf("valid tool refused: %v", err)
+	}
+	if js := StudioModuleJS("ai", in); !strings.Contains(js, "registerAssetTextTool") || !strings.Contains(js, "/assets/describe") {
+		t.Error("the generated module lacks the tool")
+	}
+	if got := in.ForUser(func(key string) bool { return key == "ai.manage" }); len(got.AssetTextTools) != 1 {
+		t.Error("an allowed tool was dropped")
+	}
+	if got := in.ForUser(func(string) bool { return false }); len(got.AssetTextTools) != 0 {
+		t.Error("a tool without the right was kept")
+	}
+	for name, change := range map[string]func(*AssetTextToolSpec){
+		"foreign endpoint": func(tool *AssetTextToolSpec) { tool.ActionEndpoint = "https://evil.example/x" },
+		"bad key":          func(tool *AssetTextToolSpec) { tool.Key = "a b" },
+		"no label":         func(tool *AssetTextToolSpec) { tool.Label = "" },
+		"bad permission":   func(tool *AssetTextToolSpec) { tool.Permission = "a b" },
+	} {
+		tool := valid
+		change(&tool)
+		if (Integration{AssetTextTools: []AssetTextToolSpec{tool}}).Validate() == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
 func TestIntegrationForUserDropsForeignPermissions(t *testing.T) {
 	in := Integration{
 		ContextMenus:   []ElementActionSpec{{Key: "translate", Label: "Übersetzen", ActionEndpoint: "/t", Permission: "ai.translate"}},

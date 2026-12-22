@@ -1,5 +1,9 @@
 # Changes
 
+## v0.2.0-beta.21
+
+- Bundles can suggest texts and tags for an image with [`Integration.AssetTextTools`](docs/bundle-integration.md). The user chooses what to take over.
+
 ## v0.2.0-beta.20
 
 - Translation status: **Localization → Translation status** shows missing, unchecked and outdated translations of pages and snippets. Migration `0089`. See [documents](docs/documents.md#translation-status).

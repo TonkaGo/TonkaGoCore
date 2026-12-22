@@ -27,13 +27,15 @@ func TestBundleLabels(t *testing.T) {
 		EditorActions:  []ElementActionSpec{{Key: "check", Label: "Check page"}},
 		DocumentPanels: []DocumentPanelSpec{{Key: "AI", Label: "AI", GroupLabel: "AI"}},
 		ImageTools:     []ImageToolSpec{{Key: "i", Label: "AI", Presets: []ImageToolPreset{{Key: "p", Label: "AI"}}}},
+		AssetTextTools: []AssetTextToolSpec{{Key: "AI", Label: "AI"}},
 	}
 	out := in.Translate(func(text string) string { return translate("de", text) })
 	if out.Tabs[0].Title != "KI" || out.EditorActions[0].Label != "Seite prüfen" || out.DocumentPanels[0].GroupLabel != "KI" ||
-		out.DocumentPanels[0].Key != "AI" || out.DocumentPanels[0].Description != "" || out.ImageTools[0].Presets[0].Label != "KI" {
+		out.DocumentPanels[0].Key != "AI" || out.DocumentPanels[0].Description != "" || out.ImageTools[0].Presets[0].Label != "KI" ||
+		out.AssetTextTools[0] != (AssetTextToolSpec{Key: "AI", Label: "KI"}) {
 		t.Errorf("translated = %+v", out)
 	}
-	if in.Tabs[0].Title != "AI" || in.ImageTools[0].Presets[0].Label != "AI" {
+	if in.Tabs[0].Title != "AI" || in.ImageTools[0].Presets[0].Label != "AI" || in.AssetTextTools[0].Label != "AI" {
 		t.Error("the declaration itself was changed")
 	}
 }

@@ -83,6 +83,25 @@ type Integration struct {
 	// (bundle.ImageAssetHost), {action:"discard", token} drops it.
 	// preview_url must stay inside the bundle's plugin prefix.
 	ImageTools []ImageToolSpec `json:"image_tools,omitempty"`
+	// AssetTextTools add a button to the metadata of an image that
+	// suggests texts and tags. The studio POSTs {asset_id, tags:[{id,
+	// name}]} to ActionEndpoint and expects {texts:{<language>:{alt,
+	// title, description}}, tags:[id]}. It only offers known tags and
+	// saves nothing by itself: the user picks the suggestions, and saving
+	// uses the normal endpoints with the rights of the user.
+	AssetTextTools []AssetTextToolSpec `json:"asset_text_tools,omitempty"`
+}
+
+// AssetTextToolSpec is one suggestion tool of the image metadata.
+type AssetTextToolSpec struct {
+	Key            string `json:"key"`
+	Label          string `json:"label"`
+	Icon           string `json:"icon,omitempty"`
+	Description    string `json:"description,omitempty"`
+	ActionEndpoint string `json:"action_endpoint"`
+	// Permission hides the tool for users without this global
+	// permission (the endpoint checks it again).
+	Permission string `json:"permission,omitempty"`
 }
 
 // ImageToolSpec is one tool of the studio image editor toolbar.
@@ -370,6 +389,11 @@ func (in Integration) Validate() error {
 			}
 		}
 	}
+	for _, tool := range in.AssetTextTools {
+		if !validIntegrationKey(tool.Key) || !validIntegrationLabel(tool.Label) || !validRelativeEndpoint(tool.ActionEndpoint) {
+			return fmt.Errorf("integration: asset text tool needs a valid key, label and same-origin endpoint")
+		}
+	}
 	for _, widget := range in.FieldWidgets {
 		if !validIntegrationKey(widget.FieldType) || !integrationFieldWidgets[widget.Widget] {
 			return fmt.Errorf("integration: field widget needs a valid field_type and an allowed widget kind")
@@ -417,6 +441,9 @@ func (in Integration) permissions() []string {
 	for _, tool := range in.ImageTools {
 		list = append(list, tool.Permission)
 	}
+	for _, tool := range in.AssetTextTools {
+		list = append(list, tool.Permission)
+	}
 	return list
 }
 
@@ -460,6 +487,11 @@ func (in Integration) ForUser(has func(string) bool) Integration {
 	for _, tool := range in.ImageTools {
 		if allowed(tool.Permission) {
 			out.ImageTools = append(out.ImageTools, tool)
+		}
+	}
+	for _, tool := range in.AssetTextTools {
+		if allowed(tool.Permission) {
+			out.AssetTextTools = append(out.AssetTextTools, tool)
 		}
 	}
 	return out
@@ -703,6 +735,17 @@ export function init(sdk) {
           return { ...res, preview_url: safe };
         });
       },
+    });
+  }
+  for (const tool of INTEGRATION.asset_text_tools || []) {
+    if (typeof sdk.registerAssetTextTool !== "function") break;
+    sdk.registerAssetTextTool({
+      key: tool.key,
+      label: tool.label,
+      icon: tool.icon || "auto_awesome",
+      description: tool.description || "",
+      permission: tool.permission || "",
+      send(payload) { return postJSON(tool.action_endpoint, payload); },
     });
   }
   for (const action of INTEGRATION.wysiwyg_actions || []) {
