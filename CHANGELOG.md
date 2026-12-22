@@ -1,5 +1,10 @@
 # Changes
 
+## v0.2.0-beta.15
+
+- Bundles can import objects with `bundle.ObjectImportHost`: every row is checked completely before it is written, a dry run writes nothing. See [bundles](docs/bundles.md#importing-objects-bundleobjectimporthost).
+- `bundle.ClassInfo` has the `ID` of the class, `bundle.ClassField` tells whether a field is `Required`.
+
 ## v0.2.0-beta.14
 
 Run the migrations: `0087_asset_licenses` adds one index and one table.

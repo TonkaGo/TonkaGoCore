@@ -244,7 +244,7 @@ func (h *Host) Classes(ctx context.Context) ([]bundle.ClassInfo, error) {
 	}
 	classes := make([]bundle.ClassInfo, 0, len(list))
 	for _, class := range list {
-		classes = append(classes, bundle.ClassInfo{Key: class.Key, Name: class.Name})
+		classes = append(classes, bundle.ClassInfo{ID: class.ID, Key: class.Key, Name: class.Name})
 	}
 	return classes, nil
 }

@@ -254,6 +254,17 @@ For external image processing, e.g. AI image processing via `Integration.ImageTo
 - MP4 and WebM are allowed up to 100 MB. The type comes from the content, not the filename. The video is not recoded. A too large video is rejected and not cut off.
 - Rights, folders and duplicate sources as with `ImportImage`.
 
+### Importing objects (`bundle.ObjectImportHost`)
+
+**`ImportObject(ctx, access, bundle.ObjectImport{...}, dryRun)`** creates or updates one object from an import row.
+
+- `ID` updates that object. Without it, `Key` is created below `ParentPath`. `ObjectID` finds the id for a path.
+- `Data` holds only the fields to set. A localized field takes `{"de": "…"}` and keeps its other languages. Files and objects can be given by path.
+- The row is checked completely before anything is written. With `Publish`, the check includes required fields and rules.
+- With `dryRun` nothing is written and no hook runs. The result tells whether the object would be created, updated or stays `unchanged`. Unchanged objects get no new version.
+- `Problems` names the error codes per field when a row is refused.
+- The rights of the user apply. System access is excluded, and locked fields cannot be changed.
+
 ### Shipping templates (`bundle.TemplateProvider`)
 
 `Templates() fs.FS` returns page and email templates named like project
@@ -622,6 +633,7 @@ The skeleton contains the demo bundle (`demobundle/`, public API only) with all 
 | [TonkaGoNewsletter](https://github.com/TonkaGo/TonkaGoNewsletter) | `newsletter` | Consent, subscriber lists and queued campaigns |
 | [TonkaGoAI](https://github.com/TonkaGo/TonkaGoAI) | `ai` | Content assistance, translation, media and automations |
 | TonkaGoShop | `shop` | Catalog, checkout and orders stored as objects |
+| [TonkaGoPIM](https://github.com/TonkaGo/TonkaGoPIM) | `pim` | Import of objects from CSV, Excel and JSON with preview |
 
 For a project using multiple modules, register each bundle once. Install the required project templates and assign permissions separately. A successful build verifies that the modules compile together. Verify their behavior against a published document and a restricted Studio account as well.
 

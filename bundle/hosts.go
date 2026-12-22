@@ -111,6 +111,7 @@ type ClassField struct {
 	Title     string
 	Type      string
 	Localized bool
+	Required  bool
 }
 
 // ClassDetail is an object class with its fields.
@@ -143,6 +144,41 @@ type ObjectQueryHost interface {
 	// list and view, ordered by id, until visit returns false. Numbers in
 	// Data are json.Number; password fields are removed.
 	EachObject(ctx context.Context, access Access, query ObjectQuery, visit func(Object) bool) error
+}
+
+// ObjectImport is one row of an import. ID updates that object, otherwise
+// Key is created below ParentPath ("" is the root). Data holds only the
+// fields to set; a localized field takes {"de": "…"} and keeps its other
+// languages. Files and objects can be given by path ("/products/a.jpg").
+type ObjectImport struct {
+	ClassKey   string
+	ID         int64
+	ParentPath string
+	Key        string
+	Data       map[string]any
+	Publish    bool
+}
+
+// ObjectImportResult tells what a row did or would do.
+type ObjectImportResult struct {
+	ID      int64
+	Path    string
+	Action  string   // "create", "update" or "unchanged"
+	Changed []string // field names
+	// Problems holds the error codes per field of a refused row.
+	Problems map[string][]string
+}
+
+// ObjectImportHost is an optional host extension for bulk imports.
+type ObjectImportHost interface {
+	// ObjectID returns the id of the object at path, 0 when there is none
+	// or the access may not view it.
+	ObjectID(ctx context.Context, access Access, path string) (int64, error)
+	// ImportObject checks a row with the rights of the user, including the
+	// publish rules when Publish is set, and then writes it. With dryRun
+	// nothing is written and no hook runs. Locked fields cannot be changed
+	// and SystemAccess is refused: an import acts for a person.
+	ImportObject(ctx context.Context, access Access, row ObjectImport, dryRun bool) (ObjectImportResult, error)
 }
 
 // RateLimitHost is an optional host extension that protects public

@@ -53,40 +53,59 @@ func (s *ObjectService) CreateObject(ctx context.Context, access core.UserAccess
 	return s.createObject(ctx, access, &userID, parentID, key, className, data, sortIndex)
 }
 
-func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess, userID *int64, parentID *int64, key, className string, data map[string]any, sortIndex int) (core.Object, error) {
+// objectCreation is a checked request for a new object.
+type objectCreation struct {
+	class      *core.ObjectClass
+	definition fields.ClassDefinition
+	path       string
+	inherits   bool
+}
+
+// prepareCreate checks key, class, rights and locked fields of a new object.
+func (s *ObjectService) prepareCreate(ctx context.Context, access core.UserAccess, parentID *int64, key, className string, data map[string]any) (objectCreation, error) {
 	if err := validateKey(key); err != nil {
-		return core.Object{}, err
+		return objectCreation{}, err
 	}
 	class, err := s.mustClass(ctx, className)
 	if err != nil {
-		return core.Object{}, err
+		return objectCreation{}, err
 	}
 	definition, err := ParsedDefinition(*class)
 	if err != nil {
-		return core.Object{}, err
+		return objectCreation{}, err
 	}
 	if err := protectLockedFields(ctx, access, definition, nil, data); err != nil {
-		return core.Object{}, err
+		return objectCreation{}, err
 	}
 	path, parent, err := s.buildPath(ctx, parentID, key)
 	if err != nil {
-		return core.Object{}, err
+		return objectCreation{}, err
 	}
 	if err := requireRight(access, core.ElementObject, parentPathOf(parent), core.RightCreate); err != nil {
-		return core.Object{}, err
+		return objectCreation{}, err
 	}
 	// Class whitelist (users.classes parity): a non-empty
 	// AllowedClasses list from the user's roles restricts creation to
 	// those class keys (matched against the class key OR name).
 	if !access.IsAdmin && len(access.AllowedClasses) > 0 && !containsString(access.AllowedClasses, class.Key) && !containsString(access.AllowedClasses, class.Name) {
-		return core.Object{}, fmt.Errorf("%w: Class %q is not enabled for this user", core.ErrForbidden, class.Name)
+		return objectCreation{}, fmt.Errorf("%w: Class %q is not enabled for this user", core.ErrForbidden, class.Name)
 	}
 	// editor-style tree inheritance: a new object of a class that allows
 	// inheritance under an object parent of the same class is always an
 	// inheriting child; its payload is stored as explicit overrides only.
-	if s.inheritanceWritesEnabled && parent != nil &&
+	inherits := s.inheritanceWritesEnabled && parent != nil &&
 		parent.Type == core.ObjectTypeObject && parent.ClassID != nil &&
-		*parent.ClassID == class.ID && definition.AllowInheritance {
+		*parent.ClassID == class.ID && definition.AllowInheritance
+	return objectCreation{class: class, definition: definition, path: path, inherits: inherits}, nil
+}
+
+func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess, userID *int64, parentID *int64, key, className string, data map[string]any, sortIndex int) (core.Object, error) {
+	creation, err := s.prepareCreate(ctx, access, parentID, key, className, data)
+	if err != nil {
+		return core.Object{}, err
+	}
+	class, definition, path := creation.class, creation.definition, creation.path
+	if creation.inherits {
 		return s.createInheritedObject(ctx, access, userID, *parentID, key, data, sortIndex)
 	}
 

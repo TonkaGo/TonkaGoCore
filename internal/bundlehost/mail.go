@@ -132,7 +132,7 @@ func (h *Host) ClassDetail(ctx context.Context, access bundle.Access, id int64) 
 	detail := &bundle.ClassDetail{ID: class.ID, Key: class.Key, Name: class.Name}
 	for _, field := range definition.Fields {
 		detail.Fields = append(detail.Fields, bundle.ClassField{
-			Name: field.Name, Title: field.Title, Type: string(field.FieldType), Localized: field.Localized,
+			Name: field.Name, Title: field.Title, Type: string(field.FieldType), Localized: field.Localized, Required: field.Required,
 		})
 	}
 	return detail, nil

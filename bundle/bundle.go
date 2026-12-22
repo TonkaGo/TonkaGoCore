@@ -113,6 +113,7 @@ type CreatedObject struct {
 
 // ClassInfo identifies one object class for selection UIs.
 type ClassInfo struct {
+	ID   int64
 	Key  string
 	Name string
 }
@@ -263,7 +264,7 @@ type Host interface {
 	// Languages lists the installed content languages (default first).
 	Languages(ctx context.Context) ([]Language, error)
 
-	// Classes lists the object classes (key and name).
+	// Classes lists the object classes (id, key and name).
 	Classes(ctx context.Context) ([]ClassInfo, error)
 
 	// DB is the database handle for the bundle's OWN tables (created by
