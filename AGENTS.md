@@ -86,6 +86,10 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   `translations install` aktualisiert Texte, die niemand bearbeitet hat
   (Migration 0090, Spalte `delivered`). `GET /objects/{id}` liefert den neuesten
   Entwurf als `working_data`; Editoren nehmen nie `object.data`.
+- **Core v0.2.0-beta.21, AI v0.2.0-beta.6:** Texte und vorhandene Tags für Bilder
+  vorschlagen (`Integration.AssetTextTools`, `assets_api.go` im AI-Bundle). Der
+  Anbieter braucht die Aufgabe `describe`, gespeichert wird nur, was der Benutzer
+  auswählt.
 - **AI v0.2.0-beta.5:** Objekte übersetzen füllt nur leere Sprachen und geht vom
   gespeicherten Entwurf aus (`object_state.go`). **Shop v0.2.0-beta.8:** Bestandsliste
   mit geerbtem Bestand, Abfragen je Klasse.
@@ -100,7 +104,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.18:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.19:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
@@ -110,8 +114,8 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   und Massenbearbeitung, 2 Feldregeln und Vollständigkeit je Sprache,
   3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM),
   5 befristete Links, 6 Variantenmatrix und Ausgabekanäle,
-  7 Übersetzungsstatus und Versionsvergleich. Offen:
-  8 KI-Verschlagwortung. Nicht bauen: eigene
+  7 Übersetzungsstatus und Versionsvergleich,
+  8 KI-Vorschläge für Bilder. Alle acht Schritte sind umgesetzt. Nicht bauen: eigene
   Suchmaschine, XML-Import, eigenes DAM-Bundle, Rechte je Feld.
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
   Dokumentations-Screenshots nach Freigabe der englischen Demo.

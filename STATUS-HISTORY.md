@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Suggested texts and tags for images (step 8)
+
+Core and Studio translations beta.21, AI beta.6, Skeleton and Demo beta.19.
+Tested with a local stand-in for the provider, no real provider was called.
+All eight approved steps of the PIM, DAM and CMS plan are done.
+
 ### 2026-12-22 — Translation status and version comparison (step 7)
 
 Core and Studio translations beta.20, Skeleton and Demo beta.18. Two older
