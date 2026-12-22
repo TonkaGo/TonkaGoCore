@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Beta checks** Switched the Outlook pattern to a raw Go string, retaining its expression. Compared all 18 initial rows excluding timestamps and all sequence values. PostgreSQL suite passed with two package workers. Avoid parallel full-suite runs on the same database server.
 - **Database baseline** Replaced Core migrations through 81 with 0081_init.sql. Compared PostgreSQL 16 schema dumps, checked repeat installs and existing version 81. Bundle migrations stay independent. Continue at 0082.
 - **Beta v0.2.0-beta.1** Core is a standalone Go module. Studio and Bricks are independent repositories. Use TonkaGoDev for joint work and Skeleton for installations. The old local demo was stopped and archived separately. Release order and test environment are in docs/git.md. Next verify the standalone customer installation.
 - **Git maintenance (2026-12-22)** Archived previous local worktrees, refs and stashes before cleanup. Synced the standalone Studio checkout and Dev submodule branches. Demo tracks its brick files directly and has no remote. Its startup and logging changes are committed locally. Keep historical backups private and review individual changes before reuse.

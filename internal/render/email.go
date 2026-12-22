@@ -21,7 +21,7 @@ func (e *TemplateEngine) RenderEmail(name string, data any) (string, error) {
 	return MaybeConvertInky(html), nil
 }
 
-var outlookComment = regexp.MustCompile("(?is)<!--(?:\\[if [^\\]]*mso[^\\]]*\\]>.*?|<!\\[endif\\])-->")
+var outlookComment = regexp.MustCompile(`(?is)<!--(?:\[if [^\]]*mso[^\]]*\]>.*?|<!\[endif\])-->`)
 
 // html/template removes HTML comments. Preserve only static conditional
 // markup in the trusted template source, never data from editors or recipients.
