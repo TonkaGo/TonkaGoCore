@@ -80,6 +80,12 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Stand mit geerbten Werten. Der Probelauf prüft auch veröffentlichte Eltern.
 - **Core v0.2.0-beta.19:** `ObjectQuery.Inherited` liefert Bundles die veröffentlichten
   Werte samt geerbten. Ohne den Schalter enthält eine Variante nur ihre eigenen Werte.
+- **Core v0.2.0-beta.20:** Übersetzungsstatus (Migration 0089,
+  `service/translation_status.go`): veraltet ist eine Übersetzung, wenn die
+  Ausgangsseite nach der Bestätigung mit anderem Inhalt veröffentlicht wurde.
+  `translations install` aktualisiert Texte, die niemand bearbeitet hat
+  (Migration 0090, Spalte `delivered`). `GET /objects/{id}` liefert den neuesten
+  Entwurf als `working_data`; Editoren nehmen nie `object.data`.
 - **AI v0.2.0-beta.5:** Objekte übersetzen füllt nur leere Sprachen und geht vom
   gespeicherten Entwurf aus (`object_state.go`). **Shop v0.2.0-beta.8:** Bestandsliste
   mit geerbtem Bestand, Abfragen je Klasse.
@@ -94,7 +100,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.17:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.18:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
@@ -103,9 +109,9 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Schritte, jeder einzeln getestet und veröffentlicht. Erledigt: 1 Filter
   und Massenbearbeitung, 2 Feldregeln und Vollständigkeit je Sprache,
   3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM),
-  5 befristete Links, 6 Variantenmatrix und Ausgabekanäle. Offen:
-  7 Übersetzungsstatus und visueller
-  Versionsvergleich, 8 KI-Verschlagwortung. Nicht bauen: eigene
+  5 befristete Links, 6 Variantenmatrix und Ausgabekanäle,
+  7 Übersetzungsstatus und Versionsvergleich. Offen:
+  8 KI-Verschlagwortung. Nicht bauen: eigene
   Suchmaschine, XML-Import, eigenes DAM-Bundle, Rechte je Feld.
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
   Dokumentations-Screenshots nach Freigabe der englischen Demo.

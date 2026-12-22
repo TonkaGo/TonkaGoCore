@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Translation status and version comparison (step 7)
+
+Core and Studio translations beta.20, Skeleton and Demo beta.18. Two older
+faults were found and fixed on the way: changed catalog texts never reached
+existing installations, and the Studio opened a published object with its
+published values, so the next save dropped a newer draft. Time-limited links
+now end at a chosen time. The Demo workflow and vendor script read the shop
+version from `go.mod`.
+
 ### 2026-12-22 — Output channels (step 6b of the PIM and DAM plan)
 
 Core beta.19, PIM beta.4 with its first migration (940001), AI beta.5, Shop
