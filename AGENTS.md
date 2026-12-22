@@ -76,8 +76,10 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   (Migration 0088, `service/share_links.go`), Enddatum per Kalender, optional mit Passwort. Der Link
   hat nie mehr Rechte als sein Ersteller, gespeichert wird nur ein Hash
   (`docs/documents.md`, `THREAT-MODEL.md` I45).
-- **PIM v0.2.0-beta.2** (neues öffentliches Repo TonkaGoPIM): Import aus CSV,
-  Excel und JSON mit Zuordnung und Vorschau, im Menü unter Struktur. Excel
+- **Core v0.2.0-beta.18:** `bundle.ObjectStateHost` liefert Bundles den gespeicherten
+  Stand mit geerbten Werten. Der Probelauf prüft auch veröffentlichte Eltern.
+- **PIM v0.2.0-beta.3** (neues öffentliches Repo TonkaGoPIM): Import aus CSV,
+  Excel und JSON mit Zuordnung und Vorschau, im Menü unter Struktur. Variantenmatrix (`variants.go`), löscht nie Varianten. Excel
   liest `excelize`, vom Benutzer freigegeben, nur in diesem Bundle.
 - **Shop v0.2.0-beta.5** (Repo ist öffentlich): Kundenkonto per Mail-Link,
   Gutscheine, Retouren, Bewertungen, Rechnung als PDF mit QR-Zahlteil.
@@ -85,7 +87,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.15:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.16:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
@@ -95,7 +97,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   und Massenbearbeitung, 2 Feldregeln und Vollständigkeit je Sprache,
   3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM),
   5 befristete Links. Offen:
-  6 Variantenmatrix und Ausgabekanäle, 7 Übersetzungsstatus und visueller
+  6b Ausgabekanäle (6a Variantenmatrix ist erledigt), 7 Übersetzungsstatus und visueller
   Versionsvergleich, 8 KI-Verschlagwortung. Nicht bauen: eigene
   Suchmaschine, XML-Import, eigenes DAM-Bundle, Rechte je Feld.
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,

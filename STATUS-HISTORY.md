@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Product variants (step 6a of the PIM and DAM plan)
+
+Core beta.18, PIM beta.3, Skeleton and Demo beta.16. No migration. The page
+uses the import of the core, so rights and rules are the same. The browser
+check found that the dry run accepted variants of an unpublished product;
+the core now checks this for imports too. Output channels (6b) are next.
+
 ### 2026-12-22 — End date for time-limited links
 
 Core beta.17, Skeleton and Demo beta.15. A calendar replaces the fixed
