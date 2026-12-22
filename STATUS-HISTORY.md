@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — AI automation illustration
+
+TonkaGoDocs 9e2f393 replaces the automation screenshot with a 2780 × 1400
+capture of the revised node positions. Both side panels were collapsed.
+The flow remained disabled and was neither saved nor executed.
+
 ### 2026-12-22 — Studio examples and Shop documentation
 
 Added 34 screenshots including the document assistant and AI image editor.
