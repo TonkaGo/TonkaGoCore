@@ -444,6 +444,11 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	}
 	defer pool.Close()
 	autoMigrate := !strings.EqualFold(strings.TrimSpace(os.Getenv("TONKAGO_AUTO_MIGRATE")), "false")
+	for _, b := range bundles {
+		if url, ok := os.LookupEnv(bundleDatabaseEnv(b.Manifest().Key)); ok && (autoMigrate || strings.TrimSpace(url) == "") {
+			return fmt.Errorf("bundle %s requires a database URL and explicit migrations", b.Manifest().Key)
+		}
+	}
 	if !autoMigrate {
 		slog.Warn("automatic migrations disabled (TONKAGO_AUTO_MIGRATE=false): run `tonkago migrate` before starting a new version")
 	}
@@ -938,7 +943,20 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	host.SetActionHooks(hookRegistry)
 	for _, bundleImpl := range bundles {
 		if aware, ok := bundleImpl.(bundle.HostAware); ok {
-			aware.BindHost(host.ForBundle(bundleImpl.Manifest().Key))
+			key := bundleImpl.Manifest().Key
+			bound := host.ForBundle(key)
+			if url, ok := os.LookupEnv(bundleDatabaseEnv(key)); ok {
+				db, err := store.Connect(ctx, url, 4)
+				if err != nil {
+					return fmt.Errorf("invalid database configuration for bundle %s", key)
+				}
+				defer db.Close()
+				if db.Ping(ctx) != nil {
+					return fmt.Errorf("cannot connect to database for bundle %s", key)
+				}
+				bound.SetDatabase(db)
+			}
+			aware.BindHost(bound)
 		}
 		if provider, ok := bundleImpl.(bundle.NewsletterProvider); ok && state.NewsletterSubscriber == nil {
 			state.NewsletterSubscriber = provider.NewsletterSubscriber
@@ -1196,4 +1214,8 @@ func initLogging(filter string) error {
 	}
 	slog.SetDefault(bootstrap.ServerLogger(os.Stdout, level))
 	return nil
+}
+
+func bundleDatabaseEnv(key string) string {
+	return "TONKAGO_BUNDLE_" + strings.ToUpper(strings.ReplaceAll(key, "-", "_")) + "_DATABASE_URL"
 }

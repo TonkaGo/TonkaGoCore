@@ -68,3 +68,9 @@ Use a development workspace only for coordinated edits.
    test and publish bundles and Skeleton, then update TonkaGoDev pins.
    Validate an isolated project build before deployment. Use a new version
    for corrections to published tags. Keep production deployments separate.
+
+## Catalog releases
+
+Release CSV changes in Studio under `translations/vX.Y.Z`. Update the
+Core Go dependency and Studio build revision together. Use the matching
+Newsletter bundle from beta.3 onwards for fresh Core installations.

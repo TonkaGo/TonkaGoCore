@@ -1,5 +1,7 @@
 # Template helpers and page controllers
 
+[Build a page, filter objects, paginate and process a form](template-cookbook.md)
+
 Everything a project template needs is reachable through the document
 view (`.Doc`), the template root data and a small set of global
 functions. Project-owned helpers (custom functions/filters and page

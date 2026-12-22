@@ -1,5 +1,7 @@
 # Documentation
 
+[Build a page, filter objects, paginate and process a form](template-cookbook.md)
+
 **New here?** [Getting started](getting-started.md) builds a news section in six
 steps, with a template, a brick, a class and a route.
 

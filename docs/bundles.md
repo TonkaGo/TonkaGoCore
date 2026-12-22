@@ -685,3 +685,19 @@ adds bundle attribution to existing element events. Avoid emitting a
 second event for the same change. Use the [event log guide](events.md#following-a-change-in-studio)
 to check the actor, website and operation. Keep credentials, request bodies
 and private content out of custom events and system access reasons.
+
+## Separate SQL accounts
+
+Set `TONKAGO_AUTO_MIGRATE=false` and configure a separate
+`TONKAGO_BUNDLE_AI_DATABASE_URL` for the AI host. Substitute the uppercase
+manifest key with hyphens converted to underscores for another bundle.
+A configured account is required to connect on startup. Without an override
+the host uses the shared Core pool. Only direct `Host.DB()` calls change.
+Use the CMS APIs for permission-checked content access.
+
+Run `tonkago migrate up --core` with the maintenance connection, then
+`tonkago migrate up --bundle ai` with the AI schema owner's connection.
+Give the runtime role only schema usage, row access and sequence usage.
+Keep migration credentials outside the server. Review every compiled bundle.
+Go code in the same process can access its environment and other resources.
+Separate database pools cannot isolate untrusted executable code.

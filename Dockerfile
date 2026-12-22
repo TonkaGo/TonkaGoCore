@@ -2,9 +2,8 @@
 
 FROM oven/bun:1 AS studio-build
 WORKDIR /app/studio
-ADD https://github.com/TonkaGo/TonkaGoStudio.git#9a4f38a6a0c26b3f83faa6ab43386dec3ffc890e ./
+ADD https://github.com/TonkaGo/TonkaGoStudio.git#e99c339f467913fa93063d53cc976de8e2f75583 ./
 COPY openapi /app/openapi
-COPY translations /app/translations
 RUN bun install --frozen-lockfile
 RUN bun run codegen && bun run build
 
@@ -20,7 +19,6 @@ COPY site ./site
 COPY internal ./internal
 COPY migrations ./migrations
 COPY migration ./migration
-COPY translations ./translations
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/tonkago ./cmd/tonkago

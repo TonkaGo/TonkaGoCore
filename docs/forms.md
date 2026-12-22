@@ -1,6 +1,6 @@
 # Forms (`site/form`)
 
-Forms are placed in the controller Go The core takes over the other steps:
+Define forms in a Go controller. Core handles the following tasks.
 
 - rendering in the template;
 - pre-validation in the browser and validation on the server;

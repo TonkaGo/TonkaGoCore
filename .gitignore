@@ -25,7 +25,6 @@
 !/openapi/
 !/scripts/
 !/site/
-!/translations/
 
 .env
 .env.*

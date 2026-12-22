@@ -199,3 +199,6 @@ func (h *Host) Languages(ctx context.Context) ([]bundle.Language, error) {
 	}
 	return out, nil
 }
+
+// SetDatabase scopes direct SQL on a bound host. CMS services keep the Core pool.
+func (h *Host) SetDatabase(db *pgxpool.Pool) { h.pool = db }

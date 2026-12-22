@@ -6,8 +6,8 @@ package tonkago
 // an explicit API action.
 
 import (
-	"embed"
 	"fmt"
+	studio "github.com/TonkaGo/TonkaGoStudio/translations"
 	"io/fs"
 	"os"
 
@@ -15,12 +15,11 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
-//go:embed translations/studio-*.csv
-var translationCatalogFS embed.FS
+var translationCatalogFS = studio.Catalogs
 
 // StudioCatalogs parses the embedded studio translation catalogs.
 func StudioCatalogs() ([]core.Translation, error) {
-	entries, err := fs.Glob(translationCatalogFS, "translations/*.csv")
+	entries, err := fs.Glob(translationCatalogFS, "studio-*.csv")
 	if err != nil {
 		return nil, fmt.Errorf("listing translation catalogs: %w", err)
 	}

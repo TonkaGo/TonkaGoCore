@@ -151,7 +151,7 @@ language remains a profile setting of each user.
 The command `tonkago translations install` installs the shipped catalogs. The
 server process does not install catalogs at startup. There are three sources:
 
-- **Core:** `translations/studio-<language>.csv` for the five CMS languages
+- **Studio Go module:** `translations/studio-<language>.csv` for the five CMS languages
   (embedded in the binary, like `MigrationsFS`).
 - **Bricks:** the texts of the manifests (brick, fields, settings, options) get
   stable keys such as `brick.<key>.label`, `brick.<key>.fields.<field>.label`

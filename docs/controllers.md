@@ -1,5 +1,7 @@
 # Controllers, layouts and areas
 
+[Build a page, filter objects, paginate and process a form](template-cookbook.md)
+
 How a page gets its HTML: document → (optional) controller action → page
 template → layout. A page **without** logic needs no controller. The document
 renders its template directly, and editables and areas are available in the

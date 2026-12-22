@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Beta preparation** Studio ships its CSV module. Newsletter owns the initial tables and campaign class. Core supports separate SQL pools for direct bundle access. Added tested template and controller examples. PostgreSQL and Newsletter tests passed. Next verify deployment roles and upgrades. Documentation images remain on hold.
 - **Repository and feature review** Added separate Properties, Notes, Scheduled publishing and Cron guides and rendering coverage for eleven starter bricks. Review dedicated runtime and migration roles and Newsletter schema ownership before production. Screenshots remain pending.
 - **Beta 2** Added versioned migration folders, compiled data and verification steps, Goose session locking and scoped bundle actions. Verified rollback, retry and repeat with PostgreSQL. The initial schema remains at version 81. Documentation screenshots await demo review.
 - **Beta checks** Switched the Outlook pattern to a raw Go string, retaining its expression. Compared all 18 initial rows excluding timestamps and all sequence values. PostgreSQL suite passed with two package workers. Avoid parallel full-suite runs on the same database server.
