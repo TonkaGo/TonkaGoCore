@@ -91,6 +91,11 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Anbieter braucht die Aufgabe `describe`, gespeichert wird nur, was der Benutzer
   auswählt. Fehler eines Anbieters nennen die Ursache über `provider.ReasonOf`,
   nie seinen Wortlaut.
+- **Core v0.2.0-beta.22, PIM v0.2.0-beta.5, Sicherheitsrunde 2:** Befristete Links
+  zeigen keine Autosave-Entwürfe eingebetteter Snippets, Listen darauf nur
+  Veröffentlichtes. CSV-Exporte nutzen immer `core.CSVText`, Importe `core.CSVValue`
+  (Bundles: `bundle.CSVText`). PIM begrenzt Excel-Dateien vor dem Entpacken
+  (`importer/workbook.go`). `THREAT-MODEL.md` I45 bis I49.
 - **AI v0.2.0-beta.5:** Objekte übersetzen füllt nur leere Sprachen und geht vom
   gespeicherten Entwurf aus (`object_state.go`). **Shop v0.2.0-beta.8:** Bestandsliste
   mit geerbtem Bestand, Abfragen je Klasse.
@@ -105,7 +110,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.21:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.22:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,

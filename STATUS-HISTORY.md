@@ -5,6 +5,16 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Security review of all changes since beta.11
+
+Core and Studio translations beta.22, PIM beta.5, Skeleton beta.20, Demo beta.22.
+Three reviewers read every change in Core, Studio, AI, PIM and Shop, a fourth one
+checked findings and fixes. Fixed: unsaved snippet drafts and unpublished tree
+entries on time-limited links, object choices in `ClassDetail`, oversized Excel
+files in the PIM import, formulas after another separator in CSV exports, hidden
+link targets and slow texts in the version comparison. AI and Shop had no findings.
+Static review with tests for every fix, no attack on a running system.
+
 ### 2026-12-22 — Clear messages for failed AI calls
 
 AI beta.8 and Demo beta.21. Known causes such as a rejected key or used up
