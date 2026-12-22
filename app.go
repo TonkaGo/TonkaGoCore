@@ -542,6 +542,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// Mandatory language rule: required localized fields must be filled
 	// in every mandatory language (save/restore/publish).
 	objects.SetMandatoryLanguages(languages)
+	objects.SetActiveLanguages(languages)
 	users := service.NewUserService(store.NewUsers(queries), store.NewAccess(queries))
 	settings := service.NewSettingsService(store.NewSettings(queries))
 	settings.UseStudioStyles(config.StudioStyles)

@@ -143,6 +143,8 @@ type ObjectSummary struct {
 	Data          json.RawMessage
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	// Completeness holds percent per language (grid only, "" without languages).
+	Completeness map[string]int `json:"-"`
 }
 
 // ObjectGridFilter describes a studio object grid listing: one class

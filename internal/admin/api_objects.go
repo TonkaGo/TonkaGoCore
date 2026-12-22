@@ -232,6 +232,14 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		detail := map[string]any{"object": objectDTO}
+		if object.Type == core.ObjectTypeObject && object.ClassID != nil {
+			completeness, err := state.Objects.Completeness(r.Context(), object, inherited)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			detail["completeness"] = completeness
+		}
 		if inherited != nil {
 			for _, field := range inherited.Definition.Fields {
 				if field.FieldType == fields.FieldPassword {

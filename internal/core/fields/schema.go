@@ -3,6 +3,7 @@ package fields
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,6 +88,17 @@ type FieldDefinition struct {
 	// 0/unset means unlimited. Single fields are capped at 1 by shape.
 	MaxItems int    `json:"max_items,omitempty"`
 	Width    string `json:"width,omitempty"` // "" | "half" | "third" (form layout)
+	// Rules are checked when publishing, see rules.go.
+	Min       *float64 `json:"min,omitempty"`        // number
+	Max       *float64 `json:"max,omitempty"`        // number
+	MinLength int      `json:"min_length,omitempty"` // input, textarea
+	MaxLength int      `json:"max_length,omitempty"` // input, textarea
+	Pattern   string   `json:"pattern,omitempty"`    // input, textarea; matches the whole value
+	// Completeness counts the field in the completeness of an object;
+	// required fields always count.
+	Completeness bool `json:"completeness,omitempty"`
+
+	compiled *regexp.Regexp // Pattern, set by the parser
 }
 
 // StudioLocked reports whether the studio may not edit the field: the
@@ -354,6 +366,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		"name", "type", "required", "localized", "options", "options_provider", "allowed_classes", "allowed",
 		"allowed_asset_types", "allowed_document_types",
 		"title", "title_key", "tooltip", "tooltip_key", "width", "max_items", "locked",
+		"min", "max", "min_length", "max_length", "pattern", "completeness",
 	}, context); err != nil {
 		return FieldDefinition{}, err
 	}
@@ -537,7 +550,7 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		maxItems = int(parsed)
 	}
 
-	return FieldDefinition{
+	field := FieldDefinition{
 		Name:                 name,
 		FieldType:            fieldType,
 		Required:             required,
@@ -555,7 +568,11 @@ func parseField(raw any, index int) (FieldDefinition, error) {
 		TooltipKey:           tooltipKey,
 		Width:                width,
 		MaxItems:             maxItems,
-	}, nil
+	}
+	if err := parseRules(object, context, &field); err != nil {
+		return FieldDefinition{}, err
+	}
+	return field, nil
 }
 
 const (
@@ -919,6 +936,12 @@ func validateObjectData(definition ClassDefinition, data any, languages []string
 				if !isEmptyValue(normalizedValue) {
 					hasValue = true
 				}
+				if enforceRequired {
+					if code := field.ruleViolation(normalizedValue); code != "" {
+						errs.Push(field.Name, code)
+						continue
+					}
+				}
 				languageValues[language] = normalizedValue
 			}
 			if len(languageValues) > 0 {
@@ -940,6 +963,8 @@ func validateObjectData(definition ClassDefinition, data any, languages []string
 		}
 		if enforceRequired && field.Required && isEmptyValue(normalizedValue) {
 			errs.Push(field.Name, "required")
+		} else if code := field.ruleViolation(normalizedValue); enforceRequired && code != "" {
+			errs.Push(field.Name, code)
 		} else {
 			normalized[field.Name] = normalizedValue
 		}

@@ -70,6 +70,10 @@ func (s *ObjectService) GridForStudio(ctx context.Context, access core.UserAcces
 				definitions[class.Key] = parsed
 			}
 		}
+		languages, err := s.activeLanguageCodes(ctx)
+		if err != nil {
+			return core.ObjectListPage{}, err
+		}
 		for i := range page.Items {
 			item := &page.Items[i]
 			definition, ok := definitions[item.ClassKey]
@@ -79,6 +83,12 @@ func (s *ObjectService) GridForStudio(ctx context.Context, access core.UserAcces
 			var data map[string]any
 			if err := json.Unmarshal(item.Data, &data); err != nil {
 				continue
+			}
+			for _, entry := range fields.Completeness(definition, data, languages) {
+				if item.Completeness == nil {
+					item.Completeness = map[string]int{}
+				}
+				item.Completeness[entry.Language] = entry.Percent
 			}
 			stripPasswordFields(definition, data)
 			if marshaled, err := json.Marshal(data); err == nil {

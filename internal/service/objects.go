@@ -79,6 +79,7 @@ type ObjectService struct {
 	recycle                  recycleBinWriter
 	hooks                    hookRunner
 	dependencies             *DependenciesService
+	activeLanguages          ActiveLanguagesProvider
 	inheritanceWritesEnabled bool
 }
 

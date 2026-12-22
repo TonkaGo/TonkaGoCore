@@ -130,7 +130,35 @@ Bundles can add their own types, see
 | `options_provider` | central list instead of fixed `options` (**Structure → Select options**) |
 | `allowed_classes`, `allowed`, `allowed_asset_types`, `allowed_document_types` | what can be chosen in relations and assets |
 | `max_items` | at most this many entries in `assets` and `relations` |
+| `min`, `max` | smallest and largest value of a `number` |
+| `min_length`, `max_length` | number of characters in `input` and `textarea` |
+| `pattern` | regular expression ([Go syntax](https://pkg.go.dev/regexp/syntax), at most 200 characters) that the whole text of an `input` or `textarea` must match |
+| `completeness` | counts for the completeness, see below; required fields always count |
 | `width` | `half` or `third` to put several fields side by side |
+
+### Rules
+
+`min`, `max`, `min_length`, `max_length` and `pattern` work like `required`: they
+are checked when an object is published. Drafts can always be saved, so a new rule
+does not block existing objects. An object that is already published stays online
+until somebody publishes it again. Empty values break no rule; combine a rule with
+`required` when the field must have a value. Localized fields are checked in every
+language that has a value.
+
+```json
+{ "name": "sku", "type": "input", "required": true, "pattern": "[A-Z]{2}-[0-9]+" }
+```
+
+### Completeness
+
+The object editor shows for each active language how many of the counted fields have
+a valid value, and lists the fields that are empty or break a rule. The object list
+has a **Completeness** column for the chosen language. Fields without languages count
+in every language. Fields inside a field collection do not count separately. For
+objects that inherit values, the inherited value counts.
+
+The API returns the details as `completeness` in `GET /objects/{id}` and the percent
+per language in `GET /objects/grid`.
 
 ## In templates
 

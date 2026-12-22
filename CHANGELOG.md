@@ -1,5 +1,11 @@
 # Changes
 
+## v0.2.0-beta.13
+
+- Class fields have rules: `min` and `max` for numbers, `min_length`, `max_length` and `pattern` for texts. They are checked when publishing, drafts can always be saved. See [data objects](docs/data-objects.md#rules).
+- The object editor and the object list show the completeness per language. Required fields count, other fields can be marked with `completeness`. See [data objects](docs/data-objects.md#completeness).
+- The Studio names the field and the reason of a validation error in every language.
+
 ## v0.2.0-beta.12
 
 Run the migrations: `0086_grid_filters` adds one table.
