@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -47,6 +48,10 @@ type AssetTreeStore interface {
 	// Studio grid over all assets (recursively), paginated and sorted.
 	SearchGrid(ctx context.Context, filter core.AssetGridFilter, limit, offset int32) ([]core.Asset, error)
 	CountGrid(ctx context.Context, filter core.AssetGridFilter) (int64, error)
+	// SameContent lists other files with the checksum, DuplicateAssets
+	// all files whose content exists more than once.
+	SameContent(ctx context.Context, checksum string, id int64) ([]core.Asset, error)
+	DuplicateAssets(ctx context.Context) ([]core.Asset, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
@@ -448,7 +453,9 @@ type AssetGrid struct {
 // Grid returns the studio asset grid: search, filters, order and one page.
 // Without a folder it covers all assets, otherwise the direct children.
 func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, filter core.AssetGridFilter) (AssetGrid, error) {
-	if !slices.Contains([]string{"", "title", "alt", "copyright"}, filter.Missing) || filter.TagID < 0 ||
+	var licenseOK bool
+	filter.LicenseFrom, filter.LicenseTo, licenseOK = licenseRange(filter.License, time.Now())
+	if !licenseOK || !slices.Contains([]string{"", "title", "alt", "copyright", "license"}, filter.Missing) || filter.TagID < 0 ||
 		(filter.UpdatedFrom != "" && !validGridDate(filter.UpdatedFrom)) || (filter.UpdatedTo != "" && !validGridDate(filter.UpdatedTo)) {
 		return AssetGrid{}, fmt.Errorf("%w: Invalid filter", core.ErrInvalid)
 	}
@@ -551,6 +558,13 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, filter 
 		}
 	} else {
 		var collected []core.Asset
+		var duplicates map[int64]bool
+		if filter.Duplicates && !access.IsAdmin {
+			var err error
+			if duplicates, err = s.visibleDuplicates(ctx, access); err != nil {
+				return AssetGrid{}, err
+			}
+		}
 		for offset := int32(0); ; offset += batchSize {
 			matched, err := s.assets.SearchGrid(ctx, filter, batchSize, offset)
 			if err != nil {
@@ -560,7 +574,7 @@ func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, filter 
 				break
 			}
 			for _, item := range matched {
-				if !access.Allows(core.ElementAsset, item.Path, core.RightView) {
+				if !access.Allows(core.ElementAsset, item.Path, core.RightView) || (duplicates != nil && !duplicates[item.ID]) {
 					continue
 				}
 				if usageSort {
@@ -915,6 +929,9 @@ func (s *AssetService) UpdateMetadata(ctx context.Context, access core.UserAcces
 	}
 	if !json.Valid(metadata) {
 		return core.Asset{}, &ValidationError{Message: "The metadata is not valid JSON.", Fields: map[string][]string{"metadata": {"invalid"}}}
+	}
+	if err := checkLicenseMetadata(metadata); err != nil {
+		return core.Asset{}, err
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionSave, id, asset.Path, userID); err != nil {
 		return core.Asset{}, err

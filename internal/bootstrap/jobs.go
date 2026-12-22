@@ -136,6 +136,24 @@ func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 			},
 		})
 	}
+	if state.Notifications != nil && state.Auth != nil && state.Pool != nil {
+		notices := service.LicenseNotices{
+			Store: store.NewAssets(state.Pool, queries), Users: store.NewUsers(queries),
+			Access: state.Auth.Access, Notify: state.Notifications.Notify,
+		}
+		coreJobs = append(coreJobs, jobs.CronJob{
+			Name: "core:license-notices", Bundle: "core", Every: time.Hour,
+			Run: func(ctx context.Context) error {
+				runCtx, cancel := context.WithTimeout(ctx, time.Minute)
+				defer cancel()
+				count, err := notices.Run(runCtx, time.Now())
+				if err == nil && count > 0 {
+					slog.InfoContext(ctx, "licence ends announced", "assets", count)
+				}
+				return err
+			},
+		})
+	}
 	for _, job := range coreJobs {
 		if err := scheduler.Register(job); err != nil {
 			return fmt.Errorf("register cron job %s: %w", job.Name, err)

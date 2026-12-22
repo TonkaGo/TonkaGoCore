@@ -72,7 +72,12 @@ WHERE (sqlc.arg(term)::text = '' OR filename ILIKE sqlc.arg(term) OR path ILIKE 
   AND (sqlc.arg(missing)::text = '' OR (type <> 'folder' AND NOT EXISTS (
     SELECT FROM jsonb_path_query(metadata -> sqlc.arg(missing)::text, '$.**') AS texts(entry)
     WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')))
+  AND (NOT sqlc.arg(duplicates)::bool OR (type <> 'folder' AND checksum <> '' AND EXISTS (
+    SELECT FROM assets twin WHERE twin.type <> 'folder' AND twin.checksum = assets.checksum AND twin.id <> assets.id)))
+  AND (sqlc.arg(license_to)::text = '' OR (type <> 'folder'
+    AND metadata ->> 'license_until' BETWEEN sqlc.arg(license_from)::text AND sqlc.arg(license_to)::text))
 ORDER BY
+  CASE WHEN sqlc.arg(duplicates)::bool THEN checksum END ASC,
   CASE WHEN sqlc.arg(sort_column)::text = 'linked' THEN (type='folder') END ASC,
   CASE WHEN sqlc.arg(sort_column)::text = 'linked' AND sqlc.arg(sort_direction)::text = 'desc' THEN id IN (SELECT unnest(sqlc.arg(linked_ids)::bigint[])) END DESC,
   CASE WHEN sqlc.arg(sort_column)::text = 'linked' THEN id IN (SELECT unnest(sqlc.arg(linked_ids)::bigint[])) END ASC,
@@ -97,7 +102,11 @@ WHERE (sqlc.arg(term)::text = '' OR filename ILIKE sqlc.arg(term) OR path ILIKE 
   AND (sqlc.arg(updated_to)::text = '' OR updated_at < sqlc.arg(updated_to)::text::date + 1)
   AND (sqlc.arg(missing)::text = '' OR (type <> 'folder' AND NOT EXISTS (
     SELECT FROM jsonb_path_query(metadata -> sqlc.arg(missing)::text, '$.**') AS texts(entry)
-    WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')));
+    WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')))
+  AND (NOT sqlc.arg(duplicates)::bool OR (type <> 'folder' AND checksum <> '' AND EXISTS (
+    SELECT FROM assets twin WHERE twin.type <> 'folder' AND twin.checksum = assets.checksum AND twin.id <> assets.id)))
+  AND (sqlc.arg(license_to)::text = '' OR (type <> 'folder'
+    AND metadata ->> 'license_until' BETWEEN sqlc.arg(license_from)::text AND sqlc.arg(license_to)::text));
 
 -- name: RenameAsset :one
 UPDATE assets SET filename = $2, path = $3, updated_at = now()
@@ -190,3 +199,35 @@ LEFT JOIN (SELECT asset_id, sum(size_bytes) AS size FROM video_renditions GROUP 
 
 -- name: AssetPathsByID :many
 SELECT id, path FROM assets WHERE id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: ListAssetsByChecksum :many
+SELECT * FROM assets
+WHERE checksum = sqlc.arg(checksum)::text AND checksum <> '' AND type <> 'folder' AND id <> sqlc.arg(id)::bigint
+ORDER BY path;
+
+-- name: ListDuplicateAssets :many
+-- Every file whose content another file has as well.
+SELECT a.id, a.path, a.checksum::text AS checksum FROM assets a
+WHERE a.type <> 'folder' AND a.checksum <> ''
+  AND EXISTS (SELECT FROM assets b WHERE b.type <> 'folder' AND b.checksum = a.checksum AND b.id <> a.id);
+
+-- name: ListDueLicenses :many
+-- Files whose licence ended before today or ends until the given day and
+-- that were not announced yet for this end and stage.
+SELECT due.id, due.path, due.created_by, due.stage::text AS stage, due.license_until::text AS license_until
+FROM (
+  SELECT id, path, created_by, metadata ->> 'license_until' AS license_until,
+    CASE WHEN metadata ->> 'license_until' < sqlc.arg(today)::text THEN 'expired' ELSE 'soon' END AS stage
+  FROM assets
+  WHERE type <> 'folder' AND metadata ->> 'license_until' BETWEEN '0001-01-01' AND sqlc.arg(until)::text
+) AS due
+WHERE NOT EXISTS (
+  SELECT FROM asset_license_notices n
+  WHERE n.asset_id = due.id AND n.stage = due.stage AND n.license_until = due.license_until)
+ORDER BY due.license_until, due.path
+LIMIT 500;
+
+-- name: MarkLicenseNotice :exec
+INSERT INTO asset_license_notices (asset_id, stage, license_until)
+VALUES (sqlc.arg(asset_id), sqlc.arg(stage), sqlc.arg(license_until))
+ON CONFLICT (asset_id, stage) DO UPDATE SET license_until = EXCLUDED.license_until, created_at = now();

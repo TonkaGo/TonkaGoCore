@@ -1,5 +1,12 @@
 # Changes
 
+## v0.2.0-beta.14
+
+Run the migrations: `0087_asset_licenses` adds one index and one table.
+
+- Assets have a licence with an end date. The list filters by it, and administrators and the uploader are notified 30 days before the end and after it. Files stay online. See [assets](docs/assets.md#licences).
+- The studio reports files with the same content after an upload, on the asset page and with a filter in the list. See [assets](docs/assets.md#duplicates).
+
 ## v0.2.0-beta.13
 
 - Class fields have rules: `min` and `max` for numbers, `min_length`, `max_length` and `pattern` for texts. They are checked when publishing, drafts can always be saved. See [data objects](docs/data-objects.md#rules).

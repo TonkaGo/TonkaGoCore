@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -39,6 +40,22 @@ func assetMap(asset core.Asset) map[string]any {
 		"sort_index":  asset.SortIndex,
 		"updated_at":  asset.UpdatedAt,
 	}
+}
+
+// assetDetail is assetMap with the other files that have the same content.
+func assetDetail(r *http.Request, state *service.AppState, access core.UserAccess, asset core.Asset) map[string]any {
+	row := assetMap(asset)
+	duplicates := []map[string]any{}
+	same, err := state.Assets.Duplicates(r.Context(), access, asset)
+	if err != nil {
+		// Only a hint: the file itself was read or stored.
+		slog.WarnContext(r.Context(), "asset duplicates unavailable", "asset", asset.ID, "error", err)
+	}
+	for _, other := range same {
+		duplicates = append(duplicates, map[string]any{"id": other.ID, "path": other.Path})
+	}
+	row["duplicates"] = duplicates
+	return row
 }
 
 func apiListAssets(state *service.AppState) http.HandlerFunc {
@@ -169,7 +186,7 @@ func apiUploadAsset(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		followVideoProbe(r.Context(), state, false, asset.ID)
-		writeJSON(w, http.StatusCreated, assetMap(asset))
+		writeJSON(w, http.StatusCreated, assetDetail(r, state, access, asset))
 	}
 }
 
@@ -205,6 +222,7 @@ func apiAssetGrid(state *service.AppState) http.HandlerFunc {
 		grid, err := state.Assets.Grid(r.Context(), access, core.AssetGridFilter{
 			FolderID: folderID, Query: truncateRunes(query.Get("q"), 200), Type: query.Get("type"), TagID: tagID,
 			Missing: query.Get("missing"), UpdatedFrom: query.Get("updated_from"), UpdatedTo: query.Get("updated_to"),
+			Duplicates: query.Get("duplicates") == "true", License: query.Get("license"),
 			Sort: query.Get("sort"), Direction: query.Get("dir"), Page: page, PerPage: perPage,
 		})
 		if err != nil {
@@ -253,7 +271,7 @@ func apiGetAsset(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
-		writeJSON(w, http.StatusOK, assetMap(*asset))
+		writeJSON(w, http.StatusOK, assetDetail(r, state, access, *asset))
 	}
 }
 

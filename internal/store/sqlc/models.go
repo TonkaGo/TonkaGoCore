@@ -28,6 +28,13 @@ type Asset struct {
 	SortIndex  int32
 }
 
+type AssetLicenseNotice struct {
+	AssetID      int64
+	Stage        string
+	LicenseUntil string
+	CreatedAt    pgtype.Timestamptz
+}
+
 type AssetVersion struct {
 	ID         int64
 	AssetID    int64

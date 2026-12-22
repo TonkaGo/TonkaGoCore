@@ -106,6 +106,10 @@ WHERE ($1::text = '' OR filename ILIKE $1 OR path ILIKE $1)
   AND ($7::text = '' OR (type <> 'folder' AND NOT EXISTS (
     SELECT FROM jsonb_path_query(metadata -> $7::text, '$.**') AS texts(entry)
     WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')))
+  AND (NOT $8::bool OR (type <> 'folder' AND checksum <> '' AND EXISTS (
+    SELECT FROM assets twin WHERE twin.type <> 'folder' AND twin.checksum = assets.checksum AND twin.id <> assets.id)))
+  AND ($9::text = '' OR (type <> 'folder'
+    AND metadata ->> 'license_until' BETWEEN $10::text AND $9::text))
 `
 
 type CountAssetGridParams struct {
@@ -116,6 +120,9 @@ type CountAssetGridParams struct {
 	UpdatedFrom string
 	UpdatedTo   string
 	Missing     string
+	Duplicates  bool
+	LicenseTo   string
+	LicenseFrom string
 }
 
 func (q *Queries) CountAssetGrid(ctx context.Context, arg CountAssetGridParams) (int64, error) {
@@ -127,6 +134,9 @@ func (q *Queries) CountAssetGrid(ctx context.Context, arg CountAssetGridParams) 
 		arg.UpdatedFrom,
 		arg.UpdatedTo,
 		arg.Missing,
+		arg.Duplicates,
+		arg.LicenseTo,
+		arg.LicenseFrom,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -525,6 +535,144 @@ func (q *Queries) ListAssetVersions(ctx context.Context, assetID int64) ([]Asset
 	return items, nil
 }
 
+const listAssetsByChecksum = `-- name: ListAssetsByChecksum :many
+SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
+WHERE checksum = $1::text AND checksum <> '' AND type <> 'folder' AND id <> $2::bigint
+ORDER BY path
+`
+
+type ListAssetsByChecksumParams struct {
+	Checksum string
+	ID       int64
+}
+
+func (q *Queries) ListAssetsByChecksum(ctx context.Context, arg ListAssetsByChecksumParams) ([]Asset, error) {
+	rows, err := q.db.Query(ctx, listAssetsByChecksum, arg.Checksum, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Asset{}
+	for rows.Next() {
+		var i Asset
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Filename,
+			&i.Path,
+			&i.Type,
+			&i.MimeType,
+			&i.SizeBytes,
+			&i.Checksum,
+			&i.StorageKey,
+			&i.Width,
+			&i.Height,
+			&i.Metadata,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Locked,
+			&i.SortIndex,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDueLicenses = `-- name: ListDueLicenses :many
+SELECT due.id, due.path, due.created_by, due.stage::text AS stage, due.license_until::text AS license_until
+FROM (
+  SELECT id, path, created_by, metadata ->> 'license_until' AS license_until,
+    CASE WHEN metadata ->> 'license_until' < $1::text THEN 'expired' ELSE 'soon' END AS stage
+  FROM assets
+  WHERE type <> 'folder' AND metadata ->> 'license_until' BETWEEN '0001-01-01' AND $2::text
+) AS due
+WHERE NOT EXISTS (
+  SELECT FROM asset_license_notices n
+  WHERE n.asset_id = due.id AND n.stage = due.stage AND n.license_until = due.license_until)
+ORDER BY due.license_until, due.path
+LIMIT 500
+`
+
+type ListDueLicensesParams struct {
+	Today string
+	Until string
+}
+
+type ListDueLicensesRow struct {
+	ID           int64
+	Path         string
+	CreatedBy    *int64
+	Stage        string
+	LicenseUntil string
+}
+
+// Files whose licence ended before today or ends until the given day and
+// that were not announced yet for this end and stage.
+func (q *Queries) ListDueLicenses(ctx context.Context, arg ListDueLicensesParams) ([]ListDueLicensesRow, error) {
+	rows, err := q.db.Query(ctx, listDueLicenses, arg.Today, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDueLicensesRow{}
+	for rows.Next() {
+		var i ListDueLicensesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.CreatedBy,
+			&i.Stage,
+			&i.LicenseUntil,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDuplicateAssets = `-- name: ListDuplicateAssets :many
+SELECT a.id, a.path, a.checksum::text AS checksum FROM assets a
+WHERE a.type <> 'folder' AND a.checksum <> ''
+  AND EXISTS (SELECT FROM assets b WHERE b.type <> 'folder' AND b.checksum = a.checksum AND b.id <> a.id)
+`
+
+type ListDuplicateAssetsRow struct {
+	ID       int64
+	Path     string
+	Checksum string
+}
+
+// Every file whose content another file has as well.
+func (q *Queries) ListDuplicateAssets(ctx context.Context) ([]ListDuplicateAssetsRow, error) {
+	rows, err := q.db.Query(ctx, listDuplicateAssets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDuplicateAssetsRow{}
+	for rows.Next() {
+		var i ListDuplicateAssetsRow
+		if err := rows.Scan(&i.ID, &i.Path, &i.Checksum); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReferencedStorageKeys = `-- name: ListReferencedStorageKeys :many
 SELECT storage_key FROM assets WHERE storage_key <> ''
 UNION ALL SELECT storage_key FROM asset_versions WHERE storage_key <> ''
@@ -604,6 +752,23 @@ func (q *Queries) ListRootAssets(ctx context.Context) ([]ListRootAssetsRow, erro
 		return nil, err
 	}
 	return items, nil
+}
+
+const markLicenseNotice = `-- name: MarkLicenseNotice :exec
+INSERT INTO asset_license_notices (asset_id, stage, license_until)
+VALUES ($1, $2, $3)
+ON CONFLICT (asset_id, stage) DO UPDATE SET license_until = EXCLUDED.license_until, created_at = now()
+`
+
+type MarkLicenseNoticeParams struct {
+	AssetID      int64
+	Stage        string
+	LicenseUntil string
+}
+
+func (q *Queries) MarkLicenseNotice(ctx context.Context, arg MarkLicenseNoticeParams) error {
+	_, err := q.db.Exec(ctx, markLicenseNotice, arg.AssetID, arg.Stage, arg.LicenseUntil)
+	return err
 }
 
 const renameAsset = `-- name: RenameAsset :one
@@ -741,19 +906,24 @@ WHERE ($1::text = '' OR filename ILIKE $1 OR path ILIKE $1)
   AND ($7::text = '' OR (type <> 'folder' AND NOT EXISTS (
     SELECT FROM jsonb_path_query(metadata -> $7::text, '$.**') AS texts(entry)
     WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')))
+  AND (NOT $8::bool OR (type <> 'folder' AND checksum <> '' AND EXISTS (
+    SELECT FROM assets twin WHERE twin.type <> 'folder' AND twin.checksum = assets.checksum AND twin.id <> assets.id)))
+  AND ($9::text = '' OR (type <> 'folder'
+    AND metadata ->> 'license_until' BETWEEN $10::text AND $9::text))
 ORDER BY
-  CASE WHEN $8::text = 'linked' THEN (type='folder') END ASC,
-  CASE WHEN $8::text = 'linked' AND $9::text = 'desc' THEN id IN (SELECT unnest($10::bigint[])) END DESC,
-  CASE WHEN $8::text = 'linked' THEN id IN (SELECT unnest($10::bigint[])) END ASC,
-  CASE WHEN $8::text = 'filename' AND $9::text = 'desc' THEN filename END DESC NULLS LAST,
-  CASE WHEN $8::text = 'filename' THEN filename END ASC NULLS LAST,
-  CASE WHEN $8::text = 'size' AND $9::text = 'desc' THEN size_bytes END DESC NULLS LAST,
-  CASE WHEN $8::text = 'size' THEN size_bytes END ASC NULLS LAST,
-  CASE WHEN $8::text = 'updated' AND $9::text = 'desc' THEN updated_at END DESC NULLS LAST,
-  CASE WHEN $8::text = 'updated' THEN updated_at END ASC NULLS LAST,
+  CASE WHEN $8::bool THEN checksum END ASC,
+  CASE WHEN $11::text = 'linked' THEN (type='folder') END ASC,
+  CASE WHEN $11::text = 'linked' AND $12::text = 'desc' THEN id IN (SELECT unnest($13::bigint[])) END DESC,
+  CASE WHEN $11::text = 'linked' THEN id IN (SELECT unnest($13::bigint[])) END ASC,
+  CASE WHEN $11::text = 'filename' AND $12::text = 'desc' THEN filename END DESC NULLS LAST,
+  CASE WHEN $11::text = 'filename' THEN filename END ASC NULLS LAST,
+  CASE WHEN $11::text = 'size' AND $12::text = 'desc' THEN size_bytes END DESC NULLS LAST,
+  CASE WHEN $11::text = 'size' THEN size_bytes END ASC NULLS LAST,
+  CASE WHEN $11::text = 'updated' AND $12::text = 'desc' THEN updated_at END DESC NULLS LAST,
+  CASE WHEN $11::text = 'updated' THEN updated_at END ASC NULLS LAST,
   CASE WHEN $3::bigint IS NOT NULL THEN type = 'folder' END DESC,
   path ASC
-LIMIT $12::int OFFSET $11::int
+LIMIT $15::int OFFSET $14::int
 `
 
 type SearchAssetGridParams struct {
@@ -764,6 +934,9 @@ type SearchAssetGridParams struct {
 	UpdatedFrom   string
 	UpdatedTo     string
 	Missing       string
+	Duplicates    bool
+	LicenseTo     string
+	LicenseFrom   string
 	SortColumn    string
 	SortDirection string
 	LinkedIds     []int64
@@ -780,6 +953,9 @@ func (q *Queries) SearchAssetGrid(ctx context.Context, arg SearchAssetGridParams
 		arg.UpdatedFrom,
 		arg.UpdatedTo,
 		arg.Missing,
+		arg.Duplicates,
+		arg.LicenseTo,
+		arg.LicenseFrom,
 		arg.SortColumn,
 		arg.SortDirection,
 		arg.LinkedIds,

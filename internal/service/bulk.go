@@ -89,7 +89,7 @@ func (s *ObjectService) SetPublished(ctx context.Context, access core.UserAccess
 
 // assetTextFields are the metadata a bulk edit may set; true marks the
 // ones that hold one text per language.
-var assetTextFields = map[string]bool{"title": true, "alt": true, "seo_description": true, "copyright": false}
+var assetTextFields = map[string]bool{"title": true, "alt": true, "seo_description": true, "copyright": false, "license": false, "license_until": false}
 
 const maxAssetText = 2000
 

@@ -223,12 +223,32 @@ done in the background, and videos are never enlarged.
 
 ## Metadata, replacing, usage
 
-- **Metadata:** title, alt text, copyright and custom fields. The studio shows
+- **Metadata:** title, alt text, copyright, licence and custom fields. The studio shows
   EXIF data.
 - **Replace** (**Upload new version**): new file, same links. All pages show the
   new image afterwards.
 - **Dependencies:** shows where a file is used before you delete it.
 - **Download:** single files or several as ZIP.
+
+## Licences
+
+**Licence** holds the name or number of a licence, **Licence valid until** its last
+valid day. The metadata keys are `license` and `license_until` (`YYYY-MM-DD`).
+
+- The asset page and the optional list column show when a licence ends within 30
+  days or has ended.
+- The job `core:license-notices` runs every hour. It sends one notification 30 days
+  before the end and one after it to all administrators and to the user who uploaded
+  the file, if that user may still view it. A changed date starts again.
+- The file itself stays online. Replace or remove it yourself; **Dependencies** shows
+  where it is used.
+
+## Duplicates
+
+The server compares the checksum of the content, so the name does not matter. After
+an upload the studio reports files that already exist, and the asset page links
+them. The upload is never refused and nothing is deleted or merged. Files in folders
+that you may not view are not mentioned.
 
 ## Find content to review
 
@@ -306,15 +326,17 @@ class. Column widths are local to the current browser and user.
 **Filter** in the asset list narrows the rows by type, tag, modification
 date and missing information. **Missing information > Alternative text**
 finds files without an alternative text in any language. Name the criteria
-to save them in your profile. See [data objects](data-objects.md#filter-and-edit-several-objects)
+to save them in your profile. **Licence** finds files whose licence has ended or ends
+within 30 days, **Only duplicates** groups files with the same content. See [data objects](data-objects.md#filter-and-edit-several-objects)
 for saved filters.
 
 In the list view, select rows and choose **Edit** to set the title,
-alternative text, SEO description or copyright, or to add or remove a tag.
+alternative text, SEO description, copyright or licence, or to add or remove a tag.
 Other languages and all other metadata stay unchanged. Locked assets and
 assets without the save right are reported and skipped.
 
-The grid API accepts `tag`, `missing` (`title`, `alt` or `copyright`),
+The grid API accepts `tag`, `missing` (`title`, `alt`, `copyright`
+or `license`), `license` (`expired` or `soon`), `duplicates=true`,
 `updated_from` and `updated_to` (`YYYY-MM-DD`, inclusive, in the time zone
 of the database). `POST /assets/bulk` changes up to 100 assets with
 `action` `set`, `add_tag` or `remove_tag`.

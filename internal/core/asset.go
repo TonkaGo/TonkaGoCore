@@ -54,6 +54,16 @@ type AssetUsage struct {
 	StorageBytes int64
 }
 
+// LicenseNotice is one licence end to announce. Stage is "soon" or
+// "expired", Until the last valid day (YYYY-MM-DD).
+type LicenseNotice struct {
+	AssetID   int64
+	Path      string
+	CreatedBy *int64
+	Stage     string
+	Until     string
+}
+
 // AssetStat is the raw per-asset storage figure the usage is built from.
 type AssetStat struct {
 	ID             int64

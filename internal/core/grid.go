@@ -39,7 +39,11 @@ type AssetGridFilter struct {
 	Query       string
 	Type        string
 	TagID       int64
-	Missing     string // "", "title", "alt" or "copyright"
+	Missing     string // "", "title", "alt", "copyright" or "license"
+	Duplicates  bool   // only files whose content exists more than once
+	License     string // "", "expired" or "soon"
+	LicenseFrom string // set by the service from License
+	LicenseTo   string
 	UpdatedFrom string // YYYY-MM-DD, inclusive
 	UpdatedTo   string // YYYY-MM-DD, inclusive
 	Sort        string

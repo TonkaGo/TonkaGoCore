@@ -367,6 +367,7 @@ func (r *Assets) SearchGrid(ctx context.Context, filter core.AssetGridFilter, li
 	rows, err := r.queries.SearchAssetGrid(ctx, sqlc.SearchAssetGridParams{
 		FolderID: filter.FolderID, Term: termPattern(filter.Query), AssetType: filter.Type, TagID: filter.TagID,
 		UpdatedFrom: filter.UpdatedFrom, UpdatedTo: filter.UpdatedTo, Missing: filter.Missing,
+		Duplicates: filter.Duplicates, LicenseFrom: filter.LicenseFrom, LicenseTo: filter.LicenseTo,
 		LinkedIds: filter.LinkedIDs, SortColumn: filter.Sort, SortDirection: filter.Direction,
 		PageSize: limit, PageOffset: offset,
 	})
@@ -397,6 +398,7 @@ func (r *Assets) CountGrid(ctx context.Context, filter core.AssetGridFilter) (in
 	count, err := r.queries.CountAssetGrid(ctx, sqlc.CountAssetGridParams{
 		FolderID: filter.FolderID, Term: termPattern(filter.Query), AssetType: filter.Type, TagID: filter.TagID,
 		UpdatedFrom: filter.UpdatedFrom, UpdatedTo: filter.UpdatedTo, Missing: filter.Missing,
+		Duplicates: filter.Duplicates, LicenseFrom: filter.LicenseFrom, LicenseTo: filter.LicenseTo,
 	})
 	if err != nil {
 		return 0, mapError(err)
