@@ -23,7 +23,7 @@ func apiListElementSchedules(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Schedules == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Schedules nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Schedules are not enabled.", nil)
 			return
 		}
 		kind, ok := resolveElementKind(w, r)
@@ -41,13 +41,13 @@ func apiListElementSchedules(state *service.AppState) http.HandlerFunc {
 		}
 		rows := make([]map[string]any, 0, len(schedules))
 		for _, schedule := range schedules {
-			rows = append(rows, scheduleMap(schedule))
+			rows = append(rows, scheduleMap(r, schedule))
 		}
 		writeJSON(w, http.StatusOK, rows)
 	}
 }
 
-func scheduleMap(schedule store.Schedule) map[string]any {
+func scheduleMap(r *http.Request, schedule store.Schedule) map[string]any {
 	row := map[string]any{
 		"id":           schedule.ID,
 		"element_kind": schedule.ElementKind,
@@ -66,7 +66,7 @@ func scheduleMap(schedule store.Schedule) map[string]any {
 		row["executed_at"] = *schedule.ExecutedAt
 	}
 	if schedule.Error != nil {
-		row["error"] = *schedule.Error
+		row["error"] = localize(r, *schedule.Error)
 	}
 	return row
 }
@@ -79,7 +79,7 @@ func apiAddElementSchedule(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Schedules == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Schedules nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Schedules are not enabled.", nil)
 			return
 		}
 		kind, ok := resolveElementKind(w, r)
@@ -96,12 +96,12 @@ func apiAddElementSchedule(state *service.AppState) http.HandlerFunc {
 			VersionNumber *int32 `json:"version_number,omitempty"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		scheduledAt, err := time.Parse(time.RFC3339, request.ScheduledAt)
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "scheduled_at muss RFC3339 sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "scheduled_at must be RFC3339.", nil)
 			return
 		}
 		schedule, err := state.Schedules.Add(r.Context(), access, userID, kind, id, request.Action, scheduledAt, request.VersionNumber)
@@ -109,7 +109,7 @@ func apiAddElementSchedule(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, scheduleMap(schedule))
+		writeJSON(w, http.StatusCreated, scheduleMap(r, schedule))
 	}
 }
 
@@ -121,7 +121,7 @@ func apiDeleteElementSchedule(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Schedules == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Schedules nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Schedules are not enabled.", nil)
 			return
 		}
 		kind, ok := resolveElementKind(w, r)
@@ -134,7 +134,7 @@ func apiDeleteElementSchedule(state *service.AppState) http.HandlerFunc {
 		}
 		scheduleID, err := strconv.ParseInt(chi.URLParam(r, "scheduleId"), 10, 64)
 		if err != nil || scheduleID < 1 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "scheduleId muss eine positive Zahl sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "scheduleId must be a positive number.", nil)
 			return
 		}
 		if err := state.Schedules.Delete(r.Context(), access, kind, id, scheduleID); err != nil {
@@ -154,7 +154,7 @@ func apiUpdateElementSchedule(state *service.AppState) http.HandlerFunc {
 		}
 		_ = userID
 		if state.Schedules == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Schedules nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Schedules are not enabled.", nil)
 			return
 		}
 		kind, ok := resolveElementKind(w, r)
@@ -167,7 +167,7 @@ func apiUpdateElementSchedule(state *service.AppState) http.HandlerFunc {
 		}
 		scheduleID, err := strconv.ParseInt(chi.URLParam(r, "scheduleId"), 10, 64)
 		if err != nil || scheduleID < 1 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "scheduleId muss eine positive Zahl sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "scheduleId must be a positive number.", nil)
 			return
 		}
 		var request struct {
@@ -176,12 +176,12 @@ func apiUpdateElementSchedule(state *service.AppState) http.HandlerFunc {
 			VersionNumber *int32 `json:"version_number,omitempty"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		scheduledAt, err := time.Parse(time.RFC3339, request.ScheduledAt)
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "scheduled_at muss RFC3339 sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "scheduled_at must be RFC3339.", nil)
 			return
 		}
 		schedule, err := state.Schedules.Update(r.Context(), access, kind, id, scheduleID, request.Action, scheduledAt, request.VersionNumber)
@@ -189,7 +189,7 @@ func apiUpdateElementSchedule(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, scheduleMap(schedule))
+		writeJSON(w, http.StatusOK, scheduleMap(r, schedule))
 	}
 }
 

@@ -19,7 +19,7 @@ func apiExportLanguage(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Languages == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		language, err := state.Languages.ExportLanguage(r.Context(), chi.URLParam(r, "code"))
@@ -51,7 +51,7 @@ func apiImportLanguage(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Languages == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		var request struct {
@@ -64,15 +64,15 @@ func apiImportLanguage(state *service.AppState) http.HandlerFunc {
 			IsMandatory bool     `json:"is_mandatory"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if request.Kind != "" && request.Kind != "tonkago.language" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "kind muss tonkago.language sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "kind must be tonkago.language.", nil)
 			return
 		}
 		if request.Code == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "code ist erforderlich", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "code is required", nil)
 			return
 		}
 		language, err := state.Languages.ImportLanguage(r.Context(), access, core.Language{

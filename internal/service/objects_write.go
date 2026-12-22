@@ -79,7 +79,7 @@ func (s *ObjectService) createObject(ctx context.Context, access core.UserAccess
 	// AllowedClasses list from the user's roles restricts creation to
 	// those class keys (matched against the class key OR name).
 	if !access.IsAdmin && len(access.AllowedClasses) > 0 && !containsString(access.AllowedClasses, class.Key) && !containsString(access.AllowedClasses, class.Name) {
-		return core.Object{}, fmt.Errorf("%w: Klasse %q ist für diesen Benutzer nicht freigegeben", core.ErrForbidden, class.Name)
+		return core.Object{}, fmt.Errorf("%w: Class %q is not enabled for this user", core.ErrForbidden, class.Name)
 	}
 	// editor-style tree inheritance: a new object of a class that allows
 	// inheritance under an object parent of the same class is always an
@@ -143,7 +143,7 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	if lockedFieldsApply(ctx, access) {
 		stored, err := s.storedObjectData(ctx, object)
@@ -203,7 +203,7 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 	}
 	if object.InheritParent {
 		if !s.inheritanceWritesEnabled {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 		}
 		return s.publishInheritedObject(ctx, access, userID, objectID, baseVersion)
 	}
@@ -211,7 +211,7 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	snapshot, err := s.workingState(ctx, object)
 	if err != nil {
@@ -261,7 +261,7 @@ func (s *ObjectService) Unpublish(ctx context.Context, access core.UserAccess, u
 	}
 	if object.InheritParent {
 		if !s.inheritanceWritesEnabled {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 		}
 		return s.unpublishInheritedObject(ctx, access, userID, objectID, baseVersion)
 	}
@@ -269,7 +269,7 @@ func (s *ObjectService) Unpublish(ctx context.Context, access core.UserAccess, u
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	if !object.Published {
 		return core.ObjectVersionResult{}, core.ErrConflict
@@ -312,7 +312,7 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	}
 	if object.InheritParent {
 		if !s.inheritanceWritesEnabled {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 		}
 		return s.restoreInheritedObject(ctx, access, userID, objectID, number)
 	}
@@ -320,7 +320,7 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	version, err := s.versions.Get(ctx, core.ElementObject, object.ID, number)
 	if err != nil {
@@ -400,7 +400,7 @@ func (s *ObjectService) restoreObjectData(ctx context.Context, class fields.Clas
 
 func requireSupportedObjectWrite(object *core.Object) error {
 	if object.InheritParent {
-		return fmt.Errorf("%w: vererbte Objekte können noch nicht bearbeitet werden", core.ErrConflict)
+		return fmt.Errorf("%w: inherited objects cannot be edited yet", core.ErrConflict)
 	}
 	return nil
 }
@@ -631,7 +631,7 @@ func (s *ObjectService) validateMandatoryLanguages(ctx context.Context, class fi
 		if !present {
 			fields[field.Name] = append(fields[field.Name], mandatory...)
 			if missingMessage == "" {
-				missingMessage = fmt.Sprintf("Pflichtfeld %s fehlt in: %s", field.Name, strings.Join(mandatory, ", "))
+				missingMessage = fmt.Sprintf("Required field %s is missing in: %s", field.Name, strings.Join(mandatory, ", "))
 			}
 			continue
 		}
@@ -644,7 +644,7 @@ func (s *ObjectService) validateMandatoryLanguages(ctx context.Context, class fi
 			if !present || isEmptyValue(value) {
 				fields[field.Name] = append(fields[field.Name], language)
 				if missingMessage == "" {
-					missingMessage = fmt.Sprintf("Pflichtfeld %s fehlt in: %s", field.Name, language)
+					missingMessage = fmt.Sprintf("Required field %s is missing in: %s", field.Name, language)
 				}
 			}
 		}
@@ -712,7 +712,7 @@ func (s *ObjectService) validateCollectionValues(ctx context.Context, entries []
 			return err
 		}
 		if collection == nil {
-			return fmt.Errorf("%w: Feldsammlung %q ist nicht definiert", core.ErrInvalid, entryType)
+			return fmt.Errorf("%w: Field collection %q is not defined", core.ErrInvalid, entryType)
 		}
 		definition, err := fields.ParseClassDefinition(decodeWithNumbers(collection.Fields))
 		if err != nil {
@@ -730,7 +730,7 @@ func (s *ObjectService) validateCollectionValues(ctx context.Context, entries []
 			normalizedEntry, err = fields.ValidateDraftObjectData(resolvedDefinition, entryData, nil)
 		}
 		if err != nil {
-			return fmt.Errorf("%w: Feldsammlung %q: %v", core.ErrInvalid, entryType, err)
+			return fmt.Errorf("%w: Field collection %q: %v", core.ErrInvalid, entryType, err)
 		}
 		entry["data"] = normalizedEntry
 	}

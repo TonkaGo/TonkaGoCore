@@ -61,7 +61,7 @@ func (s *StaticRoutesService) List(ctx context.Context) ([]store.StaticRoute, er
 
 func (s *StaticRoutesService) validate(ctx context.Context, id int64, input *store.StaticRouteInput) error {
 	if !staticRouteName.MatchString(input.Name) {
-		return fmt.Errorf("%w: Name nur aus a-z, 0-9, _ . - (max. 64 Zeichen)", core.ErrInvalid)
+		return fmt.Errorf("%w: Name may only use a-z, 0-9, _ . - (max. 64 characters)", core.ErrInvalid)
 	}
 	if _, err := staticroute.New(input.Pattern, input.Variables, input.Reverse); err != nil {
 		return fmt.Errorf("%w: %v", core.ErrInvalid, err)
@@ -74,18 +74,18 @@ func (s *StaticRoutesService) validate(ctx context.Context, id int64, input *sto
 		input.Controller, input.View = "", ""
 		if s.documentPath != nil {
 			if _, err := s.documentPath(ctx, *input.DocumentID); err != nil {
-				return fmt.Errorf("%w: Zielseite existiert nicht", core.ErrInvalid)
+				return fmt.Errorf("%w: Target page does not exist", core.ErrInvalid)
 			}
 		}
 	} else {
 		if input.Controller == "" && input.View == "" {
-			return fmt.Errorf("%w: Zielseite oder Controller/View angeben", core.ErrInvalid)
+			return fmt.Errorf("%w: Specify a target page or controller/view", core.ErrInvalid)
 		}
 		if input.Controller != "" && !staticRouteController.MatchString(input.Controller) {
-			return fmt.Errorf("%w: ungültiger Controller-Schlüssel", core.ErrInvalid)
+			return fmt.Errorf("%w: invalid controller key", core.ErrInvalid)
 		}
 		if input.View != "" && (!staticRouteView.MatchString(input.View) || strings.Contains(input.View, "..")) {
-			return fmt.Errorf("%w: View muss ein relativer .html-Pfad sein (z. B. site/shop/product.html)", core.ErrInvalid)
+			return fmt.Errorf("%w: View must be a relative .html path (e.g. site/shop/product.html)", core.ErrInvalid)
 		}
 	}
 	if input.Priority == 0 {
@@ -96,7 +96,7 @@ func (s *StaticRoutesService) validate(ctx context.Context, id int64, input *sto
 		return err
 	}
 	if existing != nil && existing.ID != id {
-		return fmt.Errorf("%w: Der Name %q existiert bereits", core.ErrConflict, input.Name)
+		return fmt.Errorf("%w: The name %q already exists", core.ErrConflict, input.Name)
 	}
 	return nil
 }

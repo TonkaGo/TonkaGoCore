@@ -22,7 +22,7 @@ func apiExportTranslations(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Übersetzungen zu exportieren.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to export translations.", nil)
 			return
 		}
 		format := r.URL.Query().Get("format")
@@ -42,14 +42,14 @@ func apiExportTranslations(state *service.AppState) http.HandlerFunc {
 			contentType = "text/csv; charset=utf-8"
 		case "xliff":
 			if language == "" {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "xliff braucht language=.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "xliff requires language=.", nil)
 				return
 			}
 			data, err = state.Settings.ExportXLIFF(r.Context(), language, domain)
 			filename = fmt.Sprintf("tonkago-translations-%s.xlf", language)
 			contentType = "application/x-xliff+xml; charset=utf-8"
 		default:
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "format muss csv oder xliff sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "format must be csv or xliff.", nil)
 			return
 		}
 		if err != nil {
@@ -72,18 +72,18 @@ func apiImportTranslations(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Übersetzungen zu importieren.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to import translations.", nil)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
 		if err := r.ParseMultipartForm(10 << 20); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", fmt.Sprintf("Multipart-Formular mit Feld file erwartet: %v", err), nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", fmt.Sprintf("Multipart form with field file expected: %v", err), nil)
 			return
 		}
 		defer func() { _ = r.MultipartForm.RemoveAll() }()
 		file, _, err := r.FormFile("file")
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld file fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "The file field is missing.", nil)
 			return
 		}
 		defer func() { _ = file.Close() }()
@@ -100,7 +100,7 @@ func apiImportTranslations(state *service.AppState) http.HandlerFunc {
 			rows, err = service.ParseTranslationCSV(data)
 		}
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", err.Error(), nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", err.Error(), nil)
 			return
 		}
 		domain := r.URL.Query().Get("domain")
@@ -109,7 +109,7 @@ func apiImportTranslations(state *service.AppState) http.HandlerFunc {
 		}
 		for i := range rows {
 			if rows[i].Domain != "" && rows[i].Domain != domain {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Die Datei gehört zu einem anderen Übersetzungsbereich.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "The file belongs to another translation domain.", nil)
 				return
 			}
 			rows[i].Domain = domain
@@ -164,7 +164,7 @@ func apiInstallTranslationCatalogs(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Kataloge zu installieren.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to install catalogs.", nil)
 			return
 		}
 		overwrite := r.URL.Query().Get("overwrite") == "true"

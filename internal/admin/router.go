@@ -20,6 +20,7 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/httpsec"
 	"github.com/go-chi/chi/v5"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/messages"
 	"github.com/TonkaGo/TonkaGoCore/internal/render"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
@@ -201,7 +202,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 			default:
 				expected := state.Sessions.GetString(r.Context(), sessionCSRF)
 				if expected == "" || subtle.ConstantTimeCompare([]byte(expected), []byte(r.Header.Get("X-CSRF-Token"))) != 1 {
-					http.Error(w, "CSRF-Token fehlt oder ist ungültig.", http.StatusForbidden)
+					http.Error(w, localize(r, "CSRF token is missing or invalid."), http.StatusForbidden)
 					return
 				}
 			}
@@ -233,7 +234,14 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 			// bundle handler code.
 			language := userLanguage(r.Context(), state, userID)
 			localized := plugin.localized(studioLanguage(r.Context(), state, language))
-			translate := func(text string) string { return localized.label(language, text) }
+			// Errors of the host reach the bundles as server texts; the
+			// catalog of the server covers what the bundle does not know.
+			translate := func(text string) string {
+				if label := localized.label(language, text); label != text {
+					return label
+				}
+				return messages.Localize(language, text)
+			}
 			if plugin.IntegrationJS != nil && plugin.StudioModule != "" && r.URL.Path == prefix+plugin.StudioModule {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 				_, _ = w.Write([]byte(plugin.IntegrationJS(access, translate)))
@@ -266,7 +274,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 	mux.NotFound(spa)
 	// Baseline headers; the studio preview frames same-origin pages, so the
 	// frame policy stays with the handlers (no default here).
-	return httpsec.Headers("")(state.Sessions.LoadAndSave(mux))
+	return httpsec.Headers("")(state.Sessions.LoadAndSave(withMessageLanguage(state)(mux)))
 }
 
 func internalError(w http.ResponseWriter, r *http.Request, err error) {

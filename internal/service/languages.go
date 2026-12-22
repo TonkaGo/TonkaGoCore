@@ -147,7 +147,7 @@ func validateLanguage(language core.Language) error {
 		fields["name"] = []string{"required"}
 	}
 	if len(fields) > 0 {
-		return &ValidationError{Message: "Ungültige Sprache.", Fields: fields}
+		return &ValidationError{Message: "Invalid language.", Fields: fields}
 	}
 	return nil
 }
@@ -182,11 +182,11 @@ func (s *LanguageService) validateFallbackRules(ctx context.Context, code string
 		seen[fallback] = true
 	}
 	if len(fields) > 0 {
-		return &ValidationError{Message: "Ungültige Fallback-Sprachen.", Fields: fields}
+		return &ValidationError{Message: "Invalid fallback languages.", Fields: fields}
 	}
 	// Cycle detection over the stored set plus the pending change.
 	if reaches(fallbacksOf, code, map[string]bool{}) {
-		return &ValidationError{Message: "Fallback-Kette enthält einen Zyklus.", Fields: map[string][]string{"fallbacks": {"cycle"}}}
+		return &ValidationError{Message: "The fallback chain contains a cycle.", Fields: map[string][]string{"fallbacks": {"cycle"}}}
 	}
 	return nil
 }

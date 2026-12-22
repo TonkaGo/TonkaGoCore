@@ -37,7 +37,7 @@ func apiSetGridPref(state *service.AppState) http.HandlerFunc {
 			Columns []string `json:"columns"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		columns, err := state.GridPrefs.Set(r.Context(), userID, chi.URLParam(r, "key"), request.Columns)

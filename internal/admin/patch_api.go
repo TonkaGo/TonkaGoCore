@@ -24,7 +24,7 @@ func apiPatchObject(state *service.AppState) http.HandlerFunc {
 		}
 		var patches map[string]any
 		if err := decodeJSON(r, &patches); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Patch-Daten.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid patch data.", nil)
 			return
 		}
 		baseVersion := 0

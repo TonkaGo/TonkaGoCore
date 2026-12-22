@@ -24,7 +24,7 @@ func lockMove(ctx context.Context, tx pgx.Tx, table string, id int64, parentID *
 		return mapError(err)
 	}
 	if currentPath != oldPath {
-		return fmt.Errorf("%w: Element wurde inzwischen verschoben, bitte erneut versuchen", core.ErrConflict)
+		return fmt.Errorf("%w: The element has been moved in the meantime, please try again", core.ErrConflict)
 	}
 	if parentID == nil {
 		return nil
@@ -34,7 +34,7 @@ func lockMove(ctx context.Context, tx pgx.Tx, table string, id int64, parentID *
 		return mapError(err)
 	}
 	if path.Dir(newPath) != parentPath {
-		return fmt.Errorf("%w: Zielordner wurde inzwischen verschoben, bitte erneut versuchen", core.ErrConflict)
+		return fmt.Errorf("%w: Target folder has been moved in the meantime, please try again", core.ErrConflict)
 	}
 	return nil
 }

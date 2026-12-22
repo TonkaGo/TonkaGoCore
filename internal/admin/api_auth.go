@@ -65,7 +65,7 @@ func apiSetUserPerspective(state *service.AppState) http.HandlerFunc {
 			Perspective string `json:"perspective"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Users.SetPerspective(r.Context(), access, id, request.Perspective); err != nil {
@@ -83,7 +83,7 @@ func apiLogin(state *service.AppState) http.HandlerFunc {
 		// without a CORS preflight, so no foreign page can log the
 		// browser into an attacker's account (login CSRF).
 		if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
-			writeAPIError(w, http.StatusUnsupportedMediaType, "bad_request", "JSON erwartet.", nil)
+			writeAPIError(w, r, http.StatusUnsupportedMediaType, "bad_request", "JSON expected.", nil)
 			return
 		}
 		var request struct {
@@ -91,7 +91,7 @@ func apiLogin(state *service.AppState) http.HandlerFunc {
 			Password string `json:"password"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		clientIP := ""
@@ -149,7 +149,7 @@ func apiMe(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if user == nil {
-			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
+			writeAPIError(w, r, http.StatusUnauthorized, "unauthorized", "Not signed in.", nil)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -172,7 +172,7 @@ func apiUpdateOwnProfile(state *service.AppState) http.HandlerFunc {
 			Language    string `json:"language"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		// Changing the e-mail address (the 2FA/reset destination)
@@ -207,7 +207,7 @@ func apiSetRailPinned(state *service.AppState) http.HandlerFunc {
 			Pinned []string `json:"pinned"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Users.SetRailPinned(r.Context(), access, userID, request.Pinned); err != nil {
@@ -232,7 +232,7 @@ func apiSetOpenTabs(state *service.AppState) http.HandlerFunc {
 			PersistTabs *bool            `json:"persist_tabs"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		persist := request.PersistTabs == nil || *request.PersistTabs
@@ -259,13 +259,13 @@ func apiChangeOwnPassword(state *service.AppState) http.HandlerFunc {
 			NewPassword     string `json:"new_password"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Auth.ChangeOwnPassword(r.Context(), userID, request.CurrentPassword, request.NewPassword); err != nil {
 			if errors.Is(err, service.ErrInvalidCredentials) || errors.As(err, new(*service.RateLockedError)) {
 				emitSecurityEvent(state, r, "security.password_change_failed", userID, nil)
-				writeAPIError(w, http.StatusBadRequest, "invalid_credentials", "Ungültige Zugangsdaten.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "invalid_credentials", "Invalid credentials.", nil)
 				return
 			}
 			respondError(w, r, err)

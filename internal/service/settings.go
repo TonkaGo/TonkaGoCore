@@ -47,24 +47,24 @@ func intPointer(value int) *int { return &value }
 // systemSettingCatalog is the whitelist of editable settings; everything
 // else is read-only (no arbitrary key injection).
 var systemSettingCatalog = []SystemSetting{
-	{Key: "site_name", Label: "Name der Site", Kind: "text"},
-	{Key: "date_format", Label: "Datumsformat", Kind: "date_format"},
-	{Key: "translations.debug", Label: "Übersetzungen markieren (Debug)", Kind: "checkbox"},
-	{Key: "documents.autosave_enabled", Label: "Dokumente automatisch speichern", Kind: "checkbox", Default: true},
-	{Key: "mail.debug_to", Label: "Debug-E-Mail-Adressen", Kind: "mail_list"},
-	{Key: "versions.keep_steps_documents", Label: "Dokumente: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
-	{Key: "versions.keep_days_documents", Label: "Dokumente: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
-	{Key: "versions.keep_steps_assets", Label: "Assets: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
-	{Key: "versions.keep_days_assets", Label: "Assets: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
-	{Key: "versions.keep_steps_objects", Label: "Objekte: neueste Versionen behalten", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
-	{Key: "versions.keep_days_objects", Label: "Objekte: Versionen-Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
-	{Key: "versions.keep_steps_emails", Label: "E-Mail-Log: neueste E-Mails behalten", Kind: "number", Min: intPointer(1), Max: intPointer(10000000), Default: DefaultMailLogKeep},
-	{Key: "versions.keep_days_emails", Label: "E-Mail-Log: Tage", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
-	{Key: "versions.cleanup_enabled", Label: "Automatische Versionsbereinigung", Kind: "checkbox"},
+	{Key: "site_name", Label: "Site name", Kind: "text"},
+	{Key: "date_format", Label: "Date format", Kind: "date_format"},
+	{Key: "translations.debug", Label: "Mark translations (debug)", Kind: "checkbox"},
+	{Key: "documents.autosave_enabled", Label: "Save documents automatically", Kind: "checkbox", Default: true},
+	{Key: "mail.debug_to", Label: "Debug email addresses", Kind: "mail_list"},
+	{Key: "versions.keep_steps_documents", Label: "Documents: newest versions to keep", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
+	{Key: "versions.keep_days_documents", Label: "Documents: days to keep versions", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
+	{Key: "versions.keep_steps_assets", Label: "Assets: newest versions to keep", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
+	{Key: "versions.keep_days_assets", Label: "Assets: days to keep versions", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
+	{Key: "versions.keep_steps_objects", Label: "Objects: newest versions to keep", Kind: "number", Min: intPointer(1), Max: intPointer(500), Default: 10},
+	{Key: "versions.keep_days_objects", Label: "Objects: days to keep versions", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
+	{Key: "versions.keep_steps_emails", Label: "Email log: newest emails to keep", Kind: "number", Min: intPointer(1), Max: intPointer(10000000), Default: DefaultMailLogKeep},
+	{Key: "versions.keep_days_emails", Label: "Email log: days to keep", Kind: "number", Min: intPointer(1), Max: intPointer(3650)},
+	{Key: "versions.cleanup_enabled", Label: "Automatic version cleanup", Kind: "checkbox"},
 	{Key: "storage.cleanup_enabled", Label: "Clean expired temporary files", Kind: "checkbox", Default: true},
-	{Key: "recyclebin.cleanup_enabled", Label: "Automatische Papierkorb-Bereinigung", Kind: "checkbox", Default: true},
-	{Key: "recyclebin.keep_days", Label: "Papierkorb: Tage behalten", Kind: "number", Min: intPointer(0), Max: intPointer(3650), Default: 30},
-	{Key: "tree.page_size", Label: "Einträge pro Baumseite", Kind: "number", Min: intPointer(10), Max: intPointer(100)},
+	{Key: "recyclebin.cleanup_enabled", Label: "Automatic trash cleanup", Kind: "checkbox", Default: true},
+	{Key: "recyclebin.keep_days", Label: "Trash: days to keep", Kind: "number", Min: intPointer(0), Max: intPointer(3650), Default: 30},
+	{Key: "tree.page_size", Label: "Entries per tree page", Kind: "number", Min: intPointer(10), Max: intPointer(100)},
 }
 
 // SystemSettingCatalog returns the editable settings metadata.
@@ -159,7 +159,7 @@ func (s *SettingsService) UpdateSetting(ctx context.Context, access core.UserAcc
 	}
 	encoded, err := json.Marshal(value)
 	if err != nil {
-		return &ValidationError{Message: "Ungültiger Wert.", Fields: map[string][]string{"value": {"invalid"}}}
+		return &ValidationError{Message: "Invalid value.", Fields: map[string][]string{"value": {"invalid"}}}
 	}
 	return s.store.Upsert(ctx, key, encoded)
 }
@@ -219,7 +219,7 @@ func validateSettingValue(entry *SystemSetting, value any) error {
 		}
 	}
 	if len(fields) > 0 {
-		return &ValidationError{Message: "Ungültiger Wert.", Fields: fields}
+		return &ValidationError{Message: "Invalid value.", Fields: fields}
 	}
 	return nil
 }
@@ -311,7 +311,7 @@ func (s *SettingsService) UpsertTranslation(ctx context.Context, access core.Use
 		fields["text"] = []string{"required"}
 	}
 	if len(fields) > 0 {
-		return &ValidationError{Message: "Ungültige Übersetzung.", Fields: fields}
+		return &ValidationError{Message: "Invalid translation.", Fields: fields}
 	}
 	translation.Key = key
 	return s.store.UpsertTranslation(ctx, translation)
@@ -327,7 +327,7 @@ func (s *SettingsService) DeleteTranslation(ctx context.Context, access core.Use
 		domain = translationDomain(domains[0])
 	}
 	if len(domain) > 64 || !isTranslationKey(domain) {
-		return &ValidationError{Message: "Ungültiger Übersetzungsbereich.", Fields: map[string][]string{"domain": {"invalid"}}}
+		return &ValidationError{Message: "Invalid translation domain.", Fields: map[string][]string{"domain": {"invalid"}}}
 	}
 	return s.store.DeleteTranslation(ctx, domain, key)
 }
@@ -345,7 +345,7 @@ func (s *SettingsService) RecordTranslation(ctx context.Context, domain, key, la
 	domain = translationDomain(domain)
 	key = strings.TrimSpace(key)
 	if len(domain) > 64 || !isTranslationKey(domain) || key == "" || len(key) > 1024 || strings.ContainsRune(key, 0) || language == "" {
-		return &ValidationError{Message: "Ungültige Übersetzung."}
+		return &ValidationError{Message: "Invalid translation."}
 	}
 	return s.store.InsertMissingTranslation(ctx, core.Translation{
 		Domain: domain, Key: key, Language: language, Text: key,

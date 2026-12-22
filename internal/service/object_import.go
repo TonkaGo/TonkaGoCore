@@ -64,11 +64,11 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 	reader.TrimLeadingSpace = true
 	records, err := reader.ReadAll()
 	if err != nil {
-		return nil, fmt.Errorf("%w: CSV ungültig: %s", core.ErrInvalid, err)
+		return nil, fmt.Errorf("%w: Invalid CSV: %s", core.ErrInvalid, err)
 	}
 	records = dropEmptyRecords(records)
 	if len(records) == 0 {
-		return nil, fmt.Errorf("%w: Die CSV-Datei ist leer", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: The CSV file is empty", core.ErrInvalid)
 	}
 	header := make([]string, len(records[0]))
 	for i, name := range records[0] {
@@ -76,7 +76,7 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 	}
 	keyColumn := columnIndex(header, "key")
 	if keyColumn < 0 && columnIndex(header, "id") < 0 {
-		return nil, fmt.Errorf("%w: Die Spalte \"key\" fehlt", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: The \"key\" column is missing", core.ErrInvalid)
 	}
 	rows := make([]ObjectImportRow, 0, len(records)-1)
 	for _, record := range records[1:] {
@@ -122,17 +122,17 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAccess, userID int64, classKey string, parentID *int64, rows []ObjectImportRow) ([]ObjectImportResult, error) {
 	classKey = strings.ToLower(strings.TrimSpace(classKey))
 	if classKey == "" {
-		return nil, fmt.Errorf("%w: class fehlt", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: class is missing", core.ErrInvalid)
 	}
 	if len(rows) > maxObjectImportRows {
-		return nil, core.NewCodedError(413, "too_large", fmt.Sprintf("Die Importdatei hat mehr als %d Zeilen.", maxObjectImportRows))
+		return nil, core.NewCodedError(413, "too_large", fmt.Sprintf("The import file has more than %d rows.", maxObjectImportRows))
 	}
 	class, err := s.classes.GetByKey(ctx, classKey)
 	if err != nil {
 		return nil, err
 	}
 	if class == nil {
-		return nil, fmt.Errorf("%w: Klasse %s nicht gefunden", core.ErrNotFound, classKey)
+		return nil, fmt.Errorf("%w: Class %s not found", core.ErrNotFound, classKey)
 	}
 	definition, err := fields.ParseClassDefinition(decodeWithNumbers(class.Definition))
 	if err != nil {
@@ -149,7 +149,7 @@ func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAcces
 		if row.IDRaw != "" {
 			parsedID, parseErr := strconv.ParseInt(strings.TrimSpace(row.IDRaw), 10, 64)
 			if parseErr != nil || parsedID < 1 {
-				result.Error = fmt.Sprintf("ungültige id %q", row.IDRaw)
+				result.Error = fmt.Sprintf("invalid id %q", row.IDRaw)
 				results = append(results, result)
 				continue
 			}
@@ -165,12 +165,12 @@ func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAcces
 			// An object outside the caller's view rights looks like a
 			// missing one: neither its key nor its class may leak.
 			if existing == nil || !access.Allows(core.ElementObject, existing.Path, core.RightView) {
-				result.Error = "Objekt nicht gefunden"
+				result.Error = "Object not found"
 				results = append(results, result)
 				continue
 			}
 			if existing.ClassID == nil {
-				result.Error = "Objekt ist kein Klassenobjekt"
+				result.Error = "Object is not a class object"
 				results = append(results, result)
 				continue
 			}
@@ -181,7 +181,7 @@ func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAcces
 				continue
 			}
 			if existingClass == nil || existingClass.Key != classKey {
-				result.Error = fmt.Sprintf("Objekt gehört nicht zur Klasse %s", classKey)
+				result.Error = fmt.Sprintf("Object does not belong to class %s", classKey)
 				results = append(results, result)
 				continue
 			}
@@ -211,7 +211,7 @@ func (s *ObjectService) ImportObjects(ctx context.Context, access core.UserAcces
 				continue
 			}
 			if parent == nil || !access.Allows(core.ElementObject, parent.Path, core.RightView) {
-				result.Error = fmt.Sprintf("Elternpfad %s nicht gefunden", row.ParentPath)
+				result.Error = fmt.Sprintf("Parent path %s not found", row.ParentPath)
 				results = append(results, result)
 				continue
 			}

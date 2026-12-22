@@ -63,7 +63,7 @@ func (s *RecycleBinService) Restore(ctx context.Context, access core.UserAccess,
 	}
 	restorer, ok := s.restorers[entry.ElementKind]
 	if !ok {
-		return core.RecycleBinEntry{}, fmt.Errorf("%w: kein Restore für %s", core.ErrConflict, entry.ElementKind)
+		return core.RecycleBinEntry{}, fmt.Errorf("%w: no restore for %s", core.ErrConflict, entry.ElementKind)
 	}
 	var snapshot struct {
 		ID                  int64
@@ -88,7 +88,7 @@ func (s *RecycleBinService) Restore(ctx context.Context, access core.UserAccess,
 		return core.RecycleBinEntry{}, err
 	}
 	if occupied {
-		return core.RecycleBinEntry{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, entry.Path)
+		return core.RecycleBinEntry{}, fmt.Errorf("%w: %s already exists", core.ErrConflict, entry.Path)
 	}
 	newPath, err := restorer(core.WithRecycleRestore(ctx, *entry), entry.ElementKind, entry.ElementType, string(entry.Payload), access.UserID)
 	if err != nil {

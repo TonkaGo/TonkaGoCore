@@ -20,36 +20,36 @@ func apiImportObjects(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Objects == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 17<<20)
 		if err := r.ParseMultipartForm(32 << 20); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Formulardaten.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid form data.", nil)
 			return
 		}
 		defer func() { _ = r.MultipartForm.RemoveAll() }()
 		classKey := r.FormValue("class")
 		if classKey == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "class fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "class is missing.", nil)
 			return
 		}
 		file, _, err := r.FormFile("file")
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "file fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "file is missing.", nil)
 			return
 		}
 		defer func() { _ = file.Close() }()
 		content, err := io.ReadAll(io.LimitReader(file, 16<<20))
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Datei.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid file.", nil)
 			return
 		}
 		var parentID *int64
 		if raw := r.FormValue("parent_id"); raw != "" {
 			parsed, parseErr := strconv.ParseInt(raw, 10, 64)
 			if parseErr != nil || parsed < 1 {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges parent_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid parent_id.", nil)
 				return
 			}
 			parentID = &parsed
@@ -65,8 +65,9 @@ func apiImportObjects(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		created, updated, failed := 0, 0, 0
-		for _, result := range results {
+		for i, result := range results {
 			if result.Error != "" {
+				results[i].Error = localize(r, result.Error)
 				failed++
 			} else if result.Action == "updated" {
 				updated++
@@ -90,7 +91,7 @@ func apiExportObjects(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Objects == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		var request struct {
@@ -101,7 +102,7 @@ func apiExportObjects(state *service.AppState) http.HandlerFunc {
 			Columns   []string `json:"columns"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		filter := core.ObjectGridFilter{

@@ -16,7 +16,7 @@ import (
 // MaxImportVideoBytes caps a video a bundle imports.
 const MaxImportVideoBytes = 100 << 20
 
-var errImportVideoSize = fmt.Errorf("%w: das Video ist größer als %d MB", core.ErrInvalid, MaxImportVideoBytes>>20)
+var errImportVideoSize = fmt.Errorf("%w: the video is larger than %d MB", core.ErrInvalid, MaxImportVideoBytes>>20)
 
 // VideoImport mirrors bundle.VideoImport.
 type VideoImport struct {
@@ -37,7 +37,7 @@ func (s *AssetService) ImportVideo(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, core.ErrForbidden
 	}
 	if video.Content == nil {
-		return core.Asset{}, fmt.Errorf("%w: Video fehlt", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: Video missing", core.ErrInvalid)
 	}
 	head := make([]byte, 512)
 	n, err := io.ReadFull(video.Content, head)
@@ -47,7 +47,7 @@ func (s *AssetService) ImportVideo(ctx context.Context, access core.UserAccess, 
 	head = head[:n]
 	extension := map[string]string{"video/mp4": "mp4", "video/webm": "webm"}[http.DetectContentType(head)]
 	if extension == "" {
-		return core.Asset{}, fmt.Errorf("%w: kein unterstütztes Videoformat (MP4 oder WebM)", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: no supported video format (MP4 or WebM)", core.ErrInvalid)
 	}
 	base := strings.TrimSpace(video.Filename)
 	if ext := filenameExtension(base); ext != "" {

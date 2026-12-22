@@ -91,7 +91,7 @@ func validScheduleAction(action string) bool {
 // List returns the schedules of an element (view right required).
 func (s *ScheduleService) List(ctx context.Context, access core.UserAccess, kind string, id int64) ([]store.Schedule, error) {
 	if !validScheduleKind(kind) {
-		return nil, fmt.Errorf("%w: Schedules gibt es nur für Dokumente und Objekte", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: Schedules are only available for documents and objects", core.ErrInvalid)
 	}
 	if err := s.requireElementRight(ctx, access, kind, id, core.RightView); err != nil {
 		return nil, err
@@ -105,13 +105,13 @@ func (s *ScheduleService) List(ctx context.Context, access core.UserAccess, kind
 // keeps the previous behaviour (latest working state).
 func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userID int64, kind string, id int64, action string, scheduledAt time.Time, versionNumber *int32) (store.Schedule, error) {
 	if !validScheduleKind(kind) {
-		return store.Schedule{}, fmt.Errorf("%w: Schedules gibt es nur für Dokumente und Objekte", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: Schedules are only available for documents and objects", core.ErrInvalid)
 	}
 	if !validScheduleAction(action) {
-		return store.Schedule{}, fmt.Errorf("%w: Aktion muss publish oder unpublish sein", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: Action must be publish or unpublish", core.ErrInvalid)
 	}
 	if scheduledAt.IsZero() {
-		return store.Schedule{}, fmt.Errorf("%w: Zeitpunkt fehlt", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: Date and time missing", core.ErrInvalid)
 	}
 	if err := validateScheduleTime(scheduledAt); err != nil {
 		return store.Schedule{}, err
@@ -120,10 +120,10 @@ func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userI
 		return store.Schedule{}, err
 	}
 	if versionNumber != nil && *versionNumber < 1 {
-		return store.Schedule{}, fmt.Errorf("%w: Versionsnummer muss positiv sein", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: Version number must be positive", core.ErrInvalid)
 	}
 	if action == ScheduleActionPublishVersion && versionNumber == nil {
-		return store.Schedule{}, fmt.Errorf("%w: Aktion publish_version braucht eine Versionsnummer", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: The publish_version action needs a version number", core.ErrInvalid)
 	}
 	return s.store.Insert(ctx, kind, id, action, scheduledAt, &userID, versionNumber)
 }
@@ -134,7 +134,7 @@ func (s *ScheduleService) Add(ctx context.Context, access core.UserAccess, userI
 // pass instead of at a/planned moment the planner chose.
 func validateScheduleTime(scheduledAt time.Time) error {
 	if scheduledAt.Before(time.Now().Add(-time.Minute)) {
-		return fmt.Errorf("%w: Zeitpunkt muss in der Zukunft liegen", core.ErrInvalid)
+		return fmt.Errorf("%w: Date and time must be in the future", core.ErrInvalid)
 	}
 	return nil
 }
@@ -143,22 +143,22 @@ func validateScheduleTime(scheduledAt time.Time) error {
 // action is required); executed rows are immutable.
 func (s *ScheduleService) Update(ctx context.Context, access core.UserAccess, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32) (store.Schedule, error) {
 	if !validScheduleKind(kind) {
-		return store.Schedule{}, fmt.Errorf("%w: Schedules gibt es nur für Dokumente und Objekte", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: Schedules are only available for documents and objects", core.ErrInvalid)
 	}
 	if !validScheduleAction(action) {
-		return store.Schedule{}, fmt.Errorf("%w: Aktion muss publish oder unpublish sein", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: Action must be publish or unpublish", core.ErrInvalid)
 	}
 	if scheduledAt.IsZero() {
-		return store.Schedule{}, fmt.Errorf("%w: Zeitpunkt fehlt", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: Date and time missing", core.ErrInvalid)
 	}
 	if err := validateScheduleTime(scheduledAt); err != nil {
 		return store.Schedule{}, err
 	}
 	if versionNumber != nil && *versionNumber < 1 {
-		return store.Schedule{}, fmt.Errorf("%w: Versionsnummer muss positiv sein", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: Version number must be positive", core.ErrInvalid)
 	}
 	if action == ScheduleActionPublishVersion && versionNumber == nil {
-		return store.Schedule{}, fmt.Errorf("%w: Aktion publish_version braucht eine Versionsnummer", core.ErrInvalid)
+		return store.Schedule{}, fmt.Errorf("%w: The publish_version action needs a version number", core.ErrInvalid)
 	}
 	if err := s.requireElementRight(ctx, access, kind, id, scheduleActionRight(action)); err != nil {
 		return store.Schedule{}, err
@@ -169,7 +169,7 @@ func (s *ScheduleService) Update(ctx context.Context, access core.UserAccess, ki
 // Delete removes one pending schedule (save right required).
 func (s *ScheduleService) Delete(ctx context.Context, access core.UserAccess, kind string, id int64, scheduleID int64) error {
 	if !validScheduleKind(kind) {
-		return fmt.Errorf("%w: Schedules gibt es nur für Dokumente und Objekte", core.ErrInvalid)
+		return fmt.Errorf("%w: Schedules are only available for documents and objects", core.ErrInvalid)
 	}
 	if err := s.requireElementRight(ctx, access, kind, id, core.RightSave); err != nil {
 		return err
@@ -220,14 +220,14 @@ func (s *ScheduleService) ExecuteDue(ctx context.Context, limit int32) (int, err
 // lost publish/delete rights in the meantime cannot act.
 func (s *ScheduleService) executeScheduled(ctx context.Context, schedule store.Schedule) error {
 	if schedule.UserID == nil || *schedule.UserID <= 0 {
-		return fmt.Errorf("ohne planenden Benutzer wird der Zeitplan nicht ausgeführt")
+		return fmt.Errorf("without a scheduling user the schedule is not executed")
 	}
 	if s.access == nil {
-		return fmt.Errorf("kein Rechte-Loader konfiguriert; Zeitplan wird nicht ausgeführt")
+		return fmt.Errorf("no permission loader configured; schedule is not executed")
 	}
 	access, err := s.access.Load(ctx, *schedule.UserID)
 	if err != nil {
-		return fmt.Errorf("planender Benutzer %d: %w", *schedule.UserID, err)
+		return fmt.Errorf("scheduling user %d: %w", *schedule.UserID, err)
 	}
 	access.UserID = *schedule.UserID
 	return s.execute(ctx, access, schedule)
@@ -246,7 +246,7 @@ func (s *ScheduleService) execute(ctx context.Context, access core.UserAccess, s
 	case ScheduleKindObject:
 		return s.executeObject(ctx, access, userID, schedule)
 	default:
-		return fmt.Errorf("unbekannter Elementtyp %s", schedule.ElementKind)
+		return fmt.Errorf("unknown element type %s", schedule.ElementKind)
 	}
 }
 
@@ -258,7 +258,7 @@ func (s *ScheduleService) executeDocument(ctx context.Context, access core.UserA
 		return s.documents.Delete(ctx, access, schedule.ElementID)
 	case ScheduleActionPublishVersion:
 		if schedule.VersionNumber == nil {
-			return fmt.Errorf("publish_version ohne Versionsnummer")
+			return fmt.Errorf("publish_version without a version number")
 		}
 		_, err := s.documents.PublishVersion(ctx, access, userID, schedule.ElementID, int(*schedule.VersionNumber))
 		return err
@@ -283,7 +283,7 @@ func (s *ScheduleService) executeDocument(ctx context.Context, access core.UserA
 		_, err := s.documents.Unpublish(ctx, access, userID, schedule.ElementID)
 		return err
 	default:
-		return fmt.Errorf("unbekannte Aktion %s", schedule.Action)
+		return fmt.Errorf("unknown action %s", schedule.Action)
 	}
 }
 
@@ -313,7 +313,7 @@ func (s *ScheduleService) executeObject(ctx context.Context, access core.UserAcc
 		return s.objects.Delete(ctx, access, schedule.ElementID)
 	case ScheduleActionPublishVersion:
 		if schedule.VersionNumber == nil {
-			return fmt.Errorf("publish_version ohne Versionsnummer")
+			return fmt.Errorf("publish_version without a version number")
 		}
 		if object.Published {
 			return nil // already in the target state
@@ -333,7 +333,7 @@ func (s *ScheduleService) executeObject(ctx context.Context, access core.UserAcc
 		_, err = s.objects.Unpublish(ctx, access, userID, schedule.ElementID, baseVersion)
 		return err
 	default:
-		return fmt.Errorf("unbekannte Aktion %s", schedule.Action)
+		return fmt.Errorf("unknown action %s", schedule.Action)
 	}
 }
 
@@ -341,7 +341,7 @@ func (s *ScheduleService) executeObject(ctx context.Context, access core.UserAcc
 // path (schedule administration follows element rights).
 func (s *ScheduleService) requireElementRight(ctx context.Context, access core.UserAccess, kind string, id int64, right core.PathRight) error {
 	if !validScheduleKind(kind) {
-		return fmt.Errorf("%w: unbekannter Elementtyp %s", core.ErrInvalid, kind)
+		return fmt.Errorf("%w: unknown element type %s", core.ErrInvalid, kind)
 	}
 	if kind == ScheduleKindDocument {
 		document, err := s.documents.Get(ctx, access, id)

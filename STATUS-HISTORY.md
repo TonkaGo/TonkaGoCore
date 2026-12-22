@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22: Server messages in the reader's language, Core v0.2.0-beta.6
+
+- The German texts of Core are English now, with a catalog of 676 rows for four
+  more languages in `internal/messages`. A source scan in the tests keeps
+  the catalog complete.
+- Studio folder tiles use the header, filter bar and pager of the list. The
+  old tile header and its styles are gone. 170 missing French, Italian and
+  Spanish Studio texts were added.
+
 ### 2026-12-22: Security round, Core v0.2.0-beta.5 and AI v0.2.0-beta.3
 
 - Roles are saved in one transaction. Account, role and sign-in changes

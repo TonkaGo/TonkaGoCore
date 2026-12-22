@@ -174,7 +174,7 @@ func apiWorkflowTransition(state *service.AppState) http.HandlerFunc {
 			To string `json:"to"`
 		}
 		if err := decodeJSON(r, &body); err != nil || body.To == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld to erwartet.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "The field \"to\" is required.", nil)
 			return
 		}
 		newState, err := state.Workflows.Transition(r.Context(), access, userID, kind, chi.URLParam(r, "key"), id, path, body.To)

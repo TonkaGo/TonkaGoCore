@@ -69,7 +69,7 @@ func (r *EditLocks) acquire(ctx context.Context, kind string, id, userID int64, 
 	})
 	if err != nil {
 		if mapError(err) == core.ErrNotFound {
-			return nil, &ConflictError{Message: "Element wird gerade von einem anderen Benutzer bearbeitet."}
+			return nil, &ConflictError{Message: "The element is currently being edited by another user."}
 		}
 		return nil, mapError(err)
 	}
@@ -123,7 +123,7 @@ func checkEditors(ctx context.Context, q *sqlc.Queries, kind string, ids []int64
 		return mapError(err)
 	}
 	if busy {
-		return &ConflictError{Message: "Element wird gerade von einem anderen Benutzer bearbeitet."}
+		return &ConflictError{Message: "The element is currently being edited by another user."}
 	}
 	return nil
 }

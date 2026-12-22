@@ -71,7 +71,7 @@ func apiRebuildThumbnails(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		followAllThumbnails(r.Context(), state)

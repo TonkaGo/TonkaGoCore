@@ -41,7 +41,7 @@ func (s *DocumentService) validateFlatReferences(ctx context.Context, access cor
 				continue
 			}
 			if document.Type != core.DocumentTypeSnippet {
-				return fmt.Errorf("%w: Snippet-Ziel ist kein Snippet", core.ErrInvalid)
+				return fmt.Errorf("%w: Snippet target is not a snippet", core.ErrInvalid)
 			}
 			if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
 				return err
@@ -54,7 +54,7 @@ func (s *DocumentService) validateFlatReferences(ctx context.Context, access cor
 				}
 				if document != nil {
 					if document.Type == core.DocumentTypeFolder || document.Type == core.DocumentTypeEmail {
-						return fmt.Errorf("%w: Renderlet-Zieltyp ist nicht erlaubt", core.ErrInvalid)
+						return fmt.Errorf("%w: Renderlet target type is not allowed", core.ErrInvalid)
 					}
 					if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
 						return err
@@ -66,7 +66,7 @@ func (s *DocumentService) validateFlatReferences(ctx context.Context, access cor
 					return err
 				}
 				if object != nil && object.Type == core.ObjectTypeFolder {
-					return fmt.Errorf("%w: Renderlet-Zieltyp ist nicht erlaubt", core.ErrInvalid)
+					return fmt.Errorf("%w: Renderlet target type is not allowed", core.ErrInvalid)
 				}
 			}
 		case "core/relation", "core/relations":
@@ -83,7 +83,7 @@ func (s *DocumentService) validateFlatReferences(ctx context.Context, access cor
 				return err
 			}
 			if asset != nil && asset.Type == core.AssetTypeFolder {
-				return fmt.Errorf("%w: Asset %d ist ein Ordner", core.ErrInvalid, id)
+				return fmt.Errorf("%w: Asset %d is a folder", core.ErrInvalid, id)
 			}
 		}
 	}
@@ -137,7 +137,7 @@ func (s *DocumentService) validateRelationTargets(ctx context.Context, access co
 			}
 			if document != nil {
 				if document.Type == core.DocumentTypeFolder {
-					return fmt.Errorf("%w: Relation-Ziel ist ein Ordner", core.ErrInvalid)
+					return fmt.Errorf("%w: Relation target is a folder", core.ErrInvalid)
 				}
 				if err := requireRight(access, core.ElementDocument, document.Path, core.RightView); err != nil {
 					return err
@@ -152,7 +152,7 @@ func (s *DocumentService) validateRelationTargets(ctx context.Context, access co
 				return err
 			}
 			if asset != nil && asset.Type == core.AssetTypeFolder {
-				return fmt.Errorf("%w: Relation-Ziel ist ein Ordner", core.ErrInvalid)
+				return fmt.Errorf("%w: Relation target is a folder", core.ErrInvalid)
 			}
 		case core.RelationTargetObject:
 			if s.brickObjects == nil {
@@ -163,12 +163,12 @@ func (s *DocumentService) validateRelationTargets(ctx context.Context, access co
 				return err
 			}
 			if object != nil && object.Type == core.ObjectTypeFolder {
-				return fmt.Errorf("%w: Relation-Ziel ist ein Ordner", core.ErrInvalid)
+				return fmt.Errorf("%w: Relation target is a folder", core.ErrInvalid)
 			}
 		case "":
 			continue
 		default:
-			return fmt.Errorf("%w: unbekannter Relationstyp %q", core.ErrInvalid, targetType)
+			return fmt.Errorf("%w: unknown relation type %q", core.ErrInvalid, targetType)
 		}
 	}
 	return nil
@@ -225,7 +225,7 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 			} `json:"bricks"`
 		}
 		if err := json.Unmarshal(normalizeEditableData(editable.Data), &area); err != nil {
-			return fmt.Errorf("%w: ungültiger Blockbereich %s", core.ErrInvalid, editable.Name)
+			return fmt.Errorf("%w: invalid block area %s", core.ErrInvalid, editable.Name)
 		}
 		for _, brick := range area.Bricks {
 			definition, ok := s.bricks.Type(brick.Type)
@@ -264,7 +264,7 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 
 				var value string
 				if err := json.Unmarshal(raw, &value); err != nil {
-					return fmt.Errorf("%w: ungültige Block-Einstellung %s", core.ErrInvalid, setting.Name)
+					return fmt.Errorf("%w: invalid block setting %s", core.ErrInvalid, setting.Name)
 				}
 				if value == "" {
 					continue
@@ -279,12 +279,12 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 						}
 					}
 					if !valid {
-						return fmt.Errorf("%w: ungültige Auswahl für %s", core.ErrInvalid, setting.Name)
+						return fmt.Errorf("%w: invalid selection for %s", core.ErrInvalid, setting.Name)
 					}
 				case "asset_folder":
 					id, err := strconv.ParseInt(value, 10, 64)
 					if err != nil || id < 1 {
-						return fmt.Errorf("%w: ungültiger Asset-Ordner für %s", core.ErrInvalid, setting.Name)
+						return fmt.Errorf("%w: invalid asset folder for %s", core.ErrInvalid, setting.Name)
 					}
 					if s.brickAssets == nil {
 						return fmt.Errorf("brick asset lookup unavailable")
@@ -294,7 +294,7 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 						return fmt.Errorf("load brick asset folder: %w", err)
 					}
 					if asset == nil || asset.Type != core.AssetTypeFolder {
-						return fmt.Errorf("%w: Asset-Ordner für %s nicht gefunden", core.ErrInvalid, setting.Name)
+						return fmt.Errorf("%w: Asset folder for %s not found", core.ErrInvalid, setting.Name)
 					}
 					if err := requireRight(access, core.ElementAsset, asset.Path, core.RightList); err != nil {
 						return err
@@ -312,7 +312,7 @@ func (s *DocumentService) validateBrickSettings(ctx context.Context, access core
 						return fmt.Errorf("load brick thumbnail: %w", err)
 					}
 					if config == nil {
-						return fmt.Errorf("%w: Thumbnail-Konfiguration für %s nicht gefunden", core.ErrInvalid, setting.Name)
+						return fmt.Errorf("%w: Thumbnail configuration for %s not found", core.ErrInvalid, setting.Name)
 					}
 				}
 			}

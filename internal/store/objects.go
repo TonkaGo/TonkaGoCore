@@ -788,7 +788,7 @@ func (r *Objects) Reorder(ctx context.Context, parentID *int64, ids []int64) err
 			return mapError(err)
 		}
 		if affected == 0 {
-			return fmt.Errorf("%w: Objekt %d gehört nicht unter diesen Elternteil", core.ErrConflict, id)
+			return fmt.Errorf("%w: Object %d does not belong under this parent", core.ErrConflict, id)
 		}
 	}
 	return tx.Commit(ctx)
@@ -837,7 +837,7 @@ func (r *Objects) UpdateClassDefinition(ctx context.Context, classID int64, expe
 		return core.ObjectClass{}, mapError(err)
 	}
 	if !bytes.Equal(locked.Definition, expected) {
-		return core.ObjectClass{}, fmt.Errorf("%w: Klassendefinition wurde zwischenzeitlich geändert", core.ErrConflict)
+		return core.ObjectClass{}, fmt.Errorf("%w: The class definition has been changed in the meantime", core.ErrConflict)
 	}
 	if restrictInherited {
 		inherited, err := queries.HasInheritedObjectsOfClass(ctx, &classID)
@@ -845,7 +845,7 @@ func (r *Objects) UpdateClassDefinition(ctx context.Context, classID int64, expe
 			return core.ObjectClass{}, mapError(err)
 		}
 		if inherited {
-			return core.ObjectClass{}, fmt.Errorf("%w: Feldänderungen oder das Abschalten der Vererbung sind bei vererbenden Objekten noch nicht möglich", core.ErrConflict)
+			return core.ObjectClass{}, fmt.Errorf("%w: Changing fields or turning off inheritance is not yet possible for inheriting objects", core.ErrConflict)
 		}
 	}
 	updated, err := queries.UpdateObjectClass(ctx, sqlc.UpdateObjectClassParams{ID: classID, Definition: definition})

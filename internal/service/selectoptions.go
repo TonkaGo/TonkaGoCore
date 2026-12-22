@@ -249,22 +249,22 @@ func normalizeSelectOption(key, title, groupName string, adminOnly bool, options
 	key = strings.ToLower(strings.TrimSpace(key))
 	if !fields.IsIdentifier(key) {
 		return normalizedOptions{}, &ValidationError{
-			Message: "Der Listen-Key muss ein Identifier sein.",
+			Message: "The list key must be an identifier.",
 			Fields:  map[string][]string{"key": {"invalid"}},
 		}
 	}
 	entries, err := ParseOptionEntries(optionsJSON)
 	if err != nil {
-		return normalizedOptions{}, fmt.Errorf("%w: options müssen ein [{value,label}] Array sein", core.ErrInvalid)
+		return normalizedOptions{}, fmt.Errorf("%w: options must be a [{value,label}] array", core.ErrInvalid)
 	}
 	if len(entries) == 0 && strings.TrimSpace(sourceClassKey) == "" {
-		return normalizedOptions{}, fmt.Errorf("%w: eine Auswahlliste braucht mindestens einen Eintrag", core.ErrInvalid)
+		return normalizedOptions{}, fmt.Errorf("%w: a select list needs at least one entry", core.ErrInvalid)
 	}
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		if strings.TrimSpace(entry.Value) == "" || strings.TrimSpace(entry.Label) == "" || seen[entry.Value] {
 			return normalizedOptions{}, &ValidationError{
-				Message: "Jeder Eintrag braucht einen eindeutigen Wert und eine Beschriftung.",
+				Message: "Each entry needs a unique value and a label.",
 				Fields:  map[string][]string{"options": {"invalid"}},
 			}
 		}

@@ -165,19 +165,19 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 	if testTo != "" {
 		recipients = parseAddresses(testTo)
 		if len(recipients) == 0 {
-			return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
+			return store.EmailLogEntry{}, fmt.Errorf("%w: no recipients", core.ErrInvalid)
 		}
 		for _, recipient := range recipients {
 			if !validMailbox(recipient) {
-				return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Testadresse", core.ErrInvalid)
+				return store.EmailLogEntry{}, fmt.Errorf("%w: invalid test address", core.ErrInvalid)
 			}
 		}
 		if len(recipients) > 5 {
-			return store.EmailLogEntry{}, fmt.Errorf("%w: maximal 5 Test-Empfänger", core.ErrInvalid)
+			return store.EmailLogEntry{}, fmt.Errorf("%w: maximum 5 test recipients", core.ErrInvalid)
 		}
 	}
 	if testTo == "" && confirmed != nil && !confirmed.match(*document) {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: Die Empfänger wurden inzwischen geändert, bitte das Dokument neu laden und prüfen", core.ErrConflict)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: The recipients have changed in the meantime, please reload and check the document", core.ErrConflict)
 	}
 	return s.sendDocument(ctx, &userID, documentID, recipients, nil, false, mailExtras{test: testTo != "", access: &access})
 }
@@ -199,11 +199,11 @@ func (c ConfirmedRecipients) match(document core.Document) bool {
 // recipients. Callers must authorize and protect the operation themselves.
 func (s *MailService) SendSystemDocument(ctx context.Context, documentID int64, recipients []string, bcc []string, data map[string]any) (store.EmailLogEntry, error) {
 	if len(recipients) == 0 {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: no recipients", core.ErrInvalid)
 	}
 	for _, recipient := range append(append([]string{}, recipients...), bcc...) {
 		if !validMailbox(recipient) {
-			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Empfängeradresse", core.ErrInvalid)
+			return store.EmailLogEntry{}, fmt.Errorf("%w: invalid recipient address", core.ErrInvalid)
 		}
 	}
 	return s.sendDocument(ctx, nil, documentID, recipients, data, true, mailExtras{bcc: bcc})
@@ -261,7 +261,7 @@ func (s *MailService) SendSystemMail(ctx context.Context, message SystemMail) (s
 	}
 	for _, recipient := range slices.Concat(message.Recipients, message.Cc, message.Bcc, message.ReplyTo) {
 		if !validMailbox(recipient) {
-			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige Empfängeradresse", core.ErrInvalid)
+			return store.EmailLogEntry{}, fmt.Errorf("%w: invalid recipient address", core.ErrInvalid)
 		}
 	}
 	total := 0
@@ -269,7 +269,7 @@ func (s *MailService) SendSystemMail(ctx context.Context, message SystemMail) (s
 		total += len(attachment.Data)
 	}
 	if total > maxAttachmentBytes {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: Anhänge zu gross (max. 20 MiB)", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: Attachments too large (max. 20 MiB)", core.ErrInvalid)
 	}
 	return s.sendDocument(ctx, nil, documentID, message.Recipients, message.Data, true,
 		mailExtras{profile: message.Profile, cc: message.Cc, bcc: message.Bcc, replyTo: message.ReplyTo, attachments: message.Attachments})
@@ -277,7 +277,7 @@ func (s *MailService) SendSystemMail(ctx context.Context, message SystemMail) (s
 
 func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, data map[string]any, system bool, extras mailExtras) (store.EmailLogEntry, error) {
 	if !s.Enabled() {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP ist nicht konfiguriert (TONKAGO_SMTP_HOST)", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP is not configured (TONKAGO_SMTP_HOST)", core.ErrInvalid)
 	}
 	document, err := s.documents.Get(ctx, core.UserAccess{IsAdmin: true}, documentID)
 	if err != nil {
@@ -287,10 +287,10 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 		return store.EmailLogEntry{}, core.ErrNotFound
 	}
 	if document.Type != core.DocumentTypeEmail {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: nur E-Mail-Dokumente versenden", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: only email documents can be sent", core.ErrInvalid)
 	}
 	if system && !document.Published {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: E-Mail-Dokument ist nicht veröffentlicht", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: The email document is not published", core.ErrInvalid)
 	}
 
 	// The addresses of the document are the default; the caller
@@ -308,11 +308,11 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 		}
 	}
 	if len(recipients) == 0 {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: keine Empfänger", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: no recipients", core.ErrInvalid)
 	}
 	for _, recipient := range slices.Concat(recipients, cc, bcc) {
 		if !validMailbox(recipient) {
-			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger Empfänger", core.ErrInvalid)
+			return store.EmailLogEntry{}, fmt.Errorf("%w: invalid recipient", core.ErrInvalid)
 		}
 	}
 	from, err := s.senderOf(ctx, document)
@@ -320,10 +320,10 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 		return store.EmailLogEntry{}, err
 	}
 	if from == "" {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: Absender fehlt (Dokument, Website oder TONKAGO_SMTP_FROM)", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: Sender is missing (document, website or TONKAGO_SMTP_FROM)", core.ErrInvalid)
 	}
 	if strings.ContainsAny(from+document.EmailSubject+document.EmailReplyTo, "\r\n") {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger E-Mail-Header", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: invalid email header", core.ErrInvalid)
 	}
 	redirect, err := s.DebugRedirect(ctx)
 	if err != nil {
@@ -400,7 +400,7 @@ func ParseDebugRecipients(value string) ([]string, error) {
 	for i, recipient := range recipients {
 		recipients[i] = strings.TrimSpace(recipient)
 		if !validMailbox(recipients[i]) {
-			return nil, fmt.Errorf("%w: ungültige Mail-Debug-Adresse", core.ErrInvalid)
+			return nil, fmt.Errorf("%w: invalid mail debug address", core.ErrInvalid)
 		}
 	}
 	return recipients, nil
@@ -425,12 +425,12 @@ func (s *MailService) Prepare(ctx context.Context, document *core.Document) (*Pr
 		return nil, err
 	}
 	if !validMailbox(from) || strings.ContainsAny(document.EmailSubject, "\r\n") {
-		return nil, fmt.Errorf("%w: Absender oder Betreff der E-Mail ist ungültig", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: The sender or subject of the email is invalid", core.ErrInvalid)
 	}
 	replyTo := parseAddresses(document.EmailReplyTo)
 	for _, address := range replyTo {
 		if !validMailbox(address) {
-			return nil, fmt.Errorf("%w: ungültige Antwortadresse", core.ErrInvalid)
+			return nil, fmt.Errorf("%w: invalid reply address", core.ErrInvalid)
 		}
 	}
 	editables, err := s.documents.EmailBody(ctx, document)
@@ -466,14 +466,14 @@ type RenderedMail struct {
 // redirect and mail log apply like for every other mail.
 func (s *MailService) SendRendered(ctx context.Context, message RenderedMail) (store.EmailLogEntry, error) {
 	if !s.Enabled() {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP ist nicht konfiguriert (TONKAGO_SMTP_HOST)", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: SMTP is not configured (TONKAGO_SMTP_HOST)", core.ErrInvalid)
 	}
 	if strings.ContainsAny(message.Subject, "\r\n") {
-		return store.EmailLogEntry{}, fmt.Errorf("%w: ungültiger E-Mail-Header", core.ErrInvalid)
+		return store.EmailLogEntry{}, fmt.Errorf("%w: invalid email header", core.ErrInvalid)
 	}
 	for _, address := range append([]string{message.From, message.To}, message.ReplyTo...) {
 		if !validMailbox(address) {
-			return store.EmailLogEntry{}, fmt.Errorf("%w: ungültige E-Mail-Adresse", core.ErrInvalid)
+			return store.EmailLogEntry{}, fmt.Errorf("%w: invalid email address", core.ErrInvalid)
 		}
 	}
 	recipients, err := s.deliveryRecipients(ctx, []string{message.To})
@@ -627,7 +627,7 @@ func validateEmailURLs(body string) error {
 					if err == nil && node.Data == "a" && (parsed.Scheme == "mailto" || parsed.Scheme == "tel") {
 						continue
 					}
-					return fmt.Errorf("%w: E-Mail-Links und Bilder benötigen eine absolute URL", core.ErrInvalid)
+					return fmt.Errorf("%w: Email links and images need an absolute URL", core.ErrInvalid)
 				}
 			}
 		}

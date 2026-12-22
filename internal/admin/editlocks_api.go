@@ -20,7 +20,7 @@ func apiGetEditLock(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.EditLocks == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Edit-Lock nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Edit lock is not enabled.", nil)
 			return
 		}
 		kind, ok := resolveElementKind(w, r)
@@ -49,7 +49,7 @@ func apiAcquireEditLock(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.EditLocks == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Edit-Lock nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Edit lock is not enabled.", nil)
 			return
 		}
 		kind, ok := resolveElementKind(w, r)
@@ -81,7 +81,7 @@ func apiTakeoverEditLock(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.EditLocks == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Edit-Lock nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Edit lock is not enabled.", nil)
 			return
 		}
 		kind, ok := resolveElementKind(w, r)
@@ -112,7 +112,7 @@ func apiReleaseEditLock(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.EditLocks == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Edit-Lock nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Edit lock is not enabled.", nil)
 			return
 		}
 		kind, ok := resolveElementKind(w, r)

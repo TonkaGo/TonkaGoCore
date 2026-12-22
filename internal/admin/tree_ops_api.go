@@ -23,7 +23,7 @@ func apiRenameObject(state *service.AppState) http.HandlerFunc {
 			Key string `json:"key"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		object, err := state.Objects.Rename(r.Context(), access, id, request.Key)
@@ -53,7 +53,7 @@ func apiLockObject(state *service.AppState) http.HandlerFunc {
 			Locked bool `json:"locked"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		object, err := state.Objects.SetLocked(r.Context(), access, id, request.Locked)
@@ -82,7 +82,7 @@ func apiMoveObject(state *service.AppState) http.HandlerFunc {
 			ParentID *int64 `json:"parent_id"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		object, err := state.Objects.Move(r.Context(), access, id, request.ParentID)
@@ -110,7 +110,7 @@ func apiReorderObjects(state *service.AppState) http.HandlerFunc {
 			IDs      []int64 `json:"ids"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Objects.Reorder(r.Context(), access, request.ParentID, request.IDs); err != nil {
@@ -134,7 +134,7 @@ func apiReorderDocuments(state *service.AppState) http.HandlerFunc {
 			IDs      []int64 `json:"ids"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Documents.Reorder(r.Context(), access, request.ParentID, request.IDs); err != nil {
@@ -160,7 +160,7 @@ func apiMoveDocument(state *service.AppState) http.HandlerFunc {
 			ParentID *int64 `json:"parent_id"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		before, err := state.Documents.Get(r.Context(), access, id)
@@ -207,20 +207,20 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			MailProfile            *string           `json:"mail_profile"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		var errorDocumentID *int64
 		if len(request.ErrorDocumentID) > 0 && string(request.ErrorDocumentID) != "null" {
 			if err := json.Unmarshal(request.ErrorDocumentID, &errorDocumentID); err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige error_document_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid error_document_id.", nil)
 				return
 			}
 		}
 		var rootDocumentID *int64
 		if len(request.RootDocumentID) > 0 && string(request.RootDocumentID) != "null" {
 			if err := json.Unmarshal(request.RootDocumentID, &rootDocumentID); err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige root_document_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid root_document_id.", nil)
 				return
 			}
 		}
@@ -288,7 +288,7 @@ func apiCreateSite(state *service.AppState) http.HandlerFunc {
 			MailFrom               *string          `json:"mail_from"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		site, err := state.Documents.CreateSite(r.Context(), access, request.RootDocumentID, service.SiteUpdate{
@@ -319,7 +319,7 @@ func apiRenameAsset(state *service.AppState) http.HandlerFunc {
 			Filename string `json:"filename"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		asset, err := state.Assets.Rename(r.Context(), access, id, request.Filename)
@@ -350,7 +350,7 @@ func apiLockAsset(state *service.AppState) http.HandlerFunc {
 			Subtree bool `json:"subtree,omitempty"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if request.Subtree {
@@ -390,7 +390,7 @@ func apiCopyDocument(state *service.AppState) http.HandlerFunc {
 			ParentID *int64 `json:"parent_id"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		document, err := state.Documents.Copy(r.Context(), access, userID, id, request.ParentID)
@@ -421,7 +421,7 @@ func apiCopyAsset(state *service.AppState) http.HandlerFunc {
 			ParentID *int64 `json:"parent_id"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		asset, err := state.Assets.Copy(r.Context(), access, userID, id, request.ParentID)
@@ -452,7 +452,7 @@ func apiCopyObject(state *service.AppState) http.HandlerFunc {
 			ParentID *int64 `json:"parent_id"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		object, err := state.Objects.Copy(r.Context(), access, userID, id, request.ParentID)
@@ -480,7 +480,7 @@ func apiReorderAssets(state *service.AppState) http.HandlerFunc {
 			IDs      []int64 `json:"ids"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Assets.Reorder(r.Context(), access, request.ParentID, request.IDs); err != nil {
@@ -505,7 +505,7 @@ func apiMoveAsset(state *service.AppState) http.HandlerFunc {
 			ParentID *int64 `json:"parent_id"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		asset, err := state.Assets.Move(r.Context(), access, id, request.ParentID)

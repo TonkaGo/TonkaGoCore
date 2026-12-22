@@ -18,7 +18,7 @@ func TestWritePreviewErrorTemplateMissing(t *testing.T) {
 		t.Fatalf("code = %d, want 404", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Template") || !strings.Contains(body, "nicht gefunden") {
+	if !strings.Contains(body, "template of this page was not found") {
 		t.Fatalf("body = %q, want friendly template-missing message", body)
 	}
 }

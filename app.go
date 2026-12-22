@@ -298,7 +298,7 @@ func assetsCleanupOrphans(ctx context.Context, args []string, stdout io.Writer) 
 		orphans = append(orphans, orphan{path: filepath.Join(dataDir, temp.Path), size: temp.Size, group: temp.Group})
 	}
 	groups := []string{"storage-blobs", "video-renditions", "thumbs-of-deleted-assets", "chunk-sessions", "assemble-temps"}
-	mode := "dry-run (nichts gelöscht, mit --apply ausführen)"
+	mode := "dry run (nothing deleted, run with --apply)"
 	if apply {
 		mode = "apply"
 	}
@@ -322,14 +322,14 @@ func assetsCleanupOrphans(ctx context.Context, args []string, stdout io.Writer) 
 	shown := 0
 	for _, entry := range orphans {
 		if shown >= 20 {
-			_, _ = fmt.Fprintf(stdout, "  ... und %d weitere\n", len(orphans)-shown)
+			_, _ = fmt.Fprintf(stdout, "  ... and %d more\n", len(orphans)-shown)
 			break
 		}
 		_, _ = fmt.Fprintf(stdout, "  %s (%s, %d bytes)\n", entry.path, entry.group, entry.size)
 		shown++
 	}
 	if !apply {
-		_, _ = fmt.Fprintln(stdout, "Dry-Run: nichts gelöscht. Mit --apply werden die oben gelisteten Dateien entfernt.")
+		_, _ = fmt.Fprintln(stdout, "Dry run: nothing deleted. With --apply the files listed above are removed.")
 		return nil
 	}
 	failures := 0
@@ -568,7 +568,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		}
 		id, parseErr := strconv.ParseInt(data, 10, 64)
 		if parseErr != nil || id < 1 {
-			return &service.ValidationError{Message: "Relation-Property erwartet eine Element-ID.", Fields: map[string][]string{"data": {data}}}
+			return &service.ValidationError{Message: "Relation property expects an element ID.", Fields: map[string][]string{"data": {data}}}
 		}
 		// Existence is probed under the caller's access: targets
 		// outside their view rights read as missing (no oracle).
@@ -585,7 +585,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 			exists = err == nil && object != nil
 		}
 		if !exists {
-			return &service.ValidationError{Message: "Ziel-Element existiert nicht.", Fields: map[string][]string{"data": {data}}}
+			return &service.ValidationError{Message: "Target element does not exist.", Fields: map[string][]string{"data": {data}}}
 		}
 		return nil
 	}

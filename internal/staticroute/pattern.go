@@ -36,7 +36,7 @@ type Pattern struct {
 // otherwise; every name may appear once.
 func Compile(pattern string) (*Pattern, error) {
 	if !strings.HasPrefix(pattern, "/") || strings.ContainsAny(pattern, "?#\\\r\n ") {
-		return nil, fmt.Errorf("der Pfad muss mit / beginnen und darf keine Leerzeichen, ? oder # enthalten")
+		return nil, fmt.Errorf("the path must begin with / and must not contain spaces, ? or #")
 	}
 	p := &Pattern{source: pattern}
 	var expr strings.Builder
@@ -70,7 +70,7 @@ func Compile(pattern string) (*Pattern, error) {
 			}
 		}
 		if end < 0 {
-			return nil, fmt.Errorf("der Platzhalter ohne schließende Klammer")
+			return nil, fmt.Errorf("a placeholder has no closing bracket")
 		}
 		inner := rest[open+1 : end]
 		name, rx := inner, defaultPlaceholder
@@ -78,15 +78,15 @@ func Compile(pattern string) (*Pattern, error) {
 			name, rx = inner[:colon], inner[colon+1:]
 		}
 		if !nameOK.MatchString(name) {
-			return nil, fmt.Errorf("ungültiger Platzhalter-Name %q", name)
+			return nil, fmt.Errorf("invalid placeholder name %q", name)
 		}
 		if seen[name] {
-			return nil, fmt.Errorf("der Platzhalter %q kommt mehrfach vor", name)
+			return nil, fmt.Errorf("the placeholder %q occurs more than once", name)
 		}
 		seen[name] = true
 		compiled, err := regexp.Compile("^(?:" + rx + ")$")
 		if err != nil {
-			return nil, fmt.Errorf("ungültiger Ausdruck für %q: %v", name, err)
+			return nil, fmt.Errorf("invalid expression for %q: %v", name, err)
 		}
 		p.parts = append(p.parts, part{name: name, rx: compiled})
 		p.names = append(p.names, name)
@@ -96,7 +96,7 @@ func Compile(pattern string) (*Pattern, error) {
 	expr.WriteString("/?$")
 	match, err := regexp.Compile(expr.String())
 	if err != nil {
-		return nil, fmt.Errorf("ungültiges Muster: %v", err)
+		return nil, fmt.Errorf("invalid pattern: %v", err)
 	}
 	p.match = match
 	return p, nil
@@ -119,16 +119,16 @@ func New(pattern, variables, reverse string) (*Pattern, error) {
 	for _, name := range strings.Split(variables, ",") {
 		name = strings.TrimSpace(name)
 		if !nameOK.MatchString(name) {
-			return nil, fmt.Errorf("ungültiger Variablen-Name %q", name)
+			return nil, fmt.Errorf("invalid variable name %q", name)
 		}
 		if seen[name] {
-			return nil, fmt.Errorf("die Variable %q kommt mehrfach vor", name)
+			return nil, fmt.Errorf("the variable %q occurs more than once", name)
 		}
 		seen[name] = true
 		names = append(names, name)
 	}
 	if strings.ContainsAny(pattern, "\r\n") || pattern == "" {
-		return nil, fmt.Errorf("ungültiger Ausdruck")
+		return nil, fmt.Errorf("invalid expression")
 	}
 	source := pattern
 	if !strings.HasPrefix(source, "^") {
@@ -139,10 +139,10 @@ func New(pattern, variables, reverse string) (*Pattern, error) {
 	}
 	match, err := regexp.Compile(source)
 	if err != nil {
-		return nil, fmt.Errorf("ungültiger Ausdruck: %v", err)
+		return nil, fmt.Errorf("invalid expression: %v", err)
 	}
 	if match.NumSubexp() != len(names) {
-		return nil, fmt.Errorf("der Ausdruck hat %d Gruppen, es sind %d Variablen angegeben", match.NumSubexp(), len(names))
+		return nil, fmt.Errorf("the expression has %d groups, %d variables are specified", match.NumSubexp(), len(names))
 	}
 	p := &Pattern{source: pattern, match: match, names: names, groups: names}
 	// The reverse template becomes literal and placeholder parts.
@@ -163,13 +163,13 @@ func New(pattern, variables, reverse string) (*Pattern, error) {
 			name = rest[loc[4]:loc[5]]
 		}
 		if !seen[name] {
-			return nil, fmt.Errorf("das Reverse nutzt die unbekannte Variable %q", name)
+			return nil, fmt.Errorf("the reverse uses the unknown variable %q", name)
 		}
 		p.parts = append(p.parts, part{name: name, rx: regexp.MustCompile(`^.+$`)})
 		rest = rest[loc[1]:]
 	}
 	if len(p.parts) > 0 && !strings.HasPrefix(strings.TrimSpace(reverse), "/") {
-		return nil, fmt.Errorf("das Reverse muss mit / beginnen")
+		return nil, fmt.Errorf("the reverse must begin with /")
 	}
 	return p, nil
 }
@@ -203,7 +203,7 @@ func (p *Pattern) Match(path string) (map[string]string, bool) {
 // error so a wrong link never goes unnoticed.
 func (p *Pattern) Build(values map[string]string) (string, error) {
 	if len(p.parts) == 0 {
-		return "", fmt.Errorf("kein Reverse-Muster definiert")
+		return "", fmt.Errorf("no reverse pattern defined")
 	}
 	var b strings.Builder
 	for _, item := range p.parts {
@@ -213,10 +213,10 @@ func (p *Pattern) Build(values map[string]string) (string, error) {
 		}
 		value, ok := values[item.name]
 		if !ok || value == "" {
-			return "", fmt.Errorf("der Parameter %q fehlt", item.name)
+			return "", fmt.Errorf("the parameter %q is missing", item.name)
 		}
 		if !item.rx.MatchString(value) {
-			return "", fmt.Errorf("der Parameter %q: %q passt nicht zum Muster", item.name, value)
+			return "", fmt.Errorf("the parameter %q: %q does not match the pattern", item.name, value)
 		}
 		b.WriteString(url.PathEscape(value))
 	}

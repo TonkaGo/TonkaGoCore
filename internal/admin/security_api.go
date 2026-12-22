@@ -21,6 +21,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/messages"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
@@ -48,7 +49,7 @@ const recentAuthWindow = 10 * time.Minute
 func requireRecentAuth(state *service.AppState, w http.ResponseWriter, r *http.Request) bool {
 	authTime := state.Sessions.GetInt64(r.Context(), sessionAuthTime)
 	if authTime <= 0 || time.Since(time.Unix(authTime, 0)) > recentAuthWindow {
-		writeAPIError(w, http.StatusForbidden, "reauth_required", "Bitte melden Sie sich erneut an, um diese Änderung zu bestätigen.", nil)
+		writeAPIError(w, r, http.StatusForbidden, "reauth_required", "Please sign in again to confirm this change.", nil)
 		return false
 	}
 	return true
@@ -88,12 +89,12 @@ func apiReauth(state *service.AppState) http.HandlerFunc {
 			Password string `json:"password"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Auth.ConfirmOwnPassword(r.Context(), userID, request.Password); err != nil {
 			if errors.Is(err, service.ErrInvalidCredentials) || errors.As(err, new(*service.RateLockedError)) {
-				writeAPIError(w, http.StatusBadRequest, "invalid_credentials", "Ungültige Zugangsdaten.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "invalid_credentials", "Invalid credentials.", nil)
 				return
 			}
 			respondError(w, r, err)
@@ -167,8 +168,8 @@ func pendingLogin(state *service.AppState, w http.ResponseWriter, r *http.Reques
 			return
 		}
 		mailErr := state.Mails.SendPlain(r.Context(), user.Email,
-			"Ihr TonkaGo-Anmeldecode",
-			fmt.Sprintf("Ihr Code für die zweistufige Anmeldung (10 Minuten gültig):\n\n%s\n\nWenn Sie diese Anmeldung nicht angefordert haben, ignorieren Sie diese E-Mail.", code))
+			messages.Localize(user.Language, "Your TonkaGo sign-in code"),
+			fmt.Sprintf(messages.Localize(user.Language, "Your two-step sign-in code (valid for 10 minutes):\n\n%s\n\nIf you did not request this sign-in, ignore this email."), code))
 		if mailErr != nil {
 			// The challenge exists and stays valid; the user can
 			// request a fresh code from the login view.
@@ -230,12 +231,12 @@ func apiVerifyEmailCode(state *service.AppState) http.HandlerFunc {
 			Code string `json:"code"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		userID := state.Sessions.GetInt64(r.Context(), sessionPendingUserID)
 		if userID <= 0 {
-			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Keine ausstehende Anmeldung.", nil)
+			writeAPIError(w, r, http.StatusUnauthorized, "unauthorized", "No pending sign-in.", nil)
 			return
 		}
 		if err := state.Security.VerifyEmailOTP(r.Context(), userID, request.Code); err != nil {
@@ -248,7 +249,7 @@ func apiVerifyEmailCode(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if user == nil || !user.Active || state.Sessions.GetString(r.Context(), sessionPendingStamp) != user.PasswordHash {
-			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
+			writeAPIError(w, r, http.StatusUnauthorized, "unauthorized", "Not signed in.", nil)
 			return
 		}
 		// Either-factor policy: with both factors configured, one
@@ -275,7 +276,7 @@ func apiPasskeyLoginBegin(state *service.AppState) http.HandlerFunc {
 		// pending first factor to its account (checked there).
 		_ = request.Username
 		if state.Passkeys == nil || !state.Passkeys.Enabled() {
-			writeAPIError(w, http.StatusBadRequest, "passkeys_disabled", "Passkeys sind nicht konfiguriert.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "passkeys_disabled", "Passkeys are not configured.", nil)
 			return
 		}
 		options, sessionData, err := state.Passkeys.BeginLogin(r.Context(), 0)
@@ -328,12 +329,12 @@ func apiPasskeyLoginFinish(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		if state.Passkeys == nil || !state.Passkeys.Enabled() {
-			writeAPIError(w, http.StatusBadRequest, "passkeys_disabled", "Passkeys sind nicht konfiguriert.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "passkeys_disabled", "Passkeys are not configured.", nil)
 			return
 		}
 		encoded := state.Sessions.GetString(r.Context(), sessionPasskeyLogin)
 		if encoded == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Keine ausstehende Passkey-Anmeldung.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "No pending passkey sign-in.", nil)
 			return
 		}
 		sessionData, err := service.DeserializeSessionData(encoded)
@@ -342,7 +343,7 @@ func apiPasskeyLoginFinish(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if _, ok := unwrapCredentialBody(r); !ok {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		user, _, err := state.Passkeys.FinishLogin(r.Context(), sessionData, r)
@@ -355,7 +356,7 @@ func apiPasskeyLoginFinish(state *service.AppState) http.HandlerFunc {
 		// account — a different account's passkey must not
 		// complete another account's pending login.
 		if pending := state.Sessions.GetInt64(r.Context(), sessionPendingUserID); pending > 0 && pending != user.ID {
-			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Passkey-Anmeldung fehlgeschlagen.", nil)
+			writeAPIError(w, r, http.StatusUnauthorized, "unauthorized", "Passkey sign-in failed.", nil)
 			return
 		}
 		state.Sessions.Remove(r.Context(), sessionPasskeyLogin)
@@ -376,7 +377,7 @@ func apiPasskeyRegisterBegin(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Passkeys == nil || !state.Passkeys.Enabled() {
-			writeAPIError(w, http.StatusBadRequest, "passkeys_disabled", "Passkeys sind nicht konfiguriert.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "passkeys_disabled", "Passkeys are not configured.", nil)
 			return
 		}
 		user, err := state.Auth.FindUser(r.Context(), userID)
@@ -385,7 +386,7 @@ func apiPasskeyRegisterBegin(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if user == nil {
-			writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
+			writeAPIError(w, r, http.StatusUnauthorized, "unauthorized", "Not signed in.", nil)
 			return
 		}
 		options, sessionData, err := state.Passkeys.BeginRegistration(r.Context(), *user)
@@ -410,17 +411,17 @@ func apiPasskeyRegisterFinish(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Passkeys == nil || !state.Passkeys.Enabled() {
-			writeAPIError(w, http.StatusBadRequest, "passkeys_disabled", "Passkeys sind nicht konfiguriert.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "passkeys_disabled", "Passkeys are not configured.", nil)
 			return
 		}
 		name, ok := unwrapCredentialBody(r)
 		if !ok {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		encoded := state.Sessions.GetString(r.Context(), sessionPasskeyReg)
 		if encoded == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Keine ausstehende Registrierung.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "No pending registration.", nil)
 			return
 		}
 		sessionData, err := service.DeserializeSessionData(encoded)
@@ -501,7 +502,7 @@ func apiSetEmailTwoFA(state *service.AppState) http.HandlerFunc {
 			Enabled bool `json:"enabled"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		// Disabling the second factor needs recent step-up auth;
@@ -558,7 +559,7 @@ func oidcStateSignature(secret, payload string) string {
 func apiOIDCLogin(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if state.OIDC == nil || !state.OIDC.Enabled() {
-			writeAPIError(w, http.StatusBadRequest, "oidc_disabled", "SSO ist nicht konfiguriert.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "oidc_disabled", "SSO is not configured.", nil)
 			return
 		}
 		rawState := make([]byte, 32)
@@ -684,8 +685,8 @@ func completeOIDCLogin(state *service.AppState, w http.ResponseWriter, r *http.R
 			if slices.Contains(methods, core.ChallengeEmailOTP) && state.Mails != nil && state.Mails.Enabled() {
 				if mailCode, mailErr := state.Security.BeginEmailOTP(r.Context(), user.ID); mailErr == nil {
 					_ = state.Mails.SendPlain(r.Context(), user.Email,
-						"Ihr TonkaGo-Anmeldecode",
-						fmt.Sprintf("Ihr Code für die zweistufige Anmeldung (10 Minuten gültig):\n\n%s\n", mailCode))
+						messages.Localize(user.Language, "Your TonkaGo sign-in code"),
+						fmt.Sprintf(messages.Localize(user.Language, "Your two-step sign-in code (valid for 10 minutes):\n\n%s\n"), mailCode))
 				}
 			}
 			http.Redirect(w, r, "/admin/login?two_factor=1", http.StatusFound)

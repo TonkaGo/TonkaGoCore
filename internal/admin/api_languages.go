@@ -59,7 +59,7 @@ func apiCreateLanguage(state *service.AppState) http.HandlerFunc {
 			IsMandatory bool     `json:"is_mandatory"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		created, err := state.Languages.Create(r.Context(), access, core.Language{
@@ -93,7 +93,7 @@ func apiUpdateLanguage(state *service.AppState) http.HandlerFunc {
 			IsMandatory bool     `json:"is_mandatory"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		updated, err := state.Languages.Update(r.Context(), access, code, core.Language{

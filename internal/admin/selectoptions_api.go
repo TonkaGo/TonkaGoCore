@@ -34,7 +34,7 @@ func apiListSelectOptions(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.SelectOptions == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Auswahllisten nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Select lists are not enabled.", nil)
 			return
 		}
 		lists, err := state.SelectOptions.List(r.Context(), access)
@@ -59,7 +59,7 @@ func apiSaveSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.SelectOptions == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Auswahllisten nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Select lists are not enabled.", nil)
 			return
 		}
 		var request struct {
@@ -73,7 +73,7 @@ func apiSaveSelectOption(state *service.AppState) http.HandlerFunc {
 			SourceFilter   json.RawMessage `json:"source_filter"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if r.Method == http.MethodPost {
@@ -87,7 +87,7 @@ func apiSaveSelectOption(state *service.AppState) http.HandlerFunc {
 		}
 		key := chi.URLParam(r, "key")
 		if key == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "key fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "key is missing.", nil)
 			return
 		}
 		collection, err := state.SelectOptions.Update(r.Context(), access, key, request.Title, request.GroupName, request.AdminOnly, request.Options, request.SourceClassKey, request.SourceField, request.SourceFilter)
@@ -107,12 +107,12 @@ func apiDeleteSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.SelectOptions == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Auswahllisten nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Select lists are not enabled.", nil)
 			return
 		}
 		key := chi.URLParam(r, "key")
 		if key == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "key fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "key is missing.", nil)
 			return
 		}
 		if err := state.SelectOptions.Delete(r.Context(), access, key); err != nil {
@@ -131,7 +131,7 @@ func apiListSelectOptionUsage(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.SelectOptions == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Auswahllisten nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Select lists are not enabled.", nil)
 			return
 		}
 		key := chi.URLParam(r, "key")

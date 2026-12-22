@@ -21,6 +21,7 @@ import (
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/messages"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
@@ -71,20 +72,20 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Jobs == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Job-Engine nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "The job engine is not enabled.", nil)
 			return
 		}
 		var body zipRequest
 		if err := decodeJSON(r, &body); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid request.", nil)
 			return
 		}
 		if body.FolderID == nil && len(body.IDs) == 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "folder_id oder ids erwartet.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "folder_id or ids expected.", nil)
 			return
 		}
 		if len(body.IDs) > 10000 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Zu viele IDs (max. 10000).", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Too many IDs (max. 10000).", nil)
 			return
 		}
 		// Repeated ids would add the same file again and again.
@@ -104,20 +105,21 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 		}
 		// One running zip build per user: each may write up to 1 GiB.
 		if _, busy := activeZipBuilds.LoadOrStore(userID, struct{}{}); busy {
-			writeAPIError(w, http.StatusTooManyRequests, "busy", "Es läuft bereits ein Zip-Download.", nil)
+			writeAPIError(w, r, http.StatusTooManyRequests, "busy", "A zip download is already running.", nil)
 			return
 		}
-		jobID, err := state.Jobs.StartOwned(userID, "Zip-Download erstellen", func(ctx context.Context, report jobs.Reporter) error {
+		language := messageLanguage(r)
+		jobID, err := state.Jobs.StartOwned(userID, "Create zip download", func(ctx context.Context, report jobs.Reporter) error {
 			defer activeZipBuilds.Delete(userID)
 			zipErr := buildAssetsZip(ctx, state, access, body.FolderID, body.IDs, zipFilePath(state.Config.DataDir, userID, zipID), report)
 			if state.Notifications != nil {
-				title := "Zip-Download fertig"
-				message := "Download steht 30 Minuten bereit."
+				title := "Zip download ready"
+				message := "The download is available for 30 minutes."
 				if zipErr != nil {
-					title = "Zip-Download fehlgeschlagen"
+					title = "Zip download failed"
 					message = zipErr.Error()
 				}
-				_, _ = state.Notifications.Notify(context.Background(), userID, title, message, "job")
+				_, _ = state.Notifications.Notify(context.Background(), userID, messages.Localize(language, title), messages.Localize(language, message), "job")
 			}
 			return zipErr
 		})
@@ -133,7 +135,7 @@ func apiZipAssets(state *service.AppState) http.HandlerFunc {
 // buildAssetsZip collects the selection and writes the zip into the
 // cache (tag zips, TTL 30 min).
 func buildAssetsZip(ctx context.Context, state *service.AppState, access core.UserAccess, folderID *int64, ids []int64, targetPath string, report jobs.Reporter) error {
-	report(10, "Auswahl lesen")
+	report(10, "Read selection")
 	var selection []core.Asset
 	if folderID != nil {
 		children, err := state.Assets.ListChildren(ctx, access, *folderID)
@@ -162,17 +164,17 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 		return core.ErrNotFound
 	}
 	if len(files) > 10000 {
-		return fmt.Errorf("%w: zu viele Dateien (max. 10000)", core.ErrInvalid)
+		return fmt.Errorf("%w: too many files (max. 10000)", core.ErrInvalid)
 	}
 	var totalBytes int64
 	for _, asset := range files {
 		totalBytes += asset.SizeBytes
 	}
 	if totalBytes > 1<<30 {
-		return fmt.Errorf("%w: Auswahl zu groß (max. 1 GiB)", core.ErrInvalid)
+		return fmt.Errorf("%w: Selection too large (max. 1 GiB)", core.ErrInvalid)
 	}
 
-	report(40, "Dateien lesen")
+	report(40, "Read files")
 	_, _ = state.SweepTemps(ctx, "cache/zips")
 	// Stream to a temp file in the zip dir instead of buffering
 	// the whole archive in memory (selections are capped at
@@ -213,14 +215,14 @@ func buildAssetsZip(ctx context.Context, state *service.AppState, access core.Us
 		return fmt.Errorf("zip close: %w", err)
 	}
 
-	report(90, "Ablage")
+	report(90, "Store the archive")
 	_ = os.Remove(targetPath)
 	if err := os.Rename(tmpFile.Name(), targetPath); err != nil {
 		return fmt.Errorf("zip store: %w", err)
 	}
 	// The deferred remove of the temp path is now a no-op (renamed).
 	_ = os.Chmod(targetPath, 0o600)
-	report(100, "Fertig")
+	report(100, "Done")
 	return nil
 }
 
@@ -243,20 +245,20 @@ func apiZipDownload(state *service.AppState) http.HandlerFunc {
 		}
 		zipID := chi.URLParam(r, "zipId")
 		if zipID == "" || !zipIDPattern.MatchString(zipID) {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Zip-ID.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid zip ID.", nil)
 			return
 		}
 		// Stream from disk: the archive may be up to 1 GiB and
 		// must not be loaded into memory here either.
 		file, err := os.Open(zipFilePath(state.Config.DataDir, userID, zipID))
 		if err != nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Zip nicht gefunden (Job läuft noch?).", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Zip not found (job still running?).", nil)
 			return
 		}
 		defer func() { _ = file.Close() }()
 		info, err := file.Stat()
 		if err != nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Zip nicht gefunden (Job läuft noch?).", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Zip not found (job still running?).", nil)
 			return
 		}
 		w.Header().Set("Content-Type", "application/zip")

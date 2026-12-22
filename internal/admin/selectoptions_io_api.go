@@ -19,7 +19,7 @@ func apiExportSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.SelectOptions == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		exported, err := state.SelectOptions.ExportList(r.Context(), access, chi.URLParam(r, "key"))
@@ -53,7 +53,7 @@ func apiImportSelectOption(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.SelectOptions == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		var request struct {
@@ -68,15 +68,15 @@ func apiImportSelectOption(state *service.AppState) http.HandlerFunc {
 			SourceFilter   json.RawMessage `json:"source_filter"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if request.Kind != "" && request.Kind != "tonkago.selectoption" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "kind muss tonkago.selectoption sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "kind must be tonkago.selectoption.", nil)
 			return
 		}
 		if len(request.Options) == 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "options sind erforderlich", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "options are required", nil)
 			return
 		}
 		list, err := state.SelectOptions.ImportList(r.Context(), access, request.Key, request.Title, request.GroupName, request.AdminOnly, request.Options, request.SourceClassKey, request.SourceField, request.SourceFilter)
@@ -99,7 +99,7 @@ func apiResolvedSelectOptions(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.SelectOptions == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		options, err := state.SelectOptions.ResolvedOptions(r.Context(), access, chi.URLParam(r, "key"))

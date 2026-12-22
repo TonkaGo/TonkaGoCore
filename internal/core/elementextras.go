@@ -161,7 +161,7 @@ func ValidatePropertyData(propertyType, data string) error {
 	case PropertyTypeBool:
 		lower := strings.ToLower(data)
 		if lower != "true" && lower != "false" && data != "" {
-			return fmt.Errorf("%w: bool-Property erwartet true/false", ErrInvalid)
+			return fmt.Errorf("%w: bool property expects true/false", ErrInvalid)
 		}
 		return nil
 	case PropertyTypeInt:
@@ -169,12 +169,12 @@ func ValidatePropertyData(propertyType, data string) error {
 			return nil
 		}
 		if _, err := strconv.ParseInt(strings.TrimSpace(data), 10, 64); err != nil {
-			return fmt.Errorf("%w: int-Property erwartet eine Zahl", ErrInvalid)
+			return fmt.Errorf("%w: int property expects a number", ErrInvalid)
 		}
 		return nil
 	case PropertyTypeSelect:
 		if strings.ContainsAny(data, "\n,") {
-			return fmt.Errorf("%w: select-Property erwartet einen einzelnen Wert", ErrInvalid)
+			return fmt.Errorf("%w: select property expects a single value", ErrInvalid)
 		}
 		return nil
 	case PropertyTypeDocument, PropertyTypeAsset, PropertyTypeObject:
@@ -183,7 +183,7 @@ func ValidatePropertyData(propertyType, data string) error {
 		}
 		id, err := strconv.ParseInt(strings.TrimSpace(data), 10, 64)
 		if err != nil || id < 1 {
-			return fmt.Errorf("%w: Relation-Property erwartet eine Element-ID", ErrInvalid)
+			return fmt.Errorf("%w: Relation property expects an element ID", ErrInvalid)
 		}
 		return nil
 	default: // text

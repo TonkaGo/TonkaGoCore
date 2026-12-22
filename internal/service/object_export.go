@@ -34,7 +34,7 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 		return "", err
 	}
 	if len(columns) == 0 {
-		return "", core.NewCodedError(400, "bad_request", "columns sind erforderlich")
+		return "", core.NewCodedError(400, "bad_request", "columns are required")
 	}
 	if filter.ParentID > 0 {
 		parent, err := s.objects.Get(ctx, filter.ParentID)
@@ -64,7 +64,7 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 		}
 		for _, column := range columns {
 			if !objectExportIdentityColumns[column] && !fieldNames[column] {
-				return "", core.NewCodedError(400, "bad_request", fmt.Sprintf("Unbekannte Spalte %s", column))
+				return "", core.NewCodedError(400, "bad_request", fmt.Sprintf("Unknown column %s", column))
 			}
 		}
 	}
@@ -106,7 +106,7 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 		for _, item := range result.Items {
 			total++
 			if total > maxObjectExportRows {
-				return "", core.NewCodedError(413, "too_large", "Der Export umfasst mehr als 100000 Zeilen")
+				return "", core.NewCodedError(413, "too_large", "The export contains more than 100000 rows")
 			}
 			var data map[string]any
 			_ = json.Unmarshal(item.Data, &data)

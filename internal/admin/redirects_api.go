@@ -54,7 +54,7 @@ func apiListRedirects(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		redirects, err := state.Redirects.List(r.Context())
@@ -109,17 +109,17 @@ func isLocalRedirectTarget(target string) bool {
 // writeAPIError and false when invalid. requireSite forces a
 // site-scoped source (used by the import); allowAuto keeps the
 // system-reserved type when an existing auto row is edited.
-func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite bool, allowAuto bool) bool {
+func validRedirectBody(w http.ResponseWriter, r *http.Request, body redirectBody, requireSite bool, allowAuto bool) bool {
 	if body.Source == "" || body.Target == "" {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "source und target sind erforderlich.", nil)
+		writeAPIError(w, r, http.StatusBadRequest, "bad_request", "source and target are required.", nil)
 		return false
 	}
 	if !isLocalRedirectTarget(body.Target) {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "target muss ein lokaler Pfad sein (beginnend mit /).", nil)
+		writeAPIError(w, r, http.StatusBadRequest, "bad_request", "target must be a local path (starting with /).", nil)
 		return false
 	}
 	if !body.IsRegex && (requireSite || body.Source[0] != '/') {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "source muss mit / beginnen.", nil)
+		writeAPIError(w, r, http.StatusBadRequest, "bad_request", "source must begin with /.", nil)
 		return false
 	}
 	if body.SourceType == "" {
@@ -129,7 +129,7 @@ func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite boo
 	// document moves; editing an existing auto row keeps the type
 	// (allowAuto), new rows never get it.
 	if body.SourceType != "path" && body.SourceType != "uri" && (!allowAuto || body.SourceType != "auto") {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "source_type muss path oder uri sein.", nil)
+		writeAPIError(w, r, http.StatusBadRequest, "bad_request", "source_type must be path or uri.", nil)
 		return false
 	}
 	if body.StatusCode == 0 {
@@ -137,7 +137,7 @@ func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite boo
 	}
 	if body.StatusCode != 301 && body.StatusCode != 302 && body.StatusCode != 303 &&
 		body.StatusCode != 307 && body.StatusCode != 308 {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "status_code muss 301, 302, 303, 307 oder 308 sein.", nil)
+		writeAPIError(w, r, http.StatusBadRequest, "bad_request", "status_code must be 301, 302, 303, 307 or 308.", nil)
 		return false
 	}
 	if body.Priority == 0 {
@@ -145,7 +145,7 @@ func validRedirectBody(w http.ResponseWriter, body redirectBody, requireSite boo
 	}
 	if body.ExpiresAt != nil && *body.ExpiresAt != "" {
 		if _, err := time.Parse(time.RFC3339, *body.ExpiresAt); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "expires_at muss RFC3339 sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "expires_at must be RFC3339.", nil)
 			return false
 		}
 	} else {
@@ -197,15 +197,15 @@ func apiCreateRedirect(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		var body redirectBody
 		if err := decodeJSON(r, &body); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
-		if !validRedirectBody(w, body, false, false) {
+		if !validRedirectBody(w, r, body, false, false) {
 			return
 		}
 		created, err := state.Redirects.Create(r.Context(), redirectInput(body))
@@ -225,7 +225,7 @@ func apiUpdateRedirect(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -234,10 +234,10 @@ func apiUpdateRedirect(state *service.AppState) http.HandlerFunc {
 		}
 		var body redirectBody
 		if err := decodeJSON(r, &body); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
-		if !validRedirectBody(w, body, false, true) {
+		if !validRedirectBody(w, r, body, false, true) {
 			return
 		}
 		updated, err := state.Redirects.Update(r.Context(), id, redirectInput(body))
@@ -257,7 +257,7 @@ func apiDeleteRedirect(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -301,7 +301,7 @@ func apiExportRedirects(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		rows, err := state.Redirects.List(r.Context())
@@ -343,7 +343,7 @@ func apiImportRedirects(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
@@ -351,7 +351,7 @@ func apiImportRedirects(state *service.AppState) http.HandlerFunc {
 		reader.FieldsPerRecord = len(redirectCSVHeader)
 		header, err := reader.Read()
 		if err != nil || len(header) == 0 || header[0] != "id" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "CSV nicht lesbar (Spalten prüfen).", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "CSV cannot be read (check the columns).", nil)
 			return
 		}
 		imported, skipped := 0, 0
@@ -361,7 +361,7 @@ func apiImportRedirects(state *service.AppState) http.HandlerFunc {
 				break
 			}
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", fmt.Sprintf("CSV-Zeile %d unlesbar.", imported+skipped+1), nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", fmt.Sprintf("CSV line %d is unreadable.", imported+skipped+1), nil)
 				return
 			}
 			body, rowID, parseErr := redirectFromCSV(record)
@@ -369,7 +369,7 @@ func apiImportRedirects(state *service.AppState) http.HandlerFunc {
 				skipped++
 				continue
 			}
-			if !validRedirectBody(w, body, false, rowID > 0) {
+			if !validRedirectBody(w, r, body, false, rowID > 0) {
 				return
 			}
 			if _, _, err := state.Redirects.Import(r.Context(), redirectInput(body), rowID); err != nil {
@@ -390,7 +390,7 @@ func apiCleanupRedirects(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		removed, err := state.Redirects.DeleteExpired(r.Context())

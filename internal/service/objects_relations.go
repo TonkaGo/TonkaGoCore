@@ -75,7 +75,7 @@ func (s *ObjectService) collectionRelations(ctx context.Context, access core.Use
 	}
 	entries, ok := value.([]any)
 	if !ok {
-		return nil, fmt.Errorf("%w: ungültige Feldsammlung %q", core.ErrInvalid, field.Name)
+		return nil, fmt.Errorf("%w: invalid field collection %q", core.ErrInvalid, field.Name)
 	}
 	var relations []core.Relation
 	for _, entryAny := range entries {
@@ -89,7 +89,7 @@ func (s *ObjectService) collectionRelations(ctx context.Context, access core.Use
 			return nil, fmt.Errorf("load field collection %q: %w", entryType, err)
 		}
 		if collection == nil {
-			return nil, fmt.Errorf("%w: Feldsammlung %q ist nicht definiert", core.ErrInvalid, entryType)
+			return nil, fmt.Errorf("%w: Field collection %q is not defined", core.ErrInvalid, entryType)
 		}
 		definition, err := fields.ParseClassDefinition(decodeWithNumbers(collection.Fields))
 		if err != nil {
@@ -123,7 +123,7 @@ func (s *ObjectService) relationFieldChecks(ctx context.Context, access core.Use
 	if field.Localized {
 		localized, ok := value.(map[string]any)
 		if !ok {
-			return nil, fmt.Errorf("%w: ungültige Relation in Feld %q", core.ErrInvalid, field.Name)
+			return nil, fmt.Errorf("%w: invalid relation in field %q", core.ErrInvalid, field.Name)
 		}
 		languages := make([]string, 0, len(localized))
 		for language := range localized {
@@ -142,7 +142,7 @@ func (s *ObjectService) relationFieldChecks(ctx context.Context, access core.Use
 			var ok bool
 			ids, ok = entry.([]any)
 			if !ok {
-				return nil, fmt.Errorf("%w: ungültige Relation in Feld %q", core.ErrInvalid, field.Name)
+				return nil, fmt.Errorf("%w: invalid relation in field %q", core.ErrInvalid, field.Name)
 			}
 		}
 		found, err := s.relationChecks(ctx, access, field, ids)
@@ -170,7 +170,7 @@ func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAcce
 		}
 		targetID, ok := id.(int64)
 		if !ok {
-			return nil, fmt.Errorf("%w: ungültige Relation in Feld %q", core.ErrInvalid, field.Name)
+			return nil, fmt.Errorf("%w: invalid relation in field %q", core.ErrInvalid, field.Name)
 		}
 		dedupeKey := targetType + "/" + fmt.Sprintf("%d", targetID)
 		alreadyChecked := checked[dedupeKey]
@@ -182,7 +182,7 @@ func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAcce
 			Position:   position,
 		}
 		if field.FieldType != fields.FieldAsset && field.FieldType != fields.FieldAssets && len(field.Allowed) > 0 && !containsString(field.Allowed, targetType) {
-			return nil, fmt.Errorf("%w: Elementtyp %q in Feld %q ist nicht erlaubt", core.ErrInvalid, targetType, field.Name)
+			return nil, fmt.Errorf("%w: Element type %q is not allowed in field %q", core.ErrInvalid, targetType, field.Name)
 		}
 		if targetType == core.RelationTargetAsset {
 			if !alreadyChecked {
@@ -203,7 +203,7 @@ func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAcce
 			continue
 		}
 		if targetType != core.RelationTargetObject {
-			return nil, fmt.Errorf("%w: ungültiger Relationstyp %q", core.ErrInvalid, targetType)
+			return nil, fmt.Errorf("%w: invalid relation type %q", core.ErrInvalid, targetType)
 		}
 		if !alreadyChecked {
 			target, err := s.objects.Get(ctx, targetID)
@@ -211,7 +211,7 @@ func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAcce
 				return nil, fmt.Errorf("load relation target %d in field %q: %w", targetID, field.Name, err)
 			}
 			if target == nil || target.Type != core.ObjectTypeObject || target.ClassID == nil {
-				return nil, fmt.Errorf("%w: Objekt %d in Feld %q existiert nicht", core.ErrInvalid, targetID, field.Name)
+				return nil, fmt.Errorf("%w: Object %d in field %q does not exist", core.ErrInvalid, targetID, field.Name)
 			}
 			if err := requireRight(access, core.ElementObject, target.Path, core.RightView); err != nil {
 				return nil, err
@@ -223,7 +223,7 @@ func (s *ObjectService) relationChecks(ctx context.Context, access core.UserAcce
 				}
 
 				if class == nil || (!containsString(field.AllowedClasses, class.Name) && !containsString(field.AllowedClasses, class.Key)) {
-					return nil, fmt.Errorf("%w: Objekt %d in Feld %q hat keine erlaubte Klasse", core.ErrInvalid, targetID, field.Name)
+					return nil, fmt.Errorf("%w: Object %d in field %q does not have an allowed class", core.ErrInvalid, targetID, field.Name)
 				}
 			}
 		}
@@ -249,7 +249,7 @@ func (s *ObjectService) checkAssetRelation(ctx context.Context, access core.User
 		return fmt.Errorf("load asset relation target %d: %w", id, err)
 	}
 	if target == nil || target.Type == core.AssetTypeFolder {
-		return fmt.Errorf("%w: Asset %d in Feld %q existiert nicht", core.ErrInvalid, id, field.Name)
+		return fmt.Errorf("%w: Asset %d in field %q does not exist", core.ErrInvalid, id, field.Name)
 	}
 	if err := requireRight(access, core.ElementAsset, target.Path, core.RightView); err != nil {
 		return err
@@ -259,7 +259,7 @@ func (s *ObjectService) checkAssetRelation(ctx context.Context, access core.User
 		allowedTypes = field.Allowed
 	}
 	if len(allowedTypes) > 0 && !containsString(allowedTypes, target.Type) {
-		return fmt.Errorf("%w: Asset %d in Feld %q hat keinen erlaubten Typ", core.ErrInvalid, id, field.Name)
+		return fmt.Errorf("%w: Asset %d in field %q does not have an allowed type", core.ErrInvalid, id, field.Name)
 	}
 	return nil
 }
@@ -273,13 +273,13 @@ func (s *ObjectService) checkDocumentRelation(ctx context.Context, access core.U
 		return fmt.Errorf("load document relation target %d: %w", id, err)
 	}
 	if target == nil || target.Type == core.DocumentTypeFolder {
-		return fmt.Errorf("%w: Dokument %d in Feld %q existiert nicht", core.ErrInvalid, id, field.Name)
+		return fmt.Errorf("%w: Document %d in field %q does not exist", core.ErrInvalid, id, field.Name)
 	}
 	if err := requireRight(access, core.ElementDocument, target.Path, core.RightView); err != nil {
 		return err
 	}
 	if len(field.AllowedDocumentTypes) > 0 && !containsString(field.AllowedDocumentTypes, target.Type) {
-		return fmt.Errorf("%w: Dokument %d in Feld %q hat keinen erlaubten Typ", core.ErrInvalid, id, field.Name)
+		return fmt.Errorf("%w: Document %d in field %q does not have an allowed type", core.ErrInvalid, id, field.Name)
 	}
 	return nil
 }

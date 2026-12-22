@@ -21,6 +21,7 @@ import (
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/core/htmlsan"
+	"github.com/TonkaGo/TonkaGoCore/internal/messages"
 	"github.com/TonkaGo/TonkaGoCore/internal/render"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 	"github.com/TonkaGo/TonkaGoCore/site"
@@ -42,7 +43,7 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			return
 		}
 		if document == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
 		templates, siteKey, err := previewEngine(r.Context(), state, themes, document)
@@ -166,30 +167,31 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 // the JSON error envelope of the API.
 func writePreviewError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, render.ErrTemplateMissing) {
-		writePreviewErrorPage(w, http.StatusNotFound, "Das Template dieser Seite wurde nicht gefunden. Prüfe die Vorlage in den Dokument-Einstellungen (Dokumentkonfiguration).")
+		writePreviewErrorPage(w, r, http.StatusNotFound, "The template of this page was not found. Check the template in the document settings (document configuration).")
 		return
 	}
 	status, _, message, _ := mapServiceError(err)
 	if status == http.StatusInternalServerError {
 		slog.ErrorContext(r.Context(), "admin request failed", "error", err)
-		message = "Die Vorschau dieser Version konnte nicht geladen werden."
+		message = "The preview of this version could not be loaded."
 	}
-	writePreviewErrorPage(w, status, message)
+	writePreviewErrorPage(w, r, status, message)
 }
 
 // writePreviewPlainError is writePreviewError for the guards that
 // currently answer with the JSON envelope (session, id, version).
 func writePreviewPlainError(w http.ResponseWriter, r *http.Request, status int, message string) {
-	writePreviewErrorPage(w, status, message)
+	writePreviewErrorPage(w, r, status, message)
 }
 
-func writePreviewErrorPage(w http.ResponseWriter, status int, message string) {
+func writePreviewErrorPage(w http.ResponseWriter, r *http.Request, status int, message string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Robots-Tag", "noindex")
 	w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_, _ = fmt.Fprintf(w, "<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"/><title>Vorschau</title></head><body><p role=\"alert\">%s</p></body></html>", html.EscapeString(message))
+	_, _ = fmt.Fprintf(w, "<!doctype html><html lang=\"%s\"><head><meta charset=\"utf-8\"/><title>%s</title></head><body><p role=\"alert\">%s</p></body></html>",
+		messages.Match(messageLanguage(r)), html.EscapeString(localize(r, "Preview")), html.EscapeString(localize(r, message)))
 }
 
 // respondPreviewError maps a domain error onto the HTML error page.
@@ -223,7 +225,7 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			return
 		}
 		if document == nil {
-			writePreviewPlainError(w, r, http.StatusNotFound, "Nicht gefunden.")
+			writePreviewPlainError(w, r, http.StatusNotFound, "Not found.")
 			return
 		}
 		_, editables, err := state.Documents.VersionEditables(r.Context(), access, id, number)
@@ -309,20 +311,20 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 // the session check answers with the HTML error page, never JSON.
 func apiPreviewUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (int64, core.UserAccess, bool) {
 	if !state.Sessions.Exists(r.Context(), sessionUserID) {
-		writePreviewPlainError(w, r, http.StatusUnauthorized, "Nicht eingeloggt.")
+		writePreviewPlainError(w, r, http.StatusUnauthorized, "Not signed in.")
 		return 0, core.UserAccess{}, false
 	}
 	userID := state.Sessions.GetInt64(r.Context(), sessionUserID)
 	access, err := state.Auth.Access(r.Context(), userID)
 	if err != nil {
-		writePreviewPlainError(w, r, http.StatusUnauthorized, "Nicht eingeloggt.")
+		writePreviewPlainError(w, r, http.StatusUnauthorized, "Not signed in.")
 		return 0, core.UserAccess{}, false
 	}
 	if stamp := state.Sessions.GetString(r.Context(), sessionPasswordStamp); stamp != "" {
 		current, hashErr := state.Auth.PasswordHashOf(r.Context(), userID)
 		if hashErr != nil || current != stamp {
 			_ = state.Sessions.Destroy(r.Context())
-			writePreviewPlainError(w, r, http.StatusUnauthorized, "Nicht eingeloggt.")
+			writePreviewPlainError(w, r, http.StatusUnauthorized, "Not signed in.")
 			return 0, core.UserAccess{}, false
 		}
 	}
@@ -335,7 +337,7 @@ func apiPreviewUser(state *service.AppState, w http.ResponseWriter, r *http.Requ
 func apiPreviewID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, ok := apiIDValue(r)
 	if !ok {
-		writePreviewPlainError(w, r, http.StatusNotFound, "Nicht gefunden.")
+		writePreviewPlainError(w, r, http.StatusNotFound, "Not found.")
 		return 0, false
 	}
 	return id, true
@@ -344,7 +346,7 @@ func apiPreviewID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 func apiPreviewVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
 	number, ok := apiVersionNumberValue(r)
 	if !ok {
-		writePreviewPlainError(w, r, http.StatusNotFound, "Nicht gefunden.")
+		writePreviewPlainError(w, r, http.StatusNotFound, "Not found.")
 		return 0, false
 	}
 	return number, true
@@ -691,7 +693,7 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if document == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
 		var request struct {
@@ -700,7 +702,7 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "invalid", "Ungültige Blockvorschau.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "invalid", "Invalid block preview.", nil)
 			return
 		}
 		// The preview renders client data outside the save pipeline;
@@ -711,11 +713,11 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 		}
 		kind := request.Type
 		if state.Bricks == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Bricks sind nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Bricks are not available.", nil)
 			return
 		}
 		if _, ok := state.Bricks.Type(kind); !ok {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Brick-Typ nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Brick type not found.", nil)
 			return
 		}
 		view := previewDocumentView(r.Context(), state, nil, access, document.Language, nil, document, true)

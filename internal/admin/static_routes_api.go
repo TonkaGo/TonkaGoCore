@@ -55,7 +55,7 @@ func staticRouteAccess(state *service.AppState, w http.ResponseWriter, r *http.R
 		return false
 	}
 	if !access.HasPermission(service.PermissionSettingsManage) || state.StaticRoutes == nil {
-		writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+		writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 		return false
 	}
 	return true
@@ -86,7 +86,7 @@ func apiSaveStaticRoute(state *service.AppState, create bool) http.HandlerFunc {
 		}
 		var body staticRouteBody
 		if err := decodeJSON(r, &body); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		var (
@@ -98,7 +98,7 @@ func apiSaveStaticRoute(state *service.AppState, create bool) http.HandlerFunc {
 		} else {
 			id, parseErr := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 			if parseErr != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige ID.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid ID.", nil)
 				return
 			}
 			route, err = state.StaticRoutes.Update(r.Context(), id, body.input())
@@ -122,7 +122,7 @@ func apiDeleteStaticRoute(state *service.AppState) http.HandlerFunc {
 		}
 		id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige ID.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid ID.", nil)
 			return
 		}
 		if err := state.StaticRoutes.Delete(r.Context(), id); err != nil {

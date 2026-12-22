@@ -32,12 +32,12 @@ func apiEvents(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Events == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Event-Stream ist nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "The event stream is not enabled.", nil)
 			return
 		}
 		flusher, ok := w.(http.Flusher)
 		if !ok {
-			writeAPIError(w, http.StatusInternalServerError, "internal_error", "Streaming wird nicht unterstützt.", nil)
+			writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "Streaming is not supported.", nil)
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
@@ -148,7 +148,7 @@ func apiListSchedules(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Scheduler == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Scheduler ist nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "The scheduler is not enabled.", nil)
 			return
 		}
 		status := state.Scheduler.Status()
@@ -173,7 +173,7 @@ func apiRunSchedule(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Scheduler == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Scheduler ist nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "The scheduler is not enabled.", nil)
 			return
 		}
 		name := chi.URLParam(r, "name")
@@ -187,15 +187,15 @@ func apiRunSchedule(state *service.AppState) http.HandlerFunc {
 			}
 		}
 		if !found || !scheduleVisible(state, access, bundleKey) {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Cron-Job nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Cron job not found.", nil)
 			return
 		}
 		if err := state.Scheduler.RunNow(name); err != nil {
 			switch {
 			case errors.Is(err, jobs.ErrJobNotFound):
-				writeAPIError(w, http.StatusNotFound, "not_found", "Cron-Job nicht gefunden.", nil)
+				writeAPIError(w, r, http.StatusNotFound, "not_found", "Cron job not found.", nil)
 			case errors.Is(err, jobs.ErrJobRunning):
-				writeAPIError(w, http.StatusConflict, "conflict", "Cron-Job läuft bereits.", nil)
+				writeAPIError(w, r, http.StatusConflict, "conflict", "The cron job is already running.", nil)
 			default:
 				respondError(w, r, err)
 			}
@@ -232,7 +232,7 @@ func apiListScheduleLogs(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Scheduler == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Scheduler ist nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "The scheduler is not enabled.", nil)
 			return
 		}
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -258,7 +258,7 @@ func apiListJobs(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Jobs == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Jobs sind nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Jobs are not enabled.", nil)
 			return
 		}
 		list := state.Jobs.List()
@@ -270,6 +270,9 @@ func apiListJobs(state *service.AppState) http.HandlerFunc {
 				}
 			}
 			list = own
+		}
+		for i := range list {
+			list[i].Name, list[i].Message, list[i].Error = localize(r, list[i].Name), localize(r, list[i].Message), localize(r, list[i].Error)
 		}
 		writeJSON(w, http.StatusOK, list)
 	}
@@ -283,21 +286,21 @@ func apiCancelJob(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Jobs == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Jobs sind nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Jobs are not enabled.", nil)
 			return
 		}
 		id := chi.URLParam(r, "id")
 		job, found := state.Jobs.Get(id)
 		if !found {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Job nicht gefunden oder nicht lauffähig.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Job not found or cannot be run.", nil)
 			return
 		}
 		if !access.IsAdmin && job.UserID != userID {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Fremder Job.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Job belongs to someone else.", nil)
 			return
 		}
 		if !state.Jobs.Cancel(id) {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Job nicht gefunden oder nicht lauffähig.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Job not found or cannot be run.", nil)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"id": id, "cancelled": true})

@@ -88,10 +88,10 @@ func (s *WebsiteSettingsService) Set(ctx context.Context, access core.UserAccess
 	}
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 128 {
-		return nil, fmt.Errorf("%w: name ist erforderlich (max. 128 Zeichen)", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: name is required (max. 128 characters)", core.ErrInvalid)
 	}
 	if !WebsiteSettingTypes[settingType] {
-		return nil, fmt.Errorf("%w: unbekannter Typ %q", core.ErrInvalid, settingType)
+		return nil, fmt.Errorf("%w: unknown type %q", core.ErrInvalid, settingType)
 	}
 	language = strings.ToLower(strings.TrimSpace(language))
 	if language != "" && s.languageActive != nil {
@@ -100,13 +100,13 @@ func (s *WebsiteSettingsService) Set(ctx context.Context, access core.UserAccess
 			return nil, err
 		}
 		if !active {
-			return nil, fmt.Errorf("%w: Sprache %q ist nicht installiert oder nicht aktiv", core.ErrInvalid, language)
+			return nil, fmt.Errorf("%w: Language %q is not installed or not active", core.ErrInvalid, language)
 		}
 	}
 	value = strings.TrimSpace(value)
 	if settingType != "text" && value != "" {
 		if id, err := strconv.ParseInt(value, 10, 64); err != nil || id <= 0 {
-			return nil, fmt.Errorf("%w: %s-Einstellungen tragen die ID des Elements", core.ErrInvalid, settingType)
+			return nil, fmt.Errorf("%w: %s settings need the ID of an element", core.ErrInvalid, settingType)
 		}
 	}
 	// A name is unique per scope (site + name + language): creating or
@@ -116,7 +116,7 @@ func (s *WebsiteSettingsService) Set(ctx context.Context, access core.UserAccess
 		return nil, err
 	}
 	if existing != nil && existing.ID != id {
-		return nil, fmt.Errorf("%w: Eine Einstellung mit dem Schlüssel %q existiert bereits", core.ErrConflict, name)
+		return nil, fmt.Errorf("%w: A setting with the key %q already exists", core.ErrConflict, name)
 	}
 	if id > 0 {
 		return s.store.Update(ctx, id, siteID, name, settingType, language, value)

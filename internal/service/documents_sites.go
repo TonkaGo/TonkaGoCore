@@ -121,14 +121,14 @@ func normalizeSiteDomains(domains []string) ([]string, error) {
 		host := core.DomainHost(domain)
 		if port, found := strings.CutPrefix(domain, host+":"); found {
 			if number, err := strconv.Atoi(port); err != nil || number < 1 || number > 65535 {
-				return nil, fmt.Errorf("%w: ungültiger Port in %q", core.ErrInvalid, value)
+				return nil, fmt.Errorf("%w: invalid port in %q", core.ErrInvalid, value)
 			}
 		}
 		if len(host) > 253 || (net.ParseIP(host) == nil && !pattern.MatchString(host)) {
-			return nil, fmt.Errorf("%w: ungültige Domain %q (ohne Protokoll)", core.ErrInvalid, value)
+			return nil, fmt.Errorf("%w: invalid domain %q (without protocol)", core.ErrInvalid, value)
 		}
 		if seen[host] {
-			return nil, fmt.Errorf("%w: Domain %q mehrfach angegeben", core.ErrInvalid, host)
+			return nil, fmt.Errorf("%w: Domain %q specified more than once", core.ErrInvalid, host)
 		}
 		seen[host] = true
 		result = append(result, domain)
@@ -138,7 +138,7 @@ func normalizeSiteDomains(domains []string) ([]string, error) {
 
 func (s *DocumentService) CreateSite(ctx context.Context, access core.UserAccess, rootID int64, update SiteUpdate) (core.Site, error) {
 	if !access.HasPermission(PermissionSettingsManage) {
-		return core.Site{}, fmt.Errorf("%w: settings.manage fehlt", core.ErrForbidden)
+		return core.Site{}, fmt.Errorf("%w: settings.manage is missing", core.ErrForbidden)
 	}
 	document, err := s.Get(ctx, access, rootID)
 	if err != nil {
@@ -148,7 +148,7 @@ func (s *DocumentService) CreateSite(ctx context.Context, access core.UserAccess
 		return core.Site{}, core.ErrNotFound
 	}
 	if document.Type != core.DocumentTypeDocument {
-		return core.Site{}, fmt.Errorf("%w: nur Seiten können Startseiten sein", core.ErrInvalid)
+		return core.Site{}, fmt.Errorf("%w: only pages can be home pages", core.ErrInvalid)
 	}
 	site := core.Site{Key: fmt.Sprintf("site-%d", rootID), Name: document.Key, DefaultLanguage: document.Language, RootDocumentID: &rootID, Domains: []string{}, ErrorDocuments: map[string]int64{}}
 	if err := applySiteUpdate(&site, update); err != nil {
@@ -167,7 +167,7 @@ func (s *DocumentService) CreateSite(ctx context.Context, access core.UserAccess
 // the whole map when non-nil).
 func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess, siteID int64, update SiteUpdate) (core.Site, error) {
 	if !access.HasPermission(PermissionSettingsManage) {
-		return core.Site{}, fmt.Errorf("%w: settings.manage fehlt", core.ErrForbidden)
+		return core.Site{}, fmt.Errorf("%w: settings.manage is missing", core.ErrForbidden)
 	}
 	site, err := s.documents.GetSite(ctx, siteID)
 	if err != nil {
@@ -181,7 +181,7 @@ func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess
 	if update.ClearRootDocument && site.RootDocumentID != nil {
 		if def, err := s.DefaultSite(ctx); err == nil && def != nil && def.ID == site.ID && site.IsDefault {
 			if root, err := s.documents.Get(ctx, *site.RootDocumentID); err == nil && root != nil && root.Path == "/" {
-				return core.Site{}, core.NewCodedConflict("root_remove_forbidden", "Die oberste Startseite kann nicht entfernt werden")
+				return core.Site{}, core.NewCodedConflict("root_remove_forbidden", "The top-level home page cannot be removed")
 			}
 		}
 	}
@@ -194,7 +194,7 @@ func (s *DocumentService) UpdateSite(ctx context.Context, access core.UserAccess
 			return core.Site{}, core.ErrNotFound
 		}
 		if document.Type != core.DocumentTypeDocument {
-			return core.Site{}, fmt.Errorf("%w: nur Seiten können Startseiten sein", core.ErrInvalid)
+			return core.Site{}, fmt.Errorf("%w: only pages can be home pages", core.ErrInvalid)
 		}
 	}
 	if err := applySiteUpdate(site, update); err != nil {
@@ -237,7 +237,7 @@ func applySiteUpdate(site *core.Site, update SiteUpdate) error {
 	if update.MailFrom != nil {
 		from := strings.TrimSpace(*update.MailFrom)
 		if from != "" && !validMailbox(from) {
-			return &ValidationError{Message: "Ungültige Absenderadresse.", Fields: map[string][]string{"mail_from": {"invalid"}}}
+			return &ValidationError{Message: "Invalid sender address.", Fields: map[string][]string{"mail_from": {"invalid"}}}
 		}
 		site.MailFrom = from
 	}
@@ -318,14 +318,14 @@ func (s *DocumentService) validateControllerKey(ctx context.Context, siteID int6
 		return nil
 	}
 	if docType != core.DocumentTypeDocument && docType != core.DocumentTypeEmail {
-		return fmt.Errorf("%w: Template-Controller nur für Seiten und E-Mails", core.ErrInvalid)
+		return fmt.Errorf("%w: Template controller only for pages and emails", core.ErrInvalid)
 	}
 	if s.controllerKeys == nil {
-		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
+		return fmt.Errorf("%w: unknown template controller %q", core.ErrInvalid, key)
 	}
 	site, err := s.documents.GetSite(ctx, siteID)
 	if err != nil || site == nil || !s.controllerKeys.HasControllerKey(site.Key, key) {
-		return fmt.Errorf("%w: unbekannter Template-Controller %q", core.ErrInvalid, key)
+		return fmt.Errorf("%w: unknown template controller %q", core.ErrInvalid, key)
 	}
 	return nil
 }

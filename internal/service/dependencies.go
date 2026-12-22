@@ -84,7 +84,7 @@ func (s *DependenciesService) guardDeletion(ctx context.Context, kind string, id
 				return err
 			}
 			if len(fresh) != len(members) {
-				return fmt.Errorf("%w: Elementbaum hat sich geändert, bitte erneut löschen", core.ErrConflict)
+				return fmt.Errorf("%w: The element tree has changed, please delete again", core.ErrConflict)
 			}
 			for _, member := range fresh {
 				memberKind, memberID, memberPath := member.kind, member.id, member.path
@@ -98,7 +98,7 @@ func (s *DependenciesService) guardDeletion(ctx context.Context, kind string, id
 					if s.edgeFromInside(ctx, memberKind, edge, fresh) {
 						continue
 					}
-					return fmt.Errorf("%w: Element wird von anderen Elementen verwendet", core.ErrConflict)
+					return fmt.Errorf("%w: The element is used by other elements", core.ErrConflict)
 				}
 			}
 			return action()

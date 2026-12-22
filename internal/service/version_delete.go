@@ -30,7 +30,7 @@ func deleteVersion(ctx context.Context, versions versionDeleter, elementType cor
 		if version == nil {
 			return core.ErrNotFound
 		}
-		return fmt.Errorf("%w: Die neueste, die veröffentlichte, angeheftete und eingeplante Versionen können nicht gelöscht werden", core.ErrConflict)
+		return fmt.Errorf("%w: The newest, the published, pinned and scheduled versions cannot be deleted", core.ErrConflict)
 	}
 	slog.InfoContext(ctx, "version deleted", "kind", elementType, "id", id, "version", number, "user", userID)
 	return nil
@@ -65,7 +65,7 @@ func (s *ObjectService) DeleteVersion(ctx context.Context, access core.UserAcces
 		return err
 	}
 	if object.Locked {
-		return fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	return deleteVersion(ctx, s.versions, core.ElementObject, id, number, userID)
 }
@@ -83,7 +83,7 @@ func (s *AssetService) DeleteVersion(ctx context.Context, access core.UserAccess
 		return err
 	}
 	if asset.Locked {
-		return fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+		return fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
 	deleted, err := s.versions.DeleteAssetVersion(ctx, id, number)
 	if err != nil {
@@ -96,7 +96,7 @@ func (s *AssetService) DeleteVersion(ctx context.Context, access core.UserAccess
 		}
 		for _, version := range versions {
 			if version.Version == number {
-				return fmt.Errorf("%w: Die aktuelle Version kann nicht gelöscht werden", core.ErrConflict)
+				return fmt.Errorf("%w: The current version cannot be deleted", core.ErrConflict)
 			}
 		}
 		return core.ErrNotFound

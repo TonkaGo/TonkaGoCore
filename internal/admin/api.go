@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -49,10 +50,12 @@ func writeExtraJSON(w http.ResponseWriter, status int, payload map[string]any, e
 	writeJSON(w, status, full)
 }
 
-func writeAPIError(w http.ResponseWriter, status int, code, message string, fieldErrors map[string][]string) {
+// writeAPIError answers with the error envelope. message is the English
+// text of the code; the reader gets it in the Studio language.
+func writeAPIError(w http.ResponseWriter, r *http.Request, status int, code, message string, fieldErrors map[string][]string) {
 	envelope := apiError{}
 	envelope.Error.Code = code
-	envelope.Error.Message = message
+	envelope.Error.Message = localize(r, message)
 	envelope.Error.Fields = fieldErrors
 	writeJSON(w, status, envelope)
 }
@@ -64,9 +67,9 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 	}
 	switch {
 	case errors.Is(err, core.ErrForbidden):
-		return http.StatusForbidden, "forbidden", "Keine Berechtigung dafür.", nil
+		return http.StatusForbidden, "forbidden", "You do not have permission to do this.", nil
 	case errors.Is(err, core.ErrNotFound):
-		return http.StatusNotFound, "not_found", "Nicht gefunden.", nil
+		return http.StatusNotFound, "not_found", "Not found.", nil
 	case errors.Is(err, core.ErrConflict):
 		// Conflicts carry the domain detail (e.g. a stale
 		// version); the sentinel prefix stays stripped.
@@ -80,10 +83,10 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
 		return http.StatusBadRequest, "bad_request", stripErrorPrefix(err), nil
 	case errors.Is(err, service.ErrInvalidCredentials), errors.Is(err, service.ErrInactiveUser):
 		// Intentionally generic (ARCHITECTURE.md §13).
-		return http.StatusUnauthorized, "invalid_credentials", "Ungültige Zugangsdaten.", nil
+		return http.StatusUnauthorized, "invalid_credentials", "Invalid credentials.", nil
 	case errors.As(err, new(*service.RateLockedError)):
 		// Same generic message: an attacker learns nothing about the lock.
-		return http.StatusUnauthorized, "invalid_credentials", "Ungültige Zugangsdaten.", nil
+		return http.StatusUnauthorized, "invalid_credentials", "Invalid credentials.", nil
 	}
 	var validationErrors *fields.ValidationErrors
 	if errors.As(err, &validationErrors) {
@@ -124,7 +127,7 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 		internalError(w, r, err)
 		return
 	}
-	writeAPIError(w, status, code, message, fieldErrors)
+	writeAPIError(w, r, status, code, message, fieldErrors)
 }
 
 // respondDataLoss answers 422 with the error envelope and the field
@@ -132,12 +135,26 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 func respondDataLoss(w http.ResponseWriter, r *http.Request, warning *service.DataLossWarning) {
 	envelope := apiError{}
 	envelope.Error.Code = "data_loss"
-	envelope.Error.Message = warning.Message
+	envelope.Error.Message = localize(r, warning.Message)
+	changes := slices.Clone(warning.Changes)
+	for i := range changes {
+		changes[i].Reason = localize(r, changes[i].Reason)
+	}
+	reasons := make([]string, len(warning.Reasons))
+	for i, reason := range warning.Reasons {
+		// "field: reason"
+		field, text, found := strings.Cut(reason, ": ")
+		if !found {
+			reasons[i] = localize(r, reason)
+			continue
+		}
+		reasons[i] = field + ": " + localize(r, text)
+	}
 	writeExtraJSON(w, http.StatusUnprocessableEntity, map[string]any{
 		"error": envelope.Error,
 	}, map[string]any{
-		"changes": warning.Changes,
-		"reasons": warning.Reasons,
+		"changes": changes,
+		"reasons": reasons,
 	})
 }
 
@@ -396,7 +413,7 @@ func apiWithCSRF(state *service.AppState, next http.HandlerFunc) http.HandlerFun
 		expected := state.Sessions.GetString(r.Context(), sessionCSRF)
 		provided := r.Header.Get("X-CSRF-Token")
 		if expected == "" || subtle.ConstantTimeCompare([]byte(expected), []byte(provided)) != 1 {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "CSRF-Token fehlt oder ist ungültig.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "CSRF token is missing or invalid.", nil)
 			return
 		}
 		next(w, r)
@@ -436,7 +453,7 @@ func apiUser(state *service.AppState, w http.ResponseWriter, r *http.Request) (i
 	// instead of leaking a 404/500.
 	userID, access, ok := sessionAccess(state, r)
 	if !ok {
-		writeAPIError(w, http.StatusUnauthorized, "unauthorized", "Nicht eingeloggt.", nil)
+		writeAPIError(w, r, http.StatusUnauthorized, "unauthorized", "Not signed in.", nil)
 		return 0, core.UserAccess{}, false
 	}
 	return userID, access, true

@@ -42,7 +42,7 @@ func apiListVideoThumbnailConfigs(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.VideoThumbnails == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Video thumbnails not available.", nil)
 			return
 		}
 		configs, err := state.VideoThumbnails.List(r.Context())
@@ -65,7 +65,7 @@ func apiCreateVideoThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.VideoThumbnails == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Video thumbnails not available.", nil)
 			return
 		}
 		var request struct {
@@ -87,7 +87,7 @@ func apiCreateVideoThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			PreserveMetadata   bool                          `json:"preserve_metadata"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		groupName := request.GroupName
@@ -127,7 +127,7 @@ func apiUpdateVideoThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.VideoThumbnails == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Video thumbnails not available.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -153,7 +153,7 @@ func apiUpdateVideoThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			PreserveMetadata   *bool                         `json:"preserve_metadata"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		groupName := request.GroupName
@@ -201,7 +201,7 @@ func apiDeleteVideoThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.VideoThumbnails == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Video thumbnails not available.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -225,7 +225,7 @@ func apiListAssetVideoRenditions(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.VideoThumbnails == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Video thumbnails not available.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -252,7 +252,7 @@ func apiListAssetVideoRenditions(state *service.AppState) http.HandlerFunc {
 				"width":       rendition.Width,
 				"height":      rendition.Height,
 				"status":      rendition.Status,
-				"error":       rendition.Error,
+				"error":       localize(r, rendition.Error),
 				"size_bytes":  rendition.SizeBytes,
 				"has_poster":  rendition.PosterKey != "",
 			})
@@ -270,7 +270,7 @@ func apiRenderAssetVideo(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.VideoThumbnails == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Video thumbnails not available.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -282,7 +282,7 @@ func apiRenderAssetVideo(state *service.AppState) http.HandlerFunc {
 		if raw := r.URL.Query().Get("variant"); raw != "" {
 			value, err := strconv.Atoi(raw)
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Variante.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid variant.", nil)
 				return
 			}
 			variant = value
@@ -314,7 +314,7 @@ func apiAssetVideoRendition(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.VideoThumbnails == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Video thumbnails not available.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -326,7 +326,7 @@ func apiAssetVideoRendition(state *service.AppState) http.HandlerFunc {
 		if raw := r.URL.Query().Get("variant"); raw != "" {
 			value, err := strconv.Atoi(raw)
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Variante.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid variant.", nil)
 				return
 			}
 			variant = value
@@ -353,7 +353,7 @@ func apiAssetVideoPoster(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.VideoThumbnails == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Video-Thumbnails nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Video thumbnails not available.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -365,7 +365,7 @@ func apiAssetVideoPoster(state *service.AppState) http.HandlerFunc {
 		if raw := r.URL.Query().Get("variant"); raw != "" {
 			value, err := strconv.Atoi(raw)
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Variante.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid variant.", nil)
 				return
 			}
 			variant = value

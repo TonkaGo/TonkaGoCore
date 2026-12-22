@@ -35,7 +35,7 @@ func apiObjectGrid(state *service.AppState) http.HandlerFunc {
 		if raw := query.Get("parent"); raw != "" {
 			parentID, err := strconv.ParseInt(raw, 10, 64)
 			if err != nil || parentID < 1 {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges parent.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid parent.", nil)
 				return
 			}
 			filter.ParentID = parentID
@@ -43,7 +43,7 @@ func apiObjectGrid(state *service.AppState) http.HandlerFunc {
 		if raw := query.Get("published"); raw != "" {
 			published, err := strconv.ParseBool(raw)
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges published.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid published.", nil)
 				return
 			}
 			filter.Published = &published

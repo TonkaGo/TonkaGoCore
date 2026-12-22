@@ -33,7 +33,7 @@ func TestUploadRejectsExecutableExtensions(t *testing.T) {
 		if err == nil {
 			t.Fatalf("upload of %s was accepted", name)
 		}
-		if !strings.Contains(err.Error(), "ausführbarem Inhalt") {
+		if !strings.Contains(err.Error(), "executable content") {
 			t.Fatalf("unexpected error for %s: %v", name, err)
 		}
 	}
@@ -45,7 +45,7 @@ func TestUploadRejectsExecutableExtensions(t *testing.T) {
 		if err == nil {
 			t.Fatalf("upload of %s was accepted", name)
 		}
-		if !strings.Contains(err.Error(), "ausführbarem Inhalt") {
+		if !strings.Contains(err.Error(), "executable content") {
 			t.Fatalf("unexpected error for %s: %v", name, err)
 		}
 	}
@@ -70,7 +70,7 @@ func TestUploadRejectsExecutableExtensions(t *testing.T) {
 		}
 		// HTML content is refused by the earlier mime check with its
 		// own message; every other code shape uses the shared text.
-		if !strings.Contains(err.Error(), "ausführbarem Inhalt") && !strings.Contains(err.Error(), "HTML-Dateien") {
+		if !strings.Contains(err.Error(), "executable content") && !strings.Contains(err.Error(), "HTML files") {
 			t.Fatalf("unexpected error for content %q: %v", tc.content, err)
 		}
 	}
@@ -106,7 +106,7 @@ func TestCreateFolderDuplicateIsConflictNotRawDbError(t *testing.T) {
 	if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "assets_path_key") {
 		t.Fatalf("raw database error leaked: %v", err)
 	}
-	if !strings.Contains(err.Error(), "existiert bereits") {
+	if !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

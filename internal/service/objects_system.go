@@ -149,7 +149,7 @@ func (s *ObjectService) PublishSystemObject(ctx context.Context, objectID int64)
 	}
 	if object.InheritParent {
 		if !s.inheritanceWritesEnabled {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 		}
 		return s.publishInheritedObjectActor(ctx, core.UserAccess{IsAdmin: true}, 0, objectID, -1, true)
 	}
@@ -157,7 +157,7 @@ func (s *ObjectService) PublishSystemObject(ctx context.Context, objectID int64)
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	snapshot, err := s.workingState(ctx, object)
 	if err != nil {
@@ -198,7 +198,7 @@ func (s *ObjectService) UnpublishSystemObject(ctx context.Context, objectID int6
 	}
 	if object.InheritParent {
 		if !s.inheritanceWritesEnabled {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 		}
 		return s.unpublishInheritedObjectActor(ctx, core.UserAccess{IsAdmin: true}, 0, objectID, -1, true)
 	}
@@ -206,7 +206,7 @@ func (s *ObjectService) UnpublishSystemObject(ctx context.Context, objectID int6
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	if !object.Published {
 		return core.ObjectVersionResult{}, core.ErrConflict
@@ -247,7 +247,7 @@ func (s *ObjectService) UpdateSystemObject(ctx context.Context, objectID int64, 
 	}
 	if object.InheritParent {
 		if !s.inheritanceWritesEnabled {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 		}
 		note := "form update"
 		return s.saveInheritedObjectActor(ctx, core.UserAccess{IsAdmin: true}, 0, objectID, data, -1, &note, true)
@@ -256,7 +256,7 @@ func (s *ObjectService) UpdateSystemObject(ctx context.Context, objectID int64, 
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	note := "form update"
 	command, err := s.prepareCommand(ctx, core.UserAccess{IsAdmin: true}, *class, data, core.ObjectVersionCommand{

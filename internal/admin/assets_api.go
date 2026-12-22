@@ -63,7 +63,7 @@ func apiListAssets(state *service.AppState) http.HandlerFunc {
 		if raw := r.URL.Query().Get("parent_id"); raw != "" {
 			parentID, err := parseIDString(raw)
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige parent_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid parent_id.", nil)
 				return
 			}
 			nodes, err := state.Assets.ListChildren(r.Context(), access, parentID)
@@ -120,7 +120,7 @@ func apiCreateAsset(state *service.AppState) http.HandlerFunc {
 			ParentID *int64 `json:"parent_id"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		asset, err := state.Assets.CreateFolder(r.Context(), access, userID, request.ParentID, request.Filename)
@@ -141,13 +141,13 @@ func apiUploadAsset(state *service.AppState) http.HandlerFunc {
 		// Upload limits: 64 MiB per file.
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
 		if err := r.ParseMultipartForm(8 << 20); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Upload too large or invalid.", nil)
 			return
 		}
 		defer func() { _ = r.MultipartForm.RemoveAll() }()
 		file, header, err := r.FormFile("file")
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld „file“ fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Field “file” is missing.", nil)
 			return
 		}
 		defer func() { _ = file.Close() }()
@@ -157,7 +157,7 @@ func apiUploadAsset(state *service.AppState) http.HandlerFunc {
 		if raw := r.FormValue("parent_id"); raw != "" {
 			parsed, err := parseIDString(raw)
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige parent_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid parent_id.", nil)
 				return
 			}
 			parentID = &parsed
@@ -238,7 +238,7 @@ func apiGetAsset(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if asset == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
 		writeJSON(w, http.StatusOK, assetMap(*asset))
@@ -258,7 +258,7 @@ func apiAssetContent(state *service.AppState) http.HandlerFunc {
 		asset, reader, err := state.Assets.OpenContent(r.Context(), access, id)
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+				writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 				return
 			}
 			respondError(w, r, err)
@@ -319,7 +319,7 @@ func apiAssetVersionContent(state *service.AppState) http.HandlerFunc {
 		}
 		number, err := strconv.Atoi(chi.URLParam(r, "version"))
 		if err != nil || number < 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Version.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid version.", nil)
 			return
 		}
 		asset, err := state.Assets.Get(r.Context(), access, id)
@@ -369,7 +369,7 @@ func apiRestoreAssetVersion(state *service.AppState) http.HandlerFunc {
 		}
 		number, err := strconv.Atoi(chi.URLParam(r, "version"))
 		if err != nil || number < 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Version.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid version.", nil)
 			return
 		}
 		asset, err := state.Assets.RestoreVersion(r.Context(), access, userID, id, number)
@@ -398,7 +398,7 @@ func apiUpdateAssetMetadata(state *service.AppState) http.HandlerFunc {
 			Metadata json.RawMessage `json:"metadata"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		asset, err := state.Assets.UpdateMetadata(r.Context(), access, userID, id, request.Metadata)
@@ -474,11 +474,11 @@ func apiShareAsset(state *service.AppState) http.HandlerFunc {
 			Message   string   `json:"message"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if len(request.Usernames) == 0 || len(request.Usernames) > 50 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "usernames sind erforderlich (max. 50).", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "usernames are required (max. 50).", nil)
 			return
 		}
 		sent, missing, err := state.Assets.ShareAsset(r.Context(), access, id, request.Usernames, request.Message)

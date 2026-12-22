@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/messages"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 	"github.com/TonkaGo/TonkaGoCore/site"
 )
@@ -267,10 +268,10 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		slog.ErrorContext(r.Context(), "form controller failed", "error", err)
 		var deliveryUnknown *site.DeliveryUnknown
 		if errors.As(err, &deliveryUnknown) {
-			http.Error(w, "E-Mail-Versand unklar; ein erneuter Versuch kann ein Duplikat erzeugen.", http.StatusBadGateway)
+			http.Error(w, messages.Localize(r.Header.Get("Accept-Language"), "Email delivery uncertain; retrying may create a duplicate."), http.StatusBadGateway)
 			return
 		}
-		http.Error(w, "Formularverarbeitung fehlgeschlagen; eine Aktion könnte bereits ausgeführt worden sein.", http.StatusInternalServerError)
+		http.Error(w, messages.Localize(r.Header.Get("Accept-Language"), "Form processing failed; an action may already have been executed."), http.StatusInternalServerError)
 		return
 	}
 	if len(result.Errors) > 0 {

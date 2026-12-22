@@ -28,7 +28,7 @@ func (s *DocumentService) requireStoredEditables(ctx context.Context, id int64, 
 	if sameEditables(editables, live) {
 		return nil
 	}
-	return fmt.Errorf("%w: geänderte Inhalte veröffentlichen braucht das Speichern-Recht", core.ErrForbidden)
+	return fmt.Errorf("%w: publishing changed content requires the save permission", core.ErrForbidden)
 }
 
 // sameEditables compares two editable sets by name and canonical JSON

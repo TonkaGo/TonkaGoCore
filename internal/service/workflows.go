@@ -115,7 +115,7 @@ func (s *WorkflowService) List() []core.WorkflowDefinition {
 func (s *WorkflowService) State(ctx context.Context, access core.UserAccess, kind, workflowKey string, id int64) (*core.WorkflowState, error) {
 	definition, ok := s.definitions[workflowKey]
 	if !ok {
-		return nil, fmt.Errorf("%w: unbekannter Workflow %q", core.ErrNotFound, workflowKey)
+		return nil, fmt.Errorf("%w: unknown workflow %q", core.ErrNotFound, workflowKey)
 	}
 	state, err := s.store.Get(ctx, kind, id, workflowKey)
 	if err != nil {
@@ -137,7 +137,7 @@ func (s *WorkflowService) State(ctx context.Context, access core.UserAccess, kin
 func (s *WorkflowService) Transition(ctx context.Context, access core.UserAccess, userID int64, kind, workflowKey string, id int64, path, toPlace string) (*core.WorkflowState, error) {
 	definition, ok := s.definitions[workflowKey]
 	if !ok {
-		return nil, fmt.Errorf("%w: unbekannter Workflow %q", core.ErrNotFound, workflowKey)
+		return nil, fmt.Errorf("%w: unknown workflow %q", core.ErrNotFound, workflowKey)
 	}
 	allowed := false
 	for _, elementKind := range definition.ElementKinds {
@@ -147,7 +147,7 @@ func (s *WorkflowService) Transition(ctx context.Context, access core.UserAccess
 		}
 	}
 	if !allowed {
-		return nil, fmt.Errorf("%w: Workflow gilt nicht für %s", core.ErrConflict, kind)
+		return nil, fmt.Errorf("%w: Workflow does not apply to %s", core.ErrConflict, kind)
 	}
 	current, err := s.State(ctx, access, kind, workflowKey, id)
 	if err != nil {
@@ -167,7 +167,7 @@ func (s *WorkflowService) Transition(ctx context.Context, access core.UserAccess
 			return &newState, nil
 		}
 	}
-	return nil, fmt.Errorf("%w: Übergang %s → %s ist nicht erlaubt", core.ErrConflict, current.Place, toPlace)
+	return nil, fmt.Errorf("%w: transition %s → %s is not allowed", core.ErrConflict, current.Place, toPlace)
 }
 
 // CleanupElement removes states of a deleted element (wired into the
@@ -207,7 +207,7 @@ func (s *NotificationsService) UnreadCount(ctx context.Context, access core.User
 func (s *NotificationsService) Notify(ctx context.Context, userID int64, title, body, kind string) (core.Notification, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
-		return core.Notification{}, fmt.Errorf("%w: Titel fehlt", core.ErrInvalid)
+		return core.Notification{}, fmt.Errorf("%w: Title missing", core.ErrInvalid)
 	}
 	return s.store.Insert(ctx, userID, title, body, kind)
 }

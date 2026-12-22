@@ -151,7 +151,7 @@ Any API response with errors follows this scheme:
 **Examples:**
 
 ```json
-{ "error": { "code": "not_found", "message": "Nicht gefunden." } }
+{ "error": { "code": "not_found", "message": "Not found." } }
 { "error": { "code": "forbidden", "message": "Permission denied." } }
 { "error": { "code": "invalid_credentials", "message": "Invalid credentials." } }
 { "error": { "code": "conflict", "message": "Key 'about-us' already exists." } }
@@ -183,7 +183,7 @@ func mapServiceError(err error) (int, string, string, map[string][]string) {
     case errors.Is(err, core.ErrForbidden):
         return http.StatusForbidden, "forbidden", "Permission denied.", nil
     case errors.Is(err, core.ErrNotFound):
-        return http.StatusNotFound, "not_found", "Nicht gefunden.", nil
+        return http.StatusNotFound, "not_found", "Not found.", nil
     // ...
     }
     return http.StatusInternalServerError, "internal_error", "internal server error", nil
@@ -413,3 +413,22 @@ slog.Warn("document template missing", "path", path, "template", template)
 - `internal/core/errors.go` (Sentinel error)
 - `internal/service/errors.go` (Service Error)
 - `internal/admin/api.go` (error mapping)
+
+## Message language
+
+Write every error text, job name and label in English in the code. The
+translations are rows in `internal/messages/messages.json`: the English text
+(for texts with values the format string) is the key, followed by German,
+French, Italian and Spanish. Translations keep the format verbs in the same
+order.
+
+`writeAPIError` and `respondError` translate the message for the reader: the
+Studio language of the signed-in user, before sign-in the browser language,
+otherwise English. Services return the English error and never look at the
+language. For a text in a normal response call `localize(r, text)`. Bundle
+pages get the same translations through `bundle.Translator` when the bundle
+has no row of its own.
+
+The test `TestServerMessagesHaveTranslations` fails for a new message without
+a row. Texts for website visitors do not belong here, see
+[forms](forms.md) and [translations](translations.md).

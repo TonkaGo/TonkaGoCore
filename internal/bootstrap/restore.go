@@ -45,7 +45,7 @@ func restoreDocument(ctx context.Context, state *service.AppState, payload strin
 			return "", err
 		}
 		if parent == nil || parent.SiteID != document.SiteID {
-			return "", fmt.Errorf("%w: ursprünglicher übergeordneter Pfad fehlt", core.ErrConflict)
+			return "", fmt.Errorf("%w: original parent path is missing", core.ErrConflict)
 		}
 		parentID = &parent.ID
 	}
@@ -84,7 +84,7 @@ func restoreAsset(ctx context.Context, state *service.AppState, payload string, 
 			return "", err
 		}
 		if parent == nil {
-			return "", fmt.Errorf("%w: ursprünglicher übergeordneter Pfad fehlt", core.ErrConflict)
+			return "", fmt.Errorf("%w: original parent path is missing", core.ErrConflict)
 		}
 		parentID = &parent.ID
 	}
@@ -118,7 +118,7 @@ func restoreObject(ctx context.Context, state *service.AppState, payload string,
 			return "", err
 		}
 		if parent == nil {
-			return "", fmt.Errorf("%w: ursprünglicher übergeordneter Pfad fehlt", core.ErrConflict)
+			return "", fmt.Errorf("%w: original parent path is missing", core.ErrConflict)
 		}
 		parentID = &parent.ID
 	}
@@ -139,7 +139,7 @@ func restoreObject(ctx context.Context, state *service.AppState, payload string,
 		}
 	}
 	if className == "" {
-		return "", fmt.Errorf("%w: Klasse des Objekts nicht gefunden", core.ErrConflict)
+		return "", fmt.Errorf("%w: Class of the object not found", core.ErrConflict)
 	}
 	var data map[string]any
 	if len(object.Data) > 0 {

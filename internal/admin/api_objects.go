@@ -89,7 +89,7 @@ func objectResponse(state *service.AppState, w http.ResponseWriter, r *http.Requ
 func apiID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, ok := apiIDValue(r)
 	if !ok {
-		writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+		writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 		return 0, false
 	}
 	return id, true
@@ -114,7 +114,7 @@ func apiListObjects(state *service.AppState) http.HandlerFunc {
 		if raw := r.URL.Query().Get("parent_id"); raw != "" {
 			parentID, err := strconv.ParseInt(raw, 10, 64)
 			if err != nil || parentID < 1 {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige parent_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid parent_id.", nil)
 				return
 			}
 			nodes, err = state.Objects.ListChildren(r.Context(), access, parentID)
@@ -168,14 +168,14 @@ func apiCreateObject(state *service.AppState) http.HandlerFunc {
 			InheritParent bool           `json:"inherit_parent"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		var object core.Object
 		var err error
 		if request.InheritParent {
 			if request.Kind == core.ObjectTypeFolder || request.ParentID == nil || request.Class != "" {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ein vererbendes Objekt benötigt ein Elternobjekt und übernimmt dessen Klasse.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "An inheriting object needs a parent object and takes over its class.", nil)
 				return
 			}
 			object, err = state.Objects.CreateInheritedObject(r.Context(), access, userID, *request.ParentID, request.Key, request.Data, request.SortIndex)
@@ -208,7 +208,7 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if object == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
 
@@ -334,14 +334,14 @@ func apiSaveObject(state *service.AppState) http.HandlerFunc {
 			Overrides   *map[string]any `json:"overrides"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		var result core.ObjectVersionResult
 		var err error
 		if request.Overrides != nil {
 			if request.Data != nil || request.BaseVersion <= 0 {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Überschreibungen benötigen eine Basisversion und dürfen nicht mit data kombiniert werden.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Overrides require a base version and must not be combined with data.", nil)
 				return
 			}
 			result, err = state.Objects.SaveInheritedObject(r.Context(), access, userID, id, *request.Overrides, request.BaseVersion, request.Note)
@@ -393,7 +393,7 @@ func apiStatusAction(state *service.AppState, action func(*service.AppState, req
 			BaseVersion int `json:"base_version"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		result, err := action(state, requestContext{
@@ -424,7 +424,7 @@ func apiRestoreObject(state *service.AppState) http.HandlerFunc {
 			Number int `json:"number"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		result, err := state.Objects.Restore(r.Context(), access, userID, id, request.Number)

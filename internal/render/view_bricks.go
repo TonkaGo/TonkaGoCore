@@ -269,7 +269,7 @@ func (v *DocumentView) area(name string, options ...Options) (template.HTML, err
 		builder.WriteString(`>`)
 	}
 	if len(content.Bricks) == 0 && v.editmode {
-		builder.WriteString(`<p class="tonkago-empty">Leer — im Studio Bricks hinzufügen.</p>`)
+		builder.WriteString("<p class=\"tonkago-empty\">Empty: add bricks in Studio.</p>")
 	}
 	shown := 0
 	placed := 0

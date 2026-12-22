@@ -105,7 +105,7 @@ func (s *EditLockService) Acquire(ctx context.Context, access core.UserAccess, u
 // Release drops the caller's own lock (idempotent).
 func (s *EditLockService) Release(ctx context.Context, userID int64, kind string, id int64) error {
 	if !core.ValidElementKind(kind) {
-		return fmt.Errorf("%w: unbekannter Elementtyp %s", core.ErrInvalid, kind)
+		return fmt.Errorf("%w: unknown element type %s", core.ErrInvalid, kind)
 	}
 	_, err := s.store.Release(ctx, kind, id, userID)
 	return err
@@ -160,7 +160,7 @@ func (s *EditLockService) requireSave(ctx context.Context, access core.UserAcces
 // loader).
 func (s *EditLockService) loadElement(ctx context.Context, access core.UserAccess, kind string, id int64) (string, error) {
 	if !core.ValidElementKind(kind) {
-		return "", fmt.Errorf("%w: unbekannter Elementtyp %s", core.ErrInvalid, kind)
+		return "", fmt.Errorf("%w: unknown element type %s", core.ErrInvalid, kind)
 	}
 	return s.loader(ctx, access, kind, id)
 }

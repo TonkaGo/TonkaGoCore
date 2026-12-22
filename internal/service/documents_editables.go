@@ -33,7 +33,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		return 0, err
 	}
 	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
-		return 0, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
+		return 0, fmt.Errorf("%w: only pages, snippets and emails have editables", core.ErrConflict)
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return 0, err
@@ -129,7 +129,7 @@ func (s *DocumentService) SaveAutoSaveDraft(ctx context.Context, access core.Use
 		return nil, err
 	}
 	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet && document.Type != core.DocumentTypeEmail {
-		return nil, fmt.Errorf("%w: nur Pages, Snippets und E-Mails haben Editables", core.ErrConflict)
+		return nil, fmt.Errorf("%w: only pages, snippets and emails have editables", core.ErrConflict)
 	}
 	if err := s.validateBrickSettings(ctx, access, editables); err != nil {
 		return nil, err
@@ -276,7 +276,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	// writes the given editables (email body) and the settings state.
 	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet {
 		if document.Type != core.DocumentTypeLink && document.Type != core.DocumentTypeFolder && document.Type != core.DocumentTypeEmail {
-			return 0, fmt.Errorf("%w: Typ kann nicht veröffentlicht werden", core.ErrConflict)
+			return 0, fmt.Errorf("%w: Type cannot be published", core.ErrConflict)
 		}
 		if document.Type == core.DocumentTypeLink {
 			if err := validateLinkDocument(*document); err != nil {

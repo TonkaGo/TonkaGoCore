@@ -23,6 +23,11 @@ func apiSettingsCatalog(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		for _, row := range catalog {
+			if label, ok := row["label"].(string); ok {
+				row["label"] = localize(r, label)
+			}
+		}
 		// Non-managers only receive the few catalog values the studio
 		// reads for everyone (tree pager, autosave); everything else,
 		// including mail.debug_to, stays reserved to settings managers.
@@ -63,7 +68,7 @@ func apiUpdateSetting(state *service.AppState) http.HandlerFunc {
 			Value any `json:"value"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Settings.UpdateSetting(r.Context(), access, key, request.Value); err != nil {
@@ -155,7 +160,7 @@ func apiUpsertTranslation(state *service.AppState) http.HandlerFunc {
 			Text     string `json:"text"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Settings.UpsertTranslation(r.Context(), access, core.Translation{
@@ -201,7 +206,7 @@ func apiDeleteTranslation(state *service.AppState) http.HandlerFunc {
 		}
 		for _, row := range catalogRows {
 			if row.Domain == domain && row.Key == key {
-				writeAPIError(w, http.StatusConflict, "conflict", "Katalogschlüssel können nicht gelöscht werden.", nil)
+				writeAPIError(w, r, http.StatusConflict, "conflict", "Catalog keys cannot be deleted.", nil)
 				return
 			}
 		}

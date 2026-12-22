@@ -32,7 +32,7 @@ func apiListFieldCollections(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.FieldCollections == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Feldsammlungen nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Field collections are not enabled.", nil)
 			return
 		}
 		collections, err := state.FieldCollections.List(r.Context(), access)
@@ -57,7 +57,7 @@ func apiSaveFieldCollection(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.FieldCollections == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Feldsammlungen nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Field collections are not enabled.", nil)
 			return
 		}
 		var request struct {
@@ -68,7 +68,7 @@ func apiSaveFieldCollection(state *service.AppState) http.HandlerFunc {
 			Fields    json.RawMessage `json:"fields"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if r.Method == http.MethodPost {
@@ -82,7 +82,7 @@ func apiSaveFieldCollection(state *service.AppState) http.HandlerFunc {
 		}
 		key := chi.URLParam(r, "key")
 		if key == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "key fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "key is missing.", nil)
 			return
 		}
 		collection, err := state.FieldCollections.Update(r.Context(), access, key, request.Title, request.GroupName, request.Icon, request.Fields)
@@ -102,12 +102,12 @@ func apiDeleteFieldCollection(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.FieldCollections == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Feldsammlungen nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Field collections are not enabled.", nil)
 			return
 		}
 		key := chi.URLParam(r, "key")
 		if key == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "key fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "key is missing.", nil)
 			return
 		}
 		if err := state.FieldCollections.Delete(r.Context(), access, key); err != nil {

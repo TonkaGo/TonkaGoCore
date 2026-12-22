@@ -37,13 +37,13 @@ func (s *GridPrefsService) List(ctx context.Context, userID int64) (map[string][
 // Set stores the visible columns (in order) of one grid.
 func (s *GridPrefsService) Set(ctx context.Context, userID int64, gridKey string, columns []string) ([]string, error) {
 	if !gridKeyPattern.MatchString(gridKey) {
-		return nil, fmt.Errorf("%w: ungültiger Grid-Schlüssel", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: invalid grid key", core.ErrInvalid)
 	}
 	clean := make([]string, 0, len(columns))
 	seen := map[string]bool{}
 	for _, column := range columns {
 		if column == "" || len(column) > maxGridColumnKey {
-			return nil, fmt.Errorf("%w: ungültiger Spaltenschlüssel", core.ErrInvalid)
+			return nil, fmt.Errorf("%w: invalid column key", core.ErrInvalid)
 		}
 		if seen[column] {
 			continue
@@ -52,7 +52,7 @@ func (s *GridPrefsService) Set(ctx context.Context, userID int64, gridKey string
 		clean = append(clean, column)
 	}
 	if len(clean) == 0 || len(clean) > maxGridColumns {
-		return nil, fmt.Errorf("%w: mindestens eine und höchstens %d Spalten", core.ErrInvalid, maxGridColumns)
+		return nil, fmt.Errorf("%w: at least one and at most %d columns", core.ErrInvalid, maxGridColumns)
 	}
 	if err := s.store.Set(ctx, userID, gridKey, clean); err != nil {
 		return nil, err
@@ -63,7 +63,7 @@ func (s *GridPrefsService) Set(ctx context.Context, userID int64, gridKey string
 // Reset returns a grid to its default columns.
 func (s *GridPrefsService) Reset(ctx context.Context, userID int64, gridKey string) error {
 	if !gridKeyPattern.MatchString(gridKey) {
-		return fmt.Errorf("%w: ungültiger Grid-Schlüssel", core.ErrInvalid)
+		return fmt.Errorf("%w: invalid grid key", core.ErrInvalid)
 	}
 	return s.store.Reset(ctx, userID, gridKey)
 }

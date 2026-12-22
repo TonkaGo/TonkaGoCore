@@ -19,7 +19,7 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 		return core.Document{}, err
 	}
 	if !core.ValidDocumentType(document.Type) {
-		return core.Document{}, fmt.Errorf("%w: unbekannter Dokumenttyp %q", core.ErrInvalid, document.Type)
+		return core.Document{}, fmt.Errorf("%w: unknown document type %q", core.ErrInvalid, document.Type)
 	}
 	path, parent, err := s.buildPath(ctx, document.ParentID, document.Key)
 	if err != nil {
@@ -29,10 +29,10 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 		return core.Document{}, err
 	}
 	if parent != nil && parent.Type == core.DocumentTypeLink {
-		return core.Document{}, fmt.Errorf("%w: unter Links ist nichts ablegbar", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: nothing can be placed under links", core.ErrConflict)
 	}
 	if parent != nil && document.SiteID != 0 && document.SiteID != parent.SiteID {
-		return core.Document{}, fmt.Errorf("%w: Site passt nicht zum übergeordneten Dokument", core.ErrInvalid)
+		return core.Document{}, fmt.Errorf("%w: Site does not match the parent document", core.ErrInvalid)
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionCreate, 0, path, userID); err != nil {
 		return core.Document{}, err
@@ -120,7 +120,7 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 	// value would unlink the language versions).
 	settings.TranslationGroupID = document.TranslationGroupID
 	if settings.StaticLifetimeMinutes < 0 {
-		return core.Document{}, fmt.Errorf("%w: statische Lebensdauer darf nicht negativ sein", core.ErrInvalid)
+		return core.Document{}, fmt.Errorf("%w: static lifetime must not be negative", core.ErrInvalid)
 	}
 	if document.Type == core.DocumentTypeLink {
 		if err := validateLinkDocument(settings); err != nil {
@@ -167,29 +167,29 @@ func (s *DocumentService) Convert(ctx context.Context, access core.UserAccess, u
 		return core.Document{}, err
 	}
 	if !core.ValidDocumentType(targetType) {
-		return core.Document{}, fmt.Errorf("%w: unbekannter Dokumenttyp %q", core.ErrInvalid, targetType)
+		return core.Document{}, fmt.Errorf("%w: unknown document type %q", core.ErrInvalid, targetType)
 	}
 	if targetType == core.DocumentTypeFolder || document.Type == core.DocumentTypeFolder {
-		return core.Document{}, fmt.Errorf("%w: Ordner können nicht umgebaut werden", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: Folders cannot be converted", core.ErrConflict)
 	}
 	if document.ParentID == nil {
-		return core.Document{}, fmt.Errorf("%w: Startseiten können nicht umgebaut werden", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: Home pages cannot be converted", core.ErrConflict)
 	}
 	if err := s.rejectSiteRootInSubtree(ctx, []core.Document{*document}); err != nil {
 		return core.Document{}, err
 	}
 	if document.Locked {
-		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: Document is locked", core.ErrConflict)
 	}
 	if document.Published {
-		return core.Document{}, fmt.Errorf("%w: Veröffentlichte Dokumente erst depublizieren", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: Unpublish published documents first", core.ErrConflict)
 	}
 	children, err := s.documents.CountChildren(ctx, id)
 	if err != nil {
 		return core.Document{}, err
 	}
 	if children > 0 {
-		return core.Document{}, fmt.Errorf("%w: Dokumente mit Unterseiten können nicht umgebaut werden", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: Documents with subpages cannot be converted", core.ErrConflict)
 	}
 	if document.Type == targetType {
 		return *document, nil
@@ -251,7 +251,7 @@ func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id
 		return core.Document{}, err
 	}
 	if document.Locked {
-		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: Document is locked", core.ErrConflict)
 	}
 	if err := validateKey(newKey); err != nil {
 		return core.Document{}, err
@@ -426,7 +426,7 @@ func (s *DocumentService) Copy(ctx context.Context, access core.UserAccess, user
 		return core.Document{}, err
 	}
 	if source.Path == "/" {
-		return core.Document{}, core.NewCodedConflict("root_copy_forbidden", "Die Startseite kann nicht kopiert werden")
+		return core.Document{}, core.NewCodedConflict("root_copy_forbidden", "The home page cannot be copied")
 	}
 	subtree, err := s.documentSubtree(ctx, *source)
 	if err != nil {
@@ -456,7 +456,7 @@ func (s *DocumentService) Copy(ctx context.Context, access core.UserAccess, user
 				return core.Document{}, err
 			}
 			if parentPath == source.Path || strings.HasPrefix(parentPath, source.Path+"/") {
-				return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+				return core.Document{}, fmt.Errorf("%w: Target is within its own subtree", core.ErrConflict)
 			}
 		} else {
 			parentID = parentFor(*node.ParentID)
@@ -553,7 +553,7 @@ func (s *DocumentService) parentPathOf(ctx context.Context, parentID *int64) (st
 		return "", core.ErrNotFound
 	}
 	if parent.Type == core.DocumentTypeLink {
-		return "", fmt.Errorf("%w: unter Links ist nichts ablegbar", core.ErrConflict)
+		return "", fmt.Errorf("%w: nothing can be placed under links", core.ErrConflict)
 	}
 	return parent.Path, nil
 }
@@ -574,7 +574,7 @@ func (s *DocumentService) uniqueDocumentKey(ctx context.Context, parentPath, key
 			return candidate, nil
 		}
 		if suffix > 100 {
-			return "", fmt.Errorf("%w: kein freier Key unter %s", core.ErrConflict, parentPath)
+			return "", fmt.Errorf("%w: no free key under %s", core.ErrConflict, parentPath)
 		}
 	}
 }
@@ -622,7 +622,7 @@ func (s *DocumentService) rejectSiteRootInSubtree(ctx context.Context, subtree [
 			continue
 		}
 		if _, found := ids[*sites[i].RootDocumentID]; found {
-			return fmt.Errorf("%w: %s ist die Startseite einer Website und kann nicht gelöscht werden", core.ErrConflict, sites[i].Name)
+			return fmt.Errorf("%w: %s is the home page of a website and cannot be deleted", core.ErrConflict, sites[i].Name)
 		}
 	}
 	return nil
@@ -664,7 +664,7 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 		return core.Document{}, core.ErrNotFound
 	}
 	if document.Locked {
-		return core.Document{}, fmt.Errorf("%w: Dokument ist gesperrt", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: Document is locked", core.ErrConflict)
 	}
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightRename); err != nil {
 		return core.Document{}, err
@@ -679,7 +679,7 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 			return core.Document{}, core.ErrNotFound
 		}
 		if parent.Type == core.DocumentTypeLink {
-			return core.Document{}, fmt.Errorf("%w: unter Links ist nichts ablegbar", core.ErrConflict)
+			return core.Document{}, fmt.Errorf("%w: nothing can be placed under links", core.ErrConflict)
 		}
 	}
 	newParentPath := documentParentPath(parent)
@@ -689,10 +689,10 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	// A document cannot move into its own subtree. The "/" root
 	// contains every path, so it cannot move anywhere either.
 	if document.Path == "/" {
-		return core.Document{}, core.NewCodedConflict("root_move_forbidden", "Die Startseite kann nicht verschoben werden")
+		return core.Document{}, core.NewCodedConflict("root_move_forbidden", "The home page cannot be moved")
 	}
 	if parent != nil && (parent.ID == document.ID || strings.HasPrefix(parent.Path, document.Path+"/")) {
-		return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+		return core.Document{}, fmt.Errorf("%w: Target is within its own subtree", core.ErrConflict)
 	}
 	// The path check above trusts stored paths; the parent_id chain is
 	// the ground truth and must not contain the moved document.
@@ -700,7 +700,7 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 		ancestor := parent
 		for steps := 0; ancestor != nil && ancestor.ParentID != nil; steps++ {
 			if *ancestor.ParentID == document.ID || steps > 10000 {
-				return core.Document{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+				return core.Document{}, fmt.Errorf("%w: Target is within its own subtree", core.ErrConflict)
 			}
 			if ancestor, err = s.documents.Get(ctx, *ancestor.ParentID); err != nil {
 				return core.Document{}, err
@@ -764,7 +764,7 @@ func (s *DocumentService) Reorder(ctx context.Context, access core.UserAccess, p
 			return core.ErrNotFound
 		}
 		if parent.Type == core.DocumentTypeLink {
-			return fmt.Errorf("%w: unter Links ist nichts ablegbar", core.ErrConflict)
+			return fmt.Errorf("%w: nothing can be placed under links", core.ErrConflict)
 		}
 		path = parent.Path
 	}
@@ -780,7 +780,7 @@ func (s *DocumentService) Reorder(ctx context.Context, access core.UserAccess, p
 			return core.ErrNotFound
 		}
 		if document.Locked {
-			return fmt.Errorf("%w: Dokument %s ist gesperrt", core.ErrConflict, document.Key)
+			return fmt.Errorf("%w: Document %s is locked", core.ErrConflict, document.Key)
 		}
 	}
 	return s.documents.Reorder(ctx, parentID, ids)

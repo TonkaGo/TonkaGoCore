@@ -43,7 +43,7 @@ func apiListWebsiteSettings(state *service.AppState) http.HandlerFunc {
 		if raw := r.URL.Query().Get("site_id"); raw != "" {
 			parsed, err := strconv.ParseInt(raw, 10, 64)
 			if err != nil || parsed < 1 {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "site_id muss eine positive Zahl sein.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "site_id must be a positive number.", nil)
 				return
 			}
 			siteID = &parsed
@@ -77,13 +77,13 @@ func apiSaveWebsiteSetting(state *service.AppState) http.HandlerFunc {
 			Value    string `json:"value"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if chi.URLParam(r, "id") != "" {
 			parsed, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 			if err != nil || parsed < 1 {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "id muss eine positive Zahl sein.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "id must be a positive number.", nil)
 				return
 			}
 			request.ID = parsed

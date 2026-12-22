@@ -165,7 +165,7 @@ func validateThumbnailConfig(config core.ThumbnailConfig, requireName bool) erro
 		fields["transformations"] = []string{"invalid"}
 	}
 	if len(fields) > 0 {
-		return &ValidationError{Message: "Ungültige Thumbnail-Konfiguration.", Fields: fields}
+		return &ValidationError{Message: "Invalid thumbnail configuration.", Fields: fields}
 	}
 	return nil
 }

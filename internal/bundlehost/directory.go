@@ -16,7 +16,7 @@ func (h *Host) Directory(ctx context.Context, access bundle.Access) ([]bundle.Di
 		return nil, nil, bundle.ErrNoAccess
 	}
 	if !access.IsAdmin() {
-		return nil, nil, fmt.Errorf("%w: nur Admins sehen Benutzer und Rollen", core.ErrForbidden)
+		return nil, nil, fmt.Errorf("%w: only admins see users and roles", core.ErrForbidden)
 	}
 	if h.users == nil || h.roles == nil {
 		return nil, nil, core.ErrNotFound
@@ -49,7 +49,7 @@ func (h *Host) UserRoleIDs(ctx context.Context, access bundle.Access, userID int
 		return nil, bundle.ErrNoAccess
 	}
 	if !access.IsAdmin() && access.UserID() != userID {
-		return nil, fmt.Errorf("%w: Rollen fremder Benutzer", core.ErrForbidden)
+		return nil, fmt.Errorf("%w: Roles of other users", core.ErrForbidden)
 	}
 	if h.roles == nil {
 		return nil, core.ErrNotFound

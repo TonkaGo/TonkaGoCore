@@ -34,7 +34,7 @@ func apiAssetThumb(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if config == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Unbekannte Thumbnail-Konfiguration.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Unknown thumbnail configuration.", nil)
 			return
 		}
 		region, err := service.ParseThumbnailRegion(state.Config.SessionSecret, id, config.Name, r.URL.Query())
@@ -76,12 +76,12 @@ func apiAssetDownloadVariant(state *service.AppState) http.HandlerFunc {
 		query := r.URL.Query()
 		width, err := strconv.Atoi(query.Get("width"))
 		if err != nil || width < 1 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Download-Breite.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid download width.", nil)
 			return
 		}
 		height, err := strconv.Atoi(query.Get("height"))
 		if err != nil || height < 1 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Download-Höhe.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid download height.", nil)
 			return
 		}
 		mode := query.Get("mode")
@@ -96,7 +96,7 @@ func apiAssetDownloadVariant(state *service.AppState) http.HandlerFunc {
 		if raw := query.Get("quality"); raw != "" {
 			quality, err = strconv.Atoi(raw)
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Download-Qualität.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid download quality.", nil)
 				return
 			}
 		}
@@ -106,11 +106,11 @@ func apiAssetDownloadVariant(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if asset == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Asset nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Asset not found.", nil)
 			return
 		}
 		if asset.Type != core.AssetTypeImage {
-			writeAPIError(w, http.StatusConflict, "conflict", "Nur Bilder haben Varianten-Downloads; für andere Dateien das Original herunterladen.", nil)
+			writeAPIError(w, r, http.StatusConflict, "conflict", "Only images have variant downloads; download the original for other files.", nil)
 			return
 		}
 		_, mimeType, reader, err := state.Assets.DownloadVariant(r.Context(), access, id, width, height, mode, format, quality)
@@ -171,7 +171,7 @@ func apiEditAssetImage(state *service.AppState) http.HandlerFunc {
 			FlipV  bool    `json:"flip_v"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		asset, err := state.Assets.EditImage(r.Context(), access, userID, id, core.ImageEditOperation{
@@ -263,7 +263,7 @@ func apiCreateThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			RasterizeSVG      bool                              `json:"rasterize_svg"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		config, err := state.Thumbnails.Create(r.Context(), access, core.ThumbnailConfig{
@@ -327,7 +327,7 @@ func apiUpdateThumbnailConfig(state *service.AppState) http.HandlerFunc {
 			RasterizeSVG      *bool                             `json:"rasterize_svg"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		config, err := state.Thumbnails.Update(r.Context(), access, core.ThumbnailConfig{

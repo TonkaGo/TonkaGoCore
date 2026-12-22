@@ -25,7 +25,7 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 		return core.Object{}, err
 	}
 	if object.Locked {
-		return core.Object{}, fmt.Errorf("%w: Objekt ist gesperrt", core.ErrConflict)
+		return core.Object{}, fmt.Errorf("%w: Object is locked", core.ErrConflict)
 	}
 	if err := validateKey(newKey); err != nil {
 		return core.Object{}, err
@@ -59,7 +59,7 @@ func (s *ObjectService) requireSubtreeRename(ctx context.Context, access core.Us
 	for _, node := range subtree {
 		// A locked descendant would change its path with the folder.
 		if node.ID != root.ID && node.Locked {
-			return fmt.Errorf("%w: Objekt ist gesperrt: %s", core.ErrConflict, node.Path)
+			return fmt.Errorf("%w: Object is locked: %s", core.ErrConflict, node.Path)
 		}
 		if access.IsAdmin {
 			continue
@@ -91,7 +91,7 @@ func (s *ObjectService) SetLocked(ctx context.Context, access core.UserAccess, o
 // never changes parent_id, so inherited objects remain under their parent.
 func (s *ObjectService) Reorder(ctx context.Context, access core.UserAccess, parentID *int64, ids []int64) error {
 	if len(ids) == 0 {
-		return fmt.Errorf("%w: mindestens ein Objekt erforderlich", core.ErrInvalid)
+		return fmt.Errorf("%w: at least one object required", core.ErrInvalid)
 	}
 
 	var siblings []core.Object
@@ -122,7 +122,7 @@ func (s *ObjectService) Reorder(ctx context.Context, access core.UserAccess, par
 	}
 
 	if len(ids) != len(siblings) {
-		return fmt.Errorf("%w: Sortierung muss alle Geschwister enthalten", core.ErrConflict)
+		return fmt.Errorf("%w: Sort order must include all siblings", core.ErrConflict)
 	}
 	byID := make(map[int64]core.Object, len(siblings))
 	for _, sibling := range siblings {
@@ -131,15 +131,15 @@ func (s *ObjectService) Reorder(ctx context.Context, access core.UserAccess, par
 	seen := make(map[int64]struct{}, len(ids))
 	for _, id := range ids {
 		if _, duplicate := seen[id]; duplicate {
-			return fmt.Errorf("%w: doppelte Objekt-ID in Sortierung", core.ErrInvalid)
+			return fmt.Errorf("%w: duplicate object ID in sort order", core.ErrInvalid)
 		}
 		seen[id] = struct{}{}
 		sibling, found := byID[id]
 		if !found {
-			return fmt.Errorf("%w: Objekt %d gehört nicht unter diesen Elternteil", core.ErrConflict, id)
+			return fmt.Errorf("%w: Object %d does not belong under this parent", core.ErrConflict, id)
 		}
 		if sibling.Locked {
-			return fmt.Errorf("%w: Objekt %s ist gesperrt", core.ErrConflict, sibling.Key)
+			return fmt.Errorf("%w: Object %s is locked", core.ErrConflict, sibling.Key)
 		}
 	}
 	return s.objects.Reorder(ctx, parentID, ids)
@@ -163,7 +163,7 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 		return core.Object{}, err
 	}
 	if object.Locked {
-		return core.Object{}, fmt.Errorf("%w: Objekt ist gesperrt", core.ErrConflict)
+		return core.Object{}, fmt.Errorf("%w: Object is locked", core.ErrConflict)
 	}
 
 	var parent *core.Object
@@ -176,11 +176,11 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 			return core.Object{}, core.ErrNotFound
 		}
 		if parent.Type != core.ObjectTypeFolder {
-			return core.Object{}, fmt.Errorf("%w: Ziel ist für diese Aktion ungeeignet", core.ErrConflict)
+			return core.Object{}, fmt.Errorf("%w: Target is not suitable for this action", core.ErrConflict)
 		}
 		// Cycle: the target must not sit below the source.
 		if strings.HasPrefix(parent.Path+"/", object.Path+"/") {
-			return core.Object{}, fmt.Errorf("%w: Ziel liegt unterhalb der Quelle", core.ErrConflict)
+			return core.Object{}, fmt.Errorf("%w: Target is below the source", core.ErrConflict)
 		}
 	}
 	var newPath string
@@ -205,7 +205,7 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 	if existing, err := s.objects.GetByPath(ctx, newPath); err != nil {
 		return core.Object{}, err
 	} else if existing != nil && existing.ID != objectID {
-		return core.Object{}, fmt.Errorf("%w: Ziel ist bereits belegt", core.ErrConflict)
+		return core.Object{}, fmt.Errorf("%w: Destination is already occupied", core.ErrConflict)
 	}
 	if err := s.requireSubtreeRename(ctx, access, *object); err != nil {
 		return core.Object{}, err
@@ -283,7 +283,7 @@ func (s *ObjectService) deleteObject(ctx context.Context, object *core.Object, a
 	// they nor a folder holding one can be deleted.
 	for i := range subtree {
 		if subtree[i].Locked {
-			return fmt.Errorf("%w: Objekt ist gesperrt: %s", core.ErrConflict, subtree[i].Path)
+			return fmt.Errorf("%w: Object is locked: %s", core.ErrConflict, subtree[i].Path)
 		}
 	}
 	ids := make([]int64, len(subtree))
@@ -374,10 +374,10 @@ func (s *ObjectService) Copy(ctx context.Context, access core.UserAccess, userID
 			return core.Object{}, core.ErrNotFound
 		}
 		if parent.Type != core.ObjectTypeFolder {
-			return core.Object{}, fmt.Errorf("%w: Ziel ist für diese Aktion ungeeignet", core.ErrConflict)
+			return core.Object{}, fmt.Errorf("%w: Target is not suitable for this action", core.ErrConflict)
 		}
 		if parent.ID == source.ID || strings.HasPrefix(parent.Path+"/", source.Path+"/") {
-			return core.Object{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+			return core.Object{}, fmt.Errorf("%w: Target is within its own subtree", core.ErrConflict)
 		}
 	}
 	subtree, err := s.objectSubtree(ctx, *source)
@@ -473,7 +473,7 @@ func (s *ObjectService) uniqueObjectKey(ctx context.Context, parentID *int64, ke
 			return candidate, nil
 		}
 		if suffix > 100 {
-			return "", fmt.Errorf("%w: kein freier Key unter %s", core.ErrConflict, key)
+			return "", fmt.Errorf("%w: no free key under %s", core.ErrConflict, key)
 		}
 	}
 }

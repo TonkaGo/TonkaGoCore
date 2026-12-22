@@ -54,7 +54,7 @@ func (s *AuthService) SetPasswordLoginDisabled(disabled bool) {
 // ErrPasswordLoginDisabled reports a refused password step (global or
 // per-user switch); the message stays generic for the login UI.
 var ErrPasswordLoginDisabled = &ValidationError{
-	Message: "Der Passwort-Login ist deaktiviert. Bitte melden Sie sich mit Single Sign-on oder Passkey an.",
+	Message: "Password sign-in is disabled. Please sign in with single sign-on or a passkey.",
 	Fields:  map[string][]string{"password": {"disabled"}},
 }
 

@@ -19,7 +19,7 @@ import (
 func apiElementDependencies(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if state.Dependencies == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Dependencies sind nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Dependencies are not enabled.", nil)
 			return
 		}
 		_, access, ok := apiUser(state, w, r)

@@ -191,7 +191,7 @@ func (h *Host) draftAccess(access bundle.Access) error {
 		return bundle.ErrNoAccess
 	}
 	if access.IsSystem() {
-		return fmt.Errorf("%w: ein Editor-Entwurf gehört einem Benutzer", core.ErrForbidden)
+		return fmt.Errorf("%w: an editor draft belongs to a user", core.ErrForbidden)
 	}
 	return nil
 }
@@ -297,7 +297,7 @@ func (h *Host) PatchDocumentSettings(ctx context.Context, access bundle.Access, 
 	}
 	for _, value := range []*string{patch.SeoTitle, patch.SeoDescription, patch.NavName, patch.NavTitle} {
 		if value != nil && len([]rune(*value)) > maxSettingText {
-			return fmt.Errorf("%w: Text zu lang (max. %d Zeichen)", core.ErrInvalid, maxSettingText)
+			return fmt.Errorf("%w: Text too long (max. %d characters)", core.ErrInvalid, maxSettingText)
 		}
 	}
 	system := h.system(access, "PatchDocumentSettings", id)

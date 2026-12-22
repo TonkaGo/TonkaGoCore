@@ -22,7 +22,7 @@ func deleteWithDependencies(state *service.AppState, w http.ResponseWriter, r *h
 		// them (the services re-check inside the action regardless).
 		elementType, parseErr := core.ParseElementType(kind)
 		if parseErr != nil || !access.Allows(elementType, path, core.RightDelete) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		err = state.Dependencies.WithTargetLock(r.Context(), kind, id, func() error {
@@ -57,14 +57,14 @@ func deleteWithDependencies(state *service.AppState, w http.ResponseWriter, r *h
 		edges = filtered
 	}
 	if blocked {
-		message := "Das Element wird von anderen Elementen verwendet — force=true zum Erzwingen."
+		message := "The element is used by other elements. Use force=true to delete it anyway."
 		if len(edges) == 1 && (edges[0].TargetKind != kind || edges[0].TargetID != id) {
-			message = "Ein Element im zu löschenden Teilbaum wird von anderen Elementen verwendet — force=true zum Erzwingen."
+			message = "An element in the subtree is used by other elements. Use force=true to delete it anyway."
 		}
 		writeJSON(w, http.StatusConflict, map[string]any{
 			"error": map[string]any{
 				"code":    "dependencies",
-				"message": message,
+				"message": localize(r, message),
 			},
 			"required_by": edges,
 		})

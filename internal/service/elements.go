@@ -247,13 +247,13 @@ func (s *ElementExtrasService) validatePredefined(definition core.NewPredefinedP
 	name := strings.TrimSpace(definition.Name)
 	key := sanitizePropertyKey(definition.Key)
 	if name == "" {
-		return core.PredefinedProperty{}, &ValidationError{Message: "Name fehlt.", Fields: map[string][]string{"name": {"required"}}}
+		return core.PredefinedProperty{}, &ValidationError{Message: "Name is missing.", Fields: map[string][]string{"name": {"required"}}}
 	}
 	if key == "" {
-		return core.PredefinedProperty{}, &ValidationError{Message: "Ungültiger Property-Key: nur Buchstaben, Zahlen und Unterstriche sind erlaubt (wird automatisch bereinigt).", Fields: map[string][]string{"key": {definition.Key}}}
+		return core.PredefinedProperty{}, &ValidationError{Message: "Invalid property key: only letters, numbers and underscores are allowed (cleaned up automatically).", Fields: map[string][]string{"key": {definition.Key}}}
 	}
 	if !core.ValidPropertyType(definition.Type) {
-		return core.PredefinedProperty{}, &ValidationError{Message: "Unbekannter Property-Typ.", Fields: map[string][]string{"type": {definition.Type}}}
+		return core.PredefinedProperty{}, &ValidationError{Message: "Unknown property type.", Fields: map[string][]string{"type": {definition.Type}}}
 	}
 	if err := core.ValidatePropertyData(definition.Type, definition.Data); err != nil {
 		return core.PredefinedProperty{}, &ValidationError{Message: stripSentinelPrefix(err), Fields: map[string][]string{"data": {definition.Data}}}
@@ -261,7 +261,7 @@ func (s *ElementExtrasService) validatePredefined(definition core.NewPredefinedP
 	kinds := make([]string, 0, len(definition.ElementTypes))
 	for _, kind := range definition.ElementTypes {
 		if !core.ValidElementKind(kind) {
-			return core.PredefinedProperty{}, &ValidationError{Message: "Unbekannter Elementtyp.", Fields: map[string][]string{"element_types": {kind}}}
+			return core.PredefinedProperty{}, &ValidationError{Message: "Unknown element type.", Fields: map[string][]string{"element_types": {kind}}}
 		}
 		kinds = append(kinds, kind)
 	}
@@ -327,13 +327,13 @@ func (s *ElementExtrasService) SetProperty(ctx context.Context, access core.User
 		return err
 	}
 	if strings.TrimSpace(property.Key) == "" {
-		return &ValidationError{Message: "Property-Key fehlt.", Fields: map[string][]string{"key": {"required"}}}
+		return &ValidationError{Message: "Property key is missing.", Fields: map[string][]string{"key": {"required"}}}
 	}
 	if !validPropertyKey(property.Key) {
-		return &ValidationError{Message: "Property-Key muss code-sauber sein (Kleinbuchstaben, Zahlen, Unterstriche; keine Abstände oder Umlaute).", Fields: map[string][]string{"key": {property.Key}}}
+		return &ValidationError{Message: "Property key must be code-safe (lower case letters, digits, underscores; no spaces or umlauts).", Fields: map[string][]string{"key": {property.Key}}}
 	}
 	if !core.ValidPropertyType(property.Type) {
-		return &ValidationError{Message: "Unbekannter Property-Typ.", Fields: map[string][]string{"type": {property.Type}}}
+		return &ValidationError{Message: "Unknown property type.", Fields: map[string][]string{"type": {property.Type}}}
 	}
 	if err := core.ValidatePropertyData(property.Type, property.Data); err != nil {
 		return &ValidationError{Message: stripSentinelPrefix(err), Fields: map[string][]string{"data": {property.Data}}}
@@ -371,7 +371,7 @@ func (s *ElementExtrasService) CreateTag(ctx context.Context, access core.UserAc
 	}
 	name := strings.TrimSpace(tag.Name)
 	if name == "" {
-		return core.Tag{}, &ValidationError{Message: "Tag-Name fehlt.", Fields: map[string][]string{"name": {"required"}}}
+		return core.Tag{}, &ValidationError{Message: "Tag name missing.", Fields: map[string][]string{"name": {"required"}}}
 	}
 	tag.Name = name
 	if tag.ParentID != nil {
@@ -380,7 +380,7 @@ func (s *ElementExtrasService) CreateTag(ctx context.Context, access core.UserAc
 			return core.Tag{}, err
 		}
 		if parent == nil {
-			return core.Tag{}, fmt.Errorf("%w: übergeordneter Tag nicht gefunden", core.ErrNotFound)
+			return core.Tag{}, fmt.Errorf("%w: parent tag not found", core.ErrNotFound)
 		}
 	}
 	created, err := s.store.InsertTag(ctx, tag)
@@ -397,24 +397,24 @@ func (s *ElementExtrasService) UpdateTag(ctx context.Context, access core.UserAc
 	}
 	name := strings.TrimSpace(tag.Name)
 	if name == "" {
-		return core.Tag{}, &ValidationError{Message: "Tag-Name fehlt.", Fields: map[string][]string{"name": {"required"}}}
+		return core.Tag{}, &ValidationError{Message: "Tag name missing.", Fields: map[string][]string{"name": {"required"}}}
 	}
 	if tag.ParentID != nil {
 		if *tag.ParentID == id {
-			return core.Tag{}, fmt.Errorf("%w: ein Tag kann nicht unter sich selbst hängen", core.ErrConflict)
+			return core.Tag{}, fmt.Errorf("%w: a tag cannot be placed under itself", core.ErrConflict)
 		}
 		parent, err := s.store.GetTag(ctx, *tag.ParentID)
 		if err != nil {
 			return core.Tag{}, err
 		}
 		if parent == nil {
-			return core.Tag{}, fmt.Errorf("%w: übergeordneter Tag nicht gefunden", core.ErrNotFound)
+			return core.Tag{}, fmt.Errorf("%w: parent tag not found", core.ErrNotFound)
 		}
 		// Cycle: walk up from the new parent; the tag must not appear.
 		ancestor := parent
 		for range 32 {
 			if ancestor.ID == id {
-				return core.Tag{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+				return core.Tag{}, fmt.Errorf("%w: Target is within its own subtree", core.ErrConflict)
 			}
 			if ancestor.ParentID == nil {
 				break
@@ -462,7 +462,7 @@ func (s *ElementExtrasService) AssignTag(ctx context.Context, access core.UserAc
 		return err
 	}
 	if tag == nil {
-		return fmt.Errorf("%w: Tag nicht gefunden", core.ErrNotFound)
+		return fmt.Errorf("%w: Tag not found", core.ErrNotFound)
 	}
 	if err := s.store.AssignTag(ctx, kind, id, tagID); err != nil {
 		return fmt.Errorf("assign tag: %w", err)
@@ -565,10 +565,10 @@ func (s *ElementExtrasService) AddNote(ctx context.Context, access core.UserAcce
 	switch noteType {
 	case "content", "seo", "warning", "notice", "event", "note", "source":
 	default:
-		return core.ElementNote{}, &ValidationError{Message: "Notiz-Typ muss content, seo, warning, notice oder event sein.", Fields: map[string][]string{"type": {noteType}}}
+		return core.ElementNote{}, &ValidationError{Message: "Note type must be content, seo, warning, notice or event.", Fields: map[string][]string{"type": {noteType}}}
 	}
 	if strings.TrimSpace(note.Title) == "" && strings.TrimSpace(note.Description) == "" {
-		return core.ElementNote{}, &ValidationError{Message: "Titel oder Beschreibung fehlt.", Fields: map[string][]string{"title": {"required"}}}
+		return core.ElementNote{}, &ValidationError{Message: "Title or description missing.", Fields: map[string][]string{"title": {"required"}}}
 	}
 	note.Type = noteType
 	created, err := s.store.InsertNote(ctx, kind, id, note, &userID)

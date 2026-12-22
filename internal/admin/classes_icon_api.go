@@ -17,7 +17,7 @@ func apiSetClassIcon(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Classes == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -28,7 +28,7 @@ func apiSetClassIcon(state *service.AppState) http.HandlerFunc {
 			Icon *string `json:"icon"`
 		}
 		if err := decodeJSON(r, &request); err != nil || request.Icon == nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		class, err := state.Classes.SetIcon(r.Context(), access, id, *request.Icon)

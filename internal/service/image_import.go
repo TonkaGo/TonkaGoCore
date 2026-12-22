@@ -36,11 +36,11 @@ func (s *AssetService) ImportImage(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, core.ErrForbidden
 	}
 	if len(image.Data) == 0 || len(image.Data) > MaxReplaceImageBytes {
-		return core.Asset{}, fmt.Errorf("%w: Bild fehlt oder ist zu groß", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: Image is missing or too large", core.ErrInvalid)
 	}
 	width, height, err := imaging.DecodeDimensions(image.Data)
 	if err != nil || width < 1 || height < 1 || width > maxEditImageSide || height > maxEditImageSide {
-		return core.Asset{}, fmt.Errorf("%w: ungültige Bildgröße", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: invalid image size", core.ErrInvalid)
 	}
 	orientation := imageOrientation(ctx, image.Data)
 	if orientation >= 5 {
@@ -68,7 +68,7 @@ func (s *AssetService) ImportImage(ctx context.Context, access core.UserAccess, 
 	}
 	out, err := imaging.ProcessContext(ctx, image.Data, op)
 	if err != nil {
-		return core.Asset{}, fmt.Errorf("%w: Bild konnte nicht gelesen werden", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: The image could not be read", core.ErrInvalid)
 	}
 	metadata, err := json.Marshal(importMetadata(image.Language, image.Alt, image.Title, image.Copyright, image.SourceURL))
 	if err != nil {

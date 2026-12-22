@@ -280,7 +280,7 @@ func (r *Assets) Reorder(ctx context.Context, parentID *int64, ids []int64) erro
 			return mapError(err)
 		}
 		if affected == 0 {
-			return fmt.Errorf("%w: Asset %d gehört nicht unter diesen Elternteil", core.ErrConflict, id)
+			return fmt.Errorf("%w: Asset %d does not belong under this parent", core.ErrConflict, id)
 		}
 	}
 	return tx.Commit(ctx)

@@ -252,7 +252,7 @@ func (p PasswordPolicy) Validate(password, username, email string) error {
 	}
 	if len(password) < minLength {
 		return &PasswordPolicyError{
-			Message: fmt.Sprintf("Das Passwort muss mindestens %d Zeichen haben.", minLength),
+			Message: fmt.Sprintf("The password must have at least %d characters.", minLength),
 			Code:    "too_short",
 		}
 	}
@@ -263,48 +263,48 @@ func (p PasswordPolicy) Validate(password, username, email string) error {
 		// as a whole token (not buried inside a longer word).
 		if len(identifier) >= 4 && containsToken(lowered, identifier) {
 			return &PasswordPolicyError{
-				Message: "Das Passwort darf Benutzername oder E-Mail nicht enthalten.",
+				Message: "The password must not contain the username or email.",
 				Code:    "resembles_account",
 			}
 		}
 		local, _, _ := strings.Cut(identifier, "@")
 		if len(local) >= 4 && containsToken(lowered, local) {
 			return &PasswordPolicyError{
-				Message: "Das Passwort darf Benutzername oder E-Mail nicht enthalten.",
+				Message: "The password must not contain the username or email.",
 				Code:    "resembles_account",
 			}
 		}
 	}
 	if hasObviousPattern(password) {
 		return &PasswordPolicyError{
-			Message: "Das Passwort enthält eine zu offensichtliche Reihenfolge oder Wiederholung (z. B. 123456 oder abcabc).",
+			Message: "The password contains an overly obvious sequence or repetition (e.g. 123456 or abcabc).",
 			Code:    "too_patterned",
 		}
 	}
 	if isCommonPassword(lowered) {
 		return &PasswordPolicyError{
-			Message: "Dieses Passwort ist zu verbreitet. Bitte ein weniger übliches wählen.",
+			Message: "This password is too common. Please choose a less usual one.",
 			Code:    "too_common",
 		}
 	}
 	requireSymbol := p.RequireSymbol || p.MinLength == 0 && DefaultPasswordPolicy.RequireSymbol
 	if requireSymbol && !hasSymbol(password) {
 		return &PasswordPolicyError{
-			Message: "Das Passwort muss mindestens ein Sonderzeichen enthalten (z. B. !, -, _ oder ?).",
+			Message: "The password must contain at least one special character (e.g. !, -, _ or ?).",
 			Code:    "missing_symbol",
 		}
 	}
 	if p.RequireMixedClasses || p.MinLength == 0 && DefaultPasswordPolicy.RequireMixedClasses {
 		if characterClasses(password) < 3 {
 			return &PasswordPolicyError{
-				Message: "Das Passwort muss mindestens drei Arten von Zeichen mischen (Klein-/Großbuchstaben, Ziffern, Sonderzeichen).",
+				Message: "The password must mix at least three kinds of characters (lowercase/uppercase letters, digits, special characters).",
 				Code:    "too_weak",
 			}
 		}
 	}
 	if AssessPasswordStrength(password, username, email).Score < MinAcceptableStrength {
 		return &PasswordPolicyError{
-			Message: "Das Passwort ist zu schwach. Bitte länger und gemischter wählen.",
+			Message: "The password is too weak. Please choose a longer and more varied one.",
 			Code:    "too_weak",
 		}
 	}

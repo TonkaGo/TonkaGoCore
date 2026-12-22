@@ -153,7 +153,7 @@ func apiListDocuments(state *service.AppState) http.HandlerFunc {
 		if raw := r.URL.Query().Get("parent_id"); raw != "" {
 			parentID, parseErr := parseIDString(raw)
 			if parseErr != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige parent_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid parent_id.", nil)
 				return
 			}
 			nodes, err = state.Documents.ListChildren(r.Context(), access, parentID)
@@ -264,7 +264,7 @@ func apiCreateDocument(state *service.AppState) http.HandlerFunc {
 			NavName    string `json:"nav_name"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		// Pages always hang below an existing document (the site root
@@ -272,7 +272,7 @@ func apiCreateDocument(state *service.AppState) http.HandlerFunc {
 		// root that no site covers. Site roots are designated from
 		// existing pages (sites API), never created parent-less.
 		if request.ParentID == nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "parent_id ist erforderlich: Dokumente werden immer unter einem übergeordneten Dokument angelegt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "parent_id is required: documents are always created under a parent document.", nil)
 			return
 		}
 		document, err := state.Documents.Create(r.Context(), access, userID, core.NewDocument{
@@ -311,7 +311,7 @@ func guardDocumentWrite(state *service.AppState, w http.ResponseWriter, r *http.
 			return nil, false
 		}
 		if doc == nil {
-			writeAPIError(w, 404, "not_found", "Nicht gefunden.", nil)
+			writeAPIError(w, r, 404, "not_found", "Not found.", nil)
 			return nil, false
 		}
 	}
@@ -351,7 +351,7 @@ func guardDocumentWrite(state *service.AppState, w http.ResponseWriter, r *http.
 		current, err = sqlc.New(tx).GetLatestVersionNumber(ctx, documentBase(id))
 		if err == nil && current != *base {
 			release()
-			writeAPIError(w, 409, "document_version_conflict", "Eine neuere Version liegt vor. Kopiere deine Änderungen vor dem Neuladen und vergleiche sie mit der aktuellen Version.", nil)
+			writeAPIError(w, r, 409, "document_version_conflict", "A newer version exists. Copy your changes before reloading and compare them with the current version.", nil)
 			return nil, false
 		}
 	}
@@ -384,7 +384,7 @@ func apiGetDocument(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if document == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
 		// ?editables=working: the saved draft the editor continues from;
@@ -471,7 +471,7 @@ func apiReloadExtensions(state *service.AppState, themes *render.ThemeResolver) 
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Erweiterungen neu zu laden.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to reload extensions.", nil)
 			return
 		}
 		if err := state.Bricks.Reload(state.Config.BricksDir); err != nil {
@@ -547,7 +547,7 @@ func apiSaveDocument(state *service.AppState) http.HandlerFunc {
 			} `json:"editables"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		editables := make([]core.DocumentEditable, 0, len(request.Editables))
@@ -595,7 +595,7 @@ func apiPutDocumentDraft(state *service.AppState) http.HandlerFunc {
 			} `json:"editables"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		editables := make([]core.DocumentEditable, 0, len(request.Editables))
@@ -681,7 +681,7 @@ func apiDeleteDocumentDraft(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !existed {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Kein Entwurf vorhanden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "No draft available.", nil)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -749,7 +749,7 @@ func apiConvertDocument(state *service.AppState) http.HandlerFunc {
 			Type string `json:"type"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		document, err := state.Documents.Convert(r.Context(), access, userID, id, request.Type)
@@ -802,7 +802,7 @@ func apiCreateDocumentTranslation(state *service.AppState) http.HandlerFunc {
 			Inherit  bool   `json:"inherit"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		created, err := state.Documents.CreateTranslation(r.Context(), access, userID, id, request.Language, request.Inherit)
@@ -828,7 +828,7 @@ func apiLinkDocumentTranslation(state *service.AppState) http.HandlerFunc {
 		}
 		targetID, err := strconv.ParseInt(chi.URLParam(r, "targetId"), 10, 64)
 		if err != nil || targetID < 1 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "targetId muss eine positive Zahl sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "targetId must be a positive number.", nil)
 			return
 		}
 		if r.Method == http.MethodPost {
@@ -885,7 +885,7 @@ func apiDocumentVersions(state *service.AppState) http.HandlerFunc {
 func apiVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
 	number, ok := apiVersionNumberValue(r)
 	if !ok {
-		writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+		writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 		return 0, false
 	}
 	return number, true
@@ -970,11 +970,11 @@ func apiRestoreDocumentVersion(state *service.AppState) http.HandlerFunc {
 			Version     int    `json:"version"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if request.Version < 1 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "version muss eine positive Zahl sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "version must be a positive number.", nil)
 			return
 		}
 		release, ok := guardDocumentWrite(state, w, r, access, id, request.BaseVersion)
@@ -1026,7 +1026,7 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 			EmailBcc              string `json:"email_bcc"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		release, ok := guardDocumentWrite(state, w, r, access, id, request.BaseVersion)
@@ -1041,7 +1041,7 @@ func apiUpdateDocumentSettings(state *service.AppState) http.HandlerFunc {
 				return
 			}
 			if lock.Locked && !lock.Mine {
-				writeAPIError(w, 409, "conflict", "Element wird gerade von einem anderen Benutzer bearbeitet.", nil)
+				writeAPIError(w, r, 409, "conflict", "The element is currently being edited by another user.", nil)
 				return
 			}
 		}
@@ -1121,7 +1121,7 @@ func apiPublishDocument(state *service.AppState) http.HandlerFunc {
 			} `json:"editables"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		editables := make([]core.DocumentEditable, 0, len(request.Editables))
@@ -1163,7 +1163,7 @@ func apiRenameDocument(state *service.AppState) http.HandlerFunc {
 			Key string `json:"key"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		before, err := state.Documents.Get(r.Context(), access, id)
@@ -1201,7 +1201,7 @@ func apiLockDocument(state *service.AppState) http.HandlerFunc {
 			Subtree bool `json:"subtree,omitempty"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if request.Subtree {

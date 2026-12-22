@@ -26,14 +26,14 @@ type RolePermission struct {
 // rolePermissionCatalog lists every known global permission; unknown
 // keys are rejected on save so the role table never stores noise.
 var rolePermissionCatalog = []RolePermission{
-	{Key: PermissionUsersManage, Label: "Benutzerverwaltung"},
-	{Key: PermissionClassesManage, Label: "Klassen verwalten"},
-	{Key: PermissionLanguagesManage, Label: "Sprachen verwalten"},
-	{Key: PermissionAssetsUpload, Label: "Assets hochladen"},
-	{Key: PermissionSettingsManage, Label: "Systemeinstellungen verwalten"},
-	{Key: PermissionObjectsAdminMode, Label: "Gesperrte Objektfelder im Admin-Modus ändern"},
-	{Key: PermissionThemeFiles, Label: "Theme-Dateien bearbeiten (Templates, Layout, Theme-CSS/JS, Bricks)"},
-	{Key: PermissionEventsView, Label: "Ereignis-Log ansehen", Description: "Event-Bus-Log im Studio (ohne Sicherheitsereignisse; die sehen nur Admins)."},
+	{Key: PermissionUsersManage, Label: "Manage users"},
+	{Key: PermissionClassesManage, Label: "Manage classes"},
+	{Key: PermissionLanguagesManage, Label: "Manage languages"},
+	{Key: PermissionAssetsUpload, Label: "Upload assets"},
+	{Key: PermissionSettingsManage, Label: "Manage system settings"},
+	{Key: PermissionObjectsAdminMode, Label: "Change locked object fields in admin mode"},
+	{Key: PermissionThemeFiles, Label: "Edit theme files (templates, layout, theme CSS/JS, bricks)"},
+	{Key: PermissionEventsView, Label: "View event log", Description: "Event bus log in Studio (without security events, which only admins see)."},
 }
 
 // PermissionEventsView grants the event bus log in the studio (security
@@ -86,11 +86,11 @@ func NormalizeRoleWorkspaces(inputs []RoleWorkspaceInput) ([]core.WorkspaceGrant
 	for _, input := range inputs {
 		elementType, err := core.ParseElementType(strings.TrimSpace(input.ElementType))
 		if err != nil {
-			return nil, fmt.Errorf("%w: unbekannter Elementtyp %q", core.ErrInvalid, input.ElementType)
+			return nil, fmt.Errorf("%w: unknown element type %q", core.ErrInvalid, input.ElementType)
 		}
 		path := strings.TrimSpace(input.PathPrefix)
 		if path == "" || !strings.HasPrefix(path, "/") || strings.ContainsAny(path, " \t\r\n") {
-			return nil, fmt.Errorf("%w: Arbeitsbereich-Pfad %q muss mit / beginnen", core.ErrInvalid, input.PathPrefix)
+			return nil, fmt.Errorf("%w: Workspace path %q must start with /", core.ErrInvalid, input.PathPrefix)
 		}
 		// Trailing slashes would create two spellings of one prefix.
 		for len(path) > 1 && strings.HasSuffix(path, "/") {
@@ -98,7 +98,7 @@ func NormalizeRoleWorkspaces(inputs []RoleWorkspaceInput) ([]core.WorkspaceGrant
 		}
 		key := string(elementType) + "\x00" + path
 		if seen[key] {
-			return nil, fmt.Errorf("%w: doppelter Arbeitsbereich %s %s", core.ErrConflict, input.ElementType, path)
+			return nil, fmt.Errorf("%w: duplicate workspace %s %s", core.ErrConflict, input.ElementType, path)
 		}
 		seen[key] = true
 		grants = append(grants, core.WorkspaceGrant{
@@ -138,7 +138,7 @@ func NormalizeRolePermissions(keys []string, extra ...string) ([]string, error) 
 			continue
 		}
 		if !known[trimmed] {
-			return nil, fmt.Errorf("%w: unbekanntes Recht %q", core.ErrInvalid, key)
+			return nil, fmt.Errorf("%w: unknown permission %q", core.ErrInvalid, key)
 		}
 		result = append(result, trimmed)
 	}
@@ -149,7 +149,7 @@ func NormalizeRolePermissions(keys []string, extra ...string) ([]string, error) 
 func ValidateRoleName(name string) error {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" || len(trimmed) > 100 {
-		return fmt.Errorf("%w: Rollenname fehlt oder zu lang", core.ErrInvalid)
+		return fmt.Errorf("%w: Role name missing or too long", core.ErrInvalid)
 	}
 	return nil
 }

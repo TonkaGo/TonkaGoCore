@@ -27,7 +27,7 @@ func apiSendEmail(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Mails == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Mailversand nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Mail delivery is not enabled.", nil)
 			return
 		}
 		id, ok := apiID(w, r)
@@ -42,7 +42,7 @@ func apiSendEmail(state *service.AppState) http.HandlerFunc {
 			Recipients *service.ConfirmedRecipients `json:"recipients"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		entry, err := state.Mails.SendDocument(r.Context(), access, userID, id, request.TestTo, request.Recipients)
@@ -50,8 +50,8 @@ func apiSendEmail(state *service.AppState) http.HandlerFunc {
 			var unknown *mail.DeliveryUnknown
 			if errors.As(err, &unknown) {
 				slog.ErrorContext(r.Context(), "email delivery outcome unknown", "error", err)
-				writeAPIError(w, http.StatusBadGateway, "delivery_unknown",
-					"Der Versandstatus ist unklar. Die E-Mail wurde möglicherweise zugestellt; ein erneuter Versuch kann ein Duplikat erzeugen.", nil)
+				writeAPIError(w, r, http.StatusBadGateway, "delivery_unknown",
+					"The delivery status is unclear. The email may have been delivered; trying again can create a duplicate.", nil)
 				return
 			}
 			respondError(w, r, err)
@@ -73,7 +73,7 @@ func apiListEmailLog(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Mails == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Mailversand nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Mail delivery is not enabled.", nil)
 			return
 		}
 		query := r.URL.Query()
@@ -102,7 +102,7 @@ func emailLogEntry(state *service.AppState, w http.ResponseWriter, r *http.Reque
 		return nil
 	}
 	if state.Mails == nil {
-		writeAPIError(w, http.StatusNotImplemented, "unavailable", "Mailversand nicht aktiv.", nil)
+		writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Mail delivery is not enabled.", nil)
 		return nil
 	}
 	id, ok := apiID(w, r)

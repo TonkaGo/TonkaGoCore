@@ -17,7 +17,7 @@ func (s *DocumentService) validateBrickAssetField(ctx context.Context, access co
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(&value); err != nil {
-		return fmt.Errorf("%w: ungültiges Assetfeld %s", core.ErrInvalid, field.Name)
+		return fmt.Errorf("%w: invalid asset field %s", core.ErrInvalid, field.Name)
 	}
 	var values []any
 	if field.Type == "assetlist" {
@@ -31,10 +31,10 @@ func (s *DocumentService) validateBrickAssetField(ctx context.Context, access co
 				}
 			}
 		default:
-			return fmt.Errorf("%w: ungültige Assetliste %s", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: invalid asset list %s", core.ErrInvalid, field.Name)
 		}
 		if field.MaxItems > 0 && len(values) > field.MaxItems {
-			return fmt.Errorf("%w: Assetliste %s überschreitet das Maximum von %d Einträgen", core.ErrInvalid, field.Name, field.MaxItems)
+			return fmt.Errorf("%w: Asset list %s exceeds the maximum of %d entries", core.ErrInvalid, field.Name, field.MaxItems)
 		}
 	} else {
 		if object, ok := value.(map[string]any); ok {
@@ -53,11 +53,11 @@ func (s *DocumentService) validateBrickAssetField(ctx context.Context, access co
 		case json.Number:
 			rawID = string(typed)
 		default:
-			return fmt.Errorf("%w: ungültiges Asset in %s", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: invalid asset in %s", core.ErrInvalid, field.Name)
 		}
 		id, err := strconv.ParseInt(rawID, 10, 64)
 		if err != nil || id < 1 {
-			return fmt.Errorf("%w: ungültiges Asset in %s", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: invalid asset in %s", core.ErrInvalid, field.Name)
 		}
 		if s.brickAssets == nil {
 			return fmt.Errorf("brick asset lookup unavailable")
@@ -73,7 +73,7 @@ func (s *DocumentService) validateBrickAssetField(ctx context.Context, access co
 			continue
 		}
 		if asset.Type == core.AssetTypeFolder || (len(field.AllowedAssetTypes) > 0 && !slices.Contains(field.AllowedAssetTypes, asset.Type)) {
-			return fmt.Errorf("%w: Asset %d in %s ist nicht erlaubt", core.ErrInvalid, id, field.Name)
+			return fmt.Errorf("%w: Asset %d is not allowed in %s", core.ErrInvalid, id, field.Name)
 		}
 	}
 	return nil

@@ -76,7 +76,7 @@ func apiCreateUser(state *service.AppState) http.HandlerFunc {
 			IsAdmin     bool   `json:"is_admin"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		user, err := state.Users.Create(r.Context(), access, request.Username, request.Email, request.DisplayName, request.Password, request.Language, request.IsAdmin)
@@ -108,7 +108,7 @@ func apiUpdateUser(state *service.AppState) http.HandlerFunc {
 			Active      bool   `json:"active"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		before, _ := state.Auth.FindUser(r.Context(), id)
@@ -141,7 +141,7 @@ func apiResetUserPassword(state *service.AppState) http.HandlerFunc {
 			Password string `json:"password"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if err := state.Users.ResetPassword(r.Context(), access, id, request.Password); err != nil {
@@ -188,7 +188,7 @@ func apiResetUserTwoFA(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins setzen die Zwei-Faktor-Anmeldung zurück.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Only admins can reset two-factor authentication.", nil)
 			return
 		}
 		if !requireRecentAuth(state, w, r) {

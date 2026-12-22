@@ -29,7 +29,7 @@ func apiExportSchemaBundle(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionClassesManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Klassen zu exportieren.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to export classes.", nil)
 			return
 		}
 		var request struct {
@@ -39,7 +39,7 @@ func apiExportSchemaBundle(state *service.AppState) http.HandlerFunc {
 			QuantityValues   bool     `json:"quantityvalues"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 
@@ -165,7 +165,7 @@ func apiImportSchemaBundle(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionClassesManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Klassen zu importieren.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to import classes.", nil)
 			return
 		}
 		var request struct {
@@ -177,11 +177,11 @@ func apiImportSchemaBundle(state *service.AppState) http.HandlerFunc {
 			QuantityValues   []quantityBundleEntry   `json:"quantityvalues"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if request.Kind != "" && request.Kind != "tonkago.schema-bundle" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "kind muss tonkago.schema-bundle sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "kind must be tonkago.schema-bundle.", nil)
 			return
 		}
 
@@ -312,7 +312,7 @@ func apiImportSchemaBundle(state *service.AppState) http.HandlerFunc {
 		}
 
 		if firstError != nil {
-			writeJSON(w, http.StatusMultiStatus, map[string]any{"imported": counts, "error": firstError.Error()})
+			writeJSON(w, http.StatusMultiStatus, map[string]any{"imported": counts, "error": localize(r, firstError.Error())})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"imported": counts})

@@ -149,7 +149,7 @@ func ParseTranslationCSV(data []byte) ([]core.Translation, error) {
 		return nil, fmt.Errorf("csv parse: %w", err)
 	}
 	if len(records) < 1 {
-		return nil, fmt.Errorf("csv: leer")
+		return nil, fmt.Errorf("csv: empty")
 	}
 	header := records[0]
 	keyIndex := 0
@@ -169,7 +169,7 @@ func ParseTranslationCSV(data []byte) ([]core.Translation, error) {
 		if keyIndex == 1 {
 			domain = strings.TrimSpace(record[0])
 			if domain == "" {
-				return nil, fmt.Errorf("csv: Übersetzungsbereich fehlt")
+				return nil, fmt.Errorf("csv: translation section is missing")
 			}
 		}
 		for index, language := range languages {
@@ -346,7 +346,7 @@ func ParseTranslationCSVLax(data []byte) ([]core.Translation, int, error) {
 		records = append(records, record)
 	}
 	if len(records) == 0 {
-		return nil, 0, fmt.Errorf("csv: leer")
+		return nil, 0, fmt.Errorf("csv: empty")
 	}
 	header := records[0]
 	keyIndex := 0

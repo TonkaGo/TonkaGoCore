@@ -35,7 +35,7 @@ func (s *AssetService) ImageForEdit(ctx context.Context, access core.UserAccess,
 		return nil, 0, 0, core.ErrNotFound
 	}
 	if asset.Type != core.AssetTypeImage || asset.MimeType == "image/svg+xml" {
-		return nil, 0, 0, fmt.Errorf("%w: nur Rasterbilder können bearbeitet werden", core.ErrConflict)
+		return nil, 0, 0, fmt.Errorf("%w: only raster images can be edited", core.ErrConflict)
 	}
 	reader, err := s.binary.Open(ctx, asset.StorageKey)
 	if err != nil {
@@ -95,20 +95,20 @@ func (s *AssetService) ReplaceImage(ctx context.Context, access core.UserAccess,
 		return core.Asset{}, core.ErrNotFound
 	}
 	if asset.Type != core.AssetTypeImage || asset.MimeType == "image/svg+xml" {
-		return core.Asset{}, fmt.Errorf("%w: nur Rasterbilder können ersetzt werden", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: only raster images can be replaced", core.ErrConflict)
 	}
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return core.Asset{}, err
 	}
 	if asset.Locked {
-		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
 	if len(data) == 0 || len(data) > MaxReplaceImageBytes {
-		return core.Asset{}, fmt.Errorf("%w: Bild fehlt oder ist zu groß", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: Image is missing or too large", core.ErrInvalid)
 	}
 	width, height, err := imaging.DecodeDimensions(data)
 	if err != nil || width < 1 || height < 1 || width > maxEditImageSide || height > maxEditImageSide {
-		return core.Asset{}, fmt.Errorf("%w: ungültige Bildgröße", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: invalid image size", core.ErrInvalid)
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionSave, id, asset.Path, userID); err != nil {
 		return core.Asset{}, err
@@ -116,7 +116,7 @@ func (s *AssetService) ReplaceImage(ctx context.Context, access core.UserAccess,
 	format, extension := editOutputFormat(asset.MimeType)
 	out, err := imaging.ProcessContext(ctx, data, imaging.Operation{Format: format, Quality: 92})
 	if err != nil {
-		return core.Asset{}, fmt.Errorf("%w: Bild konnte nicht gelesen werden", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: The image could not be read", core.ErrInvalid)
 	}
 	width32, height32 := int32(width), int32(height)
 

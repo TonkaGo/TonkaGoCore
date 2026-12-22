@@ -6,6 +6,7 @@ package admin
 // definitions (Verwaltung).
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -19,7 +20,7 @@ import (
 func resolveElementKind(w http.ResponseWriter, r *http.Request) (string, bool) {
 	kind := chi.URLParam(r, "kind")
 	if !core.ValidElementKind(kind) {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "kind muss document, asset oder object sein.", nil)
+		writeAPIError(w, r, http.StatusBadRequest, "bad_request", "kind must be document, asset or object.", nil)
 		return "", false
 	}
 	return kind, true
@@ -29,7 +30,7 @@ func resolveElementKind(w http.ResponseWriter, r *http.Request) (string, bool) {
 func resolveElementIDNamed(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, name), 10, 64)
 	if err != nil || id < 1 {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", name+" muss eine positive Zahl sein.", nil)
+		writeAPIError(w, r, http.StatusBadRequest, "bad_request", fmt.Sprintf("%s must be a positive number.", name), nil)
 		return 0, false
 	}
 	return id, true
@@ -59,7 +60,7 @@ func resolveElementPath(state *service.AppState, w http.ResponseWriter, r *http.
 		}
 	}
 	if !found {
-		writeAPIError(w, http.StatusNotFound, "not_found", "Element nicht gefunden.", nil)
+		writeAPIError(w, r, http.StatusNotFound, "not_found", "Element not found.", nil)
 		return "", false
 	}
 	return path, true
@@ -125,7 +126,7 @@ func apiSetElementProperty(state *service.AppState) http.HandlerFunc {
 		}
 		var property core.ElementProperty
 		if err := decodeJSON(r, &property); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid request.", nil)
 			return
 		}
 		if err := state.ElementExtras.SetProperty(r.Context(), access, kind, id, path, property); err != nil {
@@ -157,7 +158,7 @@ func apiDeleteElementProperty(state *service.AppState) http.HandlerFunc {
 		}
 		key := chi.URLParam(r, "key")
 		if key == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "key fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "key is missing.", nil)
 			return
 		}
 		if err := state.ElementExtras.DeleteProperty(r.Context(), access, kind, id, path, key); err != nil {
@@ -223,7 +224,7 @@ func apiSavePredefinedProperty(state *service.AppState) http.HandlerFunc {
 		}
 		var definition core.NewPredefinedProperty
 		if err := decodeJSON(r, &definition); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid request.", nil)
 			return
 		}
 		idParam := chi.URLParam(r, "id")
@@ -293,7 +294,7 @@ func apiSaveTag(state *service.AppState) http.HandlerFunc {
 		}
 		var tag core.NewTag
 		if err := decodeJSON(r, &tag); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid request.", nil)
 			return
 		}
 		idParam := chi.URLParam(r, "id")
@@ -399,7 +400,7 @@ func apiAssignTagsToChildren(state *service.AppState) http.HandlerFunc {
 			TagIDs []int64 `json:"tag_ids"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		count, err := state.ElementExtras.AssignTagsToChildren(r.Context(), access, kind, id, path, request.TagIDs)
@@ -496,7 +497,7 @@ func apiAddElementNote(state *service.AppState) http.HandlerFunc {
 		}
 		var note core.NewElementNote
 		if err := decodeJSON(r, &note); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid request.", nil)
 			return
 		}
 		created, err := state.ElementExtras.AddNote(r.Context(), access, userID, kind, id, path, note)

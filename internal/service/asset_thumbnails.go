@@ -191,7 +191,7 @@ const maxImageSourceBytes = 256 << 20
 // the stored size is checked first, the reader is limited as well.
 func readImageSource(reader io.Reader, storedSize int64) ([]byte, error) {
 	if storedSize > maxImageSourceBytes {
-		return nil, fmt.Errorf("%w: Bilddatei ist zu groß für die Verarbeitung", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: Image file is too large to process", core.ErrInvalid)
 	}
 	var buffer bytes.Buffer
 	// Reserve space for the known file size plus ReadFrom's final EOF probe.
@@ -205,7 +205,7 @@ func readImageSource(reader io.Reader, storedSize int64) ([]byte, error) {
 		return nil, err
 	}
 	if len(source) > maxImageSourceBytes {
-		return nil, fmt.Errorf("%w: Bilddatei ist zu groß für die Verarbeitung", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: Image file is too large to process", core.ErrInvalid)
 	}
 	return source, nil
 }
@@ -252,7 +252,7 @@ func (s *AssetService) renderThumbnail(ctx context.Context, asset *core.Asset, c
 		config.HighResolution = density
 	}
 	if asset.Type != core.AssetTypeImage {
-		return "", "", nil, fmt.Errorf("%w: nur Bilder haben Thumbnails", core.ErrConflict)
+		return "", "", nil, fmt.Errorf("%w: only images have thumbnails", core.ErrConflict)
 	}
 
 	// editor-style auto format: webp when the encoder is available,
@@ -452,13 +452,13 @@ func (s *AssetService) EditImage(ctx context.Context, access core.UserAccess, us
 		return core.Asset{}, core.ErrNotFound
 	}
 	if asset.Type != core.AssetTypeImage {
-		return core.Asset{}, fmt.Errorf("%w: nur Bilder können bearbeitet werden", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: only images can be edited", core.ErrConflict)
 	}
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return core.Asset{}, err
 	}
 	if asset.Locked {
-		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
 
 	reader, err := s.binary.Open(ctx, asset.StorageKey)
@@ -474,7 +474,7 @@ func (s *AssetService) EditImage(ctx context.Context, access core.UserAccess, us
 
 	rotate := ((op.Rotate % 360) + 360) % 360
 	if rotate%90 != 0 {
-		return core.Asset{}, fmt.Errorf("%w: Drehung muss ein Vielfaches von 90 Grad sein", core.ErrInvalid)
+		return core.Asset{}, fmt.Errorf("%w: Rotation must be a multiple of 90 degrees", core.ErrInvalid)
 	}
 	// The edit keeps the file format (a JPEG stays a JPEG instead of
 	// turning into a large PNG) and works on upright pixels: browsers

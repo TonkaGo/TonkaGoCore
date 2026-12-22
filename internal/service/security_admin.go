@@ -65,7 +65,7 @@ func (s *SecurityService) SecondFactorStatusOf(ctx context.Context, access core.
 func (s *SecurityService) ResetSecondFactor(ctx context.Context, access core.UserAccess, userID int64) (SecondFactorReset, error) {
 	if access.UserID == userID {
 		return SecondFactorReset{}, &ValidationError{
-			Message: "Die eigene Zwei-Faktor-Anmeldung wird im Profil verwaltet.",
+			Message: "Your own two-factor authentication is managed in your profile.",
 			Fields:  map[string][]string{"twofa": {"own_account"}},
 		}
 	}

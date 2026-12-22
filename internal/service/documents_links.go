@@ -27,10 +27,10 @@ func validateLinkDocument(document core.Document) error {
 		}
 	}
 	if set == 0 {
-		return fmt.Errorf("%w: Link-Ziel fehlt", core.ErrInvalid)
+		return fmt.Errorf("%w: Link target is missing", core.ErrInvalid)
 	}
 	if set > 1 {
-		return fmt.Errorf("%w: nur ein Link-Ziel (URL, E-Mail, Seite oder Asset)", core.ErrInvalid)
+		return fmt.Errorf("%w: only one link target (URL, email, page or asset)", core.ErrInvalid)
 	}
 	if document.LinkTarget != "" {
 		if err := validateLinkTarget(document.LinkTarget); err != nil {
@@ -53,10 +53,10 @@ func (s *DocumentService) authorizeLinkTarget(ctx context.Context, access core.U
 			return err
 		}
 		if asset == nil {
-			return fmt.Errorf("%w: Link-Asset existiert nicht", core.ErrInvalid)
+			return fmt.Errorf("%w: The link asset does not exist", core.ErrInvalid)
 		}
 		if asset.Type == core.AssetTypeFolder {
-			return fmt.Errorf("%w: Link-Ziel ist ein Ordner", core.ErrInvalid)
+			return fmt.Errorf("%w: The link target is a folder", core.ErrInvalid)
 		}
 	}
 	if settings.LinkDocumentID != nil {
@@ -65,10 +65,10 @@ func (s *DocumentService) authorizeLinkTarget(ctx context.Context, access core.U
 			return err
 		}
 		if target == nil {
-			return fmt.Errorf("%w: Link-Seite existiert nicht", core.ErrInvalid)
+			return fmt.Errorf("%w: The link page does not exist", core.ErrInvalid)
 		}
 		if target.Type == core.DocumentTypeFolder || target.Type == core.DocumentTypeEmail || target.Type == core.DocumentTypeSnippet {
-			return fmt.Errorf("%w: Link-Zieltyp ist nicht erlaubt", core.ErrInvalid)
+			return fmt.Errorf("%w: The link target type is not allowed", core.ErrInvalid)
 		}
 		if err := requireRight(access, core.ElementDocument, target.Path, core.RightView); err != nil {
 			return err
@@ -83,16 +83,16 @@ func validateLinkTarget(target string) error {
 	lower := strings.ToLower(target)
 	if strings.HasPrefix(lower, "mailto:") || strings.HasPrefix(lower, "tel:") {
 		if !fields.IsContactLink(target) {
-			return fmt.Errorf("%w: mailto:-Ziel braucht eine E-Mail-Adresse, tel:-Ziel eine Nummer ohne Leerzeichen", core.ErrInvalid)
+			return fmt.Errorf("%w: mailto: target needs an email address, tel: target a number without spaces", core.ErrInvalid)
 		}
 		return nil
 	}
 	parsed, err := url.Parse(target)
 	if err != nil {
-		return fmt.Errorf("%w: Link-Ziel ist keine gültige URL", core.ErrInvalid)
+		return fmt.Errorf("%w: The link target is not a valid URL", core.ErrInvalid)
 	}
 	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return fmt.Errorf("%w: Link-Ziel muss eine http(s)-URL oder ein mailto: sein", core.ErrInvalid)
+		return fmt.Errorf("%w: The link target must be an http(s) URL or a mailto: address", core.ErrInvalid)
 	}
 	return nil
 }
@@ -137,7 +137,7 @@ func (s *DocumentService) LinkTargetForSite(ctx context.Context, document *core.
 	for document != nil && document.LinkDocumentID != nil {
 		id := *document.LinkDocumentID
 		if visited[id] {
-			return "", fmt.Errorf("%w: zyklisches Link-Ziel", core.ErrInvalid)
+			return "", fmt.Errorf("%w: cyclic link target", core.ErrInvalid)
 		}
 		visited[id] = true
 		target, err := s.documents.Get(ctx, id)
@@ -202,7 +202,7 @@ func (s *DocumentService) Translations(ctx context.Context, access core.UserAcce
 func (s *DocumentService) CreateTranslation(ctx context.Context, access core.UserAccess, userID, sourceID int64, language string, inherit bool) (core.Document, error) {
 	language = strings.TrimSpace(language)
 	if language == "" || strings.ContainsAny(language, "/\\\\.") {
-		return core.Document{}, fmt.Errorf("%w: Zielsprache fehlt", core.ErrInvalid)
+		return core.Document{}, fmt.Errorf("%w: Target language missing", core.ErrInvalid)
 	}
 	source, err := s.documents.Get(ctx, sourceID)
 	if err != nil {
@@ -215,10 +215,10 @@ func (s *DocumentService) CreateTranslation(ctx context.Context, access core.Use
 		return core.Document{}, err
 	}
 	if source.Type != core.DocumentTypeDocument && source.Type != core.DocumentTypeSnippet {
-		return core.Document{}, fmt.Errorf("%w: Übersetzungen gibt es nur für Seiten und Snippets", core.ErrInvalid)
+		return core.Document{}, fmt.Errorf("%w: Translations exist only for pages and snippets", core.ErrInvalid)
 	}
 	if source.Language == language {
-		return core.Document{}, fmt.Errorf("%w: eine Übersetzung braucht eine andere Sprache als %s", core.ErrInvalid, language)
+		return core.Document{}, fmt.Errorf("%w: a translation needs a language other than %s", core.ErrInvalid, language)
 	}
 	// Already translated into this language?
 	members, err := s.Translations(ctx, access, sourceID)
@@ -227,7 +227,7 @@ func (s *DocumentService) CreateTranslation(ctx context.Context, access core.Use
 	}
 	for _, member := range members {
 		if member.Language == language {
-			return core.Document{}, fmt.Errorf("%w: Übersetzung (%s) existiert bereits: %s", core.ErrConflict, language, member.Path)
+			return core.Document{}, fmt.Errorf("%w: Translation (%s) already exists: %s", core.ErrConflict, language, member.Path)
 		}
 	}
 	parentPath, parentID, err := s.translationParent(ctx, access, userID, *source, language)
@@ -246,7 +246,7 @@ func (s *DocumentService) CreateTranslation(ctx context.Context, access core.Use
 		}
 		key = fmt.Sprintf("%s-%d", source.Key, suffix)
 		if suffix > 100 {
-			return core.Document{}, fmt.Errorf("%w: kein freier Key unter %s", core.ErrConflict, parentPath)
+			return core.Document{}, fmt.Errorf("%w: no free key under %s", core.ErrConflict, parentPath)
 		}
 	}
 	created, err := s.Create(ctx, access, userID, core.NewDocument{
@@ -342,7 +342,7 @@ func (s *DocumentService) ensureDocumentPath(ctx context.Context, access core.Us
 				return nil, core.ErrForbidden
 			}
 			if existing.Type != core.DocumentTypeFolder && existing.Type != core.DocumentTypeDocument {
-				return nil, fmt.Errorf("%w: %s ist kein Ordner", core.ErrConflict, current)
+				return nil, fmt.Errorf("%w: %s is not a folder", core.ErrConflict, current)
 			}
 			id := existing.ID
 			parentID = &id
@@ -398,7 +398,7 @@ func (s *DocumentService) changeTranslation(ctx context.Context, access core.Use
 
 func changeGroup(ctx context.Context, docs DocumentTreeStore, access core.UserAccess, sourceID, targetID int64, detach bool) error {
 	if sourceID == targetID {
-		return fmt.Errorf("%w: Quelle und Ziel sind dasselbe Dokument", core.ErrInvalid)
+		return fmt.Errorf("%w: Source and target are the same document", core.ErrInvalid)
 	}
 	source, err := docs.Get(ctx, sourceID)
 	if err != nil {
@@ -433,13 +433,13 @@ func changeGroup(ctx context.Context, docs DocumentTreeStore, access core.UserAc
 		return docs.LinkTranslation(ctx, targetID, nil)
 	}
 	if source.Type != target.Type {
-		return fmt.Errorf("%w: nur Dokumente desselben Typs verknüpfen", core.ErrInvalid)
+		return fmt.Errorf("%w: only documents of the same type can be linked", core.ErrInvalid)
 	}
 	if !core.ValidDocumentType(source.Type) {
-		return fmt.Errorf("%w: nur Seiten und Snippets verknüpfen", core.ErrInvalid)
+		return fmt.Errorf("%w: only pages and snippets can be linked", core.ErrInvalid)
 	}
 	if strings.EqualFold(source.Language, target.Language) {
-		return fmt.Errorf("%w: beide Dokumente haben die Sprache %q", core.ErrInvalid, source.Language)
+		return fmt.Errorf("%w: both documents have the language %q", core.ErrInvalid, source.Language)
 	}
 	groupID := source.TranslationGroupID
 	if target.TranslationGroupID != nil {

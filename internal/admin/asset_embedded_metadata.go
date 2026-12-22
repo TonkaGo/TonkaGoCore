@@ -46,7 +46,7 @@ func apiAssetEmbeddedMetadata(state *service.AppState) http.HandlerFunc {
 		asset, reader, err := state.Assets.OpenContent(r.Context(), access, id)
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+				writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 				return
 			}
 			respondError(w, r, err)
@@ -63,7 +63,7 @@ func apiAssetEmbeddedMetadata(state *service.AppState) http.HandlerFunc {
 				writeJSON(w, http.StatusOK, map[string]any{"available": false, "entries": []embeddedMetadataEntry{}})
 				return
 			}
-			writeAPIError(w, http.StatusUnprocessableEntity, "metadata_unreadable", "Die eingebetteten Metadaten konnten nicht gelesen werden.", nil)
+			writeAPIError(w, r, http.StatusUnprocessableEntity, "metadata_unreadable", "The embedded metadata could not be read.", nil)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"available": true, "entries": entries})

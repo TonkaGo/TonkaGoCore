@@ -12,7 +12,7 @@ func uploadImageSize(head []byte, mediaType string) (*int32, *int32, error) {
 	case "image/png", "image/jpeg", "image/gif", "image/webp":
 		w, h, err := imaging.DecodeDimensions(head)
 		if err != nil {
-			return nil, nil, &ValidationError{Message: "Ungültiger Bildkopf oder unzulässige Bildgröße.", Fields: map[string][]string{"file": {"invalid"}}}
+			return nil, nil, &ValidationError{Message: "Invalid image header or disallowed image size.", Fields: map[string][]string{"file": {"invalid"}}}
 		}
 		width, height := int32(w), int32(h)
 		return &width, &height, nil

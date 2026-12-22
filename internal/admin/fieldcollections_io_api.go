@@ -22,7 +22,7 @@ func apiExportFieldCollection(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.FieldCollections == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		exported, err := state.FieldCollections.Export(r.Context(), access, chi.URLParam(r, "key"))
@@ -53,7 +53,7 @@ func apiImportFieldCollection(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.FieldCollections == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Nicht verfügbar.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Not available.", nil)
 			return
 		}
 		var request struct {
@@ -65,15 +65,15 @@ func apiImportFieldCollection(state *service.AppState) http.HandlerFunc {
 			Fields    json.RawMessage `json:"fields"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if request.Kind != "" && request.Kind != "tonkago.fieldcollection" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "kind muss tonkago.fieldcollection sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "kind must be tonkago.fieldcollection.", nil)
 			return
 		}
 		if len(request.Fields) == 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "fields sind erforderlich", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "fields are required", nil)
 			return
 		}
 		collection, err := state.FieldCollections.ImportCollection(r.Context(), access, request.Key, request.Title, request.GroupName, request.Icon, request.Fields)

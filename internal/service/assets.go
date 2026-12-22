@@ -611,7 +611,7 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 	if existing, err := s.assets.GetByPath(ctx, path); err != nil {
 		return core.Asset{}, err
 	} else if existing != nil {
-		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, path)
+		return core.Asset{}, fmt.Errorf("%w: %s already exists", core.ErrConflict, path)
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionCreate, 0, path, userID); err != nil {
 		return core.Asset{}, err
@@ -658,11 +658,11 @@ func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head 
 		return nil, nil, "", nil, nil, fmt.Errorf("read upload: %w", err)
 	}
 	if len(headBuf) == 0 {
-		return nil, nil, "", nil, nil, &ValidationError{Message: "Leere Datei.", Fields: map[string][]string{"file": {"empty"}}}
+		return nil, nil, "", nil, nil, &ValidationError{Message: "Empty file.", Fields: map[string][]string{"file": {"empty"}}}
 	}
 	mimeType = http.DetectContentType(headBuf)
 	if want := uploadTypes[strings.ToLower(ext)]; want != "" && want != mimeType {
-		return nil, nil, "", nil, nil, &ValidationError{Message: "Dateiinhalt passt nicht zur Endung.", Fields: map[string][]string{"file": {"blocked_content"}}}
+		return nil, nil, "", nil, nil, &ValidationError{Message: "The file content does not match the extension.", Fields: map[string][]string{"file": {"blocked_content"}}}
 	}
 	// SVG content is sanitized based on the sniffed content, not the
 	// filename extension: an SVG document uploaded as .xml (or any
@@ -673,11 +673,11 @@ func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head 
 			return nil, nil, "", nil, nil, fmt.Errorf("read upload: %w", err)
 		}
 		if len(buffered) > 64<<20 {
-			return nil, nil, "", nil, nil, &ValidationError{Message: "SVG-Datei zu groß (max. 64 MiB).", Fields: map[string][]string{"file": {"too_large"}}}
+			return nil, nil, "", nil, nil, &ValidationError{Message: "SVG file too large (max. 64 MiB).", Fields: map[string][]string{"file": {"too_large"}}}
 		}
 		sanitized, width, height, err := imaging.SanitizeSVG(buffered)
 		if err != nil {
-			return nil, nil, "", nil, nil, &ValidationError{Message: "Ungültige oder unsichere SVG-Datei.", Fields: map[string][]string{"file": {"invalid_svg"}}}
+			return nil, nil, "", nil, nil, &ValidationError{Message: "Invalid or unsafe SVG file.", Fields: map[string][]string{"file": {"invalid_svg"}}}
 		}
 		mimeType = "image/svg+xml"
 		if err := validateUploadContent(sanitized, mimeType); err != nil {
@@ -686,7 +686,7 @@ func prepareUploadStream(content io.Reader, ext string) (stream io.Reader, head 
 		return bytes.NewReader(sanitized), sanitized, mimeType, &width, &height, nil
 	}
 	if strings.HasPrefix(mimeType, "text/html") {
-		return nil, nil, "", nil, nil, &ValidationError{Message: "HTML-Dateien dürfen nicht hochgeladen werden.", Fields: map[string][]string{"file": {"blocked_content"}}}
+		return nil, nil, "", nil, nil, &ValidationError{Message: "HTML files must not be uploaded.", Fields: map[string][]string{"file": {"blocked_content"}}}
 	}
 	if err := validateUploadContent(headBuf, mimeType); err != nil {
 		return nil, nil, "", nil, nil, err
@@ -737,7 +737,7 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 	if existing, err := s.assets.GetByPath(ctx, path); err != nil {
 		return core.Asset{}, err
 	} else if existing != nil {
-		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, path)
+		return core.Asset{}, fmt.Errorf("%w: %s already exists", core.ErrConflict, path)
 	}
 
 	return s.storeUpload(ctx, parentID, path, filename, content, &userID, userID)
@@ -909,10 +909,10 @@ func (s *AssetService) UpdateMetadata(ctx context.Context, access core.UserAcces
 		return core.Asset{}, err
 	}
 	if asset.Locked {
-		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
 	if !json.Valid(metadata) {
-		return core.Asset{}, &ValidationError{Message: "Metadaten sind kein gültiges JSON.", Fields: map[string][]string{"metadata": {"invalid"}}}
+		return core.Asset{}, &ValidationError{Message: "The metadata is not valid JSON.", Fields: map[string][]string{"metadata": {"invalid"}}}
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionSave, id, asset.Path, userID); err != nil {
 		return core.Asset{}, err
@@ -978,7 +978,7 @@ func (s *AssetService) RestoreVersion(ctx context.Context, access core.UserAcces
 		return core.Asset{}, err
 	}
 	if asset.Locked {
-		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
 	version, reader, err := s.OpenVersionContent(ctx, access, id, number)
 	if err != nil {
@@ -1019,7 +1019,7 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 		return core.Asset{}, err
 	}
 	if asset.Locked {
-		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
 	if err := validateFilename(newFilename); err != nil {
 		return core.Asset{}, err
@@ -1044,7 +1044,7 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 	if existing, err := s.assets.GetByPath(ctx, newPath); err != nil {
 		return core.Asset{}, err
 	} else if existing != nil && existing.ID != id {
-		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, newPath)
+		return core.Asset{}, fmt.Errorf("%w: %s already exists", core.ErrConflict, newPath)
 	}
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, asset.Path, access.UserID); err != nil {
 		return core.Asset{}, err
@@ -1080,7 +1080,7 @@ func (s *AssetService) Reorder(ctx context.Context, access core.UserAccess, pare
 			return core.ErrNotFound
 		}
 		if parent.Type != core.AssetTypeFolder {
-			return fmt.Errorf("%w: Ziel ist für diese Aktion ungeeignet", core.ErrConflict)
+			return fmt.Errorf("%w: Target is not suitable for this action", core.ErrConflict)
 		}
 		path = parent.Path
 	}
@@ -1096,7 +1096,7 @@ func (s *AssetService) Reorder(ctx context.Context, access core.UserAccess, pare
 			return core.ErrNotFound
 		}
 		if asset.Locked {
-			return fmt.Errorf("%w: Asset %s ist gesperrt", core.ErrConflict, asset.Filename)
+			return fmt.Errorf("%w: Asset %s is locked", core.ErrConflict, asset.Filename)
 		}
 	}
 	return s.assets.Reorder(ctx, parentID, ids)
@@ -1114,7 +1114,7 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 		return core.Asset{}, err
 	}
 	if asset.Locked {
-		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
 
 	var parent *core.Asset
@@ -1127,10 +1127,10 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 			return core.Asset{}, core.ErrNotFound
 		}
 		if parent.Type != core.AssetTypeFolder {
-			return core.Asset{}, fmt.Errorf("%w: Ziel ist für diese Aktion ungeeignet", core.ErrConflict)
+			return core.Asset{}, fmt.Errorf("%w: Target is not suitable for this action", core.ErrConflict)
 		}
 		if strings.HasPrefix(parent.Path+"/", asset.Path+"/") {
-			return core.Asset{}, fmt.Errorf("%w: Ziel liegt unterhalb der Quelle", core.ErrConflict)
+			return core.Asset{}, fmt.Errorf("%w: Target is below the source", core.ErrConflict)
 		}
 	}
 	var newPath string
@@ -1154,7 +1154,7 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 	if existing, err := s.assets.GetByPath(ctx, newPath); err != nil {
 		return core.Asset{}, err
 	} else if existing != nil && existing.ID != id {
-		return core.Asset{}, fmt.Errorf("%w: Ziel ist bereits belegt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Destination is already occupied", core.ErrConflict)
 	}
 	// Every descendant changes its path: rename and view rights are
 	// needed on each (a denied subtree must not become readable at
@@ -1172,7 +1172,7 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 				return core.Asset{}, err
 			}
 			if node.Locked && node.ID != asset.ID {
-				return core.Asset{}, fmt.Errorf("%w: ein enthaltenes Asset ist gesperrt", core.ErrConflict)
+				return core.Asset{}, fmt.Errorf("%w: a contained asset is locked", core.ErrConflict)
 			}
 		}
 	}
@@ -1270,7 +1270,7 @@ func (s *AssetService) Delete(ctx context.Context, access core.UserAccess, id in
 	// holding one can be deleted (unlock first, or unlock the subtree).
 	for i := range subtree {
 		if subtree[i].Locked {
-			return fmt.Errorf("%w: Asset ist gesperrt: %s", core.ErrConflict, subtree[i].Path)
+			return fmt.Errorf("%w: Asset is locked: %s", core.ErrConflict, subtree[i].Path)
 		}
 	}
 	ids := make([]int64, len(subtree))
@@ -1324,7 +1324,7 @@ func (s *AssetService) ClearThumbnails(ctx context.Context, access core.UserAcce
 		s.clearRenditions(ctx, id)
 		return s.binary.DeletePrefix(ctx, fmt.Sprintf("video-thumbs/%d/", id))
 	default:
-		return fmt.Errorf("%w: nur Bilder und Videos haben Vorschaubilder", core.ErrConflict)
+		return fmt.Errorf("%w: only images and videos have preview images", core.ErrConflict)
 	}
 }
 
@@ -1347,7 +1347,7 @@ func (s *AssetService) ShareAsset(ctx context.Context, access core.UserAccess, a
 	// Bounded: one call must not probe (or notify) arbitrarily many
 	// accounts.
 	if len(usernames) > 50 {
-		return 0, nil, fmt.Errorf("%w: höchstens 50 Empfänger", core.ErrInvalid)
+		return 0, nil, fmt.Errorf("%w: at most 50 recipients", core.ErrInvalid)
 	}
 	body := asset.Path
 	if trimmed := strings.TrimSpace(message); trimmed != "" {
@@ -1434,7 +1434,7 @@ func (s *AssetService) Copy(ctx context.Context, access core.UserAccess, userID,
 			if parent, err := s.assets.Get(ctx, *targetParentID); err != nil {
 				return core.Asset{}, err
 			} else if parent != nil && (parent.ID == source.ID || strings.HasPrefix(parent.Path+"/", source.Path+"/")) {
-				return core.Asset{}, fmt.Errorf("%w: Ziel liegt im eigenen Teilbaum", core.ErrConflict)
+				return core.Asset{}, fmt.Errorf("%w: Target is within its own subtree", core.ErrConflict)
 			}
 		}
 		filename, err := s.uniqueAssetFilename(ctx, parentID, node.Filename)
@@ -1545,7 +1545,7 @@ func (s *AssetService) uniqueAssetFilename(ctx context.Context, parentID *int64,
 			return candidate, nil
 		}
 		if suffix > 100 {
-			return "", fmt.Errorf("%w: kein freier Dateiname unter %s", core.ErrConflict, path)
+			return "", fmt.Errorf("%w: no free file name under %s", core.ErrConflict, path)
 		}
 	}
 }
@@ -1613,7 +1613,7 @@ func (s *AssetService) buildPath(ctx context.Context, parentID *int64, filename 
 		return "", nil, core.ErrNotFound
 	}
 	if parent.Type != core.AssetTypeFolder {
-		return "", nil, fmt.Errorf("%w: Dateien können nur in Ordnern liegen", core.ErrConflict)
+		return "", nil, fmt.Errorf("%w: Files can only be placed in folders", core.ErrConflict)
 	}
 	return parent.Path + "/" + filename, parent, nil
 }
@@ -1633,13 +1633,13 @@ func parentPathOfAsset(parentID *int64, path string) string {
 // validateFilename requires a non-empty filename without path separators.
 func validateFilename(filename string) error {
 	if strings.IndexFunc(filename, unicode.IsControl) >= 0 || strings.TrimRight(filename, " .") != filename {
-		return &ValidationError{Message: "Ungültiger Dateiname.", Fields: map[string][]string{"filename": {"invalid"}}}
+		return &ValidationError{Message: "Invalid file name.", Fields: map[string][]string{"filename": {"invalid"}}}
 	}
 	if filename == "" || len(filename) > 255 {
-		return &ValidationError{Message: "Dateiname muss 1 bis 255 Zeichen haben.", Fields: map[string][]string{"filename": {"invalid"}}}
+		return &ValidationError{Message: "The file name must be 1 to 255 characters long.", Fields: map[string][]string{"filename": {"invalid"}}}
 	}
 	if strings.ContainsAny(filename, "/\\") || strings.Contains(filename, "..") {
-		return &ValidationError{Message: "Dateiname darf keine Pfadtrenner enthalten.", Fields: map[string][]string{"filename": {"invalid"}}}
+		return &ValidationError{Message: "The file name must not contain path separators.", Fields: map[string][]string{"filename": {"invalid"}}}
 	}
 	return nil
 }
@@ -1666,7 +1666,7 @@ func validateUploadExtension(filename string) error {
 	}
 	if blockedUploadExtensions[ext] {
 		return &ValidationError{
-			Message: "Dateien mit ausführbarem Inhalt (.php, .js, .html, …) dürfen nicht hochgeladen werden.",
+			Message: "Files with executable content (.php, .js, .html, …) must not be uploaded.",
 			Fields:  map[string][]string{"file": {"blocked_extension"}},
 		}
 	}
@@ -1676,7 +1676,7 @@ func validateUploadExtension(filename string) error {
 	for _, segment := range strings.Split(strings.ToLower(filename), ".") {
 		if blockedUploadExtensions[segment] {
 			return &ValidationError{
-				Message: "Dateien mit ausführbarem Inhalt (.php, .js, .html, …) dürfen nicht hochgeladen werden.",
+				Message: "Files with executable content (.php, .js, .html, …) must not be uploaded.",
 				Fields:  map[string][]string{"file": {"blocked_extension"}},
 			}
 		}
@@ -1693,7 +1693,7 @@ func validateUploadExtension(filename string) error {
 func validateUploadContent(buffered []byte, mimeType string) error {
 	blocked := func() error {
 		return &ValidationError{
-			Message: "Dateien mit ausführbarem Inhalt dürfen nicht hochgeladen werden.",
+			Message: "Files with executable content must not be uploaded.",
 			Fields:  map[string][]string{"file": {"blocked_content"}},
 		}
 	}
@@ -1791,7 +1791,7 @@ func (s *AssetService) RestoreFile(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, core.ErrForbidden
 	}
 	if snapshot.Type != core.AssetTypeImage && snapshot.Type != "document" && snapshot.Type != "video" && snapshot.Type != "audio" && snapshot.Type != "other" {
-		return core.Asset{}, fmt.Errorf("%w: Typ kann nicht wiederhergestellt werden", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Type cannot be restored", core.ErrConflict)
 	}
 	path, _, err := s.buildPath(ctx, parentID, snapshot.Filename)
 	if err != nil {
@@ -1800,7 +1800,7 @@ func (s *AssetService) RestoreFile(ctx context.Context, access core.UserAccess, 
 	if existing, err := s.assets.GetByPath(ctx, path); err != nil {
 		return core.Asset{}, err
 	} else if existing != nil {
-		return core.Asset{}, fmt.Errorf("%w: %s existiert bereits", core.ErrConflict, path)
+		return core.Asset{}, fmt.Errorf("%w: %s already exists", core.ErrConflict, path)
 	}
 	// Content must still exist in the storage.
 	if exists, err := s.binary.Open(ctx, snapshot.StorageKey); err != nil {

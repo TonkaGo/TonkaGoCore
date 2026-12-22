@@ -155,7 +155,7 @@ func (s *UserService) Update(ctx context.Context, access core.UserAccess, id int
 			return core.User{}, err
 		}
 		if count <= 1 {
-			return core.User{}, fmt.Errorf("%w: der letzte aktive Administrator kann nicht deaktiviert werden", core.ErrConflict)
+			return core.User{}, fmt.Errorf("%w: the last active administrator cannot be deactivated", core.ErrConflict)
 		}
 	}
 	return s.users.Update(ctx, id, email, displayName, language, active)
@@ -165,7 +165,7 @@ func (s *UserService) UpdateOwnProfile(ctx context.Context, userID int64, email,
 	email, displayName, language = strings.TrimSpace(email), strings.TrimSpace(displayName), strings.TrimSpace(language)
 	address, err := mail.ParseAddress(email)
 	if err != nil || address.Address != email || displayName == "" || language == "" {
-		return core.User{}, fmt.Errorf("%w: gültige E-Mail, Anzeigename und Sprache sind erforderlich", core.ErrInvalid)
+		return core.User{}, fmt.Errorf("%w: valid email, display name and language are required", core.ErrInvalid)
 	}
 	return s.users.UpdateOwnProfile(ctx, userID, email, displayName, language)
 }
@@ -186,7 +186,7 @@ func (s *UserService) SetRailPinned(ctx context.Context, access core.UserAccess,
 		return core.ErrForbidden
 	}
 	if len(pinned) > MaxRailPinned {
-		return fmt.Errorf("%w: höchstens %d angeheftete Einträge", core.ErrInvalid, MaxRailPinned)
+		return fmt.Errorf("%w: at most %d pinned entries", core.ErrInvalid, MaxRailPinned)
 	}
 	seen := make(map[string]bool, len(pinned))
 	clean := make([]string, 0, len(pinned))
@@ -196,7 +196,7 @@ func (s *UserService) SetRailPinned(ctx context.Context, access core.UserAccess,
 			continue
 		}
 		if !railKeyPattern.MatchString(key) {
-			return fmt.Errorf("%w: ungültiger Rail-Schlüssel %q", core.ErrInvalid, key)
+			return fmt.Errorf("%w: invalid rail key %q", core.ErrInvalid, key)
 		}
 		if seen[key] {
 			continue
@@ -230,33 +230,33 @@ func (s *UserService) SetOpenTabs(ctx context.Context, access core.UserAccess, i
 		return core.ErrForbidden
 	}
 	if len(tabs) > MaxOpenTabs {
-		return fmt.Errorf("%w: höchstens %d offene Tabs", core.ErrInvalid, MaxOpenTabs)
+		return fmt.Errorf("%w: at most %d open tabs", core.ErrInvalid, MaxOpenTabs)
 	}
 	clean := make([]core.StoredTab, 0, len(tabs))
 	seen := make(map[string]bool, len(tabs))
 	for _, tab := range tabs {
 		kind := strings.TrimSpace(tab.Kind)
 		if !studioTabKinds[kind] {
-			return fmt.Errorf("%w: unbekannter Tab-Typ %q", core.ErrInvalid, kind)
+			return fmt.Errorf("%w: unknown tab type %q", core.ErrInvalid, kind)
 		}
 		if len(tab.Ref) == 0 || len(tab.Ref) > 100 {
-			return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+			return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
 		}
 		var refValue any
 		if err := json.Unmarshal(tab.Ref, &refValue); err != nil {
-			return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+			return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
 		}
 		switch ref := refValue.(type) {
 		case float64:
 			if ref < 0 || ref != float64(int64(ref)) {
-				return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+				return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
 			}
 		case string:
 			if strings.TrimSpace(ref) == "" {
-				return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+				return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
 			}
 		default:
-			return fmt.Errorf("%w: ungültige Tab-Referenz", core.ErrInvalid)
+			return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
 		}
 		key := kind + ":" + string(tab.Ref)
 		if seen[key] {
@@ -280,7 +280,7 @@ func (s *UserService) SetOpenTabs(ctx context.Context, access core.UserAccess, i
 // ('content' | 'admin'); users may set their own, admins any.
 func (s *UserService) SetPerspective(ctx context.Context, access core.UserAccess, id int64, perspective string) error {
 	if perspective != "content" && perspective != "admin" {
-		return fmt.Errorf("%w: unbekannte Perspektive %q", core.ErrInvalid, perspective)
+		return fmt.Errorf("%w: unknown perspective %q", core.ErrInvalid, perspective)
 	}
 	if access.UserID != id && !access.HasPermission(PermissionUsersManage) {
 		return core.ErrForbidden

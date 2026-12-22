@@ -23,12 +23,12 @@ func apiExportClass(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionClassesManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Klassen zu exportieren.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to export classes.", nil)
 			return
 		}
 		id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 		if err != nil || id < 1 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "id muss eine positive Zahl sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "id must be a positive number.", nil)
 			return
 		}
 		class, err := state.Classes.Get(r.Context(), id)
@@ -37,7 +37,7 @@ func apiExportClass(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if class == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
 		payload := map[string]any{
@@ -65,7 +65,7 @@ func apiImportClass(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionClassesManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, Klassen zu importieren.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to import classes.", nil)
 			return
 		}
 		var request struct {
@@ -78,15 +78,15 @@ func apiImportClass(state *service.AppState) http.HandlerFunc {
 			ConfirmDataLoss bool            `json:"confirm_data_loss"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if request.Kind != "" && request.Kind != "tonkago.class" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "kind muss tonkago.class sein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "kind must be tonkago.class.", nil)
 			return
 		}
 		if request.Name == "" || len(request.Definition) == 0 {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "name und definition sind erforderlich.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "name and definition are required.", nil)
 			return
 		}
 		// Unknown key: create (key optional — derived from the name by

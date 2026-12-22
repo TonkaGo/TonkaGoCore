@@ -34,10 +34,10 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, core.ErrForbidden
 	}
 	if asset.Locked {
-		return core.Asset{}, fmt.Errorf("%w: Asset ist gesperrt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
 	if asset.Type == core.AssetTypeFolder {
-		return core.Asset{}, fmt.Errorf("%w: Ordner haben keinen Inhalt", core.ErrConflict)
+		return core.Asset{}, fmt.Errorf("%w: Folders have no content", core.ErrConflict)
 	}
 	if err := validateFilename(filename); err != nil {
 		return core.Asset{}, err
@@ -51,7 +51,7 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 		return core.Asset{}, err
 	}
 	if !sameTypeFamily(mimeType, asset.MimeType) {
-		return core.Asset{}, fmt.Errorf("%w: Typ wechselt (%s → %s) — neues Asset anlegen", core.ErrConflict, asset.MimeType, mimeType)
+		return core.Asset{}, fmt.Errorf("%w: Type changes (%s → %s): create a new asset", core.ErrConflict, asset.MimeType, mimeType)
 	}
 	checksum, size, err := s.binary.Save(ctx, stream, ext)
 	if err != nil {

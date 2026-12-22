@@ -194,11 +194,11 @@ func (s *QuantityValueService) ImportCSV(ctx context.Context, access core.UserAc
 		}
 		factor, err := parseQuantityFloat(get(4), 1)
 		if err != nil {
-			return count, fmt.Errorf("%w: Zeile %d: factor", core.ErrInvalid, i+1)
+			return count, fmt.Errorf("%w: Line %d: factor", core.ErrInvalid, i+1)
 		}
 		offset, err := parseQuantityFloat(get(5), 0)
 		if err != nil {
-			return count, fmt.Errorf("%w: Zeile %d: offset", core.ErrInvalid, i+1)
+			return count, fmt.Errorf("%w: Line %d: offset", core.ErrInvalid, i+1)
 		}
 		unit := store.QuantityValue{
 			ID: get(0), Abbreviation: get(1), Name: get(2), BaseUnit: get(3),
@@ -246,25 +246,25 @@ func normalizeQuantityValue(unit store.QuantityValue) (store.QuantityValue, erro
 	unit.Converter = strings.TrimSpace(unit.Converter)
 	if !fields.IsIdentifier(unit.ID) {
 		return store.QuantityValue{}, &ValidationError{
-			Message: "Die ID muss ein Identifier sein.",
+			Message: "The ID must be an identifier.",
 			Fields:  map[string][]string{"id": {"invalid"}},
 		}
 	}
 	if unit.Abbreviation == "" {
 		return store.QuantityValue{}, &ValidationError{
-			Message: "Die Abkürzung fehlt.",
+			Message: "The abbreviation is missing.",
 			Fields:  map[string][]string{"abbreviation": {"required"}},
 		}
 	}
 	if math.IsInf(unit.Factor, 0) || math.IsNaN(unit.Factor) || unit.Factor == 0 {
 		return store.QuantityValue{}, &ValidationError{
-			Message: "Der Umrechnungsfaktor muss eine Zahl ausser 0 sein.",
+			Message: "The conversion factor must be a number other than 0.",
 			Fields:  map[string][]string{"factor": {"invalid"}},
 		}
 	}
 	if math.IsInf(unit.Offset, 0) || math.IsNaN(unit.Offset) {
 		return store.QuantityValue{}, &ValidationError{
-			Message: "Der Umrechnungsoffset muss eine Zahl sein.",
+			Message: "The conversion offset must be a number.",
 			Fields:  map[string][]string{"offset": {"invalid"}},
 		}
 	}

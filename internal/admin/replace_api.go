@@ -24,13 +24,13 @@ func apiReplaceAsset(state *service.AppState) http.HandlerFunc {
 		// Replacement limit: 64 MiB like the upload.
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
 		if err := r.ParseMultipartForm(8 << 20); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Upload too large or invalid.", nil)
 			return
 		}
 		defer func() { _ = r.MultipartForm.RemoveAll() }()
 		file, header, err := r.FormFile("file")
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld file fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "The file field is missing.", nil)
 			return
 		}
 		defer func() { _ = file.Close() }()

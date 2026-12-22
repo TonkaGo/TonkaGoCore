@@ -292,7 +292,7 @@ func (r *Documents) Reorder(ctx context.Context, parentID *int64, ids []int64) e
 			return mapError(err)
 		}
 		if affected == 0 {
-			return fmt.Errorf("%w: Dokument %d gehört nicht unter diesen Elternteil", core.ErrConflict, id)
+			return fmt.Errorf("%w: Document %d does not belong under this parent", core.ErrConflict, id)
 		}
 	}
 	return tx.Commit(ctx)
@@ -318,7 +318,7 @@ func (r *Documents) Subtree(ctx context.Context, id int64) ([]core.Document, err
 		}
 		for _, child := range children {
 			if visited[child.ID] {
-				return nil, fmt.Errorf("%w: Zyklus im Dokumentbaum bei %d", core.ErrConflict, child.ID)
+				return nil, fmt.Errorf("%w: Cycle in the document tree at %d", core.ErrConflict, child.ID)
 			}
 			visited[child.ID] = true
 			result = append(result, child)
@@ -602,7 +602,7 @@ func (r *Documents) withEditablesLock(ctx context.Context, documentID int64, edi
 			return mapError(err)
 		}
 		if err == nil && owner != writer {
-			return &ConflictError{Message: "Element wird gerade von einem anderen Benutzer bearbeitet."}
+			return &ConflictError{Message: "The element is currently being edited by another user."}
 		}
 	}
 	if err := lockEditableRelationTargets(ctx, queries, editables); err != nil {
@@ -833,7 +833,7 @@ func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (
 	}
 	if err != nil {
 		if !create && errors.Is(err, pgx.ErrNoRows) {
-			return core.Site{}, fmt.Errorf("%w: Site wurde zwischenzeitlich geändert", core.ErrConflict)
+			return core.Site{}, fmt.Errorf("%w: Site has been changed in the meantime", core.ErrConflict)
 		}
 		return core.Site{}, mapError(err)
 	}

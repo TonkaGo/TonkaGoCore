@@ -31,7 +31,7 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 	}
 	if object.InheritParent {
 		if !s.inheritanceWritesEnabled {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 		}
 		return s.patchInheritedObject(ctx, access, userID, objectID, patches, baseVersion)
 	}
@@ -39,10 +39,10 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	if len(patches) == 0 {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Patch ist leer", core.ErrInvalid)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Patch is empty", core.ErrInvalid)
 	}
 
 	// Base: the working state (latest version snapshot or live data);
@@ -63,7 +63,7 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 	if lockedFieldsApply(ctx, access) {
 		for _, definition := range class.Fields {
 			if value, patched := patches[definition.Name]; patched && definition.StudioLocked() && !sameJSON(data[definition.Name], value) {
-				return core.ObjectVersionResult{}, fmt.Errorf("%w: Feld %s ist gesperrt und nur im Admin-Modus änderbar", core.ErrInvalid, definition.Name)
+				return core.ObjectVersionResult{}, fmt.Errorf("%w: Field %s is locked and can only be changed in admin mode", core.ErrInvalid, definition.Name)
 			}
 		}
 	}

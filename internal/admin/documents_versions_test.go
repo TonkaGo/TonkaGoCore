@@ -141,7 +141,7 @@ func TestAPIDocumentVersions(t *testing.T) {
 	if code99 != http.StatusNotFound {
 		t.Fatalf("missing version preview = %d, want 404", code99)
 	}
-	if !strings.Contains(body99, "Nicht gefunden.") || !strings.Contains(body99, "<html") || strings.Contains(body99, `"code"`) {
+	if !strings.Contains(body99, "Not found.") || !strings.Contains(body99, "<html") || strings.Contains(body99, `"code"`) {
 		t.Fatalf("missing version preview body = %q, want HTML error page", body99)
 	}
 	// A malformed snapshot errors instead of rendering live content.

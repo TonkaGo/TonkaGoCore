@@ -77,7 +77,7 @@ func (p *projectFiles) root(path string) (dir, rel string, ok bool) {
 func (p *projectFiles) abs(path string) (string, error) {
 	dir, rel, ok := p.root(path)
 	if !ok {
-		return "", fmt.Errorf("%w: %s ist keine Theme-Datei", core.ErrInvalid, path)
+		return "", fmt.Errorf("%w: %s is not a theme file", core.ErrInvalid, path)
 	}
 	target := filepath.Join(dir, filepath.FromSlash(rel))
 	rootReal, err := filepath.EvalSymlinks(dir)
@@ -88,7 +88,7 @@ func (p *projectFiles) abs(path string) (string, error) {
 	for {
 		if real, err := filepath.EvalSymlinks(parent); err == nil {
 			if real != rootReal && !strings.HasPrefix(real, rootReal+string(filepath.Separator)) {
-				return "", fmt.Errorf("%w: %s liegt außerhalb des Theme-Verzeichnisses", core.ErrInvalid, path)
+				return "", fmt.Errorf("%w: %s is outside the theme directory", core.ErrInvalid, path)
 			}
 			break
 		}
@@ -99,7 +99,7 @@ func (p *projectFiles) abs(path string) (string, error) {
 		parent = next
 	}
 	if info, err := os.Lstat(target); err == nil && info.Mode()&fs.ModeSymlink != 0 {
-		return "", fmt.Errorf("%w: %s ist ein symbolischer Link", core.ErrInvalid, path)
+		return "", fmt.Errorf("%w: %s is a symbolic link", core.ErrInvalid, path)
 	}
 	return target, nil
 }
@@ -108,10 +108,10 @@ func (p *projectFiles) abs(path string) (string, error) {
 // system access (bundle background work) never writes theme files.
 func projectFilesAccess(access bundle.Access) error {
 	if access.IsSystem() {
-		return fmt.Errorf("%w: Theme-Dateien nur im Auftrag eines Benutzers", core.ErrForbidden)
+		return fmt.Errorf("%w: Theme files can only be changed on behalf of a user", core.ErrForbidden)
 	}
 	if !bundleaccess.Core(access).HasPermission(service.PermissionThemeFiles) {
-		return fmt.Errorf("%w: Recht %q fehlt", core.ErrForbidden, service.PermissionThemeFiles)
+		return fmt.Errorf("%w: Permission %q is missing", core.ErrForbidden, service.PermissionThemeFiles)
 	}
 	return nil
 }
@@ -177,10 +177,10 @@ func (p *projectFiles) read(path string) (string, bool, error) {
 // when a check fails.
 func (p *projectFiles) apply(changes []bundle.ProjectFileChange) error {
 	if p == nil {
-		return fmt.Errorf("%w: Theme-Dateien sind nicht verfügbar", core.ErrInvalid)
+		return fmt.Errorf("%w: Theme files are not available", core.ErrInvalid)
 	}
 	if len(changes) == 0 || len(changes) > projectFileMaxChanges {
-		return fmt.Errorf("%w: 1 bis %d Dateien pro Änderung", core.ErrInvalid, projectFileMaxChanges)
+		return fmt.Errorf("%w: 1 to %d files per change", core.ErrInvalid, projectFileMaxChanges)
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -188,7 +188,7 @@ func (p *projectFiles) apply(changes []bundle.ProjectFileChange) error {
 	targets := make([]string, len(changes))
 	for i, change := range changes {
 		if seen[change.Path] {
-			return fmt.Errorf("%w: %s doppelt", core.ErrInvalid, change.Path)
+			return fmt.Errorf("%w: %s duplicated", core.ErrInvalid, change.Path)
 		}
 		seen[change.Path] = true
 		target, err := p.abs(change.Path)
@@ -200,7 +200,7 @@ func (p *projectFiles) apply(changes []bundle.ProjectFileChange) error {
 			continue
 		}
 		if len(change.Content) > projectFileMaxSize || !utf8.ValidString(change.Content) || strings.ContainsRune(change.Content, 0) {
-			return fmt.Errorf("%w: %s ist zu groß oder kein Text", core.ErrInvalid, change.Path)
+			return fmt.Errorf("%w: %s is too large or not text", core.ErrInvalid, change.Path)
 		}
 	}
 	if err := p.checkTemplates(changes); err != nil {
@@ -216,7 +216,7 @@ func (p *projectFiles) apply(changes []bundle.ProjectFileChange) error {
 	}
 	if p.reload != nil {
 		if err := p.reload(); err != nil {
-			return fmt.Errorf("neu laden: %w", err)
+			return fmt.Errorf("reload: %w", err)
 		}
 	}
 	return nil
@@ -297,7 +297,7 @@ func (p *projectFiles) checkTemplates(changes []bundle.ProjectFileChange) error 
 		}
 	}
 	if _, err := render.LoadTemplateEngine(current, overlay, p.renderOptions...); err != nil {
-		return fmt.Errorf("%w: Template-Fehler: %v", core.ErrInvalid, err)
+		return fmt.Errorf("%w: Template error: %v", core.ErrInvalid, err)
 	}
 	return nil
 }
@@ -350,7 +350,7 @@ func (p *projectFiles) checkBricks(changes []bundle.ProjectFileChange) error {
 		if _, err := os.Stat(filepath.Join(folder, "brick.json")); err != nil {
 			// The whole brick is being removed: nothing left to check.
 			if remaining, _ := os.ReadDir(folder); len(remaining) > 0 {
-				return fmt.Errorf("%w: Brick %s ohne brick.json", core.ErrInvalid, key)
+				return fmt.Errorf("%w: Brick %s without brick.json", core.ErrInvalid, key)
 			}
 			_ = os.Remove(folder)
 			continue
@@ -362,11 +362,11 @@ func (p *projectFiles) checkBricks(changes []bundle.ProjectFileChange) error {
 	}
 	registry, err := editables.LoadAreaBricks(dir)
 	if err != nil {
-		return fmt.Errorf("%w: Bricks laden: %v", core.ErrInvalid, err)
+		return fmt.Errorf("%w: Loading bricks: %v", core.ErrInvalid, err)
 	}
 	for _, key := range keys {
 		if _, ok := registry.Type(key); !ok {
-			return fmt.Errorf("%w: Brick %s ist ungültig (key in brick.json muss %q sein, mindestens ein Feld; Feldtypen, Settings und render.html prüfen)", core.ErrInvalid, key, key)
+			return fmt.Errorf("%w: Brick %s is invalid (key in brick.json must be %q, at least one field; check field types, settings and render.html)", core.ErrInvalid, key, key)
 		}
 	}
 	return nil
@@ -425,7 +425,7 @@ func (h *Host) ApplyProjectFiles(ctx context.Context, access bundle.Access, chan
 	for i, change := range changes {
 		paths[i] = change.Path
 		if change.Delete {
-			paths[i] += " (gelöscht)"
+			paths[i] += " (deleted)"
 		}
 	}
 	if len(changes) > 0 {

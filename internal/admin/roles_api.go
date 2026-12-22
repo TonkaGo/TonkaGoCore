@@ -34,7 +34,7 @@ func apiListRoles(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Only admins manage roles.", nil)
 			return
 		}
 		roles, err := state.Roles.List(r.Context())
@@ -54,7 +54,7 @@ func apiGetRole(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Only admins manage roles.", nil)
 			return
 		}
 		id, ok := resolveElementIDNamed(w, r, "id")
@@ -67,7 +67,7 @@ func apiGetRole(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if role == nil {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Rolle nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Role not found.", nil)
 			return
 		}
 		permissions, err := state.Roles.Permissions(r.Context(), id)
@@ -97,12 +97,12 @@ func apiSaveRole(state *service.AppState, plugins ...PluginRegistration) http.Ha
 			return
 		}
 		if !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Only admins manage roles.", nil)
 			return
 		}
 		var body roleState
 		if err := decodeJSON(r, &body); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Anfrage.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid request.", nil)
 			return
 		}
 		extra := make([]string, 0, len(plugins))
@@ -163,7 +163,7 @@ func apiDeleteRole(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Only admins manage roles.", nil)
 			return
 		}
 		id, ok := resolveElementIDNamed(w, r, "id")
@@ -197,7 +197,7 @@ func apiAssignUserRole(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Only admins manage roles.", nil)
 			return
 		}
 		userID, ok := resolveElementIDNamed(w, r, "userId")
@@ -233,7 +233,7 @@ func apiListUserRoles(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Only admins manage roles.", nil)
 			return
 		}
 		userID, ok := resolveElementIDNamed(w, r, "userId")
@@ -259,11 +259,14 @@ func apiListRolePermissions(state *service.AppState, plugins ...PluginRegistrati
 			return
 		}
 		if !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Nur Admins verwalten Rollen.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "Only admins manage roles.", nil)
 			return
 		}
 		language := userLanguage(r.Context(), state, userID)
 		catalog := service.RolePermissionCatalog()
+		for i := range catalog {
+			catalog[i].Label, catalog[i].Description = localize(r, catalog[i].Label), localize(r, catalog[i].Description)
+		}
 		sites, err := roleSites(state, r)
 		if err != nil {
 			respondError(w, r, err)

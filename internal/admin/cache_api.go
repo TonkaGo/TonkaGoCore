@@ -25,11 +25,11 @@ func apiClearCache(state *service.AppState, themes *render.ThemeResolver) http.H
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, den Cache zu leeren.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to clear the cache.", nil)
 			return
 		}
 		if state.Cache == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Cache nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Cache is not enabled.", nil)
 			return
 		}
 		if err := state.Cache.Clear(r.Context()); err != nil {
@@ -77,7 +77,7 @@ func apiPageCache(state *service.AppState, themes *render.ThemeResolver) http.Ha
 			return
 		}
 		if d == nil || d.Type != core.DocumentTypeDocument {
-			writeAPIError(w, 404, "not_found", "Document unavailable", nil)
+			writeAPIError(w, r, 404, "not_found", "Document unavailable", nil)
 			return
 		}
 		sites, err := state.Documents.ListSites(ctx)
@@ -93,7 +93,7 @@ func apiPageCache(state *service.AppState, themes *render.ThemeResolver) http.Ha
 			}
 		}
 		if current == nil || !cacheSiteMatches(access, d) {
-			writeAPIError(w, 403, "forbidden", "Site unavailable", nil)
+			writeAPIError(w, r, 403, "forbidden", "Site unavailable", nil)
 			return
 		}
 		canPage, canSite := pageCacheRights(access, d)
@@ -103,12 +103,12 @@ func apiPageCache(state *service.AppState, themes *render.ThemeResolver) http.Ha
 				Action string `json:"action"`
 			}
 			if decodeJSON(r, &body) != nil || body.Action != "clear" && body.Action != "warm" && body.Action != "site" {
-				writeAPIError(w, 400, "bad_request", "Invalid cache action", nil)
+				writeAPIError(w, r, 400, "bad_request", "Invalid cache action", nil)
 				return
 			}
 			action = body.Action
 			if action == "site" && !canSite || action != "site" && !canPage {
-				writeAPIError(w, 403, "forbidden", "Cache permission required", nil)
+				writeAPIError(w, r, 403, "forbidden", "Cache permission required", nil)
 				return
 			}
 			switch action {

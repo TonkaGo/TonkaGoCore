@@ -76,8 +76,8 @@ func apiFieldTypes(state *service.AppState) http.HandlerFunc {
 			}
 			types = append(types, map[string]any{
 				"name":             string(fieldType),
-				"label":            definition.Label,
-				"group":            definition.Group,
+				"label":            localize(r, definition.Label),
+				"group":            localize(r, definition.Group),
 				"editor_kind":      definition.EditorKind,
 				"requires_options": definition.RequiresOptions,
 			})

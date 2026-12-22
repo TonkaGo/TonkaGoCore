@@ -85,7 +85,7 @@ func DiffClassDefinition(old, new ClassDefinition) []FieldChange {
 					Kind: ChangeTypeChanged, OldName: oldField.Name, NewName: newField.Name,
 					OldType: string(oldField.FieldType), NewType: string(newField.FieldType),
 					Localized: oldField.Localized, NewLocalized: newField.Localized, Required: oldField.Required, Migratable: false,
-					Reason: fmt.Sprintf("Typwechsel %s → %s kann die Werte nicht erhalten", oldField.FieldType, newField.FieldType),
+					Reason: fmt.Sprintf("Changing the type %s → %s cannot preserve the values", oldField.FieldType, newField.FieldType),
 				})
 			}
 			if oldField.Localized != newField.Localized {
@@ -107,7 +107,7 @@ func DiffClassDefinition(old, new ClassDefinition) []FieldChange {
 		changes = append(changes, FieldChange{
 			Kind: ChangeRemoved, OldName: oldField.Name, NewType: string(oldField.FieldType),
 			Localized: oldField.Localized, Required: oldField.Required, Migratable: false,
-			Reason: "Feld entfernt — die gespeicherten Werte werden gelöscht",
+			Reason: "Field removed: the stored values will be deleted",
 		})
 	}
 
@@ -126,7 +126,7 @@ func localizationChange(old, new FieldDefinition) FieldChange {
 	migratable := !old.Localized && new.Localized
 	reason := ""
 	if !migratable {
-		reason = "Übersetzungen außerhalb der Standardsprache werden verworfen"
+		reason = "Translations outside the default language will be discarded"
 	}
 	return FieldChange{
 		Kind: ChangeLocalizedChanged, OldName: old.Name, NewName: new.Name,
@@ -222,7 +222,7 @@ func typeCompatibility(old, new FieldType) (bool, string) {
 	case old == FieldDate && textFamily(new), textFamily(old) && new == FieldDate:
 		return true, ""
 	case old == FieldSelect && new == FieldMultiselect:
-		return true, "Einzelwert wird in eine Liste umgewandelt"
+		return true, "A single value will be converted into a list"
 	default:
 		return false, ""
 	}

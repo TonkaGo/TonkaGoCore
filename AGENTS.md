@@ -34,9 +34,11 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Aussenwirkung die Freigabe `allow_ai` im Knoten. Das gilt auch für
   Abläufe, die eine solche Änderung auslöst. Webhooks sind begrenzt. Texte
   im Code sind Englisch, die Kataloge liegen in `translations/*.json`.
-- **Offen, nächste Einheit:** Rund 650 Fehlermeldungen der Core-API sind
-  fest auf Deutsch. Ziel: Englisch im Code, Übersetzung in `writeAPIError`
-  nach Benutzersprache, Zeilen in den fünf Studio-Katalogen.
+- **Core v0.2.0-beta.6, Meldungen:** Texte der Admin-API stehen englisch
+  im Code, Übersetzungen in `internal/messages/messages.json` (nicht in den
+  Studio-Katalogen). Ein Test verlangt für jede Meldung alle Sprachen
+  (`docs/error-handling.md`). Ordner im Studio nutzen für Kacheln und Liste
+  denselben Rahmen (`ElementGrid`).
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
   Dokumentations-Screenshots nach Freigabe der englischen Demo,
   Theme-Assistent ohne Rollback bei mehreren Dateien, kein

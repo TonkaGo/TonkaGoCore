@@ -77,7 +77,7 @@ func apiCreateClass(state *service.AppState) http.HandlerFunc {
 			Definition json.RawMessage `json:"definition"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		class, err := state.Classes.Create(r.Context(), access, request.Key, request.Name, request.Definition)
@@ -117,7 +117,7 @@ func apiGetClass(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if class == nil || !accessAllowsClass(access, *class) {
-			writeAPIError(w, http.StatusNotFound, "not_found", "Nicht gefunden.", nil)
+			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
 		classResponse(w, r, state, *class, http.StatusOK)
@@ -141,7 +141,7 @@ func apiUpdateClass(state *service.AppState) http.HandlerFunc {
 			GroupName       *string         `json:"group_name"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		class, err := state.Classes.Update(r.Context(), access, id, request.Definition, request.ConfirmDataLoss)

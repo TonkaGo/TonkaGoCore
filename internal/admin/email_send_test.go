@@ -169,7 +169,7 @@ func TestEmailUnknownDeliveryIsLoggedAndWarned(t *testing.T) {
 		t.Fatalf("send = %d, %v", code, response)
 	}
 	payload := apiMap(t, apiMap(t, response)["error"])
-	if payload["code"] != "delivery_unknown" || !strings.Contains(payload["message"].(string), "Duplikat") {
+	if payload["code"] != "delivery_unknown" || !strings.Contains(payload["message"].(string), "can create a duplicate") {
 		t.Fatalf("warning = %v", response)
 	}
 	entries, _, err := logs.List(db.Ctx, store.EmailLogFilter{})

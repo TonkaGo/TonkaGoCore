@@ -6,6 +6,7 @@ package admin
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
+	"github.com/TonkaGo/TonkaGoCore/internal/messages"
 	"github.com/TonkaGo/TonkaGoCore/internal/search"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
@@ -26,7 +28,7 @@ func apiGlobalSearch(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.Search == nil || !state.Search.Enabled() {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Such-Backend nicht konfiguriert (TONKAGO_SEARCH_URL).", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Search backend not configured (TONKAGO_SEARCH_URL).", nil)
 			return
 		}
 		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
@@ -129,35 +131,36 @@ func apiReindexSearch(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionSettingsManage) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Kein Recht, den Index neu aufzubauen.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission to rebuild the index.", nil)
 			return
 		}
 		if state.Search == nil || !state.Search.Enabled() {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Such-Backend nicht konfiguriert (TONKAGO_SEARCH_URL).", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "Search backend not configured (TONKAGO_SEARCH_URL).", nil)
 			return
 		}
 		if state.Jobs == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Job-Engine nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "The job engine is not enabled.", nil)
 			return
 		}
-		jobID, err := state.Jobs.StartOwned(userID, "Suchindex neu aufbauen", func(ctx context.Context, report jobs.Reporter) error {
-			report(10, "Index leeren")
+		language := messageLanguage(r)
+		jobID, err := state.Jobs.StartOwned(userID, "Rebuild search index", func(ctx context.Context, report jobs.Reporter) error {
+			report(10, "Clear index")
 			runCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 			indexed, indexErr := state.Search.ReindexAll(runCtx)
 			cancel()
 			if state.Notifications != nil {
-				title := "Suchindex neu aufgebaut"
-				message := strconv.FormatInt(indexed, 10) + " Elemente indexiert"
+				title := "Search index rebuilt"
+				message := fmt.Sprintf("%d elements indexed", indexed)
 				if indexErr != nil {
-					title = "Suchindex-Neuaufbau fehlgeschlagen"
+					title = "Rebuilding the search index failed"
 					message = indexErr.Error()
 				}
-				_, _ = state.Notifications.Notify(context.Background(), userID, title, message, "job")
+				_, _ = state.Notifications.Notify(context.Background(), userID, messages.Localize(language, title), messages.Localize(language, message), "job")
 			}
 			if indexErr != nil {
 				return indexErr
 			}
-			report(100, strconv.FormatInt(indexed, 10)+" Elemente indexiert")
+			report(100, fmt.Sprintf("%d elements indexed", indexed))
 			return nil
 		})
 		if err != nil {
@@ -196,7 +199,7 @@ func apiQuickSearch(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.QuickSearch == nil {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Suche nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "The search is not enabled.", nil)
 			return
 		}
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -216,7 +219,7 @@ func apiSelectorSearch(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.QuickSearch == nil || !state.QuickSearch.Enabled() {
-			writeAPIError(w, http.StatusServiceUnavailable, "unavailable", "Suche nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "The search is not enabled.", nil)
 			return
 		}
 		query := r.URL.Query()

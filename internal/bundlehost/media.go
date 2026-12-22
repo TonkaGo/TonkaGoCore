@@ -33,7 +33,7 @@ func (h *Host) SaveImageVersion(ctx context.Context, access bundle.Access, id in
 		return nil, bundle.ErrNoAccess
 	}
 	if access.IsSystem() {
-		return nil, fmt.Errorf("%w: Bilder nur im Auftrag eines Benutzers ersetzen", core.ErrForbidden)
+		return nil, fmt.Errorf("%w: Images can only be replaced on behalf of a user", core.ErrForbidden)
 	}
 	asset, err := h.assets.ReplaceImage(ctx, h.toCoreAccess(access), access.UserID(), id, data)
 	if err != nil {
@@ -55,7 +55,7 @@ func (h *Host) ImportImage(ctx context.Context, access bundle.Access, image bund
 		return nil, bundle.ErrNoAccess
 	}
 	if access.IsSystem() {
-		return nil, fmt.Errorf("%w: Bilder nur im Auftrag eines Benutzers importieren", core.ErrForbidden)
+		return nil, fmt.Errorf("%w: Images can only be imported on behalf of a user", core.ErrForbidden)
 	}
 	asset, err := h.assets.ImportImage(ctx, h.toCoreAccess(access), access.UserID(), service.ImageImport(image))
 	if err != nil {
@@ -77,7 +77,7 @@ func (h *Host) ImportVideo(ctx context.Context, access bundle.Access, video bund
 		return nil, bundle.ErrNoAccess
 	}
 	if access.IsSystem() {
-		return nil, fmt.Errorf("%w: Videos nur im Auftrag eines Benutzers importieren", core.ErrForbidden)
+		return nil, fmt.Errorf("%w: Videos can only be imported on behalf of a user", core.ErrForbidden)
 	}
 	asset, err := h.assets.ImportVideo(ctx, h.toCoreAccess(access), access.UserID(), service.VideoImport(video))
 	if err != nil {

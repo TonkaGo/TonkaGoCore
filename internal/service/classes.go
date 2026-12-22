@@ -71,14 +71,14 @@ func (s *ClassService) Create(ctx context.Context, access core.UserAccess, key, 
 	}
 	if !fields.IsIdentifier(classKey) {
 		return core.ObjectClass{}, &ValidationError{
-			Message: "Der Klassen-Key muss ein Identifier sein.",
+			Message: "The class key must be an identifier.",
 			Fields:  map[string][]string{"key": {"invalid"}},
 		}
 	}
 	if existing, err := s.classes.GetByName(ctx, name); err != nil {
 		return core.ObjectClass{}, err
 	} else if existing != nil {
-		return core.ObjectClass{}, fmt.Errorf("%w: Klasse „%s“ existiert bereits", core.ErrConflict, name)
+		return core.ObjectClass{}, fmt.Errorf("%w: Class “%s” already exists", core.ErrConflict, name)
 	}
 	if _, err := fields.ParseClassDefinition(decodeWithNumbers(definition)); err != nil {
 		return core.ObjectClass{}, err
@@ -173,7 +173,7 @@ func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id in
 	changes := fields.DiffClassDefinition(previous, parsed)
 	if fields.DataLoss(changes) && !confirmDataLoss {
 		warning := &DataLossWarning{Changes: changes, Reasons: []string{}}
-		warning.Message = "Die Änderung kann gespeicherte Objektdaten entfernen. Bestätigen, um fortzufahren."
+		warning.Message = "The change may remove stored object data. Confirm to continue."
 		for _, change := range changes {
 			if change.Reason != "" &&
 				(change.Kind == fields.ChangeRemoved || change.Kind == fields.ChangeTypeChanged ||
@@ -187,7 +187,7 @@ func (s *ClassService) Update(ctx context.Context, access core.UserAccess, id in
 	operations := fields.BuildMigrationOperations(changes)
 	if s.dataMigrator == nil {
 		if previous.AllowInheritance || parsed.AllowInheritance || len(operations) > 0 {
-			return core.ObjectClass{}, fmt.Errorf("%w: Klassenänderung benötigt eine transaktionale Datenmigration", core.ErrConflict)
+			return core.ObjectClass{}, fmt.Errorf("%w: Changing the class requires a transactional data migration", core.ErrConflict)
 		}
 		return s.classes.Update(ctx, id, definition)
 	}
@@ -244,7 +244,7 @@ func (s *ClassService) SetIcon(ctx context.Context, access core.UserAccess, id i
 	icon = strings.TrimSpace(icon)
 	if icon != "" && (len(icon) > 48 || !classificationKeyPattern.MatchString(icon)) {
 		return core.ObjectClass{}, &ValidationError{
-			Message: "Der Icon-Name ist ungültig.",
+			Message: "The icon name is invalid.",
 			Fields:  map[string][]string{"icon": {"invalid"}},
 		}
 	}

@@ -50,7 +50,7 @@ func apiListQuantityValues(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.QuantityValues == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Mengenwerte nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Quantity values are not enabled.", nil)
 			return
 		}
 		units, err := state.QuantityValues.List(r.Context(), access)
@@ -74,12 +74,12 @@ func apiSaveQuantityValue(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.QuantityValues == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Mengenwerte nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Quantity values are not enabled.", nil)
 			return
 		}
 		var request quantityValueRequest
 		if err := decodeJSON(r, &request); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
 			return
 		}
 		if r.Method == http.MethodPost {
@@ -93,7 +93,7 @@ func apiSaveQuantityValue(state *service.AppState) http.HandlerFunc {
 		}
 		id := chi.URLParam(r, "id")
 		if id == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "id fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "id is missing.", nil)
 			return
 		}
 		unit, err := state.QuantityValues.Update(r.Context(), access, request.toUnit(id))
@@ -113,12 +113,12 @@ func apiDeleteQuantityValue(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.QuantityValues == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Mengenwerte nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Quantity values are not enabled.", nil)
 			return
 		}
 		id := chi.URLParam(r, "id")
 		if id == "" {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "id fehlt.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "id is missing.", nil)
 			return
 		}
 		if err := state.QuantityValues.Delete(r.Context(), access, id); err != nil {
@@ -137,7 +137,7 @@ func apiExportQuantityValues(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.QuantityValues == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Mengenwerte nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Quantity values are not enabled.", nil)
 			return
 		}
 		content, err := state.QuantityValues.ExportCSV(r.Context(), access)
@@ -159,12 +159,12 @@ func apiImportQuantityValues(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if state.QuantityValues == nil {
-			writeAPIError(w, http.StatusNotImplemented, "unavailable", "Mengenwerte nicht aktiv.", nil)
+			writeAPIError(w, r, http.StatusNotImplemented, "unavailable", "Quantity values are not enabled.", nil)
 			return
 		}
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
 		if err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiger Body.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid body.", nil)
 			return
 		}
 		count, err := state.QuantityValues.ImportCSV(r.Context(), access, string(body))

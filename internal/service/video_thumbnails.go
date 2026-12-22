@@ -121,7 +121,7 @@ func (s *VideoThumbnailService) Create(ctx context.Context, access core.UserAcce
 	}
 	created, err := s.store.Insert(ctx, config)
 	if err != nil && errors.Is(err, core.ErrConflict) {
-		return core.VideoThumbnailConfig{}, core.NewCodedError(409, "conflict", "Eine Konfiguration mit diesem Namen existiert bereits.")
+		return core.VideoThumbnailConfig{}, core.NewCodedError(409, "conflict", "A configuration with this name already exists.")
 	}
 	return created, err
 }
@@ -136,7 +136,7 @@ func (s *VideoThumbnailService) Update(ctx context.Context, access core.UserAcce
 	}
 	updated, err := s.store.Update(ctx, config)
 	if err != nil && errors.Is(err, core.ErrConflict) {
-		return core.VideoThumbnailConfig{}, core.NewCodedError(409, "conflict", "Eine Konfiguration mit diesem Namen existiert bereits.")
+		return core.VideoThumbnailConfig{}, core.NewCodedError(409, "conflict", "A configuration with this name already exists.")
 	}
 	return updated, err
 }
@@ -233,7 +233,7 @@ func validateVideoThumbnailConfig(config core.VideoThumbnailConfig, requireName 
 		}
 	}
 	if len(fields) > 0 {
-		return &ValidationError{Message: "Ungültige Video-Thumbnail-Konfiguration.", Fields: fields}
+		return &ValidationError{Message: "Invalid video thumbnail configuration.", Fields: fields}
 	}
 	return nil
 }
@@ -447,7 +447,7 @@ func (s *VideoThumbnailService) EnqueueRendered(ctx context.Context, access core
 		return "", err
 	}
 	if asset == nil || asset.Type != core.AssetTypeVideo {
-		return "", fmt.Errorf("%w: nur Videos haben Video-Thumbnails", core.ErrConflict)
+		return "", fmt.Errorf("%w: only videos have video thumbnails", core.ErrConflict)
 	}
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return "", err
@@ -499,7 +499,7 @@ func (s *VideoThumbnailService) EnqueueOne(ctx context.Context, access core.User
 		return "", err
 	}
 	if asset == nil || asset.Type != core.AssetTypeVideo {
-		return "", fmt.Errorf("%w: nur Videos haben Video-Thumbnails", core.ErrConflict)
+		return "", fmt.Errorf("%w: only videos have video thumbnails", core.ErrConflict)
 	}
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return "", err
@@ -652,7 +652,7 @@ func (s *VideoThumbnailService) renderVariant(ctx context.Context, req renderReq
 	defer func() { _ = os.Remove(sourcePath) }()
 
 	if !imaging.FFmpegAvailable() {
-		return fail(fmt.Errorf("ffmpeg nicht verfügbar"))
+		return fail(fmt.Errorf("ffmpeg not available"))
 	}
 
 	format := resolveVideoFormat(spec.format, asset.MimeType)

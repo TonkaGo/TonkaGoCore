@@ -29,9 +29,9 @@ import (
 const maxChunkedUploadBytes int64 = 10 << 30
 
 var (
-	errChunkChecksumMismatch = errors.New("chunk-Prüfsumme stimmt nicht überein")
-	errChunkGap              = errors.New("fehlende Chunks")
-	errChunkTooLarge         = errors.New("chunk überschreitet die maximale Upload-Größe")
+	errChunkChecksumMismatch = errors.New("chunk checksum does not match")
+	errChunkGap              = errors.New("missing chunks")
+	errChunkTooLarge         = errors.New("chunk exceeds the maximum upload size")
 )
 
 // chunkSessionPattern guards the temp dir name.
@@ -82,19 +82,19 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionAssetsUpload) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission.", nil)
 			return
 		}
 		session := r.URL.Query().Get("session")
 		if !chunkSessionPattern.MatchString(session) {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid session ID.", nil)
 			return
 		}
 		release := state.GuardChunkUpload()
 		defer release()
 		if err := bindChunkSession(chunkDir(state.Config.DataDir, session), userID); err != nil {
 			if errors.Is(err, core.ErrForbidden) {
-				writeAPIError(w, http.StatusForbidden, "forbidden", "Chunk-Session gehört zu einem anderen Benutzer.", nil)
+				writeAPIError(w, r, http.StatusForbidden, "forbidden", "The chunk session belongs to another user.", nil)
 				return
 			}
 			respondError(w, r, err)
@@ -110,7 +110,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 		if err := r.ParseMultipartForm(8 << 20); err != nil {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Upload zu groß oder ungültig.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Upload too large or invalid.", nil)
 			return
 		}
 		defer func() { _ = r.MultipartForm.RemoveAll() }()
@@ -120,7 +120,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		if raw := r.FormValue("parent_id"); raw != "" {
 			parsed, err := parseIDString(raw)
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige parent_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid parent_id.", nil)
 				return
 			}
 			parentID = &parsed
@@ -130,18 +130,18 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		if !complete {
 			file, header, err := r.FormFile("file")
 			if err != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Feld file fehlt.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "The file field is missing.", nil)
 				return
 			}
 			defer func() { _ = file.Close() }()
 			index := r.FormValue("index")
 			if !chunkIndexPattern.MatchString(index) {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiger Index.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid index.", nil)
 				return
 			}
 			numericIndex, indexErr := strconv.Atoi(index)
 			if indexErr != nil || numericIndex > 9999 {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiger Index.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid index.", nil)
 				return
 			}
 			if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -160,16 +160,16 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 				return
 			}
 			if header.Size >= 0 && existing+header.Size > maxChunkedUploadBytes {
-				writeAPIError(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("Die hochgeladene Datei ist zu groß (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
+				writeAPIError(w, r, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("The uploaded file is too large (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
 				return
 			}
 			if err := saveChunk(dir, index, file, r.FormValue("checksum"), maxChunkedUploadBytes-existing); err != nil {
 				if errors.Is(err, errChunkTooLarge) {
-					writeAPIError(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("Die hochgeladene Datei ist zu groß (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
+					writeAPIError(w, r, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("The uploaded file is too large (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
 					return
 				}
 				if errors.Is(err, errChunkChecksumMismatch) {
-					writeAPIError(w, http.StatusBadRequest, "bad_request", err.Error(), nil)
+					writeAPIError(w, r, http.StatusBadRequest, "bad_request", err.Error(), nil)
 					return
 				}
 				respondError(w, r, err)
@@ -185,7 +185,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		if raw := r.FormValue("size"); raw != "" {
 			parsed, err := strconv.ParseInt(raw, 10, 64)
 			if err != nil || parsed < 0 {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Größe.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid size.", nil)
 				return
 			}
 			declaredSize = parsed
@@ -196,7 +196,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 			// client can resend the missing/corrupt chunks and
 			// finalize again.
 			if errors.Is(err, errChunkGap) || errors.Is(err, errChunkChecksumMismatch) {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", err.Error(), nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", err.Error(), nil)
 				return
 			}
 			respondError(w, r, err)
@@ -208,17 +208,17 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		// the assembled file only once the upload itself runs.
 		if size == 0 {
 			_ = os.Remove(assembledPath)
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Keine Chunks empfangen.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "No chunks received.", nil)
 			return
 		}
 		if size > maxChunkedUploadBytes {
 			_ = os.Remove(assembledPath)
-			writeAPIError(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("Die hochgeladene Datei ist zu groß (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
+			writeAPIError(w, r, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("The uploaded file is too large (max. %d MiB).", maxChunkedUploadBytes>>20), nil)
 			return
 		}
 		if declaredSize >= 0 && size != declaredSize {
 			_ = os.Remove(assembledPath)
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Größe stimmt nicht mit den Chunks überein.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "The size does not match the chunks.", nil)
 			return
 		}
 		defer func() {
@@ -237,7 +237,7 @@ func apiAssetChunkUpload(state *service.AppState) http.HandlerFunc {
 		if raw := r.FormValue("replace_id"); raw != "" {
 			replaceID, parseErr := parseIDString(raw)
 			if parseErr != nil {
-				writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige replace_id.", nil)
+				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid replace_id.", nil)
 				return
 			}
 			asset, err = state.Assets.ReplaceFile(r.Context(), access, userID, replaceID, filename, assembled)
@@ -266,16 +266,16 @@ func apiAssetChunkDelete(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionAssetsUpload) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung für Uploads.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission for uploads.", nil)
 			return
 		}
 		session := r.URL.Query().Get("session")
 		if !chunkSessionPattern.MatchString(session) {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid session ID.", nil)
 			return
 		}
 		if ownerID, exists := chunkSessionOwnerID(chunkDir(state.Config.DataDir, session)); exists && ownerID != userID && !access.IsAdmin {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Chunk-Session gehört zu einem anderen Benutzer.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "The chunk session belongs to another user.", nil)
 			return
 		}
 		if err := os.RemoveAll(chunkDir(state.Config.DataDir, session)); err != nil {
@@ -381,16 +381,16 @@ func apiAssetChunkStatus(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		if !access.HasPermission(service.PermissionAssetsUpload) {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Keine Berechtigung für Uploads.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "No permission for uploads.", nil)
 			return
 		}
 		session := r.URL.Query().Get("session")
 		if !chunkSessionPattern.MatchString(session) {
-			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültige Session-ID.", nil)
+			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid session ID.", nil)
 			return
 		}
 		if ownerID, exists := chunkSessionOwnerID(chunkDir(state.Config.DataDir, session)); exists && ownerID != userID {
-			writeAPIError(w, http.StatusForbidden, "forbidden", "Chunk-Session gehört zu einem anderen Benutzer.", nil)
+			writeAPIError(w, r, http.StatusForbidden, "forbidden", "The chunk session belongs to another user.", nil)
 			return
 		}
 		received, err := chunkIndices(chunkDir(state.Config.DataDir, session))
@@ -416,7 +416,7 @@ func assembleChunks(dataDir, dir string) (string, int64, error) {
 	}
 	for position, index := range indices {
 		if index != position {
-			return "", 0, fmt.Errorf("%w: Chunk %d fehlt", errChunkGap, position)
+			return "", 0, fmt.Errorf("%w: Chunk %d is missing", errChunkGap, position)
 		}
 	}
 	cacheDir := filepath.Join(dataDir, "cache")

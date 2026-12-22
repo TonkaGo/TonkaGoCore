@@ -15,10 +15,10 @@ func (s *DocumentService) validateBrickElementSetting(ctx context.Context, acces
 		ID   int64  `json:"id"`
 	}
 	if err := json.Unmarshal(raw, &ref); err != nil || ref.ID < 1 {
-		return fmt.Errorf("%w: ungültiges Element für %s", core.ErrInvalid, field.Name)
+		return fmt.Errorf("%w: invalid element for %s", core.ErrInvalid, field.Name)
 	}
 	if len(field.Allowed) > 0 && !slices.Contains(field.Allowed, ref.Type) {
-		return fmt.Errorf("%w: Elementart für %s nicht erlaubt", core.ErrInvalid, field.Name)
+		return fmt.Errorf("%w: Element kind not allowed for %s", core.ErrInvalid, field.Name)
 	}
 	var subtype string
 	switch ref.Type {
@@ -31,11 +31,11 @@ func (s *DocumentService) validateBrickElementSetting(ctx context.Context, acces
 			return fmt.Errorf("load brick element asset: %w", err)
 		}
 		if asset == nil {
-			return fmt.Errorf("%w: Asset für %s nicht gefunden", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: Asset for %s not found", core.ErrInvalid, field.Name)
 		}
 		subtype = asset.Type
 		if len(field.AllowedAssetTypes) > 0 && !slices.Contains(field.AllowedAssetTypes, subtype) {
-			return fmt.Errorf("%w: Asset-Typ für %s nicht erlaubt", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: Asset type not allowed for %s", core.ErrInvalid, field.Name)
 		}
 	case "document":
 		document, err := s.Get(ctx, access, ref.ID)
@@ -43,11 +43,11 @@ func (s *DocumentService) validateBrickElementSetting(ctx context.Context, acces
 			return fmt.Errorf("load brick element document: %w", err)
 		}
 		if document == nil {
-			return fmt.Errorf("%w: Dokument für %s nicht gefunden", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: Document for %s not found", core.ErrInvalid, field.Name)
 		}
 		subtype = document.Type
 		if len(field.AllowedDocumentTypes) > 0 && !slices.Contains(field.AllowedDocumentTypes, subtype) {
-			return fmt.Errorf("%w: Dokumenttyp für %s nicht erlaubt", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: Document type not allowed for %s", core.ErrInvalid, field.Name)
 		}
 	case "object":
 		if s.brickObjects == nil {
@@ -58,15 +58,15 @@ func (s *DocumentService) validateBrickElementSetting(ctx context.Context, acces
 			return fmt.Errorf("load brick element object: %w", err)
 		}
 		if object == nil {
-			return fmt.Errorf("%w: Objekt für %s nicht gefunden", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: Object for %s not found", core.ErrInvalid, field.Name)
 		}
 		subtype = object.Type
 		if len(field.AllowedObjectTypes) > 0 && !slices.Contains(field.AllowedObjectTypes, subtype) {
-			return fmt.Errorf("%w: Objekttyp für %s nicht erlaubt", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: Object type not allowed for %s", core.ErrInvalid, field.Name)
 		}
 		if subtype == core.ObjectTypeObject && len(field.AllowedClasses) > 0 {
 			if object.ClassID == nil {
-				return fmt.Errorf("%w: Objektklasse für %s fehlt", core.ErrInvalid, field.Name)
+				return fmt.Errorf("%w: Object class for %s is missing", core.ErrInvalid, field.Name)
 			}
 			if s.brickClasses == nil {
 				return fmt.Errorf("brick class lookup unavailable")
@@ -76,11 +76,11 @@ func (s *DocumentService) validateBrickElementSetting(ctx context.Context, acces
 				return fmt.Errorf("load brick element class: %w", err)
 			}
 			if class == nil || (!slices.Contains(field.AllowedClasses, class.Key) && !slices.Contains(field.AllowedClasses, class.Name)) {
-				return fmt.Errorf("%w: Objektklasse für %s nicht erlaubt", core.ErrInvalid, field.Name)
+				return fmt.Errorf("%w: Object class not allowed for %s", core.ErrInvalid, field.Name)
 			}
 		}
 	default:
-		return fmt.Errorf("%w: ungültige Elementart für %s", core.ErrInvalid, field.Name)
+		return fmt.Errorf("%w: invalid element kind for %s", core.ErrInvalid, field.Name)
 	}
 	return nil
 }

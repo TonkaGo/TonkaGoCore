@@ -146,13 +146,13 @@ func normalizeFieldCollection(key, title, groupName, icon string, fieldsJSON jso
 	key = strings.ToLower(strings.TrimSpace(key))
 	if icon = strings.TrimSpace(icon); icon != "" && (len(icon) > 48 || !classificationKeyPattern.MatchString(icon)) {
 		return normalizedCollection{}, &ValidationError{
-			Message: "Der Icon-Name ist ungültig.",
+			Message: "The icon name is invalid.",
 			Fields:  map[string][]string{"icon": {"invalid"}},
 		}
 	}
 	if !fields.IsIdentifier(key) {
 		return normalizedCollection{}, &ValidationError{
-			Message: "Der Sammlungs-Key muss ein Identifier sein.",
+			Message: "The collection key must be an identifier.",
 			Fields:  map[string][]string{"key": {"invalid"}},
 		}
 	}
@@ -161,7 +161,7 @@ func normalizeFieldCollection(key, title, groupName, icon string, fieldsJSON jso
 		return normalizedCollection{}, err
 	}
 	if len(parsed.Fields) == 0 {
-		return normalizedCollection{}, fmt.Errorf("%w: eine Feldsammlung braucht mindestens ein Feld", core.ErrInvalid)
+		return normalizedCollection{}, fmt.Errorf("%w: a field collection needs at least one field", core.ErrInvalid)
 	}
 	// Password fields are hashed and redacted at the class level only;
 	// inside a collection entry they would be stored and returned in
@@ -169,7 +169,7 @@ func normalizeFieldCollection(key, title, groupName, icon string, fieldsJSON jso
 	for _, field := range parsed.Fields {
 		if field.FieldType == fields.FieldPassword {
 			return normalizedCollection{}, &ValidationError{
-				Message: "Passwortfelder sind in Feldsammlungen nicht erlaubt.",
+				Message: "Password fields are not allowed in field collections.",
 				Fields:  map[string][]string{"fields": {"password_not_allowed"}},
 			}
 		}

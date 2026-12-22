@@ -41,7 +41,7 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 		return 0, err
 	}
 	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet {
-		return 0, fmt.Errorf("%w: nur Pages und Snippets haben Versionen mit Editables", core.ErrConflict)
+		return 0, fmt.Errorf("%w: only pages and snippets have versions with editables", core.ErrConflict)
 	}
 	version, err := s.versions.Get(ctx, core.ElementDocument, id, number)
 	if err != nil {
@@ -96,11 +96,11 @@ func (s *DocumentService) decodeVersionEditables(ctx context.Context, access cor
 	}
 	raw, ok := snapshot["editables"]
 	if !ok {
-		return nil, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: Version contains no editables", core.ErrInvalid)
 	}
 	editablesMap, ok := raw.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("%w: Version enthält keine Editables", core.ErrInvalid)
+		return nil, fmt.Errorf("%w: Version contains no editables", core.ErrInvalid)
 	}
 	types, err := s.versionEditableTypes(ctx, id, snapshot["editable_types"])
 	if err != nil {
@@ -168,7 +168,7 @@ func (s *DocumentService) VersionEditables(ctx context.Context, access core.User
 		return nil, nil, err
 	}
 	if document.Type != core.DocumentTypeDocument && document.Type != core.DocumentTypeSnippet {
-		return nil, nil, fmt.Errorf("%w: nur Pages und Snippets haben Versionen mit Vorschau", core.ErrConflict)
+		return nil, nil, fmt.Errorf("%w: only pages and snippets have versions with preview", core.ErrConflict)
 	}
 	version, err := s.versions.Get(ctx, core.ElementDocument, id, number)
 	if err != nil {

@@ -122,7 +122,7 @@ func (s *ObjectService) InheritedWorkingState(ctx context.Context, access core.U
 
 func (s *ObjectService) SaveInheritedObject(ctx context.Context, access core.UserAccess, userID, objectID int64, overrides map[string]any, baseVersion int, note *string) (core.ObjectVersionResult, error) {
 	if !s.inheritanceWritesEnabled {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 	}
 	return s.saveInheritedObject(ctx, access, userID, objectID, overrides, baseVersion, note)
 }
@@ -141,10 +141,10 @@ func (s *ObjectService) saveInheritedObjectActor(ctx context.Context, access cor
 		return core.ObjectVersionResult{}, err
 	}
 	if !object.InheritParent || !working.Definition.AllowInheritance {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist nicht aktiviert", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not enabled", core.ErrConflict)
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	command, err := s.prepareInheritedCommand(ctx, access, working.Definition, working.parentData, overrides, core.ObjectVersionCommand{
 		UserID: userID, SystemActor: systemActor, ObjectID: objectID, Kind: versioning.KindSave, Note: note,
@@ -170,7 +170,7 @@ func (s *ObjectService) saveInheritedObjectActor(ctx context.Context, access cor
 
 func (s *ObjectService) patchInheritedObject(ctx context.Context, access core.UserAccess, userID, objectID int64, patches map[string]any, baseVersion int) (core.ObjectVersionResult, error) {
 	if len(patches) == 0 {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Patch ist leer", core.ErrInvalid)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Patch is empty", core.ErrInvalid)
 	}
 	working, err := s.InheritedWorkingState(ctx, access, objectID)
 	if err != nil {
@@ -206,10 +206,10 @@ func (s *ObjectService) publishInheritedObjectActor(ctx context.Context, access 
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	if !object.InheritParent || !working.Definition.AllowInheritance || len(working.chain) < 2 {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist nicht aktiviert", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not enabled", core.ErrConflict)
 	}
 	nodes := make(map[int64]*core.Object, len(working.chain))
 	for i := range working.chain {
@@ -226,7 +226,7 @@ func (s *ObjectService) publishInheritedObjectActor(ctx context.Context, access 
 	parent, err := resolveObjectInheritance(ctx, &working.chain[1].Object, working.Definition, true, load, nil)
 	if err != nil {
 		if errors.Is(err, core.ErrNotFound) {
-			return core.ObjectVersionResult{}, fmt.Errorf("%w: Vererbungseltern sind nicht veröffentlicht", core.ErrConflict)
+			return core.ObjectVersionResult{}, fmt.Errorf("%w: Inheritance parents are not published", core.ErrConflict)
 		}
 		return core.ObjectVersionResult{}, err
 	}
@@ -267,7 +267,7 @@ func (s *ObjectService) unpublishInheritedObjectActor(ctx context.Context, acces
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	if !object.InheritParent || !working.Definition.AllowInheritance || !object.Published {
 		return core.ObjectVersionResult{}, core.ErrConflict
@@ -302,10 +302,10 @@ func (s *ObjectService) restoreInheritedObject(ctx context.Context, access core.
 		return core.ObjectVersionResult{}, err
 	}
 	if object.Locked {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objekt ist gegen Schreiben gesperrt", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: The object is write-protected", core.ErrConflict)
 	}
 	if !object.InheritParent || !working.Definition.AllowInheritance {
-		return core.ObjectVersionResult{}, fmt.Errorf("%w: Objektvererbung ist nicht aktiviert", core.ErrConflict)
+		return core.ObjectVersionResult{}, fmt.Errorf("%w: Object inheritance is not enabled", core.ErrConflict)
 	}
 	version, err := s.versions.Get(ctx, core.ElementObject, objectID, number)
 	if err != nil {
@@ -342,7 +342,7 @@ func (s *ObjectService) restoreInheritedObject(ctx context.Context, access core.
 
 func (s *ObjectService) CreateInheritedObject(ctx context.Context, access core.UserAccess, userID, parentID int64, key string, overrides map[string]any, sortIndex int) (core.Object, error) {
 	if !s.inheritanceWritesEnabled {
-		return core.Object{}, fmt.Errorf("%w: Objektvererbung ist noch nicht freigegeben", core.ErrConflict)
+		return core.Object{}, fmt.Errorf("%w: Object inheritance is not available yet", core.ErrConflict)
 	}
 	return s.createInheritedObject(ctx, access, &userID, parentID, key, overrides, sortIndex)
 }
@@ -359,11 +359,11 @@ func (s *ObjectService) createInheritedObject(ctx context.Context, access core.U
 		return core.Object{}, err
 	}
 	if !parent.Definition.AllowInheritance {
-		return core.Object{}, fmt.Errorf("%w: Vererbung ist für diese Klasse nicht aktiviert", core.ErrConflict)
+		return core.Object{}, fmt.Errorf("%w: Inheritance is not enabled for this class", core.ErrConflict)
 	}
 	class := parent.chain[0]
 	if !access.IsAdmin && len(access.AllowedClasses) > 0 && !containsString(access.AllowedClasses, class.ClassKey) && !containsString(access.AllowedClasses, class.ClassName) {
-		return core.Object{}, fmt.Errorf("%w: Klasse %q ist für diesen Benutzer nicht freigegeben", core.ErrForbidden, class.ClassName)
+		return core.Object{}, fmt.Errorf("%w: Class %q is not enabled for this user", core.ErrForbidden, class.ClassName)
 	}
 	command := core.ObjectVersionCommand{
 		Kind: versioning.KindSave, BaseVersion: -1, Version: 1,

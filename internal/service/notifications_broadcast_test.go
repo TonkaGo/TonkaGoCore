@@ -8,7 +8,7 @@ import (
 
 func TestNotificationsBroadcastReadAndDismissPerUser(t *testing.T) {
 	notifications, ctx, userIDs := newNotificationsService(t)
-	broadcast, err := notifications.Notify(ctx, 0, "Suchindex neu aufgebaut", "482 Elemente indexiert", "system")
+	broadcast, err := notifications.Notify(ctx, 0, "Search index rebuilt", "482 Elemente indexiert", "system")
 	if err != nil {
 		t.Fatalf("notify broadcast: %v", err)
 	}

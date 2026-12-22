@@ -176,7 +176,7 @@ func (s *SecurityService) SetEmailTwoFA(ctx context.Context, userID int64, enabl
 		return ErrInvalidCredentials
 	}
 	if enabled && user.Email == "" {
-		return &ValidationError{Message: "Für den E-Mail-Code wird eine E-Mail-Adresse im Profil benötigt.", Fields: map[string][]string{"twofa_email": {"email_required"}}}
+		return &ValidationError{Message: "The email code requires an email address in your profile.", Fields: map[string][]string{"twofa_email": {"email_required"}}}
 	}
 	if err := s.store.SetTwoFAEmail(ctx, userID, enabled); err != nil {
 		return err
@@ -212,7 +212,7 @@ func EncodePasskeyID(id []byte) string {
 func DecodePasskeyID(encoded string) ([]byte, error) {
 	id, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(encoded))
 	if err != nil {
-		return nil, &ValidationError{Message: "Ungültige Passkey-ID.", Fields: map[string][]string{"passkey_id": {"invalid"}}}
+		return nil, &ValidationError{Message: "Invalid passkey ID.", Fields: map[string][]string{"passkey_id": {"invalid"}}}
 	}
 	return id, nil
 }

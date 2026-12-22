@@ -72,7 +72,7 @@ func protectLockedFields(ctx context.Context, access core.UserAccess, class fiel
 		case !hadStored && isEmptyValue(incoming):
 		case hadStored && sameJSON(stored, incoming):
 		default:
-			return fmt.Errorf("%w: Feld %s ist gesperrt und nur im Admin-Modus änderbar", core.ErrInvalid, field.Name)
+			return fmt.Errorf("%w: Field %s is locked and can only be changed in admin mode", core.ErrInvalid, field.Name)
 		}
 	}
 	return nil
