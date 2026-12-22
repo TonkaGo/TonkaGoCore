@@ -663,7 +663,7 @@
   "unknown relation target type %q": ["unbekannter Typ des Relationsziels %q", "type de cible de relation inconnu %q", "tipo di destinazione della relazione sconosciuto %q", "tipo de destino de relación desconocido %q"],
   "unknown relation type %q": ["unbekannter Relationstyp %q", "type de relation inconnu %q", "tipo di relazione sconosciuto %q", "tipo de relación desconocido %q"],
   "unknown setting %s": ["unbekannte Einstellung %s", "paramètre inconnu %s", "impostazione sconosciuta %s", "ajuste desconocido %s"],
-  "unknown tab type %q": ["unbekannter Tab-Typ %q", "type d'onglet inconnu %q", "tipo di scheda sconosciuto %q", "tipo de pestaña desconocido %q"],
+  "invalid tab type %q": ["ungültiger Tab-Typ %q", "type d'onglet non valide %q", "tipo di scheda non valido %q", "tipo de pestaña no válido %q"],
   "unknown template controller %q": ["unbekannter Template-Controller %q", "Controller de Template inconnu %q", "Controller del Template sconosciuto %q", "Controller de Template desconocido %q"],
   "unknown type %q": ["unbekannter Typ %q", "type inconnu %q", "tipo sconosciuto %q", "tipo desconocido %q"],
   "unknown type: %s": ["unbekannter Typ: %s", "type inconnu : %s", "tipo sconosciuto: %s", "tipo desconocido: %s"],

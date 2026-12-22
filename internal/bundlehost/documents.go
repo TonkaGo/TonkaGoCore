@@ -325,6 +325,9 @@ func (h *Host) PatchDocumentSettings(ctx context.Context, access bundle.Access, 
 	if patch.NavTitle != nil {
 		settings.NavTitle = strings.TrimSpace(*patch.NavTitle)
 	}
+	if patch.NavHidden != nil {
+		settings.NavHidden = *patch.NavHidden
+	}
 	if system {
 		_, err = h.documents.UpdateSystemDocumentSettings(ctx, id, settings)
 		return err

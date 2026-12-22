@@ -114,8 +114,40 @@ func collectBundleTemplates(bundles []Bundle) []fs.FS {
 	return sources
 }
 
-// collectBundleCatalogs flattens the translation catalog rows of bundle
-// translation providers.
+// mergePageControllers puts the page controllers of the bundles below the
+// ones of the project. Two bundles with the same page are an error.
+func mergePageControllers(bundles []Bundle, project []site.Registration) ([]site.Registration, error) {
+	name := func(entry site.Registration) string {
+		key := strings.TrimSpace(entry.Key)
+		if key == "" {
+			key = entry.Template
+		}
+		return strings.TrimSpace(entry.SiteKey) + "\x00" + key
+	}
+	taken := map[string]bool{}
+	for _, entry := range project {
+		taken[name(entry)] = true
+	}
+	owners := map[string]string{}
+	var merged []site.Registration
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.PageControllerProvider)
+		if !ok {
+			continue
+		}
+		for _, entry := range provider.PageControllers() {
+			key := name(entry)
+			if owner, exists := owners[key]; exists {
+				return nil, fmt.Errorf("page controller %q registered by bundles %s and %s", entry.Template, owner, bundleImpl.Manifest().Key)
+			}
+			owners[key] = bundleImpl.Manifest().Key
+			if !taken[key] {
+				merged = append(merged, entry)
+			}
+		}
+	}
+	return append(merged, project...), nil
+}
 
 // collectBundleCatalogs flattens the translation catalog rows of bundle
 // translation providers.

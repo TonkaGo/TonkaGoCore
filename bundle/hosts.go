@@ -98,6 +98,13 @@ type SiteHost interface {
 	Site(ctx context.Context, id int64) (*SiteInfo, error)
 }
 
+// DocumentURLHost is an optional host extension: the public address of a
+// page the access may view. Absolute addresses use the main domain of its
+// site; without a domain the answer is the path. "" when unknown.
+type DocumentURLHost interface {
+	DocumentURL(ctx context.Context, access Access, id int64, absolute bool) (string, error)
+}
+
 // ClassField is one field of an object class.
 type ClassField struct {
 	Name      string

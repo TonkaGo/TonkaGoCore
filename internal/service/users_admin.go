@@ -210,17 +210,10 @@ func (s *UserService) SetRailPinned(ctx context.Context, access core.UserAccess,
 // MaxOpenTabs caps the per-user persisted tab list.
 const MaxOpenTabs = 64
 
-// studioTabKinds is the closed set of workspace tab kinds the
-// studio may persist (mirrors TabKind in the studio tabs store).
-var studioTabKinds = map[string]bool{
-	"dashboard": true, "class-list": true, "class": true, "language-list": true,
-	"object": true, "language": true, "users": true, "roles": true, "tags": true,
-	"predefined-properties": true, "fieldcollections": true, "selectoptions": true,
-	"quantityvalues": true, "emails": true, "settings": true, "cronjobs": true,
-	"translations": true, "asset": true, "document": true, "asset-grid": true,
-	"object-grid": true, "thumbnails": true, "video-thumbnails": true,
-	"recyclebin": true, "plugin": true, "module": true,
-}
+// studioTabKind is the form of a tab type. The studio owns the list of its
+// types and drops unknown ones when it restores the tabs; a second list
+// here refused all tabs of a user as soon as the studio got a new type.
+var studioTabKind = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
 // SetOpenTabs stores the user's persisted studio tabs (ordered list
 // plus active key); users may set their own, admins any. With
@@ -236,8 +229,8 @@ func (s *UserService) SetOpenTabs(ctx context.Context, access core.UserAccess, i
 	seen := make(map[string]bool, len(tabs))
 	for _, tab := range tabs {
 		kind := strings.TrimSpace(tab.Kind)
-		if !studioTabKinds[kind] {
-			return fmt.Errorf("%w: unknown tab type %q", core.ErrInvalid, kind)
+		if !studioTabKind.MatchString(kind) {
+			return fmt.Errorf("%w: invalid tab type %q", core.ErrInvalid, kind)
 		}
 		if len(tab.Ref) == 0 || len(tab.Ref) > 100 {
 			return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)

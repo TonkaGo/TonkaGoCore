@@ -144,6 +144,7 @@ The handler receives the full request path. Match routes under `/admin/plugins/<
 | `bundle.ImageAssetHost` | Host Extension: Read image assets for external editing and save them as a new version (see Host API) |
 | `bundle.DocumentSettingsHost` | Host extension: change individual document settings (`PatchDocumentSettings`: SEO title, SEO description, navigation name and title; all other settings remain. |
 | `bundle.DirectoryHost` | Host Extension: Listing users and roles (admin access only, without email) and your own user’s role IDs, such as limits per person or role |
+| `bundle.PageControllerProvider` | `PageControllers() []site.Registration` supplies the controllers of the bundled page templates. Duplicate bundle pages fail at startup. A project registration for the same template or key replaces the one of the bundle. |
 | `bundle.BrickControllerProvider` | `BrickControllers() map[string]site.BrickController` supplies `Action` for rendering and `Submit` for forms. Duplicate bundle keys fail at startup. Override in the project with `tonkago.WithBrickController`. |
 | `bundle.CronJobProvider` | Recurring tasks (`CronJobs()` with `Every` or `DailyAt`); the core registers and executes them via the scheduler (see section below) |
 | `tonkago.HeadProvider` | Markup for the `<head>` public pages (`HeadHTML(ctx, page)`, such as analytics snippet or verification tag); never appears in the editor preview where the layout outputs `{{ .Doc.SeoHead }}` |

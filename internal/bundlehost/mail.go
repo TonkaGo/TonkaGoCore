@@ -104,6 +104,18 @@ func (h *Host) Site(ctx context.Context, id int64) (*bundle.SiteInfo, error) {
 	}, nil
 }
 
+// DocumentURL implements bundle.DocumentURLHost.
+func (h *Host) DocumentURL(ctx context.Context, access bundle.Access, id int64, absolute bool) (string, error) {
+	if h.urls == nil {
+		return "", core.ErrNotFound
+	}
+	document, err := h.GetDocument(ctx, access, id)
+	if err != nil || document == nil {
+		return "", err
+	}
+	return h.urls.Document(ctx, id, absolute)
+}
+
 // ClassDetail implements bundle.ObjectQueryHost.
 func (h *Host) ClassDetail(ctx context.Context, access bundle.Access, id int64) (*bundle.ClassDetail, error) {
 	class, err := h.classes.Get(ctx, id)

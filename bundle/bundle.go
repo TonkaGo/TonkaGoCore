@@ -593,6 +593,8 @@ type DocumentSettingsPatch struct {
 	SeoDescription *string
 	NavName        *string
 	NavTitle       *string
+	// NavHidden keeps the page out of the navigation.
+	NavHidden *bool
 }
 
 // DocumentSettingsHost is an optional host extension (type assertion on

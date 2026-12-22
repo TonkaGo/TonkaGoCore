@@ -83,7 +83,11 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		_, _ = fmt.Fprintln(stdout, helpText)
 		return nil
 	case "serve":
-		controllers, err := site.NewRegistry(runConfig.controllers)
+		pageControllers, err := mergePageControllers(runConfig.bundles, runConfig.controllers)
+		if err != nil {
+			return err
+		}
+		controllers, err := site.NewRegistry(pageControllers)
 		if err != nil {
 			return err
 		}

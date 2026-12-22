@@ -4,7 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
+
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
+
+// PageControllerProvider is an optional Bundle extension point: the
+// controllers of the page templates that ship with the bundle. A project
+// registration for the same template or key replaces the one of the
+// bundle.
+type PageControllerProvider interface {
+	PageControllers() []site.Registration
+}
 
 // TemplateProvider is an optional Bundle extension point: page and email
 // templates that ship inside the bundle, named like project templates
