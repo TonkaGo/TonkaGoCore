@@ -753,7 +753,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	state.Dependencies = service.NewDependenciesService(dependencies)
 	state.Dependencies.SetObjectService(objects)
 	state.Dependencies.SetTreeServices(documents, assets)
-	state.Roles = store.NewRoles(queries)
+	state.Roles = store.NewRoles(pool, queries)
 	auth.SetRateLimiter(service.NewLoginRateLimiter(queries))
 	state.Notifications = service.NewNotificationsService(store.NewNotifications(queries))
 	assets.SetSharing(state.Notifications, store.NewUsers(queries))

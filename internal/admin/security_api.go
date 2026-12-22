@@ -434,6 +434,7 @@ func apiPasskeyRegisterFinish(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		state.Sessions.Remove(r.Context(), sessionPasskeyReg)
+		emitSecurityEvent(state, r, "security.passkey_add", userID, map[string]any{"name": clipText(stored.Name, 100)})
 		writeJSON(w, http.StatusOK, map[string]any{"passkey": passkeyJSON(stored)})
 	}
 }
@@ -485,6 +486,7 @@ func apiDeletePasskey(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, "security.passkey_delete", userID, nil)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -511,6 +513,7 @@ func apiSetEmailTwoFA(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, "security.twofa_email", userID, map[string]any{"enabled": request.Enabled})
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

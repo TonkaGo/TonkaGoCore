@@ -72,7 +72,7 @@ func TestPluginAnyPermissionsAndFilteredNavigation(t *testing.T) {
 	if _, err := auth.CreateUser(db.Ctx, "plain", "plain@example.com", password, "Plain", false); err != nil {
 		t.Fatalf("create plain: %v", err)
 	}
-	roles := store.NewRoles(db.Queries())
+	roles := store.NewRoles(db.Pool, db.Queries())
 	role, err := roles.Create(db.Ctx, "Bilder", "", nil)
 	if err != nil {
 		t.Fatalf("create role: %v", err)
@@ -170,7 +170,7 @@ func TestPluginManifestSiteScope(t *testing.T) {
 	}
 	a, pathA := siteFor("shop")
 	b, pathB := siteFor("shopping")
-	roles := store.NewRoles(db.Queries())
+	roles := store.NewRoles(db.Pool, db.Queries())
 	grant := func(name string, permissions ...string) int64 {
 		role, err := roles.Create(ctx, name, "", nil)
 		if err != nil {

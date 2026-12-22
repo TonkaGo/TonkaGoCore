@@ -66,6 +66,14 @@ explicitly opt in with `Security: true`.
 | `security.bundle_theme` | Successful template changes, the site key (empty for shared files), the file count and up to 20 paths. No template content is included. |
 | `security.bundle_draft` | A private draft saved through the bundle host, including its document ID. |
 | `security.job_started` | The user who requested a manual scheduler run, the registered job and its bundle. |
+| `security.user_create`, `security.user_update` | Account changes by an administrator. Includes `target_user_id`, `username`, the admin or active flag and, for updates, the names of changed fields. |
+| `security.user_password_reset`, `security.user_twofa_reset` | Reset of another account's password or second factors. Includes `target_user_id`. |
+| `security.role_create`, `security.role_update`, `security.role_delete` | Role changes. Includes the role ID and name, `permissions_added`, `permissions_removed` and the number of workspace grants. A deletion records how many users had the role. |
+| `security.role_assign`, `security.role_unassign` | A role given to or taken from `target_user_id`. |
+| `security.password_change`, `security.email_change`, `security.twofa_email`, `security.passkey_add`, `security.passkey_delete` | Changes users make to their own sign-in. |
+
+Account events never contain passwords, codes, credential IDs or e-mail
+addresses. `user_id` is always the acting user.
 
 These entries cover host operations. They cannot track direct SQL in
 third-party code or decisions made entirely within a bundle. The event log

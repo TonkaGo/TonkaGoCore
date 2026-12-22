@@ -6,13 +6,14 @@ package admin
 // they are admin-only).
 
 import (
-	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
+	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
 
 // roleState is the full role payload (view or save).
@@ -79,14 +80,10 @@ func apiGetRole(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		allowedClasses := []string{}
-		if full, err := state.Roles.Get(r.Context(), id); err == nil && full != nil {
-			allowedClasses = full.AllowedClasses
-		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id": role.ID, "name": role.Name, "description": role.Description,
 			"user_count": role.UserCount, "permissions": permissions, "workspaces": workspaces,
-			"allowed_classes": allowedClasses,
+			"allowed_classes": role.AllowedClasses,
 		})
 	}
 }
@@ -134,50 +131,27 @@ func apiSaveRole(state *service.AppState, plugins ...PluginRegistration) http.Ha
 			respondError(w, r, err)
 			return
 		}
-		idParam := chi.URLParam(r, "id")
-		if idParam == "" {
-			created, err := state.Roles.Create(r.Context(), body.Name, body.Description, body.AllowedClasses)
-			if err != nil {
-				respondError(w, r, err)
+		id, status, event := int64(0), http.StatusCreated, "security.role_create"
+		if chi.URLParam(r, "id") != "" {
+			if id, ok = resolveElementIDNamed(w, r, "id"); !ok {
 				return
 			}
-			if err := state.Roles.SetPermissions(r.Context(), created.ID, permissions); err != nil {
-				respondError(w, r, err)
-				return
-			}
-			for _, grant := range grants {
-				if err := state.Roles.AddWorkspace(r.Context(), created.ID, grant); err != nil {
-					respondError(w, r, err)
-					return
-				}
-			}
-			writeJSON(w, http.StatusCreated, created)
-			return
+			status, event = http.StatusOK, "security.role_update"
 		}
-		id, ok := resolveElementIDNamed(w, r, "id")
-		if !ok {
-			return
-		}
-		updated, err := state.Roles.Update(r.Context(), id, body.Name, body.Description, body.AllowedClasses)
+		saved, err := state.Roles.Save(r.Context(), id, store.RoleDefinition{
+			Name: body.Name, Description: body.Description, AllowedClasses: body.AllowedClasses,
+			Permissions: permissions, Workspaces: grants,
+		})
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
-		if err := state.Roles.SetPermissions(r.Context(), id, permissions); err != nil {
-			respondError(w, r, err)
-			return
-		}
-		if err := state.Roles.ClearWorkspaces(r.Context(), id); err != nil {
-			respondError(w, r, err)
-			return
-		}
-		for _, grant := range grants {
-			if err := state.Roles.AddWorkspace(r.Context(), id, grant); err != nil {
-				respondError(w, r, err)
-				return
-			}
-		}
-		writeJSON(w, http.StatusOK, updated)
+		emitSecurityEvent(state, r, event, access.UserID, map[string]any{
+			"role_id": saved.Role.ID, "role": saved.Role.Name,
+			"permissions_added": saved.Added, "permissions_removed": saved.Removed,
+			"workspaces": len(grants), "allowed_classes": len(saved.Role.AllowedClasses),
+		})
+		writeJSON(w, status, saved.Role)
 	}
 }
 
@@ -196,10 +170,20 @@ func apiDeleteRole(state *service.AppState) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		role, err := state.Roles.Get(r.Context(), id)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
 		if err := state.Roles.Delete(r.Context(), id); err != nil {
 			respondError(w, r, err)
 			return
 		}
+		event := map[string]any{"role_id": id}
+		if role != nil {
+			event["role"], event["users"] = role.Name, role.UserCount
+		}
+		emitSecurityEvent(state, r, "security.role_delete", access.UserID, event)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }
@@ -225,15 +209,18 @@ func apiAssignUserRole(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var err error
+		event := "security.role_assign"
 		if r.Method == http.MethodPost {
 			err = state.Roles.AssignUser(r.Context(), userID, roleID)
 		} else {
+			event = "security.role_unassign"
 			err = state.Roles.UnassignUser(r.Context(), userID, roleID)
 		}
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, event, access.UserID, map[string]any{"target_user_id": userID, "role_id": roleID})
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }

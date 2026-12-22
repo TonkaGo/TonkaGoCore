@@ -13,7 +13,7 @@ start — follow them without being reminded.
 - Read before writing, but orient efficiently: bundled full reads of
   large files and repeated searches burn turns without progress.
 - Architecture and decisions live in `ARCHITECTURE.md` (wins over
-  code on conflict) and the status journal in `AGENTS.md`.
+  code on conflict) and the current state and rules in `AGENTS.md` (history: `STATUS-HISTORY.md`).
 
 ## Anti-endless-loop rules (binding)
 

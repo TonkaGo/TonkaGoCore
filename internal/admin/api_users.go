@@ -24,6 +24,24 @@ func userDTO(user core.User) map[string]any {
 	}
 }
 
+// changedUserFields names the profile fields that differ.
+func changedUserFields(before, after core.User) []string {
+	changes := []string{}
+	if before.Email != after.Email {
+		changes = append(changes, "email")
+	}
+	if before.DisplayName != after.DisplayName {
+		changes = append(changes, "display_name")
+	}
+	if before.Language != after.Language {
+		changes = append(changes, "language")
+	}
+	if before.Active != after.Active {
+		changes = append(changes, "active")
+	}
+	return changes
+}
+
 func apiListUsers(state *service.AppState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
@@ -66,6 +84,9 @@ func apiCreateUser(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, "security.user_create", access.UserID, map[string]any{
+			"target_user_id": user.ID, "username": user.Username, "is_admin": user.IsAdmin,
+		})
 		writeJSON(w, http.StatusCreated, userDTO(user))
 	}
 }
@@ -90,11 +111,18 @@ func apiUpdateUser(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
 			return
 		}
+		before, _ := state.Auth.FindUser(r.Context(), id)
 		user, err := state.Users.Update(r.Context(), access, id, request.Email, request.DisplayName, request.Language, request.Active)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
+		event := map[string]any{"target_user_id": user.ID, "username": user.Username, "active": user.Active}
+		if before != nil {
+			// Field names only: the log keeps no old or new addresses.
+			event["changes"] = changedUserFields(*before, user)
+		}
+		emitSecurityEvent(state, r, "security.user_update", access.UserID, event)
 		writeJSON(w, http.StatusOK, userDTO(user))
 	}
 }
@@ -120,6 +148,7 @@ func apiResetUserPassword(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, "security.user_password_reset", access.UserID, map[string]any{"target_user_id": id})
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -170,6 +199,9 @@ func apiResetUserTwoFA(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, "security.user_twofa_reset", access.UserID, map[string]any{
+			"target_user_id": id, "email_code": result.EmailCode, "passkeys": result.Passkeys,
+		})
 		writeJSON(w, http.StatusOK, result)
 	}
 }

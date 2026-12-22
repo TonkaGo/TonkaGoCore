@@ -1,5 +1,12 @@
 # Changes
 
+## v0.2.0-beta.5
+
+- Saving a role with its permissions and workspaces is one transaction. A failed save changes nothing.
+- Account, role and sign-in changes write admin-only [security events](docs/events.md).
+- Role administration in Studio states which rights a website selection does not limit.
+- The [threat model](THREAT-MODEL.md) covers AI features. CI actions and tools use fixed versions.
+
 ## v0.2.0-beta.2
 
 - Added [transactional migration folders](docs/updates.md) and per-bundle [action vetoes and events](docs/events.md). Existing flat migrations remain supported. Event names must start with the emitting bundle key followed by a dot.

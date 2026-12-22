@@ -96,7 +96,7 @@ func TestBundleSiteSelectionRespectsWorkspaces(t *testing.T) {
 	if strings.Contains(string(raw), "Updated") || strings.Contains(string(raw), "Denied") {
 		t.Fatal("input values in log")
 	}
-	roles := store.NewRoles(db.Queries())
+	roles := store.NewRoles(db.Pool, db.Queries())
 	role, err := roles.Create(db.Ctx, "limited", "", []string{})
 	if err != nil {
 		t.Fatal(err)

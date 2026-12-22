@@ -5,6 +5,9 @@ package store
 
 import (
 	"context"
+	"slices"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
@@ -21,11 +24,84 @@ type RoleView struct {
 
 // Roles provides the role administration persistence.
 type Roles struct {
+	pool    *pgxpool.Pool
 	queries *sqlc.Queries
 }
 
-func NewRoles(queries *sqlc.Queries) *Roles {
-	return &Roles{queries: queries}
+func NewRoles(pool *pgxpool.Pool, queries *sqlc.Queries) *Roles {
+	return &Roles{pool: pool, queries: queries}
+}
+
+// RoleDefinition is the complete editable state of a role.
+type RoleDefinition struct {
+	Name           string
+	Description    string
+	AllowedClasses []string
+	Permissions    []string
+	Workspaces     []core.WorkspaceGrant
+}
+
+// RoleSave is a stored role with the permission keys the save changed.
+type RoleSave struct {
+	Role    RoleView
+	Added   []string
+	Removed []string
+}
+
+// Save creates (id 0) or replaces a role with its permissions and
+// workspace grants in one transaction, so a failed save never leaves a
+// role with half of its rights. ErrNotFound when id is unknown.
+func (r *Roles) Save(ctx context.Context, id int64, role RoleDefinition) (RoleSave, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return RoleSave{}, mapError(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	scoped := &Roles{pool: r.pool, queries: r.queries.WithTx(tx)}
+
+	var result RoleSave
+	var before []string
+	if id == 0 {
+		result.Role, err = scoped.Create(ctx, role.Name, role.Description, role.AllowedClasses)
+	} else {
+		// The update locks the role row; concurrent saves run in turn.
+		result.Role, err = scoped.Update(ctx, id, role.Name, role.Description, role.AllowedClasses)
+		if err == nil {
+			before, err = scoped.Permissions(ctx, id)
+		}
+	}
+	if err != nil {
+		return RoleSave{}, err
+	}
+	id = result.Role.ID
+	if err := scoped.SetPermissions(ctx, id, role.Permissions); err != nil {
+		return RoleSave{}, err
+	}
+	if err := scoped.ClearWorkspaces(ctx, id); err != nil {
+		return RoleSave{}, err
+	}
+	for _, grant := range role.Workspaces {
+		if err := scoped.AddWorkspace(ctx, id, grant); err != nil {
+			return RoleSave{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return RoleSave{}, mapError(err)
+	}
+	result.Added = missingFrom(role.Permissions, before)
+	result.Removed = missingFrom(before, role.Permissions)
+	return result, nil
+}
+
+// missingFrom returns the values that other does not contain.
+func missingFrom(values, other []string) []string {
+	missing := []string{}
+	for _, value := range values {
+		if !slices.Contains(other, value) {
+			missing = append(missing, value)
+		}
+	}
+	return missing
 }
 
 // List returns all roles with user counts.

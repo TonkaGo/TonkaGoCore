@@ -43,7 +43,7 @@ func pluginGuardFixtures(t *testing.T) (http.Handler, string, string, string) {
 	if _, err := auth.CreateUser(db.Ctx, "plain", "plain@example.com", "Korrekt-Pferd-42-Batterie!", "Plain", false); err != nil {
 		t.Fatalf("create plain: %v", err)
 	}
-	roles := store.NewRoles(db.Queries())
+	roles := store.NewRoles(db.Pool, db.Queries())
 	role, err := roles.Create(db.Ctx, "Demo-Redaktion", "", nil)
 	if err != nil {
 		t.Fatalf("create role: %v", err)

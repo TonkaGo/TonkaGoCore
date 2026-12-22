@@ -72,7 +72,7 @@ func TestBundleHostDirectoryIsAdminOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	roles := store.NewRoles(queries)
+	roles := store.NewRoles(db.Pool, queries)
 	role, err := roles.Create(ctx, "KI-Bilder", "", nil)
 	if err != nil {
 		t.Fatalf("create role: %v", err)

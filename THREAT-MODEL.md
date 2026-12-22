@@ -9,7 +9,8 @@ session auth (Argon2id, CSRF header, OIDC, WebAuthn passkeys, email 2FA),
 asset uploads with content validation, and compiled-in bundles/plugins.
 Single-tenant per instance, multi-site (domains) inside one instance.
 Operated by the project owner; TLS terminates at a reverse proxy (assumed).
-Not shipped: `studio/tests/`, `scripts/`, `backups/`,
+The studio lives in the TonkaGoStudio repository, bundles in their own.
+Not shipped: `TonkaGoStudio/tests/`, `scripts/`, `backups/`,
 test fixtures, `docs/`.
 
 ## Principals
@@ -32,6 +33,10 @@ test fixtures, `docs/`.
   verification.
 - P7 Reverse proxy: sets `X-Forwarded-For`. Trusted for: client IP only when
   listed in `TONKAGO_TRUSTED_PROXIES` (assumed: one trusted proxy in front).
+- P8 Content that reaches a language model (TonkaGoAI bundle): page and
+  object texts, form entries, webhook bodies, provider answers. Written by
+  P1, P2 or third parties. Trusted for: nothing. A model can follow
+  instructions inside it, so its answer has the trust of its worst input.
 
 ## Assets
 - A1 Unpublished content: drafts, autosave drafts, unpublished documents/
@@ -66,9 +71,14 @@ test fixtures, `docs/`.
   names, template names, or chunk uploads. Where: S5, S7. (assumed)
 - W8 SQL injection through any parameter reaching sqlc queries. Where: S9.
   (assumed)
+- W9 Prompt injection with an effect: text of P8 makes an AI feature
+  publish, delete, send, call another system, or show data to someone
+  without the right to read it. Where: S10. Why: models cannot separate
+  data from instructions.
 
 ## Not wanted
-(empty — owners fill in classes previously closed as not actionable)
+No class is excluded. Owners add classes here after closing a finding of
+that class as not actionable, with the reason.
 
 ## Validation
 - V1 Every finding names the principal, the concrete request or input, the
@@ -222,17 +232,17 @@ test fixtures, `docs/`.
   thumbnail cache.
 
 ### S6 Studio SPA
-- paths: `studio/src/**`
+- paths: `TonkaGoStudio/src/**`
 - reached by: P2, P3 (their browsers)
 - input: API responses, editor input, plugin bridge messages, URL fragments
 - invariants:
-  - I25 All API access goes through `studio/src/api/client.ts` (no raw
+  - I25 All API access goes through `TonkaGoStudio/src/api/client.ts` (no raw
     `fetch`), and the iframe bridge accepts only same-origin
-    `postMessage` envelopes. Enforced: `studio/src/api/client.ts`,
-    `studio/src/studio/pluginBridge.ts` `PluginBridgeHost`.
+    `postMessage` envelopes. Enforced: `TonkaGoStudio/src/api/client.ts`,
+    `TonkaGoStudio/src/studio/pluginBridge.ts` `PluginBridgeHost`.
   - I26 HTML sinks (`innerHTML`, `dangerouslySetInnerHTML`) receive only
     WYSIWYG values that were sanitized server-side on save. Enforced:
-    `studio/src/studio/wysiwyg.ts`, `internal/core/htmlsan/sanitize.go`
+    `TonkaGoStudio/src/studio/wysiwyg.ts`, `internal/core/htmlsan/sanitize.go`
     `Sanitize` (applied in `internal/service/documents.go` save/publish).
 - sinks: DOM injection, iframe `src` assignment, dynamic module import of
   bundle studio modules.
@@ -292,14 +302,14 @@ test fixtures, `docs/`.
 - reached by: P5
 - input: `TONKAGO_*` environment variables, migration files, compose files
 - invariants:
-  - I31 `serve` requires `TONKAGO_SESSION_SECRET` (>= 64 chars); secrets
+  - I36 `serve` requires `TONKAGO_SESSION_SECRET` (>= 64 chars); secrets
     come only from the environment, never from the repository or logs.
     Enforced: `internal/service/config.go` `requiredEnv`,
     documented in `docs/deployment.md`.
-  - I32 `X-Forwarded-*` is honored only from `TONKAGO_TRUSTED_PROXIES`
+  - I37 `X-Forwarded-*` is honored only from `TONKAGO_TRUSTED_PROXIES`
     prefixes. Enforced: `internal/service/config.go` (proxy parsing),
     `internal/service` `FormClientIP`.
-  - I33 Migrations are forward-only, embedded, and applied with
+  - I38 Migrations are forward-only, embedded, and applied with
     out-of-order allowed so the squashed registry never blocks startup.
     Enforced: `embed.go` `MigrationsFS`, migration runner in
     `internal/store`.
@@ -319,6 +329,36 @@ test fixtures, `docs/`.
     `internal/store/queries/move.sql`, `internal/store/queries/tree_ops.sql`.
 - sinks: PostgreSQL.
 
+### S10 AI features (TonkaGoAI bundle)
+- paths: TonkaGoAI `flow_engine.go`, `automations_api.go`,
+  `actions_api.go`, `pagebuilder_api.go`, `theme_api.go`,
+  `internal/automation/**`, `provider/**`
+- reached by: P8 (content), P1 (flow webhooks), P2/P3 (AI permissions)
+- input: prompts, stored content, webhook bodies, model answers, flow graphs
+- invariants:
+  - I39 Flows run with the current rights of their owner. No node touches
+    users, roles, credentials or settings. Enforced: `automations_api.go`
+    `flowAccess`, `internal/automation/validation.go`.
+  - I40 After a model was asked in a run, publishing, deleting, live page
+    settings, mail and HTTP steps stop unless the stored step approves it.
+    Expressions and AI drafts cannot approve. Enforced: `flow_engine.go`
+    `visit`, `internal/automation/catalog.go` `ActsOutside`,
+    `flow_templates.go`. The system prompts also mark input as content,
+    which lowers the risk but is no boundary.
+  - I41 `mail.send` needs view and publish rights on the mail document and
+    the SMTP profile right of its website. Enforced: `flow_engine.go`
+    `mailProfile`.
+  - I42 Webhooks need a random token of at least 32 characters, compared in
+    constant time. Calls are limited per flow, unknown tokens per client.
+    Enforced: `automations_api.go` `serveWebhook`, `webhook_limit.go`.
+  - I43 Outbound requests check the resolved address; private targets need
+    an administrator. Enforced: `bundle/outbound`, `automations_api.go`.
+  - I44 The theme assistant writes only theme files and only after a person
+    applies the proposal. Enforced: `theme_api.go`, `ProjectFilesHost`.
+- sinks: content writes, mail, HTTP requests, provider costs, theme files.
+- known limits: a flow reacting to a saved draft starts a new run without
+  the mark of I40. A template file is trusted code once applied.
+
 ## Global invariants
 - G1 Authorization is default-deny and enforced in the service layer;
   handlers contain no business logic. Enforced: `internal/core/permission.go`,
@@ -330,6 +370,8 @@ test fixtures, `docs/`.
 - G3 Every endpoint has at least one 401 (no session) and 403 (no right)
   test. Enforced: `internal/admin/*_test.go`, `scripts/test.sh`,
   `scripts/test-db.sh` (ARCHITECTURE.md §16).
-- G4 No secrets in code, tests, logs, or examples; audit log covers login,
-  failed attempts, publish, delete, rights changes. Enforced: project rule
-  (ARCHITECTURE.md §13), `internal/service` audit paths.
+- G4 No secrets in code, tests, logs, or examples; the event log covers
+  login, failed attempts, publish, delete, and account and role changes.
+  Entries are best effort and expire after 30 days. Enforced: project rule
+  (ARCHITECTURE.md §13), `internal/admin/events_log.go`
+  `emitSecurityEvent`, `internal/admin/account_events_test.go`.

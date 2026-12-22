@@ -188,6 +188,9 @@ func apiUpdateOwnProfile(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		if current == nil || current.Email != user.Email {
+			emitSecurityEvent(state, r, "security.email_change", userID, nil)
+		}
 		writeJSON(w, http.StatusOK, userJSON(user))
 	}
 }
@@ -268,6 +271,7 @@ func apiChangeOwnPassword(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		emitSecurityEvent(state, r, "security.password_change", userID, nil)
 		if err := state.Sessions.RenewToken(r.Context()); err != nil {
 			internalError(w, r, err)
 			return
