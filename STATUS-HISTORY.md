@@ -5,6 +5,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Compact benchmark
+
+Private site 1c77b2d keeps the test script under scripts. Confirmed all three
+values in both languages and a 404 for the old static file locally.
+
 ### 2026-12-22 — Website benchmark
 
 Private site 1f12090 compares three list renderers with byte-checked
