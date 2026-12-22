@@ -52,9 +52,12 @@ type AppState struct {
 	// templates, sitemap, cross-site redirects); nil in bare tests.
 	URLs *URLService
 	// Versions runs the retention cleanup (nil-safe job wiring).
-	Versions   *VersionService
-	Users      *UserService
-	Avatars    *AvatarService
+	Versions *VersionService
+	Users    *UserService
+	Avatars  *AvatarService
+	// ShareLinks opens previews and files without an account; nil in tests
+	// without a database.
+	ShareLinks *ShareLinkService
 	Settings   *SettingsService
 	Assets     *AssetService
 	Documents  *DocumentService
@@ -172,6 +175,10 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	}
 	if pool != nil {
 		state.Avatars = NewAvatarService(store.NewUsers(sqlc.New(pool)))
+		state.ShareLinks = &ShareLinkService{
+			Store: store.NewShareLinks(sqlc.New(pool)), Limiter: NewLoginRateLimiter(sqlc.New(pool)),
+			Documents: documents, Assets: assets, Users: auth, Secret: config.SessionSecret,
+		}
 	}
 	// Video thumbnails need the asset lookup + binary store; wire them
 	// when a pool is present (tests without a pool stay nil-safe).

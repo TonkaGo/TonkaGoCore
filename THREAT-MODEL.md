@@ -202,7 +202,18 @@ that class as not actionable, with the reason.
     `internal/admin/objects_grid_api.go`.
   - I20 Preview/editmode responses are session + can_view gated, `noindex`,
     `no-store`, `frame-ancestors 'self'`. Enforced:
-    `internal/admin/preview_api.go` `apiDocumentPreview`.
+    `internal/admin/preview_api.go` `apiDocumentPreview`. The only way to
+    see a draft without a session is a time-limited link (I45).
+  - I45 A time-limited link (`/_tonkago/share/<token>`) opens one page or
+    file for at most 90 days. The token has 256 random bits and only its
+    hash is stored. Creating, listing and ending need the publish right on
+    the element. Every request checks again that the creator is active and
+    still has this right. Unknown, expired and revoked links look the same.
+    Files of a page need a signature bound to the link, file and size.
+    Passwords use Argon2id. Attempts are counted per link, so changing the
+    client address does not help; someone with the address can block the
+    form for a while. Answers are `noindex` and `no-referrer`. Enforced: `internal/service/share_links.go`,
+    `internal/admin/share_public.go`.
 - sinks: database writes, cache invalidation, mail sending, file storage,
   job queue.
 

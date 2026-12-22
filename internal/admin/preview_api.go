@@ -46,11 +46,6 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			writeAPIError(w, r, http.StatusNotFound, "not_found", "Not found.", nil)
 			return
 		}
-		templates, siteKey, err := previewEngine(r.Context(), state, themes, document)
-		if err != nil {
-			respondError(w, r, err)
-			return
-		}
 		// Editors see the working draft on top of the live state.
 		editables, err := state.Documents.WorkingEditables(r.Context(), access, id)
 		if err != nil {
@@ -68,99 +63,110 @@ func apiDocumentPreview(state *service.AppState, themes *render.ThemeResolver) h
 			editables = overlayDraftEditables(editables, own)
 		}
 
-		templateName := document.Template
-		if templateName == "" {
-			templateName = "site/documents/default.html"
-		}
-		layoutName := "site/layout.html"
-		viewName := templateName
-		if resolution := state.DocumentControllers.ResolveFor(siteKey, templateName, document.Controller); resolution.View != "" || resolution.Layout != "" {
-			if resolution.View != "" {
-				viewName = resolution.View
-			}
-			if resolution.Layout != "" {
-				layoutName = resolution.Layout
-			}
-		}
-
 		// mode=view is the read-only preview window: the public look, no
 		// editor markers and no empty drop placeholders. The layout editor
 		// iframe asks for the editmode preview (default).
-		editmode := r.URL.Query().Get("mode") != "view"
-		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, editmode)
-		data := map[string]any{
-			"Document": map[string]any{
-				"ID":        document.ID,
-				"Path":      document.Path,
-				"Title":     document.SeoTitle,
-				"NavName":   document.NavName,
-				"Language":  document.Language,
-				"Published": document.Published,
-			},
-			// editor-style placements: {{ .Doc.Editable.Input "headline" }},
-			// {{ .Doc.Editable.Area "content" }} with editmode markers.
-			"Doc": view,
-			// Nested navigation so the preview shows the real page
-			// chrome (Unter-Seiten included).
-			"Navigation": state.Documents.Navigation(r.Context(), document),
-			"Subject":    document.EmailSubject,
-			"Data":       map[string]any{},
-			"Form":       previewForm(document.Language),
-			"SiteName":   state.Settings.ValueOf(r.Context(), "site_name"),
-		}
-		if document.Type == core.DocumentTypeDocument {
-			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-			previewResponse := site.NewResponse()
-			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
-				Tree:       view.Tree,
-				Translate:  view.Translation().Translate,
-				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
-				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL, Response: previewResponse,
-			})
-			if controllerErr != nil {
-				respondPreviewError(w, r, controllerErr)
-				return
-			}
-			data["Controller"] = controllerData
-			if preview, ok := data["Form"].(*formview.View); ok {
-				preview.Attach(previewResponse.Forms())
-			}
-		}
-		if document.Type == core.DocumentTypeEmail {
-			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
-				Tree:       view.Tree,
-				Translate:  view.Translation().Translate,
-				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
-				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL,
-			})
-			if controllerErr != nil {
-				respondPreviewError(w, r, controllerErr)
-				return
-			}
-			data["Controller"] = controllerData
-		}
-
-		var html string
-		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
-			html, err = templates.RenderEmail(templateName, data)
-		} else {
-			html, err = templates.RenderLayout(layoutName, viewName, data)
-		}
+		html, err := renderDocumentPreview(r.Context(), state, themes, documentPreview{
+			Access: access, Document: document, Editables: editables, Published: document.Published,
+			Editmode: r.URL.Query().Get("mode") != "view", AssetURL: previewAssetURL,
+		})
 		if err != nil {
 			respondPreviewError(w, r, err)
 			return
 		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("X-Robots-Tag", "noindex")
-		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
-		// Draft content must not land in shared caches.
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(html))
+		writePreviewHTML(w, html)
 	}
+}
+
+func writePreviewHTML(w http.ResponseWriter, html string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+	// Draft content must not land in shared caches.
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(html))
+}
+
+// documentPreview is one rendering of a page or email outside the public
+// site.
+type documentPreview struct {
+	Access    core.UserAccess
+	Document  *core.Document
+	Editables []core.DocumentEditable
+	Published bool
+	Editmode  bool
+	AssetURL  render.AssetURL
+}
+
+// renderDocumentPreview renders a page or email with the given content and
+// the rights of the access.
+func renderDocumentPreview(ctx context.Context, state *service.AppState, themes *render.ThemeResolver, preview documentPreview) (string, error) {
+	document := preview.Document
+	templates, siteKey, err := previewEngine(ctx, state, themes, document)
+	if err != nil {
+		return "", err
+	}
+	templateName := document.Template
+	if templateName == "" {
+		templateName = "site/documents/default.html"
+	}
+	layoutName := "site/layout.html"
+	viewName := templateName
+	if resolution := state.DocumentControllers.ResolveFor(siteKey, templateName, document.Controller); resolution.View != "" || resolution.Layout != "" {
+		if resolution.View != "" {
+			viewName = resolution.View
+		}
+		if resolution.Layout != "" {
+			layoutName = resolution.Layout
+		}
+	}
+	view := previewDocumentView(ctx, state, templates, preview.Access, document.Language, preview.Editables, document, preview.Editmode, preview.AssetURL)
+	data := map[string]any{
+		"Document": map[string]any{
+			"ID":        document.ID,
+			"Path":      document.Path,
+			"Title":     document.SeoTitle,
+			"NavName":   document.NavName,
+			"Language":  document.Language,
+			"Published": preview.Published,
+		},
+		// editor-style placements: {{ .Doc.Editable.Input "headline" }},
+		// {{ .Doc.Editable.Area "content" }} with editmode markers.
+		"Doc": view,
+		// Nested navigation so the preview shows the real page
+		// chrome (Unter-Seiten included).
+		"Navigation": state.Documents.Navigation(ctx, document),
+		"Subject":    document.EmailSubject,
+		"Data":       map[string]any{},
+		"Form":       previewForm(document.Language),
+		"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
+	}
+	if document.Type == core.DocumentTypeDocument || document.Type == core.DocumentTypeEmail {
+		controllerEditables, controllerBricks := service.ControllerEditableData(preview.Editables)
+		request := site.DocumentRequest{
+			Tree:       view.Tree,
+			Translate:  view.Translation().Translate,
+			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
+			Objects:   service.NewPageObjectReader(state.Objects, document.Language),
+			Editables: controllerEditables, Bricks: controllerBricks, AssetLink: preview.AssetURL,
+		}
+		if document.Type == core.DocumentTypeDocument {
+			request.Response = site.NewResponse()
+		}
+		controllerData, err := state.DocumentControllers.ExecuteResolved(ctx, siteKey, templateName, document.Controller, request)
+		if err != nil {
+			return "", err
+		}
+		data["Controller"] = controllerData
+		if form, ok := data["Form"].(*formview.View); ok && request.Response != nil {
+			form.Attach(request.Response.Forms())
+		}
+	}
+	if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
+		return templates.RenderEmail(templateName, data)
+	}
+	return templates.RenderLayout(layoutName, viewName, data)
 }
 
 // writePreviewError renders a standalone HTML error page for the
@@ -234,78 +240,14 @@ func apiDocumentVersionPreview(state *service.AppState, themes *render.ThemeReso
 			respondPreviewError(w, r, err)
 			return
 		}
-		templateName := document.Template
-		if templateName == "" {
-			templateName = "site/documents/default.html"
-		}
-		layoutName := "site/layout.html"
-		templates, siteKey, err := previewEngine(r.Context(), state, themes, document)
+		html, err := renderDocumentPreview(r.Context(), state, themes, documentPreview{
+			Access: access, Document: document, Editables: editables, AssetURL: previewAssetURL,
+		})
 		if err != nil {
 			respondPreviewError(w, r, err)
 			return
 		}
-		viewName := templateName
-		if resolution := state.DocumentControllers.ResolveFor(siteKey, templateName, document.Controller); resolution.View != "" || resolution.Layout != "" {
-			if resolution.View != "" {
-				viewName = resolution.View
-			}
-			if resolution.Layout != "" {
-				layoutName = resolution.Layout
-			}
-		}
-		// Clean page preview (no editor markers), unlike the editor preview.
-		view := previewDocumentView(r.Context(), state, templates, access, document.Language, editables, document, false)
-		data := map[string]any{
-			"Document": map[string]any{
-				"ID":        document.ID,
-				"Path":      document.Path,
-				"Title":     document.SeoTitle,
-				"NavName":   document.NavName,
-				"Language":  document.Language,
-				"Published": false,
-			},
-			"Doc":        view,
-			"Navigation": state.Documents.Navigation(r.Context(), document),
-			"Subject":    document.EmailSubject,
-			"Data":       map[string]any{},
-			"Form":       previewForm(document.Language),
-			"SiteName":   state.Settings.ValueOf(r.Context(), "site_name"),
-		}
-		if document.Type == core.DocumentTypeDocument {
-			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
-			previewResponse := site.NewResponse()
-			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(r.Context(), siteKey, templateName, document.Controller, site.DocumentRequest{
-				Tree:       view.Tree,
-				Translate:  view.Translation().Translate,
-				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
-				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
-				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: previewAssetURL, Response: previewResponse,
-			})
-			if controllerErr != nil {
-				respondPreviewError(w, r, controllerErr)
-				return
-			}
-			data["Controller"] = controllerData
-			if preview, ok := data["Form"].(*formview.View); ok {
-				preview.Attach(previewResponse.Forms())
-			}
-		}
-		var html string
-		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
-			html, err = templates.RenderEmail(templateName, data)
-		} else {
-			html, err = templates.RenderLayout(layoutName, viewName, data)
-		}
-		if err != nil {
-			respondPreviewError(w, r, err)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("X-Robots-Tag", "noindex")
-		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(html))
+		writePreviewHTML(w, html)
 	}
 }
 
@@ -357,7 +299,7 @@ func apiPreviewVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool)
 // snippetResolverFor renders snippet/renderlet targets (documents
 // through their templates, objects through objects/<class>.html)
 // for the preview and version-preview views.
-func snippetResolverFor(state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, languages render.LanguageSupport) render.SnippetResolver {
+func snippetResolverFor(state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, languages render.LanguageSupport, assetURL render.AssetURL) render.SnippetResolver {
 	if templates == nil {
 		return func(context.Context, string, int64) (string, bool, error) {
 			return "", false, nil
@@ -388,7 +330,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			}
 			entryData := map[string]any{}
 			_ = json.Unmarshal(summary.Data, &entryData)
-			subView := render.NewDocumentView(ctx, nil, state.Bricks, state.Editables, previewAssetURL, false, previewObjects(state, access))
+			subView := render.NewDocumentView(ctx, nil, state.Bricks, state.Editables, assetURL, false, previewObjects(state, access))
 			subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 			wirePreviewLookups(subView, state, access)
 			subView.SetSnippetResolver(resolver)
@@ -418,7 +360,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		if ownDraft, own, err := state.Documents.AutoSaveDraftEditables(ctx, access, access.UserID, id); err == nil && ownDraft != nil && len(own) > 0 {
 			editables = overlayDraftEditables(editables, own)
 		}
-		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, previewAssetURL, false, previewObjects(state, access))
+		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, assetURL, false, previewObjects(state, access))
 		service.BindTrees(ctx, state, subView, document.SiteID, &access)
 		subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 		wirePreviewLookups(subView, state, access)
@@ -528,8 +470,8 @@ func previewEngine(ctx context.Context, state *service.AppState, themes *render.
 	return engine, key, err
 }
 
-func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool) *render.DocumentView {
-	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, previewAssetURL, editmode, previewObjects(state, access))
+func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool, assetURL render.AssetURL) *render.DocumentView {
+	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, assetURL, editmode, previewObjects(state, access))
 	if document != nil {
 		service.BindTrees(ctx, state, view, document.SiteID, &access)
 	}
@@ -544,7 +486,7 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 	view.SetThemeAssets(themeCSS, nil)
 	view.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 	languages := languageSupportForPreview(ctx, state, language)
-	view.SetSnippetResolver(snippetResolverFor(state, templates, access, languages))
+	view.SetSnippetResolver(snippetResolverFor(state, templates, access, languages, assetURL))
 	view.SetLanguageSupport(languages)
 	if document != nil {
 		view.SetDocumentTranslations(func(ctx context.Context) ([]core.Document, error) {
@@ -722,7 +664,7 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, r, http.StatusNotFound, "not_found", "Brick type not found.", nil)
 			return
 		}
-		view := previewDocumentView(r.Context(), state, nil, access, document.Language, nil, document, true)
+		view := previewDocumentView(r.Context(), state, nil, access, document.Language, nil, document, true, previewAssetURL)
 		result, err := view.Editable().Brick(kind, request.Data)
 		if err != nil {
 			respondError(w, r, err)

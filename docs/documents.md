@@ -63,6 +63,30 @@ Under **Schedule** you can plan an action for an element at a point in time (UTC
 publish, end the publication, publish a certain version, or delete. The job checks
 every 30 seconds.
 
+### Time-limited links
+
+**More > Time-limited link** creates an address that shows a page or an email
+without an account, for example for an agency or a customer.
+
+- A link is valid for 1, 7, 30 or 90 days. A label and a password of at least 8
+  characters are optional.
+- The address is shown once, right after creating it. TonkaGo stores only a hash.
+- Visitors see the saved draft at the moment they open the link. Changes that are
+  not saved yet stay hidden. Links inside the page lead to the public website.
+- Creating, listing and ending links requires the right to publish the page. Any
+  user with this right can end the links of others.
+- A link has the rights of its creator. It stops working at once when it is ended,
+  when the creator loses the right to publish the page or is disabled, and when the
+  page is deleted.
+- Images and files on the page load through signed addresses that belong to the
+  link. Other files stay closed.
+- After several wrong passwords the link refuses further attempts for a while.
+- Search engines are told not to index the content.
+
+Anyone who has the address, and the password if one is set, can open the content
+and pass it on. The hourly job `core:sharelink-cleanup` removes expired links.
+Files have the same function, see [assets](assets.md#time-limited-links).
+
 ### Edit lock
 
 Whoever edits an element locks it for 10 minutes. The lock is extended while you

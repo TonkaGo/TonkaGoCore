@@ -318,6 +318,7 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	api.Post("/sites", apiWithCSRF(state, apiCreateSite(state)))
 	api.Delete("/documents/{id}", apiWithCSRF(state, apiDeleteDocument(state)))
 	api.Get("/assets", apiListAssets(state))
+	registerShareLinks(api, state)
 	api.Get("/assets/grid", apiAssetGrid(state))
 	api.Post("/assets", apiWithCSRF(state, apiCreateAsset(state)))
 	api.Post("/assets/upload", apiWithCSRF(state, apiUploadAsset(state)))

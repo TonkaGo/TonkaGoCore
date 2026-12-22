@@ -1150,6 +1150,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	adminRouter := admin.Router(state, themes, pluginRegistrations...)
 	root.Handle("/admin", adminRouter)
 	root.Handle("/admin/", adminRouter)
+	root.Handle(admin.SharePrefix, admin.ShareRouter(state, themes))
 	root.Handle("/", webRouter)
 
 	// Header/idle timeouts bound slow-connection (Slowloris) abuse.

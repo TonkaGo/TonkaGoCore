@@ -1,5 +1,13 @@
 # Changes
 
+## v0.2.0-beta.16
+
+Run the migrations: `0088_share_links` adds one table.
+
+- Pages, emails and files can be shared with a time-limited link, with an optional password. Visitors need no account. The link ends with its date, when it is ended in the Studio, or when its creator loses the right to publish. See [documents](docs/documents.md#time-limited-links).
+- The events `security.share_create` and `security.share_delete` record who created or ended a link.
+- The Studio sets the language of its page after sign-in, so dates and screen readers follow the language of the user.
+
 ## v0.2.0-beta.15
 
 - Bundles can import objects with `bundle.ObjectImportHost`: every row is checked completely before it is written, a dry run writes nothing. See [bundles](docs/bundles.md#importing-objects-bundleobjectimporthost).

@@ -230,6 +230,13 @@ done in the background, and videos are never enlarged.
 - **Dependencies:** shows where a file is used before you delete it.
 - **Download:** single files or several as ZIP.
 
+## Time-limited links
+
+**More > Time-limited link** opens a file without an account until the link ends.
+It works for unpublished files too and always delivers the current version. Duration,
+password and rights are the same as for [pages](documents.md#time-limited-links).
+Folders have no links.
+
 ## Licences
 
 **Licence** holds the name or number of a licence, **Licence valid until** its last

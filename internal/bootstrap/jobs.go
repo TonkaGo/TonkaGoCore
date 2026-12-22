@@ -136,6 +136,18 @@ func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 			},
 		})
 	}
+	if state.Pool != nil {
+		links := store.NewShareLinks(queries)
+		coreJobs = append(coreJobs, jobs.CronJob{
+			Name: "core:sharelink-cleanup", Bundle: "core", Every: time.Hour,
+			Run: func(ctx context.Context) error {
+				cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				defer cancel()
+				_, err := links.DeleteExpired(cleanupCtx)
+				return err
+			},
+		})
+	}
 	if state.Notifications != nil && state.Auth != nil && state.Pool != nil {
 		notices := service.LicenseNotices{
 			Store: store.NewAssets(state.Pool, queries), Users: store.NewUsers(queries),

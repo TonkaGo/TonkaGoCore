@@ -70,6 +70,7 @@ explicitly opt in with `Security: true`.
 | `security.user_password_reset`, `security.user_twofa_reset` | Reset of another account's password or second factors. Includes `target_user_id`. |
 | `security.role_create`, `security.role_update`, `security.role_delete` | Role changes. Includes the role ID and name, `permissions_added`, `permissions_removed` and the number of workspace grants. A deletion records how many users had the role. |
 | `security.role_assign`, `security.role_unassign` | A role given to or taken from `target_user_id`. |
+| `security.share_create`, `security.share_delete` | A [time-limited link](documents.md#time-limited-links) created or ended. Includes the link ID, the element, the end date and whether it has a password. The address is not included. |
 | `security.password_change`, `security.email_change`, `security.twofa_email`, `security.passkey_add`, `security.passkey_delete` | Changes users make to their own sign-in. |
 
 Account events never contain passwords, codes, credential IDs or e-mail

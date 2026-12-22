@@ -458,6 +458,20 @@ type Setting struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type ShareLink struct {
+	ID           int64
+	TokenHash    string
+	DocumentID   *int64
+	AssetID      *int64
+	Label        string
+	PasswordHash string
+	CreatedBy    int64
+	CreatedAt    pgtype.Timestamptz
+	ExpiresAt    pgtype.Timestamptz
+	Uses         int64
+	LastUsedAt   pgtype.Timestamptz
+}
+
 type Site struct {
 	ID                     int64
 	Key                    string
