@@ -81,4 +81,5 @@ A Core push does not deploy a website. Each installation owns its release
 workflow and pins the versions it consumes. For automatic deployments,
 test the project and build its image before releasing a main-branch push.
 Keep site credentials, operational backups, uploads and CMS records outside
-the source transfer. Document host-specific setup in the installation repo.
+the source transfer. Check the target directory and Compose project ownership before replacing
+runtime files. Document host-specific setup in the installation repo.

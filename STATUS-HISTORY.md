@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Website deployment scope
+
+Private site fe82cd4 checks the physical project root and Compose ownership.
+Tested rejection of a prior landing page and two isolated releases. All five
+secret names exist. No server connection or deployment activation.
+
 ### 2026-12-22 — Installation deployment
 
 Private site 9221d6e adds opt-in main deployments, an image revision
