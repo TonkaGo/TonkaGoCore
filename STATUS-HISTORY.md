@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Field rules and completeness (step 2 of the PIM and DAM plan)
+
+Core beta.13, Studio 2030827, Demo beta.10 and Skeleton beta.11. No
+migration, the rules are part of the class definition. The full Core suite
+with PostgreSQL, the Studio tests and browser checks on a disposable demo
+copy passed: refused pattern, saved rule, refused publication with field and
+reason, saved draft, list column after an inline edit. Rules inside field
+collections apply, their fields do not count for the completeness.
+
 ### 2026-12-22 — Grid filters and bulk edits (step 1 of the PIM and DAM plan)
 
 Core beta.12, Studio 85270f5, Demo beta.9 and Skeleton beta.10. Migration

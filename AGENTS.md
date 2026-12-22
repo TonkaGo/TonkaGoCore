@@ -62,20 +62,24 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   `/objects/bulk` und `/assets/bulk`. Bedingungen prüft
   `service/grid_conditions.go` für Liste und Export, Passwortfelder sind
   ausgeschlossen (`docs/data-objects.md`).
+- **Core v0.2.0-beta.13:** Feldregeln (`min`, `max`, `min_length`,
+  `max_length`, `pattern` in `core/fields/rules.go`) gelten wie Pflichtfelder
+  erst beim Veröffentlichen. Vollständigkeit je Sprache in
+  `core/fields/completeness.go`, Anzeige im Objekteditor und in der Liste.
 - **Shop v0.2.0-beta.5** (Repo ist öffentlich): Kundenkonto per Mail-Link,
   Gutscheine, Retouren, Bewertungen, Rechnung als PDF mit QR-Zahlteil.
   Für Karte und TWINT gibt es nur die Schnittstelle (`docs/payment.md` im
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.9:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.10:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen
   Schritte, jeder einzeln getestet und veröffentlicht. Erledigt: 1 Filter
-  und Massenbearbeitung. Offen: 2 Feldregeln und Vollständigkeit je Sprache,
+  und Massenbearbeitung, 2 Feldregeln und Vollständigkeit je Sprache. Offen:
   3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM,
   Excel-Bibliothek vorher freigeben lassen), 5 befristete Links,
   6 Variantenmatrix und Ausgabekanäle, 7 Übersetzungsstatus und visueller
