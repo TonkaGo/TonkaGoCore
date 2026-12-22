@@ -26,7 +26,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Repos:** Core, Studio, Bricks, die Bundles (AI, Newsletter, SEO, Shop),
   Skeleton, Docs und die private Demo sind eigenständig. `TonkaGoDev` pinnt
   sie gemeinsam. Der Release-Ablauf steht in `docs/git.md`.
-- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0087.
+- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0088.
 - **v0.2.0-beta.5, Sicherheitsrunde:** Rollen werden in einer Transaktion
   gespeichert (`store.Roles.Save`). Konto- und Rollenänderungen erzeugen
   `security.*`-Ereignisse (`docs/events.md`). `THREAT-MODEL.md` enthält die
@@ -66,21 +66,25 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   `max_length`, `pattern` in `core/fields/rules.go`) gelten wie Pflichtfelder
   erst beim Veröffentlichen. Vollständigkeit je Sprache in
   `core/fields/completeness.go`, Anzeige im Objekteditor und in der Liste.
+- **Core v0.2.0-beta.14:** Assets haben eine Lizenz mit Ablaufdatum
+  (Migration 0087, Stundenjob `core:license-notices`), Dateien bleiben
+  online. Dubletten nach Prüfsumme meldet das Studio beim Hochladen, am
+  Asset und als Filter (`docs/assets.md`).
 - **Shop v0.2.0-beta.5** (Repo ist öffentlich): Kundenkonto per Mail-Link,
   Gutscheine, Retouren, Bewertungen, Rechnung als PDF mit QR-Zahlteil.
   Für Karte und TWINT gibt es nur die Schnittstelle (`docs/payment.md` im
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.10:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.11:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen
   Schritte, jeder einzeln getestet und veröffentlicht. Erledigt: 1 Filter
-  und Massenbearbeitung, 2 Feldregeln und Vollständigkeit je Sprache. Offen:
-  3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM,
+  und Massenbearbeitung, 2 Feldregeln und Vollständigkeit je Sprache,
+  3 Asset-Dubletten und Lizenzablauf. Offen: 4 Import mit Vorschau (Bundle PIM,
   Excel-Bibliothek vorher freigeben lassen), 5 befristete Links,
   6 Variantenmatrix und Ausgabekanäle, 7 Übersetzungsstatus und visueller
   Versionsvergleich, 8 KI-Verschlagwortung. Nicht bauen: eigene

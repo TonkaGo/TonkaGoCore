@@ -5,6 +5,14 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Asset licences and duplicates (step 3 of the PIM and DAM plan)
+
+Core beta.14, Studio 6455e60, Demo beta.11 and Skeleton beta.12. Migration
+0087 adds an index and the table `asset_license_notices`. The full Core
+suite with PostgreSQL, the Studio tests and browser checks on a disposable
+demo copy passed. The hourly notice job was tested in Go only. The local
+Demo was updated with a backup, the record counts did not change.
+
 ### 2026-12-22 — Field rules and completeness (step 2 of the PIM and DAM plan)
 
 Core beta.13, Studio 2030827, Demo beta.10 and Skeleton beta.11. No
