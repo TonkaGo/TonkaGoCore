@@ -51,6 +51,17 @@ func TestSMTPProfileSelection(t *testing.T) {
 			t.Fatalf("site %d requested %s got %q %v", tc.site, tc.requested, got, err)
 		}
 	}
+	editor.Sites = &core.SitePolicy{
+		Roles:       map[int64]map[int64]bool{10: {1: true}, 11: {2: true}},
+		Permissions: map[string][]int64{"smtp.send.main": {10}, "newsletters.manage": {11}},
+		Roots:       []core.SiteBoundary{{ID: 1, Key: "shop", Path: "/shop"}, {ID: 2, Key: "news", Path: "/news"}},
+	}
+	if _, err = s.ResolveProfile(t.Context(), 2, "main", editor); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal("another role widened the SMTP site grant")
+	}
+	if got, checkErr := s.ResolveProfile(t.Context(), 1, "main", editor); checkErr != nil || got != "main" {
+		t.Fatal("site-specific grant failed")
+	}
 	cfg, err := s.smtpConnection("bulk")
 	if err != nil || cfg.Host != "two.test" || cfg.Password != "p@ss" || !cfg.RequireTLS {
 		t.Fatal("wrong profile")
