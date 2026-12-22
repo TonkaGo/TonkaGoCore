@@ -5,6 +5,18 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Studio examples and Shop documentation
+
+Added 34 screenshots including the document assistant and AI image editor.
+The demo includes a disabled automation, a field guide, two draft letters,
+a published newsletter document and eight fictional readers without consent.
+Newsletter preview and status labels use the Studio catalog. Schedule and
+delivery statistics are explicitly simulated in the manual. Verified Docker,
+a repeat import, PostgreSQL 16, newsletter tests and the public Pages build.
+The public docs do not import the private Shop repository.
+
+- **Bilingual team and project frontend** Demo controllers live under controllers/. Both language pages use localized Employee profiles with shared outdoor images. Added linked legal documents and a bilingual footer. Vite builds separate template, editor and Dispatch SCSS in Demo and Skeleton. Verified manifest installation, repeated mail builds, Docker builds, public and Studio views, controller and renderer tests. First six English screenshots prepared in the public manual. Remaining captures are tracked in screens.json. No Studio or Core runtime changes in this work.
+
 ### 2026-12-22: Server messages in the reader's language, Core v0.2.0-beta.6
 
 - The German texts of Core are English now, with a catalog of 676 rows for four
