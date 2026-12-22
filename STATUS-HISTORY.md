@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Image suggestions read plain lines
+
+AI beta.7 and Demo beta.20. One of three pictures failed in the first test with
+a real provider, because the JSON answer was not readable. The provider now
+answers with plain lines. Three pictures passed afterwards.
+
 ### 2026-12-22 — Suggested texts and tags for images (step 8)
 
 Core and Studio translations beta.21, AI beta.6, Skeleton and Demo beta.19.
