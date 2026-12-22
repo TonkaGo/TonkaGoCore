@@ -7,6 +7,9 @@ work, paths and versions can be outdated. The current state is in
 
 ### 2026-12-22 — Documentation favicon
 
+TonkaGoDocs 5bd12e3 restores the original color PNG for browser tabs.
+Logos within the pages remain unchanged.
+
 TonkaGoDocs 83a9fd6 switches every route to the black mark on a white tile.
 Checked browser rendering at 16, 32 and 80 pixels.
 
