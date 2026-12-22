@@ -76,8 +76,8 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   (Migration 0088, `service/share_links.go`), optional mit Passwort. Der Link
   hat nie mehr Rechte als sein Ersteller, gespeichert wird nur ein Hash
   (`docs/documents.md`, `THREAT-MODEL.md` I45).
-- **PIM v0.2.0-beta.1** (neues öffentliches Repo TonkaGoPIM): Import aus CSV,
-  Excel und JSON mit Zuordnung und Vorschau, ohne eigene Tabellen. Excel
+- **PIM v0.2.0-beta.2** (neues öffentliches Repo TonkaGoPIM): Import aus CSV,
+  Excel und JSON mit Zuordnung und Vorschau, im Menü unter Struktur. Excel
   liest `excelize`, vom Benutzer freigegeben, nur in diesem Bundle.
 - **Shop v0.2.0-beta.5** (Repo ist öffentlich): Kundenkonto per Mail-Link,
   Gutscheine, Retouren, Bewertungen, Rechnung als PDF mit QR-Zahlteil.
@@ -85,7 +85,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.13:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.14:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
