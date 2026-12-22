@@ -83,3 +83,8 @@ test the project and build its image before releasing a main-branch push.
 Keep site credentials, operational backups, uploads and CMS records outside
 the source transfer. Check the target directory and Compose project ownership before replacing
 runtime files. Document host-specific setup in the installation repo.
+
+Verify the pinned Studio build against the selected Core release. Check a
+password-only account and an account with a registered passkey. Test the
+upgrade on a separate database and compare record counts and sequences.
+Keep one-time editorial imports separate from recurring deployments.

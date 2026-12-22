@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Core beta.9 and Studio sign-in
+
+Published Core beta.9 from 588c111. PostgreSQL 16 tests, vet and lint passed.
+The isolated upgrade preserved data and sequence values. Both local projects
+use Studio 7a2c104. Chromium verified registration, password plus passkey,
+removal of one of two credentials and login with the other. The demo builds
+with the public Shop release. Both language homepages passed the Lighthouse
+link text and hreflang checks locally.
+
 ### 2026-12-22 — Website deployment scope
 
 Private site fe82cd4 checks the physical project root and Compose ownership.
