@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Repository and feature review** Added separate Properties, Notes, Scheduled publishing and Cron guides and rendering coverage for eleven starter bricks. Review dedicated runtime and migration roles and Newsletter schema ownership before production. Screenshots remain pending.
 - **Beta 2** Added versioned migration folders, compiled data and verification steps, Goose session locking and scoped bundle actions. Verified rollback, retry and repeat with PostgreSQL. The initial schema remains at version 81. Documentation screenshots await demo review.
 - **Beta checks** Switched the Outlook pattern to a raw Go string, retaining its expression. Compared all 18 initial rows excluding timestamps and all sequence values. PostgreSQL suite passed with two package workers. Avoid parallel full-suite runs on the same database server.
 - **Database baseline** Replaced Core migrations through 81 with 0081_initial/up.sql. Compared PostgreSQL 16 schema dumps, checked repeat installs and existing version 81. Bundle migrations stay independent. Continue at 0082.

@@ -10,55 +10,23 @@ Editables are named studio-editable content in page and email templates, and the
 | `.Doc.Translation.*` | Translations: `Translate`, `T` (see `translations.md`) |
 | `.Doc.Property` | Resolved element property (incl. inheritance): `{{ .Doc.Property "key" }}` |
 
-## Properties in the template
+For inherited metadata and element references, see the separate
+[Properties guide](properties.md). For child lists and sorting, see
+[Tree readers](trees.md).
 
-`{{ .Doc.Property "key" }}` returns the resolved property of the document (own + inherited, next ancestor wins; missing → `nil`). Fields: `Key`, `Type`, `Data`, `Inheritable`. For reference types (`document`, `asset`, `object`), additionally `ID` and the resolved `Path` is set. If a reference points to a **folder** (page/asset/object folder — pullable into the property in the studio via drag&drop or picker), `IsFolder` is true and `Children` contains the direct children (`ID`, `Key`, `Path`, `Type`, `Published`) for looping through:
-
-```html
-{{ with .Doc.Property "gallery" }}
-  {{ if .IsFolder }}
-    {{ range .Children }}<img src="{{ .Path }}" alt="{{ .Key }}">{{ end }}
-  {{ else if .Path }}
-    <a href="{{ .Path }}">{{ .Path }}</a>
-  {{ end }}
-{{ end }}
-```
-
-For optimized images (thumbnail presets with `srcset`/`<picture>`) use the `.Doc.Asset.Thumbnail` function with the child ID — `URL` alone is sufficient for a simple `<img>`, `.HTML` renders the complete responsive markup:
-
-```html
-{{ with .Doc.Property "gallery" }}
-  {{ if .IsFolder }}
-    {{ range .Children }}
-      {{ with $.Doc.Asset.Thumbnail .ID "teaser" }}
-        {{ .HTML }}
-      {{ end }}
-    {{ end }}
-  {{ end }}
-{{ end }}
-```
-
-Alternatively, the URL directly (without `<picture>`):
-
-```html
-{{ range .Children }}<img src="{{ ($.Doc.Asset.Thumbnail .ID "teaser").URL }}" alt="">{{ end }}
-```
-
-The preset name (`"teaser"`) must correspond to a defined thumbnail configuration.
-
-Also available in Brick templates (``{{ .Doc.Property "key" }}``, same resolver as on pages).
+## Editable methods
 
 For editables, assets, objects and translations, there are no flat calls to the document; they are addressed solely through their namespace. Within `range` or `with`, `$.Doc` refers to the document; simpler is a variable such as `{{ $asset := .Doc.Asset }}` before the loop.
 
-| Editable | Template call | Utilisation |
+| Editable | Template call | Use |
 |---|---|---|
-| Input input | `.Doc.Editable.Input` | Single-line text |
+| Input | `.Doc.Editable.Input` | Single-line text |
 | Textarea | `.Doc.Editable.Textarea` | Multi-line text |
 | WYSIWYG | `.Doc.Editable.Wysiwyg` | Formatted text |
 | Image | `.Doc.Editable.Image` | Image from the assets |
 | Link | `.Doc.Editable.Link` | Link with text and other properties |
 | Selection | `.Doc.Editable.Select` | Selection for template or layout settings |
-| Customs | `.Doc.Editable.Custom` | Registered additional editable type |
+| Custom | `.Doc.Editable.Custom` | Registered additional editable type |
 
 Checkbox, Multiselect, Table, Numeric, Date, PDF, Video, Snippet, Renderlet and Block are not their own template methods, but are registered as embedded core types in the binary.`internal/editables/embedded/editables/core_*` With slash keys `core/checkbox`, `core/multiselect`, `core/table`, `core/numeric`, `core/date`, `core/pdf`, `core/video`, `core/snippet`, `core/renderlet`, `core/relation`, `core/relations`, `core/block`) — they are available on every fresh installation and survive volume losses. `{{ .Doc.Editable.Custom "core/video" "name" }}`; the studio binds the respective widget to the marker (the studio recognizes the types) `data-tonkago-type="core/…"`The templates only render content (public e.g. text/numbers, multi-select values as text, PDF object); drop zones, menus and widgets are built by the studio editor itself (image/video/PDF/).
 Snippet/renderlet as dashed zones with ⋯ menu at the top right, drag&drop from the trees, crop/marker as non-destructive percentage data. **No more markup** (no backend link list): Templates solve the goals themselves `.Doc.Editable.Relation "name"` (individual, direct access without loop) or `.Doc.Editable.Relations "name"` (Looping list), `TemplateReference` with `Type`/`ID`/`Key`/`Path`/`Label`/ `Published` and `Document`/`Asset`/`Object`-Payload on — Details in `docs/template-helpers.md`In the edit mode, the placeholder zone remains as before. For own markup on the link (button, picture in the link) `.Doc.Editable.LinkData "name"` (resolved URL/title/target/blank/rel/parameter/anchor) and `.Doc.Editable.LinkedImage "bild" "link"` for standard case — details in: `docs/template-helpers.md`.

@@ -612,3 +612,7 @@ used by published pages.
 The built-in editable renderers under `internal/editables/embedded` stay
 in Core. Project templates declare their own brick areas, including the
 home and default pages. Site-specific overrides take precedence.
+
+## Related guides
+
+[Cron jobs](cron-jobs.md) · [Scheduled publishing](scheduling.md)

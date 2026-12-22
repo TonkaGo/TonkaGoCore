@@ -228,3 +228,7 @@ URLs resolve by document ID, so links survive a rename or move.
 ```
 
 Both pages must be published before visitors can switch between them.
+
+## Related guides
+
+[Properties](properties.md) · [Notes](notes.md) · [Scheduled publishing](scheduling.md)
