@@ -142,7 +142,7 @@ func TestMailLogCredentialsAndTransport(t *testing.T) {
 	logs := &recordingMailLog{}
 	cause := errors.New("PRIVATE smtp detail")
 	svc := NewMailService(Config{}, &recordingSender{err: cause}, logs, nil, nil)
-	entry, err := svc.deliver(t.Context(), nil, nil, mail.Message{}, true, mailLogDetails{})
+	entry, err := svc.deliver(t.Context(), nil, nil, mail.Message{}, true, mailLogDetails{}, "")
 	if !errors.Is(err, cause) || entry.Status != "error" || entry.Error != "Delivery failed." {
 		t.Fatalf("unexpected delivery outcome %v %v", entry, err)
 	}

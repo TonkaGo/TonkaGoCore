@@ -88,3 +88,21 @@ administration: open the user, then **Reset 2FA**.
 Controllers of the website run with system rights. They check themselves what a
 visitor may do. Bundle pages in the studio check with `host.Can` or with the
 rights in the manifest, see [bundles.md](bundles.md).
+
+## SMTP profiles
+
+Configure [named transports](emails.md#named-transports), restart and open
+the role editor. In SMTP, tick the profile names the role may send through.
+For example, `smtp.send.main` permits the main transport. A website restriction
+on that role also limits this grant. A separate role for another site does
+not extend it. Administrators still respect the profile site list.
+
+Keep the document publish permission and workspace. Newsletter campaigns
+also require `newsletters.manage` on the site. Granting only the SMTP
+permission is insufficient. The server verifies inherited and explicit
+profiles even if the selector is hidden. Leave unneeded grants unchecked.
+Legacy single-server configurations retain their existing permissions.
+
+Trusted system flows such as password resets use the system account.
+Public forms use their configured document and its site. Never take
+transport names from public input. Review bundle code with system access.

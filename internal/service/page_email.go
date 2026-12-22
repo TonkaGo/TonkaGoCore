@@ -25,7 +25,7 @@ func (s pageEmailSender) Send(ctx context.Context, message site.EmailMessage) (s
 	for _, attachment := range message.Attachments {
 		attachments = append(attachments, mail.Attachment{Filename: attachment.Filename, ContentType: attachment.ContentType, Data: attachment.Data})
 	}
-	entry, err := s.mails.SendSystemMail(ctx, SystemMail{
+	entry, err := s.mails.SendSystemMail(ctx, SystemMail{Profile: message.Profile,
 		DocumentID: message.DocumentID, DocumentPath: message.DocumentPath,
 		Recipients: message.Recipients, Cc: message.Cc, Bcc: message.Bcc, ReplyTo: message.ReplyTo,
 		Data: message.Data, Attachments: attachments,

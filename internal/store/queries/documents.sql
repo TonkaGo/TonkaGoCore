@@ -101,7 +101,7 @@ UPDATE sites SET
   error_documents = sqlc.arg('error_documents'),
   is_default = sqlc.arg('is_default'),
   redirect_unknown_domains = sqlc.arg('redirect_unknown_domains'),
-  mail_from = sqlc.arg('mail_from'),
+  mail_from = sqlc.arg('mail_from'), mail_profile = sqlc.arg('mail_profile'),
   revision = revision + 1,
   name = COALESCE(sqlc.arg('name'), name),
   default_language = COALESCE(sqlc.arg('default_language'), default_language)
@@ -122,11 +122,11 @@ WHERE is_default AND id <> sqlc.arg('id');
 -- name: InsertSite :one
 INSERT INTO sites (key, name, default_language, root_document_id, domains,
   error_document_id, redirect_to_main_domain, error_documents, is_default,
-  redirect_unknown_domains, mail_from)
+  redirect_unknown_domains, mail_from, mail_profile)
 VALUES (sqlc.arg('key'), sqlc.arg('name'), sqlc.arg('default_language'),
   sqlc.arg('root_document_id'), sqlc.arg('domains'), sqlc.arg('error_document_id'),
   sqlc.arg('redirect_to_main_domain'), sqlc.arg('error_documents'), sqlc.arg('is_default'),
-  sqlc.arg('redirect_unknown_domains'), sqlc.arg('mail_from'))
+  sqlc.arg('redirect_unknown_domains'), sqlc.arg('mail_from'), sqlc.arg('mail_profile'))
 RETURNING *;
 
 -- name: DeleteSiteDomains :exec

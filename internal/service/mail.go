@@ -51,6 +51,7 @@ type EmailDocumentLookup interface {
 
 // MailService sends email documents and keeps the log.
 type MailService struct {
+	mailSite      func(context.Context, int64) (*core.Site, error)
 	config        Config
 	sender        mail.Sender
 	logs          EmailLogStore
@@ -132,14 +133,14 @@ func (s *MailService) SendPlain(ctx context.Context, to, subject, body string) e
 		From: s.config.SMTPFrom, To: recipients, Subject: subject,
 		HTMLBody: "<pre style=\"white-space:pre-wrap;font-family:inherit\">" + html.EscapeString(body) + "</pre>",
 	}
-	_, err := s.deliver(ctx, nil, nil, message, true, mailLogDetails{hideContent: true})
+	_, err := s.deliver(ctx, nil, nil, message, true, mailLogDetails{hideContent: true}, "")
 	return err
 }
 
 // Enabled reports whether SMTP is configured (the studio shows the
 // send actions only then).
 func (s *MailService) Enabled() bool {
-	return s.config.SMTPHost != ""
+	return s.config.profiles != nil || s.config.SMTPHost != ""
 }
 
 // SendDocument sends an email document: envelope from the document
@@ -178,7 +179,7 @@ func (s *MailService) SendDocument(ctx context.Context, access core.UserAccess, 
 	if testTo == "" && confirmed != nil && !confirmed.match(*document) {
 		return store.EmailLogEntry{}, fmt.Errorf("%w: Die Empfänger wurden inzwischen geändert, bitte das Dokument neu laden und prüfen", core.ErrConflict)
 	}
-	return s.sendDocument(ctx, &userID, documentID, recipients, nil, false, mailExtras{test: testTo != ""})
+	return s.sendDocument(ctx, &userID, documentID, recipients, nil, false, mailExtras{test: testTo != "", access: &access})
 }
 
 // ConfirmedRecipients are the envelope addresses a user confirmed.
@@ -214,6 +215,7 @@ const maxAttachmentBytes = 20 << 20
 // SystemMail is a system send of an e-mail document with the options
 // of site forms: document by path, reply-to and attachments.
 type SystemMail struct {
+	Profile      string
 	DocumentID   int64
 	DocumentPath string
 	// Recipients, Cc, Bcc and ReplyTo replace the addresses of the
@@ -228,6 +230,8 @@ type SystemMail struct {
 
 // mailExtras are the values of one send that replace the document's.
 type mailExtras struct {
+	access      *core.UserAccess
+	profile     string
 	cc, bcc     []string
 	replyTo     []string
 	attachments []mail.Attachment
@@ -268,7 +272,7 @@ func (s *MailService) SendSystemMail(ctx context.Context, message SystemMail) (s
 		return store.EmailLogEntry{}, fmt.Errorf("%w: Anhänge zu gross (max. 20 MiB)", core.ErrInvalid)
 	}
 	return s.sendDocument(ctx, nil, documentID, message.Recipients, message.Data, true,
-		mailExtras{cc: message.Cc, bcc: message.Bcc, replyTo: message.ReplyTo, attachments: message.Attachments})
+		mailExtras{profile: message.Profile, cc: message.Cc, bcc: message.Bcc, replyTo: message.ReplyTo, attachments: message.Attachments})
 }
 
 func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentID int64, recipients []string, data map[string]any, system bool, extras mailExtras) (store.EmailLogEntry, error) {
@@ -348,7 +352,11 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 		HTMLBody:    bodyHTML,
 		Attachments: extras.attachments,
 	}
-	return s.deliver(ctx, &document.ID, userID, message, system, mailLogDetails{params: data})
+	profile, err := s.ResolveProfile(ctx, document.SiteID, extras.profile, extras.access)
+	if err != nil {
+		return store.EmailLogEntry{}, err
+	}
+	return s.deliver(ctx, &document.ID, userID, message, system, mailLogDetails{params: data}, profile)
 }
 
 // SetSiteSender wires the default sender of a site (site settings).
@@ -440,6 +448,9 @@ func (s *MailService) Prepare(ctx context.Context, document *core.Document) (*Pr
 
 // RenderedMail is one finished mail to one recipient.
 type RenderedMail struct {
+	SiteID          int64
+	Profile         string
+	Access          *core.UserAccess
 	DocumentID      int64
 	From            string
 	To              string
@@ -473,22 +484,22 @@ func (s *MailService) SendRendered(ctx context.Context, message RenderedMail) (s
 	if message.DocumentID > 0 {
 		documentID = &message.DocumentID
 	}
+	profile, err := s.ResolveProfile(ctx, message.SiteID, message.Profile, message.Access)
+	if err != nil {
+		return store.EmailLogEntry{}, err
+	}
 	return s.deliver(ctx, documentID, nil, mail.Message{
 		From: message.From, To: recipients, ReplyTo: message.ReplyTo,
 		Subject: message.Subject, HTMLBody: message.HTML, ListUnsubscribe: message.ListUnsubscribe,
-	}, true, mailLogDetails{params: message.Data})
+	}, true, mailLogDetails{params: message.Data}, profile)
 }
 
-func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, message mail.Message, system bool, details mailLogDetails) (store.EmailLogEntry, error) {
-	err := s.sender.Send(ctx, mail.Config{
-		Host:     s.config.SMTPHost,
-		Port:     s.config.SMTPPort,
-		Username: s.config.SMTPUsername,
-		Password: s.config.SMTPPassword,
-		// RequireTLS: see Config.SMTPRequireTLS.
-		RequireTLS: s.config.SMTPRequireTLS,
-	}, message)
-
+func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, message mail.Message, system bool, details mailLogDetails, profile string) (store.EmailLogEntry, error) {
+	cfg, err := s.smtpConnection(profile)
+	if err != nil {
+		return store.EmailLogEntry{}, err
+	}
+	err = s.sender.Send(ctx, cfg, message)
 	params, body := mailLogContent(message, details)
 	entry := store.EmailLogEntry{
 		DocumentID:  documentID,

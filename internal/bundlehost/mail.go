@@ -68,7 +68,15 @@ func (h *Host) SendRenderedMail(ctx context.Context, message bundle.RenderedMail
 	if h.mails == nil {
 		return site.EmailReceipt{}, fmt.Errorf("%w: mail is unavailable", core.ErrInvalid)
 	}
+	var actor *core.UserAccess
+	if message.Access.Valid() {
+		user := h.toCoreAccess(message.Access)
+		actor = &user
+	} else if len(h.mails.ProfileNames()) > 0 {
+		return site.EmailReceipt{}, bundle.ErrNoAccess
+	}
 	entry, err := h.mails.SendRendered(ctx, service.RenderedMail{
+		SiteID: message.SiteID, Profile: message.Profile, Access: actor,
 		DocumentID: message.DocumentID, From: message.From, To: message.To, ReplyTo: message.ReplyTo,
 		Subject: message.Subject, HTML: message.HTML, ListUnsubscribe: message.ListUnsubscribe, Data: message.Data,
 	})
@@ -192,4 +200,18 @@ func (h *Host) AllowClient(r *http.Request) (time.Duration, error) {
 		return 0, fmt.Errorf("rate limit is unavailable")
 	}
 	return h.allowClient(r)
+}
+
+func (h *Host) MailProfiles(ctx context.Context, access bundle.Access, id int64) ([]string, error) {
+	if !access.Valid() || h.mails == nil {
+		return nil, bundle.ErrNoAccess
+	}
+	return h.mails.ProfileChoices(ctx, id, h.toCoreAccess(access))
+}
+func (h *Host) MailProfile(ctx context.Context, access bundle.Access, id int64, requested string) (string, error) {
+	if !access.Valid() {
+		return "", bundle.ErrNoAccess
+	}
+	user := h.toCoreAccess(access)
+	return h.mails.ResolveProfile(ctx, id, requested, &user)
 }

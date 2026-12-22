@@ -6,6 +6,8 @@ import (
 )
 
 type EmailMessage struct {
+	// Profile is a trusted project transport override. Empty inherits the document site.
+	Profile    string
 	DocumentID int64
 	// DocumentPath may name the e-mail document instead of the id.
 	DocumentPath string

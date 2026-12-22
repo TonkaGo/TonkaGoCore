@@ -204,6 +204,7 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			IsDefault              *bool             `json:"is_default"`
 			RedirectUnknownDomains *bool             `json:"redirect_unknown_domains"`
 			MailFrom               *string           `json:"mail_from"`
+			MailProfile            *string           `json:"mail_profile"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON.", nil)
@@ -240,6 +241,13 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 		if request.ErrorDocuments != nil {
 			update.ErrorDocuments = *request.ErrorDocuments
 		}
+		if request.MailProfile != nil {
+			if err := state.Mails.CheckSiteProfile(r.Context(), id, *request.MailProfile, access); err != nil {
+				respondError(w, r, err)
+				return
+			}
+			update.MailProfile = request.MailProfile
+		}
 		site, err := state.Documents.UpdateSite(r.Context(), access, id, update)
 		if err != nil {
 			respondError(w, r, err)
@@ -257,6 +265,7 @@ func apiUpdateSiteRoot(state *service.AppState) http.HandlerFunc {
 			"redirect_to_main_domain":  site.RedirectToMainDomain,
 			"redirect_unknown_domains": site.RedirectUnknownDomains,
 			"mail_from":                site.MailFrom,
+			"mail_profile":             site.MailProfile,
 			"error_documents":          site.ErrorDocuments,
 		})
 	}

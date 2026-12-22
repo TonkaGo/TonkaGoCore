@@ -451,6 +451,7 @@ type Site struct {
 	Revision               int64
 	RedirectUnknownDomains bool
 	MailFrom               string
+	MailProfile            string
 }
 
 type SiteDomain struct {

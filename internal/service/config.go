@@ -74,6 +74,7 @@ type Config struct {
 	// (TONKAGO_FORM_UPLOAD_MAX_MB, default 20).
 	FormUploadMax int64
 
+	profiles     *smtpProfiles
 	SMTPHost     string
 	SMTPPort     int
 	SMTPUsername string
@@ -293,6 +294,9 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	if config.SMTPRequireTLS, err = parseBoolEnv("TONKAGO_SMTP_REQUIRE_TLS", true); err != nil {
+		return Config{}, err
+	}
+	if config.profiles, err = loadSMTPProfiles(); err != nil {
 		return Config{}, err
 	}
 	if config.MailDebugTo, err = optionalEnv("TONKAGO_MAIL_DEBUG_TO", ""); err != nil {

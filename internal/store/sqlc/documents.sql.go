@@ -172,7 +172,7 @@ func (q *Queries) EditableDocumentPaths(ctx context.Context, ids []int64) ([]Edi
 }
 
 const findSiteByDomain = `-- name: FindSiteByDomain :one
-SELECT sites.id, sites.key, sites.name, sites.default_language, sites.root_document_id, sites.domains, sites.error_document_id, sites.redirect_to_main_domain, sites.error_documents, sites.is_default, sites.revision, sites.redirect_unknown_domains, sites.mail_from FROM sites JOIN site_domains ON site_domains.site_id = sites.id
+SELECT sites.id, sites.key, sites.name, sites.default_language, sites.root_document_id, sites.domains, sites.error_document_id, sites.redirect_to_main_domain, sites.error_documents, sites.is_default, sites.revision, sites.redirect_unknown_domains, sites.mail_from, sites.mail_profile FROM sites JOIN site_domains ON site_domains.site_id = sites.id
 WHERE site_domains.domain = lower($1::text)
 `
 
@@ -193,6 +193,7 @@ func (q *Queries) FindSiteByDomain(ctx context.Context, host string) (Site, erro
 		&i.Revision,
 		&i.RedirectUnknownDomains,
 		&i.MailFrom,
+		&i.MailProfile,
 	)
 	return i, err
 }
@@ -296,7 +297,7 @@ func (q *Queries) GetDocumentByPath(ctx context.Context, path string) (Document,
 }
 
 const getSiteByID = `-- name: GetSiteByID :one
-SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains, mail_from FROM sites WHERE id = $1
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains, mail_from, mail_profile FROM sites WHERE id = $1
 `
 
 func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
@@ -316,6 +317,7 @@ func (q *Queries) GetSiteByID(ctx context.Context, id int64) (Site, error) {
 		&i.Revision,
 		&i.RedirectUnknownDomains,
 		&i.MailFrom,
+		&i.MailProfile,
 	)
 	return i, err
 }
@@ -404,12 +406,12 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 const insertSite = `-- name: InsertSite :one
 INSERT INTO sites (key, name, default_language, root_document_id, domains,
   error_document_id, redirect_to_main_domain, error_documents, is_default,
-  redirect_unknown_domains, mail_from)
+  redirect_unknown_domains, mail_from, mail_profile)
 VALUES ($1, $2, $3,
   $4, $5, $6,
   $7, $8, $9,
-  $10, $11)
-RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains, mail_from
+  $10, $11, $12)
+RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains, mail_from, mail_profile
 `
 
 type InsertSiteParams struct {
@@ -424,6 +426,7 @@ type InsertSiteParams struct {
 	IsDefault              bool
 	RedirectUnknownDomains bool
 	MailFrom               string
+	MailProfile            string
 }
 
 func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, error) {
@@ -439,6 +442,7 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		arg.IsDefault,
 		arg.RedirectUnknownDomains,
 		arg.MailFrom,
+		arg.MailProfile,
 	)
 	var i Site
 	err := row.Scan(
@@ -455,6 +459,7 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		&i.Revision,
 		&i.RedirectUnknownDomains,
 		&i.MailFrom,
+		&i.MailProfile,
 	)
 	return i, err
 }
@@ -708,7 +713,7 @@ func (q *Queries) ListRootDocuments(ctx context.Context) ([]ListRootDocumentsRow
 }
 
 const listSites = `-- name: ListSites :many
-SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains, mail_from FROM sites ORDER BY id
+SELECT id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains, mail_from, mail_profile FROM sites ORDER BY id
 `
 
 func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
@@ -734,6 +739,7 @@ func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
 			&i.Revision,
 			&i.RedirectUnknownDomains,
 			&i.MailFrom,
+			&i.MailProfile,
 		); err != nil {
 			return nil, err
 		}
@@ -1506,12 +1512,12 @@ UPDATE sites SET
   error_documents = $5,
   is_default = $6,
   redirect_unknown_domains = $7,
-  mail_from = $8,
+  mail_from = $8, mail_profile = $9,
   revision = revision + 1,
-  name = COALESCE($9, name),
-  default_language = COALESCE($10, default_language)
-WHERE id = $11 AND revision = $12
-RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains, mail_from
+  name = COALESCE($10, name),
+  default_language = COALESCE($11, default_language)
+WHERE id = $12 AND revision = $13
+RETURNING id, key, name, default_language, root_document_id, domains, error_document_id, redirect_to_main_domain, error_documents, is_default, revision, redirect_unknown_domains, mail_from, mail_profile
 `
 
 type UpdateSiteParams struct {
@@ -1523,6 +1529,7 @@ type UpdateSiteParams struct {
 	IsDefault              bool
 	RedirectUnknownDomains bool
 	MailFrom               string
+	MailProfile            string
 	Name                   string
 	DefaultLanguage        *string
 	ID                     int64
@@ -1539,6 +1546,7 @@ func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, e
 		arg.IsDefault,
 		arg.RedirectUnknownDomains,
 		arg.MailFrom,
+		arg.MailProfile,
 		arg.Name,
 		arg.DefaultLanguage,
 		arg.ID,
@@ -1559,6 +1567,7 @@ func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (Site, e
 		&i.Revision,
 		&i.RedirectUnknownDomains,
 		&i.MailFrom,
+		&i.MailProfile,
 	)
 	return i, err
 }

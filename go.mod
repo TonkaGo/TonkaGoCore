@@ -3,7 +3,7 @@ module github.com/TonkaGo/TonkaGoCore
 go 1.27.5
 
 require (
-	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.3
+	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.4
 	github.com/alexedwards/scs/pgxstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/coreos/go-oidc/v3 v3.22.0
@@ -12,6 +12,7 @@ require (
 	github.com/jackc/pgx/v5 v5.12.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/redis/go-redis/v9 v9.24.1
+	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.58.0
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.62.0

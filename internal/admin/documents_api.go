@@ -217,6 +217,8 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 			rows = append(rows, map[string]any{
 				"mail_from":                site.MailFrom,
 				"effective_mail_from":      effectiveFrom,
+				"mail_profiles":            state.Mails.Profiles(&site, &access),
+				"mail_profile":             site.MailProfile,
 				"root_path":                rootPath,
 				"id":                       site.ID,
 				"key":                      site.Key,

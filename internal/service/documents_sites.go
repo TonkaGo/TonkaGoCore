@@ -94,7 +94,8 @@ type SiteUpdate struct {
 	IsDefault              *bool
 	RedirectUnknownDomains *bool
 	// MailFrom is the default sender of the site ("" clears it).
-	MailFrom *string
+	MailFrom    *string
+	MailProfile *string
 }
 
 // isLoopbackDomain reports a local domain, which is served over http.
@@ -229,6 +230,9 @@ func applySiteUpdate(site *core.Site, update SiteUpdate) error {
 	}
 	if update.RedirectUnknownDomains != nil {
 		site.RedirectUnknownDomains = *update.RedirectUnknownDomains
+	}
+	if update.MailProfile != nil {
+		site.MailProfile = *update.MailProfile
 	}
 	if update.MailFrom != nil {
 		from := strings.TrimSpace(*update.MailFrom)

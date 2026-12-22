@@ -892,6 +892,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// Debug mail redirect: an explicit ENV value always wins; the
 	// studio setting applies when no ENV redirect is set.
 	envDebugTo := config.MailDebugTo
+	state.Mails.SetMailSite(documentStore.GetSite)
 	state.Mails.SetSiteSender(func(ctx context.Context, siteID int64) (string, error) {
 		mailSite, err := documentStore.GetSite(ctx, siteID)
 		if err != nil || mailSite == nil {

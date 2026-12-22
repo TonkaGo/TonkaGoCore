@@ -48,6 +48,9 @@ type MailDocument struct {
 
 // RenderedMail is one finished mail (see MailDocument.Render).
 type RenderedMail struct {
+	SiteID  int64
+	Profile string
+	Access  Access
 	// DocumentID is the e-mail document shown in the mail log (0 = none).
 	DocumentID int64
 	From       string
@@ -159,4 +162,11 @@ const AssetCheckBatchSize = 100
 // absent key means unknown (for example, view permission denied).
 type AssetCheckHost interface {
 	AssetAvailability(context.Context, Access, []int64) (map[int64]bool, error)
+}
+
+// MailProfileHost resolves authorized profile names without exposing credentials.
+type MailProfileHost interface {
+	MailProfiles(ctx context.Context, access Access, siteID int64) ([]string, error)
+	MailProfile(ctx context.Context, access Access, siteID int64, requested string) (string, error)
+	UserAccess(ctx context.Context, userID int64) (Access, error)
 }

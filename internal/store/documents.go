@@ -820,7 +820,7 @@ func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (
 			RootDocumentID: site.RootDocumentID, Domains: site.Domains,
 			ErrorDocumentID: site.ErrorDocumentID, RedirectToMainDomain: site.RedirectToMainDomain,
 			ErrorDocuments: errorDocuments, IsDefault: site.IsDefault,
-			RedirectUnknownDomains: site.RedirectUnknownDomains, MailFrom: site.MailFrom,
+			RedirectUnknownDomains: site.RedirectUnknownDomains, MailFrom: site.MailFrom, MailProfile: site.MailProfile,
 		})
 	} else {
 		row, err = queries.UpdateSite(ctx, sqlc.UpdateSiteParams{
@@ -828,7 +828,7 @@ func (r *Documents) saveSite(ctx context.Context, site core.Site, create bool) (
 			RootDocumentID: site.RootDocumentID, Domains: site.Domains,
 			ErrorDocumentID: site.ErrorDocumentID, RedirectToMainDomain: site.RedirectToMainDomain,
 			ErrorDocuments: errorDocuments, IsDefault: site.IsDefault, Revision: site.Revision,
-			RedirectUnknownDomains: site.RedirectUnknownDomains, MailFrom: site.MailFrom,
+			RedirectUnknownDomains: site.RedirectUnknownDomains, MailFrom: site.MailFrom, MailProfile: site.MailProfile,
 		})
 	}
 	if err != nil {
@@ -869,7 +869,7 @@ func mapSite(row sqlc.Site) core.Site {
 		RedirectToMainDomain:   row.RedirectToMainDomain,
 		ErrorDocuments:         errorDocuments,
 		RedirectUnknownDomains: row.RedirectUnknownDomains,
-		MailFrom:               row.MailFrom,
+		MailFrom:               row.MailFrom, MailProfile: row.MailProfile,
 	}
 }
 

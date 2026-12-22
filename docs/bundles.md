@@ -759,3 +759,12 @@ Give the runtime role only schema usage, row access and sequence usage.
 Keep migration credentials outside the server. Review every compiled bundle.
 Go code in the same process can access its environment and other resources.
 Separate database pools cannot isolate untrusted executable code.
+
+## Named mail transports
+
+Use the optional `bundle.MailProfileHost` to obtain `MailProfiles` for a
+website and an authenticated identity. Resolve the actual selection with
+`MailProfile`. Pass the authorized `Access`, `SiteID` and `Profile` when
+sending a `bundle.RenderedMail`. For asynchronous jobs persist the user ID
+and profile name and refresh the identity with `UserAccess` before dispatch.
+Never persist the password or a previous authorization decision.

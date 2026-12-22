@@ -1358,6 +1358,8 @@ components:
           additionalProperties: { type: integer, format: int64 }
         redirect_to_main_domain: { type: boolean }
         is_default: { type: boolean }
+        mail_profile: { type: string }
+        mail_profiles: { type: array, items: { type: string } }
         mail_from: { type: string, description: "Sender of the site's mails; empty = SMTP default" }
     Site:
       type: object
@@ -1379,6 +1381,7 @@ components:
         is_default: { type: boolean }
         is_effective_default: { type: boolean }
         mail_from: { type: string }
+        mail_profile: { type: string }
         effective_mail_from: { type: string, description: "Sender that applies" }
     EmailLogEntry:
       type: object

@@ -347,6 +347,9 @@ func roleSites(state *service.AppState, r *http.Request) ([]service.RolePermissi
 		return nil, err
 	}
 	var options []service.RolePermission
+	for _, name := range state.Mails.ProfileNames() {
+		options = append(options, service.RolePermission{Key: "smtp.send." + name, Label: name, Group: "SMTP"})
+	}
 	for _, site := range sites {
 		if site.RootDocumentID != nil {
 			options = append(options, service.RolePermission{Key: core.SiteScopePrefix + strconv.FormatInt(site.ID, 10), Label: site.Name + " (" + site.Key + ")", Group: "scope.site"})

@@ -19,18 +19,15 @@ For testing:
 
 ## Multisite sender addresses and SMTP servers
 
-This release uses one SMTP connection configuration per running installation.
-For a document send, the sender address comes from the email document first,
+With no profile file, the existing `TONKAGO_SMTP_*` variables configure
+one relay. For a document send, the sender address comes from the email document first,
 then its website and finally `TONKAGO_SMTP_FROM`. A website address changes
-the From header. The SMTP host, port, user, password and TLS policy remain
-shared. Plain system mail uses the installation defaults.
+the From header. Named transports select the connection independently. Plain system mail uses the installation defaults.
 
 For example, configure `news@example.org` on the first website and
 `orders@example.net` on the second. Leave the document sender blank to
 inherit the website setting. Authorize both domains on the configured relay
-and test each site with a controlled recipient. For separate upstream
-accounts, use a relay with sender-based routing or separate installations.
-There is no built-in per-domain SMTP profile selector in this version.
+and test each site with a controlled recipient. For separate accounts configure named transports below.
 
 ### Example with two websites today
 
@@ -48,11 +45,13 @@ newsletter, check the selected email document's website and the sender
 before scheduling. Test both websites with a controlled mailbox.
 `TONKAGO_MAIL_DEBUG_TO` redirects mail across the installation.
 
-### Proposed named transports
+### Named transports
 
-**Design only.** The current release does not load this YAML. Continue
-using the environment settings above. This example illustrates a proposed
-project configuration with references to secrets.
+From beta.4, add `config/mailer.yaml` in the project working directory or
+set `TONKAGO_MAILER_CONFIG` to the configuration path. Keep passwords in
+the server environment. The file contains only names of environment variables.
+In Compose rebuild when you change a file baked into the image and recreate
+the server when changing its environment.
 
 ```yaml
 mailer:
@@ -66,15 +65,25 @@ mailer:
       sites: [magazine]
 ```
 
-The proposed design uses stable site keys. Aliases for one website share
+Set the server variables `SMTP_MAIN_DSN` and `SMTP_BULK_DSN` to values
+of the form `smtp://username:password@smtp.example.org:587`.
+Percent-encode reserved characters in credentials. Use STARTTLS with
+authentication. Implicit TLS URLs and query parameters are unsupported.
+The file replaces the legacy connection settings. Keep `TONKAGO_SMTP_FROM`
+for the fallback address. A missing explicitly configured file, invalid DSN
+or unknown global default prevents startup. Test with controlled recipients.
+
+Use stable website keys. Omit `sites` to make a profile available on every
+website. Use distinct profile names and never reuse a retired name for
+another organization. Aliases for one website share
 the same choice. Credentials stay outside Git, Studio and campaign records.
 
-- With one transport, use it automatically for eligible sites. Hide the selector.
+- With one eligible transport the website inherits it automatically. Selectors are hidden when fewer than two profiles are available to the user.
 - With multiple transports, require a named default for system mail.
   The website may inherit the default or select an authorized profile.
-- For newsletters, offer **Use website setting** and the profiles allowed
+- For newsletters, choose **Newsletter default**, **Use website setting** or a profile allowed
   for the selected site. Hide the selector when there is only one choice.
-  Remember a newsletter preference separately for each website.
+  Administrators can save a newsletter preference separately for each website.
 - Resolve the profile when confirming a campaign. Save its name with
   the campaign so a later change of website defaults cannot reroute it.
   Recheck availability and site authorization before dispatch.

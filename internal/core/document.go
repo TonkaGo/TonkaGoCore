@@ -116,7 +116,8 @@ type Site struct {
 	RedirectUnknownDomains bool
 	// MailFrom is the default sender of the site's e-mail documents
 	// ("" = TONKAGO_SMTP_FROM).
-	MailFrom string
+	MailFrom    string
+	MailProfile string
 }
 
 // NewDocument holds the fields to create a document.
