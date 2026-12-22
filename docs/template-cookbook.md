@@ -12,16 +12,24 @@ after your normal styles so the editor rules can override them.
 ```html
 {{ .Doc.LayoutStyles "main" }}
 {{ if .Doc.Editmode }}
-  <link rel="stylesheet" href="/static/editables.css">
+  {{ .Doc.LayoutStyles "editables" "no-brick-css" }}
 {{ end }}
 ```
 
-Put `editables.css` in the static directory served by the application.
-In the default Compose setup that is `/data/static/editables.css`.
-For a local development installation you can copy it from your project
-with `docker compose cp frontend/editables.css tonkago:/data/static/editables.css`.
-Include this file in your asset deployment. The link is absent on public
-pages, but the static URL itself remains public. Keep secrets out of CSS.
+The Skeleton has separate SCSS sources in `frontend/default`. The Vite
+entry `main.js` imports `template.scss` for public pages and previews.
+`editables.js` imports `editables.scss` for Studio. `email.scss` is a
+standalone input consumed by the [email build](emails.md#optional-foundation-inky-v2-templates).
+Only the first two entries use layout helpers. The extra helper skips
+brick styles already emitted by the main entry. Keep secrets out of all
+frontend files since an editor-only link still has a public URL.
+
+Run `sh scripts/build-layout.sh` with Bun or Node and npm for a local
+server, or rebuild the installed Compose service. Vite writes
+`frontend/dist/.vite/manifest.json`. The project installs the hashed
+assets and activates `manifest.json` under the data directory's `static`
+folder. The renderer resolves the active site key first, then `default`.
+See the [Skeleton frontend guide](https://github.com/TonkaGo/skeleton/blob/master/docs/frontend.md).
 
 For example, make a header image editable fill its container when the
 image inside it is absolutely positioned. The cover needs a defined
@@ -42,13 +50,8 @@ Replace `cover` with your own class and editable name. These rules
 affect the page inside the editor. They do not style the Studio sidebar
 or the administration menus.
 
-For Vite, add `default/editables.js` as a second build input and import
-`./editables.scss` there. Replace only the conditional link above with
-`{{ .Doc.LayoutStyles "editables" "no-brick-css" }}`. This avoids repeating
-brick styles. If the theme also has `site/assets/theme.css`, the helper
-includes that stylesheet again. For one small change you can instead use
-`<body class="{{ if .Doc.Editmode }}editmode{{ end }}">` with scoped
-rules in your regular stylesheet.
+If the theme also has `site/assets/theme.css`, both helpers include it.
+Use the SCSS entry for shared styles to avoid duplicate links.
 
 Check the network panel in the editor and in a public tab. Only the
 editor should request the dedicated CSS file.

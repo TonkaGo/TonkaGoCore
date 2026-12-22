@@ -174,9 +174,10 @@ No compiler runs in Studio or during delivery. Projects using ordinary HTML or t
 
 ### Complete Dispatch source
 
-Save this as `inky/dispatch.html` in a Skeleton project. The compiler
-converts the columns to email tables and inlines the CSS. The server fills
-in the subject, Studio fields and optional unsubscribe link at render time.
+Save the markup in `inky/dispatch.html`. The build uses the
+`<!-- email-styles -->` marker to insert the compiled CSS before Inky
+processes the template. Keep the generated file under `templates/site/emails`
+out of hand edits.
 
 ```html
 <!doctype html>
@@ -185,19 +186,10 @@ in the subject, Studio fields and optional unsubscribe link at render time.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ .Subject }}</title>
-<style>
-body { background: #edf3f2; }
-.masthead { background: #093e41; color: white; padding: 24px; font-size: 20px; font-weight: bold; }
-.issue { color: #08675e; font-size: 12px; letter-spacing: 2px; font-weight: bold; }
-h1 { color: #103c40; font-size: 32px; line-height: 1.2; }
-.note { background: #e2f5ed; padding: 16px; color: #134b48; }
-.copy, .note, .footer { font-family: Arial, sans-serif; font-size: 16px; line-height: 1.55; }
-.copy { padding: 0 20px 16px; }
-.note { margin: 0 20px 16px; }
-</style>
+<!-- email-styles -->
 </head>
 <body>
-<div class="preheader" style="display:none!important;max-height:0;overflow:hidden;mso-hide:all">{{ .Subject }}</div>
+<div class="preheader">{{ .Subject }}</div>
 <container>
   <div class="masthead">{{ .SiteName }}</div>
   <spacer height="24"></spacer>
@@ -218,12 +210,64 @@ h1 { color: #103c40; font-size: 32px; line-height: 1.2; }
 </body></html>
 ```
 
-Hybrid rows use `font-size: 0` for column spacing. Give dynamic text a wrapper
-with an explicit font size. Inky runs before Studio inserts the saved paragraphs.
-The Studio editor reserves 80px for empty inline rich text, but that minimum
-height never reaches recipients. Use an absolute HTTPS image URL and descriptive
-alt text for a photo header. Check the email with remote images disabled as well.
+Save these email-specific rules in `frontend/default/email.scss`.
 
+```scss
+body {
+  background: #edf3f2;
+}
+.masthead {
+  background: #093e41;
+  color: white;
+  padding: 24px;
+  font-size: 20px;
+  font-weight: bold;
+}
+.issue {
+  color: #08675e;
+  font-size: 12px;
+  letter-spacing: 2px;
+  font-weight: bold;
+}
+h1 {
+  color: #103c40;
+  font-size: 32px;
+  line-height: 1.2;
+}
+.note {
+  background: #e2f5ed;
+  padding: 16px;
+  color: #134b48;
+}
+.copy,
+.note,
+.footer {
+  font-family: Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.copy {
+  padding: 0 20px 16px;
+}
+.note {
+  margin: 0 20px 16px;
+}
+
+.preheader {
+  display: none !important;
+  max-height: 0;
+  overflow: hidden;
+  mso-hide: all;
+}
+```
+
+With Bun or Node and npm installed, the project script runs Vite and reads
+the `default/email.scss` entry from `frontend/dist/.vite/manifest.json`.
+Inky receives the resulting stylesheet at build time. The email uses inline
+declarations and media queries, so recipients never need the CMS asset
+server for CSS. Hybrid rows use zero-size type for column spacing. Keep a
+font size on dynamic text wrappers. Studio reserves 80px for empty inline
+rich text fields while editing.
 
 Run `bash inky/build.sh` after every source edit. Commit the source and
 compiled file together. If templates are baked into a container, rebuild

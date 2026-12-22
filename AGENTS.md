@@ -15,6 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Bilingual team and project frontend** Demo controllers live under controllers/. Both language pages use localized Employee profiles with shared outdoor images. Added linked legal documents and a bilingual footer. Vite builds separate template, editor and Dispatch SCSS in Demo and Skeleton. Verified manifest installation, repeated mail builds, Docker builds, public and Studio views, controller and renderer tests. First six English screenshots prepared in the public manual. Remaining captures are tracked in screens.json. No Studio or Core runtime changes in this work.
 
 Stand 2026-12-22. Ältere Einträge stehen in `STATUS-HISTORY.md`. Dort nur
 nachlesen, wenn eine frühere Entscheidung gebraucht wird.

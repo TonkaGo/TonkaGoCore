@@ -26,10 +26,14 @@ func TestTemplateCookbook(t *testing.T) {
 		if i == 0 {
 			for _, editing := range []bool{true, false} {
 				var b bytes.Buffer
-				if err := tmpl.Execute(&b, map[string]any{"Doc": testView(t, nil, editing)}); err != nil {
+				view := testView(t, nil, editing)
+				view.SetLayoutAssets(func(entry string) ([]string, string) {
+					return []string{"/static/assets/" + entry + "-abc.css"}, ""
+				})
+				if err := tmpl.Execute(&b, map[string]any{"Doc": view}); err != nil {
 					t.Fatal(err)
 				}
-				if strings.Contains(b.String(), "/static/editables.css") != editing {
+				if !strings.Contains(b.String(), "/static/assets/main-abc.css") || strings.Contains(b.String(), "/static/assets/editables-abc.css") != editing {
 					t.Fatalf("unexpected stylesheet in edit mode %t: %s", editing, b.String())
 				}
 			}
