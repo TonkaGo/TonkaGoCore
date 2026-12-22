@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Clear messages for failed AI calls
+
+AI beta.8 and Demo beta.21. Known causes such as a rejected key or used up
+credit have fixed messages in five languages. Anthropic reports an empty
+balance with status 400, which was not recognised before.
+
 ### 2026-12-22 — Image suggestions read plain lines
 
 AI beta.7 and Demo beta.20. One of three pictures failed in the first test with

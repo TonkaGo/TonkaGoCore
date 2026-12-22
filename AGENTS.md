@@ -86,10 +86,11 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   `translations install` aktualisiert Texte, die niemand bearbeitet hat
   (Migration 0090, Spalte `delivered`). `GET /objects/{id}` liefert den neuesten
   Entwurf als `working_data`; Editoren nehmen nie `object.data`.
-- **Core v0.2.0-beta.21, AI v0.2.0-beta.7:** Texte und vorhandene Tags für Bilder
+- **Core v0.2.0-beta.21, AI v0.2.0-beta.8:** Texte und vorhandene Tags für Bilder
   vorschlagen (`Integration.AssetTextTools`, `assets_api.go` im AI-Bundle). Der
   Anbieter braucht die Aufgabe `describe`, gespeichert wird nur, was der Benutzer
-  auswählt.
+  auswählt. Fehler eines Anbieters nennen die Ursache über `provider.ReasonOf`,
+  nie seinen Wortlaut.
 - **AI v0.2.0-beta.5:** Objekte übersetzen füllt nur leere Sprachen und geht vom
   gespeicherten Entwurf aus (`object_state.go`). **Shop v0.2.0-beta.8:** Bestandsliste
   mit geerbtem Bestand, Abfragen je Klasse.
@@ -104,7 +105,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.20:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.21:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
