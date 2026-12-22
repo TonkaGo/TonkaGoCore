@@ -20,7 +20,7 @@ Use `github.com/TonkaGo/TonkaGoCore` as the Go import path (package name
 checks with `GOWORK=off` to exercise the exact published dependencies.
 Use a development workspace only for coordinated edits.
 
-For a Shop update in the private demo, keep the public tag in go.mod, the vendor script, CI checkout and setup guide in sync. Refresh go.sum and verify the vendored build. Pin Studio by commit in the Dockerfile when the change needs new Studio assets.
+For a Shop update in the private demo, keep the public tag in go.mod, the vendor script, CI checkout and setup guide in sync. Refresh go.sum and verify the vendored build. Pin Studio by commit in the Dockerfile when the change needs new Studio assets. Check both touch and wheel input on a narrow plugin page after navigation changes.
 
 ## 2. Branches
 
