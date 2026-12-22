@@ -5,6 +5,10 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Website platform copy
+
+Removed the expandable roadmap from the English and German landing pages. Verified the platform example, links, language navigation and redirect locally. The three descriptions remain editable. No content migration.
+
 ### 2026-12-22 — Product variants (step 6a of the PIM and DAM plan)
 
 Core beta.18, PIM beta.3, Skeleton and Demo beta.16. No migration. The page

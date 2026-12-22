@@ -24,6 +24,8 @@ When pinning Studio in a project, check compatibility with the pinned Core API. 
 
 For a Shop update in the private demo, keep the public tag in go.mod, the vendor script, CI checkout and setup guide in sync. Refresh go.sum and verify the vendored build. Pin Studio by commit in the Dockerfile when the change needs new Studio assets. Check both touch and wheel input on a narrow plugin page after navigation changes.
 
+For landing page changes, check both language routes and the preview editable names before pushing the website. Keep website assets and templates in the site repository.
+
 ## 2. Branches
 
 - **`main`** can be shipped at any time. Direct pushes are fine (solo project);
