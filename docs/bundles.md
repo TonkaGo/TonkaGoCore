@@ -270,7 +270,9 @@ A row below an object of the same class inherits its values when the class allow
 
 ### Drafts and variants (`bundle.ObjectStateHost`)
 
-`GetObject` and `EachObject` return the published data. Editors need the saved state,
+`GetObject` and `EachObject` return the published data. For a variant that is only what it
+stores itself; `ObjectQuery.Inherited` adds the published values of its parents, for
+example for an export. Editors need the saved state,
 which can be newer:
 
 - `ObjectState(ctx, access, id)` returns one object, or nil when it is missing or hidden.

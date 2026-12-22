@@ -28,6 +28,8 @@ type ObjectQueryRow struct {
 	Path      string
 	Data      json.RawMessage
 	Published bool
+	// Inherits tells that Data holds only the own values.
+	Inherits bool
 }
 
 // ObjectQuery reads objects for bundles (bundle.ObjectQueryHost).
@@ -57,7 +59,7 @@ func (q *ObjectQuery) Page(ctx context.Context, filter ObjectQueryFilter) ([]Obj
 	}
 	result := make([]ObjectQueryRow, 0, len(rows))
 	for _, row := range rows {
-		item := ObjectQueryRow{ID: row.ID, Key: row.Key, Path: row.Path, Data: row.Data, Published: row.Published}
+		item := ObjectQueryRow{ID: row.ID, Key: row.Key, Path: row.Path, Data: row.Data, Published: row.Published, Inherits: row.InheritParent}
 		if row.ClassID != nil {
 			item.ClassID = *row.ClassID
 		}

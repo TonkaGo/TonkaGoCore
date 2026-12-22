@@ -145,6 +145,12 @@ type ObjectQuery struct {
 	Data json.RawMessage
 	// WithoutData skips loading the object data (existence checks).
 	WithoutData bool
+	// Inherited adds the values that a variant takes from its parents to
+	// Data. It needs Published true and uses published values only. A
+	// variant is left out when the access may not view every parent it
+	// inherits from or when one of them is not published. The Data filter
+	// still compares only what the object stores itself.
+	Inherited bool
 }
 
 // ObjectQueryHost is an optional host extension to walk many objects

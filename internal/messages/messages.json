@@ -517,6 +517,7 @@
   "inheritance parent: %v": ["übergeordnetes Vererbungsobjekt: %v", "parent d'héritage : %v", "elemento superiore dell'ereditarietà: %v", "superior de herencia: %v"],
   "inheritance precondition required": ["Vorbedingung für die Vererbung erforderlich", "précondition d'héritage requise", "precondizione di ereditarietà richiesta", "se requiere una precondición de herencia"],
   "inherited objects cannot be edited yet": ["vererbte Objekte können noch nicht bearbeitet werden", "les objets hérités ne peuvent pas encore être modifiés", "gli oggetti ereditati non possono ancora essere modificati", "los objetos heredados todavía no se pueden editar"],
+  "inherited values need the published filter": ["Geerbte Werte brauchen den Filter „veröffentlicht“", "Les valeurs héritées nécessitent le filtre « publié »", "I valori ereditati richiedono il filtro «pubblicato»", "Los valores heredados requieren el filtro «publicado»"],
   "int property expects a number": ["int-Property erwartet eine Zahl", "la propriété int attend un nombre", "la proprietà int richiede un numero", "la propiedad int espera un número"],
   "internal server error": ["Interner Serverfehler", "Erreur interne du serveur", "Errore interno del server", "Error interno del servidor"],
   "invalid": ["ungültig", "non valide", "non valido", "no válido"],

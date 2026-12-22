@@ -18,8 +18,9 @@ func TestObjectStatesShowDraftsAndInheritedValues(t *testing.T) {
 	ctx, queries := db.Ctx, db.Queries()
 	classStore := store.NewObjectClasses(queries)
 	host := &Host{
-		classes: service.NewClassServiceWithMigration(classStore, store.NewObjects(db.Pool, queries)),
-		objects: service.NewObjectService(store.NewObjects(db.Pool, queries), store.NewVersions(queries), classStore),
+		classes:     service.NewClassServiceWithMigration(classStore, store.NewObjects(db.Pool, queries)),
+		objects:     service.NewObjectService(store.NewObjects(db.Pool, queries), store.NewVersions(queries), classStore),
+		objectQuery: store.NewObjectQuery(queries),
 	}
 	host.objects.EnableInheritanceWrites()
 	class, err := host.classes.Create(ctx, core.UserAccess{IsAdmin: true}, "Item", "Item", []byte(`{"allow_inheritance": true, "fields": [
@@ -83,6 +84,42 @@ func TestObjectStatesShowDraftsAndInheritedValues(t *testing.T) {
 	parent, err := host.ObjectState(ctx, editor, product)
 	if err != nil || parent == nil || parent.Inherits || fmt.Sprint(parent.Data["price"]) != "12" {
 		t.Fatalf("product = %+v, %v", parent, err)
+	}
+
+	// Published values: the draft price stays out, a variant without
+	// visible or published parents too.
+	write(bundle.ObjectImport{ID: variant, Publish: true, Data: map[string]any{"size": "M"}})
+	published := true
+	live := func(access bundle.Access, inherited bool) string {
+		t.Helper()
+		text := ""
+		query := bundle.ObjectQuery{ClassID: class.ID, Published: &published, Inherited: inherited}
+		if err := host.EachObject(ctx, access, query, func(object bundle.Object) bool {
+			if _, leaked := object.Data["secret"]; leaked {
+				t.Fatal("the password field is visible")
+			}
+			text += fmt.Sprintf("%s %v %v %v;", object.Key, object.Data["title"], object.Data["price"], object.Data["size"])
+			return true
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return text
+	}
+	if got := live(editor, false); got != "tent map[de:Zelt] 10 <nil>;tent-s <nil> <nil> M;" {
+		t.Errorf("own values = %s", got)
+	}
+	if got := live(editor, true); got != "tent map[de:Zelt] 10 <nil>;tent-s map[de:Zelt] 10 M;" {
+		t.Errorf("inherited values = %s", got)
+	}
+	grants := []core.WorkspaceGrant{
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/", Rights: all}, {RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/tent"},
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/tent/tent-s", Rights: all},
+	}
+	if got := live(bundleaccess.FromUser(core.UserAccess{UserID: userID, Workspaces: grants}), true); got != "" {
+		t.Errorf("variant of a hidden product = %s", got)
+	}
+	if err := host.EachObject(ctx, editor, bundle.ObjectQuery{Inherited: true}, nil); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("inherited values of drafts = %v", err)
 	}
 
 	if state, err := host.ObjectState(ctx, access("/tent"), variant); err != nil || state != nil {

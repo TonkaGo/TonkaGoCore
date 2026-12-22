@@ -250,7 +250,7 @@ WHERE id = $1
 RETURNING *;
 
 -- name: ListObjectsByQuery :many
-SELECT id, class_id, key, path, published,
+SELECT id, class_id, key, path, published, inherit_parent,
        CASE WHEN sqlc.arg(with_data)::boolean THEN data ELSE '{}'::jsonb END AS data
 FROM objects
 WHERE type = 'object'

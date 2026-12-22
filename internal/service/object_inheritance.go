@@ -216,6 +216,28 @@ func publishedInheritance(ctx context.Context, chain []core.ObjectInheritanceSna
 	return values, err
 }
 
+// PublishedInheritedData returns the published values of an object with
+// the inherited ones. View permission is required for every ancestor.
+func (s *ObjectService) PublishedInheritedData(ctx context.Context, access core.UserAccess, id int64) (map[string]any, error) {
+	chain, err := s.objects.InheritanceChain(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(chain) == 0 || chain[0].ClassDefinition == nil {
+		return nil, core.ErrNotFound
+	}
+	for _, node := range chain {
+		if err := requireRight(access, core.ElementObject, node.Object.Path, core.RightView); err != nil {
+			return nil, err
+		}
+	}
+	definition, err := fields.ParseClassDefinition(decodeWithNumbers(chain[0].ClassDefinition))
+	if err != nil {
+		return nil, fmt.Errorf("parse inheritance class definition: %w", err)
+	}
+	return publishedInheritance(ctx, chain, definition)
+}
+
 func (s *ObjectService) publishInheritedObjectActor(ctx context.Context, access core.UserAccess, userID, objectID int64, baseVersion int, systemActor bool) (core.ObjectVersionResult, error) {
 	working, err := s.InheritedWorkingState(ctx, access, objectID)
 	if err != nil {

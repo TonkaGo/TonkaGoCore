@@ -1,5 +1,9 @@
 # Changes
 
+## v0.2.0-beta.19
+
+- `bundle.ObjectQuery` has `Inherited`: `EachObject` then adds the published values that a variant takes from its parents. A variant is left out when the user may not view its parents.
+
 ## v0.2.0-beta.18
 
 - Bundles can read drafts and inherited values with `bundle.ObjectStateHost`. `bundle.ClassDetail` tells whether a class allows inheritance, `bundle.ClassField` has the choices of select fields and marks locked fields. See [bundles](docs/bundles.md#drafts-and-variants-bundleobjectstatehost).

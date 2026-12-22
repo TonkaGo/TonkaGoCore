@@ -182,6 +182,9 @@ func (h *Host) EachObject(ctx context.Context, access bundle.Access, query bundl
 			return fmt.Errorf("%w: object filter must be a JSON object", core.ErrInvalid)
 		}
 	}
+	if query.Inherited && (query.Published == nil || !*query.Published) {
+		return fmt.Errorf("%w: inherited values need the published filter", core.ErrInvalid)
+	}
 	coreAccess := h.toCoreAccess(access)
 	classes := map[int64]*core.ObjectClass{}
 	for after := int64(0); ; {
@@ -208,10 +211,20 @@ func (h *Host) EachObject(ctx context.Context, access bundle.Access, query bundl
 			}
 			object := bundle.Object{ID: row.ID, Key: row.Key, Path: row.Path, ClassKey: class.Key, Published: row.Published}
 			if !query.WithoutData {
-				decoder := json.NewDecoder(bytes.NewReader(row.Data))
-				decoder.UseNumber()
-				if err := decoder.Decode(&object.Data); err != nil {
-					return fmt.Errorf("object %d data: %w", row.ID, err)
+				if query.Inherited && row.Inherits {
+					object.Data, err = h.objects.PublishedInheritedData(ctx, coreAccess, row.ID)
+					if errors.Is(err, core.ErrForbidden) || errors.Is(err, core.ErrNotFound) || errors.Is(err, core.ErrConflict) {
+						continue
+					}
+					if err != nil {
+						return fmt.Errorf("object %d inherited data: %w", row.ID, err)
+					}
+				} else {
+					decoder := json.NewDecoder(bytes.NewReader(row.Data))
+					decoder.UseNumber()
+					if err := decoder.Decode(&object.Data); err != nil {
+						return fmt.Errorf("object %d data: %w", row.ID, err)
+					}
 				}
 				if err := h.objects.RedactPasswordFields(ctx, class.Key, object.Data); err != nil {
 					return err

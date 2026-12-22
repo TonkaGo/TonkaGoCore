@@ -512,7 +512,7 @@ func (q *Queries) ListObjectClasses(ctx context.Context) ([]ObjectClass, error) 
 }
 
 const listObjectsByQuery = `-- name: ListObjectsByQuery :many
-SELECT id, class_id, key, path, published,
+SELECT id, class_id, key, path, published, inherit_parent,
        CASE WHEN $1::boolean THEN data ELSE '{}'::jsonb END AS data
 FROM objects
 WHERE type = 'object'
@@ -536,12 +536,13 @@ type ListObjectsByQueryParams struct {
 }
 
 type ListObjectsByQueryRow struct {
-	ID        int64
-	ClassID   *int64
-	Key       string
-	Path      string
-	Published bool
-	Data      []byte
+	ID            int64
+	ClassID       *int64
+	Key           string
+	Path          string
+	Published     bool
+	InheritParent bool
+	Data          []byte
 }
 
 func (q *Queries) ListObjectsByQuery(ctx context.Context, arg ListObjectsByQueryParams) ([]ListObjectsByQueryRow, error) {
@@ -567,6 +568,7 @@ func (q *Queries) ListObjectsByQuery(ctx context.Context, arg ListObjectsByQuery
 			&i.Key,
 			&i.Path,
 			&i.Published,
+			&i.InheritParent,
 			&i.Data,
 		); err != nil {
 			return nil, err
