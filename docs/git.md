@@ -88,3 +88,4 @@ Verify the pinned Studio build against the selected Core release. Check a
 password-only account and an account with a registered passkey. Test the
 upgrade on a separate database and compare record counts and sequences.
 Keep one-time editorial imports separate from recurring deployments.
+Include device-bound and synced passkeys in browser upgrade tests.

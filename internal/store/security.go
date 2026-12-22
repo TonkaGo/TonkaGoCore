@@ -73,7 +73,7 @@ func (r *Security) DeleteIdentity(ctx context.Context, userID, id int64) error {
 func (r *Security) CreatePasskey(ctx context.Context, key core.Passkey) (core.Passkey, error) {
 	row, err := r.queries.CreatePasskey(ctx, sqlc.CreatePasskeyParams{
 		ID: key.ID, UserID: key.UserID, PublicKey: key.PublicKey,
-		SignCount: int64(key.SignCount), Name: key.Name, Transports: key.Transports,
+		SignCount: int64(key.SignCount), Name: key.Name, Transports: key.Transports, BackupEligible: key.BackupEligible,
 	})
 	if err != nil {
 		return core.Passkey{}, mapError(err)
@@ -110,8 +110,8 @@ func (r *Security) ListPasskeys(ctx context.Context, userID int64) ([]core.Passk
 // UpdatePasskeyUse persists the new signature counter after a login.
 // The conditional update refuses regressions, so a raced clone
 // assertion surfaces as a conflict instead of rewinding the counter.
-func (r *Security) UpdatePasskeyUse(ctx context.Context, id []byte, signCount uint64) error {
-	affected, err := r.queries.UpdatePasskeyUse(ctx, sqlc.UpdatePasskeyUseParams{ID: id, SignCount: int64(signCount)})
+func (r *Security) UpdatePasskeyUse(ctx context.Context, id []byte, signCount uint64, eligible bool) error {
+	affected, err := r.queries.UpdatePasskeyUse(ctx, sqlc.UpdatePasskeyUseParams{ID: id, SignCount: int64(signCount), BackupEligible: &eligible})
 	if err != nil {
 		return mapError(err)
 	}
@@ -233,7 +233,7 @@ func mapPasskey(row sqlc.Passkey) core.Passkey {
 		ID: row.ID, UserID: row.UserID, PublicKey: row.PublicKey,
 		SignCount: uint64(row.SignCount), Name: row.Name,
 		Transports: row.Transports, CreatedAt: row.CreatedAt.Time,
-		LastUsedAt: lastUsed,
+		LastUsedAt: lastUsed, BackupEligible: row.BackupEligible,
 	}
 }
 

@@ -15,21 +15,22 @@ FROM auth_identities WHERE user_id = $1 ORDER BY provider, subject;
 DELETE FROM auth_identities WHERE id = $1 AND user_id = $2;
 
 -- name: CreatePasskey :one
-INSERT INTO passkeys (id, user_id, public_key, sign_count, name, transports)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, user_id, public_key, sign_count, name, transports, created_at, last_used_at;
+INSERT INTO passkeys (id, user_id, public_key, sign_count, name, transports, backup_eligible)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, user_id, public_key, sign_count, name, transports, created_at, last_used_at, backup_eligible;
 
 -- name: FindPasskey :one
-SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_used_at
+SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_used_at, backup_eligible
 FROM passkeys WHERE id = $1;
 
 -- name: ListPasskeys :many
-SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_used_at
+SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_used_at, backup_eligible
 FROM passkeys WHERE user_id = $1 ORDER BY created_at;
 
 -- name: UpdatePasskeyUse :execrows
-UPDATE passkeys SET sign_count = $2, last_used_at = now()
-WHERE id = $1 AND (sign_count = 0 OR sign_count < $2);
+UPDATE passkeys SET sign_count = $2, last_used_at = now(), backup_eligible = $3
+WHERE id = $1 AND (sign_count = 0 OR sign_count < $2)
+  AND (backup_eligible IS NULL OR backup_eligible = $3);
 
 -- name: DeletePasskey :execrows
 DELETE FROM passkeys WHERE id = $1 AND user_id = $2;

@@ -88,7 +88,7 @@ func (s *PasskeyService) BeginRegistration(ctx context.Context, user core.User) 
 	if !s.Enabled() {
 		return nil, nil, ErrPasskeysDisabled
 	}
-	webUser, err := s.webUser(ctx, user)
+	webUser, err := s.webUser(ctx, user, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -114,7 +114,7 @@ func (s *PasskeyService) FinishRegistration(ctx context.Context, userID int64, s
 	if user == nil {
 		return core.Passkey{}, ErrInvalidCredentials
 	}
-	webUser, err := s.webUser(ctx, *user)
+	webUser, err := s.webUser(ctx, *user, nil)
 	if err != nil {
 		return core.Passkey{}, err
 	}
@@ -125,7 +125,7 @@ func (s *PasskeyService) FinishRegistration(ctx context.Context, userID int64, s
 	return s.security.store.CreatePasskey(ctx, core.Passkey{
 		ID: credential.ID, UserID: userID, PublicKey: credential.PublicKey,
 		SignCount: uint64(credential.Authenticator.SignCount), Name: name,
-		Transports: transportNames(credential.Transport),
+		Transports: transportNames(credential.Transport), BackupEligible: &credential.Flags.BackupEligible,
 	})
 }
 
@@ -164,6 +164,11 @@ func (s *PasskeyService) FinishLogin(ctx context.Context, sessionData *webauthn.
 	}
 	var user *core.User
 	var credential *webauthn.Credential
+	parsed, parseErr := protocol.ParseCredentialRequestResponse(response)
+	if parseErr != nil {
+		return core.User{}, core.Passkey{}, ErrInvalidCredentials
+	}
+	eligible := parsed.Response.AuthenticatorData.Flags.HasBackupEligible()
 	if len(sessionData.UserID) > 0 {
 		// Legacy user-bound ceremony.
 		resolved, err := s.userByWebAuthnID(ctx, sessionData.UserID)
@@ -174,11 +179,11 @@ func (s *PasskeyService) FinishLogin(ctx context.Context, sessionData *webauthn.
 			return core.User{}, core.Passkey{}, ErrInvalidCredentials
 		}
 		user = resolved
-		webUser, err := s.webUser(ctx, *user)
+		webUser, err := s.webUser(ctx, *user, &eligible)
 		if err != nil {
 			return core.User{}, core.Passkey{}, err
 		}
-		credential, err = s.web.FinishLogin(webUser, *sessionData, response)
+		credential, err = s.web.ValidateLogin(webUser, *sessionData, parsed)
 		if err != nil {
 			return core.User{}, core.Passkey{}, fmt.Errorf("%w: %v", ErrInvalidCredentials, err)
 		}
@@ -201,9 +206,9 @@ func (s *PasskeyService) FinishLogin(ctx context.Context, sessionData *webauthn.
 			if err != nil || owner == nil || !owner.Active {
 				return nil, fmt.Errorf("unknown credential")
 			}
-			return s.webUser(ctx, *owner)
+			return s.webUser(ctx, *owner, &eligible)
 		}
-		libUser, cred, err := s.web.FinishPasskeyLogin(handler, *sessionData, response)
+		libUser, cred, err := s.web.ValidatePasskeyLogin(handler, *sessionData, parsed)
 		if err != nil {
 			return core.User{}, core.Passkey{}, fmt.Errorf("%w: %v", ErrInvalidCredentials, err)
 		}
@@ -226,12 +231,11 @@ func (s *PasskeyService) FinishLogin(ctx context.Context, sessionData *webauthn.
 		// Clone signal: counter regressed or repeated.
 		return core.User{}, core.Passkey{}, ErrInvalidCredentials
 	}
-	if newCount != stored.SignCount {
-		if err := s.security.store.UpdatePasskeyUse(ctx, credential.ID, newCount); err != nil {
-			return core.User{}, core.Passkey{}, err
-		}
-		stored.SignCount = newCount
+	if err := s.security.store.UpdatePasskeyUse(ctx, credential.ID, newCount, eligible); err != nil {
+		return core.User{}, core.Passkey{}, err
 	}
+	stored.SignCount = newCount
+	stored.BackupEligible = &eligible
 	if err := s.security.users.RecordLogin(ctx, user.ID); err != nil {
 		return core.User{}, core.Passkey{}, err
 	}
@@ -239,14 +243,21 @@ func (s *PasskeyService) FinishLogin(ctx context.Context, sessionData *webauthn.
 }
 
 // webUser builds the library user with its stored credentials.
-func (s *PasskeyService) webUser(ctx context.Context, user core.User) (*WebAuthnUser, error) {
+func (s *PasskeyService) webUser(ctx context.Context, user core.User, legacyEligible *bool) (*WebAuthnUser, error) {
 	keys, err := s.security.store.ListPasskeys(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}
 	credentials := make([]webauthn.Credential, 0, len(keys))
 	for _, key := range keys {
+		// A legacy credential has no stored flag. Its first signed assertion
+		// establishes the value only after full WebAuthn validation succeeds.
+		flag := key.BackupEligible
+		if flag == nil {
+			flag = legacyEligible
+		}
 		credentials = append(credentials, webauthn.Credential{
+			Flags:         webauthn.CredentialFlags{BackupEligible: flag != nil && *flag},
 			ID:            key.ID,
 			PublicKey:     key.PublicKey,
 			Transport:     transportEnums(key.Transports),

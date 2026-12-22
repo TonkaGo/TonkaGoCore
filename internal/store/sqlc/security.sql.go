@@ -78,18 +78,19 @@ func (q *Queries) CreateLoginChallenge(ctx context.Context, arg CreateLoginChall
 }
 
 const createPasskey = `-- name: CreatePasskey :one
-INSERT INTO passkeys (id, user_id, public_key, sign_count, name, transports)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, user_id, public_key, sign_count, name, transports, created_at, last_used_at
+INSERT INTO passkeys (id, user_id, public_key, sign_count, name, transports, backup_eligible)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, user_id, public_key, sign_count, name, transports, created_at, last_used_at, backup_eligible
 `
 
 type CreatePasskeyParams struct {
-	ID         []byte
-	UserID     int64
-	PublicKey  []byte
-	SignCount  int64
-	Name       string
-	Transports []string
+	ID             []byte
+	UserID         int64
+	PublicKey      []byte
+	SignCount      int64
+	Name           string
+	Transports     []string
+	BackupEligible *bool
 }
 
 func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) (Passkey, error) {
@@ -100,6 +101,7 @@ func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) (P
 		arg.SignCount,
 		arg.Name,
 		arg.Transports,
+		arg.BackupEligible,
 	)
 	var i Passkey
 	err := row.Scan(
@@ -111,6 +113,7 @@ func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) (P
 		&i.Transports,
 		&i.CreatedAt,
 		&i.LastUsedAt,
+		&i.BackupEligible,
 	)
 	return i, err
 }
@@ -204,7 +207,7 @@ func (q *Queries) FindAuthIdentity(ctx context.Context, arg FindAuthIdentityPara
 }
 
 const findPasskey = `-- name: FindPasskey :one
-SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_used_at
+SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_used_at, backup_eligible
 FROM passkeys WHERE id = $1
 `
 
@@ -220,6 +223,7 @@ func (q *Queries) FindPasskey(ctx context.Context, id []byte) (Passkey, error) {
 		&i.Transports,
 		&i.CreatedAt,
 		&i.LastUsedAt,
+		&i.BackupEligible,
 	)
 	return i, err
 }
@@ -298,7 +302,7 @@ func (q *Queries) ListAuthIdentities(ctx context.Context, userID int64) ([]AuthI
 }
 
 const listPasskeys = `-- name: ListPasskeys :many
-SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_used_at
+SELECT id, user_id, public_key, sign_count, name, transports, created_at, last_used_at, backup_eligible
 FROM passkeys WHERE user_id = $1 ORDER BY created_at
 `
 
@@ -320,6 +324,7 @@ func (q *Queries) ListPasskeys(ctx context.Context, userID int64) ([]Passkey, er
 			&i.Transports,
 			&i.CreatedAt,
 			&i.LastUsedAt,
+			&i.BackupEligible,
 		); err != nil {
 			return nil, err
 		}
@@ -366,17 +371,19 @@ func (q *Queries) SetUserTwoFAEmail(ctx context.Context, arg SetUserTwoFAEmailPa
 }
 
 const updatePasskeyUse = `-- name: UpdatePasskeyUse :execrows
-UPDATE passkeys SET sign_count = $2, last_used_at = now()
+UPDATE passkeys SET sign_count = $2, last_used_at = now(), backup_eligible = $3
 WHERE id = $1 AND (sign_count = 0 OR sign_count < $2)
+  AND (backup_eligible IS NULL OR backup_eligible = $3)
 `
 
 type UpdatePasskeyUseParams struct {
-	ID        []byte
-	SignCount int64
+	ID             []byte
+	SignCount      int64
+	BackupEligible *bool
 }
 
 func (q *Queries) UpdatePasskeyUse(ctx context.Context, arg UpdatePasskeyUseParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updatePasskeyUse, arg.ID, arg.SignCount)
+	result, err := q.db.Exec(ctx, updatePasskeyUse, arg.ID, arg.SignCount, arg.BackupEligible)
 	if err != nil {
 		return 0, err
 	}

@@ -108,7 +108,7 @@ func (f *fakeSecurityStore) ListPasskeys(_ context.Context, userID int64) ([]cor
 	return out, nil
 }
 
-func (f *fakeSecurityStore) UpdatePasskeyUse(_ context.Context, id []byte, signCount uint64) error {
+func (f *fakeSecurityStore) UpdatePasskeyUse(_ context.Context, id []byte, signCount uint64, eligible bool) error {
 	return nil
 }
 
@@ -323,5 +323,27 @@ func TestAssessPasswordStrengthScores(t *testing.T) {
 	}
 	if got := AssessPasswordStrength("kurz1!", "", ""); got.Score > 1 {
 		t.Fatalf("short score = %d, want <= 1", got.Score)
+	}
+}
+
+func TestPasskeyBackupEligibilityPreservesRegisteredFlag(t *testing.T) {
+	yes, no := true, false
+	store := &fakeSecurityStore{passkeys: []core.Passkey{
+		{UserID: 1, BackupEligible: &yes}, {UserID: 1, BackupEligible: &no}, {UserID: 1},
+	}}
+	svc := &PasskeyService{security: &SecurityService{store: store}}
+	for _, candidate := range []bool{true, false} {
+		user, err := svc.webUser(t.Context(), core.User{ID: 1}, &candidate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, want := range []bool{true, false, candidate} {
+			if user.Credentials[i].Flags.BackupEligible != want {
+				t.Fatalf("wrong backup eligibility at index %d", i)
+			}
+		}
+		if store.passkeys[2].BackupEligible != nil {
+			t.Fatal("unverified assertion modified the record")
+		}
 	}
 }

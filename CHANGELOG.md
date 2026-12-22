@@ -1,5 +1,9 @@
 # Changes
 
+## v0.2.0-beta.10
+
+- Migration 0085 preserves passkey backup eligibility and supports existing synced credentials. The last-used date also updates for authenticators with a zero counter.
+
 ## v0.2.0-beta.9
 
 Run the migrations: `0084_user_avatar` adds one column and one table.

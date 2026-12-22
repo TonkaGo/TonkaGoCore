@@ -24,7 +24,7 @@ type SecurityStore interface {
 	CreatePasskey(ctx context.Context, key core.Passkey) (core.Passkey, error)
 	FindPasskey(ctx context.Context, id []byte) (*core.Passkey, error)
 	ListPasskeys(ctx context.Context, userID int64) ([]core.Passkey, error)
-	UpdatePasskeyUse(ctx context.Context, id []byte, signCount uint64) error
+	UpdatePasskeyUse(ctx context.Context, id []byte, signCount uint64, eligible bool) error
 	DeletePasskey(ctx context.Context, userID int64, id []byte) error
 	CreateChallenge(ctx context.Context, challenge core.LoginChallenge) (core.LoginChallenge, error)
 	LatestChallenge(ctx context.Context, userID int64, kind string) (*core.LoginChallenge, error)

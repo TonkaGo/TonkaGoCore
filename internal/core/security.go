@@ -16,14 +16,15 @@ type AuthIdentity struct {
 
 // Passkey is one registered WebAuthn credential of a user.
 type Passkey struct {
-	ID         []byte
-	UserID     int64
-	PublicKey  []byte
-	SignCount  uint64
-	Name       string
-	Transports []string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
+	ID             []byte
+	UserID         int64
+	PublicKey      []byte
+	SignCount      uint64
+	BackupEligible *bool
+	Name           string
+	Transports     []string
+	CreatedAt      time.Time
+	LastUsedAt     *time.Time
 }
 
 // Login challenge kinds (second factor between the first step and

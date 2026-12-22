@@ -326,14 +326,15 @@ type PageCacheChange struct {
 }
 
 type Passkey struct {
-	ID         []byte
-	UserID     int64
-	PublicKey  []byte
-	SignCount  int64
-	Name       string
-	Transports []string
-	CreatedAt  pgtype.Timestamptz
-	LastUsedAt pgtype.Timestamptz
+	ID             []byte
+	UserID         int64
+	PublicKey      []byte
+	SignCount      int64
+	Name           string
+	Transports     []string
+	CreatedAt      pgtype.Timestamptz
+	LastUsedAt     pgtype.Timestamptz
+	BackupEligible *bool
 }
 
 type PredefinedProperty struct {

@@ -15,7 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
-- **Website** Core beta.9 and Studio 7a2c104 have been tested with named passkeys and two-step sign-in. English is the default at /EN. The linked /DE homepage shares the vector logo, Studio previews, compact list benchmark and messages catalog. The private tonkago.com checkout uses 127.0.0.1 port 8080 and Mailpit on 18025. Keep the demo on localhost port 8081. The private website documents its opt-in, directory-restricted Netcup workflow in NETCUP.md. Local Compose overrides stay off the server.
+- **Website** Core beta.10 and Studio 7a2c104 have been tested with named passkeys and two-step sign-in. English is the default at /EN. The linked /DE homepage shares the vector logo, Studio previews, compact list benchmark and messages catalog. The private tonkago.com checkout uses 127.0.0.1 port 8080 and Mailpit on 18025. Keep the demo on localhost port 8081. The private website documents its opt-in, directory-restricted Netcup workflow in NETCUP.md. Local Compose overrides stay off the server.
 - **Demo and screenshots** Always use light mode for the demo and all documentation captures. Keep the Studio interface in English for screenshots. Dark mode uses slate blue and is optional per user and browser.
 - **SMTP documentation** Named transports and single-server mode are documented separately. The example for shop and magazine passed six routing and permission checks.
 - **Demo and public manual** The manual uses the original color Studio favicon and has 40 English screenshots including a focused view of the revised AI flow, three linked previews and eight independent Shop pages. See `TonkaGoDocs/figures.json` and `screens.json`. The private demo builds against the public Shop release without a personal token. Local PostgreSQL 16 end-to-end tests passed. No campaigns or AI provider calls were started.
@@ -26,7 +26,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Repos:** Core, Studio, Bricks, die Bundles (AI, Newsletter, SEO, Shop),
   Skeleton, Docs und die private Demo sind eigenständig. `TonkaGoDev` pinnt
   sie gemeinsam. Der Release-Ablauf steht in `docs/git.md`.
-- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0085.
+- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0086.
 - **v0.2.0-beta.5, Sicherheitsrunde:** Rollen werden in einer Transaktion
   gespeichert (`store.Roles.Save`). Konto- und Rollenänderungen erzeugen
   `security.*`-Ereignisse (`docs/events.md`). `THREAT-MODEL.md` enthält die
