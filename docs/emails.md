@@ -32,6 +32,59 @@ and test each site with a controlled recipient. For separate upstream
 accounts, use a relay with sender-based routing or separate installations.
 There is no built-in per-domain SMTP profile selector in this version.
 
+### Example with two websites today
+
+| Setting | Store | Magazine |
+|---|---|---|
+| Website | `shop.example.org` | `news.example.net` |
+| Website sender | `orders@example.org` | `editor@example.net` |
+| Email document sender | Empty | `digest@example.net` |
+| Effective sender | `orders@example.org` | `digest@example.net` |
+| SMTP server | `smtp.example.org` | `smtp.example.org` |
+
+The website is the CMS site associated with the document. A language
+folder by itself does not get a separate mail configuration. For a scheduled
+newsletter, check the selected email document's website and the sender
+before scheduling. Test both websites with a controlled mailbox.
+`TONKAGO_MAIL_DEBUG_TO` redirects mail across the installation.
+
+### Proposed named transports
+
+**Design only.** The current release does not load this YAML. Continue
+using the environment settings above. This example illustrates a proposed
+project configuration with references to secrets.
+
+```yaml
+mailer:
+  default: main
+  transports:
+    main:
+      dsn_env: SMTP_MAIN_DSN
+      sites: [shop, magazine]
+    bulk:
+      dsn_env: SMTP_BULK_DSN
+      sites: [magazine]
+```
+
+The proposed design uses stable site keys. Aliases for one website share
+the same choice. Credentials stay outside Git, Studio and campaign records.
+
+- With one transport, use it automatically for eligible sites. Hide the selector.
+- With multiple transports, require a named default for system mail.
+  The website may inherit the default or select an authorized profile.
+- For newsletters, offer **Use website setting** and the profiles allowed
+  for the selected site. Hide the selector when there is only one choice.
+  Remember a newsletter preference separately for each website.
+- Resolve the profile when confirming a campaign. Save its name with
+  the campaign so a later change of website defaults cannot reroute it.
+  Recheck availability and site authorization before dispatch.
+- Stop and report a missing or revoked profile. A connection error must
+  never switch the message to a different account automatically.
+
+In this example the store always uses `main`. Magazine contact forms can
+use `main` while a newsletter uses `bulk`. The sender address still has
+to be accepted by the selected relay.
+
 ## Creating a template
 
 `templates/site/emails/welcome.html`:

@@ -14,6 +14,7 @@ Nächstes kommt, welche Entscheidungen gelten.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Documentation search and mail design** Added a two-site sender example and a clearly marked transport proposal. Runtime SMTP remains installation-wide. The documentation site owns search and builds its index from the public manual.
 - **Project guides** Added a full Inky source example, a minimal Go bundle and brick installation steps. Skeleton documents Vite, Sass and theme entries. The current SMTP transport is global. Tests cover sender precedence and site lookup errors. No external email delivery. Next decision is whether to add per-site SMTP profiles.
 - **Beta preparation** Studio ships its CSV module. Newsletter owns the initial tables and campaign class. Core supports separate SQL pools for direct bundle access. Added tested template and controller examples. PostgreSQL and Newsletter tests passed. Verified fresh Skeleton and Demo, repeated upgrades of isolated database copies and both WSL applications. Runtime accounts have no superuser flag. AI, SEO and Newsletter have separate schemas. Admin preview, plugin pages and readiness passed. The browser slider fixture covered two widths. No real email or CAPTCHA service was exercised. Documentation images remain on hold.
 - **Repository and feature review** Added separate Properties, Notes, Scheduled publishing and Cron guides and rendering coverage for eleven starter bricks. Review dedicated runtime and migration roles and Newsletter schema ownership before production. Screenshots remain pending.
