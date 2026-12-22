@@ -49,6 +49,9 @@ type Config struct {
 	// AdminDistDir serves the built TonkaGo-Studio (studio/dist) under
 	// /admin when set (TONKAGO_ADMIN_DIST_DIR).
 	AdminDistDir string
+	// StudioStyles holds the colour styles of the installation
+	// (TONKAGO_STUDIO_CONFIG, default config/studio.yaml).
+	StudioStyles StudioStyles
 
 	// ThemesDir holds the active site templates (the customer theme;
 	// TONKAGO_THEMES_DIR, default <data>/templates). The core only ships
@@ -359,6 +362,9 @@ func LoadConfig() (Config, error) {
 	}
 	config.AllowedOrigins = splitOrigins(allowedOrigins)
 	if config.AdminDistDir, err = optionalEnv("TONKAGO_ADMIN_DIST_DIR", ""); err != nil {
+		return Config{}, err
+	}
+	if config.StudioStyles, err = loadStudioStyles(); err != nil {
 		return Config{}, err
 	}
 	if config.WorkflowsFile, err = optionalEnv("TONKAGO_WORKFLOWS_FILE", filepath.Join(dataDir, "config", "workflows.json")); err != nil {

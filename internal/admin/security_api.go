@@ -205,6 +205,7 @@ func apiLoginOptions(state *service.AppState) http.HandlerFunc {
 			"password_enabled":     !state.Config.PasswordLoginDisabled,
 			"passkeys_enabled":     state.Passkeys != nil && state.Passkeys.Enabled(),
 			"passkey_passwordless": true,
+			"studio_styles":        state.Config.StudioStyles,
 			// The shipped password policy, mirrored so the studio
 			// strength meter always matches the server rules.
 			"password_policy": map[string]any{

@@ -17,6 +17,7 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_DATA_DIR` | no | `./var` | Mutable data root (`/data` in the image); project folders see [below](#project-folders) |
 | `TONKAGO_AUTO_MIGRATE` | no | `true` | Run migrations on start, see [Running migrations by hand](#running-migrations-by-hand) |
 | `TONKAGO_ADMIN_DIST_DIR` | no | – | Folder of the built studio, served under `/admin`; set in the image |
+| `TONKAGO_STUDIO_CONFIG` | no | `config/studio.yaml` | [Colour styles of the Studio](#studio-colour-styles). An explicitly configured path must exist. |
 | `TONKAGO_WORKFLOWS_FILE` | no | `<data>/config/workflows.json` | [Workflow definitions](documents.md#workflows) |
 | `TONKAGO_CACHE_URL` | no | – | Redis URL of the shared cache, see [Cache](#cache-redis); empty = cache in the process |
 | `TONKAGO_SSR_CACHE_TTL` | no | `300` | Lifetime of rendered pages in seconds; `0` = off |
@@ -623,3 +624,33 @@ home and default pages. Site-specific overrides take precedence.
 ## Related guides
 
 [Cron jobs](cron-jobs.md) · [Scheduled publishing](scheduling.md)
+
+## Studio colour styles
+
+Every user chooses a colour style on the profile page. The Studio ships
+TonkaGo, Espresso, Slate, Forest, Berry and Graphite. Add the colours of a
+company in `config/studio.yaml`:
+
+```yaml
+studio:
+  default: acme          # for users without a choice, and the login page
+  hide_builtin: false    # true offers only the styles below
+  styles:
+    - key: acme
+      name: Acme
+      accent: "#0a7d5a"
+      neutral: "#5f6b66" # optional, tint of surfaces and text
+      light: {}          # optional, replaces single colours
+      dark:
+        bg: "#101815"
+```
+
+The Studio computes surfaces, text and hover colours for light and dark
+mode from `accent`. It darkens or lightens the accent until text on it is
+readable (WCAG AA). Values under `light` and `dark` are used as written, so
+check their contrast. Their names are the `--tonkago-color-*` properties of
+the Studio without the prefix. Colours have the form `#rrggbb`.
+
+A style with the key of a shipped one replaces it. The file is read at the
+start; an invalid file stops the start with the reason. The values are
+public because the login page uses them.
