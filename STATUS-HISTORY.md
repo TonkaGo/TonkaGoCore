@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Localized site
+
+Private site 7ee0d51 uses linked English and German homepages and four
+1680 × 990 English light-mode demo captures. Tested both languages,
+switch order and all tab dimensions across nine browser widths.
+The local database holds the pages and root redirect. Live deployment is pending.
+
 ### 2026-12-22 — Website technology and previews
 
 Private website commit 1b40b2c adds the publishing animation and sizes
