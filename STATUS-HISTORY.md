@@ -16,6 +16,13 @@ The shop content is not in the demo database yet: `scripts/shop.py` needs the
 administrator password. Skeleton v0.2.0-beta.8 uses Core beta.10. The example
 emails were checked at 360 and 700 px in light and dark mode.
 
+### 2026-12-22 — Touch editing and browser autofill
+
+Studio 87cd58a uses the existing grid editor for a single-tap redirect
+target action. Chromium verified the save request with simulated touch.
+A password-manager simulation filled the DOM without change events before
+switching languages and completing password plus passkey login.
+
 ### 2026-12-22 — Language page renames
 
 The private website now assigns its landing template to linked language documents. Local renames preserved all 42 stored fields. A PostgreSQL integration test verifies rendered content, links and editor markers across changes of case and a new slug. Studio manages the root redirect.
