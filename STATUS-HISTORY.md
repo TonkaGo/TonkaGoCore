@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Website technology and previews
+
+Private website commit 1b40b2c adds the publishing animation and sizes
+each Studio tab to its screenshot. The local homepage has five new fields
+and Go CMS search metadata. Verified social tags, all four tabs at seven
+viewport widths, the image dialog and local stack. Production is unchanged.
+
 ### 2026-12-22 — Documentation favicon
 
 TonkaGoDocs 5bd12e3 restores the original color PNG for browser tabs.
