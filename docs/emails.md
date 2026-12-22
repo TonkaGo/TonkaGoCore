@@ -191,6 +191,9 @@ body { background: #edf3f2; }
 .issue { color: #08675e; font-size: 12px; letter-spacing: 2px; font-weight: bold; }
 h1 { color: #103c40; font-size: 32px; line-height: 1.2; }
 .note { background: #e2f5ed; padding: 16px; color: #134b48; }
+.copy, .note, .footer { font-family: Arial, sans-serif; font-size: 16px; line-height: 1.55; }
+.copy { padding: 0 20px 16px; }
+.note { margin: 0 20px 16px; }
 </style>
 </head>
 <body>
@@ -199,12 +202,12 @@ h1 { color: #103c40; font-size: 32px; line-height: 1.2; }
   <div class="masthead">{{ .SiteName }}</div>
   <spacer height="24"></spacer>
   <row><column lg="12">
-    <p class="issue">FIELD NOTES</p>
+    <div class="copy"><p class="issue">FIELD NOTES</p>
     <h1>{{ .Doc.Editable.Input "headline" (dict "placeholder" "Headline") }}</h1>
-    {{ .Doc.Editable.Wysiwyg "content" (dict "placeholder" "Your story") }}
+    {{ .Doc.Editable.Wysiwyg "content" (dict "placeholder" "Your story") }}</div>
   </column></row>
   <row>
-    <column lg="7" sm="12"><h2>From the team</h2>{{ .Doc.Editable.Input "update" (dict "placeholder" "Team update") }}</column>
+    <column lg="7" sm="12"><div class="copy"><h2>From the team</h2>{{ .Doc.Editable.Input "update" (dict "placeholder" "Team update") }}</div></column>
     <column lg="5" sm="12"><div class="note">{{ .Doc.Editable.Input "tip" (dict "placeholder" "Quick tip") }}</div></column>
   </row>
   <row><column lg="12">
@@ -214,6 +217,13 @@ h1 { color: #103c40; font-size: 32px; line-height: 1.2; }
 </container>
 </body></html>
 ```
+
+Hybrid rows use `font-size: 0` for column spacing. Give dynamic text a wrapper
+with an explicit font size. Inky runs before Studio inserts the saved paragraphs.
+The Studio editor reserves 80px for empty inline rich text, but that minimum
+height never reaches recipients. Use an absolute HTTPS image URL and descriptive
+alt text for a photo header. Check the email with remote images disabled as well.
+
 
 Run `bash inky/build.sh` after every source edit. Commit the source and
 compiled file together. If templates are baked into a container, rebuild
