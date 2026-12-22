@@ -10,6 +10,14 @@ import (
 // AssetBase is the URL prefix of the form script and stylesheet.
 const AssetBase = "/_tonkago/forms"
 
+// CaptchaAction is the action a provider reports for a form. reCAPTCHA
+// allows no hyphen in it, Turnstile at most 32 characters; form names
+// allow both.
+func CaptchaAction(name string) string {
+	action := strings.ReplaceAll(name, "-", "_")
+	return action[:min(len(action), 32)]
+}
+
 // CaptchaWidget describes the configured captcha for rendering.
 type CaptchaWidget struct {
 	// Provider: recaptcha-v3, recaptcha-v2, turnstile, hcaptcha.
@@ -99,7 +107,7 @@ func (d *Definition) RenderStart(state RenderState) template.HTML {
 		b.WriteString(` data-js="` + esc(state.JSToken) + `"`)
 	}
 	if d.security.Captcha && state.Captcha != nil {
-		b.WriteString(` data-captcha="` + esc(state.Captcha.Provider) + `" data-captcha-key="` + esc(state.Captcha.SiteKey) + `" data-captcha-field="` + esc(state.Captcha.ResponseField) + `"`)
+		b.WriteString(` data-captcha="` + esc(state.Captcha.Provider) + `" data-captcha-key="` + esc(state.Captcha.SiteKey) + `" data-captcha-field="` + esc(state.Captcha.ResponseField) + `" data-captcha-action="` + esc(CaptchaAction(d.name)) + `"`)
 	}
 	if state.Preview {
 		b.WriteString(` data-preview="true"`)
@@ -359,7 +367,7 @@ func (d *Definition) RenderEnd(state RenderState) template.HTML {
 		case "recaptcha-v2":
 			b.WriteString(`<div class="g-recaptcha tonkago-form-captcha" data-sitekey="` + esc(widget.SiteKey) + `"></div>`)
 		case "turnstile":
-			b.WriteString(`<div class="cf-turnstile tonkago-form-captcha" data-sitekey="` + esc(widget.SiteKey) + `" data-action="` + esc(d.name) + `"></div>`)
+			b.WriteString(`<div class="cf-turnstile tonkago-form-captcha" data-sitekey="` + esc(widget.SiteKey) + `" data-action="` + esc(CaptchaAction(d.name)) + `"></div>`)
 		case "hcaptcha":
 			b.WriteString(`<div class="h-captcha tonkago-form-captcha" data-sitekey="` + esc(widget.SiteKey) + `"></div>`)
 		}

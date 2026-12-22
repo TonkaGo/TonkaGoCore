@@ -174,13 +174,17 @@
         event.preventDefault();
         var key = attr(form, "data-captcha-key");
         var field = form.querySelector("input[name='" + attr(form, "data-captcha-field") + "']");
+        // Without a token the server answers with the captcha message.
+        var send = function (token) {
+          if (field) field.value = token || "";
+          submitNative(form);
+        };
         window.grecaptcha.ready(function () {
-          window.grecaptcha.execute(key, { action: attr(form, "data-tonkago-form") }).then(function (token) {
-            if (field) field.value = token;
-            submitNative(form);
-          }, function () {
-            unlock(form);
-          });
+          try {
+            window.grecaptcha.execute(key, { action: attr(form, "data-captcha-action") }).then(send, function () { send(""); });
+          } catch (_) {
+            send(""); // a wrong key or action throws
+          }
         });
       }
     });

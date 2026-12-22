@@ -342,7 +342,17 @@ Response to a hit:
 
 ### Captcha
 
-The check runs on the server side with the provider with a timeout of 5 s. Success and hostname are checked, with reCAPTCHA v3 additionally action (= form name) and score.
+The server verifies each token with the provider (timeout 5 s). It checks
+success and hostname, for reCAPTCHA v3 and Turnstile also the action and for
+reCAPTCHA v3 the score. The action is the form name with `_` instead of `-`,
+cut to 32 characters.
+
+For local tests use the public test keys of
+[Turnstile](https://developers.cloudflare.com/turnstile/troubleshooting/testing/),
+[hCaptcha](https://docs.hcaptcha.com/#integration-testing-test-keys) or
+[reCAPTCHA v2](https://developers.google.com/recaptcha/docs/faq). They accept
+every visitor, so the application logs a warning at start and skips the
+hostname check. reCAPTCHA v3 has no test keys; create one for `localhost`.
 
 | Variables | Values |
 |---|---|

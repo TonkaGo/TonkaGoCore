@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,6 +32,11 @@ type captchaProvider struct {
 	script        func(siteKey string) string
 	responseField string
 	scored        bool
+	// actions: the provider reports the action (form.CaptchaAction).
+	actions bool
+	// testSecrets are the public test secrets of the provider. They
+	// accept every visitor and report a hostname of the provider.
+	testSecrets []string
 }
 
 var captchaProviders = map[string]captchaProvider{
@@ -40,21 +47,30 @@ var captchaProviders = map[string]captchaProvider{
 		},
 		responseField: "g-recaptcha-response",
 		scored:        true,
+		actions:       true,
 	},
 	"recaptcha-v2": {
 		verifyURL:     "https://www.google.com/recaptcha/api/siteverify",
 		script:        func(string) string { return "https://www.google.com/recaptcha/api.js" },
 		responseField: "g-recaptcha-response",
+		testSecrets:   []string{"6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe"},
 	},
 	"turnstile": {
 		verifyURL:     "https://challenges.cloudflare.com/turnstile/v0/siteverify",
 		script:        func(string) string { return "https://challenges.cloudflare.com/turnstile/v0/api.js" },
 		responseField: "cf-turnstile-response",
+		actions:       true,
+		testSecrets: []string{
+			"1x0000000000000000000000000000000AA",
+			"2x0000000000000000000000000000000AA",
+			"3x0000000000000000000000000000000AA",
+		},
 	},
 	"hcaptcha": {
 		verifyURL:     "https://api.hcaptcha.com/siteverify",
 		script:        func(string) string { return "https://js.hcaptcha.com/1/api.js" },
 		responseField: "h-captcha-response",
+		testSecrets:   []string{"0x0000000000000000000000000000000000000000"},
 	},
 }
 
@@ -71,6 +87,7 @@ type Captcha struct {
 	client   *http.Client
 	// verifyURL may be replaced in tests.
 	verifyURL string
+	testKey   bool
 }
 
 // NewCaptcha returns nil without a configured provider.
@@ -82,7 +99,11 @@ func NewCaptcha(config CaptchaConfig) *Captcha {
 	if config.MinScore <= 0 || config.MinScore > 1 {
 		config.MinScore = 0.5
 	}
-	return &Captcha{config: config, provider: provider, verifyURL: provider.verifyURL, client: &http.Client{CheckRedirect: outbound.SameOriginRedirect, Timeout: 5 * time.Second}}
+	testKey := slices.Contains(provider.testSecrets, config.Secret)
+	if testKey {
+		slog.Warn("captcha uses a public test key: site forms are not protected", "provider", config.Provider)
+	}
+	return &Captcha{testKey: testKey, config: config, provider: provider, verifyURL: provider.verifyURL, client: &http.Client{CheckRedirect: outbound.SameOriginRedirect, Timeout: 5 * time.Second}}
 }
 
 // Widget describes the captcha for rendering.
@@ -115,8 +136,10 @@ type captchaAnswer struct {
 }
 
 // Verify checks a token with the provider: success, hostname of the
-// request, action (form name) and, for reCAPTCHA v3, the score.
-func (c *Captcha) Verify(ctx context.Context, token, remoteIP, host, action string) error {
+// request, action (form.CaptchaAction of the form name; reCAPTCHA v3 and
+// Turnstile) and, for reCAPTCHA v3, the score. With a public test key only
+// success counts.
+func (c *Captcha) Verify(ctx context.Context, token, remoteIP, host, formName string) error {
 	if c == nil {
 		return fmt.Errorf("captcha not configured")
 	}
@@ -148,13 +171,16 @@ func (c *Captcha) Verify(ctx context.Context, token, remoteIP, host, action stri
 	if !answer.Success {
 		return fmt.Errorf("captcha rejected: %s", strings.Join(answer.Errors, ","))
 	}
+	if c.testKey {
+		return nil
+	}
 	if answer.Hostname != "" && host != "" && !strings.EqualFold(answer.Hostname, stripPort(host)) {
 		return fmt.Errorf("captcha hostname %q does not match %q", answer.Hostname, host)
 	}
+	if action := form.CaptchaAction(formName); c.provider.actions && answer.Action != "" && answer.Action != action {
+		return fmt.Errorf("captcha action %q does not match %q", answer.Action, action)
+	}
 	if c.provider.scored {
-		if answer.Action != "" && action != "" && answer.Action != action {
-			return fmt.Errorf("captcha action %q does not match %q", answer.Action, action)
-		}
 		if answer.Score == nil || *answer.Score < c.config.MinScore {
 			return fmt.Errorf("captcha score below %.2f", c.config.MinScore)
 		}
