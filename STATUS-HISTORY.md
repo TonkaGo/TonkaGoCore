@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — SMTP configuration
+
+Updated email, deployment and Newsletter guides. Checked the documented YAML
+and environment examples against the Core loader and site permissions.
+Newsletter tests passed. No delivery or installation changes.
+
 ### 2026-12-22 — AI automation illustration
 
 TonkaGoDocs 9e2f393 replaces the automation screenshot with a 2780 × 1400

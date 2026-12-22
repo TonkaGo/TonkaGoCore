@@ -25,11 +25,13 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_TRUSTED_PROXIES` | no | – | Comma-separated CIDR prefixes whose `X-Forwarded-For` is trusted |
 | `TONKAGO_FORM_RATE_LIMIT` | no | `10` | Form submissions per IP and page in one window |
 | `TONKAGO_FORM_RATE_WINDOW_SECONDS` | no | `60` | Length of that window |
-| `TONKAGO_SMTP_HOST` | no | – | Mail server; empty = no mail is sent |
-| `TONKAGO_SMTP_PORT` | no | `587` | Port of the mail server |
-| `TONKAGO_SMTP_USERNAME`, `TONKAGO_SMTP_PASSWORD` | no | – | Login at the mail server |
+| `TONKAGO_MAILER_CONFIG` | no | `config/mailer.yaml` | [Named SMTP profiles](emails.md#named-transports). An explicitly configured path must exist. |
+| Variables named by `dsn_env` | per profile | – | One authenticated SMTP DSN per configured profile |
+| `TONKAGO_SMTP_HOST` | no | – | Single-server mode only. With no profiles and no host, sending is disabled. |
+| `TONKAGO_SMTP_PORT` | no | `587` | Port in single-server mode |
+| `TONKAGO_SMTP_USERNAME`, `TONKAGO_SMTP_PASSWORD` | no | – | Login in single-server mode |
 | `TONKAGO_SMTP_FROM` | no | – | Sender when neither the mail nor the site sets one |
-| `TONKAGO_SMTP_REQUIRE_TLS` | no | `true` | Refuse unencrypted delivery; `false` only for local test servers |
+| `TONKAGO_SMTP_REQUIRE_TLS` | no | `true` | Single-server mode only. Named profiles always require STARTTLS. |
 | `TONKAGO_MAIL_DEBUG_TO` | no | – | Send every mail to this address instead of its recipients |
 | `TONKAGO_LOG` | no | `info,tonkago=debug` | `slog` level; only the leading global level is applied, per-module directives are ignored |
 | `TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS` | no | `10` | Newest document versions the cleanup job always keeps |
@@ -344,7 +346,12 @@ a `tmpfs` for `/tmp`; PostgreSQL data is stored in the `postgres-data` volume.
 
 ### Local email tests with Mailpit
 
-For a **local test installation**, opt in to the Mailpit override:
+**Check the active SMTP configuration first.** The override changes
+single-server variables only. Named profiles can still deliver through
+their real servers. Use a separate test installation without an active
+`config/mailer.yaml` and leave `TONKAGO_MAILER_CONFIG` unset.
+
+For a local test installation, opt in to the Mailpit override.
 
 ```bash
 docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.mailpit.yml up -d

@@ -4,54 +4,25 @@ Editors compose email documents in Studio. A controller or form sends a publishe
 
 ## SMTP configuration
 
-```bash
-TONKAGO_SMTP_HOST=smtp.example.com
-TONKAGO_SMTP_PORT=587
-TONKAGO_SMTP_USERNAME=…
-TONKAGO_SMTP_PASSWORD=…
-TONKAGO_SMTP_FROM=website@example.com
-```
+Choose one connection setup for the installation.
 
-For testing:
+| What you need | Where to configure it |
+|---|---|
+| Different servers by website, separate newsletter accounts or role-based access | [Named transports](#named-transports) in `config/mailer.yaml` plus one environment variable per account |
+| One shared server without profile selection | [Single server](#single-server) using `TONKAGO_SMTP_HOST` and related variables |
 
-- `TONKAGO_MAIL_DEBUG_TO=ich@example.com` redirects **all** mails to this address, including copies.
-- [Mailpit](deployment.md#local-email-tests-with-mailpit) intercepts mail locally.
-
-## Multisite sender addresses and SMTP servers
-
-With no profile file, the existing `TONKAGO_SMTP_*` variables configure
-one relay. For a document send, the sender address comes from the email document first,
-then its website and finally `TONKAGO_SMTP_FROM`. A website address changes
-the From header. Named transports select the connection independently. Plain system mail uses the installation defaults.
-
-For example, configure `news@example.org` on the first website and
-`orders@example.net` on the second. Leave the document sender blank to
-inherit the website setting. Authorize both domains on the configured relay
-and test each site with a controlled recipient. For separate accounts configure named transports below.
-
-### Example with two websites today
-
-| Setting | Store | Magazine |
-|---|---|---|
-| Website | `shop.example.org` | `news.example.net` |
-| Website sender | `orders@example.org` | `editor@example.net` |
-| Email document sender | Empty | `digest@example.net` |
-| Effective sender | `orders@example.org` | `digest@example.net` |
-| SMTP server | `smtp.example.org` | `smtp.example.org` |
-
-The website is the CMS site associated with the document. A language
-folder by itself does not get a separate mail configuration. For a scheduled
-newsletter, check the selected email document's website and the sender
-before scheduling. Test both websites with a controlled mailbox.
-`TONKAGO_MAIL_DEBUG_TO` redirects mail across the installation.
+When the profile file is active, it supplies **all SMTP connections**.
+`TONKAGO_SMTP_HOST` is optional and cannot act as a backup server.
+`TONKAGO_SMTP_FROM` remains the fallback sender address in both modes.
 
 ### Named transports
 
-From beta.4, add `config/mailer.yaml` in the project working directory or
-set `TONKAGO_MAILER_CONFIG` to the configuration path. Keep passwords in
-the server environment. The file contains only names of environment variables.
-In Compose rebuild when you change a file baked into the image and recreate
-the server when changing its environment.
+In a Skeleton project, copy `config/mailer.example.yaml` to
+`config/mailer.yaml`. Replace the example site keys with the keys of your
+CMS websites. A domain alias or a language folder shares its website's
+configuration.
+
+`config/mailer.yaml`
 
 ```yaml
 mailer:
@@ -59,40 +30,112 @@ mailer:
   transports:
     main:
       dsn_env: SMTP_MAIN_DSN
-      sites: [shop, magazine]
+      sites: [shop]
+    editorial:
+      dsn_env: SMTP_EDITORIAL_DSN
+      sites: [magazine]
     bulk:
       dsn_env: SMTP_BULK_DSN
       sites: [magazine]
 ```
 
-Set the server variables `SMTP_MAIN_DSN` and `SMTP_BULK_DSN` to values
-of the form `smtp://username:password@smtp.example.org:587`.
-Percent-encode reserved characters in credentials. Use STARTTLS with
-authentication. Implicit TLS URLs and query parameters are unsupported.
-The file replaces the legacy connection settings. Keep `TONKAGO_SMTP_FROM`
-for the fallback address. A missing explicitly configured file, invalid DSN
-or unknown global default prevents startup. Test with controlled recipients.
+Provide the corresponding values in the server environment. Skeleton
+Compose reads the project's private `.env` file. Replace these fictional
+credentials before starting the application. Keep real values out of Git.
 
-Use stable website keys. Omit `sites` to make a profile available on every
-website. Use distinct profile names and never reuse a retired name for
-another organization. Aliases for one website share
-the same choice. Credentials stay outside Git, Studio and campaign records.
+```dotenv
+SMTP_MAIN_DSN=smtp://store:REPLACE_ME@smtp.example.org:587
+SMTP_EDITORIAL_DSN=smtp://editor:REPLACE_ME@smtp.example.net:587
+SMTP_BULK_DSN=smtp://campaigns:REPLACE_ME@bulk.example.net:587
+TONKAGO_SMTP_FROM=website@example.org
+```
 
-- With one eligible transport the website inherits it automatically. Selectors are hidden when fewer than two profiles are available to the user.
-- With multiple transports, require a named default for system mail.
-  The website may inherit the default or select an authorized profile.
-- For newsletters, choose **Newsletter default**, **Use website setting** or a profile allowed
-  for the selected site. Hide the selector when there is only one choice.
-  Administrators can save a newsletter preference separately for each website.
-- Resolve the profile when confirming a campaign. Save its name with
-  the campaign so a later change of website defaults cannot reroute it.
-  Recheck availability and site authorization before dispatch.
-- Stop and report a missing or revoked profile. A connection error must
-  never switch the message to a different account automatically.
+- `dsn_env` names a variable. Each value must include the `smtp://` scheme,
+  username, password, host and explicit port. Percent-encode reserved characters
+  in credentials, for example `%40` for `@`. Named connections require STARTTLS.
+  Omit paths, query parameters and fragments. Implicit TLS via `smtps://` is unsupported.
+- Omit `sites` to allow the profile on every website. An empty list is invalid.
+  Use stable profile names. Existing campaigns refer to them.
+- With multiple profiles, set `default` to an existing name. With one profile
+  the default is automatic. System mail uses the installation default.
+- Core reads `config/mailer.yaml` relative to its working directory at startup.
+  Set `TONKAGO_MAILER_CONFIG` to use another file visible to the process.
+  A missing explicitly selected file, missing DSN or invalid configuration
+  prevents startup.
 
-In this example the store always uses `main`. Magazine contact forms can
-use `main` while a newsletter uses `bulk`. The sender address still has
-to be accepted by the selected relay.
+For Skeleton Compose, rebuild the application after changing the bundled
+YAML file. Recreate the service to load the environment.
+
+```bash
+docker compose up -d --build --force-recreate tonkago
+```
+
+## Multisite sender addresses and SMTP servers
+
+The **SMTP profile** selects the account used to deliver mail. The **From**
+address comes from the email document, then the website, then
+`TONKAGO_SMTP_FROM`. Make sure the selected account accepts that address.
+
+### Example with two websites
+
+1. In **Roles**, grant the required [SMTP permissions](permissions.md#smtp-profiles)
+   for each website. For example, grant `smtp.send.editorial` to magazine editors
+   and `smtp.send.bulk` to campaign operators. Newsletter operators also need
+   `newsletters.manage` and the relevant document access.
+2. In Studio website settings, leave `shop` on automatic selection. Only
+   `main` allows that site. For `magazine` select `editorial` explicitly.
+   The global default `main` is restricted to `shop` in this example.
+3. In **Newsletter → Recipients**, select a published email document from
+   `magazine`. An administrator can select `bulk` and save it as the
+   newsletter default for that website. Choose **Use website setting** and
+   save to clear this override.
+
+| Message | Website key | SMTP profile | Server | Effective From |
+|---|---|---|---|---|
+| Order confirmation | `shop` | `main` | `smtp.example.org` | `orders@example.org` from website |
+| Contact reply | `magazine` | `editorial` | `smtp.example.net` | `editor@example.net` from website |
+| Newsletter | `magazine` | `bulk` | `bulk.example.net` | `digest@example.net` from email document |
+
+### How Studio chooses the server
+
+- With no explicit selection, a document uses the website's saved profile.
+  If none is saved, Core uses the only profile allowed for that website,
+  or the installation default when several are eligible.
+- Studio hides the selector when the user has fewer than two choices.
+  A role that allows just one account does not change the site's default.
+  Missing permission for the resolved profile blocks sending.
+- **Newsletter default** applies the website's newsletter preference, falling
+  back to its normal site setting. **Use website setting** bypasses the
+  newsletter preference. A direct profile choice overrides both.
+- Campaigns retain the resolved profile name. Scheduled delivery and retries
+  recheck access. A missing profile, revoked permission or connection failure
+  never switches the message to a different account. Finish campaigns created
+  without a profile before enabling named transports.
+- A Studio document test uses the website profile. To verify the campaign
+  route, check the [newsletter selection](https://tonkago.github.io/TonkaGoDocs/Newsletter/guide/#smtp-selection-and-permissions)
+  separately.
+
+### Single server
+
+If `config/mailer.yaml` is absent and `TONKAGO_MAILER_CONFIG` is unset,
+use the following environment variables for one shared relay.
+
+```dotenv
+TONKAGO_SMTP_HOST=smtp.example.org
+TONKAGO_SMTP_PORT=587
+TONKAGO_SMTP_USERNAME=website
+TONKAGO_SMTP_PASSWORD=REPLACE_ME
+TONKAGO_SMTP_FROM=website@example.org
+TONKAGO_SMTP_REQUIRE_TLS=true
+```
+
+### Test delivery
+
+`TONKAGO_MAIL_DEBUG_TO` redirects all messages, including copies, to one
+address across the installation. It still uses the selected SMTP server.
+For isolated [Mailpit tests](deployment.md#local-email-tests-with-mailpit),
+use a test installation without an active profile file. The single-server
+override cannot redirect named transports to Mailpit.
 
 ## Creating a template
 
@@ -151,11 +194,12 @@ The latest 100,000 mails are kept. Number and age can be changed under **System 
 
 ## Troubleshooting
 
-| Testing | Where: |
+| Check | Where to look |
 |---|---|
 | Is the mail in the log, with what status? | E-mail log |
 | Is a diversion active? | `TONKAGO_MAIL_DEBUG_TO` |
-| Does the server reject unencrypted connections? | `TONKAGO_SMTP_REQUIRE_TLS` |
+| Is the SMTP selector missing? | Check the active file, website keys and role grants. Studio needs two accessible options to display it. |
+| Is the connection encrypted? | Named profiles always require STARTTLS. For a single server check `TONKAGO_SMTP_REQUIRE_TLS`. |
 | Does it end up in spam? | SPF, DKIM and DMARC of the sender domain |
 
 ## Optional Foundation Inky v2 templates
