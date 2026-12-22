@@ -26,7 +26,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Repos:** Core, Studio, Bricks, die Bundles (AI, Newsletter, PIM, SEO, Shop),
   Skeleton, Docs und die private Demo sind eigenständig. `TonkaGoDev` pinnt
   sie gemeinsam. Der Release-Ablauf steht in `docs/git.md`.
-- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0088.
+- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0089.
 - **v0.2.0-beta.5, Sicherheitsrunde:** Rollen werden in einer Transaktion
   gespeichert (`store.Roles.Save`). Konto- und Rollenänderungen erzeugen
   `security.*`-Ereignisse (`docs/events.md`). `THREAT-MODEL.md` enthält die
@@ -72,6 +72,10 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Asset und als Filter (`docs/assets.md`).
 - **Core v0.2.0-beta.15:** `bundle.ObjectImportHost` prüft jede Zeile
   vollständig vor dem Schreiben, mit Probelauf (`docs/bundles.md`).
+- **Core v0.2.0-beta.16:** Befristete Links für Seiten, E-Mails und Dateien
+  (Migration 0088, `service/share_links.go`), optional mit Passwort. Der Link
+  hat nie mehr Rechte als sein Ersteller, gespeichert wird nur ein Hash
+  (`docs/documents.md`, `THREAT-MODEL.md` I45).
 - **PIM v0.2.0-beta.1** (neues öffentliches Repo TonkaGoPIM): Import aus CSV,
   Excel und JSON mit Zuordnung und Vorschau, ohne eigene Tabellen. Excel
   liest `excelize`, vom Benutzer freigegeben, nur in diesem Bundle.
@@ -81,7 +85,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.12:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.13:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
@@ -89,8 +93,8 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen
   Schritte, jeder einzeln getestet und veröffentlicht. Erledigt: 1 Filter
   und Massenbearbeitung, 2 Feldregeln und Vollständigkeit je Sprache,
-  3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM).
-  Offen: 5 befristete Links,
+  3 Asset-Dubletten und Lizenzablauf, 4 Import mit Vorschau (Bundle PIM),
+  5 befristete Links. Offen:
   6 Variantenmatrix und Ausgabekanäle, 7 Übersetzungsstatus und visueller
   Versionsvergleich, 8 KI-Verschlagwortung. Nicht bauen: eigene
   Suchmaschine, XML-Import, eigenes DAM-Bundle, Rechte je Feld.

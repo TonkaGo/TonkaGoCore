@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Time-limited links (step 5 of the PIM and DAM plan)
+
+Core beta.16 with migration 0088, Studio 69d77e0, Skeleton beta.14 and Demo
+beta.13. Both preview handlers and the shared page now use one renderer. The
+full Core suite with PostgreSQL and the Studio tests passed. A browser check on
+a disposable demo copy covered pages, an email, files, passwords and ended
+links; expiry, lost rights and throttling are covered by the Core tests. The
+Studio also sets the page language after sign-in, which stayed German before.
+
 ### 2026-12-22 — Import with preview (step 4 of the PIM and DAM plan)
 
 Core beta.15, the new bundle TonkaGoPIM beta.1, Demo beta.12 and Skeleton
