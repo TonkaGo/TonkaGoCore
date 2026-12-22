@@ -74,3 +74,11 @@ Use a development workspace only for coordinated edits.
 Release CSV changes in Studio under `translations/vX.Y.Z`. Update the
 Core Go dependency and Studio build revision together. Use the matching
 Newsletter bundle from beta.3 onwards for fresh Core installations.
+
+## Website deployments
+
+A Core push does not deploy a website. Each installation owns its release
+workflow and pins the versions it consumes. For automatic deployments,
+test the project and build its image before releasing a main-branch push.
+Keep site credentials, operational backups, uploads and CMS records outside
+the source transfer. Document host-specific setup in the installation repo.

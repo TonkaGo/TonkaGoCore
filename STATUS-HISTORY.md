@@ -5,6 +5,14 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Installation deployment
+
+Private site 9221d6e adds opt-in main deployments, an image revision
+check and isolated proxy networking. Tested local PostgreSQL, Go tests,
+vet, lint, Compose, initial setup and a second release on disposable
+containers. GitHub billing blocked the runner. No remote server access
+or live deployment. The operator manages backups and activation.
+
 ### 2026-12-22 — Website vector mark
 
 Private website 039b9d5 shares four SVG paths between the platform,
