@@ -18,6 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
@@ -320,8 +321,8 @@ func apiExportRedirects(state *service.AppState) http.HandlerFunc {
 			_ = writer.Write([]string{
 				strconv.FormatInt(row.ID, 10),
 				idColumn(row.SiteID),
-				row.Source,
-				row.Target,
+				core.CSVText(row.Source),
+				core.CSVText(row.Target),
 				strconv.Itoa(int(row.StatusCode)),
 				row.SourceType,
 				idColumn(row.TargetSiteID),
@@ -424,8 +425,8 @@ func redirectFromCSV(record []string) (redirectBody, int64, error) {
 		return strings.EqualFold(value, "true") || value == "1"
 	}
 	body := redirectBody{
-		Source:      strings.TrimSpace(record[2]),
-		Target:      strings.TrimSpace(record[3]),
+		Source:      core.CSVValue(strings.TrimSpace(record[2])),
+		Target:      core.CSVValue(strings.TrimSpace(record[3])),
 		StatusCode:  intAt(4),
 		SourceType:  strings.TrimSpace(record[5]),
 		Priority:    intAt(7),

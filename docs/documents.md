@@ -75,7 +75,11 @@ without an account, for example for an agency or a customer.
   label and a password of at least 8 characters are optional.
 - The address is shown once, right after creating it. TonkaGo stores only a hash.
 - Visitors see the saved draft at the moment they open the link. Changes that are
-  not saved yet stay hidden. Links inside the page lead to the public website.
+  not saved yet stay hidden, also in embedded snippets. Links inside the page lead
+  to the public website.
+- Templates find only published pages and objects, and the shared page itself. A
+  snippet that somebody placed on the page is shown in its saved state. Galleries show
+  the files of their folder that the creator of the link may view.
 - Creating, listing and ending links requires the right to publish the page. Any
   user with this right can end the links of others.
 - A link has the rights of its creator. It stops working at once when it is ended,

@@ -45,9 +45,9 @@ func (s *SettingsService) ExportCSV(ctx context.Context, domains ...string) ([]b
 	}
 	for _, key := range keys {
 		row := make([]string, 0, len(header))
-		row = append(row, domain, key)
+		row = append(row, core.CSVText(domain), core.CSVText(key))
 		for _, language := range languages {
-			row = append(row, grouped[key][language])
+			row = append(row, core.CSVText(grouped[key][language]))
 		}
 		if err := writer.Write(row); err != nil {
 			return nil, fmt.Errorf("csv row: %w", err)
@@ -167,7 +167,7 @@ func ParseTranslationCSV(data []byte) ([]core.Translation, error) {
 		}
 		domain := ""
 		if keyIndex == 1 {
-			domain = strings.TrimSpace(record[0])
+			domain = core.CSVValue(strings.TrimSpace(record[0]))
 			if domain == "" {
 				return nil, fmt.Errorf("csv: translation section is missing")
 			}
@@ -175,12 +175,12 @@ func ParseTranslationCSV(data []byte) ([]core.Translation, error) {
 		for index, language := range languages {
 			text := ""
 			if index+keyIndex+1 < len(record) {
-				text = strings.TrimSpace(record[index+keyIndex+1])
+				text = core.CSVValue(strings.TrimSpace(record[index+keyIndex+1]))
 			}
 			if language == "" || text == "" {
 				continue
 			}
-			rows = append(rows, core.Translation{Domain: domain, Key: strings.TrimSpace(record[keyIndex]), Language: language, Text: text})
+			rows = append(rows, core.Translation{Domain: domain, Key: core.CSVValue(strings.TrimSpace(record[keyIndex])), Language: language, Text: text})
 		}
 	}
 	return rows, nil

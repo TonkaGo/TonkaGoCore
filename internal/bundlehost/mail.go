@@ -124,7 +124,8 @@ func (h *Host) ClassDetail(ctx context.Context, access bundle.Access, id int64) 
 	if err != nil || class == nil {
 		return nil, err
 	}
-	if !access.Valid() || !classAllowed(h.toCoreAccess(access), class) {
+	coreAccess := h.toCoreAccess(access)
+	if !access.Valid() || !classAllowed(coreAccess, class) {
 		return nil, core.ErrForbidden
 	}
 	definition, err := service.ParsedDefinition(*class)
@@ -135,14 +136,15 @@ func (h *Host) ClassDetail(ctx context.Context, access bundle.Access, id int64) 
 	for _, field := range definition.Fields {
 		detail.Fields = append(detail.Fields, bundle.ClassField{
 			Name: field.Name, Title: field.Title, Type: string(field.FieldType), Localized: field.Localized, Required: field.Required,
-			Locked: field.StudioLocked(), Options: h.fieldOptions(ctx, field),
+			Locked: field.StudioLocked(), Options: h.fieldOptions(ctx, coreAccess, field),
 		})
 	}
 	return detail, nil
 }
 
-// fieldOptions lists the choices of a select field with their labels.
-func (h *Host) fieldOptions(ctx context.Context, field fields.FieldDefinition) []bundle.ClassOption {
+// fieldOptions lists the choices of a select field with their labels. A list
+// that is filled from objects holds only those that the user may view.
+func (h *Host) fieldOptions(ctx context.Context, access core.UserAccess, field fields.FieldDefinition) []bundle.ClassOption {
 	var options []bundle.ClassOption
 	if field.OptionsProvider == "" {
 		for _, value := range field.Options {
@@ -153,7 +155,11 @@ func (h *Host) fieldOptions(ctx context.Context, field fields.FieldDefinition) [
 	if h.options == nil {
 		return nil
 	}
-	for _, entry := range h.options.EntriesFor(ctx, field.OptionsProvider) {
+	entries, err := h.options.ResolvedOptions(ctx, access, field.OptionsProvider)
+	if err != nil {
+		return nil
+	}
+	for _, entry := range entries {
 		options = append(options, bundle.ClassOption{Value: entry.Value, Label: cmp.Or(entry.Label, entry.Value)})
 	}
 	return options

@@ -1,5 +1,14 @@
 # Changes
 
+## v0.2.0-beta.22
+
+Security fixes from a review of all changes since beta.11.
+
+- A time-limited link no longer shows changes in embedded snippets that its creator has not saved. Templates on a shared page find only published pages and objects, and the page itself.
+- `ClassDetail` gives a bundle only those choices of an object list that the user may view.
+- CSV exports also protect against formulas after a comma, semicolon, tab or line break, which matters for spreadsheets with another list separator. The export of translations and redirects had no protection. The imports remove the added apostrophes. Bundles use `bundle.CSVText` and `bundle.CSVValue`.
+- The version comparison of the Studio shows changed targets of links and images, and long texts no longer block the browser.
+
 ## v0.2.0-beta.21
 
 - Bundles can suggest texts and tags for an image with [`Integration.AssetTextTools`](docs/bundle-integration.md). The user chooses what to take over.

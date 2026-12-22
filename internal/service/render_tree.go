@@ -21,7 +21,11 @@ type treeScope struct {
 	ctx     context.Context
 	user    core.UserAccess
 	preview bool
-	view    *render.DocumentView
+	// published leaves out unpublished entries of a preview, except the
+	// document that is shown.
+	published bool
+	self      int64
+	view      *render.DocumentView
 }
 
 func bindTree[T any](s treeScope, kind core.ElementType, source treeSource[T], convert func(*T) (site.TreeNode, int, bool)) site.Tree {
@@ -106,6 +110,17 @@ func BindTrees(ctx context.Context, state *AppState, view *render.DocumentView, 
 		s.user = *caller
 		s.preview = true
 	}
+	s.bind(state, siteID)
+}
+
+// BindSharedTrees is BindTrees for a time-limited link: the visitor sees
+// published entries within the rights of the creator and the shared document.
+func BindSharedTrees(ctx context.Context, state *AppState, view *render.DocumentView, siteID, documentID int64, creator core.UserAccess) {
+	treeScope{ctx: ctx, user: creator, preview: true, published: true, self: documentID, view: view}.bind(state, siteID)
+}
+
+func (s treeScope) bind(state *AppState, siteID int64) {
+	ctx, view := s.ctx, s.view
 	if state.Documents != nil && siteID > 0 {
 		root := sync.OnceValues(func() (string, bool) {
 			sites, err := state.Documents.ListSites(ctx)
@@ -126,7 +141,7 @@ func BindTrees(ctx context.Context, state *AppState, view *render.DocumentView, 
 		})
 		view.Tree.Documents = bindTree(s, core.ElementDocument, state.Documents, func(d *core.Document) (site.TreeNode, int, bool) {
 			prefix, ok := root()
-			if !ok || d.SiteID != siteID || (!s.preview && !d.Published) || d.Path != prefix && !strings.HasPrefix(d.Path, prefix+"/") {
+			if !ok || d.SiteID != siteID || (!d.Published && (!s.preview || s.published && d.ID != s.self)) || d.Path != prefix && !strings.HasPrefix(d.Path, prefix+"/") {
 				return site.TreeNode{}, 0, false
 			}
 			n := site.TreeNode{ID: d.ID, Key: d.Key, Path: d.Path, Type: d.Type, Published: d.Published, NavHidden: d.NavHidden, Label: d.NavName}
@@ -155,7 +170,7 @@ func BindTrees(ctx context.Context, state *AppState, view *render.DocumentView, 
 		view.Tree.Assets = bindTree(s, core.ElementAsset, state.Assets, func(a *core.Asset) (site.TreeNode, int, bool) {
 			n := site.TreeNode{ID: a.ID, ParentID: treeParent(a.ParentID), Key: a.Filename, Label: a.Filename, Path: a.Path, Type: a.Type}
 			if a.Type != core.AssetTypeFolder {
-				if !s.preview {
+				if !s.preview || s.published {
 					ok, err := state.Assets.HasPublicReference(ctx, a.ID)
 					if err != nil || !ok {
 						return n, 0, false
@@ -168,7 +183,7 @@ func BindTrees(ctx context.Context, state *AppState, view *render.DocumentView, 
 	}
 	if state.Objects != nil {
 		view.Tree.Objects = bindTree(s, core.ElementObject, state.Objects, func(o *core.Object) (site.TreeNode, int, bool) {
-			return site.TreeNode{ID: o.ID, ParentID: treeParent(o.ParentID), Key: o.Key, Label: o.Key, Type: o.Type, Path: o.Path, Published: o.Published}, o.ChildCount, s.preview || o.Published
+			return site.TreeNode{ID: o.ID, ParentID: treeParent(o.ParentID), Key: o.Key, Label: o.Key, Type: o.Type, Path: o.Path, Published: o.Published}, o.ChildCount, s.preview && !s.published || o.Published
 		})
 	}
 }

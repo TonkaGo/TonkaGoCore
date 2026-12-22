@@ -10,7 +10,7 @@ import (
 func TestParseObjectImportCSV(t *testing.T) {
 	content := []byte("key;parent_path;published;sku;title.de;title.en;weight;active;tags\n" +
 		"widget-a;;true;A-1;Widget;WidgetEN;2.5;yes;x|y\n" +
-		"widget-b;;false;B-2;Ding;Thing;3;no;\n")
+		"widget-b;;false;B-2;'=Ding;\"a;'=1+1\";3;no;\n")
 	rows, err := service.ParseObjectImportCSV(content)
 	if err != nil {
 		t.Fatal(err)
@@ -21,6 +21,9 @@ func TestParseObjectImportCSV(t *testing.T) {
 	title, _ := rows[0].Data["title"].(map[string]any)
 	if title["de"] != "Widget" || title["en"] != "WidgetEN" {
 		t.Fatalf("localized title = %#v", rows[0].Data["title"])
+	}
+	if protected, _ := rows[1].Data["title"].(map[string]any); protected["de"] != "=Ding" || protected["en"] != "a;=1+1" {
+		t.Fatalf("texts of the export = %#v", protected)
 	}
 	if rows[0].Data["weight"] != "2.5" {
 		t.Fatalf("weight stays a string before coercion: %#v", rows[0].Data["weight"])

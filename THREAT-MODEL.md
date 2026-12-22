@@ -212,8 +212,21 @@ that class as not actionable, with the reason.
     Files of a page need a signature bound to the link, file and size.
     Passwords use Argon2id. Attempts are counted per link, so changing the
     client address does not help; someone with the address can block the
-    form for a while. Answers are `noindex` and `no-referrer`. Enforced: `internal/service/share_links.go`,
-    `internal/admin/share_public.go`.
+    form for a while. Answers are `noindex` and `no-referrer`. The page is
+    rendered with the rights of its creator for a visitor without an
+    account: it never contains autosaved drafts, also not of embedded
+    snippets, and its trees, lists and lookups return only published pages
+    and objects and the shared page itself. A snippet or page that somebody placed
+    on it is shown in its saved state, and a template that lists an asset folder shows the files
+    that the creator may view (intended for draft galleries). Enforced: `internal/service/share_links.go`,
+    `internal/admin/share_public.go`, `internal/admin/preview_api.go`
+    `previewScope`, `internal/service/render_tree.go` `BindSharedTrees`.
+  - I46 Saved drafts (`working_data`), versions and the translation status
+    need the view right on the element. Grid filters and bulk changes check
+    the rights of every element; password fields cannot be filtered.
+    Enforced: `internal/service/objects.go`, `internal/service/documents_versions.go`,
+    `internal/service/translation_status.go`,
+    `internal/service/grid_conditions.go`, `internal/service/bulk.go`.
 - sinks: database writes, cache invalidation, mail sending, file storage,
   job queue.
 
@@ -277,8 +290,17 @@ that class as not actionable, with the reason.
     interface (no `*AppState`). `bundle.Access` is opaque: bundles obtain it
     only via `AccessFromRequest`, `UserAccess` (current rights of an
     existing, active user) or `SystemAccess(reason)` (logged per write);
-    a zero value is rejected. Enforced: `internal/bundleaccess`,
+    a zero value is rejected. The import (`ObjectImportHost`), saved states
+    (`ObjectStateHost`), inherited values (`ObjectQuery.Inherited`) and the
+    choices of `ClassDetail` follow the rights of the caller, including
+    hidden parents. Enforced: `internal/bundleaccess`,
     `bundle/bundle.go` `Host`, `internal/bundlehost/`.
+  - I47 Texts in CSV exports cannot run as a formula, also with another list
+    separator. Enforced: `internal/core/csvtext.go`.
+  - I48 The PIM import reads files that often come from suppliers. Excel
+    files are read as a stream: size, unpacked size, tags, sheets, shared
+    strings, cells and time are limited, and only needed parts are unpacked.
+    Enforced: TonkaGoPIM `importer/workbook.go`.
   - I29 Plugin HTML is framed same-origin only; generated integration JS is
     served by the host, never by bundle handler code. Enforced:
     `internal/admin/router.go` (CSP `frame-ancestors 'self'`,
@@ -367,6 +389,9 @@ that class as not actionable, with the reason.
     Enforced: `automations_api.go` `serveWebhook`, `webhook_limit.go`.
   - I43 Outbound requests check the resolved address; private targets need
     an administrator. Enforced: `bundle/outbound`, `automations_api.go`.
+  - I49 Suggested texts and tags for images are model answers, so untrusted:
+    limited to known languages and existing tags, shown as plain text and
+    saved only when a person chooses them. Enforced: `assets_api.go`.
   - I44 The theme assistant writes only theme files and only after a person
     applies the proposal. Enforced: `theme_api.go`, `ProjectFilesHost`.
 - sinks: content writes, mail, HTTP requests, provider costs, theme files.

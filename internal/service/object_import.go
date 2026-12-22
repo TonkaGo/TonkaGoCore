@@ -84,7 +84,8 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 		for columnIdx, column := range header {
 			value := ""
 			if columnIdx < len(record) {
-				value = strings.TrimSpace(record[columnIdx])
+				// The export protects texts that a spreadsheet would run.
+				value = core.CSVValue(strings.TrimSpace(record[columnIdx]))
 			}
 			switch column {
 			case "key":

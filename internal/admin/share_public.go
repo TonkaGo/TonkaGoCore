@@ -109,7 +109,7 @@ func shareDocument(state *service.AppState, themes *render.ThemeResolver, w http
 	}
 	base := SharePrefix + chi.URLParam(r, "token") + "/file/"
 	html, err := renderDocumentPreview(r.Context(), state, themes, documentPreview{
-		Access: access, Document: document, Editables: editables, Published: document.Published,
+		Access: access, Document: document, Editables: editables, Published: document.Published, Shared: true,
 		AssetURL: func(assetID, size string) string {
 			address := base + url.PathEscape(assetID) + "/" + state.ShareLinks.FileSignature(link, assetID, size)
 			if size != "" && size != render.AssetContentURL {

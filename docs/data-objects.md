@@ -283,7 +283,9 @@ table-1;/products;false;Tisch;Table;449;wood
 | `field.<language>` | value of a localized field |
 
 The separator is a comma or a semicolon, the file is UTF-8. Multiple values of a
-`multiselect` are separated by `|`. Empty cells are skipped. Every row goes through
+`multiselect` are separated by `|`. Empty cells are skipped. The export puts
+an apostrophe before a text that a spreadsheet would run as a formula, the import
+removes it. Every row goes through
 the same checks as in the studio. Faulty rows are reported, the others are imported.
 
 ## Good to know

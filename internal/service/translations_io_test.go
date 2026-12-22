@@ -5,6 +5,7 @@ package service_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -57,6 +58,18 @@ func TestExportCSVAndRoundtrip(t *testing.T) {
 	}
 	if len(rows) != 3 {
 		t.Fatalf("rows = %+v", rows)
+	}
+
+	// A text that a spreadsheet would run is protected and comes back.
+	formula := core.Translation{Key: "footer.note", Language: "de", Text: "=1+1;=2"}
+	if err := settings.UpsertTranslation(t.Context(), core.UserAccess{IsAdmin: true}, formula); err != nil {
+		t.Fatal(err)
+	}
+	if data, err = settings.ExportCSV(t.Context()); err != nil || !strings.Contains(string(data), `"'=1+1;'=2"`) {
+		t.Fatalf("protected export = %s, %v", data, err)
+	}
+	if rows, err = service.ParseTranslationCSV(data); err != nil || !slices.ContainsFunc(rows, func(row core.Translation) bool { return row.Text == formula.Text }) {
+		t.Fatalf("protected round trip = %+v, %v", rows, err)
 	}
 }
 

@@ -128,10 +128,7 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 			}
 			record := make([]string, len(columns))
 			for i, column := range columns {
-				record[i] = exportColumnValue(item, data, column)
-				if !objectExportIdentityColumns[column] {
-					record[i] = neutralizeSpreadsheetFormula(record[i])
-				}
+				record[i] = core.CSVText(exportColumnValue(item, data, column))
 			}
 			if err := writer.Write(record); err != nil {
 				return "", err
@@ -146,15 +143,6 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 		return "", err
 	}
 	return buffer.String(), nil
-}
-
-// neutralizeSpreadsheetFormula prefixes a cell that a spreadsheet would
-// evaluate as a formula (CSV injection) with an apostrophe.
-func neutralizeSpreadsheetFormula(value string) string {
-	if value != "" && strings.ContainsRune("=+-@\t\r", rune(value[0])) {
-		return "'" + value
-	}
-	return value
 }
 
 func exportColumnValue(item core.ObjectSummary, data map[string]any, column string) string {

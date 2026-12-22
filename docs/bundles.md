@@ -283,7 +283,14 @@ itself, and `Inherits` tells whether it has a parent that passes on values. The 
 right is needed for the object and for every object it inherits from.
 
 `ClassDetail` lists the choices of a select field in `Options` and marks fields that
-an import cannot change as `Locked`.
+an import cannot change as `Locked`. A list that is filled from objects contains only
+those that the user may view.
+
+### CSV files
+
+`bundle.CSVText` protects a text for a CSV file, so that no spreadsheet runs it as a
+formula, also when it uses another list separator. `bundle.CSVValue` reads it back
+unchanged.
 
 ### Shipping templates (`bundle.TemplateProvider`)
 

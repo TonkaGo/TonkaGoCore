@@ -140,28 +140,14 @@ func (s *QuantityValueService) ExportCSV(ctx context.Context, access core.UserAc
 	_ = w.Write([]string{"id", "abbreviation", "name", "base_unit", "factor", "offset", "converter"})
 	for _, unit := range units {
 		_ = w.Write([]string{
-			csvCell(unit.ID), csvCell(unit.Abbreviation), csvCell(unit.Name), csvCell(unit.BaseUnit),
+			core.CSVText(unit.ID), core.CSVText(unit.Abbreviation), core.CSVText(unit.Name), core.CSVText(unit.BaseUnit),
 			strconv.FormatFloat(unit.Factor, 'g', -1, 64),
 			strconv.FormatFloat(unit.Offset, 'g', -1, 64),
-			csvCell(unit.Converter),
+			core.CSVText(unit.Converter),
 		})
 	}
 	w.Flush()
 	return b.String(), w.Error()
-}
-
-// csvCell neutralizes spreadsheet formula injection in exported
-// cells: a leading =, +, -, @, tab or CR would otherwise execute
-// as a formula when the CSV is opened.
-func csvCell(value string) string {
-	if value == "" {
-		return value
-	}
-	switch value[0] {
-	case '=', '+', '-', '@', '\t', '\r':
-		return "'" + value
-	}
-	return value
 }
 
 // ImportCSV upserts units from the export format (create when the
@@ -188,7 +174,7 @@ func (s *QuantityValueService) ImportCSV(ctx context.Context, access core.UserAc
 		}
 		get := func(idx int) string {
 			if idx < len(record) {
-				return strings.TrimSpace(record[idx])
+				return core.CSVValue(strings.TrimSpace(record[idx]))
 			}
 			return ""
 		}

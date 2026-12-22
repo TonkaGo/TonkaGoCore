@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -97,6 +98,40 @@ type documentPreview struct {
 	Published bool
 	Editmode  bool
 	AssetURL  render.AssetURL
+	// Shared is set for a time-limited link: its visitor sees neither unsaved
+	// drafts nor other unpublished documents.
+	Shared bool
+}
+
+// previewScope says whose rights a preview uses and who reads it.
+type previewScope struct {
+	core.UserAccess
+	shared   bool
+	document int64
+}
+
+func (s previewScope) bindTrees(ctx context.Context, state *service.AppState, view *render.DocumentView, siteID int64) {
+	if s.shared {
+		service.BindSharedTrees(ctx, state, view, siteID, s.document, s.UserAccess)
+		return
+	}
+	service.BindTrees(ctx, state, view, siteID, &s.UserAccess)
+}
+
+// one hides another unpublished document for a time-limited link.
+func (s previewScope) one(document *core.Document, err error) (*core.Document, error) {
+	if err != nil || document == nil || s.shared && !document.Published && document.ID != s.document {
+		return nil, err
+	}
+	return document, nil
+}
+
+// visible leaves out other unpublished documents for a time-limited link.
+func (s previewScope) visible(documents []core.Document, err error) ([]core.Document, error) {
+	if err != nil || !s.shared {
+		return documents, err
+	}
+	return slices.DeleteFunc(slices.Clone(documents), func(d core.Document) bool { return !d.Published && d.ID != s.document }), nil
 }
 
 // renderDocumentPreview renders a page or email with the given content and
@@ -121,7 +156,7 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 			layoutName = resolution.Layout
 		}
 	}
-	view := previewDocumentView(ctx, state, templates, preview.Access, document.Language, preview.Editables, document, preview.Editmode, preview.AssetURL)
+	view := previewDocumentView(ctx, state, templates, previewScope{UserAccess: preview.Access, shared: preview.Shared, document: document.ID}, document.Language, preview.Editables, document, preview.Editmode, preview.AssetURL)
 	data := map[string]any{
 		"Document": map[string]any{
 			"ID":        document.ID,
@@ -299,12 +334,13 @@ func apiPreviewVersionNumber(w http.ResponseWriter, r *http.Request) (int, bool)
 // snippetResolverFor renders snippet/renderlet targets (documents
 // through their templates, objects through objects/<class>.html)
 // for the preview and version-preview views.
-func snippetResolverFor(state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, languages render.LanguageSupport, assetURL render.AssetURL) render.SnippetResolver {
+func snippetResolverFor(state *service.AppState, templates *render.TemplateEngine, scope previewScope, languages render.LanguageSupport, assetURL render.AssetURL) render.SnippetResolver {
 	if templates == nil {
 		return func(context.Context, string, int64) (string, bool, error) {
 			return "", false, nil
 		}
 	}
+	access := scope.UserAccess
 	depth := 0
 	// Depth, total budget and render stack, as on public pages.
 	total := 0
@@ -332,7 +368,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			_ = json.Unmarshal(summary.Data, &entryData)
 			subView := render.NewDocumentView(ctx, nil, state.Bricks, state.Editables, assetURL, false, previewObjects(state, access))
 			subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
-			wirePreviewLookups(subView, state, access)
+			wirePreviewLookups(subView, state, scope)
 			subView.SetSnippetResolver(resolver)
 			html, err := templates.Render("objects/"+summary.ClassKey+".html", map[string]any{"Object": entryData, "Data": entryData, "Doc": subView})
 			if errors.Is(err, render.ErrTemplateMissing) {
@@ -357,13 +393,15 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		if err != nil {
 			return "", false, err
 		}
-		if ownDraft, own, err := state.Documents.AutoSaveDraftEditables(ctx, access, access.UserID, id); err == nil && ownDraft != nil && len(own) > 0 {
-			editables = overlayDraftEditables(editables, own)
+		if !scope.shared {
+			if ownDraft, own, err := state.Documents.AutoSaveDraftEditables(ctx, access, access.UserID, id); err == nil && ownDraft != nil && len(own) > 0 {
+				editables = overlayDraftEditables(editables, own)
+			}
 		}
 		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, assetURL, false, previewObjects(state, access))
-		service.BindTrees(ctx, state, subView, document.SiteID, &access)
+		scope.bindTrees(ctx, state, subView, document.SiteID)
 		subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
-		wirePreviewLookups(subView, state, access)
+		wirePreviewLookups(subView, state, scope)
 		subView.SetSnippetResolver(resolver)
 		support := languages
 		if document.Language != languages.Language {
@@ -418,7 +456,8 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 
 // wirePreviewLookups mirrors the lookup wiring of previewDocumentView
 // for snippet/renderlet sub-views.
-func wirePreviewLookups(view *render.DocumentView, state *service.AppState, access core.UserAccess) {
+func wirePreviewLookups(view *render.DocumentView, state *service.AppState, scope previewScope) {
+	access := scope.UserAccess
 	view.SetImageRegionSupport(service.ImageRegionSupport(state, state.Config.SessionSecret, ""))
 	view.SetAssetLookup(func(ctx context.Context, id int64) (*core.Asset, error) {
 		if state.Assets == nil {
@@ -445,13 +484,13 @@ func wirePreviewLookups(view *render.DocumentView, state *service.AppState, acce
 		return state.Assets.FolderAssets(ctx, access, id, recursive, kind)
 	})
 	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
-		return state.Documents.Get(ctx, access, id)
+		return scope.one(state.Documents.Get(ctx, access, id))
 	})
 	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
-		return state.Documents.GetByPath(ctx, access, path)
+		return scope.one(state.Documents.GetByPath(ctx, access, path))
 	})
 	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
-		return state.Documents.ListChildren(ctx, access, parentID)
+		return scope.visible(state.Documents.ListChildren(ctx, access, parentID))
 	})
 }
 
@@ -470,10 +509,11 @@ func previewEngine(ctx context.Context, state *service.AppState, themes *render.
 	return engine, key, err
 }
 
-func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, access core.UserAccess, language string, rows []core.DocumentEditable, document *core.Document, editmode bool, assetURL render.AssetURL) *render.DocumentView {
+func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, scope previewScope, language string, rows []core.DocumentEditable, document *core.Document, editmode bool, assetURL render.AssetURL) *render.DocumentView {
+	access := scope.UserAccess
 	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, assetURL, editmode, previewObjects(state, access))
 	if document != nil {
-		service.BindTrees(ctx, state, view, document.SiteID, &access)
+		scope.bindTrees(ctx, state, view, document.SiteID)
 	}
 	// The layout build (Vite) is served under /static/ from the public
 	// static dir — same origin, so the preview shows the styled page.
@@ -486,11 +526,11 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 	view.SetThemeAssets(themeCSS, nil)
 	view.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 	languages := languageSupportForPreview(ctx, state, language)
-	view.SetSnippetResolver(snippetResolverFor(state, templates, access, languages, assetURL))
+	view.SetSnippetResolver(snippetResolverFor(state, templates, scope, languages, assetURL))
 	view.SetLanguageSupport(languages)
 	if document != nil {
 		view.SetDocumentTranslations(func(ctx context.Context) ([]core.Document, error) {
-			return state.Documents.Translations(ctx, access, document.ID)
+			return scope.visible(state.Documents.Translations(ctx, access, document.ID))
 		})
 	}
 	view.SetTranslationRecorder(state.Settings.RecordTranslation)
@@ -520,13 +560,13 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 		return state.Assets.FolderAssets(ctx, access, id, recursive, kind)
 	})
 	view.SetDocumentLookup(func(ctx context.Context, id int64) (*core.Document, error) {
-		return state.Documents.Get(ctx, access, id)
+		return scope.one(state.Documents.Get(ctx, access, id))
 	})
 	view.SetDocumentByPath(func(ctx context.Context, path string) (*core.Document, error) {
-		return state.Documents.GetByPath(ctx, access, path)
+		return scope.one(state.Documents.GetByPath(ctx, access, path))
 	})
 	view.SetDocumentChildren(func(ctx context.Context, parentID int64) ([]core.Document, error) {
-		return state.Documents.ListChildren(ctx, access, parentID)
+		return scope.visible(state.Documents.ListChildren(ctx, access, parentID))
 	})
 	view.SetPropertyResolver(func(ctx context.Context, key string) (*render.PropertyValue, error) {
 		if state.ElementExtras == nil {
@@ -559,14 +599,14 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 		value.ID = id
 		switch found.Type {
 		case "document":
-			target, err := state.Documents.Get(ctx, access, id)
+			target, err := scope.one(state.Documents.Get(ctx, access, id))
 			if err != nil || target == nil {
 				return value, nil
 			}
 			value.Path = target.Path
 			value.IsFolder = target.Type == core.DocumentTypeFolder
 			if value.IsFolder {
-				children, err := state.Documents.ListChildren(ctx, access, id)
+				children, err := scope.visible(state.Documents.ListChildren(ctx, access, id))
 				if err == nil {
 					for _, child := range children {
 						value.Children = append(value.Children, render.PropertyChild{
@@ -600,7 +640,7 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 				return value, nil
 			}
 			target, err := state.Objects.Get(ctx, access, id)
-			if err != nil || target == nil {
+			if err != nil || target == nil || scope.shared && !target.Published {
 				return value, nil
 			}
 			value.Path = target.Path
@@ -609,6 +649,9 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 				children, err := state.Objects.ListChildren(ctx, access, id)
 				if err == nil {
 					for _, child := range children {
+						if scope.shared && !child.Published {
+							continue
+						}
 						value.Children = append(value.Children, render.PropertyChild{
 							ID: child.ID, Key: child.Key, Path: child.Path, Type: child.Type, Published: child.Published,
 						})
@@ -664,7 +707,7 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, r, http.StatusNotFound, "not_found", "Brick type not found.", nil)
 			return
 		}
-		view := previewDocumentView(r.Context(), state, nil, access, document.Language, nil, document, true, previewAssetURL)
+		view := previewDocumentView(r.Context(), state, nil, previewScope{UserAccess: access}, document.Language, nil, document, true, previewAssetURL)
 		result, err := view.Editable().Brick(kind, request.Data)
 		if err != nil {
 			respondError(w, r, err)
