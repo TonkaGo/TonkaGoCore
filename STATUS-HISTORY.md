@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Website vector mark
+
+Private website 039b9d5 shares four SVG paths between the platform,
+header and footer. Verified both languages at desktop and mobile widths
+at double pixel density. The browser favicon and live site are unchanged.
+
 ### 2026-12-22 — Profile pictures and form numbers
 
 Core v0.2.0-beta.9 stores profile pictures with the user (0084_user_avatar,
