@@ -603,7 +603,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			writePublicError(w, r, http.StatusNotFound)
 			return
 		}
-		slog.ErrorContext(r.Context(), "document render failed", "error", renderErr)
+		slog.ErrorContext(r.Context(), "document render failed", "document_id", live.Document.ID, "error", renderErr)
 		writePublicError(w, r, http.StatusInternalServerError)
 		return
 	}

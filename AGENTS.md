@@ -26,7 +26,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Repos:** Core, Studio, Bricks, die Bundles (AI, Newsletter, SEO, Shop),
   Skeleton, Docs und die private Demo sind eigenständig. `TonkaGoDev` pinnt
   sie gemeinsam. Der Release-Ablauf steht in `docs/git.md`.
-- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0082.
+- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0084.
 - **v0.2.0-beta.5, Sicherheitsrunde:** Rollen werden in einer Transaktion
   gespeichert (`store.Roles.Save`). Konto- und Rollenänderungen erzeugen
   `security.*`-Ereignisse (`docs/events.md`). `THREAT-MODEL.md` enthält die
@@ -45,6 +45,13 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Core v0.2.0-beta.7:** `ApplyProjectFiles` stellt bei einem Fehler alle
   Dateien wieder her. Asset-Übersicht und Ordner nutzen dieselbe Kachel-
   und Listenansicht (`AssetGridTab`, `useGridView`, `FolderTiles`).
+- **Core v0.2.0-beta.8:** Fehlerprotokoll im Studio (`internal/errorlog`,
+  Tabelle `error_log`, nur Administratoren, nur bereinigte Angaben).
+  Navigationsgruppe „Protokolle“ mit Ereignissen, Fehlern und E-Mails.
+  Farbstile im Profil, Firmenfarben in `config/studio.yaml`. Bundles
+  liefern Templates, Seiten-Controller und Klassen selbst mit.
+- **In Arbeit:** Shop-Bundle mit eigener Navigation, Installation und
+  Deinstallation, danach Demo-Shop für Wandermaterial und Reisen.
 - **Weiter offen:** echte E-Mail-Programme und CAPTCHA-Dienste prüfen,
   Dokumentations-Screenshots nach Freigabe der englischen Demo.
 

@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Error log, colour styles and saved tabs
+
+Core v0.2.0-beta.8. The error log stores records behind the privacy filter of
+the server log in batches, one row per message and day, 30 days, at most
+10,000 rows. Checked in Chrome with a real database error, the API with
+anonymous, editor and administrator sessions. The tab type list of the server
+is a format check now, a second list had refused seven Studio tab types.
+Setting cards use CSS columns without gaps.
+
 ### 2026-12-22 — Website prototype
 
 The private project has a German CMS homepage with light Studio previews,

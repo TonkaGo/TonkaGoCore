@@ -100,7 +100,7 @@ curl -s -b cookies.txt -H "X-CSRF-Token: $CSRF" \
 | `/users`, `/roles`, `/permissions` | users and rights |
 | `/emails`, `/email-templates` | e-mail log and templates |
 | `/routes`, `/redirects`, `/settings`, `/website-settings` | addresses and settings |
-| `/jobs`, `/event-log`, `/recyclebin`, `/cache/clear`, `/extensions/reload` | maintenance |
+| `/jobs`, `/event-log`, `/error-log`, `/recyclebin`, `/cache/clear`, `/extensions/reload` | maintenance |
 | `/schema/export`, `/schema/import` | transfer the whole structure |
 | `/events` | changes as server-sent events |
 

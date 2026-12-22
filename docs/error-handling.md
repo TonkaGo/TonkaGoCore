@@ -334,7 +334,7 @@ type Error struct {
 All unexpected errors are logged with `slog`:
 
 ```go
-slog.ErrorContext(r.Context(), "admin request failed", "error", err)
+slog.ErrorContext(r.Context(), "admin request failed", "error", err, "route", pattern)
 slog.ErrorContext(r.Context(), "document render failed", "error", renderErr)
 slog.Warn("document template missing", "path", path, "template", template)
 ```
@@ -350,6 +350,26 @@ slog.Warn("document template missing", "path", path, "template", template)
 - Authorization error (403er)
 
 ---
+
+### Error log in the Studio
+
+Administrators find warnings and errors of the server under
+**Administration → Logs → Error Log** (`GET /admin/api/v1/error-log`, filters
+`level`, `search`, `from`, `until`; `before` and `before_id` for older entries).
+
+- The entries pass the same privacy filter as the server log. Error texts,
+  request data and personal data are never stored, only the type of the cause,
+  the SQLSTATE of database errors, the route pattern, IDs and the place in the code.
+- Equal messages of a day share one entry with a counter. IDs in the details
+  belong to the last occurrence.
+- Entries are written every five seconds and removed 30 days after the last
+  occurrence. At most 10,000 entries are kept.
+- The log works independently of `TONKAGO_LOG`. While the database is down,
+  entries wait in memory (up to 500 different ones); the server log has them all.
+
+Use constant messages with `slog.WarnContext` or `slog.ErrorContext` and pass
+`"error", err`. New attributes stay private until
+`internal/bootstrap/logging.go` approves them.
 
 ## Best practices
 

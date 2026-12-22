@@ -30,6 +30,7 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/cli"
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/errorlog"
 	"github.com/TonkaGo/TonkaGoCore/internal/eventbus"
 	"github.com/TonkaGo/TonkaGoCore/internal/events"
 	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
@@ -413,7 +414,8 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	if err != nil {
 		return err
 	}
-	if err := initLogging(config.LogFilter); err != nil {
+	errorLog := errorlog.New()
+	if err := initLogging(config.LogFilter, errorLog.Handler()); err != nil {
 		return err
 	}
 	if err := config.EnsureDataDirs(); err != nil {
@@ -557,6 +559,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// Event bus: after-events of the hooks go to the outbox (event_log)
 	// and are delivered durably to the subscriptions (docs/events.md).
 	bus := eventbus.New(pool)
+	defer errorLog.Start(pool)()
 	elementHooks := bundlehost.NewEventHooks(hookRegistry, bus)
 	documents.SetHooks(elementHooks)
 	objects.SetHooks(elementHooks)
@@ -658,6 +661,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	state.Editables = editablesRegistry
 	state.Events = hub
 	state.EventBus = bus
+	state.ErrorLog = errorLog
 	state.SiteEvents = siteEmitter(bus)
 	state.Cache = appCache
 	state.Jobs = jobManager
@@ -1204,7 +1208,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	return nil
 }
 
-func initLogging(filter string) error {
+func initLogging(filter string, more ...slog.Handler) error {
 	global := filter
 	if index := strings.Index(filter, ","); index >= 0 {
 		global = filter[:index]
@@ -1224,7 +1228,7 @@ func initLogging(filter string) error {
 	default:
 		return fmt.Errorf("invalid TONKAGO_LOG filter")
 	}
-	slog.SetDefault(bootstrap.ServerLogger(os.Stdout, level))
+	slog.SetDefault(bootstrap.ServerLogger(os.Stdout, level, more...))
 	return nil
 }
 

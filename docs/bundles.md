@@ -272,6 +272,8 @@ A bundle with its own classes can install and remove them from its admin page:
 | `InstallSchema` | Creates missing classes, field collections and select lists. An existing class or collection only gets the fields it lacks. Changes of the operator stay. |
 | `RemoveSchema` | Deletes the entries of the schema. A class that still has objects gives `bundle.ErrConflict`; delete the objects first. |
 | `DocumentLinkHost.LinkTranslation` | Joins two pages as language versions. |
+| `DocumentURLHost.DocumentURL` | Public address of a page the caller may view, relative or absolute. |
+| `DocumentSettingsPatch.NavHidden` | Hides a page in the navigation or shows it. |
 
 `bundle.Schema` has the JSON form of the schema export in Studio. The calls
 check the rights of the given `Access`: classes need `classes.manage`. Pass the

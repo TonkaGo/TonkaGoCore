@@ -12,7 +12,7 @@ Stop external writers before maintenance. Preserve secrets separately.
 ## Migration authoring
 
 Keep historical flat Goose SQL files unchanged. New updates can be folders.
-Core starts at `0081_initial`. Use `0082_description` for the next change.
+Core starts at `0081_initial`. Use `0084_description` for the next change.
 Bundle versions are isolated by bundle key. Use a unique ascending number
 and never edit a released migration. Migration folders may contain:
 

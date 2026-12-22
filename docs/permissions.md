@@ -33,7 +33,7 @@ longest one counts.
 | `settings.manage` | system settings, routes, redirects, maintenance |
 | `objects.admin_mode` | change [locked object fields](class-fields.md) |
 | `theme.files` | edit templates, layout, theme CSS/JS and bricks |
-| `events.view` | view the event log (only administrators see security events) |
+| `events.view` | view the event log (only administrators see security events and the error log) |
 
 Bundles add their own rights, for example `newsletters.manage`, `seo.manage` or
 `ai.content`. The role editor shows them in a separate group.

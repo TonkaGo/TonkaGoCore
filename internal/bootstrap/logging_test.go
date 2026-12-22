@@ -3,10 +3,35 @@ package bootstrap
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
 )
+
+type databaseError struct{ error }
+
+func (databaseError) SQLState() string { return "23505" }
+
+// Every further handler, such as the error log, sees cleaned records only.
+func TestFurtherHandlersGetCleanRecords(t *testing.T) {
+	var out, second bytes.Buffer
+	logger := ServerLogger(&out, slog.LevelError+8, slog.NewTextHandler(&second, nil))
+	const marker = "PRIVATE_VALUE"
+	cause := databaseError{errors.New(marker)}
+	logger.With("cookie", marker, "bundle", "shop").Error("admin request failed",
+		"error", fmt.Errorf("save %s: %w", marker, cause), "route", "PUT /admin/api/v1/documents/{id}", "password", marker)
+	logger.Error("admin request failed", "route", "GET /x?token="+marker)
+	logger.Error("something else", "route", "GET /"+marker)
+	if out.Len() != 0 || strings.Contains(second.String(), marker) {
+		t.Fatalf("log %q, further handler %q", out.String(), second.String())
+	}
+	for _, want := range []string{"bundle=shop", "error_type=bootstrap.databaseError", "error_code=23505", `route="PUT /admin/api/v1/documents/{id}"`} {
+		if !strings.Contains(second.String(), want) {
+			t.Errorf("missing %s in %s", want, second.String())
+		}
+	}
+}
 
 func TestServerLogPrivacy(t *testing.T) {
 	var out bytes.Buffer

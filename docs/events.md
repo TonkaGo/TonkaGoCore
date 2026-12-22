@@ -37,7 +37,7 @@ Each event also has `kind`, `element_id`, `path`, `user_id`, `source` (`core`, `
 
 ### Following a change in Studio
 
-Open **Administration → Maintenance → Event Log** and filter by an event
+Open **Administration → Logs → Event Log** and filter by an event
 name such as `document.save`. For a change made through the bundle host,
 look for `bundle` in the source column. The data column identifies the
 registered bundle key and host operation. The existing user ID identifies
@@ -116,7 +116,7 @@ In the project, this is possible with `tonkago.WithEventSubscription(...)`.
 
 ## Studio
 
-- Open **Administration → Maintenance → Event Log** to review recent activity.
+- Open **Administration → Logs → Event Log** to review recent activity.
   Combine a technical event name (`document.*` or `form.submitted`), username
   or ID, bundle key, site key and local dates. Both selected days are included.
   A site or bundle filter only matches entries that recorded the corresponding key.

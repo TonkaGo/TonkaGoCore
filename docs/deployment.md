@@ -490,7 +490,7 @@ Core ships one baseline, `migrations/0081_initial/up.sql`. Empty databases apply
 it once. An existing version 81 database retains its history and data.
 Older installations must back up and finish migration 81 with Core commit
 `4569abb` before upgrading. Never delete migration records to force a rerun.
-The baseline cannot be reverted. Start future Core migrations at 0082.
+The baseline cannot be reverted. Start future Core migrations at 0084.
 Each bundle retains its own migration directory and version table.
 
 Password hashes stay valid: Argon2id PHC hashes are read back with the

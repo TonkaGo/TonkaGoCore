@@ -257,6 +257,7 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	api.Get("/jobs", apiListJobs(state))
 	api.Get("/event-log", apiEventLog(state))
 	api.Get("/event-log/subscribers", apiEventSubscribers(state))
+	api.Get("/error-log", apiErrorLog(state))
 	api.Post("/jobs/{id}/cancel", apiWithCSRF(state, apiCancelJob(state)))
 	api.Get("/jobs/schedules", apiListSchedules(state))
 	api.Post("/jobs/schedules/{name}/run", apiWithCSRF(state, apiRunSchedule(state)))

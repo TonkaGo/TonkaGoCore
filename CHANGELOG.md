@@ -1,5 +1,15 @@
 # Changes
 
+## v0.2.0-beta.8
+
+Run the migrations: `0083_error_log` adds one table.
+
+- **Administration > Logs > Error Log** lists warnings and errors of the server for administrators, grouped by day and without private data. See [error log](docs/error-handling.md#error-log-in-the-studio). The event and e-mail logs moved to the same navigation group.
+- The server log names the cause below wrapping errors, the SQLSTATE of database errors and the route of failed Admin API requests.
+- Users choose a colour style on their profile page. Projects add company colours in `config/studio.yaml`, see [Studio colour styles](docs/deployment.md#studio-colour-styles).
+- Fixed "Save tabs": the list was refused as soon as a profile, log or notes tab was open.
+- Bundles can ship templates, page controllers and their own classes, read public document addresses and hide pages in the navigation. See [bundles](docs/bundles.md).
+
 ## v0.2.0-beta.7
 
 - Theme changes from bundles are all or nothing: when a file cannot be written or the theme does not load, all files of the change get their previous content back.

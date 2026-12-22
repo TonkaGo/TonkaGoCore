@@ -12,6 +12,7 @@ import (
 
 	"github.com/TonkaGo/TonkaGoCore/internal/cache"
 	"github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/internal/errorlog"
 	"github.com/TonkaGo/TonkaGoCore/internal/eventbus"
 	"github.com/TonkaGo/TonkaGoCore/internal/events"
 	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
@@ -69,6 +70,8 @@ type AppState struct {
 	Events *events.Hub
 	// EventBus is the durable event bus (outbox event_log); nil-safe.
 	EventBus *eventbus.Bus
+	// ErrorLog lists warnings and errors of the server; nil-safe.
+	ErrorLog *errorlog.Recorder
 	// SiteEvents lets page controllers and public handlers emit bus
 	// events (site.Context.Emit); nil disables them.
 	SiteEvents func(ctx context.Context, name string, internal bool, data map[string]any) error

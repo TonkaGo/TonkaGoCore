@@ -195,6 +195,19 @@ type EmailLog struct {
 	Html        string
 }
 
+type ErrorLog struct {
+	ID          int64
+	Day         pgtype.Date
+	Fingerprint string
+	Level       string
+	Message     string
+	Source      string
+	Details     []byte
+	Count       int64
+	FirstSeen   pgtype.Timestamptz
+	LastSeen    pgtype.Timestamptz
+}
+
 type EventCursor struct {
 	Subscriber string
 	LastID     int64

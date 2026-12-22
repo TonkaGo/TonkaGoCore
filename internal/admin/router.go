@@ -278,7 +278,12 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 }
 
 func internalError(w http.ResponseWriter, r *http.Request, err error) {
-	slog.ErrorContext(r.Context(), "admin request failed", "error", err)
+	attrs := []any{"error", err}
+	// The registered pattern names the endpoint without values of the request.
+	if route := chi.RouteContext(r.Context()); route != nil {
+		attrs = append(attrs, "route", r.Method+" "+route.RoutePattern())
+	}
+	slog.ErrorContext(r.Context(), "admin request failed", attrs...)
 	http.Error(w, "internal server error", http.StatusInternalServerError)
 }
 
