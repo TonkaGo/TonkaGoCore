@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Website prototype
+
+The private project has a German CMS homepage with light Studio previews,
+the Studio logo and a Vite build. Reviewed the local website at five widths,
+CMS editing markers, links and a Mailpit test. Verified the base Compose
+configuration separately. The public domain was left unchanged.
+
 ### 2026-12-22 — Studio dark palette
 
 Studio bd02475 uses slate blue surfaces, cool shadows and blue actions.
