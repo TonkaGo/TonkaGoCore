@@ -422,7 +422,11 @@ func (v *DocumentView) brickAt(id, brickType string, source map[string]any) (tem
 		for key, value := range sourceData {
 			values[key] = value
 		}
-		extra, err := action(context.WithValue(v.ctx, brickTreeKey{}, v.Tree), brickType, values, v.editmode, v.Translation().Translate)
+		ctx := context.WithValue(v.ctx, brickTreeKey{}, v.Tree)
+		if v.languageSupport != nil {
+			ctx = context.WithValue(ctx, brickLanguageKey{}, v.languageSupport.Language)
+		}
+		extra, err := action(ctx, brickType, values, v.editmode, v.Translation().Translate)
 		if err != nil {
 			return "", fmt.Errorf("brick action %s: %w", brickType, err)
 		}

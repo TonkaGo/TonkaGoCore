@@ -269,13 +269,19 @@ A bundle with its own classes can install and remove them from its admin page:
 
 | Call | Effect |
 |---|---|
-| `InstallSchema` | Creates missing classes, field collections and select lists. An existing class or collection only gets the fields it lacks. Changes of the operator stay. |
+| `InstallSchema` | Creates missing classes, field collections and select lists. An existing class or collection only gets the fields it lacks, and `allow_inheritance` when the stored class does not set it. Changes of the operator stay. |
 | `RemoveSchema` | Deletes the entries of the schema. A class that still has objects gives `bundle.ErrConflict`; delete the objects first. |
 | `DocumentLinkHost.LinkTranslation` | Joins two pages as language versions. |
 | `DocumentURLHost.DocumentURL` | Public address of a page the caller may view, relative or absolute. |
 | `DocumentSettingsPatch.NavHidden` | Hides a page in the navigation or shows it. |
+| `DocumentSettingsPatch.EmailSubject` | Sets the subject of an email document, one line. |
 
-`bundle.Schema` has the JSON form of the schema export in Studio. The calls
+Objects and classes hold the content of the operator. Do not delete them on
+your own when the bundle is removed; offer it only when the operator asks for it.
+
+`bundle.Schema` has the JSON form of the schema export in Studio. Check it in a
+test with `bundletest.CheckSchema(t, schema)`: it reports invalid keys, class
+names and field definitions without a database. The calls
 check the rights of the given `Access`: classes need `classes.manage`. Pass the
 access of the request, not `SystemAccess`, when a user starts the setup.
 

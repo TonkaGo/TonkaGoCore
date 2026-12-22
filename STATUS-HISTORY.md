@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Profile pictures and form numbers
+
+Core v0.2.0-beta.9 stores profile pictures with the user (0084_user_avatar,
+`service/avatar.go`). Studio cuts them with the shared `ui/ImageCropDialog`.
+Tested with polyglot, cut off, oversized and foreign files, without CSRF token
+and as another user. Page form controllers can write back objects with number
+fields, which fixed the order confirmation of the Shop. Full tests and lint
+passed. Browser check: choose, move, resize, save, reload, remove.
+
 ### 2026-12-22 — Compact benchmark
 
 Private site 1c77b2d keeps the test script under scripts. Confirmed all three

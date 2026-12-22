@@ -44,7 +44,7 @@ INSERT INTO users (username, email, password_hash, display_name, language, is_ad
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs, avatar_hash
 `
 
 type CreateUserParams struct {
@@ -84,14 +84,28 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.PasswordLoginDisabled,
 		&i.OpenTabs,
 		&i.PersistTabs,
+		&i.AvatarHash,
 	)
 	return i, err
+}
+
+const deleteUserAvatar = `-- name: DeleteUserAvatar :execrows
+WITH removed AS (DELETE FROM user_avatars WHERE user_id = $1)
+UPDATE users SET avatar_hash = '', updated_at = now() WHERE id = $1
+`
+
+func (q *Queries) DeleteUserAvatar(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserAvatar, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const findUserByID = `-- name: FindUserByID :one
 SELECT id, username, email, password_hash, display_name, language,
        is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs, avatar_hash
 FROM users WHERE id = $1
 `
 
@@ -116,6 +130,7 @@ func (q *Queries) FindUserByID(ctx context.Context, id int64) (User, error) {
 		&i.PasswordLoginDisabled,
 		&i.OpenTabs,
 		&i.PersistTabs,
+		&i.AvatarHash,
 	)
 	return i, err
 }
@@ -123,7 +138,7 @@ func (q *Queries) FindUserByID(ctx context.Context, id int64) (User, error) {
 const findUserByUsername = `-- name: FindUserByUsername :one
 SELECT id, username, email, password_hash, display_name, language,
        is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs, avatar_hash
 FROM users WHERE username = $1
 `
 
@@ -148,8 +163,20 @@ func (q *Queries) FindUserByUsername(ctx context.Context, username string) (User
 		&i.PasswordLoginDisabled,
 		&i.OpenTabs,
 		&i.PersistTabs,
+		&i.AvatarHash,
 	)
 	return i, err
+}
+
+const getUserAvatar = `-- name: GetUserAvatar :one
+SELECT image FROM user_avatars WHERE user_id = $1
+`
+
+func (q *Queries) GetUserAvatar(ctx context.Context, userID int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getUserAvatar, userID)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
 }
 
 const getUserPasswordHash = `-- name: GetUserPasswordHash :one
@@ -166,7 +193,7 @@ func (q *Queries) GetUserPasswordHash(ctx context.Context, id int64) (string, er
 const listUsers = `-- name: ListUsers :many
 SELECT id, username, email, password_hash, display_name, language,
        is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs, avatar_hash
 FROM users ORDER BY username
 `
 
@@ -197,6 +224,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.PasswordLoginDisabled,
 			&i.OpenTabs,
 			&i.PersistTabs,
+			&i.AvatarHash,
 		); err != nil {
 			return nil, err
 		}
@@ -214,6 +242,30 @@ UPDATE users SET last_login_at = now(), updated_at = now() WHERE id = $1
 
 func (q *Queries) RecordUserLogin(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, recordUserLogin, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUserAvatar = `-- name: SetUserAvatar :execrows
+WITH stored AS (
+  INSERT INTO user_avatars (user_id, image, updated_at)
+  SELECT u.id, $2::bytea, now() FROM users u WHERE u.id = $3 AND u.active
+  ON CONFLICT (user_id) DO UPDATE SET image = EXCLUDED.image, updated_at = EXCLUDED.updated_at
+  RETURNING user_id
+)
+UPDATE users SET avatar_hash = $1, updated_at = now() WHERE users.id IN (SELECT stored.user_id FROM stored)
+`
+
+type SetUserAvatarParams struct {
+	Hash  string
+	Image []byte
+	ID    int64
+}
+
+func (q *Queries) SetUserAvatar(ctx context.Context, arg SetUserAvatarParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserAvatar, arg.Hash, arg.Image, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -277,7 +329,7 @@ UPDATE users SET email = $2, display_name = $3, language = $4, updated_at = now(
 WHERE id = $1 AND active = true
 RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs, avatar_hash
 `
 
 type UpdateOwnUserProfileParams struct {
@@ -313,6 +365,7 @@ func (q *Queries) UpdateOwnUserProfile(ctx context.Context, arg UpdateOwnUserPro
 		&i.PasswordLoginDisabled,
 		&i.OpenTabs,
 		&i.PersistTabs,
+		&i.AvatarHash,
 	)
 	return i, err
 }
@@ -339,7 +392,7 @@ UPDATE users SET email = $2, display_name = $3, language = $4, active = $5, upda
 WHERE id = $1
 RETURNING id, username, email, password_hash, display_name, language,
           is_admin, active, last_login_at, created_at, updated_at, perspective, rail_pinned,
-          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs
+          twofa_email_enabled, password_login_disabled, open_tabs, persist_tabs, avatar_hash
 `
 
 type UpdateUserProfileParams struct {
@@ -377,6 +430,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.PasswordLoginDisabled,
 		&i.OpenTabs,
 		&i.PersistTabs,
+		&i.AvatarHash,
 	)
 	return i, err
 }

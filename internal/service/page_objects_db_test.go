@@ -198,6 +198,14 @@ func TestPageFormObjectsLifecycle(t *testing.T) {
 		t.Fatalf("update with invalid option accepted")
 	}
 
+	// Go numbers and values decoded without UseNumber are accepted: a
+	// controller reads an object, changes one field and writes it back.
+	for _, score := range []any{7, int64(7), float64(7)} {
+		if err := forms.Update(ctx, created.ID, map[string]any{"title": "Geändert", "score": score}); err != nil {
+			t.Fatalf("update with %T: %v", score, err)
+		}
+	}
+
 	// Unpublish takes the object offline.
 	if err := forms.Unpublish(ctx, created.ID); err != nil {
 		t.Fatalf("unpublish: %v", err)

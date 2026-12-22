@@ -44,6 +44,7 @@ func userJSON(user core.User) map[string]any {
 		"open_tabs":               user.OpenTabs,
 		"active_tab":              user.ActiveTab,
 		"persist_tabs":            user.PersistTabs,
+		"avatar":                  user.AvatarHash,
 		"twofa_email_enabled":     user.TwoFAEmailEnabled,
 		"password_login_disabled": user.PasswordLoginDisabled,
 	}

@@ -28,6 +28,8 @@ type User struct {
 	OpenTabs []StoredTab
 	// ActiveTab is the persisted active studio tab key.
 	ActiveTab string
+	// AvatarHash identifies the profile picture; empty without one.
+	AvatarHash string
 	// PersistTabs opts into restoring open studio tabs after reload.
 	PersistTabs bool
 	// TwoFAEmailEnabled opts the user into the email-code second

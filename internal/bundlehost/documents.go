@@ -295,10 +295,13 @@ func (h *Host) PatchDocumentSettings(ctx context.Context, access bundle.Access, 
 	if !access.Valid() {
 		return bundle.ErrNoAccess
 	}
-	for _, value := range []*string{patch.SeoTitle, patch.SeoDescription, patch.NavName, patch.NavTitle} {
+	for _, value := range []*string{patch.SeoTitle, patch.SeoDescription, patch.NavName, patch.NavTitle, patch.EmailSubject} {
 		if value != nil && len([]rune(*value)) > maxSettingText {
 			return fmt.Errorf("%w: Text too long (max. %d characters)", core.ErrInvalid, maxSettingText)
 		}
+	}
+	if patch.EmailSubject != nil && strings.ContainsAny(*patch.EmailSubject, "\r\n") {
+		return fmt.Errorf("%w: The email subject must be one line", core.ErrInvalid)
 	}
 	system := h.system(access, "PatchDocumentSettings", id)
 	readAccess := h.toCoreAccess(access)
@@ -327,6 +330,9 @@ func (h *Host) PatchDocumentSettings(ctx context.Context, access bundle.Access, 
 	}
 	if patch.NavHidden != nil {
 		settings.NavHidden = *patch.NavHidden
+	}
+	if patch.EmailSubject != nil {
+		settings.EmailSubject = strings.TrimSpace(*patch.EmailSubject)
 	}
 	if system {
 		_, err = h.documents.UpdateSystemDocumentSettings(ctx, id, settings)

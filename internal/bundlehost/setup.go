@@ -88,14 +88,16 @@ func (h *Host) installClass(ctx context.Context, caller core.UserAccess, entry b
 }
 
 // addMissingFields appends the top-level fields of wanted that stored does
-// not have; everything else of stored stays.
+// not have. It also takes over allow_inheritance when stored says nothing
+// about it; everything else of stored stays.
 func addMissingFields(stored, wanted json.RawMessage) (json.RawMessage, bool, error) {
 	var definition map[string]json.RawMessage
 	if err := json.Unmarshal(stored, &definition); err != nil {
 		return nil, false, err
 	}
 	var addition struct {
-		Fields []json.RawMessage `json:"fields"`
+		AllowInheritance json.RawMessage   `json:"allow_inheritance"`
+		Fields           []json.RawMessage `json:"fields"`
 	}
 	if err := json.Unmarshal(wanted, &addition); err != nil {
 		return nil, false, err
@@ -120,8 +122,13 @@ func addMissingFields(stored, wanted json.RawMessage) (json.RawMessage, bool, er
 		}
 		known[named.Name] = true
 	}
-	if len(fields) == count {
+	_, decided := definition["allow_inheritance"]
+	inherit := !decided && len(addition.AllowInheritance) > 0
+	if len(fields) == count && !inherit {
 		return stored, false, nil
+	}
+	if inherit {
+		definition["allow_inheritance"] = addition.AllowInheritance
 	}
 	raw, err := json.Marshal(fields)
 	if err != nil {

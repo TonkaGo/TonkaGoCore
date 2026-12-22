@@ -229,6 +229,7 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	api.Get("/auth/me", apiMe(state))
 	api.Put("/auth/me", apiWithCSRF(state, apiUpdateOwnProfile(state)))
 	api.Post("/auth/me/password", apiWithCSRF(state, apiChangeOwnPassword(state)))
+	mountAvatarAPI(api, state)
 	api.Put("/auth/me/rail", apiWithCSRF(state, apiSetRailPinned(state)))
 	api.Put("/auth/me/tabs", apiWithCSRF(state, apiSetOpenTabs(state)))
 	api.Get("/events", apiEvents(state))

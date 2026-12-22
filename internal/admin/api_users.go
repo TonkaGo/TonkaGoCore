@@ -19,6 +19,7 @@ func userDTO(user core.User) map[string]any {
 		"language":     user.Language,
 		"is_admin":     user.IsAdmin,
 		"active":       user.Active,
+		"avatar":       user.AvatarHash,
 		"last_login":   user.LastLoginAt,
 		"created_at":   user.CreatedAt,
 	}

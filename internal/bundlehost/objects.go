@@ -1,7 +1,6 @@
 package bundlehost
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/bundle"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
 func (h *Host) ListObjects(ctx context.Context, access bundle.Access, filter bundle.ObjectFilter) (bundle.ObjectPage, error) {
@@ -147,7 +147,7 @@ func (h *Host) GetObject(ctx context.Context, access bundle.Access, id int64) (*
 func (h *Host) CreateObject(ctx context.Context, access bundle.Access, newObject bundle.NewObject) (result bundle.CreatedObject, writeErr error) {
 	ctx = h.writeContext(ctx, access, "CreateObject")
 	defer h.deniedWrite(ctx, &writeErr)
-	data, err := jsonData(newObject.Data)
+	data, err := service.JSONObjectData(newObject.Data)
 	if err != nil {
 		return bundle.CreatedObject{}, err
 	}
@@ -175,7 +175,7 @@ func (h *Host) CreateObject(ctx context.Context, access bundle.Access, newObject
 func (h *Host) UpdateObject(ctx context.Context, access bundle.Access, id int64, data map[string]any) (writeErr error) {
 	ctx = h.writeContext(ctx, access, "UpdateObject")
 	defer h.deniedWrite(ctx, &writeErr)
-	data, err := jsonData(data)
+	data, err := service.JSONObjectData(data)
 	if err != nil {
 		return err
 	}
@@ -185,22 +185,6 @@ func (h *Host) UpdateObject(ctx context.Context, access bundle.Access, id int64,
 	}
 	_, err = h.objects.Save(ctx, h.toCoreAccess(access), access.UserID(), id, data, -1, nil)
 	return err
-}
-
-// jsonData turns the Go values of a bundle (int, int64, []string,
-// structs) into the decoded JSON form the field types check.
-func jsonData(data map[string]any) (map[string]any, error) {
-	raw, err := json.Marshal(data)
-	if err != nil {
-		return nil, fmt.Errorf("%w: object data: %v", core.ErrInvalid, err)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	decoded := map[string]any{}
-	if err := decoder.Decode(&decoded); err != nil {
-		return nil, fmt.Errorf("%w: object data: %v", core.ErrInvalid, err)
-	}
-	return decoded, nil
 }
 
 func (h *Host) PublishObject(ctx context.Context, access bundle.Access, id int64) (writeErr error) {

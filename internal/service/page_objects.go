@@ -30,6 +30,23 @@ func NewPageObjectReader(objects *ObjectService, language string) site.ObjectRea
 	return pageObjectReader{objects: objects, language: language}
 }
 
+// JSONObjectData turns the Go values of a controller or bundle (int, float64
+// from a decoded object, []string, structs) into the decoded JSON form the
+// field types check.
+func JSONObjectData(data map[string]any) (map[string]any, error) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return nil, fmt.Errorf("%w: object data: %v", core.ErrInvalid, err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	decoded := map[string]any{}
+	if err := decoder.Decode(&decoded); err != nil {
+		return nil, fmt.Errorf("%w: object data: %v", core.ErrInvalid, err)
+	}
+	return decoded, nil
+}
+
 type pageObjectCreator struct {
 	pageObjectReader
 }
@@ -43,7 +60,11 @@ func NewPageObjectCreator(objects *ObjectService, language string) site.FormObje
 }
 
 func (c pageObjectCreator) Create(ctx context.Context, input site.NewObject) (site.CreatedObject, error) {
-	object, err := c.objects.CreateSystemObject(ctx, input.ParentID, input.Key, input.ClassKey, input.Data, input.SortIndex)
+	data, err := JSONObjectData(input.Data)
+	if err != nil {
+		return site.CreatedObject{}, err
+	}
+	object, err := c.objects.CreateSystemObject(ctx, input.ParentID, input.Key, input.ClassKey, data, input.SortIndex)
 	if err != nil {
 		return site.CreatedObject{}, fmt.Errorf("create form object: %w", err)
 	}
@@ -95,6 +116,10 @@ func (c pageObjectCreator) Unpublish(ctx context.Context, id int64) error {
 // identity; a published object keeps its live content until the next
 // publish.
 func (c pageObjectCreator) Update(ctx context.Context, id int64, data map[string]any) error {
+	data, err := JSONObjectData(data)
+	if err != nil {
+		return err
+	}
 	if _, err := c.objects.UpdateSystemObject(ctx, id, data); err != nil {
 		return fmt.Errorf("update form object %d: %w", id, err)
 	}

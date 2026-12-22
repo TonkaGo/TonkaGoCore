@@ -209,6 +209,32 @@ func (r *Users) SetPerspective(ctx context.Context, id int64, perspective string
 	return nil
 }
 
+// SetAvatar stores the encoded profile picture with its hash.
+func (r *Users) SetAvatar(ctx context.Context, id int64, image []byte, hash string) error {
+	return oneRow(r.queries.SetUserAvatar(ctx, sqlc.SetUserAvatarParams{ID: id, Image: image, Hash: hash}))
+}
+
+// DeleteAvatar removes the profile picture.
+func (r *Users) DeleteAvatar(ctx context.Context, id int64) error {
+	return oneRow(r.queries.DeleteUserAvatar(ctx, id))
+}
+
+// Avatar returns the profile picture; ErrNotFound without one.
+func (r *Users) Avatar(ctx context.Context, id int64) ([]byte, error) {
+	image, err := r.queries.GetUserAvatar(ctx, id)
+	return image, mapError(err)
+}
+
+func oneRow(affected int64, err error) error {
+	if err != nil {
+		return mapError(err)
+	}
+	if affected == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
 func mapUser(row sqlc.User) core.User {
 	var lastLogin *time.Time
 	if row.LastLoginAt.Valid {
@@ -251,6 +277,7 @@ func mapUser(row sqlc.User) core.User {
 		OpenTabs:              openTabs,
 		ActiveTab:             activeTab,
 		PersistTabs:           row.PersistTabs,
+		AvatarHash:            row.AvatarHash,
 		TwoFAEmailEnabled:     row.TwofaEmailEnabled,
 		PasswordLoginDisabled: row.PasswordLoginDisabled,
 		LastLoginAt:           lastLogin,

@@ -326,6 +326,14 @@ func (v *DocumentView) Pager(total int64, perPage int, options ...Options) *page
 
 type brickTreeKey struct{}
 
+type brickLanguageKey struct{}
+
+// BrickLanguage returns the language of the page around a brick action.
+func BrickLanguage(ctx context.Context) string {
+	language, _ := ctx.Value(brickLanguageKey{}).(string)
+	return language
+}
+
 // BrickTrees returns the page's scoped lookups for the brick action adapter.
 func BrickTrees(ctx context.Context) site.Trees {
 	t, _ := ctx.Value(brickTreeKey{}).(site.Trees)

@@ -341,7 +341,8 @@ tonkago.WithBrickAction("news-teaser", func(c *site.BrickContext) (site.Vars, er
 })
 ```
 
-The action receives the type, a copy of the brick values and `Editmode`. Its values
+The action receives the type, a copy of the brick values, the `Language` of the page
+and `Editmode`. Its values
 are available in the template as `.Action.items`. If it returns an error, the render
 of the page fails. Return empty values for expected empty cases.
 

@@ -37,6 +37,16 @@ func TestBundleHostPatchDocumentSettingsKeepsOtherFields(t *testing.T) {
 	system := bundleaccess.System("test")
 
 	title := "Neuer Titel"
+	subject, header := "Order {{ Number }}", "Order\r\nBcc: other@example.test"
+	if err := host.PatchDocumentSettings(ctx, system, page.ID, bundle.DocumentSettingsPatch{EmailSubject: &header}); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("subject with a line break = %v", err)
+	}
+	if err := host.PatchDocumentSettings(ctx, system, page.ID, bundle.DocumentSettingsPatch{EmailSubject: &subject}); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err := documents.Get(ctx, core.UserAccess{IsAdmin: true}, page.ID); err != nil || stored.EmailSubject != subject {
+		t.Fatalf("subject = %+v, %v", stored, err)
+	}
 	if err := host.PatchDocumentSettings(ctx, system, page.ID, bundle.DocumentSettingsPatch{SeoTitle: &title}); err != nil {
 		t.Fatalf("patch: %v", err)
 	}

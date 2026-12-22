@@ -342,6 +342,8 @@ func (c *FormContext) Result() FormResult { return c.result }
 // as .Action.
 type BrickContext struct {
 	Tree Trees
+	// Language is the language of the surrounding page.
+	Language string
 	// Translate shares the surrounding document's language and catalog.
 	Translate func(key string, args ...any) (string, error)
 	context.Context

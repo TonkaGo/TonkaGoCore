@@ -1,5 +1,14 @@
 # Changes
 
+## v0.2.0-beta.9
+
+Run the migrations: `0084_user_avatar` adds one column and one table.
+
+- Users set a profile picture on their profile page, independent of the assets. It is stored in the database with the user. The server never keeps the uploaded file: it reads the pixels and draws a new PNG of 256 x 256 pixels. See [profile pictures](docs/api.md#profile-pictures).
+- Fixed page form controllers that read an object and wrote it back: number fields were refused.
+- `BrickContext.Language` gives brick controllers the language of the page. See [controllers](docs/controllers.md).
+- Bundles set the subject of an email document (`DocumentSettingsPatch.EmailSubject`). `InstallSchema` takes over `allow_inheritance` when the stored class does not say anything about it. `bundletest.CheckSchema` finds mistakes in the classes of a bundle. See [bundles](docs/bundles.md#setting-up-and-removing-data-bundleschemahost).
+
 ## v0.2.0-beta.8
 
 Run the migrations: `0083_error_log` adds one table.

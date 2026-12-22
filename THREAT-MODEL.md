@@ -218,6 +218,9 @@ that class as not actionable, with the reason.
     blocklist (incl. double extensions) and `validateUploadContent`
     (executable magic, containers, shebangs, script markers). Enforced:
     `internal/service/assets.go` `validateFilename`, `validateUploadContent`.
+  - I21a Profile pictures are never stored as uploaded: raster formats
+    only, size limits before decoding, new PNG from the pixels, and own
+    picture only unless `users.manage` is held. Where: `service/avatar.go`.
   - I22 Request bodies are capped (64 MiB single/replace, 65 MiB per chunk
     with a total cap). Enforced: `internal/admin/assets_api.go`,
     `internal/admin/chunk_api.go`, `internal/admin/replace_api.go`.

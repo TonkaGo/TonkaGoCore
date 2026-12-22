@@ -595,6 +595,9 @@ type DocumentSettingsPatch struct {
 	NavTitle       *string
 	// NavHidden keeps the page out of the navigation.
 	NavHidden *bool
+	// EmailSubject is the subject of an email document, one line. It may
+	// contain placeholders such as {{ Number }}.
+	EmailSubject *string
 }
 
 // DocumentSettingsHost is an optional host extension (type assertion on

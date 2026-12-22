@@ -156,9 +156,10 @@ func TestWrapBrickCSS(t *testing.T) {
 func TestBrickTreeContext(t *testing.T) {
 	v := testViewWithBrick(t, nil, false)
 	v.Tree.Documents = site.NewTree(func(id int64, _ string) *site.TreeNode { return &site.TreeNode{ID: id} }, nil, nil)
+	v.SetLanguageSupport(LanguageSupport{Language: "de"})
 	called := false
 	v.bricks.SetActions(map[string]editablesLoader.BrickAction{"banner": func(ctx context.Context, _ string, _ map[string]any, _ bool, _ func(string, ...any) (string, error)) (map[string]any, error) {
-		called = BrickTrees(ctx).Documents.ByID(42) != nil
+		called = BrickTrees(ctx).Documents.ByID(42) != nil && BrickLanguage(ctx) == "de"
 		return nil, nil
 	}})
 	if _, err := v.brick("banner", map[string]any{"text": "Example"}); err != nil || !called {

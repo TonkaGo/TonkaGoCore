@@ -554,6 +554,13 @@ type User struct {
 	PasswordLoginDisabled bool
 	OpenTabs              []byte
 	PersistTabs           bool
+	AvatarHash            string
+}
+
+type UserAvatar struct {
+	UserID    int64
+	Image     []byte
+	UpdatedAt pgtype.Timestamptz
 }
 
 type UserGridPref struct {

@@ -161,3 +161,18 @@ Only a successful warm returns `stored: true`. A skipped warm returns
 a reason such as `form`, `controller`, `brick`, `route`, `disabled`,
 `domain`, `unpublished` or `skipped`. The operation never publishes
 changes. Invalid actions return 400. Missing permissions or CSRF return 403.
+
+## Profile pictures
+
+| Call | Right | Effect |
+|---|---|---|
+| `PUT /auth/me/avatar` | signed in, CSRF token | Stores the request body as the own picture and returns its hash as `avatar`. |
+| `DELETE /auth/me/avatar` | signed in, CSRF token | Removes the own picture. |
+| `GET /users/{id}/avatar` | the user, or `users.manage` | Returns the PNG. |
+
+The body is the image itself: JPEG, PNG, GIF or WebP, at most 5 MB and 4096
+pixels per side. The content decides, not the name or the declared type. SVG is
+refused. The picture is cut to a square around its centre. Metadata and any
+bytes behind the image are lost because the server encodes a new file.
+User responses carry the hash in `avatar`, empty without a picture. Append it to
+the address (`?v=<hash>`) to load a new picture.

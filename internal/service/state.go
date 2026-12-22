@@ -54,6 +54,7 @@ type AppState struct {
 	// Versions runs the retention cleanup (nil-safe job wiring).
 	Versions   *VersionService
 	Users      *UserService
+	Avatars    *AvatarService
 	Settings   *SettingsService
 	Assets     *AssetService
 	Documents  *DocumentService
@@ -166,6 +167,9 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 		Config:             config, Pool: pool, Auth: auth, Sessions: sessions,
 		Classes: classes, Objects: objects, Languages: languages, Users: users,
 		Settings: settings, Assets: assets, Documents: documents, Thumbnails: thumbnails,
+	}
+	if pool != nil {
+		state.Avatars = NewAvatarService(store.NewUsers(sqlc.New(pool)))
 	}
 	// Video thumbnails need the asset lookup + binary store; wire them
 	// when a pool is present (tests without a pool stay nil-safe).
