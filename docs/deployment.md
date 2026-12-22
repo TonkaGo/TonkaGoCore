@@ -478,7 +478,7 @@ Bundle migrations keep their own registry per bundle
 `tonkago migrate status` lists the imported versions as `ok`. Failed legacy
 entries are not imported; if any exist, inspect them before migrating.
 
-Core ships one baseline, `migrations/0081_init.sql`. Empty databases apply
+Core ships one baseline, `migrations/0081_initial/up.sql`. Empty databases apply
 it once. An existing version 81 database retains its history and data.
 Older installations must back up and finish migration 81 with Core commit
 `4569abb` before upgrading. Never delete migration records to force a rerun.

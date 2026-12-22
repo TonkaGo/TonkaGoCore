@@ -17,7 +17,7 @@ func TestMigrationsAreApplied(t *testing.T) {
 	).Scan(&applied); err != nil {
 		t.Fatalf("read goose registry: %v", err)
 	}
-	files, err := fs.Glob(dbtest.MigrationsFS(), "*.sql")
+	files, err := fs.Glob(dbtest.MigrationsFS(), "*/migration.json")
 	if err != nil {
 		t.Fatalf("list embedded migrations: %v", err)
 	}

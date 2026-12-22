@@ -48,8 +48,8 @@ func MigrateBundle(ctx context.Context, databaseURL, bundleKey string, fsys fs.F
 	if err != nil {
 		return fmt.Errorf("bundle migrations (%s): %w", bundleKey, err)
 	}
-	provider, err := goose.NewProvider(goose.DialectCustom, sqlDB, fsys,
-		goose.WithStore(versionStore), goose.WithAllowOutofOrder(true))
+	provider, err := migrationProvider(goose.DialectCustom, sqlDB, fsys,
+		goose.WithStore(versionStore))
 	if err != nil {
 		return fmt.Errorf("bundle migrations (%s): %w", bundleKey, err)
 	}

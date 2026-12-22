@@ -1,5 +1,9 @@
 # Changes
 
+## v0.2.0-beta.2
+
+- Added [transactional migration folders](docs/updates.md) and per-bundle [action vetoes and events](docs/events.md). Existing flat migrations remain supported. Event names must start with the emitting bundle key followed by a dot.
+
 ## v0.2.0-beta.1
 
 - One PostgreSQL baseline at version 81. Upgrade older deployments before moving to this release.

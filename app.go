@@ -45,7 +45,7 @@ import (
 )
 
 // version is overridable at build time with -ldflags.
-var version = "0.2.0-beta.1"
+var version = "0.2.0-beta.2"
 
 const helpText = `tonkago - self-hosted Go CMS
 
@@ -935,6 +935,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		}
 		return state.Bricks.Reload(config.BricksDir)
 	})
+	host.SetActionHooks(hookRegistry)
 	for _, bundleImpl := range bundles {
 		if aware, ok := bundleImpl.(bundle.HostAware); ok {
 			aware.BindHost(host.ForBundle(bundleImpl.Manifest().Key))

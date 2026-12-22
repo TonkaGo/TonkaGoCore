@@ -77,3 +77,7 @@ to use it.
 | [../THREAT-MODEL.md](../THREAT-MODEL.md) | threat model |
 | [git.md](git.md) | repositories, submodules, commits, releases |
 | [studio-analysis.md](studio-analysis.md) | working note on the range of functions |
+
+## Project maintenance
+
+[Versioned SQL and Go migrations](updates.md) · [Bundle actions](events.md) · [Editables](editables.md)

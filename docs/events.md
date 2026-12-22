@@ -132,3 +132,30 @@ and `until` (exclusive). Send the same filters with the last visible ID as
 the log. Subscriber payloads remain unchanged.
 
 Manual recycle bin actions emit admin-only `security.recycle_restore` and `security.recycle_purge` events. Failed actions append `_failed`. The log includes the bin ID and actor. Successful restores also include the original element ID, kind and path. Snapshot contents stay out of these events.
+
+## Custom bundle actions and events
+
+A bound host accepts the bundle key followed by a dot and an action.
+Use the optional `bundle.ActionHost` with the current opaque access.
+Check workspace, role, action and website permissions **before** calling it.
+Hooks can veto a request. Events report completed operations. Existing
+`bundle.EventHost` callers are supported within their own namespace.
+
+```go
+if h, ok := host.(bundle.ActionHost); ok {
+    if err := h.BeforeAction(ctx, access, "catalog.export", nil); err != nil {
+        return err
+    }
+    // Run and commit the authorized operation here.
+    return h.EmitAction(ctx, access, "catalog.export.completed", nil)
+}
+```
+
+Use `tonkago.WithHook` or `HookProvider` to inspect `Kind == "catalog"`
+and `Action == "export"`. Use `EventSubscriber` for asynchronous reactions.
+Custom action hooks are synchronous. Nested calls must forward the original
+context. Generated events carry the bundle key and caller ID. Subscribers
+must check rights before loading site-specific resources. Keep payloads
+minimal, never include addresses, prompts, credentials or provider errors.
+Treat events as notifications. The operation and the event log are separate
+writes. Consumers should tolerate retries and reconcile missing events.

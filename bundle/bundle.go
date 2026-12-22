@@ -609,3 +609,10 @@ type DocumentSettingsHost interface {
 type DocumentTranslationHost interface {
 	TranslateDocumentBranch(context.Context, Access, int64, string, bool, int64, func(int, int, string), func(string, []Editable) ([]Editable, error)) (created, kept int, err error)
 }
+
+// ActionHost lets a bundle veto a custom operation before it runs and
+// attribute events to the caller. Names include the bundle key.
+type ActionHost interface {
+	BeforeAction(context.Context, Access, string, map[string]any) error
+	EmitAction(context.Context, Access, string, map[string]any) error
+}

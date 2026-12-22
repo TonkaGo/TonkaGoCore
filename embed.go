@@ -7,13 +7,18 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+
+	"github.com/TonkaGo/TonkaGoCore/migration"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations
 var migrationsFS embed.FS
 
 // MigrationsFS holds the goose migration files.
-var MigrationsFS = mustSub(migrationsFS, "migrations")
+var MigrationsFS fs.FS = migration.Files{
+	FS:      mustSub(migrationsFS, "migrations"),
+	Scripts: map[string]migration.Steps{},
+}
 
 // mustSub panics on invalid roots, which can only be a build-time mistake
 // (panic during initialization is allowed, ARCHITECTURE.md §19).

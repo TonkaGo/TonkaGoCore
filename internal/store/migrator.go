@@ -46,7 +46,7 @@ func Migrate(ctx context.Context, databaseURL string, fsys fs.FS) error {
 		return fmt.Errorf("import legacy sqlx migrations: %w", err)
 	}
 
-	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, fsys, goose.WithAllowOutofOrder(true))
+	provider, err := migrationProvider(goose.DialectPostgres, sqlDB, fsys)
 	if err != nil {
 		return fmt.Errorf("create migration provider: %w", err)
 	}
@@ -68,7 +68,7 @@ func MigrationStatus(ctx context.Context, databaseURL string, fsys fs.FS) ([]*go
 		return nil, fmt.Errorf("import legacy sqlx migrations: %w", err)
 	}
 
-	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, fsys)
+	provider, err := migrationProvider(goose.DialectPostgres, sqlDB, fsys)
 	if err != nil {
 		return nil, fmt.Errorf("create migration provider: %w", err)
 	}

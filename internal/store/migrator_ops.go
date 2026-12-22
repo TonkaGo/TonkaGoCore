@@ -82,8 +82,8 @@ func openRunner(ctx context.Context, databaseURL string, set MigrationSet) (*mig
 		if err != nil {
 			return fail(fmt.Errorf("migrations (%s): %w", set.Name, err))
 		}
-		provider, err = goose.NewProvider(goose.DialectCustom, sqlDB, set.FS,
-			goose.WithStore(versionStore), goose.WithAllowOutofOrder(true))
+		provider, err = migrationProvider(goose.DialectCustom, sqlDB, set.FS,
+			goose.WithStore(versionStore))
 		if err != nil {
 			return fail(fmt.Errorf("migrations (%s): %w", set.Name, err))
 		}
@@ -98,7 +98,7 @@ func openRunner(ctx context.Context, databaseURL string, set MigrationSet) (*mig
 		if err := importSQLxHistory(ctx, sqlDB); err != nil {
 			return fail(fmt.Errorf("import legacy sqlx migrations: %w", err))
 		}
-		provider, err = goose.NewProvider(goose.DialectPostgres, sqlDB, set.FS, goose.WithAllowOutofOrder(true))
+		provider, err = migrationProvider(goose.DialectPostgres, sqlDB, set.FS)
 		if err != nil {
 			return fail(fmt.Errorf("create migration provider: %w", err))
 		}

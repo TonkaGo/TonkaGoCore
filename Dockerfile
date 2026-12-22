@@ -19,6 +19,7 @@ COPY i18n ./i18n
 COPY site ./site
 COPY internal ./internal
 COPY migrations ./migrations
+COPY migration ./migration
 COPY translations ./translations
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \

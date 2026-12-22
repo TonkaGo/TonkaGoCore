@@ -31,7 +31,7 @@ func migrationsFS(t *testing.T) fs.FS {
 		candidate := filepath.Join(dir, "migrations")
 		if entries, err := os.ReadDir(candidate); err == nil {
 			for _, entry := range entries {
-				if filepath.Ext(entry.Name()) == ".sql" {
+				if entry.Name() == "0081_initial" {
 					return os.DirFS(candidate)
 				}
 			}
@@ -125,7 +125,7 @@ func TestSQLxHistoryIsImported(t *testing.T) {
 	}
 	// 15 imported history entries plus every migration after the
 	// consolidated 0081 file.
-	files, err := fs.Glob(fullFS, "*.sql")
+	files, err := fs.Glob(fullFS, "*/migration.json")
 	if err != nil {
 		t.Fatal(err)
 	}

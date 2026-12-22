@@ -45,7 +45,7 @@ func MigrationsFS() fs.FS {
 			candidate := filepath.Join(dir, "migrations")
 			if entries, err := os.ReadDir(candidate); err == nil {
 				for _, entry := range entries {
-					if filepath.Ext(entry.Name()) == ".sql" {
+					if entry.Name() == "0081_initial" {
 						return os.DirFS(candidate)
 					}
 				}

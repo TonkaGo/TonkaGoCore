@@ -21,6 +21,7 @@
 !/i18n/
 !/internal/
 !/migrations/
+!/migration/
 !/openapi/
 !/scripts/
 !/site/

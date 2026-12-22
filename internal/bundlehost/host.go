@@ -15,6 +15,7 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/bundleaccess"
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/eventbus"
+	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
 	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
 	"github.com/TonkaGo/TonkaGoCore/internal/render"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
@@ -29,6 +30,7 @@ import (
 type Host struct {
 	// bus is the event bus (bundle.EventHost); nil disables EmitEvent.
 	bus       *eventbus.Bus
+	registry  *hooks.Registry
 	key       string
 	objects   *service.ObjectService
 	classes   *service.ClassService
