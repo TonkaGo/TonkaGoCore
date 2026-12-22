@@ -514,9 +514,10 @@ type StudioLanguage struct {
 }
 
 type StudioTranslation struct {
-	Key      string
-	Language string
-	Text     string
+	Key       string
+	Language  string
+	Text      string
+	Delivered *string
 }
 
 type Tag struct {
@@ -552,10 +553,19 @@ type ThumbnailConfig struct {
 }
 
 type Translation struct {
-	Key      string
-	Language string
-	Text     string
-	Domain   string
+	Key       string
+	Language  string
+	Text      string
+	Domain    string
+	Delivered *string
+}
+
+type TranslationCheck struct {
+	DocumentID int64
+	SourceID   int64
+	SourceHash string
+	CheckedBy  *int64
+	CheckedAt  pgtype.Timestamptz
 }
 
 type User struct {

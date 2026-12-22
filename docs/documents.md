@@ -57,6 +57,9 @@ ones are deleted after 30 days. You change this under **System settings → Vers
 or with an [environment variable](deployment.md#configuration), separately for
 documents, assets and objects.
 
+**Compare with** in the version history shows two versions side by side with
+the changed texts. Removed words are red, added words are green.
+
 ### Schedule
 
 Under **Schedule** you can plan an action for an element at a point in time (UTC):
@@ -68,8 +71,8 @@ every 30 seconds.
 **More > Time-limited link** creates an address that shows a page or an email
 without an account, for example for an agency or a customer.
 
-- **Valid until** is the last day of the link, at most 90 days ahead. A label and a
-  password of at least 8 characters are optional.
+- **Valid until** is the day and time when the link ends, at most 90 days ahead. A
+  label and a password of at least 8 characters are optional.
 - The address is shown once, right after creating it. TonkaGo stores only a hash.
 - Visitors see the saved draft at the moment they open the link. Changes that are
   not saved yet stay hidden. Links inside the page lead to the public website.
@@ -232,6 +235,31 @@ The closest linked ancestor determines the destination. With the example
 above, creating the English version of `/DE/stories/first` places it at
 `/EN/stories/first`. Existing misplaced copies are never moved automatically.
 Review them before linking or removing them.
+
+### Translation status
+
+**Localization → Translation status** lists the pages and snippets whose
+translation is open. The source is the page in the default language, or the
+oldest page of the group when there is none.
+
+| Status | Meaning |
+|---|---|
+| Missing | no linked page in this language |
+| Not checked | linked, but nobody has confirmed the translation yet |
+| Outdated | the source was published with other content after the confirmation |
+| Up to date | confirmed, and the source has not changed since |
+
+**Mark as up to date** confirms a translation. This needs the right to save
+the translation. A saved draft of the source does not count as long as the
+page is online, and publishing the same content again changes nothing. Only the
+content counts, not settings such as the SEO title. A website needs only the
+active languages that at least one of its pages uses. Pages in another
+language without a link are not listed, because their source is not known. The
+root page `/` is only listed when it is linked.
+
+API: `GET /translation-status` (`status`, `language`, `document_id`) and
+`POST /documents/{id}/translation-check` with the `source_hash` of the list. A
+newer source state gives 409.
 
 ### Public language switcher
 

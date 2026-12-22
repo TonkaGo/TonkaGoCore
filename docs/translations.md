@@ -163,14 +163,19 @@ server process does not install catalogs at startup. There are three sources:
 
 You can install and update them in two ways:
 
-- **Command line:** `tonkago translations install` adds missing keys;
+- **Command line:** `tonkago translations install` adds missing keys and updates
+  texts that nobody edited in this installation;
   `tonkago translations install --overwrite` replaces existing catalog texts
   with the shipped values.
 - **Studio:** under **Translations**, domain `studio`, the button **Update
   catalogs** replaces existing catalog texts with the shipped values (with a
   confirmation dialog, right `settings.manage`). Your own keys stay untouched.
   Over the API, `POST /admin/api/v1/translations/catalogs` without
-  `?overwrite=true` only adds missing keys.
+  `?overwrite=true` keeps edited texts.
+
+TonkaGo remembers the delivered text of each entry from beta.20 on. Texts that
+differed from the catalog at the first installation with this version count as
+edited. **Update catalogs** resets them.
 
 Catalog keys can be translated but not deleted. For empty cells the studio shows
 the shipped catalog text as a fallback. Catalog rows for page languages that are
@@ -178,4 +183,4 @@ not configured are skipped.
 
 ## Bundle translations
 
-Run `tonkago translations install` after installing or updating bundles. This adds missing entries and keeps saved edits. In Studio, open **Translations**, select `studio`, then choose **Bundle · <name>**. Edit a cell, save and reload the affected view. The explicit `--overwrite` option resets existing catalog entries across bundles and Core.
+Run `tonkago translations install` after installing or updating bundles. This adds missing entries, updates unedited texts and keeps saved edits. In Studio, open **Translations**, select `studio`, then choose **Bundle · <name>**. Edit a cell, save and reload the affected view. The explicit `--overwrite` option resets existing catalog entries across bundles and Core.

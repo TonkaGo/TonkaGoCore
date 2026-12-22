@@ -156,3 +156,22 @@ type DocumentScan struct {
 	ExcludeTypes                      []string
 	Published                         *bool
 }
+
+// TranslationDocument is a page or snippet in the translation overview.
+type TranslationDocument struct {
+	ID        int64
+	SiteID    int64
+	GroupID   *int64
+	Path      string
+	Type      string
+	Language  string
+	Published bool
+	// Hash is the content that a translation is compared with.
+	Hash      string
+	ChangedAt time.Time
+	// The last confirmation, zero without one.
+	CheckedSourceID int64
+	CheckedHash     string
+	CheckedAt       *time.Time
+	CheckedBy       string
+}

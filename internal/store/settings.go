@@ -100,11 +100,7 @@ func (r *Settings) UpsertTranslation(ctx context.Context, translation Translatio
 			Language: translation.Language, Text: translation.Text,
 		})
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-		return fmt.Errorf("%w: translation language does not exist", core.ErrInvalid)
-	}
-	return mapError(err)
+	return translationError(err)
 }
 
 // DeleteTranslation removes every text of a key; ErrNotFound when the key
@@ -133,6 +129,7 @@ func (r *Settings) EnsureStudioLanguage(ctx context.Context, code string) error 
 	return mapError(r.queries.EnsureStudioLanguage(ctx, code))
 }
 
+// InsertMissingTranslation records a source text that the site requested.
 func (r *Settings) InsertMissingTranslation(ctx context.Context, translation Translation) error {
 	if translation.Domain == "studio" {
 		if err := r.queries.EnsureStudioLanguage(ctx, translation.Language); err != nil {
@@ -142,12 +139,25 @@ func (r *Settings) InsertMissingTranslation(ctx context.Context, translation Tra
 			Key: translation.Key, Language: translation.Language, Text: translation.Text,
 		}))
 	}
-	err := r.queries.InsertMissingTranslation(ctx, sqlc.InsertMissingTranslationParams{
-		Domain:   translation.Domain,
-		Key:      translation.Key,
-		Language: translation.Language,
-		Text:     translation.Text,
-	})
+	return translationError(r.queries.InsertMissingTranslation(ctx, sqlc.InsertMissingTranslationParams{
+		Domain: translation.Domain, Key: translation.Key, Language: translation.Language, Text: translation.Text,
+	}))
+}
+
+// InstallTranslation adds or updates a catalog text and keeps edited ones
+// unless overwrite is set.
+func (r *Settings) InstallTranslation(ctx context.Context, translation Translation, overwrite bool) error {
+	if translation.Domain == "studio" {
+		return mapError(r.queries.InstallStudioTranslation(ctx, sqlc.InstallStudioTranslationParams{
+			Key: translation.Key, Language: translation.Language, Text: translation.Text, Overwrite: overwrite,
+		}))
+	}
+	return translationError(r.queries.InstallTranslation(ctx, sqlc.InstallTranslationParams{
+		Domain: translation.Domain, Key: translation.Key, Language: translation.Language, Text: translation.Text, Overwrite: overwrite,
+	}))
+}
+
+func translationError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
 		return fmt.Errorf("%w: translation language does not exist", core.ErrInvalid)

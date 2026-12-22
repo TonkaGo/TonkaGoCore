@@ -96,6 +96,60 @@ func (q *Queries) InsertMissingTranslation(ctx context.Context, arg InsertMissin
 	return err
 }
 
+const installStudioTranslation = `-- name: InstallStudioTranslation :exec
+INSERT INTO studio_translations AS current (key, language, text, delivered)
+VALUES ($1, $2, $3, $3)
+ON CONFLICT (key, language) DO UPDATE SET delivered = EXCLUDED.delivered,
+    text = CASE WHEN $4::boolean OR current.text = current.delivered THEN EXCLUDED.text ELSE current.text END
+WHERE current.delivered IS DISTINCT FROM EXCLUDED.delivered OR ($4::boolean AND current.text <> EXCLUDED.text)
+`
+
+type InstallStudioTranslationParams struct {
+	Key       string
+	Language  string
+	Text      string
+	Overwrite bool
+}
+
+func (q *Queries) InstallStudioTranslation(ctx context.Context, arg InstallStudioTranslationParams) error {
+	_, err := q.db.Exec(ctx, installStudioTranslation,
+		arg.Key,
+		arg.Language,
+		arg.Text,
+		arg.Overwrite,
+	)
+	return err
+}
+
+const installTranslation = `-- name: InstallTranslation :exec
+INSERT INTO translations AS current (domain, key, language, text, delivered)
+VALUES ($1, $2, $3, $4, $4)
+ON CONFLICT (domain, key, language) DO UPDATE SET delivered = EXCLUDED.delivered,
+    text = CASE WHEN $5::boolean OR current.text = current.delivered THEN EXCLUDED.text ELSE current.text END
+WHERE current.delivered IS DISTINCT FROM EXCLUDED.delivered OR ($5::boolean AND current.text <> EXCLUDED.text)
+`
+
+type InstallTranslationParams struct {
+	Domain    string
+	Key       string
+	Language  string
+	Text      string
+	Overwrite bool
+}
+
+// Adds a catalog text. An existing text is replaced when nobody edited it
+// since the last installation, or always with overwrite.
+func (q *Queries) InstallTranslation(ctx context.Context, arg InstallTranslationParams) error {
+	_, err := q.db.Exec(ctx, installTranslation,
+		arg.Domain,
+		arg.Key,
+		arg.Language,
+		arg.Text,
+		arg.Overwrite,
+	)
+	return err
+}
+
 const listSettings = `-- name: ListSettings :many
 SELECT key, value, updated_at FROM settings ORDER BY key
 `

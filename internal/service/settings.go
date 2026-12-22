@@ -23,6 +23,7 @@ type SettingsStore interface {
 	UpsertTranslation(ctx context.Context, translation core.Translation) error
 	DeleteTranslation(ctx context.Context, domain, key string) error
 	InsertMissingTranslation(ctx context.Context, translation core.Translation) error
+	InstallTranslation(ctx context.Context, translation core.Translation, overwrite bool) error
 	EnsureStudioLanguage(ctx context.Context, code string) error
 }
 
@@ -377,13 +378,12 @@ func ShippedCatalogRows(stateRows []core.Translation, bricks []core.BrickType) (
 }
 
 // InstallCatalog installs shipped catalog rows (core, bundles, bricks):
-// missing keys are added; with overwrite existing catalog texts are
-// replaced. Rows with an invalid domain, key or empty text abort the
+// missing keys are added and texts that nobody edited follow the catalog;
+// with overwrite edited catalog texts are replaced too. Rows with an invalid domain, key or empty text abort the
 // installation. Studio-domain rows are stored with CMS languages
 // independently of the site languages.
 func (s *SettingsService) InstallCatalog(ctx context.Context, rows []core.Translation, overwrite bool) (int, error) {
 	installed := 0
-	admin := core.UserAccess{IsAdmin: true}
 	ensuredLanguages := map[string]bool{}
 	ensureLanguage := func(language string) error {
 		if ensuredLanguages[language] {
@@ -409,14 +409,7 @@ func (s *SettingsService) InstallCatalog(ctx context.Context, rows []core.Transl
 				return installed, fmt.Errorf("ensure studio language %q: %w", row.Language, err)
 			}
 		}
-		if overwrite {
-			if err := s.UpsertTranslation(ctx, admin, row); err != nil {
-				if row.Domain != "studio" && errors.Is(err, core.ErrInvalid) {
-					continue
-				}
-				return installed, fmt.Errorf("overwrite catalog %s/%s: %w", row.Domain, row.Key, err)
-			}
-		} else if err := s.store.InsertMissingTranslation(ctx, row); err != nil {
+		if err := s.store.InstallTranslation(ctx, row, overwrite); err != nil {
 			if row.Domain != "studio" && errors.Is(err, core.ErrInvalid) {
 				continue
 			}

@@ -44,3 +44,19 @@ DELETE FROM studio_translations WHERE key = $1;
 -- name: InsertMissingStudioTranslation :exec
 INSERT INTO studio_translations (key, language, text) VALUES ($1, $2, $3)
 ON CONFLICT (key, language) DO NOTHING;
+
+-- name: InstallTranslation :exec
+-- Adds a catalog text. An existing text is replaced when nobody edited it
+-- since the last installation, or always with overwrite.
+INSERT INTO translations AS current (domain, key, language, text, delivered)
+VALUES (sqlc.arg(domain), sqlc.arg(key), sqlc.arg(language), sqlc.arg(text), sqlc.arg(text))
+ON CONFLICT (domain, key, language) DO UPDATE SET delivered = EXCLUDED.delivered,
+    text = CASE WHEN sqlc.arg(overwrite)::boolean OR current.text = current.delivered THEN EXCLUDED.text ELSE current.text END
+WHERE current.delivered IS DISTINCT FROM EXCLUDED.delivered OR (sqlc.arg(overwrite)::boolean AND current.text <> EXCLUDED.text);
+
+-- name: InstallStudioTranslation :exec
+INSERT INTO studio_translations AS current (key, language, text, delivered)
+VALUES (sqlc.arg(key), sqlc.arg(language), sqlc.arg(text), sqlc.arg(text))
+ON CONFLICT (key, language) DO UPDATE SET delivered = EXCLUDED.delivered,
+    text = CASE WHEN sqlc.arg(overwrite)::boolean OR current.text = current.delivered THEN EXCLUDED.text ELSE current.text END
+WHERE current.delivered IS DISTINCT FROM EXCLUDED.delivered OR (sqlc.arg(overwrite)::boolean AND current.text <> EXCLUDED.text);

@@ -1,5 +1,13 @@
 # Changes
 
+## v0.2.0-beta.20
+
+- Translation status: **Localization → Translation status** shows missing, unchecked and outdated translations of pages and snippets. Migration `0089`. See [documents](docs/documents.md#translation-status).
+- `translations install` updates catalog texts that nobody edited. Until now a corrected text never reached existing installations. Migration `0090`.
+- `GET /objects/{id}` returns the newest saved state as `working_data`. The Studio opened a published object with its published values and dropped a newer draft with the next save.
+- Time-limited links end at a chosen time of day.
+- The version history compares any two versions of a page or an object and marks the changed words.
+
 ## v0.2.0-beta.19
 
 - `bundle.ObjectQuery` has `Inherited`: `EachObject` then adds the published values that a variant takes from its parents. A variant is left out when the user may not view its parents.

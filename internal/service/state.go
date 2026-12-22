@@ -58,10 +58,13 @@ type AppState struct {
 	// ShareLinks opens previews and files without an account; nil in tests
 	// without a database.
 	ShareLinks *ShareLinkService
-	Settings   *SettingsService
-	Assets     *AssetService
-	Documents  *DocumentService
-	Thumbnails *ThumbnailConfigService
+	// TranslationStatus lists open translations; nil in tests without a
+	// database.
+	TranslationStatus *TranslationStatusService
+	Settings          *SettingsService
+	Assets            *AssetService
+	Documents         *DocumentService
+	Thumbnails        *ThumbnailConfigService
 	// ThumbnailJobs tracks asynchronous renders so callers can drain them
 	// after the last request and before releasing the database or storage.
 	ThumbnailJobs   sync.WaitGroup
@@ -175,6 +178,7 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	}
 	if pool != nil {
 		state.Avatars = NewAvatarService(store.NewUsers(sqlc.New(pool)))
+		state.TranslationStatus = &TranslationStatusService{Store: store.NewTranslationStatus(sqlc.New(pool)), Languages: languages}
 		state.ShareLinks = &ShareLinkService{
 			Store: store.NewShareLinks(sqlc.New(pool)), Limiter: NewLoginRateLimiter(sqlc.New(pool)),
 			Documents: documents, Assets: assets, Users: auth, Secret: config.SessionSecret,

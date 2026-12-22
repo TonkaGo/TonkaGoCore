@@ -89,3 +89,52 @@ func TestInstallCatalogKeepsEditsAndOverwrites(t *testing.T) {
 		t.Fatal("empty text must fail")
 	}
 }
+
+func TestInstallCatalogUpdatesUneditedTexts(t *testing.T) {
+	db := dbtest.New(t)
+	settings := service.NewSettingsService(store.NewSettings(db.Queries()))
+	install := func(domain, text string) {
+		t.Helper()
+		if _, err := settings.InstallCatalog(db.Ctx, []core.Translation{{Domain: domain, Key: "share.valid", Language: "de", Text: text}}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	text := func() string {
+		t.Helper()
+		rows, err := settings.TranslationsByLanguage(db.Ctx, "de")
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("rows = %+v, %v", rows, err)
+		}
+		return rows[0].Text
+	}
+	for _, domain := range []string{"studio", "shop"} {
+		install(domain, "Gültig")
+		install(domain, "Gültig bis")
+		if got := text(); got != "Gültig bis" {
+			t.Errorf("%s: unedited text = %q", domain, got)
+		}
+		edited := core.Translation{Domain: domain, Key: "share.valid", Language: "de", Text: "Endet am"}
+		if err := settings.UpsertTranslation(db.Ctx, adminAccess(), edited); err != nil {
+			t.Fatal(err)
+		}
+		install(domain, "Gültig bis")
+		install(domain, "Läuft ab")
+		install(domain, "Läuft bald ab")
+		if got := text(); got != "Endet am" {
+			t.Errorf("%s: edited text = %q", domain, got)
+		}
+		// Rows from before the column: unknown, so they are kept.
+		table := map[string]string{"studio": "studio_translations", "shop": "translations"}[domain]
+		if _, err := db.Pool.Exec(db.Ctx, "UPDATE "+table+" SET delivered = NULL, text = 'Alt'"); err != nil {
+			t.Fatal(err)
+		}
+		install(domain, "Neu")
+		install(domain, "Neuer")
+		if got := text(); got != "Alt" {
+			t.Errorf("%s: old text = %q", domain, got)
+		}
+		if err := settings.DeleteTranslation(db.Ctx, adminAccess(), "share.valid", domain); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

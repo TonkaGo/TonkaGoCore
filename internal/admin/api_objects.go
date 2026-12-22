@@ -281,6 +281,16 @@ func apiGetObject(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
+		// object.data is the published state. An editor continues with the
+		// newest saved version, otherwise it would drop the draft.
+		if inherited == nil && object.Type == core.ObjectTypeObject && len(history) > 0 {
+			working, err := state.Objects.VersionData(r.Context(), access, id, history[0].Number)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			detail["working_data"] = working
+		}
 		versions := make([]map[string]any, 0, len(history))
 		for _, version := range history {
 			versions = append(versions, map[string]any{
