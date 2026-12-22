@@ -89,3 +89,4 @@ password-only account and an account with a registered passkey. Test the
 upgrade on a separate database and compare record counts and sequences.
 Keep one-time editorial imports separate from recurring deployments.
 Include device-bound and synced passkeys in browser upgrade tests.
+When changing a project template, test a document rename in the editor and public view. Keep URL redirects in site configuration.

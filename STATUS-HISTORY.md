@@ -5,6 +5,10 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Language page renames
+
+The private website now assigns its landing template to linked language documents. Local renames preserved all 42 stored fields. A PostgreSQL integration test verifies rendered content, links and editor markers across changes of case and a new slug. Studio manages the root redirect.
+
 ### 2026-12-22 — Synced passkeys
 
 Chromium reproduced a 401 on synced credentials. Migration 0085 and the
