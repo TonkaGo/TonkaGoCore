@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — Import with preview (step 4 of the PIM and DAM plan)
+
+Core beta.15, the new bundle TonkaGoPIM beta.1, Demo beta.12 and Skeleton
+beta.13. No migration. The browser keeps the rows of the file and sends them
+in batches of 100, the server stores nothing between the requests. The full
+Core suite with PostgreSQL, the bundle tests and browser checks with CSV,
+JSON and Excel on a disposable demo copy passed; checking 5000 rows took
+about 6 seconds there. Stored column assignments wait for the tables of step 6.
+
 ### 2026-12-22 — Asset licences and duplicates (step 3 of the PIM and DAM plan)
 
 Core beta.14, Studio 6455e60, Demo beta.11 and Skeleton beta.12. Migration
