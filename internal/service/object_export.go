@@ -36,6 +36,11 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 	if len(columns) == 0 {
 		return "", core.NewCodedError(400, "bad_request", "columns are required")
 	}
+	conditions, err := s.checkGridConditions(ctx, filter.ClassKey, filter.Conditions)
+	if err != nil {
+		return "", err
+	}
+	filter.Conditions = conditions
 	if filter.ParentID > 0 {
 		parent, err := s.objects.Get(ctx, filter.ParentID)
 		if err != nil {

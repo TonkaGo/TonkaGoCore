@@ -96,19 +96,38 @@ func (q *Queries) CountAssetChildren(ctx context.Context, parentID *int64) (int6
 
 const countAssetGrid = `-- name: CountAssetGrid :one
 SELECT count(*) FROM assets
-WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
-  AND ($2 = '' OR type = $2)
+WHERE ($1::text = '' OR filename ILIKE $1 OR path ILIKE $1)
+  AND ($2::text = '' OR type = $2)
   AND ($3::bigint IS NULL OR parent_id = $3)
+  AND ($4::bigint = 0 OR EXISTS (
+    SELECT FROM element_tags et WHERE et.element_kind = 'asset' AND et.element_id = assets.id AND et.tag_id = $4))
+  AND ($5::text = '' OR updated_at >= $5::text::date)
+  AND ($6::text = '' OR updated_at < $6::text::date + 1)
+  AND ($7::text = '' OR (type <> 'folder' AND NOT EXISTS (
+    SELECT FROM jsonb_path_query(metadata -> $7::text, '$.**') AS texts(entry)
+    WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')))
 `
 
 type CountAssetGridParams struct {
-	Column1  interface{}
-	Column2  interface{}
-	FolderID *int64
+	Term        string
+	AssetType   string
+	FolderID    *int64
+	TagID       int64
+	UpdatedFrom string
+	UpdatedTo   string
+	Missing     string
 }
 
 func (q *Queries) CountAssetGrid(ctx context.Context, arg CountAssetGridParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countAssetGrid, arg.Column1, arg.Column2, arg.FolderID)
+	row := q.db.QueryRow(ctx, countAssetGrid,
+		arg.Term,
+		arg.AssetType,
+		arg.FolderID,
+		arg.TagID,
+		arg.UpdatedFrom,
+		arg.UpdatedTo,
+		arg.Missing,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -712,45 +731,60 @@ func (q *Queries) RestoreAsset(ctx context.Context, arg RestoreAssetParams) (Ass
 
 const searchAssetGrid = `-- name: SearchAssetGrid :many
 SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
-WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
-  AND ($2 = '' OR type = $2)
-  AND ($8::bigint IS NULL OR parent_id = $8)
+WHERE ($1::text = '' OR filename ILIKE $1 OR path ILIKE $1)
+  AND ($2::text = '' OR type = $2)
+  AND ($3::bigint IS NULL OR parent_id = $3)
+  AND ($4::bigint = 0 OR EXISTS (
+    SELECT FROM element_tags et WHERE et.element_kind = 'asset' AND et.element_id = assets.id AND et.tag_id = $4))
+  AND ($5::text = '' OR updated_at >= $5::text::date)
+  AND ($6::text = '' OR updated_at < $6::text::date + 1)
+  AND ($7::text = '' OR (type <> 'folder' AND NOT EXISTS (
+    SELECT FROM jsonb_path_query(metadata -> $7::text, '$.**') AS texts(entry)
+    WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')))
 ORDER BY
-  CASE WHEN $3 = 'linked' THEN (type='folder') END ASC,
-  CASE WHEN $3 = 'linked' AND $4 = 'desc' THEN id IN (SELECT unnest($7::bigint[])) END DESC,
-  CASE WHEN $3 = 'linked' THEN id IN (SELECT unnest($7::bigint[])) END ASC,
-  CASE WHEN $3 = 'filename' AND $4 = 'desc' THEN filename END DESC NULLS LAST,
-  CASE WHEN $3 = 'filename' THEN filename END ASC NULLS LAST,
-  CASE WHEN $3 = 'size' AND $4 = 'desc' THEN size_bytes END DESC NULLS LAST,
-  CASE WHEN $3 = 'size' THEN size_bytes END ASC NULLS LAST,
-  CASE WHEN $3 = 'updated' AND $4 = 'desc' THEN updated_at END DESC NULLS LAST,
-  CASE WHEN $3 = 'updated' THEN updated_at END ASC NULLS LAST,
-  CASE WHEN $8::bigint IS NOT NULL THEN type = 'folder' END DESC,
+  CASE WHEN $8::text = 'linked' THEN (type='folder') END ASC,
+  CASE WHEN $8::text = 'linked' AND $9::text = 'desc' THEN id IN (SELECT unnest($10::bigint[])) END DESC,
+  CASE WHEN $8::text = 'linked' THEN id IN (SELECT unnest($10::bigint[])) END ASC,
+  CASE WHEN $8::text = 'filename' AND $9::text = 'desc' THEN filename END DESC NULLS LAST,
+  CASE WHEN $8::text = 'filename' THEN filename END ASC NULLS LAST,
+  CASE WHEN $8::text = 'size' AND $9::text = 'desc' THEN size_bytes END DESC NULLS LAST,
+  CASE WHEN $8::text = 'size' THEN size_bytes END ASC NULLS LAST,
+  CASE WHEN $8::text = 'updated' AND $9::text = 'desc' THEN updated_at END DESC NULLS LAST,
+  CASE WHEN $8::text = 'updated' THEN updated_at END ASC NULLS LAST,
+  CASE WHEN $3::bigint IS NOT NULL THEN type = 'folder' END DESC,
   path ASC
-LIMIT $5 OFFSET $6
+LIMIT $12::int OFFSET $11::int
 `
 
 type SearchAssetGridParams struct {
-	Column1  interface{}
-	Column2  interface{}
-	Column3  interface{}
-	Column4  interface{}
-	Limit    int32
-	Offset   int32
-	Column7  []int64
-	FolderID *int64
+	Term          string
+	AssetType     string
+	FolderID      *int64
+	TagID         int64
+	UpdatedFrom   string
+	UpdatedTo     string
+	Missing       string
+	SortColumn    string
+	SortDirection string
+	LinkedIds     []int64
+	PageOffset    int32
+	PageSize      int32
 }
 
 func (q *Queries) SearchAssetGrid(ctx context.Context, arg SearchAssetGridParams) ([]Asset, error) {
 	rows, err := q.db.Query(ctx, searchAssetGrid,
-		arg.Column1,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Limit,
-		arg.Offset,
-		arg.Column7,
+		arg.Term,
+		arg.AssetType,
 		arg.FolderID,
+		arg.TagID,
+		arg.UpdatedFrom,
+		arg.UpdatedTo,
+		arg.Missing,
+		arg.SortColumn,
+		arg.SortDirection,
+		arg.LinkedIds,
+		arg.PageOffset,
+		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err

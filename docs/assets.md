@@ -301,6 +301,24 @@ before resetting its layout. Reset affects only that layout. Object folders
 inherit the class layout until you save an override for that folder and
 class. Column widths are local to the current browser and user.
 
+## Filter and edit several assets
+
+**Filter** in the asset list narrows the rows by type, tag, modification
+date and missing information. **Missing information > Alternative text**
+finds files without an alternative text in any language. Name the criteria
+to save them in your profile. See [data objects](data-objects.md#filter-and-edit-several-objects)
+for saved filters.
+
+In the list view, select rows and choose **Edit** to set the title,
+alternative text, SEO description or copyright, or to add or remove a tag.
+Other languages and all other metadata stay unchanged. Locked assets and
+assets without the save right are reported and skipped.
+
+The grid API accepts `tag`, `missing` (`title`, `alt` or `copyright`),
+`updated_from` and `updated_to` (`YYYY-MM-DD`, inclusive, in the time zone
+of the database). `POST /assets/bulk` changes up to 100 assets with
+`action` `set`, `add_tag` or `remove_tag`.
+
 ## Folder contents
 
 The asset grid lists direct children of the selected folder. Open a

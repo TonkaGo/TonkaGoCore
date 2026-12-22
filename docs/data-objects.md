@@ -201,6 +201,38 @@ touches is your own responsibility.
 [Forms](forms.md#create-an-object) are easier: there you only define which form
 field belongs to which object field.
 
+## Filter and edit several objects
+
+**Filter** in the object list narrows the rows by class, publication state,
+tag and up to ten field conditions. All criteria must match. Conditions on
+a localized field apply to the chosen language. Inherited values count like
+own values. Password fields cannot be filtered. The CSV export uses the
+same filter.
+
+Enter a name and choose **Save filter** to keep the criteria in your
+profile, with up to 50 filters per list. Saving under an existing name
+replaces that filter. A saved filter holds only criteria, so it never shows
+more than your permissions allow.
+
+Select rows and choose **Edit** to change them together: set a field, add
+or remove a tag, publish or unpublish. Setting a field needs a class in the
+list and covers text, number, checkbox, select and date fields. For a
+localized field only the chosen language changes. Each object is checked
+like a single edit, including permissions, write protection, locked fields,
+class rules and hooks, and gets its own version. If some objects fail, the
+others keep their change and the message names the failed ones.
+
+The API offers the same functions:
+
+| Request | Purpose |
+| --- | --- |
+| `GET /objects/grid?class=product&tag=4&conditions=[…]` | Filtered page. A condition is `{"field":"price","op":"min","value":"10"}`, with `language` for localized fields. |
+| `POST /objects/bulk` | One change for up to 100 `ids`, with `action` `set`, `publish`, `unpublish`, `add_tag` or `remove_tag`. Answers `done` and `failures`. |
+| `GET`, `POST /auth/me/grid-filters`, `DELETE /auth/me/grid-filters/{id}` | Your saved filters. |
+
+Operators are `contains`, `equals`, `not_equals`, `min`, `max`, `empty` and
+`not_empty`, depending on the field type. URL-encode `conditions`.
+
 ## CSV import and export
 
 Both are in the toolbar of the object table. The export contains the filtered

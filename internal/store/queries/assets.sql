@@ -62,28 +62,42 @@ ORDER BY path LIMIT 20;
 
 -- name: SearchAssetGrid :many
 SELECT * FROM assets
-WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
-  AND ($2 = '' OR type = $2)
+WHERE (sqlc.arg(term)::text = '' OR filename ILIKE sqlc.arg(term) OR path ILIKE sqlc.arg(term))
+  AND (sqlc.arg(asset_type)::text = '' OR type = sqlc.arg(asset_type))
   AND (sqlc.narg(folder_id)::bigint IS NULL OR parent_id = sqlc.narg(folder_id))
+  AND (sqlc.arg(tag_id)::bigint = 0 OR EXISTS (
+    SELECT FROM element_tags et WHERE et.element_kind = 'asset' AND et.element_id = assets.id AND et.tag_id = sqlc.arg(tag_id)))
+  AND (sqlc.arg(updated_from)::text = '' OR updated_at >= sqlc.arg(updated_from)::text::date)
+  AND (sqlc.arg(updated_to)::text = '' OR updated_at < sqlc.arg(updated_to)::text::date + 1)
+  AND (sqlc.arg(missing)::text = '' OR (type <> 'folder' AND NOT EXISTS (
+    SELECT FROM jsonb_path_query(metadata -> sqlc.arg(missing)::text, '$.**') AS texts(entry)
+    WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')))
 ORDER BY
-  CASE WHEN $3 = 'linked' THEN (type='folder') END ASC,
-  CASE WHEN $3 = 'linked' AND $4 = 'desc' THEN id IN (SELECT unnest($7::bigint[])) END DESC,
-  CASE WHEN $3 = 'linked' THEN id IN (SELECT unnest($7::bigint[])) END ASC,
-  CASE WHEN $3 = 'filename' AND $4 = 'desc' THEN filename END DESC NULLS LAST,
-  CASE WHEN $3 = 'filename' THEN filename END ASC NULLS LAST,
-  CASE WHEN $3 = 'size' AND $4 = 'desc' THEN size_bytes END DESC NULLS LAST,
-  CASE WHEN $3 = 'size' THEN size_bytes END ASC NULLS LAST,
-  CASE WHEN $3 = 'updated' AND $4 = 'desc' THEN updated_at END DESC NULLS LAST,
-  CASE WHEN $3 = 'updated' THEN updated_at END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_column)::text = 'linked' THEN (type='folder') END ASC,
+  CASE WHEN sqlc.arg(sort_column)::text = 'linked' AND sqlc.arg(sort_direction)::text = 'desc' THEN id IN (SELECT unnest(sqlc.arg(linked_ids)::bigint[])) END DESC,
+  CASE WHEN sqlc.arg(sort_column)::text = 'linked' THEN id IN (SELECT unnest(sqlc.arg(linked_ids)::bigint[])) END ASC,
+  CASE WHEN sqlc.arg(sort_column)::text = 'filename' AND sqlc.arg(sort_direction)::text = 'desc' THEN filename END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_column)::text = 'filename' THEN filename END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_column)::text = 'size' AND sqlc.arg(sort_direction)::text = 'desc' THEN size_bytes END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_column)::text = 'size' THEN size_bytes END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_column)::text = 'updated' AND sqlc.arg(sort_direction)::text = 'desc' THEN updated_at END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_column)::text = 'updated' THEN updated_at END ASC NULLS LAST,
   CASE WHEN sqlc.narg(folder_id)::bigint IS NOT NULL THEN type = 'folder' END DESC,
   path ASC
-LIMIT $5 OFFSET $6;
+LIMIT sqlc.arg(page_size)::int OFFSET sqlc.arg(page_offset)::int;
 
 -- name: CountAssetGrid :one
 SELECT count(*) FROM assets
-WHERE ($1 = '' OR filename ILIKE $1 OR path ILIKE $1)
-  AND ($2 = '' OR type = $2)
-  AND (sqlc.narg(folder_id)::bigint IS NULL OR parent_id = sqlc.narg(folder_id));
+WHERE (sqlc.arg(term)::text = '' OR filename ILIKE sqlc.arg(term) OR path ILIKE sqlc.arg(term))
+  AND (sqlc.arg(asset_type)::text = '' OR type = sqlc.arg(asset_type))
+  AND (sqlc.narg(folder_id)::bigint IS NULL OR parent_id = sqlc.narg(folder_id))
+  AND (sqlc.arg(tag_id)::bigint = 0 OR EXISTS (
+    SELECT FROM element_tags et WHERE et.element_kind = 'asset' AND et.element_id = assets.id AND et.tag_id = sqlc.arg(tag_id)))
+  AND (sqlc.arg(updated_from)::text = '' OR updated_at >= sqlc.arg(updated_from)::text::date)
+  AND (sqlc.arg(updated_to)::text = '' OR updated_at < sqlc.arg(updated_to)::text::date + 1)
+  AND (sqlc.arg(missing)::text = '' OR (type <> 'folder' AND NOT EXISTS (
+    SELECT FROM jsonb_path_query(metadata -> sqlc.arg(missing)::text, '$.**') AS texts(entry)
+    WHERE jsonb_typeof(texts.entry) = 'string' AND btrim(texts.entry #>> '{}') <> '')));
 
 -- name: RenameAsset :one
 UPDATE assets SET filename = $2, path = $3, updated_at = now()

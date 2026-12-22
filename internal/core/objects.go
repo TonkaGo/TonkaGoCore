@@ -160,6 +160,8 @@ type ObjectGridFilter struct {
 	// (0 = whole tree); ParentPath is resolved by the service.
 	ParentID   int64
 	ParentPath string
+	TagID      int64
+	Conditions []GridCondition
 }
 
 // ListCondition is one condition of an object listing: a class field

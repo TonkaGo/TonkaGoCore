@@ -778,6 +778,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	state.WebsiteSettings = service.NewWebsiteSettingsService(store.NewWebsiteSettings(queries))
 	state.WebsiteSettings.SetLanguageCheck(languages.IsActive)
 	state.GridPrefs = service.NewGridPrefsService(store.NewUserGridPrefs(queries))
+	state.GridFilters = service.NewGridFiltersService(store.NewUserGridFilters(queries))
 	state.Dashboard = service.NewDashboardService(store.NewDashboard(pool))
 	state.StaticRoutes = service.NewStaticRoutesService(store.NewStaticRoutes(pool))
 	state.BrickSubmits = brickSubmits

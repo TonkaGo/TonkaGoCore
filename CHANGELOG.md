@@ -1,5 +1,13 @@
 # Changes
 
+## v0.2.0-beta.12
+
+Run the migrations: `0086_grid_filters` adds one table.
+
+- The object and asset lists have a filter with field conditions, tags, publication state, modification date and missing information. Each user can save filters in the profile. See [data objects](docs/data-objects.md#filter-and-edit-several-objects) and [assets](docs/assets.md#filter-and-edit-several-assets).
+- **Edit** changes all selected rows together: one field, asset texts, tags or publication. Every element keeps its own permission checks, validation and version.
+- The CSV export follows the filter of the list.
+
 ## v0.2.0-beta.11
 
 - Administrators choose the default colour style of the Studio in the system settings. `TONKAGO_STUDIO_STYLE` sets it for an installation and takes precedence.

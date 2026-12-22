@@ -73,24 +73,24 @@ func TestAssetGridUsage(t *testing.T) {
 
 	admin := core.UserAccess{UserID: 1, IsAdmin: true}
 	for _, sortKey := range []string{"filename", "storage"} {
-		scoped, e := assets.GridInFolder(db.Ctx, admin, &folderID, "", "", sortKey, "asc", 1, 1)
+		scoped, e := assets.Grid(db.Ctx, admin, core.AssetGridFilter{FolderID: &folderID, Sort: sortKey, Direction: "asc", Page: 1, PerPage: 1})
 		if e != nil || scoped.Total != 2 || scoped.Pages != 2 || len(scoped.Items) != 1 || scoped.Items[0].ID == folderID {
 			t.Fatalf("folder grid %+v %v", scoped, e)
 		}
 	}
-	if _, e := assets.GridInFolder(db.Ctx, core.UserAccess{}, &folderID, "", "", "", "", 1, 1); e != core.ErrForbidden {
+	if _, e := assets.Grid(db.Ctx, core.UserAccess{}, core.AssetGridFilter{FolderID: &folderID, Page: 1, PerPage: 1}); e != core.ErrForbidden {
 		t.Fatalf("folder access %v", e)
 	}
 	for _, tc := range []struct {
 		page int
 		id   int64
 	}{{1, smallID}, {2, bigID}, {3, 0}} {
-		got, e := assets.Grid(db.Ctx, admin, "jpg", "image", "filename", "desc", tc.page, 1)
+		got, e := assets.Grid(db.Ctx, admin, core.AssetGridFilter{Query: "jpg", Type: "image", Sort: "filename", Direction: "desc", Page: tc.page, PerPage: 1})
 		if e != nil || got.Total != 2 || got.Pages != 2 || (tc.id == 0 && len(got.Items) != 0) || (tc.id != 0 && (len(got.Items) != 1 || got.Items[0].ID != tc.id)) {
 			t.Fatalf("page %d %+v %v", tc.page, got, e)
 		}
 	}
-	grid, err := assets.Grid(db.Ctx, admin, "", "", "storage", "desc", 1, 25)
+	grid, err := assets.Grid(db.Ctx, admin, core.AssetGridFilter{Sort: "storage", Direction: "desc", Page: 1, PerPage: 25})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestAssetGridUsage(t *testing.T) {
 	if got := *grid.Items[0].Usage; got != (core.AssetUsage{SizeBytes: 110, VersionCount: 3, StorageBytes: 515}) {
 		t.Fatalf("folder usage = %+v", got)
 	}
-	bySize, err := assets.Grid(db.Ctx, admin, "", "", "size", "asc", 1, 2)
+	bySize, err := assets.Grid(db.Ctx, admin, core.AssetGridFilter{Sort: "size", Direction: "asc", Page: 1, PerPage: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestAssetGridUsage(t *testing.T) {
 	deps.SetTreeServices(nil, assets)
 	exec(`INSERT INTO relations(source_type,source_id,field_name,target_type,target_id) VALUES('document',10,'hero','asset',$1)`, bigID)
 	for dir, id := range map[string]int64{"asc": smallID, "desc": bigID} {
-		got, e := assets.Grid(db.Ctx, admin, "", "", "linked", dir, 1, 1)
+		got, e := assets.Grid(db.Ctx, admin, core.AssetGridFilter{Sort: "linked", Direction: dir, Page: 1, PerPage: 1})
 		if e != nil || len(got.Items) != 1 || got.Items[0].ID != id || got.Items[0].Usage.Linked == nil || *got.Items[0].Usage.Linked != (id == bigID) {
 			t.Fatalf("linked %s: %+v %v", dir, got, e)
 		}

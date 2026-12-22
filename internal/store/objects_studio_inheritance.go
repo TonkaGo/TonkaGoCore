@@ -73,7 +73,8 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 	}
 	passwordKeys := passwordFieldNames(definitions)
 	order := "o.key ASC"
-	usePageIDs := filter.Query == ""
+	// Tags and field conditions narrow the resolved rows, not the metadata page.
+	usePageIDs := filter.Query == "" && filter.TagID == 0 && len(filter.Conditions) == 0
 	if orderPattern.MatchString(filter.Order) {
 		parts := splitOrder(filter.Order)
 		column, direction := parts[0], "ASC"
@@ -348,6 +349,16 @@ func (r *Objects) listWorkingForStudio(ctx context.Context, access core.UserAcce
 		// collations make range bounds unreliable).
 		args = append(args, likeEscape(filter.ParentPath)+"/%")
 		where += fmt.Sprintf(" AND o.path LIKE $%d ESCAPE '\\'", len(args))
+	}
+	if !usePageIDs {
+		bind := func(value any) string {
+			args = append(args, value)
+			return fmt.Sprintf("$%d", len(args))
+		}
+		if filter.TagID > 0 {
+			where += " AND " + gridTagSQL(core.ElementKindObject, "o.id", bind(filter.TagID))
+		}
+		where += andAll(gridConditionSQL("o.data", filter.Conditions, bind))
 	}
 	if usePageIDs {
 		args = append(args, pageIDs)

@@ -139,6 +139,8 @@ type AppState struct {
 	Dashboard *DashboardService
 	// GridPrefs keeps each user's table column layouts.
 	GridPrefs *GridPrefsService
+	// GridFilters keeps each user's saved grid filters.
+	GridFilters *GridFiltersService
 	// QuantityValues administers the editor-style unit definitions.
 	QuantityValues *QuantityValueService
 	// Mails sends email documents over SMTP and keeps the log; nil in

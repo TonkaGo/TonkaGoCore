@@ -95,11 +95,13 @@ func apiExportObjects(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		var request struct {
-			Class     string   `json:"class"`
-			Query     string   `json:"q"`
-			Published *bool    `json:"published"`
-			ParentID  int64    `json:"parent_id"`
-			Columns   []string `json:"columns"`
+			Class      string               `json:"class"`
+			Query      string               `json:"q"`
+			Published  *bool                `json:"published"`
+			ParentID   int64                `json:"parent_id"`
+			Columns    []string             `json:"columns"`
+			TagID      int64                `json:"tag"`
+			Conditions []core.GridCondition `json:"conditions"`
 		}
 		if err := decodeJSON(r, &request); err != nil {
 			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid JSON.", nil)
@@ -108,6 +110,7 @@ func apiExportObjects(state *service.AppState) http.HandlerFunc {
 		filter := core.ObjectGridFilter{
 			ClassKey: request.Class, Query: request.Query,
 			Published: request.Published, ParentID: request.ParentID,
+			TagID: request.TagID, Conditions: request.Conditions,
 		}
 		content, err := state.Objects.ExportObjectsCSV(r.Context(), access, filter, request.Columns)
 		if err != nil {

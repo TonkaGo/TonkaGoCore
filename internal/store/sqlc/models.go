@@ -564,6 +564,15 @@ type UserAvatar struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type UserGridFilter struct {
+	ID        int64
+	UserID    int64
+	Grid      string
+	Name      string
+	Filter    []byte
+	UpdatedAt pgtype.Timestamptz
+}
+
 type UserGridPref struct {
 	UserID    int64
 	GridKey   string

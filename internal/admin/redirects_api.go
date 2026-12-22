@@ -284,6 +284,8 @@ func registerRedirectRoutes(api chi.Router, state *service.AppState) {
 	registerSchemaIORoutes(api, state)
 	registerWebsiteSettingRoutes(api, state)
 	registerGridPrefRoutes(api, state)
+	registerGridFilterRoutes(api, state)
+	registerBulkRoutes(api, state)
 	registerDashboardRoutes(api, state)
 }
 

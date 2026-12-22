@@ -19,6 +19,11 @@ func (s *ObjectService) GridForStudio(ctx context.Context, access core.UserAcces
 	if err := requireRight(access, core.ElementObject, "/", core.RightList); err != nil {
 		return core.ObjectListPage{}, err
 	}
+	conditions, err := s.checkGridConditions(ctx, filter.ClassKey, filter.Conditions)
+	if err != nil {
+		return core.ObjectListPage{}, err
+	}
+	filter.Conditions = conditions
 	if filter.PerPage < 1 {
 		filter.PerPage = 25
 	}

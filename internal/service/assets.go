@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -44,8 +45,8 @@ type AssetTreeStore interface {
 	ListRoots(ctx context.Context) ([]core.Asset, error)
 	Search(ctx context.Context, term string) ([]core.Asset, error)
 	// Studio grid over all assets (recursively), paginated and sorted.
-	SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32, linkedIDs []int64, folderID *int64) ([]core.Asset, error)
-	CountGrid(ctx context.Context, term, typeFilter string, folderID *int64) (int64, error)
+	SearchGrid(ctx context.Context, filter core.AssetGridFilter, limit, offset int32) ([]core.Asset, error)
+	CountGrid(ctx context.Context, filter core.AssetGridFilter) (int64, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
@@ -444,14 +445,14 @@ type AssetGrid struct {
 	Pages   int
 }
 
-// Grid returns the studio asset grid: all assets (recursively), search
-// and type filter, sorted, paginated. Requires can_list at the root.
-func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, term, typeFilter, sortColumn, sortDirection string, page, perPage int) (AssetGrid, error) {
-	return s.GridInFolder(ctx, access, nil, term, typeFilter, sortColumn, sortDirection, page, perPage)
-}
-
-// GridInFolder scopes both the count and the page to direct children.
-func (s *AssetService) GridInFolder(ctx context.Context, access core.UserAccess, folderID *int64, term, typeFilter, sortColumn, sortDirection string, page, perPage int) (AssetGrid, error) {
+// Grid returns the studio asset grid: search, filters, order and one page.
+// Without a folder it covers all assets, otherwise the direct children.
+func (s *AssetService) Grid(ctx context.Context, access core.UserAccess, filter core.AssetGridFilter) (AssetGrid, error) {
+	if !slices.Contains([]string{"", "title", "alt", "copyright"}, filter.Missing) || filter.TagID < 0 ||
+		(filter.UpdatedFrom != "" && !validGridDate(filter.UpdatedFrom)) || (filter.UpdatedTo != "" && !validGridDate(filter.UpdatedTo)) {
+		return AssetGrid{}, fmt.Errorf("%w: Invalid filter", core.ErrInvalid)
+	}
+	folderID, page, perPage := filter.FolderID, filter.Page, filter.PerPage
 	scope := "/"
 	if folderID != nil {
 		folder, err := s.assets.Get(ctx, *folderID)
@@ -477,12 +478,12 @@ func (s *AssetService) GridInFolder(ctx context.Context, access core.UserAccess,
 	}
 	// Whitelist the sort inputs for the query's CASE ordering.
 	column := "path"
-	switch sortColumn {
+	switch filter.Sort {
 	case "filename", "size", "updated", "versions", "storage":
-		column = sortColumn
+		column = filter.Sort
 	}
 	direction := "asc"
-	if sortDirection == "desc" {
+	if filter.Direction == "desc" {
 		direction = "desc"
 	}
 	// Stream the matching rows in bounded batches, drop rows outside
@@ -519,7 +520,7 @@ func (s *AssetService) GridInFolder(ctx context.Context, access core.UserAccess,
 				u.Linked = new(targets[id])
 				usage[id] = u
 			}
-			if sortColumn == "linked" {
+			if filter.Sort == "linked" {
 				column = "linked"
 				linkedIDs = make([]int64, 0, len(targets))
 				for id := range targets {
@@ -533,16 +534,17 @@ func (s *AssetService) GridInFolder(ctx context.Context, access core.UserAccess,
 	if usageSort {
 		sqlColumn = "path"
 	}
+	filter.Sort, filter.Direction, filter.LinkedIDs = sqlColumn, direction, linkedIDs
 	// Admins can see every row. For database sorts, count once and only
 	// hydrate the requested page. Restricted listings still filter before paging.
 	if access.IsAdmin && !usageSort {
-		count, err := s.assets.CountGrid(ctx, term, typeFilter, folderID)
+		count, err := s.assets.CountGrid(ctx, filter)
 		if err != nil {
 			return AssetGrid{}, err
 		}
 		total = int(count)
 		if start >= 0 && int64(start) < count {
-			items, err = s.assets.SearchGrid(ctx, term, typeFilter, sqlColumn, direction, int32(perPage), int32(start), linkedIDs, folderID)
+			items, err = s.assets.SearchGrid(ctx, filter, int32(perPage), int32(start))
 			if err != nil {
 				return AssetGrid{}, err
 			}
@@ -550,7 +552,7 @@ func (s *AssetService) GridInFolder(ctx context.Context, access core.UserAccess,
 	} else {
 		var collected []core.Asset
 		for offset := int32(0); ; offset += batchSize {
-			matched, err := s.assets.SearchGrid(ctx, term, typeFilter, sqlColumn, direction, batchSize, offset, nil, folderID)
+			matched, err := s.assets.SearchGrid(ctx, filter, batchSize, offset)
 			if err != nil {
 				return AssetGrid{}, err
 			}

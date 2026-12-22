@@ -4,6 +4,8 @@ package admin
 // objects with search, order and pagination — unpublished included).
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -39,6 +41,20 @@ func apiObjectGrid(state *service.AppState) http.HandlerFunc {
 				return
 			}
 			filter.ParentID = parentID
+		}
+		if raw := query.Get("tag"); raw != "" {
+			tagID, err := parseIDString(raw)
+			if err != nil {
+				respondError(w, r, core.ErrInvalid)
+				return
+			}
+			filter.TagID = tagID
+		}
+		if raw := query.Get("conditions"); raw != "" {
+			if len(raw) > 8<<10 || json.Unmarshal([]byte(raw), &filter.Conditions) != nil {
+				respondError(w, r, fmt.Errorf("%w: Invalid filter", core.ErrInvalid))
+				return
+			}
 		}
 		if raw := query.Get("published"); raw != "" {
 			published, err := strconv.ParseBool(raw)

@@ -193,8 +193,20 @@ func apiAssetGrid(state *service.AppState) http.HandlerFunc {
 			}
 			folderID = &id
 		}
-		grid, err := state.Assets.GridInFolder(r.Context(), access, folderID,
-			query.Get("q"), query.Get("type"), query.Get("sort"), query.Get("dir"), page, perPage)
+		var tagID int64
+		if raw := query.Get("tag"); raw != "" {
+			id, err := parseIDString(raw)
+			if err != nil {
+				respondError(w, r, core.ErrInvalid)
+				return
+			}
+			tagID = id
+		}
+		grid, err := state.Assets.Grid(r.Context(), access, core.AssetGridFilter{
+			FolderID: folderID, Query: truncateRunes(query.Get("q"), 200), Type: query.Get("type"), TagID: tagID,
+			Missing: query.Get("missing"), UpdatedFrom: query.Get("updated_from"), UpdatedTo: query.Get("updated_to"),
+			Sort: query.Get("sort"), Direction: query.Get("dir"), Page: page, PerPage: perPage,
+		})
 		if err != nil {
 			respondError(w, r, err)
 			return

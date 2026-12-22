@@ -29,6 +29,9 @@ func studioPageIDs(ctx context.Context, tx pgx.Tx, access core.UserAccess, filte
 	if filter.Published != nil {
 		where = append(where, "o.published="+bind(*filter.Published))
 	}
+	if filter.TagID > 0 {
+		where = append(where, gridTagSQL(core.ElementKindObject, "o.id", bind(filter.TagID)))
+	}
 	rules := access.ObjectViewBoundaries()
 	var prefixes []string
 	for prefix := range rules {
@@ -56,7 +59,7 @@ func studioPageIDs(ctx context.Context, tx pgx.Tx, access core.UserAccess, filte
 	}
 	join := ""
 	working := "COALESCE(v.snapshot,o.data)"
-	if filter.Query != "" || strings.HasPrefix(order, "o.data->>") {
+	if filter.Query != "" || len(filter.Conditions) > 0 || strings.HasPrefix(order, "o.data->>") {
 		join = `LEFT JOIN LATERAL (
  SELECT snapshot FROM versions WHERE element_type='object' AND element_id=o.id
  ORDER BY version_number DESC LIMIT 1
@@ -70,6 +73,7 @@ func studioPageIDs(ctx context.Context, tx pgx.Tx, access core.UserAccess, filte
 		}
 		where = append(where, "(o.key ILIKE "+search+" OR o.path ILIKE "+search+" OR "+data+"::text ILIKE "+search+")")
 	}
+	where = append(where, gridConditionSQL(working, filter.Conditions, bind)...)
 	column, direction, _ := strings.Cut(order, " ")
 	column = strings.Replace(column, "o.data", working, 1)
 	if column == "grid_linked" {

@@ -74,7 +74,7 @@ func TestLargeReadBudget(t *testing.T) {
 	deps := service.NewDependenciesService(store.NewDependencies(q, docs, assetStore, store.NewObjects(db.Pool, q)))
 	deps.SetTreeServices(serviceDocs, grid)
 	for _, column := range []string{"filename", "linked"} {
-		result, e := grid.Grid(ctx, adminAccess(), "", "", column, "asc", 40, 25)
+		result, e := grid.Grid(ctx, adminAccess(), core.AssetGridFilter{Sort: column, Direction: "asc", Page: 40, PerPage: 25})
 		if e != nil || len(result.Items) != 25 || result.Total != 1000 {
 			t.Fatalf("asset grid %s: %d %d %v", column, len(result.Items), result.Total, e)
 		}

@@ -338,9 +338,6 @@ func (r *Assets) Search(ctx context.Context, term string) ([]core.Asset, error) 
 	return mapAssets(rows), nil
 }
 
-// SearchGrid runs the studio asset grid: all assets (recursively) with
-// an optional search term and type filter, ordered by the whitelisted
-// column and paginated.
 // HasPublicReference reports whether a published document references
 // the asset (relations mirror or published asset link).
 func (r *Assets) HasPublicReference(ctx context.Context, id int64) (bool, error) {
@@ -364,16 +361,14 @@ func (r *Assets) UsedByPublishedObject(ctx context.Context, id int64) (bool, err
 	return used, nil
 }
 
-func (r *Assets) SearchGrid(ctx context.Context, term, typeFilter, sortColumn, sortDirection string, limit, offset int32, linkedIDs []int64, folderID *int64) ([]core.Asset, error) {
+// SearchGrid runs the studio asset grid: the filtered assets, ordered by
+// the whitelisted column and paginated.
+func (r *Assets) SearchGrid(ctx context.Context, filter core.AssetGridFilter, limit, offset int32) ([]core.Asset, error) {
 	rows, err := r.queries.SearchAssetGrid(ctx, sqlc.SearchAssetGridParams{
-		FolderID: folderID,
-		Column7:  linkedIDs,
-		Column1:  termPattern(term),
-		Column2:  typeFilter,
-		Column3:  sortColumn,
-		Column4:  sortDirection,
-		Limit:    limit,
-		Offset:   offset,
+		FolderID: filter.FolderID, Term: termPattern(filter.Query), AssetType: filter.Type, TagID: filter.TagID,
+		UpdatedFrom: filter.UpdatedFrom, UpdatedTo: filter.UpdatedTo, Missing: filter.Missing,
+		LinkedIds: filter.LinkedIDs, SortColumn: filter.Sort, SortDirection: filter.Direction,
+		PageSize: limit, PageOffset: offset,
 	})
 	if err != nil {
 		return nil, mapError(err)
@@ -398,11 +393,10 @@ func (r *Assets) Stats(ctx context.Context) ([]core.AssetStat, error) {
 }
 
 // CountGrid counts the assets matching the grid filters.
-func (r *Assets) CountGrid(ctx context.Context, term, typeFilter string, folderID *int64) (int64, error) {
+func (r *Assets) CountGrid(ctx context.Context, filter core.AssetGridFilter) (int64, error) {
 	count, err := r.queries.CountAssetGrid(ctx, sqlc.CountAssetGridParams{
-		FolderID: folderID,
-		Column1:  termPattern(term),
-		Column2:  typeFilter,
+		FolderID: filter.FolderID, Term: termPattern(filter.Query), AssetType: filter.Type, TagID: filter.TagID,
+		UpdatedFrom: filter.UpdatedFrom, UpdatedTo: filter.UpdatedTo, Missing: filter.Missing,
 	})
 	if err != nil {
 		return 0, mapError(err)
