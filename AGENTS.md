@@ -72,8 +72,8 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Asset und als Filter (`docs/assets.md`).
 - **Core v0.2.0-beta.15:** `bundle.ObjectImportHost` prüft jede Zeile
   vollständig vor dem Schreiben, mit Probelauf (`docs/bundles.md`).
-- **Core v0.2.0-beta.16:** Befristete Links für Seiten, E-Mails und Dateien
-  (Migration 0088, `service/share_links.go`), optional mit Passwort. Der Link
+- **Core v0.2.0-beta.17:** Befristete Links für Seiten, E-Mails und Dateien
+  (Migration 0088, `service/share_links.go`), Enddatum per Kalender, optional mit Passwort. Der Link
   hat nie mehr Rechte als sein Ersteller, gespeichert wird nur ein Hash
   (`docs/documents.md`, `THREAT-MODEL.md` I45).
 - **PIM v0.2.0-beta.2** (neues öffentliches Repo TonkaGoPIM): Import aus CSV,
@@ -85,7 +85,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
   Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
-- **Demo v0.2.0-beta.14:** Das Hauptmenü folgt dem Dokumentenbaum
+- **Demo v0.2.0-beta.15:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,

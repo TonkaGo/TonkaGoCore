@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-22 — End date for time-limited links
+
+Core beta.17, Skeleton and Demo beta.15. A calendar replaces the fixed
+durations, the list of links has its own layout. The shared date picker opened
+behind dialogs and closed the dialog with Escape; both are corrected.
+Full Core suite, Studio tests and a browser check on a copy passed.
+
 ### 2026-12-22 — Object footer
 
 Separated language picker spacing from the multi-select popover. Studio cad47ee shows saved completeness beside the picker. Tested 281 Studio cases and checked complete and mixed language scores in Chromium.
