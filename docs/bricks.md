@@ -4,6 +4,23 @@ A **Brick** is a block of content that editors insert into a page: image, galler
 
 This page runs through your own Brick. The full reference with all template values, Brick actions and forms is in [controllers.md](controllers.md#bricks).
 
+## Install a project brick
+
+Create `bricks/quote` in the project and add the manifest and template
+below. Create `quote.css` or remove it from the manifest. In a Skeleton
+Dockerfile copy the project folder after the line that adds the starter
+bricks, before switching to the runtime user.
+
+```dockerfile
+COPY bricks/quote/ /app/bricks/quote/
+```
+
+Rebuild the application image. In Studio open a page with an editable
+area, add Quote, save and preview it. If the entry is missing, check
+the area whitelist, key, manifest and the configured `TONKAGO_BRICKS_DIR`.
+Keep custom bricks in your project or an independent bundle so Core
+updates leave them intact.
+
 ## Structure
 
 ```

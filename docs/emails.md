@@ -17,6 +17,21 @@ For testing:
 - `TONKAGO_MAIL_DEBUG_TO=ich@example.com` redirects **all** mails to this address, including copies.
 - [Mailpit](deployment.md#local-email-tests-with-mailpit) intercepts mail locally.
 
+## Multisite sender addresses and SMTP servers
+
+This release uses one SMTP connection configuration per running installation.
+For a document send, the sender address comes from the email document first,
+then its website and finally `TONKAGO_SMTP_FROM`. A website address changes
+the From header. The SMTP host, port, user, password and TLS policy remain
+shared. Plain system mail uses the installation defaults.
+
+For example, configure `news@example.org` on the first website and
+`orders@example.net` on the second. Leave the document sender blank to
+inherit the website setting. Authorize both domains on the configured relay
+and test each site with a controlled recipient. For separate upstream
+accounts, use a relay with sender-based routing or separate installations.
+There is no built-in per-domain SMTP profile selector in this version.
+
 ## Creating a template
 
 `templates/site/emails/welcome.html`:
@@ -94,3 +109,54 @@ The script runs Inky with `--hybrid --bulletproof-buttons` and writes `templates
 Core uses the same renderer for Studio editing, version previews and delivery. The suffix `.inky.html` under `site/emails/` identifies compiled HTML. It bypasses the legacy converter and preserves static Outlook conditional comments. Keep VML buttons static. Dynamic Go actions inside conditional comments cause a template load error. For dynamic buttons compile without `--bulletproof-buttons`. Use normal Go expressions and editable fields in the visible HTML. Runtime rich text is inserted after CSS inlining. Recipient data stays on the server and never goes to the compiler.
 
 No compiler runs in Studio or during delivery. Projects using ordinary HTML or the built-in Inky subset need no setup. To opt out, choose an ordinary template.
+
+### Complete Dispatch source
+
+Save this as `inky/dispatch.html` in a Skeleton project. The compiler
+converts the columns to email tables and inlines the CSS. The server fills
+in the subject, Studio fields and optional unsubscribe link at render time.
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ .Subject }}</title>
+<style>
+body { background: #edf3f2; }
+.masthead { background: #093e41; color: white; padding: 24px; font-size: 20px; font-weight: bold; }
+.issue { color: #08675e; font-size: 12px; letter-spacing: 2px; font-weight: bold; }
+h1 { color: #103c40; font-size: 32px; line-height: 1.2; }
+.note { background: #e2f5ed; padding: 16px; color: #134b48; }
+</style>
+</head>
+<body>
+<div class="preheader" style="display:none!important;max-height:0;overflow:hidden;mso-hide:all">{{ .Subject }}</div>
+<container>
+  <div class="masthead">{{ .SiteName }}</div>
+  <spacer height="24"></spacer>
+  <row><column lg="12">
+    <p class="issue">FIELD NOTES</p>
+    <h1>{{ .Doc.Editable.Input "headline" (dict "placeholder" "Headline") }}</h1>
+    {{ .Doc.Editable.Wysiwyg "content" (dict "placeholder" "Your story") }}
+  </column></row>
+  <row>
+    <column lg="7" sm="12"><h2>From the team</h2>{{ .Doc.Editable.Input "update" (dict "placeholder" "Team update") }}</column>
+    <column lg="5" sm="12"><div class="note">{{ .Doc.Editable.Input "tip" (dict "placeholder" "Quick tip") }}</div></column>
+  </row>
+  <row><column lg="12">
+    <button href="https://example.org/">Explore the project</button>
+    {{ with .Data.UnsubscribeURL }}<a href="{{ . }}">Unsubscribe</a>{{ end }}
+  </column></row>
+</container>
+</body></html>
+```
+
+Run `bash inky/build.sh` after every source edit. Commit the source and
+compiled file together. If templates are baked into a container, rebuild
+the image. Create an Email document, choose Dispatch and set the subject.
+Fill in the headline, story, update and tip, publish and send a preview
+to a test mailbox. Check the two columns on desktop and their stacked
+layout on a phone. The unsubscribe link appears only when the sender
+supplies `UnsubscribeURL`. Keep it for newsletter campaigns.

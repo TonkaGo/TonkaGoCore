@@ -6,6 +6,64 @@ Use the public `tonkago` and `github.com/TonkaGo/TonkaGoCore/bundle` packages. S
 
 Install only trusted modules. Bundle code runs in the same process as the core. The database handle shares the core connection pool. Reserve it for the bundle's own tables and use host methods for CMS data.
 
+## Build a first bundle
+
+Create `extensions/greeting/greeting.go` in your project. This example
+adds one read-only page with a dedicated role permission and no database
+tables. Keep business logic and labels in your bundle.
+
+```go
+package greeting
+
+import (
+    "io"
+    "net/http"
+
+    tonkago "github.com/TonkaGo/TonkaGoCore"
+)
+
+type Extension struct{}
+
+var _ tonkago.Bundle = Extension{}
+
+func (Extension) Manifest() tonkago.BundleManifest {
+    return tonkago.BundleManifest{
+        Key: "greeting", Name: "Greeting", Version: "0.1.0",
+        Permissions: []string{"greeting.view"},
+        PermissionCatalog: []tonkago.BundlePermission{
+            {Key: "greeting.view", Label: "View greetings"},
+        },
+        Navigation: []tonkago.BundleNavigationItem{
+            {Key: "welcome", Label: "Greeting", Route: "/admin/plugins/greeting"},
+        },
+        Routes: []tonkago.BundleRoute{
+            {Method: "GET", Path: "/admin/plugins/greeting"},
+        },
+    }
+}
+
+func (Extension) AdminHandler() http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+        _, _ = io.WriteString(w, "Welcome to the project.")
+    })
+}
+```
+
+Find the project module path on the first line of `go.mod`. In
+`cmd/tonkago/main.go` import that path followed by `/extensions/greeting`.
+Add `tonkago.WithBundle(greeting.Extension{})` to the existing options
+passed to `tonkago.Run`. Run `go test ./...` and rebuild the project.
+Open the Extensions menu with a role that has `greeting.view`.
+Verify that an account without the permission cannot open the route.
+
+To distribute the bundle independently, move this package to a repository
+with its own Go module, require a compatible Core release, tag the bundle
+and change the project import to its published module path. Use
+[bundle translations](#translating-labels) for production text. For
+site data use the authenticated request identity and check the website,
+workspace and operation. A menu permission alone cannot authorize a content write.
+
 ## Registration
 
 ```go
