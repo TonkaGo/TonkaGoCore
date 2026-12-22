@@ -3,6 +3,7 @@ package bundlehost
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -46,6 +47,12 @@ func (h *Host) InstallSchema(ctx context.Context, access bundle.Access, schema b
 		existing, err := h.options.Get(ctx, caller, entry.Key)
 		if err == nil && existing == nil {
 			_, err = h.options.Create(ctx, caller, entry.Key, entry.Title, entry.GroupName, false, entry.Options, "", "", nil)
+		} else if err == nil && existing.SourceClassKey == "" {
+			var options json.RawMessage
+			var changed bool
+			if options, changed, err = addMissingOptions(existing.Options, entry.Options); err == nil && changed {
+				_, err = h.options.Update(ctx, caller, entry.Key, existing.Title, existing.GroupName, existing.AdminOnly, options, "", "", nil)
+			}
 		}
 		if err != nil {
 			return fmt.Errorf("select list %s: %w", entry.Key, err)
@@ -108,8 +115,9 @@ func addMissingFields(stored, wanted json.RawMessage) (json.RawMessage, bool, er
 			return nil, false, err
 		}
 	}
-	known := map[string]bool{}
+	known := map[string]int{}
 	count := len(fields)
+	extended := false
 	for i, field := range append(slices.Clone(fields), addition.Fields...) {
 		var named struct {
 			Name string `json:"name"`
@@ -117,14 +125,24 @@ func addMissingFields(stored, wanted json.RawMessage) (json.RawMessage, bool, er
 		if err := json.Unmarshal(field, &named); err != nil {
 			return nil, false, err
 		}
-		if i >= count && !known[named.Name] {
+		index, found := known[named.Name]
+		switch {
+		case !found && i >= count:
+			known[named.Name] = len(fields)
 			fields = append(fields, field)
+		case !found:
+			known[named.Name] = i
+		case i >= count:
+			merged, changed, err := addFieldOptions(fields[index], field)
+			if err != nil {
+				return nil, false, err
+			}
+			fields[index], extended = merged, extended || changed
 		}
-		known[named.Name] = true
 	}
 	_, decided := definition["allow_inheritance"]
 	inherit := !decided && len(addition.AllowInheritance) > 0
-	if len(fields) == count && !inherit {
+	if len(fields) == count && !inherit && !extended {
 		return stored, false, nil
 	}
 	if inherit {
@@ -136,6 +154,55 @@ func addMissingFields(stored, wanted json.RawMessage) (json.RawMessage, bool, er
 	}
 	definition["fields"] = raw
 	merged, err := json.Marshal(definition)
+	return merged, true, err
+}
+
+// addFieldOptions gives a stored select field the options it lacks.
+func addFieldOptions(stored, wanted json.RawMessage) (json.RawMessage, bool, error) {
+	var field, addition map[string]json.RawMessage
+	if err := errors.Join(json.Unmarshal(stored, &field), json.Unmarshal(wanted, &addition)); err != nil {
+		return nil, false, err
+	}
+	if len(field["options"]) == 0 || len(addition["options"]) == 0 || string(field["type"]) != string(addition["type"]) {
+		return stored, false, nil
+	}
+	options, changed, err := addMissingOptions(field["options"], addition["options"])
+	if err != nil || !changed {
+		return stored, false, err
+	}
+	field["options"] = options
+	merged, err := json.Marshal(field)
+	return merged, true, err
+}
+
+// addMissingOptions appends the options whose value is not in the list.
+// An option is a text or an object with "value".
+func addMissingOptions(stored, wanted json.RawMessage) (json.RawMessage, bool, error) {
+	var options, additions []json.RawMessage
+	if err := errors.Join(json.Unmarshal(stored, &options), json.Unmarshal(wanted, &additions)); err != nil {
+		return nil, false, err
+	}
+	value := func(option json.RawMessage) string {
+		var named struct {
+			Value string `json:"value"`
+		}
+		var text string
+		if json.Unmarshal(option, &text) == nil {
+			return text
+		}
+		_ = json.Unmarshal(option, &named)
+		return named.Value
+	}
+	count := len(options)
+	for _, option := range additions {
+		if !slices.ContainsFunc(options, func(known json.RawMessage) bool { return value(known) == value(option) }) {
+			options = append(options, option)
+		}
+	}
+	if len(options) == count {
+		return stored, false, nil
+	}
+	merged, err := json.Marshal(options)
 	return merged, true, err
 }
 

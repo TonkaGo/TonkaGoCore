@@ -63,8 +63,8 @@ type SchemaOptions struct {
 // need the right to manage classes.
 type SchemaHost interface {
 	// InstallSchema creates what is missing. An existing class or
-	// collection only gets the fields it lacks; changes of the operator
-	// stay. An existing select list stays as it is.
+	// collection only gets the fields it lacks, a select field or list the
+	// options it lacks; other changes of the operator stay.
 	InstallSchema(ctx context.Context, access Access, schema Schema) error
 	// RemoveSchema deletes the entries of the schema by key; missing ones
 	// are skipped. A class that still has objects gives ErrConflict, and
