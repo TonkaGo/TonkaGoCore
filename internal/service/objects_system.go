@@ -272,11 +272,12 @@ func (s *ObjectService) UpdateSystemObject(ctx context.Context, objectID int64, 
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, 0); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	previous := s.dataBeforeSave(ctx, object)
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
-	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, 0)
+	runHookAfterData(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, 0, changedSince(previous, data))
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
 	return result, nil
 }

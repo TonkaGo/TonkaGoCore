@@ -4,6 +4,7 @@
 
 - Administrators choose the default colour style of the Studio in the system settings. `TONKAGO_STUDIO_STYLE` sets it for an installation and takes precedence.
 - `InstallSchema` adds missing options to existing select fields and lists, so an installed bundle receives new choices.
+- Hooks and the event log name the changed fields for objects that a bundle or a form saves, for edits in the object grid and for restored versions. Until now only the object editor did.
 
 ## v0.2.0-beta.10
 

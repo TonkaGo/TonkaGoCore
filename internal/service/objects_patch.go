@@ -89,6 +89,7 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	previous := s.dataBeforeSave(ctx, object)
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -97,6 +98,6 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 		return core.ObjectVersionResult{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
-	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID)
+	runHookAfterData(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID, changedSince(previous, data))
 	return result, nil
 }

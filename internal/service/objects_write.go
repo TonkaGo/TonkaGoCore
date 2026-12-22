@@ -167,12 +167,7 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
-	// Previous field values for the change list of the event log
-	// (best effort: without them the event carries no change list).
-	var previous map[string]any
-	if s.hooks != nil {
-		previous, _ = s.storedObjectData(ctx, object)
-	}
+	previous := s.dataBeforeSave(ctx, object)
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
@@ -182,12 +177,25 @@ func (s *ObjectService) Save(ctx context.Context, access core.UserAccess, userID
 		return core.ObjectVersionResult{}, err
 	}
 	s.emitEvent(events.Event{Type: events.TypeObjectSaved, Kind: events.KindObject, ID: object.ID})
-	var changes map[string]any
-	if previous != nil {
-		changes = changedData(previous, data)
-	}
-	runHookAfterData(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID, changes)
+	runHookAfterData(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID, changedSince(previous, data))
 	return result, nil
+}
+
+// dataBeforeSave reads the field values for the change list of a save.
+// It is best effort: without them the event carries no change list.
+func (s *ObjectService) dataBeforeSave(ctx context.Context, object *core.Object) map[string]any {
+	if s.hooks == nil {
+		return nil
+	}
+	previous, _ := s.storedObjectData(ctx, object)
+	return previous
+}
+
+func changedSince(previous, data map[string]any) map[string]any {
+	if previous == nil {
+		return nil
+	}
+	return changedData(previous, data)
 }
 
 // Publish writes the newest version's snapshot to the live columns and
@@ -352,11 +360,12 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID); err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	previous := s.dataBeforeSave(ctx, object)
 	result, err := s.objects.SaveVersion(ctx, command)
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
-	runHookAfter(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID)
+	runHookAfterData(s.hooks, ctx, core.ElementKindObject, hooks.ActionSave, object.ID, object.Path, userID, changedSince(previous, data))
 	return result, nil
 }
 

@@ -7,6 +7,9 @@ package service_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -167,5 +170,42 @@ func TestObjectAfterHookObservesCreate(t *testing.T) {
 	}
 	if recorder.after[0].UserID != f.userID {
 		t.Fatalf("after event user %d, want %d", recorder.after[0].UserID, f.userID)
+	}
+}
+
+// Every way to save an object names the changed fields, so an observer
+// can react to one of them.
+func TestObjectAfterHookNamesChangedFields(t *testing.T) {
+	f := newFixtures(t)
+	mustClass(t, f, "NewsArticle", newsClassDefinition)
+	object := mustCreateObject(t, f, "changed", "NewsArticle", `{"title": {"de": "Hallo"}, "date": "2026-12-03"}`)
+	recorder := &hookRecorder{}
+	f.objects.SetHooks(recorder)
+
+	saves := map[string]struct {
+		save func() error
+		want string
+	}{
+		"1 system": {func() error {
+			_, err := f.objects.UpdateSystemObject(f.db.Ctx, object.ID, jsonMap(t, `{"title": {"de": "Hallo"}, "date": "2026-12-04"}`))
+			return err
+		}, "[date]"},
+		"2 patch": {func() error {
+			_, err := f.objects.Patch(f.db.Ctx, adminAccess(), f.userID, object.ID, jsonMap(t, `{"title": {"de": "Neu"}}`), 0)
+			return err
+		}, "[title]"},
+		"3 restore": {func() error {
+			_, err := f.objects.Restore(f.db.Ctx, adminAccess(), f.userID, object.ID, 1)
+			return err
+		}, "[date title]"},
+	}
+	for _, name := range slices.Sorted(maps.Keys(saves)) {
+		recorder.after = nil
+		if err := saves[name].save(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(recorder.after) != 1 || fmt.Sprint(recorder.after[0].Data["changes"]) != saves[name].want {
+			t.Errorf("%s: events %v, want changes %s", name, recorder.after, saves[name].want)
+		}
 	}
 }
