@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## v0.2.0-beta.11
 
 - Administrators choose the default colour style of the Studio in the system settings. `TONKAGO_STUDIO_STYLE` sets it for an installation and takes precedence.
 - `InstallSchema` adds missing options to existing select fields and lists, so an installed bundle receives new choices.
