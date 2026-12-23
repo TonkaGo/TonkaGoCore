@@ -5,6 +5,20 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Security check of all bundles, one source for the guides
+
+Read the changes since Core beta.22 (Core, Studio, AI, PIM, Shop, Demo, Skeleton) and the whole
+Forms bundle. No new vulnerability in the code. `govulncheck` finds nothing in Core and the bundles.
+A throwaway instance with all six bundles: 117 routes refuse visitors and users without rights, the
+only open one is the AI webhook with its secret key. All writes need the CSRF token.
+
+The build packages of the manual had known vulnerabilities; the critical ones are replaced. `domutils` and
+`css-what` have no compatible fix yet and only read our own pages during the build. The Skeleton uses
+the Studio with the updated router (v0.2.0-beta.25).
+
+The shop guides and pictures moved from TonkaGoDocs to TonkaGoShop. AI, SEO, Newsletter and Shop refer to
+the shared guide for texts and controls instead of repeating it.
+
 ### 2026-12-23 — Isolated permissions and concurrency checks
 
 The Core tests now read the object draft after competing updates and check

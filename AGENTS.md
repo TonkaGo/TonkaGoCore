@@ -21,7 +21,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 - **Website** Uses Core beta.24 and Studio 7ec4b98. A push to `main` deploys it. `scripts/update.sh` always takes a verified dump and compares counts. Interface labels in `translations.csv` ship with the binary (`tonkago.WithTranslations`), texts edited in Studio stay. The Studio redirect sends / to /en. Both homepages use a dedicated landing template independent of the document key. Both languages describe product imports, asset reuse and draft sharing without a roadmap. The linked /de homepage shares the interactive CMS, PIM and DAM example, vector logo, Studio previews, compact list benchmark and messages catalog. The private tonkago.com checkout uses 127.0.0.1 port 8080 and Mailpit on 18025. Keep the demo on localhost port 8081. The private website documents its opt-in, directory-restricted Netcup workflow in NETCUP.md. Local Compose overrides stay off the server.
 - **Demo and screenshots** Always use light mode for the demo and all documentation captures. Keep the Studio interface in English for screenshots. Dark mode uses slate blue and is optional per user and browser. Studio cad47ee and Shop beta.7 share single-row navigation with touch and wheel scrolling. Open the object footer status icon for saved completeness by language.
 - **SMTP documentation** Named transports and single-server mode are documented separately. The example for shop and magazine passed six routing and permission checks.
-- **Demo and public manual** The manual uses the original color Studio favicon and has 80 English screenshots with fictional data and Shop pages for possibilities, storefront, custom layouts (`shop/custom-layout.md`) and a complete own shop (`shop/build-your-shop.md`, own templates and template controllers). All examples were tested with orders. See `TonkaGoDocs/figures.json` and `screens.json`. The private demo builds against the public Shop release without a personal token. Local PostgreSQL 16 end-to-end tests passed. No campaigns or AI provider calls were started.
+- **Demo and public manual** The manual uses the original color Studio favicon and has 80 English screenshots with fictional data and Shop pages up to a complete own shop. Every guide lives only in its own repository (`README.md` and `docs/`, pictures in `docs/images/`); the manual assembles them and holds only `intro.md`. Never write a guide in TonkaGoDocs. All examples were tested with orders. See `TonkaGoDocs/figures.json` and `screens.json`. The private demo builds against the public Shop release without a personal token. Local PostgreSQL 16 end-to-end tests passed. No campaigns or AI provider calls were started.
 
 Stand 2026-12-23. Ältere Einträge stehen in `STATUS-HISTORY.md`. Dort nur
 nachlesen, wenn eine frühere Entscheidung gebraucht wird.
@@ -109,10 +109,10 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   liest `excelize`, vom Benutzer freigegeben, nur in diesem Bundle.
 - **Shop v0.2.0-beta.5** (Repo ist öffentlich): Kundenkonto per Mail-Link,
   Gutscheine, Retouren, Bewertungen, Rechnung als PDF mit QR-Zahlteil.
-  Für Karte und TWINT gibt es nur die Schnittstelle (`docs/payment.md` im
+  Für Karte und TWINT gibt es nur die Schnittstelle (`docs/payment-gateway.md` im
   Shop-Repo). **Entscheidung:** Objekte, Klassen und Bricks löscht nur der
   Betreiber selbst, nie das Bundle. Shop-Sperren nie verschachteln, keine
-  Mail und kein Zahlungsdienst unter einer Sperre (`docs/features.md`).
+  Mail und kein Zahlungsdienst unter einer Sperre (`docs/architecture.md`).
 - **Demo v0.2.0-beta.22:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
@@ -128,6 +128,9 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Liefergebiet, Abholung und Firma (`shop/locations.go`): Eine Bestellung geht an genau einen
   Standort, Auswahl und Buchung unter einer Sperre. Das Studio zeigt Bundle-Seiten ohne
   Browserdialoge, deshalb nie `window.confirm` oder `window.prompt`, sondern die Brücke (`confirm`).
+- **Forms v0.1.0-beta.1:** Der Baukasten speichert nichts. Er liefert eine Felddefinition als JSON,
+  die in eine Texteigenschaft der Seite kommt; das Projekt registriert die Seite mit `forms.Page`.
+  Eine ungültige Definition führt zu einem Fehler 500 dieser Seite.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen
