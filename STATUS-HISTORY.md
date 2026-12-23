@@ -5,6 +5,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Website on Core beta.29
+
+tonkago.com moved from Core beta.24 to beta.29 with Studio 663cceb through GitHub Actions. The update ran on the
+local copy first. Both homepages were compared before and after.
+
 ### 2026-12-23 — Clear errors for unknown languages and websites
 
 Core beta.29. The store turns a violated foreign key for a language or website into `core.ErrInvalid`
