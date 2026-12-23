@@ -117,6 +117,9 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Shop v0.2.0-beta.13:** Scheitert die Bestellmail, sieht der Kunde trotzdem seine
   Bestellseite mit Hinweis (`.Controller.MailFailed`). Nach dem Speichern der Bestellung
   darf kein Fehler mehr zu einer Fehlerseite führen.
+- **Shop v0.2.0-beta.14:** Andere Länder: Ein Zahlungsdienst bringt eigene Zahlungsarten mit
+  (`GatewayLabels`), registriert im Projekt vor `tonkago.Run`. Preise, Steuer und Versand
+  folgen `TONKAGO_SHOP_COUNTRY` und `TONKAGO_SHOP_CURRENCY` (vor dem Setup setzen).
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen

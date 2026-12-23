@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Shop beta.14, shops in other countries
+
+A payment gateway brings its own methods with names for the checkout. The field Price was
+always read as CHF, so shops with another currency could not sell; it now follows the shop
+currency. The setup creates tax and shipping for the country of the shop. Tested with a fresh
+Dutch shop: order in EUR with 21 % VAT, iDEAL through a test gateway, a notification with a
+wrong signature refused, the order paid after the real one. Demo beta.30. No real payment
+service is connected. Amounts always have two decimals.
+
 ### 2026-12-23 — Shop beta.13, failed order mails
 
 A failed order mail led to an error page although the order was stored, so visitors could
