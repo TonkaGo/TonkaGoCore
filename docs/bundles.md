@@ -437,9 +437,9 @@ Your own bundle CSS remains allowed, but should only contain bundle-specific rul
 
 | Area | Markup |
 |---|---|
-| Side frames | `body.plugin-page` > `header.page-head` + `#notice.plugin-notice` + `main.plugin-body` > `.studio-page` |
-| Head | `.page-head` with `.page-head-icon` (icon), `.page-head-titles` > `h1.page-head-title` + `.page-head-meta`, right `.page-head-actions` |
-| Area tabs | `nav.document-subnav.document-subnav-labels-all` > `a.document-subnav-item` (+ `.document-subnav-item-active`) > Icon + `span.document-subnav-label`, as last child of `.page-head` |
+| Side frames | `body.plugin-page` > `header.page-bar` + `#notice.plugin-notice` + `main.plugin-body` > `.studio-page` |
+| Bar | `header.page-bar` > `h1.sr-only` (name of the bundle, also names the Studio tab) + area tabs, right `.page-bar-actions`. No icon, title or version: Studio lists the versions under System settings, System health |
+| Area tabs | `nav.document-subnav` > `a.document-subnav-item` with `aria-label` (+ `.document-subnav-item-active` and `aria-current="page"`) > icon + `span.document-subnav-label`. Studio shows the names on hover and gives every tab its own URL, for example `/admin/plugin-view/example/settings` |
 | Cards | `.studio-cards` (raster) > `section.studio-card` (`.is-wide` = full width) > `header` (icon + `h2`) + content; `.studio-card-actions`, `.studio-card-fields` |
 | Buttons | `button` (standard), `.primary`, `.danger`, `.danger-solid`, `.ghost`, `.icon-button`, `.is-small`; left as `a.button` |
 | Form of the form | `.studio-field` > `label` + Entry + `small` (Note); rows with `.plugin-inline`, checkbox `label.checkbox`, groups `.plugin-checks`, switches `.studio-switch` |
@@ -463,23 +463,19 @@ Example:
   <link rel="stylesheet" href="/admin/plugins/example/static/example.css">
 </head>
 <body class="plugin-page">
-  <header class="page-head">
-    <span class="page-head-icon"><span class="material-symbol" aria-hidden="true">extension</span></span>
-    <div class="page-head-titles">
-      <h1 class="page-head-title">Example</h1>
-      <span class="page-head-meta">v1.2.0</span>
-    </div>
-    <div class="page-head-actions"><button class="primary" id="create">New</button></div>
-    <nav class="document-subnav document-subnav-labels-all" aria-label="Bereiche">
-      <a class="document-subnav-item document-subnav-item-active" href="./" aria-current="page">
+  <header class="page-bar">
+    <h1 class="sr-only">Example</h1>
+    <nav class="document-subnav" aria-label="Example">
+      <a class="document-subnav-item document-subnav-item-active" href="/admin/plugins/example" aria-label="Overview" aria-current="page">
         <span class="material-symbol" aria-hidden="true">dashboard</span>
         <span class="document-subnav-label">Overview</span>
       </a>
-      <a class="document-subnav-item" href="./settings">
+      <a class="document-subnav-item" href="/admin/plugins/example/settings" aria-label="Settings">
         <span class="material-symbol" aria-hidden="true">settings</span>
         <span class="document-subnav-label">Settings</span>
       </a>
     </nav>
+    <div class="page-bar-actions"><button class="primary is-small" id="create">New</button></div>
   </header>
   <div id="notice" class="plugin-notice" role="status"></div>
   <main class="plugin-body">
