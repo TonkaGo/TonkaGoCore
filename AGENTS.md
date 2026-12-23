@@ -15,6 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Security regression tests** Studio 8db94bc audits the locked dependencies in CI. Core verifies independent user sessions and the persisted draft after concurrent edits. The Dev permissions test uses all six bundles.
 - **Core beta.25** Native time fields, tasks and review notes. Studio 417b099 includes content checks and scheduled publication of selected versions.
 - **QA 2026-12-23** The isolated regression suite and container checks are documented in `docs/concurrency.md`. Use dedicated test instances and generated credentials.
 - **Website** Uses Core beta.24 and Studio 7ec4b98. A push to `main` deploys it. `scripts/update.sh` always takes a verified dump and compares counts. Interface labels in `translations.csv` ship with the binary (`tonkago.WithTranslations`), texts edited in Studio stay. The Studio redirect sends / to /en. Both homepages use a dedicated landing template independent of the document key. Both languages describe product imports, asset reuse and draft sharing without a roadmap. The linked /de homepage shares the interactive CMS, PIM and DAM example, vector logo, Studio previews, compact list benchmark and messages catalog. The private tonkago.com checkout uses 127.0.0.1 port 8080 and Mailpit on 18025. Keep the demo on localhost port 8081. The private website documents its opt-in, directory-restricted Netcup workflow in NETCUP.md. Local Compose overrides stay off the server.

@@ -104,7 +104,7 @@ func TestConcurrentEditors(t *testing.T) {
 		t.Fatal(code, body)
 	}
 	obj := "objects/" + itoa(int(apiMap(t, body)["id"].(float64)))
-	compete("object", func(i int) int {
+	objectWinner := compete("object", func(i int) int {
 		return call(i, "PUT", obj, map[string]any{"base_version": 1, "data": map[string]any{"title": itoa(i)}})
 	})
 	objectLock := "elements/object/" + itoa(int(apiMap(t, body)["id"].(float64))) + "/editlock"
@@ -114,8 +114,14 @@ func TestConcurrentEditors(t *testing.T) {
 	if c := call(1, "DELETE", obj, nil); c != 409 {
 		t.Fatal("delete during edit", c)
 	}
-	if c := call(0, "GET", obj, nil); c != 200 {
-		t.Fatal("object missing", c)
+	// Read the persisted draft from another session after all writers finish.
+	reader := (objectWinner + 1) % users
+	code, body = apiRequest(t, h, cookies[reader], "GET", "/admin/api/v1/"+obj, tokens[reader], nil)
+	if code != 200 {
+		t.Fatal("object missing", code)
+	}
+	if got := apiMap(t, apiMap(t, body)["working_data"])["title"]; got != itoa(objectWinner) {
+		t.Fatalf("stored object title = %v, want winning writer %d", got, objectWinner)
 	}
 	// Two different folders with the same name cannot both occupy one destination.
 	var left, right, destination int
@@ -344,5 +350,44 @@ func TestSameAccountDocumentTabs(t *testing.T) {
 	base = current["base_version"]
 	if c, b := call("POST", path+"/publish", payload(winner)); c != 200 {
 		t.Fatal(c, b)
+	}
+}
+
+// Simultaneous requests through the same handler must keep account permissions
+// and logout state separate. All sessions belong to this in-process fixture.
+func TestConcurrentSessionPermissions(t *testing.T) {
+	h, auth, db := testHandler(t)
+	password := "Fixture-" + t.Name() + "-42!"
+	login := func(name string, admin bool) (string, string) {
+		t.Helper()
+		if _, err := auth.CreateUser(db.Ctx, name, name+"@example.test", password, name, admin); err != nil {
+			t.Fatal(err)
+		}
+		return loginAs(t, h, name, password)
+	}
+	admin, token := login("owner", true)
+	editor, _ := login("editor", false)
+	const base = "/admin/api/v1/"
+	check := func(adminStatus int) {
+		t.Helper()
+		burst(t, "session permissions", 12, func(i int) error {
+			cookie, want := editor, 403
+			if i%2 == 0 {
+				cookie, want = admin, adminStatus
+			}
+			code, _ := apiRequest(t, h, cookie, "GET", base+"users", "", nil)
+			if code != want {
+				return fmt.Errorf("request %d returned %d, want %d", i, code, want)
+			}
+			return nil
+		})
+	}
+	check(200)
+	if code, _ := apiRequest(t, h, admin, "POST", base+"auth/logout", token, nil); code != 204 {
+		t.Fatalf("logout returned %d", code)
+	}
+	check(401)
+	if code, _ := apiRequest(t, h, editor, "GET", base+"auth/me", "", nil); code != 200 {
+		t.Fatalf("independent editor session returned %d", code)
 	}
 }

@@ -63,6 +63,14 @@ Keep the default identity for other work.
 
 ## Release checks and order
 
+Run `TONKAGO_TEST_LOAD=1 ./scripts/test-db.sh` for the 50-account
+conflict test using a disposable PostgreSQL container. The default CI
+run also checks the saved winner with two accounts and the separate
+session permission test. For cross-bundle access changes run the
+TonkaGoDev integration suite with a disposable database. Studio CI runs
+`bun audit` on the locked dependencies. After router changes check
+login, deep links, reload and history in a test installation.
+
 Run `./scripts/test-db.sh` for a private PostgreSQL instance per run.
 Use the [integration checklist](concurrency.md) for opt-in services and
 record skipped tests separately from passing cases. Before deploying a project,

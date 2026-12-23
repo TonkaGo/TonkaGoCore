@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Isolated permissions and concurrency checks
+
+The Core tests now read the object draft after competing updates and check
+concurrent administrator and editor sessions across logout. The isolated
+race run included 50 writers, Redis, Mailpit and the Bricks checkout.
+The five optional image cases passed separately in the runtime image.
+Studio moved to React Router 7.18.8. Login, deep links, reload and history
+passed in Chromium at 390 and 1440 pixels. No live services were tested.
+
 ### 2026-12-23 — Core beta.26, Shop beta.15 and beta.16, Newsletter beta.7
 
 A bundle hides its Studio entries with `bundle.NavigationFilter`. Shop > Features switches eleven
