@@ -563,9 +563,9 @@ func (s *ElementExtrasService) AddNote(ctx context.Context, access core.UserAcce
 	// editor-style note types plus the legacy values (note/event
 	// still accepted so existing clients keep working).
 	switch noteType {
-	case "content", "seo", "warning", "notice", "event", "note", "source":
+	case "content", "seo", "warning", "notice", "event", "note", "source", "task", "review":
 	default:
-		return core.ElementNote{}, &ValidationError{Message: "Note type must be content, seo, warning, notice or event.", Fields: map[string][]string{"type": {noteType}}}
+		return core.ElementNote{}, &ValidationError{Message: "Unsupported note type.", Fields: map[string][]string{"type": {noteType}}}
 	}
 	if strings.TrimSpace(note.Title) == "" && strings.TrimSpace(note.Description) == "" {
 		return core.ElementNote{}, &ValidationError{Message: "Title or description missing.", Fields: map[string][]string{"title": {"required"}}}

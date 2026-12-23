@@ -67,4 +67,15 @@ func TestListNotesOverview(t *testing.T) {
 	if none, err := extras.ListNotesOverview(db.Ctx, core.UserAccess{UserID: userID}, resolve); err != nil || len(none) != 0 {
 		t.Fatalf("no-rights overview = %+v, %v", none, err)
 	}
+	for _, kind := range []string{"task", "review"} {
+		note := core.NewElementNote{Type: kind, Title: "Review @editor"}
+		if _, err := extras.AddNote(db.Ctx, editor, userID, core.ElementKindDocument, openID, "/open", note); err == nil {
+			t.Fatal("viewers must not add tasks")
+		}
+		created, err := extras.AddNote(db.Ctx, admin, userID, core.ElementKindDocument, openID, "/open", note)
+		if err != nil || created.Type != kind {
+			t.Fatalf("%s: %v", kind, err)
+		}
+	}
+
 }

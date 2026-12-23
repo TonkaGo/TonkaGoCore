@@ -226,7 +226,7 @@
   "Not available.": ["Nicht verfügbar.", "Non disponible.", "Non disponibile.", "No disponible."],
   "Not found.": ["Nicht gefunden.", "Introuvable.", "Non trovato.", "No encontrado."],
   "Not signed in.": ["Nicht eingeloggt.", "Vous n'êtes pas connecté.", "Accesso non effettuato.", "No se ha iniciado sesión."],
-  "Note type must be content, seo, warning, notice or event.": ["Notiz-Typ muss content, seo, warning, notice oder event sein.", "Le type de note doit être content, seo, warning, notice ou event.", "Il tipo di nota deve essere content, seo, warning, notice o event.", "El tipo de nota debe ser content, seo, warning, notice o event."],
+  "Unsupported note type.": ["Unbekannter Notiztyp.", "Type de note non pris en charge.", "Tipo di nota non supportato.", "Tipo de nota no compatible."],
   "Number": ["Zahl", "Nombre", "Numero", "Número"],
   "Numbers": ["Zahlen", "Nombres", "Numeri", "Números"],
   "Object %d does not belong under this parent": ["Objekt %d gehört nicht unter diesen Elternteil", "L'objet %d n'a pas sa place sous ce parent", "L'oggetto %d non può stare sotto questo elemento padre", "El objeto %d no puede estar bajo este elemento padre"],
