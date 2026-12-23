@@ -660,8 +660,9 @@ The skeleton contains the demo bundle (`demobundle/`, public API only) with all 
 | [TonkaGoSEO](https://github.com/TonkaGo/TonkaGoSEO) | `seo` | Metadata audits and analytics |
 | [TonkaGoNewsletter](https://github.com/TonkaGo/TonkaGoNewsletter) | `newsletter` | Consent, subscriber lists and queued campaigns |
 | [TonkaGoAI](https://github.com/TonkaGo/TonkaGoAI) | `ai` | Content assistance, translation, media and automations |
-| TonkaGoShop | `shop` | Catalog, checkout and orders stored as objects |
-| [TonkaGoPIM](https://github.com/TonkaGo/TonkaGoPIM) | `pim` | Import of objects from CSV, Excel and JSON with preview |
+| [TonkaGoShop](https://github.com/TonkaGo/TonkaGoShop) | `shop` | Catalog, checkout and orders stored as objects |
+| [TonkaGoPIM](https://github.com/TonkaGo/TonkaGoPIM) | `pim` | Import from CSV, Excel and JSON, variants and output channels |
+| [TonkaGoForms](https://github.com/TonkaGo/TonkaGoForms) | `forms` | Form definitions built in Studio for native forms |
 
 For a project using multiple modules, register each bundle once. Install the required project templates and assign permissions separately. A successful build verifies that the modules compile together. Verify their behavior against a published document and a restricted Studio account as well.
 
