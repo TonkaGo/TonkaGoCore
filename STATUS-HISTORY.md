@@ -5,6 +5,16 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Manual pictures, Shop guide and website update
+
+Shop beta.9 to beta.11, AI beta.9, Newsletter beta.6, Studio 2f64ccd, Skeleton
+beta.23, Demo beta.27, website on Core beta.22. The manual has 80 pictures, taken
+from a separate copy with fictional data, and a page about custom shop layouts.
+The work on the pictures showed four faults, all fixed: shipping fees by weight,
+the length and subcategories of the product list brick, day and month swapped in
+typed dates, and German texts in the newsletter bundle. The website migrations were
+rehearsed on a copy of the local database before the deployment.
+
 ### 2026-12-23 — Security review of all changes since beta.11
 
 Core and Studio translations beta.22, PIM beta.5, Skeleton beta.20, Demo beta.22.
