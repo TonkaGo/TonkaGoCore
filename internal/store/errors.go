@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -36,7 +37,7 @@ func (e *InvalidDataError) Error() string {
 }
 
 // mapError translates driver errors into domain errors: unique violations
-// become conflicts, missing rows become ErrNotFound.
+// become conflicts, missing rows ErrNotFound and unknown languages ErrInvalid.
 func mapError(err error) error {
 	if err == nil {
 		return nil
@@ -50,6 +51,15 @@ func mapError(err error) error {
 		case "23505":
 			// Never surface raw schema/constraint details to editors.
 			return &ConflictError{Message: "duplicate entry"}
+		case "23503":
+			// The caller chose the language and the website. A violation of any
+			// other foreign key is a fault of the server.
+			if strings.HasSuffix(pgErr.ConstraintName, "language_fkey") {
+				return fmt.Errorf("%w: the language is not set up", core.ErrInvalid)
+			}
+			if pgErr.ConstraintName == "documents_site_id_fkey" {
+				return fmt.Errorf("%w: the website does not exist", core.ErrInvalid)
+			}
 		}
 	}
 	return fmt.Errorf("sql: %w", err)

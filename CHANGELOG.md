@@ -1,5 +1,9 @@
 # Changes
 
+## v0.2.0-beta.29
+
+- A document or website with a language that is not set up, or a document for an unknown website, is refused with a clear message instead of a server error.
+
 ## v0.2.0-beta.28
 
 - Form fields stand side by side with [`form.Width`](docs/forms.md#fields-side-by-side). The layout follows the room of the form, not the window.

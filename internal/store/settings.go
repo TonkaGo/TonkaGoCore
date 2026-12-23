@@ -3,10 +3,6 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
-
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
@@ -100,7 +96,7 @@ func (r *Settings) UpsertTranslation(ctx context.Context, translation Translatio
 			Language: translation.Language, Text: translation.Text,
 		})
 	}
-	return translationError(err)
+	return mapError(err)
 }
 
 // DeleteTranslation removes every text of a key; ErrNotFound when the key
@@ -139,7 +135,7 @@ func (r *Settings) InsertMissingTranslation(ctx context.Context, translation Tra
 			Key: translation.Key, Language: translation.Language, Text: translation.Text,
 		}))
 	}
-	return translationError(r.queries.InsertMissingTranslation(ctx, sqlc.InsertMissingTranslationParams{
+	return mapError(r.queries.InsertMissingTranslation(ctx, sqlc.InsertMissingTranslationParams{
 		Domain: translation.Domain, Key: translation.Key, Language: translation.Language, Text: translation.Text,
 	}))
 }
@@ -152,15 +148,7 @@ func (r *Settings) InstallTranslation(ctx context.Context, translation Translati
 			Key: translation.Key, Language: translation.Language, Text: translation.Text, Overwrite: overwrite,
 		}))
 	}
-	return translationError(r.queries.InstallTranslation(ctx, sqlc.InstallTranslationParams{
+	return mapError(r.queries.InstallTranslation(ctx, sqlc.InstallTranslationParams{
 		Domain: translation.Domain, Key: translation.Key, Language: translation.Language, Text: translation.Text, Overwrite: overwrite,
 	}))
-}
-
-func translationError(err error) error {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-		return fmt.Errorf("%w: translation language does not exist", core.ErrInvalid)
-	}
-	return mapError(err)
 }

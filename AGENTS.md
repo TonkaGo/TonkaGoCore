@@ -135,6 +135,8 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   (`examples/form-brick`). Spalten: `form.Width` und `StackBelow`, es zählt die Breite des Formulars.
   CAPTCHA im Studio (`service.CaptchaService`, Schlüssel verschlüsselt), `TONKAGO_CAPTCHA_*` hat
   Vorrang. Ein leerer Wert muss als 0 oder "" gespeichert werden, `nil` lässt den alten stehen.
+- **Core v0.2.0-beta.29:** Unbekannte Sprache oder Website beim Speichern ergibt 422 statt 500
+  (`mapError` in `internal/store/errors.go`). Kleine Core-Fehler immer gleich beheben.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen
