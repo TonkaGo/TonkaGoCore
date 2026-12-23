@@ -33,19 +33,21 @@ import (
 type Kind string
 
 const (
-	KindText       Kind = "text"
-	KindEmail      Kind = "email"
-	KindTel        Kind = "tel"
-	KindURL        Kind = "url"
-	KindNumber     Kind = "number"
-	KindDate       Kind = "date"
-	KindTextarea   Kind = "textarea"
-	KindSelect     Kind = "select"
-	KindRadio      Kind = "radio"
-	KindCheckbox   Kind = "checkbox"
-	KindCheckboxes Kind = "checkboxes"
-	KindHidden     Kind = "hidden"
-	KindFile       Kind = "file"
+	KindText          Kind = "text"
+	KindEmail         Kind = "email"
+	KindTel           Kind = "tel"
+	KindURL           Kind = "url"
+	KindNumber        Kind = "number"
+	KindDate          Kind = "date"
+	KindTime          Kind = "time"
+	KindDateTimeLocal Kind = "datetime-local"
+	KindTextarea      Kind = "textarea"
+	KindSelect        Kind = "select"
+	KindRadio         Kind = "radio"
+	KindCheckbox      Kind = "checkbox"
+	KindCheckboxes    Kind = "checkboxes"
+	KindHidden        Kind = "hidden"
+	KindFile          Kind = "file"
 )
 
 // FormError is the error key of messages that concern the whole form
@@ -353,6 +355,16 @@ func (d *Definition) URL(name string, options ...FieldOption) *Definition {
 // Number adds a number input (stored as float64).
 func (d *Definition) Number(name string, options ...FieldOption) *Definition {
 	return d.add(name, KindNumber, nil, options)
+}
+
+// Time accepts a local clock time with minute precision.
+func (d *Definition) Time(name string, options ...FieldOption) *Definition {
+	return d.add(name, KindTime, nil, options)
+}
+
+// DateTimeLocal accepts a local date and time. It does not infer a time zone.
+func (d *Definition) DateTimeLocal(name string, options ...FieldOption) *Definition {
+	return d.add(name, KindDateTimeLocal, nil, options)
 }
 
 // Date adds a date input (stored as YYYY-MM-DD).

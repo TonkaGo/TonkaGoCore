@@ -177,6 +177,16 @@ func (d *Definition) Validate(input Input) Result {
 				continue
 			}
 			typed = number
+		case KindTime, KindDateTimeLocal:
+			layout := "15:04"
+			if field.Kind == KindDateTimeLocal {
+				layout = "2006-01-02T15:04"
+			}
+			parsed, err := time.Parse(layout, value)
+			if err != nil || parsed.Format(layout) != value || (field.Kind == KindDateTimeLocal && parsed.Year() == 0) {
+				fail(field, "invalid")
+				continue
+			}
 		case KindDate:
 			day, err := time.Parse("2006-01-02", value)
 			if err != nil {
