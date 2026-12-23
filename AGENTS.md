@@ -15,6 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **QA 2026-12-23** The isolated regression suite and container checks are documented in `docs/concurrency.md`. Use dedicated test instances and generated credentials.
 - **Website** Runs Core beta.22 and Studio 2f64ccd. A push to `main` deploys it. `scripts/update.sh` always takes a verified dump and compares counts. Interface labels in `translations.csv` are imported by hand in Studio (domain `messages`). The Studio redirect sends / to /en. Both homepages use a dedicated landing template independent of the document key. Both languages describe product imports, asset reuse and draft sharing without a roadmap. The linked /de homepage shares the interactive CMS, PIM and DAM example, vector logo, Studio previews, compact list benchmark and messages catalog. The private tonkago.com checkout uses 127.0.0.1 port 8080 and Mailpit on 18025. Keep the demo on localhost port 8081. The private website documents its opt-in, directory-restricted Netcup workflow in NETCUP.md. Local Compose overrides stay off the server.
 - **Demo and screenshots** Always use light mode for the demo and all documentation captures. Keep the Studio interface in English for screenshots. Dark mode uses slate blue and is optional per user and browser. Studio cad47ee and Shop beta.7 share single-row navigation with touch and wheel scrolling. Open the object footer status icon for saved completeness by language.
 - **SMTP documentation** Named transports and single-server mode are documented separately. The example for shop and magazine passed six routing and permission checks.
@@ -180,16 +181,9 @@ erhalten. Benutzer können die Backend-Sprache im Profil ändern.
 
 ## Build/Test-Befehle
 
-> **Parallele Agenten (Test-DB-Logs):** Jeder Agent legt sein
-> eigenes Log an — `/tmp/testdb.log` (also **nicht** alle denselben
-> Pfad teilen). Hintergrund: `scripts/test-db.sh` nutzt feste
-> Container-/Portnamen (`tonkago-test-pg`, Port 5433); parallele
-> Läufe blockieren sich sonst gegenseitig. Wer die DB-Suite
-> parallel fährt, gibt dem Lauf einen eigenen Container- und
-> Portnamen (Skript kopieren/umgebungsparametrisieren) und schreibt
-> die Ausgabe nach `/tmp/testdb.log` (pro Agent eigener Pfad, z. B.
-> mit Suffix). So bleiben die Logs getrennt lesbar und verpassen
-> keine Fehler des anderen Laufs.
+> **Parallele Testläufe** verwenden eigene Logdateien. `scripts/test-db.sh`
+> startet pro Lauf einen eigenen PostgreSQL-Container mit zufälligem
+> Loopback-Port und beendet nur diesen Container.
 
 ```bash
 # Go (Pfad je nach Installation, kein gcc auf dem Host):

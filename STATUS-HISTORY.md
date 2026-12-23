@@ -5,6 +5,14 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Isolated regression and load checks
+
+Updated the Go networking and cryptography modules. Verified session separation,
+email codes, virtual passkeys, concurrent edits, simulated AI responses and
+container restrictions. See [test scope and results](docs/concurrency.md).
+Demo and Skeleton drop Linux capabilities and mount a read-only root filesystem.
+The server was outside the test scope.
+
 ### 2026-12-23 — Manual pictures, Shop guide and website update
 
 Shop beta.9 to beta.11, AI beta.9, Newsletter beta.6, Studio 2f64ccd, Skeleton

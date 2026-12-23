@@ -14,7 +14,54 @@ go test ./internal/storage -run TestInterruptedWritesKeepPreviousFile
 
 Set `TEST_DATABASE_URL` before running these commands. Check the output
 for skipped tests. The full suite can additionally use `TEST_REDIS_URL`
-for a disposable Redis and `TONKAGO_TEST_BRICKS_DIR` for a Bricks checkout.
+for a disposable Redis and `TONKAGO_TEST_BRICKS` for a Bricks checkout.
+The legacy variable `TONKAGO_TEST_BRICKS_DIR` is also accepted.
+
+## Integration checklist
+
+- Use a fresh PostgreSQL instance. The DB script chooses a loopback port,
+  uses a random password and cleans up only its own container.
+- Set `TEST_MAILPIT_API` to the loopback HTTP URL of an empty Mailpit instance
+  and `TEST_MAILPIT_SMTP` to its loopback host and port. The form test checks
+  the recipient, HTML escaping, and duplicate-delivery warnings in English and German.
+- Set `TONKAGO_SCAN_BENCH=1`, `TONKAGO_ASSET_BENCH=1` and
+  `TONKAGO_EDITABLE_BENCH=1` to include the larger data sets.
+- Run the imaging tests in the application image when the host lacks the media
+  tools. Check the test output for skips.
+- Run `python3 scripts/e2e-regression.py` only on a disposable Demo installation
+  with a dedicated test admin. Set `TONKAGO_BASE` to its HTTP URL on 127.0.0.1
+  with a dedicated port, and pass `TONKAGO_USER` and `TONKAGO_PASSWORD` through
+  the environment. The script changes the test user's tab preferences, creates
+  and publishes test content, then checks deletion of its own IDs and logout.
+  The optional legacy page fixture requires `TONKAGO_TEST_SSR_FIXTURE=1`.
+- For browser checks use an isolated mail sink and a virtual WebAuthn authenticator.
+  Verify that authentication is incomplete before the second factor, register
+  and name a passkey, sign in with and without a password, remove the passkey
+  and verify password sign-in and logout again.
+
+## Local verification on 2026-12-23
+
+The Core run passed 836 top-level tests. The remaining eight passed separately
+in the media image (five) and with the larger data sets (three). The five bundle
+suites passed 310 top-level tests. Six opt-in AI tests require external services
+and were skipped. The simulated provider returned the expected response for
+each of 50 simultaneous callers in ten runs. This checks request isolation,
+not the quality of a model. Studio passed 298 tests and its production build.
+
+Three runs with the Go race detector exercised 50 authenticated editors.
+For each contested write one request succeeded and 49 reported conflicts.
+The 500-request in-process frontend bursts had p95 durations of 845–865 ms.
+A separate local HTTP check read one published page 6,250 times with 10, 40,
+80 and 120 concurrent workers. Each response contained the expected marker.
+At 120 workers the p95 duration was 84 ms. These short runs cannot predict
+production capacity or sustained load.
+
+The disposable Demo passed 34 API and rendering checks. Its CMS process ran
+as UID 10001 with zero effective and bounding capabilities, no privilege gain
+on execution and no Docker socket. The five runtime database roles lacked
+superuser, role creation, database creation and row security bypass privileges.
+These results apply to the local setup. They do not assess the host kernel,
+live reverse proxy, server credentials or other production services.
 
 ## Local results
 

@@ -225,6 +225,36 @@ func TestAPILoginAndSession(t *testing.T) {
 	}
 }
 
+func TestLoginSessionIsolation(t *testing.T) {
+	handler, auth, db := testHandler(t)
+	if _, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true); err != nil {
+		t.Fatal(err)
+	}
+	const base = "/admin/api/v1/auth/"
+	first, firstToken := loggedInAPISession(t, handler)
+	second, secondToken := loggedInAPISession(t, handler)
+	if first == second || firstToken == secondToken {
+		t.Fatal("independent logins must have distinct sessions and CSRF tokens")
+	}
+	for _, tc := range []struct {
+		method, path, cookie, token string
+		want                        int
+	}{
+		{"GET", "me/passkeys", "", "", http.StatusUnauthorized},
+		{"POST", "logout", first, secondToken, http.StatusForbidden},
+		{"GET", "me", first, "", http.StatusOK},
+		{"POST", "logout", first, firstToken, http.StatusNoContent},
+		{"GET", "me", first, "", http.StatusUnauthorized},
+		{"GET", "me", second, "", http.StatusOK},
+		{"POST", "logout", second, secondToken, http.StatusNoContent},
+		{"GET", "me", second, "", http.StatusUnauthorized},
+	} {
+		if got, _ := apiRequest(t, handler, tc.cookie, tc.method, base+tc.path, tc.token, nil); got != tc.want {
+			t.Fatalf("%s %s returned %d, want %d", tc.method, tc.path, got, tc.want)
+		}
+	}
+}
+
 func parseError(t *testing.T, body map[string]any) apiError {
 	t.Helper()
 	encoded, err := json.Marshal(body)

@@ -1,32 +1,24 @@
 #!/usr/bin/env bash
-# Run the Go test suite against a throwaway PostgreSQL container
-# (scripts/test-db.sh). DB tests skip without TEST_DATABASE_URL.
+# Use a private database for this run. Never remove a pre-existing container.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PG=tonkago-test-pg
-PG_PORT=5433
-
-cleanup() {
-  docker rm -f "$PG" >/dev/null 2>&1 || true
+export POSTGRES_PASSWORD
+POSTGRES_PASSWORD=$(openssl rand -hex 32)
+PG=$(docker run --rm -d --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=tonkago -e POSTGRES_PASSWORD -e POSTGRES_DB=tonkago \
+  -p 127.0.0.1::5432 postgres:16-bookworm -c max_connections=300)
+trap 'docker stop "$PG" >/dev/null 2>&1 || true' EXIT
+PG_PORT=$(docker port "$PG" 5432/tcp)
+[[ $PG_PORT =~ ^127\.0\.0\.1:[0-9]+$ ]]
+ready() {
+  docker exec "$PG" pg_isready -h 127.0.0.1 -U tonkago -d tonkago >/dev/null 2>&1
 }
-trap cleanup EXIT
-
-docker rm -f "$PG" >/dev/null 2>&1 || true
-docker run -d --name "$PG" \
-  -e POSTGRES_USER=tonkago \
-  -e POSTGRES_PASSWORD=tonkago \
-  -e POSTGRES_DB=tonkago \
-  -p "$PG_PORT:5432" \
-  postgres:16-bookworm -c max_connections=300 >/dev/null
-
-for _ in $(seq 1 60); do
-  if docker exec "$PG" pg_isready -U tonkago -d tonkago >/dev/null 2>&1; then
-    break
-  fi
+for _ in {1..60}; do
+  if ready; then break; fi
   sleep 1
 done
-docker exec "$PG" pg_isready -U tonkago -d tonkago >/dev/null
-
-export TEST_DATABASE_URL="postgres://tonkago:tonkago@localhost:$PG_PORT/tonkago?sslmode=disable"
+ready
+export TEST_DATABASE_URL="postgres://tonkago:$POSTGRES_PASSWORD@$PG_PORT/tonkago?sslmode=disable"
+unset POSTGRES_PASSWORD
 ./scripts/test.sh

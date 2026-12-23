@@ -115,11 +115,12 @@ func TestPageFormMailpit(t *testing.T) {
 	if get.Code != http.StatusOK || len(matches) != 2 || len(get.Result().Cookies()) != 1 {
 		t.Fatalf("form GET = %d, %q", get.Code, get.Body.String())
 	}
-	submit := func(message string) *httptest.ResponseRecorder {
+	submit := func(message, language string) *httptest.ResponseRecorder {
 		t.Helper()
 		values := url.Values{"_csrf": {matches[1]}, "message": {message}}
 		req := httptest.NewRequest(http.MethodPost, "http://form.example.test/", strings.NewReader(values.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept-Language", language)
 		req.AddCookie(get.Result().Cookies()[0])
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, req)
@@ -150,18 +151,20 @@ func TestPageFormMailpit(t *testing.T) {
 		}
 		return matches
 	}
-	if response := submit("<script>test</script>"); response.Code != http.StatusInternalServerError || len(list()) != 0 {
+	if response := submit("<script>test</script>", ""); response.Code != http.StatusInternalServerError || len(list()) != 0 {
 		t.Fatalf("unpublished email: status %d", response.Code)
 	}
 	code, result = apiRequest(t, handler, cookie, http.MethodPost, emailPath+"/publish", token, map[string]any{"editables": []any{}})
 	if code != http.StatusOK {
 		t.Fatalf("publish email = %d, %v", code, result)
 	}
-	if response := submit("<script>test</script>"); response.Code != http.StatusSeeOther {
+	if response := submit("<script>test</script>", ""); response.Code != http.StatusSeeOther {
 		t.Fatalf("submit = %d", response.Code)
 	}
-	if response := submit("ambiguous"); response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), "Duplikat") {
-		t.Fatalf("ambiguous delivery = %d, %q", response.Code, response.Body.String())
+	for _, tc := range []struct{ language, warning string }{{"", "duplicate"}, {"de", "Duplikat"}} {
+		if response := submit("ambiguous", tc.language); response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), tc.warning) {
+			t.Fatalf("ambiguous delivery (%q) = %d, %q", tc.language, response.Code, response.Body.String())
+		}
 	}
 	messages := list()
 	if len(messages) != 1 {

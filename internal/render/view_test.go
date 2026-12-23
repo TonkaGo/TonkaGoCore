@@ -820,6 +820,9 @@ func starterBricks(t *testing.T) string {
 	if dir := os.Getenv("TONKAGO_TEST_BRICKS"); dir != "" {
 		return dir
 	}
+	if dir := os.Getenv("TONKAGO_TEST_BRICKS_DIR"); dir != "" {
+		return dir
+	}
 	dir := filepath.Join("..", "..", "..", "TonkaGoBricks")
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		t.Skip("set TONKAGO_TEST_BRICKS for the external brick suite")

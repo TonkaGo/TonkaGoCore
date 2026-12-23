@@ -3,7 +3,6 @@ package render
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
@@ -12,10 +11,7 @@ import (
 )
 
 func TestZZSliderBrickRender(t *testing.T) {
-	dir := os.Getenv("TONKAGO_TEST_BRICKS_DIR")
-	if dir == "" {
-		t.Skip("TONKAGO_TEST_BRICKS_DIR not set")
-	}
+	dir := starterBricks(t)
 	registry, err := editables.LoadAreaBricks(dir)
 	if err != nil {
 		t.Fatal(err)

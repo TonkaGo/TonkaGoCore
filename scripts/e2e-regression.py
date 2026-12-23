@@ -1,25 +1,37 @@
 #!/usr/bin/env python3
-# E2E regression round against a running dev instance (stdlib only).
-# Prerequisite: admin test user exists (created by the run wrapper):
-#   docker exec -e TONKAGO_USER_PASSWORD=<strong-test-password> <app> /app/tonkago user create e2e-runner e2e-runner@tonkago.local "E2E Runner" --admin
-# Covers: login, settings defaults, cron schedules, tab persistence,
-# page language inheritance + publish render, object roundtrip,
-# asset folder/upload/thumb gating, public relations regression.
-# Cleans up everything it creates (API deletes + pre-clean of leftovers).
+"""Regression checks for a disposable local Demo with a dedicated admin.
+
+Set TONKAGO_BASE to its loopback URL and provide TONKAGO_USER and
+TONKAGO_PASSWORD. The test changes the runner's tab preferences.
+"""
+import os
+import secrets
+import urllib.parse
 import json
-import subprocess
 import urllib.request
 import urllib.error
 import http.cookiejar
 
-BASE = "http://127.0.0.1:8080/admin/api/v1"
-PUBLIC = "http://127.0.0.1:8080"
-USER = "e2e-runner"
-PASSWORD = "Zebra-Wolke-77-Santos!"
-TS = str(int(__import__("time").time()))[-6:]
+PUBLIC = os.environ["TONKAGO_BASE"].rstrip("/")
+target = urllib.parse.urlsplit(PUBLIC)
+if (target.scheme != "http" or target.hostname != "127.0.0.1"
+        or not target.port or target.port in (8080, 8081)
+        or target.netloc != f"127.0.0.1:{target.port}" or target.path or target.query or target.fragment):
+    raise SystemExit("Use a disposable instance on a dedicated loopback port")
+BASE = PUBLIC + "/admin/api/v1"
+USER = os.environ["TONKAGO_USER"]
+PASSWORD = os.environ["TONKAGO_PASSWORD"]
+TS = secrets.token_hex(8)
 
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+public_client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 cj = http.cookiejar.CookieJar()
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect(), urllib.request.HTTPCookieProcessor(cj))
 failures = []
 
 
@@ -60,7 +72,7 @@ def req(method, path, body=None, csrf=None, raw=None, headers=None):
 
 def pub(path):
     try:
-        with urllib.request.urlopen(PUBLIC + path, timeout=15) as r:
+        with public_client.open(PUBLIC + path, timeout=15) as r:
             return r.status, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8", "replace")[:300]
@@ -68,19 +80,13 @@ def pub(path):
 
 # --- login ---
 code, session = req("POST", "/auth/login", {"username": USER, "password": PASSWORD})
-check("login e2e-runner", code == 200, f"{code} {session}")
+check("login test user", code == 200, f"HTTP {code}")
 code, me = req("GET", "/auth/me")
 csrf = me.get("csrf_token") if isinstance(me, dict) else None
 check("auth/me token", code == 200 and bool(csrf), f"{code}")
 
-def psql(sql):
-    subprocess.run(["docker", "exec", "tonkago-postgres-1", "psql", "-U", "tonkago", "-d", "tonkago", "-c", sql],
-                   capture_output=True, text=True)
-
-
-# Remove leftovers of a previously crashed run.
-psql("DELETE FROM documents WHERE key LIKE 'e2e-%'; DELETE FROM objects WHERE key LIKE 'e2e-%'; "
-     "DELETE FROM assets WHERE filename = 'e2e.png'; DELETE FROM assets WHERE filename LIKE 'E2E Regression%';")
+if failures:
+    raise SystemExit(1)
 
 created = {"documents": [], "objects": [], "assets": []}
 
@@ -113,30 +119,32 @@ check("tabs persist off clears", isinstance(user3, dict) and user3.get("persist_
 # --- pages: language inheritance + publish render ---
 code, sites = req("GET", "/documents/sites")
 site_default = sites[0].get("default_language") if isinstance(sites, list) and sites else "de"
-code, child = req("POST", "/documents", {
-    "site_id": 1, "parent_id": 2, "key": f"e2e-child-{TS}", "type": "page",
-    "template": "site/pages/default.html", "seo_title": "E2E Child", "nav_name": "E2E Child",
-}, csrf)
-check("create child under /home/en", code in (200, 201) and isinstance(child, dict) and child.get("id"), f"{code} {child}")
-if isinstance(child, dict) and child.get("id"):
-    created["documents"].append(child["id"])
-    check("child inherits en", child.get("language") == "en", f"language={child.get('language')!r}")
-    code, published = req("POST", f"/documents/{child['id']}/publish", {
-        "editables": [{"name": "headline", "type": "input", "data": {"text": "E2E Inherited Title"}}],
-    }, csrf)
-    check("publish child", code == 200, f"{code} {published}")
-    code, html = pub(f"{child.get('path')}?probe=e2e1")
-    check("child public render", code == 200 and "E2E Inherited Title" in html, f"http={code} title={'E2E Inherited Title' in html}")
-
 code, root = req("POST", "/documents", {
-    "site_id": 1, "parent_id": None, "key": f"e2e-root-{TS}", "type": "page",
-    "template": "site/pages/default.html", "seo_title": "E2E Root", "nav_name": "E2E Root",
+    "site_id": 1, "parent_id": 1, "key": f"e2e-root-{TS}", "type": "document",
+    "template": "site/documents/default.html", "seo_title": "E2E Root", "nav_name": "E2E Root",
 }, csrf)
 check("create root page", code in (200, 201) and isinstance(root, dict) and root.get("id"), f"{code} {root}")
 if isinstance(root, dict) and root.get("id"):
     created["documents"].append(root["id"])
     check("root uses site default language", root.get("language") == site_default,
           f"language={root.get('language')!r} site_default={site_default!r}")
+
+if not created["documents"]:
+    raise SystemExit(1)
+code, child = req("POST", "/documents", {
+    "site_id": 1, "parent_id": root["id"], "key": f"e2e-child-{TS}", "type": "document",
+    "template": "site/documents/default.html", "seo_title": "E2E Child", "nav_name": "E2E Child",
+}, csrf)
+check("create child under test root", code in (200, 201) and isinstance(child, dict) and child.get("id"), f"{code} {child}")
+if isinstance(child, dict) and child.get("id"):
+    created["documents"].append(child["id"])
+    check("child inherits parent language", child.get("language") == root.get("language"), f"language={child.get('language')!r}")
+    code, published = req("POST", f"/documents/{child['id']}/publish", {
+        "editables": [{"name": "headline", "type": "input", "data": {"text": "E2E Inherited Title"}}],
+    }, csrf)
+    check("publish child", code == 200, f"{code} {published}")
+    code, html = pub(f"{child.get('path')}?probe=e2e1")
+    check("child public render", code == 200 and "E2E Inherited Title" in html, f"http={code} title={'E2E Inherited Title' in html}")
 
 # --- objects: newsletter_campaign roundtrip ---
 code, classes = req("GET", "/classes")
@@ -188,7 +196,7 @@ if folder_id:
         code, content = req("GET", f"/assets/{asset['id']}/content")
         check("asset content via api json/text", code == 200, f"{code}")
         try:
-            with urllib.request.urlopen(PUBLIC + f"/thumb/thumb/{asset['id']}", timeout=15) as r:
+            with public_client.open(PUBLIC + f"/thumb/thumb/{asset['id']}", timeout=15) as r:
                 pub_code = r.status
         except Exception as e:
             pub_code = getattr(e, "code", str(e))
@@ -199,20 +207,22 @@ if folder_id:
         check("admin thumb", code == 200, f"{code}")
 
 # --- public relations regression (no backend list) ---
-code, html = pub("/ssr-test?probe=e2e9")
-rel_idx = html.find("<h3>Relationen</h3>")
-rel_slice = html[rel_idx:rel_idx + 300] if rel_idx >= 0 else ""
-check("relations section has no backend list", rel_idx >= 0 and "<li><a href=" not in rel_slice, rel_slice[:160])
-check("slider still renders", "tonkago-slider" in html)
+if os.environ.get("TONKAGO_TEST_SSR_FIXTURE") == "1":
+    code, html = pub("/ssr-test?probe=e2e9")
+    rel_idx = html.find("<h3>Relationen</h3>")
+    rel_slice = html[rel_idx:rel_idx + 300] if rel_idx >= 0 else ""
+    check("relations section has no backend list", rel_idx >= 0 and "<li><a href=" not in rel_slice, rel_slice[:160])
+    check("slider still renders", "tonkago-slider" in html)
 
-# --- cleanup ---
-for doc_id in created["documents"]:
-    req("DELETE", f"/documents/{doc_id}", csrf=csrf)
-for obj_id in created["objects"]:
-    req("DELETE", f"/objects/{obj_id}", csrf=csrf)
-for asset_id in reversed(created["assets"]):
-    req("DELETE", f"/assets/{asset_id}", csrf=csrf)
-print("cleanup done:", created)
+# Remove only IDs returned by this run. Delete children before parents.
+for kind, ids in created.items():
+    for item_id in reversed(ids):
+        code, _ = req("DELETE", f"/{kind}/{item_id}", csrf=csrf)
+        check(f"cleanup {kind}/{item_id}", 200 <= code < 300, f"HTTP {code}")
 
+code, _ = req("POST", "/auth/logout", csrf=csrf)
+check("logout", code == 204, f"HTTP {code}")
+code, _ = req("GET", "/auth/me")
+check("signed out", code == 401, f"HTTP {code}")
 print("\nFAILURES:", failures if failures else "none")
 raise SystemExit(1 if failures else 0)

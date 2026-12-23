@@ -59,6 +59,11 @@ For landing page changes, check both language routes and the preview editable na
 
 ## Release checks and order
 
+Run `./scripts/test-db.sh` for a private PostgreSQL instance per run.
+Use the [integration checklist](concurrency.md) for opt-in services and
+record skipped tests separately from passing cases.
+
+
 1. Inspect the diff in every affected repository. Keep unrelated changes out.
 2. Test Studio with Bun, refresh schema and catalogs against the proposed
    Core, run TypeScript checks, tests and the production build. Publish
