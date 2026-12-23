@@ -134,6 +134,24 @@
     });
   }
 
+  // A message that appears while the pointer is down moves the page, and the
+  // click misses its target. Such work waits until the click is done.
+  var pressed = false;
+  var waiting = [];
+  function released() {
+    setTimeout(function () {
+      pressed = false;
+      waiting.splice(0).forEach(function (work) { work(); });
+    }, 0);
+  }
+  document.addEventListener("pointerdown", function () { pressed = true; }, true);
+  document.addEventListener("pointerup", released, true);
+  document.addEventListener("pointercancel", released, true);
+  function afterPointer(work) {
+    if (pressed) waiting.push(work);
+    else work();
+  }
+
   function submitNative(form) {
     HTMLFormElement.prototype.submit.call(form);
   }
@@ -145,11 +163,9 @@
     var touched = false;
 
     form.addEventListener("focusout", function (event) {
-      // A message here would move the button away under the pointer.
-      // Submitting checks every field anyway.
-      if (event.relatedTarget && event.relatedTarget.type === "submit") return;
       var wrapper = event.target.closest && event.target.closest(".tonkago-form-field");
-      if (wrapper && (touched || (event.target.value || "") !== "")) checkWrapper(wrapper);
+      if (!wrapper || (!touched && (event.target.value || "") === "")) return;
+      afterPointer(function () { checkWrapper(wrapper); });
     });
     form.addEventListener("input", function (event) {
       var wrapper = event.target.closest && event.target.closest(".tonkago-form-field");

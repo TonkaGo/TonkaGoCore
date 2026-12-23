@@ -4,7 +4,7 @@
 
 - Projects and bundles add [own form field types](docs/forms.md#own-field-types) with `form.FieldType` and `Definition.Custom`.
 - A brick shows a complete form definition with [`BrickContext.Form`](docs/controllers.md#brick-controller-form-in-a-brick), including spam protection and CAPTCHA.
-- The first click on the send button counts when leaving a field with a mistake.
+- Leaving a form field with a mistake no longer swallows the click on the next field or button.
 
 ## v0.2.0-beta.26
 
