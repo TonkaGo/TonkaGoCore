@@ -528,6 +528,7 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 	languages := languageSupportForPreview(ctx, state, language)
 	view.SetSnippetResolver(snippetResolverFor(state, templates, scope, languages, assetURL))
 	view.SetLanguageSupport(languages)
+	view.SetBrickForm(render.BrickFormState{Preview: true, View: previewForm(language)})
 	if document != nil {
 		view.SetDocumentTranslations(func(ctx context.Context) ([]core.Document, error) {
 			return scope.visible(state.Documents.Translations(ctx, access, document.ID))

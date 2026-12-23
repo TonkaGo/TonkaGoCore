@@ -115,6 +115,7 @@ Use the same form definition for GET and POST. Calling `contactForm()` for each 
 | `Checkbox` | Single checkbox | `bool` |
 | `Checkboxes` | fieldset | `[]string` (only allowed values, no duplicates) |
 | `File` | `type=file` | `[]form.File` |
+| `Custom` | [own field type](#own-field-types) | `string`, `float64` or `bool` |
 
 `form.Choices("wert", "Beschriftung", …)` generates the selection.
 
@@ -401,6 +402,56 @@ In the preview and in the editor, the form is shown deactivated.
 - POST is only possible on pages whose controller has a Submit Action. On unknown hosts (domain not associated with any site), the Core POST accepts only for `/`, so use a domain of the site for local tests, e.g. over `/etc/hosts`.
 - The template of the page determines the document. An action controller provides only the default `site/documents/<action>.html` for new pages.
 - The optional TonkaGoForms bundle builds an ordered field list in Studio. The project supplies its own processing rules. The following Core definitions work independently of that bundle.
+
+## Own field types
+
+A project or bundle can add an input that the Core does not have. A
+`form.FieldType` is a plain Go value. It needs no change in Core or Studio.
+
+```go
+var starsTemplate = template.Must(template.New("stars").Parse(
+	`{{range .Stars}}<label><input type="radio" id="{{$.ID}}-{{.}}" value="{{.}}" {{$.Attributes}}{{if eq . $.Value}} checked{{end}}> {{.}}</label>{{end}}`))
+
+var Stars = form.FieldType{
+	Name:  "stars",
+	Label: "Stars",
+	Group: true, // several inputs: fieldset with legend
+	Render: func(in form.FieldInput) template.HTML {
+		var b strings.Builder
+		if err := starsTemplate.Execute(&b, struct {
+			form.FieldInput
+			Stars []string
+		}{in, []string{"1", "2", "3", "4", "5"}}); err != nil {
+			return ""
+		}
+		return template.HTML(b.String())
+	},
+	Validate: func(value string, _ *form.Field, _ form.Locale) (any, string) {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 || n > 5 {
+			return nil, "Choose 1 to 5 stars."
+		}
+		return float64(n), ""
+	},
+}
+
+form.New("review").Custom("score", Stars, form.Label("Your rating"), form.Required())
+```
+
+| Part | Purpose |
+|---|---|
+| `Name` | Kind of the field, also the class `tonkago-form-field--stars`. Names of built-in kinds are refused. |
+| `Label`, `Choices` | Information for form builders. With `Choices` the field needs `form.Options(form.Choices(…))` and accepts only these values. |
+| `Group` | Fieldset for a set of radio inputs. Without it a label points to `in.ID`. |
+| `Render` | Prints the input only. Label, help and error come from the form. Print `in.Attributes` in every input. |
+| `Validate` | Optional. Returns the stored value (`string`, `float64` or `bool`) or a message, which can be a translation key. |
+| `Display` | Optional text for mails. |
+
+The form applies required, length, choices, number range, pattern, own checks
+and the spam check to such a field. Each field sends one value. `Render`
+returns trusted HTML, so use `html/template` or escape every value yourself.
+The field works with `.Form.Field`, `.Form.Parts` and in bricks. Styles and
+scripts belong to the theme.
 
 ## Time and date-time inputs
 

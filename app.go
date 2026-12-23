@@ -518,7 +518,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		for key, action := range brickActions {
 			action := action
 			adapted[key] = func(ctx context.Context, brickType string, data map[string]any, editmode bool, translate func(string, ...any) (string, error)) (map[string]any, error) {
-				return action(&site.BrickContext{Tree: render.BrickTrees(ctx), Language: render.BrickLanguage(ctx), Translate: translate, Context: ctx, Type: brickType, Data: data, Editmode: editmode})
+				return action(&site.BrickContext{Tree: render.BrickTrees(ctx), Language: render.BrickLanguage(ctx), Translate: translate, Context: ctx, Type: brickType, Data: data, Editmode: editmode, Response: render.BrickResponse(ctx)})
 			}
 		}
 		bricksRegistry.SetActions(adapted)

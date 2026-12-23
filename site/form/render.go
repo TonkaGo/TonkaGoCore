@@ -44,6 +44,9 @@ type RenderState struct {
 	// JSToken is copied into _js by the form script (RequireJS).
 	JSToken string
 	Captcha *CaptchaWidget
+	// Brick is the id of the placed brick that shows the form ("" on a
+	// page). It goes back with the submission and keeps ids unique.
+	Brick string
 	// Preview renders a disabled form (studio preview).
 	Preview bool
 	// Emitted tracks page-wide tags (scripts, stylesheet) so several
@@ -115,6 +118,9 @@ func (d *Definition) RenderStart(state RenderState) template.HTML {
 	b.WriteString(">")
 	b.WriteString(`<input type="hidden" name="` + FieldToken + `" value="` + esc(state.Token) + `">`)
 	b.WriteString(`<input type="hidden" name="` + FieldForm + `" value="` + esc(d.name) + `">`)
+	if state.Brick != "" {
+		b.WriteString(`<input type="hidden" name="` + FieldBrick + `" value="` + esc(state.Brick) + `">`)
+	}
 	if state.Flash != "" && !d.posted(state) {
 		b.WriteString(`<p class="tonkago-form-flash" role="status">` + esc(state.Flash) + `</p>`)
 	}
@@ -199,6 +205,9 @@ func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 		return nil
 	}
 	id := "tf-" + d.name + "-" + field.Name
+	if state.Brick != "" {
+		id = "tf-" + state.Brick + "-" + d.name + "-" + field.Name
+	}
 	if field.Kind == KindHidden {
 		input := template.HTML(`<input type="hidden" id="` + esc(id) + `" name="` + esc(field.Name) + `" value="` + esc(d.stringValue(field, state)) + `">`)
 		return &FieldParts{Name: field.Name, ID: id, Kind: string(field.Kind), Widget: input}
@@ -217,7 +226,7 @@ func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 	parts := &FieldParts{
 		Name: field.Name, ID: id, Kind: string(field.Kind), Class: class,
 		Required: field.Required, Invalid: errorText != "",
-		group: field.Kind == KindRadio || field.Kind == KindCheckboxes,
+		group: field.Kind == KindRadio || field.Kind == KindCheckboxes || (field.custom != nil && field.custom.Group),
 	}
 	labelText := esc(state.Locale.T(field.Label)) + requiredMark(field)
 	if parts.group {
@@ -238,8 +247,15 @@ func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 		common += ` disabled`
 	}
 	var widget strings.Builder
-	switch field.Kind {
-	case KindCheckbox:
+	switch {
+	case field.custom != nil:
+		parts.Value = d.stringValue(field, state)
+		widget.WriteString(d.renderCustom(field, state, id, common, parts.Invalid))
+		parts.whole = widget.String()
+		if !parts.group {
+			parts.whole = string(parts.Label) + parts.whole
+		}
+	case field.Kind == KindCheckbox:
 		var input strings.Builder
 		input.WriteString(`<input type="checkbox" id="` + esc(id) + `" value="1"` + common)
 		if d.boolValue(field, state) {
@@ -251,7 +267,7 @@ func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 		input.WriteString(d.messageAttributes(field, state.Locale) + `>`)
 		widget.WriteString(input.String())
 		parts.whole = `<label class="tonkago-form-check">` + input.String() + ` <span>` + labelText + `</span></label>`
-	case KindRadio, KindCheckboxes:
+	case field.Kind == KindRadio || field.Kind == KindCheckboxes:
 		inputType := "radio"
 		if field.Kind == KindCheckboxes {
 			inputType = "checkbox"
@@ -268,7 +284,7 @@ func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 			widget.WriteString(`> <span>` + esc(state.Locale.T(choice.Label)) + `</span></label>`)
 		}
 		parts.whole = widget.String()
-	case KindFile:
+	case field.Kind == KindFile:
 		widget.WriteString(`<input type="file" id="` + esc(id) + `"` + common + ` accept="` + esc(acceptList(field)) + `"`)
 		if field.MaxFiles > 1 {
 			widget.WriteString(` multiple`)
@@ -286,7 +302,7 @@ func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 			widget.WriteString(`<p class="tonkago-form-help tonkago-form-reselect">` + esc(d.message(field, state.Locale, "file_again")) + `</p>`)
 		}
 		parts.whole = string(parts.Label) + widget.String()
-	case KindSelect:
+	case field.Kind == KindSelect:
 		widget.WriteString(`<select id="` + esc(id) + `"` + common)
 		if field.Required {
 			widget.WriteString(` required`)

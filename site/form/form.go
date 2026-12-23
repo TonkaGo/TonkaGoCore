@@ -59,6 +59,7 @@ const (
 	FieldToken = "_csrf"
 	FieldForm  = "_form"
 	FieldJS    = "_js"
+	FieldBrick = "_brick"
 )
 
 var (
@@ -117,6 +118,7 @@ type Field struct {
 	AssetFolder string
 	checks      []func(value any) string
 	messages    map[string]string
+	custom      *FieldType
 }
 
 // FieldOption configures a field.

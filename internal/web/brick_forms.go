@@ -52,5 +52,6 @@ func brickFormState(form *formView) render.BrickFormState {
 	return render.BrickFormState{
 		Token: form.Token, Preview: form.Preview, Brick: form.Brick,
 		Values: form.Values, Errors: form.Errors, Flash: form.BrickFlash, FlashBrick: form.FlashBrick,
+		View: form,
 	}
 }

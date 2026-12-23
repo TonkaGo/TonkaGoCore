@@ -3,6 +3,8 @@ package render
 import (
 	"html/template"
 	"net/url"
+
+	"github.com/TonkaGo/TonkaGoCore/internal/formview"
 )
 
 // BrickFormState is the page's form state as brick templates see it:
@@ -16,6 +18,8 @@ type BrickFormState struct {
 	Errors     map[string]string
 	Flash      string
 	FlashBrick string
+	// View renders the definitions of brick actions (BrickContext.Form).
+	View *formview.View
 }
 
 // SetBrickForm hands the form state to the bricks of the page.
@@ -30,7 +34,12 @@ func (v *DocumentView) SetBrickForm(state BrickFormState) { v.brickForm = &state
 //	  <input name="email" value="{{ .Form.Value "email" }}"> {{ .Form.Error "email" }}
 //	</form>
 //	{{ with .Form.Flash }}<p>{{ . }}</p>{{ end }}
+//
+// With a definition from BrickContext.Form the brick prints
+// {{ .Form.Render }} or the parts of a page form (Start, Field, Parts,
+// Submit, End). Without one these print nothing.
 type BrickForm struct {
+	*formview.Bound
 	Token   string
 	BrickID string
 	Values  url.Values

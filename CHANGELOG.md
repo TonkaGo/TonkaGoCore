@@ -1,5 +1,11 @@
 # Changes
 
+## v0.2.0-beta.27
+
+- Projects and bundles add [own form field types](docs/forms.md#own-field-types) with `form.FieldType` and `Definition.Custom`.
+- A brick shows a complete form definition with [`BrickContext.Form`](docs/controllers.md#brick-controller-form-in-a-brick), including spam protection and CAPTCHA.
+- The first click on the send button counts when leaving a field with a mistake.
+
 ## v0.2.0-beta.26
 
 - A bundle can hide its own Studio entries while a feature is switched off, with [`bundle.NavigationFilter`](docs/bundles.md).

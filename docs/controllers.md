@@ -421,6 +421,19 @@ Template of the brick (`bricks/callback/render.html`):
   and also `Brick` (ID, type, stored values). `Setting("name")` reads a field or
   setting of the brick, `SettingElement("name")` an `element` setting (`kind`, `id`,
   `ok`), for example the confirmation e-mail chosen in the studio.
+- For labels, validation in the browser, spam protection, CAPTCHA and file fields use a
+  [form definition](forms.md). The action shows it, the submit handles it:
+
+  ```go
+  tonkago.WithBrickController("callback", site.BrickController{
+  	Action: func(c *site.BrickContext) (site.Vars, error) { return nil, c.Form(callbackForm) },
+  	Submit: func(c *site.BrickFormContext) error { return c.Handle(callbackForm) },
+  })
+  ```
+
+  The template then only needs `{{ .Form.Render }}`, or `Start`, `Field`, `Parts`,
+  `Submit` and `End` for its own layout. `Start` already prints the hidden fields.
+  A form in a snippet is not shown, because the page does not own that brick.
 - Values, errors and flash appear only in the submitted brick. Two bricks of the
   same type on one page do not interfere with each other.
 - Bundles supply brick controllers through `bundle.BrickControllerProvider`.

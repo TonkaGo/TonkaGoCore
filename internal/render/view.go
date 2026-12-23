@@ -334,6 +334,14 @@ func BrickLanguage(ctx context.Context) string {
 	return language
 }
 
+type brickResponseKey struct{}
+
+// BrickResponse returns the response a brick action adds its form to.
+func BrickResponse(ctx context.Context) *site.Response {
+	response, _ := ctx.Value(brickResponseKey{}).(*site.Response)
+	return response
+}
+
 // BrickTrees returns the page's scoped lookups for the brick action adapter.
 func BrickTrees(ctx context.Context) site.Trees {
 	t, _ := ctx.Value(brickTreeKey{}).(site.Trees)

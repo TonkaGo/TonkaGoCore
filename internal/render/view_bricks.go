@@ -18,6 +18,7 @@ import (
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/editables"
+	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // trackBrick records one used brick type for the asset collection.
@@ -374,7 +375,8 @@ func (v *DocumentView) brickAt(id, brickType string, source map[string]any) (tem
 	data["Doc"] = &BrickDocumentView{view: v, data: sourceData}
 	// .Form: the page's form token and this brick's own submit state
 	// (brick controllers); never nil, so templates can always index it.
-	data["Form"] = v.brickFormFor(id)
+	brickForm := v.brickFormFor(id)
+	data["Form"] = brickForm
 	data["BrickID"] = id
 	// Derived asset keys (mirrors editables.enrich): gallery/slider
 	// templates range .asset_urls, asset bricks read .asset_url.
@@ -426,11 +428,17 @@ func (v *DocumentView) brickAt(id, brickType string, source map[string]any) (tem
 		if v.languageSupport != nil {
 			ctx = context.WithValue(ctx, brickLanguageKey{}, v.languageSupport.Language)
 		}
+		response := site.NewResponse()
+		ctx = context.WithValue(ctx, brickResponseKey{}, response)
 		extra, err := action(ctx, brickType, values, v.editmode, v.Translation().Translate)
 		if err != nil {
 			return "", fmt.Errorf("brick action %s: %w", brickType, err)
 		}
 		data["Action"] = extra
+		if uses := response.Forms(); len(uses) > 0 && v.brickForm != nil {
+			brickForm.Bound = v.brickForm.View.ForBrick(id, uses[0])
+			data["Form"] = brickForm
+		}
 	}
 	rendered, err := v.bricks.RenderBrick(brickType, data, v.editmode)
 	if err != nil {

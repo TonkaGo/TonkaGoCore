@@ -145,6 +145,9 @@
     var touched = false;
 
     form.addEventListener("focusout", function (event) {
+      // A message here would move the button away under the pointer.
+      // Submitting checks every field anyway.
+      if (event.relatedTarget && event.relatedTarget.type === "submit") return;
       var wrapper = event.target.closest && event.target.closest(".tonkago-form-field");
       if (wrapper && (touched || (event.target.value || "") !== "")) checkWrapper(wrapper);
     });

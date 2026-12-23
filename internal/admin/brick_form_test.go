@@ -18,6 +18,7 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/render"
 	"github.com/TonkaGo/TonkaGoCore/internal/web"
 	"github.com/TonkaGo/TonkaGoCore/site"
+	"github.com/TonkaGo/TonkaGoCore/site/form"
 )
 
 func TestBrickFormSubmit(t *testing.T) {
@@ -36,6 +37,21 @@ func TestBrickFormSubmit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(markup), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// A second type shows a form definition instead of own markup.
+	folder = filepath.Join(dir, "rating")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "brick.json"), []byte(`{"key":"rating","fields":[{"name":"button","type":"input"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{ .Form.Render }}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rating := form.New("rating").Text("note", form.Label("Note"), form.Required(), form.MaxLen(5)).MinDuration(0).Flash("Noted")
+	ratingAction := func(ctx context.Context, _ string, _ map[string]any, _ bool, _ func(string, ...any) (string, error)) (map[string]any, error) {
+		return nil, (&site.BrickContext{Context: ctx, Response: render.BrickResponse(ctx)}).Form(rating)
+	}
 	registry, err := editables.LoadAreaBricks(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +66,7 @@ func TestBrickFormSubmit(t *testing.T) {
 		}
 		c.Flash("Danke " + c.Brick.ID)
 		return nil
-	}}
+	}, "rating": func(c *site.BrickFormContext) error { return c.Handle(rating) }}
 	templates, err := loadBrickFormTemplates()
 	if err != nil {
 		t.Fatal(err)
@@ -76,6 +92,8 @@ func TestBrickFormSubmit(t *testing.T) {
 			"bricks": []map[string]any{
 				{"id": "b1", "type": "signup", "data": map[string]any{"button": "Los"}},
 				{"id": "b2", "type": "signup", "data": map[string]any{}},
+				{"id": "b3", "type": "rating", "data": map[string]any{}},
+				{"id": "b4", "type": "rating", "data": map[string]any{}},
 			},
 		}}},
 	})
@@ -105,7 +123,7 @@ func TestBrickFormSubmit(t *testing.T) {
 			t.Fatalf("brick render %d: status %d calls %d headers %v", i, rec.Code, calls, rec.Header())
 		}
 	}
-	registry.SetActions(nil)
+	registry.SetActions(map[string]editables.BrickAction{"rating": ratingAction})
 	state.BrickSubmits = submits
 	get := httptest.NewRecorder()
 	handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "http://bricks.example.test/", nil))
@@ -162,6 +180,44 @@ func TestBrickFormSubmit(t *testing.T) {
 	if follow.Code != http.StatusOK || strings.Count(follow.Body.String(), "[flash:Danke b2]") != 1 ||
 		strings.Count(follow.Body.String(), "[flash:]") != 1 || strings.Contains(follow.Body.String(), "page-flash:Danke") {
 		t.Fatalf("flash = %d, %q", follow.Code, follow.Body.String())
+	}
+
+	// Two bricks with the same definition: unique ids, one stylesheet and
+	// script, the honeypot, and errors only in the submitted brick.
+	html = get.Body.String()
+	for want, count := range map[string]int{
+		`name="_brick" value="b3"`: 1, `name="_brick" value="b4"`: 1, `id="tf-b3-rating-note"`: 1, `for="tf-b4-rating-note"`: 1,
+		"/_tonkago/forms.css": 1, "/_tonkago/forms.js": 1, "tonkago-form-hp": 2,
+	} {
+		if strings.Count(html, want) != count {
+			t.Fatalf("%s: want %d in %q", want, count, html)
+		}
+	}
+	invalid = post(url.Values{"_csrf": {matches[1]}, "_brick": {"b4"}, "_form": {"rating"}, "note": {"<too long>"}}, formCookie)
+	html = invalid.Body.String()
+	if invalid.Code != http.StatusUnprocessableEntity || strings.Count(html, "is-invalid") != 1 || strings.Count(html, "&lt;too long&gt;") != 1 ||
+		strings.Index(html, "is-invalid") < strings.Index(html, `value="b4"`) {
+		t.Fatalf("invalid definition form = %d, %q", invalid.Code, html)
+	}
+	if valid = post(url.Values{"_csrf": {matches[1]}, "_brick": {"b4"}, "_form": {"rating"}, "note": {"good"}}, formCookie); valid.Code != http.StatusSeeOther {
+		t.Fatalf("definition form = %d, %q", valid.Code, valid.Body.String())
+	}
+	followRequest = httptest.NewRequest(http.MethodGet, "http://bricks.example.test/", nil)
+	for _, c := range valid.Result().Cookies() {
+		followRequest.AddCookie(c)
+	}
+	follow = httptest.NewRecorder()
+	handler.ServeHTTP(follow, followRequest)
+	if html = follow.Body.String(); strings.Count(html, "Noted") != 1 || strings.Index(html, "Noted") < strings.Index(html, `value="b4"`) {
+		t.Fatalf("definition flash = %q", html)
+	}
+	// The Studio shows the form, but it cannot be sent.
+	request := httptest.NewRequest(http.MethodGet, "/admin/api/v1/documents/"+itoa(id)+"/preview", nil)
+	request.Header.Set("Cookie", cookie)
+	preview := httptest.NewRecorder()
+	handler.ServeHTTP(preview, request)
+	if html = preview.Body.String(); preview.Code != http.StatusOK || !strings.Contains(html, `id="tf-b3-rating-note"`) || !strings.Contains(html, `class="tonkago-form-submit" disabled`) {
+		t.Fatalf("preview = %d, %q", preview.Code, html)
 	}
 }
 

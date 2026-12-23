@@ -40,6 +40,7 @@ type View struct {
 	captcha  *form.CaptchaWidget
 	uses     []site.FormUse
 	emitted  map[string]bool
+	placed   string
 }
 
 // NewPreview is the disabled form state of studio previews.
@@ -61,13 +62,34 @@ func (v *View) state(definition *form.Definition, prefill map[string]any) form.R
 	}
 	state := form.RenderState{
 		Token: v.Token, Values: v.Values, Errors: v.Errors, Prefill: prefill, Flash: v.Flash,
-		Locale: v.locale, Captcha: v.captcha, Preview: v.Preview, Emitted: v.emitted,
+		Locale: v.locale, Captcha: v.captcha, Preview: v.Preview, Emitted: v.emitted, Brick: v.placed,
+	}
+	if v.Brick != v.placed {
+		// The submission belongs to another form of the page.
+		state.Values, state.Errors = nil, nil
 	}
 	if v.security != nil && !v.Preview {
 		state.Honeypot = v.security.HoneypotName(definition.Name())
 		state.JSToken = v.security.JSToken(definition.Name(), v.Token)
 	}
 	return state
+}
+
+// ForBrick binds a form to a placed brick. Values, errors and the message
+// belong to that brick only; scripts and styles are shared with the page.
+func (v *View) ForBrick(id string, use site.FormUse) *Bound {
+	if v == nil || use.Definition == nil {
+		return nil
+	}
+	if v.emitted == nil {
+		v.emitted = map[string]bool{}
+	}
+	brick := *v
+	brick.placed, brick.Flash = id, ""
+	if id != "" && v.FlashBrick == id {
+		brick.Flash = v.BrickFlash
+	}
+	return &Bound{view: &brick, use: use}
 }
 
 // Bound is one registered form ready to render.

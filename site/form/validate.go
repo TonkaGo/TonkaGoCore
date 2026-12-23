@@ -144,6 +144,23 @@ func (d *Definition) Validate(input Input) Result {
 			continue
 		}
 		var typed any = value
+		if field.custom != nil {
+			if len(field.Choices) > 0 && !hasChoice(field.Choices, value) {
+				fail(field, "choice")
+				continue
+			}
+			if field.custom.Validate != nil {
+				converted, message := field.custom.Validate(value, field, locale)
+				if message != "" {
+					result.Errors[field.Name] = locale.T(message)
+					continue
+				}
+				typed = converted
+			}
+			if number, ok := typed.(float64); ok && d.outOfRange(field, number, fail) {
+				continue
+			}
+		}
 		switch field.Kind {
 		case KindEmail:
 			address, err := mail.ParseAddress(value)
@@ -168,12 +185,7 @@ func (d *Definition) Validate(input Input) Result {
 				fail(field, "number")
 				continue
 			}
-			if field.Min != nil && number < *field.Min {
-				fail(field, "min", formatNumber(*field.Min))
-				continue
-			}
-			if field.Max != nil && number > *field.Max {
-				fail(field, "max", formatNumber(*field.Max))
+			if d.outOfRange(field, number, fail) {
 				continue
 			}
 			typed = number
@@ -226,7 +238,7 @@ func (d *Definition) Validate(input Input) Result {
 		if failed {
 			continue
 		}
-		if field.Kind == KindText || field.Kind == KindTextarea {
+		if field.Kind == KindText || field.Kind == KindTextarea || (field.custom != nil && len(field.Choices) == 0) {
 			texts = append(texts, value)
 		}
 		result.Values[field.Name] = typed
@@ -251,6 +263,19 @@ func (d *Definition) Validate(input Input) Result {
 		result.Errors[FormError] = d.message(nil, locale, "spam")
 	}
 	return result
+}
+
+// outOfRange applies Min and Max to a number.
+func (d *Definition) outOfRange(field *Field, number float64, fail func(*Field, string, ...string)) bool {
+	switch {
+	case field.Min != nil && number < *field.Min:
+		fail(field, "min", formatNumber(*field.Min))
+	case field.Max != nil && number > *field.Max:
+		fail(field, "max", formatNumber(*field.Max))
+	default:
+		return false
+	}
+	return true
 }
 
 // spam applies the link limit and the blocklist to the text fields.

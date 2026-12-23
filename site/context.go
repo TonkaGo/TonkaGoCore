@@ -350,6 +350,8 @@ type BrickContext struct {
 	Type     string
 	Data     map[string]any
 	Editmode bool
+	// Response collects the form of this brick (see Form).
+	Response *Response
 }
 
 // Text returns the plain value of a text-like brick field.

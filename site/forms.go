@@ -88,6 +88,20 @@ func collectFormOptions(options []FormOption) formOptions {
 	return collected
 }
 
+// Form shows a form definition in the brick: its template prints it with
+// {{ .Form.Render }} or the single parts, like a page form. The
+// Submit of the brick controller passes the same definition to Handle.
+func (c *BrickContext) Form(definition *form.Definition) error {
+	if definition == nil {
+		return errors.New("site: Form needs a definition")
+	}
+	if err := definition.Check(); err != nil {
+		return err
+	}
+	c.Response.AddForm(FormUse{Definition: definition})
+	return nil
+}
+
 // objectField is the object field a form field maps to ("" = skip).
 func objectField(field *form.Field) string {
 	switch {
@@ -562,6 +576,9 @@ func displayValue(definition *form.Definition, field *form.Field, value any, loc
 		}
 		return raw
 	}
+	if custom := field.CustomType(); custom != nil && custom.Display != nil && value != nil {
+		return custom.Display(value, field, locale)
+	}
 	switch typed := value.(type) {
 	case nil:
 		if field.Kind == form.KindCheckbox {
@@ -586,7 +603,7 @@ func displayValue(definition *form.Definition, field *form.Field, value any, loc
 		}
 		return strings.Join(labels, ", ")
 	case string:
-		if field.Kind == form.KindSelect || field.Kind == form.KindRadio {
+		if len(field.Choices) > 0 {
 			return labelOf(typed)
 		}
 		return typed
