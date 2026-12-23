@@ -92,7 +92,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		if err != nil {
 			return err
 		}
-		return serve(context.Background(), controllers, runConfig.brickControllers, runConfig.hooks, runConfig.eventSubscriptions, runConfig.templateFuncs, runConfig.scheduler, runConfig.bundles...)
+		return serve(context.Background(), controllers, runConfig.brickControllers, runConfig.hooks, runConfig.eventSubscriptions, runConfig.templateFuncs, runConfig.scheduler, runConfig.translations, runConfig.bundles...)
 	case "migrate":
 		return cli.Migrate(context.Background(), args[1:], stdout, func() []store.MigrationSet { return migrationSets(runConfig.bundles) })
 	case "user":
@@ -114,7 +114,7 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	case "translations":
 		if len(args) > 1 && args[1] == "install" {
-			return translationsInstall(context.Background(), args[2:], runConfig.bundles, stdout)
+			return translationsInstall(context.Background(), args[2:], runConfig.bundles, runConfig.translations, stdout)
 		}
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	case "references":
@@ -358,10 +358,10 @@ func assetsCleanupOrphans(ctx context.Context, args []string, stdout io.Writer) 
 }
 
 // translationsInstall writes the shipped translation catalogs (core
-// studio texts, bundle catalogs, brick manifest texts) into the
+// studio texts, bundle and project catalogs, brick manifest texts) into the
 // database. Missing keys only unless --overwrite is given; the serve
 // process no longer touches translations on startup.
-func translationsInstall(ctx context.Context, args []string, bundles []Bundle, stdout io.Writer) error {
+func translationsInstall(ctx context.Context, args []string, bundles []Bundle, projectTranslations []core.Translation, stdout io.Writer) error {
 	overwrite := false
 	for _, arg := range args {
 		switch arg {
@@ -386,6 +386,7 @@ func translationsInstall(ctx context.Context, args []string, bundles []Bundle, s
 		return err
 	}
 	catalogRows = append(catalogRows, collectBundleCatalogs(bundles)...)
+	catalogRows = append(catalogRows, projectTranslations...)
 	appConfig, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -409,7 +410,7 @@ func translationsInstall(ctx context.Context, args []string, bundles []Bundle, s
 	return nil
 }
 
-func serve(ctx context.Context, controllers *site.Registry, projectBricks map[string]site.BrickController, hookRegistrations []HookRegistration, eventSubscriptions []EventSubscription, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, bundles ...Bundle) error {
+func serve(ctx context.Context, controllers *site.Registry, projectBricks map[string]site.BrickController, hookRegistrations []HookRegistration, eventSubscriptions []EventSubscription, templateFuncs template.FuncMap, scheduler *jobs.Scheduler, projectTranslations []core.Translation, bundles ...Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
@@ -647,6 +648,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		return fmt.Errorf("loading translation catalogs: %w", err)
 	}
 	catalogRows = append(catalogRows, collectBundleCatalogs(bundles)...)
+	catalogRows = append(catalogRows, projectTranslations...)
 	brickRows, err := service.BrickTranslationRows(bricksRegistry.Types())
 	if err != nil {
 		return fmt.Errorf("building brick translation rows: %w", err)

@@ -1,5 +1,11 @@
 # Changes
 
+## v0.2.0-beta.24
+
+- A project ships its own texts with [`tonkago.WithTranslations`](docs/translations.md#catalogs). `translations install` adds them and keeps edited ones.
+- `translations install` fills in texts that a page only recorded with their key. Until now they counted as edited and stayed untranslated.
+- The page editor, the text editor and uploads of the Studio follow the language of the user everywhere. Some labels were always German.
+
 ## v0.2.0-beta.23
 
 - Update golang.org/x/net to v0.64.0 and golang.org/x/crypto to v0.60.0.

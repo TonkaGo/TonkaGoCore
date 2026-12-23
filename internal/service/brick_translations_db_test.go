@@ -90,6 +90,36 @@ func TestInstallCatalogKeepsEditsAndOverwrites(t *testing.T) {
 	}
 }
 
+// A page records an unknown text with its key as placeholder. The catalog
+// fills it in, a later edit stays.
+func TestInstallCatalogFillsRecordedTexts(t *testing.T) {
+	db := dbtest.New(t)
+	settings := service.NewSettingsService(store.NewSettings(db.Queries()))
+	if err := settings.RecordTranslation(db.Ctx, "messages", "Read the docs", "de"); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct{ edit, want string }{
+		{"", "Zur Dokumentation"},
+		{"Mehr lesen", "Mehr lesen"},
+		{"Read the docs", "Read the docs"},
+	} {
+		if step.edit != "" {
+			edited := core.Translation{Domain: "messages", Key: "Read the docs", Language: "de", Text: step.edit}
+			if err := settings.UpsertTranslation(db.Ctx, adminAccess(), edited); err != nil {
+				t.Fatal(err)
+			}
+		}
+		row := core.Translation{Domain: "messages", Key: "Read the docs", Language: "de", Text: "Zur Dokumentation"}
+		if _, err := settings.InstallCatalog(db.Ctx, []core.Translation{row}, false); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := settings.TranslationsByLanguage(db.Ctx, "de")
+		if err != nil || len(rows) != 1 || rows[0].Text != step.want {
+			t.Fatalf("after %q: %+v, %v", step.edit, rows, err)
+		}
+	}
+}
+
 func TestInstallCatalogUpdatesUneditedTexts(t *testing.T) {
 	db := dbtest.New(t)
 	settings := service.NewSettingsService(store.NewSettings(db.Queries()))

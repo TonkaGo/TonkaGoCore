@@ -100,7 +100,8 @@ const installStudioTranslation = `-- name: InstallStudioTranslation :exec
 INSERT INTO studio_translations AS current (key, language, text, delivered)
 VALUES ($1, $2, $3, $3)
 ON CONFLICT (key, language) DO UPDATE SET delivered = EXCLUDED.delivered,
-    text = CASE WHEN $4::boolean OR current.text = current.delivered THEN EXCLUDED.text ELSE current.text END
+    text = CASE WHEN $4::boolean OR current.text = current.delivered
+        OR (current.delivered IS NULL AND current.text = current.key) THEN EXCLUDED.text ELSE current.text END
 WHERE current.delivered IS DISTINCT FROM EXCLUDED.delivered OR ($4::boolean AND current.text <> EXCLUDED.text)
 `
 
@@ -125,7 +126,8 @@ const installTranslation = `-- name: InstallTranslation :exec
 INSERT INTO translations AS current (domain, key, language, text, delivered)
 VALUES ($1, $2, $3, $4, $4)
 ON CONFLICT (domain, key, language) DO UPDATE SET delivered = EXCLUDED.delivered,
-    text = CASE WHEN $5::boolean OR current.text = current.delivered THEN EXCLUDED.text ELSE current.text END
+    text = CASE WHEN $5::boolean OR current.text = current.delivered
+        OR (current.delivered IS NULL AND current.text = current.key) THEN EXCLUDED.text ELSE current.text END
 WHERE current.delivered IS DISTINCT FROM EXCLUDED.delivered OR ($5::boolean AND current.text <> EXCLUDED.text)
 `
 
@@ -138,7 +140,8 @@ type InstallTranslationParams struct {
 }
 
 // Adds a catalog text. An existing text is replaced when nobody edited it
-// since the last installation, or always with overwrite.
+// since the last installation, or always with overwrite. A row that was only
+// recorded on the first request holds its key as text and counts as unedited.
 func (q *Queries) InstallTranslation(ctx context.Context, arg InstallTranslationParams) error {
 	_, err := q.db.Exec(ctx, installTranslation,
 		arg.Domain,

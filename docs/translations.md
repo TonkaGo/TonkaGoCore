@@ -149,7 +149,7 @@ language remains a profile setting of each user.
 ## Catalogs
 
 The command `tonkago translations install` installs the shipped catalogs. The
-server process does not install catalogs at startup. There are three sources:
+server process does not install catalogs at startup. There are four sources:
 
 - **Studio Go module:** `translations/studio-<language>.csv` for the five CMS languages
   (embedded in the binary, like `MigrationsFS`).
@@ -160,11 +160,23 @@ server process does not install catalogs at startup. There are three sources:
   shows the manifest text.
 - **Bundles:** compiled bundles can implement the interface
   `bundle.TranslationProvider` and provide their own catalogs.
+- **Project:** a CSV file for the texts of the templates, registered in `main.go`.
+
+```go
+//go:embed translations.csv
+var texts []byte
+
+tonkago.Run(os.Args[1:], os.Stdout, tonkago.WithTranslations(texts))
+```
+
+The first line of the file is `domain;key;en;de` with the languages of the site.
+Texts of the templates belong to the domain `messages`.
 
 You can install and update them in two ways:
 
 - **Command line:** `tonkago translations install` adds missing keys and updates
-  texts that nobody edited in this installation;
+  texts that nobody edited in this installation. This includes texts that a page
+  recorded with their key as placeholder;
   `tonkago translations install --overwrite` replaces existing catalog texts
   with the shipped values.
 - **Studio:** under **Translations**, domain `studio`, the button **Update

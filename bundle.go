@@ -7,6 +7,7 @@ import (
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
 	"github.com/TonkaGo/TonkaGoCore/internal/admin"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
 	"github.com/TonkaGo/TonkaGoCore/internal/render"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
@@ -141,6 +142,8 @@ type runOptions struct {
 	templateFuncs      template.FuncMap
 	scheduler          *jobs.Scheduler
 	brickControllers   map[string]site.BrickController
+	// translations are the texts of the project itself.
+	translations []core.Translation
 	// errs collects option errors (e.g. a malformed action
 	// controller); Run reports them before any command runs.
 	errs []error
@@ -154,6 +157,25 @@ func WithBundle(bundle Bundle) RunOption {
 	return func(options *runOptions) {
 		if bundle != nil {
 			options.bundles = append(options.bundles, bundle)
+		}
+	}
+}
+
+// WithTranslations ships the texts of the project, usually an embedded
+// translations.csv in the import dialect (domain;key;<language>;…).
+// `translations install` adds missing texts and keeps edited ones.
+func WithTranslations(csv []byte) RunOption {
+	return func(options *runOptions) {
+		rows, err := service.ParseTranslationCSV(csv)
+		if err != nil {
+			options.errs = append(options.errs, fmt.Errorf("project translations: %w", err))
+			return
+		}
+		for _, row := range rows {
+			if row.Domain == "" {
+				row.Domain = "messages"
+			}
+			options.translations = append(options.translations, row)
 		}
 	}
 }
