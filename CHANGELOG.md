@@ -4,6 +4,7 @@
 
 - A document folder has the same **Filter** as the object and asset lists: type, status, tag and modification date, with [saved filters](docs/documents.md#filter-the-list-of-a-folder).
 - Open lists of documents, objects and assets show new, changed and deleted entries without a reload of the page.
+- Dragging a column edge follows the pointer; the other columns keep their width.
 
 ## v0.2.0-beta.29
 
