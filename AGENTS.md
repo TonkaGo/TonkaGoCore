@@ -128,9 +128,13 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
   Liefergebiet, Abholung und Firma (`shop/locations.go`): Eine Bestellung geht an genau einen
   Standort, Auswahl und Buchung unter einer Sperre. Das Studio zeigt Bundle-Seiten ohne
   Browserdialoge, deshalb nie `window.confirm` oder `window.prompt`, sondern die Brücke (`confirm`).
-- **Forms v0.1.0-beta.1:** Der Baukasten speichert nichts. Er liefert eine Felddefinition als JSON,
-  die in eine Texteigenschaft der Seite kommt; das Projekt registriert die Seite mit `forms.Page`.
-  Eine ungültige Definition führt zu einem Fehler 500 dieser Seite.
+- **Core v0.2.0-beta.27 und beta.28, Forms v0.1.0-beta.4:** Der Baukasten speichert Formulare als
+  Objekte unter `/forms`, Einsendungen auf Wunsch unter `/form-entries` (nie öffentlich, das Bundle
+  löscht nichts). Schritte nach dem Absenden wählt der Editor (`delivery.go`), eigene Schritte,
+  Prüfungen und Feldtypen registriert das Projekt. Der Brick ist nur eine Vorlage
+  (`examples/form-brick`). Spalten: `form.Width` und `StackBelow`, es zählt die Breite des Formulars.
+  CAPTCHA im Studio (`service.CaptchaService`, Schlüssel verschlüsselt), `TONKAGO_CAPTCHA_*` hat
+  Vorrang. Ein leerer Wert muss als 0 oder "" gespeichert werden, `nil` lässt den alten stehen.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen

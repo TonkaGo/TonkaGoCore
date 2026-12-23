@@ -5,6 +5,22 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Form builder with a list of forms, columns, steps and CAPTCHA
+
+Core beta.27 and beta.28, Forms beta.3 and beta.4. The builder has the layout of the class editor: list,
+structure, preview and the save buttons in the footer. Editors choose what happens with a submission:
+save it as an object, send an e-mail document, run an action of the project, show a message or a page.
+Administrators set Turnstile, reCAPTCHA or hCaptcha in the builder.
+
+Tested on a throwaway instance with a script for rights, CSRF, drafts, submissions, recipients, header
+injection, foreign redirects, the encrypted key, deletion and trash, and in Chrome with the editor, the brick
+settings and the public page at 1440 and 390 pixels. Fixed on the way: a removed e-mail document stayed
+in the form, a failed e-mail showed an error although the submission was saved, and select lists in
+dialogs appeared too far to the right with an open sidebar.
+
+Google and hCaptcha do not report a wrong secret key when it is saved, only with a real submission. Known and older:
+creating a document in a language that is not set up answers with 500 instead of 422.
+
 ### 2026-12-23 — Security check of all bundles, one source for the guides
 
 Read the changes since Core beta.22 (Core, Studio, AI, PIM, Shop, Demo, Skeleton) and the whole
