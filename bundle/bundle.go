@@ -447,6 +447,15 @@ type CronJob struct {
 	Run     func(ctx context.Context) error
 }
 
+// NavigationFilter is an optional Bundle extension point: it hides
+// declared Studio entries for now, for example those of a feature that
+// the operator has switched off. The host asks each time the Studio loads
+// its menu. A hidden entry stays reachable by address, so the filter does
+// not replace a permission.
+type NavigationFilter interface {
+	NavigationVisible(ctx context.Context, key string) bool
+}
+
 // CronJobProvider is an optional Bundle extension point: bundles
 // contributing scheduled jobs. The core registers them on its
 // scheduler at startup (names are prefixed with the bundle key).

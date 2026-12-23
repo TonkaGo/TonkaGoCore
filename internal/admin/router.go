@@ -71,6 +71,8 @@ type PluginRegistration struct {
 	PermissionCatalog []PluginPermission `json:"-"`
 	StudioModule      string             `json:"studio_module,omitempty"`
 	Handler           http.Handler       `json:"-"`
+	// NavigationVisible hides entries of the bundle (nil shows all).
+	NavigationVisible func(ctx context.Context, key string) bool `json:"-"`
 	// IntegrationJS, when set, is served by the host itself at
 	// StudioModule (generated declarative module, tonkago
 	// IntegrationProvider) instead of delegating to the bundle
@@ -151,12 +153,15 @@ func userLanguage(ctx context.Context, state *service.AppState, userID int64) st
 	return user.Language
 }
 
-// visibleNavigation drops the entries whose permission the user lacks
-// and translates the rest.
-func (p PluginRegistration) visibleNavigation(access core.UserAccess, language string) []PluginNavigationItem {
+// visibleNavigation drops the entries whose permission the user lacks or
+// that the bundle hides, and translates the rest.
+func (p PluginRegistration) visibleNavigation(ctx context.Context, access core.UserAccess, language string) []PluginNavigationItem {
 	items := make([]PluginNavigationItem, 0, len(p.Navigation))
 	for _, item := range p.Navigation {
 		if !access.HasPermissionExpr(item.Permission) {
+			continue
+		}
+		if p.NavigationVisible != nil && !p.NavigationVisible(ctx, item.Key) {
 			continue
 		}
 		item.Label, item.PageLabel = p.label(language, item.Label), p.label(language, item.PageLabel)

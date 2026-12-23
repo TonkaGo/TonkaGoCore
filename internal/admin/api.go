@@ -216,7 +216,7 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 				continue
 			}
 			plugin = plugin.localized(texts)
-			plugin.Navigation = plugin.visibleNavigation(access, language)
+			plugin.Navigation = plugin.visibleNavigation(r.Context(), access, language)
 			plugin.Description = plugin.label(language, plugin.Description)
 			plugin.Handler = nil
 			payload = append(payload, plugin)

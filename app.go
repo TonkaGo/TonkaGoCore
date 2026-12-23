@@ -1092,8 +1092,13 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 				return StudioModuleJS(key, own)
 			}
 		}
+		var navigationVisible func(context.Context, string) bool
+		if filter, ok := bundleImpl.(bundle.NavigationFilter); ok {
+			navigationVisible = filter.NavigationVisible
+		}
 		pluginRegistrations = append(pluginRegistrations, admin.PluginRegistration{
-			Key: manifest.Key, Name: manifest.Name, Version: manifest.Version,
+			NavigationVisible: navigationVisible,
+			Key:               manifest.Key, Name: manifest.Name, Version: manifest.Version,
 			Description: manifest.Description, Navigation: navigation, Routes: routes,
 			ClassKeys: manifest.ClassKeys, BrickKeys: manifest.BrickKeys,
 			Permissions:       manifest.Permissions,

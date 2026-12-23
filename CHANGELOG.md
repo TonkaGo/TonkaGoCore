@@ -1,5 +1,9 @@
 # Changes
 
+## v0.2.0-beta.26
+
+- A bundle can hide its own Studio entries while a feature is switched off, with [`bundle.NavigationFilter`](docs/bundles.md).
+
 ## v0.2.0-beta.25
 
 - Add standalone time and local date-time inputs with server validation.
