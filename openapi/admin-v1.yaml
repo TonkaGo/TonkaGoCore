@@ -12,6 +12,36 @@ servers:
   - url: /admin/api/v1
 
 paths:
+  /maintenance:
+    get:
+      summary: List the maintenance mode of the visible websites (site_id 0 stands for all websites)
+      operationId: maintenance
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: One entry for all websites, then one per website
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Maintenance' }
+        "401": { description: Not signed in }
+    put:
+      summary: Lock a website for visitors or open it
+      operationId: saveMaintenance
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Maintenance' }
+      responses:
+        "204": { description: Saved }
+        "403": { description: settings.manage for the website required }
+        "404": { description: Unknown website }
+        "400": { description: Invalid text or language }
   /settings/storage:
     get:
       summary: Measure local storage in bytes across all sites (administrators only)
@@ -1276,6 +1306,23 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
+    Maintenance:
+      type: object
+      required: [site_id, enabled]
+      properties:
+        site_id: { type: integer, format: int64 }
+        name: { type: string, readOnly: true }
+        enabled: { type: boolean }
+        until: { type: string, format: date-time, nullable: true }
+        editable: { type: boolean, readOnly: true }
+        texts:
+          type: object
+          description: Plain text by language code
+          additionalProperties:
+            type: object
+            properties:
+              title: { type: string, maxLength: 150 }
+              text: { type: string, maxLength: 2000 }
     PageCache:
       type: object
       required: [mode, reason, generated_at, stored, can_page, can_site, site]

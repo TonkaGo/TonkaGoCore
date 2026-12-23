@@ -49,8 +49,8 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux := chi.NewRouter()
 	mux.Get("/healthz", healthz)
 	mux.Get("/readyz", readiness(state))
-	mux.Get("/search", renderer.publicSearch)
-	mux.Get("/sitemap.xml", renderer.sitemap)
+	mux.Get("/search", renderer.whenOpen(renderer.publicSearch))
+	mux.Get("/sitemap.xml", renderer.whenOpen(renderer.sitemap))
 	mux.Get("/robots.txt", renderer.robots)
 	mux.Get("/thumb/{config}/{asset_id}", renderer.thumbnail)
 	mux.Get("/video-thumb/{config}/{asset_id}", renderer.videoThumbnail)
@@ -60,9 +60,9 @@ func Router(state *service.AppState, themes *render.ThemeResolver) http.Handler 
 	mux.Get(render.ThemeAssetPrefix+"{file}", renderer.themeAsset)
 	mux.Get(siteform.AssetBase+".js", formAsset("assets/forms.js", "text/javascript; charset=utf-8"))
 	mux.Get(siteform.AssetBase+".css", formAsset("assets/forms.css", "text/css; charset=utf-8"))
-	mux.Get("/*", renderer.notFoundEvent(renderer.document))
-	mux.Head("/*", renderer.document)
-	mux.Post("/*", renderer.document)
+	mux.Get("/*", renderer.whenOpen(renderer.notFoundEvent(renderer.document)))
+	mux.Head("/*", renderer.whenOpen(renderer.document))
+	mux.Post("/*", renderer.whenOpen(renderer.document))
 	// Baseline headers for every public response; a handler that sets its
 	// own value keeps it.
 	return httpsec.Headers("SAMEORIGIN")(withSiteEvents(state, mux))

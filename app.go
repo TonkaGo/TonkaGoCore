@@ -57,6 +57,7 @@ Usage:
   tonkago user create <username> <email> <display-name> [--admin]
   tonkago user reset-password <username>
   tonkago user list
+  tonkago maintenance on|off|status|serve [--site <key>] [--until <time>]
   tonkago cache clear
   tonkago extensions reload
   tonkago translations install [--overwrite]
@@ -97,6 +98,11 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		return cli.Migrate(context.Background(), args[1:], stdout, func() []store.MigrationSet { return migrationSets(runConfig.bundles) })
 	case "user":
 		return cli.User(context.Background(), args[1:], stdout)
+	case "maintenance":
+		if len(args) > 1 && args[1] == "serve" {
+			return serveMaintenance(context.Background(), runConfig.bundles, runConfig.templateFuncs)
+		}
+		return cli.Maintenance(context.Background(), args[1:], stdout)
 	case "assets":
 		if len(args) > 1 && args[1] == "cleanup-orphans" {
 			return assetsCleanupOrphans(context.Background(), args[2:], stdout)
@@ -1050,6 +1056,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	state.QuickSearch = service.NewQuickSearchService(store.NewQuickSearch(queries), state.Search)
 
 	root := http.NewServeMux()
+	state.MaintenanceBypass = admin.MaintenanceBypass(state)
 	webRouter := web.Router(state, themes)
 	pluginRegistrations := make([]admin.PluginRegistration, 0, len(bundles))
 	bundlePermissions := make(map[string][]string, len(bundles))

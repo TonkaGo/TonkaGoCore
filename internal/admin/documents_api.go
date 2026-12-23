@@ -190,17 +190,8 @@ func apiListDocumentSites(state *service.AppState) http.HandlerFunc {
 		}
 		rows := make([]map[string]any, 0, len(sites))
 		for _, site := range sites {
-			if access.Sites != nil && !access.IsAdmin && !access.AllowsSite(service.PermissionSettingsManage, 0) {
-				visible := false
-				for _, root := range access.Sites.Roots {
-					if root.ID == site.ID && (access.Allows(core.ElementDocument, root.Path, core.RightList) || access.Allows(core.ElementDocument, root.Path, core.RightView)) {
-						visible = true
-						break
-					}
-				}
-				if !visible {
-					continue
-				}
+			if !siteVisible(access, site.ID) {
+				continue
 			}
 			// root_path lets the studio build public URLs (main domain +
 			// path below the site root).

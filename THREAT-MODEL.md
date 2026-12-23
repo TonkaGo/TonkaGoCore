@@ -322,6 +322,14 @@ that class as not actionable, with the reason.
     never sent to another provider than the one it was entered for. The
     provider addresses are fixed in the code. `TONKAGO_CAPTCHA_*` wins.
     Enforced: `internal/service/captcha_settings.go`.
+  - I51 The maintenance mode needs `settings.manage` for the website, for all
+    websites without a restriction to single ones. Texts are plain text and
+    escaped. Only a valid Studio session of a user who manages the settings
+    or may view pages of the website passes the lock. The check only reads
+    the session. When the setting cannot be read, the last known state stays.
+    The lock hides pages and stops forms; it does not protect files or the
+    public routes of bundles. Enforced: `internal/service/maintenance.go`,
+    `internal/web/maintenance.go`, `internal/admin/maintenance_api.go`.
   - I32 Form uploads are allowlisted by extension *and* content (signature
     sniffing, UTF-8 text check, image header decode with pixel cap; no SVG
     or HTML), size/count-limited per field and per request, renamed to safe

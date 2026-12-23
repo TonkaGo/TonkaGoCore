@@ -7,7 +7,8 @@ Use `bash scripts/update.sh --dry-run` in the Skeleton checkout before the
 actual update. A fast-forward of your reviewed project branch updates sources.
 The explicit update command builds the application and backs up database
 and project data before applying migrations and installing missing labels.
-Stop external writers before maintenance. Preserve secrets separately.
+Visitors see the [maintenance page](maintenance.md#during-updates) while the
+application is stopped. Stop external writers before maintenance. Preserve secrets separately.
 
 ## Migration authoring
 

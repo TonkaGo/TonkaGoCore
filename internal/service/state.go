@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"io/fs"
+	"net/http"
 	"sync"
 
 	"github.com/alexedwards/scs/v2"
@@ -37,6 +38,11 @@ type AppState struct {
 	FormLimits  *store.FormRateLimits
 	// Captcha finds the CAPTCHA of site forms.
 	Captcha *CaptchaService
+	// Maintenance locks websites for visitors.
+	Maintenance *MaintenanceService
+	// MaintenanceBypass tells whether a request comes from a signed-in user
+	// who may see the locked website; nil locks it for everyone.
+	MaintenanceBypass func(*http.Request, *core.Site) bool
 	// NewsletterSubscriber supplies c.Newsletter of form and brick
 	// requests (bundle.NewsletterProvider); nil without such a bundle.
 	NewsletterSubscriber func(siteID int64) site.NewsletterSubscriber
@@ -199,6 +205,7 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	state.Editables, _ = editables.LoadEditables("")
 	if settings != nil {
 		state.Captcha = NewCaptchaService(config.Captcha, settings.store, config.SessionSecret)
+		state.Maintenance = NewMaintenanceService(settings.store)
 	}
 	if pool != nil {
 		state.FormLimits = store.NewFormRateLimits(sqlc.New(pool))

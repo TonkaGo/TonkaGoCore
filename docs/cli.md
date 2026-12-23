@@ -15,6 +15,7 @@ tonkago version
 tonkago user create <username> <email> <display-name> [--admin]
 tonkago user reset-password <username>
 tonkago user list
+tonkago maintenance on|off|status|serve [--site <key>] [--until <time>]
 tonkago cache clear
 tonkago extensions reload
 tonkago translations install [--overwrite]
@@ -31,6 +32,8 @@ tonkago help
 | `user create` | Create user; `--admin` for admin rights. |
 | `user reset-password` | Reset the password. |
 | `user list` | Listing users. |
+| `maintenance on`, `off`, `status` | Lock websites for visitors or open them. See [maintenance.md](maintenance.md#command-line). |
+| `maintenance serve` | Answer every address with the maintenance page. `scripts/update.sh` uses it while the application is stopped. |
 | `cache clear` | Clear cached content and reload templates. |
 | `extensions reload` | Reload project files (bricks, templates) without restart; validated in advance. |
 | `translations install [--overwrite]` | Transfer delivered translation catalogues to the DB; adds missing keys and updates unedited texts, with `--overwrite` also replacing edited ones. |

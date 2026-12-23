@@ -5,6 +5,14 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Maintenance mode
+
+Administrators lock one website or all of them, with texts per language and an expected end. Visitors get status 503 with the
+page of the theme (`site/maintenance.html`) or a plain one. Users who are signed in and may view the pages still see the website.
+Files, share links and the public routes of bundles stay open. `update.sh` starts `tonkago maintenance serve` on the same port
+while the application is stopped. Checked on a throwaway installation: a successful update (two gaps of about 1.3 seconds), a
+failed backup (the application starts again) and a failed migration (the page stays). Full database suite and Chrome checks passed.
+
 ### 2026-12-23 — Slim bundle bar, section links and themed log console
 
 AI beta.11, Newsletter beta.8, PIM beta.7, SEO beta.3, Shop beta.17 and Forms beta.5 replace the large page head with the

@@ -364,6 +364,8 @@ func apiRouter(state *service.AppState, themes *render.ThemeResolver, plugins ..
 	api.Get("/fieldtypes", apiFieldTypes(state))
 	api.Get("/languages", apiListLanguages(state))
 	api.Get("/settings", apiSettingsCatalog(state))
+	api.Get("/maintenance", apiMaintenance(state))
+	api.Put("/maintenance", apiWithCSRF(state, apiSaveMaintenance(state)))
 	api.Get("/settings/storage", func(w http.ResponseWriter, r *http.Request) {
 		_, access, ok := apiUser(state, w, r)
 		if !ok {
