@@ -18,6 +18,7 @@ type DocumentTreeStore interface {
 	Get(ctx context.Context, id int64) (*core.Document, error)
 	GetByPath(ctx context.Context, path string) (*core.Document, error)
 	ListChildren(ctx context.Context, parentID int64) ([]core.Document, error)
+	ChildIDsByTag(ctx context.Context, parentID, tagID int64) ([]int64, error)
 	ListRoots(ctx context.Context) ([]core.Document, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
 	SearchGrid(ctx context.Context, term, typeFilter string, limit, offset int32) ([]core.Document, error)

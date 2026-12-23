@@ -98,6 +98,13 @@ func TestAPIDocumentConvert(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("list children = %d", code)
 	}
+	childrenPath := "/admin/api/v1/documents?parent_id=" + itoa(documentID)
+	if code, tagged := apiRequest(t, handler, cookies, http.MethodGet, childrenPath+"&tag=999999", "", nil); code != http.StatusOK || len(tagged.([]any)) != 0 {
+		t.Fatalf("children with an unused tag = %d, %v", code, tagged)
+	}
+	if code, _ := apiRequest(t, handler, cookies, http.MethodGet, childrenPath+"&tag=x", "", nil); code != http.StatusBadRequest {
+		t.Fatalf("children with a broken tag = %d", code)
+	}
 	for _, entry := range list.([]any) {
 		childID := int(apiMap(t, entry)["id"].(float64))
 		code, _ = apiRequest(t, handler, cookies, http.MethodDelete, "/admin/api/v1/documents/"+itoa(childID), token, nil)

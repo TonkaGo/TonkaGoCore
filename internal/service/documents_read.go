@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -196,6 +197,20 @@ func (s *DocumentService) ListChildren(ctx context.Context, access core.UserAcce
 		return nil, err
 	}
 	return listableOnly(access, core.ElementDocument, children, func(d core.Document) string { return d.Path }), nil
+}
+
+// ListTaggedChildren returns the children of a node that carry a tag,
+// with the same rights as ListChildren.
+func (s *DocumentService) ListTaggedChildren(ctx context.Context, access core.UserAccess, parentID, tagID int64) ([]core.Document, error) {
+	children, err := s.ListChildren(ctx, access, parentID)
+	if err != nil {
+		return nil, err
+	}
+	tagged, err := s.documents.ChildIDsByTag(ctx, parentID, tagID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(children, func(child core.Document) bool { return !slices.Contains(tagged, child.ID) }), nil
 }
 
 // listableOnly drops rows whose own path the caller may not list: a

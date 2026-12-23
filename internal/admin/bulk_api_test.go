@@ -145,6 +145,12 @@ func TestAPIBulkAndGridFilters(t *testing.T) {
 		t.Fatalf("broken conditions = %d", code)
 	}
 
+	if code, _ := apiRequest(t, handler, cookies, http.MethodPost, api+"/auth/me/grid-filters", token, map[string]any{"grid": "document", "name": "Drafts", "filter": map[string]any{"published": "false"}}); code != http.StatusOK {
+		t.Fatalf("save document filter = %d", code)
+	}
+	if code, _ := apiRequest(t, handler, cookies, http.MethodPost, api+"/auth/me/grid-filters", token, map[string]any{"grid": "user", "name": "x", "filter": map[string]any{}}); code != http.StatusBadRequest {
+		t.Fatalf("unknown grid = %d", code)
+	}
 	code, saved := apiRequest(t, handler, cookies, http.MethodPost, api+"/auth/me/grid-filters", token, map[string]any{"grid": "asset", "name": "No alt", "filter": map[string]any{"missing": "alt"}})
 	if code != http.StatusOK {
 		t.Fatalf("save filter = %d %v", code, saved)

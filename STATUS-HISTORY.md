@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Filter and live refresh of the lists
+
+A document folder that was already open stayed empty after documents were added, because only the trees followed changes. Documents,
+objects and assets now reload through `useGridRefresh`; the reload waits while a cell is edited or rows are selected. Document folders
+got the filter dialog with saved filters. The object list of a folder fills its panel. Checked with the full database suite, the Studio
+tests, both grid browser checks and Chrome.
+
 ### 2026-12-23 — Maintenance mode
 
 Administrators lock one website or all of them, with texts per language and an expected end. Visitors get status 503 with the

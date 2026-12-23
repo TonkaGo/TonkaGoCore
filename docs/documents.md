@@ -175,6 +175,16 @@ copy when a draft exists, or data stored in a bundle's own tables. Older
 entries cannot recover fields or properties never captured. Their old group
 numbers may have been reused, so reconnect those translations manually.
 
+## Filter the list of a folder
+
+Open a folder to see its documents as a list or as tiles. **Filter**
+narrows them by type, status, tag and modification date. Give the criteria
+a name to save them in your profile. A folder has no status of its own, so
+a filter by status leaves folders out. The dates count in the time zone of
+your browser. The list follows changes that you or others make.
+
+`GET /documents?parent_id=<id>&tag=<id>` returns the children with a tag.
+
 ## Workflows
 
 A workflow gives an element a state, for example for an approval. It is defined in

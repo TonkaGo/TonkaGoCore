@@ -1,5 +1,10 @@
 # Changes
 
+## v0.2.0-beta.31
+
+- A document folder has the same **Filter** as the object and asset lists: type, status, tag and modification date, with [saved filters](docs/documents.md#filter-the-list-of-a-folder).
+- Open lists of documents, objects and assets show new, changed and deleted entries without a reload of the page.
+
 ## v0.2.0-beta.29
 
 - A document or website with a language that is not set up, or a document for an unknown website, is refused with a clear message instead of a server error.

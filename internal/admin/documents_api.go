@@ -156,7 +156,16 @@ func apiListDocuments(state *service.AppState) http.HandlerFunc {
 				writeAPIError(w, r, http.StatusBadRequest, "bad_request", "Invalid parent_id.", nil)
 				return
 			}
-			nodes, err = state.Documents.ListChildren(r.Context(), access, parentID)
+			if raw := r.URL.Query().Get("tag"); raw != "" {
+				tagID, parseErr := parseIDString(raw)
+				if parseErr != nil {
+					respondError(w, r, core.ErrInvalid)
+					return
+				}
+				nodes, err = state.Documents.ListTaggedChildren(r.Context(), access, parentID, tagID)
+			} else {
+				nodes, err = state.Documents.ListChildren(r.Context(), access, parentID)
+			}
 		} else {
 			nodes, err = state.Documents.ListRoots(r.Context(), access)
 		}

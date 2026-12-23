@@ -26,6 +26,11 @@ SELECT sqlc.embed(node),
 FROM documents node WHERE node.parent_id = $1
 ORDER BY sort_index, key;
 
+-- name: ListDocumentChildIDsByTag :many
+SELECT node.id FROM documents node
+JOIN element_tags et ON et.element_kind = 'document' AND et.element_id = node.id
+WHERE node.parent_id = sqlc.arg(parent_id)::bigint AND et.tag_id = sqlc.arg(tag_id)::bigint;
+
 -- name: ListRootDocuments :many
 SELECT sqlc.embed(node),
        (SELECT count(*) FROM documents child WHERE child.parent_id = node.id) AS child_count

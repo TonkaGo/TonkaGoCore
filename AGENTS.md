@@ -20,6 +20,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 - **QA 2026-12-23** The isolated regression suite and container checks are documented in `docs/concurrency.md`. Use dedicated test instances and generated credentials.
 - **Website** Uses Core beta.29 and Studio 663cceb. A push to `main` deploys it. `scripts/update.sh` always takes a verified dump and compares counts. Interface labels in `translations.csv` ship with the binary (`tonkago.WithTranslations`), texts edited in Studio stay. The Studio redirect sends / to /en. Both homepages use a dedicated landing template independent of the document key. Both languages describe product imports, asset reuse and draft sharing without a roadmap. The linked /de homepage shares the interactive CMS, PIM and DAM example, vector logo, Studio previews, compact list benchmark and messages catalog. The private tonkago.com checkout uses 127.0.0.1 port 8080 and Mailpit on 18025. Keep the demo on localhost port 8081. The private website documents its opt-in, directory-restricted Netcup workflow in NETCUP.md. Local Compose overrides stay off the server.
 - **Maintenance mode** Core beta.30 and Studio 6e32a97: websites can be locked in the system settings or with `tonkago maintenance` (`docs/maintenance.md`, `THREAT-MODEL.md` I51). `scripts/update.sh` of Skeleton beta.32 and Demo beta.38 shows the same page while the application is stopped. tonkago.com does not have it yet and has its own update script.
+- **Lists** Core beta.31 and Studio 96e7f10: document folders have the same saved filters as objects and assets (migration 0091). All open lists reload after changes (`useGridRefresh`). Skeleton beta.33 and Demo beta.39; tonkago.com does not have it yet.
 - **Studio bar for bundles** All bundle pages use the slim `page-bar` of the editors (Studio 12eaf1c, `docs/bundles.md`). Section names appear on hover. Every section of documents, objects, assets and bundles has its own URL (`workspace/panelRoutes.ts`, `useTabPanel`). Bundle versions are listed only under System health. Skeleton beta.31 and Demo beta.37; tonkago.com does not have it yet.
 - **Demo and screenshots** Always use light mode for the demo and all documentation captures. Keep the Studio interface in English for screenshots. Dark mode uses slate blue and is optional per user and browser. Studio cad47ee and Shop beta.7 share single-row navigation with touch and wheel scrolling. Open the object footer status icon for saved completeness by language.
 - **SMTP documentation** Named transports and single-server mode are documented separately. The example for shop and magazine passed six routing and permission checks.
@@ -31,7 +32,7 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Repos:** Core, Studio, Bricks, die Bundles (AI, Newsletter, PIM, SEO, Shop),
   Skeleton, Docs und die private Demo sind eigenständig. `TonkaGoDev` pinnt
   sie gemeinsam. Der Release-Ablauf steht in `docs/git.md`.
-- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0089.
+- **Migrationen:** Ausgangspunkt ist `0081_initial`, neue ab 0092.
 - **v0.2.0-beta.5, Sicherheitsrunde:** Rollen werden in einer Transaktion
   gespeichert (`store.Roles.Save`). Konto- und Rollenänderungen erzeugen
   `security.*`-Ereignisse (`docs/events.md`). `THREAT-MODEL.md` enthält die

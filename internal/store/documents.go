@@ -96,6 +96,15 @@ func (r *Documents) GetByPath(ctx context.Context, path string) (*core.Document,
 	return &mapped, nil
 }
 
+// ChildIDsByTag returns the ids of the children that carry a tag.
+func (r *Documents) ChildIDsByTag(ctx context.Context, parentID, tagID int64) ([]int64, error) {
+	ids, err := r.queries.ListDocumentChildIDsByTag(ctx, sqlc.ListDocumentChildIDsByTagParams{ParentID: parentID, TagID: tagID})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return ids, nil
+}
+
 // ListChildren returns the children of a node with their child counts.
 func (r *Documents) ListChildren(ctx context.Context, parentID int64) ([]core.Document, error) {
 	rows, err := r.queries.ListDocumentChildren(ctx, &parentID)

@@ -478,6 +478,37 @@ func (q *Queries) InsertSiteDomain(ctx context.Context, arg InsertSiteDomainPara
 	return err
 }
 
+const listDocumentChildIDsByTag = `-- name: ListDocumentChildIDsByTag :many
+SELECT node.id FROM documents node
+JOIN element_tags et ON et.element_kind = 'document' AND et.element_id = node.id
+WHERE node.parent_id = $1::bigint AND et.tag_id = $2::bigint
+`
+
+type ListDocumentChildIDsByTagParams struct {
+	ParentID int64
+	TagID    int64
+}
+
+func (q *Queries) ListDocumentChildIDsByTag(ctx context.Context, arg ListDocumentChildIDsByTagParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listDocumentChildIDsByTag, arg.ParentID, arg.TagID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDocumentChildren = `-- name: ListDocumentChildren :many
 SELECT node.id, node.site_id, node.parent_id, node.key, node.path, node.type, node.template, node.language, node.translation_group_id, node.published, node.locked, node.sort_index, node.seo_title, node.seo_description, node.seo_canonical, node.seo_robots, node.og_image_asset_id, node.nav_name, node.nav_title, node.nav_hidden, node.nav_target, node.link_target, node.created_by, node.created_at, node.updated_at, node.link_document_id, node.link_asset_id, node.email_subject, node.email_from, node.email_to, node.email_reply_to, node.controller, node.static_enabled, node.static_lifetime_minutes, node.static_generated_at, node.email_cc, node.email_bcc,
        (SELECT count(*) FROM documents child WHERE child.parent_id = node.id) AS child_count

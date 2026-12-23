@@ -37,7 +37,7 @@ func (s *GridFiltersService) List(ctx context.Context, userID int64) ([]core.Gri
 
 // Save stores a filter under its name; an existing name is replaced.
 func (s *GridFiltersService) Save(ctx context.Context, userID int64, grid, name string, filter json.RawMessage) (core.GridFilter, error) {
-	if grid != "object" && grid != "asset" {
+	if grid != "object" && grid != "asset" && grid != "document" {
 		return core.GridFilter{}, fmt.Errorf("%w: invalid grid key", core.ErrInvalid)
 	}
 	name = strings.TrimSpace(name)
