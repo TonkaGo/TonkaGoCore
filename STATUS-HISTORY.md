@@ -5,6 +5,14 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Slim bundle bar, section links and themed log console
+
+AI beta.11, Newsletter beta.8, PIM beta.7, SEO beta.3, Shop beta.17 and Forms beta.5 replace the large page head with the
+tab bar of the editors. Names appear on hover and focus, every section has its own link, and back and forward stay in one tab.
+System health uses the full width, lists the bundle versions and links to the cron jobs. The cron log console and the
+messages of SEO analytics (always German before) were corrected. The document editor and its preview have the Studio
+scrollbar and square corners. Checked in Chrome with all six bundles on a throwaway instance. 28 manual pictures are new.
+
 ### 2026-12-23 — Website on Core beta.29
 
 tonkago.com moved from Core beta.24 to beta.29 with Studio 663cceb through GitHub Actions. The update ran on the
