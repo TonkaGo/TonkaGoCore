@@ -4,6 +4,14 @@ Use an element schedule to perform a single action on a document or
 object. Assets have no equivalent schedule. For repeated maintenance,
 see [Cron jobs](cron-jobs.md).
 
+## Schedule several pages
+
+Open Schedule on the parent page, or use the document folder overview.
+Select **Schedule publication** and check each page's version number before
+confirming the date and time. The latest saved version is selected when the
+page is checked. Each item has its own result and is checked separately for
+publish rights. To change a scheduled item open its own schedule.
+
 ## Plan a release
 
 1. Save the changes and review the version you want to release.

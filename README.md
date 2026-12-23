@@ -12,6 +12,11 @@ single binary.
 
 ![Editing a page in the studio](https://raw.githubusercontent.com/TonkaGo/TonkaGoStudio/main/docs/images/dokument-editor.png)
 
+[Schedule several reviewed versions](docs/scheduling.md) or
+[build a form with time and date-time fields](docs/forms.md#time-and-date-time-inputs).
+
+![Scheduling two saved page versions](https://raw.githubusercontent.com/TonkaGo/TonkaGoStudio/417b0993d0c3fc814eb91e0d86141c158634d5ac/docs/images/schedule-pages.png)
+
 ## Quick start
 
 **New project:** The [skeleton](https://github.com/TonkaGo/skeleton) sets up the

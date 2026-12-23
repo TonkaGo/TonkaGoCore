@@ -109,7 +109,9 @@ Use the same form definition for GET and POST. Calling `contactForm()` for each 
 | `Email` | `type=email` | `string` (exactly one address, ≤254 characters) |
 | `Number` | `type=number` (comma allowed) | `float64` |
 | `Date` | `type=date` | `string` `YYYY-MM-DD` |
-| `Select`, `Radio` | select / fieldet | `string` (only permitted values) |
+| `Time` | `type=time` | `string` in 24-hour `HH:MM` format |
+| `DateTimeLocal` | `type=datetime-local` | `string` in `YYYY-MM-DDTHH:MM` format |
+| `Select`, `Radio` | select / fieldset | `string` (only permitted values) |
 | `Checkbox` | Single checkbox | `bool` |
 | `Checkboxes` | fieldset | `[]string` (only allowed values, no duplicates) |
 | `File` | `type=file` | `[]form.File` |
@@ -398,4 +400,34 @@ In the preview and in the editor, the form is shown deactivated.
 
 - POST is only possible on pages whose controller has a Submit Action. On unknown hosts (domain not associated with any site), the Core POST accepts only for `/`, so use a domain of the site for local tests, e.g. over `/etc/hosts`.
 - The template of the page determines the document. An action controller provides only the default `site/documents/<action>.html` for new pages.
-- Generator in the studio (click forms without Go code): not in the core, later conceivable as a bundle.
+- The optional TonkaGoForms bundle builds an ordered field list in Studio. The project supplies its own processing rules. The following Core definitions work independently of that bundle.
+
+## Time and date-time inputs
+
+```go
+func booking() *form.Definition {
+    return form.New("booking").
+        DateTimeLocal("departure", form.Label("Preferred departure"), form.Required()).
+        Time("return_time", form.Label("Return time")).
+        SubmitLabel("Request a booking")
+}
+```
+
+Use the same factory for GET and POST. Both inputs use minute precision.
+The server rejects invalid dates, times, seconds and offsets. A local time
+has no time zone. Resolve it using the site's intended location before
+scheduling an event and handle ambiguous daylight saving times explicitly.
+
+## Additional Go helpers
+
+| Helper | Use |
+|---|---|
+| `SubmitLabel(text)` | Set the submit button caption. |
+| `BeforeHooks()`, `AfterHooks()` | Inspect registered hooks. Use `Before` and `After` to register them. |
+| `FlowSettings()`, `ErrorRedirect()` | Inspect the flow and the redirect used after processing failure. |
+| `HasFiles()`, `MaxUploadBytes()` | Inspect upload requirements before reading files. |
+| `form.HumanSize(bytes)`, `form.SafeFilename(name, extension)` | Format sizes and normalise filenames. Keep file type validation enabled. |
+| `RenderStart`, `RenderField`, `RenderParts`, `RenderSubmit`, `RenderEnd` | Render with a shared `form.RenderState`. For the field helpers pass the name first. Check for nil from `RenderParts` on unknown names. |
+| `form.CaptchaAction(name)` | Derive the provider action used for a named form. |
+| `Translate(code, locale)` | Look up a message for a form and locale. |
+| `form.NewSubmission(name, locale, values)` | Construct a submission from validated values. Public handlers should use `c.Handle` for validation and processing. |

@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Editorial checks and forms
+
+Core validates local time inputs and accepts task and review notes on the
+existing Save permission. Studio checks links, reuses page size controls
+and schedules saved child versions. Verified in a disposable site copy.
+
 ### 2026-12-23 — Shop beta.14, shops in other countries
 
 A payment gateway brings its own methods with names for the checkout. The field Price was

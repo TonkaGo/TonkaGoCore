@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: TonkaGo/TonkaGoStudio
-          ref: 0fcd86fe0a8ac1b5913cca9d6a324feb128b3cea
+          ref: 417b0993d0c3fc814eb91e0d86141c158634d5ac
           path: studio
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -124,7 +124,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: TonkaGo/TonkaGoStudio
-          ref: 0fcd86fe0a8ac1b5913cca9d6a324feb128b3cea
+          ref: 417b0993d0c3fc814eb91e0d86141c158634d5ac
           path: studio
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2

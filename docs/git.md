@@ -57,6 +57,10 @@ For landing page changes, check both language routes and the preview editable na
   git config user.email "dev@tonkago.dev"
   ```
 
+When the repository owner explicitly requests named attribution, use their
+verified GitHub profile name and GitHub no-reply address for those commits.
+Keep the default identity for other work.
+
 ## Release checks and order
 
 Run `./scripts/test-db.sh` for a private PostgreSQL instance per run.

@@ -1,5 +1,11 @@
 # Changes
 
+## v0.2.0-beta.25
+
+- Add standalone time and local date-time inputs with server validation.
+- Add task and review note types under the existing element permissions.
+- Update the Studio catalog for content checks and editorial tools.
+
 ## v0.2.0-beta.24
 
 - A project ships its own texts with [`tonkago.WithTranslations`](docs/translations.md#catalogs). `translations install` adds them and keeps edited ones.
