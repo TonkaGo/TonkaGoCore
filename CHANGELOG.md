@@ -1,5 +1,22 @@
 # Changes
 
+## v0.3.0-beta.1
+
+Core, Skeleton and all bundles share one version number from here on. There is no change to the API since v0.2.0-beta.31; update as usual with `scripts/update.sh`.
+
+Main additions since v0.2.0-beta.1:
+
+- [Maintenance mode](docs/maintenance.md) for one website or all of them, also during updates.
+- Filters that can be saved, [bulk edits](docs/data-objects.md#filter-and-edit-several-objects) and lists that follow changes for documents, objects and assets.
+- Field rules, completeness per language, and the [status of translations](docs/documents.md#translation-status).
+- [Time-limited links](docs/documents.md#time-limited-links) to pages, emails and files.
+- Licences with an end date and duplicate detection for [assets](docs/assets.md).
+- Error log, color styles and profile pictures in Studio.
+- Form fields side by side, own field types and CAPTCHA settings for [forms](docs/forms.md).
+- Host interfaces for bundles: imports with a trial run, stored object states and hidden navigation entries, see [bundles](docs/bundles.md).
+
+`tonkago version` reports the real version again.
+
 ## v0.2.0-beta.31
 
 - A document folder has the same **Filter** as the object and asset lists: type, status, tag and modification date, with [saved filters](docs/documents.md#filter-the-list-of-a-folder).

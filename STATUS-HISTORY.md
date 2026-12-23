@@ -5,6 +5,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Version v0.3.0-beta.1
+
+One version for Core, Skeleton, Demo and all bundles. `tonkago version` still reported 0.2.0-beta.2; a test now compares it with the
+changelog and the Helm chart. Commits carry the name of the owner and no AI attribution.
+
 ### 2026-12-23 — Filter and live refresh of the lists
 
 A document folder that was already open stayed empty after documents were added, because only the trees followed changes. Documents,

@@ -15,6 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **v0.3.0-beta.1** Core, Skeleton, Demo and all bundles share this version. `app.go`, Helm chart and changelog are compared by a test. tonkago.com is still on Core beta.29.
 - **Security regression tests** Studio 8db94bc audits the locked dependencies in CI. Core verifies independent user sessions and the persisted draft after concurrent edits. The Dev permissions test uses all six bundles.
 - **Core beta.25** Native time fields, tasks and review notes. Studio 417b099 includes content checks and scheduled publication of selected versions.
 - **QA 2026-12-23** The isolated regression suite and container checks are documented in `docs/concurrency.md`. Use dedicated test instances and generated credentials.
@@ -195,7 +196,7 @@ erhalten. Benutzer können die Backend-Sprache im Profil ändern.
 | Logging | `log/slog` (nur Global-Level aus `TONKAGO_LOG`) |
 | Runtime-Image | debian:bookworm-slim + curl + webp, UID/GID 10001 |
 | Lizenz | Apache-2.0 (`LICENSE`), bleibt Open Source |
-| Git-Identity | **Neutral:** pro Repo `user.name=TonkaGo` / `user.email=dev@tonkago.dev`; keine privaten Namen, Pfade oder Kundendaten in Commits/Docs |
+| Git-Identity | Name des GitHub-Profils des Inhabers mit No-Reply-Adresse (`docs/git.md`), nie die private E-Mail. **Kein Claude und kein anderes KI-Werkzeug als Autor oder Co-Autor**, keine `Co-Authored-By`-Zeile; keine privaten Pfade oder Kundendaten in Commits/Docs |
 
 ## Als Nächstes
 

@@ -9,6 +9,13 @@ packages to be reviewed in `.gitignore`. Only TonkaGoDev pins repositories
 with submodules. The Skeleton is copied once per project. Each bundle owns
 its translations, migrations and tests. Preserve site, workspace and role checks.
 
+## Version numbers
+
+Core, Skeleton, Demo and all bundles start together at v0.3.0-beta.1. A fix
+raises only the number of the repository it belongs to. Set `version` in
+`app.go`, the Helm chart and the newest heading in `CHANGELOG.md` together; a
+test compares them. Bundles state their version in the manifest.
+
 ## Beta upgrades
 
 For v0.2.0-beta.1, start with fresh sibling clones. Save local data and
@@ -50,16 +57,15 @@ For landing page changes, check both language routes and the preview editable na
 - No secrets (`.env.local`, passwords, tokens). `.gitignore` excludes `.env`
   and all `.env.*` files; only `.env.example` with placeholder values is
   committed.
-- **Neutral author identity:** commits are public. Never use private names or
-  addresses. Set this once per repository:
+- **Author identity:** commits are public and carry the GitHub profile name of
+  the repository owner with the GitHub no-reply address. Never use a private
+  email address. Set this once per repository:
   ```bash
-  git config user.name "TonkaGo"
-  git config user.email "dev@tonkago.dev"
+  git config user.name "Manuel Kleinert"
+  git config user.email "1038688+manuelkleinert@users.noreply.github.com"
   ```
-
-When the repository owner explicitly requests named attribution, use their
-verified GitHub profile name and GitHub no-reply address for those commits.
-Keep the default identity for other work.
+- **No AI attribution:** commits, tags, releases and pull requests name no AI
+  tool as author or co-author, and carry no generated-by lines.
 
 ## Release checks and order
 
