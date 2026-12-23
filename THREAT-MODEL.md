@@ -317,6 +317,11 @@ that class as not actionable, with the reason.
     Redirects are local only; mail recipients from fields must be email
     fields. Enforced: `site/form/validate.go`, `site/forms.go` `Handle`,
     `internal/web/forms_guard.go`, `internal/service/captcha.go`.
+  - I50 The CAPTCHA set in Studio needs `settings.manage`. The secret key is
+    sealed with a key derived from the session secret, never returned and
+    never sent to another provider than the one it was entered for. The
+    provider addresses are fixed in the code. `TONKAGO_CAPTCHA_*` wins.
+    Enforced: `internal/service/captcha_settings.go`.
   - I32 Form uploads are allowlisted by extension *and* content (signature
     sniffing, UTF-8 text check, image header decode with pixel cap; no SVG
     or HTML), size/count-limited per field and per request, renamed to safe

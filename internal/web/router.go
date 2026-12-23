@@ -1236,7 +1236,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		}
 		form.Configure(siteform.Locale{Language: document.Language, Translate: func(key string) string {
 			return languages.Lookup("messages", key)
-		}}, guard, s.State.Captcha.Widget())
+		}}, guard, s.State.Captcha.Current(r.Context()).Widget())
 	}
 	// path()/url() for templates: the URL service resolves ids with
 	// one source for scheme and domain rules; the site context is

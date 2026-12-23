@@ -147,26 +147,9 @@ func (c *Captcha) Verify(ctx context.Context, token, remoteIP, host, formName st
 	if token == "" || len(token) > 4096 {
 		return fmt.Errorf("captcha token missing or too long")
 	}
-	values := url.Values{"secret": {c.config.Secret}, "response": {token}}
-	if remoteIP != "" {
-		values.Set("remoteip", remoteIP)
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.verifyURL, strings.NewReader(values.Encode()))
+	answer, err := c.ask(ctx, token, remoteIP)
 	if err != nil {
 		return err
-	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	response, err := c.client.Do(request)
-	if err != nil {
-		return fmt.Errorf("captcha verify: %w", err)
-	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("captcha verify: status %d", response.StatusCode)
-	}
-	var answer captchaAnswer
-	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&answer); err != nil {
-		return fmt.Errorf("captcha verify: %w", err)
 	}
 	if !answer.Success {
 		return fmt.Errorf("captcha rejected: %s", strings.Join(answer.Errors, ","))
@@ -193,4 +176,39 @@ func stripPort(host string) string {
 		return name
 	}
 	return host
+}
+
+// ask sends one token to the provider.
+func (c *Captcha) ask(ctx context.Context, token, remoteIP string) (captchaAnswer, error) {
+	values := url.Values{"secret": {c.config.Secret}, "response": {token}}
+	if remoteIP != "" {
+		values.Set("remoteip", remoteIP)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.verifyURL, strings.NewReader(values.Encode()))
+	if err != nil {
+		return captchaAnswer{}, err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	response, err := c.client.Do(request)
+	if err != nil {
+		return captchaAnswer{}, fmt.Errorf("captcha verify: %w", err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	// Turnstile answers a wrong secret key with status 400.
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusBadRequest {
+		return captchaAnswer{}, fmt.Errorf("captcha verify: status %d", response.StatusCode)
+	}
+	var answer captchaAnswer
+	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&answer); err != nil {
+		return captchaAnswer{}, fmt.Errorf("captcha verify: %w", err)
+	}
+	return answer, nil
+}
+
+// refusesSecret asks the provider with a token that cannot be valid. Only the
+// clear answer that the secret key is wrong counts, a provider that cannot be
+// reached does not stop the administrator.
+func (c *Captcha) refusesSecret(ctx context.Context) bool {
+	answer, err := c.ask(ctx, "secret-key-check", "")
+	return err == nil && slices.Contains(answer.Errors, "invalid-input-secret")
 }

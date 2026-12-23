@@ -111,6 +111,9 @@ type Field struct {
 	MapTo        string
 	Autocomplete string
 	Class        string
+	// Columns is the width in the 12-column grid of the form, 0 is the
+	// whole row (see Width).
+	Columns int
 	// File fields (see File, Accept, MaxSize, MaxFiles, ToAsset).
 	Accept      []string
 	MaxSize     int64
@@ -187,6 +190,24 @@ func Autocomplete(value string) FieldOption { return func(f *Field) { f.Autocomp
 // Class adds CSS classes to the field wrapper.
 func Class(value string) FieldOption { return func(f *Field) { f.Class = value } }
 
+// Width places the field in a grid of 12 columns: 6 is half a row, 4 a third,
+// 3 a quarter. Fields share a row as soon as the form has enough room, see
+// StackBelow. Without Width a field fills the row.
+func Width(columns int) FieldOption { return func(f *Field) { f.Columns = columns } }
+
+// Stack is the room a form needs before fields share a row. It is measured on
+// the form and not on the window, so it also fits a narrow column or a brick.
+type Stack string
+
+const (
+	StackSmall  Stack = "small"  // 22rem
+	StackMedium Stack = "medium" // 30rem, the default
+	StackLarge  Stack = "large"  // 38rem
+)
+
+// StackBelow sets below which size every field gets its own row.
+func (d *Definition) StackBelow(size Stack) *Definition { d.stack = size; return d }
+
 // Check adds a custom server-side validation; it returns an error
 // message or "".
 func Check(check func(value any) string) FieldOption {
@@ -253,6 +274,9 @@ type Mail struct {
 	If func(*Submission) bool
 	// Attach sends the uploads of these file fields as attachments.
 	Attach []string
+	// Optional mails do not stop the submission: a failure is only logged.
+	// Use it when the submission is stored anyway.
+	Optional bool
 }
 
 // Hook runs during processing: Before after validation (it may Fail
@@ -293,6 +317,7 @@ type Definition struct {
 	after       []Hook
 	messages    map[string]string
 	class       string
+	stack       Stack
 	// flow links this form to other steps (Flow); errorRedirect is
 	// the OnError page.
 	flow          *FlowConfig
@@ -518,6 +543,16 @@ func (d *Definition) AfterHooks() []Hook  { return d.after }
 // Check reports configuration errors that only show once all parts
 // are declared (mail fields, redirect).
 func (d *Definition) Check() error {
+	for _, field := range d.fields {
+		if field.Columns < 0 || field.Columns > gridColumns {
+			return fmt.Errorf("form %s: Width of field %q must be 1 to %d", d.name, field.Name, gridColumns)
+		}
+	}
+	switch d.stack {
+	case "", StackSmall, StackMedium, StackLarge:
+	default:
+		return fmt.Errorf("form %s: unknown StackBelow size %q", d.name, d.stack)
+	}
 	for i, mail := range d.mails {
 		if mail.Document == "" && mail.DocumentID < 1 {
 			return fmt.Errorf("form %s: mail %d needs Document or DocumentID", d.name, i+1)

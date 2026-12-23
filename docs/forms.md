@@ -135,6 +135,7 @@ Field options:
 | `Default(v)` | Starting value |
 | `MapTo("feld")` | Name of the object field; `"-"` = do not save |
 | `Autocomplete`, `Class` | HTML attributes |
+| `Width(n)` | Width in a [grid of 12 columns](#fields-side-by-side) |
 | `Accept`, `MaxSize`, `MaxFiles`, `ToAsset` | only for file fields, see below |
 
 ### Validation and error messages
@@ -258,6 +259,7 @@ Pre-occupation from an object: `c.Form(def, site.WithObject(id))` reads only pub
 | `If` | Send mail only if the `true` function delivers (e.g. checkbox “Copy to me”) |
 | `Attach` | Uploads of these file fields as an attachment (together max. 20 MB) |
 | `Data` | Fixed additional placeholders |
+| `Optional` | A failed mail is only logged, the visitor still sees the success message. For submissions that are stored anyway |
 
 In the subject and text of the e-mail document, `{{ name }}` is replaced. In the studio, the button "placeholder" of the Wysiwyg toolbar inserts a placeholder.
 
@@ -364,7 +366,9 @@ hostname check. reCAPTCHA v3 has no test keys; create one for `localhost`.
 | `TONKAGO_CAPTCHA_SECRET` | secret key |
 | `TONKAGO_CAPTCHA_MIN_SCORE` | only v3, standard `0.5` |
 
-The provider's widget or script automatically integrates `End`.Note: The content security policy must allow the provider's domain, if one is set.
+Without these variables an administrator can set the CAPTCHA in Studio, for example on the settings page of the [form builder](https://github.com/TonkaGo/TonkaGoForms). The variables always win. Core stores the secret key encrypted with a key derived from `TONKAGO_SESSION_SECRET` and never shows it again. After a change of the session secret, enter the secret key once more. Until then forms with a CAPTCHA refuse submissions. Other instances follow a change within 10 seconds.
+
+`End` adds the widget or script of the provider automatically. Note: The content security policy must allow the provider's domain, if one is set.
 
 ## Multilingualism
 
@@ -392,6 +396,28 @@ Codes: `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`, `max_len`
 `Unstyled()` omits the stylesheet. `FormClass("…")` sets a class to `<form>`, `Class("…")` sets a class to the field wrapper.
 
 Field IDs follow the scheme `tf-<form>-<field>`. Errors are connected via `aria-invalid` and `aria-describedby`. The error box has `role=alert`.
+
+### Fields side by side
+
+`Width` places fields in a grid of 12 columns. Fields share a row as long as their widths add up to 12 at most.
+
+```go
+form.New("address").
+    Text("street", form.Label("Street")).
+    Text("zip", form.Label("Postcode"), form.Width(4)).
+    Text("city", form.Label("City"), form.Width(8)).
+    StackBelow(form.StackSmall)
+```
+
+Below a certain size every field gets its own row. The size is measured on the form with a container query, not on the window. A form in a narrow column or in a brick therefore stacks on a large screen too.
+
+| `StackBelow` | Fields share a row from |
+|---|---|
+| `form.StackSmall` | 22rem |
+| `form.StackMedium` | 30rem, the default |
+| `form.StackLarge` | 38rem |
+
+Forms without `Width` keep their markup. The form is at most 40rem wide, change that with `max-width` on `.tonkago-form`. In your own markup with `Parts`, print `.Class` on the wrapper directly inside the form. With `Unstyled()` the classes `tonkago-form--grid`, `tonkago-form--from-<size>` and `tonkago-form-col-<n>` remain for your own CSS.
 
 ## Preview in the Studio
 

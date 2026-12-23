@@ -316,6 +316,7 @@ studio → **Clear cache** (reloads bricks, editables and templates).
 | `allowed_asset_types` | `image`, `document`, `video`, `audio`, `other` (for `element` settings also `folder`) |
 | `allowed_document_types` | `folder`, `document`, `snippet`, `link`, `email` |
 | `allowed_object_types`, `allowed_classes` | restrict the choice of objects (`folder`/`object`, class keys) |
+| `display` | `"select"` on an `element` setting shows all objects of the `allowed_classes` in a searchable list. Needs `"allowed": ["object"]` and at least one class |
 | `recursive` | `asset_folder` settings: include subfolders |
 | `max_items` | upper limit for `assetlist` and `relations` |
 

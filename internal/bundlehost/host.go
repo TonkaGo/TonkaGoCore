@@ -50,6 +50,7 @@ type Host struct {
 	// urls, objectQuery and allowClient back the optional host
 	// extensions in mail.go.
 	urls        *service.URLService
+	captcha     *service.CaptchaService
 	objectQuery *store.ObjectQuery
 	allowClient func(*http.Request) (time.Duration, error)
 	// users and roles back bundle.DirectoryHost.
@@ -65,7 +66,7 @@ func New(state *service.AppState, users *store.Users, query *store.ObjectQuery, 
 		collections: state.FieldCollections, options: state.SelectOptions,
 		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: state.Pool,
 		scheduler: state.Scheduler, jobs: state.Jobs, users: users, roles: state.Roles,
-		urls: state.URLs, objectQuery: query, allowClient: state.AllowClient,
+		urls: state.URLs, captcha: state.Captcha, objectQuery: query, allowClient: state.AllowClient,
 		projectFiles: &projectFiles{themesDir: state.Config.ThemesDir, bricksDir: state.Config.BricksDir, renderOptions: []render.Option{funcs}, reload: reload},
 	}
 }

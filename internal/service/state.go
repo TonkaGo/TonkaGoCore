@@ -35,9 +35,8 @@ type AppState struct {
 	// nil disables static generation.
 	StaticPages storage.Storage
 	FormLimits  *store.FormRateLimits
-	// Captcha verifies captcha tokens of site forms (nil = none
-	// configured).
-	Captcha *Captcha
+	// Captcha finds the CAPTCHA of site forms.
+	Captcha *CaptchaService
 	// NewsletterSubscriber supplies c.Newsletter of form and brick
 	// requests (bundle.NewsletterProvider); nil without such a bundle.
 	NewsletterSubscriber func(siteID int64) site.NewsletterSubscriber
@@ -198,7 +197,9 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 	}
 	state.Bricks, _ = editables.LoadAreaBricks("")
 	state.Editables, _ = editables.LoadEditables("")
-	state.Captcha = NewCaptcha(config.Captcha)
+	if settings != nil {
+		state.Captcha = NewCaptchaService(config.Captcha, settings.store, config.SessionSecret)
+	}
 	if pool != nil {
 		state.FormLimits = store.NewFormRateLimits(sqlc.New(pool))
 	}

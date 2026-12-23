@@ -53,3 +53,28 @@
 }
 .tonkago-form-submit:disabled { opacity: .6; cursor: progress; }
 .tonkago-form-captcha { min-height: 65px; }
+
+/* Fields with a width share a row once the form is wide enough. The query
+   measures the form, not the window. */
+.tonkago-form--grid {
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.tonkago-form--grid > * { grid-column: 1 / -1; }
+.tonkago-form--grid > .tonkago-form-field { align-content: start; }
+.tonkago-form-col-1 { --tf-col: 1; }
+.tonkago-form-col-2 { --tf-col: 2; }
+.tonkago-form-col-3 { --tf-col: 3; }
+.tonkago-form-col-4 { --tf-col: 4; }
+.tonkago-form-col-5 { --tf-col: 5; }
+.tonkago-form-col-6 { --tf-col: 6; }
+.tonkago-form-col-7 { --tf-col: 7; }
+.tonkago-form-col-8 { --tf-col: 8; }
+.tonkago-form-col-9 { --tf-col: 9; }
+.tonkago-form-col-10 { --tf-col: 10; }
+.tonkago-form-col-11 { --tf-col: 11; }
+@container (min-width: 22rem) { .tonkago-form--from-small > [class*="tonkago-form-col-"] { grid-column: span var(--tf-col); } }
+@container (min-width: 30rem) { .tonkago-form--from-medium > [class*="tonkago-form-col-"] { grid-column: span var(--tf-col); } }
+@container (min-width: 38rem) { .tonkago-form--from-large > [class*="tonkago-form-col-"] { grid-column: span var(--tf-col); } }

@@ -1,5 +1,12 @@
 # Changes
 
+## v0.2.0-beta.28
+
+- Form fields stand side by side with [`form.Width`](docs/forms.md#fields-side-by-side). The layout follows the room of the form, not the window.
+- [`form.Mail.Optional`](docs/forms.md#email-and-placeholders) keeps a submission successful when its mail cannot be sent.
+- An administrator sets the [CAPTCHA](docs/forms.md#captcha) in Studio through a bundle, with [`bundle.CaptchaHost`](docs/bundles.md). The secret key is stored encrypted. `TONKAGO_CAPTCHA_*` still wins.
+- A brick setting offers the objects of a class in a searchable list with [`"display": "select"`](docs/controllers.md#field-options).
+
 ## v0.2.0-beta.27
 
 - Projects and bundles add [own form field types](docs/forms.md#own-field-types) with `form.FieldType` and `Definition.Custom`.

@@ -659,6 +659,10 @@ func (c *FormContext) sendFormMails(definition *form.Definition, submission *for
 			Recipients: recipients, Cc: mail.Cc, Bcc: mail.Bcc, ReplyTo: replyTo, Data: data,
 			Attachments: attachments,
 		}); err != nil {
+			if mail.Optional {
+				slog.ErrorContext(c, "form mail not sent", "form", definition.Name(), "error", err)
+				continue
+			}
 			return err
 		}
 	}

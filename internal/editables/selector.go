@@ -42,6 +42,14 @@ func validateSelectorFilters(field core.BrickField) error {
 			}
 		}
 	}
+	if field.Display != "" {
+		if field.Display != "select" {
+			return fmt.Errorf("invalid display %q", field.Display)
+		}
+		if !element || !slices.Equal(field.Allowed, []string{"object"}) || len(field.AllowedClasses) == 0 {
+			return fmt.Errorf("display select requires an element setting with allowed object and allowed_classes")
+		}
+	}
 	for _, class := range field.AllowedClasses {
 		if strings.TrimSpace(class) == "" {
 			return fmt.Errorf("empty selector class")

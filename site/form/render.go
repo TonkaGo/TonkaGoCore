@@ -1,6 +1,7 @@
 package form
 
 import (
+	"cmp"
 	"html/template"
 	"net/url"
 	"strconv"
@@ -90,6 +91,18 @@ func (d *Definition) Render(state RenderState) template.HTML {
 	return template.HTML(b.String())
 }
 
+const gridColumns = 12
+
+// gridClass turns the grid on when at least one field has a width.
+func (d *Definition) gridClass() string {
+	for _, field := range d.fields {
+		if field.Columns > 0 && field.Columns < gridColumns && field.Kind != KindHidden {
+			return " tonkago-form--grid tonkago-form--from-" + string(cmp.Or(d.stack, StackMedium))
+		}
+	}
+	return ""
+}
+
 // RenderStart opens the form: stylesheet, form tag, hidden security
 // fields, flash and error summary.
 func (d *Definition) RenderStart(state RenderState) template.HTML {
@@ -97,7 +110,7 @@ func (d *Definition) RenderStart(state RenderState) template.HTML {
 	if !d.unstyled && state.once("css") {
 		b.WriteString(`<link rel="stylesheet" href="` + AssetBase + `.css">`)
 	}
-	class := "tonkago-form"
+	class := "tonkago-form" + d.gridClass()
 	if d.class != "" {
 		class += " " + d.class
 	}
@@ -219,6 +232,9 @@ func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 	}
 	if errorText != "" {
 		class += " is-invalid"
+	}
+	if field.Columns > 0 && field.Columns < gridColumns {
+		class += " tonkago-form-col-" + strconv.Itoa(field.Columns)
 	}
 	if field.Class != "" {
 		class += " " + field.Class

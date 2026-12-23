@@ -134,6 +134,7 @@ The handler receives the full request path. Match routes under `/admin/plugins/<
 | `bundle.MailHost` | Host extension for shipping to many recipients: `MailStatus`, `MailDocument` (load email document once, render per recipient) and `SendRenderedMail` (Send finished mail, optionally with) `ListUnsubscribe` and `Data` SMTP, debug redirection and mail log remain in the core; recipients, queue and tempo belong to the bundle |
 | `bundle.ObjectQueryHost` | Host Extension: `EachObject` reads any number of objects pages with the rights of the caller (filter by class, IDs, status, data), `ClassDetail` provides the fields of a class |
 | `bundle.SiteHost` | Host extension: `Site(id)` with domains and `BaseURL` (protocol from `TONKAGO_PUBLIC_SCHEME`) for links in mails |
+| `bundle.CaptchaHost` | Host extension: `Captcha` reads the CAPTCHA of site forms without the secret key, `SaveCaptcha` stores it for users with `settings.manage` |
 | `bundle.RateLimitHost` | Host extension: `AllowClient(r)` counts public calls of an IP against the form limit |
 | `bundle.MigrationProvider` | goose migration FS, applied after the core migrations in the own version table `goose_bundle_<key>` (own number range, e.g. `930001`; numbers of the core such as `0001` are considered already applied on first start and skipped) |
 | `bundle.BrickProvider` | Own area bricks in the Binary (`Bricks() BrickSource`); Project `bricks/<key>` folder overrides them (see section below) |

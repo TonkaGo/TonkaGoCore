@@ -61,3 +61,31 @@ func TestCaptchaPublicTestKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestWrongSecretKey(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		status  int
+		answer  string
+		refused bool
+	}{
+		{"turnstile", http.StatusBadRequest, `{"success":false,"error-codes":["invalid-input-secret"]}`, true},
+		{"right key", http.StatusOK, `{"success":false,"error-codes":["invalid-input-response"]}`, false},
+		{"outage", http.StatusBadGateway, `{"error-codes":["invalid-input-secret"]}`, false},
+		{"no JSON", http.StatusBadRequest, `<html>`, false},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(test.status)
+			_, _ = w.Write([]byte(test.answer))
+		}))
+		captcha := NewCaptcha(CaptchaConfig{Provider: "turnstile", SiteKey: "site", Secret: "secret"})
+		captcha.verifyURL = server.URL
+		if got := captcha.refusesSecret(t.Context()); got != test.refused {
+			t.Errorf("%s: refused = %v", test.name, got)
+		}
+		if captcha.Verify(t.Context(), "token", "", "", "contact") == nil {
+			t.Errorf("%s: token accepted", test.name)
+		}
+		server.Close()
+	}
+}

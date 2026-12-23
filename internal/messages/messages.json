@@ -226,6 +226,7 @@
   "Not available.": ["Nicht verfügbar.", "Non disponible.", "Non disponibile.", "No disponible."],
   "Not found.": ["Nicht gefunden.", "Introuvable.", "Non trovato.", "No encontrado."],
   "Not signed in.": ["Nicht eingeloggt.", "Vous n'êtes pas connecté.", "Accesso non effettuato.", "No se ha iniciado sesión."],
+  "TONKAGO_CAPTCHA_PROVIDER sets the CAPTCHA": ["TONKAGO_CAPTCHA_PROVIDER legt das CAPTCHA fest", "TONKAGO_CAPTCHA_PROVIDER définit le CAPTCHA", "TONKAGO_CAPTCHA_PROVIDER definisce il CAPTCHA", "TONKAGO_CAPTCHA_PROVIDER define el CAPTCHA"],
   "Unsupported note type.": ["Unbekannter Notiztyp.", "Type de note non pris en charge.", "Tipo di nota non supportato.", "Tipo de nota no compatible."],
   "Number": ["Zahl", "Nombre", "Numero", "Número"],
   "Numbers": ["Zahlen", "Nombres", "Numeri", "Números"],

@@ -3,6 +3,7 @@ package site
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"html/template"
 	"net/url"
 	"strings"
@@ -184,5 +185,22 @@ func TestContextFormPrefillsFromObject(t *testing.T) {
 	uses := c.Response.Forms()
 	if len(uses) != 1 || uses[0].Prefill["topic"] != "sales" || uses[0].Prefill["name"] != "Ada" {
 		t.Fatalf("prefill = %+v", uses)
+	}
+}
+
+type brokenEmail struct{}
+
+func (brokenEmail) Send(context.Context, EmailMessage) (EmailReceipt, error) {
+	return EmailReceipt{}, errors.New("no SMTP")
+}
+
+func TestOptionalMail(t *testing.T) {
+	for _, optional := range []bool{true, false} {
+		d := form.New("note").Text("name").Mail(form.Mail{Document: "/emails/note", Optional: optional})
+		c := requestFor(url.Values{form.FieldForm: {"note"}, "name": {"Ada"}}, form.Verdict{}, &fakeFormObjects{}, nil)
+		c.Email = brokenEmail{}
+		if err := c.Handle(d); (err == nil) != optional {
+			t.Errorf("optional=%v: %v", optional, err)
+		}
 	}
 }

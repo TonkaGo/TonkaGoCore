@@ -63,7 +63,9 @@ type BrickField struct {
 	AllowedDocumentTypes []string      `json:"allowed_document_types,omitempty"`
 	AllowedObjectTypes   []string      `json:"allowed_object_types,omitempty"`
 	AllowedClasses       []string      `json:"allowed_classes,omitempty"`
-	Recursive            bool          `json:"recursive,omitempty"`
+	// Display "select" offers all objects of AllowedClasses in a list.
+	Display   string `json:"display,omitempty"`
+	Recursive bool   `json:"recursive,omitempty"`
 	// MaxItems caps multi-value fields (assetlist/relations);
 	// 0 means unlimited.
 	MaxItems int `json:"max_items,omitempty"`

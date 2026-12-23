@@ -256,3 +256,35 @@ type MailProfileHost interface {
 	MailProfile(ctx context.Context, access Access, siteID int64, requested string) (string, error)
 	UserAccess(ctx context.Context, userID int64) (Access, error)
 }
+
+// CaptchaSettings is the CAPTCHA of site forms.
+type CaptchaSettings struct {
+	// Provider is "", "recaptcha-v3", "recaptcha-v2", "turnstile" or
+	// "hcaptcha". Empty switches the CAPTCHA off.
+	Provider string
+	SiteKey  string
+	// Secret is only read when saving. Empty keeps the stored key of the
+	// same provider. The host never returns it.
+	Secret    string
+	SecretSet bool
+	// MinScore is the threshold of reCAPTCHA v3 (0 = 0.5).
+	MinScore float64
+	// Fixed tells that TONKAGO_CAPTCHA_* is set. Saving is not possible.
+	Fixed bool
+}
+
+// CaptchaError names the invalid value: provider, site_key, secret or
+// min_score. It is an ErrInvalid.
+type CaptchaError struct{ Field string }
+
+func (e *CaptchaError) Error() string { return "captcha: invalid " + e.Field }
+func (e *CaptchaError) Unwrap() error { return ErrInvalid }
+
+// CaptchaHost is an optional host extension for the CAPTCHA settings.
+type CaptchaHost interface {
+	// Captcha needs a signed-in user.
+	Captcha(ctx context.Context, access Access) (CaptchaSettings, error)
+	// SaveCaptcha needs settings.manage. An invalid value gives a
+	// *CaptchaError, also a secret key that the provider refuses.
+	SaveCaptcha(ctx context.Context, access Access, settings CaptchaSettings) error
+}
