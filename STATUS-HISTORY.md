@@ -5,6 +5,24 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Core beta.26, Shop beta.15 and beta.16, Newsletter beta.7
+
+A bundle hides its Studio entries with `bundle.NavigationFilter`. Shop > Features switches eleven
+parts of the shop on and off, in the navigation, the tabs, the pages and the forms. All but
+several locations are on after the update.
+
+Several locations are new: stock, delivery area, pickup and company per branch. Tested with two locations in
+a fresh shop on PostgreSQL: orders by country, pickup, the invoice of the location, and
+parallel orders for four pieces, of which exactly four were sold.
+
+Found on the way: the frame of the Studio blocks browser dialogs, so changing the stock and deleting
+in the Shop and cancelling a campaign did nothing. An order to a country without a shipping
+method went through with free delivery. Both are fixed. Product page and checkout read only
+the stock they need (5,000 products: 0.03 instead of 1 second). The catalog still reads all
+products and needs about 1 second there. Demo beta.32.
+
+Not included: splitting or moving an order, order numbers or rights per location.
+
 ### 2026-12-23 — Editorial checks and forms
 
 Core validates local time inputs and accepts task and review notes on the

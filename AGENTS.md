@@ -121,6 +121,12 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Shop v0.2.0-beta.14:** Andere Länder: Ein Zahlungsdienst bringt eigene Zahlungsarten mit
   (`GatewayLabels`), registriert im Projekt vor `tonkago.Run`. Preise, Steuer und Versand
   folgen `TONKAGO_SHOP_COUNTRY` und `TONKAGO_SHOP_CURRENCY` (vor dem Setup setzen).
+- **Core v0.2.0-beta.26, Shop v0.2.0-beta.15 und beta.16:** Unter „Funktionen“ schaltet der
+  Betreiber Teile des Shops ab. Core blendet die Einträge über `bundle.NavigationFilter` aus, der
+  Server sperrt Seiten und Formulare (`shop/features.go`). Mehrere Standorte mit eigenem Bestand,
+  Liefergebiet, Abholung und Firma (`shop/locations.go`): Eine Bestellung geht an genau einen
+  Standort, Auswahl und Buchung unter einer Sperre. Das Studio zeigt Bundle-Seiten ohne
+  Browserdialoge, deshalb nie `window.confirm` oder `window.prompt`, sondern die Brücke (`confirm`).
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen
