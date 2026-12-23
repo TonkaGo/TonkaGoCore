@@ -8,7 +8,7 @@ work, paths and versions can be outdated. The current state is in
 ### 2026-12-23 — Clear errors for unknown languages and websites
 
 Core beta.29. The store turns a violated foreign key for a language or website into `core.ErrInvalid`
-(`internal/store/errors.go`), so the admin API answers with 422 and a translated message instead of 500.
+(`internal/store/errors.go`), so the admin API answers with 400 and a translated message instead of 500.
 A database test covers documents, websites and translations.
 
 ### 2026-12-23 — Form builder with a list of forms, columns, steps and CAPTCHA
