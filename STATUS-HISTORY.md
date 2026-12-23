@@ -5,6 +5,15 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Guide for a self-built shop, translated editors
+
+The manual page `shop/build-your-shop.md` replaces every shop page from the product to the
+order: own templates, a checkout in steps, an additional field and an own layout through the
+template controller. All examples are built from the page itself and were tested with orders
+with and without JavaScript, on a phone, with invalid input and with the link in the mail.
+Core beta.24 adds `WithTranslations`; recorded placeholders count as not edited. Studio
+7ec4b98 translates 120 fixed German texts. Skeleton beta.24, Demo beta.28, website beta.5.
+
 ### 2026-12-23 · Core beta.23
 
 Updated Go dependencies and made the isolated PostgreSQL test script executable.

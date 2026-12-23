@@ -186,6 +186,34 @@ For forms with fields, validation, bot protection, uploads, saved objects and
 mails, use `c.Form(def)` (GET) and `c.Handle(def)` (POST) with a
 `form.Definition`, see [forms.md](forms.md).
 
+## Extend a page of a bundle
+
+A bundle can supply templates together with their controllers. A template of the project with the
+same path takes precedence, and so does a controller that the project registers for the same
+template. To keep the functions of the bundle, call its controller and add your values:
+
+```go
+for _, page := range shop.Registrations() {
+	if page.Template != "site/documents/shop-cart.html" {
+		continue
+	}
+	original := page.Controller
+	page.Controller = func(ctx context.Context, request site.DocumentRequest) (map[string]any, error) {
+		data, err := original(ctx, request)
+		if err != nil {
+			return nil, err
+		}
+		data["Hint"] = "Delivered in two days"
+		return data, nil
+	}
+	pages = append(pages, page) // later: tonkago.WithControllers(pages)
+}
+```
+
+Wrap `page.Form` in the same way to check additional fields. This only works for bundles that
+export their registrations. The manual builds a complete shop this way: [Build the whole shop
+yourself](https://tonkago.github.io/TonkaGoDocs/Shop/build-your-shop).
+
 ## Layout per page
 
 The default is `site/layout.html`. A page template can choose its own layout:
