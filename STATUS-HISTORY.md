@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 — Shop beta.13, failed order mails
+
+A failed order mail led to an error page although the order was stored, so visitors could
+order twice, and an order paid by voucher stayed open. Order page and sign-in now show a
+message. Tested with the mail server switched off, with the pages of the bundle and with the
+templates of the manual. Demo beta.29. The separate test copy was removed.
+
 ### 2026-12-23 — Guide for a self-built shop, translated editors
 
 The manual page `shop/build-your-shop.md` replaces every shop page from the product to the

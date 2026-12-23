@@ -114,6 +114,9 @@ nachlesen, wenn eine frühere Entscheidung gebraucht wird.
 - **Demo v0.2.0-beta.22:** Das Hauptmenü folgt dem Dokumentenbaum
   (`.Navigation`). `scripts/shop.py` füllt den Demo-Shop und braucht einmalig
   das Administrator-Passwort.
+- **Shop v0.2.0-beta.13:** Scheitert die Bestellmail, sieht der Kunde trotzdem seine
+  Bestellseite mit Hinweis (`.Controller.MailFailed`). Nach dem Speichern der Bestellung
+  darf kein Fehler mehr zu einer Fehlerseite führen.
 - **Shop, noch nicht enthalten:** Anbindung eines Zahlungsdienstes,
   Gutschriften, Retourenetiketten, QR-IBAN.
 - **PIM/DAM/CMS-Ausbau:** vom Benutzer freigegeben, nur die acht empfohlenen
