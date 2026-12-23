@@ -61,7 +61,9 @@ For landing page changes, check both language routes and the preview editable na
 
 Run `./scripts/test-db.sh` for a private PostgreSQL instance per run.
 Use the [integration checklist](concurrency.md) for opt-in services and
-record skipped tests separately from passing cases.
+record skipped tests separately from passing cases. Before deploying a project,
+verify its image uses the tagged Core module and test the runtime with the
+same filesystem permissions as production.
 
 
 1. Inspect the diff in every affected repository. Keep unrelated changes out.

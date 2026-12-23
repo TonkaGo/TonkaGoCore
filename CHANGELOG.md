@@ -1,5 +1,12 @@
 # Changes
 
+## v0.2.0-beta.23
+
+- Update golang.org/x/net to v0.64.0 and golang.org/x/crypto to v0.60.0.
+- Test session isolation and gallery behavior. Each local database test run
+  uses its own disposable PostgreSQL container and loopback port.
+- No database schema changes since beta.22.
+
 ## v0.2.0-beta.22
 
 Security fixes from a review of all changes since beta.11.

@@ -5,6 +5,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-23 · Core beta.23
+
+Updated Go dependencies and made the isolated PostgreSQL test script executable.
+The website tests the published module with a read-only application filesystem.
+
 ### 2026-12-23 — Isolated regression and load checks
 
 Updated the Go networking and cryptography modules. Verified session separation,
