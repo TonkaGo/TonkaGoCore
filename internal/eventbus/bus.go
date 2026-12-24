@@ -558,3 +558,28 @@ func (l *limiter) allow(name string) bool {
 	current.tokens--
 	return true
 }
+
+// BundleKeys returns keys with at least one visible event, independent of paging.
+func (b *Bus) BundleKeys(ctx context.Context, admin bool, visible func(Event) bool) ([]string, error) {
+	keys := []string{}
+	if b == nil || b.pool == nil {
+		return keys, nil
+	}
+	rows, err := sqlc.New(b.pool).EventBundleOrigins(ctx, admin)
+	if err != nil {
+		return nil, fmt.Errorf("read event bundle keys: %w", err)
+	}
+	for _, row := range rows {
+		if len(keys) > 0 && keys[len(keys)-1] == row.BundleKey {
+			continue
+		}
+		e := Event{Kind: row.Kind, Path: row.Path}
+		if err := json.Unmarshal(row.Visibility, &e.Data); err != nil {
+			return nil, fmt.Errorf("read event scope: %w", err)
+		}
+		if admin || visible(e) {
+			keys = append(keys, row.BundleKey)
+		}
+	}
+	return keys, nil
+}

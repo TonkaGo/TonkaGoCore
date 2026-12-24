@@ -66,6 +66,10 @@ page, and the preview used theme and menu of the parent website. `DocumentServic
 Images of an inherited property and of a gallery folder were missing for visitors. The page now signs their address like for data
 objects (`AssetUsedByPublishedPage`). Editors need view rights for every file of a folder they choose. Checked with the full database
 suite and a copy of a real website with its uploads.
+### 2026-12-24 — Error log sources
+
+Added administrator-only source filtering for retained errors and warnings, and a separate permission-scoped list of event bundle keys. Email is unchanged.
+
 ### 2026-12-24 ? Published content interface
 
 Added an optional bundle interface with a PostgreSQL regression test for live values, permissions and unpublishing.
