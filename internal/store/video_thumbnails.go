@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -42,7 +43,7 @@ func (r *VideoThumbnailConfigs) List(ctx context.Context) ([]core.VideoThumbnail
 func (r *VideoThumbnailConfigs) GetByName(ctx context.Context, name string) (*core.VideoThumbnailConfig, error) {
 	row, err := r.queries.GetVideoThumbnailConfigByName(ctx, name)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -58,7 +59,7 @@ func (r *VideoThumbnailConfigs) GetByName(ctx context.Context, name string) (*co
 func (r *VideoThumbnailConfigs) GetByID(ctx context.Context, id int64) (*core.VideoThumbnailConfig, error) {
 	row, err := r.queries.GetVideoThumbnailConfigByID(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -235,7 +236,7 @@ func (r *VideoThumbnailConfigs) GetRendition(ctx context.Context, assetID int64,
 		AssetID: assetID, ConfigName: configName, Variant: int32(variant),
 	})
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

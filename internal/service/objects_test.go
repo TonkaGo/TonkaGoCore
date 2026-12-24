@@ -106,20 +106,20 @@ func TestObjectRightsAreEnforced(t *testing.T) {
 	object := mustCreateObject(t, f, "hallo", "NewsArticle", `{"title": {"de": "Hallo"}, "date": "2026-12-03"}`)
 
 	denied := noAccess()
-	if _, err := f.objects.Get(ctx, denied, object.ID); err != core.ErrForbidden {
+	if _, err := f.objects.Get(ctx, denied, object.ID); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("get denied = %v, want ErrForbidden", err)
 	}
 	if _, err := f.objects.Save(ctx, denied, f.userID, object.ID,
-		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 1, nil); err != core.ErrForbidden {
+		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 1, nil); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("save denied = %v, want ErrForbidden", err)
 	}
-	if _, err := f.objects.Publish(ctx, denied, f.userID, object.ID, 1); err != core.ErrForbidden {
+	if _, err := f.objects.Publish(ctx, denied, f.userID, object.ID, 1); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("publish denied = %v, want ErrForbidden", err)
 	}
-	if err := f.objects.Delete(ctx, denied, object.ID); err != core.ErrForbidden {
+	if err := f.objects.Delete(ctx, denied, object.ID); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("delete denied = %v, want ErrForbidden", err)
 	}
-	if _, err := f.objects.ListRoots(ctx, denied); err != core.ErrForbidden {
+	if _, err := f.objects.ListRoots(ctx, denied); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("list denied = %v, want ErrForbidden", err)
 	}
 	// A scoped grant allows only the granted path.
@@ -129,7 +129,7 @@ func TestObjectRightsAreEnforced(t *testing.T) {
 		PathPrefix:  "/other",
 		Rights:      core.RightsAll,
 	}}}
-	if _, err := f.objects.Get(ctx, scoped, object.ID); err != core.ErrForbidden {
+	if _, err := f.objects.Get(ctx, scoped, object.ID); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("scoped get = %v, want ErrForbidden", err)
 	}
 }
@@ -228,7 +228,7 @@ func TestClassLifecycle(t *testing.T) {
 		t.Fatal("invalid class name must be rejected")
 	}
 	// Without the classes.manage permission nothing happens.
-	if _, err := f.classes.Create(ctx, noAccess(), "denied", "Denied", json.RawMessage(`{}`)); err != core.ErrForbidden {
+	if _, err := f.classes.Create(ctx, noAccess(), "denied", "Denied", json.RawMessage(`{}`)); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("denied create = %v, want ErrForbidden", err)
 	}
 
@@ -453,7 +453,7 @@ func TestSaveAndPublishFlow(t *testing.T) {
 
 	// Optimistic concurrency: a stale base version conflicts.
 	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID,
-		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 2, nil); err != core.ErrConflict {
+		jsonMap(t, `{"title": {"de": "x"}, "date": "2026-12-03"}`), 2, nil); !errors.Is(err, core.ErrConflict) {
 		t.Fatalf("stale base = %v, want conflict", err)
 	}
 
@@ -769,7 +769,7 @@ func TestLocalizedFieldsMigrationUsesConfiguredDefaultAndRestoresHistory(t *test
 	}`)
 	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, flatDefinition, false); err == nil {
 		t.Fatal("flattening translations should require confirmation")
-	} else if _, ok := err.(*service.DataLossWarning); !ok {
+	} else if warning := (*service.DataLossWarning)(nil); !errors.As(err, &warning) {
 		t.Fatalf("flattening error = %T (%v), want DataLossWarning", err, err)
 	}
 	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, flatDefinition, true); err != nil {
@@ -879,7 +879,7 @@ func TestDeleteObjectRemovesVersions(t *testing.T) {
 	if found, err := f.objects.Get(ctx, adminAccess(), child.ID); err != nil || found != nil {
 		t.Fatalf("child after subtree delete = %v, %v", found, err)
 	}
-	if _, err := f.objects.History(ctx, adminAccess(), child.ID); err != core.ErrNotFound {
+	if _, err := f.objects.History(ctx, adminAccess(), child.ID); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("child history after subtree delete = %v, want ErrNotFound", err)
 	}
 
@@ -891,7 +891,7 @@ func TestDeleteObjectRemovesVersions(t *testing.T) {
 	}
 	// History requires the object; after deletion it reports not found
 	// (the versions were deleted with it).
-	if _, err := f.objects.History(ctx, adminAccess(), object.ID); err != core.ErrNotFound {
+	if _, err := f.objects.History(ctx, adminAccess(), object.ID); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("history after delete = %v, want ErrNotFound", err)
 	}
 }

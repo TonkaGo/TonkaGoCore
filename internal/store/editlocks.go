@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -34,7 +35,7 @@ func (r *EditLocks) Get(ctx context.Context, kind string, id int64) (*ElementLoc
 		ElementKind: kind, ElementID: id,
 	})
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -68,7 +69,7 @@ func (r *EditLocks) acquire(ctx context.Context, kind string, id, userID int64, 
 		Takeover:    takeover, Column4: int32(ttlMinutes),
 	})
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, &ConflictError{Message: "The element is currently being edited by another user."}
 		}
 		return nil, mapError(err)

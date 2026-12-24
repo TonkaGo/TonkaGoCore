@@ -18,6 +18,7 @@ jobs:
   test:
     name: fmt, vet, lint, vulns, tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16-bookworm
@@ -43,6 +44,8 @@ jobs:
           go-version-file: go.mod
       - name: Format
         run: test -z "$(gofmt -l .)"
+      - name: Modules are tidy
+        run: go mod tidy -diff
       - name: Vet
         run: go vet ./...
       - name: Lint
@@ -86,6 +89,7 @@ jobs:
   docker:
     name: Docker build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -102,6 +106,7 @@ jobs:
   helm:
     name: Helm lint
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -117,6 +122,7 @@ jobs:
   studio:
     name: TonkaGo-Studio (bun)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

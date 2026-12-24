@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -52,7 +53,7 @@ func (r *Versions) Get(ctx context.Context, elementType core.ElementType, elemen
 		VersionNumber: int32(number),
 	})
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -165,7 +166,7 @@ func (r *Versions) GetDraft(ctx context.Context, elementType core.ElementType, e
 		UserID:      userID,
 	})
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

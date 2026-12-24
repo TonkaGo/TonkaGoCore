@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -51,7 +52,7 @@ func (r *SelectOptions) List(ctx context.Context) ([]SelectOption, error) {
 func (r *SelectOptions) Get(ctx context.Context, key string) (*SelectOption, error) {
 	row, err := r.queries.GetSelectOption(ctx, key)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

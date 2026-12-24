@@ -51,7 +51,7 @@ func (r *RecycleBin) List(ctx context.Context) ([]core.RecycleBinEntry, error) {
 func (r *RecycleBin) Get(ctx context.Context, id int64) (*core.RecycleBinEntry, error) {
 	row, err := r.queries.GetRecycleBinEntry(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

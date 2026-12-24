@@ -5,6 +5,7 @@ package service_test
 // (ARCHITECTURE.md §5.2, editor-style system settings).
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -117,7 +118,7 @@ func TestMandatoryLanguageValidationBlocksObjectSave(t *testing.T) {
 	}
 	if _, err = objectService.Publish(db.Ctx, adminAccess(), user.ID, draft.ID, 1); err == nil {
 		t.Fatal("publish without mandatory language value accepted")
-	} else if _, ok := err.(*service.ValidationError); !ok {
+	} else if validation := (*service.ValidationError)(nil); !errors.As(err, &validation) {
 		t.Fatalf("error type %T, want ValidationError", err)
 	}
 

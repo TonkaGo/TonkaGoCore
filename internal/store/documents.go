@@ -57,7 +57,7 @@ func (r *Documents) Get(ctx context.Context, id int64) (*core.Document, error) {
 	PageDependsOn(ctx, "doc", id)
 	row, err := r.queries.GetDocumentByID(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -87,7 +87,7 @@ func (r *Documents) GetByPath(ctx context.Context, path string) (*core.Document,
 	PageDependsOn(ctx, "documents")
 	row, err := r.queries.GetDocumentByPath(ctx, path)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -607,7 +607,7 @@ func (r *Documents) withEditablesLock(ctx context.Context, documentID int64, edi
 	}
 	if writer, ok := ctx.Value(documentWriterKey{}).(int64); ok {
 		owner, err := queries.DocumentEditorForUpdate(ctx, documentID)
-		if err != nil && mapError(err) != core.ErrNotFound {
+		if err != nil && !errors.Is(mapError(err), core.ErrNotFound) {
 			return mapError(err)
 		}
 		if err == nil && owner != writer {
@@ -768,7 +768,7 @@ func (r *Documents) GetSite(ctx context.Context, id int64) (*core.Site, error) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -782,7 +782,7 @@ func (r *Documents) GetSite(ctx context.Context, id int64) (*core.Site, error) {
 func (r *Documents) FindSiteByDomain(ctx context.Context, host string) (*core.Site, error) {
 	row, err := r.queries.FindSiteByDomain(ctx, host)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) || mapError(err) == core.ErrNotFound {
+		if errors.Is(err, pgx.ErrNoRows) || errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

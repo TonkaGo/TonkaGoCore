@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -48,7 +49,7 @@ func (r *Users) Create(ctx context.Context, user core.NewUser) (core.User, error
 func (r *Users) FindByID(ctx context.Context, id int64) (*core.User, error) {
 	row, err := r.queries.FindUserByID(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -61,7 +62,7 @@ func (r *Users) FindByID(ctx context.Context, id int64) (*core.User, error) {
 func (r *Users) FindByUsername(ctx context.Context, username string) (*core.User, error) {
 	row, err := r.queries.FindUserByUsername(ctx, username)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

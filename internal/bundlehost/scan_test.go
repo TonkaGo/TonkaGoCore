@@ -26,7 +26,7 @@ type scanCounter struct {
 
 func (c *scanCounter) Query(ctx context.Context, s string, a ...any) (pgx.Rows, error) {
 	c.calls++
-	return c.DBTX.Query(ctx, s, a...)
+	return c.DBTX.Query(ctx, s, a...) //nolint:rowserrcheck // the caller reads the rows
 }
 func (c *scanCounter) QueryRow(ctx context.Context, s string, a ...any) pgx.Row {
 	c.calls++

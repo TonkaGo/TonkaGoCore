@@ -1,6 +1,7 @@
 package render
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -54,7 +55,7 @@ func ConvertInky(input string) string {
 	for {
 		tt := tokenizer.Next()
 		if tt == xhtml.ErrorToken {
-			if err := tokenizer.Err(); err != nil && err != io.EOF {
+			if err := tokenizer.Err(); err != nil && !errors.Is(err, io.EOF) {
 				// Best effort: return what was converted so far.
 				_ = err
 			}

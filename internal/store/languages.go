@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -58,7 +59,7 @@ func (r *Languages) ListActive(ctx context.Context) ([]Language, error) {
 func (r *Languages) Get(ctx context.Context, code string) (*Language, error) {
 	row, err := r.queries.GetLanguage(ctx, code)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

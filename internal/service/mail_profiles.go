@@ -45,7 +45,7 @@ func loadSMTPProfiles() (*smtpProfiles, error) {
 	}
 	decoder := yaml.NewDecoder(f)
 	decoder.KnownFields(true)
-	if decoder.Decode(&file) != nil || decoder.Decode(new(any)) != io.EOF || len(file.Mailer.Transports) == 0 {
+	if decoder.Decode(&file) != nil || !errors.Is(decoder.Decode(new(any)), io.EOF) || len(file.Mailer.Transports) == 0 {
 		return nil, errors.New("invalid mailer configuration")
 	}
 	m := &file.Mailer

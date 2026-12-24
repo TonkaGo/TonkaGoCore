@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -94,7 +95,7 @@ func TestSelectOptionServiceValidation(t *testing.T) {
 		t.Fatal("invalid key must be refused")
 	}
 	noPerm := core.UserAccess{}
-	if _, err := svc.Create(context.Background(), noPerm, "x_list", "", "", false, valid, "", "", json.RawMessage("{}")); err != core.ErrForbidden {
+	if _, err := svc.Create(context.Background(), noPerm, "x_list", "", "", false, valid, "", "", json.RawMessage("{}")); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("no-permission err = %v, want ErrForbidden", err)
 	}
 }

@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -116,7 +117,7 @@ func (r *WorkflowStates) Get(ctx context.Context, kind string, id int64, workflo
 		ElementKind: kind, ElementID: id, Workflow: workflow,
 	})
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

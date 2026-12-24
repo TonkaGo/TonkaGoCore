@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
@@ -30,7 +31,7 @@ func (w *WebsiteSettings) Create(ctx context.Context, siteID *int64, name, setti
 		Language: languagePtr(language),
 		Value:    value,
 	})
-	if mapError(err) == core.ErrNotFound {
+	if errors.Is(mapError(err), core.ErrNotFound) {
 		return nil, core.ErrNotFound
 	}
 	if err != nil {
@@ -49,7 +50,7 @@ func (w *WebsiteSettings) Update(ctx context.Context, id int64, siteID *int64, n
 		Language: languagePtr(language),
 		Value:    value,
 	})
-	if mapError(err) == core.ErrNotFound {
+	if errors.Is(mapError(err), core.ErrNotFound) {
 		return nil, core.ErrNotFound
 	}
 	if err != nil {
@@ -77,7 +78,7 @@ func (w *WebsiteSettings) FindExact(ctx context.Context, siteID *int64, name, la
 		Name:     name,
 		Language: language,
 	})
-	if mapError(err) == core.ErrNotFound {
+	if errors.Is(mapError(err), core.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -93,7 +94,7 @@ func (w *WebsiteSettings) Find(ctx context.Context, siteID *int64, name, languag
 		Name:     name,
 		Language: languagePtr(language),
 	})
-	if mapError(err) == core.ErrNotFound {
+	if errors.Is(mapError(err), core.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {

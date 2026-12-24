@@ -107,10 +107,10 @@ func TestDocumentAddressesAreDefaults(t *testing.T) {
 
 func TestMailLogNeedsSettingsRight(t *testing.T) {
 	service := NewMailService(Config{}, nil, &recordingMailLog{}, nil, nil)
-	if _, _, err := service.ListLog(context.Background(), core.UserAccess{}, store.EmailLogFilter{}); err != core.ErrForbidden {
+	if _, _, err := service.ListLog(context.Background(), core.UserAccess{}, store.EmailLogFilter{}); !errors.Is(err, core.ErrForbidden) {
 		t.Errorf("ListLog = %v", err)
 	}
-	if _, err := service.LogEntry(context.Background(), core.UserAccess{}, 1); err != core.ErrForbidden {
+	if _, err := service.LogEntry(context.Background(), core.UserAccess{}, 1); !errors.Is(err, core.ErrForbidden) {
 		t.Errorf("LogEntry = %v", err)
 	}
 }
@@ -153,10 +153,10 @@ func TestMailLogRejectsSiteOnlySettingsGrant(t *testing.T) {
 		Roles: map[int64]map[int64]bool{7: {1: true}}, Permissions: map[string][]int64{PermissionSettingsManage: {7}},
 	}}
 	svc := NewMailService(Config{}, nil, &recordingMailLog{}, nil, nil)
-	if _, _, err := svc.ListLog(t.Context(), access, store.EmailLogFilter{}); err != core.ErrForbidden {
+	if _, _, err := svc.ListLog(t.Context(), access, store.EmailLogFilter{}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatal(err)
 	}
-	if _, err := svc.LogEntry(t.Context(), access, 1); err != core.ErrForbidden {
+	if _, err := svc.LogEntry(t.Context(), access, 1); !errors.Is(err, core.ErrForbidden) {
 		t.Fatal(err)
 	}
 }

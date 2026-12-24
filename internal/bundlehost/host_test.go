@@ -4,6 +4,7 @@ package bundlehost
 // public bundle.Host (db-backed; skipped without TEST_DATABASE_URL).
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
@@ -106,7 +107,7 @@ func TestBundleHostListObjectsFiltersByClassAndRights(t *testing.T) {
 
 	// Without rights the listing is denied (default deny).
 	_, err = host.ListObjects(ctx, bundleaccess.FromUser(core.UserAccess{UserID: 7}), bundle.ObjectFilter{})
-	if err != core.ErrForbidden {
+	if !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("denied list = %v, want ErrForbidden", err)
 	}
 }
@@ -138,7 +139,7 @@ func TestBundleHostUserAccessEnforcesRights(t *testing.T) {
 	ctx := t.Context()
 
 	// A non-admin access without workspace grants may not create.
-	if _, err := host.CreateObject(ctx, user, bundle.NewObject{Key: "x", ClassKey: "DemoItem", Data: map[string]any{"title": map[string]any{"de": "X"}}}); err != core.ErrForbidden {
+	if _, err := host.CreateObject(ctx, user, bundle.NewObject{Key: "x", ClassKey: "DemoItem", Data: map[string]any{"title": map[string]any{"de": "X"}}}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("denied create = %v, want ErrForbidden", err)
 	}
 	// The system identity works.

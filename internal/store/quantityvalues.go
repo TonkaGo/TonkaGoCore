@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -49,7 +50,7 @@ func (r *QuantityValues) List(ctx context.Context) ([]QuantityValue, error) {
 func (r *QuantityValues) Get(ctx context.Context, id string) (*QuantityValue, error) {
 	row, err := r.queries.GetQuantityValue(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

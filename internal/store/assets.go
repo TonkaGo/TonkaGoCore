@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -74,7 +75,7 @@ func (r *Assets) Get(ctx context.Context, id int64) (*core.Asset, error) {
 	PageDependsOn(ctx, "assets", id)
 	row, err := r.queries.GetAssetByID(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -88,7 +89,7 @@ func (r *Assets) GetByPath(ctx context.Context, path string) (*core.Asset, error
 	PageDependsOn(ctx, "assets")
 	row, err := r.queries.GetAssetByPath(ctx, path)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

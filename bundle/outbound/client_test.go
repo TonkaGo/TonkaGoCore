@@ -48,7 +48,7 @@ func TestOriginPolicy(t *testing.T) {
 func TestPrivateAddressRejectedBeforeConnect(t *testing.T) {
 	client := PublicClient(time.Second)
 	defer client.CloseIdleConnections()
-	_, err := client.Get("http://127.0.0.1/")
+	_, err := client.Get("http://127.0.0.1/") //nolint:bodyclose // refused before a response exists
 	if !errors.Is(err, errDestination) {
 		t.Fatal(err)
 	}

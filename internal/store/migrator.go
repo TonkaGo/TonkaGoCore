@@ -164,7 +164,7 @@ func importSQLxHistory(ctx context.Context, sqlDB *sql.DB) error {
 	for rows.Next() {
 		var migration applied
 		if err := rows.Scan(&migration.version, &migration.installedOn); err != nil {
-			_ = rows.Close()
+			_ = rows.Close() //nolint:sqlclosecheck // closed before the next statement of the transaction
 			return err
 		}
 		appliedMigrations = append(appliedMigrations, migration)

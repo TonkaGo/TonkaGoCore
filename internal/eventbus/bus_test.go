@@ -2,6 +2,7 @@ package eventbus
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -76,7 +77,7 @@ func TestLimiterAndPayload(t *testing.T) {
 
 func TestEmitWithoutPoolAndDepth(t *testing.T) {
 	bus := New(nil)
-	if err := bus.Emit(context.Background(), Event{Name: "Bad"}); err != ErrInvalidName {
+	if err := bus.Emit(context.Background(), Event{Name: "Bad"}); !errors.Is(err, ErrInvalidName) {
 		t.Fatalf("invalid name: %v", err)
 	}
 	ctx := WithOrigin(context.Background(), "ai.flow:3", MaxDepth+1)

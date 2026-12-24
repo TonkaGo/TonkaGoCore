@@ -518,7 +518,7 @@ func TestObjectGridListsUnpublishedWithSearchAndOrder(t *testing.T) {
 	}
 
 	// Rights are enforced.
-	if _, err := objectService.GridForStudio(ctx, noAccess(), core.ObjectGridFilter{}); err != core.ErrForbidden {
+	if _, err := objectService.GridForStudio(ctx, noAccess(), core.ObjectGridFilter{}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("grid denied = %v, want ErrForbidden", err)
 	}
 }
@@ -576,7 +576,7 @@ func TestDocumentGridSearchTypeAndPagination(t *testing.T) {
 		t.Fatalf("type grid = %+v, want [grid-beta]", grid.Items)
 	}
 
-	if _, err := documents.Grid(ctx, noAccess(), "", "", 1, 10); err != core.ErrForbidden {
+	if _, err := documents.Grid(ctx, noAccess(), "", "", 1, 10); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("grid denied = %v, want ErrForbidden", err)
 	}
 }

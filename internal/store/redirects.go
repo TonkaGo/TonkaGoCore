@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -55,7 +56,7 @@ func (r *Redirects) Create(ctx context.Context, input RedirectInput) (*Redirect,
 		Active:       input.Active,
 		ExpiresAt:    pgTimestamptz(input.ExpiresAt),
 	})
-	if mapError(err) == core.ErrNotFound {
+	if errors.Is(mapError(err), core.ErrNotFound) {
 		return nil, core.ErrNotFound
 	}
 	if err != nil {
@@ -80,7 +81,7 @@ func (r *Redirects) Update(ctx context.Context, id int64, input RedirectInput) (
 		Active:       input.Active,
 		ExpiresAt:    pgTimestamptz(input.ExpiresAt),
 	})
-	if mapError(err) == core.ErrNotFound {
+	if errors.Is(mapError(err), core.ErrNotFound) {
 		return nil, core.ErrNotFound
 	}
 	if err != nil {

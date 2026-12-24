@@ -5,6 +5,7 @@ package cache
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -41,7 +42,7 @@ func NewRedis(ctx context.Context, url, prefix string) (*Redis, error) {
 
 func (r *Redis) Get(ctx context.Context, key string) (string, bool, error) {
 	value, err := r.client.Get(ctx, r.prefix+key).Result()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return "", false, nil
 	}
 	if err != nil {

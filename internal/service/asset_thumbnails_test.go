@@ -7,6 +7,7 @@ package service_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -230,7 +231,7 @@ func TestThumbnailCacheIsReadable(t *testing.T) {
 	if r != g || g != b {
 		t.Fatalf("responsive transformation was not overridden to grayscale: %d %d %d", r, g, b)
 	}
-	if _, _, _, err := assets.ThumbnailVariant(db.Ctx, adminAccess(), uploaded.ID, config, 1); err != core.ErrNotFound {
+	if _, _, _, err := assets.ThumbnailVariant(db.Ctx, adminAccess(), uploaded.ID, config, 1); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("invalid variant error = %v", err)
 	}
 

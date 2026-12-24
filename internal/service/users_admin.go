@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/mail"
 	"regexp"
@@ -98,7 +99,8 @@ func (s *UserService) Create(ctx context.Context, access core.UserAccess, userna
 		return core.User{}, core.ErrForbidden
 	}
 	if err := DefaultPasswordPolicy.Validate(password, username, email); err != nil {
-		if policyErr, ok := err.(*PasswordPolicyError); ok {
+		var policyErr *PasswordPolicyError
+		if errors.As(err, &policyErr) {
 			return core.User{}, &ValidationError{Message: policyErr.Message, Fields: map[string][]string{"password": {policyErr.Code}}}
 		}
 		return core.User{}, err
@@ -297,7 +299,8 @@ func (s *UserService) ResetPassword(ctx context.Context, access core.UserAccess,
 		return err
 	}
 	if err := DefaultPasswordPolicy.Validate(password, target.Username, target.Email); err != nil {
-		if policyErr, ok := err.(*PasswordPolicyError); ok {
+		var policyErr *PasswordPolicyError
+		if errors.As(err, &policyErr) {
 			return &ValidationError{Message: policyErr.Message, Fields: map[string][]string{"password": {policyErr.Code}}}
 		}
 		return err

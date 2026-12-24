@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
@@ -138,7 +139,7 @@ func (r *ElementExtras) ListPredefined(ctx context.Context) ([]core.PredefinedPr
 func (r *ElementExtras) GetPredefined(ctx context.Context, id int64) (*core.PredefinedProperty, error) {
 	row, err := r.queries.GetPredefinedProperty(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -283,7 +284,7 @@ func (r *ElementExtras) ListTags(ctx context.Context) ([]core.Tag, error) {
 func (r *ElementExtras) GetTag(ctx context.Context, id int64) (*core.Tag, error) {
 	row, err := r.queries.GetTag(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

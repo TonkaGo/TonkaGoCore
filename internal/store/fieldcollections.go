@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -48,7 +49,7 @@ func (r *FieldCollections) List(ctx context.Context) ([]FieldCollection, error) 
 func (r *FieldCollections) Get(ctx context.Context, key string) (*FieldCollection, error) {
 	row, err := r.queries.GetFieldCollection(ctx, key)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

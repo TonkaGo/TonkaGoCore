@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -72,7 +73,7 @@ func TestQuantityValueServiceConvertAndCSV(t *testing.T) {
 	if err != nil || base != 2.5 || unit != "kg" {
 		t.Fatalf("convert g = %v %q %v, want 2.5 kg", base, unit, err)
 	}
-	if _, _, err := svc.ConvertToBase(ctx, "unknown", 1); err != core.ErrNotFound {
+	if _, _, err := svc.ConvertToBase(ctx, "unknown", 1); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("unknown unit err = %v, want ErrNotFound", err)
 	}
 
@@ -104,7 +105,7 @@ func TestQuantityValueServiceConvertAndCSV(t *testing.T) {
 		t.Fatal("blank abbreviation must be refused")
 	}
 	// Permission guard.
-	if _, err := svc.List(ctx, core.UserAccess{}); err != core.ErrForbidden {
+	if _, err := svc.List(ctx, core.UserAccess{}); !errors.Is(err, core.ErrForbidden) {
 		t.Fatalf("no-permission err = %v, want ErrForbidden", err)
 	}
 }

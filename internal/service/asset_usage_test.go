@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -78,7 +79,7 @@ func TestAssetGridUsage(t *testing.T) {
 			t.Fatalf("folder grid %+v %v", scoped, e)
 		}
 	}
-	if _, e := assets.Grid(db.Ctx, core.UserAccess{}, core.AssetGridFilter{FolderID: &folderID, Page: 1, PerPage: 1}); e != core.ErrForbidden {
+	if _, e := assets.Grid(db.Ctx, core.UserAccess{}, core.AssetGridFilter{FolderID: &folderID, Page: 1, PerPage: 1}); !errors.Is(e, core.ErrForbidden) {
 		t.Fatalf("folder access %v", e)
 	}
 	for _, tc := range []struct {

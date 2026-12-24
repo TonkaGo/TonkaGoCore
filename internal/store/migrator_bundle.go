@@ -101,7 +101,7 @@ func adoptBundleHistory(ctx context.Context, sqlDB *sql.DB, table string, versio
 	for rows.Next() {
 		var version int64
 		if err := rows.Scan(&version); err != nil {
-			_ = rows.Close()
+			_ = rows.Close() //nolint:sqlclosecheck // closed before the next statement of the transaction
 			return err
 		}
 		applied = append(applied, version)

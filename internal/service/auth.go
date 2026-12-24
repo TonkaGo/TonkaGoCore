@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -253,7 +254,8 @@ func (s *AuthService) ChangeOwnPassword(ctx context.Context, userID int64, curre
 		return err
 	}
 	if err := DefaultPasswordPolicy.Validate(newPassword, user.Username, user.Email); err != nil {
-		if policyErr, ok := err.(*PasswordPolicyError); ok {
+		var policyErr *PasswordPolicyError
+		if errors.As(err, &policyErr) {
 			return &ValidationError{Message: policyErr.Message, Fields: map[string][]string{"password": {policyErr.Code}}}
 		}
 		return err

@@ -47,7 +47,7 @@ func (r *ObjectClasses) Create(ctx context.Context, class core.NewObjectClass) (
 func (r *ObjectClasses) GetByName(ctx context.Context, name string) (*core.ObjectClass, error) {
 	row, err := r.queries.GetObjectClassByName(ctx, name)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -60,7 +60,7 @@ func (r *ObjectClasses) GetByName(ctx context.Context, name string) (*core.Objec
 func (r *ObjectClasses) GetByKey(ctx context.Context, key string) (*core.ObjectClass, error) {
 	row, err := r.queries.GetObjectClassByKey(ctx, key)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -73,7 +73,7 @@ func (r *ObjectClasses) GetByKey(ctx context.Context, key string) (*core.ObjectC
 func (r *ObjectClasses) Get(ctx context.Context, id int64) (*core.ObjectClass, error) {
 	row, err := r.queries.GetObjectClass(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -291,7 +291,7 @@ func (r *Objects) GetByPath(ctx context.Context, path string) (*core.Object, err
 	PageDependsOn(ctx, "objects")
 	row, err := r.queries.GetObjectByPath(ctx, path)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -305,7 +305,7 @@ func (r *Objects) Get(ctx context.Context, id int64) (*core.Object, error) {
 	PageDependsOn(ctx, "objects", id)
 	row, err := r.queries.GetObjectByID(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -465,7 +465,7 @@ func (r *Objects) SaveVersion(ctx context.Context, command core.ObjectVersionCom
 	}
 	locked, err := queries.LockObjectForUpdate(ctx, command.ObjectID)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return core.ObjectVersionResult{}, core.ErrNotFound
 		}
 		return core.ObjectVersionResult{}, mapError(err)

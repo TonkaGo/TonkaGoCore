@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -42,7 +43,7 @@ func (r *ThumbnailConfigs) List(ctx context.Context) ([]ThumbnailConfig, error) 
 func (r *ThumbnailConfigs) GetByName(ctx context.Context, name string) (*ThumbnailConfig, error) {
 	row, err := r.queries.GetThumbnailConfigByName(ctx, name)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

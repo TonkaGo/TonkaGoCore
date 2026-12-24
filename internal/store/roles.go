@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -124,7 +125,7 @@ func (r *Roles) List(ctx context.Context) ([]RoleView, error) {
 func (r *Roles) Get(ctx context.Context, id int64) (*RoleView, error) {
 	row, err := r.queries.GetRole(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -35,7 +36,7 @@ func (r *Security) CreateIdentity(ctx context.Context, userID int64, provider, s
 func (r *Security) FindIdentity(ctx context.Context, provider, subject string) (*core.AuthIdentity, error) {
 	row, err := r.queries.FindAuthIdentity(ctx, sqlc.FindAuthIdentityParams{Provider: provider, Subject: subject})
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -85,7 +86,7 @@ func (r *Security) CreatePasskey(ctx context.Context, key core.Passkey) (core.Pa
 func (r *Security) FindPasskey(ctx context.Context, id []byte) (*core.Passkey, error) {
 	row, err := r.queries.FindPasskey(ctx, id)
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)
@@ -151,7 +152,7 @@ func (r *Security) CreateChallenge(ctx context.Context, challenge core.LoginChal
 func (r *Security) LatestChallenge(ctx context.Context, userID int64, kind string) (*core.LoginChallenge, error) {
 	row, err := r.queries.LatestLoginChallenge(ctx, sqlc.LatestLoginChallengeParams{UserID: userID, Kind: kind})
 	if err != nil {
-		if mapError(err) == core.ErrNotFound {
+		if errors.Is(mapError(err), core.ErrNotFound) {
 			return nil, nil
 		}
 		return nil, mapError(err)

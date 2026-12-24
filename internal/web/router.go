@@ -516,7 +516,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	// forms before looking up HTML. Never replay a visitor's cookies.
 	doc := live.Document
 	_, flowErr := r.Cookie(s.flowCookieName())
-	share := matchedDomain && site != nil && doc.SiteID == site.ID && flowErr == http.ErrNoCookie && doc.Type == core.DocumentTypeDocument &&
+	share := matchedDomain && site != nil && doc.SiteID == site.ID && errors.Is(flowErr, http.ErrNoCookie) && doc.Type == core.DocumentTypeDocument &&
 		routeMatch == nil && passthroughTo == "" && r.Method == http.MethodGet &&
 		r.URL.RawQuery == "" && r.Header.Get("Authorization") == "" &&
 		w.Header().Get("Set-Cookie") == "" && !hasForm &&
