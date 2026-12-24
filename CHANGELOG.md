@@ -1,5 +1,13 @@
 # Changes
 
+## v1.0.0-rc.1
+
+Release candidate for 1.0. Core, Studio, Bricks, Skeleton and all bundles share this version number. The API has not changed since v0.3.0-beta.1; update as usual with `scripts/update.sh`.
+
+- Fuzz tests check the HTML and SVG sanitizers and the import of translations.
+- Errors are recognized when another error wraps them.
+- The Shop refuses negative prices and prices that are too large.
+
 ## v0.3.0-beta.1
 
 Core, Skeleton and all bundles share one version number from here on. There is no change to the API since v0.2.0-beta.31; update as usual with `scripts/update.sh`.

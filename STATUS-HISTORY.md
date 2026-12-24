@@ -5,6 +5,13 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-24 — Version v1.0.0-rc.1
+
+Release candidate for all repositories. All Go bundles use the linters of the Core, CI checks the bundle controls of Studio in a browser,
+and the parsers for HTML, SVG, translations, prices, carts, masks and generated templates have fuzz tests. The Shop read "-0.50" as 0.50;
+negative and too large prices are now refused. `gosec` reported no real problem after review. Coverage: Core 66 %, AI 59 %, Shop 75 %,
+Newsletter 76 %, PIM 72 %, SEO 78 %, Forms 87 %.
+
 ### 2026-12-23 — Version v0.3.0-beta.1
 
 One version for Core, Skeleton, Demo and all bundles. `tonkago version` still reported 0.2.0-beta.2; a test now compares it with the

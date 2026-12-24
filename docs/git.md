@@ -11,8 +11,8 @@ its translations, migrations and tests. Preserve site, workspace and role checks
 
 ## Version numbers
 
-Core, Skeleton, Demo and all bundles start together at v0.3.0-beta.1. A fix
-raises only the number of the repository it belongs to. Set `version` in
+Core, Studio, Bricks, Skeleton, Demo and all bundles start together at
+v1.0.0-rc.1. A fix raises only the number of the repository it belongs to. Set `version` in
 `app.go`, the Helm chart and the newest heading in `CHANGELOG.md` together; a
 test compares them. Bundles state their version in the manifest.
 
@@ -45,6 +45,8 @@ For landing page changes, check both language routes and the preview editable na
   it to the remote is a separate step.
 - **No rebase of published history**, no force push to `main`.
 - The project owner approved a one-time history rewrite on 2026-12-21. For this transition, save unpublished work separately and clone the affected repositories again with `--recurse-submodules`. Review local changes before applying them to the new history. Do not merge old branches back. Existing release tags may point to different commit IDs. The normal push rules still apply.
+- The owner approved a second rewrite on 2026-12-24. It removed the AI attribution lines from the commit messages; files, dates and tag names did not change. Clone again or reset local branches to the new ones. Studio and Bricks keep the former commits under `refs/archive/20261224/`, because older Dockerfiles pin them.
+
 ## 3. Commit conventions
 
 - **English messages** in the imperative, first line ≤ 72 characters:
@@ -68,6 +70,11 @@ For landing page changes, check both language routes and the preview editable na
   tool as author or co-author, and carry no generated-by lines.
 
 ## Release checks and order
+
+CI of the Core and all Go bundles runs `golangci-lint` with the same
+`.golangci.yml` and `go mod tidy -diff`. Parsers of untrusted input have fuzz
+tests. Their seeds run with every `go test`; search for new cases with
+`go test -run '^$' -fuzz '^FuzzSanitizeSVG$' -fuzztime 60s ./internal/imaging`.
 
 Run `TONKAGO_TEST_LOAD=1 ./scripts/test-db.sh` for the 50-account
 conflict test using a disposable PostgreSQL container. The default CI
