@@ -57,6 +57,51 @@ func (q *Queries) AppendEvent(ctx context.Context, arg AppendEventParams) error 
 	return err
 }
 
+const eventBundleOrigins = `-- name: EventBundleOrigins :many
+SELECT DISTINCT (data->>'bundle')::text AS bundle_key,
+  (CASE WHEN $1::boolean THEN '' ELSE kind END)::text AS kind,
+  (CASE WHEN $1::boolean THEN '' ELSE path END)::text AS path,
+  (CASE WHEN $1::boolean THEN '{}'::jsonb ELSE
+    jsonb_build_object('old_path',data->'old_path','site_id',data->'site_id') END)::jsonb AS visibility
+FROM event_log
+WHERE ($1::boolean OR NOT security)
+  AND jsonb_typeof(data->'bundle') = 'string' AND data->>'bundle' <> ''
+ORDER BY bundle_key
+`
+
+type EventBundleOriginsRow struct {
+	BundleKey  string
+	Kind       string
+	Path       string
+	Visibility []byte
+}
+
+// Only read the facts needed for the same visibility checks as the event list.
+func (q *Queries) EventBundleOrigins(ctx context.Context, isAdmin bool) ([]EventBundleOriginsRow, error) {
+	rows, err := q.db.Query(ctx, eventBundleOrigins, isAdmin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EventBundleOriginsRow{}
+	for rows.Next() {
+		var i EventBundleOriginsRow
+		if err := rows.Scan(
+			&i.BundleKey,
+			&i.Kind,
+			&i.Path,
+			&i.Visibility,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventLog = `-- name: ListEventLog :many
 SELECT e.id, e.name, e.kind, e.element_id, e.path, e.user_id, e.source, e.origin, e.depth, e.security, e.data, e.created_at, COALESCE(u.username, '')::text AS username
 FROM event_log e LEFT JOIN users u ON u.id = e.user_id

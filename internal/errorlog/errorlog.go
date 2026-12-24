@@ -240,7 +240,7 @@ func timestamp(value time.Time) pgtype.Timestamptz {
 
 // Filter narrows List. BeforeTime and BeforeID are the last visible entry.
 type Filter struct {
-	Level, Search            string
+	Level, Search, Origin    string
 	Since, Until, BeforeTime time.Time
 	BeforeID                 int64
 	Limit                    int
@@ -261,7 +261,7 @@ func (r *Recorder) List(ctx context.Context, filter Filter) ([]Entry, error) {
 		filter.Limit = 100
 	}
 	rows, err := sqlc.New(pool).ListErrorLog(ctx, sqlc.ListErrorLogParams{
-		Level: filter.Level, Search: filter.Search, Since: timestamp(filter.Since), UntilTime: timestamp(filter.Until),
+		Level: filter.Level, Search: filter.Search, Origin: filter.Origin, Since: timestamp(filter.Since), UntilTime: timestamp(filter.Until),
 		BeforeTime: timestamp(filter.BeforeTime), BeforeID: filter.BeforeID, PageSize: int32(filter.Limit),
 	})
 	if err != nil {
@@ -277,4 +277,25 @@ func (r *Recorder) List(ctx context.Context, filter Filter) ([]Entry, error) {
 		entries = append(entries, entry)
 	}
 	return entries, nil
+}
+
+// Bundles includes sources outside the current page, search and time window.
+func (r *Recorder) Bundles(ctx context.Context) ([]string, error) {
+	if r == nil {
+		return []string{}, nil
+	}
+	r.mu.Lock()
+	pool := r.pool
+	r.mu.Unlock()
+	if pool == nil {
+		return []string{}, nil
+	}
+	keys, err := sqlc.New(pool).ErrorLogBundles(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list error log sources: %w", err)
+	}
+	if keys == nil {
+		keys = []string{}
+	}
+	return keys, nil
 }

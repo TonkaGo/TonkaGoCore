@@ -16,6 +16,8 @@ func TestErrorLogIsForAdministrators(t *testing.T) {
 	state.ErrorLog = errorlog.New()
 	stop := state.ErrorLog.Start(db.Pool)
 	slog.New(state.ErrorLog.Handler()).Error("render failed", "document_id", 7)
+	slog.New(state.ErrorLog.Handler()).Warn("API warning", "bundle", "delivery")
+	slog.New(state.ErrorLog.Handler()).Error("API failure", "bundle", "delivery2")
 	stop()
 	const path = "/admin/api/v1/error-log"
 	if code, _ := apiRequest(t, handler, "", http.MethodGet, path, "", nil); code != http.StatusUnauthorized {
@@ -33,7 +35,14 @@ func TestErrorLogIsForAdministrators(t *testing.T) {
 	if entries, _ := apiMap(t, body)["errors"].([]any); code != http.StatusOK || len(entries) != 1 {
 		t.Errorf("administrator = %d %v", code, body)
 	}
-	for _, query := range []string{"?level=debug", "?from=yesterday", "?from=2026-12-02T00:00:00Z&until=2026-12-01T00:00:00Z"} {
+	for query, want := range map[string]int{"": 3, "?origin=system": 1, "?origin=bundle:delivery": 1, "?origin=bundle:delivery&level=error": 0, "?origin=bundle:delivery2&search=failure": 1, "?limit=1": 1} {
+		status, raw := apiRequest(t, handler, admin, http.MethodGet, path+query, "", nil)
+		result := apiMap(t, raw)
+		if status != 200 || len(result["errors"].([]any)) != want || len(result["bundles"].([]any)) != 2 {
+			t.Errorf("origin %s: %v", query, raw)
+		}
+	}
+	for _, query := range []string{"?origin=bundle:", "?origin=invalid", "?level=debug", "?from=yesterday", "?from=2026-12-02T00:00:00Z&until=2026-12-01T00:00:00Z"} {
 		if code, _ := apiRequest(t, handler, admin, http.MethodGet, path+query, "", nil); code < 400 || code >= 500 {
 			t.Errorf("%s = %d", query, code)
 		}

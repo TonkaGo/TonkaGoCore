@@ -77,7 +77,17 @@ func apiEventLog(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"events": list, "security": access.IsAdmin})
+		result := map[string]any{"events": list, "security": access.IsAdmin}
+		if before == 0 && query.Get("include_bundles") == "1" {
+			scoped := access.ForSitePermission(PermissionEventsView)
+			keys, err := state.EventBus.BundleKeys(r.Context(), access.IsAdmin, func(e eventbus.Event) bool { return logEntryVisible(scoped, e) })
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			result["bundles"] = keys
+		}
+		writeJSON(w, http.StatusOK, result)
 	}
 }
 

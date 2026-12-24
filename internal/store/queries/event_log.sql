@@ -32,3 +32,15 @@ WHERE (sqlc.arg(include_security)::boolean OR NOT e.security)
   AND (sqlc.narg(since)::timestamptz IS NULL OR e.created_at >= sqlc.narg(since)::timestamptz)
   AND (sqlc.narg(until_time)::timestamptz IS NULL OR e.created_at < sqlc.narg(until_time)::timestamptz)
 ORDER BY e.id DESC LIMIT sqlc.arg(page_size)::int;
+
+-- name: EventBundleOrigins :many
+-- Only read the facts needed for the same visibility checks as the event list.
+SELECT DISTINCT (data->>'bundle')::text AS bundle_key,
+  (CASE WHEN sqlc.arg(is_admin)::boolean THEN '' ELSE kind END)::text AS kind,
+  (CASE WHEN sqlc.arg(is_admin)::boolean THEN '' ELSE path END)::text AS path,
+  (CASE WHEN sqlc.arg(is_admin)::boolean THEN '{}'::jsonb ELSE
+    jsonb_build_object('old_path',data->'old_path','site_id',data->'site_id') END)::jsonb AS visibility
+FROM event_log
+WHERE (sqlc.arg(is_admin)::boolean OR NOT security)
+  AND jsonb_typeof(data->'bundle') = 'string' AND data->>'bundle' <> ''
+ORDER BY bundle_key;

@@ -11,20 +11,50 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const errorLogBundles = `-- name: ErrorLogBundles :many
+SELECT DISTINCT (details->>'bundle')::text AS bundle_key
+FROM error_log WHERE coalesce(details->>'bundle','') <> ''
+ORDER BY bundle_key
+`
+
+func (q *Queries) ErrorLogBundles(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, errorLogBundles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var bundle_key string
+		if err := rows.Scan(&bundle_key); err != nil {
+			return nil, err
+		}
+		items = append(items, bundle_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listErrorLog = `-- name: ListErrorLog :many
 SELECT id, day, fingerprint, level, message, source, details, count, first_seen, last_seen FROM error_log
 WHERE ($1::text = '' OR level = $1::text)
   AND ($2::text = '' OR
-       strpos(lower(concat_ws(' ', message, source, details::text)), lower($2::text)) > 0)
-  AND ($3::timestamptz IS NULL OR last_seen >= $3::timestamptz)
-  AND ($4::timestamptz IS NULL OR first_seen < $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR
-       (last_seen, id) < ($5::timestamptz, $6::bigint))
-ORDER BY last_seen DESC, id DESC LIMIT $7::int
+       ($2::text = 'system' AND coalesce(details->>'bundle','') = '') OR
+       ('bundle:' || (details->>'bundle')) = $2::text)
+  AND ($3::text = '' OR
+       strpos(lower(concat_ws(' ', message, source, details::text)), lower($3::text)) > 0)
+  AND ($4::timestamptz IS NULL OR last_seen >= $4::timestamptz)
+  AND ($5::timestamptz IS NULL OR first_seen < $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR
+       (last_seen, id) < ($6::timestamptz, $7::bigint))
+ORDER BY last_seen DESC, id DESC LIMIT $8::int
 `
 
 type ListErrorLogParams struct {
 	Level      string
+	Origin     string
 	Search     string
 	Since      pgtype.Timestamptz
 	UntilTime  pgtype.Timestamptz
@@ -36,6 +66,7 @@ type ListErrorLogParams struct {
 func (q *Queries) ListErrorLog(ctx context.Context, arg ListErrorLogParams) ([]ErrorLog, error) {
 	rows, err := q.db.Query(ctx, listErrorLog,
 		arg.Level,
+		arg.Origin,
 		arg.Search,
 		arg.Since,
 		arg.UntilTime,
