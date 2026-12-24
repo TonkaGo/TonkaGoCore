@@ -211,3 +211,52 @@ version counts and storage sorts still require a global comparison.
 Object link detection limits its scan of document editables to brick areas.
 The parent and relation target indexes already cover the tree and reverse
 lookup keys. No new index or migration is needed for these changes.
+
+## HTML delivery profile with 40 bricks
+
+Measurements on 2026-12-24 used Core eeab204, Headless v0.1.0-beta.3,
+Go 1.27.5 and disposable PostgreSQL 16 instances. The published page
+contained 40 text bricks. Its layout rendered the headline and the main
+area. The test also saved a different draft. The client verified the
+published headline and text from the last brick. The API fixture used
+the same article and checked the projected fields and order.
+
+Each row represents 14,400 local HTTP reads on eight persistent connections
+after 32 warm-up reads. The HTML runs used an explicit matching site domain,
+plain GET, no authorization header, no query string and no form. The first
+request populated the cache. Each subsequent response was checked for
+X-Tonkago-Cache hit, or its absence with TONKAGO_SSR_CACHE_TTL=0.
+Redis 7 counted 14,432 hits including warm-up. The JSON request used a
+scoped bearer key and a raised test quota. It does not use the HTML cache.
+
+| Delivery | Bytes | Reads/s | Median ms | p95 ms | Approx. KiB allocated/read | SQL calls/read |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| HTML, page cache off | 59,559 | 707 | 11.23 | 13.42 | 3,670 | 13 |
+| HTML, process memory hit | 59,559 | 2,773 | 2.76 | 3.60 | 87 | 6 |
+| HTML, Redis hit | 59,559 | 2,430 | 3.17 | 4.06 | 150 | 6 |
+| Headless JSON | 52,590 | 1,315 | 5.94 | 7.21 | 383 | 12 |
+
+These are individual observations on one machine with profiling enabled.
+Network latency, TLS, image delivery and browser work are excluded. Redis
+supports sharing across replicas. This single-process test does not measure
+that benefit. Allocation estimates use the change in Go pprof alloc_space
+over 14,432 requests, not retained memory. SQL counts use pg_stat_statements
+after setup, counting statements executed more than 20 times.
+
+On the uncached path, html/template execution accounted for 29% of sampled
+server CPU including nested work and runtime.gcDrain for 20%. Editable
+JSON decoding and reference rewriting each accounted for about 16% of
+allocation volume including callees. ListDocumentEditablesLive consumed
+3.68 seconds of aggregate SQL execution across all connections. The six
+remaining statements per cache hit covered domain lookup twice, redirects,
+path resolution, document lookup and dependency validation. No live
+editable query appeared on the hit path in this fixture.
+
+Investigate duplicate domain resolution within a request first. Keep
+publication, access and dependency checks intact. A separate temporary
+build removed some byte and string copies during editable JSON processing.
+Across two alternating pairs on an unmatched host it reduced allocation
+volume by about 12%, while throughput improved only about 2%. The unmatched
+host and Authorization header bypassed the HTML cache in that experiment.
+No production behavior changed. Keep the host, headers and cache state
+constant when comparing future changes.

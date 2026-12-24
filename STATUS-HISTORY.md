@@ -5,6 +5,10 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-24 — Delivery profiling
+
+Profiled HTML and authenticated JSON with PostgreSQL, CPU samples and allocation deltas. Verified page-cache hits on both memory and Redis.
+
 ### 2026-12-24 — Error log sources
 
 Added administrator-only source filtering for retained errors and warnings, and a separate permission-scoped list of event bundle keys. Email is unchanged.
