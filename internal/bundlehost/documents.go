@@ -377,3 +377,37 @@ func (h *Host) TranslateDocumentBranch(ctx context.Context, a bundle.Access, id 
 		return editableDataJSON(out), nil
 	})
 }
+
+// PublishedDocument deliberately avoids the working draft.
+func (h *Host) PublishedDocument(ctx context.Context, a bundle.Access, id int64, path string) (*bundle.Document, []bundle.Editable, error) {
+	if h.documents == nil || !a.Valid() || id < 0 || (id == 0) == (path == "") {
+		return nil, nil, core.ErrInvalid
+	}
+	if path != "" {
+		found, err := h.documents.GetPublishedByPath(ctx, path)
+		if err != nil || found == nil {
+			return nil, nil, err
+		}
+		id = found.ID
+	}
+	access := h.toCoreAccess(a)
+	doc, err := h.documents.Get(ctx, access, id)
+	if err != nil || doc == nil || !doc.Published || path != "" && doc.Path != path {
+		return nil, nil, err
+	}
+	resolve, err := h.documents.DocumentSiteResolver(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	values, err := h.documents.Editables(ctx, access, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	check, err := h.documents.Get(ctx, access, id)
+	if err != nil || check == nil || !check.Published || check.Path != doc.Path || !check.UpdatedAt.Equal(doc.UpdatedAt) {
+		return nil, nil, err
+	}
+	result := toBundleDocument(*doc)
+	result.SiteKey = resolve(*doc)
+	return &result, bundleEditables(values), nil
+}

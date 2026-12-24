@@ -52,3 +52,9 @@ const EditableBatchSize = 100
 type EditableBatchHost interface {
 	DocumentEditablesBatch(context.Context, Access, []int64) (map[int64][]Editable, error)
 }
+
+// PublishedContentHost reads live document values after checking view rights.
+// A missing or unpublished document has a nil result. Specify either ID or path.
+type PublishedContentHost interface {
+	PublishedDocument(context.Context, Access, int64, string) (*Document, []Editable, error)
+}

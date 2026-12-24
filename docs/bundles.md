@@ -838,3 +838,11 @@ website and an authenticated identity. Resolve the actual selection with
 sending a `bundle.RenderedMail`. For asynchronous jobs persist the user ID
 and profile name and refresh the identity with `UserAccess` before dispatch.
 Never persist the password or a previous authorization decision.
+
+### Published content (RC branch)
+
+Assert bundle.PublishedContentHost and call PublishedDocument(ctx, access, id, "")
+or PublishedDocument(ctx, access, 0, path). Check the error and nil document
+before reading live editables. View rights apply. The method rechecks publication
+after reading. It does not provide a transactional snapshot. Apply your own
+site and field selection before exposing data to external audiences.

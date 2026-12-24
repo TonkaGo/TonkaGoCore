@@ -4,6 +4,7 @@ package bundlehost
 // public bundle.Host (db-backed; skipped without TEST_DATABASE_URL).
 
 import (
+	"crypto/rand"
 	"errors"
 	"testing"
 
@@ -145,5 +146,48 @@ func TestBundleHostUserAccessEnforcesRights(t *testing.T) {
 	// The system identity works.
 	if _, err := host.CreateObject(ctx, system, bundle.NewObject{Key: "sys", ClassKey: "DemoItem", Data: map[string]any{"title": map[string]any{"de": "S"}}}); err != nil {
 		t.Fatalf("system create: %v", err)
+	}
+}
+
+func TestPublishedDocument(t *testing.T) {
+	db := dbtest.New(t)
+	h := &Host{documents: service.NewDocumentService(store.NewDocuments(db.Pool, db.Queries()), store.NewVersions(db.Queries()))}
+	ctx := db.Ctx
+	user, err := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries())).CreateUser(ctx, "fixture", "fixture@example.com", rand.Text()+"Z7!a", "Fixture", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := bundleaccess.FromUser(core.UserAccess{UserID: user.ID, IsAdmin: true})
+	doc, err := h.CreateDocument(ctx, a, bundle.NewDocument{Key: "live", Type: "document"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := func(text string) []bundle.Editable {
+		return []bundle.Editable{{Name: "title", Type: "input", Data: map[string]any{"text": text}}}
+	}
+	if err = h.PublishDocument(ctx, a, doc.ID, value("public")); err != nil {
+		t.Fatal(err)
+	}
+	if err = h.SaveDocumentEditables(ctx, a, doc.ID, value("draft")); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{0, doc.ID} {
+		path := ""
+		if id == 0 {
+			path = doc.Path
+		}
+		d, v, e := h.PublishedDocument(ctx, a, id, path)
+		if e != nil || d == nil || len(v) != 1 || v[0].Data["text"] != "public" {
+			t.Fatalf("published: %v %v %v", d, v, e)
+		}
+	}
+	if d, v, e := h.PublishedDocument(ctx, bundleaccess.FromUser(core.UserAccess{UserID: 7}), doc.ID, ""); e == nil || d != nil || v != nil {
+		t.Fatal("unauthorized read")
+	}
+	if err = h.UnpublishDocument(ctx, a, doc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if d, v, e := h.PublishedDocument(ctx, a, doc.ID, ""); e != nil || d != nil || v != nil {
+		t.Fatal("unpublished")
 	}
 }

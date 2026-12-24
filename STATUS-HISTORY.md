@@ -5,6 +5,10 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-24 ? Published content interface
+
+Added an optional bundle interface with a PostgreSQL regression test for live values, permissions and unpublishing.
+
 ### 2026-12-24 — Version v1.0.0-rc.1
 
 Release candidate for all repositories. All Go bundles use the linters of the Core, CI checks the bundle controls of Studio in a browser,
