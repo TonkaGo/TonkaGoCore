@@ -12,7 +12,7 @@ func TestCompare(t *testing.T) {
 		{"1.0.1", "1.0.0", 1},
 		{"1.1.0", "1.0.9", 1},
 		{"2.0.0", "1.9.9", 1},
-		{"1.0.0", "1.0.0-rc.1", 1},     // release beats pre-release
+		{"1.0.0", "1.0.0-rc.1", 1}, // release beats pre-release
 		{"1.0.0-rc.2", "1.0.0-rc.1", 1},
 		{"1.0.0-rc.1", "1.0.0-beta.9", 1},
 		{"1.0.0-beta.1", "1.0.0-alpha.9", 1},

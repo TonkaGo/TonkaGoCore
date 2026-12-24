@@ -1,5 +1,11 @@
 # Changes
 
+## v1.0.0-rc.9
+
+- The video tools (`ffprobe`/`ffmpeg`) are restricted to the `file` and `pipe` protocols and a whitelist of real container formats, so a crafted upload cannot make them follow a playlist or reference to another file.
+- Bundles can declare the lowest core and studio version they need (`min_core`, `min_studio` in the manifest). The core compares them at startup, warns in the log and shows a notice on the plugin page; it never blocks startup.
+- Bundles read the visitor address behind a trusted proxy through [`bundle.ClientAddressHost`](docs/bundles.md) instead of `r.RemoteAddr`.
+
 ## v1.0.0-rc.8
 
 - Forms can use their own [translation domain](docs/forms.md) with `TranslationDomain`. Bundles register the texts of their editors there with `bundle.TranslationHost`.
