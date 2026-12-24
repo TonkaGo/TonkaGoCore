@@ -147,3 +147,76 @@ func TestImportObjectChecksThenWrites(t *testing.T) {
 		t.Fatalf("hidden object = %v", err)
 	}
 }
+
+// Bundles store a reference to a document this way, so that every save
+// checks the view right of the user and not only the one in the bundle.
+func TestDocumentReferenceNeedsViewRight(t *testing.T) {
+	db := dbtest.New(t)
+	ctx := db.Ctx
+	queries := db.Queries()
+	classStore := store.NewObjectClasses(queries)
+	classes := service.NewClassServiceWithMigration(classStore, store.NewObjects(db.Pool, queries))
+	host := &Host{
+		classes: classes,
+		objects: service.NewObjectService(store.NewObjects(db.Pool, queries), store.NewVersions(queries), classStore),
+	}
+	host.objects.SetRelationTargets(store.NewAssets(db.Pool, queries), store.NewDocuments(db.Pool, queries))
+	if _, err := classes.Create(ctx, core.UserAccess{IsAdmin: true}, "Form", "Form", []byte(`{"fields": [
+		{"name": "mail_document", "type": "relations", "allowed": ["document"], "allowed_document_types": ["email"], "max_items": 1}
+	]}`)); err != nil {
+		t.Fatal(err)
+	}
+	var userID, siteID int64
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO users (username, email, password_hash, display_name) VALUES ('editor', 'e@example.com', 'x', 'E') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Pool.QueryRow(ctx, `SELECT id FROM sites ORDER BY id LIMIT 1`).Scan(&siteID); err != nil {
+		t.Fatal(err)
+	}
+	document := func(path, kind string) (id int64) {
+		t.Helper()
+		if err := db.Pool.QueryRow(ctx, `INSERT INTO documents (site_id, key, path, type) VALUES ($1, $2, $3, $4) RETURNING id`, siteID, path[1:], path, kind).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	mail, hidden, page := document("/contact-mail", "email"), document("/secret", "email"), document("/about", "document")
+	all := core.PathRights{List: true, View: true, Create: true, Save: true, Publish: true}
+	editor := bundleaccess.FromUser(core.UserAccess{UserID: userID, Workspaces: []core.WorkspaceGrant{
+		{RoleID: 1, ElementType: core.ElementObject, PathPrefix: "/", Rights: all},
+		{RoleID: 1, ElementType: core.ElementDocument, PathPrefix: "/", Rights: all},
+		{RoleID: 1, ElementType: core.ElementDocument, PathPrefix: "/secret", Rights: core.PathRights{}},
+	}})
+	save := func(id int64, references ...any) (bundle.ObjectImportResult, error) {
+		data := map[string]any{"mail_document": append([]any{}, references...)}
+		return host.ImportObject(ctx, editor, bundle.ObjectImport{ClassKey: "form", ID: id, Key: "contact", Publish: true, Data: data}, false)
+	}
+	reference := func(id int64) map[string]any { return map[string]any{"type": "document", "id": id} }
+	created, err := save(0, reference(mail))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := save(created.ID, reference(hidden)); !errors.Is(err, core.ErrForbidden) {
+		t.Errorf("hidden document = %v", err)
+	}
+	for name, id := range map[string]int64{"page": page, "missing": 99999} {
+		if _, err := save(created.ID, reference(id)); !errors.Is(err, core.ErrInvalid) {
+			t.Errorf("%s = %v", name, err)
+		}
+	}
+	stored := func() []any {
+		t.Helper()
+		object, err := host.GetObject(ctx, bundleaccess.System("test"), created.ID)
+		if err != nil || object == nil {
+			t.Fatal(object, err)
+		}
+		list, _ := object.Data["mail_document"].([]any)
+		return list
+	}
+	if list := stored(); len(list) != 1 || fmt.Sprint(list[0].(map[string]any)["id"]) != fmt.Sprint(mail) {
+		t.Errorf("stored = %v", list)
+	}
+	if _, err := save(created.ID); err != nil || len(stored()) != 0 {
+		t.Errorf("clear = %v, %v", err, stored())
+	}
+}

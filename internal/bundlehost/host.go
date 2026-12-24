@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 
 	"time"
 
@@ -47,12 +48,13 @@ type Host struct {
 	jobs        *jobs.Manager
 	// projectFiles backs bundle.ProjectFilesHost (theme files).
 	projectFiles *projectFiles
-	// urls, objectQuery and allowClient back the optional host
+	// urls, objectQuery, allowClient and clientAddress back the optional host
 	// extensions in mail.go.
-	urls        *service.URLService
-	captcha     *service.CaptchaService
-	objectQuery *store.ObjectQuery
-	allowClient func(*http.Request) (time.Duration, error)
+	urls          *service.URLService
+	captcha       *service.CaptchaService
+	objectQuery   *store.ObjectQuery
+	allowClient   func(*http.Request) (time.Duration, error)
+	clientAddress func(*http.Request) (netip.Addr, error)
 	// users and roles back bundle.DirectoryHost.
 	users *store.Users
 	roles *store.Roles
@@ -66,7 +68,7 @@ func New(state *service.AppState, users *store.Users, query *store.ObjectQuery, 
 		collections: state.FieldCollections, options: state.SelectOptions,
 		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: state.Pool,
 		scheduler: state.Scheduler, jobs: state.Jobs, users: users, roles: state.Roles,
-		urls: state.URLs, captcha: state.Captcha, objectQuery: query, allowClient: state.AllowClient,
+		urls: state.URLs, captcha: state.Captcha, objectQuery: query, allowClient: state.AllowClient, clientAddress: state.ClientAddress,
 		projectFiles: &projectFiles{themesDir: state.Config.ThemesDir, bricksDir: state.Config.BricksDir, renderOptions: []render.Option{funcs}, reload: reload},
 	}
 }

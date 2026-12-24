@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"slices"
 	"time"
 
@@ -25,10 +26,11 @@ import (
 // recipients, queue and timing belong to the bundle.
 
 var (
-	_ bundle.MailHost        = (*Host)(nil)
-	_ bundle.SiteHost        = (*Host)(nil)
-	_ bundle.ObjectQueryHost = (*Host)(nil)
-	_ bundle.RateLimitHost   = (*Host)(nil)
+	_ bundle.MailHost          = (*Host)(nil)
+	_ bundle.ClientAddressHost = (*Host)(nil)
+	_ bundle.SiteHost          = (*Host)(nil)
+	_ bundle.ObjectQueryHost   = (*Host)(nil)
+	_ bundle.RateLimitHost     = (*Host)(nil)
 )
 
 // MailStatus implements bundle.MailHost.
@@ -252,6 +254,14 @@ func (h *Host) AllowClient(r *http.Request) (time.Duration, error) {
 		return 0, fmt.Errorf("rate limit is unavailable")
 	}
 	return h.allowClient(r)
+}
+
+// ClientAddress implements bundle.ClientAddressHost.
+func (h *Host) ClientAddress(r *http.Request) (netip.Addr, error) {
+	if h.clientAddress == nil {
+		return netip.Addr{}, fmt.Errorf("client address is unavailable")
+	}
+	return h.clientAddress(r)
 }
 
 func (h *Host) MailProfiles(ctx context.Context, access bundle.Access, id int64) ([]string, error) {

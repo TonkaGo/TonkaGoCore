@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -230,6 +231,16 @@ type RateLimitHost interface {
 	// AllowClient counts one request of the client address. A positive
 	// duration means the limit is reached; it is the time to wait.
 	AllowClient(r *http.Request) (time.Duration, error)
+}
+
+// ClientAddressHost is an optional host extension for public routes that
+// limit or check visitors by address. Behind a reverse proxy r.RemoteAddr is
+// the proxy, the same for every visitor.
+type ClientAddressHost interface {
+	// ClientAddress returns the address of the visitor. X-Forwarded-For
+	// counts only from the proxies in TONKAGO_TRUSTED_PROXIES. An error
+	// means the address is unknown: refuse what depends on it.
+	ClientAddress(r *http.Request) (netip.Addr, error)
 }
 
 // NewsletterProvider is an optional Bundle extension point: the bundle

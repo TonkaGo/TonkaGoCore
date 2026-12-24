@@ -15,6 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **RC visitor address** `bundle.ClientAddressHost` gives bundles the visitor address behind a trusted proxy. Bundles never use `r.RemoteAddr` for limits.
 - **RC error log** Exact bundle or system filtering before pagination. Event bundle selection uses visible events only. Email is unchanged.
 - **RC branch** Optional PublishedContentHost reads rights-checked live documents by ID or path.
 - **v1.0.0-rc.1** Core, Studio, Bricks, Skeleton, Demo and all bundles share this version. `app.go`, Helm chart and changelog are compared by a test. The history was rewritten on 2026-12-24 without AI attribution (`docs/git.md`); commit IDs named in older notes are the former ones. tonkago.com is not on the release candidate yet.

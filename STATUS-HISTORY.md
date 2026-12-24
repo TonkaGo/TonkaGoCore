@@ -5,6 +5,10 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-24 — Visitor address for bundles
+
+Added `bundle.ClientAddressHost`. An audit found that TonkaGoHeadless counted the reverse proxy as one visitor. Tested with trusted and untrusted forwarding headers.
+
 ### 2026-12-24 — Error log sources
 
 Added administrator-only source filtering for retained errors and warnings, and a separate permission-scoped list of event bundle keys. Email is unchanged.

@@ -136,6 +136,7 @@ The handler receives the full request path. Match routes under `/admin/plugins/<
 | `bundle.SiteHost` | Host extension: `Site(id)` with domains and `BaseURL` (protocol from `TONKAGO_PUBLIC_SCHEME`) for links in mails |
 | `bundle.CaptchaHost` | Host extension: `Captcha` reads the CAPTCHA of site forms without the secret key, `SaveCaptcha` stores it for users with `settings.manage` |
 | `bundle.RateLimitHost` | Host extension: `AllowClient(r)` counts public calls of an IP against the form limit |
+| `bundle.ClientAddressHost` | Host extension: `ClientAddress(r)` returns the address of the visitor. Use it for own limits and address rules, because `r.RemoteAddr` is the proxy behind a reverse proxy (`TONKAGO_TRUSTED_PROXIES`, docs/deployment.md) |
 | `bundle.MigrationProvider` | goose migration FS, applied after the core migrations in the own version table `goose_bundle_<key>` (own number range, e.g. `930001`; numbers of the core such as `0001` are considered already applied on first start and skipped) |
 | `bundle.BrickProvider` | Own area bricks in the Binary (`Bricks() BrickSource`); Project `bricks/<key>` folder overrides them (see section below) |
 | `bundle.ProjectFilesHost` | not a provider, but a host extension: Read and write theme files (see Host API) |
