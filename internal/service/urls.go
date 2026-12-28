@@ -14,27 +14,24 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
-// PathLookup resolves a document id to its current path.
-type PathLookup func(ctx context.Context, documentID int64) (string, error)
-
-// SiteIDLookup resolves the site a document belongs to (0 = none).
-type SiteIDLookup func(ctx context.Context, documentID int64) (int64, error)
+// AddressLookup resolves a document id to its website (nil = none) and its
+// address there, without the path of the start page.
+type AddressLookup func(ctx context.Context, documentID int64) (*core.Site, string, error)
 
 // SiteFetch loads a configured site by id.
 type SiteFetch func(ctx context.Context, siteID int64) (*core.Site, error)
 
 // URLService builds site-relative and absolute URLs.
 type URLService struct {
-	paths  PathLookup
-	siteID SiteIDLookup
-	sites  SiteFetch
-	scheme string
+	addresses AddressLookup
+	sites     SiteFetch
+	scheme    string
 }
 
 // NewURLService builds the service; the public scheme serves
 // non-request contexts (sitemap, mail) and defaults to "https".
-func NewURLService(paths PathLookup, siteID SiteIDLookup, sites SiteFetch) *URLService {
-	return &URLService{paths: paths, siteID: siteID, sites: sites, scheme: "https"}
+func NewURLService(addresses AddressLookup, sites SiteFetch) *URLService {
+	return &URLService{addresses: addresses, sites: sites, scheme: "https"}
 }
 
 // SetScheme overrides the public scheme (env TONKAGO_PUBLIC_SCHEME).
@@ -43,14 +40,6 @@ func (s *URLService) SetScheme(scheme string) {
 	if scheme == "http" || scheme == "https" {
 		s.scheme = scheme
 	}
-}
-
-// Path resolves the current path of a document id ("" for id <= 0).
-func (s *URLService) Path(ctx context.Context, documentID int64) (string, error) {
-	if documentID <= 0 || s.paths == nil {
-		return "", nil
-	}
-	return s.paths(ctx, documentID)
 }
 
 // ForSite builds the URL of a site-relative path: relative, or
@@ -80,20 +69,16 @@ func (s *URLService) SiteOf(ctx context.Context, siteID int64) (*core.Site, erro
 	return s.sites(ctx, siteID)
 }
 
-// Document resolves the URL of a document id: its current path on
+// Document resolves the URL of a document id: its current address on
 // the site it belongs to (relative or absolute). Unknown ids answer
 // "" — callers render nothing instead of broken links.
 func (s *URLService) Document(ctx context.Context, documentID int64, absolute bool) (string, error) {
-	path, err := s.Path(ctx, documentID)
-	if err != nil || path == "" {
+	if documentID <= 0 || s.addresses == nil {
+		return "", nil
+	}
+	site, address, err := s.addresses(ctx, documentID)
+	if err != nil || address == "" {
 		return "", err
 	}
-	if absolute && s.siteID != nil && s.sites != nil {
-		if siteID, err := s.siteID(ctx, documentID); err == nil && siteID > 0 {
-			if site, err := s.sites(ctx, siteID); err == nil {
-				return s.ForSite(site, path, true), nil
-			}
-		}
-	}
-	return path, nil
+	return s.ForSite(site, address, absolute), nil
 }

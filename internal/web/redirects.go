@@ -190,3 +190,16 @@ func targetSiteIDForPassthrough(redirect *store.Redirect, site *core.Site) bool 
 	}
 	return site != nil && *redirect.TargetSiteID == site.ID
 }
+
+// pageAt reports whether visitors find a page at an address of the site.
+func (s *SiteRenderer) pageAt(ctx context.Context, site *core.Site, address string) (bool, error) {
+	if site != nil && site.RootDocumentID != nil {
+		rootPath, err := s.State.Documents.DocumentPath(ctx, *site.RootDocumentID)
+		if err != nil {
+			return false, err
+		}
+		address = strings.TrimSuffix(rootPath, "/") + address
+	}
+	document, err := s.State.Documents.GetPublishedByPath(ctx, address)
+	return document != nil, err
+}

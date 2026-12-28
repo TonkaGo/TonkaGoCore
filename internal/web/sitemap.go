@@ -82,7 +82,7 @@ func (s *SiteRenderer) sitemap(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		for _, document := range children {
-			if !document.Published || document.Type == "link" || document.Type == core.DocumentTypeEmail {
+			if !document.Published && document.Type != core.DocumentTypeFolder || document.Type == "link" || document.Type == core.DocumentTypeEmail {
 				continue
 			}
 			// The site's error document does not belong in a sitemap.

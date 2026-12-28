@@ -229,6 +229,17 @@ func (e *TemplateEngine) PageLayout(pageName string) string {
 	return layout
 }
 
+// LayoutFor returns the layout of a page: one fixed by its controller
+// wins, then the one the page declares, then the default.
+func (e *TemplateEngine) LayoutFor(layout, page string) string {
+	if layout == "site/layout.html" {
+		if declared := e.PageLayout(page); declared != "" {
+			return declared
+		}
+	}
+	return layout
+}
+
 // PageTemplate describes one selectable page template of the theme.
 type PageTemplate struct {
 	// Name is the engine key (site/documents/<name>.html).

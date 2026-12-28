@@ -5,6 +5,14 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-28 — Version v1.0.0-rc.3, folders in the menu
+
+A folder appeared only when it was published, which new folders are not, and its address showed an empty page. It now leads to its first
+page. The preview ignored `extends`, and form fields on dark pages had white text on white (`--tf-background`, `--tf-color`).
+
+On a website that starts below the top page, canonical links, `.Doc.URL` and the redirects of moved pages contained the path of the start
+page, and the preview used theme and menu of the parent website. `DocumentService.AddressOf` now gives website and address for all of them.
+
 ### 2026-12-28 — Version v1.0.0-rc.2, files of properties and folders
 
 Images of an inherited property and of a gallery folder were missing for visitors. The page now signs their address like for data

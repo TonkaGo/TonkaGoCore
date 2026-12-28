@@ -1,5 +1,15 @@
 # Changes
 
+## v1.0.0-rc.3
+
+- Folders appear in the [menu](docs/documents.md) without being published and lead to their first page. Their own address redirects there. Folders that were not published before the update stay hidden; show them in the settings of the folder.
+- Snippets no longer appear in the menu.
+- The Studio preview uses the layout that a page names with `extends`. Pages of a website below another one appear with their own theme, menu and page tree, like for visitors.
+- Canonical links, `.Doc.URL`, `.Doc.Path` and the redirect after renaming or moving a page use the address that visitors see, also on a website that starts below the top page. Before, they contained the path of the start page and led to an error page.
+- The redirect of a moved page no longer hides a new page at the old address.
+- The page tree in the Studio keeps the top page as first row when a website below it is the default.
+- Form fields take their colors from `--tf-background` and `--tf-color`, for [forms on dark pages](docs/forms.md).
+
 ## v1.0.0-rc.2
 
 - Visitors see images and files of [asset properties](docs/assets.md#files-of-properties-and-folders) without a second reference on the page. The page signs the address when a template or controller outputs the file.

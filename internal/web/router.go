@@ -284,7 +284,21 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		if site != nil {
 			siteID = &site.ID
 		}
-		if redirect := s.resolveRedirect(r, siteID, requestedPath); redirect != nil {
+		redirect := s.resolveRedirect(r, siteID, requestedPath)
+		// The redirect of a moved page ends when a page exists at the old
+		// address again, for example after the start page changed.
+		if redirect != nil && redirect.SourceType == "auto" {
+			taken, err := s.pageAt(r.Context(), site, requestedPath)
+			if err != nil {
+				slog.ErrorContext(r.Context(), "page lookup failed", "error", err)
+				http.Error(w, "internal server error", http.StatusInternalServerError)
+				return
+			}
+			if taken {
+				redirect = nil
+			}
+		}
+		if redirect != nil {
 			target := redirect.Target
 			// Cross-site targets become absolute URLs with the main
 			// domain of the target site.
@@ -440,6 +454,26 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if site != nil && s.writeSiteErrorDocument(w, r, site) {
+			return
+		}
+		writePublicError(w, r, http.StatusNotFound)
+		return
+	}
+	// A folder has no page: visitors go on to its first one.
+	if live.Document.Type == core.DocumentTypeFolder {
+		target := ""
+		if r.Method != http.MethodPost {
+			if target, err = s.State.Documents.FolderTargetForSite(r.Context(), live.Document, site); err != nil {
+				slog.ErrorContext(r.Context(), "folder target lookup failed", "error", err)
+				http.Error(w, "internal server error", http.StatusInternalServerError)
+				return
+			}
+		}
+		if target != "" && target != requestPath {
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
+		if r.Method != http.MethodPost && site != nil && s.writeSiteErrorDocument(w, r, site) {
 			return
 		}
 		writePublicError(w, r, http.StatusNotFound)
@@ -1555,14 +1589,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	if err != nil {
 		return "", err
 	}
-	// The page may choose its layout itself ({{ define "extends" }});
-	// a layout fixed by the controller registration or response wins.
-	if layout == "site/layout.html" {
-		if declared := templates.PageLayout(page); declared != "" {
-			layout = declared
-		}
-	}
-	html, err := templates.RenderLayout(layout, page, data)
+	html, err := templates.RenderLayout(templates.LayoutFor(layout, page), page, data)
 	if err != nil {
 		return "", fmt.Errorf("render layout %s: %w", page, err)
 	}

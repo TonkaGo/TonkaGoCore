@@ -106,8 +106,9 @@ func (s *DocumentService) UpdateSettings(ctx context.Context, access core.UserAc
 		return core.Document{}, err
 	}
 	// Settings have no draft: on a published document they change the
-	// live page (title, link target), which is a publish.
-	if document.Published {
+	// live page (title, link target), which is a publish. Folders are
+	// always live.
+	if document.Published || document.Type == core.DocumentTypeFolder {
 		if err := requireRight(access, core.ElementDocument, document.Path, core.RightPublish); err != nil {
 			return core.Document{}, err
 		}

@@ -122,6 +122,9 @@ func BindSharedTrees(ctx context.Context, state *AppState, view *render.Document
 func (s treeScope) bind(state *AppState, siteID int64) {
 	ctx, view := s.ctx, s.view
 	if state.Documents != nil && siteID > 0 {
+		// Pages of a nested website keep the stored site of their parent, so
+		// the start page tells which stored site belongs to the tree.
+		stored := siteID
 		root := sync.OnceValues(func() (string, bool) {
 			sites, err := state.Documents.ListSites(ctx)
 			if err != nil {
@@ -134,14 +137,18 @@ func (s treeScope) bind(state *AppState, siteID int64) {
 				if current.RootDocumentID == nil {
 					return "", true
 				}
-				path, err := state.Documents.DocumentPath(ctx, *current.RootDocumentID)
-				return strings.TrimSuffix(path, "/"), err == nil && path != ""
+				start, err := state.Documents.Get(ctx, core.UserAccess{IsAdmin: true}, *current.RootDocumentID)
+				if err != nil || start == nil || start.Path == "" {
+					return "", false
+				}
+				stored = start.SiteID
+				return strings.TrimSuffix(start.Path, "/"), true
 			}
 			return "", false
 		})
 		view.Tree.Documents = bindTree(s, core.ElementDocument, state.Documents, func(d *core.Document) (site.TreeNode, int, bool) {
 			prefix, ok := root()
-			if !ok || d.SiteID != siteID || (!d.Published && (!s.preview || s.published && d.ID != s.self)) || d.Path != prefix && !strings.HasPrefix(d.Path, prefix+"/") {
+			if !ok || d.SiteID != stored || (!d.Published && (!s.preview || s.published && d.ID != s.self)) || d.Path != prefix && !strings.HasPrefix(d.Path, prefix+"/") {
 				return site.TreeNode{}, 0, false
 			}
 			n := site.TreeNode{ID: d.ID, Key: d.Key, Path: d.Path, Type: d.Type, Published: d.Published, NavHidden: d.NavHidden, Label: d.NavName}
@@ -161,7 +168,7 @@ func (s treeScope) bind(state *AppState, siteID int64) {
 				}
 			}
 			if d.Type == core.DocumentTypeLink {
-				n.URL = s.link(state, d, prefix, siteID)
+				n.URL = s.link(state, d, prefix, stored)
 			}
 			return n, d.ChildCount, true
 		})

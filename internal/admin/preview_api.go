@@ -138,7 +138,15 @@ func (s previewScope) visible(documents []core.Document, err error) ([]core.Docu
 // the rights of the access.
 func renderDocumentPreview(ctx context.Context, state *service.AppState, themes *render.ThemeResolver, preview documentPreview) (string, error) {
 	document := preview.Document
-	templates, siteKey, err := previewEngine(ctx, state, themes, document)
+	website, siteKey, err := previewSite(ctx, state, document)
+	if err != nil {
+		return "", err
+	}
+	templates, err := previewEngine(themes, siteKey)
+	if err != nil {
+		return "", err
+	}
+	navigation, err := state.Documents.NavigationForSite(ctx, document, website)
 	if err != nil {
 		return "", err
 	}
@@ -156,7 +164,7 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 			layoutName = resolution.Layout
 		}
 	}
-	view := previewDocumentView(ctx, state, templates, previewScope{UserAccess: preview.Access, shared: preview.Shared, document: document.ID}, document.Language, preview.Editables, document, preview.Editmode, preview.AssetURL)
+	view := previewDocumentView(ctx, state, templates, website, previewScope{UserAccess: preview.Access, shared: preview.Shared, document: document.ID}, document.Language, preview.Editables, document, preview.Editmode, preview.AssetURL)
 	data := map[string]any{
 		"Document": map[string]any{
 			"ID":        document.ID,
@@ -171,7 +179,7 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 		"Doc": view,
 		// Nested navigation so the preview shows the real page
 		// chrome (Unter-Seiten included).
-		"Navigation": state.Documents.Navigation(ctx, document),
+		"Navigation": navigation,
 		"Subject":    document.EmailSubject,
 		"Data":       map[string]any{},
 		"Form":       previewForm(document.Language),
@@ -201,7 +209,7 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 	if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
 		return templates.RenderEmail(templateName, data)
 	}
-	return templates.RenderLayout(layoutName, viewName, data)
+	return templates.RenderLayout(templates.LayoutFor(layoutName, viewName), viewName, data)
 }
 
 // writePreviewError renders a standalone HTML error page for the
@@ -398,8 +406,16 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 				editables = overlayDraftEditables(editables, own)
 			}
 		}
+		website, siteKey, err := previewSite(ctx, state, document)
+		if err != nil {
+			return "", false, err
+		}
+		navigation, err := state.Documents.NavigationForSite(ctx, document, website)
+		if err != nil {
+			return "", false, err
+		}
 		subView := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, assetURL, false, previewObjects(state, access))
-		scope.bindTrees(ctx, state, subView, document.SiteID)
+		scope.bindTrees(ctx, state, subView, siteIDOf(website))
 		subView.SetSourcedSelectResolver(state.Objects.ResolveSourcedSelects)
 		wirePreviewLookups(subView, state, scope)
 		subView.SetSnippetResolver(resolver)
@@ -419,7 +435,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 				"NavName": document.NavName, "Language": document.Language, "Published": false,
 			},
 			"Doc":        subView,
-			"Navigation": state.Documents.Navigation(ctx, document),
+			"Navigation": navigation,
 			"Subject":    document.EmailSubject,
 			"Data":       map[string]any{},
 			"Form":       previewForm(document.Language),
@@ -427,15 +443,12 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 		}
 		pageName := templateName
 		layoutName := "site/layout.html"
-		if key, kerr := state.Documents.SiteKey(ctx, document.SiteID); kerr == nil {
-			if resolution := state.DocumentControllers.ResolveFor(key, templateName, document.Controller); resolution.View != "" || resolution.Layout != "" {
-				if resolution.View != "" {
-					pageName = resolution.View
-				}
-				if resolution.Layout != "" {
-					layoutName = resolution.Layout
-				}
-			}
+		resolution := state.DocumentControllers.ResolveFor(siteKey, templateName, document.Controller)
+		if resolution.View != "" {
+			pageName = resolution.View
+		}
+		if resolution.Layout != "" {
+			layoutName = resolution.Layout
 		}
 		var html string
 		if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
@@ -494,32 +507,45 @@ func wirePreviewLookups(view *render.DocumentView, state *service.AppState, scop
 	})
 }
 
-// previewEngine resolves the template engine and site key for a
-// document (default theme and "" for documents without a site).
-func previewEngine(ctx context.Context, state *service.AppState, themes *render.ThemeResolver, document *core.Document) (*render.TemplateEngine, string, error) {
-	if document == nil || document.SiteID <= 0 {
-		engine, err := themes.Default()
-		return engine, "", err
-	}
-	key, err := state.Documents.SiteKey(ctx, document.SiteID)
-	if err != nil {
+// previewSite returns the website a document is shown on, like for its
+// visitors, and the theme key (nil and "" without a website).
+func previewSite(ctx context.Context, state *service.AppState, document *core.Document) (*core.Site, string, error) {
+	website, err := state.Documents.SiteOfDocument(ctx, document)
+	if err != nil || website == nil {
 		return nil, "", err
 	}
-	engine, err := themes.Engine(key)
-	return engine, key, err
+	return website, website.Key, nil
 }
 
-func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, scope previewScope, language string, rows []core.DocumentEditable, document *core.Document, editmode bool, assetURL render.AssetURL) *render.DocumentView {
+func siteIDOf(website *core.Site) int64 {
+	if website == nil {
+		return 0
+	}
+	return website.ID
+}
+
+// previewEngine resolves the template engine of a theme key (the default
+// theme for documents without a site).
+func previewEngine(themes *render.ThemeResolver, siteKey string) (*render.TemplateEngine, error) {
+	if siteKey == "" {
+		return themes.Default()
+	}
+	return themes.Engine(siteKey)
+}
+
+func previewDocumentView(ctx context.Context, state *service.AppState, templates *render.TemplateEngine, website *core.Site, scope previewScope, language string, rows []core.DocumentEditable, document *core.Document, editmode bool, assetURL render.AssetURL) *render.DocumentView {
 	access := scope.UserAccess
 	view := render.NewDocumentView(ctx, rows, state.Bricks, state.Editables, assetURL, editmode, previewObjects(state, access))
 	if document != nil {
-		scope.bindTrees(ctx, state, view, document.SiteID)
+		scope.bindTrees(ctx, state, view, siteIDOf(website))
 	}
 	// The layout build (Vite) is served under /static/ from the public
 	// static dir — same origin, so the preview shows the styled page.
-	if themeKey, err := state.Documents.SiteKey(ctx, document.SiteID); err == nil {
-		view.SetLayoutAssets(layoutAssetsFor(state, themeKey))
+	siteKey := ""
+	if website != nil {
+		siteKey = website.Key
 	}
+	view.SetLayoutAssets(layoutAssetsFor(state, siteKey))
 	// Theme CSS shows in the studio preview; theme JS runs only on the
 	// public site, never inside the studio.
 	themeCSS, _ := render.ThemeAssets(state.Config.ThemesDir)
@@ -708,7 +734,12 @@ func apiBrickPreview(state *service.AppState) http.HandlerFunc {
 			writeAPIError(w, r, http.StatusNotFound, "not_found", "Brick type not found.", nil)
 			return
 		}
-		view := previewDocumentView(r.Context(), state, nil, previewScope{UserAccess: access}, document.Language, nil, document, true, previewAssetURL)
+		website, _, err := previewSite(r.Context(), state, document)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		view := previewDocumentView(r.Context(), state, nil, website, previewScope{UserAccess: access}, document.Language, nil, document, true, previewAssetURL)
 		result, err := view.Editable().Brick(kind, request.Data)
 		if err != nil {
 			respondError(w, r, err)

@@ -47,6 +47,42 @@ func (s *DocumentService) siteForPath(ctx context.Context, path string) (*core.S
 	return selected, rootPath, nil
 }
 
+// SiteOfDocument returns the website a document is shown on: the one with
+// the closest start page above it. Pages of a nested website keep the stored
+// site of their parent, which only counts when no start page matches.
+func (s *DocumentService) SiteOfDocument(ctx context.Context, document *core.Document) (*core.Site, error) {
+	site, _, _, err := s.AddressOf(ctx, document)
+	return site, err
+}
+
+// AddressOf returns the website of a document and its address there, without
+// the path of the start page. Visitors cannot reach documents outside the
+// start page of their website; these keep their path as address.
+func (s *DocumentService) AddressOf(ctx context.Context, document *core.Document) (site *core.Site, address string, reachable bool, err error) {
+	site, rootPath, err := s.siteForPath(ctx, document.Path)
+	if err != nil {
+		return nil, "", false, err
+	}
+	if site == nil {
+		if document.SiteID > 0 {
+			site, err = s.documents.GetSite(ctx, document.SiteID)
+		}
+		return site, document.Path, err == nil && (site == nil || site.RootDocumentID == nil), err
+	}
+	return site, siteAddress(document.Path, rootPath), true, nil
+}
+
+// siteAddress removes the path of the start page.
+func siteAddress(path, rootPath string) string {
+	if rootPath != "/" {
+		path = strings.TrimPrefix(path, rootPath)
+	}
+	if path == "" {
+		return "/"
+	}
+	return path
+}
+
 func (s *DocumentService) documentURLForSite(ctx context.Context, path string, current *core.Site) (string, error) {
 	selected, rootPath, err := s.siteForPath(ctx, path)
 	if err != nil {
@@ -55,13 +91,7 @@ func (s *DocumentService) documentURLForSite(ctx context.Context, path string, c
 	if selected == nil {
 		return path, nil
 	}
-	relative := path
-	if rootPath != "/" {
-		relative = strings.TrimPrefix(path, rootPath)
-	}
-	if relative == "" {
-		relative = "/"
-	}
+	relative := siteAddress(path, rootPath)
 	if current != nil && current.ID == selected.ID || len(selected.Domains) == 0 {
 		return relative, nil
 	}
