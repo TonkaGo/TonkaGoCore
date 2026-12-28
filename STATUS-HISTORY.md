@@ -5,6 +5,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-28 — Version v1.0.0-rc.4, the top page
+
+A page dropped on the first row of the tree got no parent and stood next to the page at `/`. `DocumentService` now puts it below, and
+the page at `/` is protected from deletion even when no website uses it (`topPage`).
+
 ### 2026-12-28 — Version v1.0.0-rc.3, folders in the menu
 
 A folder appeared only when it was published, which new folders are not, and its address showed an empty page. It now leads to its first

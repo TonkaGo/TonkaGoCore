@@ -44,6 +44,12 @@ or hide it. Emails and snippets never appear.
 page, it does not contain the path of the start page. The same applies to
 `.Doc.URL`, the canonical link and the redirect after renaming or moving a page.
 
+## The top page
+
+The page at `/` is the root of the page tree. It always stands first, cannot be moved
+or deleted, and every other page is below it. Each website can have its own home page
+below it; the top page can then stay unpublished.
+
 ## Draft, version, published
 
 | State | Created by | Visible to |

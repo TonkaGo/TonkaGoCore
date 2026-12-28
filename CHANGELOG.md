@@ -1,5 +1,9 @@
 # Changes
 
+## v1.0.0-rc.4
+
+- The [top page](docs/documents.md) stays above every other page. Pages created, moved or copied without a parent go below it, and it can never be deleted.
+
 ## v1.0.0-rc.3
 
 - Folders appear in the [menu](docs/documents.md) without being published and lead to their first page. Their own address redirects there. Folders that were not published before the update stay hidden; show them in the settings of the folder.
