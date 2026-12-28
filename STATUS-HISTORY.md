@@ -5,6 +5,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-28 — Version v1.0.0-rc.5, the lock of the top page
+
+The page at `/` could be unlocked and then renamed. `SetLocked` refuses that now, migration 0093 locks it in existing databases, and the
+Studio shows no lock controls for it.
+
 ### 2026-12-28 — Version v1.0.0-rc.4, the top page
 
 A page dropped on the first row of the tree got no parent and stood next to the page at `/`. `DocumentService` now puts it below, and

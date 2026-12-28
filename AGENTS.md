@@ -15,7 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
-- **Core v1.0.0-rc.4** The page at `/` stays above all others: it cannot be moved or deleted, and pages without a parent go below it.
+- **Core v1.0.0-rc.5** The page at `/` stays above all others: it is always locked (migration 0093), cannot be moved or deleted, and pages without a parent go below it.
 - **Core v1.0.0-rc.3** Folders need no publishing: they appear in the menu and lead to their first page (migration 0092 hides folders that were left out before). The Studio sidebar of a folder has the navigation settings. The preview follows `extends`. Open: the key of a website cannot be chosen (`CreateSite`).
 - **Core v1.0.0-rc.2** Visitors see files of asset properties and selected folders through links signed by the page (`service/asset_links.go`, `docs/assets.md`). Changes reach `main` through pull requests in all repositories (`docs/git.md`). Skeleton, Demo and bundles still pin rc.1.
 - **v1.0.0-rc.1** Core, Studio, Bricks, Skeleton, Demo and all bundles share this version. `app.go`, Helm chart and changelog are compared by a test. The history was rewritten on 2026-12-24 without AI attribution (`docs/git.md`); commit IDs named in older notes are the former ones. tonkago.com is not on the release candidate yet.

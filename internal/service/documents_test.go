@@ -408,6 +408,19 @@ func TestSlashRootNavigation(t *testing.T) {
 	if _, err := documents.MoveDocument(db.Ctx, adminAccess(), root.ID, nil); !errors.Is(err, core.ErrConflict) {
 		t.Fatalf("move slash root = %v, want ErrConflict", err)
 	}
+	// It always stays locked, also when its subtree is unlocked.
+	if _, err := documents.SetLocked(db.Ctx, adminAccess(), root.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := documents.SetLocked(db.Ctx, adminAccess(), root.ID, false); !errors.Is(err, core.ErrConflict) {
+		t.Fatalf("unlock slash root = %v, want ErrConflict", err)
+	}
+	if _, err := documents.SetLockedSubtree(db.Ctx, adminAccess(), root.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if locked, err := documents.Get(db.Ctx, adminAccess(), root.ID); err != nil || !locked.Locked {
+		t.Fatalf("slash root after unlocking the subtree = %+v, %v", locked, err)
+	}
 	// It cannot be deleted, whether a website uses it or not.
 	if err := documents.Delete(db.Ctx, adminAccess(), root.ID); !errors.Is(err, core.ErrConflict) || !strings.Contains(err.Error(), "top-level") {
 		t.Fatalf("delete slash root = %v, want the protected top page", err)

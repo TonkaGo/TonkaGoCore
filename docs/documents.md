@@ -46,9 +46,10 @@ page, it does not contain the path of the start page. The same applies to
 
 ## The top page
 
-The page at `/` is the root of the page tree. It always stands first, cannot be moved
-or deleted, and every other page is below it. Each website can have its own home page
-below it; the top page can then stay unpublished.
+The page at `/` is the root of the page tree. It always stands first and stays
+locked: it cannot be moved, renamed or deleted, but its content can be edited.
+Every other page is below it. Each website can have its own home page there; the
+top page can then stay unpublished.
 
 ## Draft, version, published
 

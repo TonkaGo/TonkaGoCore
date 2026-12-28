@@ -1,5 +1,9 @@
 # Changes
 
+## v1.0.0-rc.5
+
+- The [top page](docs/documents.md) always stays locked and cannot be unlocked. Its content stays editable. The Studio no longer shows a lock icon or lock entries for it.
+
 ## v1.0.0-rc.4
 
 - The [top page](docs/documents.md) stays above every other page. Pages created, moved or copied without a parent go below it, and it can never be deleted.
