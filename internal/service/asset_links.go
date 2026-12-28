@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // Files of published documents are public by their plain address. Files
@@ -17,6 +19,9 @@ import (
 // delivery accepts it while the published object, property or folder
 // selection exists. So a template that shows the image of a product does
 // not open the other files of that product.
+//
+// Images of published documents are public as thumbnails only. Their
+// original needs a signed address or a link in the content.
 
 const assetLinkParam = "s"
 
@@ -45,28 +50,53 @@ func AssetLinkSigned(secret, target string, assetID int64, query url.Values) boo
 }
 
 // AssetLinkSigner returns the function that signs the file addresses of
-// one render. Only files of published objects, properties and selected
-// folders need a signature, all others keep their plain address; the answer is remembered per file, a
-// page repeats its images.
+// one render. Files of published objects, properties and selected
+// folders and the originals of images need a signature, all others keep
+// their plain address; the answer is remembered per file, a page repeats
+// its images.
 func AssetLinkSigner(ctx context.Context, assets *AssetService, secret string) func(address, target string, assetID int64) string {
-	used := map[int64]bool{}
+	type file struct {
+		id       int64
+		original bool
+	}
+	used := map[file]bool{}
 	return func(address, target string, assetID int64) string {
 		if assets == nil || secret == "" || assetID < 1 {
 			return address
 		}
-		sign, known := used[assetID]
+		key := file{assetID, target == AssetLinkContent}
+		sign, known := used[key]
 		if !known {
 			var err error
-			if sign, err = assets.usedByPublishedOutput(ctx, assetID); err != nil {
+			if sign, err = assets.needsSignature(ctx, assetID, key.original); err != nil {
 				slog.Warn("asset link not signed", "asset", assetID, "error", err)
 			}
-			used[assetID] = sign
+			used[key] = sign
 		}
 		if !sign {
 			return address
 		}
 		return AddQuery(address, assetLinkParam+"="+assetLinkSignature(secret, target, assetID))
 	}
+}
+
+func (s *AssetService) needsSignature(ctx context.Context, id int64, original bool) (bool, error) {
+	if original {
+		asset, err := s.assets.Get(ctx, id)
+		if err != nil || asset == nil {
+			return false, err
+		}
+		if originalNeedsLink(asset) {
+			return true, nil
+		}
+	}
+	return s.usedByPublishedOutput(ctx, id)
+}
+
+// originalNeedsLink reports files whose original stays closed when a page
+// only shows them. SVG files are used as they are.
+func originalNeedsLink(asset *core.Asset) bool {
+	return asset.Type == core.AssetTypeImage && asset.MimeType != "image/svg+xml"
 }
 
 // AddQuery appends a query to an address that may already have one.

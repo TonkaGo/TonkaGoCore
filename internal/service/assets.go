@@ -67,6 +67,8 @@ type AssetTreeStore interface {
 	DeleteSubtree(ctx context.Context, ids []int64) error
 	// HasPublicReference reports whether published content references the asset.
 	HasPublicReference(ctx context.Context, id int64) (bool, error)
+	// OriginalLinked reports whether published content links the file itself.
+	OriginalLinked(ctx context.Context, id int64) (bool, error)
 	// UsedByPublishedObject reports whether a published object uses the asset.
 	UsedByPublishedObject(ctx context.Context, id int64) (bool, error)
 	// UsedByPublishedPage reports whether a published page may output the
@@ -425,10 +427,16 @@ func (s *AssetService) OpenContentPublic(ctx context.Context, id int64, signed b
 	}
 	// Public delivery needs a published reference (asset link document
 	// or editable relation) or a signed link; everything else stays
-	// behind the session.
+	// behind the session. The original of an image also needs a link of
+	// its own, showing the image only releases its thumbnails.
 	public, err := s.publiclyDeliverable(ctx, id, signed)
 	if err != nil {
 		return core.Asset{}, nil, err
+	}
+	if public && !signed && originalNeedsLink(asset) {
+		if public, err = s.assets.OriginalLinked(ctx, id); err != nil {
+			return core.Asset{}, nil, err
+		}
 	}
 	if !public {
 		return core.Asset{}, nil, core.ErrNotFound

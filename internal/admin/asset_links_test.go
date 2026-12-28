@@ -48,6 +48,9 @@ func TestObjectFilesOpenOnlyThroughRenderedLinks(t *testing.T) {
 	internalID := upload("calculation.pdf", []byte("%PDF-1.4\ninternal\n%%EOF\n"))
 	unusedID := upload("unused.pdf", []byte("%PDF-1.4\nunused\n%%EOF\n"))
 	pageImageID := upload("page.png", append(picture.Bytes(), 0))
+	linkedImageID := upload("linked.png", append(picture.Bytes(), 0, 0))
+	textImageID := upload("text.png", append(picture.Bytes(), 0, 0, 0))
+	vectorID := upload("logo.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>`))
 	for _, name := range []string{"card", "big"} {
 		if _, err := state.Thumbnails.Create(db.Ctx, access, core.ThumbnailConfig{
 			Name: name, Width: 4, Height: 4, Mode: core.ThumbnailModeStretch, Format: core.ThumbnailFormatPng, Quality: 82, HighResolution: 1,
@@ -75,7 +78,10 @@ func TestObjectFilesOpenOnlyThroughRenderedLinks(t *testing.T) {
 			`<div class="card">{{ $.Doc.Asset.Image .Data.image "card" }}</div>{{ end }}` +
 			`<a class="manual" href="{{ .Controller.Manual }}">x</a><a class="unused" href="{{ .Doc.Asset.URL ` + fmt.Sprint(unusedID) + ` }}">x</a>` +
 			`<a class="template" href="{{ .Doc.Asset.URL ` + fmt.Sprint(manualID) + ` }}">x</a><i>{{ .Doc.Asset.URL "" }}</i>` +
-			`<div class="page">{{ .Doc.Asset.Image ` + fmt.Sprint(pageImageID) + ` "card" }}</div>{{ end }}`)},
+			`<div class="page">{{ .Doc.Asset.Image ` + fmt.Sprint(pageImageID) + ` "card" }}</div>` +
+			`<a class="original" href="{{ .Doc.Asset.URL ` + fmt.Sprint(pageImageID) + ` }}">x</a>` +
+			`<a class="tree" href="{{ (.Doc.Tree.Assets.ByID ` + fmt.Sprint(pageImageID) + `).URL }}">x</a>` +
+			`<a class="vector" href="{{ .Doc.Asset.URL ` + fmt.Sprint(vectorID) + ` }}">x</a>{{ end }}`)},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +116,12 @@ func TestObjectFilesOpenOnlyThroughRenderedLinks(t *testing.T) {
 	}
 	id := int(apiMap(t, body)["id"].(float64))
 	code, body = apiRequest(t, handler, cookie, http.MethodPost, "/admin/api/v1/documents/"+itoa(id)+"/publish", token,
-		map[string]any{"editables": []any{map[string]any{"name": "hero", "type": "image", "data": map[string]any{"asset_id": pageImageID}}}})
+		map[string]any{"editables": []any{
+			map[string]any{"name": "hero", "type": "image", "data": map[string]any{"asset_id": pageImageID}},
+			map[string]any{"name": "photos", "type": "gallery", "data": map[string]any{"asset_ids": []any{pageImageID, linkedImageID, textImageID, vectorID}}},
+			map[string]any{"name": "download", "type": "link", "data": map[string]any{"href": fmt.Sprintf("/asset/%d", linkedImageID)}},
+			map[string]any{"name": "text", "type": "wysiwyg", "data": map[string]any{"value": fmt.Sprintf(`<p><a href="/asset/%d">x</a></p>`, textImageID)}},
+		}})
 	if code != http.StatusOK {
 		t.Fatalf("publish = %d: %v", code, body)
 	}
@@ -171,10 +182,29 @@ func TestObjectFilesOpenOnlyThroughRenderedLinks(t *testing.T) {
 		t.Errorf("the page must not mention the internal file: %s", html)
 	}
 
+	// Showing an image releases its thumbnails. The original opens through
+	// an address of the page or a link in the content.
+	original := find(html, `class="original" href="([^"]+)"`)
+	if tree := find(html, `class="tree" href="([^"]+)"`); tree != original || !strings.Contains(original, "?s=") {
+		t.Errorf("original of a document image: template %q, tree %q", original, tree)
+	}
+	if vector := find(html, `class="vector" href="([^"]+)"`); vector != fmt.Sprintf("/asset/%d", vectorID) {
+		t.Errorf("SVG address = %q, want it plain", vector)
+	}
+	for _, path := range []string{
+		original, fmt.Sprintf("/asset/%d", linkedImageID), fmt.Sprintf("/asset/%d", textImageID), fmt.Sprintf("/asset/%d", vectorID),
+	} {
+		if code := status(path); code != http.StatusOK {
+			t.Errorf("linked original %s = %d, want 200", path, code)
+		}
+	}
+
 	manualSignature := manual[strings.Index(manual, "?"):]
 	for name, path := range map[string]string{
 		"guessed image":                     fmt.Sprintf("/thumb/card/%d", imageID),
 		"guessed original":                  fmt.Sprintf("/asset/%d", imageID),
+		"guessed original, page image":      fmt.Sprintf("/asset/%d", pageImageID),
+		"wrong signature, page image":       fmt.Sprintf("/asset/%d%s", pageImageID, manualSignature),
 		"guessed internal file":             fmt.Sprintf("/asset/%d", internalID),
 		"wrong signature":                   fmt.Sprintf("/asset/%d?s=00000000000000000000000000000000", manualID),
 		"thumbnail signature, original":     fmt.Sprintf("/asset/%d%s", imageID, signature),

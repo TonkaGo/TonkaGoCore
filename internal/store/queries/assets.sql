@@ -155,6 +155,25 @@ SELECT (
   )
 )::boolean;
 
+-- name: AssetOriginalLinked :one
+-- A published document links the file itself: a link value or a link in
+-- rich text (stored as "asset:<id>"), or a published asset link. Showing
+-- it in an image or gallery field is not a link.
+SELECT (
+  EXISTS (
+    SELECT 1 FROM content_references c
+    JOIN documents d ON d.id = c.document_id AND d.published
+    JOIN document_editables e ON e.document_id = c.document_id AND e.name = c.field_name
+    WHERE c.scope = 'live' AND c.target_type = 'asset'
+      AND c.target_id = sqlc.arg('asset_id')::bigint
+      AND e.data::text ~ ('(asset:|/asset/)' || (sqlc.arg('asset_id')::bigint)::text || '([^0-9]|$)')
+  )
+  OR EXISTS (
+    SELECT 1 FROM documents d
+    WHERE d.link_asset_id = sqlc.arg('asset_id')::bigint AND d.type = 'link' AND d.published
+  )
+)::boolean;
+
 -- name: AssetUsedByPublishedObject :one
 -- A published object uses the asset in its live data (asset and
 -- relation fields, field collections and all languages included).

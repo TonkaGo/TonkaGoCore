@@ -352,6 +352,16 @@ func (r *Assets) HasPublicReference(ctx context.Context, id int64) (bool, error)
 	return public, nil
 }
 
+// OriginalLinked reports whether a published document links the file
+// itself instead of only showing it.
+func (r *Assets) OriginalLinked(ctx context.Context, id int64) (bool, error) {
+	linked, err := r.queries.AssetOriginalLinked(ctx, id)
+	if err != nil {
+		return false, mapError(err)
+	}
+	return linked, nil
+}
+
 // UsedByPublishedObject reports whether the live data of a published
 // object refers to the asset.
 func (r *Assets) UsedByPublishedObject(ctx context.Context, id int64) (bool, error) {

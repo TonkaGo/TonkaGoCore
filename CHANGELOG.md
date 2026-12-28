@@ -1,5 +1,10 @@
 # Changes
 
+## v1.0.0-rc.7
+
+- Visitors only get the thumbnails of the [images on a page](docs/assets.md#originals-of-images). The original opens when a template or controller outputs its address, or when a published page links the file. Before, `/asset/<ID>` opened the original of every image on a published page. Templates that contain `/asset/…` for an image must use `.Doc.Asset.URL`. Images in emails sent before the update are no longer shown.
+- Website settings that name an asset and `.Doc.Tree.Assets` return a signed address where one is needed.
+
 ## v1.0.0-rc.6
 
 - The [top page](docs/documents.md) can be locked and unlocked again like every other page. Without a lock it still cannot be moved or deleted. After an update from rc.4 or older it starts locked.
