@@ -15,6 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Core v1.0.0-rc.2** Visitors see files of asset properties and selected folders through links signed by the page (`service/asset_links.go`, `docs/assets.md`). Changes reach `main` through pull requests in all repositories (`docs/git.md`). Skeleton, Demo and bundles still pin rc.1.
 - **v1.0.0-rc.1** Core, Studio, Bricks, Skeleton, Demo and all bundles share this version. `app.go`, Helm chart and changelog are compared by a test. The history was rewritten on 2026-12-24 without AI attribution (`docs/git.md`); commit IDs named in older notes are the former ones. tonkago.com is not on the release candidate yet.
 - **Security regression tests** Studio 8db94bc audits the locked dependencies in CI. Core verifies independent user sessions and the persisted draft after concurrent edits. The Dev permissions test uses all six bundles.
 - **Core beta.25** Native time fields, tasks and review notes. Studio 417b099 includes content checks and scheduled publication of selected versions.
