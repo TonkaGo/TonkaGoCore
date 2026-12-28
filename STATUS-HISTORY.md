@@ -5,6 +5,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-28 — Version v1.0.0-rc.6, the lock of the top page is optional
+
+The owner wants the lock of the page at `/` to work like on other pages. Moving and deleting stay refused without it. Migration 0093
+is released and stays; it only sets the lock once.
+
 ### 2026-12-28 — Version v1.0.0-rc.5, the lock of the top page
 
 The page at `/` could be unlocked and then renamed. `SetLocked` refuses that now, migration 0093 locks it in existing databases, and the

@@ -1,5 +1,9 @@
 # Changes
 
+## v1.0.0-rc.6
+
+- The [top page](docs/documents.md) can be locked and unlocked again like every other page. Without a lock it still cannot be moved or deleted. After an update from rc.4 or older it starts locked.
+
 ## v1.0.0-rc.5
 
 - The [top page](docs/documents.md) always stays locked and cannot be unlocked. Its content stays editable. The Studio no longer shows a lock icon or lock entries for it.
