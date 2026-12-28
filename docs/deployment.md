@@ -472,7 +472,7 @@ docker compose logs -f tonkago
 Rollback by starting the previous image tag:
 
 ```bash
-TONKAGO_IMAGE_TAG=1.0.0-rc.5 docker compose up -d tonkago
+TONKAGO_IMAGE_TAG=1.0.0-rc.6 docker compose up -d tonkago
 ```
 
 Migrations are not reversed automatically. Keep the previous database backup
@@ -516,8 +516,8 @@ are embedded); `data/templates` overrides keep working.
 Build and push the image, then create the secrets:
 
 ```bash
-docker build -t registry.example.com/tonkago:1.0.0-rc.5 .
-docker push registry.example.com/tonkago:1.0.0-rc.5
+docker build -t registry.example.com/tonkago:1.0.0-rc.6 .
+docker push registry.example.com/tonkago:1.0.0-rc.6
 
 kubectl create namespace tonkago
 kubectl -n tonkago create secret generic tonkago-secrets \
@@ -531,7 +531,7 @@ Install the chart:
 helm upgrade --install tonkago deploy/helm/tonkago \
   --namespace tonkago \
   --set image.repository=registry.example.com/tonkago \
-  --set image.tag=1.0.0-rc.5 \
+  --set image.tag=1.0.0-rc.6 \
   --set secrets.existingSecret=tonkago-secrets \
   --set ingress.enabled=true \
   --set ingress.hosts[0].host=cms.example.com \
