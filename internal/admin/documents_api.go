@@ -34,7 +34,16 @@ func createAutoRedirect(ctx context.Context, state *service.AppState, before *co
 		before.Path == "" || before.Path == after.Path || before.Path == "/" {
 		return
 	}
-	siteID := after.SiteID
+	// Rules work with addresses. Pages of a website that starts below the top
+	// have another address than their path, and a page can change the website.
+	from, source, reachable, err := state.Documents.AddressOf(ctx, before)
+	if err != nil || !reachable || from == nil {
+		return
+	}
+	to, target, reachable, err := state.Documents.AddressOf(ctx, after)
+	if err != nil || !reachable || to == nil || source == "/" || from.ID == to.ID && source == target {
+		return
+	}
 	// Replace any existing rule for the same source, and drop stale
 	// rules pointing AT the new path (the page moved back — a rule
 	// for its current path would shadow it): moving back and forth
@@ -44,14 +53,15 @@ func createAutoRedirect(ctx context.Context, state *service.AppState, before *co
 	// not delete them, and a manual rule for the old path wins.
 	if rows, err := state.Redirects.List(ctx); err == nil {
 		for index := range rows {
-			if rows[index].SiteID == nil || *rows[index].SiteID != siteID {
+			if rows[index].SiteID == nil {
 				continue
 			}
-			if rows[index].Source != before.Path && rows[index].Source != after.Path {
+			moved := *rows[index].SiteID == from.ID && rows[index].Source == source
+			if !moved && (*rows[index].SiteID != to.ID || rows[index].Source != target) {
 				continue
 			}
 			if rows[index].SourceType != "auto" {
-				if rows[index].Source == before.Path {
+				if moved {
 					return
 				}
 				continue
@@ -60,16 +70,19 @@ func createAutoRedirect(ctx context.Context, state *service.AppState, before *co
 		}
 	}
 	input := store.RedirectInput{
-		SiteID:     &siteID,
-		Source:     before.Path,
-		Target:     after.Path,
+		SiteID:     &from.ID,
+		Source:     source,
+		Target:     target,
 		StatusCode: 301,
 		SourceType: "auto",
 		Priority:   1,
 		Active:     true,
 	}
+	if from.ID != to.ID {
+		input.TargetSiteID = &to.ID
+	}
 	if _, err := state.Redirects.Create(ctx, input); err != nil {
-		slog.WarnContext(ctx, "auto redirect not created", "source", before.Path, "target", after.Path, "error", err)
+		slog.WarnContext(ctx, "auto redirect not created", "source", source, "target", target, "error", err)
 	}
 }
 

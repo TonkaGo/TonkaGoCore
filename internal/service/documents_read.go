@@ -292,7 +292,9 @@ func (s *DocumentService) GetPublishedByPath(ctx context.Context, path string) (
 	if err != nil {
 		return nil, err
 	}
-	if document == nil || !document.Published {
+	// A folder has no content to publish; the public site sends its
+	// visitors on to the first page inside.
+	if document == nil || !document.Published && document.Type != core.DocumentTypeFolder {
 		return nil, nil
 	}
 	return document, nil
@@ -362,30 +364,59 @@ func (s *DocumentService) NavigationForSite(ctx context.Context, document *core.
 		}
 	}
 	entries := s.navChildren(ctx, root, document.Path)
-	var makeRelative func([]core.NavEntry) error
-	makeRelative = func(rows []core.NavEntry) error {
-		for i := range rows {
-			if rows[i].TargetDocumentID != nil {
-				target, err := s.LinkTargetForSite(ctx, &core.Document{LinkDocumentID: rows[i].TargetDocumentID}, site)
-				if err != nil {
-					return err
-				}
-				rows[i].URL = target
-			} else if root.Path != "/" && rows[i].URL == root.Path {
-				rows[i].URL = "/"
-			} else if root.Path != "/" && strings.HasPrefix(rows[i].URL, root.Path+"/") {
-				rows[i].URL = strings.TrimPrefix(rows[i].URL, root.Path)
-			}
-			if err := makeRelative(rows[i].Children); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if err := makeRelative(entries); err != nil {
+	if err := s.relativeNavigation(ctx, entries, root.Path, site); err != nil {
 		return nil, fmt.Errorf("resolve navigation links: %w", err)
 	}
 	return entries, nil
+}
+
+// FolderTargetForSite returns the address of the first menu page inside a
+// folder ("" when it has none), also for folders hidden in the menu.
+func (s *DocumentService) FolderTargetForSite(ctx context.Context, folder *core.Document, site *core.Site) (string, error) {
+	visible := *folder
+	visible.NavHidden = false
+	// Single lookups do not count the children, which navEntry relies on.
+	visible.ChildCount = 1
+	entry, ok := s.navEntry(ctx, &visible, "")
+	if !ok {
+		return "", nil
+	}
+	rootPath := "/"
+	if site != nil && site.RootDocumentID != nil {
+		var err error
+		if rootPath, err = s.DocumentPath(ctx, *site.RootDocumentID); err != nil {
+			return "", err
+		}
+	}
+	entry.Children = nil
+	entries := []core.NavEntry{entry}
+	if err := s.relativeNavigation(ctx, entries, rootPath, site); err != nil {
+		return "", err
+	}
+	return entries[0].URL, nil
+}
+
+// relativeNavigation turns document paths into addresses of the site.
+func (s *DocumentService) relativeNavigation(ctx context.Context, entries []core.NavEntry, rootPath string, site *core.Site) error {
+	for i := range entries {
+		entry := &entries[i]
+		switch {
+		case entry.TargetDocumentID != nil:
+			target, err := s.LinkTargetForSite(ctx, &core.Document{LinkDocumentID: entry.TargetDocumentID}, site)
+			if err != nil {
+				return err
+			}
+			entry.URL = target
+		case rootPath != "/" && entry.URL == rootPath:
+			entry.URL = "/"
+		case rootPath != "/" && strings.HasPrefix(entry.URL, rootPath+"/"):
+			entry.URL = strings.TrimPrefix(entry.URL, rootPath)
+		}
+		if err := s.relativeNavigation(ctx, entry.Children, rootPath, site); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // navChildren builds the navigation entries of a node's children.
@@ -404,15 +435,15 @@ func (s *DocumentService) navChildren(ctx context.Context, parent *core.Document
 }
 
 // navEntry builds one navigation entry: pages nest their subpages,
-// folders act as groups (label only, hidden without published
-// children), links resolve their target; anything unpublished or
-// hidden is skipped.
+// folders group their children and lead to the first one (no entry
+// without visible children, no publishing needed), links resolve their
+// target; anything unpublished or hidden is skipped.
 func (s *DocumentService) navEntry(ctx context.Context, document *core.Document, activePath string) (core.NavEntry, bool) {
-	if !document.Published || document.NavHidden {
+	if document.NavHidden || !document.Published && document.Type != core.DocumentTypeFolder {
 		return core.NavEntry{}, false
 	}
-	// Email documents are no public pages: never in the navigation.
-	if document.Type == core.DocumentTypeEmail {
+	// Emails and snippets are no pages: never in the navigation.
+	if document.Type == core.DocumentTypeEmail || document.Type == core.DocumentTypeSnippet {
 		return core.NavEntry{}, false
 	}
 	label := document.NavName
@@ -435,8 +466,14 @@ func (s *DocumentService) navEntry(ctx context.Context, document *core.Document,
 		if len(entry.Children) == 0 {
 			return core.NavEntry{}, false
 		}
-		// A folder itself is not clickable.
-		entry.URL = ""
+		// A folder has no page of its own: it leads to its first page.
+		for _, child := range entry.Children {
+			if child.URL != "" {
+				entry.URL, entry.TargetDocumentID = child.URL, child.TargetDocumentID
+				break
+			}
+		}
+		entry.Active = strings.HasPrefix(activePath, document.Path+"/")
 	default:
 		entry.URL = document.Path
 		entry.Active = document.Path == activePath

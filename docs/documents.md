@@ -33,7 +33,16 @@ Navigation in the layout:
 </nav>
 ```
 
-`.Active` marks the open page and the pages above it. A folder has an empty `.URL`.
+`.Active` marks the open page and the pages and folders above it.
+
+A **folder** needs no publishing. It appears as soon as a page inside is visible in
+the menu, and its `.URL` leads to the first of these pages. The address of the folder
+itself redirects there too. In the settings of the folder you set the navigation name
+or hide it. Emails and snippets never appear.
+
+`.URL` is the address that visitors see. On a website whose start page is not the top
+page, it does not contain the path of the start page. The same applies to
+`.Doc.URL`, the canonical link and the redirect after renaming or moving a page.
 
 ## Draft, version, published
 

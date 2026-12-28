@@ -391,7 +391,7 @@ Codes: `required`, `email`, `url`, `tel`, `number`, `date`, `min_len`, `max_len`
 
 ## Design
 
-`End` integrates `/_tonkago/forms.css` once per page. The CSS is neutral and adjustable via variables such as `--tf-border`, `--tf-error`, `--tf-radius`, `--tf-gap`.
+`End` integrates `/_tonkago/forms.css` once per page. The CSS is neutral and adjustable via variables such as `--tf-border`, `--tf-error`, `--tf-radius`, `--tf-gap`. On a dark page set `--tf-background` (fields, white by default) and `--tf-color`, because the text color comes from the page: `.theme .tonkago-form { --tf-background: #111; --tf-color: #fff; }`.
 
 `Unstyled()` omits the stylesheet. `FormClass("…")` sets a class to `<form>`, `Class("…")` sets a class to the field wrapper.
 

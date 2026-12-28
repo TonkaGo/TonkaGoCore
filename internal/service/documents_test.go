@@ -230,7 +230,8 @@ func TestNavigationIncludesSubpagesFoldersAndLinks(t *testing.T) {
 	}
 
 	// Publish everything the navigation should show.
-	for _, id := range []int64{root.ID, about.ID, team.ID, external.ID, group.ID, groupChild.ID} {
+	// The folder needs none.
+	for _, id := range []int64{root.ID, about.ID, team.ID, external.ID, groupChild.ID} {
 		if _, err := documents.Publish(ctx, adminAccess(), 1, id, nil); err != nil {
 			t.Fatalf("publish %d: %v", id, err)
 		}
@@ -276,15 +277,33 @@ func TestNavigationIncludesSubpagesFoldersAndLinks(t *testing.T) {
 		t.Fatalf("external link entry missing: %+v", entries)
 	}
 
-	// Folders render as groups with their children.
+	// Folders group their children and lead to the first one.
 	var groupSeen bool
 	for _, entry := range entries {
-		if entry.URL == "" && entry.Label != "" && len(entry.Children) == 1 && entry.Children[0].URL == "/start/gruppe/gruppendetail" {
+		if entry.URL == "/start/gruppe/gruppendetail" && !entry.Active && entry.Label != "" && len(entry.Children) == 1 && entry.Children[0].URL == "/start/gruppe/gruppendetail" {
 			groupSeen = true
 		}
 	}
 	if !groupSeen {
 		t.Fatalf("folder group entry missing: %+v", entries)
+	}
+	inside, err := documents.Get(ctx, adminAccess(), groupChild.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range documents.Navigation(ctx, inside) {
+		if entry.Active != (entry.URL == "/start/gruppe/gruppendetail") {
+			t.Errorf("only the folder of the open page is active: %+v", entry)
+		}
+	}
+	if target, err := documents.FolderTargetForSite(ctx, &group, nil); err != nil || target != "/start/gruppe/gruppendetail" {
+		t.Errorf("folder target = %q, %v", target, err)
+	}
+	if _, err := documents.UpdateSettings(ctx, adminAccess(), group.ID, core.Document{NavHidden: true}); err != nil {
+		t.Fatal(err)
+	}
+	if entries := documents.Navigation(ctx, loaded); len(entries) != 2 {
+		t.Errorf("hidden folder still in the menu: %+v", entries)
 	}
 }
 

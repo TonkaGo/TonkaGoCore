@@ -3,6 +3,8 @@
 .tonkago-form {
   --tf-gap: 1rem;
   --tf-radius: .4rem;
+  --tf-background: #fff;
+  --tf-color: inherit;
   --tf-border: #c9c5bf;
   --tf-focus: #2f6feb;
   --tf-error: #b42318;
@@ -25,8 +27,8 @@
   border: 1px solid var(--tf-border);
   border-radius: var(--tf-radius);
   font: inherit;
-  background: #fff;
-  color: inherit;
+  background: var(--tf-background);
+  color: var(--tf-color);
 }
 .tonkago-form textarea { resize: vertical; min-height: 8rem; }
 .tonkago-form input:focus-visible,
