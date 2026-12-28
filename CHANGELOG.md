@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## v1.0.0-rc.2
 
 - Visitors see images and files of [asset properties](docs/assets.md#files-of-properties-and-folders) without a second reference on the page. The page signs the address when a template or controller outputs the file.
 - Galleries and sliders with a selected folder show its images to visitors. Run `tonkago references migrate` once, or publish these pages again.
