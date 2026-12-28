@@ -83,6 +83,39 @@ func (q *Queries) AssetUsedByPublishedObject(ctx context.Context, assetID int64)
 	return column_1, err
 }
 
+const assetUsedByPublishedPage = `-- name: AssetUsedByPublishedPage :one
+WITH RECURSIVE chain AS (
+  SELECT a.id, a.parent_id FROM assets a WHERE a.id = $1::bigint AND a.type <> 'folder'
+  UNION
+  SELECT a.id, a.parent_id FROM assets a JOIN chain c ON a.id = c.parent_id
+)
+SELECT (EXISTS (
+  SELECT 1 FROM chain
+  JOIN content_references r ON r.target_type = 'asset' AND r.target_id = chain.id AND r.scope = 'live'
+  JOIN documents d ON d.id = r.document_id AND d.published
+  -- A direct reference makes the file public without a signature.
+  WHERE chain.id <> $1::bigint
+) OR EXISTS (
+  SELECT 1 FROM chain
+  JOIN element_properties p ON p.element_kind = 'document' AND p.type = 'asset' AND trim(p.data) = chain.id::text
+  JOIN documents d ON d.id = p.element_id
+  WHERE d.published OR (p.inheritable AND EXISTS (
+    SELECT 1 FROM documents below
+    WHERE below.published AND starts_with(below.path, rtrim(d.path, '/') || '/')
+  ))
+))::boolean
+`
+
+// A page may output the asset: it or one of its folders is the value of
+// a document property that a published page has or inherits, or the
+// folder is selected in live content (gallery of a folder).
+func (q *Queries) AssetUsedByPublishedPage(ctx context.Context, assetID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, assetUsedByPublishedPage, assetID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countAssetChildren = `-- name: CountAssetChildren :one
 SELECT count(*) FROM assets WHERE parent_id = $1
 `

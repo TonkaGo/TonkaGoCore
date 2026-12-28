@@ -1451,7 +1451,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 				return value, nil
 			}
 			if target.Type != core.AssetTypeFolder {
-				if public, _ := s.State.Assets.HasPublicReference(ctx, id); !public {
+				if ok, _ := s.State.Assets.PageMayShow(ctx, id); !ok {
 					return value, nil
 				}
 			}
@@ -1462,7 +1462,7 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 				if err == nil {
 					for _, child := range children {
 						if child.Type != core.AssetTypeFolder {
-							if public, _ := s.State.Assets.HasPublicReference(ctx, child.ID); !public {
+							if ok, _ := s.State.Assets.PageMayShow(ctx, child.ID); !ok {
 								continue
 							}
 						}

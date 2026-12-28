@@ -42,6 +42,7 @@ func TestValidateAssetReferences(t *testing.T) {
 		{"hidden link", "core/link", `{"href":"asset:7","text":"Download"}`, core.ErrForbidden},
 		{"hidden rich text", "core/wysiwyg", `{"value":"<p><a data-ref=\"asset:7\" href=\"/asset/7\">x</a></p>"}`, core.ErrForbidden},
 		{"hidden nested brick", "block", `{"bricks":[{"type":"teaser","data":"{\"image\":{\"asset_id\":7}}"}]}`, core.ErrForbidden},
+		{"hidden gallery folder", "core/gallery", `{"asset_ids":[],"folder_id":"7"}`, core.ErrForbidden},
 		{"deleted asset", "core/gallery", `{"asset_ids":[99]}`, nil},
 		{"visible link", "core/link", `{"href":"asset:8"}`, nil},
 	} {

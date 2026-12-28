@@ -53,6 +53,19 @@ soon as a **published page** uses it: in an image, gallery or video field, in a
 [brick](bricks.md) with the field `asset_id` or `asset_ids`, as a link in the
 text, or as the preview image for social media.
 
+### Files of properties and folders
+
+A page can also show files that are not in one of its fields:
+
+- the value of an [asset property](properties.md) that a published page has or
+  inherits, for example a background image,
+- the files of a folder that such a property names,
+- the files of a folder that is selected in a gallery or slider brick.
+
+They follow the rules for data objects below: the page that outputs the file
+signs the address, a guessed address stays closed. Editors can only choose a
+folder if they may view every file in it.
+
 ### Files of data objects
 
 Files of a product or a news entry do **not** become public automatically, even
@@ -219,7 +232,9 @@ done in the background, and videos are never enlarged.
 ```
 
 `12` is the ID of the folder. `Children` returns the direct entries,
-`Descendants` also the subfolders, but only files that are already public.
+`Descendants` also the subfolders, but only files that are public
+or that a published page may show through a property or a selected folder.
+The folder ID in the template alone does not release anything.
 
 ## Metadata, replacing, usage
 

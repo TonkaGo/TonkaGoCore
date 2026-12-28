@@ -252,7 +252,11 @@ that class as not actionable, with the reason.
     user-controlled filesystem path is used. Enforced:
     `internal/storage/storage.go` `Key`, `Save`.
   - I24 Public delivery sends `nosniff` and `attachment` for `text/html`;
-    public access requires a published reference. Enforced:
+    public access requires a published reference. Files of published
+    objects, of properties and of selected folders also need the signature
+    of a page that outputs them. Editors must be allowed to view every file
+    they release this way. Enforced: `internal/service/asset_links.go`,
+    `asset_reference_access.go`,
     `internal/web/router.go` `assetDownload`,
     `internal/service/assets.go` `OpenContentPublic`/`HasPublicReference`.
 - sinks: filesystem writes, image/video transcoding (ffmpeg, librsvg),

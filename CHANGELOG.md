@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Visitors see images and files of [asset properties](docs/assets.md#files-of-properties-and-folders) without a second reference on the page. The page signs the address when a template or controller outputs the file.
+- Galleries and sliders with a selected folder show its images to visitors. Run `tonkago references migrate` once, or publish these pages again.
+- Editors can only choose a folder for a page if they may view every file in it.
+
 ## v1.0.0-rc.1
 
 Release candidate for 1.0. Core, Studio, Bricks, Skeleton and all bundles share this version number. The API has not changed since v0.3.0-beta.1; update as usual with `scripts/update.sh`.

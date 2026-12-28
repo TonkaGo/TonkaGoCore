@@ -362,6 +362,16 @@ func (r *Assets) UsedByPublishedObject(ctx context.Context, id int64) (bool, err
 	return used, nil
 }
 
+// UsedByPublishedPage reports whether a published page may output the
+// asset through a property or a selected folder.
+func (r *Assets) UsedByPublishedPage(ctx context.Context, id int64) (bool, error) {
+	used, err := r.queries.AssetUsedByPublishedPage(ctx, id)
+	if err != nil {
+		return false, mapError(err)
+	}
+	return used, nil
+}
+
 // SearchGrid runs the studio asset grid: the filtered assets, ordered by
 // the whitelisted column and paginated.
 func (r *Assets) SearchGrid(ctx context.Context, filter core.AssetGridFilter, limit, offset int32) ([]core.Asset, error) {

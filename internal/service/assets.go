@@ -69,6 +69,9 @@ type AssetTreeStore interface {
 	HasPublicReference(ctx context.Context, id int64) (bool, error)
 	// UsedByPublishedObject reports whether a published object uses the asset.
 	UsedByPublishedObject(ctx context.Context, id int64) (bool, error)
+	// UsedByPublishedPage reports whether a published page may output the
+	// asset through a property or a selected folder.
+	UsedByPublishedPage(ctx context.Context, id int64) (bool, error)
 }
 
 // AssetVersionsStore persists asset versions (§5.7).
@@ -367,8 +370,8 @@ func (s *AssetService) OpenContent(ctx context.Context, access core.UserAccess, 
 	return *asset, reader, nil
 }
 
-// PublicFolderImages lists the images of a folder that published
-// content references (public pages and mails).
+// PublicFolderImages lists the images of a folder that a public
+// page may show (PageMayShow).
 func (s *AssetService) PublicFolderImages(ctx context.Context, id int64) ([]int64, error) {
 	ids, err := s.FolderImages(ctx, core.UserAccess{IsAdmin: true}, id)
 	if err != nil {
@@ -376,15 +379,15 @@ func (s *AssetService) PublicFolderImages(ctx context.Context, id int64) ([]int6
 	}
 	public := make([]int64, 0, len(ids))
 	for _, assetID := range ids {
-		if ok, err := s.assets.HasPublicReference(ctx, assetID); err == nil && ok {
+		if ok, err := s.PageMayShow(ctx, assetID); err == nil && ok {
 			public = append(public, assetID)
 		}
 	}
 	return public, nil
 }
 
-// PublicFolderAssets lists the subfolders and the publicly referenced
-// assets of a folder.
+// PublicFolderAssets lists the subfolders and the files of a folder
+// that a public page may show (PageMayShow).
 func (s *AssetService) PublicFolderAssets(ctx context.Context, id int64, recursive bool, kind string) ([]core.Asset, error) {
 	assets, err := s.FolderAssets(ctx, core.UserAccess{IsAdmin: true}, id, recursive, kind)
 	if err != nil {
@@ -393,7 +396,7 @@ func (s *AssetService) PublicFolderAssets(ctx context.Context, id int64, recursi
 	public := make([]core.Asset, 0, len(assets))
 	for _, asset := range assets {
 		if asset.Type != core.AssetTypeFolder {
-			if ok, err := s.assets.HasPublicReference(ctx, asset.ID); err != nil || !ok {
+			if ok, err := s.PageMayShow(ctx, asset.ID); err != nil || !ok {
 				continue
 			}
 		}
