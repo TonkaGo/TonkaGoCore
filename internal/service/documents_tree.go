@@ -308,9 +308,6 @@ func (s *DocumentService) SetLocked(ctx context.Context, access core.UserAccess,
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
 		return core.Document{}, err
 	}
-	if document.Path == "/" && !locked {
-		return core.Document{}, core.NewCodedConflict("root_unlock_forbidden", "The top page always stays locked")
-	}
 	lockedDocument, err := s.documents.SetLocked(ctx, id, locked)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeDocumentLocked, Kind: events.KindDocument, ID: id})
@@ -341,10 +338,6 @@ func (s *DocumentService) SetLockedSubtree(ctx context.Context, access core.User
 	}
 	count := 0
 	for _, node := range subtree {
-		// The top page always stays locked.
-		if node.Path == "/" && !locked {
-			continue
-		}
 		if _, err := s.documents.SetLocked(ctx, node.ID, locked); err != nil {
 			return count, err
 		}
