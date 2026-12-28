@@ -59,8 +59,15 @@ func (h *Host) MailDocument(ctx context.Context, access bundle.Access, id int64)
 	if err != nil {
 		return nil, err
 	}
+	// The profile of the mail follows the website the document is on.
+	siteID := document.SiteID
+	if website, err := h.documents.SiteOfDocument(ctx, document); err != nil {
+		return nil, err
+	} else if website != nil {
+		siteID = website.ID
+	}
 	return &bundle.MailDocument{
-		ID: document.ID, SiteID: document.SiteID, Path: document.Path, Published: document.Published,
+		ID: document.ID, SiteID: siteID, Path: document.Path, Published: document.Published,
 		Subject: document.EmailSubject, From: prepared.From, ReplyTo: prepared.ReplyTo, Render: prepared.Render,
 	}, nil
 }

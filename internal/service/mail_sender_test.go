@@ -42,4 +42,9 @@ func TestDocumentSiteSenderPrecedence(t *testing.T) {
 	if got != "" || !errors.Is(err, unavailable) {
 		t.Fatalf("failed lookup returned %q and %v", got, err)
 	}
+	// The website above the document counts, not the stored site.
+	s.SetDocumentSite(func(context.Context, *core.Document) (*core.Site, error) { return &core.Site{ID: 2}, nil })
+	if got, err := s.senderOf(t.Context(), &core.Document{SiteID: 1}); err != nil || got != "shop@example.net" {
+		t.Errorf("nested website got %q and %v", got, err)
+	}
 }

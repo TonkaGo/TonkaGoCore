@@ -3,6 +3,7 @@
 ## v1.0.0-rc.4
 
 - The [top page](docs/documents.md) stays above every other page. Pages created, moved or copied without a parent go below it, and it can never be deleted.
+- Emails of a website below another one use its own default sender and SMTP profile, not those of the parent website.
 
 ## v1.0.0-rc.3
 
