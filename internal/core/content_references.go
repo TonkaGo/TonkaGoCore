@@ -100,8 +100,9 @@ func ExtractContentReferences(editables []DocumentEditable) []ContentReference {
 				add(editable.Name, m[1])
 			}
 		})
-		// Image, gallery and video editables carry asset ids as data keys.
-		for _, id := range EditableAssetIDs([]DocumentEditable{editable}) {
+		// Image, gallery and video editables carry asset ids as data keys,
+		// galleries also the id of a folder.
+		for _, id := range editableAssetIDs([]DocumentEditable{editable}, true) {
 			ref := ContentReference{FieldName: editable.Name, TargetType: RefAsset, TargetID: id}
 			if _, dup := seen[ref]; !dup {
 				seen[ref] = struct{}{}
@@ -245,6 +246,10 @@ func mapStrings(value any, fn func(string) string) any {
 // editables (asset_id), galleries (asset_ids) and canonical asset
 // references. Used to render their thumbnails ahead of time.
 func EditableAssetIDs(editables []DocumentEditable) []int64 {
+	return editableAssetIDs(editables, false)
+}
+
+func editableAssetIDs(editables []DocumentEditable, folders bool) []int64 {
 	seen := make(map[int64]struct{})
 	var out []int64
 	add := func(value any) {
@@ -276,6 +281,10 @@ func EditableAssetIDs(editables []DocumentEditable) []int64 {
 				switch key {
 				case "asset_id":
 					add(child)
+				case "folder_id":
+					if folders {
+						add(child)
+					}
 				case "asset_ids":
 					if list, ok := child.([]any); ok {
 						for _, item := range list {

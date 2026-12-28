@@ -163,6 +163,31 @@ SELECT EXISTS (
   WHERE l.target_type = 'asset' AND l.target_id = sqlc.arg('asset_id')::bigint AND o.published
 )::boolean;
 
+-- name: AssetUsedByPublishedPage :one
+-- A page may output the asset: it or one of its folders is the value of
+-- a document property that a published page has or inherits, or the
+-- folder is selected in live content (gallery of a folder).
+WITH RECURSIVE chain AS (
+  SELECT a.id, a.parent_id FROM assets a WHERE a.id = sqlc.arg('asset_id')::bigint AND a.type <> 'folder'
+  UNION
+  SELECT a.id, a.parent_id FROM assets a JOIN chain c ON a.id = c.parent_id
+)
+SELECT (EXISTS (
+  SELECT 1 FROM chain
+  JOIN content_references r ON r.target_type = 'asset' AND r.target_id = chain.id AND r.scope = 'live'
+  JOIN documents d ON d.id = r.document_id AND d.published
+  -- A direct reference makes the file public without a signature.
+  WHERE chain.id <> sqlc.arg('asset_id')::bigint
+) OR EXISTS (
+  SELECT 1 FROM chain
+  JOIN element_properties p ON p.element_kind = 'document' AND p.type = 'asset' AND trim(p.data) = chain.id::text
+  JOIN documents d ON d.id = p.element_id
+  WHERE d.published OR (p.inheritable AND EXISTS (
+    SELECT 1 FROM documents below
+    WHERE below.published AND starts_with(below.path, rtrim(d.path, '/') || '/')
+  ))
+))::boolean;
+
 -- name: ListReferencedStorageKeys :many
 -- Every storage key still referenced by the CMS (assets, their
 -- versions, video renditions and posters) — the complement on disk

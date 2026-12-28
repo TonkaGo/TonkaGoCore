@@ -12,10 +12,11 @@ import (
 )
 
 // Files of published documents are public by their plain address. Files
-// that only data objects use are not: a page has to output them. The
-// renderer then signs the address, and the delivery accepts it while a
-// published object uses the file. So a template that shows the image of
-// a product does not open the other files of that product.
+// that only data objects, properties or selected folders use are not: a
+// page has to output them. The renderer then signs the address, and the
+// delivery accepts it while the published object, property or folder
+// selection exists. So a template that shows the image of a product does
+// not open the other files of that product.
 
 const assetLinkParam = "s"
 
@@ -44,8 +45,8 @@ func AssetLinkSigned(secret, target string, assetID int64, query url.Values) boo
 }
 
 // AssetLinkSigner returns the function that signs the file addresses of
-// one render. Only files of published objects need a signature, all
-// others keep their plain address; the answer is remembered per file, a
+// one render. Only files of published objects, properties and selected
+// folders need a signature, all others keep their plain address; the answer is remembered per file, a
 // page repeats its images.
 func AssetLinkSigner(ctx context.Context, assets *AssetService, secret string) func(address, target string, assetID int64) string {
 	used := map[int64]bool{}
@@ -56,7 +57,7 @@ func AssetLinkSigner(ctx context.Context, assets *AssetService, secret string) f
 		sign, known := used[assetID]
 		if !known {
 			var err error
-			if sign, err = assets.assets.UsedByPublishedObject(ctx, assetID); err != nil {
+			if sign, err = assets.usedByPublishedOutput(ctx, assetID); err != nil {
 				slog.Warn("asset link not signed", "asset", assetID, "error", err)
 			}
 			used[assetID] = sign
@@ -78,11 +79,31 @@ func AddQuery(address, query string) string {
 
 // publiclyDeliverable decides the anonymous access to a file: used by a
 // published document, or requested with a signed link while a published
-// object uses it.
+// object, a property or a selected folder uses it.
 func (s *AssetService) publiclyDeliverable(ctx context.Context, id int64, signed bool) (bool, error) {
 	public, err := s.assets.HasPublicReference(ctx, id)
 	if err != nil || public || !signed {
 		return public, err
 	}
-	return s.assets.UsedByPublishedObject(ctx, id)
+	return s.usedByPublishedOutput(ctx, id)
+}
+
+func (s *AssetService) usedByPublishedOutput(ctx context.Context, id int64) (bool, error) {
+	used, err := s.assets.UsedByPublishedObject(ctx, id)
+	if err != nil || used {
+		return used, err
+	}
+	return s.assets.UsedByPublishedPage(ctx, id)
+}
+
+// PageMayShow reports whether public templates may receive the file from
+// a property or a folder: it is public anyway, or a published page
+// refers to it or to one of its folders. Its address still needs the
+// signature of the page.
+func (s *AssetService) PageMayShow(ctx context.Context, id int64) (bool, error) {
+	public, err := s.assets.HasPublicReference(ctx, id)
+	if err != nil || public {
+		return public, err
+	}
+	return s.assets.UsedByPublishedPage(ctx, id)
 }

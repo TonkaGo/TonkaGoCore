@@ -58,6 +58,10 @@ The preset name (`"teaser"`) must correspond to a defined thumbnail configuratio
 
 Brick templates can use the same `{{ .Doc.Property "key" }}` resolver.
 
+Images and files of a property need no further reference. The page signs the
+address when it outputs the file through `.Doc.Asset` or, in a controller,
+`c.AssetURL` and `c.ThumbnailURL`. See [who can open a file](assets.md#who-can-open-a-file).
+
 ## Troubleshooting
 
 Check the key and the type first. For a missing image, verify the reference,

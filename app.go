@@ -597,6 +597,12 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		case core.ElementKindAsset:
 			asset, err := assets.Get(ctx, access, id)
 			exists = err == nil && asset != nil
+			// A page may show the files of the folder.
+			if exists {
+				if err := assets.RequireVisibleFolder(ctx, access, *asset); err != nil {
+					return err
+				}
+			}
 		case core.ElementKindObject:
 			object, err := objects.Get(ctx, access, id)
 			exists = err == nil && object != nil

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -24,7 +25,10 @@ func (s *DocumentService) validateAssetReferences(ctx context.Context, access co
 		return nil
 	}
 	for _, id := range referencedAssetIDs(editables) {
-		_, err := s.brickAssets.Get(ctx, access, id)
+		asset, err := s.brickAssets.Get(ctx, access, id)
+		if err == nil && asset != nil {
+			err = requireVisibleFolder(ctx, s.brickAssets, access, *asset)
+		}
 		if err == nil {
 			continue
 		}
@@ -40,6 +44,32 @@ func (s *DocumentService) validateAssetReferences(ctx context.Context, access co
 		}
 	}
 	return nil
+}
+
+// requireVisibleFolder refuses a folder with files the user cannot see: a
+// page that uses the folder may show all of them. Other assets pass.
+func requireVisibleFolder(ctx context.Context, assets brickAssetLookup, access core.UserAccess, asset core.Asset) error {
+	if access.IsAdmin || asset.Type != core.AssetTypeFolder {
+		return nil
+	}
+	children, err := assets.ListChildren(ctx, core.UserAccess{IsAdmin: true}, asset.ID)
+	if err != nil {
+		return err
+	}
+	for _, child := range children {
+		if !access.Allows(core.ElementAsset, child.Path, core.RightView) {
+			return fmt.Errorf("%w: the folder contains files without view rights", core.ErrForbidden)
+		}
+		if err := requireVisibleFolder(ctx, assets, access, child); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RequireVisibleFolder applies the same rule to asset properties.
+func (s *AssetService) RequireVisibleFolder(ctx context.Context, access core.UserAccess, asset core.Asset) error {
+	return requireVisibleFolder(ctx, s, access, asset)
 }
 
 // referencedAssetIDs collects the asset ids the reference index would

@@ -35,11 +35,11 @@ For landing page changes, check both language routes and the preview editable na
 
 ## 2. Branches
 
-- **`main`** can be shipped at any time. Direct pushes are fine (solo project);
-  every unit of work lands on `main` as its own commit.
-- **Feature branches** are optional for risky changes
-  (`git switch -c feat/<topic>`). Merge them back into `main` with a
-  fast-forward.
+- **`main`** can be shipped at any time. Every unit of work lands on `main` as
+  its own commit, through a pull request. This applies to Core, Studio, Bricks,
+  Skeleton and the bundles.
+- **Feature branches** (`git switch -c feat/<topic>`) carry the change until its
+  pull request is merged. Merge only when CI is green.
 - On explicit request, an incomplete intermediate state can be saved locally on
   a `snapshot/` branch. It does not count as a shippable `main` state. Pushing
   it to the remote is a separate step.
