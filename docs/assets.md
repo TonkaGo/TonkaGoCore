@@ -53,6 +53,21 @@ soon as a **published page** uses it: in an image, gallery or video field, in a
 [brick](bricks.md) with the field `asset_id` or `asset_ids`, as a link in the
 text, or as the preview image for social media.
 
+### Originals of images
+
+A page that shows an image releases its [thumbnails](#thumbnails), not the
+original. Visitors can open the original only if
+
+- a template or controller outputs its address with `.Doc.Asset.URL` or
+  `c.AssetURL(…)`; TonkaGo then signs the address, or
+- a published page links the file itself: in a link field, in a link in the text
+  or with a link document.
+
+A guessed `/asset/7` of a photo in a gallery answers with 404. An address of the
+original written by hand in a template does not work either. SVG files, PDFs,
+videos and other files have no thumbnails that replace them; they stay open at
+their plain address as soon as a published page uses them.
+
 ### Files of properties and folders
 
 A page can also show files that are not in one of its fields:

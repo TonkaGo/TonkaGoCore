@@ -254,7 +254,8 @@ that class as not actionable, with the reason.
   - I24 Public delivery sends `nosniff` and `attachment` for `text/html`;
     public access requires a published reference. Files of published
     objects, of properties and of selected folders also need the signature
-    of a page that outputs them. Editors must be allowed to view every file
+    of a page that outputs them. The original of an image needs that signature
+    or a link in published content. Editors must be allowed to view every file
     they release this way. Enforced: `internal/service/asset_links.go`,
     `asset_reference_access.go`,
     `internal/web/router.go` `assetDownload`,

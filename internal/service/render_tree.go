@@ -174,6 +174,7 @@ func (s treeScope) bind(state *AppState, siteID int64) {
 		})
 	}
 	if state.Assets != nil {
+		sign := AssetLinkSigner(ctx, state.Assets, state.Config.SessionSecret)
 		view.Tree.Assets = bindTree(s, core.ElementAsset, state.Assets, func(a *core.Asset) (site.TreeNode, int, bool) {
 			n := site.TreeNode{ID: a.ID, ParentID: treeParent(a.ParentID), Key: a.Filename, Label: a.Filename, Path: a.Path, Type: a.Type}
 			if a.Type != core.AssetTypeFolder {
@@ -183,7 +184,7 @@ func (s treeScope) bind(state *AppState, siteID int64) {
 						return n, 0, false
 					}
 				}
-				n.URL = fmt.Sprintf("/asset/%d", a.ID)
+				n.URL = sign(fmt.Sprintf("/asset/%d", a.ID), AssetLinkContent, a.ID)
 			}
 			return n, a.ChildCount, true
 		})

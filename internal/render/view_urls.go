@@ -71,6 +71,9 @@ func (v *DocumentView) websiteValue(name string, absolute bool) string {
 		return url
 	case "asset":
 		path := "/asset/" + strconv.FormatInt(id, 10)
+		if v.assetFor != nil {
+			path = v.assetFor(strconv.FormatInt(id, 10), AssetContentURL)
+		}
 		if absolute && v.siteURLBuilder != nil {
 			return v.siteURLBuilder(path, true)
 		}
