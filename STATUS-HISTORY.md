@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-28 — Version v1.0.0-rc.7, originals of images
+
+A gallery released the full original of each photo at a guessable address. `OpenContentPublic` now asks for a signature or for a link in
+the content (`AssetOriginalLinked`), and `AssetLinkSigner` signs the originals of images that pages output. SVG and all other file
+types keep their plain address.
+
 ### 2026-12-28 — Version v1.0.0-rc.6, the lock of the top page is optional
 
 The owner wants the lock of the page at `/` to work like on other pages. Moving and deleting stay refused without it. Migration 0093
