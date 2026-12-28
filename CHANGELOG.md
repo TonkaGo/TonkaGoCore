@@ -7,6 +7,7 @@
 - The Studio preview uses the layout that a page names with `extends`. Pages of a website below another one appear with their own theme, menu and page tree, like for visitors.
 - Canonical links, `.Doc.URL`, `.Doc.Path` and the redirect after renaming or moving a page use the address that visitors see, also on a website that starts below the top page. Before, they contained the path of the start page and led to an error page.
 - The redirect of a moved page no longer hides a new page at the old address.
+- The page tree in the Studio keeps the top page as first row when a website below it is the default.
 - Form fields take their colors from `--tf-background` and `--tf-color`, for [forms on dark pages](docs/forms.md).
 
 ## v1.0.0-rc.2
