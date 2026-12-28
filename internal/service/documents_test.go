@@ -408,6 +408,19 @@ func TestSlashRootNavigation(t *testing.T) {
 	if _, err := documents.MoveDocument(db.Ctx, adminAccess(), root.ID, nil); !errors.Is(err, core.ErrConflict) {
 		t.Fatalf("move slash root = %v, want ErrConflict", err)
 	}
+	// It cannot be deleted, whether a website uses it or not.
+	if err := documents.Delete(db.Ctx, adminAccess(), root.ID); !errors.Is(err, core.ErrConflict) || !strings.Contains(err.Error(), "top-level") {
+		t.Fatalf("delete slash root = %v, want the protected top page", err)
+	}
+	// Pages without a parent go below it, never next to it.
+	beside := mustDocument(t, documents, root.SiteID, 0, nil, "beside", core.DocumentTypeDocument)
+	if beside.ParentID == nil || *beside.ParentID != root.ID {
+		t.Fatalf("created parent = %v, want %d", beside.ParentID, root.ID)
+	}
+	moved, err := documents.MoveDocument(db.Ctx, adminAccess(), mustDocument(t, documents, root.SiteID, 0, &beside.ID, "inner", core.DocumentTypeDocument).ID, nil)
+	if err != nil || moved.Path != "/inner" || moved.ParentID == nil || *moved.ParentID != root.ID {
+		t.Fatalf("moved to the top = %+v, %v", moved, err)
+	}
 }
 
 func TestPublishLinkAndFolderDocuments(t *testing.T) {

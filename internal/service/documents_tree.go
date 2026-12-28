@@ -21,6 +21,16 @@ func (s *DocumentService) Create(ctx context.Context, access core.UserAccess, us
 	if !core.ValidDocumentType(document.Type) {
 		return core.Document{}, fmt.Errorf("%w: unknown document type %q", core.ErrInvalid, document.Type)
 	}
+	if document.ParentID == nil {
+		top, err := s.topPage(ctx)
+		if err != nil {
+			return core.Document{}, err
+		}
+		// A site without the top page keeps its own top level.
+		if top != nil && (document.SiteID == 0 || document.SiteID == top.SiteID) {
+			document.ParentID = &top.ID
+		}
+	}
 	path, parent, err := s.buildPath(ctx, document.ParentID, document.Key)
 	if err != nil {
 		return core.Document{}, err
@@ -352,6 +362,9 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 	if root == nil {
 		return core.ErrNotFound
 	}
+	if root.Path == "/" {
+		return core.NewCodedConflict("root_remove_forbidden", "The top-level home page cannot be removed")
+	}
 	subtree, err := s.documentSubtree(ctx, *root)
 	if err != nil {
 		return err
@@ -629,6 +642,12 @@ func (s *DocumentService) rejectSiteRootInSubtree(ctx context.Context, subtree [
 	return nil
 }
 
+// topPage returns the page at "/" (nil without one). It stays above every
+// other page: a document without a parent goes below it, not next to it.
+func (s *DocumentService) topPage(ctx context.Context) (*core.Document, error) {
+	return s.documents.GetByPath(ctx, "/")
+}
+
 func (s *DocumentService) buildPath(ctx context.Context, parentID *int64, key string) (string, *core.Document, error) {
 	if parentID == nil {
 		return "/" + key, nil, nil
@@ -669,6 +688,15 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 	}
 	if err := requireRight(access, core.ElementDocument, document.Path, core.RightRename); err != nil {
 		return core.Document{}, err
+	}
+	if parentID == nil && document.Path != "/" {
+		top, err := s.topPage(ctx)
+		if err != nil {
+			return core.Document{}, err
+		}
+		if top != nil {
+			parentID = &top.ID
+		}
 	}
 	var parent *core.Document
 	if parentID != nil {
