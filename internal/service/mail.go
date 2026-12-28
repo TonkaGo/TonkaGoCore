@@ -62,7 +62,9 @@ type MailService struct {
 	events func(ctx context.Context, name string, data map[string]any)
 	// siteSender resolves the default sender of a site ("" = none).
 	siteSender func(ctx context.Context, siteID int64) (string, error)
-	retention  func(ctx context.Context) MailLogRetention
+	// documentSite resolves the site an email document belongs to.
+	documentSite func(ctx context.Context, document *core.Document) (*core.Site, error)
+	retention    func(ctx context.Context) MailLogRetention
 }
 
 // SetEvents wires the event bus (mail.sent, mail.failed; recipient
@@ -352,7 +354,11 @@ func (s *MailService) sendDocument(ctx context.Context, userID *int64, documentI
 		HTMLBody:    bodyHTML,
 		Attachments: extras.attachments,
 	}
-	profile, err := s.ResolveProfile(ctx, document.SiteID, extras.profile, extras.access)
+	siteID, err := s.siteIDOf(ctx, document)
+	if err != nil {
+		return store.EmailLogEntry{}, err
+	}
+	profile, err := s.ResolveProfile(ctx, siteID, extras.profile, extras.access)
 	if err != nil {
 		return store.EmailLogEntry{}, err
 	}
@@ -364,16 +370,40 @@ func (s *MailService) SetSiteSender(resolve func(ctx context.Context, siteID int
 	s.siteSender = resolve
 }
 
+// SetDocumentSite wires the lookup of the site an email document belongs to.
+// Documents of a nested website keep the stored site of their parent.
+func (s *MailService) SetDocumentSite(resolve func(ctx context.Context, document *core.Document) (*core.Site, error)) {
+	s.documentSite = resolve
+}
+
+func (s *MailService) siteIDOf(ctx context.Context, document *core.Document) (int64, error) {
+	if s.documentSite == nil {
+		return document.SiteID, nil
+	}
+	site, err := s.documentSite(ctx, document)
+	if err != nil {
+		return 0, fmt.Errorf("site of email %d: %w", document.ID, err)
+	}
+	if site == nil {
+		return document.SiteID, nil
+	}
+	return site.ID, nil
+}
+
 // senderOf is the sender of an e-mail document: its own address, else
 // the one of its site, else TONKAGO_SMTP_FROM.
 func (s *MailService) senderOf(ctx context.Context, document *core.Document) (string, error) {
 	if document.EmailFrom != "" {
 		return document.EmailFrom, nil
 	}
-	if s.siteSender != nil && document.SiteID > 0 {
-		from, err := s.siteSender(ctx, document.SiteID)
+	siteID, err := s.siteIDOf(ctx, document)
+	if err != nil {
+		return "", err
+	}
+	if s.siteSender != nil && siteID > 0 {
+		from, err := s.siteSender(ctx, siteID)
 		if err != nil {
-			return "", fmt.Errorf("sender of site %d: %w", document.SiteID, err)
+			return "", fmt.Errorf("sender of site %d: %w", siteID, err)
 		}
 		if from != "" {
 			return from, nil

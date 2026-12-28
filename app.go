@@ -46,7 +46,7 @@ import (
 )
 
 // version is overridable at build time with -ldflags.
-var version = "1.0.0-rc.3"
+var version = "1.0.0-rc.4"
 
 const helpText = `tonkago - self-hosted Go CMS
 
@@ -925,6 +925,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// studio setting applies when no ENV redirect is set.
 	envDebugTo := config.MailDebugTo
 	state.Mails.SetMailSite(documentStore.GetSite)
+	state.Mails.SetDocumentSite(documents.SiteOfDocument)
 	state.Mails.SetSiteSender(func(ctx context.Context, siteID int64) (string, error) {
 		mailSite, err := documentStore.GetSite(ctx, siteID)
 		if err != nil || mailSite == nil {
