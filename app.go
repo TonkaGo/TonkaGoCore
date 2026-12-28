@@ -46,7 +46,7 @@ import (
 )
 
 // version is overridable at build time with -ldflags.
-var version = "1.0.0-rc.2"
+var version = "1.0.0-rc.3"
 
 const helpText = `tonkago - self-hosted Go CMS
 
@@ -801,16 +801,16 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// URL building (path()/url() template equivalents, sitemap,
 	// cross-site redirects): one source for scheme and domain rules.
 	state.URLs = service.NewURLService(
-		documents.DocumentPath,
-		func(ctx context.Context, documentID int64) (int64, error) {
+		func(ctx context.Context, documentID int64) (*core.Site, string, error) {
 			document, err := documents.Get(ctx, core.UserAccess{IsAdmin: true}, documentID)
 			if err != nil {
-				return 0, err
+				return nil, "", err
 			}
 			if document == nil {
-				return 0, core.ErrNotFound
+				return nil, "", core.ErrNotFound
 			}
-			return document.SiteID, nil
+			site, address, _, err := documents.AddressOf(ctx, document)
+			return site, address, err
 		},
 		func(ctx context.Context, siteID int64) (*core.Site, error) {
 			return documentStore.GetSite(ctx, siteID)
