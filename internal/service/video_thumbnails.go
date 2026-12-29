@@ -379,6 +379,13 @@ func (s *VideoThumbnailService) enqueueAuto(ctx context.Context, access core.Use
 	if err != nil || config == nil {
 		return
 	}
+	// Only -1 means "render the whole config"; any other negative value
+	// is not a valid request and must not fall through to render all
+	// specs (a caller could otherwise pass e.g. -2 to force a full
+	// transcode instead of a single variant).
+	if variant < -1 {
+		return
+	}
 	specs := specsFor(*config)
 	if variant >= 0 {
 		// One variant only: it must exist in the config (like
