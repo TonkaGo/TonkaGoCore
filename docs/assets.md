@@ -182,6 +182,22 @@ not store the generated image bytes. Keeping the cache across restarts
 avoids regenerating every size on the first visit. Custom download sizes
 are generated on demand and are never saved to this cache.
 
+### Watermarks
+
+In the thumbnail editor, add **Watermark** after resizing. Pick a text
+(up to 128 characters, white with optional shadow) or an image asset
+(PNG, JPEG or WebP up to 8 MiB and 4096 pixels per side). Transparent
+PNGs preserve the underlying photo. Choose a corner or the centre,
+opacity (1–100%), inset and font size or maximum logo width in pixels.
+The renderer applies the density multiplier and scales down the mark to fit.
+There is one final watermark per pipeline. Independent responsive pipelines
+need their own step. Remove the step to disable it.
+
+The editor needs settings management and view access to the logo. Only
+choose an asset suitable for public display. Replacing it invalidates the
+cached rendition. A missing logo fails rendering. Other presets and original
+files remain unchanged. Watermarking is not an access restriction.
+
 ### Updating and checking thumbnails
 
 After a configuration change, Studio schedules background generation

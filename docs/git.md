@@ -2,6 +2,8 @@
 
 ## Repository ownership
 
+When changing thumbnail controls and their translations together, pin the matching Studio translations module in Core before testing the consumer build.
+
 Core is the Go library, command, migrations, contracts, catalogs, tests and
 operational tooling. Keep generated sites, runtime data, credentials, Studio,
 Bricks and customer code outside it. Its root allowlist requires new top-level

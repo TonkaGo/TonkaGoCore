@@ -24,6 +24,7 @@ import (
 
 // Operation describes one image edit.
 type Operation struct {
+	WatermarkImage image.Image
 	// Rotate degrees clockwise (0/90/180/270); applied before crop.
 	Rotate int
 	// Crop rectangle in source pixels; empty keeps the full image.
@@ -131,6 +132,11 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 		op.FocusX, op.FocusY = RemapFocus(op.FocusX, op.FocusY, op.Region)
 		op.CropX, op.CropY, op.CropW, op.CropH = 0, 0, 0, 0
 	}
+	var mark *core.ThumbnailTransform
+	if n := len(op.Transformations); n > 0 && op.Transformations[n-1].Type == "watermark" {
+		mark = &op.Transformations[n-1]
+		op.Transformations = op.Transformations[:n-1]
+	}
 	target := source
 	if (op.CropW > 0 || op.CropH > 0) && (len(op.Transformations) > 0 || op.PipelineOnly) {
 		bounds := source.Bounds()
@@ -216,6 +222,12 @@ func ProcessContext(ctx context.Context, data []byte, op Operation) ([]byte, err
 		}
 	}
 
+	if mark != nil {
+		target, err = applyWatermark(target, *mark, op.WatermarkImage, op.HighResolution)
+		if err != nil {
+			return nil, fmt.Errorf("watermark: %w", err)
+		}
+	}
 	var out bytes.Buffer
 	switch op.Format {
 	case "png":

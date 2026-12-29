@@ -1,5 +1,9 @@
 # Status history
 
+## Thumbnail watermarks (2026-12-29)
+
+Added text and image watermarks, output density handling and logo-dependent cache keys. Tested rendering, validation and asset replacement.
+
 Work journal moved out of `AGENTS.md` on 2026-12-22, newest entry first.
 It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in

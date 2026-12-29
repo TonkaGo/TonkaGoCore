@@ -650,6 +650,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	defer jobManager.Close()
 
 	thumbnails := service.NewThumbnailConfigService(store.NewThumbnailConfigs(queries))
+	thumbnails.SetWatermarkAssets(assets)
 	documents.SetBrickThumbnails(thumbnails)
 
 	// Shipped catalog rows stay available for the studio translations
