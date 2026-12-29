@@ -523,7 +523,7 @@ Bundle admin pages run in same-origin iframes (`/admin/plugins/<key>/...`). The 
 | `confirm` | `{message, title?, confirm_label?, danger?}` | requests in the Studio dialogue and delivers `true`/`false`; `window.confirm` is locked in the plugin iframe (without calling time limit) |
 | `refresh` | – | updates the trees (same signal as the SSE hub) |
 | `open` | `{kind: "document"\|"asset"\|"object", id}` | opens the element as a workspace tab |
-| `select` | `{kinds?: [...]}` | opens the element selector and delivers `{kind, id, path}` or `null` |
+| `select` | `{kinds?: [...], types?: {document?: [...], asset?: [...], object?: [...]}}` | opens the element selector and delivers `{kind, id, path}` or `null`. `types` limits the choice per kind, for example `{document: ["email"]}`. An older Studio ignores it, so check the type on the server as well. |
 
 Help function for plugin pages (copy yourself to the bundle page):
 
