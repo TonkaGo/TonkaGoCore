@@ -219,7 +219,7 @@ func (r *Documents) ClearStaticGenerated(ctx context.Context, id int64) error {
 // Rename changes the key and path of a document and rewrites the
 // descendants' paths in the same transaction (path-based rights and
 // later subtree rewrites must see the current paths).
-func (r *Documents) Rename(ctx context.Context, id int64, key, path string) (core.Document, error) {
+func (r *Documents) Rename(ctx context.Context, id int64, key, path, oldPath string) (core.Document, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return core.Document{}, mapError(err)
@@ -232,6 +232,13 @@ func (r *Documents) Rename(ctx context.Context, id int64, key, path string) (cor
 	current, err := queries.GetDocumentByID(ctx, id)
 	if err != nil {
 		return core.Document{}, mapError(err)
+	}
+	// Under the row lock, confirm the path is still the one the service
+	// authorised: a concurrent move in between would otherwise re-path
+	// the element from a stale state, leaving it under the old path
+	// rights while parent_id points to the move target.
+	if current.Path != oldPath {
+		return core.Document{}, fmt.Errorf("%w: The element has been moved in the meantime, please try again", core.ErrConflict)
 	}
 	row, err := queries.RenameDocument(ctx, sqlc.RenameDocumentParams{ID: id, Key: key, Path: path})
 	if err != nil {

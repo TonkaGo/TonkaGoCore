@@ -705,6 +705,18 @@ func (r *Objects) Rename(ctx context.Context, id int64, key, newPath, oldPath st
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := r.queries.WithTx(tx)
 
+	// Lock the row and confirm its path is still the one the service
+	// authorised: a concurrent move in between would otherwise leave the
+	// object under the old path (and its path-based rights) while
+	// parent_id points elsewhere.
+	var currentPath string
+	if err := tx.QueryRow(ctx, "SELECT path FROM objects WHERE id = $1 FOR UPDATE", id).Scan(&currentPath); err != nil {
+		return core.Object{}, mapError(err)
+	}
+	if currentPath != oldPath {
+		return core.Object{}, fmt.Errorf("%w: The element has been moved in the meantime, please try again", core.ErrConflict)
+	}
+
 	row, err := queries.RenameObject(ctx, sqlc.RenameObjectParams{
 		ID:   id,
 		Key:  key,

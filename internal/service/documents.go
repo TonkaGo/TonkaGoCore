@@ -24,7 +24,7 @@ type DocumentTreeStore interface {
 	SearchGrid(ctx context.Context, term, typeFilter string, limit, offset int32) ([]core.Document, error)
 	CountGrid(ctx context.Context, term, typeFilter string) (int64, error)
 	UpdateSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error)
-	Rename(ctx context.Context, id int64, key, path string) (core.Document, error)
+	Rename(ctx context.Context, id int64, key, path, oldPath string) (core.Document, error)
 	MoveDocument(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Document, error)

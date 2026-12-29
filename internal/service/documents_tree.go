@@ -313,7 +313,7 @@ func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindDocument, hooks.ActionRename, id, document.Path, access.UserID); err != nil {
 		return core.Document{}, err
 	}
-	renamed, err := s.documents.Rename(ctx, id, newKey, newPath)
+	renamed, err := s.documents.Rename(ctx, id, newKey, newPath, document.Path)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeDocumentRenamed, Kind: events.KindDocument, ID: id})
 		runHookAfterData(s.hooks, ctx, core.ElementKindDocument, hooks.ActionRename, id, renamed.Path, access.UserID, movedData(document.Path, renamed.Path))

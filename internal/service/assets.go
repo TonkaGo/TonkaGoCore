@@ -55,7 +55,7 @@ type AssetTreeStore interface {
 	CountChildren(ctx context.Context, id int64) (int, error)
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
-	Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error)
+	Rename(ctx context.Context, id int64, filename, path, oldPath string) (core.Asset, error)
 	MoveAsset(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error)
@@ -1106,7 +1106,7 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, asset.Path, access.UserID); err != nil {
 		return core.Asset{}, err
 	}
-	renamed, err := s.assets.Rename(ctx, id, newFilename, newPath)
+	renamed, err := s.assets.Rename(ctx, id, newFilename, newPath, asset.Path)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeAssetRenamed, Kind: events.KindAsset, ID: id})
 		runHookAfterData(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, renamed.Path, access.UserID, movedData(asset.Path, renamed.Path))
