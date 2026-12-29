@@ -22,6 +22,13 @@ import (
 
 const maxObjectExportRows = 100000
 
+// maxObjectExportColumns caps the requested columns. Without this
+// bound a request with millions of (possibly repeated) columns
+// allocates one slice of that width per exported row, which can
+// exhaust memory. Real exports select at most the class fields
+// plus the few identity columns.
+const maxObjectExportColumns = 512
+
 var objectExportIdentityColumns = map[string]bool{
 	"id": true, "key": true, "path": true, "class": true,
 	"published": true, "created_at": true, "updated_at": true,
@@ -35,6 +42,16 @@ func (s *ObjectService) ExportObjectsCSV(ctx context.Context, access core.UserAc
 	}
 	if len(columns) == 0 {
 		return "", core.NewCodedError(400, "bad_request", "columns are required")
+	}
+	if len(columns) > maxObjectExportColumns {
+		return "", core.NewCodedError(413, "too_large", fmt.Sprintf("More than %d columns requested", maxObjectExportColumns))
+	}
+	seenColumns := make(map[string]bool, len(columns))
+	for _, column := range columns {
+		if seenColumns[column] {
+			return "", core.NewCodedError(400, "bad_request", fmt.Sprintf("Duplicate column %s", column))
+		}
+		seenColumns[column] = true
 	}
 	conditions, err := s.checkGridConditions(ctx, filter.ClassKey, filter.Conditions)
 	if err != nil {

@@ -26,6 +26,13 @@ import (
 // maxObjectImportRows caps one import job.
 const maxObjectImportRows = 5000
 
+// maxObjectImportColumns caps the header width. It bounds the
+// header×row work of the parser before any class or rights check,
+// so a crafted file (for example millions of commas in the header
+// plus many short rows) cannot cost quadratic time. Real imports
+// have one column per class field plus a few fixed columns.
+const maxObjectImportColumns = 512
+
 // ObjectImportRow is one parsed CSV record.
 type ObjectImportRow struct {
 	Key        string
@@ -69,6 +76,12 @@ func ParseObjectImportCSV(content []byte) ([]ObjectImportRow, error) {
 	records = dropEmptyRecords(records)
 	if len(records) == 0 {
 		return nil, fmt.Errorf("%w: The CSV file is empty", core.ErrInvalid)
+	}
+	if len(records)-1 > maxObjectImportRows {
+		return nil, core.NewCodedError(413, "too_large", fmt.Sprintf("The import file has more than %d rows.", maxObjectImportRows))
+	}
+	if len(records[0]) > maxObjectImportColumns {
+		return nil, core.NewCodedError(413, "too_large", fmt.Sprintf("The import file has more than %d columns.", maxObjectImportColumns))
 	}
 	header := make([]string, len(records[0]))
 	for i, name := range records[0] {

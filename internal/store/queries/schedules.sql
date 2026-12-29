@@ -12,7 +12,8 @@ RETURNING *;
 UPDATE element_schedules SET
     action = $4::text,
     scheduled_at = $5::timestamptz,
-    version_number = sqlc.narg('version_number')
+    version_number = sqlc.narg('version_number'),
+    user_id = sqlc.arg('user_id')
 WHERE id = $1 AND element_kind = $2 AND element_id = $3 AND executed_at IS NULL
 RETURNING *;
 
