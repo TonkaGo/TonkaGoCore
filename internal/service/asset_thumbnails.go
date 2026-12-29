@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"image"
 	"io"
 	"math"
 
@@ -170,7 +171,7 @@ func ThumbnailDensitySafe(config core.ThumbnailConfig, variantIndex int, asset c
 				minHeight, maxHeight = float64(step.Height), float64(step.Height)
 			case "trim":
 				minWidth, minHeight = 1, 1
-			case "grayscale", "sepia", "sharpen":
+			case "grayscale", "sepia", "sharpen", "watermark":
 			default:
 				return false
 			}
@@ -314,6 +315,17 @@ func (s *AssetService) renderThumbnail(ctx context.Context, asset *core.Asset, c
 		}
 		regionKey = fmt.Sprintf(":region=%g,%g,%g,%g", region.X, region.Y, region.W, region.H)
 	}
+	var logo *core.Asset
+	if id := watermarkID(config.Transformations); id != 0 {
+		logo, err = s.assets.Get(ctx, id)
+		if err != nil {
+			return "", "", nil, err
+		}
+		if !validLogo(logo) {
+			return "", "", nil, fmt.Errorf("invalid watermark asset %d", id)
+		}
+		regionKey += ":watermark=" + logo.Checksum
+	}
 	fingerprint := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s:%s:%d:%g:%s:%s%s",
 		config.Width, config.Height, config.Mode, format, config.Quality, config.HighResolution, thumbnailMetadataState(asset.Metadata), configJSON, regionKey)))
 	cacheKey := fmt.Sprintf("thumbs/%d/%s/%s-%x.%s", asset.ID, config.Name, asset.Checksum, fingerprint, format)
@@ -340,6 +352,13 @@ func (s *AssetService) renderThumbnail(ctx context.Context, asset *core.Asset, c
 		return cacheKey, thumbnailMime(format), reader, nil
 	}
 
+	var watermark image.Image
+	if logo != nil {
+		watermark, err = s.loadLogo(ctx, logo)
+		if err != nil {
+			return "", "", nil, err
+		}
+	}
 	reader, err := s.binary.Open(ctx, asset.StorageKey)
 	if err != nil {
 		return "", "", nil, err
@@ -368,6 +387,7 @@ func (s *AssetService) renderThumbnail(ctx context.Context, asset *core.Asset, c
 		FocusY:            focusY,
 		Mode:              config.Mode,
 		Transformations:   config.Transformations,
+		WatermarkImage:    watermark,
 		PipelineOnly:      config.PipelineOnly != nil && *config.PipelineOnly,
 		HighResolution:    highResolution,
 		Format:            format,

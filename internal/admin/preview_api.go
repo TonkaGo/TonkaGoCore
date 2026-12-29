@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/core/htmlsan"
@@ -184,6 +185,7 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 		"Data":       map[string]any{},
 		"Form":       previewForm(languageSupportForPreview(ctx, state, document.Language)),
 		"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
+		"Year":       time.Now().Format("2006"),
 	}
 	if document.Type == core.DocumentTypeDocument || document.Type == core.DocumentTypeEmail {
 		controllerEditables, controllerBricks := service.ControllerEditableData(preview.Editables)
@@ -440,6 +442,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			"Data":       map[string]any{},
 			"Form":       previewForm(support),
 			"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
+			"Year":       time.Now().Format("2006"),
 		}
 		pageName := templateName
 		layoutName := "site/layout.html"

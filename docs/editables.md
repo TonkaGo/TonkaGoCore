@@ -30,7 +30,7 @@ For editables, assets, objects and translations, there are no flat calls to the 
 | Selection | `.Doc.Editable.Select` | Selection for template or layout settings |
 | Custom | `.Doc.Editable.Custom` | Registered additional editable type |
 
-Checkbox, Multiselect, Table, Numeric, Date, PDF, Video, Snippet, Renderlet and Block are not their own template methods, but are registered as embedded core types in the binary.`internal/editables/embedded/editables/core_*` With slash keys `core/checkbox`, `core/multiselect`, `core/table`, `core/numeric`, `core/date`, `core/pdf`, `core/video`, `core/snippet`, `core/renderlet`, `core/relation`, `core/relations`, `core/block`) — they are available on every fresh installation and survive volume losses. `{{ .Doc.Editable.Custom "core/video" "name" }}`; the studio binds the respective widget to the marker (the studio recognizes the types) `data-tonkago-type="core/…"`The templates only render content (public e.g. text/numbers, multi-select values as text, PDF object); drop zones, menus and widgets are built by the studio editor itself (image/video/PDF/).
+The following editables are registered as embedded core types in the binary.`internal/editables/embedded/editables/core_*` With slash keys `core/checkbox`, `core/multiselect`, `core/table`, `core/numeric`, `core/date`, `core/pdf`, `core/video`, `core/snippet`, `core/renderlet`, `core/relation`, `core/relations`, `core/block`) — they are available on every fresh installation and survive volume losses. `{{ .Doc.Editable.Custom "core/video" "name" }}`; the studio binds the respective widget to the marker (the studio recognizes the types) `data-tonkago-type="core/…"`The templates only render content (public e.g. text/numbers, multi-select values as text, PDF object); drop zones, menus and widgets are built by the studio editor itself (image/video/PDF/).
 Snippet/renderlet as dashed zones with ⋯ menu at the top right, drag&drop from the trees, crop/marker as non-destructive percentage data. **No more markup** (no backend link list): Templates solve the goals themselves `.Doc.Editable.Relation "name"` (individual, direct access without loop) or `.Doc.Editable.Relations "name"` (Looping list), `TemplateReference` with `Type`/`ID`/`Key`/`Path`/`Label`/ `Published` and `Document`/`Asset`/`Object`-Payload on — Details in `docs/template-helpers.md`In the edit mode, the placeholder zone remains as before. For own markup on the link (button, picture in the link) `.Doc.Editable.LinkData "name"` (resolved URL/title/target/blank/rel/parameter/anchor) and `.Doc.Editable.LinkedImage "bild" "link"` for standard case — details in: `docs/template-helpers.md`.
 The stored data forms of the built-in custom types (as it writes the studio):
 
@@ -48,6 +48,27 @@ The stored data forms of the built-in custom types (as it writes the studio):
 | `core/relations` | `{ "values": [{ "type", "id" }] }` | nothing (goals over `.Doc.Editable.Relations`) |
 | `core/embed` | `{ "url": string }` | responsive 16:9 iframe (YouTube/Vimeo/Dailymotion) |
 | `core/table`, `core/block` | See embedded templates | Table/Block HTML |
+
+### Repeated fields
+
+```gotemplate
+{{ $films := .Doc.Editable.Block "films" (dict "label" "Film" "min" 1 "max" 12) }}
+{{ $films.Controls }}
+{{ range $films.Items }}
+  {{ .Start }}
+  {{ .Editable.Input "title" }}
+  {{ .Editable.Video "video" }}
+  {{ .End }}
+{{ end }}
+```
+
+Use `.Editable` of the item instead of `.Doc.Editable`. It has the same methods and takes plain names; the block makes them unique and stores them as `films.<item ID>.title`. The item ID stays the same when items are moved. Fields outside the block remain available as `$.Doc.Editable`.
+
+Blocks can be nested with `.Editable.Block "scenes"`. Brick areas cannot be placed inside a block.
+
+All options are optional. `label` names one item in the editor. Omit a bound to leave that side unrestricted. Bounds must be nonnegative integers with min ≤ max. Studio checks them when publishing. Direct API writes do not enforce template options. Existing items remain visible even after lowering max.
+
+Keep the controls and wrappers in the template. Edit mode includes an inert item template for new items. Public output contains only stored items and omits the editor markup.
 
 ScheduledBlock is still not a core method.
 

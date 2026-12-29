@@ -16,6 +16,10 @@ oben in `STATUS-HISTORY.md` eintragen.
 
 ## Projektstatus
 - **Core v1.0.0-rc.9** `ffprobe`/`ffmpeg` are limited to the file/pipe protocols and real container formats. Bundles declare `min_core`/`min_studio` in the manifest; the core warns at startup and on the plugin page when the installed core or studio is older (never blocks). `bundle.ClientAddressHost` gives bundles the visitor address behind a trusted proxy.
+
+- **Document snippets** Render fixed and inherited snippets with .Doc.Document.Snippet. Edit-mode markers open the source in Studio 89bd369. See docs/template-helpers.md.
+- **Editable blocks** Items carry their own `.Editable` with plain field names; optional label and bounds; blocks can be nested. Studio 7546e97. See docs/editables.md.
+- **Thumbnail watermarks** Text or asset watermark as final step. Studio 6412fc0. See docs/assets.md.
 - **Core v1.0.0-rc.8** Forms can have their own translation domain (`TranslationDomain`), bundles register editor texts there (`bundle.TranslationHost`). Forms v1.0.0-rc.2 needs it, together with a Studio that offers `data-studio-reference` and `data-studio-language` (`docs/sdk-ui.md` in the Studio).
 - **Core v1.0.0-rc.7** Pages release only the thumbnails of their images; an original needs a signed address or a link in the content. The page at `/` stays above all others: it cannot be moved or deleted, with or without a lock, and pages without a parent go below it.
 - **Core v1.0.0-rc.3** Folders need no publishing: they appear in the menu and lead to their first page (migration 0092 hides folders that were left out before). The Studio sidebar of a folder has the navigation settings. The preview follows `extends`. Open: the key of a website cannot be chosen (`CreateSite`).

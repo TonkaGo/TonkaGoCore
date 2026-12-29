@@ -1,5 +1,21 @@
 # Status history
 
+## Block item editables (2026-12-29)
+
+Items of a block have their own `.Editable` namespace, so templates need no IDs in field names. Added a label and nested blocks. Checked scoping, nesting and placeholders.
+
+## Document snippets (2026-12-29)
+
+Added edit-mode source links and read-only snippet rendering by document ID or property and the current year in preview and snippet templates. Verified inherited document properties in published pages and editor previews.
+
+## Editable blocks (2026-12-29)
+
+Added optional Studio bounds and repeatable item wrappers. Checked rendering, invalid options and preservation of existing rows.
+
+## Thumbnail watermarks (2026-12-29)
+
+Added text and image watermarks, output density handling and logo-dependent cache keys. Tested rendering, validation and asset replacement.
+
 Work journal moved out of `AGENTS.md` on 2026-12-22, newest entry first.
 It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
