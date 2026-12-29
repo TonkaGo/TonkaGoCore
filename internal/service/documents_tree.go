@@ -250,6 +250,22 @@ func (s *DocumentService) Convert(ctx context.Context, access core.UserAccess, u
 }
 
 // Rename changes the key and path of a document.
+// rightsNotElevated refuses (for non-admins) a rename or move whose new
+// path would grant the caller a right they do not already hold on the
+// old path, so a narrower path-specific restriction cannot be shed by
+// moving the element under a broader grant.
+func rightsNotElevated(access core.UserAccess, elementType core.ElementType, oldPath, newPath string) error {
+	if access.IsAdmin {
+		return nil
+	}
+	for right := core.RightList; right <= core.RightDelete; right++ {
+		if access.Allows(elementType, newPath, right) && !access.Allows(elementType, oldPath, right) {
+			return fmt.Errorf("%w: the new location would grant more rights than the old", core.ErrForbidden)
+		}
+	}
+	return nil
+}
+
 func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id int64, newKey string) (core.Document, error) {
 	document, err := s.documents.Get(ctx, id)
 	if err != nil {
@@ -272,13 +288,22 @@ func (s *DocumentService) Rename(ctx context.Context, access core.UserAccess, id
 	newPath := document.Path
 	if document.Path != "/" {
 		newPath = document.Path[:len(document.Path)-len(document.Key)] + newKey
-		// Descendants are re-pathed with it: rename right on each.
-		if !access.IsAdmin {
-			subtree, err := s.documents.Subtree(ctx, id)
-			if err != nil {
+		// Descendants are re-pathed with it: locked ones refuse (as for
+		// delete and move), a non-admin needs rename on each, and no
+		// node may gain rights at its new path.
+		subtree, err := s.documents.Subtree(ctx, id)
+		if err != nil {
+			return core.Document{}, err
+		}
+		for _, node := range subtree {
+			if node.ID != id && node.Locked {
+				return core.Document{}, fmt.Errorf("%w: a contained document is locked", core.ErrConflict)
+			}
+			nodeNewPath := newPath + node.Path[len(document.Path):]
+			if err := rightsNotElevated(access, core.ElementDocument, node.Path, nodeNewPath); err != nil {
 				return core.Document{}, err
 			}
-			for _, node := range subtree {
+			if !access.IsAdmin {
 				if err := requireRight(access, core.ElementDocument, node.Path, core.RightRename); err != nil {
 					return core.Document{}, err
 				}
@@ -373,6 +398,11 @@ func (s *DocumentService) Delete(ctx context.Context, access core.UserAccess, id
 		return err
 	}
 	for i := range subtree {
+		// A locked document (root or any descendant) must be unlocked
+		// first, as asset and object delete already require.
+		if subtree[i].Locked {
+			return fmt.Errorf("%w: Document %s is locked", core.ErrConflict, subtree[i].Key)
+		}
 		if err := requireRight(access, core.ElementDocument, subtree[i].Path, core.RightDelete); err != nil {
 			return err
 		}
@@ -737,17 +767,26 @@ func (s *DocumentService) MoveDocument(ctx context.Context, access core.UserAcce
 		}
 	}
 	// A move changes the path of every descendant, so the rename right
-	// is needed on each of them (as delete needs the delete right).
+	// is needed on each of them (as delete needs the delete right);
+	// locked descendants refuse, and no node may gain rights at its new
+	// path.
+	newPath := joinDocumentPath(newParentPath, document.Key)
 	subtree, err := s.documents.Subtree(ctx, id)
 	if err != nil {
 		return core.Document{}, err
 	}
 	for _, node := range subtree {
+		if node.ID != id && node.Locked {
+			return core.Document{}, fmt.Errorf("%w: a contained document is locked", core.ErrConflict)
+		}
+		nodeNewPath := newPath + node.Path[len(document.Path):]
+		if err := rightsNotElevated(access, core.ElementDocument, node.Path, nodeNewPath); err != nil {
+			return core.Document{}, err
+		}
 		if err := requireRight(access, core.ElementDocument, node.Path, core.RightRename); err != nil {
 			return core.Document{}, err
 		}
 	}
-	newPath := joinDocumentPath(newParentPath, document.Key)
 	if document.Path == newPath {
 		// Same path: a real no-op only when the parent is unchanged
 		// too. An orphan at the right path (parent NULL, path below
@@ -808,8 +847,23 @@ func (s *DocumentService) Reorder(ctx context.Context, access core.UserAccess, p
 		if document == nil {
 			return core.ErrNotFound
 		}
+		// The id must be a child of the target parent: otherwise a
+		// caller could probe arbitrary ids through the error below.
+		if !sameParentID(document.ParentID, parentID) {
+			return fmt.Errorf("%w: Document does not belong to the target", core.ErrConflict)
+		}
 		if document.Locked {
 			return fmt.Errorf("%w: Document %s is locked", core.ErrConflict, document.Key)
+		}
+		if err := requireRight(access, core.ElementDocument, document.Path, core.RightSave); err != nil {
+			return err
+		}
+		// Reordering re-pins the live navigation at once, so a published
+		// page or a folder needs the publish right, not only save.
+		if document.Published || document.Type == core.DocumentTypeFolder {
+			if err := requireRight(access, core.ElementDocument, document.Path, core.RightPublish); err != nil {
+				return err
+			}
 		}
 	}
 	return s.documents.Reorder(ctx, parentID, ids)
