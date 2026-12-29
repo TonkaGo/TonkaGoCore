@@ -2,7 +2,7 @@
 
 ## Document snippets (2026-12-29)
 
-Added read-only snippet rendering by document ID and the current year in preview and snippet templates. Verified inherited document properties in published pages and editor previews.
+Added edit-mode source links and read-only snippet rendering by document ID or property and the current year in preview and snippet templates. Verified inherited document properties in published pages and editor previews.
 
 ## Editable blocks (2026-12-29)
 

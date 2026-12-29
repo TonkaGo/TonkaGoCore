@@ -441,10 +441,12 @@ func (d DocumentDocuments) Snippet(target any) template.HTML {
 	if d.v.snippetResolver == nil {
 		return ""
 	}
+	name := ""
 	if property, ok := target.(*PropertyValue); ok {
 		if property == nil || property.Type != "document" {
 			return ""
 		}
+		name = property.Key
 		target = property.ID
 	}
 	doc := d.ByID(target)
@@ -455,7 +457,14 @@ func (d DocumentDocuments) Snippet(target any) template.HTML {
 	if err != nil || !found {
 		return ""
 	}
-	return template.HTML(html)
+	if !d.v.editmode {
+		return template.HTML(html)
+	}
+	// The page only exposes an open action. The snippet owns its fields.
+	if name == "" {
+		name = doc.Key
+	}
+	return template.HTML(fmt.Sprintf(`<div data-tonkago-editable="%s" data-tonkago-type="core/snippet" data-tonkago-fixed-snippet="true" data-tonkago-value="%d">%s</div>`, template.HTMLEscapeString(name), doc.ID, html))
 }
 
 // ByPath resolves one document by its path (nil when missing).

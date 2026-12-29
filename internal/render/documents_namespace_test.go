@@ -159,7 +159,7 @@ func TestDocumentSnippet(t *testing.T) {
 	v.SetDocumentLookup(func(_ context.Context, id int64) (*core.Document, error) {
 		switch id {
 		case 1:
-			return &core.Document{ID: id, Type: core.DocumentTypeSnippet}, nil
+			return &core.Document{ID: id, Key: "legal", Type: core.DocumentTypeSnippet}, nil
 		case 2:
 			return &core.Document{ID: id, Type: core.DocumentTypeDocument}, nil
 		default:
@@ -182,12 +182,26 @@ func TestDocumentSnippet(t *testing.T) {
 			t.Errorf("unexpected result for %v: %s", id, got)
 		}
 	}
-	if got := v.Document().Snippet(int64(1)); got != "<p>Footer</p>" || calls != 1 {
-		t.Fatalf("snippet %s, calls %d", got, calls)
+	for _, tc := range []struct {
+		target any
+		name   string
+	}{
+		{int64(1), "legal"},
+		{&PropertyValue{Type: "document", ID: 1, Key: `footer"tag`}, "footer&#34;tag"},
+	} {
+		want := `<div data-tonkago-editable="` + tc.name + `" data-tonkago-type="core/snippet" data-tonkago-fixed-snippet="true" data-tonkago-value="1"><p>Footer</p></div>`
+		if got := v.Document().Snippet(tc.target); string(got) != want {
+			t.Fatalf("editor marker %s", got)
+		}
 	}
-	if got := v.Document().Snippet(&PropertyValue{Type: "document", ID: 1}); got != "<p>Footer</p>" || calls != 2 {
-		t.Fatalf("property snippet %s, calls %d", got, calls)
+	if calls != 2 {
+		t.Fatalf("unexpected render count %d", calls)
 	}
+	v.editmode = false
+	if got := v.Document().Snippet(1); got != "<p>Footer</p>" {
+		t.Fatalf("public markup %s", got)
+	}
+	v.editmode = true
 	v.SetSnippetResolver(func(context.Context, string, int64) (string, bool, error) { return "partial", false, core.ErrNotFound })
 	if got := v.Document().Snippet(1); got != "" {
 		t.Fatalf("error exposed %s", got)

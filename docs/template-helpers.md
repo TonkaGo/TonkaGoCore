@@ -180,8 +180,7 @@ to the matching snippet.
 {{ .Doc.Document.Snippet (.Doc.Property "footer") }}
 ```
 
-A child can override the inherited property. The helper renders a read-only
-fragment in the page editor. Edit the referenced snippet in its own document.
+A child can override the inherited property. In edit mode, clicking the marked fragment opens the referenced snippet in a Studio tab. Its assignment stays in the template or property. Read-only previews and public pages omit the editor wrapper.
 Public pages use published content. Missing, hidden and non-snippet targets
 return empty output. For a drop zone on each page use
 `{{ .Doc.Editable.Snippet "footer" }}` instead.
