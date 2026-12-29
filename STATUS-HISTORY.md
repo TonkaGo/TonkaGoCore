@@ -1,5 +1,9 @@
 # Status history
 
+## Editable blocks (2026-12-29)
+
+Added optional Studio bounds and repeatable item wrappers. Checked rendering, invalid options and preservation of existing rows.
+
 ## Thumbnail watermarks (2026-12-29)
 
 Added text and image watermarks, output density handling and logo-dependent cache keys. Tested rendering, validation and asset replacement.
