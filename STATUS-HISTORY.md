@@ -1,5 +1,9 @@
 # Status history
 
+## Block item editables (2026-12-29)
+
+Items of a block have their own `.Editable` namespace, so templates need no IDs in field names. Added a label and nested blocks. Checked scoping, nesting and placeholders.
+
 ## Document snippets (2026-12-29)
 
 Added edit-mode source links and read-only snippet rendering by document ID or property and the current year in preview and snippet templates. Verified inherited document properties in published pages and editor previews.

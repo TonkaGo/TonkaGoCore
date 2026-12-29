@@ -17,7 +17,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 ## Projektstatus
 
 - **Document snippets** Render fixed and inherited snippets with .Doc.Document.Snippet. Edit-mode markers open the source in Studio 89bd369. See docs/template-helpers.md.
-- **Editable blocks** Optional bounds, stable repeated fields and editor row template. Studio a077a38. See docs/editables.md.
+- **Editable blocks** Items carry their own `.Editable` with plain field names; optional label and bounds; blocks can be nested. Studio 7546e97. See docs/editables.md.
 - **Thumbnail watermarks** Text or asset watermark as final step. Studio 6412fc0. See docs/assets.md.
 - **Core v1.0.0-rc.8** Forms can have their own translation domain (`TranslationDomain`), bundles register editor texts there (`bundle.TranslationHost`). Forms v1.0.0-rc.2 needs it, together with a Studio that offers `data-studio-reference` and `data-studio-language` (`docs/sdk-ui.md` in the Studio).
 - **Core v1.0.0-rc.7** Pages release only the thumbnails of their images; an original needs a signed address or a link in the content. The page at `/` stays above all others: it cannot be moved or deleted, with or without a lock, and pages without a parent go below it.

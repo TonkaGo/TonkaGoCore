@@ -52,19 +52,23 @@ The stored data forms of the built-in custom types (as it writes the studio):
 ### Repeated fields
 
 ```gotemplate
-{{ $films := .Doc.Editable.Block "films" (dict "min" 1 "max" 12) }}
+{{ $films := .Doc.Editable.Block "films" (dict "label" "Film" "min" 1 "max" 12) }}
 {{ $films.Controls }}
 {{ range $films.Items }}
   {{ .Start }}
-  {{ $.Doc.Editable.Input (printf "film_%s_title" .ID) }}
-  {{ $.Doc.Editable.Video (printf "film_%s_video" .ID) }}
+  {{ .Editable.Input "title" }}
+  {{ .Editable.Video "video" }}
   {{ .End }}
 {{ end }}
 ```
 
-Omit either bound or the whole dictionary for an unrestricted side. Bounds must be nonnegative integers with min ≤ max. Studio checks these limits when publishing. Direct API writes do not enforce template options. Existing rows remain visible even after lowering max.
+Use `.Editable` of the item instead of `.Doc.Editable`. It has the same methods and takes plain names; the block makes them unique and stores them as `films.<item ID>.title`. The item ID stays the same when items are moved. Fields outside the block remain available as `$.Doc.Editable`.
 
-Use a unique prefix and the stable ID in each editable name. Keep the controls and wrappers in the template. Edit mode includes an inert row template for new items. Public output contains only stored rows and omits the editor markup.
+Blocks can be nested with `.Editable.Block "scenes"`. Brick areas cannot be placed inside a block.
+
+All options are optional. `label` names one item in the editor. Omit a bound to leave that side unrestricted. Bounds must be nonnegative integers with min ≤ max. Studio checks them when publishing. Direct API writes do not enforce template options. Existing items remain visible even after lowering max.
+
+Keep the controls and wrappers in the template. Edit mode includes an inert item template for new items. Public output contains only stored items and omits the editor markup.
 
 ScheduledBlock is still not a core method.
 
