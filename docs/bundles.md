@@ -312,6 +312,7 @@ A bundle with its own classes can install and remove them from its admin page:
 | `InstallSchema` | Creates missing classes, field collections and select lists. An existing class or collection only gets the fields it lacks, an existing select field or list the options it lacks, and `allow_inheritance` when the stored class does not set it. Changes of the operator stay. |
 | `RemoveSchema` | Deletes the entries of the schema. A class that still has objects gives `bundle.ErrConflict`; delete the objects first. |
 | `DocumentLinkHost.LinkTranslation` | Joins two pages as language versions. |
+| `TranslationHost.RegisterTranslations` | Adds missing texts for visitors to the translation domain named like the bundle. Saved translations stay. |
 | `DocumentURLHost.DocumentURL` | Public address of a page the caller may view, relative or absolute. |
 | `DocumentSettingsPatch.NavHidden` | Hides a page in the navigation or shows it. |
 | `DocumentSettingsPatch.EmailSubject` | Sets the subject of an email document, one line. |

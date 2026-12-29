@@ -249,13 +249,14 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		Document:   s.controllerDocumentInfo(r.Context(), currentSite, documentTemplate(live.Document), live.Document),
 		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language, SiteKey: themeSiteKey(currentSite),
 		RequestPath: r.URL.EscapedPath(), Values: values, Files: files, Objects: service.NewPageObjectCreator(s.State.Objects, live.Document.Language),
-		Assets:     service.NewPageAssetCreator(s.State.Assets),
-		Guard:      formGuard{security: security, token: postedToken, host: r.Host, client: client, captcha: s.State.Captcha.Current(r.Context()), now: time.Now()},
-		Translate:  func(key string) string { return formLanguages.Lookup("messages", key) },
-		Flows:      s.loadFlows(r, flowIDs),
-		Email:      service.NewPageEmailSender(s.State.Mails),
-		Newsletter: s.newsletterSubscriber(currentSite),
-		Editables:  formEditables, Bricks: formBricks,
+		Assets:      service.NewPageAssetCreator(s.State.Assets),
+		Guard:       formGuard{security: security, token: postedToken, host: r.Host, client: client, captcha: s.State.Captcha.Current(r.Context()), now: time.Now()},
+		Translate:   func(key string) string { return formLanguages.Lookup("messages", key) },
+		TranslateIn: formLanguages.Lookup,
+		Flows:       s.loadFlows(r, flowIDs),
+		Email:       service.NewPageEmailSender(s.State.Mails),
+		Newsletter:  s.newsletterSubscriber(currentSite),
+		Editables:   formEditables, Bricks: formBricks,
 	}
 	var result site.FormResult
 	if brickID != "" {

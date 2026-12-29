@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Forms can use their own [translation domain](docs/forms.md) with `TranslationDomain`. Bundles register the texts of their editors there with `bundle.TranslationHost`.
+- The Studio preview shows translated form texts like the website.
+
 ## v1.0.0-rc.7
 
 - Visitors only get the thumbnails of the [images on a page](docs/assets.md#originals-of-images). The original opens when a template or controller outputs its address, or when a published page links the file. Before, `/asset/<ID>` opened the original of every image on a published page. Templates that contain `/asset/…` for an image must use `.Doc.Asset.URL`. Images in emails sent before the update are no longer shown.

@@ -374,6 +374,8 @@ Without these variables an administrator can set the CAPTCHA in Studio, for exam
 
 Each text (label, placeholder, help, messages, flash, submit label, `Pattern` message) is looked up for the language of the document; if there is the key, the translation applies; otherwise the text will be output unchanged, so both `form.Label("form.contact.name")` and `form.Label("Name")` work.
 
+`TranslationDomain("shop")` looks up all texts of a form in that [translation domain](translations.md) first and then in `messages`. A text that equals its key counts as not translated.
+
 Error messages, order:
 
 1. `Message(code, …)` in the field;

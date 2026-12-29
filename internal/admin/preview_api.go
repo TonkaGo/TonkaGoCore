@@ -182,7 +182,7 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 		"Navigation": navigation,
 		"Subject":    document.EmailSubject,
 		"Data":       map[string]any{},
-		"Form":       previewForm(document.Language),
+		"Form":       previewForm(languageSupportForPreview(ctx, state, document.Language)),
 		"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
 	}
 	if document.Type == core.DocumentTypeDocument || document.Type == core.DocumentTypeEmail {
@@ -438,7 +438,7 @@ func snippetResolverFor(state *service.AppState, templates *render.TemplateEngin
 			"Navigation": navigation,
 			"Subject":    document.EmailSubject,
 			"Data":       map[string]any{},
-			"Form":       previewForm(document.Language),
+			"Form":       previewForm(support),
 			"SiteName":   state.Settings.ValueOf(ctx, "site_name"),
 		}
 		pageName := templateName
@@ -554,7 +554,7 @@ func previewDocumentView(ctx context.Context, state *service.AppState, templates
 	languages := languageSupportForPreview(ctx, state, language)
 	view.SetSnippetResolver(snippetResolverFor(state, templates, scope, languages, assetURL))
 	view.SetLanguageSupport(languages)
-	view.SetBrickForm(render.BrickFormState{Preview: true, View: previewForm(language)})
+	view.SetBrickForm(render.BrickFormState{Preview: true, View: previewForm(languages)})
 	if document != nil {
 		view.SetDocumentTranslations(func(ctx context.Context) ([]core.Document, error) {
 			return scope.visible(state.Documents.Translations(ctx, access, document.ID))
@@ -808,8 +808,12 @@ func overlayDraftEditables(rows []core.DocumentEditable, draft []core.DocumentEd
 
 // previewForm is the disabled .Form of studio previews (forms render
 // without token, honeypot or captcha and cannot be submitted).
-func previewForm(language string) *formview.View {
+func previewForm(languages render.LanguageSupport) *formview.View {
 	preview := formview.NewPreview()
-	preview.Configure(siteform.Locale{Language: language}, nil, nil)
+	preview.Configure(siteform.Locale{
+		Language:    languages.Language,
+		Translate:   func(key string) string { return languages.Lookup("messages", key) },
+		TranslateIn: languages.Lookup,
+	}, nil, nil)
 	return preview
 }

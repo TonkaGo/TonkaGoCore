@@ -106,6 +106,7 @@ func (d *Definition) gridClass() string {
 // RenderStart opens the form: stylesheet, form tag, hidden security
 // fields, flash and error summary.
 func (d *Definition) RenderStart(state RenderState) template.HTML {
+	state.Locale = d.Localize(state.Locale)
 	var b strings.Builder
 	if !d.unstyled && state.once("css") {
 		b.WriteString(`<link rel="stylesheet" href="` + AssetBase + `.css">`)
@@ -181,6 +182,7 @@ type FieldParts struct {
 
 // RenderField returns one field with label, help and error.
 func (d *Definition) RenderField(name string, state RenderState) template.HTML {
+	state.Locale = d.Localize(state.Locale)
 	parts := d.fieldParts(name, state)
 	if parts == nil {
 		return ""
@@ -213,6 +215,7 @@ func (d *Definition) RenderParts(name string, state RenderState) *FieldParts {
 }
 
 func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
+	state.Locale = d.Localize(state.Locale)
 	field, ok := d.byName[name]
 	if !ok {
 		return nil
@@ -370,6 +373,7 @@ func (d *Definition) fieldParts(name string, state RenderState) *FieldParts {
 
 // RenderSubmit returns the submit button.
 func (d *Definition) RenderSubmit(state RenderState) template.HTML {
+	state.Locale = d.Localize(state.Locale)
 	label := placeholderOr(state.Locale.T(d.submitLabel), d.message(nil, state.Locale, "submit"))
 	disabled := ""
 	if state.Preview {
@@ -381,6 +385,7 @@ func (d *Definition) RenderSubmit(state RenderState) template.HTML {
 // RenderEnd adds honeypot, captcha and the JavaScript-check field,
 // closes the form and includes the scripts.
 func (d *Definition) RenderEnd(state RenderState) template.HTML {
+	state.Locale = d.Localize(state.Locale)
 	var b strings.Builder
 	if d.security.Honeypot && state.Honeypot != "" {
 		// Inline style on purpose: the trap must stay invisible even
