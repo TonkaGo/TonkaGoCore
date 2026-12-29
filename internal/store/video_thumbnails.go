@@ -230,6 +230,20 @@ func (r *VideoThumbnailConfigs) UpsertRendition(ctx context.Context, rendition c
 	return mapVideoRendition(row), nil
 }
 
+// ClaimRendition queues a rendition and reports whether this call did it;
+// only then may the caller render it.
+func (r *VideoThumbnailConfigs) ClaimRendition(ctx context.Context, rendition core.VideoRendition, resetAttempts bool) (bool, error) {
+	rows, err := r.queries.ClaimVideoRendition(ctx, sqlc.ClaimVideoRenditionParams{
+		AssetID: rendition.AssetID, ConfigName: rendition.ConfigName, Variant: int32(rendition.Variant),
+		Media: rendition.Media, Format: rendition.Format,
+		Width: int32(rendition.Width), Height: int32(rendition.Height), ResetAttempts: resetAttempts,
+	})
+	if err != nil {
+		return false, mapError(err)
+	}
+	return rows > 0, nil
+}
+
 // GetRendition returns nil when no rendition exists.
 func (r *VideoThumbnailConfigs) GetRendition(ctx context.Context, assetID int64, configName string, variant int) (*core.VideoRendition, error) {
 	row, err := r.queries.GetVideoRendition(ctx, sqlc.GetVideoRenditionParams{

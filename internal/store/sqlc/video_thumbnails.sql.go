@@ -9,6 +9,64 @@ import (
 	"context"
 )
 
+const claimVideoRendition = `-- name: ClaimVideoRendition :execrows
+INSERT INTO video_renditions (
+    asset_id, config_name, variant, media, format, width, height,
+    storage_key, poster_key, checksum, size_bytes, status, error, attempts
+) VALUES (
+    $1::bigint, $2::text, $3::integer,
+    $4::text, $5::text, $6::integer, $7::integer,
+    '', '', '', 0, 'queued', '', 0
+)
+ON CONFLICT (asset_id, config_name, variant) DO UPDATE SET
+    media = EXCLUDED.media,
+    format = EXCLUDED.format,
+    width = EXCLUDED.width,
+    height = EXCLUDED.height,
+    storage_key = '',
+    poster_key = '',
+    checksum = '',
+    size_bytes = 0,
+    status = 'queued',
+    error = '',
+    attempts = CASE WHEN $8::boolean THEN 0 ELSE video_renditions.attempts END,
+    updated_at = now()
+WHERE video_renditions.status = 'error'
+   OR (video_renditions.status = 'done' AND (video_renditions.storage_key = '' OR video_renditions.poster_key = ''))
+   OR (video_renditions.status IN ('queued', 'rendering') AND video_renditions.updated_at < now() - interval '1 day')
+`
+
+type ClaimVideoRenditionParams struct {
+	AssetID       int64
+	ConfigName    string
+	Variant       int32
+	Media         string
+	Format        string
+	Width         int32
+	Height        int32
+	ResetAttempts bool
+}
+
+// Queues a rendition for exactly one caller: a finished, queued or running
+// one is not claimed. Queued rows a stopped process left behind are free
+// again after a day.
+func (q *Queries) ClaimVideoRendition(ctx context.Context, arg ClaimVideoRenditionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimVideoRendition,
+		arg.AssetID,
+		arg.ConfigName,
+		arg.Variant,
+		arg.Media,
+		arg.Format,
+		arg.Width,
+		arg.Height,
+		arg.ResetAttempts,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteVideoRenditionsForAsset = `-- name: DeleteVideoRenditionsForAsset :execrows
 DELETE FROM video_renditions
 WHERE asset_id = $1
