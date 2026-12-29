@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## v1.0.0-rc.8
 
 - Forms can use their own [translation domain](docs/forms.md) with `TranslationDomain`. Bundles register the texts of their editors there with `bundle.TranslationHost`.
 - The Studio preview shows translated form texts like the website.

@@ -15,6 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Core v1.0.0-rc.8** Forms can have their own translation domain (`TranslationDomain`), bundles register editor texts there (`bundle.TranslationHost`). Forms v1.0.0-rc.2 needs it, together with a Studio that offers `data-studio-reference` and `data-studio-language` (`docs/sdk-ui.md` in the Studio).
 - **Core v1.0.0-rc.7** Pages release only the thumbnails of their images; an original needs a signed address or a link in the content. The page at `/` stays above all others: it cannot be moved or deleted, with or without a lock, and pages without a parent go below it.
 - **Core v1.0.0-rc.3** Folders need no publishing: they appear in the menu and lead to their first page (migration 0092 hides folders that were left out before). The Studio sidebar of a folder has the navigation settings. The preview follows `extends`. Open: the key of a website cannot be chosen (`CreateSite`).
 - **Core v1.0.0-rc.2** Visitors see files of asset properties and selected folders through links signed by the page (`service/asset_links.go`, `docs/assets.md`). Changes reach `main` through pull requests in all repositories (`docs/git.md`). Skeleton, Demo and bundles still pin rc.1.

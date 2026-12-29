@@ -5,6 +5,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-29 — Version v1.0.0-rc.8, texts of forms
+
+One form now serves all languages, so its texts need a place of their own. A form definition names its translation domain and falls
+back to `messages`. `bundle.TranslationHost` writes only to the domain of the bundle key. Studio pages of bundles got the reference
+field and the language switcher of the editors. The way from the page tree to the sent form was tested in a separate installation.
+
 ### 2026-12-28 — Version v1.0.0-rc.7, originals of images
 
 A gallery released the full original of each photo at a guessable address. `OpenContentPublic` now asks for a signature or for a link in
