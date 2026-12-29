@@ -89,3 +89,47 @@ func (q *Queries) UpsertLoginFailure(ctx context.Context, arg UpsertLoginFailure
 	err := row.Scan(&i.Failures, &i.LockedUntil)
 	return i, err
 }
+
+const upsertShareFailure = `-- name: UpsertShareFailure :one
+INSERT INTO login_attempts (key, failures, last_failure, locked_until)
+VALUES ($1, 1, now(), NULL)
+ON CONFLICT (key) DO UPDATE SET
+  failures = CASE
+    WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until > now() THEN login_attempts.failures
+    WHEN login_attempts.last_failure < now() - interval '1 hour' THEN 1
+    WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until <= now() THEN 1
+    ELSE login_attempts.failures + 1 END,
+  last_failure = now(),
+  locked_until = CASE
+    WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until > now() THEN login_attempts.locked_until
+    WHEN (CASE
+      WHEN login_attempts.last_failure < now() - interval '1 hour' THEN 1
+      WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until <= now() THEN 1
+      ELSE login_attempts.failures + 1 END) >= $2::int THEN now() + make_interval(secs => $3::int)
+    ELSE NULL END
+RETURNING failures, locked_until
+`
+
+type UpsertShareFailureParams struct {
+	Key         string
+	MaxFailures int32
+	LockSeconds int32
+}
+
+type UpsertShareFailureRow struct {
+	Failures    int32
+	LockedUntil pgtype.Timestamptz
+}
+
+// Like UpsertLoginFailure, but once a lock has expired the counter
+// starts a fresh window (failures = 1, lock cleared). Otherwise an
+// attacker could keep a share link's password form locked forever by
+// triggering one failure per window, since the frozen counter would
+// immediately relock. The login paths keep UpsertLoginFailure (growing
+// delay), so their throttle is unaffected.
+func (q *Queries) UpsertShareFailure(ctx context.Context, arg UpsertShareFailureParams) (UpsertShareFailureRow, error) {
+	row := q.db.QueryRow(ctx, upsertShareFailure, arg.Key, arg.MaxFailures, arg.LockSeconds)
+	var i UpsertShareFailureRow
+	err := row.Scan(&i.Failures, &i.LockedUntil)
+	return i, err
+}

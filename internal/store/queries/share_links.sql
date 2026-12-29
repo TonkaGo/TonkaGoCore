@@ -1,6 +1,15 @@
 -- name: CreateShareLink :one
+-- The active-link cap is enforced inside the insert: the row is written
+-- only while the element has fewer than max_active non-expired links, so
+-- parallel create requests cannot exceed the cap (no row returned when
+-- the cap is reached, which the caller maps to a conflict).
 INSERT INTO share_links (token_hash, document_id, asset_id, label, password_hash, created_by, expires_at)
-VALUES (sqlc.arg(token_hash), sqlc.narg(document_id), sqlc.narg(asset_id), sqlc.arg(label), sqlc.arg(password_hash), sqlc.arg(created_by), sqlc.arg(expires_at))
+SELECT sqlc.arg(token_hash), sqlc.narg(document_id), sqlc.narg(asset_id), sqlc.arg(label), sqlc.arg(password_hash), sqlc.arg(created_by), sqlc.arg(expires_at)
+WHERE (
+  SELECT count(*) FROM share_links l
+  WHERE (l.document_id = sqlc.narg(document_id)::bigint OR l.asset_id = sqlc.narg(asset_id)::bigint)
+    AND l.expires_at > now()
+) < sqlc.arg(max_active)::int
 RETURNING id, created_at, (SELECT u.username FROM users u WHERE u.id = share_links.created_by)::text AS created_by_name;
 
 -- name: ListShareLinks :many

@@ -17,12 +17,19 @@ type ShareLinks struct{ queries *sqlc.Queries }
 // NewShareLinks wires the repository.
 func NewShareLinks(queries *sqlc.Queries) *ShareLinks { return &ShareLinks{queries: queries} }
 
-// Create stores a link and returns it with id and creation time.
-func (r *ShareLinks) Create(ctx context.Context, link core.ShareLink) (core.ShareLink, error) {
+// Create stores a link and returns it with id and creation time. The
+// row is written only while the element has fewer than maxActive active
+// links; a reached cap yields core.ErrConflict (enforced atomically in
+// the insert, so parallel creates cannot exceed it).
+func (r *ShareLinks) Create(ctx context.Context, link core.ShareLink, maxActive int) (core.ShareLink, error) {
 	row, err := r.queries.CreateShareLink(ctx, sqlc.CreateShareLinkParams{
 		TokenHash: link.TokenHash, DocumentID: link.DocumentID, AssetID: link.AssetID, Label: link.Label,
 		PasswordHash: link.PasswordHash, CreatedBy: link.CreatedBy, ExpiresAt: pgtype.Timestamptz{Time: link.ExpiresAt, Valid: true},
+		MaxActive: int32(maxActive),
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return core.ShareLink{}, core.ErrConflict
+	}
 	if err != nil {
 		return core.ShareLink{}, mapError(err)
 	}

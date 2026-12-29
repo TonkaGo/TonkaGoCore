@@ -13,7 +13,12 @@ import (
 
 const createShareLink = `-- name: CreateShareLink :one
 INSERT INTO share_links (token_hash, document_id, asset_id, label, password_hash, created_by, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+SELECT $1, $2, $3, $4, $5, $6, $7
+WHERE (
+  SELECT count(*) FROM share_links l
+  WHERE (l.document_id = $2::bigint OR l.asset_id = $3::bigint)
+    AND l.expires_at > now()
+) < $8::int
 RETURNING id, created_at, (SELECT u.username FROM users u WHERE u.id = share_links.created_by)::text AS created_by_name
 `
 
@@ -25,6 +30,7 @@ type CreateShareLinkParams struct {
 	PasswordHash string
 	CreatedBy    int64
 	ExpiresAt    pgtype.Timestamptz
+	MaxActive    int32
 }
 
 type CreateShareLinkRow struct {
@@ -33,6 +39,10 @@ type CreateShareLinkRow struct {
 	CreatedByName string
 }
 
+// The active-link cap is enforced inside the insert: the row is written
+// only while the element has fewer than max_active non-expired links, so
+// parallel create requests cannot exceed the cap (no row returned when
+// the cap is reached, which the caller maps to a conflict).
 func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams) (CreateShareLinkRow, error) {
 	row := q.db.QueryRow(ctx, createShareLink,
 		arg.TokenHash,
@@ -42,6 +52,7 @@ func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams
 		arg.PasswordHash,
 		arg.CreatedBy,
 		arg.ExpiresAt,
+		arg.MaxActive,
 	)
 	var i CreateShareLinkRow
 	err := row.Scan(&i.ID, &i.CreatedAt, &i.CreatedByName)

@@ -121,6 +121,22 @@ func (l *LoginRateLimiter) RecordFailure(ctx context.Context, key string) (bool,
 	return result.LockedUntil.Valid && result.LockedUntil.Time.After(time.Now()), nil
 }
 
+// RecordShareFailure counts one failed share-link password attempt and
+// returns whether the key is now locked. Unlike RecordFailure it starts
+// a fresh window once a previous lock has expired, so a share link's
+// password form cannot be kept locked forever by one attempt per window.
+func (l *LoginRateLimiter) RecordShareFailure(ctx context.Context, key string) (bool, error) {
+	result, err := l.queries.UpsertShareFailure(ctx, sqlc.UpsertShareFailureParams{
+		Key:         key,
+		MaxFailures: int32(l.maxFailures),
+		LockSeconds: int32(l.lockSeconds),
+	})
+	if err != nil {
+		return false, fmt.Errorf("rate limit: %w", err)
+	}
+	return result.LockedUntil.Valid && result.LockedUntil.Time.After(time.Now()), nil
+}
+
 // Clear resets the counters after a successful login.
 func (l *LoginRateLimiter) Clear(ctx context.Context, key string) {
 	_, _ = l.queries.ClearLoginAttempts(ctx, key)
