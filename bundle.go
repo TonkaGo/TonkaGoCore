@@ -72,14 +72,23 @@ type BundleRoute struct {
 
 // BundleManifest describes a registered Go bundle.
 type BundleManifest struct {
-	Key         string                 `json:"key"`
-	Name        string                 `json:"name"`
-	Version     string                 `json:"version"`
-	Description string                 `json:"description,omitempty"`
-	Navigation  []BundleNavigationItem `json:"navigation,omitempty"`
-	Routes      []BundleRoute          `json:"routes,omitempty"`
-	ClassKeys   []string               `json:"class_keys,omitempty"`
-	BrickKeys   []string               `json:"brick_keys,omitempty"`
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	Description string `json:"description,omitempty"`
+	// MinCore and MinStudio declare the lowest core and studio version
+	// the bundle needs (MAJOR.MINOR.PATCH, optionally "-rc.N"; an
+	// optional leading "v" is allowed). Both are optional and
+	// backward compatible: empty means "no requirement". The core
+	// compares them at startup, logs a warning and shows a notice on
+	// the plugin page when the installed version is older; it never
+	// refuses to start.
+	MinCore    string                 `json:"min_core,omitempty"`
+	MinStudio  string                 `json:"min_studio,omitempty"`
+	Navigation []BundleNavigationItem `json:"navigation,omitempty"`
+	Routes     []BundleRoute          `json:"routes,omitempty"`
+	ClassKeys  []string               `json:"class_keys,omitempty"`
+	BrickKeys  []string               `json:"brick_keys,omitempty"`
 	// Permissions lists the global permission keys (e.g.
 	// "newsletters.manage") a studio user needs for the plugin area.
 	// Empty means any logged-in user may open it.

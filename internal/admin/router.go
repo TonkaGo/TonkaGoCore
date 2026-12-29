@@ -66,6 +66,11 @@ type PluginRegistration struct {
 	// AnyPermissions: at least one of them is needed as well (empty =
 	// no such requirement).
 	AnyPermissions []string `json:"any_permissions,omitempty"`
+	// VersionNotice is a human-readable warning when the installed core
+	// or studio is older than the bundle declared it needs (MinCore /
+	// MinStudio). Empty when the requirements are met. The studio shows
+	// it on the plugin page; the core also logs it at startup.
+	VersionNotice string `json:"version_notice,omitempty"`
 	// PermissionGroup and PermissionCatalog feed the roles editor.
 	PermissionGroup   string             `json:"-"`
 	PermissionCatalog []PluginPermission `json:"-"`
