@@ -95,6 +95,31 @@ var builtinMessages = map[string]map[string]string{
 type Locale struct {
 	Language  string
 	Translate func(key string) string
+	// TranslateIn looks up a key in one translation domain, for forms
+	// with their own domain (Definition.TranslationDomain).
+	TranslateIn func(domain, key string) string
+}
+
+// Localize returns the locale that translates in the domain of this form.
+// Handle, Validate and the Render methods call it themselves.
+func (d *Definition) Localize(locale Locale) Locale {
+	if d.domain == "" || locale.TranslateIn == nil {
+		return locale
+	}
+	site, in := locale.Translate, locale.TranslateIn
+	locale.TranslateIn = nil
+	locale.Translate = func(key string) string {
+		// A registered text without a translation equals its key. An
+		// existing site translation still applies then.
+		if text := in(d.domain, key); text != "" && text != key {
+			return text
+		}
+		if site == nil {
+			return ""
+		}
+		return site(key)
+	}
+	return locale
 }
 
 // T translates a text that may be a translation key; unknown keys stay
@@ -113,7 +138,7 @@ func (l Locale) T(text string) string {
 // Site translations "form.<code>" (e.g. form.required) replace the
 // built-in texts for all forms.
 func (d *Definition) Translate(code string, locale Locale) string {
-	return d.message(nil, locale, code)
+	return d.message(nil, d.Localize(locale), code)
 }
 
 func (d *Definition) message(field *Field, locale Locale, code string, args ...string) string {

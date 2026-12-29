@@ -156,6 +156,8 @@ type DocumentFormRequest struct {
 	Guard FormGuard
 	// Translate looks up a site translation ("" when missing).
 	Translate func(key string) string
+	// TranslateIn looks up a translation in another domain.
+	TranslateIn func(domain, key string) string
 	// Flows are the running form flows of the visitor (see
 	// DocumentRequest.Flows).
 	Flows map[string]FlowObject

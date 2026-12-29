@@ -72,6 +72,16 @@ type SchemaHost interface {
 	RemoveSchema(ctx context.Context, access Access, schema Schema) error
 }
 
+// TranslationHost is an optional host extension for bundles whose editors
+// write texts for visitors.
+type TranslationHost interface {
+	// RegisterTranslations adds missing texts to the translation domain
+	// named like the bundle, in the default language. Editors translate them
+	// in Studio under Translations. Saved translations stay. It needs a
+	// signed-in user or a system access.
+	RegisterTranslations(ctx context.Context, access Access, texts []string) error
+}
+
 // DocumentLinkHost is an optional host extension: LinkTranslation joins
 // two pages of one site as language versions of each other.
 type DocumentLinkHost interface {

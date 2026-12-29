@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -15,6 +16,7 @@ import (
 var (
 	_ bundle.SchemaHost       = (*Host)(nil)
 	_ bundle.DocumentLinkHost = (*Host)(nil)
+	_ bundle.TranslationHost  = (*Host)(nil)
 )
 
 // InstallSchema implements bundle.SchemaHost. Field collections and select
@@ -240,6 +242,39 @@ func (h *Host) RemoveSchema(ctx context.Context, access bundle.Access, schema bu
 		}
 		if err != nil {
 			return fmt.Errorf("field collection %s: %w", entry.Key, err)
+		}
+	}
+	return nil
+}
+
+// RegisterTranslations implements bundle.TranslationHost. The domain is
+// always the bundle key, so a bundle cannot fill the texts of others.
+func (h *Host) RegisterTranslations(ctx context.Context, access bundle.Access, texts []string) error {
+	if !access.IsSystem() && access.UserID() == 0 {
+		return bundle.ErrNoAccess
+	}
+	if h.settings == nil || h.languages == nil {
+		return core.ErrNotFound
+	}
+	if h.key == "" || h.key == "messages" || h.key == "studio" {
+		return fmt.Errorf("bundle key %q is no translation domain", h.key)
+	}
+	languages, err := h.languages.List(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(languages, func(l core.Language) bool { return l.IsDefault })
+	if i < 0 {
+		return errors.New("no default language")
+	}
+	seen := map[string]bool{"": true}
+	for _, text := range texts {
+		if text = strings.TrimSpace(text); seen[text] {
+			continue
+		}
+		seen[text] = true
+		if err := h.settings.RecordTranslation(ctx, h.key, text, languages[i].Code); err != nil {
+			return fmt.Errorf("register translation: %w", err)
 		}
 	}
 	return nil

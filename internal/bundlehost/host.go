@@ -38,6 +38,7 @@ type Host struct {
 	documents *service.DocumentService
 	assets    *service.AssetService
 	languages *service.LanguageService
+	settings  *service.SettingsService
 	// collections and options back bundle.SchemaHost.
 	collections *service.FieldCollectionService
 	options     *service.SelectOptionService
@@ -64,7 +65,7 @@ func New(state *service.AppState, users *store.Users, query *store.ObjectQuery, 
 	return &Host{
 		bus: state.EventBus, objects: state.Objects, classes: state.Classes, mails: state.Mails, documents: state.Documents,
 		collections: state.FieldCollections, options: state.SelectOptions,
-		assets: state.Assets, languages: state.Languages, auth: state.Auth, pool: state.Pool,
+		assets: state.Assets, languages: state.Languages, settings: state.Settings, auth: state.Auth, pool: state.Pool,
 		scheduler: state.Scheduler, jobs: state.Jobs, users: users, roles: state.Roles,
 		urls: state.URLs, captcha: state.Captcha, objectQuery: query, allowClient: state.AllowClient,
 		projectFiles: &projectFiles{themesDir: state.Config.ThemesDir, bricksDir: state.Config.BricksDir, renderOptions: []render.Option{funcs}, reload: reload},

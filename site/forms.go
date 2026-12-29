@@ -183,7 +183,7 @@ func prefillFromObject(definition *form.Definition, data map[string]any, prefill
 
 // Locale is the language and site translation lookup of the request.
 func (c *FormContext) Locale() form.Locale {
-	return form.Locale{Language: c.Language, Translate: c.Translate}
+	return form.Locale{Language: c.Language, Translate: c.Translate, TranslateIn: c.TranslateIn}
 }
 
 // Posted reports whether the submission belongs to the named form
@@ -232,7 +232,7 @@ func (c *FormContext) Handle(definition *form.Definition, options ...FormOption)
 		return err
 	}
 	collected := collectFormOptions(options)
-	locale := c.Locale()
+	locale := definition.Localize(c.Locale())
 	if !c.Posted(definition.Name()) {
 		c.Fail(form.FormError, definition.Translate("invalid", locale))
 		return nil

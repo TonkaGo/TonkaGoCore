@@ -322,6 +322,8 @@ type Definition struct {
 	// the OnError page.
 	flow          *FlowConfig
 	errorRedirect string
+	// domain is the translation domain of the texts, "" for the site.
+	domain string
 }
 
 // New starts a form definition. The name ([a-z][a-z0-9_-]*) identifies
@@ -448,6 +450,10 @@ func (d *Definition) Mail(mail Mail) *Definition {
 	d.mails = append(d.mails, mail)
 	return d
 }
+
+// TranslationDomain looks up all texts of the form in this translation
+// domain first and then among the translations of the site.
+func (d *Definition) TranslationDomain(domain string) *Definition { d.domain = domain; return d }
 
 // Flash is the success message shown after the redirect.
 func (d *Definition) Flash(message string) *Definition { d.flash = message; return d }

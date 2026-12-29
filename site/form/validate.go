@@ -46,7 +46,7 @@ func (r Result) Valid() bool { return len(r.Errors) == 0 }
 // definition. Unknown fields are ignored; repeated values for single
 // fields are rejected (browsers never send them).
 func (d *Definition) Validate(input Input) Result {
-	values, locale := input.Values, input.Locale
+	values, locale := input.Values, d.Localize(input.Locale)
 	result := Result{Values: map[string]any{}, Errors: map[string]string{}}
 	fail := func(field *Field, code string, args ...string) {
 		if _, exists := result.Errors[field.Name]; !exists {
