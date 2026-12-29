@@ -63,37 +63,51 @@ func (s *ObjectService) GridForStudio(ctx context.Context, access core.UserAcces
 	if err != nil {
 		return core.ObjectListPage{}, err
 	}
-	if classes, err := s.classes.List(ctx); err == nil {
-		definitions := make(map[string]fields.ClassDefinition, len(classes))
-		for _, class := range classes {
-			if parsed, err := ParsedDefinition(class); err == nil {
-				definitions[class.Key] = parsed
-			}
+	// The class definitions are needed to strip password fields before the
+	// data leaves the server. If they cannot be loaded the grid fails
+	// closed rather than returning unredacted data.
+	classes, err := s.classes.List(ctx)
+	if err != nil {
+		return core.ObjectListPage{}, fmt.Errorf("grid classes: %w", err)
+	}
+	definitions := make(map[string]fields.ClassDefinition, len(classes))
+	for _, class := range classes {
+		if parsed, err := ParsedDefinition(class); err == nil {
+			definitions[class.Key] = parsed
 		}
-		languages, err := s.activeLanguageCodes(ctx)
-		if err != nil {
-			return core.ObjectListPage{}, err
+	}
+	languages, err := s.activeLanguageCodes(ctx)
+	if err != nil {
+		return core.ObjectListPage{}, err
+	}
+	for i := range page.Items {
+		item := &page.Items[i]
+		if len(item.Data) == 0 {
+			continue
 		}
-		for i := range page.Items {
-			item := &page.Items[i]
-			definition, ok := definitions[item.ClassKey]
-			if !ok || len(item.Data) == 0 {
-				continue
+		var data map[string]any
+		definition, ok := definitions[item.ClassKey]
+		if !ok {
+			// Without the definition the password fields cannot be found,
+			// so the raw data must not leave the server.
+			item.Data = nil
+			continue
+		}
+		if err := json.Unmarshal(item.Data, &data); err != nil {
+			item.Data = nil
+			continue
+		}
+		for _, entry := range fields.Completeness(definition, data, languages) {
+			if item.Completeness == nil {
+				item.Completeness = map[string]int{}
 			}
-			var data map[string]any
-			if err := json.Unmarshal(item.Data, &data); err != nil {
-				continue
-			}
-			for _, entry := range fields.Completeness(definition, data, languages) {
-				if item.Completeness == nil {
-					item.Completeness = map[string]int{}
-				}
-				item.Completeness[entry.Language] = entry.Percent
-			}
-			stripPasswordFields(definition, data)
-			if marshaled, err := json.Marshal(data); err == nil {
-				item.Data = marshaled
-			}
+			item.Completeness[entry.Language] = entry.Percent
+		}
+		stripPasswordFields(definition, data)
+		if marshaled, err := json.Marshal(data); err == nil {
+			item.Data = marshaled
+		} else {
+			item.Data = nil
 		}
 	}
 	return page, nil
