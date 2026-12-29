@@ -19,7 +19,7 @@ import (
 // WorkflowStore is the persistence the service needs.
 type WorkflowStore interface {
 	Get(ctx context.Context, kind string, id int64, workflow string) (*core.WorkflowState, error)
-	Set(ctx context.Context, kind string, id int64, workflow, place string, userID *int64) (core.WorkflowState, error)
+	Set(ctx context.Context, kind string, id int64, workflow, place, fromPlace string, userID *int64) (core.WorkflowState, error)
 	CleanupElement(ctx context.Context, kind string, id int64) error
 }
 
@@ -159,7 +159,10 @@ func (s *WorkflowService) Transition(ctx context.Context, access core.UserAccess
 			if !ok || (!access.IsAdmin && !access.Allows(core.ElementType(kind), path, right)) {
 				return nil, core.ErrForbidden
 			}
-			newState, err := s.store.Set(ctx, kind, id, workflowKey, toPlace, &userID)
+			// Compare-and-swap on the place read above: a concurrent
+			// transition that already moved the element yields a conflict
+			// instead of applying a transition not defined from the new place.
+			newState, err := s.store.Set(ctx, kind, id, workflowKey, toPlace, current.Place, &userID)
 			if err != nil {
 				return nil, err
 			}

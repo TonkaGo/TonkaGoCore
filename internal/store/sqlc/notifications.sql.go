@@ -11,6 +11,50 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const compareAndSetWorkflowState = `-- name: CompareAndSetWorkflowState :one
+INSERT INTO element_workflow_states (element_kind, element_id, workflow, place, updated_by)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (element_kind, element_id, workflow)
+DO UPDATE SET place = EXCLUDED.place, updated_by = EXCLUDED.updated_by, updated_at = now()
+WHERE element_workflow_states.place = $6
+RETURNING element_kind, element_id, workflow, place, updated_by, updated_at
+`
+
+type CompareAndSetWorkflowStateParams struct {
+	ElementKind string
+	ElementID   int64
+	Workflow    string
+	Place       string
+	UpdatedBy   *int64
+	Place_2     string
+}
+
+// Compare-and-swap: on an existing row the place changes only when it
+// still equals from_place ($6), so two concurrent transitions read from
+// the same place cannot both apply. A fresh row inserts unconditionally
+// (its from_place is the initial place the service validated). No row is
+// returned when the stored place moved, which the caller maps to a conflict.
+func (q *Queries) CompareAndSetWorkflowState(ctx context.Context, arg CompareAndSetWorkflowStateParams) (ElementWorkflowState, error) {
+	row := q.db.QueryRow(ctx, compareAndSetWorkflowState,
+		arg.ElementKind,
+		arg.ElementID,
+		arg.Workflow,
+		arg.Place,
+		arg.UpdatedBy,
+		arg.Place_2,
+	)
+	var i ElementWorkflowState
+	err := row.Scan(
+		&i.ElementKind,
+		&i.ElementID,
+		&i.Workflow,
+		&i.Place,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const countUnreadNotifications = `-- name: CountUnreadNotifications :one
 SELECT count(*) FROM notifications n
 LEFT JOIN user_notifications ur
@@ -215,40 +259,4 @@ func (q *Queries) MarkNotificationRead(ctx context.Context, arg MarkNotification
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const upsertWorkflowState = `-- name: UpsertWorkflowState :one
-INSERT INTO element_workflow_states (element_kind, element_id, workflow, place, updated_by)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (element_kind, element_id, workflow)
-DO UPDATE SET place = EXCLUDED.place, updated_by = EXCLUDED.updated_by, updated_at = now()
-RETURNING element_kind, element_id, workflow, place, updated_by, updated_at
-`
-
-type UpsertWorkflowStateParams struct {
-	ElementKind string
-	ElementID   int64
-	Workflow    string
-	Place       string
-	UpdatedBy   *int64
-}
-
-func (q *Queries) UpsertWorkflowState(ctx context.Context, arg UpsertWorkflowStateParams) (ElementWorkflowState, error) {
-	row := q.db.QueryRow(ctx, upsertWorkflowState,
-		arg.ElementKind,
-		arg.ElementID,
-		arg.Workflow,
-		arg.Place,
-		arg.UpdatedBy,
-	)
-	var i ElementWorkflowState
-	err := row.Scan(
-		&i.ElementKind,
-		&i.ElementID,
-		&i.Workflow,
-		&i.Place,
-		&i.UpdatedBy,
-		&i.UpdatedAt,
-	)
-	return i, err
 }
