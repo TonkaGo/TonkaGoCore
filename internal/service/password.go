@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -69,7 +70,7 @@ const MinAcceptableStrength = 2
 // too_patterned, resembles_account) independently of the account
 // checks in Validate.
 func AssessPasswordStrength(password, username, email string) PasswordStrength {
-	result := PasswordStrength{Length: len(password), Classes: characterClasses(password)}
+	result := PasswordStrength{Length: utf8.RuneCountInString(password), Classes: characterClasses(password)}
 	lowered := strings.ToLower(password)
 	if result.Length < DefaultPasswordPolicy.MinLength {
 		result.Problems = append(result.Problems, "too_short")
@@ -250,7 +251,7 @@ func (p PasswordPolicy) Validate(password, username, email string) error {
 	if minLength <= 0 {
 		minLength = DefaultPasswordPolicy.MinLength
 	}
-	if len(password) < minLength {
+	if utf8.RuneCountInString(password) < minLength {
 		return &PasswordPolicyError{
 			Message: fmt.Sprintf("The password must have at least %d characters.", minLength),
 			Code:    "too_short",

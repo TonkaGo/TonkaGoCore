@@ -264,6 +264,12 @@ func (s *UserService) SetOpenTabs(ctx context.Context, access core.UserAccess, i
 		}
 		clean = append(clean, core.StoredTab{Kind: kind, Ref: tab.Ref, Title: title})
 	}
+	// active must name one of the cleaned tabs; otherwise it is stored
+	// unbounded and never displayed, so an unknown or oversized key is
+	// cleared instead of written back into the user row.
+	if active != "" && !seen[active] {
+		active = ""
+	}
 	if !persist {
 		clean = []core.StoredTab{}
 		active = ""

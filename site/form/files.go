@@ -33,6 +33,9 @@ type fileType struct {
 	mime    string
 	check   func(head []byte) bool
 	archive bool
+	// text marks a type whose content check must run on the whole file,
+	// not just the sniffed head (utf8/NUL validation of txt and csv).
+	text bool
 }
 
 func sniffed(prefix string) func([]byte) bool {
@@ -54,8 +57,8 @@ var uploadTypes = map[string]fileType{
 	"png":  {mime: "image/png", check: sniffed("image/png")},
 	"gif":  {mime: "image/gif", check: sniffed("image/gif")},
 	"webp": {mime: "image/webp", check: sniffed("image/webp")},
-	"txt":  {mime: "text/plain", check: plainText},
-	"csv":  {mime: "text/csv", check: plainText},
+	"txt":  {mime: "text/plain", check: plainText, text: true},
+	"csv":  {mime: "text/csv", check: plainText, text: true},
 	"docx": {mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", check: zipContainer, archive: true},
 	"xlsx": {mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", check: zipContainer, archive: true},
 	"pptx": {mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", check: zipContainer, archive: true},
@@ -228,7 +231,13 @@ func (d *Definition) readFiles(field *Field, headers []*multipart.FileHeader, lo
 		if len(head) > 4096 {
 			head = head[:4096]
 		}
-		if !kind.check(head) || (kind.archive && !validArchive(data, extension)) {
+		// Text uploads (txt, csv) are validated whole: a magic-byte head
+		// is not enough, and a multi-byte rune must not be split at 4096.
+		content := head
+		if kind.text {
+			content = data
+		}
+		if !kind.check(content) || (kind.archive && !validArchive(data, extension)) {
 			return nil, d.message(field, locale, "file_type", readableAccept(field))
 		}
 		if strings.HasPrefix(kind.mime, "image/") {
