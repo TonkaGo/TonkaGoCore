@@ -1037,6 +1037,15 @@ func (s *AssetService) RestoreVersion(ctx context.Context, access core.UserAcces
 
 // Rename changes the filename and path of an asset; locked assets
 // refuse renames.
+// sameParentID reports whether two optional parent references denote
+// the same parent (both root, or both the same id).
+func sameParentID(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
 func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id int64, newFilename string) (core.Asset, error) {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
@@ -1046,6 +1055,12 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 		return core.Asset{}, core.ErrNotFound
 	}
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightRename); err != nil {
+		return core.Asset{}, err
+	}
+	// A rename changes the path, so require view on the source too: an
+	// asset the caller cannot see must not become readable under a new
+	// name that falls under a grant they do hold.
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightView); err != nil {
 		return core.Asset{}, err
 	}
 	if asset.Locked {
@@ -1059,14 +1074,26 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 		if err := validateUploadExtension(newFilename); err != nil {
 			return core.Asset{}, err
 		}
-	} else if !access.IsAdmin {
+	} else {
+		// A folder rename re-paths every descendant: locked ones refuse
+		// (as for move and delete), and a non-admin needs rename and
+		// view on each, so a denied or locked subtree cannot be re-pathed
+		// under a name the caller holds rights on.
 		subtree, err := s.assetSubtree(ctx, *asset)
 		if err != nil {
 			return core.Asset{}, err
 		}
 		for _, node := range subtree {
-			if err := requireRight(access, core.ElementAsset, node.Path, core.RightRename); err != nil {
-				return core.Asset{}, err
+			if node.Locked && node.ID != asset.ID {
+				return core.Asset{}, fmt.Errorf("%w: a contained asset is locked", core.ErrConflict)
+			}
+			if !access.IsAdmin {
+				if err := requireRight(access, core.ElementAsset, node.Path, core.RightRename); err != nil {
+					return core.Asset{}, err
+				}
+				if err := requireRight(access, core.ElementAsset, node.Path, core.RightView); err != nil {
+					return core.Asset{}, err
+				}
 			}
 		}
 	}
@@ -1125,6 +1152,12 @@ func (s *AssetService) Reorder(ctx context.Context, access core.UserAccess, pare
 		if asset == nil {
 			return core.ErrNotFound
 		}
+		// The id must be a child of the target parent: otherwise a
+		// caller could probe arbitrary ids and read their filename and
+		// lock state from the error below.
+		if !sameParentID(asset.ParentID, parentID) {
+			return fmt.Errorf("%w: Asset does not belong to the target", core.ErrConflict)
+		}
 		if asset.Locked {
 			return fmt.Errorf("%w: Asset %s is locked", core.ErrConflict, asset.Filename)
 		}
@@ -1141,6 +1174,12 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 		return core.Asset{}, core.ErrNotFound
 	}
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightRename); err != nil {
+		return core.Asset{}, err
+	}
+	// A move changes the path, so require view on the source too: an
+	// asset the caller cannot see must not become readable at its new
+	// place (the folder branch below checks each descendant likewise).
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightView); err != nil {
 		return core.Asset{}, err
 	}
 	if asset.Locked {
