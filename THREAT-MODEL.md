@@ -341,7 +341,7 @@ that class as not actionable, with the reason.
     names and stored as private system assets. Mail placeholders are
     HTML-escaped and header values stripped of CR/LF. Enforced:
     `site/form/files.go`, `internal/service/assets.go` `UploadSystem`,
-    `internal/service/mail_placeholders.go`, `internal/mail/mail.go`.
+    `internal/service/mail_placeholders.go`, `internal/service/mail.go`.
   - I33 Form flows bind several steps to one draft object only through a
     signed, expiring HttpOnly cookie (HMAC over name/id list, 6 h
     sliding, max. 5 entries); object ids never appear in pages or form
