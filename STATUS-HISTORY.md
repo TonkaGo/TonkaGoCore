@@ -1,5 +1,9 @@
 # Status history
 
+## Document snippets (2026-12-29)
+
+Added read-only snippet rendering by document ID and the current year in preview and snippet templates. Verified inherited document properties in published pages and editor previews.
+
 ## Editable blocks (2026-12-29)
 
 Added optional Studio bounds and repeatable item wrappers. Checked rendering, invalid options and preservation of existing rows.

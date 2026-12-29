@@ -169,6 +169,25 @@ an error — the same degradation rule as assets.
   inherited). Reference properties carry `ID`, `Path`, `IsFolder`
   and, for folders, `Children` to loop over.
 
+### Shared snippets
+
+`{{ .Doc.Document.Snippet 42 }}` renders a snippet by ID. To select the footer
+once per language, create and publish a snippet for each translation. On each
+language root, set an inheritable property called `footer` of type `document`
+to the matching snippet.
+
+```gotemplate
+{{ with .Doc.Property "footer" }}
+  {{ if eq .Type "document" }}{{ $.Doc.Document.Snippet .ID }}{{ end }}
+{{ end }}
+```
+
+A child can override the inherited property. The helper renders a read-only
+fragment in the page editor. Edit the referenced snippet in its own document.
+Public pages use published content. Missing, hidden and non-snippet targets
+return empty output. For a drop zone on each page use
+`{{ .Doc.Editable.Snippet "footer" }}` instead.
+
 ### Custom navigation from a document property
 
 For multisite menus use [Tree.Documents with navigation mode](trees.md#build-a-menu-from-a-property).

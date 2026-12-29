@@ -16,6 +16,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 
 ## Projektstatus
 
+- **Document snippets** Render a fixed or inherited snippet with .Doc.Document.Snippet. See docs/template-helpers.md.
 - **Editable blocks** Optional bounds, stable repeated fields and editor row template. Studio a077a38. See docs/editables.md.
 - **Thumbnail watermarks** Text or asset watermark as final step. Studio 6412fc0. See docs/assets.md.
 - **Core v1.0.0-rc.8** Forms can have their own translation domain (`TranslationDomain`), bundles register editor texts there (`bundle.TranslationHost`). Forms v1.0.0-rc.2 needs it, together with a Studio that offers `data-studio-reference` and `data-studio-language` (`docs/sdk-ui.md` in the Studio).

@@ -435,6 +435,23 @@ func (d DocumentDocuments) ByID(id any) *TemplateDocument {
 	return &result
 }
 
+// Snippet renders a visible snippet by ID without creating a page editable.
+// Use the same scoped document lookup and recursion budget as other embeds.
+func (d DocumentDocuments) Snippet(id any) template.HTML {
+	if d.v.snippetResolver == nil {
+		return ""
+	}
+	doc := d.ByID(id)
+	if doc == nil || doc.Type != core.DocumentTypeSnippet {
+		return ""
+	}
+	html, found, err := d.v.snippetResolver(d.v.ctx, "document", doc.ID)
+	if err != nil || !found {
+		return ""
+	}
+	return template.HTML(html)
+}
+
 // ByPath resolves one document by its path (nil when missing).
 func (d DocumentDocuments) ByPath(path string) *TemplateDocument {
 	if d.v.documentByPath == nil {

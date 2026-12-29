@@ -1119,6 +1119,7 @@ func (s *SiteRenderer) makeSnippetResolver(site *core.Site, languages render.Lan
 			"Data":       map[string]any{},
 			"Form":       map[string]any{"Token": "", "Preview": false, "Values": url.Values{}, "Errors": map[string]string{}},
 			"SiteName":   s.State.Settings.ValueOf(ctx, "site_name"),
+			"Year":       time.Now().Format("2006"),
 		}
 		pageName := templateName
 		layoutName := "site/layout.html"
