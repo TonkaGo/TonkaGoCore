@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,10 +46,11 @@ type mailLogDetails struct {
 	hideContent bool
 }
 
-// mailLogContent returns params and HTML as they are stored.
-func mailLogContent(message mail.Message, details mailLogDetails) (json.RawMessage, string) {
+// mailLogContent returns params, HTML and the subject as they are
+// stored (the subject is masked with the same replacer as the rest).
+func mailLogContent(message mail.Message, details mailLogDetails) (json.RawMessage, string, string) {
 	if details.hideContent {
-		return json.RawMessage(`{}`), ""
+		return json.RawMessage(`{}`), "", storableText(message.Subject)
 	}
 	params := map[string]any{}
 	for key, value := range details.params {
@@ -74,7 +76,24 @@ func mailLogContent(message mail.Message, details mailLogDetails) (json.RawMessa
 	if len(body) > mailLogMaxHTML {
 		body = strings.ToValidUTF8(body[:mailLogMaxHTML], "")
 	}
-	return encoded, body
+	return encoded, body, storableText(mask.Replace(message.Subject))
+}
+
+// scalarString renders a scalar template value (string, number, bool)
+// so a secret-keyed value that is not a string, such as a numeric code,
+// can still be masked.
+func scalarString(value any) (string, bool) {
+	switch v := value.(type) {
+	case string:
+		return v, true
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64), true
+	case json.Number:
+		return v.String(), true
+	case bool:
+		return strconv.FormatBool(v), true
+	}
+	return "", false
 }
 
 // plainJSON reduces a template value to plain JSON types.
@@ -95,8 +114,10 @@ func collectParamSecrets(value any, secrets map[string]bool) {
 	case map[string]any:
 		for key, entry := range typed {
 			if mailLogSecretKey.MatchString(key) {
-				// Short values would mask unrelated text of the mail.
-				if text, ok := entry.(string); ok && len(text) >= 6 {
+				// Collect the printed form of any scalar (string, number
+				// or bool) under a secret key. Short values are skipped so
+				// they cannot mask unrelated text of the mail.
+				if text, ok := scalarString(entry); ok && len(text) >= 6 {
 					secrets[text] = true
 				}
 				continue

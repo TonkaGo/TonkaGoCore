@@ -171,12 +171,29 @@ func (s *ScheduleService) Update(ctx context.Context, access core.UserAccess, ki
 	return s.store.Update(ctx, kind, id, scheduleID, action, scheduledAt, versionNumber, &editor)
 }
 
-// Delete removes one pending schedule (save right required).
+// Delete removes one pending schedule. Cancelling it needs the right
+// that planning the stored action needed (publish/unpublish/delete, as
+// Add and Update require), so a save-only editor cannot cancel a
+// publisher's scheduled takedown or release.
 func (s *ScheduleService) Delete(ctx context.Context, access core.UserAccess, kind string, id int64, scheduleID int64) error {
 	if !validScheduleKind(kind) {
 		return fmt.Errorf("%w: Schedules are only available for documents and objects", core.ErrInvalid)
 	}
-	if err := s.requireElementRight(ctx, access, kind, id, core.RightSave); err != nil {
+	schedules, err := s.store.ListForElement(ctx, kind, id)
+	if err != nil {
+		return err
+	}
+	var target *store.Schedule
+	for i := range schedules {
+		if schedules[i].ID == scheduleID {
+			target = &schedules[i]
+			break
+		}
+	}
+	if target == nil {
+		return core.ErrNotFound
+	}
+	if err := s.requireElementRight(ctx, access, kind, id, scheduleActionRight(target.Action)); err != nil {
 		return err
 	}
 	return s.store.Delete(ctx, scheduleID, kind, id)

@@ -20,7 +20,7 @@ func TestMailLogMasksSecrets(t *testing.T) {
 		HTMLBody: `<a href="https://example.test/confirm?a=1&amp;token=` + token + `">Bestätigen</a>` +
 			`<p>Passwort: geheim-123</p><a href="https://example.test/angebote">Angebote</a>` + token + "U",
 	}
-	params, html := mailLogContent(message, mailLogDetails{params: map[string]any{
+	params, html, _ := mailLogContent(message, mailLogDetails{params: map[string]any{
 		"ConfirmationURL": "https://example.test/confirm?token=" + token,
 		"password":        "geheim-123",
 		"postcode":        "8000",
@@ -40,7 +40,7 @@ func TestMailLogMasksSecrets(t *testing.T) {
 			t.Errorf("log misses %q: %s", want, stored)
 		}
 	}
-	if params, html := mailLogContent(message, mailLogDetails{hideContent: true}); string(params) != "{}" || html != "" {
+	if params, html, _ := mailLogContent(message, mailLogDetails{hideContent: true}); string(params) != "{}" || html != "" {
 		t.Errorf("hidden content was stored: %s %s", params, html)
 	}
 }
@@ -131,7 +131,7 @@ func TestNormalizeSiteDomainsAllowsPorts(t *testing.T) {
 }
 
 func TestMailLogCredentialsAndTransport(t *testing.T) {
-	params, html := mailLogContent(mail.Message{HTMLBody: "https://admin:PRIVATE@host/?token=ABCDEFZ&amp;api-key=A%2FB"}, mailLogDetails{params: map[string]any{
+	params, html, _ := mailLogContent(mail.Message{HTMLBody: "https://admin:PRIVATE@host/?token=ABCDEFZ&amp;api-key=A%2FB"}, mailLogDetails{params: map[string]any{
 		"authorization": "ABCDEF", "Cookie": "PRIVATE", "session_id": "PRIVATE", "private_key": "PRIVATE",
 	}})
 	for _, value := range []string{"PRIVATE", "ABCDEF", "A%2FB", mailLogMask + "Z"} {

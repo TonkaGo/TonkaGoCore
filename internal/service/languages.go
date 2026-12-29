@@ -60,7 +60,7 @@ func (s *LanguageService) Get(ctx context.Context, code string) (*core.Language,
 
 // Create validates and stores a language.
 func (s *LanguageService) Create(ctx context.Context, access core.UserAccess, language core.Language) (core.Language, error) {
-	if !access.HasPermission(PermissionLanguagesManage) {
+	if !access.AllowsSite(PermissionLanguagesManage, 0) {
 		return core.Language{}, core.ErrForbidden
 	}
 	if err := validateLanguage(language); err != nil {
@@ -83,7 +83,7 @@ func (s *LanguageService) Create(ctx context.Context, access core.UserAccess, la
 
 // Update replaces a language; the code is immutable.
 func (s *LanguageService) Update(ctx context.Context, access core.UserAccess, code string, language core.Language) (core.Language, error) {
-	if !access.HasPermission(PermissionLanguagesManage) {
+	if !access.AllowsSite(PermissionLanguagesManage, 0) {
 		return core.Language{}, core.ErrForbidden
 	}
 	existing, err := s.languages.Get(ctx, code)
@@ -114,7 +114,7 @@ func (s *LanguageService) Update(ctx context.Context, access core.UserAccess, co
 
 // Delete removes a language; the default language cannot be deleted.
 func (s *LanguageService) Delete(ctx context.Context, access core.UserAccess, code string) error {
-	if !access.HasPermission(PermissionLanguagesManage) {
+	if !access.AllowsSite(PermissionLanguagesManage, 0) {
 		return core.ErrForbidden
 	}
 	existing, err := s.languages.Get(ctx, code)
@@ -241,7 +241,7 @@ func (s *LanguageService) ExportLanguage(ctx context.Context, code string) (core
 // ImportLanguage creates or updates a language from a portable
 // document (languages.manage).
 func (s *LanguageService) ImportLanguage(ctx context.Context, access core.UserAccess, language core.Language) (core.Language, error) {
-	if !access.HasPermission("languages.manage") {
+	if !access.AllowsSite(PermissionLanguagesManage, 0) {
 		return core.Language{}, core.ErrForbidden
 	}
 	existing, err := s.Get(ctx, language.Code)

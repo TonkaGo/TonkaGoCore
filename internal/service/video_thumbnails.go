@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -635,8 +636,12 @@ func (s *VideoThumbnailService) renderVariant(ctx context.Context, req renderReq
 		core.VideoRenditionRendering, "", "", "", "", 0, 0, 0)
 
 	fail := func(err error) error {
+		// Store a fixed message: the raw tool/filesystem error (ffmpeg
+		// output, data and temp paths) is delivered to asset viewers via
+		// the rendition's Error field, so keep the detail in the log only.
+		slog.ErrorContext(ctx, "video rendition failed", "asset", req.assetID, "config", req.configName, "variant", spec.variant, "error", err)
 		_ = s.store.UpdateRenditionStatus(ctx, req.assetID, req.configName, spec.variant,
-			core.VideoRenditionError, err.Error(), "", "", "", 0, 0, 0)
+			core.VideoRenditionError, "Rendering failed.", "", "", "", 0, 0, 0)
 		return err
 	}
 

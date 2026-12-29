@@ -31,17 +31,25 @@ func (s *DocumentService) requireStoredEditables(ctx context.Context, id int64, 
 	return fmt.Errorf("%w: publishing changed content requires the save permission", core.ErrForbidden)
 }
 
-// sameEditables compares two editable sets by name and canonical JSON
-// value (key order and encoding variants do not count as a change).
+// sameEditables compares two editable sets by name, type and canonical
+// JSON value (key order and encoding variants do not count as a change).
+// The type is compared too, so a publish-only caller cannot slip in a
+// different editable type for the same name and data (it changes how the
+// content is sanitized and rendered), and duplicate names are rejected,
+// so a list that collapses in a map but still reaches the later
+// processing is never treated as equal to the stored, single-entry set.
 func sameEditables(a, b []core.DocumentEditable) bool {
 	canonical := func(list []core.DocumentEditable) (map[string][]byte, bool) {
 		out := make(map[string][]byte, len(list))
 		for _, editable := range list {
+			if _, exists := out[editable.Name]; exists {
+				return nil, false
+			}
 			var value any
 			if err := json.Unmarshal(normalizeEditableData(editable.Data), &value); err != nil {
 				return nil, false
 			}
-			encoded, err := json.Marshal(value)
+			encoded, err := json.Marshal([]any{editable.Type, value})
 			if err != nil {
 				return nil, false
 			}

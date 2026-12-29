@@ -365,6 +365,18 @@ func (s *ObjectService) Restore(ctx context.Context, access core.UserAccess, use
 	if err != nil {
 		return core.ObjectVersionResult{}, err
 	}
+	// Restoring must not roll back locked fields against the current
+	// working state unless the caller is in admin mode, exactly as Save
+	// enforces: otherwise a locked value could be reverted and published.
+	if lockedFieldsApply(ctx, access) {
+		stored, err := s.storedObjectData(ctx, object)
+		if err != nil {
+			return core.ObjectVersionResult{}, err
+		}
+		if err := protectLockedFields(ctx, access, *class, stored, data); err != nil {
+			return core.ObjectVersionResult{}, err
+		}
+	}
 
 	command, err := s.prepareCommand(ctx, access, *class, data, core.ObjectVersionCommand{
 		UserID:       userID,
