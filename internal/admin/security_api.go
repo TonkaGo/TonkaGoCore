@@ -163,6 +163,16 @@ func pendingLogin(state *service.AppState, w http.ResponseWriter, r *http.Reques
 	state.Sessions.Put(r.Context(), sessionPendingStamp, user.PasswordHash)
 	if len(methods) == 1 && methods[0] == core.ChallengeEmailOTP && state.Mails != nil && state.Mails.Enabled() {
 		code, err := state.Security.BeginEmailOTP(r.Context(), user.ID)
+		if errors.Is(err, service.ErrEmailOTPThrottled) {
+			// A code was mailed moments ago; do not mail another. The
+			// pending state is set, so the user can enter that code.
+			writeJSON(w, http.StatusOK, map[string]any{
+				"status":     "two_factor_required",
+				"methods":    methods,
+				"email_hint": maskEmail(user.Email),
+			})
+			return
+		}
 		if err != nil {
 			internalError(w, r, err)
 			return

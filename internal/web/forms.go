@@ -288,10 +288,20 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 			return
 		}
 		view.Values, view.Errors, view.Brick = values, result.Errors, brickID
-		html, err := s.renderDocumentHTML(r, live.Document, live.Editables, currentSite, view)
+		// The page controller may refuse the page by now (redirect, 404).
+		response := site.NewResponse()
+		html, err := s.renderDocumentPage(r, live.Document, live.Editables, currentSite, view, response)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "form render failed", "error", err)
 			http.Error(w, "form processing failed", http.StatusInternalServerError)
+			return
+		}
+		if response.Handled() {
+			// After a POST the visitor must follow with a GET.
+			if target, _, ok := response.RedirectTarget(); ok {
+				response.Redirect(target, http.StatusSeeOther)
+			}
+			s.writeHandled(w, r, currentSite, response)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -315,7 +325,7 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		}
 		s.setFlashCookie(w, message, time.Now())
 	}
-	s.writeFlows(w, flowIDs, result.Flows)
+	s.writeFlows(r.Context(), w, flowIDs, result.Flows)
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 

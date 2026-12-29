@@ -13,38 +13,87 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/events"
 )
 
-// siteForPath returns the site whose root is the longest match for the
-// path (nil when no site root matches) and that root's path.
-func (s *DocumentService) siteForPath(ctx context.Context, path string) (*core.Site, string, error) {
+// siteRoot is a website with the path of its start page ("/" for the top page).
+type siteRoot struct {
+	site *core.Site
+	path string
+}
+
+func (s *DocumentService) siteRoots(ctx context.Context) ([]siteRoot, error) {
 	sites, err := s.documents.ListSites(ctx)
 	if err != nil {
-		return nil, "", fmt.Errorf("list sites for link target: %w", err)
+		return nil, fmt.Errorf("list sites for link target: %w", err)
 	}
-	var selected *core.Site
-	rootPath := ""
+	roots := make([]siteRoot, 0, len(sites))
 	for i := range sites {
 		if sites[i].RootDocumentID == nil {
 			continue
 		}
 		root, err := s.documents.Get(ctx, *sites[i].RootDocumentID)
 		if err != nil {
-			return nil, "", fmt.Errorf("load site root for link target: %w", err)
+			return nil, fmt.Errorf("load site root for link target: %w", err)
 		}
 		if root == nil {
 			continue
 		}
-		// A "/" root sits above every path but only matches when no
-		// longer (more specific) site root does.
-		rootCandidate := strings.TrimSuffix(root.Path, "/")
-		if rootCandidate == "" {
-			rootCandidate = "/"
+		path := strings.TrimSuffix(root.Path, "/")
+		if path == "" {
+			path = "/"
 		}
-		if (path == rootCandidate || strings.HasPrefix(path, rootCandidate+"/")) && len(rootCandidate) > len(rootPath) {
-			selected = &sites[i]
-			rootPath = rootCandidate
+		roots = append(roots, siteRoot{site: &sites[i], path: path})
+	}
+	return roots, nil
+}
+
+// closestSite picks the longest start page above the path. A "/" root
+// only matches the top page itself.
+func closestSite(roots []siteRoot, path string) (*core.Site, string) {
+	var selected *core.Site
+	rootPath := ""
+	for _, root := range roots {
+		if (path == root.path || strings.HasPrefix(path, root.path+"/")) && len(root.path) > len(rootPath) {
+			selected, rootPath = root.site, root.path
 		}
 	}
-	return selected, rootPath, nil
+	return selected, rootPath
+}
+
+// siteForPath returns the site whose root is the longest match for the
+// path (nil when no site root matches) and that root's path.
+func (s *DocumentService) siteForPath(ctx context.Context, path string) (*core.Site, string, error) {
+	roots, err := s.siteRoots(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	site, rootPath := closestSite(roots, path)
+	return site, rootPath, nil
+}
+
+// SiteOwner returns a check that names the website a path is shown on
+// (nil when no start page lies above it) and tells whether visitors of the
+// current website find it there. A "/" start page owns every path without a
+// closer one. Websites with the same start page share their pages.
+func (s *DocumentService) SiteOwner(ctx context.Context, current *core.Site) (func(path string) (owner *core.Site, own bool), error) {
+	roots, err := s.siteRoots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var top *core.Site
+	for _, root := range roots {
+		if root.path == "/" {
+			top = root.site
+		}
+	}
+	return func(path string) (*core.Site, bool) {
+		owner, _ := closestSite(roots, path)
+		if owner == nil {
+			owner = top
+		}
+		if owner == nil || current == nil || current.RootDocumentID == nil {
+			return owner, owner == nil && (current == nil || current.RootDocumentID == nil)
+		}
+		return owner, owner.ID == current.ID || *owner.RootDocumentID == *current.RootDocumentID
+	}, nil
 }
 
 // SiteOfDocument returns the website a document is shown on: the one with

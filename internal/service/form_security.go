@@ -296,3 +296,19 @@ func (s *FormSecurity) VerifyFlows(value string, now time.Time) map[string]int64
 	}
 	return flows
 }
+
+// FlowsIssued returns the signing time of a flow cookie value. Only call
+// it for verified values.
+func FlowsIssued(value string) time.Time {
+	timestamp, _, _ := strings.Cut(value, flashSeparator)
+	issued, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.Unix(issued, 0)
+}
+
+// FlowEndKey is the key under which the end of a flow is stored.
+func (s *FormSecurity) FlowEndKey(name string, objectID int64) string {
+	return "form-flow-end:" + s.sign("form-flow-end", name, strconv.FormatInt(objectID, 10))
+}

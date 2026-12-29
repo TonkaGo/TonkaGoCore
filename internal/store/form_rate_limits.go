@@ -6,6 +6,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
@@ -40,4 +42,27 @@ func (r *FormRateLimits) DeleteExpired(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("delete expired form rate limits: %w", err)
 	}
 	return count, nil
+}
+
+// Block marks a key until the given time (the end of a form flow).
+func (r *FormRateLimits) Block(ctx context.Context, key string, until time.Time) error {
+	if err := r.queries.BlockFormKey(ctx, sqlc.BlockFormKeyParams{
+		Key: key, ExpiresAt: pgtype.Timestamptz{Time: until, Valid: true},
+	}); err != nil {
+		return fmt.Errorf("block form key: %w", err)
+	}
+	return nil
+}
+
+// Blocked returns the end of the mark for those keys that have one.
+func (r *FormRateLimits) Blocked(ctx context.Context, keys []string) (map[string]time.Time, error) {
+	rows, err := r.queries.BlockedFormKeys(ctx, keys)
+	if err != nil {
+		return nil, fmt.Errorf("read blocked form keys: %w", err)
+	}
+	blocked := make(map[string]time.Time, len(rows))
+	for _, row := range rows {
+		blocked[row.Key] = row.ExpiresAt.Time
+	}
+	return blocked, nil
 }

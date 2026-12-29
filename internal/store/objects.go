@@ -97,7 +97,7 @@ func (r *ObjectClasses) List(ctx context.Context) ([]core.ObjectClass, error) {
 
 // Search returns classes whose name contains the term (case insensitive).
 func (r *ObjectClasses) Search(ctx context.Context, term string) ([]core.ObjectClass, error) {
-	rows, err := r.queries.SearchObjectClasses(ctx, "%"+term+"%")
+	rows, err := r.queries.SearchObjectClasses(ctx, "%"+likeEscape(term)+"%")
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -826,9 +826,11 @@ func (r *ObjectClasses) SearchByName(ctx context.Context, term string) ([]core.O
 }
 
 // Search returns objects whose key or path contains the term (case
-// insensitive), ordered by path.
-func (r *Objects) Search(ctx context.Context, term string) ([]core.Object, error) {
-	rows, err := r.queries.SearchObjects(ctx, "%"+term+"%")
+// insensitive), ordered by path, one page at a time.
+func (r *Objects) Search(ctx context.Context, term string, limit, offset int32) ([]core.Object, error) {
+	rows, err := r.queries.SearchObjects(ctx, sqlc.SearchObjectsParams{
+		Pattern: "%" + likeEscape(term) + "%", MaxRows: limit, RowOffset: offset,
+	})
 	if err != nil {
 		return nil, mapError(err)
 	}

@@ -56,3 +56,7 @@ UNION ALL
 SELECT 'asset'::text, id, path FROM assets WHERE id = ANY(sqlc.arg(asset_ids)::bigint[])
 UNION ALL
 SELECT 'object'::text, id, path FROM objects WHERE id = ANY(sqlc.arg(object_ids)::bigint[]);
+
+-- name: PublicSearchPages :many
+SELECT id, path FROM documents
+WHERE id = ANY(sqlc.arg(document_ids)::bigint[]) AND published AND type IN ('document', 'link');

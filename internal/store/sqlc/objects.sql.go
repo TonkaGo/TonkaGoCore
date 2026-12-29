@@ -1007,12 +1007,18 @@ func (q *Queries) SearchObjectClasses(ctx context.Context, name string) ([]Objec
 
 const searchObjects = `-- name: SearchObjects :many
 SELECT id, parent_id, key, path, type, class_id, published, data, sort_index, created_by, created_at, updated_at, locked, inherit_parent FROM objects
-WHERE key ILIKE $1 OR path ILIKE $1
-ORDER BY path LIMIT 20
+WHERE key ILIKE $1::text OR path ILIKE $1::text
+ORDER BY path, id LIMIT $3::int OFFSET $2::int
 `
 
-func (q *Queries) SearchObjects(ctx context.Context, key string) ([]Object, error) {
-	rows, err := q.db.Query(ctx, searchObjects, key)
+type SearchObjectsParams struct {
+	Pattern   string
+	RowOffset int32
+	MaxRows   int32
+}
+
+func (q *Queries) SearchObjects(ctx context.Context, arg SearchObjectsParams) ([]Object, error) {
+	rows, err := q.db.Query(ctx, searchObjects, arg.Pattern, arg.RowOffset, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

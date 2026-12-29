@@ -328,18 +328,12 @@ func (s *ObjectService) Search(ctx context.Context, access core.UserAccess, term
 			result.Classes = append(result.Classes, class)
 		}
 	}
-	matchedObjects, err := s.objects.Search(ctx, term)
-	if err != nil {
-		return result, err
-	}
-	result.Objects = make([]core.Object, 0, len(matchedObjects))
-	for _, object := range matchedObjects {
-		if !access.Allows(core.ElementObject, object.Path, core.RightView) {
-			continue
-		}
-		result.Objects = append(result.Objects, object)
-	}
-	return result, nil
+	result.Objects, err = visibleMatches(ctx, func(limit, offset int32) ([]core.Object, error) {
+		return s.objects.Search(ctx, term, limit, offset)
+	}, func(object core.Object) bool {
+		return access.Allows(core.ElementObject, object.Path, core.RightView)
+	})
+	return result, err
 }
 
 // History returns the version list of an object, newest first; it

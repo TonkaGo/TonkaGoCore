@@ -49,6 +49,36 @@ func (q *Queries) CurrentSearchPaths(ctx context.Context, arg CurrentSearchPaths
 	return items, nil
 }
 
+const publicSearchPages = `-- name: PublicSearchPages :many
+SELECT id, path FROM documents
+WHERE id = ANY($1::bigint[]) AND published AND type IN ('document', 'link')
+`
+
+type PublicSearchPagesRow struct {
+	ID   int64
+	Path string
+}
+
+func (q *Queries) PublicSearchPages(ctx context.Context, documentIds []int64) ([]PublicSearchPagesRow, error) {
+	rows, err := q.db.Query(ctx, publicSearchPages, documentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PublicSearchPagesRow{}
+	for rows.Next() {
+		var i PublicSearchPagesRow
+		if err := rows.Scan(&i.ID, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const quickSearchAssets = `-- name: QuickSearchAssets :many
 SELECT id, path, filename FROM assets
 WHERE filename ILIKE $1::text

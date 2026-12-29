@@ -44,7 +44,7 @@ type AssetTreeStore interface {
 	GetByPath(ctx context.Context, path string) (*core.Asset, error)
 	ListChildren(ctx context.Context, parentID int64) ([]core.Asset, error)
 	ListRoots(ctx context.Context) ([]core.Asset, error)
-	Search(ctx context.Context, term string) ([]core.Asset, error)
+	Search(ctx context.Context, term string, limit, offset int32) ([]core.Asset, error)
 	// Studio grid over all assets (recursively), paginated and sorted.
 	SearchGrid(ctx context.Context, filter core.AssetGridFilter, limit, offset int32) ([]core.Asset, error)
 	CountGrid(ctx context.Context, filter core.AssetGridFilter) (int64, error)
@@ -1648,18 +1648,11 @@ func (s *AssetService) Search(ctx context.Context, access core.UserAccess, term 
 	if term == "" {
 		return nil, nil
 	}
-	matched, err := s.assets.Search(ctx, term)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]core.Asset, 0, len(matched))
-	for _, asset := range matched {
-		if !access.Allows(core.ElementAsset, asset.Path, core.RightView) {
-			continue
-		}
-		result = append(result, asset)
-	}
-	return result, nil
+	return visibleMatches(ctx, func(limit, offset int32) ([]core.Asset, error) {
+		return s.assets.Search(ctx, term, limit, offset)
+	}, func(asset core.Asset) bool {
+		return access.Allows(core.ElementAsset, asset.Path, core.RightView)
+	})
 }
 
 func (s *AssetService) nextVersion(ctx context.Context, id int64) int {

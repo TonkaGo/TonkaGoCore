@@ -11,6 +11,52 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const blockFormKey = `-- name: BlockFormKey :exec
+INSERT INTO form_rate_limits (key, attempts, expires_at)
+VALUES ($1, 1, $2)
+ON CONFLICT (key) DO UPDATE SET expires_at = GREATEST(form_rate_limits.expires_at, EXCLUDED.expires_at)
+`
+
+type BlockFormKeyParams struct {
+	Key       string
+	ExpiresAt pgtype.Timestamptz
+}
+
+func (q *Queries) BlockFormKey(ctx context.Context, arg BlockFormKeyParams) error {
+	_, err := q.db.Exec(ctx, blockFormKey, arg.Key, arg.ExpiresAt)
+	return err
+}
+
+const blockedFormKeys = `-- name: BlockedFormKeys :many
+SELECT key, expires_at FROM form_rate_limits
+WHERE key = ANY($1::text[]) AND expires_at > now()
+`
+
+type BlockedFormKeysRow struct {
+	Key       string
+	ExpiresAt pgtype.Timestamptz
+}
+
+func (q *Queries) BlockedFormKeys(ctx context.Context, keys []string) ([]BlockedFormKeysRow, error) {
+	rows, err := q.db.Query(ctx, blockedFormKeys, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BlockedFormKeysRow{}
+	for rows.Next() {
+		var i BlockedFormKeysRow
+		if err := rows.Scan(&i.Key, &i.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const consumeFormRateLimit = `-- name: ConsumeFormRateLimit :one
 INSERT INTO form_rate_limits (key, attempts, expires_at)
 VALUES ($1, 1, now() + make_interval(secs => $2::int))

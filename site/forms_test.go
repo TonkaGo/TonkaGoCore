@@ -204,3 +204,26 @@ func TestOptionalMail(t *testing.T) {
 		}
 	}
 }
+
+type workingObjects struct {
+	fakeFormObjects
+	working map[string]any
+}
+
+func (w *workingObjects) WorkingData(context.Context, int64) (map[string]any, error) {
+	return w.working, nil
+}
+
+// The published view in one language is not the base of an update.
+func TestBoundObjectUpdatesWorkingData(t *testing.T) {
+	objects := &workingObjects{working: map[string]any{"name": map[string]any{"de": "Ada", "en": "Ada E."}, "job": "draft"}}
+	objects.current = &Object{ID: 3, Data: map[string]any{"name": "Ada", "job": "live"}}
+	c := NewFormContext(context.Background(), DocumentFormRequest{Values: url.Values{form.FieldForm: {"profile"}, "city": {"Chur"}}, Objects: objects, Guard: fakeGuard{}})
+	if err := c.Handle(form.New("profile").Text("city"), WithObject(3)); err != nil {
+		t.Fatal(err)
+	}
+	got := objects.updated[3]
+	if _, localized := got["name"].(map[string]any); !localized || got["job"] != "draft" || got["city"] != "Chur" {
+		t.Fatalf("updated = %#v", got)
+	}
+}

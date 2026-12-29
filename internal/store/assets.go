@@ -337,9 +337,12 @@ func (r *Assets) MoveAsset(ctx context.Context, id int64, parentID *int64, newPa
 	return tx.Commit(ctx)
 }
 
-// Search returns assets whose filename or path contains the term.
-func (r *Assets) Search(ctx context.Context, term string) ([]core.Asset, error) {
-	rows, err := r.queries.SearchAssets(ctx, "%"+term+"%")
+// Search returns assets whose filename or path contains the term,
+// one page at a time.
+func (r *Assets) Search(ctx context.Context, term string, limit, offset int32) ([]core.Asset, error) {
+	rows, err := r.queries.SearchAssets(ctx, sqlc.SearchAssetsParams{
+		Pattern: "%" + likeEscape(term) + "%", MaxRows: limit, RowOffset: offset,
+	})
 	if err != nil {
 		return nil, mapError(err)
 	}

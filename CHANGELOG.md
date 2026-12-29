@@ -5,6 +5,11 @@
 - The video tools (`ffprobe`/`ffmpeg`) are restricted to the `file` and `pipe` protocols and a whitelist of real container formats, so a crafted upload cannot make them follow a playlist or reference to another file.
 - Bundles can declare the lowest core and studio version they need (`min_core`, `min_studio` in the manifest). The core compares them at startup, warns in the log and shows a notice on the plugin page; it never blocks startup.
 - Bundles read the visitor address behind a trusted proxy through [`bundle.ClientAddressHost`](docs/bundles.md) instead of `r.RemoteAddr`.
+- The website search only lists pages and links of the requested website, no longer emails, snippets or pages of other websites.
+- The maintenance lock of a website also applies to its pages when they are opened through a website that starts at the top page.
+- A finished form flow cannot be continued with an old cookie. Forms bound to an object keep the drafts and the other languages of its fields.
+- At most two videos are rendered at the same time, further ones wait. Each rendition is rendered once, also with parallel requests.
+- A new sign-in code by email is sent once a minute at most. Users without administrator rights can share assets 60 times an hour.
 
 ## v1.0.0-rc.8
 

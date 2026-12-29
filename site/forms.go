@@ -446,7 +446,15 @@ func (c *FormContext) storeFormObject(definition *form.Definition, submission *f
 		if object == nil {
 			return fmt.Errorf("form %s: bound object %d not found or not published", definition.Name(), boundID)
 		}
-		current = &FlowObject{ID: object.ID, Path: object.Path, Data: object.Data}
+		base := object.Data
+		if reader, ok := c.Objects.(WorkingObjectReader); ok {
+			// ByID is the published view in one language. Writing it back
+			// would drop drafts of the editors and the other languages.
+			if base, err = reader.WorkingData(c, boundID); err != nil {
+				return fmt.Errorf("form %s: load bound object: %w", definition.Name(), err)
+			}
+		}
+		current = &FlowObject{ID: object.ID, Path: object.Path, Data: base}
 	}
 	if current != nil {
 		merged := make(map[string]any, len(current.Data)+len(data))

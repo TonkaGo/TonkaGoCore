@@ -96,11 +96,28 @@ const (
 	emailOTPBytes    = 5 // 10 hex chars of entropy, displayed grouped
 	emailOTPTTL      = 10 * time.Minute
 	emailOTPMaxTries = 5
+	// emailOTPMinInterval throttles code issuance per account: without
+	// it an attacker who knows a password (or just a user id) could mint
+	// and mail a fresh code on every request, flooding the mailbox and
+	// repeatedly resetting the attempt budget.
+	emailOTPMinInterval = 60 * time.Second
 )
+
+// ErrEmailOTPThrottled is returned by BeginEmailOTP when a code was
+// issued for the account within emailOTPMinInterval. The still-valid
+// code stands; the caller must not mail a new one.
+var ErrEmailOTPThrottled = errors.New("email code requested too recently")
 
 // BeginEmailOTP creates a fresh challenge and returns the plain code
 // exactly once (the caller mails it). Only the SHA-256 hash is kept.
 func (s *SecurityService) BeginEmailOTP(ctx context.Context, userID int64) (string, error) {
+	// Refuse to re-issue while a recent code is still fresh, so the mail
+	// and the attempt budget cannot be reset at will.
+	if latest, err := s.store.LatestChallenge(ctx, userID, core.ChallengeEmailOTP); err != nil {
+		return "", err
+	} else if latest != nil && time.Since(latest.CreatedAt) < emailOTPMinInterval {
+		return "", ErrEmailOTPThrottled
+	}
 	if err := s.store.ClearChallenges(ctx, userID, core.ChallengeEmailOTP); err != nil {
 		return "", err
 	}
@@ -133,19 +150,17 @@ func (s *SecurityService) VerifyEmailOTP(ctx context.Context, userID int64, code
 	}
 	// Consume one attempt atomically BEFORE comparing: concurrent
 	// guesses can then never exceed the attempt budget.
-	attempts, err := s.store.IncChallengeAttempts(ctx, challenge.ID)
+	// An exhausted challenge stays until it expires or is replaced:
+	// deleting it would lift the cooldown of BeginEmailOTP.
+	_, err = s.store.IncChallengeAttempts(ctx, challenge.ID)
 	if err != nil {
 		if errors.Is(err, core.ErrNotFound) {
-			_ = s.store.DeleteChallenge(ctx, challenge.ID)
 			return ErrInvalidCredentials
 		}
 		return err
 	}
 	candidate := hashOTP(strings.ToUpper(strings.TrimSpace(code)))
 	if subtle.ConstantTimeCompare([]byte(candidate), []byte(challenge.Payload)) != 1 {
-		if attempts >= emailOTPMaxTries {
-			_ = s.store.DeleteChallenge(ctx, challenge.ID)
-		}
 		return ErrInvalidCredentials
 	}
 	// Consuming the code is the decision: of two parallel requests with

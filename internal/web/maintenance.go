@@ -88,6 +88,31 @@ func (s *SiteRenderer) whenOpen(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// lockedForeignPage answers with the maintenance page when the document
+// belongs to another website that is locked: a website that starts at the
+// top page also reaches the pages of the websites below it.
+func (s *SiteRenderer) lockedForeignPage(w http.ResponseWriter, r *http.Request, site *core.Site, path string) bool {
+	if !s.State.Maintenance.AnyActive(r.Context()) {
+		return false
+	}
+	ownerOf, err := s.State.Documents.SiteOwner(r.Context(), site)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "site lookup failed", "error", err)
+		writePublicError(w, r, http.StatusInternalServerError)
+		return true
+	}
+	owner, own := ownerOf(path)
+	if own || owner == nil {
+		return false
+	}
+	lock := s.State.Maintenance.Active(r.Context(), owner.ID)
+	if lock == nil || (s.State.MaintenanceBypass != nil && s.State.MaintenanceBypass(r, owner)) {
+		return false
+	}
+	writeMaintenance(w, r, s.Themes, owner, lock)
+	return true
+}
+
 // MaintenanceServer replaces the whole application during an update: every
 // address answers with the maintenance page, only static files are served.
 // lookup returns the website of a host and its lock, both optional.

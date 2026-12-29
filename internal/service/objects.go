@@ -19,7 +19,7 @@ type ObjectTreeStore interface {
 	InheritanceChain(ctx context.Context, id int64) ([]core.ObjectInheritanceSnapshot, error)
 	ListChildren(ctx context.Context, parentID int64) ([]core.Object, error)
 	ListRoots(ctx context.Context) ([]core.Object, error)
-	Search(ctx context.Context, term string) ([]core.Object, error)
+	Search(ctx context.Context, term string, limit, offset int32) ([]core.Object, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
 	// CountObjectKey reports siblings with a given key; parentID nil
 	// counts root objects (used for system key uniqueness).
