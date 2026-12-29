@@ -177,9 +177,7 @@ language root, set an inheritable property called `footer` of type `document`
 to the matching snippet.
 
 ```gotemplate
-{{ with .Doc.Property "footer" }}
-  {{ if eq .Type "document" }}{{ $.Doc.Document.Snippet .ID }}{{ end }}
-{{ end }}
+{{ .Doc.Document.Snippet (.Doc.Property "footer") }}
 ```
 
 A child can override the inherited property. The helper renders a read-only

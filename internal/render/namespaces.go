@@ -435,13 +435,19 @@ func (d DocumentDocuments) ByID(id any) *TemplateDocument {
 	return &result
 }
 
-// Snippet renders a visible snippet by ID without creating a page editable.
+// Snippet renders a visible snippet from a document property or a fixed ID.
 // Use the same scoped document lookup and recursion budget as other embeds.
-func (d DocumentDocuments) Snippet(id any) template.HTML {
+func (d DocumentDocuments) Snippet(target any) template.HTML {
 	if d.v.snippetResolver == nil {
 		return ""
 	}
-	doc := d.ByID(id)
+	if property, ok := target.(*PropertyValue); ok {
+		if property == nil || property.Type != "document" {
+			return ""
+		}
+		target = property.ID
+	}
+	doc := d.ByID(target)
 	if doc == nil || doc.Type != core.DocumentTypeSnippet {
 		return ""
 	}

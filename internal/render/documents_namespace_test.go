@@ -177,13 +177,16 @@ func TestDocumentSnippet(t *testing.T) {
 		}
 		return "<p>Footer</p>", true, nil
 	})
-	for _, id := range []any{nil, 0, "bad", 2, 3} {
+	for _, id := range []any{nil, 0, "bad", 2, 3, (*PropertyValue)(nil), &PropertyValue{Type: "asset", ID: 1}, &PropertyValue{Type: "document", ID: 2}} {
 		if got := v.Document().Snippet(id); got != "" {
 			t.Errorf("unexpected result for %v: %s", id, got)
 		}
 	}
 	if got := v.Document().Snippet(int64(1)); got != "<p>Footer</p>" || calls != 1 {
 		t.Fatalf("snippet %s, calls %d", got, calls)
+	}
+	if got := v.Document().Snippet(&PropertyValue{Type: "document", ID: 1}); got != "<p>Footer</p>" || calls != 2 {
+		t.Fatalf("property snippet %s, calls %d", got, calls)
 	}
 	v.SetSnippetResolver(func(context.Context, string, int64) (string, bool, error) { return "partial", false, core.ErrNotFound })
 	if got := v.Document().Snippet(1); got != "" {
