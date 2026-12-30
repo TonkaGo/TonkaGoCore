@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- An object can be saved when an optional email, date, time, select, gender, country or color field is empty. Until now the cleared input was refused as an invalid value. A required field still has to be filled before publishing, and spaces around an email address are removed.
+
 ## v1.0.0-rc.9
 
 - The video tools (`ffprobe`/`ffmpeg`) are restricted to the `file` and `pipe` protocols and a whitelist of real container formats, so a crafted upload cannot make them follow a playlist or reference to another file.
