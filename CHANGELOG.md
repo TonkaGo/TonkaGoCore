@@ -1,8 +1,10 @@
 # Changes
 
-## Unreleased
+## v1.0.0-rc.10
 
 - Placeholders such as `{{ firstname }}` are also filled in the input, textarea and WYSIWYG fields of [e-mail templates](docs/emails.md) under `site/emails/`. Until now they appeared in the mail as typed.
+- An object can be saved when an optional email, date, time, select, gender, country or color field is empty. Until now the cleared input was refused as an invalid value. A required field still has to be filled before publishing, and spaces around an email address are removed.
+- Built with the Studio that shows the label of every object field above its control.
 
 ## v1.0.0-rc.9
 
