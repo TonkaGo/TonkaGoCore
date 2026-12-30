@@ -28,7 +28,7 @@ var (
 			Text("note").Redirect("/danke")
 )
 
-func flowRequest(values url.Values, objects FormObjects, flows map[string]FlowObject) *FormContext {
+func flowRequest(values url.Values, objects Objects, flows map[string]FlowObject) *FormContext {
 	return NewFormContext(context.Background(), DocumentFormRequest{
 		DocumentID: 1, Path: "/anfrage", Language: "de", Values: values,
 		Objects: objects, Guard: fakeGuard{}, Flows: flows,
@@ -54,7 +54,7 @@ func TestFlowSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	result = c.Result()
-	if objects.updated[99]["name"] != "Ada" || objects.updated[99]["budget"] != "5000" || result.Flows["lead"] != 99 {
+	if len(objects.updated[99]) != 1 || objects.updated[99]["budget"] != "5000" || result.Flows["lead"] != 99 {
 		t.Fatalf("step 2: %+v updated=%v", result, objects.updated)
 	}
 	if len(objects.created) != 1 {

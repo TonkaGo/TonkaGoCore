@@ -129,17 +129,64 @@ func TestUniqueSystemKey(t *testing.T) {
 	}
 }
 
+// The number has no upper limit, fills gaps and only counts suffixes that
+// the function hands out itself.
+func TestUniqueSystemKeyWithoutLimit(t *testing.T) {
+	db, objects := newFormFixtures(t)
+	ctx := db.Ctx
+	folder, err := objects.EnsureSystemFolderByPath(ctx, "/inquiries")
+	if err != nil {
+		t.Fatalf("folder: %v", err)
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.Pool.Exec(ctx, query, args...); err != nil {
+			t.Fatalf("prepare siblings: %v", err)
+		}
+	}
+	add := func(key string) {
+		t.Helper()
+		exec(`INSERT INTO objects (parent_id, key, path, type) VALUES ($1, $2, '/inquiries/' || $2, 'folder')`, folder.ID, key)
+	}
+	expect := func(base, want string) {
+		t.Helper()
+		key, err := objects.UniqueSystemKey(ctx, &folder.ID, base)
+		if err != nil || key != want {
+			t.Fatalf("unique key of %q = %q, %v, want %q", base, key, err, want)
+		}
+	}
+
+	// Look-alikes never count: another base, a text, leading zeros, -1.
+	for _, key := range []string{"inquiry-1", "inquiry-007", "inquiry-draft", "inquiry-2-3", "inquiryx-2", "inquiry-99999999999999999999"} {
+		add(key)
+	}
+	expect("inquiry", "inquiry")
+	add("inquiry")
+	expect("inquiry", "inquiry-2")
+
+	exec(`INSERT INTO objects (parent_id, key, path, type)
+		SELECT $1, 'inquiry-' || n, '/inquiries/inquiry-' || n, 'folder' FROM generate_series(2, 5000) AS n`, folder.ID)
+	expect("inquiry", "inquiry-5001")
+	exec(`DELETE FROM objects WHERE parent_id = $1 AND key = 'inquiry-42'`, folder.ID)
+	expect("inquiry", "inquiry-42")
+
+	// Wildcards and multi-byte letters of a base are plain text.
+	add("a_b%")
+	add("axbc-2")
+	expect("a_b%", "a_b%-2")
+	add("grösse")
+	add("grösse-2")
+	expect("grösse", "grösse-3")
+}
+
 func TestPageFormObjectsLifecycle(t *testing.T) {
 	db, objects := newFormFixtures(t)
 	mustFormClass(t, db, formClassDefinition)
 	ctx := db.Ctx
-	forms := service.NewPageObjectCreator(objects, "")
+	forms := service.NewPageObjects(objects, "")
 
 	// Create (unpublished): validated, invisible for template reads.
-	created, err := forms.Create(ctx, site.NewObject{
-		Key: "entry-1", ClassKey: "FormEntry",
-		Data: map[string]any{"title": "Erste Einsendung", "score": "5"},
-	})
+	created, err := forms.Create(ctx, "FormEntry", "/entry-1", map[string]any{"title": "Erste Einsendung", "score": "5"})
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -178,9 +225,9 @@ func TestPageFormObjectsLifecycle(t *testing.T) {
 		t.Fatalf("publish did not go live: %v", changed.Data)
 	}
 
-	// Update validation: missing required field stays a draft write
-	// (accepted), but publishing that state is rejected.
-	if err := forms.Update(ctx, created.ID,
+	// Replace drops the fields left out: a missing required field stays a
+	// draft write (accepted), but publishing that state is rejected.
+	if err := forms.Replace(ctx, created.ID,
 		map[string]any{"score": "1"}); err != nil {
 		t.Fatalf("update without required field rejected: %v", err)
 	}
@@ -218,10 +265,7 @@ func TestPageFormObjectsLifecycle(t *testing.T) {
 	}
 
 	// Create with Published goes live right away.
-	direct, err := forms.Create(ctx, site.NewObject{
-		Key: "entry-2", ClassKey: "FormEntry", Published: true,
-		Data: map[string]any{"title": "Direkt veröffentlicht"},
-	})
+	direct, err := forms.Create(ctx, "FormEntry", "/entry-2", map[string]any{"title": "Direkt veröffentlicht"}, site.Published())
 	if err != nil {
 		t.Fatalf("create published: %v", err)
 	}

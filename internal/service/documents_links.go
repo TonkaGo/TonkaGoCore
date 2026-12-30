@@ -234,20 +234,9 @@ func (s *DocumentService) CreateTranslation(ctx context.Context, access core.Use
 	if err != nil {
 		return core.Document{}, err
 	}
-	key := source.Key
-	for suffix := 2; ; suffix++ {
-		targetPath := joinDocumentPath(parentPath, key)
-		existing, getErr := s.documents.GetByPath(ctx, targetPath)
-		if getErr != nil {
-			return core.Document{}, getErr
-		}
-		if existing == nil {
-			break
-		}
-		key = fmt.Sprintf("%s-%d", source.Key, suffix)
-		if suffix > 100 {
-			return core.Document{}, fmt.Errorf("%w: no free key under %s", core.ErrConflict, parentPath)
-		}
+	key, err := s.uniqueDocumentKey(ctx, parentPath, source.Key)
+	if err != nil {
+		return core.Document{}, err
 	}
 	created, err := s.Create(ctx, access, userID, core.NewDocument{
 		SiteID:     source.SiteID,

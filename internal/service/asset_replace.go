@@ -62,7 +62,7 @@ func (s *AssetService) ReplaceFile(ctx context.Context, access core.UserAccess, 
 	if err != nil {
 		return core.Asset{}, err
 	}
-	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "replace", checksum, storageKey, size, width, height, &userID, asset.Metadata); err != nil {
+	if err := s.insertVersion(ctx, id, "replace", checksum, storageKey, size, width, height, userID, asset.Metadata); err != nil {
 		return core.Asset{}, err
 	}
 	s.clearRenditions(ctx, id)

@@ -47,108 +47,6 @@ func JSONObjectData(data map[string]any) (map[string]any, error) {
 	return decoded, nil
 }
 
-type pageObjectCreator struct {
-	pageObjectReader
-}
-
-// NewPageObjectCreator exposes system-attributed creation to a protected form.
-func NewPageObjectCreator(objects *ObjectService, language string) site.FormObjects {
-	if objects == nil {
-		return nil
-	}
-	return pageObjectCreator{pageObjectReader{objects: objects, language: language}}
-}
-
-func (c pageObjectCreator) Create(ctx context.Context, input site.NewObject) (site.CreatedObject, error) {
-	data, err := JSONObjectData(input.Data)
-	if err != nil {
-		return site.CreatedObject{}, err
-	}
-	object, err := c.objects.CreateSystemObject(ctx, input.ParentID, input.Key, input.ClassKey, data, input.SortIndex)
-	if err != nil {
-		return site.CreatedObject{}, fmt.Errorf("create form object: %w", err)
-	}
-	if input.Published {
-		if _, err := c.objects.PublishSystemObject(ctx, object.ID); err != nil {
-			return site.CreatedObject{}, fmt.Errorf("publish form object: %w", err)
-		}
-	}
-	return site.CreatedObject{ID: object.ID, Key: object.Key, Path: object.Path}, nil
-}
-
-// EnsureFolder resolves the path to a folder, creating missing levels
-// (editor-style createFolderByPath).
-func (c pageObjectCreator) EnsureFolder(ctx context.Context, path string) (int64, error) {
-	folder, err := c.objects.EnsureSystemFolderByPath(ctx, path)
-	if err != nil {
-		return 0, fmt.Errorf("ensure folder %q: %w", path, err)
-	}
-	return folder.ID, nil
-}
-
-// UniqueKey sanitizes a base key and appends -2, -3 ... until it is
-// free among the parent's children (editor-style getValidKey).
-func (c pageObjectCreator) UniqueKey(ctx context.Context, parentID *int64, base string) (string, error) {
-	key, err := c.objects.UniqueSystemKey(ctx, parentID, base)
-	if err != nil {
-		return "", fmt.Errorf("unique key: %w", err)
-	}
-	return key, nil
-}
-
-// Publish makes an object live with the system identity.
-func (c pageObjectCreator) Publish(ctx context.Context, id int64) error {
-	if _, err := c.objects.PublishSystemObject(ctx, id); err != nil {
-		return fmt.Errorf("publish form object %d: %w", id, err)
-	}
-	return nil
-}
-
-// Unpublish takes an object offline with the system identity.
-func (c pageObjectCreator) Unpublish(ctx context.Context, id int64) error {
-	if _, err := c.objects.UnpublishSystemObject(ctx, id); err != nil {
-		return fmt.Errorf("unpublish form object %d: %w", id, err)
-	}
-	return nil
-}
-
-// Update writes validated data as a new version with the system
-// identity; a published object keeps its live content until the next
-// publish.
-func (c pageObjectCreator) Update(ctx context.Context, id int64, data map[string]any) error {
-	data, err := JSONObjectData(data)
-	if err != nil {
-		return err
-	}
-	if _, err := c.objects.UpdateSystemObject(ctx, id, data); err != nil {
-		return fmt.Errorf("update form object %d: %w", id, err)
-	}
-	return nil
-}
-
-// WorkingData returns the stored working data of an object as the base of
-// an update. Password fields keep their hash, which a save stores unchanged
-// (a save without the field would remove the password).
-func (c pageObjectCreator) WorkingData(ctx context.Context, id int64) (map[string]any, error) {
-	object, err := LoadFlowObject(ctx, c.objects, id)
-	if err != nil {
-		return nil, fmt.Errorf("load form object %d: %w", id, err)
-	}
-	if object == nil {
-		return nil, core.ErrNotFound
-	}
-	return object.Data, nil
-}
-
-// Delete moves an object to the recycle bin with the system identity
-// (never a hard delete from a public form).
-func (c pageObjectCreator) Delete(ctx context.Context, id int64) error {
-	if err := c.objects.DeleteSystemObject(ctx, id); err != nil {
-		return fmt.Errorf("delete form object %d: %w", id, err)
-	}
-	return nil
-}
-
 func (r pageObjectReader) List(ctx context.Context, filter site.ObjectFilter) (site.ObjectPage, error) {
 	if strings.TrimSpace(filter.ClassKey) == "" {
 		return site.ObjectPage{}, fmt.Errorf("object list requires a class key")
@@ -231,27 +129,6 @@ func (l templateLocale) pageObject(summary core.ObjectSummary) (site.Object, err
 	}
 	l.apply(data)
 	return site.Object{ID: summary.ID, Key: summary.Key, Path: summary.Path, ClassKey: summary.ClassKey, InheritParent: summary.InheritParent, Data: data}, nil
-}
-
-type pageAssetCreator struct {
-	assets *AssetService
-}
-
-// NewPageAssetCreator stores form uploads as assets (system identity,
-// same content checks as studio uploads).
-func NewPageAssetCreator(assets *AssetService) site.FormAssets {
-	if assets == nil {
-		return nil
-	}
-	return pageAssetCreator{assets: assets}
-}
-
-func (c pageAssetCreator) Upload(ctx context.Context, upload site.AssetUpload) (site.CreatedAsset, error) {
-	asset, err := c.assets.UploadSystem(ctx, upload.Folder, upload.Filename, bytes.NewReader(upload.Data))
-	if err != nil {
-		return site.CreatedAsset{}, fmt.Errorf("store form upload: %w", err)
-	}
-	return site.CreatedAsset{ID: asset.ID, Path: asset.Path, MimeType: asset.MimeType}, nil
 }
 
 // LoadFlowObject reads the object of a running form flow: its working

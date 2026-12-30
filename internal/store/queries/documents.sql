@@ -218,3 +218,19 @@ ORDER BY document_id, name;
 
 -- name: LockDocumentsForRecycle :many
 SELECT * FROM documents WHERE id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY id FOR UPDATE;
+
+-- name: FreeDocumentPathNumber :one
+-- The lowest free number of a path: 1 is the path itself, 2 is "path-2" and
+-- so on (see FreeObjectKeyNumber). Subpages end in more than a number.
+WITH taken AS (
+    SELECT CASE
+        WHEN path = CAST(sqlc.arg('path') AS text) THEN 1
+        WHEN substr(path, length(CAST(sqlc.arg('path') AS text)) + 2) ~ '^([2-9]|[1-9][0-9]{1,17})$'
+            THEN CAST(substr(path, length(CAST(sqlc.arg('path') AS text)) + 2) AS bigint)
+    END AS number
+    FROM documents
+    WHERE path = CAST(sqlc.arg('path') AS text) OR starts_with(path, CAST(sqlc.arg('path') AS text) || '-')
+)
+SELECT CAST(min(previous.number + 1) AS bigint) AS number
+FROM (SELECT 0 AS number UNION ALL SELECT taken.number FROM taken) AS previous
+WHERE NOT EXISTS (SELECT 1 FROM taken WHERE taken.number = previous.number + 1);

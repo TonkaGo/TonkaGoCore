@@ -53,6 +53,9 @@ type AssetTreeStore interface {
 	SameContent(ctx context.Context, checksum string, id int64) ([]core.Asset, error)
 	DuplicateAssets(ctx context.Context) ([]core.Asset, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
+	// FreeFilenameNumber returns the lowest free number of a file name in
+	// the folder (1: stem + ending, 2: stem-2 + ending ...).
+	FreeFilenameNumber(ctx context.Context, parentID *int64, stem, ending string) (int64, error)
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
 	Rename(ctx context.Context, id int64, filename, path, oldPath string) (core.Asset, error)
@@ -825,27 +828,21 @@ func (s *AssetService) storeUploadWith(ctx context.Context, parentID *int64, pat
 	return asset, nil
 }
 
-// UploadSystem stores a site form upload with the system identity in
-// the folder path (missing folders are created) under a free
-// filename (name-2.pdf, …). The content passes the same checks as a
-// studio upload. Assets stay private until a published page uses them.
-func (s *AssetService) UploadSystem(ctx context.Context, folderPath, filename string, content io.Reader) (core.Asset, error) {
+// CreateSystemAsset stores a file with the system identity: type checks and
+// versions like a studio upload, the name has to be free. Callers must
+// authorize and protect the operation themselves.
+func (s *AssetService) CreateSystemAsset(ctx context.Context, parentID *int64, filename string, content io.Reader) (core.Asset, error) {
 	if err := validateFilename(filename); err != nil {
 		return core.Asset{}, err
 	}
 	if err := validateUploadExtension(filename); err != nil {
 		return core.Asset{}, err
 	}
-	folder, err := s.ensureSystemFolderPath(ctx, folderPath)
+	path, err := s.buildPath(ctx, parentID, filename)
 	if err != nil {
 		return core.Asset{}, err
 	}
-	parentID := &folder.ID
-	name, path, err := s.freeFilename(ctx, parentID, filename)
-	if err != nil {
-		return core.Asset{}, err
-	}
-	return s.storeUpload(ctx, parentID, path, name, content, nil, 0)
+	return s.storeUpload(ctx, parentID, path, filename, content, nil, 0)
 }
 
 // ensureSystemFolderPath resolves an absolute asset folder path,
@@ -883,6 +880,12 @@ func (s *AssetService) ensureSystemFolderPath(ctx context.Context, folderPath st
 				return core.Asset{}, err
 			}
 			created, err := s.assets.CreateFolder(ctx, core.NewAsset{ParentID: parentID, Filename: segment, Path: path, Type: core.AssetTypeFolder})
+			if errors.Is(err, core.ErrConflict) {
+				// Another request may have created the folder in between.
+				if other, readErr := s.assets.GetByPath(ctx, path); readErr == nil && other != nil && other.Type == core.AssetTypeFolder {
+					created, err = *other, nil
+				}
+			}
 			if err != nil {
 				return core.Asset{}, err
 			}
@@ -893,33 +896,6 @@ func (s *AssetService) ensureSystemFolderPath(ctx context.Context, folderPath st
 		parentID = &id
 	}
 	return current, nil
-}
-
-// freeFilename appends -2, -3, … until the name is free in the folder.
-func (s *AssetService) freeFilename(ctx context.Context, parentID *int64, filename string) (string, string, error) {
-	ext := filenameExtension(filename)
-	base, suffix := filename, ""
-	if ext != "" {
-		base, suffix = strings.TrimSuffix(filename, "."+ext), "."+ext
-	}
-	for attempt := 1; attempt <= 200; attempt++ {
-		name := filename
-		if attempt > 1 {
-			name = fmt.Sprintf("%s-%d%s", base, attempt, suffix)
-		}
-		path, err := s.buildPath(ctx, parentID, name)
-		if err != nil {
-			return "", "", err
-		}
-		existing, err := s.assets.GetByPath(ctx, path)
-		if err != nil {
-			return "", "", err
-		}
-		if existing == nil {
-			return name, path, nil
-		}
-	}
-	return "", "", fmt.Errorf("%w: no free filename for %s", core.ErrConflict, filename)
 }
 
 // UpdateMetadata replaces the metadata of an asset and records a
@@ -951,7 +927,7 @@ func (s *AssetService) UpdateMetadata(ctx context.Context, access core.UserAcces
 	if err != nil {
 		return core.Asset{}, err
 	}
-	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "metadata", asset.Checksum, asset.StorageKey, asset.SizeBytes, asset.Width, asset.Height, &userID, metadata); err != nil {
+	if err := s.insertVersion(ctx, id, "metadata", asset.Checksum, asset.StorageKey, asset.SizeBytes, asset.Width, asset.Height, userID, metadata); err != nil {
 		return core.Asset{}, err
 	}
 	runHookAfter(s.hooks, ctx, core.ElementKindAsset, hooks.ActionSave, id, updated.Path, userID)
@@ -1028,7 +1004,7 @@ func (s *AssetService) RestoreVersion(ctx context.Context, access core.UserAcces
 	if err != nil {
 		return core.Asset{}, err
 	}
-	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "restore", checksum, storageKey, size, version.Width, version.Height, &userID, asset.Metadata); err != nil {
+	if err := s.insertVersion(ctx, id, "restore", checksum, storageKey, size, version.Width, version.Height, userID, asset.Metadata); err != nil {
 		return core.Asset{}, err
 	}
 	s.clearRenditions(ctx, id)
@@ -1588,35 +1564,25 @@ func joinAssetPath(parentPath, filename string) string {
 	return parentPath + "/" + filename
 }
 
-// uniqueAssetFilename returns filename, or name-2.ext, name-3.ext ...
-// while a sibling asset already uses it.
+// uniqueAssetFilename returns filename, or the first free one of
+// name-2.ext, name-3.ext ... when the folder already has it.
 func (s *AssetService) uniqueAssetFilename(ctx context.Context, parentID *int64, filename string) (string, error) {
-	ext := filenameExtension(filename)
-	stem := strings.TrimSuffix(filename, "."+ext)
-	for suffix := 1; ; suffix++ {
-		candidate := filename
-		if suffix > 1 {
-			if ext != "" {
-				candidate = fmt.Sprintf("%s-%d.%s", stem, suffix, ext)
-			} else {
-				candidate = fmt.Sprintf("%s-%d", stem, suffix)
-			}
-		}
-		path, err := s.buildPath(ctx, parentID, candidate)
-		if err != nil {
-			return "", err
-		}
-		existing, err := s.assets.GetByPath(ctx, path)
-		if err != nil {
-			return "", err
-		}
-		if existing == nil {
-			return candidate, nil
-		}
-		if suffix > 100 {
-			return "", fmt.Errorf("%w: no free file name under %s", core.ErrConflict, path)
-		}
+	stem, ending := filename, ""
+	if ext := filenameExtension(filename); ext != "" {
+		ending = "." + ext
+		stem = strings.TrimSuffix(filename, ending)
 	}
+	number, err := s.assets.FreeFilenameNumber(ctx, parentID, stem, ending)
+	if err != nil {
+		return "", err
+	}
+	if number > 1 {
+		filename = fmt.Sprintf("%s-%d%s", stem, number, ending)
+	}
+	if err := validateFilename(filename); err != nil {
+		return "", err
+	}
+	return filename, nil
 }
 
 // assetSubtree returns root plus all descendants, descendants first
@@ -1661,6 +1627,24 @@ func (s *AssetService) nextVersion(ctx context.Context, id int64) int {
 		return 1
 	}
 	return history[0].Version + 1
+}
+
+// insertVersion records the next version. Two changes at the same moment
+// get consecutive numbers.
+func (s *AssetService) insertVersion(ctx context.Context, id int64, kind, checksum, storageKey string, sizeBytes int64, width, height *int32, userID int64, metadata json.RawMessage) error {
+	author, _ := versionAuthor(userID)
+	number := s.nextVersion(ctx, id)
+	for {
+		err := s.versions.InsertAssetVersion(ctx, id, number, kind, checksum, storageKey, sizeBytes, width, height, author, metadata)
+		if !errors.Is(err, core.ErrConflict) {
+			return err
+		}
+		next := s.nextVersion(ctx, id)
+		if next <= number {
+			return err
+		}
+		number = next
+	}
 }
 
 func (s *AssetService) buildPath(ctx context.Context, parentID *int64, filename string) (string, error) {

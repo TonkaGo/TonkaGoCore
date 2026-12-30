@@ -265,13 +265,18 @@ Values of the request:
 | `c.Query` | All query parameters |
 | `c.Params` | Fixed parameters of the registration |
 | `c.ControllerKey` | Key of the running controller |
-| `c.Preview` | True in Studio |
-| `c.Objects` | Published objects: `List`, `ByID`, `ByPath` |
+| `c.Preview` | True in Studio, where content cannot be changed |
+| `c.Objects` | Objects: `List`, `ByID`, `ByPath`, `Create`, `Update`, `Replace`, `Publish`, `Unpublish`, `Delete`, `EnsureFolder` |
+| `c.Assets` | Files: `ByPath`, `Create`, `Update`, `Replace`, `Delete` |
+| `c.Documents` | Pages: `ByPath`, `Create`, `Update`, `Publish`, `Unpublish`, `Delete` |
 | `c.Tree` | [Trees](#trees) |
 | `c.Editables`, `c.Bricks` | All editables and placed bricks |
 | `c.Flows` | Running [form flows](forms.md#multi-stage-forms-flow) of the visitor |
 | `c.Translate` | Like `c.T`, but returns an error |
 | `c.Response`, `c.AssetLink` | Used by the calls above |
+
+Rules and options such as `site.UniqueKey()`:
+[Create, change and delete content](controllers.md#create-change-and-delete-content).
 
 ## Form action
 
@@ -300,8 +305,7 @@ Values of the request:
 | Field | Content |
 |---|---|
 | `c.Values`, `c.Files` | Submitted values and uploads |
-| `c.Objects` | Objects: read, create, update, publish and delete |
-| `c.Assets` | Stores uploads |
+| `c.Objects`, `c.Assets`, `c.Documents` | Read, create, change and delete content as in the page action |
 | `c.Email` | Sends [email documents](emails.md) |
 | `c.Newsletter` | Newsletter consents |
 | `c.Document`, `c.DocumentID`, `c.Path`, `c.Language`, `c.SiteKey` | Page and website |

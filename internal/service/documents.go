@@ -21,6 +21,9 @@ type DocumentTreeStore interface {
 	ChildIDsByTag(ctx context.Context, parentID, tagID int64) ([]int64, error)
 	ListRoots(ctx context.Context) ([]core.Document, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
+	// FreePathNumber returns the lowest free number of a path (1: the
+	// path itself, 2: path-2 ...).
+	FreePathNumber(ctx context.Context, path string) (int64, error)
 	SearchGrid(ctx context.Context, term, typeFilter string, limit, offset int32) ([]core.Document, error)
 	CountGrid(ctx context.Context, term, typeFilter string) (int64, error)
 	UpdateSettings(ctx context.Context, id int64, settings core.Document) (core.Document, error)

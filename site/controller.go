@@ -19,7 +19,7 @@ import (
 	"strings"
 )
 
-// DocumentRequest describes a page render. Preview requests must not modify data.
+// DocumentRequest describes a page render.
 type DocumentRequest struct {
 	Tree Trees
 	// Translate uses the current template language and accepts an optional
@@ -45,9 +45,16 @@ type DocumentRequest struct {
 	// ControllerKey is the effective controller key of the render
 	// (the document's selected key, or its template).
 	ControllerKey string
-	Preview       bool
-	Query         url.Values
-	Objects       ObjectReader
+	// Preview is set in the Studio preview, where Objects, Assets and
+	// Documents are read-only (ErrReadOnly).
+	Preview bool
+	Query   url.Values
+	// Objects, Assets and Documents read and change content. A page action
+	// runs on every visit, also of search engines: what a visitor triggers
+	// on purpose belongs in a form action, which is protected.
+	Objects   Objects
+	Assets    Assets
+	Documents Documents
 	// Flows are the running form flows of the visitor (flow name →
 	// object), read from the host's signed flow cookie.
 	Flows map[string]FlowObject
@@ -127,7 +134,6 @@ func (r DocumentRequest) Brick(id string) (BrickInstance, bool) {
 }
 
 // DocumentController provides values under .Controller in the page template.
-// It must only read data, including during preview.
 type DocumentController func(context.Context, DocumentRequest) (map[string]any, error)
 
 // DocumentFormRequest is supplied only after the public POST protections succeed.
@@ -148,8 +154,9 @@ type DocumentFormRequest struct {
 	Values        url.Values
 	// Files are the uploads of a multipart form (form.File fields).
 	Files      map[string][]*multipart.FileHeader
-	Objects    FormObjects
-	Assets     FormAssets
+	Objects    Objects
+	Assets     Assets
+	Documents  Documents
 	Email      EmailSender
 	Newsletter NewsletterSubscriber
 	// Guard runs the bot checks of form definitions (Handle).

@@ -245,11 +245,13 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 	}
 	formEditables, formBricks := service.ControllerEditableData(live.Editables)
 	flowIDs := s.readFlowIDs(r)
+	content := service.NewPageContent(s.State.Objects, s.State.Assets, s.State.Documents, s.State.Dependencies, live.Document.Language)
 	request := site.DocumentFormRequest{
 		Document:   s.controllerDocumentInfo(r.Context(), currentSite, documentTemplate(live.Document), live.Document),
 		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language, SiteKey: themeSiteKey(currentSite),
-		RequestPath: r.URL.EscapedPath(), Values: values, Files: files, Objects: service.NewPageObjectCreator(s.State.Objects, live.Document.Language),
-		Assets:      service.NewPageAssetCreator(s.State.Assets),
+		RequestPath: r.URL.EscapedPath(), Values: values, Files: files, Objects: content.Objects,
+		Assets:      content.Assets,
+		Documents:   content.Documents,
 		Guard:       formGuard{security: security, token: postedToken, host: r.Host, client: client, captcha: s.State.Captcha.Current(r.Context()), now: time.Now()},
 		Translate:   func(key string) string { return formLanguages.Lookup("messages", key) },
 		TranslateIn: formLanguages.Lookup,

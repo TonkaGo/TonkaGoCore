@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -63,7 +64,7 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, access core.UserAc
 		return 0, err
 	}
 	latest := s.latestVersion(ctx, id)
-	result, err := s.versions.Insert(ctx, versioning.Version{
+	result, err := s.insertVersion(ctx, versioning.Version{
 		ElementType:   core.ElementDocument,
 		ElementID:     id,
 		Number:        latest + 1,
@@ -207,4 +208,33 @@ func (s *DocumentService) latestVersion(ctx context.Context, id int64) int {
 		return 0
 	}
 	return history[0].Number
+}
+
+// versionAuthor returns user and actor kind of a version. The system (0)
+// has no account.
+func versionAuthor(userID int64) (user *int64, actorKind *string) {
+	if userID == 0 {
+		system := "system"
+		return nil, &system
+	}
+	return &userID, nil
+}
+
+// insertVersion records a version. Two changes at the same moment get
+// consecutive numbers.
+func (s *DocumentService) insertVersion(ctx context.Context, version versioning.Version) (versioning.Version, error) {
+	if version.UserID != nil {
+		version.UserID, version.ActorKind = versionAuthor(*version.UserID)
+	}
+	for {
+		stored, err := s.versions.Insert(ctx, version)
+		if !errors.Is(err, core.ErrConflict) {
+			return stored, err
+		}
+		latest := s.latestVersion(ctx, version.ElementID)
+		if latest < version.Number {
+			return versioning.Version{}, err
+		}
+		version.Number = latest + 1
+	}
 }

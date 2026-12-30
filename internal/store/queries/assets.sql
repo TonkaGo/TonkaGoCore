@@ -275,3 +275,26 @@ LIMIT 500;
 INSERT INTO asset_license_notices (asset_id, stage, license_until)
 VALUES (sqlc.arg(asset_id), sqlc.arg(stage), sqlc.arg(license_until))
 ON CONFLICT (asset_id, stage) DO UPDATE SET license_until = EXCLUDED.license_until, created_at = now();
+
+-- name: FreeAssetNumber :one
+-- The lowest free number of a file name in a folder: 1 is stem + ending,
+-- 2 is stem + "-2" + ending and so on (see FreeObjectKeyNumber).
+WITH siblings AS (
+    SELECT filename, substr(filename, length(CAST(sqlc.arg('stem') AS text)) + 2,
+        greatest(length(filename) - length(CAST(sqlc.arg('stem') AS text)) - 1 - length(CAST(sqlc.arg('ending') AS text)), 0)) AS suffix
+    FROM assets
+    WHERE (parent_id = CAST(sqlc.narg('parent_id') AS bigint)
+            OR (CAST(sqlc.narg('parent_id') AS bigint) IS NULL AND parent_id IS NULL))
+        AND (filename = CAST(sqlc.arg('stem') AS text) || CAST(sqlc.arg('ending') AS text)
+            OR (starts_with(filename, CAST(sqlc.arg('stem') AS text) || '-')
+                AND right(filename, length(CAST(sqlc.arg('ending') AS text))) = CAST(sqlc.arg('ending') AS text)))
+), taken AS (
+    SELECT CASE
+        WHEN filename = CAST(sqlc.arg('stem') AS text) || CAST(sqlc.arg('ending') AS text) THEN 1
+        WHEN suffix ~ '^([2-9]|[1-9][0-9]{1,17})$' THEN CAST(suffix AS bigint)
+    END AS number
+    FROM siblings
+)
+SELECT CAST(min(previous.number + 1) AS bigint) AS number
+FROM (SELECT 0 AS number UNION ALL SELECT taken.number FROM taken) AS previous
+WHERE NOT EXISTS (SELECT 1 FROM taken WHERE taken.number = previous.number + 1);

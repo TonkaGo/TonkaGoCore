@@ -429,17 +429,18 @@ func (r *Objects) CountChildren(ctx context.Context, id int64) (int, error) {
 	return int(count), nil
 }
 
-// CountObjectKey reports objects with a given key among the parent's
-// children; parentID nil counts root objects.
-func (r *Objects) CountObjectKey(ctx context.Context, parentID *int64, key string) (int, error) {
-	count, err := r.queries.CountObjectKey(ctx, sqlc.CountObjectKeyParams{
+// FreeObjectKeyNumber returns the lowest free number of a key among the
+// parent's children (1: the key itself, 2: key-2 ...); parentID nil looks
+// at the root objects.
+func (r *Objects) FreeObjectKeyNumber(ctx context.Context, parentID *int64, key string) (int64, error) {
+	number, err := r.queries.FreeObjectKeyNumber(ctx, sqlc.FreeObjectKeyNumberParams{
 		ParentID: parentID,
 		Key:      key,
 	})
 	if err != nil {
 		return 0, mapError(err)
 	}
-	return int(count), nil
+	return number, nil
 }
 
 // SaveVersion applies a versioned change in one transaction: it locks the

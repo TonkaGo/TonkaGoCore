@@ -128,9 +128,24 @@ WHERE id = $1 AND parent_id IS NOT DISTINCT FROM sqlc.narg('parent_id');
 -- name: CountObjectChildren :one
 SELECT count(*) FROM objects WHERE parent_id = $1;
 
--- name: CountObjectKey :one
-SELECT count(*) FROM objects
-WHERE key = sqlc.arg('key') AND parent_id IS NOT DISTINCT FROM CAST(sqlc.narg('parent_id') AS bigint);
+-- name: FreeObjectKeyNumber :one
+-- The lowest free number of a key among the siblings: 1 is the key itself,
+-- 2 is "key-2" and so on. Suffixes that are never handed out ("-1", "-007",
+-- "-draft") do not count.
+WITH taken AS (
+    SELECT CASE
+        WHEN key = CAST(sqlc.arg('key') AS text) THEN 1
+        WHEN substr(key, length(CAST(sqlc.arg('key') AS text)) + 2) ~ '^([2-9]|[1-9][0-9]{1,17})$'
+            THEN CAST(substr(key, length(CAST(sqlc.arg('key') AS text)) + 2) AS bigint)
+    END AS number
+    FROM objects
+    WHERE (parent_id = CAST(sqlc.narg('parent_id') AS bigint)
+            OR (CAST(sqlc.narg('parent_id') AS bigint) IS NULL AND parent_id IS NULL))
+        AND (key = CAST(sqlc.arg('key') AS text) OR starts_with(key, CAST(sqlc.arg('key') AS text) || '-'))
+)
+SELECT CAST(min(previous.number + 1) AS bigint) AS number
+FROM (SELECT 0 AS number UNION ALL SELECT taken.number FROM taken) AS previous
+WHERE NOT EXISTS (SELECT 1 FROM taken WHERE taken.number = previous.number + 1);
 
 -- name: UpdateObjectContent :one
 UPDATE objects SET data = $2, published = $3, updated_at = now()

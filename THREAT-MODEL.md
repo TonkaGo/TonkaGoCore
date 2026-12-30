@@ -140,8 +140,15 @@ that class as not actionable, with the reason.
   - I8 Form bodies are capped (64 KiB forms, 1 KiB newsletter) and
     `application/x-www-form-urlencoded` only. Enforced: `internal/web/forms.go`
     `formBodyLimit`, TonkaGoNewsletter `consent.go`.
-- sinks: object creation via system identity (`site/objects.go`), mail
-  sending, consent rows.
+  - I52 Page and form controllers change objects, assets and documents with
+    the system identity. Project code decides who may do so: a page action
+    runs on plain GET requests without CSRF, rate limit or bot checks, so
+    changes a visitor triggers belong in a form action. Studio previews and
+    e-mail rendering are read-only. Enforced: `internal/service/page_content.go`
+    `ReadOnly`, `internal/admin/preview_api.go`, `app.go`.
+- sinks: object, asset and document changes via system identity
+  (`site/objects.go`, `site/assets.go`, `site/documents.go`), mail sending,
+  consent rows.
 
 ### S3 Authentication and sessions
 - paths: `internal/admin/api.go`, `internal/admin/security_api.go`,
@@ -340,7 +347,7 @@ that class as not actionable, with the reason.
     or HTML), size/count-limited per field and per request, renamed to safe
     names and stored as private system assets. Mail placeholders are
     HTML-escaped and header values stripped of CR/LF. Enforced:
-    `site/form/files.go`, `internal/service/assets.go` `UploadSystem`,
+    `site/form/files.go`, `internal/service/assets.go` `CreateSystemAsset`,
     `internal/service/mail_placeholders.go`, `internal/service/mail.go`.
   - I33 Form flows bind several steps to one draft object only through a
     signed, expiring HttpOnly cookie (HMAC over name/id list, 6 h

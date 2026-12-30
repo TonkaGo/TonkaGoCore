@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -77,6 +78,16 @@ func (s *ObjectService) EnsureSystemFolderByPath(ctx context.Context, path strin
 			continue
 		}
 		created, err := s.CreateSystemFolder(ctx, parentID, segment)
+		if errors.Is(err, core.ErrConflict) {
+			// Another request may have created the folder in between.
+			existing, readErr := s.objects.GetByPath(ctx, candidate)
+			if readErr != nil {
+				return core.Object{}, readErr
+			}
+			if existing != nil && existing.Type == core.ObjectTypeFolder {
+				created, err = *existing, nil
+			}
+		}
 		if err != nil {
 			return core.Object{}, err
 		}
@@ -113,31 +124,15 @@ func sanitizeObjectKey(base string) string {
 	return strings.Trim(key, "-")
 }
 
-// UniqueSystemKey sanitizes a base key and appends -2, -3 ... while the
-// key is taken among the parent's children (all states, unlike the
+// UniqueSystemKey sanitizes a base key and returns it, or key-2, key-3 ...
+// when it is taken among the parent's children (all states, unlike the
 // published-only template reads). editor-style getValidKey.
 func (s *ObjectService) UniqueSystemKey(ctx context.Context, parentID *int64, base string) (string, error) {
 	base = sanitizeObjectKey(base)
 	if base == "" {
 		return "", fmt.Errorf("%w: empty key base", core.ErrInvalid)
 	}
-	for i := 1; i <= 100; i++ {
-		candidate := base
-		if i > 1 {
-			candidate = fmt.Sprintf("%s-%d", base, i)
-		}
-		if err := validateKey(candidate); err != nil {
-			return "", err
-		}
-		count, err := s.objects.CountObjectKey(ctx, parentID, candidate)
-		if err != nil {
-			return "", err
-		}
-		if count == 0 {
-			return candidate, nil
-		}
-	}
-	return "", fmt.Errorf("%w: no unique key for base %q", core.ErrConflict, base)
+	return s.uniqueObjectKey(ctx, parentID, base)
 }
 
 // PublishSystemObject publishes an object with the system identity

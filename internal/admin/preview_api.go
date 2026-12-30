@@ -189,11 +189,12 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 	}
 	if document.Type == core.DocumentTypeDocument || document.Type == core.DocumentTypeEmail {
 		controllerEditables, controllerBricks := service.ControllerEditableData(preview.Editables)
+		content := service.NewPageContent(state.Objects, state.Assets, state.Documents, state.Dependencies, document.Language).ReadOnly()
 		request := site.DocumentRequest{
 			Tree:       view.Tree,
 			Translate:  view.Translation().Translate,
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey, Preview: true,
-			Objects:   service.NewPageObjectReader(state.Objects, document.Language),
+			Objects: content.Objects, Assets: content.Assets, Documents: content.Documents,
 			Editables: controllerEditables, Bricks: controllerBricks, AssetLink: preview.AssetURL,
 		}
 		if document.Type == core.DocumentTypeDocument {
@@ -220,6 +221,10 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 func writePreviewError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, render.ErrTemplateMissing) {
 		writePreviewErrorPage(w, r, http.StatusNotFound, "The template of this page was not found. Check the template in the document settings (document configuration).")
+		return
+	}
+	if errors.Is(err, site.ErrReadOnly) {
+		writePreviewErrorPage(w, r, http.StatusConflict, "The controller of this page changes content. This is not possible in a preview. The controller should check c.Preview first.")
 		return
 	}
 	status, _, message, _ := mapServiceError(err)

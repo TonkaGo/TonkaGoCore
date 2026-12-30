@@ -198,6 +198,30 @@ func (q *Queries) FindSiteByDomain(ctx context.Context, host string) (Site, erro
 	return i, err
 }
 
+const freeDocumentPathNumber = `-- name: FreeDocumentPathNumber :one
+WITH taken AS (
+    SELECT CASE
+        WHEN path = CAST($1 AS text) THEN 1
+        WHEN substr(path, length(CAST($1 AS text)) + 2) ~ '^([2-9]|[1-9][0-9]{1,17})$'
+            THEN CAST(substr(path, length(CAST($1 AS text)) + 2) AS bigint)
+    END AS number
+    FROM documents
+    WHERE path = CAST($1 AS text) OR starts_with(path, CAST($1 AS text) || '-')
+)
+SELECT CAST(min(previous.number + 1) AS bigint) AS number
+FROM (SELECT 0 AS number UNION ALL SELECT taken.number FROM taken) AS previous
+WHERE NOT EXISTS (SELECT 1 FROM taken WHERE taken.number = previous.number + 1)
+`
+
+// The lowest free number of a path: 1 is the path itself, 2 is "path-2" and
+// so on (see FreeObjectKeyNumber). Subpages end in more than a number.
+func (q *Queries) FreeDocumentPathNumber(ctx context.Context, path string) (int64, error) {
+	row := q.db.QueryRow(ctx, freeDocumentPathNumber, path)
+	var number int64
+	err := row.Scan(&number)
+	return number, err
+}
+
 const getDocumentByID = `-- name: GetDocumentByID :one
 SELECT id, site_id, parent_id, key, path, type, template, language, translation_group_id, published, locked, sort_index, seo_title, seo_description, seo_canonical, seo_robots, og_image_asset_id, nav_name, nav_title, nav_hidden, nav_target, link_target, created_by, created_at, updated_at, link_document_id, link_asset_id, email_subject, email_from, email_to, email_reply_to, controller, static_enabled, static_lifetime_minutes, static_generated_at, email_cc, email_bcc FROM documents WHERE id = $1
 `

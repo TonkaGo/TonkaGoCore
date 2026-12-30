@@ -39,9 +39,7 @@ func TestProtectedPageForm(t *testing.T) {
 			if request.Values.Get("title") != "valid" {
 				return site.FormResult{Errors: map[string]string{"title": "Ungültig"}}, nil
 			}
-			_, err := request.Objects.Create(ctx, site.NewObject{
-				Key: "submitted", ClassKey: "FormEntry", Data: map[string]any{"title": "valid"},
-			})
+			_, err := request.Objects.Create(ctx, "FormEntry", "/submitted", map[string]any{"title": "valid"})
 			return site.FormResult{Redirect: "/?sent=1"}, err
 		},
 	}})

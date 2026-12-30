@@ -1620,13 +1620,14 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 	view.SetBrickForm(brickFormState(form))
 	if document.Type == core.DocumentTypeDocument {
 		controllerEditables, controllerBricks := service.ControllerEditableData(editables)
+		content := service.NewPageContent(s.State.Objects, s.State.Assets, s.State.Documents, s.State.Dependencies, document.Language)
 		controllerData, controllerErr := s.State.DocumentControllers.ExecuteResolved(r.Context(), themeSiteKey(site), templateName, document.Controller, controllersite.DocumentRequest{
 			Tree:       view.Tree,
 			Translate:  view.Translation().Translate,
 			DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: themeSiteKey(site), Query: r.URL.Query(),
-			Document:  s.controllerDocumentInfo(r.Context(), site, templateName, document),
-			Response:  response,
-			Objects:   service.NewPageObjectReader(s.State.Objects, document.Language),
+			Document: s.controllerDocumentInfo(r.Context(), site, templateName, document),
+			Response: response,
+			Objects:  content.Objects, Assets: content.Assets, Documents: content.Documents,
 			Flows:     s.loadFlows(r, s.readFlowIDs(r)),
 			Editables: controllerEditables, Bricks: controllerBricks, AssetLink: s.assetURLs(r.Context()),
 		})

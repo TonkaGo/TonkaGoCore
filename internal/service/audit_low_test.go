@@ -12,7 +12,6 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/search"
 	"github.com/TonkaGo/TonkaGoCore/internal/store"
 	"github.com/TonkaGo/TonkaGoCore/internal/store/dbtest"
-	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
 // hiddenAccess may see everything except /hidden.
@@ -163,16 +162,11 @@ func TestBoundObjectKeepsDraftsAndLanguages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := NewPageObjectCreator(objects, "de")
-	if err := host.Update(db.Ctx, created.ID, map[string]any{"bio": bio, "city": "Bern", "job": "draft", "secret": ""}); err != nil {
+	host := NewPageObjects(objects, "de")
+	if err := host.Update(db.Ctx, created.ID, map[string]any{"job": "draft", "secret": ""}); err != nil {
 		t.Fatal(err)
 	}
-	data, err := host.(site.WorkingObjectReader).WorkingData(db.Ctx, created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data["city"] = "Chur"
-	if err := host.Update(db.Ctx, created.ID, data); err != nil {
+	if err := host.Update(db.Ctx, created.ID, map[string]any{"city": "Chur"}); err != nil {
 		t.Fatal(err)
 	}
 	after, err := LoadFlowObject(db.Ctx, objects, created.ID)

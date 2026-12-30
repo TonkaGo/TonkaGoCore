@@ -1,5 +1,19 @@
 # Changes
 
+## Unreleased
+
+- Page, form and brick form controllers create, change and delete content in the same way: `c.Objects`, `c.Assets` and `c.Documents` each have `Create`, `Update` and `Delete`. Page actions could only read objects until now, and pages could not be changed from controllers at all. See [Create, change and delete content](docs/controllers.md#create-change-and-delete-content).
+- `Create` takes a path and returns `site.ErrKeyExists` if it is taken. The options `site.UniqueKey()` (next free key), `site.Update()` (update the existing entry) and `site.Published()` change this.
+- Free keys have no upper limit any more. Until now forms, uploads and copies failed after about 100 entries with the same name. Entries created at the same moment no longer get in each other's way.
+- Studio previews and controllers of e-mail documents cannot change content (`site.ErrReadOnly`).
+
+**Changes needed in projects and bundles:**
+
+- `c.Objects.Update` now changes only the given fields. Code that removes fields by leaving them out must call `c.Objects.Replace`. The compiler does not report this.
+- `c.Objects.Create(c, site.NewObject{…})` becomes `c.Objects.Create(c, class, path, data)`. `c.Objects.UniqueKey` becomes the option `site.UniqueKey()`.
+- `c.Assets.Upload(c, site.AssetUpload{…})` becomes `c.Assets.Create(c, path, content, site.UniqueKey())`.
+- The types `site.FormObjects` and `site.FormAssets` are now called `site.Objects` and `site.Assets`. `DocumentRequest.Objects` has this type too; test doubles that only read can embed `site.Objects`.
+
 ## v1.0.0-rc.12
 
 - Table editables appear on the website, and an empty table can be filled in Studio. Until now the saved rows were not printed.

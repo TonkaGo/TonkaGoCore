@@ -317,12 +317,8 @@ The total size of a request is limited to `TONKAGO_FORM_UPLOAD_MAX_MB` (standard
 
 ### Assets and objects directly in the controller
 
-Also without form definition are available in the Submit-Action (`site.FormContext`):
-
-- `c.Assets.Upload(c, site.AssetUpload{Folder, Filename, Data})`: Upload as a system. Extension and content checked as above. Asset is private.
-- `c.Objects`: `Create`, `Update`, `Publish`, `EnsureFolder`, `UniqueKey` and more, with class validation.
-
-In the GET action (`site.Context`), `c.Objects` is only reading.
+`c.Assets`, `c.Objects` and `c.Documents` also work without a form definition, see
+[Create, change and delete content](controllers.md#create-change-and-delete-content).
 
 Entries from requests must be self-validated, most simply via a `form.Definition`.
 
