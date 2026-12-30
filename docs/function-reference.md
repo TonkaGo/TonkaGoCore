@@ -131,7 +131,7 @@ Details: [translations.md](translations.md).
 | `{{ .Doc.T "read_more" "shop" }}` | Text of another domain |
 | `{{ .Doc.T "Page {page} of {total}" (dict "page" 2 "total" 6) }}` | Text with placeholders |
 | `{{ .Doc.Translation.Translate "read_more" "shop" }}` | Long form of `.Doc.T` |
-| `{{ .Doc.Translation.T "read_more" }}` | Older form for the domain `messages` only |
+| `{{ .Doc.Translation.T "read_more" }}` | Older form of `.Doc.T` |
 
 ## Trees
 

@@ -1,5 +1,12 @@
 # Status history
 
+## Core v1.0.0-rc.13 (2026-12-30)
+
+The dashboard separates the share of TonkaGo from the rest of the server,
+including the files of the data directory. Both translation functions named `T`
+now have one behaviour. Aborted studio requests are no longer logged as errors.
+Built with Studio v1.0.0-rc.3 (ffb2b3d), the first tagged Studio since rc.1.
+
 ## Private Skeleton email output (2026-12-30)
 
 Readable Inky sources now occupy the original template paths. The build

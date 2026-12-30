@@ -5,6 +5,10 @@ package service
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -14,6 +18,7 @@ import (
 const (
 	serverStatsMaxAge  = 2 * time.Second
 	databaseSizeMaxAge = time.Minute
+	filesSizeMaxAge    = 10 * time.Minute
 	databaseTableLimit = 5
 	// Without a recent sample the processor load is measured over this time.
 	processorProbe     = 250 * time.Millisecond
@@ -51,6 +56,8 @@ type SystemStats struct {
 	Cores            int     `json:"cores"`
 	DiskTotalBytes   int64   `json:"disk_total_bytes"`
 	DiskFreeBytes    int64   `json:"disk_free_bytes"`
+	// AppDiskBytes is the size of the data directory, nil until it is measured.
+	AppDiskBytes *int64 `json:"app_disk_bytes"`
 }
 
 // processorSample holds the counters since start; the load is the difference
@@ -85,6 +92,9 @@ type ServerStatsService struct {
 	statsAt    time.Time
 	databaseAt time.Time
 	sample     processorSample
+	files      *int64
+	filesAt    time.Time
+	measuring  bool
 }
 
 func NewServerStatsService(dashboard *store.Dashboard, dataDir string) *ServerStatsService {
@@ -144,5 +154,49 @@ func (s *ServerStatsService) system(ctx context.Context) (*SystemStats, error) {
 	s.sample = current
 	stats.CPUPercent, stats.AppCPUPercent = current.load(previous)
 	stats.Cores = current.cores
+	stats.AppDiskBytes = s.filesSize()
 	return &stats, nil
+}
+
+// filesSize returns the last known size of the data directory. Many files take
+// a while to count, so this happens in the background and nobody waits for it.
+// The caller holds the lock.
+func (s *ServerStatsService) filesSize() *int64 {
+	if !s.measuring && (s.filesAt.IsZero() || time.Since(s.filesAt) >= filesSizeMaxAge) {
+		s.measuring = true
+		go s.measureFiles()
+	}
+	return s.files
+}
+
+func (s *ServerStatsService) measureFiles() {
+	size, err := directorySize(s.dataDir)
+	if err != nil {
+		slog.Warn("data directory not measured", "error", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.measuring, s.filesAt = false, time.Now()
+	if err == nil {
+		s.files = &size
+	}
+}
+
+// directorySize adds up the regular files below a directory. Links are not
+// followed, files that disappear meanwhile do not count.
+func directorySize(directory string) (int64, error) {
+	var size int64
+	err := filepath.WalkDir(directory, func(_ string, entry fs.DirEntry, err error) error {
+		if err == nil && entry.Type().IsRegular() {
+			var info fs.FileInfo
+			if info, err = entry.Info(); err == nil {
+				size += info.Size()
+			}
+		}
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	})
+	return size, err
 }

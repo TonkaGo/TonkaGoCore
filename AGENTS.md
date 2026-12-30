@@ -16,6 +16,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 
 ## Projektstatus
 - **Skeleton emails** Only Inky sources and styles belong in Git. Docker compiles a private theme tree. Contact and Dispatch stay editable at runtime. See `docs/emails.md`.
+- **Core v1.0.0-rc.13** `app_disk_bytes` in the server load of the dashboard. `.Doc.Translation.T` is the same as `.Doc.T`. `service.ClientGone` keeps requests of clients that left out of the error log. Studio v1.0.0-rc.3 (ffb2b3d).
 - **Core v1.0.0-rc.12** Table, multiselect and numeric editables work as documented, `.Doc.Editable.Value` reads checkbox, date, numeric and multiselect. `.Doc.T`/`c.T` are the short translation functions. Dashboard with database size and server load (`GET /admin/api/v1/dashboard/server`, admins only). `docs/function-reference.md` lists every template and controller function; a test fails when one is missing. Studio 4b18d23.
 - **Core v1.0.0-rc.11** `SchemaHost.InstallSchema` also extends classes with their own layout. Studio 6a77529 keeps dialogs with input open.
 - **Core v1.0.0-rc.10** Text fields of e-mail templates fill placeholders. A cleared optional email, date or select field of an object counts as empty. Studio 46adf83.
