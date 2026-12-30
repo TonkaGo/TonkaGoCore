@@ -304,24 +304,21 @@ a restart. For production set a Redis password
 
 ## Quickstart (fresh server, Docker)
 
-For a first installation on a fresh server, the skeleton carries a
-one-command installer that prepares the sibling checkout layout
-(Core, bundles), writes a generated `.env` (secrets), builds Studio
-+ project binary in Docker and starts the stack, then creates the
-first admin user:
+For a first installation on a fresh server, the Skeleton has an installer. It
+writes a generated `.env`, builds or downloads the image, starts the stack and
+creates the first admin user:
 
 ```bash
 git clone https://github.com/TonkaGo/skeleton.git
 cd skeleton
 bash scripts/quickstart.sh --dry-run   # preview
-bash scripts/quickstart.sh            # install + start
+bash scripts/quickstart.sh            # build your own project and start
+bash scripts/quickstart.sh --image    # or: run the finished image
 ```
 
 Requires Docker with Compose v2. `ADMIN_USER` / `ADMIN_PASSWORD`
 env vars override the defaults; generated passwords print once.
-For updates, pull the repositories and re-run the script (or
-`docker compose up -d --build`); migrations run automatically on
-startup. See “Updating / rollback” below for backups and rollback.
+For new versions see [Updating TonkaGo](#updating-tonkago).
 
 ## Docker Compose
 
@@ -422,31 +419,26 @@ this override in production or with real recipients. To return to the
 normal Compose configuration, recreate TonkaGo without the override; its
 normal SMTP configuration must then be supplied separately.
 
-## Updates via docker pull
+## Updating TonkaGo
 
-Published project images are available as
-`ghcr.io/tonkago/tonkago` (built by the skeleton repository's
-publish workflow: `latest`, `sha-<commit>`, semver tags). A
-server with the skeleton compose file updates with:
+In a project based on the Skeleton, one command finds the newest version, makes
+a backup and updates the site:
 
 ```bash
-docker compose pull
-docker compose up -d   # migrations run automatically on startup
+bash scripts/upgrade.sh --check   # only show the new versions
+bash scripts/upgrade.sh
 ```
 
-Pin `TONKAGO_IMAGE_TAG=sha-xxxx` in `.env` for reproducible
-deploys, and take a `pg_dump` backup before pulling a new major
-version (see “Backups” below). Local builds remain possible via
-`docker compose up -d --build` from a sibling checkout layout.
+- **Finished image:** installations with `quickstart.sh --image` run
+  `ghcr.io/tonkago/tonkago`. The command raises `TONKAGO_VERSION` in `.env` and
+  downloads the image. It contains Core, Studio and the standard bricks.
+- **Own project:** bundles and controllers are compiled into the program, so the
+  image is built from your project. The command raises Core and the bundles in
+  `go.mod` and sets the matching Studio, Bricks and Go version in the
+  `Dockerfile`.
 
-For day-to-day updates on the server, the skeleton ships
-`scripts/update.sh`: `pg_dump` backup (newest 10 kept) → image
-pull → up → healthcheck → dangling-image prune. Pulling the
-private GHCR package and checking out the private sibling
-repositories in CI both need a token with package/repository
-read access (`GH_PAT` secret in the skeleton repository; the
-server runs `docker login ghcr.io` once with a
-`read:packages` token).
+The [Skeleton guide](https://github.com/TonkaGo/skeleton#upgrade) describes the
+options and what happens when an update fails.
 
 ## Updating and rolling back (Docker)
 
