@@ -2,7 +2,9 @@
 
 [Build a page, filter objects, paginate and process a form](template-cookbook.md)
 
-**New here?** [Getting started](getting-started.md) builds a news section in six
+![How TonkaGo works: visitors, editors and developers use one server](images/how-tonkago-works.png)
+
+**New here?** [How TonkaGo works](how-it-works.md) explains the picture. [Getting started](getting-started.md) builds a news section in six
 steps, with a template, a brick, a class and a route.
 
 **Editors:** The
@@ -78,6 +80,7 @@ to use it.
 
 | Page | Content |
 |---|---|
+| [connections.md](connections.md) | what is connected to what: addresses, packages and bundles, with a map |
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | binding architecture |
 | [../THREAT-MODEL.md](../THREAT-MODEL.md) | threat model |
 | [git.md](git.md) | repositories, submodules, commits, releases |

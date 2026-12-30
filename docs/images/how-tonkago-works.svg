@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 890" role="img" aria-labelledby="title desc" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif">
+<title id="title">How TonkaGo works</title>
+<desc id="desc">Visitors request pages, editors work in the Studio and developers build the project. The server contains the Core with page delivery, Studio API and shared content. Bundles and project code are connected to the Core through Go interfaces inside the same program. Content is stored in PostgreSQL and a data folder.</desc>
+<defs><marker id="n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1a2130"/></marker><marker id="y" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f2b705"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6678"/></marker></defs>
+<rect width="1200" height="890" rx="20" fill="#ffffff"/>
+<rect x="40" y="96" width="360" height="104" rx="14" fill="#eef1f5" />
+<text x="66" y="126" font-size="14" font-weight="600" fill="#5b6678" text-anchor="start">Visitors</text>
+<text x="66" y="155" font-size="22" font-weight="700" fill="#1a2130" text-anchor="start">Website</text>
+<text x="66" y="181" font-size="15" font-weight="400" fill="#5b6678" text-anchor="start">open a page in the browser</text>
+<rect x="420" y="96" width="360" height="104" rx="14" fill="#eef1f5" />
+<text x="446" y="126" font-size="14" font-weight="600" fill="#5b6678" text-anchor="start">Editors</text>
+<text x="446" y="155" font-size="22" font-weight="700" fill="#1a2130" text-anchor="start">TonkaGo Studio</text>
+<text x="446" y="181" font-size="15" font-weight="400" fill="#5b6678" text-anchor="start">write, arrange and publish in the browser</text>
+<rect x="800" y="96" width="360" height="104" rx="14" fill="#eef1f5" />
+<text x="826" y="126" font-size="14" font-weight="600" fill="#5b6678" text-anchor="start">Developers</text>
+<text x="826" y="155" font-size="22" font-weight="700" fill="#1a2130" text-anchor="start">Your project</text>
+<text x="826" y="181" font-size="15" font-weight="400" fill="#5b6678" text-anchor="start">templates, bricks, Go code, list of bundles</text>
+<text x="40" y="54" font-size="30" font-weight="700" fill="#1a2130" text-anchor="start">How TonkaGo works</text>
+<text x="1160" y="54" font-size="16" font-weight="400" fill="#5b6678" text-anchor="end">One program, one database</text>
+<path d="M190 206L190 284" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<path d="M250 284L250 210" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<text x="178" y="250" font-size="14" font-weight="400" fill="#5b6678" text-anchor="end">request</text>
+<text x="262" y="250" font-size="14" font-weight="400" fill="#5b6678" text-anchor="start">HTML page</text>
+<path d="M570 206L570 284" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<path d="M630 284L630 210" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<text x="558" y="250" font-size="14" font-weight="400" fill="#5b6678" text-anchor="end">changes</text>
+<text x="642" y="250" font-size="14" font-weight="400" fill="#5b6678" text-anchor="start">web API (JSON)</text>
+<path d="M980 206L980 284" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<text x="992" y="250" font-size="14" font-weight="400" fill="#5b6678" text-anchor="start">build and update</text>
+<rect x="40" y="292" width="1120" height="424" rx="18" fill="#1a2130" />
+<text x="66" y="326" font-size="18" font-weight="700" fill="#ffffff" text-anchor="start">TonkaGo server</text>
+<text x="1134" y="326" font-size="14" font-weight="400" fill="#aeb8c8" text-anchor="end">written in Go, runs in Docker</text>
+<rect x="60" y="346" width="680" height="350" rx="14" fill="#f2b705" />
+<text x="82" y="378" font-size="19" font-weight="700" fill="#1a2130" text-anchor="start">TonkaGo Core</text>
+<text x="718" y="378" font-size="14" font-weight="400" fill="#1a2130" text-anchor="end">the CMS itself</text>
+<rect x="80" y="394" width="310" height="178" rx="10" fill="#1a2130" />
+<text x="98" y="421" font-size="16" font-weight="700" fill="#f2b705" text-anchor="start">Page delivery</text>
+<text x="98" y="448" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">1  Route</text>
+<text x="98" y="466" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">finds the page for the address</text>
+<text x="98" y="492" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">2  Controller</text>
+<text x="98" y="510" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">loads extra data, only if needed</text>
+<text x="98" y="536" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">3  Template and bricks</text>
+<text x="98" y="554" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">turn the content into HTML</text>
+<rect x="410" y="394" width="310" height="178" rx="10" fill="#1a2130" />
+<text x="428" y="421" font-size="16" font-weight="700" fill="#f2b705" text-anchor="start">Studio API</text>
+<text x="428" y="448" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">Sign-in and rights</text>
+<text x="428" y="466" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">checked for every request</text>
+<text x="428" y="492" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">Drafts and versions</text>
+<text x="428" y="510" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">with live preview of the real page</text>
+<text x="428" y="536" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">Publish</text>
+<text x="428" y="554" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">now or at a planned time</text>
+<rect x="80" y="592" width="640" height="88" rx="10" fill="#1a2130" />
+<text x="98" y="617" font-size="15" font-weight="700" fill="#f2b705" text-anchor="start">Shared content</text>
+<text x="98" y="643" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">Pages</text>
+<text x="98" y="663" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">and snippets</text>
+<text x="224" y="643" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">Data objects</text>
+<text x="224" y="663" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">own classes</text>
+<text x="350" y="643" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">Media</text>
+<text x="350" y="663" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">images, files</text>
+<text x="476" y="643" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">E-mails</text>
+<text x="476" y="663" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">templates, log</text>
+<text x="602" y="643" font-size="15" font-weight="600" fill="#ffffff" text-anchor="start">Languages</text>
+<text x="602" y="663" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">texts</text>
+<rect x="850" y="346" width="290" height="350" rx="14" fill="#2a3447" />
+<text x="872" y="378" font-size="19" font-weight="700" fill="#ffffff" text-anchor="start">Extensions</text>
+<text x="872" y="412" font-size="16" font-weight="600" fill="#ffffff" text-anchor="start">Bundles</text>
+<text x="872" y="432" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">add features to website and Studio</text>
+<rect x="872" y="446" width="62" height="26" rx="13" fill="#3b475d" />
+<text x="903.0" y="464" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Forms</text>
+<rect x="942" y="446" width="56" height="26" rx="13" fill="#3b475d" />
+<text x="970.0" y="464" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Shop</text>
+<rect x="1006" y="446" width="50" height="26" rx="13" fill="#3b475d" />
+<text x="1031.0" y="464" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">SEO</text>
+<rect x="1064" y="446" width="50" height="26" rx="13" fill="#3b475d" />
+<text x="1089.0" y="464" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">PIM</text>
+<rect x="872" y="480" width="90" height="26" rx="13" fill="#3b475d" />
+<text x="917.0" y="498" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Newsletter</text>
+<rect x="970" y="480" width="38" height="26" rx="13" fill="#3b475d" />
+<text x="989.0" y="498" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">AI</text>
+<rect x="1016" y="480" width="82" height="26" rx="13" fill="#3b475d" />
+<text x="1057.0" y="498" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Headless</text>
+<text x="872" y="546" font-size="16" font-weight="600" fill="#ffffff" text-anchor="start">Your Go code</text>
+<text x="872" y="566" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">controllers, events, jobs</text>
+<text x="872" y="612" font-size="14" font-weight="600" fill="#ffffff" text-anchor="start">Connected inside the program</text>
+<text x="872" y="634" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">direct calls to public interfaces of</text>
+<text x="872" y="653" font-size="13" font-weight="400" fill="#c3cbd8" text-anchor="start">the Core, not over the web API</text>
+<path d="M844 508L748 508" stroke="#f2b705" stroke-width="2.5" marker-end="url(#y)"/>
+<path d="M746 530L842 530" stroke="#f2b705" stroke-width="2.5" marker-end="url(#y)"/>
+<text x="795" y="482" font-size="14" font-weight="600" fill="#ffffff" text-anchor="middle">Go</text>
+<text x="795" y="498" font-size="14" font-weight="600" fill="#ffffff" text-anchor="middle">interfaces</text>
+<path d="M210 718L210 762" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<path d="M230 762L230 722" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<path d="M590 718L590 762" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<path d="M610 762L610 722" stroke="#1a2130" stroke-width="2.5" fill="none" marker-end="url(#n)" />
+<path d="M980 720L980 762" stroke="#5b6678" stroke-width="2.5" stroke-dasharray="5 5" marker-end="url(#g)"/>
+<rect x="40" y="770" width="360" height="84" rx="14" fill="#eef1f5" />
+<text x="66" y="804" font-size="19" font-weight="700" fill="#1a2130" text-anchor="start">PostgreSQL</text>
+<text x="66" y="831" font-size="15" font-weight="400" fill="#5b6678" text-anchor="start">content, versions, users and rights</text>
+<rect x="420" y="770" width="360" height="84" rx="14" fill="#eef1f5" />
+<text x="446" y="804" font-size="19" font-weight="700" fill="#1a2130" text-anchor="start">Data folder</text>
+<text x="446" y="831" font-size="15" font-weight="400" fill="#5b6678" text-anchor="start">uploaded files and image sizes</text>
+<rect x="801" y="771" width="358" height="82" rx="14" fill="#ffffff" stroke="#5b6678" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="826" y="804" font-size="19" font-weight="700" fill="#1a2130" text-anchor="start">Optional services</text>
+<text x="826" y="831" font-size="15" font-weight="400" fill="#5b6678" text-anchor="start">mail server, Redis cache, OpenSearch</text>
+</svg>
