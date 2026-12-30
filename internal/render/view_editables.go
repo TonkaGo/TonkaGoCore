@@ -12,10 +12,12 @@ import (
 	"fmt"
 	"html/template"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
 )
 
 // stored returns the data map of one editable row (empty when unset).
@@ -64,6 +66,10 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	if !stored && !v.editmode {
 		return ""
 	}
+	if v.editmode && typeOf(kind) == "core/table" && len(data) == 0 {
+		// The studio table editor starts from the stored matrix.
+		data = map[string]any{"data": []any{}}
+	}
 	if !v.editmode && !hasStoredContent(data) {
 		// An empty editable is invisible to readers and in the read-only preview.
 		return ""
@@ -85,7 +91,7 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 	} else if value, ok := data["value"]; ok && value != nil {
 		// Numeric/date widgets seed their initial value from the
 		// marker attribute (their stored shape is {value: ...}).
-		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(fmt.Sprint(value)) + `"`
+		attrs += ` data-tonkago-value="` + template.HTMLEscapeString(editables.PlainNumber(value)) + `"`
 	} else if strings.EqualFold(kind, "core/video") || strings.EqualFold(kind, "core/pdf") {
 		// Video/pdf widgets seed their initial asset id from the
 		// marker attribute (stored shape is {asset_id: ...}).
@@ -122,6 +128,14 @@ func (v *DocumentView) renderTyped(kind, name string, options []Options, extra .
 		// Templates branch on .editmode (e.g. multiselect select only
 		// in editmode, text publicly; checkbox enabled only there).
 		render = v.types.RenderEditable
+	}
+	switch typeOf(kind) {
+	case "core/table":
+		data = withValue(data, "data", tableRows(data["data"]))
+	case "core/multiselect":
+		values := textList(data["values"])
+		data = withValue(data, "values", values)
+		data["choices"] = v.choices(options, values)
 	}
 	if typeOf(kind) == "core/video" && v.videoThumbSources != nil {
 		// Responsive renditions + poster for the seeded "poster"
@@ -728,30 +742,109 @@ func (v *DocumentView) selectBox(name string, options ...Options) template.HTML 
 	}
 	var builder strings.Builder
 	builder.WriteString(`<select data-tonkago-editable="` + template.HTMLEscapeString(name) + `" data-tonkago-type="select" data-tonkago-value="` + template.HTMLEscapeString(current) + `">`)
-	if store, ok := v.option(options, "store").([]any); ok {
-		for _, pair := range store {
-			items, ok := pair.([]any)
-			if !ok || len(items) == 0 {
-				continue
-			}
-			value := stringOf(items[0])
-			label := value
-			if len(items) > 1 {
-				label = stringOf(items[1])
-			}
-			selected := ""
-			if value == current {
-				selected = " selected"
-			}
-			builder.WriteString(`<option value="` + template.HTMLEscapeString(value) + `"` + selected + `>` + template.HTMLEscapeString(label) + `</option>`)
+	for _, choice := range v.storeChoices(options) {
+		selected := ""
+		if choice.Value == current {
+			selected = " selected"
 		}
+		builder.WriteString(`<option value="` + template.HTMLEscapeString(choice.Value) + `"` + selected + `>` + template.HTMLEscapeString(choice.Label) + `</option>`)
 	}
 	builder.WriteString(`</select>`)
 	return template.HTML(builder.String())
 }
 
-// Value returns the raw stored value of one editable (for select and
-// layout options).
+// Choice is one entry of a multiselect in edit mode.
+type Choice struct {
+	Value, Label string
+	Selected     bool
+}
+
+// storeChoices reads the "store" option, a list of [value, label] pairs.
+func (v *DocumentView) storeChoices(options []Options) []Choice {
+	store, _ := v.option(options, "store").([]any)
+	choices := make([]Choice, 0, len(store))
+	for _, pair := range store {
+		items, ok := pair.([]any)
+		if !ok || len(items) == 0 {
+			continue
+		}
+		choice := Choice{Value: stringOf(items[0])}
+		choice.Label = choice.Value
+		if len(items) > 1 {
+			choice.Label = stringOf(items[1])
+		}
+		choices = append(choices, choice)
+	}
+	return choices
+}
+
+// choices marks the selected entries of the store. Stored values that the
+// store no longer has stay selectable, so editing does not drop them.
+func (v *DocumentView) choices(options []Options, values []string) []Choice {
+	choices := v.storeChoices(options)
+	known := make(map[string]bool, len(choices))
+	for i := range choices {
+		choices[i].Selected = slices.Contains(values, choices[i].Value)
+		known[choices[i].Value] = true
+	}
+	for _, value := range values {
+		if !known[value] {
+			known[value] = true
+			choices = append(choices, Choice{Value: value, Label: value, Selected: true})
+		}
+	}
+	return choices
+}
+
+// withValue copies stored data with one replaced value.
+func withValue(data map[string]any, key string, value any) map[string]any {
+	copied := make(map[string]any, len(data)+2)
+	for name, stored := range data {
+		copied[name] = stored
+	}
+	copied[key] = value
+	return copied
+}
+
+// textList reads a stored list of texts.
+func textList(raw any) []string {
+	items, _ := raw.([]any)
+	texts := make([]string, 0, len(items))
+	for _, item := range items {
+		if text, ok := item.(string); ok {
+			texts = append(texts, text)
+		}
+	}
+	return texts
+}
+
+// tableRows reads the stored matrix of a table.
+func tableRows(raw any) [][]string {
+	items, _ := raw.([]any)
+	rows := make([][]string, 0, len(items))
+	for _, item := range items {
+		rows = append(rows, textList(item))
+	}
+	return rows
+}
+
+// value returns the stored value of one editable for conditions and own
+// markup: the text of text fields and selects, true or false of a
+// checkbox, the date, the number or the list of a multiselect.
 func (v *DocumentView) value(name string) any {
-	return v.stored(name)["text"]
+	data := v.stored(name)
+	if text, ok := data["text"]; ok {
+		return text
+	}
+	if checked, ok := data["checked"]; ok {
+		return checked == true
+	}
+	switch value := data["value"].(type) {
+	case string, float64:
+		return value // a relation keeps its {type, id} for Relation
+	}
+	if texts := textList(data["values"]); len(texts) > 0 {
+		return texts
+	}
+	return nil
 }

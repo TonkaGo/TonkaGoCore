@@ -343,8 +343,8 @@ prevents the brick from loading.
 | `.Form` | form state of the brick (see brick controllers) |
 | `.BrickID` | ID of the placed brick, for example for anchors or `id` attributes |
 
-Template functions in a brick: `dict`, `slice`, `contains`, `html` (prints a value
-as HTML; only for sanitized WYSIWYG content). Everything else is escaped
+Template functions in a brick: `dict`, `slice`, `contains`, `number` (a number without
+exponent), `html` (prints a value as HTML; only for sanitized WYSIWYG content). Everything else is escaped
 automatically.
 
 For visitors a brick renders only if it has visible content (text or a media

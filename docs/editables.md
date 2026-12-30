@@ -44,8 +44,10 @@ Every other function for templates is listed in the [function reference](functio
 | [Brick](#brick) | `.Doc.Editable.Brick "type" (dict …)` | One fixed brick |
 | [Own types](#own-types) | `.Doc.Editable.Custom "type" "name"` | Types of the project or a bundle |
 
-`.Doc.Editable.Value "name"` reads the stored text of an Input, Textarea, WYSIWYG or
-Select field without markup. It returns nothing for the other types. A
+`.Doc.Editable.Value "name"` reads the stored value without markup, for conditions and
+your own output: the text of an Input, Textarea, WYSIWYG or Select field, true or false
+of a Checkbox, the text of a Date, the number of a Numeric field and the list of a
+Multiselect. It returns nothing for an empty field and for the other types. A
 [controller](#reading-values-in-a-controller) can read every type.
 
 Bricks use the same calls for their own fields, except Area, Block and Brick. There
@@ -215,27 +217,31 @@ the value as shown above.
 Several choices.
 
 ```html
-{{ .Doc.Editable.Multiselect "topics" }}
+{{ if .Doc.Editmode }}
+  {{ .Doc.Editable.Multiselect "topics" (dict "store" (slice (slice "hiking" "Hiking") (slice "food" "Food"))) }}
+{{ end }}
+<ul>{{ range .Doc.Editable.Value "topics" }}<li>{{ . }}</li>{{ end }}</ul>
 ```
 
-No options. The built-in type offers three example entries (`eins`, `zwei`, `drei`)
-and ignores `store`. For your own list provide a [type](#own-types) with the key
-`core/multiselect` whose template prints the entries.
+| Option | Meaning |
+|---|---|
+| `store` | Pairs of value and label |
 
-Stored as `{ "values": ["eins", "drei"] }`. Visitors see the values separated by
-spaces.
+Stored as `{ "values": ["hiking", "food"] }`. Without the condition in the example
+visitors see the values separated by spaces. A stored value that is no longer in
+`store` stays selected until the editor removes it.
 
 ### Checkbox
 
 Yes or no.
 
 ```html
-{{ .Doc.Editable.Checkbox "featured" }}
+{{ if .Doc.Editmode }}{{ .Doc.Editable.Checkbox "featured" }}{{ end }}
+{{ if .Doc.Editable.Value "featured" }}<p class="badge">Featured</p>{{ end }}
 ```
 
-No options. Stored as `{ "checked": true }`. Visitors see a disabled checkbox once the
-field has been saved. To use the value as a condition, read it in a
-[controller](#reading-values-in-a-controller).
+No options. Stored as `{ "checked": true }`. Without the condition in the example
+visitors see a disabled checkbox once the field has been saved.
 
 ### Date
 
@@ -246,7 +252,8 @@ Calendar date without a time.
 ```
 
 No options. Stored as `{ "value": "2027-03-15" }`. Visitors see the date in this form.
-Read it in a [controller](#reading-values-in-a-controller) for another format.
+`.Doc.Editable.Value "event_date"` returns the same text, for example for a `datetime`
+attribute.
 
 ### Numeric
 
@@ -254,11 +261,11 @@ Number with or without decimals.
 
 ```html
 {{ .Doc.Editable.Numeric "seats" }}
+{{ .Doc.Number (.Doc.Editable.Value "price") 2 }}
 ```
 
-No options. Stored as `{ "value": 24 }`. The number is printed without formatting. A
-zero prints nothing, and numbers from about one million appear in scientific notation
-(`2.5e+07`). Use an Input field or a controller for such values.
+No options. Stored as `{ "value": 24 }`. The number is printed without separators. The
+second line formats it in the language of the page.
 
 ### Table
 
@@ -268,9 +275,9 @@ Rows and columns of text, up to 100 each.
 {{ .Doc.Editable.Custom "core/table" "prices" }}
 ```
 
-No options. Stored as `{ "data": [["Size", "Price"], ["S", "10"]] }`. The built-in type
-has no public output for these rows. Print them from a
-[controller](#reading-values-in-a-controller) or with your own [type](#own-types).
+No options. Stored as `{ "data": [["Size", "Price"], ["S", "10"]] }`. Visitors see a
+`<table class="tonkago-table">` without header cells. For your own markup read the rows
+in a [controller](#reading-values-in-a-controller).
 
 ### Reading values in a controller
 

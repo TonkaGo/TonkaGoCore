@@ -66,7 +66,7 @@ Options and stored values: [editables.md](editables.md).
 | `{{ $link := .Doc.Editable.LinkData "cta" }}` | Parts of a link for your own markup |
 | `{{ .Doc.Editable.LinkedImage "hero" "cta" }}` | Image wrapped in a link |
 | `{{ .Doc.Editable.Select "color" (dict "store" (slice (slice "light" "Light"))) }}` | Choice for the template |
-| `{{ .Doc.Editable.Multiselect "topics" }}` | Several choices |
+| `{{ .Doc.Editable.Multiselect "topics" (dict "store" (slice (slice "food" "Food"))) }}` | Several choices |
 | `{{ .Doc.Editable.Checkbox "featured" }}` | Yes or no |
 | `{{ .Doc.Editable.Date "event_date" }}` | Date |
 | `{{ .Doc.Editable.Numeric "seats" }}` | Number |
@@ -81,7 +81,7 @@ Options and stored values: [editables.md](editables.md).
 | `{{ .Doc.Editable.Area "content" (dict "limit" 5) }}` | Area for bricks |
 | `{{ .Doc.Editable.Brick "image" (dict "asset_id" "7") }}` | One fixed brick |
 | `{{ .Doc.Editable.Custom "core/table" "prices" }}` | Any type by its key |
-| `{{ .Doc.Editable.Value "color" }}` | Stored text without markup |
+| `{{ .Doc.Editable.Value "color" }}` | Stored value without markup, for example of a checkbox in a condition |
 
 ## Assets
 
