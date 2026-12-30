@@ -54,6 +54,14 @@ func (r *FormRateLimits) Block(ctx context.Context, key string, until time.Time)
 	return nil
 }
 
+// Release removes a key before it expires.
+func (r *FormRateLimits) Release(ctx context.Context, key string) error {
+	if err := r.queries.ReleaseFormKey(ctx, key); err != nil {
+		return fmt.Errorf("release form key: %w", err)
+	}
+	return nil
+}
+
 // Blocked returns the end of the mark for those keys that have one.
 func (r *FormRateLimits) Blocked(ctx context.Context, keys []string) (map[string]time.Time, error) {
 	rows, err := r.queries.BlockedFormKeys(ctx, keys)

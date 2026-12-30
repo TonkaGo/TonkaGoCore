@@ -245,12 +245,13 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 	}
 	formEditables, formBricks := service.ControllerEditableData(live.Editables)
 	flowIDs := s.readFlowIDs(r)
+	captcha := s.State.Captcha.Current(r.Context())
 	request := site.DocumentFormRequest{
 		Document:   s.controllerDocumentInfo(r.Context(), currentSite, documentTemplate(live.Document), live.Document),
 		DocumentID: live.Document.ID, Path: live.Document.Path, Language: live.Document.Language, SiteKey: themeSiteKey(currentSite),
 		RequestPath: r.URL.EscapedPath(), Values: values, Files: files, Objects: service.NewPageObjectCreator(s.State.Objects, live.Document.Language),
 		Assets:      service.NewPageAssetCreator(s.State.Assets),
-		Guard:       formGuard{security: security, token: postedToken, host: r.Host, client: client, captcha: s.State.Captcha.Current(r.Context()), now: time.Now()},
+		Guard:       formGuard{security: security, token: postedToken, host: r.Host, client: client, captcha: captcha, now: time.Now()},
 		Translate:   func(key string) string { return formLanguages.Lookup("messages", key) },
 		TranslateIn: formLanguages.Lookup,
 		Flows:       s.loadFlows(r, flowIDs),
@@ -258,12 +259,38 @@ func (s *SiteRenderer) submitForm(w http.ResponseWriter, r *http.Request, live *
 		Newsletter:  s.newsletterSubscriber(currentSite),
 		Editables:   formEditables, Bricks: formBricks,
 	}
+	captchaField := ""
+	if captcha != nil {
+		captchaField = captcha.ResponseField()
+	}
+	parts, err := submissionParts(postedToken, brickID, captchaField, values, files)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "form upload unreadable", "error", err)
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return
+	}
+	claim := submissionClaim{limits: s.State.FormLimits, key: security.SubmissionKey(parts...)}
+	first, err := claim.claim(r.Context())
+	if err != nil {
+		slog.ErrorContext(r.Context(), "form submission not claimed", "error", err)
+		http.Error(w, "form protection unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if !first {
+		s.answerRepeated(w, r, claim, live.Document, brickID)
+		return
+	}
 	var result site.FormResult
 	if brickID != "" {
 		brick := brickForms[brickID]
 		result, err = site.RunBrickSubmit(r.Context(), request, brick, s.State.BrickSubmits[brick.Type])
 	} else {
 		result, err = s.State.DocumentControllers.ExecuteFormResolved(r.Context(), themeSiteKey(currentSite), documentTemplate(live.Document), live.Document.Controller, request)
+	}
+	if err == nil && len(result.Errors) > 0 {
+		claim.release(r.Context())
+	} else {
+		claim.finish(r.Context(), err == nil)
 	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "form controller failed", "error", err)

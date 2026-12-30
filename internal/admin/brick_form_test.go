@@ -2,6 +2,7 @@ package admin_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -9,8 +10,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/admin"
 	"github.com/TonkaGo/TonkaGoCore/internal/cache"
@@ -58,11 +61,24 @@ func TestBrickFormSubmit(t *testing.T) {
 	}
 	state.Bricks = registry
 	var seenButton string
+	var runsLock sync.Mutex
+	runs := map[string]int{}
+	var release chan struct{}
 	state.BrickSubmits = map[string]site.BrickSubmit{"signup": func(c *site.BrickFormContext) error {
 		seenButton = c.Setting("button")
 		if c.Field("email") != "ok@example.test" {
 			c.Fail("email", "Ungültige Adresse")
 			return nil
+		}
+		message := c.Field("message")
+		runsLock.Lock()
+		runs[message]++
+		runsLock.Unlock()
+		switch message {
+		case "slow":
+			<-release
+		case "broken":
+			return errors.New("mail server down")
 		}
 		c.Flash("Danke " + c.Brick.ID)
 		return nil
@@ -180,6 +196,45 @@ func TestBrickFormSubmit(t *testing.T) {
 	if follow.Code != http.StatusOK || strings.Count(follow.Body.String(), "[flash:Danke b2]") != 1 ||
 		strings.Count(follow.Body.String(), "[flash:]") != 1 || strings.Contains(follow.Body.String(), "page-flash:Danke") {
 		t.Fatalf("flash = %d, %q", follow.Code, follow.Body.String())
+	}
+
+	// The same content from the same page runs once: reload, back button,
+	// second click. Other content is a new submission.
+	send := func(brick, message string) *httptest.ResponseRecorder {
+		return post(url.Values{"_csrf": {matches[1]}, "_brick": {brick}, "email": {"ok@example.test"}, "message": {message}}, formCookie)
+	}
+	for range 3 {
+		if response := send("b1", "hello"); response.Code != http.StatusSeeOther {
+			t.Fatalf("repeated = %d, %q", response.Code, response.Body.String())
+		}
+	}
+	send("b1", "hello again")
+	send("b2", "hello")
+	if runs["hello"] != 2 || runs["hello again"] != 1 {
+		t.Fatalf("runs = %v, want one per brick and content", runs)
+	}
+	// An error may have happened after the email, so a reload never repeats it.
+	if response := send("b1", "broken"); response.Code != http.StatusInternalServerError {
+		t.Fatalf("broken = %d", response.Code)
+	}
+	if response := send("b1", "broken"); response.Code != http.StatusConflict || runs["broken"] != 1 {
+		t.Fatalf("broken again = %d after %d runs", response.Code, runs["broken"])
+	}
+	// Two requests at once: the second waits for the result of the first.
+	release = make(chan struct{})
+	codes := make(chan int, 2)
+	for range 2 {
+		go func() { codes <- send("b1", "slow").Code }()
+	}
+	time.AfterFunc(500*time.Millisecond, func() { close(release) })
+	if first, second := <-codes, <-codes; first != http.StatusSeeOther || second != http.StatusSeeOther || runs["slow"] != 1 {
+		t.Fatalf("at once = %d and %d after %d runs", first, second, runs["slow"])
+	}
+	// Validation errors process nothing, the same form can be sent again.
+	for range 2 {
+		if again := post(url.Values{"_csrf": {matches[1]}, "_brick": {"b1"}, "email": {"wrong"}}, formCookie); again.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("invalid again = %d", again.Code)
+		}
 	}
 
 	// Two bricks with the same definition: unique ids, one stylesheet and
