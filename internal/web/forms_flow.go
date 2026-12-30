@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -32,7 +33,46 @@ func (s *SiteRenderer) readFlowIDs(r *http.Request) map[string]int64 {
 	if err != nil {
 		return nil
 	}
-	return security.VerifyFlows(cookie.Value, time.Now())
+	flows := security.VerifyFlows(cookie.Value, time.Now())
+	if len(flows) == 0 || s.State.FormLimits == nil {
+		return flows
+	}
+	// Clearing the cookie does not take back an earlier value: a flow that
+	// ended is refused for every cookie signed before its end.
+	names := make(map[string]string, len(flows))
+	keys := make([]string, 0, len(flows))
+	for name, id := range flows {
+		key := security.FlowEndKey(name, id)
+		names[key] = name
+		keys = append(keys, key)
+	}
+	ended, err := s.State.FormLimits.Blocked(r.Context(), keys)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "form flow state unreadable", "error", err)
+		return nil
+	}
+	issued := service.FlowsIssued(cookie.Value)
+	for key, until := range ended {
+		if !issued.After(until.Add(-service.FlowLifetime())) {
+			delete(flows, names[key])
+		}
+	}
+	return flows
+}
+
+// endFlow stores the end of a flow for as long as a cookie signed before
+// stays valid.
+func (s *SiteRenderer) endFlow(ctx context.Context, name string, id int64) {
+	if s.State.FormLimits == nil || id < 1 {
+		return
+	}
+	security, err := s.formSecurity()
+	if err == nil {
+		err = s.State.FormLimits.Block(ctx, security.FlowEndKey(name, id), time.Now().Add(service.FlowLifetime()))
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "form flow end not stored", "flow", name, "object", id, "error", err)
+	}
 }
 
 // loadFlows resolves the verified entries to their objects; entries
@@ -58,7 +98,7 @@ func (s *SiteRenderer) loadFlows(r *http.Request, ids map[string]int64) map[stri
 // writeFlows merges the controller's flow updates into the current
 // entries and stores the cookie again (sliding lifetime), or clears
 // it when no flow is left.
-func (s *SiteRenderer) writeFlows(w http.ResponseWriter, current map[string]int64, updates map[string]int64) {
+func (s *SiteRenderer) writeFlows(ctx context.Context, w http.ResponseWriter, current map[string]int64, updates map[string]int64) {
 	if len(updates) == 0 {
 		return
 	}
@@ -70,6 +110,7 @@ func (s *SiteRenderer) writeFlows(w http.ResponseWriter, current map[string]int6
 		if id > 0 {
 			merged[name] = id
 		} else {
+			s.endFlow(ctx, name, current[name])
 			delete(merged, name)
 		}
 	}

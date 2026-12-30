@@ -94,6 +94,35 @@ ON CONFLICT (asset_id, config_name, variant) DO UPDATE SET
     updated_at = now()
 RETURNING *;
 
+-- name: ClaimVideoRendition :execrows
+-- Queues a rendition for exactly one caller: a finished, queued or running
+-- one is not claimed. Queued rows a stopped process left behind are free
+-- again after a day.
+INSERT INTO video_renditions (
+    asset_id, config_name, variant, media, format, width, height,
+    storage_key, poster_key, checksum, size_bytes, status, error, attempts
+) VALUES (
+    sqlc.arg('asset_id')::bigint, sqlc.arg('config_name')::text, sqlc.arg('variant')::integer,
+    sqlc.arg('media')::text, sqlc.arg('format')::text, sqlc.arg('width')::integer, sqlc.arg('height')::integer,
+    '', '', '', 0, 'queued', '', 0
+)
+ON CONFLICT (asset_id, config_name, variant) DO UPDATE SET
+    media = EXCLUDED.media,
+    format = EXCLUDED.format,
+    width = EXCLUDED.width,
+    height = EXCLUDED.height,
+    storage_key = '',
+    poster_key = '',
+    checksum = '',
+    size_bytes = 0,
+    status = 'queued',
+    error = '',
+    attempts = CASE WHEN sqlc.arg('reset_attempts')::boolean THEN 0 ELSE video_renditions.attempts END,
+    updated_at = now()
+WHERE video_renditions.status = 'error'
+   OR (video_renditions.status = 'done' AND (video_renditions.storage_key = '' OR video_renditions.poster_key = ''))
+   OR (video_renditions.status IN ('queued', 'rendering') AND video_renditions.updated_at < now() - interval '1 day');
+
 -- name: GetVideoRendition :one
 SELECT * FROM video_renditions
 WHERE asset_id = $1 AND config_name = $2 AND variant = $3;

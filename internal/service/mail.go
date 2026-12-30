@@ -530,10 +530,10 @@ func (s *MailService) deliver(ctx context.Context, documentID, userID *int64, me
 		return store.EmailLogEntry{}, err
 	}
 	err = s.sender.Send(ctx, cfg, message)
-	params, body := mailLogContent(message, details)
+	params, body, subject := mailLogContent(message, details)
 	entry := store.EmailLogEntry{
 		DocumentID:  documentID,
-		Subject:     message.Subject,
+		Subject:     subject,
 		Sender:      message.From,
 		Recipients:  message.To,
 		ReplyTo:     message.ReplyTo,

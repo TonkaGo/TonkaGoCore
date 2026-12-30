@@ -126,6 +126,20 @@ func (c pageObjectCreator) Update(ctx context.Context, id int64, data map[string
 	return nil
 }
 
+// WorkingData returns the stored working data of an object as the base of
+// an update. Password fields keep their hash, which a save stores unchanged
+// (a save without the field would remove the password).
+func (c pageObjectCreator) WorkingData(ctx context.Context, id int64) (map[string]any, error) {
+	object, err := LoadFlowObject(ctx, c.objects, id)
+	if err != nil {
+		return nil, fmt.Errorf("load form object %d: %w", id, err)
+	}
+	if object == nil {
+		return nil, core.ErrNotFound
+	}
+	return object.Data, nil
+}
+
 // Delete moves an object to the recycle bin with the system identity
 // (never a hard delete from a public form).
 func (c pageObjectCreator) Delete(ctx context.Context, id int64) error {
@@ -252,9 +266,15 @@ func LoadFlowObject(ctx context.Context, objects *ObjectService, id int64) (*sit
 	if err != nil || object == nil || object.Type != core.ObjectTypeObject {
 		return nil, err
 	}
+	// A published object keeps its live content in Data; the draft is the
+	// newest version.
+	raw, err := objects.workingState(ctx, object)
+	if err != nil {
+		return nil, err
+	}
 	data := map[string]any{}
-	if len(object.Data) > 0 {
-		decoder := json.NewDecoder(bytes.NewReader(object.Data))
+	if len(raw) > 0 {
+		decoder := json.NewDecoder(bytes.NewReader(raw))
 		decoder.UseNumber()
 		if err := decoder.Decode(&data); err != nil {
 			return nil, fmt.Errorf("decode flow object %d: %w", id, err)

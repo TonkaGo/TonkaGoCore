@@ -1060,12 +1060,18 @@ func (q *Queries) SearchAssetGrid(ctx context.Context, arg SearchAssetGridParams
 
 const searchAssets = `-- name: SearchAssets :many
 SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
-WHERE filename ILIKE $1 OR path ILIKE $1
-ORDER BY path LIMIT 20
+WHERE filename ILIKE $1::text OR path ILIKE $1::text
+ORDER BY path, id LIMIT $3::int OFFSET $2::int
 `
 
-func (q *Queries) SearchAssets(ctx context.Context, filename string) ([]Asset, error) {
-	rows, err := q.db.Query(ctx, searchAssets, filename)
+type SearchAssetsParams struct {
+	Pattern   string
+	RowOffset int32
+	MaxRows   int32
+}
+
+func (q *Queries) SearchAssets(ctx context.Context, arg SearchAssetsParams) ([]Asset, error) {
+	rows, err := q.db.Query(ctx, searchAssets, arg.Pattern, arg.RowOffset, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

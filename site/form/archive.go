@@ -27,6 +27,13 @@ func validArchive(data []byte, extension string) bool {
 		if extension != "zip" && strings.EqualFold(path.Base(name), "vbaProject.bin") {
 			return false
 		}
+		// OpenDocument macros live under Basic/ and Scripts/; reject them
+		// so a macro document cannot reach a mailbox as a form attachment.
+		if extension == "odt" || extension == "ods" {
+			if first, _, _ := strings.Cut(name, "/"); strings.EqualFold(first, "Basic") || strings.EqualFold(first, "Scripts") {
+				return false
+			}
+		}
 		if f.Mode().IsRegular() {
 			if entries[name] != nil && extension != "zip" {
 				return false

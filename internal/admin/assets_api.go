@@ -487,6 +487,9 @@ func apiClearAssetThumbnails(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// assetSharesPerHour is how often one user may share assets in an hour.
+const assetSharesPerHour = 60
+
 // apiShareAsset sends inbox notifications about an asset to the
 // named users (share via notification).
 func apiShareAsset(state *service.AppState) http.HandlerFunc {
@@ -510,6 +513,19 @@ func apiShareAsset(state *service.AppState) http.HandlerFunc {
 		if len(request.Usernames) == 0 || len(request.Usernames) > 50 {
 			writeAPIError(w, r, http.StatusBadRequest, "bad_request", "usernames are required (max. 50).", nil)
 			return
+		}
+		// The answer names unknown users, so the number of calls is limited:
+		// nobody can try user names or flood inboxes without end.
+		if state.FormLimits != nil && !access.IsAdmin {
+			allowed, _, err := state.FormLimits.Consume(r.Context(), "asset-share:"+strconv.FormatInt(access.UserID, 10), assetSharesPerHour, 3600)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if !allowed {
+				writeAPIError(w, r, http.StatusTooManyRequests, "too_many_requests", "Too many shares. Try again later.", nil)
+				return
+			}
 		}
 		sent, missing, err := state.Assets.ShareAsset(r.Context(), access, id, request.Usernames, request.Message)
 		if err != nil {

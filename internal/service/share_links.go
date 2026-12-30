@@ -30,7 +30,7 @@ const (
 var ErrShareThrottled = errors.New("too many share link passwords")
 
 type shareLinkStore interface {
-	Create(ctx context.Context, link core.ShareLink) (core.ShareLink, error)
+	Create(ctx context.Context, link core.ShareLink, maxActive int) (core.ShareLink, error)
 	List(ctx context.Context, documentID, assetID *int64) ([]core.ShareLink, error)
 	Get(ctx context.Context, id int64) (*core.ShareLink, error)
 	ByToken(ctx context.Context, tokenHash string) (*core.ShareLink, error)
@@ -40,7 +40,7 @@ type shareLinkStore interface {
 
 type shareLinkLimiter interface {
 	Locked(ctx context.Context, key string) (bool, time.Time, error)
-	RecordFailure(ctx context.Context, key string) (bool, error)
+	RecordShareFailure(ctx context.Context, key string) (bool, error)
 	Clear(ctx context.Context, key string)
 }
 
@@ -136,6 +136,9 @@ func (s *ShareLinkService) Create(ctx context.Context, access core.UserAccess, u
 	if err != nil {
 		return core.ShareLink{}, "", err
 	}
+	// Fast path for the friendly message; the cap is also enforced
+	// atomically inside the insert below, so parallel creates that pass
+	// this check still cannot exceed it.
 	if len(active) >= shareLinkMaxActive {
 		return core.ShareLink{}, "", fmt.Errorf("%w: There are too many links. Delete one first", core.ErrConflict)
 	}
@@ -153,7 +156,7 @@ func (s *ShareLinkService) Create(ctx context.Context, access core.UserAccess, u
 	link, err := s.Store.Create(ctx, core.ShareLink{
 		TokenHash: shareTokenHash(token), DocumentID: documentID, AssetID: assetID, Label: label, PasswordHash: passwordHash,
 		CreatedBy: userID, ExpiresAt: input.ExpiresAt,
-	})
+	}, shareLinkMaxActive)
 	return link, token, err
 }
 
@@ -223,7 +226,9 @@ func (s *ShareLinkService) Open(ctx context.Context, token string) (core.ShareLi
 }
 
 // Unlock checks a password. The attempt counts before the check, so
-// parallel guesses cannot pass the limit.
+// parallel guesses cannot pass the limit. Once a lock has expired the
+// counter starts a fresh window (RecordShareFailure), so the link is
+// not kept locked against its legitimate visitors indefinitely.
 func (s *ShareLinkService) Unlock(ctx context.Context, link core.ShareLink, password string) (bool, error) {
 	key := "share:" + strconv.FormatInt(link.ID, 10)
 	locked, _, err := s.Limiter.Locked(ctx, key)
@@ -231,7 +236,7 @@ func (s *ShareLinkService) Unlock(ctx context.Context, link core.ShareLink, pass
 		return false, err
 	}
 	if !locked {
-		locked, err = s.Limiter.RecordFailure(ctx, key)
+		locked, err = s.Limiter.RecordShareFailure(ctx, key)
 		if err != nil {
 			return false, err
 		}

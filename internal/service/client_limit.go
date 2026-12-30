@@ -3,8 +3,15 @@ package service
 import (
 	"fmt"
 	"net/http"
+	"net/netip"
 	"time"
 )
+
+// ClientAddress is the address of the visitor. X-Forwarded-For counts only
+// when the request comes from a trusted proxy.
+func (state *AppState) ClientAddress(r *http.Request) (netip.Addr, error) {
+	return FormClientIP(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), state.Config.TrustedProxies)
+}
 
 // AllowClient counts one request of the client address against the form
 // rate limit. A positive duration means the limit is reached. It backs
@@ -17,7 +24,7 @@ func (state *AppState) AllowClient(r *http.Request) (time.Duration, error) {
 	if err != nil {
 		return 0, err
 	}
-	client, err := FormClientIP(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), state.Config.TrustedProxies)
+	client, err := state.ClientAddress(r)
 	if err != nil {
 		return 0, err
 	}

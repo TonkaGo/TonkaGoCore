@@ -5,6 +5,10 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-29 — Version v1.0.0-rc.9, media hardening and version check
+
+A security review and local pen test of the whole CMS found the rights, upload and delivery paths sound. Two changes: `ffprobe`/`ffmpeg` now run with a protocol and format whitelist so a crafted media file cannot pull in another file through an HLS/concat/DASH reference; bundles can declare `min_core`/`min_studio` and the core warns (never blocks) when the installed core or studio is older. The `bundle.ClientAddressHost` from the December audit is included. Verified in an isolated container and with `go test ./...`.
+
 ### 2026-12-29 — Version v1.0.0-rc.8, texts of forms
 
 One form now serves all languages, so its texts need a place of their own. A form definition names its translation domain and falls

@@ -341,7 +341,7 @@ that class as not actionable, with the reason.
     names and stored as private system assets. Mail placeholders are
     HTML-escaped and header values stripped of CR/LF. Enforced:
     `site/form/files.go`, `internal/service/assets.go` `UploadSystem`,
-    `internal/service/mail_placeholders.go`, `internal/mail/mail.go`.
+    `internal/service/mail_placeholders.go`, `internal/service/mail.go`.
   - I33 Form flows bind several steps to one draft object only through a
     signed, expiring HttpOnly cookie (HMAC over name/id list, 6 h
     sliding, max. 5 entries); object ids never appear in pages or form
@@ -362,7 +362,8 @@ that class as not actionable, with the reason.
     documented in `docs/deployment.md`.
   - I37 `X-Forwarded-*` is honored only from `TONKAGO_TRUSTED_PROXIES`
     prefixes. Enforced: `internal/service/config.go` (proxy parsing),
-    `internal/service` `FormClientIP`.
+    `internal/service` `FormClientIP`. Bundles read the visitor address
+    through `bundle.ClientAddressHost`, never from `r.RemoteAddr`.
   - I38 Migrations are forward-only, embedded, and applied with
     out-of-order allowed so the squashed registry never blocks startup.
     Enforced: `embed.go` `MigrationsFS`, migration runner in

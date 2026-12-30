@@ -84,3 +84,10 @@ type FormObjects interface {
 	Update(ctx context.Context, id int64, data map[string]any) error
 	Delete(ctx context.Context, id int64) error
 }
+
+// WorkingObjectReader is implemented by the FormObjects of the host. It
+// returns the stored working data of an object (drafts included, localized
+// fields with all languages), the base for writing some of its fields.
+type WorkingObjectReader interface {
+	WorkingData(ctx context.Context, id int64) (map[string]any, error)
+}

@@ -48,14 +48,34 @@ const (
 	videoMaxOutputBytes   = "4294967296" // 4 GiB per rendition
 )
 
+// Input hardening for the external video tools. An uploaded asset is a
+// single local file, never a playlist: ffmpeg/ffprobe must not be
+// talked into opening another protocol (http, tcp, concat, …) or a
+// container demuxer (HLS, concat, DASH) that pulls in further files.
+// Both guards sit before -i so they apply to the input only; the real
+// container formats below still all open normally.
+//
+//   - protocolWhitelist: file for the input path, pipe for the "-"
+//     output of the frame extractor. No http/tcp/concat/data/crypto.
+//   - formatWhitelist: the container demuxers an uploaded video may
+//     legitimately use. HLS, concat and DASH (which reference external
+//     segments or files) are deliberately absent.
+var (
+	videoProtocolWhitelist = []string{"-protocol_whitelist", "file,pipe"}
+	videoFormatWhitelist   = []string{"-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,avi,mpeg,mpegts,flv,asf,m4v,h264,hevc,mpegvideo"}
+)
+
 // ProbeVideo returns the source dimensions via ffprobe.
 func ProbeVideo(ctx context.Context, inputPath string) (VideoInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, videoProbeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error",
+	args := append([]string{"-v", "error"}, videoProtocolWhitelist...)
+	args = append(args, videoFormatWhitelist...)
+	args = append(args,
 		"-select_streams", "v:0",
 		"-show_entries", "stream=width,height",
 		"-of", "csv=p=0", inputPath)
+	cmd := exec.CommandContext(ctx, "ffprobe", args...)
 	out, err := cmd.Output()
 	if err != nil {
 		return VideoInfo{}, fmt.Errorf("imaging: probe video %q: %w", filepath.Base(inputPath), err)
@@ -76,9 +96,12 @@ func ProbeVideo(ctx context.Context, inputPath string) (VideoInfo, error) {
 func ProbeDuration(ctx context.Context, inputPath string) (float64, error) {
 	ctx, cancel := context.WithTimeout(ctx, videoProbeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error",
+	args := append([]string{"-v", "error"}, videoProtocolWhitelist...)
+	args = append(args, videoFormatWhitelist...)
+	args = append(args,
 		"-show_entries", "format=duration",
 		"-of", "csv=p=0", inputPath)
+	cmd := exec.CommandContext(ctx, "ffprobe", args...)
 	out, err := cmd.Output()
 	if err != nil {
 		return 0, fmt.Errorf("imaging: probe duration %q: %w", filepath.Base(inputPath), err)
@@ -99,8 +122,10 @@ func ExtractVideoFrame(ctx context.Context, inputPath string, frameTime float64)
 	ctx, cancel := context.WithTimeout(ctx, videoFrameTimeout)
 	defer cancel()
 	var buf bytes.Buffer
-	args := []string{
-		"-threads", videoThreads,
+	args := []string{"-threads", videoThreads}
+	args = append(args, videoProtocolWhitelist...)
+	args = append(args, videoFormatWhitelist...)
+	args = append(args,
 		"-ss", strconv.FormatFloat(frameTime, 'f', 3, 64),
 		"-i", inputPath,
 		"-vframes", "1",
@@ -109,7 +134,7 @@ func ExtractVideoFrame(ctx context.Context, inputPath string, frameTime float64)
 		"-vcodec", "mjpeg",
 		"-q:v", "2",
 		"-",
-	}
+	)
 	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
 	cmd.Stdout = &buf
 	cmd.Stderr = nil // suppress ffmpeg noise
@@ -185,8 +210,10 @@ func TranscodeVideo(ctx context.Context, inputPath, outputPath string, opts Vide
 	faststart := opts.Format == "mp4"
 	ctx, cancel := context.WithTimeout(ctx, videoTranscodeTimeout)
 	defer cancel()
-	args := []string{
-		"-threads", videoThreads,
+	args := []string{"-threads", videoThreads}
+	args = append(args, videoProtocolWhitelist...)
+	args = append(args, videoFormatWhitelist...)
+	args = append(args,
 		"-i", inputPath,
 		"-vf", vf,
 		"-threads", videoThreads,
@@ -195,7 +222,7 @@ func TranscodeVideo(ctx context.Context, inputPath, outputPath string, opts Vide
 		"-crf", strconv.Itoa(crf),
 		"-preset", "medium",
 		"-pix_fmt", "yuv420p",
-	}
+	)
 	if opts.Format == "webm" {
 		args = append(args, "-b:v", "0")
 	}

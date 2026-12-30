@@ -166,8 +166,8 @@ ORDER BY name LIMIT 20;
 
 -- name: SearchObjects :many
 SELECT * FROM objects
-WHERE key ILIKE $1 OR path ILIKE $1
-ORDER BY path LIMIT 20;
+WHERE key ILIKE sqlc.arg('pattern')::text OR path ILIKE sqlc.arg('pattern')::text
+ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset')::int;
 
 -- name: MigrateRenameObjectField :execrows
 UPDATE objects

@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"hash/fnv"
+	"sync"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -40,6 +42,11 @@ type AuthService struct {
 	// (TONKAGO_PASSWORD_LOGIN_DISABLED); OIDC/passkey logins still
 	// work. Wired after construction from the runtime config.
 	passwordLoginDisabled bool
+	// loginLocks serializes the read-delay / verify / record-failure
+	// sequence per rate-limit key (sharded by hash), so concurrent
+	// attempts on one key cannot all pass the delay check before any
+	// failure is counted. See serializeLogin.
+	loginLocks [256]sync.Mutex
 }
 
 func NewAuthService(users UserStore, access AccessStore) *AuthService {
@@ -77,6 +84,21 @@ func (s *AuthService) DeleteExpiredLoginAttempts(ctx context.Context) (int64, er
 		return 0, nil
 	}
 	return s.rateLimiter.DeleteExpired(ctx)
+}
+
+// serializeLogin locks the shard for a rate-limit key and returns the
+// unlock. Holding it across the delay/verify/record sequence makes
+// concurrent attempts on the same key run one after another, so they
+// cannot all read a low failure count and skip the growing delay
+// before the first failure is recorded. Sharded by hash to bound
+// memory; two unrelated keys that share a shard only serialize each
+// other, which is harmless.
+func (s *AuthService) serializeLogin(key string) func() {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(key))
+	m := &s.loginLocks[h.Sum32()%uint32(len(s.loginLocks))]
+	m.Lock()
+	return m.Unlock
 }
 
 // waitRateDelay sleeps out the largest growing delay among the
@@ -128,6 +150,11 @@ func (s *AuthService) LoginWithSource(ctx context.Context, clientIP, username, p
 	if clientIP != "" {
 		keys = append(keys, "ip:"+clientIP)
 	}
+	// Serialize concurrent attempts on the same username key: without
+	// this, many parallel logins read the same low failure count and
+	// all skip the growing delay before the first failure is recorded.
+	unlock := s.serializeLogin(keys[0])
+	defer unlock()
 	if err := s.waitRateDelay(ctx, keys); err != nil {
 		return core.User{}, err
 	}

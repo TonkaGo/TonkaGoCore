@@ -24,6 +24,12 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightRename); err != nil {
 		return core.Object{}, err
 	}
+	// A rename changes the path: require view on the source too, so an
+	// object the caller cannot see does not become visible under a new
+	// key that falls under a grant they hold.
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightView); err != nil {
+		return core.Object{}, err
+	}
 	if object.Locked {
 		return core.Object{}, fmt.Errorf("%w: Object is locked", core.ErrConflict)
 	}
@@ -46,8 +52,9 @@ func (s *ObjectService) Rename(ctx context.Context, access core.UserAccess, obje
 }
 
 // requireSubtreeRename checks every descendant of a folder that a move
-// or rename re-paths: the rename right on each, so path-specific
-// restrictions deeper in the tree cannot be shed by moving the parent.
+// or rename re-paths: the rename and view rights on each, so that a
+// restriction deeper in the tree cannot be shed by moving the parent
+// (neither a rename restriction nor the ability to see the object).
 func (s *ObjectService) requireSubtreeRename(ctx context.Context, access core.UserAccess, root core.Object) error {
 	if root.Type != core.ObjectTypeFolder {
 		return nil
@@ -65,6 +72,9 @@ func (s *ObjectService) requireSubtreeRename(ctx context.Context, access core.Us
 			continue
 		}
 		if err := requireRight(access, core.ElementObject, node.Path, core.RightRename); err != nil {
+			return err
+		}
+		if err := requireRight(access, core.ElementObject, node.Path, core.RightView); err != nil {
 			return err
 		}
 	}
@@ -157,6 +167,12 @@ func (s *ObjectService) Move(ctx context.Context, access core.UserAccess, object
 		return core.Object{}, core.ErrNotFound
 	}
 	if err := requireRight(access, core.ElementObject, object.Path, core.RightRename); err != nil {
+		return core.Object{}, err
+	}
+	// A move changes the path: require view on the source too, so an
+	// object the caller cannot see does not become visible at its new
+	// place (descendants are checked in requireSubtreeRename below).
+	if err := requireRight(access, core.ElementObject, object.Path, core.RightView); err != nil {
 		return core.Object{}, err
 	}
 	if err := requireSupportedObjectWrite(object); err != nil {

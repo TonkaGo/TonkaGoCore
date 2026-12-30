@@ -304,6 +304,12 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 				emailContent[editable.Name] = value
 			}
 		}
+		if document.Type != core.DocumentTypeEmail {
+			// Link and folder documents also store the given editables;
+			// sanitize wysiwyg content here too so a later render cannot
+			// emit raw attacker HTML (the email branch already did).
+			s.sanitizeEditables(editables)
+		}
 		if err := s.documents.ReplaceEditablesLive(store.WithDocumentWriter(ctx, userID), id, editables); err != nil {
 			return 0, err
 		}
@@ -561,8 +567,12 @@ func (s *DocumentService) sanitizeEditables(editables []core.DocumentEditable) {
 		// and be unwrapped later.
 		editables[i].Data = normalizeEditableData(editables[i].Data)
 		// Templates match rows without a type with any editable, so
-		// they get the same treatment as formatted text.
-		if editables[i].Type == "wysiwyg" || (editables[i].Type == "" && bytes.ContainsAny(editables[i].Data, "<\\")) {
+		// they get the same treatment as formatted text. The type is
+		// client input and the renderer treats it case-insensitively
+		// (typeOf maps "Wysiwyg" to "wysiwyg"), so match it the same way
+		// here: a row stored as "Wysiwyg" must not skip the sanitizer
+		// and then render raw.
+		if strings.EqualFold(strings.TrimSpace(editables[i].Type), "wysiwyg") || (editables[i].Type == "" && bytes.ContainsAny(editables[i].Data, "<\\")) {
 			editables[i].Data = sanitizeWysiwygText(editables[i].Data)
 		}
 		// Area rows are recognized by name: the type is client input.

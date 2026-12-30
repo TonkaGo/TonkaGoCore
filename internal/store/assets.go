@@ -226,7 +226,7 @@ func (r *Assets) DeleteSubtree(ctx context.Context, ids []int64) error {
 // Rename changes the filename and path of an asset; for a folder the
 // descendants' paths follow in the same transaction (old path grants
 // must not keep applying).
-func (r *Assets) Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error) {
+func (r *Assets) Rename(ctx context.Context, id int64, filename, path, oldPath string) (core.Asset, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return core.Asset{}, mapError(err)
@@ -239,6 +239,13 @@ func (r *Assets) Rename(ctx context.Context, id int64, filename, path string) (c
 	current, err := queries.GetAssetByID(ctx, id)
 	if err != nil {
 		return core.Asset{}, mapError(err)
+	}
+	// Under the row lock, confirm the path is still the one the service
+	// authorised: a concurrent move in between would otherwise re-path
+	// the asset from a stale state, leaving it under the old path rights
+	// while parent_id points to the move target.
+	if current.Path != oldPath {
+		return core.Asset{}, fmt.Errorf("%w: The element has been moved in the meantime, please try again", core.ErrConflict)
 	}
 	row, err := queries.RenameAsset(ctx, sqlc.RenameAssetParams{
 		ID:       id,
@@ -330,9 +337,12 @@ func (r *Assets) MoveAsset(ctx context.Context, id int64, parentID *int64, newPa
 	return tx.Commit(ctx)
 }
 
-// Search returns assets whose filename or path contains the term.
-func (r *Assets) Search(ctx context.Context, term string) ([]core.Asset, error) {
-	rows, err := r.queries.SearchAssets(ctx, "%"+term+"%")
+// Search returns assets whose filename or path contains the term,
+// one page at a time.
+func (r *Assets) Search(ctx context.Context, term string, limit, offset int32) ([]core.Asset, error) {
+	rows, err := r.queries.SearchAssets(ctx, sqlc.SearchAssetsParams{
+		Pattern: "%" + likeEscape(term) + "%", MaxRows: limit, RowOffset: offset,
+	})
 	if err != nil {
 		return nil, mapError(err)
 	}

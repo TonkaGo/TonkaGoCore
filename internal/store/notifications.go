@@ -6,10 +6,12 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
+	"github.com/jackc/pgx/v5"
 )
 
 // Notifications provides the inbox persistence.
@@ -129,11 +131,16 @@ func (r *WorkflowStates) Get(ctx context.Context, kind string, id int64, workflo
 }
 
 // Set stores/updates the state.
-func (r *WorkflowStates) Set(ctx context.Context, kind string, id int64, workflow, place string, userID *int64) (core.WorkflowState, error) {
-	row, err := r.queries.UpsertWorkflowState(ctx, sqlc.UpsertWorkflowStateParams{
-		ElementKind: kind, ElementID: id, Workflow: workflow, Place: place, UpdatedBy: userID,
+func (r *WorkflowStates) Set(ctx context.Context, kind string, id int64, workflow, place, fromPlace string, userID *int64) (core.WorkflowState, error) {
+	row, err := r.queries.CompareAndSetWorkflowState(ctx, sqlc.CompareAndSetWorkflowStateParams{
+		ElementKind: kind, ElementID: id, Workflow: workflow, Place: place, UpdatedBy: userID, Place_2: fromPlace,
 	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			// The stored place moved since the caller read it: the
+			// transition is no longer valid from the current place.
+			return core.WorkflowState{}, fmt.Errorf("%w: the workflow state changed in the meantime, please try again", core.ErrConflict)
+		}
 		return core.WorkflowState{}, mapError(err)
 	}
 	return core.WorkflowState{

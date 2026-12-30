@@ -157,7 +157,7 @@ func (s *SiteRenderer) publicSearch(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(search.Result{Hits: []search.Hit{}, Limit: limit, Offset: offset})
 		return
 	}
-	result, err := s.State.Search.Search(r.Context(), search.Query{
+	result, err := s.searchPages(r, search.Query{
 		Term:          r.URL.Query().Get("q"),
 		Kinds:         kinds,
 		PublishedOnly: true,
@@ -180,6 +180,65 @@ func (s *SiteRenderer) publicSearch(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	encoder := json.NewEncoder(w)
 	_ = encoder.Encode(result)
+}
+
+// searchPages answers a visitor's search with the pages of the requested
+// website. The index holds every document of the installation, so the hits
+// are filtered before paging: neither hits nor total show emails, snippets
+// or pages of other websites.
+func (s *SiteRenderer) searchPages(r *http.Request, query search.Query) (search.Result, error) {
+	const batch, maxScanned = 100, 1000
+	ctx, start := r.Context(), time.Now()
+	site, err := s.resolveSite(r)
+	if err == nil && site == nil {
+		site, err = s.State.Documents.DefaultSite(ctx)
+	}
+	if err != nil {
+		return search.Result{}, err
+	}
+	ownerOf, err := s.State.Documents.SiteOwner(ctx, site)
+	if err != nil {
+		return search.Result{}, err
+	}
+	if query.Limit <= 0 || query.Limit > batch {
+		query.Limit = 25
+	}
+	offset, limit := max(query.Offset, 0), query.Limit
+	result := search.Result{Hits: []search.Hit{}, Limit: limit, Offset: offset}
+	for scanned := 0; scanned < maxScanned; scanned += batch {
+		query.Limit, query.Offset = batch, scanned
+		raw, err := s.State.Search.Search(ctx, query)
+		if err != nil {
+			return search.Result{}, err
+		}
+		ids := make([]int64, 0, len(raw.Hits))
+		for _, hit := range raw.Hits {
+			ids = append(ids, hit.ID)
+		}
+		pages, err := s.State.QuickSearch.PublicPages(ctx, ids)
+		if err != nil {
+			return search.Result{}, err
+		}
+		for _, hit := range raw.Hits {
+			path, found := pages[hit.ID]
+			if !found {
+				continue
+			}
+			if _, own := ownerOf(path); !own {
+				continue
+			}
+			hit.Path = path
+			result.Total++
+			if result.Total > offset && len(result.Hits) < limit {
+				result.Hits = append(result.Hits, hit)
+			}
+		}
+		if len(raw.Hits) < batch {
+			break
+		}
+	}
+	result.TookMillis = time.Since(start).Milliseconds()
+	return result, nil
 }
 
 func readiness(state *service.AppState) http.HandlerFunc {
@@ -459,6 +518,9 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 		writePublicError(w, r, http.StatusNotFound)
 		return
 	}
+	if routeVirtual == nil && s.lockedForeignPage(w, r, site, live.Document.Path) {
+		return
+	}
 	// A folder has no page: visitors go on to its first one.
 	if live.Document.Type == core.DocumentTypeFolder {
 		target := ""
@@ -611,19 +673,7 @@ func (s *SiteRenderer) document(w http.ResponseWriter, r *http.Request) {
 	}
 	html, renderErr := s.renderDocumentPage(r, live.Document, live.Editables, site, form, response)
 	if renderErr == nil && response.Handled() {
-		if target, status, ok := response.RedirectTarget(); ok {
-			if !controllersite.ValidRedirect(target) {
-				slog.ErrorContext(r.Context(), "page controller redirect refused", "target", target)
-				writePublicError(w, r, http.StatusInternalServerError)
-				return
-			}
-			http.Redirect(w, r, target, status)
-			return
-		}
-		if site != nil && s.writeSiteErrorDocument(w, r, site) {
-			return
-		}
-		writePublicError(w, r, http.StatusNotFound)
+		s.writeHandled(w, r, site, response)
 		return
 	}
 	if renderErr != nil {
@@ -1167,10 +1217,27 @@ func (s *SiteRenderer) loadLanguage(ctx context.Context, language string) render
 	)
 }
 
+// writeHandled answers with the redirect or 404 of a page controller.
+func (s *SiteRenderer) writeHandled(w http.ResponseWriter, r *http.Request, site *core.Site, response *controllersite.Response) {
+	if target, status, ok := response.RedirectTarget(); ok {
+		if !controllersite.ValidRedirect(target) {
+			slog.ErrorContext(r.Context(), "page controller redirect refused", "target", target)
+			writePublicError(w, r, http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, target, status)
+		return
+	}
+	if site != nil && s.writeSiteErrorDocument(w, r, site) {
+		return
+	}
+	writePublicError(w, r, http.StatusNotFound)
+}
+
 // renderDocumentHTML renders one published document into HTML (the
 // caller writes it and may cache the result). Controller response
-// controls (redirect, 404) are ignored here: previews, form redisplays
-// and error documents always render the page.
+// controls (redirect, 404) are ignored here: previews and error
+// documents always render the page.
 func (s *SiteRenderer) renderDocumentHTML(r *http.Request, document *core.Document, editables []core.DocumentEditable, site *core.Site, form *formView) (string, error) {
 	return s.renderDocumentPage(r, document, editables, site, form, nil)
 }

@@ -64,7 +64,7 @@ func (s *QuickSearchService) SearchSelector(ctx context.Context, access core.Use
 	if limit < 1 || limit > 50 {
 		limit = DefaultQuickSearchLimit
 	}
-	pattern := "%" + strings.NewReplacer("%", "\\%", "_", "\\_").Replace(term) + "%"
+	pattern := "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(term) + "%"
 	const batchSize = 100
 	const maxScannedRows = 5000
 	scanned := 0
@@ -108,57 +108,20 @@ func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess,
 		return parseErr == nil && access.Allows(elementType, path, core.RightView)
 	}
 	if s.engine != nil && s.engine.Enabled() {
-		result, err := s.engine.Search(ctx, search.Query{Term: term, Limit: limit * 3})
-		if err != nil {
-			return nil, err
-		}
-		var paths map[store.SearchTarget]string
-		if !access.IsAdmin && len(result.Hits) > 0 {
-			if s.quick == nil {
-				return nil, core.ErrForbidden
-			}
-			targets := make([]store.SearchTarget, len(result.Hits))
-			for i, hit := range result.Hits {
-				targets[i] = store.SearchTarget{Kind: hit.Kind, ID: hit.ID}
-			}
-			paths, err = s.quick.CurrentPaths(ctx, targets)
-			if err != nil {
-				return nil, err
-			}
-		}
-		hits := make([]QuickSearchHit, 0, len(result.Hits))
-		for _, hit := range result.Hits {
-			// Judge the hit by its current path (a move may not be
-			// reindexed yet).
-			current := hit.Path
-			if !access.IsAdmin {
-				path, found := paths[store.SearchTarget{Kind: hit.Kind, ID: hit.ID}]
-				if !found {
-					continue
-				}
-				current = path
-			}
-			if !visible(hit.Kind, current) {
-				continue
-			}
-			hits = append(hits, QuickSearchHit{
-				Kind: hit.Kind, ID: hit.ID, Path: current, Title: hit.Title, Published: hit.Published,
-			})
-		}
-		return hits, nil
+		return s.searchIndex(ctx, access, term, limit*3, visible)
 	}
 	// SQL fallback: escape LIKE wildcards, wrap in %term%; hits outside
 	// the caller's view rights are dropped (parity with SearchSelector).
-	pattern := "%" + strings.NewReplacer("%", "\\%", "_", "\\_").Replace(term) + "%"
+	pattern := "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(term) + "%"
 	// Hidden rows must not use up the limit (the number of visible
 	// hits would reveal matches in paths the caller cannot view), so
 	// pages are read until each kind has its limit or is exhausted.
 	hits := []QuickSearchHit{}
 	counts := map[string]int{}
 	done := map[string]bool{}
-	const maxQuickSearchPages = 20
+	const maxQuickSearchPages, batch = 20, 100
 	for page := 0; page < maxQuickSearchPages; page++ {
-		matched, err := s.quick.Search(ctx, pattern, int32(limit), int32(page*limit))
+		matched, err := s.quick.Search(ctx, pattern, batch, int32(page*batch))
 		if err != nil {
 			return nil, err
 		}
@@ -176,7 +139,7 @@ func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess,
 		}
 		more := false
 		for _, kind := range []string{"document", "asset", "object"} {
-			if perKind[kind] < limit {
+			if perKind[kind] < batch {
 				done[kind] = true
 			}
 			more = more || !done[kind]
@@ -186,6 +149,96 @@ func (s *QuickSearchService) Search(ctx context.Context, access core.UserAccess,
 		}
 	}
 	return hits, nil
+}
+
+// visibleMatches reads pages of matches until 20 visible ones are found.
+// Hidden rows must not use up the limit: the number of visible hits would
+// reveal matches in paths the caller cannot view.
+func visibleMatches[T any](ctx context.Context, page func(limit, offset int32) ([]T, error), visible func(T) bool) ([]T, error) {
+	const limit, batch, maxScanned = 20, 100, 5000
+	result := make([]T, 0, limit)
+	for offset := int32(0); offset < maxScanned; offset += batch {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		matched, err := page(batch, offset)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range matched {
+			if !visible(item) {
+				continue
+			}
+			if result = append(result, item); len(result) == limit {
+				return result, nil
+			}
+		}
+		if len(matched) < batch {
+			break
+		}
+	}
+	return result, nil
+}
+
+// searchIndex reads index pages until enough visible hits are found, so
+// hidden hits neither use up the limit nor show in the number of hits.
+func (s *QuickSearchService) searchIndex(ctx context.Context, access core.UserAccess, term string, limit int, visible func(kind, path string) bool) ([]QuickSearchHit, error) {
+	const batch, maxScanned = 100, 1000
+	hits := []QuickSearchHit{}
+	for offset := 0; offset < maxScanned; offset += batch {
+		result, err := s.engine.Search(ctx, search.Query{Term: term, Limit: batch, Offset: offset})
+		if err != nil {
+			return nil, err
+		}
+		var paths map[store.SearchTarget]string
+		if !access.IsAdmin && len(result.Hits) > 0 {
+			if s.quick == nil {
+				return nil, core.ErrForbidden
+			}
+			targets := make([]store.SearchTarget, len(result.Hits))
+			for i, hit := range result.Hits {
+				targets[i] = store.SearchTarget{Kind: hit.Kind, ID: hit.ID}
+			}
+			paths, err = s.quick.CurrentPaths(ctx, targets)
+			if err != nil {
+				return nil, err
+			}
+		}
+		for _, hit := range result.Hits {
+			// Judge the hit by its current path (a move may not be
+			// reindexed yet).
+			current := hit.Path
+			if !access.IsAdmin {
+				path, found := paths[store.SearchTarget{Kind: hit.Kind, ID: hit.ID}]
+				if !found {
+					continue
+				}
+				current = path
+			}
+			if !visible(hit.Kind, current) {
+				continue
+			}
+			hits = append(hits, QuickSearchHit{
+				Kind: hit.Kind, ID: hit.ID, Path: current, Title: hit.Title, Published: hit.Published,
+			})
+			if len(hits) == limit {
+				return hits, nil
+			}
+		}
+		if len(result.Hits) < batch {
+			break
+		}
+	}
+	return hits, nil
+}
+
+// PublicPages returns the current path of those documents that visitors
+// may find in the website search: published pages and links.
+func (s *QuickSearchService) PublicPages(ctx context.Context, ids []int64) (map[int64]string, error) {
+	if s == nil || s.quick == nil {
+		return nil, fmt.Errorf("document lookup unavailable")
+	}
+	return s.quick.PublicPages(ctx, ids)
 }
 
 // Enabled reports whether a search backend (index or SQL fallback) is

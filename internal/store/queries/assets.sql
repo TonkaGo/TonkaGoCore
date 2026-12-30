@@ -57,8 +57,8 @@ DELETE FROM assets WHERE id = ANY(sqlc.arg('ids')::bigint[]);
 
 -- name: SearchAssets :many
 SELECT * FROM assets
-WHERE filename ILIKE $1 OR path ILIKE $1
-ORDER BY path LIMIT 20;
+WHERE filename ILIKE sqlc.arg('pattern')::text OR path ILIKE sqlc.arg('pattern')::text
+ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset')::int;
 
 -- name: SearchAssetGrid :many
 SELECT * FROM assets

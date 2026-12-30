@@ -93,6 +93,19 @@ func (r *QuickSearch) CurrentPaths(ctx context.Context, targets []SearchTarget) 
 	return paths, nil
 }
 
+// PublicPages returns the paths of the published pages and links among ids.
+func (r *QuickSearch) PublicPages(ctx context.Context, ids []int64) (map[int64]string, error) {
+	rows, err := r.queries.PublicSearchPages(ctx, ids)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	paths := make(map[int64]string, len(rows))
+	for _, row := range rows {
+		paths[row.ID] = row.Path
+	}
+	return paths, nil
+}
+
 // Search returns up to limit hits per element kind (documents, assets,
 // objects); term is already escaped/percent-wrapped by the service.
 func (r *QuickSearch) Search(ctx context.Context, pattern string, limit, offset int32) ([]QuickSearchHit, error) {

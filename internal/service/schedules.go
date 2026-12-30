@@ -32,7 +32,7 @@ const (
 type ScheduleStore interface {
 	ListForElement(ctx context.Context, kind string, id int64) ([]store.Schedule, error)
 	Insert(ctx context.Context, kind string, id int64, action string, scheduledAt time.Time, userID *int64, versionNumber *int32) (store.Schedule, error)
-	Update(ctx context.Context, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32) (store.Schedule, error)
+	Update(ctx context.Context, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32, userID *int64) (store.Schedule, error)
 	Delete(ctx context.Context, scheduleID int64, kind string, id int64) error
 	DeleteForElement(ctx context.Context, kind string, id int64) error
 	Due(ctx context.Context, limit int32) ([]store.Schedule, error)
@@ -163,15 +163,37 @@ func (s *ScheduleService) Update(ctx context.Context, access core.UserAccess, ki
 	if err := s.requireElementRight(ctx, access, kind, id, scheduleActionRight(action)); err != nil {
 		return store.Schedule{}, err
 	}
-	return s.store.Update(ctx, kind, id, scheduleID, action, scheduledAt, versionNumber)
+	// Rebind the schedule to the editor who chose the new action,
+	// time and version: it later runs under this user's CURRENT
+	// rights and is attributed to them, so an edit cannot leave a
+	// changed action running under the original planner's identity.
+	editor := access.UserID
+	return s.store.Update(ctx, kind, id, scheduleID, action, scheduledAt, versionNumber, &editor)
 }
 
-// Delete removes one pending schedule (save right required).
+// Delete removes one pending schedule. Cancelling it needs the right
+// that planning the stored action needed (publish/unpublish/delete, as
+// Add and Update require), so a save-only editor cannot cancel a
+// publisher's scheduled takedown or release.
 func (s *ScheduleService) Delete(ctx context.Context, access core.UserAccess, kind string, id int64, scheduleID int64) error {
 	if !validScheduleKind(kind) {
 		return fmt.Errorf("%w: Schedules are only available for documents and objects", core.ErrInvalid)
 	}
-	if err := s.requireElementRight(ctx, access, kind, id, core.RightSave); err != nil {
+	schedules, err := s.store.ListForElement(ctx, kind, id)
+	if err != nil {
+		return err
+	}
+	var target *store.Schedule
+	for i := range schedules {
+		if schedules[i].ID == scheduleID {
+			target = &schedules[i]
+			break
+		}
+	}
+	if target == nil {
+		return core.ErrNotFound
+	}
+	if err := s.requireElementRight(ctx, access, kind, id, scheduleActionRight(target.Action)); err != nil {
 		return err
 	}
 	return s.store.Delete(ctx, scheduleID, kind, id)

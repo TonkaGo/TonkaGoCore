@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,7 +34,7 @@ type VideoThumbnailStore interface {
 	Insert(ctx context.Context, config core.VideoThumbnailConfig) (core.VideoThumbnailConfig, error)
 	Update(ctx context.Context, config core.VideoThumbnailConfig) (core.VideoThumbnailConfig, error)
 	Delete(ctx context.Context, id int64) error
-	UpsertRendition(ctx context.Context, rendition core.VideoRendition) (core.VideoRendition, error)
+	ClaimRendition(ctx context.Context, rendition core.VideoRendition, resetAttempts bool) (bool, error)
 	GetRendition(ctx context.Context, assetID int64, configName string, variant int) (*core.VideoRendition, error)
 	ListRenditions(ctx context.Context, assetID int64, configName string) ([]core.VideoRendition, error)
 	UpdateRenditionStatus(ctx context.Context, assetID int64, configName string, variant int, status, errorText, storageKey, posterKey, checksum string, sizeBytes int64, width, height int) error
@@ -78,22 +79,28 @@ type VideoThumbnailService struct {
 
 	mu       sync.Mutex
 	queue    []renderRequest
-	running  map[string]bool
 	workerOn bool
+
+	slots chan struct{} // bounds the parallel ffmpeg runs
 }
+
+// maxParallelRenders is how many videos are rendered at the same time;
+// further ones wait.
+const maxParallelRenders = 2
 
 type renderRequest struct {
 	access     core.UserAccess
 	userID     int64
 	assetID    int64
 	configName string
-	variant    int
+	variant    int   // the variant to render, set per run
+	variants   []int // the variants this request claimed
 }
 
 func NewVideoThumbnailService(store VideoThumbnailStore, binary VideoBinaryStore, assets VideoAssetLookup, manager *jobs.Manager, dataDir string) *VideoThumbnailService {
 	return &VideoThumbnailService{
 		store: store, binary: binary, assets: assets, jobs: manager, root: dataDir,
-		running: map[string]bool{},
+		slots: make(chan struct{}, maxParallelRenders),
 	}
 }
 
@@ -330,8 +337,8 @@ const maxAutoRenditionAttempts = 3
 // (poster/video). It is the automatic trigger behind OpenPoster and
 // OpenRendition so a poster request alone starts the render — the
 // studio polls and the poster appears once the rendition is done.
-// Dedup: a queued/rendering row or an already running local job
-// suppresses a new enqueue; errors retry on the next request.
+// Dedup: only the caller that claims the row renders it; errors retry
+// on the next request.
 // access/userID are only used for the manual enqueue's rights check
 // and job ownership; the automatic path needs no save right because
 // delivery already required the view right.
@@ -379,6 +386,13 @@ func (s *VideoThumbnailService) enqueueAuto(ctx context.Context, access core.Use
 	if err != nil || config == nil {
 		return
 	}
+	// Only -1 means "render the whole config"; any other negative value
+	// is not a valid request and must not fall through to render all
+	// specs (a caller could otherwise pass e.g. -2 to force a full
+	// transcode instead of a single variant).
+	if variant < -1 {
+		return
+	}
 	specs := specsFor(*config)
 	if variant >= 0 {
 		// One variant only: it must exist in the config (like
@@ -395,40 +409,56 @@ func (s *VideoThumbnailService) enqueueAuto(ctx context.Context, access core.Use
 		}
 		specs = selected
 	}
+	_, _ = s.enqueue(ctx, access, userID, asset, configName, variant, specs, false)
+}
+
+// enqueue claims the renditions and starts one job for those it got. A
+// finished, queued or running rendition stays as it is.
+func (s *VideoThumbnailService) enqueue(ctx context.Context, access core.UserAccess, userID int64, asset *core.Asset, configName string, variant int, specs []renditionSpec, resetAttempts bool) (string, error) {
+	req := renderRequest{access: access, userID: userID, assetID: asset.ID, configName: configName}
+	var claimErr error
 	for _, spec := range specs {
-		// Never reset a finished rendition: UpsertRendition replaces
-		// the whole row, so a done variant would lose its payload.
-		// Only missing/errored rows become queued (retry).
-		attempts := 0
-		if existing, err := s.store.GetRendition(ctx, asset.ID, configName, spec.variant); err == nil && existing != nil {
-			attempts = existing.Attempts
-			switch existing.Status {
-			case core.VideoRenditionDone, core.VideoRenditionQueued, core.VideoRenditionRendering:
-				continue
-			}
-		}
-		if _, err := s.store.UpsertRendition(ctx, core.VideoRendition{
+		claimed, err := s.store.ClaimRendition(ctx, core.VideoRendition{
 			AssetID: asset.ID, ConfigName: configName, Variant: spec.variant,
 			Media: spec.media, Format: resolveVideoFormat(spec.format, asset.MimeType),
-			Width: spec.width, Height: spec.height, Status: core.VideoRenditionQueued, Attempts: attempts,
-		}); err != nil {
-			return
+			Width: spec.width, Height: spec.height,
+		}, resetAttempts)
+		if err != nil {
+			claimErr = err
+			break
+		}
+		if claimed {
+			req.variants = append(req.variants, spec.variant)
 		}
 	}
-	req := renderRequest{access: access, userID: userID, assetID: asset.ID, configName: configName, variant: variant}
-	if s.jobs != nil {
-		if variant < 0 {
-			_, _ = s.jobs.StartOwned(userID, "video-render:"+configName, func(ctx context.Context, report jobs.Reporter) error {
-				return s.renderAll(ctx, req, report)
-			})
-		} else {
-			_, _ = s.jobs.StartOwned(userID, fmt.Sprintf("video-render:%s:%d", configName, variant), func(ctx context.Context, report jobs.Reporter) error {
-				return s.renderVariant(ctx, req)
-			})
-		}
-		return
+	if len(req.variants) == 0 {
+		return "", claimErr
 	}
-	s.enqueueLocal(req)
+	if s.jobs == nil {
+		s.enqueueLocal(req)
+		return "", claimErr
+	}
+	name := "video-render:" + configName
+	if len(specs) == 1 && variant >= 0 {
+		name = fmt.Sprintf("video-render:%s:%d", configName, variant)
+	}
+	id, err := s.jobs.StartOwned(userID, name, func(ctx context.Context, report jobs.Reporter) error {
+		return s.renderAll(ctx, req, report)
+	})
+	if err != nil {
+		for _, claimed := range req.variants {
+			s.markFailed(ctx, req, claimed)
+		}
+		return "", err
+	}
+	return id, claimErr
+}
+
+// markFailed frees a claimed rendition for the next try. The status is
+// stored even when the job was cancelled.
+func (s *VideoThumbnailService) markFailed(ctx context.Context, req renderRequest, variant int) {
+	_ = s.store.UpdateRenditionStatus(context.WithoutCancel(ctx), req.assetID, req.configName, variant,
+		core.VideoRenditionError, "Rendering failed.", "", "", "", 0, 0, 0)
 }
 
 // EnqueueRendered schedules the background rendering of all renditions
@@ -452,37 +482,9 @@ func (s *VideoThumbnailService) EnqueueRendered(ctx context.Context, access core
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return "", err
 	}
-	// Mark only missing/errored renditions queued so the studio can
-	// show progress before the worker starts; done, queued and
-	// rendering variants keep their state and no duplicate job runs.
-	pending := false
-	for _, spec := range specsFor(*config) {
-		if existing, err := s.store.GetRendition(ctx, assetID, configName, spec.variant); err == nil && existing != nil {
-			switch existing.Status {
-			case core.VideoRenditionDone, core.VideoRenditionQueued, core.VideoRenditionRendering:
-				continue
-			}
-		}
-		pending = true
-		if _, err := s.store.UpsertRendition(ctx, core.VideoRendition{
-			AssetID: assetID, ConfigName: configName, Variant: spec.variant,
-			Media: spec.media, Format: resolveVideoFormat(spec.format, asset.MimeType),
-			Width: spec.width, Height: spec.height, Status: core.VideoRenditionQueued,
-		}); err != nil {
-			return "", err
-		}
-	}
-	if !pending {
-		return "", nil
-	}
-	req := renderRequest{access: access, userID: userID, assetID: assetID, configName: configName, variant: -1}
-	if s.jobs != nil {
-		return s.jobs.StartOwned(userID, "video-render:"+configName, func(ctx context.Context, report jobs.Reporter) error {
-			return s.renderAll(ctx, req, report)
-		})
-	}
-	s.enqueueLocal(req)
-	return "", nil
+	// The claimed renditions show as queued, so the studio can show
+	// progress before the worker starts.
+	return s.enqueue(ctx, access, userID, asset, configName, -1, specsFor(*config), true)
 }
 
 // EnqueueOne schedules a single variant (-1 = base).
@@ -504,45 +506,19 @@ func (s *VideoThumbnailService) EnqueueOne(ctx context.Context, access core.User
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightSave); err != nil {
 		return "", err
 	}
-	specs := specsFor(*config)
-	found := false
-	for _, spec := range specs {
+	for _, spec := range specsFor(*config) {
 		if spec.variant == variant {
-			found = true
-			break
+			return s.enqueue(ctx, access, userID, asset, configName, variant, []renditionSpec{spec}, true)
 		}
 	}
-	if !found {
-		return "", core.ErrNotFound
-	}
-	if existing, err := s.store.GetRendition(ctx, assetID, configName, variant); err == nil && existing != nil {
-		switch existing.Status {
-		case core.VideoRenditionDone, core.VideoRenditionQueued, core.VideoRenditionRendering:
-			return "", nil
-		}
-	}
-	req := renderRequest{access: access, userID: userID, assetID: assetID, configName: configName, variant: variant}
-	if s.jobs != nil {
-		return s.jobs.StartOwned(userID, fmt.Sprintf("video-render:%s:%d", configName, variant), func(ctx context.Context, report jobs.Reporter) error {
-			return s.renderVariant(ctx, req)
-		})
-	}
-	s.enqueueLocal(req)
-	return "", nil
+	return "", core.ErrNotFound
 }
 
 func (s *VideoThumbnailService) enqueueLocal(req renderRequest) {
 	s.mu.Lock()
-	key := fmt.Sprintf("%d:%s:%d", req.assetID, req.configName, req.variant)
-	if s.running[key] {
-		s.mu.Unlock()
-		return
-	}
 	s.queue = append(s.queue, req)
 	start := !s.workerOn
-	if start {
-		s.workerOn = true
-	}
+	s.workerOn = true
 	s.mu.Unlock()
 	if start {
 		go s.localWorker()
@@ -559,42 +535,22 @@ func (s *VideoThumbnailService) localWorker() {
 		}
 		req := s.queue[0]
 		s.queue = s.queue[1:]
-		key := fmt.Sprintf("%d:%s:%d", req.assetID, req.configName, req.variant)
-		s.running[key] = true
 		s.mu.Unlock()
-
-		ctx := context.Background()
-		var err error
-		if req.variant < 0 {
-			err = s.renderAll(ctx, req, nil)
-		} else {
-			err = s.renderVariant(ctx, req)
-		}
-		_ = err // status is persisted per rendition
-
-		s.mu.Lock()
-		delete(s.running, key)
-		s.mu.Unlock()
+		_ = s.renderAll(context.Background(), req, nil) // status is persisted per rendition
 	}
 }
 
+// renderAll renders the claimed variants one after the other. All jobs
+// share the render slots.
 func (s *VideoThumbnailService) renderAll(ctx context.Context, req renderRequest, report jobs.Reporter) error {
-	config, err := s.store.GetByName(ctx, req.configName)
-	if err != nil {
-		return err
-	}
-	if config == nil {
-		return core.ErrNotFound
-	}
-	specs := specsFor(*config)
 	var firstErr error
-	for index, spec := range specs {
+	for index, variant := range req.variants {
 		if report != nil {
-			report(index*100/max(len(specs), 1), fmt.Sprintf("video-render:%s:%d", req.configName, spec.variant))
+			report(index*100/len(req.variants), fmt.Sprintf("video-render:%s:%d", req.configName, variant))
 		}
 		variantReq := req
-		variantReq.variant = spec.variant
-		if err := s.renderVariant(ctx, variantReq); err != nil && firstErr == nil {
+		variantReq.variant = variant
+		if err := s.renderInSlot(ctx, variantReq); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}
@@ -602,6 +558,19 @@ func (s *VideoThumbnailService) renderAll(ctx context.Context, req renderRequest
 		report(100, "video-render:done")
 	}
 	return firstErr
+}
+
+func (s *VideoThumbnailService) renderInSlot(ctx context.Context, req renderRequest) error {
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	case <-ctx.Done():
+	}
+	if err := ctx.Err(); err != nil {
+		s.markFailed(ctx, req, req.variant)
+		return err
+	}
+	return s.renderVariant(ctx, req)
 }
 
 func (s *VideoThumbnailService) renderVariant(ctx context.Context, req renderRequest) error {
@@ -628,8 +597,11 @@ func (s *VideoThumbnailService) renderVariant(ctx context.Context, req renderReq
 		core.VideoRenditionRendering, "", "", "", "", 0, 0, 0)
 
 	fail := func(err error) error {
-		_ = s.store.UpdateRenditionStatus(ctx, req.assetID, req.configName, spec.variant,
-			core.VideoRenditionError, err.Error(), "", "", "", 0, 0, 0)
+		// Store a fixed message: the raw tool/filesystem error (ffmpeg
+		// output, data and temp paths) is delivered to asset viewers via
+		// the rendition's Error field, so keep the detail in the log only.
+		slog.ErrorContext(ctx, "video rendition failed", "asset", req.assetID, "config", req.configName, "variant", spec.variant, "error", err)
+		s.markFailed(ctx, req, spec.variant)
 		return err
 	}
 

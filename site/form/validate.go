@@ -2,6 +2,7 @@ package form
 
 import (
 	"fmt"
+	"math"
 	"mime/multipart"
 	"net/mail"
 	"net/url"
@@ -181,7 +182,7 @@ func (d *Definition) Validate(input Input) Result {
 			}
 		case KindNumber:
 			number, err := strconv.ParseFloat(strings.ReplaceAll(value, ",", "."), 64)
-			if err != nil {
+			if err != nil || math.IsNaN(number) || math.IsInf(number, 0) {
 				fail(field, "number")
 				continue
 			}

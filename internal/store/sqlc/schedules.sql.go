@@ -188,7 +188,8 @@ const updateElementSchedule = `-- name: UpdateElementSchedule :one
 UPDATE element_schedules SET
     action = $4::text,
     scheduled_at = $5::timestamptz,
-    version_number = $6
+    version_number = $6,
+    user_id = $7
 WHERE id = $1 AND element_kind = $2 AND element_id = $3 AND executed_at IS NULL
 RETURNING id, element_kind, element_id, action, scheduled_at, user_id, executed_at, error, created_at, version_number
 `
@@ -200,6 +201,7 @@ type UpdateElementScheduleParams struct {
 	Column4       string
 	Column5       pgtype.Timestamptz
 	VersionNumber *int32
+	UserID        *int64
 }
 
 func (q *Queries) UpdateElementSchedule(ctx context.Context, arg UpdateElementScheduleParams) (ElementSchedule, error) {
@@ -210,6 +212,7 @@ func (q *Queries) UpdateElementSchedule(ctx context.Context, arg UpdateElementSc
 		arg.Column4,
 		arg.Column5,
 		arg.VersionNumber,
+		arg.UserID,
 	)
 	var i ElementSchedule
 	err := row.Scan(

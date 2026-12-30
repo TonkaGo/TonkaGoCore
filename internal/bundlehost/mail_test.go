@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -117,6 +118,35 @@ func TestAllowClientLimitsPerAddress(t *testing.T) {
 	}
 	if wait("192.0.2.2:1") != 0 {
 		t.Fatal("another client was limited")
+	}
+}
+
+// Only a trusted proxy may name the visitor.
+func TestClientAddressTrustsOnlyTheProxy(t *testing.T) {
+	state := &service.AppState{Config: service.Config{TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}}}
+	host := New(state, nil, nil, nil, nil)
+	for _, test := range []struct{ remote, forwarded, want string }{
+		{"10.0.0.2:1", "192.0.2.7", "192.0.2.7"},
+		{"10.0.0.2:1", "203.0.113.1, 192.0.2.7", "192.0.2.7"},
+		{"10.0.0.2:1", "", "10.0.0.2"},
+		{"192.0.2.9:1", "203.0.113.1", "192.0.2.9"},
+		{"10.0.0.2:1", "nonsense", ""},
+	} {
+		request := httptest.NewRequest("GET", "/", nil)
+		request.RemoteAddr = test.remote
+		if test.forwarded != "" {
+			request.Header.Set("X-Forwarded-For", test.forwarded)
+		}
+		address, err := host.ClientAddress(request)
+		if test.want == "" {
+			if err == nil {
+				t.Errorf("%+v = %s, want an error", test, address)
+			}
+			continue
+		}
+		if err != nil || address.String() != test.want {
+			t.Errorf("%+v = %s, %v", test, address, err)
+		}
 	}
 }
 

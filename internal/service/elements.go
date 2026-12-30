@@ -300,6 +300,12 @@ func (s *ElementExtrasService) ListProperties(ctx context.Context, access core.U
 		return nil, err
 	}
 	for _, ancestor := range ancestors {
+		// An ancestor the caller cannot view must not leak its property
+		// keys, values or path through inheritance. Admin and public
+		// rendering pass Allows, so cascading there is unaffected.
+		if !access.Allows(elementCoreKind(kind), ancestor.Path, core.RightView) {
+			continue
+		}
 		parentProps, err := s.store.ListOwnProperties(ctx, kind, ancestor.ID)
 		if err != nil {
 			return nil, err

@@ -105,3 +105,53 @@ func TestVideoThumbnailConfigRoundTrip(t *testing.T) {
 		t.Fatalf("get deleted config: %v", err)
 	}
 }
+
+// Parallel requests for one rendition start one render.
+func TestClaimRenditionOnce(t *testing.T) {
+	db := dbtest.New(t)
+	configs := store.NewVideoThumbnailConfigs(db.Queries())
+	var assetID int64
+	if err := db.Pool.QueryRow(db.Ctx, `INSERT INTO assets (filename, path, type) VALUES ('c.mp4', '/c.mp4', 'video') RETURNING id`).Scan(&assetID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := configs.Insert(db.Ctx, core.VideoThumbnailConfig{Name: "hero", Width: 10, Height: 10}); err != nil {
+		t.Fatal(err)
+	}
+	claim := func(reset bool) bool {
+		claimed, err := configs.ClaimRendition(db.Ctx, core.VideoRendition{AssetID: assetID, ConfigName: "hero", Variant: -1, Format: core.VideoFormatMP4}, reset)
+		if err != nil {
+			t.Error(err)
+		}
+		return claimed
+	}
+	results := make(chan bool, 20)
+	for range cap(results) {
+		go func() { results <- claim(false) }()
+	}
+	count := 0
+	for range cap(results) {
+		if <-results {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("claimed %d times", count)
+	}
+	status := func(status, video, poster string) {
+		if _, err := db.Pool.Exec(db.Ctx, `UPDATE video_renditions SET status = $1, storage_key = $2, poster_key = $3, attempts = 2`, status, video, poster); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if status("done", "v", "p"); claim(false) {
+		t.Fatal("finished rendition claimed")
+	}
+	if status("done", "v", ""); !claim(false) {
+		t.Fatal("rendition without poster not claimed")
+	}
+	if status("error", "", ""); !claim(false) {
+		t.Fatal("failed rendition not claimed")
+	}
+	if got, err := configs.GetRendition(db.Ctx, assetID, "hero", -1); err != nil || got.Attempts != 2 || got.Status != core.VideoRenditionQueued {
+		t.Fatalf("claimed = %+v, %v", got, err)
+	}
+}

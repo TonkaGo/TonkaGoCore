@@ -40,6 +40,14 @@ func (s *videoStoreStub) UpsertRendition(_ context.Context, rendition core.Video
 	s.upserts = append(s.upserts, rendition)
 	return rendition, nil
 }
+func (s *videoStoreStub) ClaimRendition(_ context.Context, rendition core.VideoRendition, _ bool) (bool, error) {
+	if s.rendition != nil && s.rendition.Variant == rendition.Variant {
+		return false, nil
+	}
+	rendition.Status = core.VideoRenditionQueued
+	s.upserts = append(s.upserts, rendition)
+	return true, nil
+}
 func (s *videoStoreStub) GetRendition(context.Context, int64, string, int) (*core.VideoRendition, error) {
 	return s.rendition, nil
 }

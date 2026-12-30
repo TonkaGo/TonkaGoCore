@@ -146,7 +146,11 @@ func (s *UserService) Update(ctx context.Context, access core.UserAccess, id int
 	if target.IsAdmin && !access.IsAdmin {
 		return core.User{}, core.ErrForbidden
 	}
-	if !strings.EqualFold(strings.TrimSpace(email), strings.TrimSpace(target.Email)) {
+	// Byte-equal, not case-folded: Unicode simple folding would treat a
+	// different address (e.g. U+017F for s, U+212A for k) as unchanged
+	// and skip the dominance check, so mail for the target could be
+	// diverted to a look-alike mailbox.
+	if strings.TrimSpace(email) != strings.TrimSpace(target.Email) {
 		if err := s.requireDominates(ctx, access, target); err != nil {
 			return core.User{}, err
 		}
@@ -263,6 +267,12 @@ func (s *UserService) SetOpenTabs(ctx context.Context, access core.UserAccess, i
 			title = string(runes[:200])
 		}
 		clean = append(clean, core.StoredTab{Kind: kind, Ref: tab.Ref, Title: title})
+	}
+	// active must name one of the cleaned tabs; otherwise it is stored
+	// unbounded and never displayed, so an unknown or oversized key is
+	// cleared instead of written back into the user row.
+	if active != "" && !seen[active] {
+		active = ""
 	}
 	if !persist {
 		clean = []core.StoredTab{}

@@ -53,6 +53,22 @@ func NewMaintenanceService(store SettingsStore) *MaintenanceService {
 	return &MaintenanceService{store: store}
 }
 
+// AnyActive reports whether at least one website is locked.
+func (s *MaintenanceService) AnyActive(ctx context.Context) bool {
+	if s == nil {
+		return false
+	}
+	s.Active(ctx, 0) // refreshes the cached state
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, lock := range s.current {
+		if lock.Enabled {
+			return true
+		}
+	}
+	return false
+}
+
 // Active returns the lock of a website, nil when it is open. The setting of
 // the website wins over the one for all websites.
 func (s *MaintenanceService) Active(ctx context.Context, siteID int64) *Maintenance {

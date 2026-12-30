@@ -72,7 +72,7 @@ func (r *Schedules) Insert(ctx context.Context, kind string, id int64, action st
 // Update changes one pending schedule (action, time, pinned
 // version). Executed rows are immutable: ErrNotFound when missing
 // or already executed.
-func (r *Schedules) Update(ctx context.Context, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32) (Schedule, error) {
+func (r *Schedules) Update(ctx context.Context, kind string, id int64, scheduleID int64, action string, scheduledAt time.Time, versionNumber *int32, userID *int64) (Schedule, error) {
 	row, err := r.queries.UpdateElementSchedule(ctx, sqlc.UpdateElementScheduleParams{
 		ID:            scheduleID,
 		ElementKind:   kind,
@@ -80,6 +80,7 @@ func (r *Schedules) Update(ctx context.Context, kind string, id int64, scheduleI
 		Column4:       action,
 		Column5:       pgtype.Timestamptz{Time: scheduledAt, Valid: true},
 		VersionNumber: versionNumber,
+		UserID:        userID,
 	})
 	if err != nil {
 		return Schedule{}, mapError(err)

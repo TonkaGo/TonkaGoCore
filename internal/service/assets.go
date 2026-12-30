@@ -44,7 +44,7 @@ type AssetTreeStore interface {
 	GetByPath(ctx context.Context, path string) (*core.Asset, error)
 	ListChildren(ctx context.Context, parentID int64) ([]core.Asset, error)
 	ListRoots(ctx context.Context) ([]core.Asset, error)
-	Search(ctx context.Context, term string) ([]core.Asset, error)
+	Search(ctx context.Context, term string, limit, offset int32) ([]core.Asset, error)
 	// Studio grid over all assets (recursively), paginated and sorted.
 	SearchGrid(ctx context.Context, filter core.AssetGridFilter, limit, offset int32) ([]core.Asset, error)
 	CountGrid(ctx context.Context, filter core.AssetGridFilter) (int64, error)
@@ -55,7 +55,7 @@ type AssetTreeStore interface {
 	CountChildren(ctx context.Context, id int64) (int, error)
 	UpdateMetadata(ctx context.Context, id int64, metadata json.RawMessage) (core.Asset, error)
 	UpdateFile(ctx context.Context, id int64, checksum, storageKey string, sizeBytes int64, width, height *int32) (core.Asset, error)
-	Rename(ctx context.Context, id int64, filename, path string) (core.Asset, error)
+	Rename(ctx context.Context, id int64, filename, path, oldPath string) (core.Asset, error)
 	MoveAsset(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
 	Reorder(ctx context.Context, parentID *int64, ids []int64) error
 	SetLocked(ctx context.Context, id int64, locked bool) (core.Asset, error)
@@ -1037,6 +1037,15 @@ func (s *AssetService) RestoreVersion(ctx context.Context, access core.UserAcces
 
 // Rename changes the filename and path of an asset; locked assets
 // refuse renames.
+// sameParentID reports whether two optional parent references denote
+// the same parent (both root, or both the same id).
+func sameParentID(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
 func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id int64, newFilename string) (core.Asset, error) {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
@@ -1046,6 +1055,12 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 		return core.Asset{}, core.ErrNotFound
 	}
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightRename); err != nil {
+		return core.Asset{}, err
+	}
+	// A rename changes the path, so require view on the source too: an
+	// asset the caller cannot see must not become readable under a new
+	// name that falls under a grant they do hold.
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightView); err != nil {
 		return core.Asset{}, err
 	}
 	if asset.Locked {
@@ -1059,14 +1074,26 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 		if err := validateUploadExtension(newFilename); err != nil {
 			return core.Asset{}, err
 		}
-	} else if !access.IsAdmin {
+	} else {
+		// A folder rename re-paths every descendant: locked ones refuse
+		// (as for move and delete), and a non-admin needs rename and
+		// view on each, so a denied or locked subtree cannot be re-pathed
+		// under a name the caller holds rights on.
 		subtree, err := s.assetSubtree(ctx, *asset)
 		if err != nil {
 			return core.Asset{}, err
 		}
 		for _, node := range subtree {
-			if err := requireRight(access, core.ElementAsset, node.Path, core.RightRename); err != nil {
-				return core.Asset{}, err
+			if node.Locked && node.ID != asset.ID {
+				return core.Asset{}, fmt.Errorf("%w: a contained asset is locked", core.ErrConflict)
+			}
+			if !access.IsAdmin {
+				if err := requireRight(access, core.ElementAsset, node.Path, core.RightRename); err != nil {
+					return core.Asset{}, err
+				}
+				if err := requireRight(access, core.ElementAsset, node.Path, core.RightView); err != nil {
+					return core.Asset{}, err
+				}
 			}
 		}
 	}
@@ -1079,7 +1106,7 @@ func (s *AssetService) Rename(ctx context.Context, access core.UserAccess, id in
 	if err := runHookBefore(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, asset.Path, access.UserID); err != nil {
 		return core.Asset{}, err
 	}
-	renamed, err := s.assets.Rename(ctx, id, newFilename, newPath)
+	renamed, err := s.assets.Rename(ctx, id, newFilename, newPath, asset.Path)
 	if err == nil {
 		s.emitEvent(events.Event{Type: events.TypeAssetRenamed, Kind: events.KindAsset, ID: id})
 		runHookAfterData(s.hooks, ctx, core.ElementKindAsset, hooks.ActionRename, id, renamed.Path, access.UserID, movedData(asset.Path, renamed.Path))
@@ -1125,6 +1152,12 @@ func (s *AssetService) Reorder(ctx context.Context, access core.UserAccess, pare
 		if asset == nil {
 			return core.ErrNotFound
 		}
+		// The id must be a child of the target parent: otherwise a
+		// caller could probe arbitrary ids and read their filename and
+		// lock state from the error below.
+		if !sameParentID(asset.ParentID, parentID) {
+			return fmt.Errorf("%w: Asset does not belong to the target", core.ErrConflict)
+		}
 		if asset.Locked {
 			return fmt.Errorf("%w: Asset %s is locked", core.ErrConflict, asset.Filename)
 		}
@@ -1141,6 +1174,12 @@ func (s *AssetService) Move(ctx context.Context, access core.UserAccess, id int6
 		return core.Asset{}, core.ErrNotFound
 	}
 	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightRename); err != nil {
+		return core.Asset{}, err
+	}
+	// A move changes the path, so require view on the source too: an
+	// asset the caller cannot see must not become readable at its new
+	// place (the folder branch below checks each descendant likewise).
+	if err := requireRight(access, core.ElementAsset, asset.Path, core.RightView); err != nil {
 		return core.Asset{}, err
 	}
 	if asset.Locked {
@@ -1609,18 +1648,11 @@ func (s *AssetService) Search(ctx context.Context, access core.UserAccess, term 
 	if term == "" {
 		return nil, nil
 	}
-	matched, err := s.assets.Search(ctx, term)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]core.Asset, 0, len(matched))
-	for _, asset := range matched {
-		if !access.Allows(core.ElementAsset, asset.Path, core.RightView) {
-			continue
-		}
-		result = append(result, asset)
-	}
-	return result, nil
+	return visibleMatches(ctx, func(limit, offset int32) ([]core.Asset, error) {
+		return s.assets.Search(ctx, term, limit, offset)
+	}, func(asset core.Asset) bool {
+		return access.Allows(core.ElementAsset, asset.Path, core.RightView)
+	})
 }
 
 func (s *AssetService) nextVersion(ctx context.Context, id int64) int {
