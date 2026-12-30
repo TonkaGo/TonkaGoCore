@@ -288,6 +288,9 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 }
 
 func internalError(w http.ResponseWriter, r *http.Request, err error) {
+	if service.ClientGone(r, err) {
+		return
+	}
 	attrs := []any{"error", err}
 	// The registered pattern names the endpoint without values of the request.
 	if route := chi.RouteContext(r.Context()); route != nil {

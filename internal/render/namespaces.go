@@ -99,10 +99,9 @@ func (t DocumentTranslations) Translate(key string, args ...any) (string, error)
 	return i18n.Format(text, values), nil
 }
 
-// T looks up a technical key in "messages" only: a missing text is empty and
-// never registered. Kept for existing templates, new ones use .Doc.T.
-func (t DocumentTranslations) T(key string, values ...map[string]any) string {
-	return i18n.Format(t.v.translationText(key), values...)
+// T is the same as Translate. New templates use the shorter .Doc.T.
+func (t DocumentTranslations) T(key string, args ...any) (string, error) {
+	return t.Translate(key, args...)
 }
 
 // DocumentEditables places page editables. Inside a repeated block the

@@ -14,9 +14,11 @@ import (
 
 func supportFixture(debug bool) LanguageSupport {
 	return LanguageSupport{
-		Language:          "en",
-		Fallbacks:         map[string][]string{"en": {"fr", "de"}},
-		Texts:             map[string]map[string]string{"de": {"greeting": "Hallo"}, "fr": {"greeting": "Bonjour", "farewell": "Salut"}},
+		Language:  "en",
+		Fallbacks: map[string][]string{"en": {"fr", "de"}},
+		DomainTexts: map[string]map[string]map[string]string{
+			"messages": {"de": {"greeting": "Hallo"}, "fr": {"greeting": "Bonjour", "farewell": "Salut"}},
+		},
 		DefaultLanguage:   "de",
 		DebugTranslations: debug,
 	}
@@ -62,49 +64,34 @@ func TestTranslateDomainsAndRegistration(t *testing.T) {
 func TestTResolvesThroughFallbackChain(t *testing.T) {
 	view := testView(t, nil, false)
 	view.SetLanguageSupport(supportFixture(false))
+	expectT := func(key, want string) {
+		t.Helper()
+		// The short and the older form always give the same text.
+		short, err := view.T(key)
+		if err != nil || short != want {
+			t.Fatalf("T(%q) = %q, %v; want %q", key, short, err, want)
+		}
+		if long, err := view.Translation().T(key); err != nil || long != want {
+			t.Fatalf("Translation.T(%q) = %q, %v; want %q", key, long, err, want)
+		}
+	}
+	// Chain order: fr before de; a missing text shows its key.
+	expectT("greeting", "Bonjour")
+	expectT("farewell", "Salut")
+	expectT("missing", "missing")
+	// A hit in the render language has priority over the chain.
+	view.languageSupport.DomainTexts["messages"]["en"] = map[string]string{"greeting": "Hello"}
+	expectT("greeting", "Hello")
 
-	// Direct hit in the render language has priority over the chain.
-	view.languageSupport.Texts["en"] = map[string]string{"greeting": "Hello"}
-	if got := view.Translation().T("greeting"); got != "Hello" {
-		t.Fatalf("T = %q, want Hello", got)
-	}
-	delete(view.languageSupport.Texts, "en")
-
-	// Chain order: fr before de.
-	if got := view.Translation().T("greeting"); got != "Bonjour" {
-		t.Fatalf("T = %q, want Bonjour", got)
-	}
-	if got := view.Translation().T("farewell"); got != "Salut" {
-		t.Fatalf("T = %q, want Salut", got)
-	}
-	// Missing everywhere: empty.
-	if got := view.Translation().T("missing"); got != "" {
-		t.Fatalf("T = %q, want empty", got)
-	}
-	// Without support wired: empty.
-	if got := testView(t, nil, false).Translation().T("greeting"); got != "" {
-		t.Fatalf("unwired T = %q, want empty", got)
-	}
-}
-
-func TestTDebugMarksTheKey(t *testing.T) {
-	view := testView(t, nil, false)
 	view.SetLanguageSupport(supportFixture(true))
-	if got := view.Translation().T("farewell"); got != "[farewell] Salut" {
-		t.Fatalf("T = %q", got)
-	}
-	if got := view.Translation().T("missing"); got != "[missing]" {
-		t.Fatalf("missing T = %q", got)
-	}
+	expectT("farewell", "[farewell] Salut")
 }
 
 func TestTranslationNamespaceInPageAndBrickTemplates(t *testing.T) {
 	view := testView(t, nil, false)
 	support := supportFixture(false)
-	support.DomainTexts = map[string]map[string]map[string]string{
-		"shop": {"en": {"Hello": "Shop"}, "fr": {"items": "{count} pour {name}"}},
-	}
-	support.Texts["fr"]["welcome"] = "Bonjour {name}"
+	support.DomainTexts["shop"] = map[string]map[string]string{"en": {"Hello": "Shop"}, "fr": {"items": "{count} pour {name}"}}
+	support.DomainTexts["messages"]["fr"]["welcome"] = "Bonjour {name}"
 	view.SetLanguageSupport(support)
 	page := view
 	brick := &BrickDocumentView{view: view}

@@ -28,7 +28,6 @@ func BuildLanguageSupport(
 	support := LanguageSupport{
 		Language:    language,
 		Fallbacks:   map[string][]string{},
-		Texts:       map[string]map[string]string{},
 		DomainTexts: map[string]map[string]map[string]string{},
 	}
 	defaultLanguage := ""
@@ -55,8 +54,7 @@ func BuildLanguageSupport(
 		if len(rows) == 0 {
 			continue
 		}
-		// Size each domain independently. The technical-key lookup shares
-		// the read-only messages map instead of copying the entire catalog.
+		// Size each domain independently.
 		sizes := map[string]int{}
 		for _, row := range rows {
 			sizes[row.Domain]++
@@ -78,7 +76,6 @@ func BuildLanguageSupport(
 			}
 			support.DomainTexts[domain][code][row.Key] = row.Text
 		}
-		support.Texts[code] = support.DomainTexts["messages"][code]
 	}
 	return support
 }
