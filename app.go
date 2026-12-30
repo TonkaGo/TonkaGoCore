@@ -851,7 +851,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 				assetID, _ := strconv.ParseInt(id, 10, 64)
 				return signLink("/asset/"+id, service.AssetLinkContent, assetID)
 			}
-			view := render.NewDocumentView(ctx, editables, state.Bricks, state.Editables, assetLink, false, state.Objects)
+			view := render.NewDocumentView(render.FailOnBrickError(ctx), editables, state.Bricks, state.Editables, assetLink, false, state.Objects)
 			usesEmailView := strings.HasPrefix(document.Template, "site/emails/")
 			if usesEmailView || state.DocumentControllers.HasPageController(siteKey, document.Template, document.Controller) {
 				emailLanguages, langErr := state.Languages.List(ctx)
