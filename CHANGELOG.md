@@ -8,6 +8,7 @@
 - `.Doc.Editable.Value` also returns the value of checkbox, date, numeric and multiselect editables.
 - The [function reference](docs/function-reference.md) lists every function for templates and controllers with an example. The [editables guide](docs/editables.md) describes the options and the stored value of each type.
 - `.Doc.T "key" "domain" (dict …)` is the short form of `.Doc.Translation.Translate` in pages, layouts, emails and bricks, `c.T` the same in page, form and brick actions. Existing calls keep working. See [translations](docs/translations.md).
+- The dashboard shows administrators the size of the database with its largest tables, and memory, processor and disk of the server (`GET /admin/api/v1/dashboard/server`). Memory, processor and disk are available on Linux only.
 
 ## v1.0.0-rc.11
 

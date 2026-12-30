@@ -148,6 +148,8 @@ type AppState struct {
 	BrickSubmits map[string]site.BrickSubmit
 	// Dashboard builds the studio start page figures.
 	Dashboard *DashboardService
+	// ServerStats measures database, memory, processor and disk.
+	ServerStats *ServerStatsService
 	// GridPrefs keeps each user's table column layouts.
 	GridPrefs *GridPrefsService
 	// GridFilters keeps each user's saved grid filters.
@@ -182,6 +184,7 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 		Settings: settings, Assets: assets, Documents: documents, Thumbnails: thumbnails,
 	}
 	if pool != nil {
+		state.ServerStats = NewServerStatsService(store.NewDashboard(pool), config.DataDir)
 		state.Avatars = NewAvatarService(store.NewUsers(sqlc.New(pool)))
 		state.TranslationStatus = &TranslationStatusService{Store: store.NewTranslationStatus(sqlc.New(pool)), Languages: languages}
 		state.ShareLinks = &ShareLinkService{
