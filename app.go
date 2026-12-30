@@ -5,7 +5,6 @@ package tonkago
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -38,7 +37,6 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
 	"github.com/TonkaGo/TonkaGoCore/internal/mail"
 	"github.com/TonkaGo/TonkaGoCore/internal/render"
-	"github.com/TonkaGo/TonkaGoCore/internal/semver"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 	"github.com/TonkaGo/TonkaGoCore/internal/storage"
 	"github.com/TonkaGo/TonkaGoCore/internal/store"
@@ -48,53 +46,14 @@ import (
 )
 
 // version is overridable at build time with -ldflags.
-var version = "1.0.0-rc.14"
-
-// studioVersion reads the installed studio version from
-// <distDir>/version.json (written by the studio build). It returns ""
-// when the file is missing or unreadable — an older studio that does
-// not write it, which the version check then simply skips.
-func studioVersion(distDir string) string {
-	if distDir == "" {
-		return ""
-	}
-	raw, err := os.ReadFile(filepath.Join(distDir, "version.json"))
-	if err != nil {
-		return ""
-	}
-	var meta struct {
-		Version string `json:"version"`
-	}
-	if json.Unmarshal(raw, &meta) != nil {
-		return ""
-	}
-	return strings.TrimSpace(meta.Version)
-}
-
-// bundleVersionNotice returns a warning when the installed core or
-// studio is older than the bundle declared it needs, else "". The
-// checks fail open (semver.AtLeast): a bundle without a requirement, or
-// an unknown installed version, never produces a notice.
-func bundleVersionNotice(manifest BundleManifest, coreVersion, studioVer string) string {
-	var parts []string
-	if !semver.AtLeast(coreVersion, manifest.MinCore) {
-		parts = append(parts, fmt.Sprintf("needs core %s (installed %s)", manifest.MinCore, coreVersion))
-	}
-	if studioVer != "" && !semver.AtLeast(studioVer, manifest.MinStudio) {
-		parts = append(parts, fmt.Sprintf("needs studio %s (installed %s)", manifest.MinStudio, studioVer))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return manifest.Name + " " + strings.Join(parts, "; ")
-}
+var version = "1.0.0-rc.15"
 
 const helpText = `tonkago - self-hosted Go CMS
 
 Usage:
   tonkago serve
   tonkago migrate [status|up|down|redo|apply]   (tonkago migrate help)
-  tonkago version
+  tonkago version [--check]
   tonkago user create <username> <email> <display-name> [--admin]
   tonkago user reset-password <username>
   tonkago user list
@@ -120,6 +79,9 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 	}
 	switch command {
 	case "version", "--version", "-V":
+		if len(args) > 1 && args[1] == "--check" {
+			return checkVersions(stdout, os.Getenv("TONKAGO_ADMIN_DIST_DIR"), studioTextsVersion(), runConfig.bundles)
+		}
 		_, _ = fmt.Fprintf(stdout, "tonkago %s\n", version)
 		return nil
 	case "help", "--help", "-h":
@@ -1107,7 +1069,10 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	state.MaintenanceBypass = admin.MaintenanceBypass(state)
 	webRouter := web.Router(state, themes)
 	pluginRegistrations := make([]admin.PluginRegistration, 0, len(bundles))
-	installedStudio := studioVersion(config.AdminDistDir)
+	studio := installedStudio(config.AdminDistDir)
+	if notice := studio.notice(version); notice != "" {
+		slog.Warn("studio version requirement not met", "notice", notice)
+	}
 	bundlePermissions := make(map[string][]string, len(bundles))
 	bundleAnyPermissions := make(map[string][]string, len(bundles))
 	var bundleWorkers []bundle.Worker
@@ -1152,7 +1117,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		if filter, ok := bundleImpl.(bundle.NavigationFilter); ok {
 			navigationVisible = filter.NavigationVisible
 		}
-		versionNotice := bundleVersionNotice(manifest, version, installedStudio)
+		versionNotice := bundleVersionNotice(manifest, version, studio.Version)
 		if versionNotice != "" {
 			slog.Warn("bundle version requirement not met", "bundle", manifest.Key, "notice", versionNotice)
 		}

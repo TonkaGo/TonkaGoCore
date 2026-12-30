@@ -1,5 +1,12 @@
 # Changes
 
+## v1.0.0-rc.15
+
+- Every version is published as the image `ghcr.io/tonkago/core:v<version>` for amd64 and arm64. It contains the server without Studio, bricks, templates or bundles. Projects build on it and add the parts they need, each with its own version. See [updating](docs/deployment.md#updating-tonkago).
+- `tonkago version --check` prints the versions of Core, Studio and bundles and fails when one needs a newer version of another. The Studio can name the lowest Core version it needs.
+- The Helm chart uses this image. **Breaking:** without `image.tag` it now asks for the tag with a leading `v`. Set `image.repository` and `image.tag` if you use your own image.
+- No migration.
+
 ## v1.0.0-rc.14
 
 - A form submission is processed once. A reload after an error, the back button or a second click without JavaScript no longer creates a second object or email. Changed content and forms with validation errors can be sent as before. See [forms](docs/forms.md#security-against-bots). No migration.

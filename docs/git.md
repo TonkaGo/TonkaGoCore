@@ -104,9 +104,8 @@ same filesystem permissions as production.
    guides for UI changes. Commit and push each affected repository.
 5. Publish an immutable Core prerelease tag, verify fresh module resolution,
    test and publish bundles and Skeleton, then update TonkaGoDev pins.
-   Tags in Studio and Skeleton publish their images on GitHub.
-   `scripts/upgrade.sh` offers the finished image as soon as the Skeleton has
-   a new tag.
+   The Core tag publishes `ghcr.io/tonkago/core`. Wait for the image before
+   you raise the version in the Skeleton and other projects.
    Validate an isolated project build before deployment. Use a new version
    for corrections to published tags. Keep production deployments separate.
 

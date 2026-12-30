@@ -305,15 +305,14 @@ a restart. For production set a Redis password
 ## Quickstart (fresh server, Docker)
 
 For a first installation on a fresh server, the Skeleton has an installer. It
-writes a generated `.env`, builds or downloads the image, starts the stack and
+writes a generated `.env`, builds the project, starts the stack and
 creates the first admin user:
 
 ```bash
 git clone https://github.com/TonkaGo/skeleton.git
 cd skeleton
 bash scripts/quickstart.sh --dry-run   # preview
-bash scripts/quickstart.sh            # build your own project and start
-bash scripts/quickstart.sh --image    # or: run the finished image
+bash scripts/quickstart.sh            # install + start
 ```
 
 Requires Docker with Compose v2. `ADMIN_USER` / `ADMIN_PASSWORD`
@@ -429,13 +428,21 @@ bash scripts/upgrade.sh --check   # only show the new versions
 bash scripts/upgrade.sh
 ```
 
-- **Finished image:** installations with `quickstart.sh --image` run
-  `ghcr.io/tonkago/tonkago`. The command raises `TONKAGO_VERSION` in `.env` and
-  downloads the image. It contains Core, Studio and the standard bricks.
-- **Own project:** bundles and controllers are compiled into the program, so the
-  image is built from your project. The command raises Core and the bundles in
-  `go.mod` and sets the matching Studio, Bricks and Go version in the
-  `Dockerfile`.
+The command raises Core, Studio and the bundles in `go.mod` and the images in the
+`Dockerfile`, builds the project and calls `scripts/update.sh`.
+
+Each part has its own version, recorded in `go.mod` of the project:
+
+| Part | Package | Update on its own |
+|---|---|---|
+| Core | Go module and image `ghcr.io/tonkago/core` | `upgrade.sh core` |
+| Studio | image `ghcr.io/tonkago/studio` and Go module with its texts | `upgrade.sh studio` |
+| Bundles | one Go module each | `upgrade.sh forms` |
+
+The Core image contains the server and the programs for images and videos.
+Bricks and templates belong to the project. Studio and bundles name the lowest
+versions they need. `tonkago version --check` compares them on the new image
+before the site is touched.
 
 The [Skeleton guide](https://github.com/TonkaGo/skeleton#upgrade) describes the
 options and what happens when an update fails.
