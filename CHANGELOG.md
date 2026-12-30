@@ -1,9 +1,10 @@
 # Changes
 
-## Unreleased
+## v1.0.0-rc.16
 
 - A brick that fails no longer takes the page down. Visitors see the page without it, the studio preview shows a notice in its place, and the log names the brick and the line. Emails with a failing brick are still not sent. See [error handling](docs/error-handling.md#error-in-a-brick).
 - `.Doc.Editmode` also works in the template of a brick.
+- No migration.
 
 ## v1.0.0-rc.15
 

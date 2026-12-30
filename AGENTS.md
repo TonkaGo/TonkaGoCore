@@ -16,6 +16,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 
 ## Projektstatus
 - **Skeleton emails** Only Inky sources and styles belong in Git. Docker compiles a private theme tree. Contact and Dispatch stay editable at runtime. See `docs/emails.md`.
+- **Core v1.0.0-rc.16** `internal/render/brick_errors.go` keeps errors and panics of a brick away from the rest of the page. Mails use `render.FailOnBrickError` and are not sent with a part missing.
 - **Core v1.0.0-rc.15** `.github/workflows/publish.yml` publishes the Docker stage `runtime` as `ghcr.io/tonkago/core` on each tag, without Studio and bricks; projects build on it. `version.go` compares Core, Studio, its texts and bundles (`tonkago version --check`).
 - **Core v1.0.0-rc.14** Every form submission is claimed by token and content before processing (`internal/web/forms_once.go`), a repeated one gets the result of the first. Studio v1.0.0-rc.4 (d36a102).
 - **Core v1.0.0-rc.13** `app_disk_bytes` in the server load of the dashboard. `.Doc.Translation.T` is the same as `.Doc.T`. `service.ClientGone` keeps requests of clients that left out of the error log. Studio v1.0.0-rc.3 (ffb2b3d).
