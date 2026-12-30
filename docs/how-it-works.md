@@ -44,6 +44,9 @@ whatever the program can. Only install bundles you trust.
 Other systems, for example an app, use the web API of the
 [Headless](https://github.com/TonkaGo/TonkaGoHeadless) bundle.
 
+[What is connected to what](connections.md) lists every connection with its place in
+the code.
+
 ## Where the content is stored
 
 | Place | Content |

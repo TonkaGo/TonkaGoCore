@@ -80,6 +80,7 @@ to use it.
 
 | Page | Content |
 |---|---|
+| [connections.md](connections.md) | what is connected to what: addresses, packages and bundles, with a map |
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | binding architecture |
 | [../THREAT-MODEL.md](../THREAT-MODEL.md) | threat model |
 | [git.md](git.md) | repositories, submodules, commits, releases |
