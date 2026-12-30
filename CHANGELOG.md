@@ -1,5 +1,10 @@
 # Changes
 
+## v1.0.0-rc.14
+
+- A form submission is processed once. A reload after an error, the back button or a second click without JavaScript no longer creates a second object or email. Changed content and forms with validation errors can be sent as before. See [forms](docs/forms.md#security-against-bots). No migration.
+- Built with Studio v1.0.0-rc.4, whose reference field for bundles also takes assets, objects and paths of folders.
+
 ## v1.0.0-rc.13
 
 - The dashboard shows how much of the used memory, processor and disk belongs to TonkaGo. For the disk, the server counts the files of the data directory in the background every ten minutes (`app_disk_bytes` in `GET /admin/api/v1/dashboard/server`).
