@@ -865,6 +865,17 @@ func validateScalar(field *FieldDefinition, value any) (any, string) {
 	return definition.Validate(field, value)
 }
 
+// validateInput is validateScalar for a value from an editor. A cleared input
+// sends an empty text: for a type that cannot store one (email, date, select)
+// that is no value, so the result is nil without an error.
+func validateInput(field *FieldDefinition, value any) (any, string) {
+	normalized, code := validateScalar(field, value)
+	if code != "" && value == "" {
+		return nil, ""
+	}
+	return normalized, code
+}
+
 // ValidateObjectData validates object data against a class definition and
 // returns the normalized value to store (ARCHITECTURE.md §7).
 //
@@ -928,9 +939,12 @@ func validateObjectData(definition ClassDefinition, data any, languages []string
 				if value == nil {
 					continue
 				}
-				normalizedValue, code := validateScalar(field, value)
+				normalizedValue, code := validateInput(field, value)
 				if code != "" {
 					errs.Push(field.Name, code)
+					continue
+				}
+				if normalizedValue == nil {
 					continue
 				}
 				if !isEmptyValue(normalizedValue) {
@@ -956,9 +970,15 @@ func validateObjectData(definition ClassDefinition, data any, languages []string
 			continue
 		}
 
-		normalizedValue, code := validateScalar(field, raw)
+		normalizedValue, code := validateInput(field, raw)
 		if code != "" {
 			errs.Push(field.Name, code)
+			continue
+		}
+		if normalizedValue == nil {
+			if enforceRequired && field.Required {
+				errs.Push(field.Name, "required")
+			}
 			continue
 		}
 		if enforceRequired && field.Required && isEmptyValue(normalizedValue) {

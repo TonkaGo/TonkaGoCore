@@ -1,6 +1,9 @@
 package fields
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestExtendedSimpleFieldValidators(t *testing.T) {
 	tests := []struct {
@@ -40,5 +43,44 @@ func TestExtendedSimpleFieldValidators(t *testing.T) {
 				t.Fatalf("normalized = %v, want validation error", normalized)
 			}
 		})
+	}
+}
+
+// An editor sends an empty text for a cleared input. An optional field is
+// then unset, a required one blocks publishing, and other texts stay checked.
+func TestClearedInput(t *testing.T) {
+	for _, kind := range []FieldType{FieldEmail, FieldDate, FieldDateTime, FieldTime, FieldSelect, FieldGender, FieldCountry, FieldNumber, FieldColor} {
+		for _, localized := range []bool{false, true} {
+			class := ClassDefinition{Fields: []FieldDefinition{{Name: "a", FieldType: kind, Options: []string{"x"}, Localized: localized}}}
+			value := func(text string) map[string]any {
+				if localized {
+					return map[string]any{"a": map[string]any{"de": text}}
+				}
+				return map[string]any{"a": text}
+			}
+			got, err := ValidateObjectData(class, value(""), nil)
+			if err != nil || !reflect.DeepEqual(got, map[string]any{}) {
+				t.Errorf("%s (localized %v): %v, %v", kind, localized, got, err)
+			}
+			if _, err := ValidateDraftObjectData(class, value("?"), nil); err == nil {
+				t.Errorf("%s (localized %v): an invalid value is accepted", kind, localized)
+			}
+			class.Fields[0].Required = true
+			if _, err := ValidateDraftObjectData(class, value(""), nil); err != nil {
+				t.Errorf("%s (localized %v): draft = %v", kind, localized, err)
+			}
+			if _, err := ValidateObjectData(class, value(""), nil); err == nil {
+				t.Errorf("%s (localized %v): a required field can be empty", kind, localized)
+			}
+		}
+	}
+	class := ClassDefinition{Fields: []FieldDefinition{{Name: "a", FieldType: FieldInput}, {Name: "b", FieldType: FieldEmail}}}
+	if got, err := ValidateObjectData(class, map[string]any{"a": "", "b": " ada@example.org "}, nil); err != nil || !reflect.DeepEqual(got, map[string]any{"a": "", "b": "ada@example.org"}) {
+		t.Errorf("text and email = %v, %v", got, err)
+	}
+	// A variant that clears a value must not inherit it again.
+	_, own, err := ValidateInheritedObjectData(class, map[string]any{"b": "ada@example.org"}, map[string]any{"b": ""}, nil)
+	if value, kept := own["b"]; err != nil || !kept || value != nil {
+		t.Errorf("own = %v, %v", own, err)
 	}
 }
