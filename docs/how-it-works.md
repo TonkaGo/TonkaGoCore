@@ -2,8 +2,9 @@
 
 ![Visitors, editors and developers use one TonkaGo server, which keeps its content in PostgreSQL and a data folder](images/how-tonkago-works.png)
 
-TonkaGo is one program with one database. Website and Studio run in it side by
-side and use the same content.
+TonkaGo is one program with one database. The Core, in yellow, is the CMS itself:
+it delivers the website, answers the Studio and manages the content. Bundles and
+your own code extend it.
 
 ## A visitor opens a page
 
@@ -29,6 +30,19 @@ Your project holds the templates, bricks, controllers and the list of
 [bundles](bundles.md). Bundles such as Forms or Shop are Go packages. The build
 puts Core, bundles and your own code into one program, so a new bundle or a new
 version needs a new build. See [updating](deployment.md).
+
+### How bundles reach the Core
+
+Bundles run in the same program. They call the Core directly through its public
+Go interfaces, not over the web API. The Core checks rights and validates the
+data as it does for a change in the Studio. Bundles do not read or write the
+tables of the Core. Their own data is in their own tables.
+
+These are rules for the code, not a barrier: a bundle can technically do
+whatever the program can. Only install bundles you trust.
+
+Other systems, for example an app, use the web API of the
+[Headless](https://github.com/TonkaGo/TonkaGoHeadless) bundle.
 
 ## Where the content is stored
 
