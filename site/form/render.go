@@ -491,33 +491,33 @@ func (d *Definition) messageAttributes(field *Field, locale Locale) string {
 	return b.String()
 }
 
-func (d *Definition) rawValue(field *Field, state RenderState) (any, bool) {
+func (d *Definition) rawValue(field *Field, state RenderState) any {
 	if d.posted(state) {
 		values := state.Values[field.Name]
 		if field.Kind == KindCheckboxes {
-			return values, true
+			return values
 		}
 		if len(values) == 0 {
 			if field.Kind == KindCheckbox {
-				return false, true
+				return false
 			}
-			return "", true
+			return ""
 		}
-		return values[0], true
+		return values[0]
 	}
 	if state.Prefill != nil {
 		if value, ok := state.Prefill[field.Name]; ok {
-			return value, true
+			return value
 		}
 	}
 	if field.Default != nil {
-		return field.Default, true
+		return field.Default
 	}
-	return nil, false
+	return nil
 }
 
 func (d *Definition) stringValue(field *Field, state RenderState) string {
-	value, _ := d.rawValue(field, state)
+	value := d.rawValue(field, state)
 	switch typed := value.(type) {
 	case string:
 		return typed
@@ -536,7 +536,7 @@ func (d *Definition) stringValue(field *Field, state RenderState) string {
 }
 
 func (d *Definition) boolValue(field *Field, state RenderState) bool {
-	value, _ := d.rawValue(field, state)
+	value := d.rawValue(field, state)
 	switch typed := value.(type) {
 	case bool:
 		return typed
@@ -547,7 +547,7 @@ func (d *Definition) boolValue(field *Field, state RenderState) bool {
 }
 
 func (d *Definition) listValue(field *Field, state RenderState) map[string]bool {
-	value, _ := d.rawValue(field, state)
+	value := d.rawValue(field, state)
 	selected := map[string]bool{}
 	switch typed := value.(type) {
 	case string:

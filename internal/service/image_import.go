@@ -96,7 +96,7 @@ func (s *AssetService) importTarget(ctx context.Context, access core.UserAccess,
 	if err != nil {
 		return importTarget{}, err
 	}
-	path, _, err := s.buildPath(ctx, &folder.ID, filename)
+	path, err := s.buildPath(ctx, &folder.ID, filename)
 	if err != nil {
 		return importTarget{}, err
 	}
@@ -149,7 +149,7 @@ func (s *AssetService) ensureFolderPath(ctx context.Context, access core.UserAcc
 	var parentID *int64
 	var current core.Asset
 	for _, segment := range strings.Split(trimmed, "/") {
-		path, _, err := s.buildPath(ctx, parentID, segment)
+		path, err := s.buildPath(ctx, parentID, segment)
 		if err != nil {
 			return core.Asset{}, err
 		}

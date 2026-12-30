@@ -4,6 +4,7 @@ package admin
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -54,7 +55,7 @@ func apiAssetThumb(state *service.AppState) http.HandlerFunc {
 			return
 		}
 		w.WriteHeader(http.StatusOK)
-		_, _ = copyReader(w, reader)
+		_, _ = io.Copy(w, reader)
 	}
 }
 
@@ -126,7 +127,7 @@ func apiAssetDownloadVariant(state *service.AppState) http.HandlerFunc {
 		w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.WriteHeader(http.StatusOK)
-		_, _ = copyReader(w, reader)
+		_, _ = io.Copy(w, reader)
 	}
 }
 
@@ -376,26 +377,5 @@ func apiDeleteThumbnailConfig(state *service.AppState) http.HandlerFunc {
 		}
 		followAllThumbnails(r.Context(), state)
 		w.WriteHeader(http.StatusNoContent)
-	}
-}
-
-func copyReader(w http.ResponseWriter, reader interface{ Read([]byte) (int, error) }) (int64, error) {
-	buffer := make([]byte, 32*1024)
-	var total int64
-	for {
-		n, err := reader.Read(buffer)
-		if n > 0 {
-			written, writeErr := w.Write(buffer[:n])
-			total += int64(written)
-			if writeErr != nil {
-				return total, writeErr
-			}
-		}
-		if err != nil {
-			if err.Error() == "EOF" {
-				return total, nil
-			}
-			return total, err
-		}
 	}
 }
