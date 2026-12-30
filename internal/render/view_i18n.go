@@ -22,9 +22,8 @@ type LanguageSupport struct {
 	// Fallbacks maps every configured language to its ordered fallback
 	// chain (languages table).
 	Fallbacks map[string][]string
-	// Texts maps language -> key -> text, preloaded for the render
-	// language and its fallback chain.
-	Texts             map[string]map[string]string
+	// DomainTexts maps domain -> language -> key -> text, preloaded for the
+	// render language and its fallback chain.
 	DomainTexts       map[string]map[string]map[string]string
 	DefaultLanguage   string
 	DebugTranslations bool
@@ -69,8 +68,8 @@ func (s LanguageSupport) Lookup(domain, key string) string {
 }
 
 // SetLanguageSupport wires the language fallback and translation
-// resolution (optional; without it Translation.T resolves nothing and localized
-// object values render raw).
+// resolution (optional; without it translations fail and localized object
+// values render raw).
 func (v *DocumentView) SetLanguageSupport(support LanguageSupport) {
 	v.languageSupport = &support
 }
@@ -78,22 +77,6 @@ func (v *DocumentView) SetLanguageSupport(support LanguageSupport) {
 // SetTranslationRecorder enables registration of explicitly translated texts.
 func (v *DocumentView) SetTranslationRecorder(record func(context.Context, string, string, string) error) {
 	v.recordTranslation = record
-}
-
-// translationText resolves one translation text for the render language through the
-// fallback chain (§5.2). Unknown keys render empty; with the debug
-// switch the key prefixes the text so missing translations are visible.
-func (v *DocumentView) translationText(key string) string {
-	if v.languageSupport == nil {
-		return ""
-	}
-
-	for _, code := range v.languageSupport.Chain(v.languageSupport.Language) {
-		if text, ok := v.languageSupport.Texts[code][key]; ok {
-			return v.markTranslation(key, text)
-		}
-	}
-	return v.markTranslation(key, "")
 }
 
 // translate resolves and records an explicitly requested source text.

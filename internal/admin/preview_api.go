@@ -218,6 +218,9 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 // version preview iframe. The iframe only ever receives HTML — never
 // the JSON error envelope of the API.
 func writePreviewError(w http.ResponseWriter, r *http.Request, err error) {
+	if service.ClientGone(r, err) {
+		return
+	}
 	if errors.Is(err, render.ErrTemplateMissing) {
 		writePreviewErrorPage(w, r, http.StatusNotFound, "The template of this page was not found. Check the template in the document settings (document configuration).")
 		return

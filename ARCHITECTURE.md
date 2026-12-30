@@ -636,7 +636,7 @@ secure migration of their overrides rejected; pure layout changes remain possibl
 - **Languages** are configured (`languages`) records with standard language and optional fallback.
 - **Documents:** Each language version is a separate document in the tree (e.g. `/de/...`, `/en/...`). Connected versions share a `translation_group_id`, resulting in `hreflang` links and the voice switch.
 - **Objects/asset metadata:** Localized fields in JSON (see 7).
-- **Static texts:** Table `translations`, in template via `{{ .Doc.Translation.T "footer.imprint" }}` with fallback to the standard language.
+- **Static texts:** Table `translations`, in template via `{{ .Doc.T "footer.imprint" }}` with fallback to the standard language.
 - **Admin interface:** language per user (`users.language`); UI texts in language files (embedded TOML/JSON files or `go-i18n`, decision when installing the second admin language).
 - **Speech determination in the frontend:** From the path prefix, never from `Accept-Language` alone. The start page `/` may forward to the appropriate language via header.
 

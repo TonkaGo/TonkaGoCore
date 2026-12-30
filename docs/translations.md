@@ -98,9 +98,8 @@ domain and names it in the file. An import with a different domain is rejected.
 Older files without a domain are imported into the selected domain. Changes
 invalidate the SSR cache.
 
-`.Doc.Translation.T "technical.key"` uses `messages` and does not record missing
-keys; a missing text is empty. It stays for existing templates, use `.Doc.T` in
-new ones. Translations that were once shared
+`.Doc.Translation.T` and `.Doc.Translation.Translate` do the same as `.Doc.T`.
+They stay for existing templates. Translations that were once shared
 between website and studio exist in `messages` and, for existing studio labels,
 also in `studio`. Both domains are independent of each other.
 
