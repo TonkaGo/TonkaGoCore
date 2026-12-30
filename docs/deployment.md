@@ -120,7 +120,7 @@ links the system creates.
 
 ## Authentication (OIDC, passkeys, second factor)
 
-Core beta.10 requires migration 0085 for passkeys. It records whether a
+Migration 0085 records whether a passkey
 credential can sync between devices. A credential created before this upgrade
 gets its value from the first successfully verified assertion. Later sign-ins
 must match the recorded value. Users keep their existing passkeys.

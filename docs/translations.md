@@ -188,7 +188,7 @@ You can install and update them in two ways:
   Over the API, `POST /admin/api/v1/translations/catalogs` without
   `?overwrite=true` keeps edited texts.
 
-TonkaGo remembers the delivered text of each entry from beta.20 on. Texts that
+TonkaGo remembers the delivered text of each entry. Texts that
 differed from the catalog at the first installation with this version count as
 edited. **Update catalogs** resets them.
 

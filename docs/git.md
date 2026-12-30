@@ -20,18 +20,9 @@ v1.0.0-rc.1. A fix raises only the number of the repository it belongs to. Set `
 `app.go`, the Helm chart and the newest heading in `CHANGELOG.md` together; a
 test compares them. Bundles state their version in the manifest.
 
-## Beta upgrades
+## Matching versions
 
-For v0.2.0-beta.1, start with fresh sibling clones. Save local data and
-uncommitted edits first. Keep old credentials outside source control.
-Use `github.com/TonkaGo/TonkaGoCore` as the Go import path (package name
-`tonkago`). Replace legacy imports, drop sibling replacements and run
-`go get github.com/TonkaGo/TonkaGoCore@v0.2.0-beta.1` followed by
-`go mod tidy`. Pin compatible bundles in the same change. Run release
-checks with `GOWORK=off` to exercise the exact published dependencies.
-Use a development workspace only for coordinated edits.
-
-When pinning Studio in a project, check compatibility with the pinned Core API. Studio versions using expires_at for shared links require Core beta.17 or later.
+Pin Core by tag and Studio by commit. Each Core release names the Studio commit it was tested with in its `Dockerfile`. Use the same commit in the project.
 
 For a Shop update in the private demo, keep the public tag in go.mod, the vendor script, CI checkout and setup guide in sync. Refresh go.sum and verify the vendored build. Pin Studio by commit in the Dockerfile when the change needs new Studio assets. Check both touch and wheel input on a narrow plugin page after navigation changes.
 
@@ -114,8 +105,7 @@ same filesystem permissions as production.
 ## Catalog releases
 
 Release CSV changes in Studio under `translations/vX.Y.Z`. Update the
-Core Go dependency and Studio build revision together. Use the matching
-Newsletter bundle from beta.3 onwards for fresh Core installations.
+Core Go dependency and Studio build revision together.
 
 ## Website deployments
 
