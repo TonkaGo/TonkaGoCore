@@ -1,5 +1,10 @@
 # Status history
 
+## Core 2026.12.0 (2026-12-31)
+
+First stable version with calendar versions. The release workflow adds the Go tag
+v1.202612.0 on the same commit. Built with Studio 2026.12.0. No migration.
+
 ## Core v1.0.0-rc.16 (2026-12-30)
 
 A failing brick no longer takes the page down. Visitors see the page without it, the studio preview shows a notice in its place, and the log names the brick and the line. Emails with a failing brick are not sent. No migration.

@@ -15,10 +15,15 @@ its translations, migrations and tests. Preserve site, workspace and role checks
 
 ## Version numbers
 
-Core, Studio, Bricks, Skeleton, Demo and all bundles start together at
-v1.0.0-rc.1. A fix raises only the number of the repository it belongs to. Set `version` in
-`app.go`, the Helm chart and the newest heading in `CHANGELOG.md` together; a
+Every repository uses [calendar versions](versions.md) such as `2026.12.0`. Core,
+Studio, Bricks, Skeleton, Demo and all bundles started together with 2026.12.0.
+A fix raises only the last number of the repository it belongs to. Set `version`
+in `app.go`, the Helm chart and the newest heading in `CHANGELOG.md` together; a
 test compares them. Bundles state their version in the manifest.
+
+Tag the merged commit with the plain version, without a `v`. The release workflow
+adds the tag for Go (`v1.202612.0`) and creates the release page. Never create the
+Go tag by hand.
 
 ## Matching versions
 
@@ -102,7 +107,7 @@ same filesystem permissions as production.
    cases require a sibling TonkaGoBricks checkout.
 4. Update AGENTS.md (short current state), STATUS-HISTORY.md, changelogs and affected documentation, including Studio
    guides for UI changes. Commit and push each affected repository.
-5. Publish an immutable Core prerelease tag, verify fresh module resolution,
+5. Publish an immutable Core tag, verify fresh module resolution,
    test and publish bundles and Skeleton, then update TonkaGoDev pins.
    The Core tag publishes `ghcr.io/tonkago/core`. Wait for the image before
    you raise the version in the Skeleton and other projects.

@@ -88,7 +88,7 @@ to use it.
 
 ## Project maintenance
 
-[Versioned SQL and Go migrations](updates.md) · [Bundle actions](events.md) · [Editables](editables.md)
+[Version numbers](versions.md) · [Versioned SQL and Go migrations](updates.md) · [Bundle actions](events.md) · [Editables](editables.md)
 
 ## Editorial and operational guides
 

@@ -1,11 +1,23 @@
 name: Publish image
 on:
   push:
-    tags: ["v*"]
+    tags: ["20*"]
 permissions:
   contents: read
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: The tag matches app.go
+        env:
+          TAG: ${{ github.ref_name }}
+        run: grep -qxF "var version = \"$TAG\"" app.go
   image:
+    needs: version
     # Forks do not publish an image.
     if: github.repository == 'TonkaGo/TonkaGoCore'
     runs-on: ubuntu-latest
@@ -39,4 +51,4 @@ jobs:
     needs: image
     permissions:
       contents: write
-    uses: TonkaGo/.github/.github/workflows/release.yml@f7f4da59a94f1f8d7b2ab00133c060db0a6d3d55
+    uses: TonkaGo/.github/.github/workflows/release.yml@9747a51882db8c51d133ef4a9ecbcbc6974fd51e

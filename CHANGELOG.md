@@ -1,5 +1,13 @@
 # Changes
 
+## 2026.12.0
+
+First stable version. TonkaGo leaves the beta.
+
+- [Versions](docs/versions.md) now name the year and the month of a release. Core, Studio and all bundles start together with 2026.12.0. In `go.mod` this version is `v1.202612.0`, import paths stay the same.
+- The images are `ghcr.io/tonkago/core:2026.12.0` and `ghcr.io/tonkago/studio:2026.12.0`, without a leading `v`. The Helm chart uses the same tag.
+- Built with Studio 2026.12.0. No migration.
+
 ## v1.0.0-rc.16
 
 - A brick that fails no longer takes the page down. Visitors see the page without it, the studio preview shows a notice in its place, and the log names the brick and the line. Emails with a failing brick are still not sent. See [error handling](docs/error-handling.md#error-in-a-brick).

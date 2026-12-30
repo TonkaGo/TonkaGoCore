@@ -10,7 +10,7 @@ import (
 // belong together.
 func TestVersionMatchesReleaseFiles(t *testing.T) {
 	for file, pattern := range map[string]string{
-		"CHANGELOG.md":                   `(?m)^## v(\S+)`,
+		"CHANGELOG.md":                   `(?m)^## (\d\S+)`,
 		"deploy/helm/tonkago/Chart.yaml": `(?m)^appVersion: "([^"]+)"`,
 	} {
 		content, err := os.ReadFile(file)
