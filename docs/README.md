@@ -14,6 +14,7 @@ to use it.
 | Goal | Page |
 |---|---|
 | put an editable field into a template | [editables.md](editables.md) |
+| look up a function | [function-reference.md](function-reference.md) |
 | build my own content block | [bricks.md](bricks.md) |
 | manage products, people or dates | [data-objects.md](data-objects.md) |
 | add a contact form | [forms.md](forms.md) |
@@ -47,7 +48,8 @@ to use it.
 | [controllers.md](controllers.md) | Go logic for pages and bricks, layouts, areas |
 | [routes.md](routes.md) | addresses with placeholders, links, page numbers |
 | [forms.md](forms.md) | forms, validation, bot protection, uploads |
-| [template-helpers.md](template-helpers.md) | all functions in templates |
+| [function-reference.md](function-reference.md) | every function for templates and controllers with an example |
+| [template-helpers.md](template-helpers.md) | the template functions explained |
 | [trees.md](trees.md) | property menus, tree readers, sorting and filters for templates and controllers |
 | [concurrency.md](concurrency.md) | Concurrent editing, local load test and recovery results |
 | [performance.md](performance.md) | tree, listing, search and translation measurements |

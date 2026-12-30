@@ -1,5 +1,7 @@
 # Template helpers and page controllers
 
+Looking for one function? The [function reference](function-reference.md) lists all of them with an example.
+
 [Build a page, filter objects, paginate and process a form](template-cookbook.md)
 
 Everything a project template needs is reachable through the document

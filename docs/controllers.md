@@ -113,6 +113,8 @@ The same applies to the `Registration` API (`WithControllers`,
 
 ### `site.Context` (GET)
 
+All calls and fields: [page action](function-reference.md#page-action).
+
 | Call | Effect |
 |---|---|
 | `c.Document` | `DocumentInfo`: ID, Key, Path, Type, Template, Language, Title, Description, NavName, `Property("key")` (document properties including inherited ones) |
@@ -167,6 +169,8 @@ the values that the page needs. If the field is empty, `AssetURL` returns `""`.
 Rules and limits: [assets.md](assets.md#files-of-data-objects).
 
 ### `site.FormContext` (POST)
+
+All calls and fields: [form action](function-reference.md#form-action).
 
 `Field(name)` (trimmed), `Fail(field, msg)` (shows the form again with the entered
 values), `Failed()`, `Flash(msg)` (message after the redirect),
