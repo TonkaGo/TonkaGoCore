@@ -332,6 +332,7 @@ Entries from requests must be self-validated, most simply via a `form.Definition
 |---|---|---|
 | CSRF token (signed, bound to the cookie) | always | – |
 | Rate limit per client IP | always | – |
+| Repeated submission (reload, back button, second click) | always | – |
 | Honeypot (invisible field, name per form by HMAC) | Amount | `NoHoneypot()` |
 | Time trap (time stamp from the signed token) | 3 s | `MinDuration(d)` |
 | JS-Token (sets `forms.js` when sending) | Excl. | `RequireJS()` (Visitors without JS cannot send) |
@@ -344,6 +345,14 @@ Response to a hit:
 - Honeypot: apparent success, nothing is processed, the hit is logged.
 - Time Trap, JS, Captcha, Links and Word Lock: a message to the form error box.
 - If a captcha is requested but not configured, it is not sent (fail closed) and an error is logged.
+
+The same content from the same loaded form is processed once. A repeated
+submission waits for the first one and then shows "This form has already been
+sent." without a second object or email. After an error during processing the
+repeated submission is refused with status 409, because an email may already be
+on its way. The visitor opens the page again to send a new form. A form with
+validation errors was not processed and can be sent again, and changed content
+always counts as a new submission.
 
 ### Captcha
 

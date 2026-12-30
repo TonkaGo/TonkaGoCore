@@ -231,6 +231,8 @@
   "Not found.": ["Nicht gefunden.", "Introuvable.", "Non trovato.", "No encontrado."],
   "Not signed in.": ["Nicht eingeloggt.", "Vous n'êtes pas connecté.", "Accesso non effettuato.", "No se ha iniciado sesión."],
   "TONKAGO_CAPTCHA_PROVIDER sets the CAPTCHA": ["TONKAGO_CAPTCHA_PROVIDER legt das CAPTCHA fest", "TONKAGO_CAPTCHA_PROVIDER définit le CAPTCHA", "TONKAGO_CAPTCHA_PROVIDER definisce il CAPTCHA", "TONKAGO_CAPTCHA_PROVIDER define el CAPTCHA"],
+  "This form has already been sent.": ["Dieses Formular wurde bereits gesendet.", "Ce formulaire a déjà été envoyé.", "Questo modulo è già stato inviato.", "Este formulario ya se ha enviado."],
+  "This form was sent before without a confirmation. An action may already have been executed. Open the page again to send a new form.": ["Dieses Formular wurde bereits ohne Bestätigung gesendet. Eine Aktion könnte bereits ausgeführt worden sein. Öffne die Seite neu, um ein neues Formular zu senden.", "Ce formulaire a déjà été envoyé sans confirmation. Une action a peut-être déjà été exécutée. Rouvrez la page pour envoyer un nouveau formulaire.", "Questo modulo è già stato inviato senza conferma. Un'azione potrebbe essere già stata eseguita. Riapri la pagina per inviare un nuovo modulo.", "Este formulario ya se envió sin confirmación. Es posible que ya se haya ejecutado una acción. Vuelve a abrir la página para enviar un formulario nuevo."],
   "Unsupported note type.": ["Unbekannter Notiztyp.", "Type de note non pris en charge.", "Tipo di nota non supportato.", "Tipo de nota no compatible."],
   "Number": ["Zahl", "Nombre", "Numero", "Número"],
   "Numbers": ["Zahlen", "Nombres", "Numeri", "Números"],

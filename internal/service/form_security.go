@@ -85,6 +85,15 @@ func (s *FormSecurity) VerifyToken(nonce, token, host string, documentID int64, 
 	return hmac.Equal([]byte(signature), []byte(expected))
 }
 
+// FormTokenLifetime reports how long a visitor can send a loaded form.
+func FormTokenLifetime() time.Duration { return formTokenLifetime }
+
+// SubmissionKey identifies one submission by the form token and its content
+// without revealing either.
+func (s *FormSecurity) SubmissionKey(parts ...string) string {
+	return s.sign(append([]string{"form-submission"}, parts...)...)
+}
+
 func (s *FormSecurity) RateKey(address netip.Addr, documentID int64) string {
 	return s.sign("form-rate-limit", RateLimitAddress(address), strconv.FormatInt(documentID, 10))
 }

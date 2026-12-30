@@ -100,3 +100,12 @@ func (q *Queries) DeleteExpiredFormRateLimits(ctx context.Context) (int64, error
 	}
 	return result.RowsAffected(), nil
 }
+
+const releaseFormKey = `-- name: ReleaseFormKey :exec
+DELETE FROM form_rate_limits WHERE key = $1
+`
+
+func (q *Queries) ReleaseFormKey(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, releaseFormKey, key)
+	return err
+}

@@ -1,5 +1,11 @@
 # Status history
 
+## Core v1.0.0-rc.14 (2026-12-30)
+
+Repeated form submissions are recognised on the server and no longer processed
+twice. The marks use the table of the form limits and expire with the form
+token. Built with Studio v1.0.0-rc.4 (d36a102).
+
 ## Core v1.0.0-rc.13 (2026-12-30)
 
 The dashboard separates the share of TonkaGo from the rest of the server,
