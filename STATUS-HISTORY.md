@@ -1,5 +1,11 @@
 # Status history
 
+## Private Skeleton email output (2026-12-30)
+
+Readable Inky sources now occupy the original template paths. The build
+writes compiled HTML outside the checkout's source tree. Both templates
+rendered identically to the previous build. Existing document keys remain valid.
+
 ## Contact email in the Skeleton (2026-12-30)
 
 The Skeleton compiles contact and dispatch emails during the Docker build.

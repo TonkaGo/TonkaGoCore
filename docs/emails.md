@@ -151,7 +151,7 @@ Create a document of type **Email** in the studio, select the template and enter
 
 **Placeholders:** In the subject and in the texts, TonkaGo replaces `{{ name }}` with the value from `Data`. In the template, the same value is below `.Data.name`. Values are masked, unknown placeholders remain empty. This also applies to the input, textarea and WYSIWYG fields of a template under `site/emails/`, but not to bricks. A test send from the studio has no data: placeholders stay visible, `.Data` is empty and the e-mail log shows no parameters.
 
-**Inky:** Tags such as `<container>`, `<row>` and `<button>` are translated into table-based HTML when sent, see [template-helpers.md](template-helpers.md#inky-email-markup-optional).
+**Built-in Inky subset for ordinary HTML templates:** Tags such as `<container>`, `<row>` and `<button>` are translated into table-based HTML when sent, see [template-helpers.md](template-helpers.md#inky-email-markup-optional).
 
 ## Sending an email
 
@@ -206,19 +206,22 @@ The latest 100,000 mails are kept. Number and age can be changed under **System 
 
 The [Skeleton contact example](https://github.com/TonkaGo/skeleton/blob/master/docs/frontend.md#build-email-templates)
 combines shared styles with `frontend/default/emails/contact.scss`. Its
-Docker build compiles each HTML source in `inky/` into a separate
-`site/emails/*.inky.html` template. The contact email accepts `name`,
+Docker build reads short Inky sources from `templates/site/emails/*.inky.html`.
+The compiled copies go to `/app/build/themes/site/emails/` in the image.
+Local builds use `var/build/themes` as the private theme directory.
+Studio still selects the same logical template path in both cases.
+The contact email accepts `name`,
 `email` and `message` as form data. Choose the template on an email
 document and set the recipient there. Editing the document or submitting
 a form does not run a compiler.
 
-Use the official [Foundation Inky compiler](https://github.com/foundation/inky) at build time for its components, CSS inlining, responsive styles, layouts and includes. Keep trusted source files outside the theme. The Skeleton and demo include a ready-to-use Dispatch example. To regenerate it with v2.0.0-beta.11, run:
+Use the official [Foundation Inky compiler](https://github.com/foundation/inky) at build time for its components, CSS inlining, responsive styles, layouts and includes. Compile only trusted sources and keep the runtime theme directory separate. The Skeleton and demo include a ready-to-use Dispatch example. To regenerate it with v2.0.0-beta.11, run:
 
 ```sh
 sh inky/build.sh
 ```
 
-For Dispatch the script runs Inky with `--hybrid --bulletproof-buttons` and writes `templates/site/emails/dispatch.inky.html`. Reload templates, choose **Foundation Inky - Dispatch** in an email document and save. Replace the example.org URL in the source before real delivery.
+For Dispatch the script runs Inky with `--hybrid --bulletproof-buttons` in the build step. Reload templates, choose **Foundation Inky - Dispatch** in an email document and save. Replace the example.org URL in the source before real delivery.
 
 Core uses the same renderer for Studio editing, version previews and delivery. The suffix `.inky.html` under `site/emails/` identifies compiled HTML. It bypasses the legacy converter and preserves static Outlook conditional comments. Keep VML buttons static. Dynamic Go actions inside conditional comments cause a template load error. For dynamic buttons compile without `--bulletproof-buttons`. Use normal Go expressions and editable fields in the visible HTML. Runtime rich text is inserted after CSS inlining. Recipient data stays on the server and never goes to the compiler.
 
@@ -226,10 +229,9 @@ No compiler runs in Studio or during delivery. Projects using ordinary HTML or t
 
 ### Complete Dispatch source
 
-Save the markup in `inky/dispatch.html`. The build uses the
+In the Skeleton, edit `templates/site/emails/dispatch.inky.html`. The demo uses `inky/dispatch.html`. The build uses the
 `<!-- email-styles -->` marker to insert the compiled CSS before Inky
-processes the template. Keep the generated file under `templates/site/emails`
-out of hand edits.
+processes the template. Never edit the compiled output.
 
 ```html
 <!doctype html>
@@ -321,9 +323,11 @@ server for CSS. Hybrid rows use zero-size type for column spacing. Keep a
 font size on dynamic text wrappers. Studio reserves 80px for empty inline
 rich text fields while editing.
 
-Run `bash inky/build.sh` after every source edit. Commit the source and
-compiled file together. If templates are baked into a container, rebuild
-the image. Create an Email document, choose Dispatch and set the subject.
+For a local Skeleton installation run `sh inky/build.sh` after template
+or email SCSS changes. Set `TONKAGO_THEMES_DIR=./var/build/themes` for
+the server. Commit only the sources. Docker rebuilds the private templates
+automatically when the image is built. The separate demo still tracks
+its generated email files. Create an Email document, choose Dispatch and set the subject.
 Fill in the headline, story, update and tip, publish and send a preview
 to a test mailbox. Check the two columns on desktop and their stacked
 layout on a phone. The unsubscribe link appears only when the sender
