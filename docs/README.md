@@ -24,7 +24,7 @@ to use it.
 | give someone access to one section only | [permissions.md](permissions.md) |
 | import data from outside | [CSV](data-objects.md#csv-import-and-export) or [api.md](api.md) |
 | run a second website | [documents.md](documents.md#multiple-websites) |
-| update to a new release | [deployment.md](deployment.md#updates-via-docker-pull) |
+| update to a new release | [deployment.md](deployment.md#updating-tonkago) |
 
 ## Content
 
