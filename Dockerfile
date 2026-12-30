@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1.7
-# Published as ghcr.io/tonkago/core. Projects build on it: they replace
-# /app/tonkago with their own program and add templates and bricks.
+# The stage "runtime" is published as ghcr.io/tonkago/core. Projects build on it:
+# they replace /app/tonkago with their own program and add the Studio image,
+# templates and bricks. The last stage also contains the Studio.
 
 FROM --platform=$BUILDPLATFORM oven/bun:1 AS studio-build
 WORKDIR /app/studio
@@ -36,7 +37,6 @@ RUN apt-get update \
         /data /data/storage /data/static /data/extensions /app
 
 COPY --from=builder /out/tonkago /app/tonkago
-COPY --from=studio-build /app/studio/dist /app/admin-dist
 
 # Set TONKAGO_THEMES_DIR to the project theme mounted at runtime.
 ENV TONKAGO_BIND_ADDR=0.0.0.0:8080 \
@@ -54,3 +54,6 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
 
 ENTRYPOINT ["/app/tonkago"]
 CMD ["serve"]
+
+FROM runtime
+COPY --from=studio-build /app/studio/dist /app/admin-dist

@@ -428,12 +428,21 @@ bash scripts/upgrade.sh --check   # only show the new versions
 bash scripts/upgrade.sh
 ```
 
-The command raises Core and the bundles in `go.mod` and the image in the
+The command raises Core, Studio and the bundles in `go.mod` and the images in the
 `Dockerfile`, builds the project and calls `scripts/update.sh`.
 
-Projects build on `ghcr.io/tonkago/core:<version>`. This image contains Core, the
-matching Studio and the programs for images and videos. It contains no bricks,
-templates or bundles: they belong to the project.
+Each part has its own version, recorded in `go.mod` of the project:
+
+| Part | Package | Update on its own |
+|---|---|---|
+| Core | Go module and image `ghcr.io/tonkago/core` | `upgrade.sh core` |
+| Studio | image `ghcr.io/tonkago/studio` and Go module with its texts | `upgrade.sh studio` |
+| Bundles | one Go module each | `upgrade.sh forms` |
+
+The Core image contains the server and the programs for images and videos.
+Bricks and templates belong to the project. Studio and bundles name the lowest
+versions they need. `tonkago version --check` compares them on the new image
+before the site is touched.
 
 The [Skeleton guide](https://github.com/TonkaGo/skeleton#upgrade) describes the
 options and what happens when an update fails.

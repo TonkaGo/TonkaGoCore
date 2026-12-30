@@ -1,6 +1,7 @@
 replicaCount: 1
 
 image:
+  # The Core image has no Studio. Set the image of your project here.
   # Must match the GHCR namespace CI publishes to
   # (ghcr.io/tonkago/core); a divergent namespace could be
   # registered by a third party.

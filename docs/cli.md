@@ -11,7 +11,7 @@ docker exec tonkago-demo-tonkago-1 /app/tonkago <command>
 ```
 tonkago serve
 tonkago migrate [status|up|down|redo|apply]   (tonkago migrate help)
-tonkago version
+tonkago version [--check]
 tonkago user create <username> <email> <display-name> [--admin]
 tonkago user reset-password <username>
 tonkago user list
@@ -29,6 +29,7 @@ tonkago help
 | `serve` | Starting servers (web, studio, jobs). |
 | `migrate` | Inspect and apply core and bundle migrations. See `tonkago migrate help` for supported operations. |
 | `version` | Version of the binary (overwriteable via `-ldflags`). |
+| `version --check` | Versions of core, studio and bundles. Fails when one of them needs a newer version of another. Needs no database, so it can test a new image before an update. |
 | `user create` | Create user; `--admin` for admin rights. |
 | `user reset-password` | Reset the password. |
 | `user list` | Listing users. |
