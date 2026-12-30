@@ -3,12 +3,16 @@
 Page, layout, e-mail and brick templates (`html/template`) can translate texts:
 
 ```html
-{{ .Doc.Translation.Translate "No images selected." }}
-{{ .Doc.Translation.Translate "Cart" "shop" }}
-{{ .Doc.Translation.Translate "Field title" "studio" }}
+{{ .Doc.T "No images selected." }}
+{{ .Doc.T "Cart" "shop" }}
+{{ .Doc.T "Field title" "studio" }}
 ```
 
-The optional second parameter is the domain. `messages` is the default for the
+`.Doc.T` is the short form of `.Doc.Translation.Translate`; both do the same.
+
+The optional second parameter is the domain, the area in which Studio lists the
+text under **Translations**. A new domain needs no setup: it appears with its
+first text and disappears with its last one. `messages` is the default for the
 website. `studio` contains the texts of the studio. Bundles can use further
 lowercase domains. Domain names may contain digits, underscores and dots. Keys
 are case-sensitive.
@@ -40,7 +44,7 @@ anything, with one exception: texts in **embedded snippets** are also recorded
 on public requests. Existing translations are never overwritten. An error while
 saving stops the rendering. One render creates at most 128 missing keys.
 
-Only texts passed to `Translate` are recorded. They are stored permanently, so
+Only texts passed to `.Doc.T`, `c.T` or `Translate` are recorded. They are stored permanently, so
 never pass personal data, search terms or other values a visitor can influence
 as a key. Keep the key fixed and pass dynamic content as named values.
 
@@ -61,20 +65,19 @@ a localized title, a numeric price and a product code.
 
 ```html
 {{ with .Doc.Object.ByPath "/products/chair-1" }}
-  {{ $.Doc.Translation.Translate "product.summary" "shop" (dict
+  {{ $.Doc.T "product.summary" "shop" (dict
       "name" (.Localized "title")
       "price" ($.Doc.Money .Data.price "CHF")
       "sku" .Data.sku) }}
 {{ end }}
 ```
 
-For the default `messages` domain, omit the domain argument. `Translate`
-falls back to the source text. `T` takes a technical key and an optional
-dictionary without registering missing keys.
+For the default `messages` domain, omit the domain argument. A text missing in
+all languages shows its key.
 
 ```html
-{{ .Doc.Translation.Translate "Hello {name}, order {number} is ready." (dict "name" "Sam" "number" 42) }}
-{{ .Doc.Translation.T "order.ready" (dict "name" "Sam" "number" 42) }}
+{{ .Doc.T "Hello {name}, order {number} is ready." (dict "name" "Sam" "number" 42) }}
+{{ .Doc.T "order.ready" (dict "name" "Sam" "number" 42) }}
 ```
 
 Use letters A–Z, a–z, digits and underscores in names. Names are case
@@ -96,8 +99,8 @@ Older files without a domain are imported into the selected domain. Changes
 invalidate the SSR cache.
 
 `.Doc.Translation.T "technical.key"` uses `messages` and does not record missing
-keys. The former flat calls `.Doc.T` and `.Doc.Translate` no longer exist;
-change existing templates to the namespace. Translations that were once shared
+keys; a missing text is empty. It stays for existing templates, use `.Doc.T` in
+new ones. Translations that were once shared
 between website and studio exist in `messages` and, for existing studio labels,
 also in `studio`. Both domains are independent of each other.
 
@@ -136,10 +139,10 @@ There are two separate kinds of languages:
   setting, one of the five studio languages from the catalogs). It is
   independent of the configured page languages.
 
-When rendering, `Translate`/`T` and localized object fields use this chain:
+When rendering, translated texts and localized object fields use this chain:
 **language of the page → its configured fallbacks → default language**
 (duplicates removed, texts are loaded once per request). When a text is missing
-in the whole chain, the given key text is the output of `Translate`.
+in the whole chain, the given key text is the output.
 
 New documents inherit their language automatically: an explicitly chosen
 language wins, then the language of the parent document, then the default

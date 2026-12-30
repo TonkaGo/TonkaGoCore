@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -331,6 +332,19 @@ func TemplateDict(values ...any) map[string]any {
 		options[key] = values[i+1]
 	}
 	return options
+}
+
+// PlainNumber writes a number without exponent ("25000000", not
+// "2.5e+07") and "" for a missing value. Zero is a value.
+func PlainNumber(value any) string {
+	switch typed := value.(type) {
+	case nil:
+		return ""
+	case float64:
+		return strconv.FormatFloat(typed, 'f', -1, 64)
+	default:
+		return fmt.Sprint(typed)
+	}
 }
 
 // TemplateSlice constructs lists for document and extension templates.
@@ -663,6 +677,7 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		"contains": func(haystack, needle string) bool {
 			return strings.Contains(haystack, needle)
 		},
+		"number": PlainNumber,
 		// html marks a value as safe HTML (richtext/wysiwyg);
 		// everything else auto-escapes.
 		"html": func(value any) template.HTML {

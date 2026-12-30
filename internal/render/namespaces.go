@@ -10,8 +10,8 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/site"
 )
 
-// Template namespaces group the document view by purpose; there are no
-// flat aliases:
+// Template namespaces group the document view by purpose. The only flat
+// alias is .Doc.T, the short form of .Doc.Translation.Translate:
 //
 //	.Doc.Editable.*  editable placement (Input, Image, Link, ...)
 //	.Doc.Asset.*     asset lookups and thumbnails
@@ -33,6 +33,12 @@ func (v *DocumentView) Document() DocumentDocuments { return DocumentDocuments{v
 
 // Translation returns the translation namespace of the page view.
 func (v *DocumentView) Translation() DocumentTranslations { return DocumentTranslations{v: v} }
+
+// T is the short form of Translation.Translate:
+// {{ .Doc.T "films.label" "shop" (dict "count" 3) }}.
+func (v *DocumentView) T(key string, args ...any) (string, error) {
+	return v.Translation().Translate(key, args...)
+}
 
 // Property returns the resolved element property of the page view
 // ({{ .Doc.Property "key" }}), with reference targets and folder
@@ -59,6 +65,11 @@ func (b *BrickDocumentView) Property(key string) (*PropertyValue, error) {
 // Translation returns the translation namespace of a brick view.
 func (b *BrickDocumentView) Translation() DocumentTranslations {
 	return DocumentTranslations{v: b.view}
+}
+
+// T is the short form of Translation.Translate, see DocumentView.T.
+func (b *BrickDocumentView) T(key string, args ...any) (string, error) {
+	return b.Translation().Translate(key, args...)
 }
 
 // DocumentTranslations resolves translated text for pages and bricks.
@@ -88,6 +99,8 @@ func (t DocumentTranslations) Translate(key string, args ...any) (string, error)
 	return i18n.Format(text, values), nil
 }
 
+// T looks up a technical key in "messages" only: a missing text is empty and
+// never registered. Kept for existing templates, new ones use .Doc.T.
 func (t DocumentTranslations) T(key string, values ...map[string]any) string {
 	return i18n.Format(t.v.translationText(key), values...)
 }

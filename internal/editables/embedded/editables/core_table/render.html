@@ -1,1 +1,1 @@
-{{ if .rows }}{{ .rows }}{{ end }}
+{{ if .data }}<table class="tonkago-table"><tbody>{{ range .data }}<tr>{{ range . }}<td>{{ . }}</td>{{ end }}</tr>{{ end }}</tbody></table>{{ end }}
