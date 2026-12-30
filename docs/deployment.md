@@ -356,6 +356,21 @@ share one limit. Use TLS and secure cookies in production.
 The Compose file runs the container read-only with a writable `/data` volume and
 a `tmpfs` for `/tmp`; PostgreSQL data is stored in the `postgres-data` volume.
 
+### Limits
+
+Give the application container a memory and process limit, so that a runaway job
+cannot take the whole host. `/tmp` is a `tmpfs` and counts as memory. The Skeleton
+uses 4 GB and 512 processes (`TONKAGO_MEMORY_LIMIT`, `TONKAGO_PIDS_LIMIT`). Four
+images of 108 megapixels processed at once were measured at 2.6 GB.
+
+### Monitoring
+
+Let an external monitor call `/readyz`. It returns 503 when the database cannot
+be reached. `/healthz` only shows that the process answers, so a stopped database
+stays unnoticed there. Container health checks keep using `/healthz`, because
+`/readyz` also returns 503 in maintenance mode. A restart would not help in either
+case.
+
 ### Local email tests with Mailpit
 
 **Check the active SMTP configuration first.** The override changes

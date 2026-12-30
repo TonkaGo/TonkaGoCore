@@ -5,6 +5,7 @@ package admin
 // background and are delivered per asset.
 
 import (
+	"io"
 	"net/http"
 	"strconv"
 
@@ -341,7 +342,7 @@ func apiAssetVideoRendition(state *service.AppState) http.HandlerFunc {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.WriteHeader(http.StatusOK)
-		_, _ = copyReader(w, reader)
+		_, _ = io.Copy(w, reader)
 	}
 }
 
@@ -380,6 +381,6 @@ func apiAssetVideoPoster(state *service.AppState) http.HandlerFunc {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.WriteHeader(http.StatusOK)
-		_, _ = copyReader(w, reader)
+		_, _ = io.Copy(w, reader)
 	}
 }

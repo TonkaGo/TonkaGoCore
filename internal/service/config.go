@@ -174,22 +174,13 @@ func LoadConfig() (Config, error) {
 		return Config{}, ConfigError{Message: "TONKAGO_SESSION_SECRET must not contain the published example placeholder (change-me); generate one with: openssl rand -hex 48"}
 	}
 
-	bindAddr, err := optionalEnv("TONKAGO_BIND_ADDR", "0.0.0.0:8080")
-	if err != nil {
-		return Config{}, err
-	}
+	bindAddr := optionalEnv("TONKAGO_BIND_ADDR", "0.0.0.0:8080")
 	cookieSecure, err := parseBoolEnv("TONKAGO_COOKIE_SECURE", true)
 	if err != nil {
 		return Config{}, err
 	}
-	dataDir, err := optionalEnv("TONKAGO_DATA_DIR", "./var")
-	if err != nil {
-		return Config{}, err
-	}
-	logFilter, err := optionalEnv("TONKAGO_LOG", "info,tonkago=debug")
-	if err != nil {
-		return Config{}, err
-	}
+	dataDir := optionalEnv("TONKAGO_DATA_DIR", "./var")
+	logFilter := optionalEnv("TONKAGO_LOG", "info,tonkago=debug")
 
 	config := Config{
 		DatabaseURL:    database.URL,
@@ -221,29 +212,18 @@ func LoadConfig() (Config, error) {
 		return Config{}, ConfigError{Message: "TONKAGO_FORM_UPLOAD_MAX_MB must be at most 200"}
 	}
 	config.FormUploadMax = int64(uploadMax) << 20
-	captchaProvider, err := optionalEnv("TONKAGO_CAPTCHA_PROVIDER", "")
-	if err != nil {
-		return Config{}, err
-	}
+	captchaProvider := optionalEnv("TONKAGO_CAPTCHA_PROVIDER", "")
 	if captchaProvider = strings.ToLower(strings.TrimSpace(captchaProvider)); captchaProvider != "" {
 		if !ValidCaptchaProvider(captchaProvider) {
 			return Config{}, ConfigError{Message: "TONKAGO_CAPTCHA_PROVIDER must be recaptcha-v3, recaptcha-v2, turnstile or hcaptcha"}
 		}
-		siteKey, err := optionalEnv("TONKAGO_CAPTCHA_SITE_KEY", "")
-		if err != nil {
-			return Config{}, err
-		}
-		secret, err := optionalEnv("TONKAGO_CAPTCHA_SECRET", "")
-		if err != nil {
-			return Config{}, err
-		}
+		siteKey := optionalEnv("TONKAGO_CAPTCHA_SITE_KEY", "")
+		secret := optionalEnv("TONKAGO_CAPTCHA_SECRET", "")
 		if strings.TrimSpace(siteKey) == "" || strings.TrimSpace(secret) == "" {
 			return Config{}, ConfigError{Message: "TONKAGO_CAPTCHA_PROVIDER needs TONKAGO_CAPTCHA_SITE_KEY and TONKAGO_CAPTCHA_SECRET"}
 		}
 		minScore := 0.5
-		if raw, err := optionalEnv("TONKAGO_CAPTCHA_MIN_SCORE", ""); err != nil {
-			return Config{}, err
-		} else if raw != "" {
+		if raw := optionalEnv("TONKAGO_CAPTCHA_MIN_SCORE", ""); raw != "" {
 			parsed, parseErr := strconv.ParseFloat(strings.TrimSpace(raw), 64)
 			if parseErr != nil || parsed <= 0 || parsed > 1 {
 				return Config{}, ConfigError{Message: "TONKAGO_CAPTCHA_MIN_SCORE must be a number between 0 and 1"}
@@ -252,10 +232,7 @@ func LoadConfig() (Config, error) {
 		}
 		config.Captcha = CaptchaConfig{Provider: captchaProvider, SiteKey: strings.TrimSpace(siteKey), Secret: strings.TrimSpace(secret), MinScore: minScore}
 	}
-	proxies, err := optionalEnv("TONKAGO_TRUSTED_PROXIES", "")
-	if err != nil {
-		return Config{}, err
-	}
+	proxies := optionalEnv("TONKAGO_TRUSTED_PROXIES", "")
 	for _, value := range splitOrigins(proxies) {
 		prefix, parseErr := netip.ParsePrefix(value)
 		if parseErr != nil {
@@ -263,81 +240,45 @@ func LoadConfig() (Config, error) {
 		}
 		config.TrustedProxies = append(config.TrustedProxies, prefix.Masked())
 	}
-	if config.ThemesDir, err = optionalEnv("TONKAGO_THEMES_DIR", filepath.Join(dataDir, "templates")); err != nil {
-		return Config{}, err
-	}
-	if config.BricksDir, err = optionalEnv("TONKAGO_BRICKS_DIR", filepath.Join(dataDir, "bricks")); err != nil {
-		return Config{}, err
-	}
-	if config.EditablesDir, err = optionalEnv("TONKAGO_EDITABLES_DIR", filepath.Join(dataDir, "editables")); err != nil {
-		return Config{}, err
-	}
-	if config.CacheURL, err = optionalEnv("TONKAGO_CACHE_URL", ""); err != nil {
-		return Config{}, err
-	}
+	config.ThemesDir = optionalEnv("TONKAGO_THEMES_DIR", filepath.Join(dataDir, "templates"))
+	config.BricksDir = optionalEnv("TONKAGO_BRICKS_DIR", filepath.Join(dataDir, "bricks"))
+	config.EditablesDir = optionalEnv("TONKAGO_EDITABLES_DIR", filepath.Join(dataDir, "editables"))
+	config.CacheURL = optionalEnv("TONKAGO_CACHE_URL", "")
 	// Public scheme for URL building without a request context
 	// (sitemap, mail content, canonical links): the URLs service
 	// answers absolute URLs with it.
-	if config.PublicScheme, err = optionalEnv("TONKAGO_PUBLIC_SCHEME", "https"); err != nil {
-		return Config{}, err
-	}
-	if config.SMTPHost, err = optionalEnv("TONKAGO_SMTP_HOST", ""); err != nil {
-		return Config{}, err
-	}
+	config.PublicScheme = optionalEnv("TONKAGO_PUBLIC_SCHEME", "https")
+	config.SMTPHost = optionalEnv("TONKAGO_SMTP_HOST", "")
 	if config.SMTPPort, err = parseNonNegativeIntEnv("TONKAGO_SMTP_PORT", 587); err != nil {
 		return Config{}, err
 	}
-	if config.SMTPUsername, err = optionalEnv("TONKAGO_SMTP_USERNAME", ""); err != nil {
-		return Config{}, err
-	}
-	if config.SMTPPassword, err = optionalEnv("TONKAGO_SMTP_PASSWORD", ""); err != nil {
-		return Config{}, err
-	}
-	if config.SMTPFrom, err = optionalEnv("TONKAGO_SMTP_FROM", ""); err != nil {
-		return Config{}, err
-	}
+	config.SMTPUsername = optionalEnv("TONKAGO_SMTP_USERNAME", "")
+	config.SMTPPassword = optionalEnv("TONKAGO_SMTP_PASSWORD", "")
+	config.SMTPFrom = optionalEnv("TONKAGO_SMTP_FROM", "")
 	if config.SMTPRequireTLS, err = parseBoolEnv("TONKAGO_SMTP_REQUIRE_TLS", true); err != nil {
 		return Config{}, err
 	}
 	if config.profiles, err = loadSMTPProfiles(); err != nil {
 		return Config{}, err
 	}
-	if config.MailDebugTo, err = optionalEnv("TONKAGO_MAIL_DEBUG_TO", ""); err != nil {
-		return Config{}, err
-	}
+	config.MailDebugTo = optionalEnv("TONKAGO_MAIL_DEBUG_TO", "")
 	if config.SSRCacheTTL, err = parseNonNegativeIntEnv("TONKAGO_SSR_CACHE_TTL", 300); err != nil {
 		return Config{}, err
 	}
-	if config.SearchURL, err = optionalEnv("TONKAGO_SEARCH_URL", ""); err != nil {
-		return Config{}, err
-	}
-	if config.OIDCIssuer, err = optionalEnv("TONKAGO_OIDC_ISSUER", ""); err != nil {
-		return Config{}, err
-	}
-	if config.OIDCClientID, err = optionalEnv("TONKAGO_OIDC_CLIENT_ID", ""); err != nil {
-		return Config{}, err
-	}
-	if config.OIDCClientSecret, err = optionalEnv("TONKAGO_OIDC_CLIENT_SECRET", ""); err != nil {
-		return Config{}, err
-	}
-	if config.OIDCProviderKey, err = optionalEnv("TONKAGO_OIDC_PROVIDER_KEY", ""); err != nil {
-		return Config{}, err
-	}
+	config.SearchURL = optionalEnv("TONKAGO_SEARCH_URL", "")
+	config.OIDCIssuer = optionalEnv("TONKAGO_OIDC_ISSUER", "")
+	config.OIDCClientID = optionalEnv("TONKAGO_OIDC_CLIENT_ID", "")
+	config.OIDCClientSecret = optionalEnv("TONKAGO_OIDC_CLIENT_SECRET", "")
+	config.OIDCProviderKey = optionalEnv("TONKAGO_OIDC_PROVIDER_KEY", "")
 	if config.OIDCAllowEmailJIT, err = parseBoolEnv("TONKAGO_OIDC_ALLOW_EMAIL_JIT", true); err != nil {
 		return Config{}, err
 	}
 	if config.PasswordLoginDisabled, err = parseBoolEnv("TONKAGO_PASSWORD_LOGIN_DISABLED", false); err != nil {
 		return Config{}, err
 	}
-	if config.WebAuthnRPID, err = optionalEnv("TONKAGO_WEBAUTHN_RP_ID", ""); err != nil {
-		return Config{}, err
-	}
-	if config.WebAuthnRPOrigin, err = optionalEnv("TONKAGO_WEBAUTHN_RP_ORIGIN", ""); err != nil {
-		return Config{}, err
-	}
-	if config.WebAuthnRPName, err = optionalEnv("TONKAGO_WEBAUTHN_RP_NAME", "TonkaGo Studio"); err != nil {
-		return Config{}, err
-	}
+	config.WebAuthnRPID = optionalEnv("TONKAGO_WEBAUTHN_RP_ID", "")
+	config.WebAuthnRPOrigin = optionalEnv("TONKAGO_WEBAUTHN_RP_ORIGIN", "")
+	config.WebAuthnRPName = optionalEnv("TONKAGO_WEBAUTHN_RP_NAME", "TonkaGo Studio")
 	if config.VersionsKeepStepsDocuments, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS", 10); err != nil {
 		return Config{}, err
 	}
@@ -356,20 +297,13 @@ func LoadConfig() (Config, error) {
 	if config.VersionsKeepDaysObjects, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_DAYS_OBJECTS", 30); err != nil {
 		return Config{}, err
 	}
-	allowedOrigins, err := optionalEnv("TONKAGO_CORS_ALLOWED_ORIGINS", "")
-	if err != nil {
-		return Config{}, err
-	}
+	allowedOrigins := optionalEnv("TONKAGO_CORS_ALLOWED_ORIGINS", "")
 	config.AllowedOrigins = splitOrigins(allowedOrigins)
-	if config.AdminDistDir, err = optionalEnv("TONKAGO_ADMIN_DIST_DIR", ""); err != nil {
-		return Config{}, err
-	}
+	config.AdminDistDir = optionalEnv("TONKAGO_ADMIN_DIST_DIR", "")
 	if config.StudioStyles, err = loadStudioStyles(); err != nil {
 		return Config{}, err
 	}
-	if config.WorkflowsFile, err = optionalEnv("TONKAGO_WORKFLOWS_FILE", filepath.Join(dataDir, "config", "workflows.json")); err != nil {
-		return Config{}, err
-	}
+	config.WorkflowsFile = optionalEnv("TONKAGO_WORKFLOWS_FILE", filepath.Join(dataDir, "config", "workflows.json"))
 	return config, nil
 }
 
@@ -440,11 +374,11 @@ func requiredEnv(key string) (string, error) {
 	return value, nil
 }
 
-func optionalEnv(key, fallback string) (string, error) {
+func optionalEnv(key, fallback string) string {
 	if value, ok := os.LookupEnv(key); ok {
-		return value, nil
+		return value
 	}
-	return fallback, nil
+	return fallback
 }
 
 func parseUint32Env(key string, fallback uint32) (uint32, error) {

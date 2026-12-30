@@ -9,6 +9,8 @@
 - The maintenance lock of a website also applies to its pages when they are opened through a website that starts at the top page.
 - A finished form flow cannot be continued with an old cookie. Forms bound to an object keep the drafts and the other languages of its fields.
 - At most two videos are rendered at the same time, further ones wait. Each rendition is rendered once, also with parallel requests.
+- The error log can be filtered by source, the event log offers the bundles of the visible events.
+- Bundles can read published documents by ID or path with the rights of the user through the optional `PublishedContentHost`.
 - A new sign-in code by email is sent once a minute at most. Users without administrator rights can share assets 60 times an hour.
 
 ## v1.0.0-rc.8

@@ -626,7 +626,7 @@ func (s *AssetService) CreateFolder(ctx context.Context, access core.UserAccess,
 	if err := validateFilename(filename); err != nil {
 		return core.Asset{}, err
 	}
-	path, _, err := s.buildPath(ctx, parentID, filename)
+	path, err := s.buildPath(ctx, parentID, filename)
 	if err != nil {
 		return core.Asset{}, err
 	}
@@ -752,7 +752,7 @@ func (s *AssetService) Upload(ctx context.Context, access core.UserAccess, userI
 	if err := validateUploadExtension(filename); err != nil {
 		return core.Asset{}, err
 	}
-	path, _, err := s.buildPath(ctx, parentID, filename)
+	path, err := s.buildPath(ctx, parentID, filename)
 	if err != nil {
 		return core.Asset{}, err
 	}
@@ -865,7 +865,7 @@ func (s *AssetService) ensureSystemFolderPath(ctx context.Context, folderPath st
 		if err := validateFilename(segment); err != nil {
 			return core.Asset{}, err
 		}
-		path, _, err := s.buildPath(ctx, parentID, segment)
+		path, err := s.buildPath(ctx, parentID, segment)
 		if err != nil {
 			return core.Asset{}, err
 		}
@@ -907,7 +907,7 @@ func (s *AssetService) freeFilename(ctx context.Context, parentID *int64, filena
 		if attempt > 1 {
 			name = fmt.Sprintf("%s-%d%s", base, attempt, suffix)
 		}
-		path, _, err := s.buildPath(ctx, parentID, name)
+		path, err := s.buildPath(ctx, parentID, name)
 		if err != nil {
 			return "", "", err
 		}
@@ -1602,7 +1602,7 @@ func (s *AssetService) uniqueAssetFilename(ctx context.Context, parentID *int64,
 				candidate = fmt.Sprintf("%s-%d", stem, suffix)
 			}
 		}
-		path, _, err := s.buildPath(ctx, parentID, candidate)
+		path, err := s.buildPath(ctx, parentID, candidate)
 		if err != nil {
 			return "", err
 		}
@@ -1663,21 +1663,21 @@ func (s *AssetService) nextVersion(ctx context.Context, id int64) int {
 	return history[0].Version + 1
 }
 
-func (s *AssetService) buildPath(ctx context.Context, parentID *int64, filename string) (string, *core.Asset, error) {
+func (s *AssetService) buildPath(ctx context.Context, parentID *int64, filename string) (string, error) {
 	if parentID == nil {
-		return "/" + filename, nil, nil
+		return "/" + filename, nil
 	}
 	parent, err := s.assets.Get(ctx, *parentID)
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
 	if parent == nil {
-		return "", nil, core.ErrNotFound
+		return "", core.ErrNotFound
 	}
 	if parent.Type != core.AssetTypeFolder {
-		return "", nil, fmt.Errorf("%w: Files can only be placed in folders", core.ErrConflict)
+		return "", fmt.Errorf("%w: Files can only be placed in folders", core.ErrConflict)
 	}
-	return parent.Path + "/" + filename, parent, nil
+	return parent.Path + "/" + filename, nil
 }
 
 // parentPathOfAsset maps the parent selection to the checked path.
@@ -1855,7 +1855,7 @@ func (s *AssetService) RestoreFile(ctx context.Context, access core.UserAccess, 
 	if snapshot.Type != core.AssetTypeImage && snapshot.Type != "document" && snapshot.Type != "video" && snapshot.Type != "audio" && snapshot.Type != "other" {
 		return core.Asset{}, fmt.Errorf("%w: Type cannot be restored", core.ErrConflict)
 	}
-	path, _, err := s.buildPath(ctx, parentID, snapshot.Filename)
+	path, err := s.buildPath(ctx, parentID, snapshot.Filename)
 	if err != nil {
 		return core.Asset{}, err
 	}
