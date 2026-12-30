@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
@@ -26,7 +27,30 @@ func apiDashboard(state *service.AppState) http.HandlerFunc {
 	}
 }
 
-// registerDashboardRoutes adds the dashboard endpoint.
+// apiDashboardServer returns the size of the database and the load of the
+// server, for administrators only.
+func apiDashboardServer(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			respondError(w, r, core.ErrForbidden)
+			return
+		}
+		stats, err := state.ServerStats.Stats(r.Context())
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, stats)
+	}
+}
+
+// registerDashboardRoutes adds the dashboard endpoints.
 func registerDashboardRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/dashboard", apiDashboard(state))
+	api.Get("/dashboard/server", apiDashboardServer(state))
 }
