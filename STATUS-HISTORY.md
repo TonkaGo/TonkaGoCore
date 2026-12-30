@@ -21,6 +21,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-30 — Version v1.0.0-rc.12, editables, function reference and server status
+
+Writing the editables guide showed that table rows were stored under another name than the template read, that multiselect ignored
+its options and that numeric fields hid zero. All are fixed and checked in Studio with an isolated copy. The new function reference
+is compared with the code by a test. The dashboard shows administrators database size, memory, processor and disk.
+
 ### 2026-12-30 — Version v1.0.0-rc.11, schema fields in a class layout
 
 A layout has to name every field, so a bundle could not add fields to a class with its own layout. New fields now go to the end of
