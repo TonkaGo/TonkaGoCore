@@ -56,7 +56,10 @@ func TestEmbeddedCoreTypesRegistered(t *testing.T) {
 
 	// The multiselect widget reads its initial values from the
 	// data-tonkago-values JSON attribute on the select element.
-	values := registry.RenderWithSources("core/multiselect", map[string]any{"values": []any{"zwei"}}, assets, nil, true)
+	values := registry.RenderWithSources("core/multiselect", map[string]any{
+		"values":  []any{"zwei"},
+		"choices": []any{map[string]any{"Value": "zwei", "Label": "Zwei", "Selected": true}},
+	}, assets, nil, true)
 	if !strings.Contains(values, "data-tonkago-values=") || !strings.Contains(values, "zwei") || !strings.Contains(values, "selected") {
 		t.Errorf("multiselect = %q, want values attribute and selected option", values)
 	}
