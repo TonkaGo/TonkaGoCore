@@ -906,11 +906,12 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 				view.SetTranslationRecorder(state.Settings.RecordTranslation)
 			}
 			controllerEditables, controllerBricks := service.ControllerEditableData(editables)
+			content := service.NewPageContent(state.Objects, state.Assets, state.Documents, state.Dependencies, document.Language).ReadOnly()
 			controllerData, controllerErr := state.DocumentControllers.ExecuteResolved(ctx, siteKey, document.Template, document.Controller, site.DocumentRequest{
 				Translate:  view.Translation().Translate,
 				DocumentID: document.ID, Path: document.Path, Language: document.Language, SiteKey: siteKey,
-				Params:    data,
-				Objects:   service.NewPageObjectReader(state.Objects, document.Language),
+				Params:  data,
+				Objects: content.Objects, Assets: content.Assets, Documents: content.Documents,
 				Editables: controllerEditables, Bricks: controllerBricks, AssetLink: assetLink,
 			})
 			if controllerErr != nil {

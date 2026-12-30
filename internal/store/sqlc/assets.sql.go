@@ -248,6 +248,43 @@ func (q *Queries) DeleteAssetsByIDs(ctx context.Context, ids []int64) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const freeAssetNumber = `-- name: FreeAssetNumber :one
+WITH siblings AS (
+    SELECT filename, substr(filename, length(CAST($1 AS text)) + 2,
+        greatest(length(filename) - length(CAST($1 AS text)) - 1 - length(CAST($2 AS text)), 0)) AS suffix
+    FROM assets
+    WHERE (parent_id = CAST($3 AS bigint)
+            OR (CAST($3 AS bigint) IS NULL AND parent_id IS NULL))
+        AND (filename = CAST($1 AS text) || CAST($2 AS text)
+            OR (starts_with(filename, CAST($1 AS text) || '-')
+                AND right(filename, length(CAST($2 AS text))) = CAST($2 AS text)))
+), taken AS (
+    SELECT CASE
+        WHEN filename = CAST($1 AS text) || CAST($2 AS text) THEN 1
+        WHEN suffix ~ '^([2-9]|[1-9][0-9]{1,17})$' THEN CAST(suffix AS bigint)
+    END AS number
+    FROM siblings
+)
+SELECT CAST(min(previous.number + 1) AS bigint) AS number
+FROM (SELECT 0 AS number UNION ALL SELECT taken.number FROM taken) AS previous
+WHERE NOT EXISTS (SELECT 1 FROM taken WHERE taken.number = previous.number + 1)
+`
+
+type FreeAssetNumberParams struct {
+	Stem     string
+	Ending   string
+	ParentID *int64
+}
+
+// The lowest free number of a file name in a folder: 1 is stem + ending,
+// 2 is stem + "-2" + ending and so on (see FreeObjectKeyNumber).
+func (q *Queries) FreeAssetNumber(ctx context.Context, arg FreeAssetNumberParams) (int64, error) {
+	row := q.db.QueryRow(ctx, freeAssetNumber, arg.Stem, arg.Ending, arg.ParentID)
+	var number int64
+	err := row.Scan(&number)
+	return number, err
+}
+
 const getAssetByID = `-- name: GetAssetByID :one
 SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets WHERE id = $1
 `

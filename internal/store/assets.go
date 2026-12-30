@@ -554,3 +554,14 @@ func (r *Assets) AssetPathsByID(ctx context.Context, ids []int64) (map[int64]str
 	}
 	return paths, nil
 }
+
+// FreeFilenameNumber returns the lowest free number of a file name in the
+// folder (1: stem + ending, 2: stem-2 + ending ...); parentID nil looks at
+// the top level.
+func (r *Assets) FreeFilenameNumber(ctx context.Context, parentID *int64, stem, ending string) (int64, error) {
+	number, err := r.queries.FreeAssetNumber(ctx, sqlc.FreeAssetNumberParams{ParentID: parentID, Stem: stem, Ending: ending})
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return number, nil
+}

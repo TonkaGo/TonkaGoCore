@@ -18,24 +18,22 @@ func (g fakeGuard) Check(context.Context, *form.Definition, url.Values) form.Ver
 	return g.verdict
 }
 
+type createdObject struct {
+	classKey, path string
+	data           map[string]any
+	options        CreateOptions
+}
+
 type fakeFormObjects struct {
-	FormObjects
-	folders []string
-	created []NewObject
+	Objects
+	created []createdObject
 	updated map[int64]map[string]any
 	current *Object
 }
 
-func (f *fakeFormObjects) EnsureFolder(_ context.Context, path string) (int64, error) {
-	f.folders = append(f.folders, path)
-	return 7, nil
-}
-func (f *fakeFormObjects) UniqueKey(_ context.Context, _ *int64, base string) (string, error) {
-	return base, nil
-}
-func (f *fakeFormObjects) Create(_ context.Context, input NewObject) (CreatedObject, error) {
-	f.created = append(f.created, input)
-	return CreatedObject{ID: 99, Key: input.Key, Path: "/Anfragen/" + input.Key}, nil
+func (f *fakeFormObjects) Create(_ context.Context, classKey, path string, data map[string]any, options ...CreateOption) (CreatedObject, error) {
+	f.created = append(f.created, createdObject{classKey, path, data, CollectCreateOptions(options...)})
+	return CreatedObject{ID: 99, Path: path}, nil
 }
 func (f *fakeFormObjects) ByID(context.Context, int64) (*Object, error) { return f.current, nil }
 func (f *fakeFormObjects) Update(_ context.Context, id int64, data map[string]any) error {
@@ -90,14 +88,14 @@ func TestHandleStoresAndMails(t *testing.T) {
 		t.Fatalf("objects = %+v", objects.created)
 	}
 	created := objects.created[0]
-	if created.Key != "ada-lovelace" || created.ClassKey != "contact_request" || !strings.HasPrefix(objects.folders[0], "/Anfragen/20") {
-		t.Fatalf("object target wrong: %+v %v", created, objects.folders)
+	if !strings.HasPrefix(created.path, "/Anfragen/20") || !strings.HasSuffix(created.path, "/ada-lovelace") || created.options != (CreateOptions{UniqueKey: true}) || created.classKey != "contact_request" {
+		t.Fatalf("object target wrong: %+v", created)
 	}
-	if _, stored := created.Data["privacy"]; stored || created.Data["subject"] != "sales" {
-		t.Fatalf("mapping wrong: %#v", created.Data)
+	if _, stored := created.data["privacy"]; stored || created.data["subject"] != "sales" {
+		t.Fatalf("mapping wrong: %#v", created.data)
 	}
-	if _, isNumber := created.Data["budget"].(json.Number); !isNumber {
-		t.Fatalf("number not normalized: %#v", created.Data["budget"])
+	if _, isNumber := created.data["budget"].(json.Number); !isNumber {
+		t.Fatalf("number not normalized: %#v", created.data["budget"])
 	}
 	if len(email.sent) != 2 {
 		t.Fatalf("mails = %d", len(email.sent))
@@ -171,8 +169,8 @@ func TestHandleBeforeHookAndBoundObject(t *testing.T) {
 	if err := c.Handle(definition, WithObject(3)); err != nil {
 		t.Fatal(err)
 	}
-	if got := objects.updated[3]; got["name"] != "Ada" || got["city"] != "Zürich" {
-		t.Fatalf("bound object not merged: %#v", got)
+	if got := objects.updated[3]; len(got) != 1 || got["city"] != "Zürich" {
+		t.Fatalf("more than the form fields written: %#v", got)
 	}
 }
 
@@ -202,28 +200,5 @@ func TestOptionalMail(t *testing.T) {
 		if err := c.Handle(d); (err == nil) != optional {
 			t.Errorf("optional=%v: %v", optional, err)
 		}
-	}
-}
-
-type workingObjects struct {
-	fakeFormObjects
-	working map[string]any
-}
-
-func (w *workingObjects) WorkingData(context.Context, int64) (map[string]any, error) {
-	return w.working, nil
-}
-
-// The published view in one language is not the base of an update.
-func TestBoundObjectUpdatesWorkingData(t *testing.T) {
-	objects := &workingObjects{working: map[string]any{"name": map[string]any{"de": "Ada", "en": "Ada E."}, "job": "draft"}}
-	objects.current = &Object{ID: 3, Data: map[string]any{"name": "Ada", "job": "live"}}
-	c := NewFormContext(context.Background(), DocumentFormRequest{Values: url.Values{form.FieldForm: {"profile"}, "city": {"Chur"}}, Objects: objects, Guard: fakeGuard{}})
-	if err := c.Handle(form.New("profile").Text("city"), WithObject(3)); err != nil {
-		t.Fatal(err)
-	}
-	got := objects.updated[3]
-	if _, localized := got["name"].(map[string]any); !localized || got["job"] != "draft" || got["city"] != "Chur" {
-		t.Fatalf("updated = %#v", got)
 	}
 }

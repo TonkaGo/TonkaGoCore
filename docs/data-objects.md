@@ -194,7 +194,7 @@ Only **published** objects appear.
 
 ## In Go
 
-In a page controller, `c.Objects` is available for reading:
+In a controller, `c.Objects` reads published objects:
 
 ```go
 page, err := c.Objects.List(c, site.ObjectFilter{
@@ -206,27 +206,23 @@ page, err := c.Objects.List(c, site.ObjectFilter{
 })
 ```
 
-In a form controller you can also write:
+The same `c.Objects` creates, changes and deletes them:
 
 ```go
-folder, err := c.Objects.EnsureFolder(c, "/inquiries")
-if err != nil {
-	return err
-}
-key, err := c.Objects.UniqueKey(c, &folder, "inquiry")
-if err != nil {
-	return err
-}
-_, err = c.Objects.Create(c, site.NewObject{
-	ParentID: &folder, Key: key, ClassKey: "inquiry",
-	Data: map[string]any{"email": c.Field("email")},
-})
+// create, with the next free key
+created, err := c.Objects.Create(c, "inquiry", "/inquiries/inquiry", map[string]any{
+	"email": "ada@example.com",
+}, site.UniqueKey())
+
+// change single fields, the others stay
+err = c.Objects.Update(c, created.ID, map[string]any{"status": "done"})
+
+// move to the recycle bin
+err = c.Objects.Delete(c, created.ID)
 ```
 
-Other methods: `ByID`, `ByPath`, `Update`, `Publish`, `Unpublish`, `Delete` (moves
-to the recycle bin). Without `Published: true` a new object stays unpublished. The
-core checks the values against the class. Which classes and entries your code
-touches is your own responsibility.
+Options, errors and rules, also for files and pages:
+[Create, change and delete content](controllers.md#create-change-and-delete-content).
 
 [Forms](forms.md#create-an-object) are easier: there you only define which form
 field belongs to which object field.

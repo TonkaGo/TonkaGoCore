@@ -89,7 +89,7 @@ func (s *DocumentService) SaveEditables(ctx context.Context, access core.UserAcc
 		return 0, err
 	}
 	latest := s.latestVersion(ctx, id)
-	result, err := s.versions.Insert(ctx, versioning.Version{
+	result, err := s.insertVersion(ctx, versioning.Version{
 		ElementType:   core.ElementDocument,
 		ElementID:     id,
 		Number:        latest + 1,
@@ -346,7 +346,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 		if err != nil {
 			return 0, err
 		}
-		result, err := s.versions.Insert(ctx, versioning.Version{
+		result, err := s.insertVersion(ctx, versioning.Version{
 			ElementType:   core.ElementDocument,
 			ElementID:     id,
 			Number:        latest + 1,
@@ -406,7 +406,7 @@ func (s *DocumentService) Publish(ctx context.Context, access core.UserAccess, u
 	if err != nil {
 		return 0, err
 	}
-	result, err := s.versions.Insert(ctx, versioning.Version{
+	result, err := s.insertVersion(ctx, versioning.Version{
 		ElementType:   core.ElementDocument,
 		ElementID:     id,
 		Number:        latest + 1,
@@ -491,7 +491,7 @@ func (s *DocumentService) Unpublish(ctx context.Context, access core.UserAccess,
 		return 0, err
 	}
 	latest := s.latestVersion(ctx, id)
-	result, err := s.versions.Insert(ctx, versioning.Version{
+	result, err := s.insertVersion(ctx, versioning.Version{
 		ElementType:   core.ElementDocument,
 		ElementID:     id,
 		Number:        latest + 1,

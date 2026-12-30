@@ -46,48 +46,35 @@ type ObjectReader interface {
 	ByPath(context.Context, string) (*Object, error)
 }
 
-// NewObject describes an object created by a protected form. Without
-// Published the object stays unpublished (system default); with
-// Published it goes live right after creation.
-type NewObject struct {
-	ParentID  *int64
-	Key       string
-	ClassKey  string
-	Data      map[string]any
-	SortIndex int
-	Published bool
-}
-
-type ObjectCreator interface {
-	Create(context.Context, NewObject) (CreatedObject, error)
-}
-
+// CreatedObject is the result of Objects.Create.
 type CreatedObject struct {
 	ID   int64
 	Key  string
 	Path string
+	// Updated tells that Update changed an existing object.
+	Updated bool
 }
 
-// FormObjects gives a protected form full object management with the
-// system identity: read published objects, create (optionally
-// published), manage folders and keys, publish and unpublish, update
-// validated data and delete (to the recycle bin). The controller
-// decides which classes and entries it touches; the host enforces
-// validation and system attribution.
-type FormObjects interface {
+// Objects reads and changes objects from a controller (c.Objects). It works
+// with the system identity: the controller decides which classes and
+// entries it touches; the host validates the values against the class and
+// records versions. In a preview every change is ErrReadOnly.
+type Objects interface {
 	ObjectReader
-	ObjectCreator
-	EnsureFolder(ctx context.Context, path string) (int64, error)
-	UniqueKey(ctx context.Context, parentID *int64, base string) (string, error)
+	// Create creates an object at the path. The last part is its key;
+	// missing folders before it are created. A "/" in a value of the
+	// visitor would name another folder, so build the path in code.
+	Create(ctx context.Context, classKey, path string, data map[string]any, options ...CreateOption) (CreatedObject, error)
+	// Update changes the given fields and keeps all others; nil clears a
+	// field. A published object keeps its live content until Publish.
+	Update(ctx context.Context, id int64, data map[string]any) error
+	// Replace writes exactly these values; fields left out are removed.
+	Replace(ctx context.Context, id int64, data map[string]any) error
+	// Delete moves an object to the recycle bin. An object that others
+	// refer to is kept and reported as an error.
+	Delete(ctx context.Context, id int64) error
 	Publish(ctx context.Context, id int64) error
 	Unpublish(ctx context.Context, id int64) error
-	Update(ctx context.Context, id int64, data map[string]any) error
-	Delete(ctx context.Context, id int64) error
-}
-
-// WorkingObjectReader is implemented by the FormObjects of the host. It
-// returns the stored working data of an object (drafts included, localized
-// fields with all languages), the base for writing some of its fields.
-type WorkingObjectReader interface {
-	WorkingData(ctx context.Context, id int64) (map[string]any, error)
+	// EnsureFolder returns the folder at the path, creating missing levels.
+	EnsureFolder(ctx context.Context, path string) (int64, error)
 }

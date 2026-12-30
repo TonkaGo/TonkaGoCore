@@ -118,8 +118,11 @@ func (s *AssetService) importTarget(ctx context.Context, access core.UserAccess,
 			return target, nil
 		}
 	}
-	target.filename, target.path, err = s.freeFilename(ctx, &folder.ID, filename)
-	return target, err
+	if target.filename, err = s.uniqueAssetFilename(ctx, &folder.ID, filename); err != nil {
+		return importTarget{}, err
+	}
+	target.path = folder.Path + "/" + target.filename
+	return target, nil
 }
 
 func importMetadata(language, alt, title, copyright, sourceURL string) map[string]any {

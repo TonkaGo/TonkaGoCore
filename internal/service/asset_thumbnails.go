@@ -550,7 +550,7 @@ func (s *AssetService) EditImage(ctx context.Context, access core.UserAccess, us
 			updated = withMetadata
 		}
 	}
-	if err := s.versions.InsertAssetVersion(ctx, id, s.nextVersion(ctx, id), "edit", checksum, storageKey, size, &width32, &height32, &userID, metadata); err != nil {
+	if err := s.insertVersion(ctx, id, "edit", checksum, storageKey, size, &width32, &height32, userID, metadata); err != nil {
 		return core.Asset{}, err
 	}
 	return updated, nil

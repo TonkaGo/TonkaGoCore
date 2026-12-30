@@ -414,7 +414,7 @@ func (c *FormContext) storeFormAssets(definition *form.Definition, submission *f
 		}
 		folder := expandFormFolder(field.AssetFolder, definition.Name(), now)
 		for i := range files {
-			created, err := c.Assets.Upload(c, AssetUpload{Folder: folder, Filename: files[i].Filename, Data: files[i].Data})
+			created, err := c.Assets.Create(c, formEntryPath(folder, files[i].Filename), files[i].Data, UniqueKey())
 			if err != nil {
 				return fmt.Errorf("form %s: store upload: %w", definition.Name(), err)
 			}
@@ -446,25 +446,10 @@ func (c *FormContext) storeFormObject(definition *form.Definition, submission *f
 		if object == nil {
 			return fmt.Errorf("form %s: bound object %d not found or not published", definition.Name(), boundID)
 		}
-		base := object.Data
-		if reader, ok := c.Objects.(WorkingObjectReader); ok {
-			// ByID is the published view in one language. Writing it back
-			// would drop drafts of the editors and the other languages.
-			if base, err = reader.WorkingData(c, boundID); err != nil {
-				return fmt.Errorf("form %s: load bound object: %w", definition.Name(), err)
-			}
-		}
-		current = &FlowObject{ID: object.ID, Path: object.Path, Data: base}
+		current = &FlowObject{ID: object.ID, Path: object.Path, Data: object.Data}
 	}
 	if current != nil {
-		merged := make(map[string]any, len(current.Data)+len(data))
-		for key, value := range current.Data {
-			merged[key] = value
-		}
-		for key, value := range data {
-			merged[key] = value
-		}
-		if err := c.Objects.Update(c, current.ID, merged); err != nil {
+		if err := c.Objects.Update(c, current.ID, data); err != nil {
 			return err
 		}
 		submission.ObjectID, submission.ObjectPath = current.ID, current.Path
@@ -472,21 +457,23 @@ func (c *FormContext) storeFormObject(definition *form.Definition, submission *f
 	}
 	now := time.Now()
 	folder := expandFormFolder(target.Folder, definition.Name(), now)
-	parentID, err := c.Objects.EnsureFolder(c, folder)
-	if err != nil {
-		return err
+	options := []CreateOption{UniqueKey()}
+	if target.Publish {
+		options = append(options, Published())
 	}
-	base := formKeyBase(definition, submission, target.KeyFrom, now)
-	key, err := c.Objects.UniqueKey(c, &parentID, base)
-	if err != nil {
-		return err
-	}
-	created, err := c.Objects.Create(c, NewObject{ParentID: &parentID, Key: key, ClassKey: target.ClassKey, Data: data, Published: target.Publish})
+	path := formEntryPath(folder, formKeyBase(definition, submission, target.KeyFrom, now))
+	created, err := c.Objects.Create(c, target.ClassKey, path, data, options...)
 	if err != nil {
 		return err
 	}
 	submission.ObjectID, submission.ObjectPath = created.ID, created.Path
 	return nil
+}
+
+// formEntryPath places a name of the visitor in the folder; a separator in
+// it must not lead to another folder.
+func formEntryPath(folder, name string) string {
+	return strings.TrimRight(folder, "/") + "/" + strings.NewReplacer("/", "-", "\\", "-").Replace(name)
 }
 
 func expandFormFolder(folder, name string, now time.Time) string {

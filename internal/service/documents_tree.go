@@ -233,7 +233,7 @@ func (s *DocumentService) Convert(ctx context.Context, access core.UserAccess, u
 		return core.Document{}, err
 	}
 	latest := s.latestVersion(ctx, id)
-	if _, err := s.versions.Insert(ctx, versioning.Version{
+	if _, err := s.insertVersion(ctx, versioning.Version{
 		ElementType:   core.ElementDocument,
 		ElementID:     id,
 		Number:        latest + 1,
@@ -602,25 +602,20 @@ func (s *DocumentService) parentPathOf(ctx context.Context, parentID *int64) (st
 	return parent.Path, nil
 }
 
-// uniqueDocumentKey returns key, or key-2, key-3 ... while a document
-// already sits at that path under parentPath.
+// uniqueDocumentKey returns key, or the first free one of key-2, key-3 ...
+// when a document already sits at that path under parentPath.
 func (s *DocumentService) uniqueDocumentKey(ctx context.Context, parentPath, key string) (string, error) {
-	for suffix := 1; ; suffix++ {
-		candidate := key
-		if suffix > 1 {
-			candidate = fmt.Sprintf("%s-%d", key, suffix)
-		}
-		existing, err := s.documents.GetByPath(ctx, joinDocumentPath(parentPath, candidate))
-		if err != nil {
-			return "", err
-		}
-		if existing == nil {
-			return candidate, nil
-		}
-		if suffix > 100 {
-			return "", fmt.Errorf("%w: no free key under %s", core.ErrConflict, parentPath)
-		}
+	number, err := s.documents.FreePathNumber(ctx, joinDocumentPath(parentPath, key))
+	if err != nil {
+		return "", err
 	}
+	if number > 1 {
+		key = fmt.Sprintf("%s-%d", key, number)
+	}
+	if err := validateKey(key); err != nil {
+		return "", err
+	}
+	return key, nil
 }
 
 // documentSubtree returns root plus all descendants, descendants

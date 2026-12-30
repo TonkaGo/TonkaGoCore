@@ -470,28 +470,20 @@ func (s *ObjectService) Copy(ctx context.Context, access core.UserAccess, userID
 	return *final, nil
 }
 
-// uniqueObjectKey returns key, or key-2, key-3 ... while a sibling
-// already uses it.
+// uniqueObjectKey returns key, or the first free one of key-2, key-3 ...
+// when a sibling already uses it.
 func (s *ObjectService) uniqueObjectKey(ctx context.Context, parentID *int64, key string) (string, error) {
-	for suffix := 1; ; suffix++ {
-		candidate := key
-		if suffix > 1 {
-			candidate = fmt.Sprintf("%s-%d", key, suffix)
-		}
-		if err := validateKey(candidate); err != nil {
-			return "", err
-		}
-		count, err := s.objects.CountObjectKey(ctx, parentID, candidate)
-		if err != nil {
-			return "", err
-		}
-		if count == 0 {
-			return candidate, nil
-		}
-		if suffix > 100 {
-			return "", fmt.Errorf("%w: no free key under %s", core.ErrConflict, key)
-		}
+	number, err := s.objects.FreeObjectKeyNumber(ctx, parentID, key)
+	if err != nil {
+		return "", err
 	}
+	if number > 1 {
+		key = fmt.Sprintf("%s-%d", key, number)
+	}
+	if err := validateKey(key); err != nil {
+		return "", err
+	}
+	return key, nil
 }
 
 func (s *ObjectService) buildPath(ctx context.Context, parentID *int64, key string) (string, *core.Object, error) {

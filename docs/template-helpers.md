@@ -404,8 +404,9 @@ tonkago.Run(os.Args[1:], os.Stdout,
 )
 ```
 
-- `DocumentController` runs read-only (also in previews) and its result
-  map is available under `.Controller`.
+- `DocumentController` runs on every render and its result map is available
+  under `.Controller`. In previews it cannot change content
+  ([rules](controllers.md#create-change-and-delete-content)).
 - `DocumentFormController` runs only after the public POST protections
   (CSRF, rate limit) succeeded and receives a `DocumentFormRequest` with the
   submitted values plus system-identity object/e-mail/newsletter

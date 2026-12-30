@@ -126,6 +126,8 @@ The same applies to the `Registration` API (`WithControllers`,
 | `c.NotFound()` | 404 page of the site |
 | `c.AssetURL(id)` / `c.ThumbnailURL(id, "card")` | public address of a file, see [below](#files-of-objects) |
 | `c.Status(410)`, `c.Header(k, v)` | status and headers of the response |
+| `c.Objects`, `c.Assets`, `c.Documents` | read, create, change and delete content, see [below](#create-change-and-delete-content) |
+| `c.Preview` | `true` in the studio preview, where content cannot be changed |
 
 The Core resolves the controller for the current site and published document
 before looking up cached HTML. A matching page or form controller keeps
@@ -169,7 +171,9 @@ Rules and limits: [assets.md](assets.md#files-of-data-objects).
 
 `Field(name)` (trimmed), `Fail(field, msg)` (shows the form again with the entered
 values), `Failed()`, `Flash(msg)` (message after the redirect),
-`RedirectTo("/thanks")` (only local paths), `Text(name)`.
+`RedirectTo("/thanks")` (only local paths), `Text(name)`. `c.Objects`, `c.Assets` and
+`c.Documents` work as in a page action, see
+[below](#create-change-and-delete-content).
 Mails: `c.Email.Send(c, site.EmailMessage{DocumentID: …})` with an e-mail document
 from the studio.
 
@@ -185,6 +189,95 @@ from the studio.
 For forms with fields, validation, bot protection, uploads, saved objects and
 mails, use `c.Form(def)` (GET) and `c.Handle(def)` (POST) with a
 `form.Definition`, see [forms.md](forms.md).
+
+## Create, change and delete content
+
+Page actions, form actions and brick forms have the same functions for data objects,
+files and pages. `c` is the context of the action and always comes first.
+
+| | `c.Objects` | `c.Assets` | `c.Documents` |
+|---|---|---|---|
+| `Create` | `(c, class, path, data)` | `(c, path, content)` | `(c, template, path, data)` |
+| `Update` | `(c, id, data)` | `(c, id, metadata)` | `(c, id, data)` |
+| `Delete` | `(c, id)` | `(c, id)` | `(c, id)` |
+| `Replace` | `(c, id, data)` | `(c, id, content)` | – |
+| `Publish`, `Unpublish` | `(c, id)` | – | `(c, id)` |
+| Read | `ByID`, `ByPath`, `List` | `ByPath` | `ByPath` |
+
+```go
+created, err := c.Objects.Create(c, "inquiry", "/inquiries/inquiry", map[string]any{
+	"email": "ada@example.com",
+}, site.UniqueKey())
+if err != nil {
+	return err
+}
+err = c.Objects.Update(c, created.ID, map[string]any{"status": "done"})
+```
+
+The last part of the path is the key (for files the file name). `Update` changes only the
+given fields, `nil` clears one. `Replace` writes exactly the given values and removes all
+others; for files it stores new content.
+
+### If the path is taken
+
+Without an option, `Create` returns an error that names the path. Options go at the end:
+
+| Option | Effect |
+|---|---|
+| none | error `site.ErrKeyExists` |
+| `site.UniqueKey()` | next free key: `inquiry-2`, `inquiry-3`, …, without an upper limit. Files keep their extension: `photo-2.jpg` |
+| `site.Update()` | updates the existing entry like `Update`; for a file, replaces the content. `created.Updated` is then `true` |
+| `site.Published()` | publishes the object or page right away; can be combined with the others |
+
+This also holds when several visitors send at the same moment.
+
+```go
+_, err := c.Objects.Create(c, "member", "/members/1001", data)
+if errors.Is(err, site.ErrKeyExists) {
+	c.Fail("number", "This number is already taken.")
+	return nil
+}
+return err
+```
+
+### What differs
+
+- **Objects:** missing folders are created. The values are checked against the class. A
+  new object is unpublished, and changes to a published one go live with `Publish`.
+- **Files:** missing folders are created. The content is checked like an upload in the
+  studio. `Update` changes metadata such as `title`, `alt` and `copyright`; a text for
+  `title` or `alt` applies to the language of the page. A file stays private until a
+  published page uses it.
+- **Pages:** the parent page must exist. Fields: `seo_title`, `seo_description`,
+  `nav_name`, `nav_title`, `nav_hidden` and `editables`. Editables of a published page go
+  live with `Publish`, the other fields apply at once.
+- **Delete** moves the entry to the recycle bin. Entries that others use, pages with
+  subpages and folders with files are kept, and you get an error. Plain links to a page
+  or file do not count as use.
+
+```go
+page, err := c.Documents.Create(c, "site/documents/news.html", "/news/summer", map[string]any{
+	"seo_title": "Summer",
+	"editables": map[string]any{
+		"headline": "Summer",                        // plain text
+		"body":     site.HTML("<p>It is warm.</p>"), // formatted text, is sanitized
+		"photo":    site.Editable{Type: "image", Data: map[string]any{"asset_id": photo.ID}},
+	},
+}, site.Published())
+```
+
+### Keep in mind
+
+- **The core does not check the rights of the visitor.** Your code decides who may change
+  which entry. Never use an ID from the request without a check.
+- **A page action runs on every visit**, also for search engines and link checkers, and
+  without the protection of forms. Put changes that a visitor triggers on purpose into a
+  [form action](#siteformcontext-post): there the core has already checked CSRF, rate limit
+  and bots.
+- **Previews change nothing.** In the studio preview and in the controller of an e-mail
+  document, every change returns `site.ErrReadOnly`. Check `c.Preview` in a page action
+  before writing.
+- Do not build the path from values of the visitor: a `/` in it names another folder.
 
 ## Extend a page of a bundle
 
@@ -388,10 +481,9 @@ tonkago.WithBrickController("callback", site.BrickController{
 			c.Fail("phone", "Please enter a phone number.")
 			return nil
 		}
-		_, err := c.Objects.Create(c, site.NewObject{
-			Key: "callback-" + c.Field("phone"), ClassKey: "callback",
-			Data: map[string]any{"phone": c.Field("phone"), "topic": c.Setting("topic")},
-		})
+		_, err := c.Objects.Create(c, "callback", "/callbacks/callback", map[string]any{
+			"phone": c.Field("phone"), "topic": c.Setting("topic"),
+		}, site.UniqueKey())
 		if err != nil {
 			return err
 		}

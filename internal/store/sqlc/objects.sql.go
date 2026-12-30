@@ -20,23 +20,6 @@ func (q *Queries) CountObjectChildren(ctx context.Context, parentID *int64) (int
 	return count, err
 }
 
-const countObjectKey = `-- name: CountObjectKey :one
-SELECT count(*) FROM objects
-WHERE key = $1 AND parent_id IS NOT DISTINCT FROM CAST($2 AS bigint)
-`
-
-type CountObjectKeyParams struct {
-	Key      string
-	ParentID *int64
-}
-
-func (q *Queries) CountObjectKey(ctx context.Context, arg CountObjectKeyParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countObjectKey, arg.Key, arg.ParentID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countObjectsOfClass = `-- name: CountObjectsOfClass :one
 SELECT count(*) FROM objects WHERE class_id = $1
 `
@@ -118,6 +101,38 @@ func (q *Queries) DeleteObjectsByIDs(ctx context.Context, ids []int64) (int64, e
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const freeObjectKeyNumber = `-- name: FreeObjectKeyNumber :one
+WITH taken AS (
+    SELECT CASE
+        WHEN key = CAST($1 AS text) THEN 1
+        WHEN substr(key, length(CAST($1 AS text)) + 2) ~ '^([2-9]|[1-9][0-9]{1,17})$'
+            THEN CAST(substr(key, length(CAST($1 AS text)) + 2) AS bigint)
+    END AS number
+    FROM objects
+    WHERE (parent_id = CAST($2 AS bigint)
+            OR (CAST($2 AS bigint) IS NULL AND parent_id IS NULL))
+        AND (key = CAST($1 AS text) OR starts_with(key, CAST($1 AS text) || '-'))
+)
+SELECT CAST(min(previous.number + 1) AS bigint) AS number
+FROM (SELECT 0 AS number UNION ALL SELECT taken.number FROM taken) AS previous
+WHERE NOT EXISTS (SELECT 1 FROM taken WHERE taken.number = previous.number + 1)
+`
+
+type FreeObjectKeyNumberParams struct {
+	Key      string
+	ParentID *int64
+}
+
+// The lowest free number of a key among the siblings: 1 is the key itself,
+// 2 is "key-2" and so on. Suffixes that are never handed out ("-1", "-007",
+// "-draft") do not count.
+func (q *Queries) FreeObjectKeyNumber(ctx context.Context, arg FreeObjectKeyNumberParams) (int64, error) {
+	row := q.db.QueryRow(ctx, freeObjectKeyNumber, arg.Key, arg.ParentID)
+	var number int64
+	err := row.Scan(&number)
+	return number, err
 }
 
 const getObjectByID = `-- name: GetObjectByID :one

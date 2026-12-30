@@ -1040,3 +1040,13 @@ func (r *Documents) WithTranslationLock(ctx context.Context, fn func(*Documents)
 	}
 	return mapError(tx.Commit(ctx))
 }
+
+// FreePathNumber returns the lowest free number of a document path (1: the
+// path itself, 2: path-2 ...).
+func (r *Documents) FreePathNumber(ctx context.Context, path string) (int64, error) {
+	number, err := r.queries.FreeDocumentPathNumber(ctx, path)
+	if err != nil {
+		return 0, mapError(err)
+	}
+	return number, nil
+}

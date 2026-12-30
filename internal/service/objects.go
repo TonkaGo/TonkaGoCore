@@ -21,9 +21,10 @@ type ObjectTreeStore interface {
 	ListRoots(ctx context.Context) ([]core.Object, error)
 	Search(ctx context.Context, term string, limit, offset int32) ([]core.Object, error)
 	CountChildren(ctx context.Context, id int64) (int, error)
-	// CountObjectKey reports siblings with a given key; parentID nil
-	// counts root objects (used for system key uniqueness).
-	CountObjectKey(ctx context.Context, parentID *int64, key string) (int, error)
+	// FreeObjectKeyNumber returns the lowest free number of a key among
+	// the siblings (1: the key itself, 2: key-2 ...); parentID nil looks
+	// at the root objects.
+	FreeObjectKeyNumber(ctx context.Context, parentID *int64, key string) (int64, error)
 	SaveVersion(ctx context.Context, command core.ObjectVersionCommand) (core.ObjectVersionResult, error)
 	Rename(ctx context.Context, id int64, key, newPath, oldPath string) (core.Object, error)
 	MoveObject(ctx context.Context, id int64, parentID *int64, newPath, oldPath string) error
