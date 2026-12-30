@@ -155,8 +155,40 @@ func addMissingFields(stored, wanted json.RawMessage) (json.RawMessage, bool, er
 		return nil, false, err
 	}
 	definition["fields"] = raw
+	if err := addToLayout(definition, fields[count:]); err != nil {
+		return nil, false, err
+	}
 	merged, err := json.Marshal(definition)
 	return merged, true, err
+}
+
+// addToLayout appends new fields to the layout of a class, if it has one. A
+// layout has to name every field.
+func addToLayout(definition map[string]json.RawMessage, added []json.RawMessage) error {
+	raw, ok := definition["layout"]
+	if !ok || len(added) == 0 {
+		return nil
+	}
+	var layout []json.RawMessage
+	if err := json.Unmarshal(raw, &layout); err != nil {
+		return err
+	}
+	for _, field := range added {
+		var named struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(field, &named); err != nil {
+			return err
+		}
+		node, err := json.Marshal(map[string]string{"type": "field", "field": named.Name})
+		if err != nil {
+			return err
+		}
+		layout = append(layout, node)
+	}
+	raw, err := json.Marshal(layout)
+	definition["layout"] = raw
+	return err
 }
 
 // addFieldOptions gives a stored select field the options it lacks.
