@@ -21,6 +21,11 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-30 — Version v1.0.0-rc.11, schema fields in a class layout
+
+A layout has to name every field, so a bundle could not add fields to a class with its own layout. New fields now go to the end of
+the layout. Checked with the form builder in an isolated copy, also with users that lack the right to manage classes.
+
 ### 2026-12-30 — Version v1.0.0-rc.10, placeholders in e-mails and empty object fields
 
 Placeholders typed into the text fields of an e-mail template were sent as they stood; they are filled now. An empty optional
