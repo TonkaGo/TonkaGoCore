@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"regexp"
+	"strings"
+	"unicode"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
@@ -21,12 +23,16 @@ type ThumbnailConfigStore interface {
 // Reads are open to logged in users (the delivery needs them); writes
 // require settings.manage.
 type ThumbnailConfigService struct {
-	store ThumbnailConfigStore
+	store  ThumbnailConfigStore
+	assets *AssetService
 }
 
 func NewThumbnailConfigService(store ThumbnailConfigStore) *ThumbnailConfigService {
 	return &ThumbnailConfigService{store: store}
 }
+
+// SetWatermarkAssets enables selection of image assets with the editor's view rights.
+func (s *ThumbnailConfigService) SetWatermarkAssets(assets *AssetService) { s.assets = assets }
 
 // List returns all configs ordered by name.
 func (s *ThumbnailConfigService) List(ctx context.Context) ([]core.ThumbnailConfig, error) {
@@ -46,6 +52,9 @@ func (s *ThumbnailConfigService) Create(ctx context.Context, access core.UserAcc
 	if err := validateThumbnailConfig(config, true); err != nil {
 		return core.ThumbnailConfig{}, err
 	}
+	if err := s.validateWatermarkAssets(ctx, access, config); err != nil {
+		return core.ThumbnailConfig{}, err
+	}
 	return s.store.Insert(ctx, config)
 }
 
@@ -55,6 +64,9 @@ func (s *ThumbnailConfigService) Update(ctx context.Context, access core.UserAcc
 		return core.ThumbnailConfig{}, core.ErrForbidden
 	}
 	if err := validateThumbnailConfig(config, false); err != nil {
+		return core.ThumbnailConfig{}, err
+	}
+	if err := s.validateWatermarkAssets(ctx, access, config); err != nil {
 		return core.ThumbnailConfig{}, err
 	}
 	return s.store.Update(ctx, config)
@@ -190,7 +202,7 @@ func validThumbnailHighResolution(value float64) bool {
 }
 
 func validThumbnailTransformations(transformations []core.ThumbnailTransform) bool {
-	for _, step := range transformations {
+	for i, step := range transformations {
 		if step.Width < 0 || step.Height < 0 || step.Width > 8192 || step.Height > 8192 ||
 			step.X < 0 || step.Y < 0 || step.X > 8192 || step.Y > 8192 {
 			return false
@@ -206,6 +218,22 @@ func validThumbnailTransformations(transformations []core.ThumbnailTransform) bo
 			}
 		case "scale_height":
 			if step.Height == 0 {
+				return false
+			}
+		case "watermark":
+			if i != len(transformations)-1 || step.Opacity < 1 || step.Opacity > 100 || step.Margin < 0 || step.Margin > 2048 || step.Size < 1 {
+				return false
+			}
+			switch step.Position {
+			case "top-left", "top-right", "bottom-left", "bottom-right", "center":
+			default:
+				return false
+			}
+			if step.AssetID != 0 {
+				if step.AssetID < 1 || step.Text != "" || step.Size > 4096 {
+					return false
+				}
+			} else if strings.TrimSpace(step.Text) == "" || len([]rune(step.Text)) > 128 || strings.IndexFunc(step.Text, unicode.IsControl) >= 0 || step.Size > 128 {
 				return false
 			}
 		case "trim", "sepia", "grayscale", "sharpen":

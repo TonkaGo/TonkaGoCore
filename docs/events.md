@@ -169,3 +169,7 @@ must check rights before loading site-specific resources. Keep payloads
 minimal, never include addresses, prompts, credentials or provider errors.
 Treat events as notifications. The operation and the event log are separate
 writes. Consumers should tolerate retries and reconcile missing events.
+
+On the first page, include_bundles=1 requests a list of bundle keys from
+retained events accessible to the caller. The list uses the same security,
+site and path checks as the rows. The bundle parameter still matches exactly.

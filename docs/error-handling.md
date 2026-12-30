@@ -452,3 +452,11 @@ has no row of its own.
 The test `TestServerMessagesHaveTranslations` fails for a new message without
 a row. Texts for website visitors do not belong here, see
 [forms](forms.md) and [translations](translations.md).
+
+### Error log sources
+
+GET /admin/api/v1/error-log accepts an optional origin filter. Omit it for
+all errors and warnings or use system for records with no bundle identity,
+or bundle:<key> for an exact match. The first page returns bundles from all
+retained entries. The permission check is administrator-only. Event and
+email logs have their own APIs and are independent.

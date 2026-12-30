@@ -414,3 +414,68 @@ func readAll(r io.Reader) ([]byte, error) {
 	}
 	return io.ReadAll(r)
 }
+
+func TestWatermarkAssetCache(t *testing.T) {
+	db := dbtest.New(t)
+	binaryStore, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := store.NewAssets(db.Pool, db.Queries())
+	assets := service.NewAssetService(repo, repo, binaryStore)
+	auth := service.NewAuthService(store.NewUsers(db.Queries()), store.NewAccess(db.Queries()))
+	user, err := auth.CreateUser(db.Ctx, "admin", "admin@example.com", "Korrekt-Pferd-42-Batterie!", "Admin", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	if err = png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	uploaded, err := assets.Upload(db.Ctx, adminAccess(), user.ID, nil, "source.png", bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	logo, err := assets.Upload(db.Ctx, adminAccess(), user.ID, nil, "logo.png", bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := core.ThumbnailConfig{Name: "wm-cache", Mode: "fit", Width: 8, Height: 8, Format: "png", Quality: 85, HighResolution: 1, Transformations: []core.ThumbnailTransform{{Type: "watermark", Size: 4, Position: "bottom-right", Opacity: 100, AssetID: logo.ID}}}
+	svc := service.NewThumbnailConfigService(store.NewThumbnailConfigs(db.Queries()))
+	svc.SetWatermarkAssets(assets)
+	if _, err = svc.Create(db.Ctx, core.UserAccess{}, config); !errors.Is(err, core.ErrForbidden) {
+		t.Fatal("missing settings permission accepted")
+	}
+	if _, err = svc.Create(db.Ctx, adminAccess(), config); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := svc.GetByName(db.Ctx, config.Name)
+	if err != nil || saved == nil || len(saved.Transformations) != 1 || saved.Transformations[0].AssetID != logo.ID {
+		t.Fatalf("round trip: %+v %v", saved, err)
+	}
+	fetch := func() string {
+		t.Helper()
+		key, _, r, err := assets.Thumbnail(db.Ctx, adminAccess(), uploaded.ID, *saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = r.Close()
+		return key
+	}
+	first := fetch()
+	if first != fetch() {
+		t.Fatal("cache miss")
+	}
+	buf.Reset()
+	img.Set(0, 0, color.Black)
+	if err = png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = assets.ReplaceFile(db.Ctx, adminAccess(), user.ID, logo.ID, "logo.png", io.NopCloser(bytes.NewReader(buf.Bytes()))); err != nil {
+		t.Fatal(err)
+	}
+	if first == fetch() {
+		t.Fatal("old watermark after asset replacement")
+	}
+}

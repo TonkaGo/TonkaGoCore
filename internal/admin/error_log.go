@@ -27,8 +27,12 @@ func apiErrorLog(state *service.AppState) http.HandlerFunc {
 		limit, _ := strconv.Atoi(query.Get("limit"))
 		beforeID, _ := strconv.ParseInt(query.Get("before_id"), 10, 64)
 		filter := errorlog.Filter{
-			Level: query.Get("level"), Search: clipText(strings.TrimSpace(query.Get("search")), 120),
+			Origin: query.Get("origin"), Level: query.Get("level"), Search: clipText(strings.TrimSpace(query.Get("search")), 120),
 			BeforeID: beforeID, Limit: limit,
+		}
+		if filter.Origin != "" && filter.Origin != "system" && (!strings.HasPrefix(filter.Origin, "bundle:") || len(filter.Origin) <= 7 || len(filter.Origin) > 87) {
+			respondError(w, r, core.ErrInvalid)
+			return
 		}
 		if filter.Level != "" && filter.Level != "error" && filter.Level != "warning" {
 			respondError(w, r, core.ErrInvalid)
@@ -55,6 +59,15 @@ func apiErrorLog(state *service.AppState) http.HandlerFunc {
 			respondError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"errors": entries})
+		result := map[string]any{"errors": entries}
+		if filter.BeforeTime.IsZero() {
+			keys, e := state.ErrorLog.Bundles(r.Context())
+			if e != nil {
+				respondError(w, r, e)
+				return
+			}
+			result["bundles"] = keys
+		}
+		writeJSON(w, http.StatusOK, result)
 	}
 }

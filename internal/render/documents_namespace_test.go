@@ -153,3 +153,57 @@ func TestRelationEditableTemplateAccess(t *testing.T) {
 		t.Fatalf("Asset.ByPath() = %+v, %v", byPath, err)
 	}
 }
+
+func TestDocumentSnippet(t *testing.T) {
+	v := testView(t, nil, true)
+	v.SetDocumentLookup(func(_ context.Context, id int64) (*core.Document, error) {
+		switch id {
+		case 1:
+			return &core.Document{ID: id, Key: "legal", Type: core.DocumentTypeSnippet}, nil
+		case 2:
+			return &core.Document{ID: id, Type: core.DocumentTypeDocument}, nil
+		default:
+			return nil, core.ErrNotFound
+		}
+	})
+	if got := v.Document().Snippet(1); got != "" {
+		t.Fatalf("missing resolver: %s", got)
+	}
+	calls := 0
+	v.SetSnippetResolver(func(_ context.Context, kind string, id int64) (string, bool, error) {
+		calls++
+		if kind != "document" || id != 1 {
+			t.Fatalf("unexpected target %s/%d", kind, id)
+		}
+		return "<p>Footer</p>", true, nil
+	})
+	for _, id := range []any{nil, 0, "bad", 2, 3, (*PropertyValue)(nil), &PropertyValue{Type: "asset", ID: 1}, &PropertyValue{Type: "document", ID: 2}} {
+		if got := v.Document().Snippet(id); got != "" {
+			t.Errorf("unexpected result for %v: %s", id, got)
+		}
+	}
+	for _, tc := range []struct {
+		target any
+		name   string
+	}{
+		{int64(1), "legal"},
+		{&PropertyValue{Type: "document", ID: 1, Key: `footer"tag`}, "footer&#34;tag"},
+	} {
+		want := `<div data-tonkago-editable="` + tc.name + `" data-tonkago-type="core/snippet" data-tonkago-fixed-snippet="true" data-tonkago-value="1"><p>Footer</p></div>`
+		if got := v.Document().Snippet(tc.target); string(got) != want {
+			t.Fatalf("editor marker %s", got)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("unexpected render count %d", calls)
+	}
+	v.editmode = false
+	if got := v.Document().Snippet(1); got != "<p>Footer</p>" {
+		t.Fatalf("public markup %s", got)
+	}
+	v.editmode = true
+	v.SetSnippetResolver(func(context.Context, string, int64) (string, bool, error) { return "partial", false, core.ErrNotFound })
+	if got := v.Document().Snippet(1); got != "" {
+		t.Fatalf("error exposed %s", got)
+	}
+}

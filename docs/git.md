@@ -2,6 +2,10 @@
 
 ## Repository ownership
 
+Keep site-specific content and inherited property values in the website CMS. Test shared template helpers with the consuming site before updating its Core pin.
+
+When changing Studio controls and their translations together, pin the matching Studio translations module in Core before testing the consumer build.
+
 Core is the Go library, command, migrations, contracts, catalogs, tests and
 operational tooling. Keep generated sites, runtime data, credentials, Studio,
 Bricks and customer code outside it. Its root allowlist requires new top-level

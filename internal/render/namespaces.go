@@ -92,101 +92,107 @@ func (t DocumentTranslations) T(key string, values ...map[string]any) string {
 	return i18n.Format(t.v.translationText(key), values...)
 }
 
-// DocumentEditables places page editables.
-type DocumentEditables struct{ v *DocumentView }
+// DocumentEditables places page editables. Inside a repeated block the
+// scope makes every name unique per item ("films.b2."), so templates
+// use plain names there; depth counts the enclosing blocks.
+type DocumentEditables struct {
+	v     *DocumentView
+	scope string
+	depth int
+}
 
 func (e DocumentEditables) Input(name string, options ...Options) template.HTML {
-	return e.v.input(name, options...)
+	return e.v.input(e.scope+name, options...)
 }
 
 func (e DocumentEditables) Textarea(name string, options ...Options) template.HTML {
-	return e.v.textarea(name, options...)
+	return e.v.textarea(e.scope+name, options...)
 }
 
 func (e DocumentEditables) Wysiwyg(name string, options ...Options) (template.HTML, error) {
-	return e.v.wysiwyg(name, options...)
+	return e.v.wysiwyg(e.scope+name, options...)
 }
 
 func (e DocumentEditables) Image(name string, options ...Options) (template.HTML, error) {
-	return e.v.image(name, options...)
+	return e.v.image(e.scope+name, options...)
 }
 
 func (e DocumentEditables) Link(name string, options ...Options) template.HTML {
-	return e.v.link(name, options...)
+	return e.v.link(e.scope+name, options...)
 }
 
 // LinkData resolves a link editable's payload (URL, text, title,
 // target/blank, rel, params, anchor) for custom template markup
 // such as buttons or linked images.
 func (e DocumentEditables) LinkData(name string) LinkData {
-	return e.v.linkData(name)
+	return e.v.linkData(e.scope + name)
 }
 
 // LinkedImage renders an image editable wrapped in the resolved
 // anchor of a link editable (public); editmode renders the plain
 // image marker.
 func (e DocumentEditables) LinkedImage(imageName, linkName string, options ...Options) (template.HTML, error) {
-	return e.v.linkedImage(imageName, linkName, options...)
+	return e.v.linkedImage(e.scope+imageName, e.scope+linkName, options...)
 }
 
 func (e DocumentEditables) Select(name string, options ...Options) template.HTML {
-	return e.v.selectBox(name, options...)
+	return e.v.selectBox(e.scope+name, options...)
 }
 
 func (e DocumentEditables) Custom(kind, name string, options ...Options) template.HTML {
-	return e.v.custom(kind, name, options...)
+	return e.v.custom(kind, e.scope+name, options...)
 }
 
 // Video places a video editable (core/video): the video element with the
 // video thumbnail as poster, nothing for readers when no video is chosen.
 func (e DocumentEditables) Video(name string, options ...Options) template.HTML {
-	return e.v.custom("core/video", name, options...)
+	return e.v.custom("core/video", e.scope+name, options...)
 }
 
 // Named core editables: the same as Custom("core/…", name), spelled out.
 func (e DocumentEditables) PDF(name string, options ...Options) template.HTML {
-	return e.v.custom("core/pdf", name, options...)
+	return e.v.custom("core/pdf", e.scope+name, options...)
 }
 
 func (e DocumentEditables) Snippet(name string, options ...Options) template.HTML {
-	return e.v.custom("core/snippet", name, options...)
+	return e.v.custom("core/snippet", e.scope+name, options...)
 }
 
 func (e DocumentEditables) Renderlet(name string, options ...Options) template.HTML {
-	return e.v.custom("core/renderlet", name, options...)
+	return e.v.custom("core/renderlet", e.scope+name, options...)
 }
 
 func (e DocumentEditables) Embed(name string, options ...Options) template.HTML {
-	return e.v.custom("core/embed", name, options...)
+	return e.v.custom("core/embed", e.scope+name, options...)
 }
 
 func (e DocumentEditables) Checkbox(name string, options ...Options) template.HTML {
-	return e.v.custom("core/checkbox", name, options...)
+	return e.v.custom("core/checkbox", e.scope+name, options...)
 }
 
 func (e DocumentEditables) Date(name string, options ...Options) template.HTML {
-	return e.v.custom("core/date", name, options...)
+	return e.v.custom("core/date", e.scope+name, options...)
 }
 
 func (e DocumentEditables) Numeric(name string, options ...Options) template.HTML {
-	return e.v.custom("core/numeric", name, options...)
+	return e.v.custom("core/numeric", e.scope+name, options...)
 }
 
 func (e DocumentEditables) Multiselect(name string, options ...Options) template.HTML {
-	return e.v.custom("core/multiselect", name, options...)
+	return e.v.custom("core/multiselect", e.scope+name, options...)
 }
 
-func (e DocumentEditables) Value(name string) any { return e.v.value(name) }
+func (e DocumentEditables) Value(name string) any { return e.v.value(e.scope + name) }
 
 // Relation resolves the single target of a relation editable for
 // direct template use (no loop needed); nil when unset/unresolved.
 func (e DocumentEditables) Relation(name string) (*TemplateReference, error) {
-	return e.v.relationRef(name)
+	return e.v.relationRef(e.scope + name)
 }
 
 // Relations resolves all targets of a relations editable for looping.
 func (e DocumentEditables) Relations(name string) ([]TemplateReference, error) {
-	return e.v.relationRefs(name)
+	return e.v.relationRefs(e.scope + name)
 }
 
 // Area places a brick area. Options (all optional):
@@ -197,6 +203,9 @@ func (e DocumentEditables) Relations(name string) ([]TemplateReference, error) {
 //
 //	{{ .Doc.Editable.Area "sidebar" (dict "allowed" (slice "button" "image") "limit" 3) }}
 func (e DocumentEditables) Area(name string, options ...Options) (template.HTML, error) {
+	if e.scope != "" {
+		return "", fmt.Errorf("area %q: brick areas cannot be placed inside a block", name)
+	}
 	return e.v.area(name, options...)
 }
 
@@ -433,6 +442,38 @@ func (d DocumentDocuments) ByID(id any) *TemplateDocument {
 	}
 	result := d.v.templateDocument(document)
 	return &result
+}
+
+// Snippet renders a visible snippet from a document property or a fixed ID.
+// Use the same scoped document lookup and recursion budget as other embeds.
+func (d DocumentDocuments) Snippet(target any) template.HTML {
+	if d.v.snippetResolver == nil {
+		return ""
+	}
+	name := ""
+	if property, ok := target.(*PropertyValue); ok {
+		if property == nil || property.Type != "document" {
+			return ""
+		}
+		name = property.Key
+		target = property.ID
+	}
+	doc := d.ByID(target)
+	if doc == nil || doc.Type != core.DocumentTypeSnippet {
+		return ""
+	}
+	html, found, err := d.v.snippetResolver(d.v.ctx, "document", doc.ID)
+	if err != nil || !found {
+		return ""
+	}
+	if !d.v.editmode {
+		return template.HTML(html)
+	}
+	// The page only exposes an open action. The snippet owns its fields.
+	if name == "" {
+		name = doc.Key
+	}
+	return template.HTML(fmt.Sprintf(`<div data-tonkago-editable="%s" data-tonkago-type="core/snippet" data-tonkago-fixed-snippet="true" data-tonkago-value="%d">%s</div>`, template.HTMLEscapeString(name), doc.ID, html))
 }
 
 // ByPath resolves one document by its path (nil when missing).

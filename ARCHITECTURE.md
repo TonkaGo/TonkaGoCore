@@ -349,6 +349,8 @@ CREATE INDEX assets_path_prefix ON assets (path text_pattern_ops);
 
 Thumbnail configurations (name, group, description, width/height, mode, format, quality and responsive variants) are in `thumbnail_configs`. In the pipeline mode, transformations per variant can differ; an empty transformation list is given 1× the original size. Quality, format, pixel density and extended image options are generally set in the studio. Old size/mode settings and variant overrides of these options remain effective for compatibility reasons until a confirmed conversion. Missing variant overrides inherit standard processing. Generated thumbnails are generated as required and cached in storage.
 
+A final watermark is composited after density scaling and before encoding. The logo checksum participates in the cache key.
+
 ### 5.5 Data objects
 
 ```sql

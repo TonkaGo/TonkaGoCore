@@ -17,12 +17,12 @@ func TestEventLogWorkspaceAndSitePagination(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	doc := eventbus.Event{Name: "document.save", Kind: "document", Path: "/shop/item", ElementID: 3}
+	doc := eventbus.Event{Name: "document.save", Kind: "document", Path: "/shop/item", ElementID: 3, Data: map[string]any{"bundle": "visible"}}
 	emit(doc)
 	doc.ElementID = 4
 	emit(doc)
-	emit(eventbus.Event{Name: "document.move", Kind: "document", Path: "/shop/moved", Data: map[string]any{"old_path": "/private/from"}})
-	emit(eventbus.Event{Name: "security.bundle_denied"})
+	emit(eventbus.Event{Name: "document.move", Kind: "document", Path: "/shop/moved", Data: map[string]any{"old_path": "/private/from", "bundle": "hidden"}})
+	emit(eventbus.Event{Name: "security.bundle_denied", Data: map[string]any{"bundle": "secret"}})
 	emit(eventbus.Event{Name: "job.failed"})
 	for i := 0; i < 101; i++ {
 		emit(eventbus.Event{Name: "document.save", Kind: "document", Path: "/shopping/other"})
@@ -35,6 +35,14 @@ func TestEventLogWorkspaceAndSitePagination(t *testing.T) {
 	historical := eventbus.Event{Kind: "document", Path: "/shop/old", Data: map[string]any{"site_id": float64(2)}}
 	if logEntryVisible(editor.ForSitePermission(PermissionEventsView), historical) {
 		t.Fatal("historical site restriction ignored")
+	}
+	keys, err := bus.BundleKeys(db.Ctx, false, func(e eventbus.Event) bool { return logEntryVisible(editor.ForSitePermission(PermissionEventsView), e) })
+	if err != nil || len(keys) != 1 || keys[0] != "visible" {
+		t.Fatalf("editor bundle list: %v %v", keys, err)
+	}
+	keys, err = bus.BundleKeys(db.Ctx, true, nil)
+	if err != nil || len(keys) != 3 {
+		t.Fatalf("admin bundle list: %v %v", keys, err)
 	}
 	filter := eventbus.Filter{Limit: 1, Security: true}
 	for _, id := range []int64{4, 3} {
