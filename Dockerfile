@@ -2,7 +2,7 @@
 
 FROM oven/bun:1 AS studio-build
 WORKDIR /app/studio
-ADD https://github.com/TonkaGo/TonkaGoStudio.git#b9b5eb08f3ebd288d7efbb7fa30d4281b425f2f4 ./
+ADD https://github.com/TonkaGo/TonkaGoStudio.git#46adf831da2b8e49d2a15a45a28257adabeb9dcd ./
 COPY openapi /app/openapi
 RUN bun install --frozen-lockfile
 RUN bun run codegen && bun run build

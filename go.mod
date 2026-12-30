@@ -3,7 +3,7 @@ module github.com/TonkaGo/TonkaGoCore
 go 1.27.5
 
 require (
-	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.28.0.20261230103949-b9b5eb08f3eb
+	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.28.0.20261230123328-46adf831da2b
 	github.com/alexedwards/scs/pgxstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/coreos/go-oidc/v3 v3.22.0

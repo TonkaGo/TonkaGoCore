@@ -21,6 +21,12 @@ It records what was done and checked at the time. Statements about open
 work, paths and versions can be outdated. The current state is in
 `AGENTS.md`, the rules there apply.
 
+### 2026-12-30 — Version v1.0.0-rc.10, placeholders in e-mails and empty object fields
+
+Placeholders typed into the text fields of an e-mail template were sent as they stood; they are filled now. An empty optional
+email, date or select field no longer blocks saving an object. Both were reproduced in an isolated copy of a website and checked
+there again after the change.
+
 ### 2026-12-29 — Version v1.0.0-rc.9, media hardening and version check
 
 A security review and local pen test of the whole CMS found the rights, upload and delivery paths sound. Two changes: `ffprobe`/`ffmpeg` now run with a protocol and format whitelist so a crafted media file cannot pull in another file through an HLS/concat/DASH reference; bundles can declare `min_core`/`min_studio` and the core warns (never blocks) when the installed core or studio is older. The `bundle.ClientAddressHost` from the December audit is included. Verified in an isolated container and with `go test ./...`.
