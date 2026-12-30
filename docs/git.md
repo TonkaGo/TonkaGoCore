@@ -66,10 +66,10 @@ For landing page changes, check both language routes and the preview editable na
 
 ## Release checks and order
 
-For Skeleton email changes commit the Inky source, SCSS and generated
-`.inky.html` together. Its CI compares the Docker build output with the
-checked-in templates before building the runtime image. See the
-[Skeleton email guide](https://github.com/TonkaGo/skeleton/blob/master/docs/frontend.md#build-email-templates).
+In the Skeleton, commit the readable Inky sources under
+`templates/site/emails/` and their SCSS. Keep `var/build/themes/` out of
+Git. CI compiles a private theme tree and checks it in Studio preview.
+See the [Skeleton email guide](https://github.com/TonkaGo/skeleton/blob/master/docs/frontend.md#build-email-templates).
 
 CI of the Core and all Go bundles runs `golangci-lint` with the same
 `.golangci.yml` and `go mod tidy -diff`. Parsers of untrusted input have fuzz
