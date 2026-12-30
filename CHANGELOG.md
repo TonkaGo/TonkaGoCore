@@ -1,5 +1,10 @@
 # Changes
 
+## v1.0.0-rc.11
+
+- `SchemaHost.InstallSchema` can add fields to a class with its own layout. The new fields appear at the end of the layout. Until now the whole change was refused.
+- Built with the Studio that keeps dialogs with input open on a click beside them.
+
 ## v1.0.0-rc.10
 
 - Placeholders such as `{{ firstname }}` are also filled in the input, textarea and WYSIWYG fields of [e-mail templates](docs/emails.md) under `site/emails/`. Until now they appeared in the mail as typed.

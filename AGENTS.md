@@ -15,6 +15,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 > Arbeitseinheit aktualisieren.
 
 ## Projektstatus
+- **Core v1.0.0-rc.11** `SchemaHost.InstallSchema` also extends classes with their own layout. Studio 6a77529 keeps dialogs with input open.
 - **Core v1.0.0-rc.10** Text fields of e-mail templates fill placeholders. A cleared optional email, date or select field of an object counts as empty. Studio 46adf83.
 - **Core v1.0.0-rc.9** `ffprobe`/`ffmpeg` are limited to the file/pipe protocols and real container formats. Bundles declare `min_core`/`min_studio` in the manifest; the core warns at startup and on the plugin page when the installed core or studio is older (never blocks). `bundle.ClientAddressHost` gives bundles the visitor address behind a trusted proxy.
 
