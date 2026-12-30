@@ -16,6 +16,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 
 ## Projektstatus
 - **Skeleton emails** Only Inky sources and styles belong in Git. Docker compiles a private theme tree. Contact and Dispatch stay editable at runtime. See `docs/emails.md`.
+- **Core v1.0.0-rc.15** `.github/workflows/publish.yml` publishes the `Dockerfile` as `ghcr.io/tonkago/core` on each tag; projects build on it. No bricks in the image.
 - **Core v1.0.0-rc.14** Every form submission is claimed by token and content before processing (`internal/web/forms_once.go`), a repeated one gets the result of the first. Studio v1.0.0-rc.4 (d36a102).
 - **Core v1.0.0-rc.13** `app_disk_bytes` in the server load of the dashboard. `.Doc.Translation.T` is the same as `.Doc.T`. `service.ClientGone` keeps requests of clients that left out of the error log. Studio v1.0.0-rc.3 (ffb2b3d).
 - **Core v1.0.0-rc.12** Table, multiselect and numeric editables work as documented, `.Doc.Editable.Value` reads checkbox, date, numeric and multiselect. `.Doc.T`/`c.T` are the short translation functions. Dashboard with database size and server load (`GET /admin/api/v1/dashboard/server`, admins only). `docs/function-reference.md` lists every template and controller function; a test fails when one is missing. Studio 4b18d23.

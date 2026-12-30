@@ -305,15 +305,14 @@ a restart. For production set a Redis password
 ## Quickstart (fresh server, Docker)
 
 For a first installation on a fresh server, the Skeleton has an installer. It
-writes a generated `.env`, builds or downloads the image, starts the stack and
+writes a generated `.env`, builds the project, starts the stack and
 creates the first admin user:
 
 ```bash
 git clone https://github.com/TonkaGo/skeleton.git
 cd skeleton
 bash scripts/quickstart.sh --dry-run   # preview
-bash scripts/quickstart.sh            # build your own project and start
-bash scripts/quickstart.sh --image    # or: run the finished image
+bash scripts/quickstart.sh            # install + start
 ```
 
 Requires Docker with Compose v2. `ADMIN_USER` / `ADMIN_PASSWORD`
@@ -429,13 +428,12 @@ bash scripts/upgrade.sh --check   # only show the new versions
 bash scripts/upgrade.sh
 ```
 
-- **Finished image:** installations with `quickstart.sh --image` run
-  `ghcr.io/tonkago/tonkago`. The command raises `TONKAGO_VERSION` in `.env` and
-  downloads the image. It contains Core, Studio and the standard bricks.
-- **Own project:** bundles and controllers are compiled into the program, so the
-  image is built from your project. The command raises Core and the bundles in
-  `go.mod` and sets the matching Studio, Bricks and Go version in the
-  `Dockerfile`.
+The command raises Core and the bundles in `go.mod` and the image in the
+`Dockerfile`, builds the project and calls `scripts/update.sh`.
+
+Projects build on `ghcr.io/tonkago/core:<version>`. This image contains Core, the
+matching Studio and the programs for images and videos. It contains no bricks,
+templates or bundles: they belong to the project.
 
 The [Skeleton guide](https://github.com/TonkaGo/skeleton#upgrade) describes the
 options and what happens when an update fails.

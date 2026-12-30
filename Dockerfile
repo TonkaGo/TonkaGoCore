@@ -1,13 +1,16 @@
 # syntax=docker/dockerfile:1.7
+# Published as ghcr.io/tonkago/core. Projects build on it: they replace
+# /app/tonkago with their own program and add templates and bricks.
 
-FROM oven/bun:1 AS studio-build
+FROM --platform=$BUILDPLATFORM oven/bun:1 AS studio-build
 WORKDIR /app/studio
 ADD https://github.com/TonkaGo/TonkaGoStudio.git#d36a102c205a894db19fe086ff8ba09799c2a731 ./
 COPY openapi /app/openapi
 RUN bun install --frozen-lockfile
 RUN bun run codegen && bun run build
 
-FROM golang:1.27.5-bookworm AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS builder
+ARG TARGETOS TARGETARCH
 WORKDIR /build
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -21,7 +24,7 @@ COPY migrations ./migrations
 COPY migration ./migration
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/tonkago ./cmd/tonkago
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/tonkago ./cmd/tonkago
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
@@ -38,6 +41,7 @@ COPY --from=studio-build /app/studio/dist /app/admin-dist
 # Set TONKAGO_THEMES_DIR to the project theme mounted at runtime.
 ENV TONKAGO_BIND_ADDR=0.0.0.0:8080 \
     TONKAGO_DATA_DIR=/data \
+    TONKAGO_ADMIN_DIST_DIR=/app/admin-dist \
     TONKAGO_COOKIE_SECURE=true \
     TONKAGO_LOG=info,tonkago=debug \
     HOME=/tmp

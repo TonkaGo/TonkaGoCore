@@ -2,9 +2,9 @@ replicaCount: 1
 
 image:
   # Must match the GHCR namespace CI publishes to
-  # (ghcr.io/tonkago/tonkago); a divergent namespace could be
+  # (ghcr.io/tonkago/core); a divergent namespace could be
   # registered by a third party.
-  repository: ghcr.io/tonkago/tonkago
+  repository: ghcr.io/tonkago/core
   tag: ""
   pullPolicy: IfNotPresent
 

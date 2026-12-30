@@ -1,5 +1,9 @@
 # Status history
 
+## Core v1.0.0-rc.15 (2026-12-30)
+
+Every version is published as the image `ghcr.io/tonkago/core:v<version>` for amd64 and arm64. It contains Core and the matching Studio, but no bricks, templates or bundles. The Helm chart uses it. No migration.
+
 ## Core v1.0.0-rc.14 (2026-12-30)
 
 Repeated form submissions are recognised on the server and no longer processed
