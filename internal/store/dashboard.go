@@ -73,6 +73,42 @@ func (d *Dashboard) ClassCount(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+// TableSize is the size of one table including indexes and long values.
+type TableSize struct {
+	Name  string
+	Bytes int64
+}
+
+// DatabaseSize is the size of the current database on disk.
+func (d *Dashboard) DatabaseSize(ctx context.Context) (int64, error) {
+	var bytes int64
+	err := d.pool.QueryRow(ctx, `SELECT pg_database_size(current_database())`).Scan(&bytes)
+	return bytes, err
+}
+
+// LargestTables lists the largest tables of the current database.
+func (d *Dashboard) LargestTables(ctx context.Context, limit int) ([]TableSize, error) {
+	rows, err := d.pool.Query(ctx, `
+SELECT c.relname::text, COALESCE(pg_total_relation_size(c.oid), 0)::bigint
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r', 'm') AND n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\_%'
+ORDER BY 2 DESC, 1
+LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tables []TableSize
+	for rows.Next() {
+		var table TableSize
+		if err := rows.Scan(&table.Name, &table.Bytes); err != nil {
+			return nil, err
+		}
+		tables = append(tables, table)
+	}
+	return tables, rows.Err()
+}
+
 // AssetUsageByType groups the asset files (no folders) by type.
 func (d *Dashboard) AssetUsageByType(ctx context.Context) ([]AssetTypeUsage, error) {
 	rows, err := d.pool.Query(ctx, `SELECT type, count(*), COALESCE(sum(size_bytes), 0)::bigint FROM assets WHERE type <> 'folder' GROUP BY type ORDER BY 3 DESC, 1`)

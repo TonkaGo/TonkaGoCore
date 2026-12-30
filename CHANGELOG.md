@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- The dashboard shows administrators the size of the database with its largest tables, and memory, processor and disk of the server (`GET /admin/api/v1/dashboard/server`). Memory, processor and disk are available on Linux only.
+
 ## v1.0.0-rc.11
 
 - `SchemaHost.InstallSchema` can add fields to a class with its own layout. The new fields appear at the end of the layout. Until now the whole change was refused.
