@@ -615,6 +615,10 @@ func (s *MailService) renderBodyWithEditables(ctx context.Context, document *cor
 		return fmt.Sprintf("<html><body><h1>%s</h1>\n%s\n</body></html>",
 			escapeHTML(document.EmailSubject), body), nil
 	}
+	editables, err := fillEditables(editables, data)
+	if err != nil {
+		return "", err
+	}
 	rendered, err := s.renderer(ctx, document, editables, body, data)
 	if err != nil {
 		return "", fmt.Errorf("render email: %w", err)

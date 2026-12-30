@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -136,5 +137,36 @@ func TestApplyPlaceholdersNested(t *testing.T) {
 	got := ApplyPlaceholders("Hallo {{ Object.vorname }} aus {{Object.adresse.ort}} ({{ Email }}){{ Object }}{{ Object.fehlt }}", data, true)
 	if got != "Hallo Ada aus Bern (ada@example.com)" {
 		t.Fatalf("nested placeholders = %q", got)
+	}
+}
+
+// A template reads its texts with .Doc.Editable, so placeholders have to be
+// filled there too and values must not add markup.
+func TestFillEditables(t *testing.T) {
+	editable := func(kind, text string) core.DocumentEditable {
+		raw, _ := json.Marshal(map[string]any{"text": text, "other": 1})
+		return core.DocumentEditable{Name: kind, Type: kind, Data: raw}
+	}
+	data := map[string]any{"name": "<b>Ada</b>", "message": "a\nb", "all_fields": template.HTML("<table></table>")}
+	source := []core.DocumentEditable{
+		editable("input", "Hi {{ name }} {{ message }}"), editable("textarea", "{{ name }}: {{ message }}{{ all_fields }}{{ missing }}"),
+		editable("wysiwyg", "<p>{{ name }} {{ message }}</p>{{ all_fields }}"), editable("link", "{{ name }}"),
+	}
+	want := []string{"Hi <b>Ada</b> a b", "<b>Ada</b>: a\nb", "<p>&lt;b&gt;Ada&lt;/b&gt; a<br>b</p><table></table>", "{{ name }}"}
+	filled, err := fillEditables(source, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, entry := range filled {
+		var payload map[string]any
+		if err := json.Unmarshal(entry.Data, &payload); err != nil || payload["text"] != want[i] || payload["other"] != float64(1) {
+			t.Errorf("%s = %v, %v", entry.Type, payload, err)
+		}
+	}
+	if !strings.Contains(string(source[0].Data), "{{ name }}") {
+		t.Error("the stored text was changed")
+	}
+	if test, err := fillEditables(source, nil); err != nil || !strings.Contains(string(test[0].Data), "{{ name }}") {
+		t.Errorf("a test send loses the placeholders: %v", err)
 	}
 }

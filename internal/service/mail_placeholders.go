@@ -1,10 +1,15 @@
 package service
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/TonkaGo/TonkaGoCore/internal/core"
 )
 
 // placeholderPattern matches {{ name }} in e-mail subjects and texts
@@ -20,6 +25,47 @@ var placeholderPattern = regexp.MustCompile(`\{\{\s*([A-Za-z][A-Za-z0-9_.-]{0,63
 // maps ({{ Object.vorname }} in newsletters); maps and lists of maps
 // themselves are never printed.
 func ApplyPlaceholders(text string, data map[string]any, html bool) string {
+	if html {
+		return fillPlaceholders(text, data, true, func(plain string) string {
+			return strings.ReplaceAll(template.HTMLEscapeString(plain), "\n", "<br>")
+		})
+	}
+	return fillPlaceholders(text, data, false, strings.NewReplacer("\r", " ", "\n", " ").Replace)
+}
+
+// fillEditables fills the placeholders in the text fields of an e-mail
+// template, which reads them with .Doc.Editable. Rich text gets escaped
+// values, plain fields are escaped by the template.
+func fillEditables(editables []core.DocumentEditable, data map[string]any) ([]core.DocumentEditable, error) {
+	filled := slices.Clone(editables)
+	for i, editable := range filled {
+		if !slices.Contains([]string{"input", "textarea", "wysiwyg"}, editable.Type) || !bytes.Contains(editable.Data, []byte("{{")) {
+			continue
+		}
+		var payload map[string]any
+		if err := decodeLoose(editable.Data, &payload); err != nil {
+			return nil, fmt.Errorf("decode email editable %s: %w", editable.Name, err)
+		}
+		text, ok := payload["text"].(string)
+		if !ok {
+			continue
+		}
+		if editable.Type == "textarea" {
+			// The template keeps the line breaks of a textarea.
+			payload["text"] = fillPlaceholders(text, data, false, func(plain string) string { return plain })
+		} else {
+			payload["text"] = ApplyPlaceholders(text, data, editable.Type == "wysiwyg")
+		}
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			return nil, fmt.Errorf("encode email editable %s: %w", editable.Name, err)
+		}
+		filled[i].Data = encoded
+	}
+	return filled, nil
+}
+
+func fillPlaceholders(text string, data map[string]any, html bool, write func(plain string) string) string {
 	if len(data) == 0 || !strings.Contains(text, "{{") {
 		return text
 	}
@@ -46,10 +92,7 @@ func ApplyPlaceholders(text string, data map[string]any, html bool) string {
 		default:
 			plain = fmt.Sprint(typed)
 		}
-		if html {
-			return strings.ReplaceAll(template.HTMLEscapeString(plain), "\n", "<br>")
-		}
-		return strings.NewReplacer("\r", " ", "\n", " ").Replace(plain)
+		return write(plain)
 	})
 }
 

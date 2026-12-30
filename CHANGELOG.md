@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Placeholders such as `{{ firstname }}` are also filled in the input, textarea and WYSIWYG fields of [e-mail templates](docs/emails.md) under `site/emails/`. Until now they appeared in the mail as typed.
+
 ## v1.0.0-rc.9
 
 - The video tools (`ffprobe`/`ffmpeg`) are restricted to the `file` and `pipe` protocols and a whitelist of real container formats, so a crafted upload cannot make them follow a playlist or reference to another file.
