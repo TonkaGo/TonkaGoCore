@@ -149,7 +149,7 @@ override cannot redirect named transports to Mailpit.
 
 Create a document of type **Email** in the studio, select the template and enter the subject, sender, recipient, CC, BCC and reply address under **Email settings**.
 
-**Placeholders:** In the subject and in the texts, TonkaGo replaces `{{ name }}` with the value from `Data`. In the template, the same value is below `.Data.name`. Values are masked, unknown placeholders remain empty.
+**Placeholders:** In the subject and in the texts, TonkaGo replaces `{{ name }}` with the value from `Data`. In the template, the same value is below `.Data.name`. Values are masked, unknown placeholders remain empty. This also applies to the input, textarea and WYSIWYG fields of a template under `site/emails/`, but not to bricks. A test send from the studio has no data: placeholders stay visible, `.Data` is empty and the e-mail log shows no parameters.
 
 **Inky:** Tags such as `<container>`, `<row>` and `<button>` are translated into table-based HTML when sent, see [template-helpers.md](template-helpers.md#inky-email-markup-optional).
 
