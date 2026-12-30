@@ -117,14 +117,17 @@ func TestTranslationNamespaceInPageAndBrickTemplates(t *testing.T) {
 				`{{ .Doc.Translation.Translate "Hi {name} {unknown}" (dict "name" "{unknown}") }}`:    "Hi {unknown} {unknown}",
 				`{{ .Doc.Translation.Translate "Hello" "shop" "extra" }}`:                             "",
 				`{{ .Doc.Translate "Hello" }}`:                                                        "",
-				`{{ .Doc.T "greeting" }}`:                                                             "",
+				`{{ .Doc.T "Hello" "shop" }}|{{ .Doc.T "missing" }}`:                                  "Shop|missing",
+				`{{ .Doc.T "items" "shop" (dict "name" "<Sam>" "count" 0) }}`:                         "0 pour &lt;Sam&gt;",
+				`{{ .Doc.T "Hi {name}" (dict "name" "Sam") }}`:                                        "Hi Sam",
+				`{{ .Doc.T "Hello" "shop" "extra" }}`:                                                 "",
 			} {
 				tmpl := template.Must(template.New("translation").Funcs(TemplateFuncs()).Parse(source))
 				var output bytes.Buffer
 				err := tmpl.Execute(&output, map[string]any{"Doc": doc})
 				if want == "" {
 					if err == nil {
-						t.Fatalf("old template %q unexpectedly succeeded", source)
+						t.Fatalf("template %q unexpectedly succeeded", source)
 					}
 				} else if err != nil || output.String() != want {
 					t.Fatalf("template %q: output = %q, err = %v", source, output.String(), err)

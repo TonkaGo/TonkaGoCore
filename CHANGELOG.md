@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- `.Doc.T "key" "domain" (dict …)` is the short form of `.Doc.Translation.Translate` in pages, layouts, emails and bricks, `c.T` the same in page, form and brick actions. Existing calls keep working. See [translations](docs/translations.md).
+
 ## v1.0.0-rc.11
 
 - `SchemaHost.InstallSchema` can add fields to a class with its own layout. The new fields appear at the end of the layout. Until now the whole change was refused.

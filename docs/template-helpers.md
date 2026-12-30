@@ -157,13 +157,14 @@ an error — the same degradation rule as assets.
 
 ### `.Doc.Translation.*` and `.Doc.Property`
 
-- `Translation.Translate "<key>"` / `Translation.T` resolve texts
-  from the `messages` catalog with the configured fallback chain.
+- `.Doc.T "<key>" ["<domain>"] [dict]` (long form
+  `.Doc.Translation.Translate`) resolves a text from the given domain,
+  `messages` by default, with the configured fallback chain.
   The chain is the page's language, its configured fallbacks
   (see [translations.md](translations.md)) and finally the default
   language; texts are preloaded once per request.
 - Pass a final `dict` to insert multiple values, for example
-  `{{ .Doc.Translation.Translate "Page {page} of {total}" (dict "page" 2 "total" 6) }}`.
+  `{{ .Doc.T "Page {page} of {total}" (dict "page" 2 "total" 6) }}`.
   See [named placeholders](translations.md#named-placeholders) for object fields.
 - `Property "<key>"` returns the resolved element property (own and
   inherited). Reference properties carry `ID`, `Path`, `IsFolder`

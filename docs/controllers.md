@@ -21,9 +21,9 @@ For object fields use `c.Objects.List` with a class and parent filter.
 
 ## Translated object values
 
-Page actions, document requests and brick actions expose the same `Translate`
-callback as the surrounding template. It returns a string and an error.
-The host supplies the current document language, fallback chain and domains
+`c.T` translates a text in page, form and brick actions with the same arguments
+as `.Doc.T` in the template: the key, an optional domain and optional
+placeholders. The host supplies the current document language, fallback chain and domains
 for public rendering, Studio previews and email controllers.
 
 ```go
@@ -35,14 +35,10 @@ func (Catalog) Detail(c *site.Context) error {
     if product == nil {
         return c.NotFound()
     }
-    text, err := c.Translate("product.label", "shop", site.Vars{
+    return c.Render(site.Vars{"label": c.T("product.label", "shop", site.Vars{
         "name": product.Data["title"],
         "sku":  product.Data["sku"],
-    })
-    if err != nil {
-        return err
-    }
-    return c.Render(site.Vars{"label": text})
+    })})
 }
 ```
 
@@ -51,7 +47,12 @@ described below. Set `product.label` to `{name} (SKU {sku})` in the `shop`
 domain. Display `{{ .Controller.label }}` in the view. The page object reader
 returns published objects and resolves localized fields. Use only fields the
 visitor should see. To use the default domain, call
-`c.Translate("Item {sku}", site.Vars{"sku": product.Data["sku"]})`.
+`c.T("Item {sku}", site.Vars{"sku": product.Data["sku"]})`.
+
+`c.T` always returns a text: the key when the text is missing, and also when the
+lookup fails, which is logged. Page and brick actions can call `c.Translate`
+instead to get the error. Form actions only read texts and never register a
+missing one.
 See [named placeholders](translations.md#named-placeholders) for formatting
 prices directly in a template.
 
@@ -332,7 +333,7 @@ prevents the brick from loading.
 | `.Doc.Editable.*` | as on the page, but for brick fields: `Input`, `Textarea`, `Wysiwyg`, `Image`, `Link`, `LinkData`, `LinkedImage`, `Select`, `Checkbox`, `Multiselect`, `Date`, `Numeric`, `Video`, `PDF`, `Snippet`, `Renderlet`, `Embed`, `Custom`, `Relation(s)`, `Value`. In edit mode they can be edited inline |
 | `.Doc.Asset.*` | `ByID`, `ByPath`, `Image`, `Images`, `Thumbnail`, `VideoThumbnail`, `URL`, `Children`, `Descendants`, `List` |
 | `.Doc.Object.*` | published objects: `List "class" (dict …)`, `ByID`, `ByPath` |
-| `.Doc.Translation.Translate "Key"`, `.Doc.Property "name"` | translations and document properties |
+| `.Doc.T "Key" "domain"`, `.Doc.Property "name"` | translations and document properties |
 | `.asset_url`, `.asset_urls`, `.asset_ids_csv` | resolved URLs of `asset_id`/`asset_ids`. `.asset_url` is the default thumbnail of an image and the original file of every other type (video, PDF) |
 | `.Action` | values of the brick action |
 | `.Form` | form state of the brick (see brick controllers) |
