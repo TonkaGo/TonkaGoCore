@@ -1,5 +1,12 @@
 # Status history
 
+## Contact email in the Skeleton (2026-12-30)
+
+The Skeleton compiles contact and dispatch emails during the Docker build.
+A PostgreSQL integration test covers template discovery and the editable
+contact preview. The browser example uses fictional form values. No Core
+runtime or website configuration changed.
+
 ## Block item editables (2026-12-29)
 
 Items of a block have their own `.Editable` namespace, so templates need no IDs in field names. Added a label and nested blocks. Checked scoping, nesting and placeholders.

@@ -204,13 +204,21 @@ The latest 100,000 mails are kept. Number and age can be changed under **System 
 
 ## Optional Foundation Inky v2 templates
 
+The [Skeleton contact example](https://github.com/TonkaGo/skeleton/blob/master/docs/frontend.md#build-email-templates)
+combines shared styles with `frontend/default/emails/contact.scss`. Its
+Docker build compiles each HTML source in `inky/` into a separate
+`site/emails/*.inky.html` template. The contact email accepts `name`,
+`email` and `message` as form data. Choose the template on an email
+document and set the recipient there. Editing the document or submitting
+a form does not run a compiler.
+
 Use the official [Foundation Inky compiler](https://github.com/foundation/inky) at build time for its components, CSS inlining, responsive styles, layouts and includes. Keep trusted source files outside the theme. The Skeleton and demo include a ready-to-use Dispatch example. To regenerate it with v2.0.0-beta.11, run:
 
 ```sh
-./inky/build.sh
+sh inky/build.sh
 ```
 
-The script runs Inky with `--hybrid --bulletproof-buttons` and writes `templates/site/emails/dispatch.inky.html`. Reload templates, choose **Foundation Inky - Dispatch** in an email document and save. Replace the example.org URL in the source before real delivery.
+For Dispatch the script runs Inky with `--hybrid --bulletproof-buttons` and writes `templates/site/emails/dispatch.inky.html`. Reload templates, choose **Foundation Inky - Dispatch** in an email document and save. Replace the example.org URL in the source before real delivery.
 
 Core uses the same renderer for Studio editing, version previews and delivery. The suffix `.inky.html` under `site/emails/` identifies compiled HTML. It bypasses the legacy converter and preserves static Outlook conditional comments. Keep VML buttons static. Dynamic Go actions inside conditional comments cause a template load error. For dynamic buttons compile without `--bulletproof-buttons`. Use normal Go expressions and editable fields in the visible HTML. Runtime rich text is inserted after CSS inlining. Recipient data stays on the server and never goes to the compiler.
 
