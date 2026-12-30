@@ -196,8 +196,8 @@ Projects add their own with
 In a brick template `.Doc` belongs to the brick. These calls work as on a page, and
 `.Doc.Editable` reads the fields of the brick:
 
-`.Doc.T`, `.Doc.Translation`, `.Doc.Property`, `.Doc.Editable`, `.Doc.Asset`,
-`.Doc.Object`, `.Doc.Tree`, `.Doc.TreeOptions`.
+`.Doc.T`, `.Doc.Translation`, `.Doc.Property`, `.Doc.Editmode`, `.Doc.Editable`,
+`.Doc.Asset`, `.Doc.Object`, `.Doc.Tree`, `.Doc.TreeOptions`.
 
 `.Doc.Editable` has no `Area`, `Block` and `Brick` here. The other values of a brick
 template, such as `.Action` and `.BrickID`, are listed under

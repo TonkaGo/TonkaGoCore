@@ -327,6 +327,17 @@ type Error struct {
 - **500 Internal Server Error**
 - Error is logged, but not shown to the user
 
+### Error in a brick
+
+A brick that fails, in its template or in its Go action, does not stop the page:
+
+- Visitors see the page without this brick. The page is not cached, so the brick
+  returns as soon as the cause is gone.
+- The studio preview shows a notice in its place with the line in `render.html`.
+  The brick can be edited, moved and removed as usual.
+- The log contains `brick skipped` with the brick key (`kind`) and the line.
+- Emails are the exception: they are not sent with a part missing.
+
 ---
 
 ## 10. Logging

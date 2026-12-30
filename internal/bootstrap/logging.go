@@ -109,7 +109,7 @@ func publicAttr(a slog.Attr, event string) slog.Attr {
 		if a.Value.Kind() == slog.KindString && logIdentifier.MatchString(a.Value.String()) {
 			return a
 		}
-	case "id", "user", "site", "site_id", "document", "document_id", "asset", "asset_id", "object", "campaign", "delivery", "flow", "count", "bytes", "deleted", "elements", "candidates", "purged", "versions_deleted", "keep_days", "max", "admin_only", "from_disk":
+	case "id", "user", "site", "site_id", "document", "document_id", "asset", "asset_id", "object", "campaign", "delivery", "flow", "line", "count", "bytes", "deleted", "elements", "candidates", "purged", "versions_deleted", "keep_days", "max", "admin_only", "from_disk":
 		switch a.Value.Kind() {
 		case slog.KindInt64, slog.KindUint64, slog.KindBool:
 			return a

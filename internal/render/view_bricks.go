@@ -139,6 +139,10 @@ type BrickDocumentView struct {
 	data map[string]any
 }
 
+// Editmode reports whether the brick is rendered in the studio, as
+// .Doc.Editmode does on a page.
+func (b *BrickDocumentView) Editmode() bool { return b.view.editmode }
+
 // textView supplies a brick field to the same renderers used by page editables.
 func (b *BrickDocumentView) textView(name string) (*DocumentView, error) {
 	view := *b.view
@@ -289,7 +293,7 @@ func (v *DocumentView) area(name string, options ...Options) (template.HTML, err
 			placed++
 		}
 		brickID, _ := brick["id"].(string)
-		rendered, err := v.brickAt(brickID, brickType, data)
+		rendered, err := v.placedBrick(brickID, brickType, data)
 		if err != nil {
 			return "", err
 		}
@@ -349,7 +353,7 @@ func dedupeClasses(classes string) string {
 
 // Brick renders one brick using the same view as an area placement.
 func (v *DocumentView) brick(brickType string, source map[string]any) (template.HTML, error) {
-	return v.brickAt("", brickType, source)
+	return v.placedBrick("", brickType, source)
 }
 
 // brickAt renders a placed brick; id identifies it for brick forms.

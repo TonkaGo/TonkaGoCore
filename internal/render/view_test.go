@@ -677,6 +677,7 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 		map[string]any{"id": "a", "type": "gallery", "data": map[string]any{"folder_id": "10", "asset_ids": []any{"99"}}},
 	}})
 	view := NewDocumentView(context.Background(), []core.DocumentEditable{data}, registry, nil, func(id, _ string) string { return "/asset/" + id }, false, nil)
+	view.ctx = FailOnBrickError(view.ctx)
 	if _, err := view.area("content"); err == nil {
 		t.Fatal("folder lookup must be configured")
 	}

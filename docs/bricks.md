@@ -138,6 +138,8 @@ tonkago extensions reload
 
 If the brick does not appear, the reason is in log (`extension … skipped`), often it is an invalid JSON, an unknown field type or an error in the template.
 
+A brick that fails while a page is rendered is left out, the rest of the page stays. See [error handling](error-handling.md#error-in-a-brick). Test a new brick with empty fields too: that is how it looks right after an editor places it.
+
 ## Brick sources
 
 1. **Bundles** bring their own, for example `newsletter-signup`.
