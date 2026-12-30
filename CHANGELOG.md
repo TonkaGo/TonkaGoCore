@@ -1,5 +1,12 @@
 # Changes
 
+## v1.0.0-rc.13
+
+- The dashboard shows how much of the used memory, processor and disk belongs to TonkaGo. For the disk, the server counts the files of the data directory in the background every ten minutes (`app_disk_bytes` in `GET /admin/api/v1/dashboard/server`).
+- `.Doc.Translation.T` behaves like `.Doc.T`: it accepts a domain, records a missing text under **Translations** and prints its key. **Breaking:** until now a missing text was empty. Use `.Doc.T` in new templates. See [translations](docs/translations.md).
+- A visitor who leaves the studio while a request is running no longer causes an error in the log. Real errors are still logged.
+- Built with Studio v1.0.0-rc.3. The tab **Properties** no longer reports unsaved changes for inherited properties, and folders in the element picker carry no publishing state.
+
 ## v1.0.0-rc.12
 
 - Table editables appear on the website, and an empty table can be filled in Studio. Until now the saved rows were not printed.

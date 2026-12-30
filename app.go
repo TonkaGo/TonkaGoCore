@@ -48,7 +48,7 @@ import (
 )
 
 // version is overridable at build time with -ldflags.
-var version = "1.0.0-rc.12"
+var version = "1.0.0-rc.13"
 
 // studioVersion reads the installed studio version from
 // <distDir>/version.json (written by the studio build). It returns ""
