@@ -77,7 +77,7 @@ type BundleManifest struct {
 	Version     string `json:"version"`
 	Description string `json:"description,omitempty"`
 	// MinCore and MinStudio declare the lowest core and studio version
-	// the bundle needs (MAJOR.MINOR.PATCH, optionally "-rc.N"; an
+	// the bundle needs (such as 2026.12.0, optionally "-rc.N"; an
 	// optional leading "v" is allowed). Both are optional and
 	// backward compatible: empty means "no requirement". The core
 	// compares them at startup, logs a warning and shows a notice on
