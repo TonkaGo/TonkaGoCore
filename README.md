@@ -33,6 +33,12 @@ bash scripts/quickstart.sh
 
 Studio: <http://localhost:8080/admin>
 
+## How it works
+
+![Visitors, editors and developers use one TonkaGo server with one database](docs/images/how-tonkago-works.png)
+
+[How TonkaGo works](docs/how-it-works.md) explains the picture.
+
 ## Features
 
 | Area | What is included |
