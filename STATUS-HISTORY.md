@@ -1,5 +1,11 @@
 # Status history
 
+## Core 2026.12.2 (2026-12-31)
+
+`tonkago bricks`, template functions of bundles, overriding bricks file by file,
+notifications about security updates with a daily check of all repositories. Unused
+code, scripts and notes removed. Built with Studio 2026.12.0. No migration.
+
 ## Core 2026.12.1 (2026-12-31)
 
 Command line tool for projects in `cli/tonkago`: `require`, `remove` and `update`.

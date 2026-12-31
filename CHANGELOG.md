@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 2026.12.2
 
 - Administrators get a notification in Studio when an installed version has a known security hole. The server looks up a public list once a day and sends no data about itself. `TONKAGO_SECURITY_NOTICES=off` turns it off. See [security updates](docs/security.md).
 - Bundles can bring functions for templates, for example `shopPrice` (`bundle.TemplateFuncProvider`). A function of the project with the same name replaces it. See [your own helpers](docs/template-helpers.md#your-own-helpers).
@@ -8,6 +8,7 @@
 - A project overrides the brick of a bundle file by file. A folder with only `render.html` keeps the rest of the bundle. Before, the folder had to be complete.
 - `tonkago.WithTemplateFuncs` can be used more than once, and `tonkago version --check` finds invalid functions before an update goes online.
 - `tonkago bricks` shows, copies and updates bricks in a project, also from repositories of other authors. Bricks that you changed stay as they are, and the tool warns when one of them has a known security hole. See [project tool](docs/project-tool.md#bricks).
+- Built with Studio 2026.12.0. No migration.
 
 ## 2026.12.1
 

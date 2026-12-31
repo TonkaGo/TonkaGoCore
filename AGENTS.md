@@ -16,7 +16,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 
 ## Projektstatus
 - **Security updates** `service/security_notices.go` compares installed versions with `docs.tonkago.com/security.json` (source: `static/security.json` in TonkaGoDocs) and notifies administrators. The address must never change. Every change starts with its security review; steps for a fix are in `docs/security.md`.
-- **Core, next version** Bundles bring template functions (`bundle.TemplateFuncProvider`, name starts with the bundle key, no unescaped types). A project overrides bricks of a bundle file by file. `tonkago bricks` in `cli/tonkago`.
+- **Core 2026.12.2** Bundles bring template functions (`bundle.TemplateFuncProvider`, name starts with the bundle key, no unescaped types). A project overrides bricks of a bundle file by file. `tonkago bricks` in `cli/tonkago`.
 - **Skeleton emails** Only Inky sources and styles belong in Git. Docker compiles a private theme tree. Contact and Dispatch stay editable at runtime. See `docs/emails.md`.
 - **Core 2026.12.1** `cli/tonkago` is the project tool for developers (`docs/project-tool.md`). It runs outside the server, uses only the standard library and knows bundles by name, never by import.
 - **Core 2026.12.0** First stable version. All repositories use calendar versions (`docs/versions.md`); tag `2026.12.0`, the workflow adds the Go tag `v1.202612.0`. `releaseVersion` in `version.go` converts it.
