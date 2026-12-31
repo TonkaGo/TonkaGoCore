@@ -31,7 +31,7 @@ func failingBrickView(t *testing.T, ctx context.Context, editmode bool, action e
 			}
 		}
 	}
-	registry, err := editablesLoader.LoadAreaBricks(dir)
+	registry, err := editablesLoader.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

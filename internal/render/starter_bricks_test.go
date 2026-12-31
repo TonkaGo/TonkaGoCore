@@ -11,7 +11,7 @@ import (
 )
 
 func TestStarterBrickCompatibility(t *testing.T) {
-	registry, err := loader.LoadAreaBricks(starterBricks(t))
+	registry, err := loader.LoadAreaBricks(starterBricks(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

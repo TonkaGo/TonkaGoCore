@@ -138,7 +138,8 @@ The handler receives the full request path. Match routes under `/admin/plugins/<
 | `bundle.RateLimitHost` | Host extension: `AllowClient(r)` counts public calls of an IP against the form limit |
 | `bundle.ClientAddressHost` | Host extension: `ClientAddress(r)` returns the address of the visitor. Use it for own limits and address rules, because `r.RemoteAddr` is the proxy behind a reverse proxy (`TONKAGO_TRUSTED_PROXIES`, docs/deployment.md) |
 | `bundle.MigrationProvider` | goose migration FS, applied after the core migrations in the own version table `goose_bundle_<key>` (own number range, e.g. `930001`; numbers of the core such as `0001` are considered already applied on first start and skipped) |
-| `bundle.BrickProvider` | Own area bricks in the Binary (`Bricks() BrickSource`); Project `bricks/<key>` folder overrides them (see section below) |
+| `bundle.BrickProvider` | Bricks inside the binary (`Bricks() BrickSource`). The project overrides single files in `bricks/<key>`, see [below](#bundled-bricks-and-project-overrides) |
+| `bundle.TemplateFuncProvider` | Functions for templates of pages, emails and bricks (`TemplateFuncs()`), see [below](#template-functions) |
 | `bundle.ProjectFilesHost` | not a provider, but a host extension: Read and write theme files (see Host API) |
 | `bundle.DocumentDraftHost` | Host Extension: Read and write a user’s private editor draft, without version |
 | `bundle.ImageImportHost` | Host Extension: Create an external image with copyright and source as an asset (see Host API) |
@@ -388,18 +389,46 @@ The descriptor appears via `/admin/api/v1/fieldtypes` (`{name, label, group, edi
 
 ## Bundled bricks and project overrides
 
-A bundle can ship its area bricks** in the compiled binary** (`bundle.BrickProvider`): `Bricks()` returns an FS that is set up as `<Root>/<key>/brick.json` + `render.html` (root `"."` = FS root is the Bricks folder). declared `css`/`scripts` are next to it as files and will be shipped from the FS via `/brick-assets/<key>/<file>` as long as no disk folder overwrites the brick.
+`Bricks()` of `bundle.BrickProvider` returns a file system with one folder per
+brick: `<Root>/<key>/brick.json`, `render.html` and the declared CSS and scripts.
+The root `"."` means that the brick folders are at the top.
 
-The loading order at start (and studio reload) is:
+The bricks load in this order, also after a reload in Studio:
 
-1. Bundle bricks of all registered bundles (registration order).
-2. Project bricks from `TONKAGO_BRICKS_DIR` — a folder with the same key ***overwrites** the bundle brick completely (manifesto, template and assets) so a project can reconfigure or replace a bundle brick without forking the bundle; if you delete the folder, the bundle brick grabs again.
+1. Bricks of the bundles, in the order of registration.
+2. Bricks of the project from `TONKAGO_BRICKS_DIR`. A folder with the same key
+   overrides the brick of the bundle file by file: what the folder leaves out still
+   comes from the bundle. See [adapting a brick](bricks.md#bricks-of-a-bundle).
 
-Each override is written into the log (`brick type overridden by a later source`). The `BrickKeys` of the bundle manifesto declares the included keys; the studio palette shows the effective registry (disk wins). Example: The shop delivers `shop-product-list`, `shop-cart` and `shop-add-to-cart` in the binary; the TonkaGoBricks starters (`image`, `headline`, ...) remain pure disk extensions of the project.
+The log names each override (`brick type overridden by a later source`). Studio
+shows the result. List the included keys in `BrickKeys` of the manifest.
+
+## Template functions
+
+A bundle offers functions for the templates of the project with
+`bundle.TemplateFuncProvider`:
+
+```go
+func (shopBundle) TemplateFuncs() template.FuncMap {
+	return template.FuncMap{"shopPrice": Price}
+}
+
+// Price formats an amount in cents.
+func Price(cents int64) string { … }
+```
+
+- Each name starts with the key of the bundle, followed by a capital letter. The key
+  `my-shop` gives `myShopPrice`. Any other name stops the start with an error, so
+  two bundles never collide.
+- Export the Go function. A project that replaces `shopPrice` can then build on it.
+- Return plain text. `template.HTML` skips the escaping of the page: use it only for
+  markup that you build yourself, with every value escaped.
+- A function runs for every visitor and knows neither the page nor its rights. Load
+  data in a page or brick controller.
 
 ## Brick styles and scripts
 
-The Brick Manifesto (`brick.json`) accepts `css` and `scripts` (simple file names next to `render.html`, sample `^[a-z0-9][a-z0-9_.-]*\.(css|js)$`). The site only delivers declared files of registered Brick types under `GET /brick-assets/<key>/<file>` (whitelist, `nosniff`, short cache time). `.Doc.LayoutStyles` / `.Doc.LayoutScripts` automatically embed the files of the bricks used on the site; the Brick styles are before the site build. `.Doc.BrickCSS` and `.Doc.BrickScripts` still provide the URLs for layouts without these helpers.
+The brick manifest (`brick.json`) accepts `css` and `scripts` (simple file names next to `render.html`, sample `^[a-z0-9][a-z0-9_.-]*\.(css|js)$`). The site only delivers declared files of registered Brick types under `GET /brick-assets/<key>/<file>` (whitelist, `nosniff`, short cache time). `.Doc.LayoutStyles` / `.Doc.LayoutScripts` automatically embed the files of the bricks used on the site; the Brick styles are before the site build. `.Doc.BrickCSS` and `.Doc.BrickScripts` still provide the URLs for layouts without these helpers.
 
 **Brick-CSS and Theme (Multisite).** Brick-CSS is shipped in the Cascade layer `tonkago-bricks` (`@layer tonkago-bricks { … }`). Every rule of the site frontend without layer therefore wins, regardless of specificity and order, without `!important`. Because the Brick styles are integrated before the site build, the layer is also the weakest compared to own layers of the theme (e.g. Tailwind). Brick-CSS contains only structure and mechanics (columns, scroll snap); colors, distances and radii are CSS variables with fallback, which sets one theme per site, e.g. in `frontend/<site-key>/`:
 
@@ -418,7 +447,7 @@ Files with their own `@import`, `@charset` or `@layer` are shipped unchanged (ca
 
 ## Custom editables
 
-In addition to the fixed methods (`.Input`, `.Textarea`, `.Wysiwyg`, `.Image`, `.Link`, ...), `.Doc.Editable.Custom "<type>" "<name>"` places any registry type — including folder extensions from `TONKAGO_EDITABLES_DIR` (example in skeleton: `scripts/ext-demo-setup.sh` creates `demo_quote`). The Editable Manifesto can set `editor_kind` (`textarea`, `select`, ...); the renderer carries it as `data-tonkago-editor-kind` in the Editmode marker, and the Studio Iframe editor derives the generic widget from it (unknown types without indication get a text field).
+In addition to the fixed methods (`.Input`, `.Textarea`, `.Wysiwyg`, `.Image`, `.Link`, ...), `.Doc.Editable.Custom "<type>" "<name>"` places any registry type — including folder extensions from `TONKAGO_EDITABLES_DIR` (example in skeleton: `scripts/ext-demo-setup.sh` creates `demo_quote`). The editable manifest can set `editor_kind` (`textarea`, `select`, ...); the renderer carries it as `data-tonkago-editor-kind` in the Editmode marker, and the Studio Iframe editor derives the generic widget from it (unknown types without indication get a text field).
 
 ## Styling bundle pages
 

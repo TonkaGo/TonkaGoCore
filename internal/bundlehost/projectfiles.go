@@ -53,6 +53,7 @@ func validProjectFilePath(path string) bool {
 type projectFiles struct {
 	themesDir     string
 	bricksDir     string
+	brickTypes    *editables.Registry // the bricks and functions of the site
 	renderOptions []render.Option
 	// reload makes written files live (templates and bricks).
 	reload func() error
@@ -402,11 +403,8 @@ func (p *projectFiles) checkBricks(changes []bundle.ProjectFileChange) error {
 				return err
 			}
 		}
-		if _, err := os.Stat(filepath.Join(folder, "brick.json")); err != nil {
+		if remaining, _ := os.ReadDir(folder); len(remaining) == 0 {
 			// The whole brick is being removed: nothing left to check.
-			if remaining, _ := os.ReadDir(folder); len(remaining) > 0 {
-				return fmt.Errorf("%w: Brick %s without brick.json", core.ErrInvalid, key)
-			}
 			_ = os.Remove(folder)
 			continue
 		}
@@ -415,12 +413,12 @@ func (p *projectFiles) checkBricks(changes []bundle.ProjectFileChange) error {
 	if len(keys) == 0 {
 		return nil
 	}
-	registry, err := editables.LoadAreaBricks(dir)
+	registry, err := p.brickTypes.WithDir(dir)
 	if err != nil {
 		return fmt.Errorf("%w: Loading bricks: %v", core.ErrInvalid, err)
 	}
 	for _, key := range keys {
-		if _, ok := registry.Type(key); !ok {
+		if !registry.FromProject(key) {
 			return fmt.Errorf("%w: Brick %s is invalid (key in brick.json must be %q, at least one field; check field types, settings and render.html)", core.ErrInvalid, key, key)
 		}
 	}

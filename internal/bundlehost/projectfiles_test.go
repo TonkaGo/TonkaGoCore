@@ -12,6 +12,7 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/bundle"
 	"github.com/TonkaGo/TonkaGoCore/internal/bundleaccess"
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/editables"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
 )
 
@@ -32,8 +33,12 @@ func projectFilesFixture(t *testing.T) (*Host, string, string, *int) {
 		t.Fatal(err)
 	}
 	reloads := 0
+	types, err := editables.LoadAreaBricks(bricks, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	host := &Host{key: "ai", projectFiles: &projectFiles{
-		themesDir: themes, bricksDir: bricks,
+		themesDir: themes, bricksDir: bricks, brickTypes: types,
 		reload: func() error { reloads++; return nil },
 	}}
 	return host, themes, bricks, &reloads

@@ -70,7 +70,7 @@ func New(state *service.AppState, users *store.Users, query *store.ObjectQuery, 
 		assets: state.Assets, languages: state.Languages, settings: state.Settings, auth: state.Auth, pool: state.Pool,
 		scheduler: state.Scheduler, jobs: state.Jobs, users: users, roles: state.Roles,
 		urls: state.URLs, captcha: state.Captcha, objectQuery: query, allowClient: state.AllowClient, clientAddress: state.ClientAddress,
-		projectFiles: &projectFiles{themesDir: state.Config.ThemesDir, bricksDir: state.Config.BricksDir, renderOptions: []render.Option{funcs}, reload: reload},
+		projectFiles: &projectFiles{themesDir: state.Config.ThemesDir, bricksDir: state.Config.BricksDir, brickTypes: state.Bricks, renderOptions: []render.Option{funcs}, reload: reload},
 	}
 }
 

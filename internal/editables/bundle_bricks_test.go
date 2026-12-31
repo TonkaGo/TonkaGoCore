@@ -1,6 +1,7 @@
 package editables
 
 import (
+	"html/template"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +31,7 @@ func TestLoadAreaBricksBundleThenDiskOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	registry, err := LoadAreaBricks(dir, bundleFS)
+	registry, err := LoadAreaBricks(dir, nil, bundleFS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestBrickAssetFallsBackToBundleSource(t *testing.T) {
 		"banner/banner.css":  &fstest.MapFile{Data: []byte(".banner{color:red}")},
 		"banner/secret.txt":  &fstest.MapFile{Data: []byte("no")},
 	}
-	registry, err := LoadAreaBricks(t.TempDir(), bundleFS)
+	registry, err := LoadAreaBricks(t.TempDir(), nil, bundleFS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestReloadKeepsBundleBricksAndOverrides(t *testing.T) {
 		"card/render.html": &fstest.MapFile{Data: []byte(`<div>bundle</div>`)},
 	}
 	dir := t.TempDir()
-	registry, err := LoadAreaBricks(dir, bundleFS)
+	registry, err := LoadAreaBricks(dir, nil, bundleFS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,5 +107,61 @@ func TestReloadKeepsBundleBricksAndOverrides(t *testing.T) {
 	}
 	if got := registry.Render("card", nil, nil); got != "<div>disk</div>" {
 		t.Fatalf("after reload = %q", got)
+	}
+}
+
+// A project folder replaces only the files it contains.
+func TestProjectOverridesSingleFiles(t *testing.T) {
+	bundleFS := fstest.MapFS{
+		"card/brick.json":  &fstest.MapFile{Data: []byte(`{"key":"card","label":"Card","css":["card.css"],"fields":[{"name":"title","type":"input"}]}`)},
+		"card/render.html": &fstest.MapFile{Data: []byte(`<div>bundle {{ .title | shout }}</div>`)},
+		"card/card.css":    &fstest.MapFile{Data: []byte(".card{}")},
+	}
+	dir := t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(dir, "card"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "card", name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	funcs := template.FuncMap{
+		"shout": func(s string) string { return s + "!" },
+		"html":  func(string) string { return "a project cannot change html" },
+	}
+	registry, err := LoadAreaBricks(dir, funcs, bundleFS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(html string, project bool) {
+		t.Helper()
+		if err := registry.Reload(dir); err != nil {
+			t.Fatal(err)
+		}
+		if got := registry.Render("card", map[string]any{"title": "hi"}, nil); got != html {
+			t.Errorf("render = %q, want %q", got, html)
+		}
+		if registry.FromProject("card") != project {
+			t.Errorf("FromProject = %v", !project)
+		}
+		if css, ok := registry.BrickAsset("card", "card.css"); !ok || string(css) != ".card{}" {
+			t.Errorf("css = %q, %v", css, ok)
+		}
+	}
+	check("<div>bundle hi!</div>", false)
+	write("render.html", `<p>{{ html "<b>" }}{{ .title | shout }}</p>`)
+	check("<p><b>hi!</p>", true)
+	// An unknown function leaves the brick of the bundle in place.
+	write("render.html", `{{ .title | missing }}`)
+	check("<div>bundle hi!</div>", false)
+	if err := os.Remove(filepath.Join(dir, "card/render.html")); err != nil {
+		t.Fatal(err)
+	}
+	write("brick.json", `{"key":"card","label":"Mine","css":["card.css"],"fields":[{"name":"title","type":"input"}]}`)
+	check("<div>bundle hi!</div>", true)
+	if card, _ := registry.Type("card"); card.Label != "Mine" {
+		t.Errorf("label = %q", card.Label)
 	}
 }

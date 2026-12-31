@@ -189,7 +189,7 @@ Go adds its own, such as `len`, `index`, `eq`, `and` and `printf`.
 | `{{ inky "<spacer size=\"16\"></spacer>" }}` | [Inky](template-helpers.md#inky-email-markup-optional) markup as email tables |
 
 Projects add their own with
-[`WithTemplateFuncs`](template-helpers.md#custom-project-helpers-outside-corestudio).
+[`WithTemplateFuncs`](template-helpers.md#your-own-helpers).
 
 ## Bricks
 
@@ -198,6 +198,14 @@ In a brick template `.Doc` belongs to the brick. These calls work as on a page, 
 
 `.Doc.T`, `.Doc.Translation`, `.Doc.Property`, `.Doc.Editmode`, `.Doc.Editable`,
 `.Doc.Asset`, `.Doc.Object`, `.Doc.Tree`, `.Doc.TreeOptions`.
+
+The [global functions](#global-functions) work here too, and so do your own helpers.
+Two more exist only in bricks:
+
+| Call | Result |
+|---|---|
+| `{{ .limit \| number }}` | A number without grouping, for attributes |
+| `{{ .text \| html }}` | HTML of a `wysiwyg` field, unescaped. Never use it for other values |
 
 `.Doc.Editable` has no `Area`, `Block` and `Brick` here. The other values of a brick
 template, such as `.Action` and `.BrickID`, are listed under

@@ -34,7 +34,7 @@ func brickAssetFixtures(t *testing.T) (http.Handler, string) {
 	if err := os.WriteFile(filepath.Join(folder, "secret.txt"), []byte("no"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	bricks, err := editables.LoadAreaBricks(bricksDir)
+	bricks, err := editables.LoadAreaBricks(bricksDir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

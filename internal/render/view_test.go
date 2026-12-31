@@ -44,7 +44,7 @@ func testView(t *testing.T, editables []core.DocumentEditable, editmode bool) *D
 		[]byte(`<h2>{{ .text }}</h2>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	bricksReg, err := editablesLoader.LoadAreaBricks(dir)
+	bricksReg, err := editablesLoader.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestAreaRendersExplicitBrickTextEditable(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{ .Doc.Editable.Wysiwyg "body" (dict "toolbar" (slice "bold")) }}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	registry, err := editablesLoader.LoadAreaBricks(dir)
+	registry, err := editablesLoader.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func TestImageBrickUsesSharedAssetMarkup(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(imageDir, "render.html"), viewTemplate, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	bricks, err := editablesLoader.LoadAreaBricks(dir)
+	bricks, err := editablesLoader.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,7 +394,7 @@ func TestImageBrickUsesSharedAssetMarkup(t *testing.T) {
 }
 
 func TestLinkBrickUsesSharedLinkEditable(t *testing.T) {
-	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t))
+	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestLinkBrickUsesSharedLinkEditable(t *testing.T) {
 }
 
 func TestTextBrickRendersWysiwygMarker(t *testing.T) {
-	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t))
+	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,7 +470,7 @@ func TestTextBrickRendersWysiwygMarker(t *testing.T) {
 }
 
 func TestWysiwygBrickRendersSharedWysiwygMarker(t *testing.T) {
-	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t))
+	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestWysiwygBrickRendersSharedWysiwygMarker(t *testing.T) {
 }
 
 func TestStarterTextBricksUseSharedEditables(t *testing.T) {
-	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t))
+	bricks, err := editablesLoader.LoadAreaBricks(starterBricks(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -669,7 +669,7 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{range .Doc.Asset.Images .asset_ids (dict "folderID" .folder_id)}}{{.}}{{end}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	registry, err := editablesLoader.LoadAreaBricks(dir)
+	registry, err := editablesLoader.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -707,7 +707,7 @@ func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 }
 
 func TestRealGalleryBrickRendersAssetList(t *testing.T) {
-	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t))
+	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -765,7 +765,7 @@ func TestAreaUsesBrickThumbnailSetting(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`{{range .Doc.Asset.Images .asset_ids (dict "thumbnail" .thumbnail)}}{{.}}{{end}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	registry, err := editablesLoader.LoadAreaBricks(dir)
+	registry, err := editablesLoader.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

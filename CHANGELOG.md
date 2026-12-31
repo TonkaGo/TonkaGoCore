@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Bundles can bring functions for templates, for example `shopPrice` (`bundle.TemplateFuncProvider`). A function of the project with the same name replaces it. See [your own helpers](docs/template-helpers.md#your-own-helpers).
+- Bricks can use all global functions and the helpers of the project. Before, only five functions worked there.
+- A project overrides the brick of a bundle file by file. A folder with only `render.html` keeps the rest of the bundle. Before, the folder had to be complete.
+- `tonkago.WithTemplateFuncs` can be used more than once, and `tonkago version --check` finds invalid functions before an update goes online.
 - `tonkago bricks` shows, copies and updates bricks in a project, also from repositories of other authors. Bricks that you changed stay as they are, and the tool warns when one of them has a known security hole. See [project tool](docs/project-tool.md#bricks).
 
 ## 2026.12.1

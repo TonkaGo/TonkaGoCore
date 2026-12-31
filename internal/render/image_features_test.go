@@ -242,7 +242,7 @@ func TestCustomVideoRelationSeedEditorAttributes(t *testing.T) {
 }
 
 func TestAreaImageBrickRendersSharedEditableMarkerAndUploadFolder(t *testing.T) {
-	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t))
+	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ func TestBrickImageUsesExplicitTemplateOptions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	bricks, err := editablesLoader.LoadAreaBricks(dir)
+	bricks, err := editablesLoader.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,7 @@ func TestBrickImageUsesExplicitTemplateOptions(t *testing.T) {
 }
 
 func TestEmptyImageBrickRendersDropPlaceholderInEditmode(t *testing.T) {
-	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t))
+	registry, err := editablesLoader.LoadAreaBricks(starterBricks(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

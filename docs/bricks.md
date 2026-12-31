@@ -6,28 +6,26 @@ This page runs through your own Brick. The full reference with all template valu
 
 ## Install a project brick
 
-Create `bricks/quote` in the project and add the manifest and template
-below. Create `quote.css` or remove it from the manifest. In a Skeleton
-Dockerfile copy the project folder after the line that adds the starter
-bricks, before switching to the runtime user.
+Ready-made bricks come from [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks).
+The [project tool](project-tool.md#bricks) copies them to the `bricks/` folder of
+your project and updates them later:
 
-```dockerfile
-COPY bricks/quote/ /app/bricks/quote/
+```bash
+tonkago bricks add image gallery
+bash scripts/update.sh
 ```
 
-Rebuild the application image. In Studio open a page with an editable
-area, add Quote, save and preview it. If the entry is missing, check
-the area whitelist, key, manifest and the configured `TONKAGO_BRICKS_DIR`.
-Keep custom bricks in your project or an independent bundle so Core
-updates leave them intact.
+For a brick of your own, create a folder next to them, for example `bricks/quote`.
+The image of the project contains the whole `bricks/` folder. If a brick is missing
+in Studio, check the list of allowed bricks of the area and the [log](#reloading).
 
 ## Structure
 
 ```
 bricks/                   # TONKAGO_BRICKS_DIR
   quote/
-    brick.json            # Description, obligation
-    render.html           # Template, Mandatory
+    brick.json            # Description, required
+    render.html           # Template, required
     quote.css             # Optional
     quote.js              # Optional
 ```
@@ -140,16 +138,29 @@ If the brick does not appear, the reason is in log (`extension … skipped`), of
 
 A brick that fails while a page is rendered is left out, the rest of the page stays. See [error handling](error-handling.md#error-in-a-brick). Test a new brick with empty fields too: that is how it looks right after an editor places it.
 
-## Brick sources
+## Bricks of a bundle
 
-1. **Bundles** bring their own, for example `newsletter-signup`.
-2. The **Project folder** comes after that. A folder with the same key replaces the brick of the bundle. Delete the folder, and the brick of the bundle is valid again.
+Bundles bring their own bricks, for example `newsletter-signup`. To adapt one,
+create a folder with the same name in `bricks/`. It needs only the files that you
+change:
 
-Finished bricks for launch: [TonkaGoBricks](https://github.com/TonkaGo/TonkaGoBricks).
+```
+bricks/
+  newsletter-signup/
+    render.html           # yours; brick.json and the CSS come from the bundle
+```
+
+Copy the original file from `bricks/` in the repository of the bundle. Updates of
+the bundle still reach the files you left out. Compare your copy with the
+changelog of the bundle, because later corrections do not reach it. Without the
+folder, the brick of the bundle is back.
+
+If your version is faulty, the brick of the bundle stays in use and the log names
+the reason.
 
 ## Adding Go logic
 
-| Objective | Away |
+| Goal | Way |
 |---|---|
 | Load data before the brick renders | [Brick Action](controllers.md#brick-action-go-logic-before-the-template) |
 | Processing form in brick | [Brick-Controller](controllers.md#brick-controller-form-in-a-brick) |

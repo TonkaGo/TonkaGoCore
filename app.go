@@ -73,6 +73,10 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 	if len(runConfig.errs) > 0 {
 		return errors.Join(runConfig.errs...)
 	}
+	var err error
+	if runConfig.templateFuncs, err = collectTemplateFuncs(runConfig.templateFuncs, runConfig.bundles); err != nil {
+		return err
+	}
 	command := "help"
 	if len(args) > 0 {
 		command = args[0]
@@ -118,12 +122,12 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	case "extensions":
 		if len(args) > 1 && args[1] == "reload" {
-			return extensionsReload(context.Background(), stdout, runConfig.bundles)
+			return extensionsReload(context.Background(), stdout, runConfig.templateFuncs, runConfig.bundles)
 		}
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	case "translations":
 		if len(args) > 1 && args[1] == "install" {
-			return translationsInstall(context.Background(), args[2:], runConfig.bundles, runConfig.translations, stdout)
+			return translationsInstall(context.Background(), args[2:], runConfig.templateFuncs, runConfig.bundles, runConfig.translations, stdout)
 		}
 		return fmt.Errorf("unknown command: %s\n\n%s", command, helpText)
 	case "references":
@@ -140,12 +144,12 @@ func Run(args []string, stdout io.Writer, options ...RunOption) error {
 // disk (the same loads serve and the /extensions/reload endpoint
 // run) and reports the counts — a deploy-time check that the
 // manifests parse, without starting the server.
-func extensionsReload(_ context.Context, stdout io.Writer, bundles []Bundle) error {
+func extensionsReload(_ context.Context, stdout io.Writer, templateFuncs template.FuncMap, bundles []Bundle) error {
 	config, err := service.LoadConfig()
 	if err != nil {
 		return err
 	}
-	bricks, err := editables.LoadAreaBricks(config.BricksDir, collectBundleBricks(bundles)...)
+	bricks, err := editables.LoadAreaBricks(config.BricksDir, render.SiteFuncs(templateFuncs), collectBundleBricks(bundles)...)
 	if err != nil {
 		return err
 	}
@@ -370,7 +374,7 @@ func assetsCleanupOrphans(ctx context.Context, args []string, stdout io.Writer) 
 // studio texts, bundle and project catalogs, brick manifest texts) into the
 // database. Missing keys only unless --overwrite is given; the serve
 // process no longer touches translations on startup.
-func translationsInstall(ctx context.Context, args []string, bundles []Bundle, projectTranslations []core.Translation, stdout io.Writer) error {
+func translationsInstall(ctx context.Context, args []string, templateFuncs template.FuncMap, bundles []Bundle, projectTranslations []core.Translation, stdout io.Writer) error {
 	overwrite := false
 	for _, arg := range args {
 		switch arg {
@@ -400,7 +404,7 @@ func translationsInstall(ctx context.Context, args []string, bundles []Bundle, p
 	if err != nil {
 		return err
 	}
-	bricksRegistry, err := editables.LoadAreaBricks(appConfig.BricksDir, collectBundleBricks(bundles)...)
+	bricksRegistry, err := editables.LoadAreaBricks(appConfig.BricksDir, render.SiteFuncs(templateFuncs), collectBundleBricks(bundles)...)
 	if err != nil {
 		return fmt.Errorf("loading bricks: %w", err)
 	}
@@ -504,7 +508,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	// bricks, customer-owned). The core ships no bricks. Editable types
 	// keep their core set (embedded, protected) and accept additions
 	// from disk.
-	bricksRegistry, err := editables.LoadAreaBricks(config.BricksDir, collectBundleBricks(bundles)...)
+	bricksRegistry, err := editables.LoadAreaBricks(config.BricksDir, render.SiteFuncs(templateFuncs), collectBundleBricks(bundles)...)
 	if err != nil {
 		return fmt.Errorf("loading bricks: %w", err)
 	}

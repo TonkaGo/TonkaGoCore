@@ -304,7 +304,7 @@ optional CSS/JS:
 
 Order: bundle bricks (`bundle.BrickProvider`, in the binary) → project folder
 `TONKAGO_BRICKS_DIR/<key>/`. A project folder with the same `key` overrides the
-bundle brick. The built-in editable types of the core are protected and cannot be
+bundle brick file by file. The built-in editable types of the core are protected and cannot be
 overridden. A faulty brick (invalid JSON, unknown field type, template error) is
 skipped with a warning in the log. The other bricks still load.
 
@@ -343,9 +343,10 @@ prevents the brick from loading.
 | `.Form` | form state of the brick (see brick controllers) |
 | `.BrickID` | ID of the placed brick, for example for anchors or `id` attributes |
 
-Template functions in a brick: `dict`, `slice`, `contains`, `number` (a number without
-exponent), `html` (prints a value as HTML; only for sanitized WYSIWYG content). Everything else is escaped
-automatically.
+A brick can use all [global functions](function-reference.md#global-functions), your
+[own helpers](template-helpers.md#your-own-helpers) and two more: `number` (a number
+without exponent) and `html` (prints a value as HTML; only for sanitized WYSIWYG
+content). Everything else is escaped automatically.
 
 For visitors a brick renders only if it has visible content (text or a media
 element). An empty button or an image without an asset leaves no wrapper behind. In
