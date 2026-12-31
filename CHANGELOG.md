@@ -1,9 +1,10 @@
 # Changes
 
-## Unreleased
+## 2026.12.1
 
 - A command line tool for developers adds, removes and updates bundles: `tonkago require shop`, `tonkago remove shop` and `tonkago update`. It registers the bundle, sets matching versions, builds the project and puts all files back when a step fails. See [project tool](docs/project-tool.md).
 - `tonkago migrate bundles` lists the bundles with migrations.
+- Built with Studio 2026.12.0. No migration.
 
 ## 2026.12.0
 

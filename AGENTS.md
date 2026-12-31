@@ -16,6 +16,7 @@ oben in `STATUS-HISTORY.md` eintragen.
 
 ## Projektstatus
 - **Skeleton emails** Only Inky sources and styles belong in Git. Docker compiles a private theme tree. Contact and Dispatch stay editable at runtime. See `docs/emails.md`.
+- **Core 2026.12.1** `cli/tonkago` is the project tool for developers (`docs/project-tool.md`). It runs outside the server, uses only the standard library and knows bundles by name, never by import.
 - **Core 2026.12.0** First stable version. All repositories use calendar versions (`docs/versions.md`); tag `2026.12.0`, the workflow adds the Go tag `v1.202612.0`. `releaseVersion` in `version.go` converts it.
 - **Core v1.0.0-rc.16** `internal/render/brick_errors.go` keeps errors and panics of a brick away from the rest of the page. Mails use `render.FailOnBrickError` and are not sent with a part missing.
 - **Core v1.0.0-rc.15** `.github/workflows/publish.yml` publishes the Docker stage `runtime` as `ghcr.io/tonkago/core` on each tag, without Studio and bricks; projects build on it. `version.go` compares Core, Studio, its texts and bundles (`tonkago version --check`).
