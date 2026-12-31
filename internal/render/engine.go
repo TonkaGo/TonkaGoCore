@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -59,23 +60,23 @@ func WithFuncs(funcs template.FuncMap) Option {
 	}
 }
 
-// funcs returns the effective function map: built-in defaults plus
-// project-registered extras.
-func (e *TemplateEngine) funcs() template.FuncMap {
+func (e *TemplateEngine) funcs() template.FuncMap { return SiteFuncs(e.extras) }
+
+// SiteFuncs are the functions of all site templates: the built-in ones and
+// extras, which win on name collisions.
+func SiteFuncs(extras template.FuncMap) template.FuncMap {
 	merged := templateFuncs()
-	for name, fn := range e.extras {
-		merged[name] = fn
-	}
+	maps.Copy(merged, extras)
 	return merged
 }
 
-// templateFuncs are available to every template in the engine: dict
-// and slice build option maps for the document view ({{ .Doc.Editable.Input
-// "headline" (dict "placeholder" "…") }}).
 // TemplateFuncs exposes the helper functions for callers outside the
 // render package (project template previews).
 func TemplateFuncs() template.FuncMap { return templateFuncs() }
 
+// templateFuncs are available to every template in the engine: dict
+// and slice build option maps for the document view ({{ .Doc.Editable.Input
+// "headline" (dict "placeholder" "…") }}).
 func templateFuncs() template.FuncMap {
 	funcs := template.FuncMap{
 		"dict":  editables.TemplateDict,

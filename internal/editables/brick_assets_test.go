@@ -12,7 +12,7 @@ func TestLoadAreaBricksReadsCSSAndScripts(t *testing.T) {
 	dir := t.TempDir()
 	writeBrick(t, dir, "teaser", `{"key":"teaser","label":"Teaser","css":["teaser.css"],"scripts":["teaser.js"],"fields":[{"name":"text","type":"input"}]}`, `<h3>{{ .text }}</h3>`)
 
-	registry, err := LoadAreaBricks(dir)
+	registry, err := LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestLoadAreaBricksRejectsInvalidAssetNames(t *testing.T) {
 	dir := t.TempDir()
 	writeBrick(t, dir, "evil", `{"key":"evil","label":"Evil","css":["../evil.css"],"fields":[{"name":"text","type":"input"}]}`, `<h3>{{ .text }}</h3>`)
 
-	registry, err := LoadAreaBricks(dir)
+	registry, err := LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,6 +25,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -82,6 +83,11 @@ type Registry struct {
 	sources []fs.FS
 	// origins remembers which source provided each type ("" = disk).
 	origins map[string]fs.FS
+	// bases remembers the bundle source of a type even when a disk folder
+	// overrides it: files that the folder leaves out come from there.
+	bases map[string]fs.FS
+	// funcs are the template functions of the site for brick templates.
+	funcs template.FuncMap
 	// actions are the project's brick actions by key (kept on Reload).
 	actions map[string]BrickAction
 }
@@ -122,10 +128,12 @@ var assetFilePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]*\.(css|js)$`)
 
 // LoadAreaBricks builds the brick registry: bundle sources first
 // (each rooted at its bricks folder), then the project bricks
-// directory, whose folders override bundle bricks with the same key.
-func LoadAreaBricks(dir string, sources ...fs.FS) (*Registry, error) {
+// directory, whose folders override bundle bricks with the same key, file
+// by file. funcs are the template functions of the site.
+func LoadAreaBricks(dir string, funcs template.FuncMap, sources ...fs.FS) (*Registry, error) {
 	r := newRegistry(nil)
 	r.sources = sources
+	r.funcs = funcs
 	r.loadSources()
 	if err := r.loadDir(dir); err != nil {
 		return r, err
@@ -181,7 +189,22 @@ func newRegistry(protected map[string]bool) *Registry {
 		templates: map[string]*template.Template{},
 		protected: protected,
 		origins:   map[string]fs.FS{},
+		bases:     map[string]fs.FS{},
 	}
+}
+
+// WithDir loads the same bricks with another project folder, for example to
+// check changed files before they are saved.
+func (r *Registry) WithDir(dir string) (*Registry, error) {
+	return LoadAreaBricks(dir, r.funcs, r.sources...)
+}
+
+// FromProject reports whether a type comes from the project folder.
+func (r *Registry) FromProject(key string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	_, ok := r.types[key]
+	return ok && r.origins[key] == nil
 }
 
 // Reload rescans the bundle sources and the data directory and
@@ -190,6 +213,7 @@ func newRegistry(protected map[string]bool) *Registry {
 func (r *Registry) Reload(dir string) error {
 	next := newRegistry(r.protected)
 	next.sources = r.sources
+	next.funcs = r.funcs
 	if r.protectsCore() {
 		next.loadFS(editablesRoot{embedded}, "embedded/editables", false, nil)
 	}
@@ -202,6 +226,7 @@ func (r *Registry) Reload(dir string) error {
 	r.types = next.types
 	r.templates = next.templates
 	r.origins = next.origins
+	r.bases = next.bases
 	return nil
 }
 
@@ -549,7 +574,8 @@ func (r *Registry) loadFS(source fs.FS, root string, checkProtected bool, origin
 	}
 }
 
-// loadDir loads type folders from a directory on disk.
+// loadDir loads type folders from a directory on disk. A folder that
+// overrides a bundle brick needs only the files it changes.
 func (r *Registry) loadDir(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -562,12 +588,12 @@ func (r *Registry) loadDir(dir string) error {
 		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
-		manifestData, err := os.ReadFile(filepath.Join(dir, entry.Name(), "brick.json"))
+		manifestData, err := r.readFile(dir, entry.Name(), "brick.json")
 		if err != nil {
 			slog.Warn("extension without manifest skipped", "type", entry.Name(), "err", err)
 			continue
 		}
-		viewData, err := os.ReadFile(filepath.Join(dir, entry.Name(), "render.html"))
+		viewData, err := r.readFile(dir, entry.Name(), "render.html")
 		if err != nil {
 			slog.Warn("extension without view template skipped", "type", entry.Name(), "err", err)
 			continue
@@ -575,6 +601,16 @@ func (r *Registry) loadDir(dir string) error {
 		r.register(entry.Name(), manifestData, viewData, true, nil)
 	}
 	return nil
+}
+
+// readFile reads a file of a disk folder, or the one of the bundle brick that
+// the folder overrides.
+func (r *Registry) readFile(dir, key, name string) ([]byte, error) {
+	content, err := os.ReadFile(filepath.Join(dir, key, name))
+	if base := r.bases[key]; base != nil && os.IsNotExist(err) {
+		return fs.ReadFile(base, key+"/"+name)
+	}
+	return content, err
 }
 
 // register validates and adds one type; invalid or protected entries
@@ -669,22 +705,21 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 			return
 		}
 	}
-	view, err := template.New(key).Funcs(template.FuncMap{
-		"dict":  TemplateDict,
-		"slice": TemplateSlice,
-		// Same helper as the site engine: bricks compose small guards
-		// (e.g. relative-only cart targets).
-		"contains": func(haystack, needle string) bool {
-			return strings.Contains(haystack, needle)
-		},
-		"number": PlainNumber,
-		// html marks a value as safe HTML (richtext/wysiwyg);
-		// everything else auto-escapes.
-		"html": func(value any) template.HTML {
-			text, _ := value.(string)
-			return template.HTML(text)
-		},
-	}).Parse(string(viewData))
+	funcs := template.FuncMap{
+		"dict":     TemplateDict,
+		"slice":    TemplateSlice,
+		"contains": strings.Contains,
+	}
+	maps.Copy(funcs, r.funcs)
+	// These two belong to bricks and keep their meaning.
+	funcs["number"] = PlainNumber
+	// html marks a value as safe HTML (richtext/wysiwyg);
+	// everything else auto-escapes.
+	funcs["html"] = func(value any) template.HTML {
+		text, _ := value.(string)
+		return template.HTML(text)
+	}
+	view, err := template.New(key).Funcs(funcs).Parse(string(viewData))
 	if err != nil {
 		slog.Warn("extension view template invalid, skipped", "type", key, "err", err)
 		return
@@ -716,12 +751,13 @@ func (r *Registry) register(dirKey string, manifestData, viewData []byte, checkP
 		delete(r.origins, key)
 	} else {
 		r.origins[key] = origin
+		r.bases[key] = origin
 	}
 }
 
 // BrickAsset returns one declared css/js file of a registered brick
-// type: the bundle source first (when the type came from a bundle and
-// no disk folder shadows it), then the bricks directory. It returns
+// type from its bundle source. The caller looks in the bricks directory
+// first. It returns
 // false for undeclared files, unknown types and missing content; the
 // caller answers 404 (the /brick-assets whitelist stays in charge of
 // the declaration check).
@@ -745,7 +781,7 @@ func (r *Registry) BrickAsset(key, file string) ([]byte, bool) {
 		return nil, false
 	}
 	r.mu.RLock()
-	origin := r.origins[key]
+	origin := r.bases[key]
 	r.mu.RUnlock()
 	if origin != nil {
 		if content, err := fs.ReadFile(origin, key+"/"+file); err == nil {

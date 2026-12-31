@@ -11,7 +11,7 @@ import (
 func TestBrickWysiwygToolbarManifest(t *testing.T) {
 	dir := t.TempDir()
 	writeBrick(t, dir, "text", `{"key":"text","fields":[{"name":"body","type":"wysiwyg","toolbar":["bold","link"]},{"name":"plain","type":"wysiwyg","toolbar":[]},{"name":"default","type":"wysiwyg"}]}`, `<p>{{ .body }}</p>`)
-	registry, err := LoadAreaBricks(dir)
+	registry, err := LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestLoadAreaBricksFromDisk(t *testing.T) {
 	dir := t.TempDir()
 	writeBrick(t, dir, "teaser", `{"key":"teaser","label":"Teaser","fields":[{"name":"text","type":"input"}]}`, `<h3>{{ .text }}</h3>`)
 
-	registry, err := LoadAreaBricks(dir)
+	registry, err := LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestLoadAreaBricksSkipsBrokenFolders(t *testing.T) {
 	}
 	writeBrick(t, dir, "UPPER", `{"key":"UPPER","label":"x","fields":[{"name":"text","type":"input"}]}`, `<p>x</p>`)
 
-	registry, err := LoadAreaBricks(dir)
+	registry, err := LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestEditablesCoreProtected(t *testing.T) {
 func TestRenderAssetEnrichment(t *testing.T) {
 	dir := t.TempDir()
 	writeBrick(t, dir, "image", `{"key":"image","label":"Bild","fields":[{"name":"asset_id","type":"asset"}]}`, `<img src="{{ .asset_url }}">`)
-	registry, err := LoadAreaBricks(dir)
+	registry, err := LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestRenderAssetEnrichment(t *testing.T) {
 
 func TestReload(t *testing.T) {
 	dir := t.TempDir()
-	registry, err := LoadAreaBricks(dir)
+	registry, err := LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestBrickSettingsManifest(t *testing.T) {
 	writeBrick(t, dir, "duplicate", `{"key":"duplicate","fields":[{"name":"color","type":"input"}],"settings":[{"name":"color","type":"select","options":[{"value":"dark","label":"Dunkel"}]}]}`, `x`)
 	writeBrick(t, dir, "badoption", `{"key":"badoption","settings":[{"name":"color","type":"select","options":[{"value":"x","label":"X"},{"value":"x","label":"X"}]}]}`, `x`)
 	writeBrick(t, dir, "badtype", `{"key":"badtype","settings":[{"name":"folder","type":"unknown"}]}`, `x`)
-	registry, err := LoadAreaBricks(dir)
+	registry, err := LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

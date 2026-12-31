@@ -3,9 +3,12 @@ package tonkago
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 
@@ -112,6 +115,76 @@ func collectBundleTemplates(bundles []Bundle) []fs.FS {
 		}
 	}
 	return sources
+}
+
+// collectTemplateFuncs puts the template functions of the bundles below the
+// ones of the project. The names of a bundle start with its key.
+func collectTemplateFuncs(project template.FuncMap, bundles []Bundle) (template.FuncMap, error) {
+	merged := template.FuncMap{}
+	add := func(owner string, funcs template.FuncMap) (err error) {
+		// html/template panics on a value that is no usable function.
+		defer func() {
+			if reason := recover(); reason != nil {
+				err = fmt.Errorf("%s: invalid template function: %v", owner, reason)
+			}
+		}()
+		template.New("").Funcs(funcs)
+		maps.Copy(merged, funcs)
+		return nil
+	}
+	for _, bundleImpl := range bundles {
+		provider, ok := bundleImpl.(bundle.TemplateFuncProvider)
+		if !ok {
+			continue
+		}
+		key := bundleImpl.Manifest().Key
+		prefix := templateFuncPrefix(key)
+		funcs := provider.TemplateFuncs()
+		for name, function := range funcs {
+			rest, ok := strings.CutPrefix(name, prefix)
+			if !ok || rest == "" || rest[0] < 'A' || rest[0] > 'Z' {
+				return nil, fmt.Errorf("bundle %s: the template function %q must have a name such as %sPrice", key, name, prefix)
+			}
+			if _, taken := merged[name]; taken {
+				return nil, fmt.Errorf("bundle %s: the template function %q belongs to another bundle", key, name)
+			}
+			if trusted := unescapedResult(function); trusted != "" {
+				return nil, fmt.Errorf("bundle %s: the template function %q returns %s, which skips the escaping of the page; return a string", key, name, trusted)
+			}
+		}
+		if err := add("bundle "+key, funcs); err != nil {
+			return nil, err
+		}
+	}
+	if err := add("project", project); err != nil {
+		return nil, err
+	}
+	return merged, nil
+}
+
+// unescapedResult names the result type that html/template prints as it is.
+// A template author cannot see that in the name of a function, so functions
+// of bundles must not do it. Markup belongs in a template or a brick.
+func unescapedResult(function any) string {
+	result := reflect.TypeOf(function)
+	if result == nil || result.Kind() != reflect.Func || result.NumOut() == 0 {
+		return ""
+	}
+	switch reflect.Zero(result.Out(0)).Interface().(type) {
+	case template.HTML, template.HTMLAttr, template.CSS, template.JS, template.JSStr, template.URL, template.Srcset:
+		return result.Out(0).String()
+	}
+	return ""
+}
+
+// templateFuncPrefix turns a bundle key into the start of a function name:
+// my-shop becomes myShop.
+func templateFuncPrefix(key string) string {
+	parts := strings.FieldsFunc(key, func(r rune) bool { return r == '-' || r == '_' })
+	for i := 1; i < len(parts); i++ {
+		parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
+	}
+	return strings.Join(parts, "")
 }
 
 // mergePageControllers puts the page controllers of the bundles below the

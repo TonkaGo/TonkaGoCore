@@ -23,7 +23,7 @@ func TestAPIBrickPreviewUsesTemplateAndRequiresSessionAndCSRF(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "render.html"), []byte(`<h2>{{ .Doc.Editable.Input "title" }}</h2>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	registry, err := editables.LoadAreaBricks(dir)
+	registry, err := editables.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

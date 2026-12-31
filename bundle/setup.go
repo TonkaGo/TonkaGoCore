@@ -3,6 +3,7 @@ package bundle
 import (
 	"context"
 	"encoding/json"
+	"html/template"
 	"io/fs"
 
 	"github.com/TonkaGo/TonkaGoCore/site"
@@ -22,6 +23,15 @@ type PageControllerProvider interface {
 // wins. Without the bundle its templates are gone, no file stays behind.
 type TemplateProvider interface {
 	Templates() fs.FS
+}
+
+// TemplateFuncProvider is an optional Bundle extension point: functions for
+// the templates of pages, emails and bricks. A name starts with the key of the
+// bundle, for example shopPrice, so that two bundles never collide. A project
+// function with the same name wins (tonkago.WithTemplateFuncs); export the Go
+// function too, so that the project can build on it.
+type TemplateFuncProvider interface {
+	TemplateFuncs() template.FuncMap
 }
 
 // Schema describes the classes, field collections and select lists of a

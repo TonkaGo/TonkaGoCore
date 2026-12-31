@@ -3,6 +3,7 @@ package tonkago
 import (
 	"fmt"
 	"html/template"
+	"maps"
 	"net/http"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
@@ -359,12 +360,15 @@ func WithSiteControllers(siteKey string, registrations []site.Registration) RunO
 
 // WithTemplateFuncs registers project-owned template functions and
 // filters for the site templates (used like Twig helpers:
-// {{ .Title | shout }} or {{ shout .Title }}). Custom entries win
-// over the built-in helpers on name collisions; the helpers live in
-// the project, not in the core or studio.
+// {{ .Title | shout }} or {{ shout .Title }}), in pages, emails and
+// bricks. They win over the built-in helpers and the ones of bundles; of
+// two calls the later one wins.
 func WithTemplateFuncs(funcs template.FuncMap) RunOption {
 	return func(options *runOptions) {
-		options.templateFuncs = funcs
+		if options.templateFuncs == nil {
+			options.templateFuncs = template.FuncMap{}
+		}
+		maps.Copy(options.templateFuncs, funcs)
 	}
 }
 

@@ -32,7 +32,7 @@ func testViewWithCustomEditable(t *testing.T, editables []core.DocumentEditable,
 		[]byte(`<div class="gallery">{{ .ids }}</div>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	bricksReg, err := editablesLoader.LoadAreaBricks(t.TempDir())
+	bricksReg, err := editablesLoader.LoadAreaBricks(t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func testViewWithBrick(t *testing.T, editables []core.DocumentEditable, editmode
 		[]byte(`<div class="banner">{{ .text }}</div>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	bricksReg, err := editablesLoader.LoadAreaBricks(dir)
+	bricksReg, err := editablesLoader.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

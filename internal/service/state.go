@@ -204,7 +204,7 @@ func NewAppState(config Config, pool *pgxpool.Pool, auth *AuthService, sessions 
 		)
 		assets.SetRenditionCleaner(state.VideoThumbnails)
 	}
-	state.Bricks, _ = editables.LoadAreaBricks("")
+	state.Bricks, _ = editables.LoadAreaBricks("", nil)
 	state.Editables, _ = editables.LoadEditables("")
 	if settings != nil {
 		state.Captcha = NewCaptchaService(config.Captcha, settings.store, config.SessionSecret)

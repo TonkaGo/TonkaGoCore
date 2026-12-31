@@ -6,9 +6,8 @@ Looking for one function? The [function reference](function-reference.md) lists 
 
 Everything a project template needs is reachable through the document
 view (`.Doc`), the template root data and a small set of global
-functions. Project-owned helpers (custom functions/filters and page
-controllers) are registered by the **project** binary — they never
-live in the core or the studio.
+functions. Your own [helpers](#your-own-helpers) and page controllers live in your
+project.
 
 ## Template root data
 
@@ -272,25 +271,50 @@ narrow space in French):
 
 An unknown unit is printed as given. Texts and translations: `.Doc.Translation.*` above.
 
-## Custom project helpers (outside core/studio)
+## Your own helpers
 
-Projects register their own functions/filters at startup — Twig-style,
-usable as filters via pipelines because Go template pipelines pass the
-piped value as the last argument:
+A helper is a Go function that you call in templates of pages, layouts, emails and
+bricks. Put it in the `helpers/` folder of your project:
 
 ```go
-// in the project main (e.g. skeleton/cmd/tonkago/main.go)
-tonkago.Run(os.Args[1:], os.Stdout,
-    tonkago.WithTemplateFuncs(template.FuncMap{
-        "shout": func(s string) string { return strings.ToUpper(s) + "!" },
-        "price": func(cents int64) string { return fmt.Sprintf("%.2f", float64(cents)/100) },
-    }),
-)
+// helpers/helpers.go
+func Funcs() template.FuncMap {
+	return template.FuncMap{"shout": Shout}
+}
+
+func Shout(text string) string { return strings.ToUpper(text) + "!" }
 ```
 
-Custom entries win over built-in helpers on name collisions. Helpers
-are plain Go functions in the project repository; keep them free of
-studio/core internals and unit-test them in the project.
+`cmd/tonkago/main.go` registers all of them with
+`tonkago.WithTemplateFuncs(helpers.Funcs())`. After that both forms work, because
+a value before `|` becomes the last argument:
+
+```html
+{{ shout .Document.Title }}
+{{ .Document.Title | shout }}
+```
+
+A controller calls the same function directly: `helpers.Shout(title)`. Return a `string`, so
+that the page escapes it. `template.HTML` prints a value as it is: never use it for
+text from visitors or editors. Helpers get
+no access to the page or the visitor. What depends on them belongs in a
+[controller](controllers.md).
+
+### Helpers of bundles
+
+A bundle can bring helpers too. Their names start with the key of the bundle, for
+example `shopPrice`. A helper of the project with the same name wins, so you can
+replace or extend it:
+
+```go
+"shopPrice": func(cents int64) string {
+	return "from " + shop.Price(cents) // the function of the bundle
+},
+```
+
+The order is: built-in helpers, then bundles, then your project. In bricks `html`
+and `number` always keep their built-in meaning. How a bundle declares its helpers
+is described in [bundles.md](bundles.md#template-functions).
 
 ## Relations and placed bricks in templates
 

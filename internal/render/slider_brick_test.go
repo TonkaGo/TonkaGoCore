@@ -12,7 +12,7 @@ import (
 
 func TestZZSliderBrickRender(t *testing.T) {
 	dir := starterBricks(t)
-	registry, err := editables.LoadAreaBricks(dir)
+	registry, err := editables.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

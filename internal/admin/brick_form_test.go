@@ -55,7 +55,7 @@ func TestBrickFormSubmit(t *testing.T) {
 	ratingAction := func(ctx context.Context, _ string, _ map[string]any, _ bool, _ func(string, ...any) (string, error)) (map[string]any, error) {
 		return nil, (&site.BrickContext{Context: ctx, Response: render.BrickResponse(ctx)}).Form(rating)
 	}
-	registry, err := editables.LoadAreaBricks(dir)
+	registry, err := editables.LoadAreaBricks(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

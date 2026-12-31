@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/semver"
@@ -288,7 +289,7 @@ func (p project) updateBricks(ctx context.Context, names []string, check, replac
 			return err
 		}
 		if len(lost) > 0 {
-			fmt.Printf("  %s %s%s\n    without the fields: %s. Their content is no longer shown.\n", key, step, fix, strings.Join(lost, ", "))
+			fmt.Printf("  %s %s%s\n    without the fields: %s. Their content is no longer shown.\n", key, step, fix, quoted(lost))
 			if !check && !replace {
 				if err := confirm("Update " + key + "?"); err != nil {
 					fmt.Printf("  %s stays\n", key)
@@ -323,6 +324,15 @@ func (p project) updateBricks(ctx context.Context, names []string, check, replac
 		return fmt.Errorf("still open to a known security hole: %s. Take over the change by hand, or replace your version with: tonkago bricks update %s --replace", strings.Join(unsafe, ", "), strings.Join(unsafe, " "))
 	}
 	return nil
+}
+
+// quoted lists names from a repository. A name must not control the terminal.
+func quoted(names []string) string {
+	var list []string
+	for _, name := range names {
+		list = append(list, strconv.Quote(name))
+	}
+	return strings.Join(list, ", ")
 }
 
 // writeBricks copies the bricks in folders into the project, records their
