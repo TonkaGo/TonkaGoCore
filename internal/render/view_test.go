@@ -657,6 +657,46 @@ func TestAreaBricksAndMarkers(t *testing.T) {
 	}
 }
 
+func TestAreaBrickIsOneFixedBrick(t *testing.T) {
+	stored := editableRows(
+		row("areas:hero", "block", map[string]any{"bricks": []any{
+			map[string]any{"id": "b0", "type": "text", "data": map[string]any{"text": "Earlier brick"}},
+			map[string]any{"id": "b1", "type": "headline", "data": map[string]any{"text": "Hallo"}},
+			map[string]any{"id": "b2", "type": "headline", "data": map[string]any{"text": "Second"}},
+		}}),
+	)
+	edit := testView(t, stored, true)
+	got, err := edit.areaBrick("hero", "headline", Options{"label": `Title "A"`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`data-area="hero" data-area-fixed="headline" data-area-label="Title &#34;A&#34;"`, "<h2>Hallo</h2>"} {
+		if !contains(string(got), want) {
+			t.Errorf("fixed brick misses %q in %q", want, got)
+		}
+	}
+	if contains(string(got), "Second") || contains(string(got), "Earlier") {
+		t.Errorf("more than the fixed brick is shown: %q", got)
+	}
+
+	public := testView(t, edit.editablesAsRows(), false)
+	if got, err = public.areaBrick("hero", "headline"); err != nil || !contains(string(got), "<h2>Hallo</h2>") || contains(string(got), "tonkago-") {
+		t.Errorf("visitors get %q, %v", got, err)
+	}
+
+	// Nothing stored: the editor gets an empty brick, visitors nothing.
+	empty := testView(t, nil, true)
+	if got, err = empty.areaBrick("hero", "headline"); err != nil || !contains(string(got), `class="tonkago-brick" data-brick-type="headline"`) {
+		t.Errorf("empty fixed brick = %q, %v", got, err)
+	}
+	if got, err = testView(t, nil, false).areaBrick("hero", "headline"); err != nil || got != "" {
+		t.Errorf("visitors get an empty brick: %q, %v", got, err)
+	}
+	if _, err = empty.areaBrick("hero", ""); err == nil {
+		t.Error("a fixed brick without a key was accepted")
+	}
+}
+
 func TestAreaResolvesBrickAssetFolder(t *testing.T) {
 	dir := t.TempDir()
 	folder := filepath.Join(dir, "gallery")

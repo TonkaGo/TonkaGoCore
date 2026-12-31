@@ -124,6 +124,9 @@ Bricks stand in a **area** of the site:
 
 {{/* Allow up to three bricks of the listed types */}}
 {{ .Doc.Editable.Area "sidebar" (dict "allowed" (slice "quote" "button") "limit" 3) }}
+
+{{/* one fixed brick: editors fill it in, but cannot move or remove it */}}
+{{ .Doc.Editable.AreaBrick "hero" "headline" }}
 ```
 
 ## Reloading

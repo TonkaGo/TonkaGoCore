@@ -221,6 +221,20 @@ func (e DocumentEditables) Area(name string, options ...Options) (template.HTML,
 	return e.v.area(name, options...)
 }
 
+// AreaBrick places one fixed brick that editors fill in: its content and its
+// settings are editable, but it cannot be added, moved or removed.
+//
+//	label    caption shown in the editor
+//
+//	{{ .Doc.Editable.AreaBrick "hero" "headline" }}
+func (e DocumentEditables) AreaBrick(name, brickType string, options ...Options) (template.HTML, error) {
+	if e.scope != "" {
+		return "", fmt.Errorf("area brick %q: bricks cannot be placed inside a block", name)
+	}
+	return e.v.areaBrick(name, brickType, options...)
+}
+
+// Brick places one brick filled by the template; editors cannot change it.
 func (e DocumentEditables) Brick(brickType string, source map[string]any) (template.HTML, error) {
 	return e.v.brick(brickType, source)
 }

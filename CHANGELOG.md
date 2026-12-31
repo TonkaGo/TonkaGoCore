@@ -3,6 +3,7 @@
 ## 2026.12.7
 
 - All parts are written alike: `TonkaGoCore` and `TonkaGoStudio`, like the bundles. The dashboard, the update hint and new passkeys show these names.
+- New editable `AreaBrick`: one brick at a fixed place of a template, `{{ .Doc.Editable.AreaBrick "hero" "headline" }}`. Editors change its content and its settings, but cannot add, move or remove it. Needs Studio 2026.12.5.
 
 ## 2026.12.6
 

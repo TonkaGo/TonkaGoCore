@@ -41,6 +41,7 @@ Every other function for templates is listed in the [function reference](functio
 | [Relations](#relations) | `.Doc.Editable.Relations "name"` | References to several elements |
 | [Block](#block) | `.Doc.Editable.Block "name"` | Repeated group of fields |
 | [Area](#area) | `.Doc.Editable.Area "name"` | Bricks chosen by the editor |
+| [AreaBrick](#areabrick) | `.Doc.Editable.AreaBrick "name" "type"` | One fixed brick, filled by the editor |
 | [Brick](#brick) | `.Doc.Editable.Brick "type" (dict …)` | One fixed brick |
 | [Own types](#own-types) | `.Doc.Editable.Custom "type" "name"` | Types of the project or a bundle |
 
@@ -442,6 +443,27 @@ Place where editors add bricks.
 
 Stored under the name `areas:content` as `{ "bricks": [{ "id": "…", "type": "headline", "data": { … } }] }`.
 See [Areas with rules](controllers.md#areas-with-rules).
+
+### AreaBrick
+
+One brick at a fixed place, filled by the editor.
+
+```html
+{{ .Doc.Editable.AreaBrick "hero" "headline" (dict "label" "Page title") }}
+```
+
+| Option | Meaning |
+|---|---|
+| `label` | Caption in Studio, by default the name of the brick |
+
+Stored like an area, under the name `areas:hero`.
+
+The first value is the name of the place, the second the key of the brick. Editors change
+the content and the settings of the brick. They cannot add, move, copy or remove it.
+
+- Give each place its own name. An `Area` and an `AreaBrick` with the same name share their content.
+- Visitors get the output of the brick without an extra wrapper, and nothing while it is empty.
+- When the template names another brick, the content of the earlier one stays stored but is not shown.
 
 ### Brick
 

@@ -3,6 +3,7 @@
 ## Core 2026.12.7 (2026-12-31)
 
 The core and the Studio carry their names without a space, like the bundles.
+The new editable `AreaBrick` places one fixed brick that editors fill in.
 Released together with Studio 2026.12.5. No migration.
 
 ## Core 2026.12.6 (2026-12-31)
