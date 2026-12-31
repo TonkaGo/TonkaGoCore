@@ -49,6 +49,9 @@ type Config struct {
 	// AdminDistDir serves the built TonkaGo-Studio (studio/dist) under
 	// /admin when set (TONKAGO_ADMIN_DIST_DIR).
 	AdminDistDir string
+	// FrontendDistDir is the Vite build of the project; serve installs it
+	// into the static dir when set (TONKAGO_FRONTEND_DIST_DIR).
+	FrontendDistDir string
 	// StudioStyles holds the colour styles of the installation
 	// (TONKAGO_STUDIO_CONFIG, default config/studio.yaml).
 	StudioStyles StudioStyles
@@ -309,6 +312,7 @@ func LoadConfig() (Config, error) {
 	allowedOrigins := optionalEnv("TONKAGO_CORS_ALLOWED_ORIGINS", "")
 	config.AllowedOrigins = splitOrigins(allowedOrigins)
 	config.AdminDistDir = optionalEnv("TONKAGO_ADMIN_DIST_DIR", "")
+	config.FrontendDistDir = optionalEnv("TONKAGO_FRONTEND_DIST_DIR", "")
 	if config.StudioStyles, err = loadStudioStyles(); err != nil {
 		return Config{}, err
 	}

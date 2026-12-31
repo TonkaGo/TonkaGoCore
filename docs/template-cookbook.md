@@ -24,10 +24,10 @@ Only the first two entries use layout helpers. The extra helper skips
 brick styles already emitted by the main entry. Keep secrets out of all
 frontend files since an editor-only link still has a public URL.
 
-Run `sh scripts/build-layout.sh` with Bun or Node and npm for a local
+Run `bun run build:layout` in `frontend/` and restart a local
 server, or rebuild the installed Compose service. Vite writes
-`frontend/dist/.vite/manifest.json`. The project installs the hashed
-assets and activates `manifest.json` under the data directory's `static`
+`frontend/dist/.vite/manifest.json`. The server copies the hashed
+assets when it starts and activates `manifest.json` under the data directory's `static`
 folder. The renderer resolves the active site key first, then `default`.
 See the [Skeleton frontend guide](https://github.com/TonkaGo/skeleton/blob/master/docs/frontend.md).
 

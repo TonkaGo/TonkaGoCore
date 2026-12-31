@@ -30,7 +30,7 @@ go get github.com/TonkaGo/TonkaGoForms@v1.202612.0
 ```
 
 Both tags are on the same commit. In a project based on the Skeleton,
-[`scripts/upgrade.sh`](deployment.md#updating-tonkago) finds the versions for you.
+[`tonkago update`](deployment.md#updating-tonkago) finds the versions for you.
 
 ## Before 2026.12.0
 

@@ -435,6 +435,10 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	if err := config.EnsureDataDirs(); err != nil {
 		return fmt.Errorf("creating data directories: %w", err)
 	}
+	if err := config.InstallFrontend(); err != nil {
+		slog.Error("the frontend was not installed", "err", err)
+		return fmt.Errorf("installing the frontend: %w", err)
+	}
 
 	// Lifecycle hooks: host options and bundles veto (before) or
 	// observe (after) element mutations (ARCHITECTURE.md
