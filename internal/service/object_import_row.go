@@ -98,6 +98,7 @@ func (s *ObjectService) importUpdate(ctx context.Context, access core.UserAccess
 		return ObjectRowResult{}, err
 	}
 	own, _ := decodeWithNumbers(stored).(map[string]any)
+	dropRemovedFields(definition, own)
 	visible := own
 	var inherited *InheritedWorkingState
 	if object.InheritParent {

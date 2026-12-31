@@ -1,5 +1,10 @@
 # Changes
 
+## 2026.12.8-beta
+
+- **Removing a field from a class** no longer blocks its objects. Their versions still had the old value, so publishing, an import or a change of single fields failed with "unknown_field". The form builder was affected too.
+- Bundles: the notice bar of an admin page (`#notice`) appears as a popup of the Studio when the page loads `controls-v1.js`. Needs Studio 2026.12.6.
+
 ## 2026.12.7
 
 - All parts are written alike: `TonkaGoCore` and `TonkaGoStudio`, like the bundles. The dashboard, the update hint and new passkeys show these names.

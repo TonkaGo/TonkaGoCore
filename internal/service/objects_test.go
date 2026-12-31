@@ -1074,3 +1074,40 @@ func TestGridLinkedOrder(t *testing.T) {
 		}
 	}
 }
+
+// The versions of an object keep the value of a removed field. It must not
+// block later changes, while an unknown field in the request is still refused.
+func TestRemovedClassFieldDoesNotBlockWrites(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "Shrinking", `{"fields": [{"name": "title", "type": "input"}, {"name": "old", "type": "input"}]}`)
+	object := mustCreateObject(t, f, "shrinking", "Shrinking", `{"title": "A", "old": "gone"}`)
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID, jsonMap(t, `{"title": "B", "old": "gone"}`), -1, nil); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "input"}]}`), true); err != nil {
+		t.Fatalf("remove the field: %v", err)
+	}
+	if _, err := f.objects.Publish(ctx, adminAccess(), f.userID, object.ID, -1); err != nil {
+		t.Errorf("publish: %v", err)
+	}
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "input"}, {"name": "old", "type": "input"}]}`), true); err != nil {
+		t.Fatalf("add the field again: %v", err)
+	}
+	if _, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID, jsonMap(t, `{"title": "B", "old": "gone"}`), -1, nil); err != nil {
+		t.Fatalf("save again: %v", err)
+	}
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "title", "type": "input"}]}`), true); err != nil {
+		t.Fatalf("remove the field again: %v", err)
+	}
+	row := service.ObjectRow{ID: object.ID, Data: map[string]any{"title": "C"}}
+	if _, err := f.objects.ImportObjectRow(ctx, adminAccess(), f.userID, class.Key, row, true); err != nil {
+		t.Errorf("check import: %v", err)
+	}
+	if _, err := f.objects.Patch(ctx, adminAccess(), f.userID, object.ID, map[string]any{"old": "x"}, -1); err == nil {
+		t.Error("a patch with an unknown field was accepted")
+	}
+	if _, err := f.objects.Patch(ctx, adminAccess(), f.userID, object.ID, map[string]any{"title": "D"}, -1); err != nil {
+		t.Errorf("patch: %v", err)
+	}
+}

@@ -60,6 +60,7 @@ func (s *ObjectService) Patch(ctx context.Context, access core.UserAccess, userI
 	if data == nil {
 		data = map[string]any{}
 	}
+	dropRemovedFields(*class, data)
 	if lockedFieldsApply(ctx, access) {
 		for _, definition := range class.Fields {
 			if value, patched := patches[definition.Name]; patched && definition.StudioLocked() && !sameJSON(data[definition.Name], value) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -342,4 +343,11 @@ func (s *ObjectService) workingState(ctx context.Context, object *core.Object) (
 		return history[0].Snapshot, nil
 	}
 	return object.Data, nil
+}
+
+// dropRemovedFields removes the values of fields that the class no longer has.
+// Removing a field cleans the objects, but their versions still have the value
+// and every write would refuse it as an unknown field.
+func dropRemovedFields(definition fields.ClassDefinition, data map[string]any) {
+	maps.DeleteFunc(data, func(name string, _ any) bool { return definition.Field(name) == nil })
 }
