@@ -269,7 +269,7 @@ func (s *UserService) SetOpenTabs(ctx context.Context, access core.UserAccess, i
 		if runes := []rune(title); len(runes) > 200 {
 			title = string(runes[:200])
 		}
-		clean = append(clean, core.StoredTab{Kind: kind, Ref: tab.Ref, Title: title})
+		clean = append(clean, core.StoredTab{Kind: kind, Ref: tab.Ref, Title: title, Pinned: tab.Pinned})
 	}
 	// active must name one of the cleaned tabs; otherwise it is stored
 	// unbounded and never displayed, so an unknown or oversized key is

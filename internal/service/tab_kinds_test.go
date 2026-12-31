@@ -63,3 +63,17 @@ func TestSetOpenTabsKeepsActiveTextReference(t *testing.T) {
 		}
 	}
 }
+
+func TestSetOpenTabsKeepsPins(t *testing.T) {
+	store := &tabStore{}
+	tabs := []core.StoredTab{
+		{Kind: "document", Ref: json.RawMessage("1"), Pinned: true},
+		{Kind: "document", Ref: json.RawMessage("2")},
+	}
+	if err := NewUserService(store, nil).SetOpenTabs(context.Background(), core.UserAccess{UserID: 4}, 4, tabs, "", true); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.saved) != 2 || !store.saved[0].Pinned || store.saved[1].Pinned {
+		t.Errorf("saved %+v", store.saved)
+	}
+}
