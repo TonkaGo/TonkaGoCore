@@ -1,6 +1,6 @@
 openapi: "3.0.3"
 info:
-  title: TonkaGo Studio API
+  title: TonkaGoStudio API
   version: "1.0.0"
   description: |
     JSON API of the TonkaGo studio (ARCHITECTURE.md §14). Authentication uses

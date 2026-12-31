@@ -1,12 +1,12 @@
 # TonkaGo architecture
 
-This document governs development of the Go backend and the standalone TonkaGo Studio frontend. If the code conflicts with this document, agree on the architectural change and update this document before changing the implementation.
+This document governs development of the Go backend and the standalone TonkaGoStudio frontend. If the code conflicts with this document, agree on the architectural change and update this document before changing the implementation.
 
 The schema excerpts illustrate design decisions. Use the [versioned migrations](migrations) to set up a database. See the [documentation index](docs/README.md) for installation and feature guides.
 
 ## 1. Goals and scope
 
-TonkaGo is a self-hosted CMS written in Go with TonkaGo Studio:
+TonkaGo is a self-hosted CMS written in Go with TonkaGoStudio:
 
 - **Documents (Pages)** in a tree, with inline editing directly in the rendered page
 - **Assets** (files, images) with folder structure, metadata and thumbnails
@@ -29,7 +29,7 @@ Deliberately not part of v1 to keep the scope small:
 
 ### Extensibility (§Extensibility)
 
-TonkaGo Core and Studio build the extension machinery (registries, descriptors, bridges); each additional extension does not need a core or studio change afterwards — like other editor plugins in its registries, but without their four registration layers per feature (PHP class → Config-Map → Index adapter →) React-Dynamic type. TonkaGo Cuts that down **A descriptive layer** (JSON/)Go-Descriptors, such as `brick.json`).
+TonkaGoCore and TonkaGoStudio build the extension machinery (registries, descriptors, bridges); each additional extension does not need a core or studio change afterwards — like other editor plugins in its registries, but without their four registration layers per feature (PHP class → Config-Map → Index adapter →) React-Dynamic type. TonkaGo Cuts that down **A descriptive layer** (JSON/)Go-Descriptors, such as `brick.json`).
 
 **Extension points matrix** (mandatory guardrail):
 
@@ -55,7 +55,7 @@ The Go package `plugin` remains excluded (only Linux/macOS, exactly the same too
 1. **Simply before flexible.** Better one feature less, but clean.
 2. **Type security where it keeps the data model stable**, flexibility (JSONB), where content is variable.
 3. **A Binary, a database.** Operation via Docker Compose, no mandatory additional services.
-4. **Server side rendering for the site, TonkaGo Studio for the backend.** Public documents render the Go application server-side; the Studio (Admin) is a standalone React SPA that communicates exclusively via the JSON API.
+4. **Server side rendering for the site, TonkaGoStudio for the backend.** Public documents render the Go application server-side; the Studio (Admin) is a standalone React SPA that communicates exclusively via the JSON API.
 5. **Security is standard**, not addition (see Section 13).
 6. **Static Binary.** Build with `CGO_ENABLED=0`; dependencies that force cgo require a conscious decision (§17).
 
@@ -99,7 +99,7 @@ Concrete versions are created by `go get` determined and in `go.mod`/`go.sum` Th
 
 ## 3. Project structure
 
-TonkaGo is editor-like in **Bundles**: the **Core Package** (this Repo, Go module `github.com/TonkaGo/TonkaGoCore` — Clients require it as a dependency), the **TonkaGo-Studio** (React-SPA, in the separate TonkaGoStudio repository, in image as `admin-dist`) and **Extensions** (Bricks `TonkaGo/TonkaGoBricks`, Editables, Themes — project-specific). The customer project starts with `TonkaGo/skeleton`: `cmd/tonkago/main.go` bootstrapt `tonkago.Run`, the theme is under `templates/`, the Data-Dir is `var/` (`TONKAGO_DATA_DIR`, editor-like).
+TonkaGo is editor-like in **Bundles**: the **Core Package** (this Repo, Go module `github.com/TonkaGo/TonkaGoCore` — Clients require it as a dependency), the **TonkaGoStudio** (React-SPA, in the separate TonkaGoStudio repository, in image as `admin-dist`) and **Extensions** (Bricks `TonkaGo/TonkaGoBricks`, Editables, Themes — project-specific). The customer project starts with `TonkaGo/skeleton`: `cmd/tonkago/main.go` bootstrapt `tonkago.Run`, the theme is under `templates/`, the Data-Dir is `var/` (`TONKAGO_DATA_DIR`, editor-like).
 
 Page controllers are registered for a template path at startup with `WithDocumentController`. GET and Studio preview receive document-related data under `.Controller`; the preview is set to `Preview`. The public renderer resolves the effective page and form controllers per site and published document before cache lookup. Matching controllers, form bricks and rendered brick actions keep that page dynamic with a default of `no-store`. Unrelated pages remain eligible for caching. Reading object helpers return only published objects. Optionally registered form controllers receive POSTs only after checking a browser-bound CSRF token and a database-based rate limit. The preview does not trigger form actions. Form helpers can create validated unpublished objects as a system; the version history distinguishes system actions from user actions and unknown authors. Form controllers can release published email documents to explicit recipients with template data (`.Data`)
 Send; the email log identifies system actions; a debug recipient replaces the actual recipients; missing SMTP confirmation or failed log after acceptance is considered unclear; a repetition can create duplicates; object and mail actions are not transactionally linked.
@@ -120,7 +120,7 @@ tonkago/                          # Core repo (= Go module)
 ├── migrations/               # goose migrations (forward only, numbered)
 ├── bundle/                  # Public contracts for independently maintained bundles
 ├── site/                    # Public template and controller APIs
-├── studio/                   # TonkaGo Studio (Vite + TypeScript, bun)
+├── studio/                   # TonkaGoStudio (Vite + TypeScript, bun)
 │   ├── src/
 │   │   ├── styles/           # _variables.scss, _mixins.scss, _base.scss main.scss
 │   │   ├── api/              # Types generated + fetch client (VITE_API_BASE_URL)
@@ -826,7 +826,7 @@ In order to keep updates and subsequent migrations clean, **code** and **changea
 **Phase 4: Documents and inline editing**
 - [x] Document Tree, Templates, Editables (input, wysiwyg, image, link, block)
 - [x] **Bricks as own extensions:** Folder Bricks declarative (template + data + optional settings/fields), built into the page template by name; repeatable and sortable. Studio-CSS/JS remains completely separate from the customer page
-- [x] Edit mode in renderer, editors in TonkaGo Studio, drafts, publishing
+- [x] Edit mode in renderer, editors in TonkaGoStudio, drafts, publishing
 - [x] Frontend delivery with SSR cache
 
 **Phase 4b: Class Tools**
@@ -868,7 +868,7 @@ These rules apply to every prompt/session:
 
 | Definitions | Description |
 |---|---|
-| TonkaGo Studio | React-SPA under `/admin` (tree left, multi-tab workspace right); communicates exclusively with `/admin/api/v1` |
+| TonkaGoStudio | React-SPA under `/admin` (tree left, multi-tab workspace right); communicates exclusively with `/admin/api/v1` |
 | Tabs | Editing unit open in the studio; unstored changes block closure (dirty flag) |
 | Documentation | Page in the document tree, has templates, editables, SEO and navigation data |
 | Editable | Declared in the template, workable by the editor |

@@ -1,6 +1,6 @@
 package admin
 
-// CORS and SPA delivery for the studio API and the built TonkaGo-Studio
+// CORS and SPA delivery for the studio API and the built TonkaGoStudio
 // (ARCHITECTURE.md §14, §15.1).
 
 import (
@@ -58,7 +58,7 @@ const (
 	PluginUIAssetDir   = "plugin-ui"
 )
 
-// SPAHandler serves the built TonkaGo-Studio: static assets from distDir
+// SPAHandler serves the built TonkaGoStudio: static assets from distDir
 // and index.html for everything else (history fallback). It answers with
 // a hint when the dist directory is not configured.
 func SPAHandler(distDir string) http.Handler {

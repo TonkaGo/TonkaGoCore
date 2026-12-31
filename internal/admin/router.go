@@ -1,4 +1,4 @@
-// Package admin serves the TonkaGo-Studio: the JSON API under
+// Package admin serves the TonkaGoStudio: the JSON API under
 // /admin/api/v1 and the built React SPA under /admin (ARCHITECTURE.md
 // §14). Handlers contain no business logic; rights checks live in the
 // services.
@@ -279,7 +279,7 @@ func Router(state *service.AppState, themes *render.ThemeResolver, plugins ...Pl
 		mux.Handle(prefix+"/*", protected)
 	}
 	spa := WithCORS(state)(SPAHandler(state.Config.AdminDistDir)).ServeHTTP
-	// Every /admin path serves the built TonkaGo-Studio (history fallback).
+	// Every /admin path serves the built TonkaGoStudio (history fallback).
 	mux.Get("/admin", spa)
 	mux.NotFound(spa)
 	// Baseline headers; the studio preview frames same-origin pages, so the

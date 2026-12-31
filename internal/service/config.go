@@ -46,7 +46,7 @@ type Config struct {
 	// AllowedOrigins holds the CORS origins allowed to call the studio
 	// API (TONKAGO_CORS_ALLOWED_ORIGINS, comma separated; empty = CORS off).
 	AllowedOrigins []string
-	// AdminDistDir serves the built TonkaGo-Studio (studio/dist) under
+	// AdminDistDir serves the built TonkaGoStudio (studio/dist) under
 	// /admin when set (TONKAGO_ADMIN_DIST_DIR).
 	AdminDistDir string
 	// FrontendDistDir is the Vite build of the project; serve installs it
@@ -132,7 +132,7 @@ type Config struct {
 	WebAuthnRPID     string
 	WebAuthnRPOrigin string
 	// WebAuthnRPName is the relying-party display name shown by
-	// authenticators (default "TonkaGo Studio").
+	// authenticators (default "TonkaGoStudio").
 	WebAuthnRPName string
 }
 
@@ -290,7 +290,7 @@ func LoadConfig() (Config, error) {
 	}
 	config.WebAuthnRPID = optionalEnv("TONKAGO_WEBAUTHN_RP_ID", "")
 	config.WebAuthnRPOrigin = optionalEnv("TONKAGO_WEBAUTHN_RP_ORIGIN", "")
-	config.WebAuthnRPName = optionalEnv("TONKAGO_WEBAUTHN_RP_NAME", "TonkaGo Studio")
+	config.WebAuthnRPName = optionalEnv("TONKAGO_WEBAUTHN_RP_NAME", "TonkaGoStudio")
 	if config.VersionsKeepStepsDocuments, err = parsePositiveIntEnv("TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS", 10); err != nil {
 		return Config{}, err
 	}
