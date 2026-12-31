@@ -802,7 +802,7 @@ SELECT storage_key FROM assets WHERE storage_key <> ''
 UNION ALL SELECT storage_key FROM asset_versions WHERE storage_key <> ''
 UNION ALL SELECT storage_key FROM video_renditions WHERE storage_key <> ''
 UNION ALL SELECT poster_key FROM video_renditions WHERE poster_key <> ''
-UNION ALL SELECT (regexp_matches(payload::text, '[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{64}[.a-zA-Z0-9]*', 'g'))[1]::text FROM recycle_bin WHERE element_kind = 'asset'
+UNION ALL SELECT (jsonb_path_query(payload, '$.**.StorageKey') #>> '{}')::text FROM recycle_bin WHERE element_kind = 'asset'
 `
 
 // Every storage key still referenced by the CMS (assets, their

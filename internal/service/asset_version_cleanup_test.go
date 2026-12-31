@@ -30,13 +30,15 @@ func TestCleanupVersionsOfAssets(t *testing.T) {
 	assets := service.NewAssetService(rows, rows, local)
 
 	keys := map[string]string{}
+	// Endings come from the file name and may hold any character.
+	const ending = `.jpg "copy" ä-1`
 	save := func(content string) string {
 		t.Helper()
-		checksum, _, err := local.Save(ctx, strings.NewReader(content), ".jpg")
+		checksum, _, err := local.Save(ctx, strings.NewReader(content), ending)
 		if err != nil {
 			t.Fatal(err)
 		}
-		keys[content] = storage.Key(checksum, ".jpg")
+		keys[content] = storage.Key(checksum, ending)
 		old := time.Now().AddDate(0, 0, -60)
 		if err := os.Chtimes(filepath.Join(root, keys[content]), old, old); err != nil {
 			t.Fatal(err)
