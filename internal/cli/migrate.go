@@ -20,6 +20,7 @@ const migrateHelp = `Usage:
   tonkago migrate down [--to <version>] --yes [--core|--bundle <key>]
   tonkago migrate redo --yes [--core|--bundle <key>]
   tonkago migrate apply <version> up|down [--yes] [--core|--bundle <key>]
+  tonkago migrate bundles                  list the bundles with migrations
 
 up/status without --core/--bundle cover all sets; --to, --one, down, redo
 and apply work on one set (default: core). down and redo revert schema
@@ -28,7 +29,7 @@ changes and can lose data: take a database backup first and confirm with
 
 // migrateArgs is the parsed form of "tonkago migrate ...".
 type migrateArgs struct {
-	action  string // "all", "status", "up", "down", "redo", "apply"
+	action  string // "all", "status", "up", "down", "redo", "apply", "bundles"
 	core    bool
 	bundle  string
 	target  int64
@@ -44,7 +45,7 @@ func parseMigrateArgs(args []string) (migrateArgs, error) {
 		return parsed, nil
 	}
 	switch args[0] {
-	case "status", "up", "down", "redo", "apply":
+	case "status", "up", "down", "redo", "apply", "bundles":
 		parsed.action = args[0]
 		args = args[1:]
 	case "help", "--help", "-h":
@@ -148,6 +149,14 @@ func Migrate(ctx context.Context, args []string, stdout io.Writer, loadSets func
 	parsed, err := parseMigrateArgs(args)
 	if err != nil {
 		return err
+	}
+	if parsed.action == "bundles" {
+		for _, set := range loadSets() {
+			if set.Bundle {
+				_, _ = fmt.Fprintln(stdout, set.Name)
+			}
+		}
+		return nil
 	}
 	config, err := service.LoadDatabaseConfig()
 	if err != nil {

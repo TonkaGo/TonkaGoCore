@@ -1,6 +1,6 @@
 # Extending TonkaGo with bundles
 
-A bundle is a Go module compiled into a project with `tonkago.WithBundle`. Rebuild and restart the application after changing the bundle set. A template reload only refreshes project files.
+A bundle is a Go module compiled into a project with `tonkago.WithBundle`. [`tonkago require`](project-tool.md) does this for you. Rebuild and restart the application after changing the bundle set. A template reload only refreshes project files.
 
 Use the public `tonkago` and `github.com/TonkaGo/TonkaGoCore/bundle` packages. See [Studio integration](bundle-integration.md) for tabs, menus, widgets and actions.
 

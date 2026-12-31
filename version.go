@@ -53,20 +53,6 @@ func (s studioBuild) notice(coreVersion string) string {
 	return fmt.Sprintf("Studio %s needs core %s (installed %s)", s.Version, s.MinCore, coreVersion)
 }
 
-// releaseTag matches the Go tag of a release. Go puts major versions above 1
-// into the import path, so year and month form the minor version.
-var releaseTag = regexp.MustCompile(`^v1\.(20\d{2})(\d{2})\.(.+)$`)
-
-// releaseVersion turns the Go tag of a release into its version:
-// v1.202612.0 is 2026.12.0. Older tags only lose the leading v.
-func releaseVersion(tag string) string {
-	match := releaseTag.FindStringSubmatch(tag)
-	if match == nil {
-		return strings.TrimPrefix(tag, "v")
-	}
-	return match[1] + "." + strings.TrimPrefix(match[2], "0") + "." + match[3]
-}
-
 // studioTextsVersion is the version of the studio texts in this program.
 func studioTextsVersion() string {
 	info, ok := debug.ReadBuildInfo()
@@ -75,7 +61,7 @@ func studioTextsVersion() string {
 	}
 	for _, module := range info.Deps {
 		if module.Path == studioTexts {
-			return releaseVersion(module.Version)
+			return semver.FromTag(module.Version)
 		}
 	}
 	return ""

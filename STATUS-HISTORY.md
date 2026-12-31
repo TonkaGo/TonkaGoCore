@@ -1,5 +1,10 @@
 # Status history
 
+## Core 2026.12.1 (2026-12-31)
+
+Command line tool for projects in `cli/tonkago`: `require`, `remove` and `update`.
+`tonkago migrate bundles` lists the bundles with migrations. No migration.
+
 ## Core 2026.12.0 (2026-12-31)
 
 First stable version with calendar versions. The release workflow adds the Go tag
