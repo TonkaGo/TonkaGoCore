@@ -97,14 +97,20 @@ func TestBusDeliversDurably(t *testing.T) {
 	if err != nil || len(objects) != 1 || objects[0].Data["changes"] == nil {
 		t.Fatalf("filtered list: %+v %v", objects, err)
 	}
-	status, err := bus.Status(ctx)
-	if err != nil || len(status) != 2 {
-		t.Fatalf("status: %+v %v", status, err)
-	}
-	for _, s := range status {
-		if s.Pending != 0 || s.Failures != 0 {
-			t.Fatalf("subscriber not caught up: %+v", s)
+	// The bus saves its position after the handler returned.
+	caughtUp := func(s eventbus.SubscriberStatus) bool { return s.Pending == 0 && s.Failures == 0 }
+	for {
+		status, err := bus.Status(ctx)
+		if err != nil || len(status) != 2 {
+			t.Fatalf("status: %+v %v", status, err)
 		}
+		if caughtUp(status[0]) && caughtUp(status[1]) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("subscribers not caught up: %+v", status)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 

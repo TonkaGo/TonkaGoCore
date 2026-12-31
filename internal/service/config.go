@@ -61,8 +61,8 @@ type Config struct {
 	// <data>/bricks). Missing brick folders are seeded from the shipped
 	// set on first start; existing files are never overwritten.
 	BricksDir string
-	// SecurityNotices looks up known security holes of the installed
-	// versions once a day (TONKAGO_SECURITY_NOTICES, default on).
+	// SecurityNotices looks up known security holes and newer versions of
+	// the installed parts once a day (TONKAGO_SECURITY_NOTICES, default on).
 	SecurityNotices bool
 	// EditablesDir holds additional editable types (TONKAGO_EDITABLES_DIR,
 	// default <data>/editables); the base types are fixed in the core.

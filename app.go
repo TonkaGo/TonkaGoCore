@@ -46,7 +46,7 @@ import (
 )
 
 // version is overridable at build time with -ldflags.
-var version = "2026.12.2"
+var version = "2026.12.3"
 
 const helpText = `tonkago - self-hosted Go CMS
 
@@ -1210,9 +1210,15 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	slog.Info("tonkago listening", "addr", config.BindAddr)
 
 	installed := map[string]string{"core": version, "studio": studio.Version}
+	parts := []service.InstalledPart{
+		{Key: "core", Name: "TonkaGo Core", Version: version},
+		{Key: "studio", Name: "TonkaGo Studio", Version: studio.Version},
+	}
 	for _, plugin := range pluginRegistrations {
 		installed[plugin.Key] = plugin.Version
+		parts = append(parts, service.InstalledPart{Key: plugin.Key, Name: plugin.Name, Version: plugin.Version})
 	}
+	state.Updates = bootstrap.NewUpdates(state, queries, parts)
 	if err := bootstrap.RegisterCoreJobs(scheduler, state, queries, installed); err != nil {
 		return err
 	}

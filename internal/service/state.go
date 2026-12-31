@@ -148,6 +148,9 @@ type AppState struct {
 	BrickSubmits map[string]site.BrickSubmit
 	// Dashboard builds the studio start page figures.
 	Dashboard *DashboardService
+	// Updates tells which installed parts have a newer version; nil when the
+	// lookup is off.
+	Updates *Updates
 	// ServerStats measures database, memory, processor and disk.
 	ServerStats *ServerStatsService
 	// GridPrefs keeps each user's table column layouts.

@@ -2,6 +2,6 @@ apiVersion: v2
 name: tonkago
 description: Self-hosted Go CMS
 type: application
-version: 2026.12.2
-appVersion: "2026.12.2"
+version: 2026.12.3
+appVersion: "2026.12.3"
 kubeVersion: ">=1.25.0-0"

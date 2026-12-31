@@ -26,7 +26,7 @@ database, the app and the admin user with one command. After that,
 **Just trying it out**, with Docker:
 
 ```bash
-git clone --branch 2026.12.2 https://github.com/TonkaGo/skeleton.git my-site
+git clone --branch 2026.12.3 https://github.com/TonkaGo/skeleton.git my-site
 cd my-site
 bash scripts/quickstart.sh
 ```

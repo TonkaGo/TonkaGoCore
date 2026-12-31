@@ -49,8 +49,34 @@ func apiDashboardServer(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiDashboardUpdates returns the newer versions of the installed parts, for
+// administrators only: the installed versions are nobody else's business.
+func apiDashboardUpdates(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			respondError(w, r, core.ErrForbidden)
+			return
+		}
+		updates := []service.AvailableUpdate{}
+		if state.Updates != nil {
+			var err error
+			if updates, err = state.Updates.Available(r.Context()); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, updates)
+	}
+}
+
 // registerDashboardRoutes adds the dashboard endpoints.
 func registerDashboardRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/dashboard", apiDashboard(state))
 	api.Get("/dashboard/server", apiDashboardServer(state))
+	api.Get("/dashboard/updates", apiDashboardUpdates(state))
 }

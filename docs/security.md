@@ -13,6 +13,11 @@ Once a day the server compares its versions with a
 known security hole, every administrator gets a notification in Studio. The request
 contains no version, no address of your site and no key.
 
+A second [list](https://docs.tonkago.com/releases.json) names the newest version of each
+part. When a part has a newer version, administrators see it on the dashboard and as a
+symbol in the left bar of Studio. Security updates are marked there. The hint disappears
+after the update.
+
 Install the fix:
 
 ```bash
@@ -23,8 +28,9 @@ tonkago update
 The update makes a backup first. [Bricks](project-tool.md#security-updates) are
 files of your project and have their own command, `tonkago bricks update`.
 
-If the server cannot reach the internet, the job `core:security-notices` shows an
-error under **Cron jobs**. Set `TONKAGO_SECURITY_NOTICES=off` in that case and watch
+If the server cannot reach the internet, the jobs `core:security-notices` and
+`core:update-check` show an error under **Cron jobs**. Set `TONKAGO_SECURITY_NOTICES=off` in that case, which turns off both
+lists, and watch
 the [releases](https://github.com/TonkaGo/TonkaGoCore/releases) yourself.
 
 ## Report a security hole

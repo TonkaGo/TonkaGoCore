@@ -5,9 +5,12 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -30,6 +33,39 @@ const (
 type ServerStats struct {
 	Database DatabaseStats `json:"database"`
 	System   *SystemStats  `json:"system"`
+	// Backups is nil when the update script has not reported any.
+	Backups *BackupStats `json:"backups"`
+}
+
+// BackupStats is the size of the backups next to the installation. The server
+// cannot see them and must not: they hold the whole database. The update
+// script writes these figures into the data directory.
+type BackupStats struct {
+	Bytes      int64     `json:"bytes"`
+	Count      int       `json:"count"`
+	MeasuredAt time.Time `json:"measured_at"`
+}
+
+// backupsFile holds the BackupStats in the data directory.
+const backupsFile = "backups.json"
+
+func readBackupStats(dataDir string) (*BackupStats, error) {
+	file, err := os.OpenInRoot(dataDir, backupsFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	var stats BackupStats
+	if err := json.NewDecoder(io.LimitReader(file, 4<<10)).Decode(&stats); err != nil {
+		return nil, err
+	}
+	if stats.Bytes < 0 || stats.Count < 0 {
+		return nil, errors.New("negative size of the backups")
+	}
+	return &stats, nil
 }
 
 // DatabaseStats is the size on disk with the largest tables (including their
@@ -127,6 +163,12 @@ func (s *ServerStatsService) Stats(ctx context.Context) (ServerStats, error) {
 	if err != nil {
 		return ServerStats{}, err
 	}
+	// The figures are a convenience: a broken file hides only them.
+	backups, err := readBackupStats(s.dataDir)
+	if err != nil {
+		slog.WarnContext(ctx, "size of the backups not readable", "error", err)
+	}
+	s.stats.Backups = backups
 	s.stats.System, s.statsAt = system, time.Now()
 	return s.stats, nil
 }
