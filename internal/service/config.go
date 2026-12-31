@@ -61,6 +61,9 @@ type Config struct {
 	// <data>/bricks). Missing brick folders are seeded from the shipped
 	// set on first start; existing files are never overwritten.
 	BricksDir string
+	// SecurityNotices looks up known security holes of the installed
+	// versions once a day (TONKAGO_SECURITY_NOTICES, default on).
+	SecurityNotices bool
 	// EditablesDir holds additional editable types (TONKAGO_EDITABLES_DIR,
 	// default <data>/editables); the base types are fixed in the core.
 	EditablesDir string
@@ -243,6 +246,12 @@ func LoadConfig() (Config, error) {
 	config.ThemesDir = optionalEnv("TONKAGO_THEMES_DIR", filepath.Join(dataDir, "templates"))
 	config.BricksDir = optionalEnv("TONKAGO_BRICKS_DIR", filepath.Join(dataDir, "bricks"))
 	config.EditablesDir = optionalEnv("TONKAGO_EDITABLES_DIR", filepath.Join(dataDir, "editables"))
+	switch value := optionalEnv("TONKAGO_SECURITY_NOTICES", "on"); value {
+	case "on", "off":
+		config.SecurityNotices = value == "on"
+	default:
+		return Config{}, ConfigError{Message: "TONKAGO_SECURITY_NOTICES must be on or off"}
+	}
 	config.CacheURL = optionalEnv("TONKAGO_CACHE_URL", "")
 	// Public scheme for URL building without a request context
 	// (sitemap, mail content, canonical links): the URLs service

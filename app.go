@@ -1209,7 +1209,11 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	}
 	slog.Info("tonkago listening", "addr", config.BindAddr)
 
-	if err := bootstrap.RegisterCoreJobs(scheduler, state, queries); err != nil {
+	installed := map[string]string{"core": version, "studio": studio.Version}
+	for _, plugin := range pluginRegistrations {
+		installed[plugin.Key] = plugin.Version
+	}
+	if err := bootstrap.RegisterCoreJobs(scheduler, state, queries, installed); err != nil {
 		return err
 	}
 	leader := store.AcquireCronLeader(ctx, state.Pool)

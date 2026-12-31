@@ -335,6 +335,10 @@ that class as not actionable, with the reason.
     The lock hides pages and stops forms; it does not protect files or the
     public routes of bundles. Enforced: `internal/service/maintenance.go`,
     `internal/web/maintenance.go`, `internal/admin/maintenance_api.go`.
+  - I52 The list of security updates is untrusted: only an installed part and
+    a plain version number reach the notification, never a text or a link.
+    The request names no version. Enforced: `service/security_notices.go`,
+    `security_notices_test.go`.
   - I32 Form uploads are allowlisted by extension *and* content (signature
     sniffing, UTF-8 text check, image header decode with pixel cap; no SVG
     or HTML), size/count-limited per field and per request, renamed to safe

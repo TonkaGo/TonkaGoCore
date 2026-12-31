@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Administrators get a notification in Studio when an installed version has a known security hole. The server looks up a public list once a day and sends no data about itself. `TONKAGO_SECURITY_NOTICES=off` turns it off. See [security updates](docs/security.md).
 - Bundles can bring functions for templates, for example `shopPrice` (`bundle.TemplateFuncProvider`). A function of the project with the same name replaces it. See [your own helpers](docs/template-helpers.md#your-own-helpers).
 - Bricks can use all global functions and the helpers of the project. Before, only five functions worked there.
 - A project overrides the brick of a bundle file by file. A folder with only `render.html` keeps the rest of the bundle. Before, the folder had to be complete.

@@ -2,10 +2,14 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/jobs"
 	"github.com/TonkaGo/TonkaGoCore/internal/service"
@@ -14,7 +18,7 @@ import (
 )
 
 // RegisterCoreJobs adds the built-in periodic tasks to the project scheduler.
-func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, queries *sqlc.Queries) error {
+func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, queries *sqlc.Queries, installed map[string]string) error {
 	if scheduler == nil || state == nil {
 		return nil
 	}
@@ -166,6 +170,42 @@ func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 			},
 		})
 	}
+	if state.Config.SecurityNotices && state.Notifications != nil && state.Pool != nil {
+		notices := service.SecurityNotices{
+			URL: service.SecurityNoticesURL, Installed: installed, Client: service.NewSecurityNoticesClient(),
+			Users: store.NewUsers(queries), Notify: state.Notifications.Notify,
+			Announced: func(ctx context.Context) ([]string, error) {
+				row, err := queries.GetSetting(ctx, announcedSecurity)
+				if errors.Is(err, pgx.ErrNoRows) {
+					return nil, nil
+				}
+				if err != nil {
+					return nil, err
+				}
+				var list []string
+				return list, json.Unmarshal(row.Value, &list)
+			},
+			Remember: func(ctx context.Context, list []string) error {
+				value, err := json.Marshal(list)
+				if err != nil {
+					return err
+				}
+				return queries.UpsertSetting(ctx, sqlc.UpsertSettingParams{Key: announcedSecurity, Value: value})
+			},
+		}
+		coreJobs = append(coreJobs, jobs.CronJob{
+			Name: "core:security-notices", Bundle: "core", Every: 24 * time.Hour,
+			Run: func(ctx context.Context) error {
+				runCtx, cancel := context.WithTimeout(ctx, time.Minute)
+				defer cancel()
+				count, err := notices.Run(runCtx)
+				if err == nil && count > 0 {
+					slog.WarnContext(ctx, "security updates available", "count", count)
+				}
+				return err
+			},
+		})
+	}
 	for _, job := range coreJobs {
 		if err := scheduler.Register(job); err != nil {
 			return fmt.Errorf("register cron job %s: %w", job.Name, err)
@@ -173,6 +213,10 @@ func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 	}
 	return nil
 }
+
+// announcedSecurity is the setting that remembers which security updates the
+// administrators know already.
+const announcedSecurity = "security.announced"
 
 // runVersionCleanupOnce runs one advisory-locked cleanup pass; the
 // core:version-cleanup cron job calls it hourly (first pass reports

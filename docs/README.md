@@ -72,6 +72,7 @@ to use it.
 | Page | Content |
 |---|---|
 | [deployment.md](deployment.md) | configuration, Docker, Kubernetes, updates, backups |
+| [security.md](security.md) | security updates, report a hole |
 | [maintenance.md](maintenance.md) | lock a website, maintenance page during updates |
 | [cli.md](cli.md) | console commands |
 | [error-handling.md](error-handling.md) | errors, status codes, logging |
