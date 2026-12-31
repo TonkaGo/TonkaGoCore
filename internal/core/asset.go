@@ -91,6 +91,14 @@ type AssetVersion struct {
 	CreatedAt  string
 }
 
+// Original reports whether the version is a file that somebody uploaded, the
+// first one or a later replacement. Every edit saves the picture again, so only
+// these have the full quality: the cleanup keeps them, and deleting one by hand
+// needs a confirmation. The first version of a restored asset counts too.
+func (v AssetVersion) Original() bool {
+	return v.Version == 1 || v.Kind == "upload" || v.Kind == "replace"
+}
+
 // NewAsset holds the fields to store an asset row.
 type NewAsset struct {
 	ParentID   *int64

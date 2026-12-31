@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
@@ -70,8 +71,13 @@ func (s *ObjectService) DeleteVersion(ctx context.Context, access core.UserAcces
 	return deleteVersion(ctx, s.versions, core.ElementObject, id, number, userID)
 }
 
-// DeleteVersion removes one version of an asset. The current file stays.
-func (s *AssetService) DeleteVersion(ctx context.Context, access core.UserAccess, userID, id int64, number int) error {
+// ErrOriginalVersion refuses to delete an original without a confirmation.
+var ErrOriginalVersion = fmt.Errorf("%w: This is an uploaded original. Confirm that you want to delete it", core.ErrConflict)
+
+// DeleteVersion removes one version of an asset. The current file stays. An
+// uploaded original cannot come back from an edit, so it needs the confirmation
+// and, like deleting the asset itself, the delete right.
+func (s *AssetService) DeleteVersion(ctx context.Context, access core.UserAccess, userID, id int64, number int, confirmOriginal bool) error {
 	asset, err := s.assets.Get(ctx, id)
 	if err != nil {
 		return err
@@ -85,22 +91,33 @@ func (s *AssetService) DeleteVersion(ctx context.Context, access core.UserAccess
 	if asset.Locked {
 		return fmt.Errorf("%w: Asset is locked", core.ErrConflict)
 	}
+	versions, err := s.versions.ListAssetVersions(ctx, id)
+	if err != nil {
+		return err
+	}
+	index := slices.IndexFunc(versions, func(version core.AssetVersion) bool { return version.Version == number })
+	if index < 0 {
+		return core.ErrNotFound
+	}
+	if number != versions[0].Version && versions[index].Original() {
+		if err := requireRight(access, core.ElementAsset, asset.Path, core.RightDelete); err != nil {
+			return err
+		}
+		if !confirmOriginal {
+			return ErrOriginalVersion
+		}
+	}
 	deleted, err := s.versions.DeleteAssetVersion(ctx, id, number)
 	if err != nil {
 		return err
 	}
 	if !deleted {
-		versions, err := s.versions.ListAssetVersions(ctx, id)
-		if err != nil {
-			return err
-		}
-		for _, version := range versions {
-			if version.Version == number {
-				return fmt.Errorf("%w: The current version cannot be deleted", core.ErrConflict)
-			}
-		}
-		return core.ErrNotFound
+		return fmt.Errorf("%w: The current version cannot be deleted", core.ErrConflict)
 	}
 	slog.InfoContext(ctx, "version deleted", "kind", core.ElementAsset, "id", id, "version", number, "user", userID)
+	// The version is gone; content that stays is found by cleanup-orphans.
+	if err := s.releaseContent(ctx, []string{versions[index].StorageKey}); err != nil {
+		slog.WarnContext(ctx, "content of a deleted version not removed", "id", id, "version", number, "error", err)
+	}
 	return nil
 }

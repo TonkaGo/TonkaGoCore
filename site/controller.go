@@ -215,8 +215,9 @@ type Registration struct {
 	Template   string
 	Controller DocumentController
 	Form       DocumentFormController
-	// View fixes the page template rendered for this registration
-	// instead of the document's own template ("" = document's).
+	// View fixes the page template rendered for this registration.
+	// Without it a document that selects the Key shows Template when
+	// the theme has that file, otherwise the document's own template.
 	View string
 	// Layout fixes the layout rendered around the page
 	// ("" = site/layout.html).
@@ -528,7 +529,11 @@ func effectiveControllerKey(controllerKey, template string) string {
 type Resolution struct {
 	View   string
 	Layout string
-	Params map[string]any
+	// Template is the own template of a controller that the document
+	// selects by key ("" without a selected key). The host renders it
+	// when the theme has the file, otherwise the document's template.
+	Template string
+	Params   map[string]any
 }
 
 // Resolve returns the fixed view, layout and parameters for the
@@ -544,8 +549,12 @@ func (r *Registry) Resolve(siteKey, template string) Resolution {
 // fallback to the template registration). An unknown key resolves
 // to the zero value.
 func (r *Registry) ResolveFor(siteKey, template, controllerKey string) Resolution {
-	entry, _ := r.resolveEntry(siteKey, template, controllerKey)
-	return Resolution{View: entry.view, Layout: entry.layout, Params: entry.params}
+	entry, found := r.resolveEntry(siteKey, template, controllerKey)
+	resolution := Resolution{View: entry.view, Layout: entry.layout, Params: entry.params}
+	if found && strings.TrimSpace(controllerKey) != "" {
+		resolution.Template = entry.template
+	}
+	return resolution
 }
 
 // HasControllerKey reports whether a controller key is registered

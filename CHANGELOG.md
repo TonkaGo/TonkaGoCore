@@ -1,5 +1,17 @@
 # Changes
 
+## 2026.12.6
+
+- A page with a selected **controller** shows the own view of the controller, `site/documents/<action>.html`, as described in the documentation. Before, the template of the page was used. The template is still the fallback when that file does not exist. To keep another template, name it in the action with `c.RenderView` or in `ViewFor`.
+- The saved tabs of a user remember which of them are pinned.
+- The preview in the Studio shows the view and the layout that a controller chooses with `RenderView` and `Layout`, like the public page.
+- Uploaded **originals** are protected: the automatic cleanup never deletes the first upload or a new version uploaded later, however often the image is edited. Deleting one in the version history needs an extra confirmation and the delete right.
+- The settings for **old versions of assets** now have an effect. Before, only documents and objects were cleaned up. The first run after the update only writes the number of candidates to the log; the next one, an hour later, deletes them. Check **Settings → Versions** before the update.
+- Deleting a file version frees its space on the disk, unless another file or the trash needs the same content.
+- `tonkago assets cleanup-orphans` keeps the files of trash entries. Before, a restore could fail after it.
+- The open tabs of a user are saved again when the overview of select options or field collections is open. After a reload the last tab stays active, also for languages and lists with a text key.
+- The lock in the version history needs Studio 2026.12.4. No migration.
+
 ## 2026.12.5
 
 - **Trash: days to keep** now has an effect. Before, entries were always deleted after 30 days. Check the value under **Settings** before the update: with a lower number the next cleanup deletes older entries. An empty field means 30 days.

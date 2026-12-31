@@ -101,7 +101,7 @@ Conventions:
 | | |
 |---|---|
 | Key | `<controller>.<action>` in kebab case (`EditablesTest` → `editables-test`). In the studio you select it in the page settings (field "Controller"). |
-| View | `site/documents/<action>.html`. For another view, use `ViewFor(action)` on the controller (`site.ViewNamer`) or `c.RenderView(...)`. |
+| View | `site/documents/<action>.html`. For another view, use `ViewFor(action)` on the controller (`site.ViewNamer`) or `c.RenderView(...)`. See [who chooses the view](#who-chooses-the-view). |
 | Form | `<Action>Submit(c *site.FormContext)` is the POST of the same page. |
 | Errors | A faulty controller (wrong signature, duplicate key) aborts the start. |
 
@@ -110,6 +110,21 @@ The previous signatures remain valid:
 `NameForm(ctx, site.DocumentFormRequest) (site.FormResult, error)`.
 The same applies to the `Registration` API (`WithControllers`,
 `WithDocumentController`, …).
+
+### Who chooses the view
+
+A selected controller comes before the template of the page. The first match wins, on the
+public page and in the preview of the Studio:
+
+1. `c.RenderView(...)` in the action
+2. the view that a [route](routes.md) names
+3. a fixed view of the registration (`WithView`)
+4. the own view of the controller, `site/documents/<action>.html` or `ViewFor(action)`, when the file exists
+5. the template of the page
+
+Without a selected controller the template of the page decides, and a controller registered for
+exactly this template runs with it. The own view of a selected controller needs Core 2026.12.6;
+older versions skip step 4.
 
 ### `site.Context` (GET)
 

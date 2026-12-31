@@ -1264,16 +1264,11 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		templateName = "site/documents/default.html"
 	}
 
-	page := templateName
-	layout := "site/layout.html"
-	if resolution := s.State.DocumentControllers.ResolveFor(themeSiteKey(site), templateName, document.Controller); resolution.View != "" || resolution.Layout != "" {
-		if resolution.View != "" {
-			page = resolution.View
-		}
-		if resolution.Layout != "" {
-			layout = resolution.Layout
-		}
+	templates, err := s.Themes.Engine(themeSiteKey(site))
+	if err != nil {
+		return "", err
 	}
+	page, layout := templates.PageView(templateName, s.State.DocumentControllers.ResolveFor(themeSiteKey(site), templateName, document.Controller))
 	route, hasRoute := r.Context().Value(routeCtxKey{}).(routeInfo)
 	if hasRoute && route.View != "" {
 		page = route.View
@@ -1640,22 +1635,9 @@ func (s *SiteRenderer) renderDocumentPage(r *http.Request, document *core.Docume
 		if honorResponse && response.Handled() {
 			return "", nil
 		}
-		if view := response.View(); view != "" {
-			if !controllersite.ValidView(view) {
-				return "", fmt.Errorf("page controller: invalid view %q", view)
-			}
-			page = view
+		if page, layout, err = render.ResponseView(response, page, layout); err != nil {
+			return "", err
 		}
-		if override := response.Layout(); override != "" {
-			if !controllersite.ValidView(override) {
-				return "", fmt.Errorf("page controller: invalid layout %q", override)
-			}
-			layout = override
-		}
-	}
-	templates, err := s.Themes.Engine(themeSiteKey(site))
-	if err != nil {
-		return "", err
 	}
 	html, err := templates.RenderLayout(templates.LayoutFor(layout, page), page, data)
 	if err != nil {

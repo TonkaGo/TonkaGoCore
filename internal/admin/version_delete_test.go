@@ -140,7 +140,15 @@ func TestAPIDeleteObjectAndAssetVersion(t *testing.T) {
 		t.Fatalf("metadata = %d, %v", code, body)
 	}
 	check(path, 2, http.StatusConflict)
-	check(path, 1, http.StatusNoContent)
+	code, history := apiRequest(t, handler, cookies, http.MethodGet, path+"/versions", "", nil)
+	if rows, _ := history.([]any); code != http.StatusOK || len(rows) != 2 || apiMap(t, rows[0])["original"] != false || apiMap(t, rows[1])["original"] != true {
+		t.Errorf("history = %d, %v", code, history)
+	}
+	// The original needs a confirmation.
+	check(path, 1, http.StatusConflict)
+	if code, body = apiRequest(t, handler, cookies, http.MethodDelete, path+"/versions/1?original=true", token, nil); code != http.StatusNoContent {
+		t.Errorf("confirmed original = %d, %v", code, body)
+	}
 	check(path, 1, http.StatusNotFound)
 	if code, _ = apiRequest(t, handler, cookies, http.MethodGet, path, "", nil); code != http.StatusOK {
 		t.Errorf("asset after the delete = %d", code)

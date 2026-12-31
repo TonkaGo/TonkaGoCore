@@ -280,6 +280,7 @@ func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries
 		return
 	}
 	defer unlock()
+	cleanupAssetVersions(ctx, state, queries)
 
 	// The first run reports the candidates without deleting anything.
 	var firstRun bool
@@ -309,6 +310,39 @@ func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries
 	if report.VersionsDeleted > 0 || report.DraftsDeleted > 0 {
 		slog.Info("version cleanup executed", "versions_deleted", report.VersionsDeleted,
 			"drafts_deleted", report.DraftsDeleted, "elements", report.ElementsScanned)
+	}
+}
+
+// cleanupAssetVersions removes old versions of files. Its first run only
+// reports: before 2026.12.6 the settings for files had no effect, so a server
+// may have many of them.
+func cleanupAssetVersions(ctx context.Context, state *service.AppState, queries *sqlc.Queries) {
+	const marker = "versions.cleanup_assets_state"
+	_, err := queries.GetSetting(ctx, marker)
+	firstRun := errors.Is(err, pgx.ErrNoRows)
+	if err != nil && !firstRun {
+		slog.Warn("asset version cleanup marker not readable", "error", err)
+		return
+	}
+	retention, err := state.Versions.Retention(ctx)
+	if err != nil {
+		slog.Warn("asset version cleanup settings not readable", "error", err)
+		return
+	}
+	report, err := state.Assets.CleanupVersions(ctx, retention, time.Now(), firstRun)
+	if err != nil {
+		slog.Warn("asset version cleanup failed", "error", err)
+		return
+	}
+	if firstRun {
+		slog.Info("asset version cleanup report (first run, nothing deleted)", "assets", report.ElementsScanned, "candidates", len(report.Deleted))
+		if err := queries.UpsertSetting(ctx, sqlc.UpsertSettingParams{Key: marker, Value: []byte(`"reported"`)}); err != nil {
+			slog.Warn("asset version cleanup marker failed", "error", err)
+		}
+		return
+	}
+	if report.VersionsDeleted > 0 {
+		slog.Info("asset version cleanup executed", "versions_deleted", report.VersionsDeleted, "assets", report.ElementsScanned)
 	}
 }
 

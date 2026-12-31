@@ -7,6 +7,8 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const assetHasPublicReference = `-- name: AssetHasPublicReference :one
@@ -230,6 +232,26 @@ type DeleteAssetVersionParams struct {
 // by the cleanup once nothing references them.
 func (q *Queries) DeleteAssetVersion(ctx context.Context, arg DeleteAssetVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteAssetVersion, arg.AssetID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteAssetVersions = `-- name: DeleteAssetVersions :execrows
+DELETE FROM asset_versions v
+WHERE v.asset_id = $1 AND v.version = ANY($2::int[])
+  AND v.version < (SELECT MAX(m.version) FROM asset_versions m WHERE m.asset_id = $1)
+`
+
+type DeleteAssetVersionsParams struct {
+	AssetID  int64
+	Versions []int32
+}
+
+// The newest version is the current file and stays in any case.
+func (q *Queries) DeleteAssetVersions(ctx context.Context, arg DeleteAssetVersionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAssetVersions, arg.AssetID, arg.Versions)
 	if err != nil {
 		return 0, err
 	}
@@ -595,6 +617,48 @@ func (q *Queries) ListAssetVersions(ctx context.Context, assetID int64) ([]Asset
 	return items, nil
 }
 
+const listAssetVersionsForCleanup = `-- name: ListAssetVersionsForCleanup :many
+SELECT asset_id, version, kind, storage_key, created_at
+FROM asset_versions
+WHERE asset_id IN (SELECT asset_id FROM asset_versions GROUP BY asset_id HAVING count(*) > $1::bigint)
+ORDER BY asset_id, version DESC
+`
+
+type ListAssetVersionsForCleanupRow struct {
+	AssetID    int64
+	Version    int32
+	Kind       string
+	StorageKey string
+	CreatedAt  pgtype.Timestamptz
+}
+
+// Only assets with more versions than the cleanup keeps anyway.
+func (q *Queries) ListAssetVersionsForCleanup(ctx context.Context, keep int64) ([]ListAssetVersionsForCleanupRow, error) {
+	rows, err := q.db.Query(ctx, listAssetVersionsForCleanup, keep)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAssetVersionsForCleanupRow{}
+	for rows.Next() {
+		var i ListAssetVersionsForCleanupRow
+		if err := rows.Scan(
+			&i.AssetID,
+			&i.Version,
+			&i.Kind,
+			&i.StorageKey,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAssetsByChecksum = `-- name: ListAssetsByChecksum :many
 SELECT id, parent_id, filename, path, type, mime_type, size_bytes, checksum, storage_key, width, height, metadata, created_by, created_at, updated_at, locked, sort_index FROM assets
 WHERE checksum = $1::text AND checksum <> '' AND type <> 'folder' AND id <> $2::bigint
@@ -738,11 +802,12 @@ SELECT storage_key FROM assets WHERE storage_key <> ''
 UNION ALL SELECT storage_key FROM asset_versions WHERE storage_key <> ''
 UNION ALL SELECT storage_key FROM video_renditions WHERE storage_key <> ''
 UNION ALL SELECT poster_key FROM video_renditions WHERE poster_key <> ''
+UNION ALL SELECT (jsonb_path_query(payload, '$.**.StorageKey') #>> '{}')::text FROM recycle_bin WHERE element_kind = 'asset'
 `
 
 // Every storage key still referenced by the CMS (assets, their
-// versions, video renditions and posters) — the complement on disk
-// is orphaned and removable by the manual cleanup command.
+// versions, video renditions and posters) or needed to restore an
+// entry of the trash — the complement on disk is orphaned.
 func (q *Queries) ListReferencedStorageKeys(ctx context.Context) ([]*string, error) {
 	rows, err := q.db.Query(ctx, listReferencedStorageKeys)
 	if err != nil {

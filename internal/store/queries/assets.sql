@@ -134,6 +134,19 @@ DELETE FROM asset_versions v
 WHERE v.asset_id = $1 AND v.version = $2
   AND v.version < (SELECT MAX(m.version) FROM asset_versions m WHERE m.asset_id = $1);
 
+-- name: ListAssetVersionsForCleanup :many
+-- Only assets with more versions than the cleanup keeps anyway.
+SELECT asset_id, version, kind, storage_key, created_at
+FROM asset_versions
+WHERE asset_id IN (SELECT asset_id FROM asset_versions GROUP BY asset_id HAVING count(*) > sqlc.arg(keep)::bigint)
+ORDER BY asset_id, version DESC;
+
+-- name: DeleteAssetVersions :execrows
+-- The newest version is the current file and stays in any case.
+DELETE FROM asset_versions v
+WHERE v.asset_id = sqlc.arg(asset_id) AND v.version = ANY(sqlc.arg(versions)::int[])
+  AND v.version < (SELECT MAX(m.version) FROM asset_versions m WHERE m.asset_id = sqlc.arg(asset_id));
+
 -- name: AssetHasPublicReference :one
 -- An asset is publicly downloadable when a published document
 -- references it: a live editable (image, gallery, video, link or rich
@@ -209,12 +222,13 @@ SELECT (EXISTS (
 
 -- name: ListReferencedStorageKeys :many
 -- Every storage key still referenced by the CMS (assets, their
--- versions, video renditions and posters) — the complement on disk
--- is orphaned and removable by the manual cleanup command.
+-- versions, video renditions and posters) or needed to restore an
+-- entry of the trash — the complement on disk is orphaned.
 SELECT storage_key FROM assets WHERE storage_key <> ''
 UNION ALL SELECT storage_key FROM asset_versions WHERE storage_key <> ''
 UNION ALL SELECT storage_key FROM video_renditions WHERE storage_key <> ''
-UNION ALL SELECT poster_key FROM video_renditions WHERE poster_key <> '';
+UNION ALL SELECT poster_key FROM video_renditions WHERE poster_key <> ''
+UNION ALL SELECT (jsonb_path_query(payload, '$.**.StorageKey') #>> '{}')::text FROM recycle_bin WHERE element_kind = 'asset';
 
 -- name: ListAssetIDs :many
 SELECT id FROM assets ORDER BY id;

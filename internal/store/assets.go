@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
 	"github.com/TonkaGo/TonkaGoCore/internal/store/sqlc"
 )
 
@@ -463,7 +464,27 @@ func (r *Assets) InsertAssetVersion(ctx context.Context, assetID int64, version 
 	return mapError(err)
 }
 
-// ListAssetVersions returns the version history, newest first.
+// AssetVersionsForCleanup returns the versions, newest first, of each asset
+// that has more of them than keep.
+func (r *Assets) AssetVersionsForCleanup(ctx context.Context, keep int) (map[int64][]core.AssetVersion, map[int64][]versioning.VersionMeta, error) {
+	rows, err := r.queries.ListAssetVersionsForCleanup(ctx, int64(keep))
+	if err != nil {
+		return nil, nil, mapError(err)
+	}
+	versions, metas := map[int64][]core.AssetVersion{}, map[int64][]versioning.VersionMeta{}
+	for _, row := range rows {
+		versions[row.AssetID] = append(versions[row.AssetID], core.AssetVersion{AssetID: row.AssetID, Version: int(row.Version), Kind: row.Kind, StorageKey: row.StorageKey})
+		metas[row.AssetID] = append(metas[row.AssetID], versioning.VersionMeta{Number: int(row.Version), Kind: row.Kind, CreatedAt: row.CreatedAt.Time})
+	}
+	return versions, metas, nil
+}
+
+// DeleteAssetVersions removes these versions; the newest one stays.
+func (r *Assets) DeleteAssetVersions(ctx context.Context, assetID int64, numbers []int) (int64, error) {
+	affected, err := r.queries.DeleteAssetVersions(ctx, sqlc.DeleteAssetVersionsParams{AssetID: assetID, Versions: int32Slice(numbers)})
+	return affected, mapError(err)
+}
+
 // DeleteAssetVersion removes one version; the newest one stays (false).
 func (r *Assets) DeleteAssetVersion(ctx context.Context, assetID int64, version int) (bool, error) {
 	affected, err := r.queries.DeleteAssetVersion(ctx, sqlc.DeleteAssetVersionParams{AssetID: assetID, Version: int32(version)})
@@ -473,6 +494,7 @@ func (r *Assets) DeleteAssetVersion(ctx context.Context, assetID int64, version 
 	return affected > 0, nil
 }
 
+// ListAssetVersions returns the version history, newest first.
 func (r *Assets) ListAssetVersions(ctx context.Context, assetID int64) ([]core.AssetVersion, error) {
 	rows, err := r.queries.ListAssetVersions(ctx, assetID)
 	if err != nil {

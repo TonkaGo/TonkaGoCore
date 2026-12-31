@@ -78,8 +78,8 @@ func (s *VersionService) SetRetentionProvider(provider func(ctx context.Context)
 	s.retentionProvider = provider
 }
 
-// effectiveRetention resolves the retention of this run.
-func (s *VersionService) effectiveRetention(ctx context.Context) (VersionRetention, error) {
+// Retention resolves the retention of this run.
+func (s *VersionService) Retention(ctx context.Context) (VersionRetention, error) {
 	if s.retentionProvider != nil {
 		return s.retentionProvider(ctx)
 	}
@@ -90,7 +90,7 @@ func (s *VersionService) effectiveRetention(ctx context.Context) (VersionRetenti
 // lists the candidates without deleting anything.
 func (s *VersionService) Cleanup(ctx context.Context, now time.Time, dryRun bool) (CleanupReport, error) {
 	report := CleanupReport{DryRun: dryRun}
-	retention, err := s.effectiveRetention(ctx)
+	retention, err := s.Retention(ctx)
 	if err != nil {
 		return report, err
 	}

@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
+	"github.com/TonkaGo/TonkaGoCore/internal/core/versioning"
 	"github.com/TonkaGo/TonkaGoCore/internal/events"
 	"github.com/TonkaGo/TonkaGoCore/internal/hooks"
 	"github.com/TonkaGo/TonkaGoCore/internal/imaging"
@@ -32,6 +33,7 @@ type AssetBinaryStore interface {
 	SaveKeyWithChecksum(ctx context.Context, key string, r io.Reader) (string, int64, error)
 	Open(ctx context.Context, key string) (io.ReadCloser, error)
 	DeletePrefix(ctx context.Context, prefix string) error
+	RemoveUnused(ctx context.Context, key string) (int64, error)
 }
 
 // AssetTreeStore is the asset persistence the service needs.
@@ -81,6 +83,9 @@ type AssetVersionsStore interface {
 	InsertAssetVersion(ctx context.Context, assetID int64, version int, kind, checksum, storageKey string, sizeBytes int64, width, height *int32, userID *int64, metadata json.RawMessage) error
 	ListAssetVersions(ctx context.Context, assetID int64) ([]core.AssetVersion, error)
 	DeleteAssetVersion(ctx context.Context, assetID int64, version int) (bool, error)
+	AssetVersionsForCleanup(ctx context.Context, keep int) (map[int64][]core.AssetVersion, map[int64][]versioning.VersionMeta, error)
+	DeleteAssetVersions(ctx context.Context, assetID int64, numbers []int) (int64, error)
+	ReferencedStorageKeys(ctx context.Context) ([]string, error)
 }
 
 // AssetService implements the asset use cases: folders, uploads with

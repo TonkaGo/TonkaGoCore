@@ -73,6 +73,8 @@ ones are deleted after 30 days. You change this under **System settings → Vers
 or with an [environment variable](deployment.md#configuration), separately for
 documents, assets and objects.
 
+Uploaded files are safe from this job, see [assets](assets.md).
+
 **Compare with** in the version history shows two versions side by side with
 the changed texts. Removed words are red, added words are green.
 
@@ -278,6 +280,11 @@ oldest page of the group when there is none.
 | Not checked | linked, but nobody has confirmed the translation yet |
 | Outdated | the source was published with other content after the confirmation |
 | Up to date | confirmed, and the source has not changed since |
+
+A missing translation can be linked right in the list: drag the page from the
+tree into **Translation** or select it there. The page must have the language of
+the row and must not belong to another page yet. Existing links can be removed;
+both pages stay. Linking needs the right to save both pages.
 
 **Mark as up to date** confirms a translation. This needs the right to save
 the translation. A saved draft of the source does not count as long as the

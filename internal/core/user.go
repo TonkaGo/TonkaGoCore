@@ -63,6 +63,8 @@ type StoredTab struct {
 	Kind  string          `json:"kind"`
 	Ref   json.RawMessage `json:"ref"`
 	Title string          `json:"title"`
+	// Pinned tabs stay in front of the others.
+	Pinned bool `json:"pinned,omitempty"`
 }
 
 // OpenTabsJSON renders the persisted tab state for storage
