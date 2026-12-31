@@ -3,19 +3,19 @@
 ![Requests enter through app.go and reach internal/web, internal/admin or a bundle. Your code uses site, bundles use bundle.Host. Everything meets in internal/service.](images/tonkago-connections.png)
 
 This page is for developers. It shows the connections as they are in the code of
-Core v1.0.0-rc.14 and in the bundles on 30 December 2026. For an introduction,
+Core 2026.12.1 and the bundles of 2026.12.0. For an introduction,
 read [How TonkaGo works](how-it-works.md).
 
 ## Which address leads where
 
 | Address | Handled by | Code |
 |---|---|---|
-| `/` and everything not listed below | `internal/web` | [app.go:1222](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1222) |
-| `/admin` | the Studio, as static files | [internal/admin/router.go:283](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/internal/admin/router.go#L283) |
-| `/admin/api/v1` | `internal/admin`, the API of the Studio | [internal/admin/router.go:189](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/internal/admin/router.go#L189) |
-| `/admin/plugins/<key>` | `internal/admin` checks, then the `AdminHandler()` of the bundle | [internal/admin/router.go:194](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/internal/admin/router.go#L194) |
-| `/b/<key>/…` | the `PublicRoutes()` of the bundle | [app_bundles.go:22](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app_bundles.go#L22) |
-| `/_tonkago/share/…`, preview links | `internal/admin` | [app.go:1221](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1221) |
+| `/` and everything not listed below | `internal/web` | [app.go:1187](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L1187) |
+| `/admin` | the Studio, as static files | [internal/admin/router.go:283](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/internal/admin/router.go#L283) |
+| `/admin/api/v1` | `internal/admin`, the API of the Studio | [internal/admin/router.go:189](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/internal/admin/router.go#L189) |
+| `/admin/plugins/<key>` | `internal/admin` checks, then the `AdminHandler()` of the bundle | [internal/admin/router.go:194](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/internal/admin/router.go#L194) |
+| `/b/<key>/…` | the `PublicRoutes()` of the bundle | [app_bundles.go:22](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app_bundles.go#L22) |
+| `/_tonkago/share/…`, preview links | `internal/admin` | [app.go:1186](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L1186) |
 
 Before a bundle gets a request under `/admin/plugins/<key>`, the Core checks the
 session, the rights of the user and, for changes, the CSRF token. Requests under
@@ -27,7 +27,7 @@ API key in Headless.
 The project passes its controllers, actions, events and jobs to the Core at
 start. They work with the public package `site`. Its interfaces for data
 objects, e-mails and files are built in `internal/service`
-([internal/service/page_objects.go:26](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/internal/service/page_objects.go#L26)).
+([internal/service/page_objects.go:26](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/internal/service/page_objects.go#L26)).
 
 Forms on the website also take this path: the project registers the `Page` or
 `Brick` controller of the Forms bundle, so Forms has no public address of its own.
@@ -38,28 +38,28 @@ At start the Core checks which of these interfaces a bundle has, and connects it
 
 | Interface | The Core | Code | Forms | Shop | SEO | PIM | Newsletter | AI | Headless |
 |---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `bundle.HostAware` | hands over the Host | [app.go:1020](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1020) | ● | ● | ● | ● | ● | ● | ● |
-| `tonkago.LabelProvider` | translates the texts of the bundle | [bundle_labels.go:10](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/bundle_labels.go#L10) | ● | ● | ● | ● | ● | ● | ● |
-| `bundle.MigrationProvider` | creates its own tables | [app_bundles.go:207](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app_bundles.go#L207) |  |  | ● | ● | ● | ● | ● |
-| `bundle.PublicRouteProvider` | serves `/b/<key>/…` | [app.go:1198](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1198) |  | ● |  |  | ● | ● | ● |
-| `bundle.CronJobProvider` | runs jobs at fixed times | [app.go:1185](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1185) |  | ● |  |  | ● | ● |  |
-| `bundle.WorkerProvider` | starts background work | [app.go:1176](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1176) |  |  |  |  |  | ● |  |
-| `tonkago.EventSubscriber` | delivers events | [app_events.go:103](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app_events.go#L103) |  |  |  |  |  | ● | ● |
-| `tonkago.HookProvider` | runs checks before and after a save | [app.go:481](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L481) |  | ● |  |  |  |  |  |
-| `bundle.BrickProvider` | loads its bricks | [app_bundles.go:83](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app_bundles.go#L83) |  | ● |  |  | ● |  |  |
-| `bundle.BrickControllerProvider` | runs the code of its bricks | [app_bundles.go:181](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app_bundles.go#L181) |  | ● |  |  | ● |  |  |
-| `bundle.PageControllerProvider` | runs the code of its pages | [app_bundles.go:134](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app_bundles.go#L134) |  | ● |  |  |  |  |  |
-| `bundle.TemplateProvider` | loads its templates | [app_bundles.go:110](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app_bundles.go#L110) |  | ● |  |  |  |  |  |
-| `bundle.TranslationProvider` | installs its website texts | [app_bundles.go:158](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app_bundles.go#L158) |  | ● |  |  |  |  |  |
-| `tonkago.HeadProvider` | adds HTML to the page head | [app.go:1179](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1179) |  |  | ● |  |  |  |  |
-| `bundle.NewsletterProvider` | offers sign-up to forms | [app.go:1036](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1036) |  |  |  |  | ● |  |  |
-| `tonkago.IntegrationProvider` | adds actions to the Studio | [app.go:1129](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1129) |  |  |  |  |  | ● |  |
-| `bundle.NavigationFilter` | hides menu entries | [app.go:1152](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/app.go#L1152) |  | ● |  |  |  |  |  |
+| `bundle.HostAware` | hands over the Host | [app.go:982](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L982) | ● | ● | ● | ● | ● | ● | ● |
+| `tonkago.LabelProvider` | translates the texts of the bundle | [bundle_labels.go:10](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/bundle_labels.go#L10) | ● | ● | ● | ● | ● | ● | ● |
+| `bundle.MigrationProvider` | creates its own tables | [app_bundles.go:207](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app_bundles.go#L207) |  |  | ● | ● | ● | ● | ● |
+| `bundle.PublicRouteProvider` | serves `/b/<key>/…` | [app.go:1163](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L1163) |  | ● |  |  | ● | ● | ● |
+| `bundle.CronJobProvider` | runs jobs at fixed times | [app.go:1150](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L1150) |  | ● |  |  | ● | ● |  |
+| `bundle.WorkerProvider` | starts background work | [app.go:1141](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L1141) |  |  |  |  |  | ● |  |
+| `tonkago.EventSubscriber` | delivers events | [app_events.go:103](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app_events.go#L103) |  |  |  |  |  | ● | ● |
+| `tonkago.HookProvider` | runs checks before and after a save | [app.go:443](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L443) |  | ● |  |  |  |  |  |
+| `bundle.BrickProvider` | loads its bricks | [app_bundles.go:83](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app_bundles.go#L83) |  | ● |  |  | ● |  |  |
+| `bundle.BrickControllerProvider` | runs the code of its bricks | [app_bundles.go:181](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app_bundles.go#L181) |  | ● |  |  | ● |  |  |
+| `bundle.PageControllerProvider` | runs the code of its pages | [app_bundles.go:134](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app_bundles.go#L134) |  | ● |  |  |  |  |  |
+| `bundle.TemplateProvider` | loads its templates | [app_bundles.go:110](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app_bundles.go#L110) |  | ● |  |  |  |  |  |
+| `bundle.TranslationProvider` | installs its website texts | [app_bundles.go:158](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app_bundles.go#L158) |  | ● |  |  |  |  |  |
+| `tonkago.HeadProvider` | adds HTML to the page head | [app.go:1144](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L1144) |  |  | ● |  |  |  |  |
+| `bundle.NewsletterProvider` | offers sign-up to forms | [app.go:998](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L998) |  |  |  |  | ● |  |  |
+| `tonkago.IntegrationProvider` | adds actions to the Studio | [app.go:1094](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L1094) |  |  |  |  |  | ● |  |
+| `bundle.NavigationFilter` | hides menu entries | [app.go:1117](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/app.go#L1117) |  | ● |  |  |  |  |  |
 
 ## What a bundle calls in the Core
 
 Every bundle gets a `bundle.Host`
-([bundle/bundle.go](https://github.com/TonkaGo/TonkaGoCore/blob/v1.0.0-rc.14/bundle/bundle.go#L218)).
+([bundle/bundle.go](https://github.com/TonkaGo/TonkaGoCore/blob/2026.12.1/bundle/bundle.go#L218)).
 `internal/bundlehost` implements it with `internal/service`. No bundle imports an
 `internal` package of the Core.
 

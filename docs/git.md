@@ -27,9 +27,9 @@ Go tag by hand.
 
 ## Matching versions
 
-Pin Core by tag and Studio by commit. Each Core release names the Studio commit it was tested with in its `Dockerfile`. Use the same commit in the project.
-
-For a Shop update in the private demo, keep the public tag in go.mod, the vendor script, CI checkout and setup guide in sync. Refresh go.sum and verify the vendored build. Pin Studio by commit in the Dockerfile when the change needs new Studio assets. Check both touch and wheel input on a narrow plugin page after navigation changes.
+`go.mod` of a project is the only list of versions: Core, the Studio texts and each
+bundle. `tonkago update` keeps the images in the `Dockerfile` in step with it, and
+`tonkago version --check` fails when the parts do not fit together.
 
 For landing page changes, check both language routes and the preview editable names before pushing the website. Keep website assets and templates in the site repository.
 
@@ -44,8 +44,7 @@ For landing page changes, check both language routes and the preview editable na
   a `snapshot/` branch. It does not count as a shippable `main` state. Pushing
   it to the remote is a separate step.
 - **No rebase of published history**, no force push to `main`.
-- The project owner approved a one-time history rewrite on 2026-12-21. For this transition, save unpublished work separately and clone the affected repositories again with `--recurse-submodules`. Review local changes before applying them to the new history. Do not merge old branches back. Existing release tags may point to different commit IDs. The normal push rules still apply.
-- The owner approved a second rewrite on 2026-12-24. It removed the AI attribution lines from the commit messages; files, dates and tag names did not change. Clone again or reset local branches to the new ones. Studio and Bricks keep the former commits under `refs/archive/20261224/`, because older Dockerfiles pin them.
+- The history was rewritten on 2026-12-24. Clones from before that date must be cloned again. Studio and Bricks keep the former commits under `refs/archive/20261224/`, because older Dockerfiles pin them.
 
 ## 3. Commit conventions
 
@@ -99,7 +98,7 @@ same filesystem permissions as production.
 1. Inspect the diff in every affected repository. Keep unrelated changes out.
 2. Test Studio with Bun, refresh schema and catalogs against the proposed
    Core, run TypeScript checks, tests and the production build. Publish
-   Studio and Bricks independently. Pin their full commits in Docker and CI.
+   Studio and Bricks independently.
 3. Run `go test ./...`, `go vet ./...` and CI with a disposable PostgreSQL
    database. Set `TONKAGO_TEST_BRICKS` and `TONKAGO_TEST_STUDIO` to absolute
    paths for the starter bricks and built Studio dist. Without external
@@ -116,8 +115,8 @@ same filesystem permissions as production.
 
 ## Catalog releases
 
-Release CSV changes in Studio under `translations/vX.Y.Z`. Update the
-Core Go dependency and Studio build revision together.
+The release workflow of Studio adds the Go tag of `translations/`. Raise it in the
+Core together with the Studio image.
 
 ## Website deployments
 

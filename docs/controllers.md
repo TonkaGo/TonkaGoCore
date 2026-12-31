@@ -217,7 +217,7 @@ for _, page := range shop.Registrations() {
 
 Wrap `page.Form` in the same way to check additional fields. This only works for bundles that
 export their registrations. The manual builds a complete shop this way: [Build the whole shop
-yourself](https://tonkago.github.io/TonkaGoDocs/Shop/build-your-shop).
+yourself](https://docs.tonkago.com/Shop/build-your-shop).
 
 ## Layout per page
 

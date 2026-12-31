@@ -168,9 +168,6 @@ everyone (keep a break-glass admin via CLI `user reset-password` in
 mind — it sets a password but login stays SSO/passkey-only while the
 switch is on).
 
-Built-in templates are embedded in the binary; `TONKAGO_BUILTIN_TEMPLATES_DIR` is
-no longer used. Overriding them works through `data/templates` alone.
-
 Generate a session secret with `openssl rand -hex 48` (96 characters).
 
 ### Project folders
@@ -182,8 +179,7 @@ var/
 ├── templates/   # default location of the active theme (TONKAGO_THEMES_DIR)
 ├── static/      # own static assets
 ├── storage/     # uploads/assets
-├── cache/       # local cache files
-└── extensions/  # extensions/plugins (post-v1)
+└── cache/       # local cache files
 ```
 
 Project-owned paths are configurable (editor style — a project owns its
@@ -191,13 +187,13 @@ theme, bricks and data while the CMS core is a Go dependency):
 
 | Variable | Default | Content |
 |---|---|---|
-| `TONKAGO_DATA_DIR` | `./var` | Mutable data (storage, cache, static, extensions) |
+| `TONKAGO_DATA_DIR` | `./var` | Mutable data (storage, cache, static) |
 | `TONKAGO_THEMES_DIR` | `<data>/templates` | Active site theme (customer-owned, core never writes here) |
-| `TONKAGO_BRICKS_DIR` | `<data>/bricks` | Brick extensions (seeded once, then operator-owned) |
+| `TONKAGO_BRICKS_DIR` | `<data>/bricks` | Bricks of the project |
 | `TONKAGO_EDITABLES_DIR` | `<data>/editables` | Additional editable types (base types are fixed in the core) |
 
-Templates from the image are loaded first, then the theme directory overrides files
-with the same name. An update never overwrites user templates.
+Templates of bundles are loaded first, then the theme directory overrides files
+with the same name. The Core has no templates of its own. An update never overwrites user templates.
 
 ### Multisite themes
 
@@ -516,15 +512,12 @@ Core ships one baseline, `migrations/0081_initial/up.sql`. Empty databases apply
 it once. An existing version 81 database retains its history and data.
 Older installations must back up and finish migration 81 with Core commit
 `4569abb` before upgrading. Never delete migration records to force a rerun.
-The baseline cannot be reverted. Start future Core migrations at 0089.
+The baseline cannot be reverted.
 Each bundle retains its own migration directory and version table.
 
 Password hashes stay valid: Argon2id PHC hashes are read back with the
 parameters stored in the hash. If a session-store schema changed between
 releases, existing sessions become invalid and users log in once more.
-
-The variable `TONKAGO_BUILTIN_TEMPLATES_DIR` is ignored (built-in templates
-are embedded); `data/templates` overrides keep working.
 
 ## Kubernetes (Helm)
 
@@ -630,8 +623,8 @@ newer image is not supported; restore the matching image tag as well.
 ## Repository boundaries
 
 Core owns the runtime, storage, APIs and built-in editable renderers.
-Studio and the optional starter bricks are separate repositories pinned
-by commit in the build configuration. Project themes, site-specific controllers and sample content
+Studio is a separate image with its own version. Bricks are files of the project.
+Project themes, site-specific controllers and sample content
 belong in the project or demo. Skeleton supplies a small runnable starting
 point. Bundles should provide their own domain logic and assets.
 

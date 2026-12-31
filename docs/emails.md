@@ -112,7 +112,7 @@ address comes from the email document, then the website, then
   never switches the message to a different account. Finish campaigns created
   without a profile before enabling named transports.
 - A Studio document test uses the website profile. To verify the campaign
-  route, check the [newsletter selection](https://tonkago.github.io/TonkaGoDocs/Newsletter/guide/#smtp-selection-and-permissions)
+  route, check the [newsletter selection](https://docs.tonkago.com/Newsletter/guide/#smtp-selection-and-permissions)
   separately.
 
 ### Single server

@@ -231,9 +231,9 @@ services:
       - ./bricks:/app/bricks
 ```
 
-Your `bricks` folder then takes the place of the
-[starter bricks](https://github.com/TonkaGo/TonkaGoBricks) in the image. Copy the
-ones you want to keep into it.
+A new project has no bricks. `tonkago bricks add` copies the
+[ready-made ones](https://github.com/TonkaGo/TonkaGoBricks) into the folder, see
+[Bricks](bricks.md#install-a-project-brick).
 
 ## Next
 
