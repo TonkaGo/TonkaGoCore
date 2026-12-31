@@ -23,8 +23,3 @@ func Connect(ctx context.Context, databaseURL string, maxConnections int32) (*pg
 	}
 	return pool, nil
 }
-
-// Ping checks that the database answers a trivial query.
-func Ping(ctx context.Context, pool *pgxpool.Pool) error {
-	return pool.Ping(ctx)
-}

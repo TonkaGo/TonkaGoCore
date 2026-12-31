@@ -113,16 +113,13 @@ func (e *RateLockedError) Error() string {
 **Use:**
 
 ```go
-return nil, service.ErrRateLocked(time.Now().Add(15 * time.Minute))
+return nil, &service.RateLockedError{Until: time.Now().Add(15 * time.Minute)}
 ```
 
-### PasswordError, ConfigError, SessionError, RenderError
+### ConfigError
 
 ```go
-type PasswordError struct { Message string }
 type ConfigError struct { Message string }
-type SessionError struct { Message string }
-type RenderError struct { Message string }
 ```
 
 ---
@@ -145,7 +142,7 @@ Any API response with errors follows this scheme:
 
 **fields:**
 - `code`: Machine readable error code (z.B, `not_found`, `forbidden`)
-- `message`: Human readable error message (in German)
+- `message`: Human readable error message in the language of the user
 - `fields`: Optional field-specific errors (for validation errors)
 
 **Examples:**

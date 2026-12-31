@@ -295,12 +295,6 @@ func Supported(data []byte) bool {
 	return err == nil
 }
 
-// ReadGIF re-decodes a GIF explicitly (the generic decoder handles it,
-// this exists for clarity in tests).
-func ReadGIF(data []byte) (*gif.GIF, error) {
-	return gif.DecodeAll(bytes.NewReader(data))
-}
-
 func clamp(value, min, max int) int {
 	if value < min {
 		return min

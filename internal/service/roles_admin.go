@@ -53,16 +53,6 @@ func RolePermissionCatalog() []RolePermission {
 	return result
 }
 
-// IsKnownRolePermission reports whether the key is in the catalog.
-func IsKnownRolePermission(key string) bool {
-	for _, entry := range rolePermissionCatalog {
-		if entry.Key == key {
-			return true
-		}
-	}
-	return false
-}
-
 // RoleWorkspaceInput is the API shape of one workspace grant.
 type RoleWorkspaceInput struct {
 	ElementType string `json:"element_type"`

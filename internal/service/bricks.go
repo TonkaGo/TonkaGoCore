@@ -12,42 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 )
-
-// areaRegistry maps a template name to its editable areas.
-var (
-	areaMu       sync.RWMutex
-	areaRegistry = make(map[string][]string)
-)
-
-// RegisterTemplateAreas defines the editable areas of a template
-// (startup wiring).
-func RegisterTemplateAreas(template string, areas []string) {
-	areaMu.Lock()
-	defer areaMu.Unlock()
-	areaRegistry[template] = areas
-}
-
-// TemplateAreas returns the editable areas of a template; unknown
-// templates get the default area.
-func TemplateAreas(template string) []string {
-	areaMu.RLock()
-	defer areaMu.RUnlock()
-	if areas, ok := areaRegistry[template]; ok {
-		return append([]string(nil), areas...)
-	}
-	return []string{"content"}
-}
-
-// TemplateAreasRegistered reports whether the registry holds an
-// explicit area list for the template.
-func TemplateAreasRegistered(template string) bool {
-	areaMu.RLock()
-	defer areaMu.RUnlock()
-	_, ok := areaRegistry[template]
-	return ok
-}
 
 var templateAreaPattern = regexp.MustCompile(`\.Editable\.Area\s+"([^"]+)"`)
 

@@ -461,33 +461,6 @@ func (b ObjectQueryBuilder) Class(name string) ObjectQueryBuilder {
 	return b
 }
 
-// PathPrefix restricts the query to objects at or below a path.
-func (b ObjectQueryBuilder) PathPrefix(path string) ObjectQueryBuilder {
-	b.query.PathPrefix = &path
-	return b
-}
-
-// Filter adds a filter condition.
-func (b ObjectQueryBuilder) Filter(field string, op FilterOp, value FilterValue) ObjectQueryBuilder {
-	b.query.Filters = append(b.query.Filters, ObjectFilter{Field: field, Op: op, Value: value})
-	return b
-}
-
-// FilterEq adds an equality filter.
-func (b ObjectQueryBuilder) FilterEq(field string, value FilterValue) ObjectQueryBuilder {
-	return b.Filter(field, OpEq, value)
-}
-
-// FiltersFromJSON replaces all filters with the given JSON filter map.
-func (b ObjectQueryBuilder) FiltersFromJSON(filterMap map[string]any) (ObjectQueryBuilder, error) {
-	filters, err := ParseFilters(filterMap)
-	if err != nil {
-		return b, err
-	}
-	b.query.Filters = filters
-	return b, nil
-}
-
 // Order appends order clauses from a spec like "date" or "-created_at".
 func (b ObjectQueryBuilder) Order(spec string) (ObjectQueryBuilder, error) {
 	for _, part := range strings.Split(spec, ",") {
@@ -503,15 +476,6 @@ func (b ObjectQueryBuilder) Order(spec string) (ObjectQueryBuilder, error) {
 	return b, nil
 }
 
-// OrderBy appends an order clause.
-func (b ObjectQueryBuilder) OrderBy(field string, direction SortOrder) (ObjectQueryBuilder, error) {
-	if err := ValidateFieldPath(field); err != nil {
-		return b, err
-	}
-	b.query.Order = append(b.query.Order, OrderClause{Field: field, Direction: direction})
-	return b, nil
-}
-
 // Limit sets the page size (clamped to MaxLimit).
 func (b ObjectQueryBuilder) Limit(limit uint32) ObjectQueryBuilder {
 	if limit < 1 {
@@ -521,24 +485,6 @@ func (b ObjectQueryBuilder) Limit(limit uint32) ObjectQueryBuilder {
 		limit = MaxLimit
 	}
 	b.query.Limit = limit
-	return b
-}
-
-// Offset sets the number of rows to skip.
-func (b ObjectQueryBuilder) Offset(offset uint32) ObjectQueryBuilder {
-	b.query.Offset = offset
-	return b
-}
-
-// PublishedOnly restricts the query to published objects.
-func (b ObjectQueryBuilder) PublishedOnly(flag bool) ObjectQueryBuilder {
-	b.query.PublishedOnly = flag
-	return b
-}
-
-// IncludeFolders includes folder nodes in the result.
-func (b ObjectQueryBuilder) IncludeFolders(flag bool) ObjectQueryBuilder {
-	b.query.IncludeFolders = flag
 	return b
 }
 
