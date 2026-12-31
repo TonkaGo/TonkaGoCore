@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- `tonkago bricks` shows, copies and updates bricks in a project, also from repositories of other authors. Bricks that you changed stay as they are, and the tool warns when one of them has a known security hole. See [project tool](docs/project-tool.md#bricks).
+
 ## 2026.12.1
 
 - A command line tool for developers adds, removes and updates bundles: `tonkago require shop`, `tonkago remove shop` and `tonkago update`. It registers the bundle, sets matching versions, builds the project and puts all files back when a step fails. See [project tool](docs/project-tool.md).

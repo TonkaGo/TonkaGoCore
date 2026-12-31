@@ -18,6 +18,10 @@ const usage = `Usage: tonkago <command>
   require <bundle>[@version] ...  add bundles to this project
   remove <bundle> ...             take bundles out of this project
   update [part ...] [options]     raise TonkaGo to the newest version
+  bricks                          show the bricks
+  bricks add [repository] [name ...]
+                                  copy bricks into this project
+  bricks update [name ...]        update the bricks that you did not change
 
 A bundle is ai, forms, headless, newsletter, pim, seo, shop or the import path
 of another Go package such as github.com/company/bundle.
@@ -25,9 +29,9 @@ of another Go package such as github.com/company/bundle.
   tonkago require shop newsletter
   tonkago require forms@2026.12.0
   tonkago update shop --check
+  tonkago bricks add image gallery
 
-require and remove change the project and build it. They do not touch the
-running site: bash scripts/update.sh puts the result online.`
+No command except update touches the running site: bash scripts/update.sh puts the result online.`
 
 func main() {
 	// Ctrl+C ends the running step, so that changed files can go back.
@@ -50,7 +54,7 @@ func run(ctx context.Context, args []string) error {
 	case "help", "--help", "-h":
 		fmt.Println(usage)
 		return nil
-	case "require", "remove", "update":
+	case "require", "remove", "update", "bricks":
 	default:
 		return fmt.Errorf("unknown command %q\n\n%s", command, usage)
 	}
@@ -62,23 +66,22 @@ func run(ctx context.Context, args []string) error {
 		return p.run(ctx, "bash", append([]string{"scripts/upgrade.sh"}, args...)...)
 	}
 
+	if command == "bricks" {
+		return p.bricks(ctx, args)
+	}
+
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.Usage = func() { fmt.Println(usage) }
 	trust := false
 	if command == "require" {
 		flags.BoolVar(&trust, "trust", false, "add a bundle of another author without asking")
 	}
-	var names []string
-	for len(args) > 0 {
-		if err := flags.Parse(args); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
-				return nil
-			}
-			return err
-		}
-		if args = flags.Args(); len(args) > 0 {
-			names, args = append(names, args[0]), args[1:]
-		}
+	names, err := parseArguments(flags, args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	if err != nil {
+		return err
 	}
 	if len(names) == 0 {
 		return fmt.Errorf("name a bundle, for example: tonkago %s shop", command)
@@ -87,4 +90,18 @@ func run(ctx context.Context, args []string) error {
 		return p.remove(ctx, names)
 	}
 	return p.require(ctx, names, trust)
+}
+
+// parseArguments accepts options before, between and after the names.
+func parseArguments(flags *flag.FlagSet, args []string) ([]string, error) {
+	var names []string
+	for len(args) > 0 {
+		if err := flags.Parse(args); err != nil {
+			return nil, err
+		}
+		if args = flags.Args(); len(args) > 0 {
+			names, args = append(names, args[0]), args[1:]
+		}
+	}
+	return names, nil
 }
