@@ -1,0 +1,48 @@
+name: Known vulnerabilities
+
+# CI checks dependencies when code changes. This finds holes that become known
+# later. It lives here because GitHub stops schedules in quiet repositories.
+on:
+  schedule:
+    - cron: '40 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/vulnerabilities.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: ${{ matrix.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        repository: [TonkaGoCore, TonkaGoForms, TonkaGoShop, TonkaGoPIM, TonkaGoSEO, TonkaGoNewsletter, TonkaGoAI, TonkaGoHeadless, skeleton]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: TonkaGo/${{ matrix.repository }}
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  bun:
+    name: ${{ matrix.repository }} (bun)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        repository: [TonkaGoStudio, TonkaGoHeadless]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: TonkaGo/${{ matrix.repository }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - run: bun install --frozen-lockfile --ignore-scripts && bun audit

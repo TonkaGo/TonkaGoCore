@@ -1,4 +1,6 @@
 {
+  "Security update available": ["Sicherheitsupdate verfügbar", "Mise à jour de sécurité disponible", "Aggiornamento di sicurezza disponibile", "Actualización de seguridad disponible"],
+  "These versions close security holes. Install them soon with: tonkago update": ["Diese Versionen schliessen Sicherheitslücken. Installieren Sie sie bald mit: tonkago update", "Ces versions corrigent des failles de sécurité. Installez-les rapidement avec : tonkago update", "Queste versioni correggono falle di sicurezza. Installatele presto con: tonkago update", "Estas versiones corrigen fallos de seguridad. Instálelas pronto con: tonkago update"],
   " (deleted)": [" (gelöscht)", " (supprimé)", " (eliminato)", " (eliminado)"],
   "%d elements indexed": ["%d Elemente indexiert", "%d éléments indexés", "%d elementi indicizzati", "%d elementos indexados"],
   "%q exists and is not a folder": ["%q existiert und ist kein Ordner", "%q existe et n'est pas un dossier", "%q esiste e non è una cartella", "%q existe y no es una carpeta"],
