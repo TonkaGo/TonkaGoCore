@@ -163,7 +163,7 @@ func TestServeSmoke(t *testing.T) {
 	dist := os.Getenv("TONKAGO_TEST_STUDIO")
 	if dist == "" {
 		dist = t.TempDir()
-		if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte("<title>TonkaGo-Studio</title>"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte("<title>TonkaGoStudio</title>"), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -225,11 +225,11 @@ func TestServeSmoke(t *testing.T) {
 	}
 	adminBody, _ := io.ReadAll(response.Body)
 	_ = response.Body.Close()
-	// /admin serves the built TonkaGo-Studio.
+	// /admin serves the built TonkaGoStudio.
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("admin status = %d, want 200, body %q", response.StatusCode, adminBody)
 	}
-	if !strings.Contains(string(adminBody), "TonkaGo-Studio") {
+	if !strings.Contains(string(adminBody), "TonkaGoStudio") {
 		t.Fatalf("admin body = %q", adminBody)
 	}
 

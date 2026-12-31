@@ -9,7 +9,7 @@
 <text x="66" y="181" font-size="15" font-weight="400" fill="#5b6678" text-anchor="start">open a page in the browser</text>
 <rect x="420" y="96" width="360" height="104" rx="14" fill="#eef1f5" />
 <text x="446" y="126" font-size="14" font-weight="600" fill="#5b6678" text-anchor="start">Editors</text>
-<text x="446" y="155" font-size="22" font-weight="700" fill="#1a2130" text-anchor="start">TonkaGo Studio</text>
+<text x="446" y="155" font-size="22" font-weight="700" fill="#1a2130" text-anchor="start">TonkaGoStudio</text>
 <text x="446" y="181" font-size="15" font-weight="400" fill="#5b6678" text-anchor="start">write, arrange and publish in the browser</text>
 <rect x="800" y="96" width="360" height="104" rx="14" fill="#eef1f5" />
 <text x="826" y="126" font-size="14" font-weight="600" fill="#5b6678" text-anchor="start">Developers</text>
@@ -31,7 +31,7 @@
 <text x="66" y="326" font-size="18" font-weight="700" fill="#ffffff" text-anchor="start">TonkaGo server</text>
 <text x="1134" y="326" font-size="14" font-weight="400" fill="#aeb8c8" text-anchor="end">written in Go, runs in Docker</text>
 <rect x="60" y="346" width="680" height="350" rx="14" fill="#f2b705" />
-<text x="82" y="378" font-size="19" font-weight="700" fill="#1a2130" text-anchor="start">TonkaGo Core</text>
+<text x="82" y="378" font-size="19" font-weight="700" fill="#1a2130" text-anchor="start">TonkaGoCore</text>
 <text x="718" y="378" font-size="14" font-weight="400" fill="#1a2130" text-anchor="end">the CMS itself</text>
 <rect x="80" y="394" width="310" height="178" rx="10" fill="#1a2130" />
 <text x="98" y="421" font-size="16" font-weight="700" fill="#f2b705" text-anchor="start">Page delivery</text>

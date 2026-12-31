@@ -79,7 +79,8 @@ Options and stored values: [editables.md](editables.md).
 | `{{ range .Doc.Editable.Relations "links" }}{{ .Label }}{{ end }}` | Targets of several relations |
 | `{{ $films := .Doc.Editable.Block "films" (dict "max" 12) }}` | Repeated group of fields |
 | `{{ .Doc.Editable.Area "content" (dict "limit" 5) }}` | Area for bricks |
-| `{{ .Doc.Editable.Brick "image" (dict "asset_id" "7") }}` | One fixed brick |
+| `{{ .Doc.Editable.AreaBrick "hero" "headline" }}` | One fixed brick, filled by the editor |
+| `{{ .Doc.Editable.Brick "image" (dict "asset_id" "7") }}` | One fixed brick, filled by the template |
 | `{{ .Doc.Editable.Custom "core/table" "prices" }}` | Any type by its key |
 | `{{ .Doc.Editable.Value "color" }}` | Stored value without markup, for example of a checkbox in a condition |
 

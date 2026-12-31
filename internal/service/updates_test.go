@@ -21,7 +21,7 @@ func TestUpdates(t *testing.T) {
 	updates := Updates{
 		URL: server.URL, Client: NewVersionListClient(),
 		Installed: []InstalledPart{
-			{"core", "TonkaGo Core", "2026.12.2"}, {"studio", "TonkaGo Studio", "2026.12.0"},
+			{"core", "TonkaGoCore", "2026.12.2"}, {"studio", "TonkaGoStudio", "2026.12.0"},
 			{"shop", "Shop", "2026.12.0"}, {"own", "Own", ""}, {"dev", "Dev", "dev"},
 		},
 		Released:  func(context.Context) (map[string]string, error) { return released, nil },
@@ -53,8 +53,8 @@ func TestUpdates(t *testing.T) {
 	}
 	announced = []string{"core 2026.12.1", "shop 2026.12.3", "studio 2026.12.1"}
 	check(
-		AvailableUpdate{"core", "TonkaGo Core", "2026.12.2", "2027.1.0", false},
-		AvailableUpdate{"studio", "TonkaGo Studio", "2026.12.0", "2026.12.1", true},
+		AvailableUpdate{"core", "TonkaGoCore", "2026.12.2", "2027.1.0", false},
+		AvailableUpdate{"studio", "TonkaGoStudio", "2026.12.0", "2026.12.1", true},
 		AvailableUpdate{"shop", "Shop", "2026.12.0", "2026.12.4", true},
 	)
 	parts, err := updates.Versions(context.Background())
@@ -73,7 +73,7 @@ func TestUpdates(t *testing.T) {
 	if updates.Refresh(context.Background()) == nil {
 		t.Error("a broken list was accepted")
 	}
-	updates.Installed = []InstalledPart{{"core", "TonkaGo Core", "2027.1.0"}}
+	updates.Installed = []InstalledPart{{"core", "TonkaGoCore", "2027.1.0"}}
 	check()
 	if parts, _ = updates.Versions(context.Background()); len(parts) != 1 || parts[0].Status != PartCurrent || parts[0].Version != "" {
 		t.Errorf("versions = %+v", parts)

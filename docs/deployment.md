@@ -54,7 +54,7 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_PASSWORD_LOGIN_DISABLED` | no | `false` | Turn the password step off globally (SSO/passkey only) |
 | `TONKAGO_WEBAUTHN_RP_ID` | no | derived | Passkey relying-party ID (domain; IPs are refused by WebAuthn) |
 | `TONKAGO_WEBAUTHN_RP_ORIGIN` | no | derived from bind addr | Passkey origin, e.g. `https://cms.example.com` |
-| `TONKAGO_WEBAUTHN_RP_NAME` | no | `TonkaGo Studio` | Display name shown by authenticators |
+| `TONKAGO_WEBAUTHN_RP_NAME` | no | `TonkaGoStudio` | Display name shown by authenticators |
 | `TONKAGO_FORM_UPLOAD_MAX_MB` | no | `20` | Max. request size of a site form with file fields (1–200) |
 | `TONKAGO_CAPTCHA_PROVIDER` | no | – | `recaptcha-v3`, `recaptcha-v2`, `turnstile` or `hcaptcha`; empty = no captcha (forms that require one refuse submissions) |
 | `TONKAGO_CAPTCHA_SITE_KEY` | with provider | – | Public captcha key |

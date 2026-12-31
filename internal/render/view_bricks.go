@@ -327,6 +327,39 @@ func (v *DocumentView) area(name string, options ...Options) (template.HTML, err
 	return template.HTML(builder.String()), nil
 }
 
+// areaBrick renders the fixed brick of a template place. It is stored like the
+// content of an area, so drafts, versions, references and brick forms work the
+// same way. Only the first stored brick of the type is used.
+func (v *DocumentView) areaBrick(name, brickType string, options ...Options) (template.HTML, error) {
+	if name == "" || brickType == "" {
+		return "", fmt.Errorf("area brick: a name and the key of a brick are required")
+	}
+	brick := BrickInstance{Data: map[string]any{}}
+	for _, stored := range v.brickInstances(name) {
+		if stored.Type == brickType {
+			brick = stored
+			break
+		}
+	}
+	rendered, err := v.placedBrick(brick.ID, brickType, brick.Data)
+	if err != nil {
+		return "", err
+	}
+	if !v.editmode {
+		if !hasVisibleMarkup(string(rendered)) {
+			return "", nil
+		}
+		return rendered, nil
+	}
+	label := ""
+	if config := parseAreaOptions(options); config.label != "" {
+		label = ` data-area-label="` + template.HTMLEscapeString(config.label) + `"`
+	}
+	kind := template.HTMLEscapeString(brickType)
+	return template.HTML(`<div class="tonkago-area" data-area="` + template.HTMLEscapeString(name) + `" data-area-fixed="` + kind + `"` + label +
+		`><div class="tonkago-brick" data-brick-type="` + kind + `">` + string(rendered) + `</div></div>`), nil
+}
+
 // hasVisibleMarkup reports whether rendered brick markup shows anything:
 // text after the tags are removed, or a media element. Style blocks alone
 // do not count.
