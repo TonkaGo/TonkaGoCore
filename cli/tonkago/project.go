@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -92,7 +91,10 @@ func (p project) require(ctx context.Context, names []string, trust bool) error 
 			return fmt.Errorf("%s registers %s itself. Remove it there first, or leave it as it is", file, r.path)
 		}
 		if !official(r.path) && !trust {
-			if err := confirmForeign(r.path); err != nil {
+			if err := confirm(fmt.Sprintf(`%s does not come from TonkaGo.
+A bundle is part of the server: it can read and change the whole website, its
+database and its passwords. Add it only when you trust its author.
+Add it?`, r.path)); err != nil {
 				return err
 			}
 		}
@@ -111,14 +113,12 @@ func (p project) require(ctx context.Context, names []string, trust bool) error 
 	return nil
 }
 
-// confirmForeign asks before code of another author joins the project.
-func confirmForeign(path string) error {
-	fmt.Printf(`%s does not come from TonkaGo.
-A bundle is part of the server: it can read and change the whole website, its
-database and its passwords. Add it only when you trust its author.
-Add it? [y/N] `, path)
-	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	if answer = strings.ToLower(strings.TrimSpace(answer)); answer != "y" && answer != "yes" {
+// confirm asks a question. Everything except yes means no.
+func confirm(question string) error {
+	fmt.Print(question + " [y/N] ")
+	var answer string
+	_, _ = fmt.Fscanln(os.Stdin, &answer)
+	if answer = strings.ToLower(answer); answer != "y" && answer != "yes" {
 		fmt.Println()
 		return errors.New("nothing was changed")
 	}
@@ -160,16 +160,9 @@ func (p project) change(ctx context.Context, bundles, get []string, message stri
 		return err
 	}
 	files := []string{"go.mod", "go.sum", "Dockerfile", bundlesFile}
-	git := false
-	if _, err := p.output(ctx, "git", "rev-parse", "--git-dir"); err == nil {
-		git = true
-		dirty, err := p.output(ctx, "git", append([]string{"status", "--porcelain", "--"}, files...)...)
-		if err != nil {
-			return fmt.Errorf("git status: %w\n%s", err, dirty)
-		}
-		if dirty != "" {
-			return fmt.Errorf("commit your changes first:\n%s", dirty)
-		}
+	git, err := p.gitClean(ctx, files...)
+	if err != nil {
+		return err
 	}
 	saved := map[string][]byte{}
 	for _, name := range files {
@@ -215,11 +208,37 @@ func (p project) change(ctx context.Context, bundles, get []string, message stri
 		return err
 	}
 	if git {
-		if out, e := p.output(ctx, "git", append([]string{"commit", "-q", "-m", message, "--"}, files...)...); e != nil {
-			fmt.Fprintf(os.Stderr, "Commit %s yourself: %s\n", strings.Join(files, ", "), out)
-		}
+		p.commit(ctx, message, files...)
 	}
 	return nil
+}
+
+// gitClean reports whether the project uses Git, and refuses to go on when
+// the files have changes that are not committed.
+func (p project) gitClean(ctx context.Context, files ...string) (bool, error) {
+	if _, err := p.output(ctx, "git", "rev-parse", "--git-dir"); err != nil {
+		return false, nil
+	}
+	dirty, err := p.output(ctx, "git", append([]string{"status", "--porcelain", "--"}, files...)...)
+	if err != nil {
+		return false, fmt.Errorf("git status: %w\n%s", err, dirty)
+	}
+	if dirty != "" {
+		return false, fmt.Errorf("commit your changes first:\n%s", dirty)
+	}
+	return true, nil
+}
+
+// commit records the files. The change itself is done, so a failure is only
+// reported.
+func (p project) commit(ctx context.Context, message string, files ...string) {
+	out, err := p.output(ctx, "git", append([]string{"add", "--"}, files...)...)
+	if err == nil {
+		out, err = p.output(ctx, "git", append([]string{"commit", "-q", "-m", message, "--"}, files...)...)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Commit %s yourself: %s\n", strings.Join(files, ", "), out)
+	}
 }
 
 // tidy runs Go in the container that also builds the project, so that no Go

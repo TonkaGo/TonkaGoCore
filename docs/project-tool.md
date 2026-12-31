@@ -1,6 +1,6 @@
 # Project tool
 
-`tonkago` adds and removes bundles in a project based on the
+`tonkago` manages bundles and bricks in a project based on the
 [Skeleton](https://github.com/TonkaGo/skeleton). It needs Docker, and Git for
 the commits. The commands of the server itself, such as `tonkago migrate`, are
 in [another guide](cli.md).
@@ -26,6 +26,9 @@ bash scripts/update.sh
 | `tonkago remove shop` | takes a bundle out |
 | `tonkago update` | raises Core, Studio and all bundles, as [`scripts/upgrade.sh`](deployment.md#updating-tonkago) does |
 | `tonkago update shop --check` | shows the new version of one part |
+| `tonkago bricks` | shows the bricks |
+| `tonkago bricks add image gallery` | copies [bricks](#bricks) into the project |
+| `tonkago bricks update` | updates the bricks that you did not change |
 
 The short names are `ai`, `forms`, `headless`, `newsletter`, `pim`, `seo` and
 `shop`.
@@ -47,11 +50,59 @@ bundle.
 `remove` leaves tables, objects and files in place, so you can add the bundle
 again later. Pages stay online without the bricks of that bundle.
 
+## Bricks
+
+Bricks belong to your project: the tool copies them to `bricks/`, and you can
+change every file. A new project starts without any.
+
+```bash
+tonkago bricks add                                  # all bricks of TonkaGo
+tonkago bricks add image gallery                    # only these two
+tonkago bricks add github.com/company/bricks map    # from another repository
+tonkago bricks add github.com/company/bricks@1.2.0  # a fixed version
+```
+
+Another repository needs one folder with a `brick.json` for each brick. The tool
+takes its newest version tag, or the current state if there are no tags. A brick
+with a name that your project uses already is never replaced.
+
+The tool records the origin of each copy in `bricks/bricks.lock`. Commit this
+file. With it, `tonkago bricks update` can tell your changes from its own copies:
+
+| Brick | Update |
+|---|---|
+| as it was copied | replaced by the new version |
+| changed by you | stays; the tool shows a link to compare |
+| new version without a field that you may use | asks first, because the content of this field is no longer shown |
+| written by you | never touched |
+
+`--check` only shows the changes. `tonkago bricks update gallery --replace` gives
+up your changes to one brick. If you copied bricks by hand before, run
+`tonkago bricks add` once: identical copies receive updates from then on.
+
+`tonkago update` does not touch bricks, because they decide how your pages look.
+
+### Security updates
+
+A repository can name the version that closed the last security hole of a brick in
+`security.json`:
+
+```json
+{ "gallery": "2026.12.3" }
+```
+
+The update marks these bricks. If you changed one, it stays, but the command ends
+with an error until you have replaced it. After you took over the fix by hand,
+set `version` of this brick in `bricks/bricks.lock` to the fixed version.
+
 ## Bundles of other authors
 
 A bundle is compiled into the server. It can read and change the whole website,
 its database and its passwords. The tool asks before it adds one. For scripts,
 `--trust` answers that question.
+
+Bricks of other authors can contain scripts that run for visitors and in the
+preview of the Studio. The tool asks here as well.
 
 A bundle works with `require` when its package has the function
 `Bundle() tonkago.Bundle`. See [bundles](bundles.md#build-a-first-bundle).
