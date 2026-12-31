@@ -294,7 +294,9 @@ a value before `|` becomes the last argument:
 {{ .Document.Title | shout }}
 ```
 
-A controller calls the same function directly: `helpers.Shout(title)`. Helpers get
+A controller calls the same function directly: `helpers.Shout(title)`. Return a `string`, so
+that the page escapes it. `template.HTML` prints a value as it is: never use it for
+text from visitors or editors. Helpers get
 no access to the page or the visitor. What depends on them belongs in a
 [controller](controllers.md).
 

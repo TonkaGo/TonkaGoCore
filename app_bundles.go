@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 
@@ -139,13 +140,16 @@ func collectTemplateFuncs(project template.FuncMap, bundles []Bundle) (template.
 		key := bundleImpl.Manifest().Key
 		prefix := templateFuncPrefix(key)
 		funcs := provider.TemplateFuncs()
-		for name := range funcs {
+		for name, function := range funcs {
 			rest, ok := strings.CutPrefix(name, prefix)
 			if !ok || rest == "" || rest[0] < 'A' || rest[0] > 'Z' {
 				return nil, fmt.Errorf("bundle %s: the template function %q must have a name such as %sPrice", key, name, prefix)
 			}
 			if _, taken := merged[name]; taken {
 				return nil, fmt.Errorf("bundle %s: the template function %q belongs to another bundle", key, name)
+			}
+			if trusted := unescapedResult(function); trusted != "" {
+				return nil, fmt.Errorf("bundle %s: the template function %q returns %s, which skips the escaping of the page; return a string", key, name, trusted)
 			}
 		}
 		if err := add("bundle "+key, funcs); err != nil {
@@ -156,6 +160,21 @@ func collectTemplateFuncs(project template.FuncMap, bundles []Bundle) (template.
 		return nil, err
 	}
 	return merged, nil
+}
+
+// unescapedResult names the result type that html/template prints as it is.
+// A template author cannot see that in the name of a function, so functions
+// of bundles must not do it. Markup belongs in a template or a brick.
+func unescapedResult(function any) string {
+	result := reflect.TypeOf(function)
+	if result == nil || result.Kind() != reflect.Func || result.NumOut() == 0 {
+		return ""
+	}
+	switch reflect.Zero(result.Out(0)).Interface().(type) {
+	case template.HTML, template.HTMLAttr, template.CSS, template.JS, template.JSStr, template.URL, template.Srcset:
+		return result.Out(0).String()
+	}
+	return ""
 }
 
 // templateFuncPrefix turns a bundle key into the start of a function name:

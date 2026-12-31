@@ -421,8 +421,8 @@ func Price(cents int64) string { … }
   `my-shop` gives `myShopPrice`. Any other name stops the start with an error, so
   two bundles never collide.
 - Export the Go function. A project that replaces `shopPrice` can then build on it.
-- Return plain text. `template.HTML` skips the escaping of the page: use it only for
-  markup that you build yourself, with every value escaped.
+- Return text or data. The page escapes it. A function that returns `template.HTML`
+  or another type without escaping stops the start: put markup in a template or a brick.
 - A function runs for every visitor and knows neither the page nor its rights. Load
   data in a page or brick controller.
 

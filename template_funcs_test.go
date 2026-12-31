@@ -37,10 +37,11 @@ func TestCollectTemplateFuncs(t *testing.T) {
 	}
 
 	for want, bundles := range map[string][]Bundle{
-		`"price" must have a name such as shopPrice`:    {funcBundle{key: "shop", funcs: template.FuncMap{"price": text("")}}},
-		`"shopping" must have a name such as shopPrice`: {funcBundle{key: "shop", funcs: template.FuncMap{"shopping": text("")}}},
-		`"shopPlusTax" belongs to another bundle`:       {funcBundle{key: "shop", funcs: template.FuncMap{"shopPlusTax": text("")}}, funcBundle{key: "shop-plus", funcs: template.FuncMap{"shopPlusTax": text("")}}},
-		`bundle shop: invalid template function`:        {funcBundle{key: "shop", funcs: template.FuncMap{"shopPrice": "text"}}},
+		`"price" must have a name such as shopPrice`:      {funcBundle{key: "shop", funcs: template.FuncMap{"price": text("")}}},
+		`"shopping" must have a name such as shopPrice`:   {funcBundle{key: "shop", funcs: template.FuncMap{"shopping": text("")}}},
+		`"shopPlusTax" belongs to another bundle`:         {funcBundle{key: "shop", funcs: template.FuncMap{"shopPlusTax": text("")}}, funcBundle{key: "shop-plus", funcs: template.FuncMap{"shopPlusTax": text("")}}},
+		`returns template.HTML, which skips the escaping`: {funcBundle{key: "shop", funcs: template.FuncMap{"shopBadge": func() template.HTML { return "" }}}},
+		`bundle shop: invalid template function`:          {funcBundle{key: "shop", funcs: template.FuncMap{"shopPrice": "text"}}},
 	} {
 		if _, err := collectTemplateFuncs(nil, bundles); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %v, want %s", err, want)
