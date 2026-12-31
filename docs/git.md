@@ -104,7 +104,7 @@ same filesystem permissions as production.
    paths for the starter bricks and built Studio dist. Without external
    assets the smoke test serves a minimal SPA fixture and external brick
    cases require a sibling TonkaGoBricks checkout.
-4. Update AGENTS.md (short current state), STATUS-HISTORY.md, changelogs and affected documentation, including Studio
+4. Update AGENTS.md if a rule or the state changed, STATUS-HISTORY.md, changelogs and affected documentation, including Studio
    guides for UI changes. Commit and push each affected repository.
 5. Publish an immutable Core tag, verify fresh module resolution,
    test and publish bundles and Skeleton, then update TonkaGoDev pins.
