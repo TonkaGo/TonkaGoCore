@@ -215,7 +215,7 @@ Now choose the controller `news.detail` in the route, and use
 |---|---|
 | Content, classes, routes, thumbnails in the studio | nothing, takes effect at once |
 | Templates, bricks | clear the cache in the studio or restart the app |
-| Frontend (SASS, JS) | `bash scripts/build-layout.sh`, with Docker then `docker compose cp var/static/. tonkago:/data/static/` |
+| Frontend (SASS, JS) | `bun run build:layout` in `frontend/` and restart the server; with Docker build the image |
 | Go code (controllers, helpers, bundles) | rebuild the binary or the image |
 | Environment variables | recreate the container |
 

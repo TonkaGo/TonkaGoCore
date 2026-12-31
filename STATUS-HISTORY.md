@@ -1,5 +1,11 @@
 # Status history
 
+## Core 2026.12.4 (2026-12-31)
+
+`tonkago update` raises the versions itself, the server installs the frontend of
+the project at start, and the frontend guide moved here from the Skeleton. Built
+with Studio 2026.12.1. No migration.
+
 ## Core 2026.12.3 (2026-12-31)
 
 Administrators see newer versions of the installed parts and the size of the
@@ -3715,7 +3721,7 @@ Moved from `AGENTS.md`.
 - **Security regression tests** Studio 8db94bc audits the locked dependencies in CI. Core verifies independent user sessions and the persisted draft after concurrent edits. The Dev permissions test uses all six bundles.
 - **Core beta.25** Native time fields, tasks and review notes. Studio 417b099 includes content checks and scheduled publication of selected versions.
 - **QA 2026-12-23** The isolated regression suite and container checks are documented in `docs/concurrency.md`. Use dedicated test instances and generated credentials.
-- **Website** Uses Core beta.29 and Studio 663cceb. A push to `main` deploys it. `scripts/update.sh` always takes a verified dump and compares counts. Interface labels in `translations.csv` ship with the binary (`tonkago.WithTranslations`), texts edited in Studio stay. The Studio redirect sends / to /en. Both homepages use a dedicated landing template independent of the document key. Both languages describe product imports, asset reuse and draft sharing without a roadmap. The linked /de homepage shares the interactive CMS, PIM and DAM example, vector logo, Studio previews, compact list benchmark and messages catalog. The private tonkago.com checkout uses 127.0.0.1 port 8080 and Mailpit on 18025. Keep the demo on localhost port 8081. The private website documents its opt-in, directory-restricted Netcup workflow in NETCUP.md. Local Compose overrides stay off the server.
+- **Website** Uses Core beta.29 and Studio 663cceb. A push to `main` deploys it. `scripts/update.sh` always takes a verified dump and compares counts. Interface labels in `translations.csv` ship with the binary (`tonkago.WithTranslations`), texts edited in Studio stay. The Studio redirect sends / to /en. Both homepages use a dedicated landing template independent of the document key. Both languages describe product imports, asset reuse and draft sharing without a roadmap. The linked /de homepage shares the interactive CMS, PIM and DAM example, vector logo, Studio previews, compact list benchmark and messages catalog. The private tonkago.com checkout uses 127.0.0.1 port 8080 and Mailpit on 18025. Keep the demo on localhost port 8081. Local Compose overrides stay off the server.
 - **Maintenance mode** Core beta.30 and Studio 6e32a97: websites can be locked in the system settings or with `tonkago maintenance` (`docs/maintenance.md`, `THREAT-MODEL.md` I51). `scripts/update.sh` of Skeleton beta.32 and Demo beta.38 shows the same page while the application is stopped. tonkago.com does not have it yet and has its own update script.
 - **Lists** Core beta.31 and Studio b361c69: document folders have the same saved filters as objects and assets (migration 0091). All open lists reload after changes (`useGridRefresh`). Skeleton beta.33 and Demo beta.39; tonkago.com does not have it yet.
 - **Studio bar for bundles** All bundle pages use the slim `page-bar` of the editors (Studio 12eaf1c, `docs/bundles.md`). Section names appear on hover. Every section of documents, objects, assets and bundles has its own URL (`workspace/panelRoutes.ts`, `useTabPanel`). Bundle versions are listed only under System health. Skeleton beta.31 and Demo beta.37; tonkago.com does not have it yet.

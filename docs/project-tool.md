@@ -11,6 +11,18 @@ Install it with Go:
 go install github.com/TonkaGo/TonkaGoCore/cli/tonkago@latest
 ```
 
+On a server without Go, Docker does the same and puts the program into
+`~/.local/bin`:
+
+```bash
+mkdir -p ~/.local/bin
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e GOBIN=/out -e CGO_ENABLED=0 \
+  -v "$HOME/.local/bin:/out" golang:1.27 \
+  go install github.com/TonkaGo/TonkaGoCore/cli/tonkago@latest
+```
+
+Both ways compare the source with the public checksum list of Go.
+
 Run it anywhere inside the project:
 
 ```bash
@@ -24,7 +36,7 @@ bash scripts/update.sh
 | `tonkago require shop@2026.12.0` | adds this version |
 | `tonkago require github.com/company/bundle` | adds a bundle of another author |
 | `tonkago remove shop` | takes a bundle out |
-| `tonkago update` | raises Core, Studio and all bundles, as [`scripts/upgrade.sh`](deployment.md#updating-tonkago) does |
+| `tonkago update` | [raises](#update) Core, Studio and all bundles, makes a backup and puts the site online |
 | `tonkago update shop --check` | shows the new version of one part |
 | `tonkago bricks` | shows the bricks |
 | `tonkago bricks add image gallery` | copies [bricks](#bricks) into the project |
@@ -49,6 +61,21 @@ bundle.
 
 `remove` leaves tables, objects and files in place, so you can add the bundle
 again later. Pages stay online without the bricks of that bundle.
+
+## Update
+
+`tonkago update` shows the new versions and asks. Then it builds the project,
+compares all versions, commits `go.mod`, `go.sum` and the `Dockerfile` and
+starts `scripts/update.sh`, which makes the backup and updates the site.
+
+| Option | Effect |
+|---|---|
+| `--check` | shows the new versions and changes nothing |
+| `--prepare` | changes and builds the project without touching the running site |
+| `--yes` | does not ask |
+
+If a step fails before `scripts/update.sh` starts, all files go back and the
+site keeps running. Older projects can delete their `scripts/upgrade.sh`.
 
 ## Bricks
 

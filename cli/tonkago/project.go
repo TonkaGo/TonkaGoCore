@@ -101,7 +101,7 @@ Add it?`, r.path)); err != nil {
 		wanted, added = append(wanted, r.path), append(added, label(r.path))
 		get = append(get, r.path+"@"+r.version)
 	}
-	if err := p.change(ctx, wanted, get, "Add "+strings.Join(added, ", ")); err != nil {
+	if err := p.register(ctx, wanted, get, "Add "+strings.Join(added, ", ")); err != nil {
 		return err
 	}
 	fmt.Printf("\nAdded %s. Put it online with: bash scripts/update.sh\n", strings.Join(added, ", "))
@@ -145,21 +145,40 @@ func (p project) remove(ctx context.Context, names []string) error {
 		}
 		wanted, removed = slices.Delete(wanted, i, i+1), append(removed, label(r.path))
 	}
-	if err := p.change(ctx, wanted, nil, "Remove "+strings.Join(removed, ", ")); err != nil {
+	if err := p.register(ctx, wanted, nil, "Remove "+strings.Join(removed, ", ")); err != nil {
 		return err
 	}
 	fmt.Printf("\nRemoved %s. Put it online with: bash scripts/update.sh\nIts tables, objects and files stay, so that you can add it again.\n", strings.Join(removed, ", "))
 	return nil
 }
 
-// change registers exactly these bundles, raises the modules in get and builds
-// the project. Every file goes back unless all steps succeed.
-func (p project) change(ctx context.Context, bundles, get []string, message string) (err error) {
+// register writes exactly these bundles into the project.
+func (p project) register(ctx context.Context, bundles, get []string, message string) error {
 	source, err := render(bundles)
 	if err != nil {
 		return err
 	}
-	files := []string{"go.mod", "go.sum", "Dockerfile", bundlesFile}
+	return p.change(ctx, change{
+		files:   []string{bundlesFile},
+		edit:    func() error { return os.WriteFile(p.path(bundlesFile), source, 0o644) },
+		get:     get,
+		message: message,
+	})
+}
+
+// change describes a new state of the project.
+type change struct {
+	files   []string                   // that edit writes
+	edit    func() error               // optional
+	get     []string                   // modules for go get
+	approve func(lines []string) error // optional, sees the new versions before the build
+	message string                     // of the commit
+}
+
+// change edits the project, raises the modules and builds the result. Every
+// file goes back unless all steps succeed.
+func (p project) change(ctx context.Context, c change) (err error) {
+	files := append([]string{"go.mod", "go.sum", "Dockerfile"}, c.files...)
 	git, err := p.gitClean(ctx, files...)
 	if err != nil {
 		return err
@@ -182,11 +201,13 @@ func (p project) change(ctx context.Context, bundles, get []string, message stri
 		err = fmt.Errorf("%w\nNothing was changed", err)
 	}()
 
-	if err := os.WriteFile(p.path(bundlesFile), source, 0o644); err != nil {
-		return err
+	if c.edit != nil {
+		if err := c.edit(); err != nil {
+			return err
+		}
 	}
 	fmt.Println("Getting the modules ...")
-	if err := p.tidy(ctx, saved["Dockerfile"], get); err != nil {
+	if err := p.tidy(ctx, saved["Dockerfile"], c.get); err != nil {
 		return err
 	}
 	after, err := os.ReadFile(p.path("go.mod"))
@@ -200,15 +221,24 @@ func (p project) change(ctx context.Context, bundles, get []string, message stri
 	if err := os.WriteFile(p.path("Dockerfile"), dockerfile, 0o644); err != nil {
 		return err
 	}
-	for _, line := range versionChanges(saved["go.mod"], after) {
+	lines := versionChanges(saved["go.mod"], after)
+	if !bytes.Equal(dockerfile, saved["Dockerfile"]) {
+		lines = append(lines, "Dockerfile: matching images")
+	}
+	for _, line := range lines {
 		fmt.Println("  " + line)
+	}
+	if c.approve != nil {
+		if err := c.approve(lines); err != nil {
+			return err
+		}
 	}
 	fmt.Println("Building the project ...")
 	if err := p.build(ctx); err != nil {
 		return err
 	}
 	if git {
-		p.commit(ctx, message, files...)
+		p.commit(ctx, c.message, files...)
 	}
 	return nil
 }

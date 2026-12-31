@@ -46,7 +46,7 @@ import (
 )
 
 // version is overridable at build time with -ldflags.
-var version = "2026.12.3"
+var version = "2026.12.4"
 
 const helpText = `tonkago - self-hosted Go CMS
 
@@ -434,6 +434,10 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 	}
 	if err := config.EnsureDataDirs(); err != nil {
 		return fmt.Errorf("creating data directories: %w", err)
+	}
+	if err := config.InstallFrontend(); err != nil {
+		slog.Error("the frontend was not installed", "err", err)
+		return fmt.Errorf("installing the frontend: %w", err)
 	}
 
 	// Lifecycle hooks: host options and bundles veto (before) or

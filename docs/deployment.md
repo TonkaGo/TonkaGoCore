@@ -17,6 +17,7 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_DATA_DIR` | no | `./var` | Mutable data root (`/data` in the image); project folders see [below](#project-folders) |
 | `TONKAGO_AUTO_MIGRATE` | no | `true` | Run migrations on start, see [Running migrations by hand](#running-migrations-by-hand) |
 | `TONKAGO_ADMIN_DIST_DIR` | no | – | Folder of the built studio, served under `/admin`; set in the image |
+| `TONKAGO_FRONTEND_DIST_DIR` | no | – | Vite build of the project; the server copies it to `static/` in the data folder when it starts |
 | `TONKAGO_STUDIO_CONFIG` | no | `config/studio.yaml` | [Colour styles of the Studio](#studio-colour-styles). An explicitly configured path must exist. |
 | `TONKAGO_STUDIO_STYLE` | no | – | Key of the default colour style. Takes precedence over the system setting and `config/studio.yaml`; an unknown key stops the start. |
 | `TONKAGO_WORKFLOWS_FILE` | no | `<data>/config/workflows.json` | [Workflow definitions](documents.md#workflows) |
@@ -417,12 +418,13 @@ normal SMTP configuration must then be supplied separately.
 
 ## Updating TonkaGo
 
-In a project based on the Skeleton, one command finds the newest version, makes
+In a project based on the Skeleton, one command of the
+[project tool](project-tool.md) finds the newest version, makes
 a backup and updates the site:
 
 ```bash
-bash scripts/upgrade.sh --check   # only show the new versions
-bash scripts/upgrade.sh
+tonkago update --check   # only show the new versions
+tonkago update
 ```
 
 The command raises Core, Studio and the bundles in `go.mod` and the images in the
@@ -432,9 +434,9 @@ Each part has its own [version](versions.md), recorded in `go.mod` of the projec
 
 | Part | Package | Update on its own |
 |---|---|---|
-| Core | Go module and image `ghcr.io/tonkago/core` | `upgrade.sh core` |
-| Studio | image `ghcr.io/tonkago/studio` and Go module with its texts | `upgrade.sh studio` |
-| Bundles | one Go module each | `upgrade.sh forms` |
+| Core | Go module and image `ghcr.io/tonkago/core` | `tonkago update core` |
+| Studio | image `ghcr.io/tonkago/studio` and Go module with its texts | `tonkago update studio` |
+| Bundles | one Go module each | `tonkago update forms` |
 
 The Core image contains the server and the programs for images and videos.
 Bricks and templates belong to the project. Studio and bundles name the lowest

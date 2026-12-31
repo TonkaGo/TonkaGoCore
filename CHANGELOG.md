@@ -1,5 +1,12 @@
 # Changes
 
+## 2026.12.4
+
+- `tonkago update` raises the versions itself. Before, it needed `scripts/upgrade.sh` of the project, so an improvement never reached existing projects. The tool can be installed with Docker alone, without Go. See [project tool](docs/project-tool.md#update).
+- The server installs the frontend of the project when it starts (`TONKAGO_FRONTEND_DIST_DIR`). Projects need no script of their own for this.
+- The guide to [themes with Vite, SCSS and email templates](docs/frontend.md) moved from the Skeleton to this documentation.
+- Built with Studio 2026.12.1. No migration.
+
 ## 2026.12.3
 
 - Administrators see on the dashboard when a newer version of the core, the Studio or a bundle is available. The server compares its versions once a day with a public list and sends no data about itself. `TONKAGO_SECURITY_NOTICES=off` turns this off too.

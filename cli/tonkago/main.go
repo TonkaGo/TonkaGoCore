@@ -17,7 +17,11 @@ const usage = `Usage: tonkago <command>
 
   require <bundle>[@version] ...  add bundles to this project
   remove <bundle> ...             take bundles out of this project
-  update [part ...] [options]     raise TonkaGo to the newest version
+  update [part ...]               raise TonkaGo to the newest version, make a
+                                  backup and put the site online
+      --check                     only show the new versions
+      --prepare                   change and build the project, leave the site
+      --yes                       do not ask
   bricks                          show the bricks
   bricks add [repository] [name ...]
                                   copy bricks into this project
@@ -62,10 +66,6 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if command == "update" {
-		return p.run(ctx, "bash", append([]string{"scripts/upgrade.sh"}, args...)...)
-	}
-
 	if command == "bricks" {
 		return p.bricks(ctx, args)
 	}
@@ -76,12 +76,22 @@ func run(ctx context.Context, args []string) error {
 	if command == "require" {
 		flags.BoolVar(&trust, "trust", false, "add a bundle of another author without asking")
 	}
+	var options updateOptions
+	if command == "update" {
+		flags.BoolVar(&options.check, "check", false, "only show the new versions")
+		flags.BoolVar(&options.prepare, "prepare", false, "leave the running site")
+		flags.BoolVar(&options.yes, "yes", false, "do not ask")
+		flags.BoolVar(&options.yes, "y", false, "do not ask")
+	}
 	names, err := parseArguments(flags, args)
 	if errors.Is(err, flag.ErrHelp) {
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	if command == "update" {
+		return p.update(ctx, names, options)
 	}
 	if len(names) == 0 {
 		return fmt.Errorf("name a bundle, for example: tonkago %s shop", command)
