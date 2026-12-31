@@ -45,6 +45,7 @@ to use it.
 | Page | Content |
 |---|---|
 | [getting-started.md](getting-started.md) | introduction with one continuous example |
+| [frontend.md](frontend.md) | theme with Vite, SCSS and JavaScript, email templates |
 | [editables.md](editables.md) | editable fields and their options |
 | [bricks.md](bricks.md) | your own content blocks |
 | [controllers.md](controllers.md) | Go logic for pages and bricks, layouts, areas |

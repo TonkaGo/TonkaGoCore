@@ -204,7 +204,7 @@ The latest 100,000 mails are kept. Number and age can be changed under **System 
 
 ## Optional Foundation Inky v2 templates
 
-The [Skeleton contact example](https://github.com/TonkaGo/skeleton/blob/master/docs/frontend.md#build-email-templates)
+The [Skeleton contact example](frontend.md#build-email-templates)
 combines shared styles with `frontend/default/emails/contact.scss`. Its
 Docker build reads short Inky sources from `templates/site/emails/*.inky.html`.
 The compiled copies go to `/app/build/themes/site/emails/` in the image.

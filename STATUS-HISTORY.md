@@ -1,5 +1,11 @@
 # Status history
 
+## Core 2026.12.4 (2026-12-31)
+
+`tonkago update` raises the versions itself, the server installs the frontend of
+the project at start, and the frontend guide moved here from the Skeleton. Built
+with Studio 2026.12.1. No migration.
+
 ## Core 2026.12.3 (2026-12-31)
 
 Administrators see newer versions of the installed parts and the size of the

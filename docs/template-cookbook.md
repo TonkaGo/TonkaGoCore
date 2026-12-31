@@ -29,7 +29,7 @@ server, or rebuild the installed Compose service. Vite writes
 `frontend/dist/.vite/manifest.json`. The server copies the hashed
 assets when it starts and activates `manifest.json` under the data directory's `static`
 folder. The renderer resolves the active site key first, then `default`.
-See the [Skeleton frontend guide](https://github.com/TonkaGo/skeleton/blob/master/docs/frontend.md).
+See the [frontend guide](frontend.md).
 
 For example, make a header image editable fill its container when the
 image inside it is absolutely positioned. The cover needs a defined
