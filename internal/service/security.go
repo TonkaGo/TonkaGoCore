@@ -84,12 +84,6 @@ func (s *SecurityService) SecondFactorMethods(ctx context.Context, user core.Use
 	return methods, nil
 }
 
-// HasPasskeys reports whether the user owns at least one credential.
-func (s *SecurityService) HasPasskeys(ctx context.Context, userID int64) (bool, error) {
-	keys, err := s.store.ListPasskeys(ctx, userID)
-	return len(keys) > 0, err
-}
-
 // --- email OTP ---
 
 const (

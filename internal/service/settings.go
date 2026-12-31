@@ -69,11 +69,6 @@ var systemSettingCatalog = []SystemSetting{
 	{Key: "tree.page_size", Label: "Entries per tree page", Kind: "number", Min: intPointer(10), Max: intPointer(100)},
 }
 
-// SystemSettingCatalog returns the editable settings metadata.
-func SystemSettingCatalog() []SystemSetting {
-	return append([]SystemSetting(nil), systemSettingCatalog...)
-}
-
 // SettingsService manages system settings and shared translations.
 // Reads are open to logged in users (the site renderer needs the
 // texts); writes require settings.manage.

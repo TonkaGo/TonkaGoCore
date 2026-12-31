@@ -60,20 +60,6 @@ func (s *WebsiteSettingsService) ValueOf(ctx context.Context, siteID *int64, nam
 	return row.Value, nil
 }
 
-// DocumentIDOf resolves a document-type setting to the document id
-// (false when unset or not numeric).
-func (s *WebsiteSettingsService) DocumentIDOf(ctx context.Context, siteID *int64, name string) (int64, bool, error) {
-	value, err := s.ValueOf(ctx, siteID, name)
-	if err != nil || value == "" {
-		return 0, false, err
-	}
-	id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-	if err != nil || id <= 0 {
-		return 0, false, nil
-	}
-	return id, true, nil
-}
-
 // FindForRender resolves one setting row for a page render (the
 // view turns it into text or a document URL). No rights needed —
 // the public render path is the read surface, never an API.

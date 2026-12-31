@@ -518,23 +518,22 @@ func apiDocumentAreas(state *service.AppState) http.HandlerFunc {
 		if template == "" {
 			template = "site/documents/default.html"
 		}
-		areas := service.TemplateAreas(template)
-		if !service.TemplateAreasRegistered(template) {
-			// Project templates, including the default, define their own areas.
-			dirs := []string{}
-			if raw := r.URL.Query().Get("site_id"); raw != "" {
-				if siteID, err := strconv.ParseInt(raw, 10, 64); err == nil && siteID > 0 {
-					if key, kerr := state.Documents.SiteKey(r.Context(), siteID); kerr == nil && key != "" {
-						dirs = append(dirs, filepath.Join(state.Config.ThemesDir, "sites", key))
-					}
+		// The templates of the project and of the bundles define the areas.
+		dirs := []string{}
+		if raw := r.URL.Query().Get("site_id"); raw != "" {
+			if siteID, err := strconv.ParseInt(raw, 10, 64); err == nil && siteID > 0 {
+				if key, kerr := state.Documents.SiteKey(r.Context(), siteID); kerr == nil && key != "" {
+					dirs = append(dirs, filepath.Join(state.Config.ThemesDir, "sites", key))
 				}
 			}
-			dirs = append(dirs, state.Config.ThemesDir)
-			if parsed := service.TemplateAreasFromDirs(dirs, template); len(parsed) > 0 {
-				areas = parsed
-			} else if parsed := service.TemplateAreasFromFS(state.BundleTemplates, template); len(parsed) > 0 {
-				areas = parsed
-			}
+		}
+		dirs = append(dirs, state.Config.ThemesDir)
+		areas := service.TemplateAreasFromDirs(dirs, template)
+		if len(areas) == 0 {
+			areas = service.TemplateAreasFromFS(state.BundleTemplates, template)
+		}
+		if len(areas) == 0 {
+			areas = []string{"content"}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"template": template,

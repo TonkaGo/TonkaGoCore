@@ -56,29 +56,6 @@ func Migrate(ctx context.Context, databaseURL string, fsys fs.FS) error {
 	return nil
 }
 
-// MigrationStatus reports the state of every embedded migration.
-func MigrationStatus(ctx context.Context, databaseURL string, fsys fs.FS) ([]*goose.MigrationStatus, error) {
-	sqlDB, err := openSQLDB(databaseURL)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = sqlDB.Close() }()
-
-	if err := importSQLxHistory(ctx, sqlDB); err != nil {
-		return nil, fmt.Errorf("import legacy sqlx migrations: %w", err)
-	}
-
-	provider, err := migrationProvider(goose.DialectPostgres, sqlDB, fsys)
-	if err != nil {
-		return nil, fmt.Errorf("create migration provider: %w", err)
-	}
-	status, err := provider.Status(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("read migration status: %w", err)
-	}
-	return status, nil
-}
-
 func openSQLDB(databaseURL string) (*sql.DB, error) {
 	config, err := pgx.ParseConfig(databaseURL)
 	if err != nil {
