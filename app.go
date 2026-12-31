@@ -46,7 +46,7 @@ import (
 )
 
 // version is overridable at build time with -ldflags.
-var version = "2026.12.7"
+var version = "2026.12.8-beta"
 
 const helpText = `tonkago - self-hosted Go CMS
 

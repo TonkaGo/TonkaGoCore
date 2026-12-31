@@ -13,6 +13,13 @@ Core, Studio and all bundles started together with 2026.12.0. A correction raise
 only the part it belongs to, so the last number can differ. Studio and bundles
 name the lowest versions they need, and `tonkago version --check` compares them.
 
+## Beta versions
+
+During development a part carries the next version with the suffix `-beta`, for
+example `2026.12.8-beta`. The number stays the same until all changes are tested.
+Then the release `2026.12.8` follows without the suffix. A beta has no tag, no
+image and no entry in the update check. It counts as older than its release.
+
 ## Versions in go.mod
 
 Go puts every major version above 1 into the import path. With 2026 as the major

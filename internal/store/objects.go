@@ -885,13 +885,20 @@ func migrateClassData(ctx context.Context, queries *sqlc.Queries, classID int64,
 			_, err = queries.MigrateRenameObjectField(ctx, sqlc.MigrateRenameObjectFieldParams{
 				ClassID: &classID,
 				OldName: operation.From,
-				NewName: []string{operation.To},
+				NewName: operation.To,
 			})
+			if err == nil {
+				_, err = queries.MigrateRenameVersionField(ctx, sqlc.MigrateRenameVersionFieldParams{
+					ClassID: &classID,
+					OldName: operation.From,
+					NewName: operation.To,
+				})
+			}
 		case "wrap":
 			_, err = queries.MigrateWrapObjectField(ctx, sqlc.MigrateWrapObjectFieldParams{
 				ClassID: &classID,
 				OldName: operation.From,
-				NewName: []string{operation.To},
+				NewName: operation.To,
 			})
 		case "wrap_localized":
 			_, err = queries.MigrateWrapLocalizedObjectField(ctx, sqlc.MigrateWrapLocalizedObjectFieldParams{
@@ -908,6 +915,12 @@ func migrateClassData(ctx context.Context, queries *sqlc.Queries, classID int64,
 				ClassID: &classID,
 				OldName: operation.From,
 			})
+			if err == nil {
+				_, err = queries.MigrateDropVersionField(ctx, sqlc.MigrateDropVersionFieldParams{
+					ClassID: &classID,
+					OldName: operation.From,
+				})
+			}
 		case "localize", "unlocalize":
 			if defaultLanguage == "" {
 				defaultLanguage, err = queries.GetDefaultLanguage(ctx)

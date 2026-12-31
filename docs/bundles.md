@@ -539,7 +539,7 @@ Example:
 </html>
 ```
 
-Messages from JavaScript: `notice.className = "plugin-notice is-" + kind` and `notice.textContent = text`. For toasts in the studio shell, there is also the bridge action `toast` (see below).
+Messages from JavaScript: `notice.className = "plugin-notice is-" + kind`, `notice.textContent = text` and `notice.hidden = false`. When the page loads `controls-v1.js`, the Studio shows them as its popup at the bottom right: it disappears by itself and can be closed. Without the Studio around the page the bar stays visible. Text that has to stay, such as a hint about a setting, belongs in an own `.plugin-notice` with another id. Do not write HTML into the bar, only its text is used. The popup is also available directly as the bridge action `toast` (see below).
 
 ## Studio services through the iframe bridge
 
@@ -549,7 +549,7 @@ Bundle admin pages run in same-origin iframes (`/admin/plugins/<key>/...`). The 
 |---|---|---|
 | `ping` | – | `{ version: 1 }` |
 | `session` | – | `{user_id, username, display_name, is_admin, perspective, permissions: []}` — the CSRF token will never be handed over via the bridge |
-| `toast` | `{message, kind?: "info"\|"success"\|"error"}` | shows a toast in the studio shell |
+| `toast` | `{message, kind?: "info"\|"success"\|"warning"\|"error"}` | shows a toast in the studio shell |
 | `confirm` | `{message, title?, confirm_label?, danger?}` | requests in the Studio dialogue and delivers `true`/`false`; `window.confirm` is locked in the plugin iframe (without calling time limit) |
 | `refresh` | – | updates the trees (same signal as the SSE hub) |
 | `open` | `{kind: "document"\|"asset"\|"object", id}` | opens the element as a workspace tab |

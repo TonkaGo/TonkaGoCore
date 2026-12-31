@@ -1,5 +1,11 @@
 # Changes
 
+## 2026.12.8-beta
+
+- **Removing or renaming a field of a class** also changes the newest version of its objects. Before, that version kept the old field, so publishing, an import or a change of single fields failed with "unknown_field". A renamed field keeps the value of a draft. Older versions stay as they are.
+- Renaming a field and changing a single selection into a multiple one work again. Both failed with a database error, the class stayed unchanged.
+- Bundles: the notice bar of an admin page (`#notice`) appears as a popup of the Studio when the page loads `controls-v1.js`. Needs Studio 2026.12.6.
+
 ## 2026.12.7
 
 - All parts are written alike: `TonkaGoCore` and `TonkaGoStudio`, like the bundles. The dashboard, the update hint and new passkeys show these names.

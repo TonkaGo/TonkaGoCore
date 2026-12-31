@@ -171,12 +171,12 @@ ORDER BY path, id LIMIT sqlc.arg('max_rows')::int OFFSET sqlc.arg('row_offset'):
 
 -- name: MigrateRenameObjectField :execrows
 UPDATE objects
-SET data = jsonb_set(data - sqlc.arg('old_name')::text, ARRAY[sqlc.arg('new_name')]::text[], data -> sqlc.arg('old_name')::text)
+SET data = jsonb_set(data - sqlc.arg('old_name')::text, ARRAY[sqlc.arg('new_name')::text], data -> sqlc.arg('old_name')::text)
 WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text;
 
 -- name: MigrateWrapObjectField :execrows
 UPDATE objects
-SET data = jsonb_set(data, ARRAY[sqlc.arg('new_name')]::text[], jsonb_build_array(data -> sqlc.arg('old_name')::text))
+SET data = jsonb_set(data, ARRAY[sqlc.arg('new_name')::text], jsonb_build_array(data -> sqlc.arg('old_name')::text))
 WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text
   AND jsonb_typeof(data -> sqlc.arg('old_name')::text) <> 'array';
 
@@ -222,6 +222,25 @@ WHERE class_id = sqlc.arg('class_id')
 UPDATE objects
 SET data = data - sqlc.arg('old_name')::text
 WHERE class_id = sqlc.arg('class_id') AND data ? sqlc.arg('old_name')::text;
+
+-- name: MigrateRenameVersionField :execrows
+-- The newest version is what editors and imports continue with, so it follows
+-- the class. Its hash no longer fits the content and must not match a later save.
+UPDATE versions v
+SET snapshot = jsonb_set(v.snapshot - sqlc.arg('old_name')::text, ARRAY[sqlc.arg('new_name')::text], v.snapshot -> sqlc.arg('old_name')::text),
+    content_hash = ''
+FROM objects o
+WHERE o.class_id = sqlc.arg('class_id') AND v.element_type = 'object' AND v.element_id = o.id
+  AND v.snapshot ? sqlc.arg('old_name')::text
+  AND v.version_number = (SELECT MAX(l.version_number) FROM versions l WHERE l.element_type = 'object' AND l.element_id = o.id);
+
+-- name: MigrateDropVersionField :execrows
+UPDATE versions v
+SET snapshot = v.snapshot - sqlc.arg('old_name')::text, content_hash = ''
+FROM objects o
+WHERE o.class_id = sqlc.arg('class_id') AND v.element_type = 'object' AND v.element_id = o.id
+  AND v.snapshot ? sqlc.arg('old_name')::text
+  AND v.version_number = (SELECT MAX(l.version_number) FROM versions l WHERE l.element_type = 'object' AND l.element_id = o.id);
 
 -- name: MigrateLocalizeObjectField :execrows
 UPDATE objects

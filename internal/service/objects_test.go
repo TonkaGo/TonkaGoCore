@@ -1074,3 +1074,79 @@ func TestGridLinkedOrder(t *testing.T) {
 		}
 	}
 }
+
+// A draft follows the class: a removed field must not block it, a renamed one
+// keeps the value of the draft.
+func TestDraftFollowsRemovedAndRenamedFields(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "Changing", `{"fields": [{"name": "title", "type": "input"}, {"name": "old", "type": "input"}]}`)
+	object := mustCreateObject(t, f, "changing", "Changing", `{"title": "A", "old": "live"}`)
+	update := func(definition string) {
+		t.Helper()
+		if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(definition), true); err != nil {
+			t.Fatalf("update class: %v", err)
+		}
+	}
+	save := func(data string) {
+		t.Helper()
+		if _, err := f.objects.Save(ctx, adminAccess(), f.userID, object.ID, jsonMap(t, data), -1, nil); err != nil {
+			t.Fatalf("save: %v", err)
+		}
+	}
+	publish := func() map[string]any {
+		t.Helper()
+		if _, err := f.objects.Publish(ctx, adminAccess(), f.userID, object.ID, -1); err != nil {
+			t.Fatalf("publish: %v", err)
+		}
+		current, err := f.objects.Get(ctx, adminAccess(), object.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return jsonMap(t, string(current.Data))
+	}
+
+	save(`{"title": "A", "old": "draft"}`)
+	update(`{"fields": [{"name": "title", "type": "input"}, {"name": "fresh", "type": "input"}]}`)
+	if data := publish(); data["fresh"] != "draft" {
+		t.Fatalf("after the rename = %v, want the value of the draft", data)
+	}
+
+	save(`{"title": "B", "fresh": "gone"}`)
+	update(`{"fields": [{"name": "title", "type": "input"}]}`)
+	row := service.ObjectRow{ID: object.ID, Data: map[string]any{"title": "C"}}
+	if _, err := f.objects.ImportObjectRow(ctx, adminAccess(), f.userID, class.Key, row, false); err != nil {
+		t.Errorf("import: %v", err)
+	}
+	if _, err := f.objects.Patch(ctx, adminAccess(), f.userID, object.ID, map[string]any{"fresh": "x"}, -1); err == nil {
+		t.Error("a patch with an unknown field was accepted")
+	}
+
+	// The same content as before the removal is a change, not a repetition.
+	save(`{"title": "D"}`)
+	update(`{"fields": [{"name": "title", "type": "input"}, {"name": "again", "type": "input"}]}`)
+	save(`{"title": "D", "again": "x"}`)
+	update(`{"fields": [{"name": "title", "type": "input"}]}`)
+	update(`{"fields": [{"name": "title", "type": "input"}, {"name": "again", "type": "input"}]}`)
+	save(`{"title": "D", "again": "x"}`)
+	if data := publish(); data["again"] != "x" {
+		t.Errorf("after adding the field again = %v", data)
+	}
+}
+
+func TestSelectToMultiselectKeepsTheValue(t *testing.T) {
+	f := newFixtures(t)
+	ctx := t.Context()
+	class := mustClass(t, f, "Options", `{"fields": [{"name": "category", "type": "select", "options": ["A", "B"]}]}`)
+	object := mustCreateObject(t, f, "options", "Options", `{"category": "A"}`)
+	if _, err := f.classes.Update(ctx, adminAccess(), class.ID, json.RawMessage(`{"fields": [{"name": "category", "type": "multiselect", "options": ["A", "B"]}]}`), true); err != nil {
+		t.Fatalf("update class: %v", err)
+	}
+	current, err := f.objects.Get(ctx, adminAccess(), object.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jsonMap(t, string(current.Data))["category"]; !reflect.DeepEqual(got, []any{"A"}) {
+		t.Errorf("category = %#v", got)
+	}
+}
