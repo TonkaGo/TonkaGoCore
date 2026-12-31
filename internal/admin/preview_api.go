@@ -155,16 +155,12 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 	if templateName == "" {
 		templateName = "site/documents/default.html"
 	}
-	layoutName := "site/layout.html"
-	viewName := templateName
-	if resolution := state.DocumentControllers.ResolveFor(siteKey, templateName, document.Controller); resolution.View != "" || resolution.Layout != "" {
-		if resolution.View != "" {
-			viewName = resolution.View
-		}
-		if resolution.Layout != "" {
-			layoutName = resolution.Layout
-		}
+	choice := state.DocumentControllers.ResolveFor(siteKey, templateName, document.Controller)
+	if document.Type != core.DocumentTypeDocument {
+		// An email controller only supplies values, the mail keeps its template.
+		choice.Template = ""
 	}
+	viewName, layoutName := templates.PageView(templateName, choice)
 	view := previewDocumentView(ctx, state, templates, website, previewScope{UserAccess: preview.Access, shared: preview.Shared, document: document.ID}, document.Language, preview.Editables, document, preview.Editmode, preview.AssetURL)
 	data := map[string]any{
 		"Document": map[string]any{
@@ -206,6 +202,9 @@ func renderDocumentPreview(ctx context.Context, state *service.AppState, themes 
 		data["Controller"] = controllerData
 		if form, ok := data["Form"].(*formview.View); ok && request.Response != nil {
 			form.Attach(request.Response.Forms())
+		}
+		if viewName, layoutName, err = render.ResponseView(request.Response, viewName, layoutName); err != nil {
+			return "", err
 		}
 	}
 	if document.Type == core.DocumentTypeEmail && strings.HasPrefix(templateName, "site/emails/") {
