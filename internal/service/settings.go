@@ -66,7 +66,7 @@ var systemSettingCatalog = []SystemSetting{
 	{Key: "storage.cleanup_enabled", Label: "Clean expired temporary files", Kind: "checkbox", Default: true},
 	{Key: "recyclebin.cleanup_enabled", Label: "Automatic trash cleanup", Kind: "checkbox", Default: true},
 	{Key: "recyclebin.keep_days", Label: "Trash: days to keep", Kind: "number", Min: intPointer(0), Max: intPointer(3650), Default: 30},
-	{Key: "tree.page_size", Label: "Entries per tree page", Kind: "number", Min: intPointer(10), Max: intPointer(100)},
+	{Key: "tree.page_size", Label: "Entries per tree page", Kind: "number", Min: intPointer(10), Max: intPointer(100), Default: 10},
 }
 
 // SettingsService manages system settings and shared translations.
@@ -126,7 +126,7 @@ func (s *SettingsService) Catalog(ctx context.Context) ([]map[string]any, error)
 		}
 		if raw, ok := values[entry.Key]; ok {
 			var decoded any
-			if err := json.Unmarshal(raw, &decoded); err == nil {
+			if err := json.Unmarshal(raw, &decoded); err == nil && decoded != nil {
 				value = decoded
 			}
 		}
@@ -260,8 +260,8 @@ func (s *SettingsService) BoolWithDefault(ctx context.Context, key string, fallb
 // IntOf reads one setting as integer (0 when missing or out of range).
 func (s *SettingsService) IntOf(ctx context.Context, key string) (int, bool) {
 	raw, ok := s.rawValue(ctx, key)
-	if !ok {
-		return 0, false
+	if !ok || raw == nil {
+		return 0, false // a cleared field is not zero
 	}
 	encoded, err := json.Marshal(raw)
 	if err != nil {

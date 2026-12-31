@@ -13,8 +13,10 @@ func TestDashboardServerAccess(t *testing.T) {
 	}
 	updates := func(cookie string, want int) {
 		t.Helper()
-		if code, result := apiRequest(t, handler, cookie, http.MethodGet, "/admin/api/v1/dashboard/updates", "", nil); code != want {
-			t.Fatalf("updates: status %d want %d: %v", code, want, result)
+		for _, name := range []string{"updates", "versions"} {
+			if code, result := apiRequest(t, handler, cookie, http.MethodGet, "/admin/api/v1/dashboard/"+name, "", nil); code != want {
+				t.Fatalf("%s: status %d want %d: %v", name, code, want, result)
+			}
 		}
 	}
 	check := func(cookie string, want int) map[string]any {

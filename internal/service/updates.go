@@ -56,9 +56,51 @@ func (u Updates) Refresh(ctx context.Context) error {
 	return u.Remember(ctx, released)
 }
 
-// Available compares the known versions with the running ones, so that an
+// The states of an installed part.
+const (
+	PartCurrent  = "current"
+	PartOutdated = "update"
+	PartInsecure = "security"
+	// PartUnknown is a part that the public list does not name, for example a
+	// bundle of the project, or one without a version number.
+	PartUnknown = "unknown"
+)
+
+// PartVersion is an installed part with the newer version, if there is one.
+type PartVersion struct {
+	Part      string `json:"part"`
+	Name      string `json:"name"`
+	Installed string `json:"installed"`
+	Status    string `json:"status"`
+	Version   string `json:"version,omitempty"`
+}
+
+// PartVersions compares the installed parts with the released versions and
+// with the announced security updates.
+func PartVersions(installed []InstalledPart, released, fixed map[string]string) []PartVersion {
+	parts := make([]PartVersion, 0, len(installed))
+	for _, part := range installed {
+		entry := PartVersion{Part: part.Key, Name: part.Name, Installed: part.Version, Status: PartUnknown}
+		if _, numbered := semver.Parse(part.Version); numbered && releasedVersion.MatchString(released[part.Key]) {
+			entry.Status = PartCurrent
+		}
+		if version := released[part.Key]; newerVersion(part.Version, version) {
+			entry.Status, entry.Version = PartOutdated, version
+		}
+		if version := fixed[part.Key]; newerVersion(part.Version, version) {
+			entry.Status = PartInsecure
+			if entry.Version == "" || semver.Compare(entry.Version, version) < 0 {
+				entry.Version = version
+			}
+		}
+		parts = append(parts, entry)
+	}
+	return parts
+}
+
+// Versions compares the known versions with the running ones, so that an
 // installed update disappears without a new look at the list.
-func (u Updates) Available(ctx context.Context) ([]AvailableUpdate, error) {
+func (u Updates) Versions(ctx context.Context) ([]PartVersion, error) {
 	released, err := u.Released(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("known versions: %w", err)
@@ -72,20 +114,19 @@ func (u Updates) Available(ctx context.Context) ([]AvailableUpdate, error) {
 		part, version, _ := strings.Cut(entry, " ")
 		fixed[part] = version
 	}
+	return PartVersions(u.Installed, released, fixed), nil
+}
+
+// Available lists only the parts with a newer version.
+func (u Updates) Available(ctx context.Context) ([]AvailableUpdate, error) {
+	parts, err := u.Versions(ctx)
+	if err != nil {
+		return nil, err
+	}
 	updates := []AvailableUpdate{}
-	for _, part := range u.Installed {
-		update := AvailableUpdate{Part: part.Key, Name: part.Name, Installed: part.Version}
-		if version := released[part.Key]; newerVersion(part.Version, version) {
-			update.Version = version
-		}
-		if version := fixed[part.Key]; newerVersion(part.Version, version) {
-			update.Security = true
-			if update.Version == "" || semver.Compare(update.Version, version) < 0 {
-				update.Version = version
-			}
-		}
-		if update.Version != "" {
-			updates = append(updates, update)
+	for _, part := range parts {
+		if part.Version != "" {
+			updates = append(updates, AvailableUpdate{Part: part.Part, Name: part.Name, Installed: part.Installed, Version: part.Version, Security: part.Status == PartInsecure})
 		}
 	}
 	return updates, nil

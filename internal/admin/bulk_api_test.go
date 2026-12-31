@@ -85,6 +85,14 @@ func TestAPIBulkAndGridFilters(t *testing.T) {
 		t.Fatalf("other metadata changed: %v %v", kept, err)
 	}
 	expect("missing=alt", "locked.jpg")
+	// A plain text is valid for every language and stays that way.
+	if _, err := db.Pool.Exec(db.Ctx, `UPDATE assets SET metadata = metadata || '{"title":"Tent"}' WHERE id = $1`, plain); err != nil {
+		t.Fatal(err)
+	}
+	bulk("/assets/bulk", map[string]any{"ids": []int{plain}, "action": "set", "field": "title", "language": "de", "value": "Zelt"})
+	if err := db.Pool.QueryRow(db.Ctx, `SELECT metadata->'title' = '{"":"Tent","de":"Zelt"}'::jsonb FROM assets WHERE id = $1`, plain).Scan(&kept); err != nil || !kept {
+		t.Fatalf("the text for all languages is gone: %v %v", kept, err)
+	}
 	if code, result = bulk("/assets/bulk", map[string]any{"ids": []int{plain}, "action": "add_tag", "tag_id": tag}); code != http.StatusOK || result["done"] != float64(1) {
 		t.Fatalf("tag = %d %v", code, result)
 	}

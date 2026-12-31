@@ -57,6 +57,17 @@ func TestUpdates(t *testing.T) {
 		AvailableUpdate{"studio", "TonkaGo Studio", "2026.12.0", "2026.12.1", true},
 		AvailableUpdate{"shop", "Shop", "2026.12.0", "2026.12.4", true},
 	)
+	parts, err := updates.Versions(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := map[string]string{}
+	for _, part := range parts {
+		status[part.Part] = part.Status
+	}
+	if want := (map[string]string{"core": PartOutdated, "studio": PartInsecure, "shop": PartInsecure, "own": PartUnknown, "dev": PartUnknown}); !reflect.DeepEqual(status, want) {
+		t.Errorf("states = %v", status)
+	}
 	// A failed look keeps what is known; an installed update disappears.
 	body = "<html>"
 	if updates.Refresh(context.Background()) == nil {
@@ -64,6 +75,12 @@ func TestUpdates(t *testing.T) {
 	}
 	updates.Installed = []InstalledPart{{"core", "TonkaGo Core", "2027.1.0"}}
 	check()
+	if parts, _ = updates.Versions(context.Background()); len(parts) != 1 || parts[0].Status != PartCurrent || parts[0].Version != "" {
+		t.Errorf("versions = %+v", parts)
+	}
+	if parts = PartVersions(updates.Installed, nil, nil); parts[0].Status != PartUnknown || parts[0].Installed != "2027.1.0" {
+		t.Errorf("without the list = %+v", parts)
+	}
 }
 
 func TestReadBackupStats(t *testing.T) {

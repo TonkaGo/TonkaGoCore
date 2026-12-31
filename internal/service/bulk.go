@@ -128,8 +128,14 @@ func (s *AssetService) SetMetadataText(ctx context.Context, access core.UserAcce
 	}
 	if localized {
 		texts := map[string]any{}
-		if current, ok := metadata[name].(map[string]any); ok {
+		switch current := metadata[name].(type) {
+		case map[string]any:
 			maps.Copy(texts, current)
+		case string:
+			// A plain text is valid for every language and stays that way.
+			if current != "" {
+				texts[""] = current
+			}
 		}
 		if value == "" {
 			delete(texts, language)

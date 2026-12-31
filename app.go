@@ -1222,7 +1222,7 @@ func serve(ctx context.Context, controllers *site.Registry, projectBricks map[st
 		installed[plugin.Key] = plugin.Version
 		parts = append(parts, service.InstalledPart{Key: plugin.Key, Name: plugin.Name, Version: plugin.Version})
 	}
-	state.Updates = bootstrap.NewUpdates(state, queries, parts)
+	state.Installed, state.Updates = parts, bootstrap.NewUpdates(state, queries, parts)
 	if err := bootstrap.RegisterCoreJobs(scheduler, state, queries, installed); err != nil {
 		return err
 	}

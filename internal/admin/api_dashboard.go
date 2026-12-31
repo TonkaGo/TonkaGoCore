@@ -74,9 +74,35 @@ func apiDashboardUpdates(state *service.AppState) http.HandlerFunc {
 	}
 }
 
+// apiDashboardVersions returns all installed parts with their versions, for
+// administrators only. Without the public list only the versions are known.
+func apiDashboardVersions(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, access, ok := apiUser(state, w, r)
+		if !ok {
+			return
+		}
+		if !access.IsAdmin {
+			respondError(w, r, core.ErrForbidden)
+			return
+		}
+		parts := service.PartVersions(state.Installed, nil, nil)
+		if state.Updates != nil {
+			var err error
+			if parts, err = state.Updates.Versions(r.Context()); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, map[string]any{"checked": state.Updates != nil, "parts": parts})
+	}
+}
+
 // registerDashboardRoutes adds the dashboard endpoints.
 func registerDashboardRoutes(api chi.Router, state *service.AppState) {
 	api.Get("/dashboard", apiDashboard(state))
 	api.Get("/dashboard/server", apiDashboardServer(state))
 	api.Get("/dashboard/updates", apiDashboardUpdates(state))
+	api.Get("/dashboard/versions", apiDashboardVersions(state))
 }
