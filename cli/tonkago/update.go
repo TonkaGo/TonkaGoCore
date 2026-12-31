@@ -37,7 +37,10 @@ func (p project) update(ctx context.Context, parts []string, o updateOptions) er
 		if o.yes {
 			return nil
 		}
-		return confirm(question)
+		if confirm(question) != nil {
+			return errors.New("not confirmed; --yes answers the question")
+		}
+		return nil
 	}})
 	if errors.Is(err, errStop) {
 		return nil
