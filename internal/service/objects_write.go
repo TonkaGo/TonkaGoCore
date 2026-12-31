@@ -251,7 +251,6 @@ func (s *ObjectService) Publish(ctx context.Context, access core.UserAccess, use
 	if !ok {
 		return core.ObjectVersionResult{}, fmt.Errorf("publish: snapshot is not an object")
 	}
-	dropRemovedFields(*class, data)
 	command, err := s.prepareCommand(ctx, access, *class, data, core.ObjectVersionCommand{
 		UserID:      userID,
 		ObjectID:    object.ID,

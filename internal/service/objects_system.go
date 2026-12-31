@@ -168,7 +168,6 @@ func (s *ObjectService) PublishSystemObject(ctx context.Context, objectID int64)
 	if !ok {
 		return core.ObjectVersionResult{}, fmt.Errorf("publish: snapshot is not an object")
 	}
-	dropRemovedFields(*class, data)
 	command, err := s.prepareCommand(ctx, core.UserAccess{IsAdmin: true}, *class, data, core.ObjectVersionCommand{
 		ObjectID:    object.ID,
 		SystemActor: true,

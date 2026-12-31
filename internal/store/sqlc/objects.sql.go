@@ -733,6 +733,28 @@ func (q *Queries) MigrateDropObjectField(ctx context.Context, arg MigrateDropObj
 	return result.RowsAffected(), nil
 }
 
+const migrateDropVersionField = `-- name: MigrateDropVersionField :execrows
+UPDATE versions v
+SET snapshot = v.snapshot - $1::text, content_hash = ''
+FROM objects o
+WHERE o.class_id = $2 AND v.element_type = 'object' AND v.element_id = o.id
+  AND v.snapshot ? $1::text
+  AND v.version_number = (SELECT MAX(l.version_number) FROM versions l WHERE l.element_type = 'object' AND l.element_id = o.id)
+`
+
+type MigrateDropVersionFieldParams struct {
+	OldName string
+	ClassID *int64
+}
+
+func (q *Queries) MigrateDropVersionField(ctx context.Context, arg MigrateDropVersionFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateDropVersionField, arg.OldName, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const migrateEscapeHTMLObjectField = `-- name: MigrateEscapeHTMLObjectField :execrows
 UPDATE objects
 SET data = jsonb_set(data, ARRAY[$1::text],
@@ -794,18 +816,44 @@ func (q *Queries) MigrateLocalizeObjectField(ctx context.Context, arg MigrateLoc
 
 const migrateRenameObjectField = `-- name: MigrateRenameObjectField :execrows
 UPDATE objects
-SET data = jsonb_set(data - $1::text, ARRAY[$2]::text[], data -> $1::text)
+SET data = jsonb_set(data - $1::text, ARRAY[$2::text], data -> $1::text)
 WHERE class_id = $3 AND data ? $1::text
 `
 
 type MigrateRenameObjectFieldParams struct {
 	OldName string
-	NewName []string
+	NewName string
 	ClassID *int64
 }
 
 func (q *Queries) MigrateRenameObjectField(ctx context.Context, arg MigrateRenameObjectFieldParams) (int64, error) {
 	result, err := q.db.Exec(ctx, migrateRenameObjectField, arg.OldName, arg.NewName, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const migrateRenameVersionField = `-- name: MigrateRenameVersionField :execrows
+UPDATE versions v
+SET snapshot = jsonb_set(v.snapshot - $1::text, ARRAY[$2::text], v.snapshot -> $1::text),
+    content_hash = ''
+FROM objects o
+WHERE o.class_id = $3 AND v.element_type = 'object' AND v.element_id = o.id
+  AND v.snapshot ? $1::text
+  AND v.version_number = (SELECT MAX(l.version_number) FROM versions l WHERE l.element_type = 'object' AND l.element_id = o.id)
+`
+
+type MigrateRenameVersionFieldParams struct {
+	OldName string
+	NewName string
+	ClassID *int64
+}
+
+// The newest version is what editors and imports continue with, so it follows
+// the class. Its hash no longer fits the content and must not match a later save.
+func (q *Queries) MigrateRenameVersionField(ctx context.Context, arg MigrateRenameVersionFieldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, migrateRenameVersionField, arg.OldName, arg.NewName, arg.ClassID)
 	if err != nil {
 		return 0, err
 	}
@@ -872,13 +920,13 @@ func (q *Queries) MigrateWrapLocalizedObjectField(ctx context.Context, arg Migra
 
 const migrateWrapObjectField = `-- name: MigrateWrapObjectField :execrows
 UPDATE objects
-SET data = jsonb_set(data, ARRAY[$1]::text[], jsonb_build_array(data -> $2::text))
+SET data = jsonb_set(data, ARRAY[$1::text], jsonb_build_array(data -> $2::text))
 WHERE class_id = $3 AND data ? $2::text
   AND jsonb_typeof(data -> $2::text) <> 'array'
 `
 
 type MigrateWrapObjectFieldParams struct {
-	NewName []string
+	NewName string
 	OldName string
 	ClassID *int64
 }

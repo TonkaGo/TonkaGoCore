@@ -2,7 +2,8 @@
 
 ## 2026.12.8-beta
 
-- **Removing a field from a class** no longer blocks its objects. Their versions still had the old value, so publishing, an import or a change of single fields failed with "unknown_field". The form builder was affected too.
+- **Removing or renaming a field of a class** also changes the newest version of its objects. Before, that version kept the old field, so publishing, an import or a change of single fields failed with "unknown_field". A renamed field keeps the value of a draft. Older versions stay as they are.
+- Renaming a field and changing a single selection into a multiple one work again. Both failed with a database error, the class stayed unchanged.
 - Bundles: the notice bar of an admin page (`#notice`) appears as a popup of the Studio when the page loads `controls-v1.js`. Needs Studio 2026.12.6.
 
 ## 2026.12.7
