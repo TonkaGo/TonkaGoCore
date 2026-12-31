@@ -1,5 +1,13 @@
 # Changes
 
+## 2026.12.5
+
+- **Trash: days to keep** now has an effect. Before, entries were always deleted after 30 days. Check the value under **Settings** before the update: with a lower number the next cleanup deletes older entries. An empty field means 30 days.
+- The dashboard can show the installed versions of the core, the Studio and all bundles and whether they are current (`/dashboard/versions`, administrators only).
+- **Entries per tree page** and other numbers show their default when the field is empty.
+- Changing an image text of one language in the asset list keeps a text that was stored for all languages.
+- The dashboard panel for the versions needs Studio 2026.12.3. No migration.
+
 ## 2026.12.4
 
 - `tonkago update` raises the versions itself. Before, it needed `scripts/upgrade.sh` of the project, so an improvement never reached existing projects. The tool can be installed with Docker alone, without Go. See [project tool](docs/project-tool.md#update).

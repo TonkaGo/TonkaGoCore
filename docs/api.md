@@ -94,7 +94,7 @@ curl -s -b cookies.txt -H "X-CSRF-Token: $CSRF" \
 | `/elements/{kind}/{id}` | properties, tags, notes, schedule, lock, workflow of one element |
 | `/tags`, `/notes`, `/predefined-properties`, `/workflows`, `/dependencies` | the matching lists and definitions, usage |
 | `/bricks`, `/editables` | available bricks and editable types |
-| `/dashboard`, `/dashboard/server`, `/dashboard/updates`, `/notifications` | start page, database size and server load (administrators), newer versions of the installed parts (administrators), notifications |
+| `/dashboard`, `/dashboard/server`, `/dashboard/updates`, `/dashboard/versions`, `/notifications` | start page, database size and server load (administrators), newer versions of the installed parts and all installed versions (administrators), notifications |
 | `/search` | search |
 | `/translations`, `/languages` | translations and languages |
 | `/users`, `/roles`, `/permissions` | users and rights |

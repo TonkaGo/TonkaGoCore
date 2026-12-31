@@ -151,6 +151,8 @@ type AppState struct {
 	// Updates tells which installed parts have a newer version; nil when the
 	// lookup is off.
 	Updates *Updates
+	// Installed lists the core, the studio and the bundles of this server.
+	Installed []InstalledPart
 	// ServerStats measures database, memory, processor and disk.
 	ServerStats *ServerStatsService
 	// GridPrefs keeps each user's table column layouts.

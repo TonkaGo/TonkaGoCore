@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -313,6 +312,14 @@ func runVersionCleanupOnce(ctx context.Context, state *service.AppState, queries
 	}
 }
 
+// recycleBinDays reads recyclebin.keep_days, 30 without a valid value.
+func recycleBinDays(ctx context.Context, settings *service.SettingsService) int {
+	if days, ok := settings.IntOf(ctx, "recyclebin.keep_days"); ok && days >= 0 {
+		return min(days, 3650)
+	}
+	return 30
+}
+
 // runRecycleBinCleanupOnce purges recycle-bin entries older
 // than recyclebin.keep_days (settings, default 30). The first
 // run only reports (marker recyclebin.cleanup_state), mirroring
@@ -321,18 +328,7 @@ func runRecycleBinCleanupOnce(ctx context.Context, state *service.AppState, quer
 	if !state.Settings.BoolWithDefault(ctx, "recyclebin.cleanup_enabled", true) {
 		return
 	}
-	keepDays := 30
-	if raw := state.Settings.ValueOf(ctx, "recyclebin.keep_days"); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
-			keepDays = parsed
-		}
-	}
-	if keepDays < 0 {
-		keepDays = 0
-	}
-	if keepDays > 3650 {
-		keepDays = 3650
-	}
+	keepDays := recycleBinDays(ctx, state.Settings)
 	cutoff := time.Now().AddDate(0, 0, -keepDays)
 	if _, markerErr := queries.GetSetting(ctx, "recyclebin.cleanup_state"); markerErr != nil {
 		count, err := recycleBin.CleanupExpired(ctx, cutoff, true)

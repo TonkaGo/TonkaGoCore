@@ -1,5 +1,11 @@
 # Status history
 
+## Core 2026.12.5 (2026-12-31)
+
+The dashboard gets the installed versions of all parts, the trash keeps entries
+for the days from the settings, and cleared number settings show their default.
+The version panel needs Studio 2026.12.3. No migration.
+
 ## Core 2026.12.4 (2026-12-31)
 
 `tonkago update` raises the versions itself, the server installs the frontend of
