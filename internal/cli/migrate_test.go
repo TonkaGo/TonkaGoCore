@@ -1,11 +1,23 @@
 package cli
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/store"
 )
+
+// The list needs no database: scripts read it to prepare one.
+func TestMigrateListsBundles(t *testing.T) {
+	t.Setenv("TONKAGO_DATABASE_URL", "")
+	var out strings.Builder
+	sets := []store.MigrationSet{{Name: "core"}, {Name: "ai", Bundle: true}, {Name: "seo", Bundle: true}}
+	err := Migrate(context.Background(), []string{"bundles"}, &out, func() []store.MigrationSet { return sets })
+	if err != nil || out.String() != "ai\nseo\n" {
+		t.Fatalf("%q, %v", out.String(), err)
+	}
+}
 
 func TestParseMigrateArgs(t *testing.T) {
 	for _, tc := range []struct {

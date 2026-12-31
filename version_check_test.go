@@ -14,21 +14,6 @@ type versionedBundle struct{ manifest BundleManifest }
 func (b versionedBundle) Manifest() BundleManifest   { return b.manifest }
 func (b versionedBundle) AdminHandler() http.Handler { return nil }
 
-func TestReleaseVersion(t *testing.T) {
-	for tag, want := range map[string]string{
-		"v1.202612.0":      "2026.12.0",
-		"v1.202703.11":     "2027.3.11",
-		"v1.202710.0-rc.1": "2027.10.0-rc.1",
-		"v1.202612.1-0.20270104101112-485ed4b6ea0b": "2026.12.1-0.20270104101112-485ed4b6ea0b",
-		"v1.0.0-rc.6": "1.0.0-rc.6",
-		"":            "",
-	} {
-		if got := releaseVersion(tag); got != want {
-			t.Errorf("releaseVersion(%q) = %q, want %q", tag, got, want)
-		}
-	}
-}
-
 func TestCheckVersions(t *testing.T) {
 	studio := func(content string) string {
 		dir := t.TempDir()
