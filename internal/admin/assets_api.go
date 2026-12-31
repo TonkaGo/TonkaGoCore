@@ -4,6 +4,7 @@ package admin
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -322,6 +323,7 @@ func apiAssetVersions(state *service.AppState) http.HandlerFunc {
 		for _, version := range versions {
 			rows = append(rows, map[string]any{
 				"version":    version.Version,
+				"original":   version.Original(),
 				"kind":       version.Kind,
 				"checksum":   version.Checksum,
 				"size_bytes": version.SizeBytes,
@@ -332,6 +334,17 @@ func apiAssetVersions(state *service.AppState) http.HandlerFunc {
 			})
 		}
 		writeJSON(w, http.StatusOK, rows)
+	}
+}
+
+// apiDeleteAssetVersion removes one version of a file. An original needs
+// ?original=true, so that nobody deletes it by mistake.
+func apiDeleteAssetVersion(state *service.AppState) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		confirmed := r.URL.Query().Get("original") == "true"
+		apiDeleteVersion(state, func(ctx context.Context, access core.UserAccess, userID, id int64, number int) error {
+			return state.Assets.DeleteVersion(ctx, access, userID, id, number, confirmed)
+		})(w, r)
 	}
 }
 

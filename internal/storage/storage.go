@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // ErrNotFound reports a missing file.
@@ -111,9 +112,7 @@ func (s *Local) Save(ctx context.Context, r io.Reader, ext string) (string, int6
 	if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
 		return "", 0, fmt.Errorf("create storage dir: %w", err)
 	}
-	if _, err := os.Stat(fullPath); err == nil {
-		return checksum, size, nil
-	}
+	// Also when the content exists: the fresh file is safe from RemoveUnused.
 	if err := os.Rename(tempPath, fullPath); err != nil {
 		return "", 0, fmt.Errorf("store content: %w", err)
 	}
@@ -271,6 +270,47 @@ func (s *Local) Delete(_ context.Context, key string) error {
 		return err
 	}
 	return nil
+}
+
+// unusedAge protects content that is stored but not yet in the database.
+const unusedAge = time.Hour
+
+// RemoveUnused removes content that nothing refers to any more and returns the
+// freed bytes. Content saved within the last hour stays: an upload of the same
+// file may be about to use it. The file is moved away before its age is read,
+// so an upload at this very moment writes its own copy.
+func (s *Local) RemoveUnused(ctx context.Context, key string) (int64, error) {
+	size, err := s.Size(ctx, key)
+	if errors.Is(err, ErrNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	path := filepath.Join(s.root, filepath.FromSlash(key))
+	aside, err := os.CreateTemp(s.root, "unused-*")
+	if err != nil {
+		return 0, fmt.Errorf("remove unused: %w", err)
+	}
+	_ = aside.Close()
+	if err := os.Rename(path, aside.Name()); err != nil {
+		_ = os.Remove(aside.Name())
+		if os.IsNotExist(err) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("remove unused: %w", err)
+	}
+	info, err := os.Stat(aside.Name())
+	if err != nil || time.Since(info.ModTime()) < unusedAge {
+		if backErr := os.Rename(aside.Name(), path); backErr != nil {
+			return 0, fmt.Errorf("remove unused: %w", backErr)
+		}
+		return 0, err
+	}
+	if err := os.Remove(aside.Name()); err != nil {
+		return 0, fmt.Errorf("remove unused: %w", err)
+	}
+	return size, nil
 }
 
 // Exists reports whether the key is stored.

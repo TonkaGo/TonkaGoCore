@@ -330,8 +330,8 @@ to scan local storage across sites. Files include versions and other stored
 files outside the two preview directories. Uploads and temporary files cover
 recognized work files. Expired bytes and previews to review are subsets.
 The review figure includes image caches whose asset is missing and video
-files or posters without a current storage reference. A restored item may
-need a file again. Measurement never removes files.
+files or posters without a current storage reference. Measurement never
+removes files.
 
 The hourly `core:storage-cleanup` job is enabled by default. Settings managers
 can disable it with `storage.cleanup_enabled`. Chunk sessions must have an
@@ -342,16 +342,22 @@ downloads expire after 30 minutes and are also swept before a new ZIP build.
 The scheduled sweep reads up to 128 directory entries at a time, including
 inside chunk sessions. It checks for cancellation between batches and files.
 The scheduler requests cancellation after ten minutes. Remaining eligible
-files can be processed on the next run. The job leaves originals, versions,
+files can be processed on the next run. This job leaves originals, versions,
 recycle bin contents and preview directories
 alone. Image preset edits still refresh affected renditions through the
 thumbnail generator.
+
+Old versions follow the settings under **Settings → Versions**: the newest
+versions and everything younger than the given days stay. The hourly version
+cleanup deletes the rest and frees its space, but never an uploaded original, see
+[deployment](deployment.md#configuration).
 
 ### Manual cleanup
 
 The separate CLI command can remove stored files, including orphaned binaries.
 Back up the database and storage, stop writers and review the dry run before
-applying it. Check pending restores and any files used outside the CMS.
+applying it. Files of trash entries are kept. Check any files used outside the
+CMS.
 
 
 ```bash

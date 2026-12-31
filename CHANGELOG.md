@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+- Uploaded **originals** are protected: the automatic cleanup never deletes the first upload or a new version uploaded later, however often the image is edited. Deleting one in the version history needs an extra confirmation and the delete right.
+- The settings for **old versions of assets** now have an effect. Before, only documents and objects were cleaned up. The first run after the update only writes the number of candidates to the log; the next one, an hour later, deletes them. Check **Settings → Versions** before the update.
+- Deleting a file version frees its space on the disk, unless another file or the trash needs the same content.
+- `tonkago assets cleanup-orphans` keeps the files of trash entries. Before, a restore could fail after it.
+- The lock in the version history needs Studio 2026.12.4. No migration.
+
 ## 2026.12.5
 
 - **Trash: days to keep** now has an effect. Before, entries were always deleted after 30 days. Check the value under **Settings** before the update: with a lower number the next cleanup deletes older entries. An empty field means 30 days.

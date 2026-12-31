@@ -70,8 +70,16 @@ are pinned versions and the newest published version of an element.
 Users with the save right can also delete single versions in the version
 history of documents, objects and assets. The newest version, the newest
 published version, pinned versions and versions a schedule waits for are
-protected. Deleting an asset version keeps its file on disk until
-`cleanup-orphans` runs.
+protected.
+
+Every edit of an image saves the picture again. The **originals**, the first
+upload and every new version uploaded later, therefore never disappear by
+themselves: the cleanup skips them, also when many versions follow. Deleting one
+by hand needs an extra confirmation and the delete right.
+
+The content of a deleted asset version is removed from the disk with it, unless
+another asset, version or an entry of the trash uses the same content. Content
+saved within the last hour stays until `cleanup-orphans` runs.
 
 ### Server diagnostics
 
