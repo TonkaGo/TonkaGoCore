@@ -2,6 +2,7 @@ package admin_test
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -57,6 +58,8 @@ func TestPageFormMailpit(t *testing.T) {
 		func(_ context.Context, doc *core.Document, _ []core.DocumentEditable, _ string, data map[string]any) (string, error) {
 			return templates.Render(doc.Template, map[string]any{"Data": data})
 		}, state.Documents)
+	// Older messages of the mail catcher do not count.
+	subject := "Contact test " + rand.Text()
 	emailID := 0
 	state.DocumentControllers, err = site.NewRegistry([]site.Registration{{
 		Template: "site/documents/default.html",
@@ -96,7 +99,7 @@ func TestPageFormMailpit(t *testing.T) {
 	pageID, emailID := create("form-page", "document"), create("contact-email", "email")
 	emailPath := "/admin/api/v1/documents/" + itoa(emailID)
 	code, result := apiRequest(t, handler, cookie, http.MethodPut, emailPath+"/settings", token,
-		map[string]any{"template": "site/emails/contact.html", "email_subject": "Contact test", "email_from": "sender@example.test"})
+		map[string]any{"template": "site/emails/contact.html", "email_subject": subject, "email_from": "sender@example.test"})
 	if code != http.StatusOK {
 		t.Fatalf("email settings = %d, %v", code, result)
 	}
@@ -109,19 +112,28 @@ func TestPageFormMailpit(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("site = %d, %v", code, result)
 	}
-	get := httptest.NewRecorder()
-	handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "http://form.example.test/", nil))
-	matches := regexp.MustCompile(`name="_csrf" value="([^"]+)"`).FindStringSubmatch(get.Body.String())
-	if get.Code != http.StatusOK || len(matches) != 2 || len(get.Result().Cookies()) != 1 {
-		t.Fatalf("form GET = %d, %q", get.Code, get.Body.String())
+	type loadedForm struct {
+		token  string
+		cookie *http.Cookie
 	}
-	submit := func(message, language string) *httptest.ResponseRecorder {
+	// Each delivery starts with a form that the visitor opened anew.
+	open := func() loadedForm {
 		t.Helper()
-		values := url.Values{"_csrf": {matches[1]}, "message": {message}}
+		get := httptest.NewRecorder()
+		handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "http://form.example.test/", nil))
+		matches := regexp.MustCompile(`name="_csrf" value="([^"]+)"`).FindStringSubmatch(get.Body.String())
+		if get.Code != http.StatusOK || len(matches) != 2 || len(get.Result().Cookies()) != 1 {
+			t.Fatalf("form GET = %d, %q", get.Code, get.Body.String())
+		}
+		return loadedForm{token: matches[1], cookie: get.Result().Cookies()[0]}
+	}
+	submit := func(form loadedForm, message, language string) *httptest.ResponseRecorder {
+		t.Helper()
+		values := url.Values{"_csrf": {form.token}, "message": {message}}
 		req := httptest.NewRequest(http.MethodPost, "http://form.example.test/", strings.NewReader(values.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("Accept-Language", language)
-		req.AddCookie(get.Result().Cookies()[0])
+		req.AddCookie(form.cookie)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, req)
 		return response
@@ -145,24 +157,29 @@ func TestPageFormMailpit(t *testing.T) {
 		}
 		var matches []struct{ ID, Subject string }
 		for _, message := range payload.Messages {
-			if message.Subject == "Contact test" {
+			if message.Subject == subject {
 				matches = append(matches, message)
 			}
 		}
 		return matches
 	}
-	if response := submit("<script>test</script>", ""); response.Code != http.StatusInternalServerError || len(list()) != 0 {
+	form := open()
+	if response := submit(form, "<script>test</script>", ""); response.Code != http.StatusInternalServerError || len(list()) != 0 {
 		t.Fatalf("unpublished email: status %d", response.Code)
 	}
 	code, result = apiRequest(t, handler, cookie, http.MethodPost, emailPath+"/publish", token, map[string]any{"editables": []any{}})
 	if code != http.StatusOK {
 		t.Fatalf("publish email = %d, %v", code, result)
 	}
-	if response := submit("<script>test</script>", ""); response.Code != http.StatusSeeOther {
+	// The same form never sends twice, not even after a failure.
+	if response := submit(form, "<script>test</script>", ""); response.Code != http.StatusConflict || len(list()) != 0 {
+		t.Fatalf("repeated submit = %d", response.Code)
+	}
+	if response := submit(open(), "<script>test</script>", ""); response.Code != http.StatusSeeOther {
 		t.Fatalf("submit = %d", response.Code)
 	}
 	for _, tc := range []struct{ language, warning string }{{"", "duplicate"}, {"de", "Duplikat"}} {
-		if response := submit("ambiguous", tc.language); response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), tc.warning) {
+		if response := submit(open(), "ambiguous", tc.language); response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), tc.warning) {
 			t.Fatalf("ambiguous delivery (%q) = %d, %q", tc.language, response.Code, response.Body.String())
 		}
 	}
