@@ -73,6 +73,8 @@ ones are deleted after 30 days. You change this under **System settings → Vers
 or with an [environment variable](deployment.md#configuration), separately for
 documents, assets and objects.
 
+Uploaded files are safe from this job, see [assets](assets.md).
+
 **Compare with** in the version history shows two versions side by side with
 the changed texts. Removed words are red, added words are green.
 

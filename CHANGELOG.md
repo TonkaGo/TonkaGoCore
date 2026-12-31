@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 2026.12.6
 
 - A page with a selected **controller** shows the own view of the controller, `site/documents/<action>.html`, as described in the documentation. Before, the template of the page was used. The template is still the fallback when that file does not exist. To keep another template, name it in the action with `c.RenderView` or in `ViewFor`.
 - The saved tabs of a user remember which of them are pinned.

@@ -1,5 +1,11 @@
 # Status history
 
+## Core 2026.12.6 (2026-12-31)
+
+Uploaded originals are protected, old versions of files follow the settings and
+free their space, and a selected controller chooses the view of a page. The lock
+in the version history needs Studio 2026.12.4. No migration.
+
 ## Core 2026.12.5 (2026-12-31)
 
 The dashboard gets the installed versions of all parts, the trash keeps entries
