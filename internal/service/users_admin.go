@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/mail"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
@@ -245,19 +246,21 @@ func (s *UserService) SetOpenTabs(ctx context.Context, access core.UserAccess, i
 		if err := json.Unmarshal(tab.Ref, &refValue); err != nil {
 			return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
 		}
+		refKey := ""
 		switch ref := refValue.(type) {
 		case float64:
 			if ref < 0 || ref != float64(int64(ref)) {
 				return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
 			}
+			refKey = strconv.FormatInt(int64(ref), 10)
 		case string:
-			if strings.TrimSpace(ref) == "" {
-				return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
-			}
+			// Empty is the overview of a list page.
+			refKey = ref
 		default:
 			return fmt.Errorf("%w: invalid tab reference", core.ErrInvalid)
 		}
-		key := kind + ":" + string(tab.Ref)
+		// Same form as in the Studio, so the active tab is found again.
+		key := kind + ":" + refKey
 		if seen[key] {
 			continue
 		}
