@@ -172,25 +172,11 @@ func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 	}
 	if state.Config.SecurityNotices && state.Notifications != nil && state.Pool != nil {
 		notices := service.SecurityNotices{
-			URL: service.SecurityNoticesURL, Installed: installed, Client: service.NewSecurityNoticesClient(),
+			URL: service.SecurityNoticesURL, Installed: installed, Client: service.NewVersionListClient(),
 			Users: store.NewUsers(queries), Notify: state.Notifications.Notify,
-			Announced: func(ctx context.Context) ([]string, error) {
-				row, err := queries.GetSetting(ctx, announcedSecurity)
-				if errors.Is(err, pgx.ErrNoRows) {
-					return nil, nil
-				}
-				if err != nil {
-					return nil, err
-				}
-				var list []string
-				return list, json.Unmarshal(row.Value, &list)
-			},
+			Announced: announcedUpdates(queries),
 			Remember: func(ctx context.Context, list []string) error {
-				value, err := json.Marshal(list)
-				if err != nil {
-					return err
-				}
-				return queries.UpsertSetting(ctx, sqlc.UpsertSettingParams{Key: announcedSecurity, Value: value})
+				return saveSetting(ctx, queries, announcedSecurity, list)
 			},
 		}
 		coreJobs = append(coreJobs, jobs.CronJob{
@@ -206,6 +192,16 @@ func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 			},
 		})
 	}
+	if state.Updates != nil {
+		coreJobs = append(coreJobs, jobs.CronJob{
+			Name: "core:update-check", Bundle: "core", Every: 24 * time.Hour,
+			Run: func(ctx context.Context) error {
+				runCtx, cancel := context.WithTimeout(ctx, time.Minute)
+				defer cancel()
+				return state.Updates.Refresh(runCtx)
+			},
+		})
+	}
 	for _, job := range coreJobs {
 		if err := scheduler.Register(job); err != nil {
 			return fmt.Errorf("register cron job %s: %w", job.Name, err)
@@ -217,6 +213,56 @@ func RegisterCoreJobs(scheduler *jobs.Scheduler, state *service.AppState, querie
 // announcedSecurity is the setting that remembers which security updates the
 // administrators know already.
 const announcedSecurity = "security.announced"
+
+// releasedVersions is the setting with the newest versions of the installed parts.
+const releasedVersions = "updates.released"
+
+// NewUpdates returns the lookup of newer versions, nil when it is turned off.
+func NewUpdates(state *service.AppState, queries *sqlc.Queries, installed []service.InstalledPart) *service.Updates {
+	if !state.Config.SecurityNotices || state.Pool == nil {
+		return nil
+	}
+	return &service.Updates{
+		URL: service.ReleasedVersionsURL, Client: service.NewVersionListClient(), Installed: installed,
+		Released: func(ctx context.Context) (map[string]string, error) {
+			var released map[string]string
+			err := loadSetting(ctx, queries, releasedVersions, &released)
+			return released, err
+		},
+		Remember: func(ctx context.Context, released map[string]string) error {
+			return saveSetting(ctx, queries, releasedVersions, released)
+		},
+		Announced: announcedUpdates(queries),
+	}
+}
+
+func announcedUpdates(queries *sqlc.Queries) func(context.Context) ([]string, error) {
+	return func(ctx context.Context) ([]string, error) {
+		var list []string
+		err := loadSetting(ctx, queries, announcedSecurity, &list)
+		return list, err
+	}
+}
+
+// loadSetting leaves the target unchanged when the setting does not exist.
+func loadSetting(ctx context.Context, queries *sqlc.Queries, key string, target any) error {
+	row, err := queries.GetSetting(ctx, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(row.Value, target)
+}
+
+func saveSetting(ctx context.Context, queries *sqlc.Queries, key string, value any) error {
+	content, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return queries.UpsertSetting(ctx, sqlc.UpsertSettingParams{Key: key, Value: content})
+}
 
 // runVersionCleanupOnce runs one advisory-locked cleanup pass; the
 // core:version-cleanup cron job calls it hourly (first pass reports

@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Administrators see on the dashboard when a newer version of the core, the Studio or a bundle is available. The server compares its versions once a day with a public list and sends no data about itself. `TONKAGO_SECURITY_NOTICES=off` turns this off too.
+- The storage figures of the dashboard contain the backups that the update script of the project makes. The server reads only their size, never the backups.
+
 ## 2026.12.2
 
 - Administrators get a notification in Studio when an installed version has a known security hole. The server looks up a public list once a day and sends no data about itself. `TONKAGO_SECURITY_NOTICES=off` turns it off. See [security updates](docs/security.md).

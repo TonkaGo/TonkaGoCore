@@ -29,7 +29,7 @@ func TestSecurityNotices(t *testing.T) {
 
 	var announced, sent []string
 	notices := SecurityNotices{
-		URL: server.URL, Client: NewSecurityNoticesClient(),
+		URL: server.URL, Client: NewVersionListClient(),
 		Installed: map[string]string{"core": "2026.12.1", "studio": "2026.12.0", "shop": "2026.12.0", "own": "", "old": "1.0.0-rc.3"},
 		Users: noticeUsers{
 			{ID: 1, Active: true, IsAdmin: true, Language: "de"},
@@ -66,7 +66,7 @@ func TestSecurityNotices(t *testing.T) {
 	body = `{"core":"2026.12.3"}`
 	run(1)
 
-	for _, broken := range []string{"<html>", strings.Repeat(" ", maxSecurityNotices+1) + "{}"} {
+	for _, broken := range []string{"<html>", strings.Repeat(" ", maxVersionList+1) + "{}"} {
 		body = broken
 		if _, err := notices.Run(context.Background()); err == nil {
 			t.Error("a broken list was accepted")

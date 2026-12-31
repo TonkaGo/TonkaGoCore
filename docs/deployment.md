@@ -35,7 +35,7 @@ under `TONKAGO_DATA_DIR` (`/data` in the image).
 | `TONKAGO_SMTP_FROM` | no | – | Sender when neither the mail nor the site sets one |
 | `TONKAGO_SMTP_REQUIRE_TLS` | no | `true` | Single-server mode only. Named profiles always require STARTTLS. |
 | `TONKAGO_MAIL_DEBUG_TO` | no | – | Send every mail to this address instead of its recipients |
-| `TONKAGO_SECURITY_NOTICES` | no | `on` | Daily check for [security updates](security.md#how-you-hear-about-it); `off` turns it off |
+| `TONKAGO_SECURITY_NOTICES` | no | `on` | Daily check for [security updates and new versions](security.md#how-you-hear-about-it); `off` turns it off |
 | `TONKAGO_LOG` | no | `info,tonkago=debug` | `slog` level; only the leading global level is applied, per-module directives are ignored |
 | `TONKAGO_VERSIONS_KEEP_STEPS_DOCUMENTS` | no | `10` | Newest document versions the cleanup job always keeps |
 | `TONKAGO_VERSIONS_KEEP_DAYS_DOCUMENTS` | no | `30` | Age in days for document versions outside the steps window |

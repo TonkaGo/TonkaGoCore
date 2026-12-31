@@ -13,14 +13,13 @@ import (
 	"github.com/TonkaGo/TonkaGoCore/bundle/outbound"
 	"github.com/TonkaGo/TonkaGoCore/internal/core"
 	"github.com/TonkaGo/TonkaGoCore/internal/messages"
-	"github.com/TonkaGo/TonkaGoCore/internal/semver"
 )
 
 // SecurityNoticesURL lists the versions that closed security holes. It must
 // keep working for every version that was ever released.
 const SecurityNoticesURL = "https://docs.tonkago.com/security.json"
 
-const maxSecurityNotices = 64 << 10
+const maxVersionList = 64 << 10
 
 var releasedVersion = regexp.MustCompile(`^[0-9]{1,6}(\.[0-9]{1,6}){2}$`)
 
@@ -38,24 +37,23 @@ type SecurityNotices struct {
 	Remember  func(ctx context.Context, announced []string) error
 }
 
-// NewSecurityNoticesClient follows no redirect to another host.
-func NewSecurityNoticesClient() *http.Client {
+// NewVersionListClient follows no redirect to another host.
+func NewVersionListClient() *http.Client {
 	return &http.Client{Timeout: 10 * time.Second, CheckRedirect: outbound.SameOriginRedirect}
 }
 
 // Run announces each security update once and returns the number of new ones.
 func (n SecurityNotices) Run(ctx context.Context) (int, error) {
-	fixed, err := n.read(ctx)
+	fixed, err := readVersions(ctx, n.Client, n.URL)
 	if err != nil {
 		return 0, fmt.Errorf("security notices: %w", err)
 	}
 	var open []string
 	for part, installed := range n.Installed {
 		version := fixed[part]
-		if _, known := semver.Parse(installed); !known || !releasedVersion.MatchString(version) || semver.Compare(installed, version) >= 0 {
-			continue
+		if newerVersion(installed, version) {
+			open = append(open, part+" "+version)
 		}
-		open = append(open, part+" "+version)
 	}
 	if len(open) == 0 {
 		return 0, nil
@@ -92,14 +90,15 @@ func (n SecurityNotices) Run(ctx context.Context) (int, error) {
 	return len(fresh), nil
 }
 
-// read returns the version that closed the last hole of each part.
-func (n SecurityNotices) read(ctx context.Context) (map[string]string, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, n.URL, nil)
+// readVersions returns a public list of parts and versions. Its content is not
+// checked yet.
+func readVersions(ctx context.Context, client *http.Client, url string) (map[string]string, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
 	request.Header.Set("User-Agent", "TonkaGo") // no version: it would name the hole
-	response, err := n.Client.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, err
 	}
@@ -107,16 +106,16 @@ func (n SecurityNotices) read(ctx context.Context) (map[string]string, error) {
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("status %d", response.StatusCode)
 	}
-	content, err := io.ReadAll(io.LimitReader(response.Body, maxSecurityNotices+1))
+	content, err := io.ReadAll(io.LimitReader(response.Body, maxVersionList+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(content) > maxSecurityNotices {
-		return nil, fmt.Errorf("the list is larger than %d bytes", maxSecurityNotices)
+	if len(content) > maxVersionList {
+		return nil, fmt.Errorf("the list is larger than %d bytes", maxVersionList)
 	}
-	var fixed map[string]string
-	if err := json.Unmarshal(content, &fixed); err != nil {
+	var versions map[string]string
+	if err := json.Unmarshal(content, &versions); err != nil {
 		return nil, err
 	}
-	return fixed, nil
+	return versions, nil
 }
