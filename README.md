@@ -26,7 +26,7 @@ database, the app and the admin user with one command. After that,
 **Just trying it out**, with Docker:
 
 ```bash
-git clone --branch 2026.12.0 https://github.com/TonkaGo/skeleton.git my-site
+git clone --branch 2026.12.1 https://github.com/TonkaGo/skeleton.git my-site
 cd my-site
 bash scripts/quickstart.sh
 ```
@@ -176,7 +176,7 @@ Studio and Bricks       separate repositories
 
 Read these before larger changes: [ARCHITECTURE.md](ARCHITECTURE.md) (binding
 rules), [THREAT-MODEL.md](THREAT-MODEL.md) and
-[docs/git.md](docs/git.md) (repositories, submodules, commits).
+[docs/git.md](docs/git.md) (repositories, commits, releases).
 
 ## License
 
