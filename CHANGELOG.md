@@ -1,9 +1,10 @@
 # Changes
 
-## Unreleased
+## 2026.12.3
 
 - Administrators see on the dashboard when a newer version of the core, the Studio or a bundle is available. The server compares its versions once a day with a public list and sends no data about itself. `TONKAGO_SECURITY_NOTICES=off` turns this off too.
 - The storage figures of the dashboard contain the backups that the update script of the project makes. The server reads only their size, never the backups.
+- Built with Studio 2026.12.1. No migration.
 
 ## 2026.12.2
 
